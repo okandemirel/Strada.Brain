@@ -19,6 +19,14 @@ New code with no source file: `channels/web/transport/` stands for Node's `http`
 `ws` 8.23.1 as the channel configures them, down to the bytes (`parser.rs` follows llhttp
 9.5.0 with Node's limits); `node_bytes.rs` for `Buffer` and `crypto` helpers.
 
+In `rust/crates/sb-web/src`: 8852 lines, 7685 without blank and comment lines. Tests and
+recorders (`tests/`, the `.ts` files of the fixtures): 9388 lines.
+
+Test hooks (`cfg(any(test, feature = "test-hooks"))`, never in the product build):
+`channel/test_hooks.rs`, `set_static_dir`, the store's before-insert, after-open and
+idle-sweep hooks, a proxy-only entry, the link signature, identity resolution, the bound
+address.
+
 ## Added to lower crates (additive)
 
 - `sb-security` `security/open_no_follow.rs`: `pub fn nofollow_flag() -> i32`.
@@ -79,7 +87,15 @@ Sends, streaming calls and `send_attachment` await nothing, as in the original.
   the scenarios module as its second argument.
 - `portal.ts`: every file, page and `/api/` path of the built portal, and a chat, compared
   byte for byte (not committed as a fixture: it follows the portal build).
-- `ported-tests.txt`: every original case.
+- `ported-tests.txt`: every original case; a case that asserts through another door says
+  `adapted:`.
+
+## Gates (Linux, Node 26.15.0, debug info off for disk room)
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: clean.
+- `cargo test --no-fail-fast` (workspace): 5710 passed, 0 failed, 7 ignored.
+- `cargo clippy -p sb-web -- -D warnings`: clean.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
 
 ## Differences that remain
 
@@ -102,3 +118,4 @@ Sends, streaming calls and `send_attachment` await nothing, as in the original.
   still unread (431, 413, bodies over 64 KiB).
 - Cases of `orchestrator.test.ts` and `background-executor.test.ts`: `sb-agent` and
   `sb-tasks` are not on this base.
+- End: Sat Dec 26 13:54:57 UTC 2026

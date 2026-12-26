@@ -119,13 +119,13 @@ a first reply still settles the confirmation normally with a single accepted ack
 acks the owner re-sending the same option as accepted, with one settlement (round 3 #5)	channel_messaging_test::acks_the_owner_re_sending_the_same_option_as_accepted_with_one_settlement_round_3_5
 acks the owner re-sending a different option as unknown and keeps the settlement (round 3 #5)	channel_messaging_test::acks_the_owner_re_sending_a_different_option_as_unknown_and_keeps_the_settlement_round_3_5
 acks another chat replying to a settled id as unknown (round 3 #5)	channel_messaging_test::acks_another_chat_replying_to_a_settled_id_as_unknown_round_3_5
-says whether the markdown actually LEFT, not merely that it was queued	channel_messaging_test::says_whether_the_markdown_actually_left_not_merely_that_it_was_queued
-buffers an answer frame dropped while offline and replays it on reconnect with the same messageId	channel_messaging_test::buffers_an_answer_frame_dropped_while_offline_and_replays_it_on_reconnect_with_the_same_messageid
+says whether the markdown actually LEFT, not merely that it was queued	channel_messaging_test::says_whether_the_markdown_actually_left_not_merely_that_it_was_queued	adapted: reads the pending-delivery buffer
+buffers an answer frame dropped while offline and replays it on reconnect with the same messageId	channel_messaging_test::buffers_an_answer_frame_dropped_while_offline_and_replays_it_on_reconnect_with_the_same_messageid	adapted: reads the pending-delivery buffer
 replays the supervisor's failure, escalation, wave and abort frames on reconnect — a replayed board is never greener than the live one (audited 2026-09-02)	channel_messaging_test::replays_the_supervisors_failure_escalation_wave_and_abort_frames_on_reconnect_a_replayed_board_is_never_greener_than_the_live_one
 replays EVERY retained DAG root's board on reconnect (BUG#5 P1 — not just the newest)	channel_messaging_test::replays_every_retained_dag_roots_board_on_reconnect_bug_5_p1_not_just_the_newest
-does NOT buffer when the frame is delivered to a live socket	channel_messaging_test::does_not_buffer_when_the_frame_is_delivered_to_a_live_socket
-does NOT buffer transient frames (typing) for an offline chat	channel_messaging_test::does_not_buffer_transient_frames_typing_for_an_offline_chat
-bounds the per-chat buffer, evicting oldest frames beyond the cap	channel_messaging_test::bounds_the_per_chat_buffer_evicting_oldest_frames_beyond_the_cap
+does NOT buffer when the frame is delivered to a live socket	channel_messaging_test::does_not_buffer_when_the_frame_is_delivered_to_a_live_socket	adapted: reads the pending-delivery buffer
+does NOT buffer transient frames (typing) for an offline chat	channel_messaging_test::does_not_buffer_transient_frames_typing_for_an_offline_chat	adapted: reads the pending-delivery buffer
+bounds the per-chat buffer, evicting oldest frames beyond the cap	channel_messaging_test::bounds_the_per_chat_buffer_evicting_oldest_frames_beyond_the_cap	adapted: reads the pending-delivery buffer
 forwards an owned gate decision onto the workspace bus and acks it as enforced	channel_messaging_test::forwards_an_owned_gate_decision_onto_the_workspace_bus_and_acks_it_as_enforced
 does not ack an approve as enforced when the bus has an emitter but no consumer (audited 2026-09-02)	channel_messaging_test::does_not_ack_an_approve_as_enforced_when_the_bus_has_an_emitter_but_no_consumer
 treats an emitter that does not report consumer delivery as not enforced (audited 2026-09-02)	channel_messaging_test::treats_an_emitter_that_does_not_report_consumer_delivery_as_not_enforced
@@ -142,7 +142,7 @@ answers 503 (not a proxy 403 or an empty object) when no provider is registered	
 serves the provider's JSON and passes ?measure=1 through	channel_http_test::serves_the_providers_json_and_passes_measure_1_through
 reports a provider failure as 500 with the cause	channel_http_test::reports_a_provider_failure_as_500_with_the_cause
 broadcastBuildStatus pushes a campaign:status frame to connected clients	channel_http_test::broadcastbuildstatus_pushes_a_campaign_status_frame_to_connected_clients
-claims UUID-shaped ids and ids of live or recently disconnected clients	channel_http_test::claims_uuid_shaped_ids_and_ids_of_live_or_recently_disconnected_clients
+claims UUID-shaped ids and ids of live or recently disconnected clients	channel_http_test::claims_uuid_shaped_ids_and_ids_of_live_or_recently_disconnected_clients	adapted: reads the pending-delivery buffer
 registers bytes under a token, tells the chat with a markdown image, and serves them once asked	channel_http_test::registers_bytes_under_a_token_tells_the_chat_with_a_markdown_image_and_serves_them_once_asked
 serves a local file by path and refuses a remote URL as a source	channel_http_test::serves_a_local_file_by_path_and_refuses_a_remote_url_as_a_source
 serves the attachment it registered after the path is deleted, replaced, or symlinked (round 9 #24)	channel_http_test::serves_the_attachment_it_registered_after_the_path_is_deleted_replaced_or_symlinked_round_9_24
@@ -158,7 +158,7 @@ refuses a guest instance control (pause the run, switch provider, autonomous mod
 does not let an unauthenticated client claim an existing profileId and inherit its history	channel_shared_instance_test::does_not_let_an_unauthenticated_client_claim_an_existing_profileid_and_inherit_its_history
 does not hand one identity's chat to another identity that reconnects into it	channel_shared_instance_test::does_not_hand_one_identitys_chat_to_another_identity_that_reconnects_into_it
 serves the owner's own link and refuses a second identity AFTER a restart	channel_shared_instance_test::serves_the_owners_own_link_and_refuses_a_second_identity_after_a_restart
-refuses an attachment nobody can be shown to own on a shared instance	channel_shared_instance_test::refuses_an_attachment_nobody_can_be_shown_to_own_on_a_shared_instance
+refuses an attachment nobody can be shown to own on a shared instance	channel_shared_instance_test::refuses_an_attachment_nobody_can_be_shown_to_own_on_a_shared_instance	adapted: reads the pending-delivery buffer
 serves the owner's signed link on a single-identity instance and refuses the bare token	channel_shared_instance_test::serves_the_owners_signed_link_on_a_single_identity_instance_and_refuses_the_bare_token
 refuses instance control to a socket that never completed session_init	channel_shared_instance_test::refuses_instance_control_to_a_socket_that_never_completed_session_init
 refuses a frame that acts before session_init even with no owner recorded yet	channel_shared_instance_test::refuses_a_frame_that_acts_before_session_init_even_with_no_owner_recorded_yet
@@ -171,7 +171,7 @@ refuses a guest cancelling the owner's task by typing it	channel_shared_instance
 refuses a canvas:save frame that names another identity's session	left: the port deliberately has no canvas:save frame (W10-11, W10-30)
 refuses a guest a task whose owner cannot be resolved, and lets the owner drive it	channel_shared_instance_test::refuses_a_guest_a_task_whose_owner_cannot_be_resolved_and_lets_the_owner_drive_it
 keeps a resolvable task working for the identity that owns it	channel_shared_instance_test::keeps_a_resolvable_task_working_for_the_identity_that_owns_it
-does not let another identity reclaim a live chat whose binding was evicted	channel_shared_instance_test::does_not_let_another_identity_reclaim_a_live_chat_whose_binding_was_evicted
+does not let another identity reclaim a live chat whose binding was evicted	channel_shared_instance_test::does_not_let_another_identity_reclaim_a_live_chat_whose_binding_was_evicted	adapted: the filler sockets are closed as they go
 shows each replacement status line exactly, longer or shorter	channel_limits_test::shows_each_replacement_status_line_exactly_longer_or_shorter
 still sends an appending stream as deltas (guard)	channel_limits_test::still_sends_an_appending_stream_as_deltas_guard
 sends the whole text after the client was away, instead of a delta it cannot apply	channel_limits_test::sends_the_whole_text_after_the_client_was_away_instead_of_a_delta_it_cannot_apply
@@ -179,7 +179,7 @@ keeps the portal's per-type caps equal to the server's media gate (drift guard)	
 fits a message's whole attachment budget, base64 encoded, in one frame	channel_limits_test::fits_a_messages_whole_attachment_budget_base64_encoded_in_one_frame
 names the size limit a too-large document hit	channel_limits_test::names_the_size_limit_a_too_large_document_hit
 replays every card of a root and the updates of the earlier ones	channel_limits_test::replays_every_card_of_a_root_and_the_updates_of_the_earlier_ones
-still lets a restructure reset the root's board (guard)	channel_limits_test::still_lets_a_restructure_reset_the_roots_board_guard
+still lets a restructure reset the root's board (guard)	channel_limits_test::still_lets_a_restructure_reset_the_roots_board_guard	adapted: reads the pending-delivery buffer
 forwards a 200 KB canvas save	channel_proxy_test::forwards_a_200_kb_canvas_save
 answers an over-limit canvas save with a real 413 before the connection closes	channel_proxy_test::answers_an_over_limit_canvas_save_with_a_real_413_before_the_connection_closes
 keeps the 64 KB cap for other proxied routes (guard)	channel_proxy_test::keeps_the_64_kb_cap_for_other_proxied_routes_guard
@@ -201,8 +201,8 @@ never adds the dashboard token to a request whose Host is not verified	channel_h
 keeps channel.ts free of raw control bytes	channel_link_signature_test::keeps_channel_ts_free_of_raw_control_bytes
 signs token NUL profileId — the bytes links were always minted with	channel_link_signature_test::signs_token_nul_profileid_the_bytes_links_were_always_minted_with
 # src/channels/web/channel.proxy-trusted-origin.test.ts
-a mutation from the trusted origin http://localhost:5173 reaches the dashboard's handler	channel_proxy_trusted_origin_test::a_mutation_from_the_trusted_origin_vite_reaches_the_dashboards_handler
-a mutation from the trusted origin https://portal.example reaches the dashboard's handler	channel_proxy_trusted_origin_test::a_mutation_from_the_trusted_origin_reverse_proxy_reaches_the_dashboards_handler
+a mutation from the trusted origin http://localhost:5173 reaches the dashboard's handler	channel_proxy_trusted_origin_test::a_mutation_from_the_trusted_origin_vite_reaches_the_dashboards_handler	adapted: the dashboard is a stand-in with the same origin gate
+a mutation from the trusted origin https://portal.example reaches the dashboard's handler	channel_proxy_trusted_origin_test::a_mutation_from_the_trusted_origin_reverse_proxy_reaches_the_dashboards_handler	adapted: the dashboard is a stand-in with the same origin gate
 a mutation whose only header is the trusted origin's Referer reaches it too	channel_proxy_trusted_origin_test::a_mutation_whose_only_header_is_the_trusted_origins_referer_reaches_it_too
 still serves the portal's own page, as before	channel_proxy_trusted_origin_test::still_serves_the_portals_own_page_as_before
 the portal still refuses a mutation from http://localhost:9999	channel_proxy_trusted_origin_test::the_portal_still_refuses_a_mutation_from_another_local_process
