@@ -193,47 +193,22 @@ struct Exchange {
 }
 
 impl Exchange {
-    /// One request: its answer, with the `location` the answer names.
+    /// One request, up to the head of its answer.
     async fn send(
         &self,
         method: reqwest::Method,
         url: &str,
         headers: &[(String, String)],
         body: Vec<u8>,
-    ) -> Result<(Answer, Option<String>), String> {
+    ) -> Result<reqwest::Response, String> {
         let mut request = self.client.request(method, url).body(body);
         for (name, value) in headers {
             request = request.header(name, value);
         }
-        let response = match request.send().await {
-            Ok(response) => response,
-            Err(error) => return Err(self.no_answer(&error, url).await),
-        };
-        let header = |name: &str| {
-            response
-                .headers()
-                .get(name)
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_owned)
-        };
-        let status = response.status().as_u16();
-        let retry_after = header("retry-after");
-        let location = header("location");
-        let body = response
-            .bytes()
-            .await
-            .map_err(|e| match node_message(&e, url) {
-                // An answer that ends early, in axios's words.
-                ended if ended == "socket hang up" => "stream has been aborted".to_owned(),
-                other => other,
-            })?
-            .to_vec();
-        let answer = Answer {
-            status,
-            retry_after,
-            body,
-        };
-        Ok((answer, location))
+        match request.send().await {
+            Ok(response) => Ok(response),
+            Err(error) => Err(self.no_answer(&error, url).await),
+        }
     }
 
     async fn no_answer(&self, error: &reqwest::Error, url: &str) -> String {
@@ -259,6 +234,37 @@ impl Exchange {
             .collect();
         (!refused.is_empty()).then(|| refused.join("; "))
     }
+}
+
+/// The whole answer to a request sent to `url`.
+async fn answer(response: reqwest::Response, url: &str) -> Result<Answer, String> {
+    let retry_after = response.headers().get("retry-after");
+    let retry_after = retry_after.and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let status = response.status().as_u16();
+    let body = response.bytes().await;
+    let body = body.map_err(|e| match node_message(&e, url) {
+        // An answer that ends early, in axios's words.
+        ended if ended == "socket hang up" => "stream has been aborted".to_owned(),
+        other => other,
+    })?;
+    Ok(Answer {
+        status,
+        retry_after,
+        body: body.to_vec(),
+    })
+}
+
+/// Where a 3xx sends its request on to, if anywhere.
+fn location(response: &reqwest::Response) -> Option<String> {
+    let location = response.headers().get("location")?;
+    // Node reads a header's bytes as characters.
+    let location: String = location
+        .as_bytes()
+        .iter()
+        .copied()
+        .map(char::from)
+        .collect();
+    (response.status().is_redirection() && !location.is_empty()).then_some(location)
 }
 
 /// The order Node tries the addresses of a name in: each once, the families in turns, beginning
@@ -304,7 +310,7 @@ impl Transport for HttpTransport {
         let exchange = self.exchange();
         start(async move {
             let sent = exchange.send(reqwest::Method::POST, &url, &headers, body);
-            sent.await.map(|(answer, _)| answer)
+            answer(sent.await?, &url).await
         })
     }
 
@@ -322,24 +328,33 @@ impl Transport for HttpTransport {
             let mut redirects = 0;
             loop {
                 let sent = exchange.send(method.clone(), &url, &headers, body.clone());
-                let (answer, location) = sent.await?;
-                let location = location.filter(|_| (300..400).contains(&answer.status));
-                let Some(location) = location else {
-                    return Ok(answer);
+                let response = sent.await?;
+                let Some(location) = location(&response) else {
+                    return answer(response, &url).await;
                 };
+                let status = response.status().as_u16();
+                // What is left of the answer is not waited for.
+                drop(response);
                 redirects += 1;
                 if redirects > MAX_REDIRECTS {
                     return Err("Maximum number of redirects exceeded".to_owned());
                 }
-                if method == reqwest::Method::POST && matches!(answer.status, 301..=303) {
+                if method == reqwest::Method::POST && matches!(status, 301..=303) {
                     method = reqwest::Method::GET;
                     body = Vec::new();
                     headers.retain(|(name, _)| !name.starts_with("content-"));
                 }
-                url = reqwest::Url::parse(&url)
+                let failed = |why: String| format!("Redirected request failed: {why}");
+                let mut next = reqwest::Url::parse(&url)
                     .and_then(|base| base.join(&location))
-                    .map_err(|_| "Redirected request failed: Invalid URL".to_owned())?
-                    .into();
+                    .map_err(|_| failed("Invalid URL".to_owned()))?;
+                if !matches!(next.scheme(), "http" | "https") {
+                    return Err(failed(format!("Unsupported protocol {}:", next.scheme())));
+                }
+                // The library passes no name or password on.
+                let _ = next.set_username("");
+                let _ = next.set_password(None);
+                url = next.into();
             }
         })
     }

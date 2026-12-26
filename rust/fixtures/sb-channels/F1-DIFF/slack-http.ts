@@ -22,6 +22,10 @@ const lookup = dns.lookup;
 (dns as any).lookup = (host: string, options: any, done: any) => {
   const answer = typeof options === "function" ? options : done;
   const found = names[host]?.map((address) => ({ address, family: net.isIP(address) }));
+  if (host === "none.invalid") {
+    const error = Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: "ENOTFOUND", syscall: "getaddrinfo", hostname: host });
+    return void process.nextTick(() => answer(error));
+  }
   if (!found) return (lookup as any)(host, options, done);
   process.nextTick(() => (options?.all ? answer(null, found) : answer(null, found[0].address, found[0].family)));
 };
@@ -29,7 +33,7 @@ const connect = net.Socket.prototype.connect;
 net.Socket.prototype.connect = function (this: net.Socket, ...args: unknown[]) {
   const first = Array.isArray(args[0]) ? args[0][0] : args[0];
   const to: any = typeof first === "object" ? first : { port: first, host: args[1] };
-  if (!["127.0.0.1", "::1", "localhost", ...Object.keys(names)].includes(to.host ?? "localhost")) {
+  if (!["127.0.0.1", "::1", "localhost", "none.invalid", ...Object.keys(names)].includes(to.host ?? "localhost")) {
     throw new Error(`no network: ${to.host}`);
   }
   return (connect as any).apply(this, args);
@@ -63,7 +67,12 @@ async function respond(url: string, message: unknown): Promise<string> {
 }
 
 /** The server's answer to each request in turn; the last goes on. `HERE` and `THERE` are its two hosts. */
-type Answer = { status: number; location?: string };
+type Answer = {
+  status: number;
+  location?: string;
+  /** The answer says it has a body, which never comes to its end. */
+  endless?: boolean;
+};
 const to = (status: number, location = "/b"): Answer => ({ status, location });
 const ok: Answer = { status: 200 };
 const redirects: { name: string; answers: Answer[] }[] = [
@@ -74,6 +83,22 @@ const redirects: { name: string; answers: Answer[] }[] = [
   { name: "no location", answers: [{ status: 302 }] },
   { name: "a location that is no address", answers: [to(302, "http://[")] },
   { name: "an answer that fails", answers: [to(302), { status: 404 }] },
+  { name: "304 with a location", answers: [to(304), ok] },
+  { name: "399", answers: [to(399), ok] },
+  { name: "an empty location", answers: [to(302, "")] },
+  { name: "an answer whose body does not end", answers: [{ ...to(307), endless: true }, ok] },
+  { name: "another protocol", answers: [to(307, "ftp://two.invalid/b")] },
+  { name: "a protocol of no host", answers: [to(307, "mailto:a")] },
+  { name: "a name and a password", answers: [to(307, "NAMED/b"), ok] },
+  { name: "a name in a relative one after", answers: [to(307, "NAMED/b"), to(307, "/c"), ok] },
+  { name: "a fragment", answers: [to(307, "/b?c=d#e"), ok] },
+  { name: "a space and an accent", answers: [to(307, "/b c/\u00e9"), ok] },
+  { name: "dots", answers: [to(307, "../x/./y"), ok] },
+  { name: "only a query", answers: [to(307, "?z=1"), ok] },
+  { name: "two slashes", answers: [to(307, "//two.invalid:PORT/b"), ok] },
+  { name: "a place that refuses", answers: [to(307, "http://one.invalid:1/b")] },
+  { name: "a place without a name", answers: [to(307, "http://none.invalid/b")] },
+  { name: "303 and then 307", answers: [to(303), to(307, "/c"), ok] },
   { name: "twenty one", answers: [...Array(21).fill(to(307)), ok] },
   { name: "twenty two", answers: [to(307)] },
 ];
@@ -89,14 +114,17 @@ async function redirected(c: { name: string; answers: Answer[] }) {
       asked.push({
         request: `${request.method} ${request.url}`,
         host: String(h.host).split(":")[0],
+        authorization: h.authorization ?? null,
         contentType: h["content-type"] ?? null,
         contentLength: h["content-length"] ?? null,
         referer: h.referer === undefined ? null : h.referer.replace(`:${port}`, ":PORT"),
         body,
       });
       const answer = c.answers[Math.min(at++, c.answers.length - 1)];
-      const location = answer.location?.replace("THERE", `http://two.invalid:${port}`);
+      const location = answer.location?.replace("THERE", `http://two.invalid:${port}`)
+        .replace("NAMED", `http://us%65r:p%40@two.invalid:${port}`).replace("PORT", String(port));
       response.writeHead(answer.status, location === undefined ? {} : { location });
+      if (answer.endless) return void response.write("a");
       response.end();
     });
   });
@@ -105,7 +133,7 @@ async function redirected(c: { name: string; answers: Answer[] }) {
   const told = await respond(`http://one.invalid:${port}/a`, { text: "hi", response_type: "ephemeral" });
   server.closeAllConnections();
   server.close();
-  return { ...c, told, asked };
+  return { ...c, told: told.replace(`:${port}`, ":PORT"), asked };
 }
 
 /** Port 1 of each name, where nothing listens. */

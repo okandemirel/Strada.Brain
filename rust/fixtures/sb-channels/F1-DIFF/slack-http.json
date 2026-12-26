@@ -16,6 +16,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -24,6 +25,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -47,6 +49,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -55,6 +58,7 @@
     {
      "request": "GET /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": null,
      "contentLength": null,
      "referer": null,
@@ -78,6 +82,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -86,6 +91,7 @@
     {
      "request": "GET /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": null,
      "contentLength": null,
      "referer": null,
@@ -109,6 +115,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -117,6 +124,7 @@
     {
      "request": "GET /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": null,
      "contentLength": null,
      "referer": null,
@@ -140,6 +148,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -148,6 +157,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -171,6 +181,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -179,6 +190,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -202,6 +214,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -210,6 +223,7 @@
     {
      "request": "POST /c/d?e=1",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -233,6 +247,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -241,6 +256,7 @@
     {
      "request": "POST /b",
      "host": "two.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -268,6 +284,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -276,6 +293,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -284,6 +302,7 @@
     {
      "request": "GET /c",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": null,
      "contentLength": null,
      "referer": null,
@@ -303,6 +322,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -323,6 +343,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -346,6 +367,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -354,6 +376,502 @@
     {
      "request": "GET /b",
      "host": "one.invalid",
+     "authorization": null,
+     "contentType": null,
+     "contentLength": null,
+     "referer": null,
+     "body": ""
+    }
+   ]
+  },
+  {
+   "name": "304 with a location",
+   "answers": [
+    {
+     "status": 304,
+     "location": "/b"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /b",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "399",
+   "answers": [
+    {
+     "status": 399,
+     "location": "/b"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /b",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "an empty location",
+   "answers": [
+    {
+     "status": 302,
+     "location": ""
+    }
+   ],
+   "told": "err Request failed with status code 302",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "an answer whose body does not end",
+   "answers": [
+    {
+     "status": 307,
+     "location": "/b",
+     "endless": true
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /b",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "another protocol",
+   "answers": [
+    {
+     "status": 307,
+     "location": "ftp://two.invalid/b"
+    }
+   ],
+   "told": "err Redirected request failed: Unsupported protocol ftp:",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "a protocol of no host",
+   "answers": [
+    {
+     "status": 307,
+     "location": "mailto:a"
+    }
+   ],
+   "told": "err Redirected request failed: Unsupported protocol mailto:",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "a name and a password",
+   "answers": [
+    {
+     "status": 307,
+     "location": "NAMED/b"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /b",
+     "host": "two.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "a name in a relative one after",
+   "answers": [
+    {
+     "status": 307,
+     "location": "NAMED/b"
+    },
+    {
+     "status": 307,
+     "location": "/c"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /b",
+     "host": "two.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /c",
+     "host": "two.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "a fragment",
+   "answers": [
+    {
+     "status": 307,
+     "location": "/b?c=d#e"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /b?c=d",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "a space and an accent",
+   "answers": [
+    {
+     "status": 307,
+     "location": "/b c/é"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /b%20c/%C3%A9",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "dots",
+   "answers": [
+    {
+     "status": 307,
+     "location": "../x/./y"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /x/y",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "only a query",
+   "answers": [
+    {
+     "status": 307,
+     "location": "?z=1"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /a?z=1",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "two slashes",
+   "answers": [
+    {
+     "status": 307,
+     "location": "//two.invalid:PORT/b"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "POST /b",
+     "host": "two.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "a place that refuses",
+   "answers": [
+    {
+     "status": 307,
+     "location": "http://one.invalid:1/b"
+    }
+   ],
+   "told": "err connect ECONNREFUSED 127.0.0.1:1",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "a place without a name",
+   "answers": [
+    {
+     "status": 307,
+     "location": "http://none.invalid/b"
+    }
+   ],
+   "told": "err getaddrinfo ENOTFOUND none.invalid",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
+   "name": "303 and then 307",
+   "answers": [
+    {
+     "status": 303,
+     "location": "/b"
+    },
+    {
+     "status": 307,
+     "location": "/c"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "told": "ok",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    },
+    {
+     "request": "GET /b",
+     "host": "one.invalid",
+     "authorization": null,
+     "contentType": null,
+     "contentLength": null,
+     "referer": null,
+     "body": ""
+    },
+    {
+     "request": "GET /c",
+     "host": "one.invalid",
+     "authorization": null,
      "contentType": null,
      "contentLength": null,
      "referer": null,
@@ -457,6 +975,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -465,6 +984,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -473,6 +993,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -481,6 +1002,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -489,6 +1011,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -497,6 +1020,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -505,6 +1029,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -513,6 +1038,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -521,6 +1047,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -529,6 +1056,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -537,6 +1065,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -545,6 +1074,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -553,6 +1083,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -561,6 +1092,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -569,6 +1101,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -577,6 +1110,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -585,6 +1119,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -593,6 +1128,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -601,6 +1137,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -609,6 +1146,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -617,6 +1155,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -625,6 +1164,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -645,6 +1185,7 @@
     {
      "request": "POST /a",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -653,6 +1194,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -661,6 +1203,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -669,6 +1212,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -677,6 +1221,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -685,6 +1230,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -693,6 +1239,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -701,6 +1248,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -709,6 +1257,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -717,6 +1266,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -725,6 +1275,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -733,6 +1284,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -741,6 +1293,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -749,6 +1302,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -757,6 +1311,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -765,6 +1320,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -773,6 +1329,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -781,6 +1338,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -789,6 +1347,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -797,6 +1356,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -805,6 +1365,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,
@@ -813,6 +1374,7 @@
     {
      "request": "POST /b",
      "host": "one.invalid",
+     "authorization": null,
      "contentType": "application/json",
      "contentLength": "41",
      "referer": null,

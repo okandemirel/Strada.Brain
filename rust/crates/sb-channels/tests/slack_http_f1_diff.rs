@@ -126,6 +126,7 @@ async fn serve(mut stream: TcpStream, fake: Rc<Fake>) {
             fake.asked.borrow_mut().push(serde_json::json!({
                 "request": request,
                 "host": host.split(':').next().unwrap(),
+                "authorization": header("authorization"),
                 "contentType": header("content-type"),
                 "contentLength": header("content-length"),
                 "referer": referer,
@@ -133,14 +134,23 @@ async fn serve(mut stream: TcpStream, fake: Rc<Fake>) {
             }));
             let answers = fake.case["answers"].as_array().unwrap();
             let answer = &answers[at.min(answers.len() - 1)];
-            let mut text = format!("HTTP/1.1 {} X\r\ncontent-length: 0\r\n", answer["status"]);
+            let endless = answer["endless"] == true;
+            let length = if endless { 9 } else { 0 };
+            let status = &answer["status"];
+            let mut text = format!("HTTP/1.1 {status} X\r\ncontent-length: {length}\r\n");
             if let Some(location) = answer["location"].as_str() {
-                let location = location.replace("THERE", &format!("http://two.invalid:{port}"));
+                let named = format!("http://us%65r:p%40@two.invalid:{port}");
+                let location = location
+                    .replace("THERE", &format!("http://two.invalid:{port}"))
+                    .replace("NAMED", &named)
+                    .replace("PORT", &port.to_string());
                 text += &format!("location: {location}\r\n");
             }
-            text + "\r\n"
+            text + if endless { "\r\na" } else { "\r\n" }
         };
-        if stream.write_all(answer.as_bytes()).await.is_err() {
+        // A header's characters are bytes.
+        let answer: Vec<u8> = answer.chars().map(|c| c as u8).collect();
+        if stream.write_all(&answer).await.is_err() {
             return;
         }
     }
@@ -183,6 +193,7 @@ async fn redirected(case: Value) {
     let app = app(format!("http://127.0.0.1:{port}/api/"), &names);
     let message = r#"{"text":"hi","response_type":"ephemeral"}"#;
     let told = respond(app, format!("http://one.invalid:{port}/a"), message).await;
+    let told = told.replace(&format!(":{port}"), ":PORT");
     assert_eq!(told, case["told"].as_str().unwrap(), "{name}: what is told");
     let expected = case["asked"].as_array().unwrap();
     assert_eq!(*fake.asked.borrow(), *expected, "{name}: what is asked");
