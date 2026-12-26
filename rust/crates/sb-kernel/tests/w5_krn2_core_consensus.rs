@@ -201,7 +201,7 @@ fn call_of(name: &str, key: &str, value: &str) -> OriginalToolCall {
     }
     OriginalToolCall {
         name: name.to_owned(),
-        input,
+        input: input.into(),
     }
 }
 
@@ -250,7 +250,7 @@ fn with_tools(text: &str, calls: &[(&str, &str, &str)]) -> ProviderResponse {
         tool_calls: calls
             .iter()
             .map(|(name, key, value)| ToolCall {
-                id: String::new(),
+                id: String::new().into(),
                 name: (*name).to_owned(),
                 input: call_of(name, key, value).input,
                 provider_metadata: None,

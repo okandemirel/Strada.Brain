@@ -12,7 +12,7 @@ pub fn obj(json: &str) -> Object {
 
 pub fn res(id: &str, content: &str, is_error: bool) -> ToolResult {
     ToolResult {
-        tool_call_id: id.to_owned(),
+        tool_call_id: id.into(),
         content: content.into(),
         is_error: Some(is_error),
         metadata: None,

@@ -24,12 +24,16 @@ sb-rt.workspace = true
 sb-values.workspace = true
 sb-verify = { path = "../sb-verify" }
 
-async-trait = "0.1"
 getrandom.workspace = true
 hashlink.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-learning = { path = "../sb-learning", features = ["test-hooks"] }
+sb-records = { path = "../sb-records", features = ["test-hooks"] }
+async-trait = "0.1"
+sb-net = { path = "../sb-net" }
+sb-providers = { path = "../sb-providers" }
 sb-sqlite.workspace = true
 sb-replay.workspace = true
 sb-session = { path = ".", features = ["test-hooks"] }

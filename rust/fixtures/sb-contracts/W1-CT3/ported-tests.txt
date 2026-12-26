@@ -68,9 +68,9 @@ extracts JSON from text with surrounding prose	goal_types_test::extracts_json_fr
 extracts code block from text with surrounding prose (non-anchored)	goal_types_test::extracts_code_block_from_text_with_surrounding_prose
 returns null for invalid JSON	goal_types_test::returns_null_for_text_without_json
 returns null for JSON that fails schema validation	goal_types_test::returns_null_for_json_that_fails_schema_validation
-plan_summary column exists after migration	left: tests goals/goal-storage.ts (a later unit); no trait of it is here to stand a mock behind
-upsertTree stores and retrieves planSummary	left: tests goals/goal-storage.ts (a later unit); no trait of it is here to stand a mock behind
-upsertTree stores null planSummary for trees without it	left: tests goals/goal-storage.ts (a later unit); no trait of it is here to stand a mock behind
+plan_summary column exists after migration	sb-goals/tests/goal_storage_test.rs::plan_summary_column_exists_after_migration
+upsertTree stores and retrieves planSummary	sb-goals/tests/goal_storage_test.rs::upsert_tree_stores_and_retrieves_plan_summary
+upsertTree stores null planSummary for trees without it	sb-goals/tests/goal_storage_test.rs::upsert_tree_stores_null_plan_summary_for_trees_without_it
 exports no review-gate helper that nothing enforces	goal_types_test::exports_no_review_gate_helper_that_nothing_enforces
 
 # src/learning/chains/chain-dag.test.ts
@@ -90,11 +90,11 @@ should throw on invalid DAG (cycle)	chain_dag_test::should_throw_on_invalid_dag
 should handle complex mixed DAG with 4 waves	chain_dag_test::should_handle_complex_mixed_dag_with_4_waves
 
 # src/learning/pipeline/error-pattern-count.test.ts
-one failed tool event is one occurrence	left: tests learning/pipeline and learning/storage (a later unit); no trait of theirs is here to stand a mock behind
-a hostile message and an absolute path never reach the pattern or the instinct	left: tests learning/pipeline and learning/storage (a later unit); no trait of theirs is here to stand a mock behind
-an unknown category and a malformed code are not trusted	left: tests learning/pipeline and learning/storage (a later unit); no trait of theirs is here to stand a mock behind
-observeToolUse is held to the same schema	left: tests learning/pipeline and learning/storage (a later unit); no trait of theirs is here to stand a mock behind
-a failure without a diagnostic code is counted but is not a recurring error	left: tests learning/pipeline and learning/storage (a later unit); no trait of theirs is here to stand a mock behind
+one failed tool event is one occurrence	sb-learning/tests/ported_pipeline_evidence_test.rs::one_failed_tool_event_is_one_occurrence
+a hostile message and an absolute path never reach the pattern or the instinct	sb-learning/tests/ported_pipeline_evidence_test.rs::a_hostile_message_and_an_absolute_path_never_reach_the_pattern_or_the_instinct
+an unknown category and a malformed code are not trusted	sb-learning/tests/ported_pipeline_evidence_test.rs::an_unknown_category_and_a_malformed_code_are_not_trusted
+observeToolUse is held to the same schema	sb-learning/tests/ported_pipeline_evidence_test.rs::observe_tool_use_is_held_to_the_same_schema
+a failure without a diagnostic code is counted but is not a recurring error	sb-learning/tests/ported_pipeline_evidence_test.rs::a_failure_without_a_diagnostic_code_is_counted_but_is_not_a_recurring_error
 
 # src/tests/unit/workspace-events.test.ts
 monitor:task_update accepts optional phase, progress, elapsed	workspace_events_test::monitor_task_update_accepts_optional_phase_progress_elapsed

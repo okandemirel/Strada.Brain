@@ -184,16 +184,16 @@ pub fn step_result(tool: &str, success: bool) -> StepResult {
 
 pub fn tool_call(v: &Value) -> ToolCall {
     ToolCall {
-        id: string(v, "id"),
+        id: string(v, "id").into(),
         name: string(v, "name"),
-        input: Object::new(),
+        input: Object::new().into(),
         provider_metadata: None,
     }
 }
 
 pub fn result_of(content: &str, is_error: bool) -> ToolResult {
     ToolResult {
-        tool_call_id: "t".to_owned(),
+        tool_call_id: "t".into(),
         content: content.into(),
         is_error: Some(is_error),
         metadata: None,
@@ -202,7 +202,7 @@ pub fn result_of(content: &str, is_error: bool) -> ToolResult {
 
 pub fn tool_result(v: &Value) -> ToolResult {
     ToolResult {
-        tool_call_id: string(v, "toolCallId"),
+        tool_call_id: string(v, "toolCallId").into(),
         content: text(v, "content"),
         is_error: field(v, "isError").as_bool(),
         metadata: None,

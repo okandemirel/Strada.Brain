@@ -169,3 +169,65 @@ impl LearningPipeline {
         Ok(())
     }
 }
+
+/// The one case of `pipeline/dev-knowledge-bridge.test.ts` that calls a private method; the
+/// others are in `tests/ported_pipeline_evidence_test.rs`.
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use std::cell::Cell;
+
+    use sb_contracts::LocalFuture;
+    use sb_contracts::learning::types::{DEFAULT_LEARNING_CONFIG, InstinctStatus};
+    use sb_replay::TempDir;
+    use sb_sqlite::Db;
+
+    use super::*;
+    use crate::learning::pipeline::learning_pipeline::NewInstinct;
+    use crate::learning::storage::learning_storage::LearningStorage;
+
+    #[derive(Default)]
+    struct Written(Cell<usize>);
+
+    impl DevKnowledgeNoteWriter for Written {
+        fn write_note<'a>(&'a self, _: &'a str, _: &'a JsString) -> LocalFuture<'a, bool> {
+            self.0.set(self.0.get() + 1);
+            Box::pin(std::future::ready(true))
+        }
+    }
+
+    #[test]
+    fn dedups_creating_then_re_noting_the_same_instinct_id_writes_only_once() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.join("learning.db");
+        let home = dir.join("home");
+        sb_rt::run(async move {
+            let storage = LearningStorage::with_strada_home(Db::spawn().unwrap(), path, home);
+            storage.initialize().unwrap();
+            let config = DEFAULT_LEARNING_CONFIG.clone();
+            let pipeline =
+                LearningPipeline::new(storage.clone(), config, None, None, None).unwrap();
+            let written = Rc::new(Written::default());
+            pipeline.set_note_writer(Some(written.clone()));
+            let instinct = pipeline
+                .create_instinct(NewInstinct {
+                    name: "teaching:dedup".into(),
+                    r#type: "user_teaching".into(),
+                    status: InstinctStatus::Active,
+                    confidence: 0.9,
+                    trigger_pattern: "trigger".into(),
+                    action: "action".into(),
+                    context_conditions: Vec::new(),
+                    scope_type: None,
+                    user_id: None,
+                })
+                .unwrap();
+            pipeline.note_high_confidence_instinct(&instinct).unwrap();
+            sb_rt::sleep(20.0).await;
+            assert_eq!(written.0.get(), 1);
+            pipeline.stop();
+            storage.close().unwrap();
+        })
+        .unwrap();
+    }
+}

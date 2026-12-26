@@ -10,16 +10,16 @@ fn call(id: &str) -> ToolCall {
         .into_iter()
         .collect();
     ToolCall {
-        id: id.to_owned(),
+        id: id.into(),
         name: "file_read".to_owned(),
-        input,
+        input: input.into(),
         provider_metadata: None,
     }
 }
 
 fn result(id: &str, content: &str) -> MessageContent {
     MessageContent::ToolResult {
-        tool_use_id: id.to_owned(),
+        tool_use_id: id.into(),
         content: content.into(),
         is_error: None,
     }
@@ -59,7 +59,7 @@ fn content(message: &ConversationMessage) -> &[MessageContent] {
 }
 
 fn is_error_answer(block: &MessageContent, id: &str) -> bool {
-    matches!(block, MessageContent::ToolResult { tool_use_id, is_error: Some(true), .. } if tool_use_id == id)
+    matches!(block, MessageContent::ToolResult { tool_use_id, is_error: Some(true), .. } if *tool_use_id == id.into())
 }
 
 #[test]

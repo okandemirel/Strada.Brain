@@ -77,24 +77,23 @@ still refuses to open without the opt-in, and names no deprecated installer	left
 answers searches exactly with the opt-in	hnsw_exact_fallback_test::answers_searches_exactly_with_the_opt_in
 reopens from its own saved files	hnsw_exact_fallback_test::reopens_from_its_own_saved_files
 an index saved by the fallback reopens under hnswlib	interop::a_store_the_port_wrote_opens_in_the_original_with_hnswlib
-AgentDB memory initializes and indexes vectors without hnswlib-node	left: a test of AgentDBMemory (another unit)
+AgentDB memory initializes and indexes vectors without hnswlib-node	agentdb_gate_test::agentdb_memory_initializes_and_indexes_vectors_without_hnswlib
 
 # src/rag/hnsw/hnsw-integration.test.ts
-# It drives RAGPipeline (another unit) over this store; the cases go with the pipeline.
-should index and search code chunks	left: a test of RAGPipeline (another unit)
-should handle multiple files	left: a test of RAGPipeline (another unit)
-should support filtering by kind	left: a test of RAGPipeline (another unit)
-should support file pattern filtering	left: a test of RAGPipeline (another unit)
-should respect minimum score threshold	left: a test of RAGPipeline (another unit)
-leaves nothing of the file behind once it is removed, however often it was edited	left: a test of RAGPipeline (another unit)
-should format search results as context	left: a test of RAGPipeline (another unit)
-should respect context budget	left: a test of RAGPipeline (another unit)
-should support drop_lowest truncation strategy	left: a test of RAGPipeline (another unit)
-should not re-index unchanged files	left: a test of RAGPipeline (another unit)
-should re-index changed files	left: a test of RAGPipeline (another unit)
-should remove files from index	left: a test of RAGPipeline (another unit)
-should provide indexing stats	left: a test of RAGPipeline (another unit)
-should handle large number of chunks efficiently	left: a test of RAGPipeline (another unit)
+should index and search code chunks	w4_ret2_pipe_hnsw_test::should_index_and_search_code_chunks
+should handle multiple files	w4_ret2_pipe_hnsw_test::should_handle_multiple_files
+should support filtering by kind	w4_ret2_pipe_hnsw_test::should_support_filtering_by_kind
+should support file pattern filtering	w4_ret2_pipe_hnsw_test::should_support_file_pattern_filtering
+should respect minimum score threshold	w4_ret2_pipe_hnsw_test::should_respect_minimum_score_threshold
+leaves nothing of the file behind once it is removed, however often it was edited	w4_ret2_pipe_hnsw_test::leaves_nothing_of_the_file_behind_once_it_is_removed_however_often_it_was_edited
+should format search results as context	w4_ret2_pipe_hnsw_test::should_format_search_results_as_context
+should respect context budget	w4_ret2_pipe_hnsw_test::should_respect_context_budget
+should support drop_lowest truncation strategy	w4_ret2_pipe_hnsw_test::should_support_drop_lowest_truncation_strategy
+should not re-index unchanged files	w4_ret2_pipe_hnsw_test::should_not_re_index_unchanged_files
+should re-index changed files	w4_ret2_pipe_hnsw_test::should_re_index_changed_files
+should remove files from index	w4_ret2_pipe_hnsw_test::should_remove_files_from_index
+should provide indexing stats	w4_ret2_pipe_hnsw_test::should_provide_indexing_stats
+should handle large number of chunks efficiently	w4_ret2_pipe_hnsw_test::should_handle_large_number_of_chunks_efficiently
 
 # src/rag/hnsw/hnsw-performance.test.ts
 # The index is the exact one. The three benchmarks are #[ignore]d, as the original runs them on request;
@@ -258,5 +257,5 @@ returns all 40 chunks, best first	vector_store_test::returns_all_40_chunks_best_
 returns all 400 chunks, best first	vector_store_test::returns_all_400_chunks_best_first
 
 # src/vault/watch-inside-dot-dir.test.ts
-judges a path by where it sits in the vault, not by the vault's own address	left: it reads the source text of src/vault/watcher.ts (another unit); no Rust watcher is on this base
-still ignores the directories it is meant to ignore	left: it reads the source text of src/vault/watcher.ts (another unit); no Rust watcher is on this base
+judges a path by where it sits in the vault, not by the vault's own address	w10_vault_watcher_test::judges_a_path_by_where_it_sits_in_the_vault_not_by_the_vaults_own_address	the original reads the source of watcher.ts: the watcher is run instead
+still ignores the directories it is meant to ignore	w10_vault_watcher_test::still_ignores_the_directories_it_is_meant_to_ignore	the original reads the source of watcher.ts: the watcher is run instead

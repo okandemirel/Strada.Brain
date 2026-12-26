@@ -46,6 +46,7 @@ pub fn row() -> RequirementRow {
         last: None,
         gdd_sha256: "f".repeat(64),
         gdd_revision: 1.0,
+        stored: Default::default(),
     }
 }
 

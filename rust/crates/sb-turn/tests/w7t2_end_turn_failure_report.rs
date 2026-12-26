@@ -47,7 +47,7 @@ fn context(draft: &str, task_type: TaskType, pending: &[&str]) -> Fixture {
                 .into_iter()
                 .collect();
             let result = sb_contracts::agents::providers::provider_core_interface::ToolResult {
-                tool_call_id: "w".to_owned(),
+                tool_call_id: "w".to_owned().into(),
                 content: js("ok"),
                 is_error: Some(false),
                 metadata: None,

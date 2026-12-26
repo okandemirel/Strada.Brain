@@ -1,5 +1,6 @@
 //! `orchestrator-session-manager.system-turn.test.ts` and `.task-turn.test.ts`. Where those
-//! read a provider's request, these read what a provider is given: `to_contract`'s result.
+//! read an adapter's private `buildMessages`, these read the request the adapter sends to a
+//! server on this machine.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
@@ -7,8 +8,19 @@ mod support;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use sb_contracts::AppError;
+use sb_contracts::agents::providers::provider_core_interface::ConversationMessage;
+use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_js::JsString;
 use sb_js::json::Value;
+use sb_net::net::{Client, Fetch, RequestInit, Response, Thrown};
+use sb_providers::agents::providers::claude::{ClaudeAuth, ClaudeProvider};
+use sb_providers::agents::providers::http::Http;
+use sb_providers::agents::providers::ollama::OllamaProvider;
+use sb_providers::agents::providers::openai::{OpenAiProvider, ProviderDeps};
+use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult};
+use sb_replay::sink::{Reply, Sink};
+use sb_rt::Task;
 use sb_session::agents::conversation_normalizer::{
     INTERRUPTED_TOOL_RESULT, normalize_conversation,
 };
@@ -138,9 +150,89 @@ fn compacted(messages: &[Message], max_tokens: f64) -> Vec<Message> {
 }
 
 /// What a provider is given, as text.
-fn wire(messages: &[Message]) -> String {
-    let typed: Vec<_> = messages.iter().map(|m| to_contract(m)).collect();
-    format!("{typed:?}")
+/// Node's `fetch`.
+struct Net;
+
+impl Fetch for Net {
+    fn fetch(&self, url: &str, init: RequestInit) -> Task<Result<Response, Thrown>> {
+        Client::global().fetch(url, init)
+    }
+}
+
+/// No adapter here runs a program.
+struct NoSpawn;
+
+impl SpawnSync for NoSpawn {
+    fn spawn_sync(
+        &self,
+        command: &str,
+        _: &[&str],
+        _: SyncOptions,
+    ) -> Result<SyncResult, AppError> {
+        Err(AppError::new(format!("no program is run: {command}")))
+    }
+}
+
+/// The request bodies of the Claude, OpenAI and Ollama adapters for `messages`.
+async fn wire(messages: &[Message]) -> Vec<String> {
+    let typed: Vec<ConversationMessage> = messages.iter().map(|m| to_contract(m)).collect();
+    let mut bodies = Vec::new();
+    for (adapter, reply) in [
+        (
+            "claude",
+            r#"{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}"#,
+        ),
+        (
+            "openai",
+            r#"{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}"#,
+        ),
+        (
+            "ollama",
+            r#"{"message":{"role":"assistant","content":"ok"},"done":true}"#,
+        ),
+    ] {
+        let sink = Sink::start(Box::new(move |_| {
+            let mut reply = Reply::json(200, reply);
+            reply
+                .headers
+                .push(("connection".to_owned(), "close".to_owned()));
+            Some(reply)
+        }))
+        .unwrap();
+        let http: Http = Rc::new(Net);
+        let key = ["test-", "key"].concat();
+        let provider: Box<dyn IAIProvider> = match adapter {
+            "claude" => {
+                let env = [("ANTHROPIC_BASE_URL".to_owned(), sink.origin())]
+                    .into_iter()
+                    .collect();
+                Box::new(ClaudeProvider::new(
+                    ClaudeAuth::ApiKey(key),
+                    None,
+                    http,
+                    &env,
+                ))
+            }
+            "openai" => {
+                let deps = ProviderDeps {
+                    http,
+                    env: Default::default(),
+                    spawn_sync: Rc::new(NoSpawn),
+                };
+                Box::new(
+                    OpenAiProvider::new(key.as_str(), "gpt-5.2", &sink.origin(), "OpenAI", deps)
+                        .unwrap(),
+                )
+            }
+            _ => Box::new(OllamaProvider::new("llama3.3", &sink.origin(), http)),
+        };
+        provider
+            .chat(&JsString::from("sys"), typed.clone(), Vec::new(), None)
+            .await
+            .unwrap();
+        bodies.push(String::from_utf8(sink.take().remove(0).body).unwrap());
+    }
+    bodies
 }
 
 fn session_with_gate(sm: &SessionManager) -> SessionRef {
@@ -260,9 +352,10 @@ fn a_gate_after_an_unanswered_call_is_not_folded_into_the_answer() {
 fn the_system_mark_never_reaches_a_provider() {
     world(async {
         let sm = manager(deps());
-        let sent = wire(&history(&session_with_gate(&sm)));
-        assert!(sent.contains(GATE));
-        assert!(!sent.contains("systemTurn") && !sent.contains("system_turn"));
+        for sent in wire(&history(&session_with_gate(&sm))).await {
+            assert!(sent.contains(GATE), "{sent}");
+            assert!(!sent.contains("systemTurn"), "{sent}");
+        }
     });
 }
 
@@ -547,13 +640,15 @@ fn the_task_mark_survives_compaction() {
 #[test]
 fn the_task_mark_never_reaches_a_provider() {
     world(async {
-        let sent = wire(&[
+        let messages = [
             task_turn(TASK),
             plain("assistant", "On it."),
             task_turn(image_task()),
-        ]);
-        assert!(sent.contains(TASK));
-        assert!(!sent.contains("taskTurn") && !sent.contains("task_turn"));
+        ];
+        for sent in wire(&messages).await {
+            assert!(sent.contains(TASK), "{sent}");
+            assert!(!sent.contains("taskTurn"), "{sent}");
+        }
     });
 }
 

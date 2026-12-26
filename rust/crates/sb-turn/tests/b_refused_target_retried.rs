@@ -95,13 +95,13 @@ async fn state_after(project: &str, calls: &[(&str, &str)]) -> AgentState {
         let mut input = Object::new();
         input.insert("path", Value::from(*path));
         let call = ToolCall {
-            id: id.clone(),
+            id: id.clone().into(),
             name: (*name).to_owned(),
-            input,
+            input: input.into(),
             provider_metadata: None,
         };
         let result = ToolResult {
-            tool_call_id: id,
+            tool_call_id: id.into(),
             content: JsString::from(content.as_str()),
             is_error,
             metadata: None,

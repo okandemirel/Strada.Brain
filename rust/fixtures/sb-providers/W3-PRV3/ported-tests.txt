@@ -122,16 +122,16 @@ does not re-ask a provider that answered with a 429	w3_prv3_chain_more_test::doe
 does not re-ask a provider that threw outright	w3_prv3_chain_more_test::does_not_re_ask_a_provider_that_threw_outright
 does not re-ask a call the caller cancelled mid-stall	w3_prv3_chain_more_test::does_not_re_ask_a_call_the_caller_cancelled_mid_stall
 # src/agents/providers/strict-chain-doors.test.ts
-the vision door picks a seeing provider inside the chain, never the excluded account	left: provider-manager.ts, a later unit
-the by-name primary door refuses an excluded provider	left: provider-manager.ts, a later unit
-the by-name chain door refuses an excluded provider instead of answering with the chain under its name	left: provider-manager.ts, a later unit
-a stored preference for an excluded provider is reported as what actually runs	left: provider-manager.ts, a later unit
-the model catalog does not list the chain's models under an excluded provider's name	left: provider-manager.ts, a later unit
-an unpinned deployment still reaches every credentialed provider	left: provider-manager.ts, a later unit
-PROVIDER_CHAIN=%s opens every door to the Claude seat and none to openai	left: provider-manager.ts, a later unit
-a preference under the other spelling is what runs, reported and pooled as itself	left: provider-manager.ts, a later unit
-a %s row stored under a label keeps its model in the pool	left: provider-manager.ts, a later unit
-a chain built for the other spelling holds the seat once and keeps the requested model	left: provider-manager.ts, a later unit
+the vision door picks a seeing provider inside the chain, never the excluded account	w3_prv4_strict_chain_doors_test::the_vision_door_picks_a_seeing_provider_inside_the_chain_never_the_excluded_account
+the by-name primary door refuses an excluded provider	w3_prv4_strict_chain_doors_test::the_by_name_primary_door_refuses_an_excluded_provider
+the by-name chain door refuses an excluded provider instead of answering with the chain under its name	w3_prv4_strict_chain_doors_test::the_by_name_chain_door_refuses_an_excluded_provider_instead_of_answering_with_the_chain
+a stored preference for an excluded provider is reported as what actually runs	w3_prv4_strict_chain_doors_test::a_stored_preference_for_an_excluded_provider_is_reported_as_what_actually_runs
+the model catalog does not list the chain's models under an excluded provider's name	w3_prv4_strict_chain_doors_test::the_model_catalog_does_not_list_the_chains_models_under_an_excluded_providers_name
+an unpinned deployment still reaches every credentialed provider	w3_prv4_strict_chain_doors_test::an_unpinned_deployment_still_reaches_every_credentialed_provider
+PROVIDER_CHAIN=%s opens every door to the Claude seat and none to openai	w3_prv4_strict_chain_doors_test::either_claude_spelling_opens_every_door_to_the_claude_seat_and_none_to_openai
+a preference under the other spelling is what runs, reported and pooled as itself	w3_prv4_strict_chain_doors_test::a_preference_under_the_other_spelling_is_what_runs_reported_and_pooled_as_itself
+a %s row stored under a label keeps its model in the pool	w3_prv4_strict_chain_doors_test::a_row_stored_under_a_label_keeps_its_model_in_the_pool
+a chain built for the other spelling holds the seat once and keeps the requested model	w3_prv4_strict_chain_doors_test::a_chain_built_for_the_other_spelling_holds_the_seat_once_and_keeps_the_requested_model
 # src/agents/providers/free-tier-limit.test.ts
 waits far longer than an overload, and far less than a paid quota block	w3_prv3_chain_more_test::waits_far_longer_than_an_overload_and_far_less_than_a_paid_quota_block
 never shortens a longer cooldown already in place	w3_prv3_chain_more_test::never_shortens_a_longer_cooldown_already_in_place
@@ -351,32 +351,32 @@ names the turn context apart from the system prompt and the stored history	w3_pr
 # src/agents/providers/selection/model-pins.test.ts
 is what a provider built for another model on the seat sends	w3_prv3_registry_test::is_what_a_provider_built_for_another_model_on_the_seat_sends
 is what the seat sends when a chain falls back to it	w3_prv3_registry_test::is_what_the_seat_sends_when_a_chain_falls_back_to_it
-is what the manager says the seat runs	left: provider-manager.ts, a later unit
+is what the manager says the seat runs	w3_prv4_strict_chain_doors_test::a_model_pin_is_what_the_manager_says_the_seat_runs
 keeps a request for one of a seat's pins, and leaves other seats alone	w3_prv3_registry_test::keeps_a_request_for_one_of_a_seat_s_pins_and_leaves_other_seats_alone
 
 # src/agents/providers/selection/seat-price.test.ts
-a gateway seat takes its own feed provider's row, a direct seat the maker's	w3_prv3_registry_price_test::a_gateway_seat_takes_its_own_feed_provider_s_row_a_direct_seat_the_maker_s	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-an OpenCode seat on the Go endpoint takes the opencode-go row	w3_prv3_registry_price_test::an_opencode_seat_on_the_go_endpoint_takes_the_opencode_go_row	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-a provider built without a base URL does not move a Go seat back to Zen	w3_prv3_registry_price_test::a_provider_built_without_a_base_url_does_not_move_a_go_seat_back_to_zen	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-with no row for the gateway the price is unknown, not the maker's	w3_prv3_registry_price_test::with_no_row_for_the_gateway_the_price_is_unknown_not_the_maker_s	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-a seat the feed spells differently still finds its rows	w3_prv3_registry_price_test::a_seat_the_feed_spells_differently_still_finds_its_rows	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-a free id is free on any seat, and a declared model no feed lists keeps its hand-written price	w3_prv3_registry_price_test::a_free_id_is_free_on_any_seat_and_a_declared_model_no_feed_lists_keeps_its_hand_written_price	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-the lookup goes with the service	w3_prv3_registry_price_test::the_lookup_goes_with_the_service	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-a flat-fee account costs nothing whatever its model lists at, under its label too	w3_prv3_registry_price_test::a_flat_fee_account_costs_nothing_whatever_its_model_lists_at_under_its_label_too	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
+a gateway seat takes its own feed provider's row, a direct seat the maker's	w3_prv3_registry_price_test::a_gateway_seat_takes_its_own_feed_provider_s_row_a_direct_seat_the_maker_s
+an OpenCode seat on the Go endpoint takes the opencode-go row	w3_prv3_registry_price_test::an_opencode_seat_on_the_go_endpoint_takes_the_opencode_go_row
+a provider built without a base URL does not move a Go seat back to Zen	w3_prv3_registry_price_test::a_provider_built_without_a_base_url_does_not_move_a_go_seat_back_to_zen
+with no row for the gateway the price is unknown, not the maker's	w3_prv3_registry_price_test::with_no_row_for_the_gateway_the_price_is_unknown_not_the_maker_s
+a seat the feed spells differently still finds its rows	w3_prv3_registry_price_test::a_seat_the_feed_spells_differently_still_finds_its_rows
+a free id is free on any seat, and a declared model no feed lists keeps its hand-written price	w3_prv3_registry_price_test::a_free_id_is_free_on_any_seat_and_a_declared_model_no_feed_lists_keeps_its_hand_written_price
+the lookup goes with the service	w3_prv3_registry_price_test::the_lookup_goes_with_the_service
+a flat-fee account costs nothing whatever its model lists at, under its label too	w3_prv3_registry_price_test::a_flat_fee_account_costs_nothing_whatever_its_model_lists_at_under_its_label_too
 
 # src/tests/unit/live-verify-providers.test.ts
-without OPENCODE_API_KEY reports NOT RUN with a warning, exits 0, and never says pass	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-passes only when all three checks passed	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-fails the job when a configured check failed, and names it	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-never exits 0 when a secret was set and a check did not run	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-redacts a thrown provider error that contains the key before it is stored or printed	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-redacts a key that surfaces while the provider is being built	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-removes the value raw and URL-encoded, and any authorization header or key parameter	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-filters every write to the process streams, strings and buffers alike	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-covers OpenCode only, with the variable names .env.example documents, and never an Anthropic key	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-runs on the cheapest OpenCode model the project's catalog prices, sent bare	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-honours OPENCODE_DEFAULT_MODEL, and falls back to the preset default without a priced model	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-targets OpenCode Zen by default and refuses to send the key over plain http to a remote host	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-passes all three checks through the compiled OpenCode provider, with the cap and the key it was given	w3_prv3_registry_test::passes_all_three_checks_through_the_compiled_opencode_provider	partial: the three calls go to the opencode provider over a stand-in fetch; the script, its report and the tool-result turn are not ported
-fails with exit 1 when the endpoint rejects the key, and never prints the key it echoed	w3_prv3_registry_test::fails_with_exit_1_when_the_endpoint_rejects_the_key	partial: only that the provider's error carries the 401; exit code and redaction are the script's
-without the secret sends nothing, warns NOT RUN and exits 0	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+without OPENCODE_API_KEY reports NOT RUN with a warning, exits 0, and never says pass	sb-devtools/tests/live_verify_providers_test.rs::without_opencode_api_key_reports_not_run_with_a_warning_exits_0_and_never_says_pass
+passes only when all three checks passed	sb-devtools/tests/live_verify_providers_test.rs::passes_only_when_all_three_checks_passed
+fails the job when a configured check failed, and names it	sb-devtools/tests/live_verify_providers_test.rs::fails_the_job_when_a_configured_check_failed_and_names_it
+never exits 0 when a secret was set and a check did not run	sb-devtools/tests/live_verify_providers_test.rs::never_exits_0_when_a_secret_was_set_and_a_check_did_not_run
+redacts a thrown provider error that contains the key before it is stored or printed	sb-devtools/tests/live_verify_providers_test.rs::redacts_a_thrown_provider_error_that_contains_the_key_before_it_is_stored_or_printed
+redacts a key that surfaces while the provider is being built	sb-devtools/tests/live_verify_providers_test.rs::redacts_a_key_that_surfaces_while_the_provider_is_being_built
+removes the value raw and URL-encoded, and any authorization header or key parameter	sb-devtools/tests/live_verify_providers_test.rs::removes_the_value_raw_and_url_encoded_and_any_authorization_header_or_key_parameter
+filters every write to the process streams, strings and buffers alike	sb-devtools/tests/live_verify_providers_test.rs::filters_every_write_to_the_process_streams_strings_and_buffers_alike	a Rust stream takes bytes only: the string and the Buffer write are one call
+covers OpenCode only, with the variable names .env.example documents, and never an Anthropic key	sb-devtools/tests/live_verify_providers_test.rs::covers_opencode_only_with_the_variable_names_env_example_documents_and_never_an_anthropic_key	the script text the original reads is the module's source here
+runs on the cheapest OpenCode model the project's catalog prices, sent bare	sb-devtools/tests/live_verify_providers_test.rs::runs_on_the_cheapest_opencode_model_the_project_s_catalog_prices_sent_bare
+honours OPENCODE_DEFAULT_MODEL, and falls back to the preset default without a priced model	sb-devtools/tests/live_verify_providers_test.rs::honours_opencode_default_model_and_falls_back_to_the_preset_default_without_a_priced_model
+targets OpenCode Zen by default and refuses to send the key over plain http to a remote host	sb-devtools/tests/live_verify_providers_test.rs::targets_opencode_zen_by_default_and_refuses_to_send_the_key_over_plain_http_to_a_remote_host
+passes all three checks through the compiled OpenCode provider, with the cap and the key it was given	sb-devtools/tests/live_verify_providers_test.rs::passes_all_three_checks_through_the_compiled_opencode_provider_with_the_cap_and_the_key_it_was_given
+fails with exit 1 when the endpoint rejects the key, and never prints the key it echoed	sb-devtools/tests/live_verify_providers_test.rs::fails_with_exit_1_when_the_endpoint_rejects_the_key_and_never_prints_the_key_it_echoed
+without the secret sends nothing, warns NOT RUN and exits 0	sb-devtools/tests/live_verify_providers_test.rs::without_the_secret_sends_nothing_warns_not_run_and_exits_0

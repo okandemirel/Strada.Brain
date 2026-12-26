@@ -101,13 +101,12 @@ fn message(m: &ConversationMessage) -> Value {
         ConversationMessage::Assistant(a) => array([
             s("assistant"),
             js_value(&a.content),
-            array(a.tool_calls.iter().flatten().map(|c| {
-                array([
-                    s(c.id.as_str()),
-                    s(c.name.as_str()),
-                    Value::Object(c.input.clone()),
-                ])
-            })),
+            array(
+                a.tool_calls
+                    .iter()
+                    .flatten()
+                    .map(|c| array([c.id.clone(), s(c.name.as_str()), c.input.clone()])),
+            ),
         ]),
         ConversationMessage::User(u) => match &u.content {
             UserContent::Text(text) => array([s("user"), js_value(text)]),
@@ -121,7 +120,7 @@ fn message(m: &ConversationMessage) -> Value {
                         is_error,
                     } => array([
                         s("tool_result"),
-                        s(tool_use_id.as_str()),
+                        tool_use_id.clone(),
                         js_value(content),
                         is_error.map_or(Value::Null, Value::Bool),
                     ]),
@@ -540,7 +539,7 @@ async fn turns(spec: Value) -> Value {
                         run_id: Some("run-1".to_owned()),
                         tool_category: None,
                         tool_name: call.name.clone(),
-                        input: call.input.clone(),
+                        input: input_fields(&call.input).into_owned(),
                         dispatched: None,
                         is_write: Rc::new(|name: &str| WRITES.contains(&name)),
                         signal: None,
@@ -555,7 +554,10 @@ async fn turns(spec: Value) -> Value {
                         metadata: None,
                     };
                     if let Some(refusal) = ruling.as_ref().and_then(|r| r.refusal) {
-                        trace.push(format!("refused {} {refusal}", call.id));
+                        trace.push(format!(
+                            "refused {} {refusal}",
+                            call.id.as_str().unwrap().to_string_lossy()
+                        ));
                         results.push(result(refusal.into(), true));
                         continue;
                     }
@@ -563,7 +565,7 @@ async fn turns(spec: Value) -> Value {
                     let ran = ruling.and_then(|r| r.ran);
                     trace.push(format!(
                         "ran {} {} {} {}",
-                        call.id,
+                        call.id.as_str().unwrap().to_string_lossy(),
                         call.name,
                         !is_error,
                         if ran.is_some() { "booked" } else { "-" }

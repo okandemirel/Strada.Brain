@@ -230,7 +230,7 @@ still publishes after %s	lease_switched::still_publishes_after_a_branch_of_its_o
 still publishes after %s	lease_switched::still_publishes_after_an_amended_commit
 still publishes after %s	lease_switched::still_publishes_after_a_reset_and_a_stash_that_keep_it_where_it_was
 still publishes after %s	lease_switched::still_publishes_after_a_look_at_another_branch_and_back
-git_branch refuses the checkout in a lease, before any file moves	left: calls GitBranchTool (src/agents/tools/git-tools.ts), which no Rust crate has yet
-git_branch still checks out in the project itself	left: calls GitBranchTool (src/agents/tools/git-tools.ts), which no Rust crate has yet
+git_branch refuses the checkout in a lease, before any file moves	sb-tools/tests/w6t2_git_lease_test.rs::git_branch_refuses_the_checkout_in_a_lease_before_any_file_moves
+git_branch still checks out in the project itself	sb-tools/tests/w6t2_git_lease_test.rs::git_branch_still_checks_out_in_the_project_itself
 publishes nothing	lease_switched::a_submodule_switched_inside_a_lease_publishes_nothing
 still publishes a commit made on top of the recorded one	lease_switched::a_submodule_still_publishes_a_commit_made_on_top_of_the_recorded_one

@@ -9,7 +9,7 @@ use sb_contracts::agents::providers::provider_core_interface::{
     StopReason, TokenUsage, ToolCall, ToolDefinition, UserContent,
 };
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
-use sb_js::json::{Object, Value};
+use sb_js::json::Value;
 use sb_js::{JsString, cmp16};
 use sb_log::{Meta, get_logger, get_logger_safe};
 use sb_net::net::Response;
@@ -174,7 +174,7 @@ fn build_messages(system_prompt: &JsString, messages: &[ConversationMessage]) ->
                             "function",
                             jsv::value([
                                 ("name", tc.name.clone().into()),
-                                ("arguments", tc.input.clone().into()),
+                                ("arguments", tc.input.clone()),
                             ]),
                         )])
                     })
@@ -210,17 +210,11 @@ fn parse_response(data: &Value) -> Result<ProviderResponse, AppError> {
             let id = format!("ollama-{}", random_uuid()?);
             let function = prop(Some(tc), "function")?;
             let name = prop(function, "name")?;
-            let input = match opt(function, "arguments") {
-                Some(Value::Object(object)) => object.clone(),
-                Some(other) => {
-                    let mut kept = Object::new();
-                    kept.insert("_rawArguments", other.clone());
-                    kept
-                }
-                None => Object::new(),
-            };
+            let input = opt(function, "arguments")
+                .cloned()
+                .unwrap_or(Value::Undefined);
             Ok(ToolCall {
-                id,
+                id: id.into(),
                 name: name
                     .map(|n| jsv::text_of(n).to_string_lossy())
                     .unwrap_or_default(),

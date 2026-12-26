@@ -8,7 +8,7 @@ use sb_kernel::agent_core::engine::phase_write_access::*;
 
 fn call(id: &str, name: &str) -> ToolCall {
     ToolCall {
-        id: id.to_owned(),
+        id: id.into(),
         name: name.to_owned(),
         input: Default::default(),
         provider_metadata: None,
@@ -19,8 +19,8 @@ fn refuses_writes(name: &str, phase: AgentPhase) -> bool {
     name == "file_write" && phase != AgentPhase::Executing
 }
 
-fn ids(calls: &[ToolCall]) -> Vec<&str> {
-    calls.iter().map(|c| c.id.as_str()).collect()
+fn ids(calls: &[ToolCall]) -> Vec<sb_js::json::Value> {
+    calls.iter().map(|c| c.id.clone()).collect()
 }
 
 #[test]
@@ -31,15 +31,21 @@ fn keeps_the_models_order_runs_what_the_phase_allows_and_answers_each_refused_ca
         call("r2", "file_read"),
     ];
     let split = split_calls_by_phase(&made, AgentPhase::Planning, &refuses_writes);
-    assert_eq!(ids(&split.as_made), ["r1", "w1", "r2"]);
-    assert_eq!(ids(&split.runnable), ["r1", "r2"]);
+    assert_eq!(
+        ids(&split.as_made),
+        ["r1", "w1", "r2"].map(sb_js::json::Value::from)
+    );
+    assert_eq!(
+        ids(&split.runnable),
+        ["r1", "r2"].map(sb_js::json::Value::from)
+    );
     assert_eq!(split.refusals.len(), 1);
-    let refusal: Option<&ToolResult> = split.refusal("w1");
-    let refusal = refusal.map(|r| (r.tool_call_id.as_str(), r.content.clone(), r.is_error));
+    let refusal: Option<&ToolResult> = split.refusal(&"w1".into());
+    let refusal = refusal.map(|r| (r.tool_call_id.clone(), r.content.clone(), r.is_error));
     assert_eq!(
         refusal,
         Some((
-            "w1",
+            "w1".into(),
             phase_write_refusal(AgentPhase::Planning).as_str().into(),
             Some(true)
         ))
@@ -50,11 +56,11 @@ fn keeps_the_models_order_runs_what_the_phase_allows_and_answers_each_refused_ca
 fn refuses_nothing_in_a_phase_that_writes_and_all_calls_run_refuses_nothing() {
     let made = [call("w1", "file_write")];
     let split = split_calls_by_phase(&made, AgentPhase::Executing, &refuses_writes);
-    assert_eq!(ids(&split.runnable), ["w1"]);
+    assert_eq!(ids(&split.runnable), ["w1"].map(sb_js::json::Value::from));
     assert!(split.refusals.is_empty());
     let all = all_calls_run(&made);
-    assert_eq!(ids(&all.as_made), ["w1"]);
-    assert_eq!(ids(&all.runnable), ["w1"]);
+    assert_eq!(ids(&all.as_made), ["w1"].map(sb_js::json::Value::from));
+    assert_eq!(ids(&all.runnable), ["w1"].map(sb_js::json::Value::from));
     assert!(all.refusals.is_empty());
 }
 

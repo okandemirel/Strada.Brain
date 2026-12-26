@@ -1,12 +1,13 @@
 //! `agents/providers/tool-pairing.ts`: every assistant tool call answered by the user turn right
 //! after it, and no result without its call.
 
-use std::collections::HashSet;
-
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, MessageContent, UserContent, UserMessage,
 };
 use sb_js::JsString;
+use sb_js::json::Value;
+
+use super::jsv;
 
 /// Said in place of a result that never reached the conversation.
 const MISSING_RESULT: &str =
@@ -19,10 +20,10 @@ fn js(text: &str) -> JsString {
 }
 
 /// A result whose call is gone, kept as text so nothing the tool found is lost.
-fn orphan_as_text(tool_use_id: &str, content: &JsString) -> MessageContent {
-    let mut text = js(&format!(
-        "[Result of an earlier tool call ({tool_use_id}) whose request is no longer in this conversation]\n"
-    ));
+fn orphan_as_text(tool_use_id: &Value, content: &JsString) -> MessageContent {
+    let mut text = js("[Result of an earlier tool call (");
+    text.push(&jsv::text_of(tool_use_id));
+    text.push_str(") whose request is no longer in this conversation]\n");
     text.push(content);
     MessageContent::Text { text }
 }
@@ -57,8 +58,8 @@ pub fn repair_conversation_tool_pairing(
             _ => Vec::new(),
         };
 
-        let expected: HashSet<&str> = calls.iter().map(|call| call.id.as_str()).collect();
-        let mut answered: Vec<(String, MessageContent)> = Vec::new();
+        let expected: Vec<&Value> = calls.iter().map(|call| &call.id).collect();
+        let mut answered: Vec<(Value, MessageContent)> = Vec::new();
         let mut rest = Vec::new();
         for block in next_blocks {
             match &block {
@@ -67,7 +68,7 @@ pub fn repair_conversation_tool_pairing(
                     content,
                     ..
                 } => {
-                    if expected.contains(tool_use_id.as_str())
+                    if expected.contains(&tool_use_id)
                         && answered.iter().all(|(id, _)| id != tool_use_id)
                     {
                         answered.push((tool_use_id.clone(), block));

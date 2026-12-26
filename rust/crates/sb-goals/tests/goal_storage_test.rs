@@ -471,3 +471,53 @@ fn a_table_that_misses_a_column_fails_at_the_first_statement_of_the_original() {
         assert_eq!(storage.get_tree("x").unwrap_err().to_string(), get);
     }
 }
+
+// The `GoalStorage` cases of `goals/types.test.ts`.
+
+fn tree_with_summary(summary: Option<&str>) -> GoalTree {
+    let mut tree = build_tree("test-session-1");
+    tree.plan_summary = summary.map(Into::into);
+    tree
+}
+
+fn summary_of(store: &GoalStorage, tree: &GoalTree) -> Option<JsString> {
+    store.get_tree(&tree.root_id).unwrap().unwrap().plan_summary
+}
+
+#[test]
+fn plan_summary_column_exists_after_migration() {
+    let mut store = store();
+    // Re-initialize on an existing database, to go through the migration path.
+    store.storage.close().unwrap();
+    store.storage = GoalStorage::new(store.db.clone(), store.path.clone())
+        .with_strada_home(store._temp.path().to_string());
+    store.storage.initialize().unwrap();
+
+    let tree = tree_with_summary(Some("Migration test plan"));
+    store.upsert_tree(&tree, None).unwrap();
+
+    assert_eq!(
+        summary_of(&store, &tree),
+        Some("Migration test plan".into())
+    );
+}
+
+#[test]
+fn upsert_tree_stores_and_retrieves_plan_summary() {
+    let store = store();
+    let tree = tree_with_summary(Some("Build a REST API with auth and tests"));
+    store.upsert_tree(&tree, None).unwrap();
+
+    let got = summary_of(&store, &tree);
+
+    assert_eq!(got, Some("Build a REST API with auth and tests".into()));
+}
+
+#[test]
+fn upsert_tree_stores_null_plan_summary_for_trees_without_it() {
+    let store = store();
+    let tree = tree_with_summary(None);
+    store.upsert_tree(&tree, None).unwrap();
+
+    assert_eq!(summary_of(&store, &tree), None);
+}

@@ -415,7 +415,7 @@ impl ResponsesStream {
             .map(|(_, call)| call)
             .filter(|call| jsv::truthy(Some(&call.id)) && jsv::truthy(Some(&call.name)))
             .map(|call| ToolCall {
-                id: jsv::text_of(&call.id).to_string_lossy(),
+                id: call.id,
                 name: jsv::text_of(&call.name).to_string_lossy(),
                 input: super::parse_tool_arguments(Some(&call.arguments)),
                 provider_metadata: None,
@@ -504,12 +504,12 @@ fn input_items(messages: &[ConversationMessage]) -> Result<Vec<Value>, AppError>
                     ]));
                 }
                 for call in assistant.tool_calls.as_deref().unwrap_or_default() {
-                    let arguments = jsv::json_stringify(&Value::Object(call.input.clone()))?;
+                    let arguments = jsv::json_stringify_field(&call.input)?;
                     items.push(jsv::value([
                         ("type", "function_call".into()),
-                        ("call_id", call.id.clone().into()),
+                        ("call_id", call.id.clone()),
                         ("name", call.name.clone().into()),
-                        ("arguments", arguments.into()),
+                        ("arguments", arguments),
                     ]));
                 }
                 continue;
@@ -549,7 +549,7 @@ fn input_items(messages: &[ConversationMessage]) -> Result<Vec<Value>, AppError>
                     ..
                 } => items.push(jsv::value([
                     ("type", "function_call_output".into()),
-                    ("call_id", tool_use_id.clone().into()),
+                    ("call_id", tool_use_id.clone()),
                     ("output", content.clone().into()),
                 ])),
                 MessageContent::ToolUse { .. } => {}
