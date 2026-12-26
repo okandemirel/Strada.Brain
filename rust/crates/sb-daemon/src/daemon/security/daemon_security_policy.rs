@@ -63,7 +63,6 @@ impl DaemonSecurityPolicy {
     /// An override needs an expiry that lies ahead, else it is off.
     pub fn set_autonomous_override(&self, enabled: bool, expires_at: Option<f64>) {
         let until = expires_at.filter(|at| {
-            // `expiresAt <= Date.now()` is false for NaN, which then never expires.
             let past = *at <= date_now();
             enabled && !past
         });
