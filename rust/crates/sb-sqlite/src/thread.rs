@@ -11,7 +11,7 @@ use std::thread::{JoinHandle, ThreadId};
 use rusqlite::Connection;
 
 use crate::DbError;
-use crate::open::open_database;
+use crate::open::{open_database, open_existing_database};
 
 type Job = Box<dyn FnOnce(&mut Conns) + Send>;
 
@@ -180,6 +180,17 @@ impl Db {
     pub fn open(&self, path: &str) -> Result<Handle, DbError> {
         let path = path.to_owned();
         let id = self.call(move |conns| Ok(conns.insert(open_database(&path)?)))?;
+        Ok(Handle(Arc::new(Owned {
+            id,
+            jobs: self.thread.jobs.clone(),
+        })))
+    }
+
+    /// `new Database(path, { readonly, fileMustExist: true })`.
+    pub fn open_existing(&self, path: &str, readonly: bool) -> Result<Handle, DbError> {
+        let path = path.to_owned();
+        let id =
+            self.call(move |conns| Ok(conns.insert(open_existing_database(&path, readonly)?)))?;
         Ok(Handle(Arc::new(Owned {
             id,
             jobs: self.thread.jobs.clone(),
