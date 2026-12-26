@@ -1,0 +1,38 @@
+[package]
+name = "sb-session"
+description = "Conversation sessions: the history, its trim and compaction, and what keeps it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# What only tests need: resets of once-per-process state, a pinned run token and a pinned clock.
+test-hooks = []
+
+[dependencies]
+sb-config.workspace = true
+sb-contracts.workspace = true
+sb-js.workspace = true
+sb-kernel = { path = "../sb-kernel" }
+sb-learning = { path = "../sb-learning" }
+sb-log.workspace = true
+sb-memory = { path = "../sb-memory" }
+sb-retrieval = { path = "../sb-retrieval" }
+sb-rt.workspace = true
+sb-values.workspace = true
+sb-verify = { path = "../sb-verify" }
+
+async-trait = "0.1"
+getrandom.workspace = true
+hashlink.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+sb-sqlite.workspace = true
+sb-replay.workspace = true
+sb-session = { path = ".", features = ["test-hooks"] }
+
+[lints]
+workspace = true

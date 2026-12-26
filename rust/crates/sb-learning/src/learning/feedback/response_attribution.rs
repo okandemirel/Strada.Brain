@@ -127,6 +127,16 @@ pub fn append_warning_footer(text: &str, footer: &str) -> String {
     }
 }
 
+/// [`append_warning_footer`] on text that may hold a lone surrogate.
+pub fn append_warning_footer_js(text: &sb_js::JsString, footer: &str) -> sb_js::JsString {
+    let mut out = text.clone();
+    if !footer.is_empty() {
+        out.push_str("\n\n");
+        out.push_str(footer);
+    }
+    out
+}
+
 const DAY_MS: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
 /// A reaction on a response older than this teaches nothing.
 pub const RESPONSE_ATTRIBUTION_TTL_MS: f64 = 7.0 * DAY_MS;
