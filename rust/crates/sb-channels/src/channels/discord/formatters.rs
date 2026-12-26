@@ -70,7 +70,7 @@ pub fn truncate_for_discord(text: &JsString, max_length: f64, add_ellipsis: bool
 
     let ellipsis = if add_ellipsis { "..." } else { "" };
     // A limit that cannot hold the ellipsis is a plain cut.
-    if max_length <= ellipsis.len() as f64 {
+    if max_length <= sb_js::len16(ellipsis) as f64 {
         // `Math.max(0, NaN)` is NaN, which `substring` reads as 0, as the cast does.
         let end = max_length.max(0.0);
         let end = if max_length.is_nan() { 0.0 } else { end };

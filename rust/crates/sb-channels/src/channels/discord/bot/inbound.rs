@@ -244,7 +244,7 @@ impl DiscordChannel {
         // It moves learned confidence, so only someone the channel accepts counts.
         let allowed = start(
             self.clone()
-                .is_reacting_user_allowed(reaction.guild(), user_id.clone()),
+                .reacting_user_allowed(reaction.guild(), user_id.clone()),
         );
         if !allowed.await? {
             return Ok(());
@@ -263,7 +263,7 @@ impl DiscordChannel {
     }
 
     /// An event carries a user, not a member, so a role allowlist looks the member up.
-    async fn is_reacting_user_allowed(
+    async fn reacting_user_allowed(
         self,
         guild: Option<Rc<dyn Guild>>,
         user_id: String,

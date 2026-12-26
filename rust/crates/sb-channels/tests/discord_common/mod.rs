@@ -39,6 +39,8 @@ pub fn failure(spec: &Value) -> AppError {
     error
 }
 
+type Listener = Rc<dyn Fn(ClientEvent)>;
+
 /// What the stand-in's Discord holds.
 pub struct World {
     pub plans: RefCell<HashMap<String, VecDeque<Step>>>,
@@ -49,7 +51,7 @@ pub struct World {
     pub downloads: RefCell<HashMap<String, (Vec<u8>, String)>>,
     pub gates: Gates,
     messages: Cell<u32>,
-    listener: RefCell<Option<Rc<dyn Fn(ClientEvent)>>>,
+    listener: RefCell<Option<Listener>>,
     logged_in: Cell<bool>,
 }
 
@@ -199,7 +201,6 @@ pub fn auth(input: Option<&Value>) -> AuthManager {
         AuthOptions {
             allowed_discord_ids: set("ids", &["u1", "u2"]),
             allowed_discord_roles: set("roles", &["r1"]),
-            ..AuthOptions::default()
         },
     )
 }
@@ -396,7 +397,7 @@ impl SentMessage for FakeSent {
 pub fn masked(value: &Value) -> String {
     let mut text = js(value);
     if let Some(at) = text.find("\"timestamp\":\"") {
-        let from = at + "\"timestamp\":\"".len();
+        let from = at + sb_js::len16("\"timestamp\":\"");
         if let Some(length) = text[from..].find('"') {
             text.replace_range(from..from + length, "<time>");
         }

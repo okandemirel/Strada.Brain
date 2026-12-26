@@ -39,6 +39,7 @@ use outbound::Queue;
 
 use super::commands::SlashCommand;
 use super::rate_limiter::{DiscordRateLimiter, RateLimitConfig};
+use super::twilight::TwilightClient;
 use crate::channels::hub::hub_channel::{HubMember, Optional};
 
 /// `getLogger().<level>(message, meta)`, which throws where there is no logger.
@@ -124,6 +125,41 @@ pub struct DiscordDeps {
     pub random_uuid: Rc<dyn Fn() -> String>,
 }
 
+impl DiscordDeps {
+    /// What the process has: the client over twilight, the media functions and random ids.
+    /// `discord_host` stands in for `discord.com`, over plain HTTP.
+    pub fn process(discord_host: Option<String>) -> Self {
+        Self {
+            client: Rc::new(move |options| {
+                Rc::new(TwilightClient::new(options, discord_host.clone())) as Rc<dyn DiscordClient>
+            }),
+            media: Rc::new(ProcessMedia::default()),
+            random_uuid: Rc::new(random_uuid),
+        }
+    }
+}
+
+/// `crypto.randomUUID()`.
+fn random_uuid() -> String {
+    let mut b = [0_u8; 16];
+    // Without the system's randomness Node would not have started either.
+    if let Err(error) = getrandom::fill(&mut b) {
+        panic!("no random bytes for a UUID: {error}");
+    }
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let hex: String = b.iter().map(|byte| format!("{byte:02x}")).collect();
+    let part = |from: usize, to: usize| hex.get(from..to).unwrap_or_default().to_owned();
+    format!(
+        "{}-{}-{}-{}-{}",
+        part(0, 8),
+        part(8, 12),
+        part(12, 16),
+        part(16, 20),
+        part(20, 32)
+    )
+}
+
 /// The constructor's `options`.
 #[derive(Clone, Debug, Default)]
 pub struct DiscordOptions {
@@ -205,7 +241,7 @@ impl DiscordChannel {
 
     /// Discord chat ids are channel snowflakes: 17 to 20 digits.
     pub fn claims_chat_id(chat_id: &str) -> bool {
-        (17..=20).contains(&chat_id.len()) && chat_id.bytes().all(|b| b.is_ascii_digit())
+        (17..=20).contains(&sb_js::len16(chat_id)) && chat_id.bytes().all(|b| b.is_ascii_digit())
     }
 
     pub fn on_message(&self, handler: MessageHandler) {

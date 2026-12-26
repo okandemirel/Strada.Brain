@@ -29,11 +29,23 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 rustls-pki-types = { version = "1", features = ["std"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
+# twilight's gateway and REST client, with the workspace's TLS provider.
+futures-util = "0.3"
+tokio-websockets = { version = "0.13", default-features = false, features = ["aws_lc_rs", "rustls-tls12"] }
+twilight-gateway = { version = "0.18", default-features = false, features = ["rustls-webpki-roots"] }
+twilight-http = { version = "0.18", default-features = false, features = ["decompression", "rustls-webpki-roots"] }
 webpki-roots = "1"
 
 [dev-dependencies]
 sb-channels = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+serde_json.workspace = true
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio = { workspace = true, features = ["net", "sync", "time"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
 [lints]
 workspace = true
