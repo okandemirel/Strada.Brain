@@ -1,0 +1,237 @@
+Every it/test of the unit's thirteen test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. Text after a `;` in the second column says which assertions are left
+or what stands in. An `it.each` title is one Rust test that holds all of its rows.
+
+# The storage part: campaign-storage, campaign-assumptions and campaign-status-failed.
+
+# src/campaign/campaign-storage.test.ts
+round-trips a campaign with its milestone ladder	campaign_storage::round_trips_a_campaign_with_its_milestone_ladder
+round-trips the revive counters — a field with no column reads back undefined	campaign_storage::round_trips_the_revive_counters_a_field_with_no_column_reads_back_undefined
+round-trips the session coverage accumulated across runs (Codex 2026-09-13 AJ#11)	campaign_storage::round_trips_the_session_coverage_accumulated_across_runs
+updates state on re-save (upsert)	campaign_storage::updates_state_on_re_save_upsert
+listActive returns only non-terminal campaigns	campaign_storage::list_active_returns_only_non_terminal_campaigns
+findAwaitingApproval scopes to the conversation	campaign_storage::find_awaiting_approval_scopes_to_the_conversation
+survives a corrupt milestones column instead of crashing boot resume	campaign_storage::survives_a_corrupt_milestones_column_instead_of_crashing_boot_resume
+revives a `done` campaign whose final sprint still carries the structural refusal	campaign_storage::revives_a_done_campaign_whose_final_sprint_still_carries_the_structural_refusal
+leaves a plain `done` campaign final	campaign_storage::leaves_a_plain_done_campaign_final
+still finds a failed campaign	campaign_storage::still_finds_a_failed_campaign
+comes back exactly as it was stored	campaign_storage::comes_back_exactly_as_it_was_stored
+says so for truncated JSON, a non-array and entries it cannot use	campaign_storage::says_so_for_truncated_json_a_non_array_and_entries_it_cannot_use
+keeps the flag across a save (Codex 2026-09-13 AF#2)	campaign_storage::keeps_the_flag_across_a_save
+keeps the flag across a save (Codex 2026-09-13 AF#2)	campaign_storage::keeps_the_flag_across_a_save; one Rust test holds both cases of this title
+says nothing of the kind for a queue that is genuinely empty or readable	campaign_storage::says_nothing_of_the_kind_for_a_queue_that_is_genuinely_empty_or_readable
+chat lookups skip rows another project owns, newest first (CMP-7)	campaign_storage::chat_lookups_skip_rows_another_project_owns_newest_first
+a migration that fails is not read as 'already there', and its backfill lands with its column	campaign_storage::a_migration_that_fails_is_not_read_as_already_there_and_its_backfill_lands_with_its_column
+an up-to-date database opens again without altering anything	campaign_storage::an_up_to_date_database_opens_again_without_altering_anything
+round-trips the ledger and when the scope gate first ran	campaign_storage::round_trips_the_ledger_and_when_the_scope_gate_first_ran
+derives check faults from the rows' status, so the list and the rows cannot disagree	campaign_storage::derives_check_faults_from_the_rows_status_so_the_list_and_the_rows_cannot_disagree
+flags an unreadable ledger instead of reading it as no ledger, and a save keeps its bytes	campaign_storage::flags_an_unreadable_ledger_instead_of_reading_it_as_no_ledger_and_a_save_keeps_its_bytes
+listAcceptance returns exactly the bytes that were put	campaign_storage::list_acceptance_returns_exactly_the_bytes_that_were_put
+keys files by campaign and path: a rewrite replaces, other campaigns and milestones are untouched	campaign_storage::keys_files_by_campaign_and_path_a_rewrite_replaces_other_campaigns_and_milestones_are_untouched; re-pointed: the delete calls are left out with deleteAcceptance
+refuses to store a file it could not give back identically, or one outside the acceptance folder	campaign_storage::refuses_to_store_a_file_it_could_not_give_back_identically_or_one_outside_the_acceptance_folder
+fails loudly when a stored file no longer hashes to its sha256	campaign_storage::fails_loudly_when_a_stored_file_no_longer_hashes_to_its_sha256
+fails loudly when a stored file's writer and tests cannot be read	campaign_storage::fails_loudly_when_a_stored_file_s_writer_and_tests_cannot_be_read
+keeps every verdict with the whole input that reached it	campaign_storage::keeps_every_verdict_with_the_whole_input_that_reached_it
+refuses to change or remove a verdict once it is written	campaign_storage::refuses_to_change_or_remove_a_verdict_once_it_is_written
+lists a verdict whose stored input no longer replays, and says why	campaign_storage::lists_a_verdict_whose_stored_input_no_longer_replays_and_says_why
+opens, gains the columns and tables, and reads NULL as no ledger	campaign_storage::opens_gains_the_columns_and_tables_and_reads_null_as_no_ledger
+a read-only open of an older database reads no checks and no verdicts instead of throwing	campaign_storage::a_read_only_open_of_an_older_database_reads_no_checks_and_no_verdicts_instead_of_throwing
+
+# src/campaign/campaign-assumptions.test.ts
+keeps what was decided, why, and what measured it	campaign_assumptions::keeps_what_was_decided_why_and_what_measured_it
+records the same assumption once, however many rounds re-measure it	campaign_assumptions::records_the_same_assumption_once_however_many_rounds_re_measure_it
+is append-only, like the judgements beside it	campaign_assumptions::is_append_only_like_the_judgements_beside_it
+keeps one campaign's assumptions out of another's	campaign_assumptions::keeps_one_campaign_s_assumptions_out_of_another_s
+names the orientation it shipped when the document states none	project_identity::names_the_orientation_it_shipped_when_the_document_states_none
+names shipping without an application identity on a desktop document	project_identity::names_shipping_without_an_application_identity_on_a_desktop_document
+assumes nothing where the document decided	project_identity::assumes_nothing_where_the_document_decided
+assumes nothing it could not measure	project_identity::assumes_nothing_it_could_not_measure
+
+# src/campaign/campaign-status-failed.test.ts
+is the one described, over an older delivered one	left: asks CampaignManager (W9) what it says or does; the storage lookups it reaches are replayed in replay_w6s
+is found when it is the only one, past many campaigns of other projects	left: asks CampaignManager (W9) what it says or does; the storage lookups it reaches are replayed in replay_w6s
+is the one a waiver is aimed at	left: asks CampaignManager (W9) what it says or does; the storage lookups it reaches are replayed in replay_w6s
+stays out of the list the boot sweep reads	campaign_storage::stays_out_of_the_list_the_boot_sweep_reads
+
+# src/campaign/evidence-ledger-coarse-clock.test.ts
+an expansion file rewritten at the same size inside one tick is read again (windows-test 2f8041bc)	campaign::artifact::digest::coarse_clock_tests::an_expansion_file_rewritten_at_the_same_size_inside_one_tick_is_read_again
+a player's data file rewritten inside one tick is read again, first through the async walk	campaign::artifact::digest::coarse_clock_tests::a_players_data_file_rewritten_inside_one_tick_is_read_again_first_through_the_async_walk
+a file whose copy kept an old mtime is fresh by its ctime, and is read again	campaign::artifact::digest::coarse_clock_tests::a_file_whose_copy_kept_an_old_mtime_is_fresh_by_its_ctime_and_is_read_again
+an artifact that settled long before it was hashed is still served from memory (CMP-11)	campaign::artifact::digest::coarse_clock_tests::an_artifact_that_settled_long_before_it_was_hashed_is_still_served_from_memory
+a digest stopped as its last read finished is neither answered nor remembered, and an unstopped one still is	campaign::artifact::digest::coarse_clock_tests::a_digest_stopped_as_its_last_read_finished_is_neither_answered_nor_remembered
+
+# src/campaign/evidence-ledger.test.ts
+records a dispatch BEFORE the producer runs, and a run nobody settled stays visible	evidence_ledger::records_a_dispatch_before_the_producer_runs_and_a_run_nobody_settled_stays_visible
+keeps the decision the receiver made on the bytes that came back	evidence_ledger::keeps_the_decision_the_receiver_made_on_the_bytes_that_came_back
+is idempotent on the same bytes and refuses to be overwritten by different ones	evidence_ledger::is_idempotent_on_the_same_bytes_and_refuses_to_be_overwritten_by_different_ones
+keeps each milestone's runs apart, oldest first	evidence_ledger::keeps_each_milestones_runs_apart_oldest_first
+tells two artifacts of the SAME SIZE apart	evidence_ledger::tells_two_artifacts_of_the_same_size_apart
+reads a large artifact in pieces and without blocking the event loop, to the same digest (CMP-11)	evidence_ledger::reads_a_large_artifact_in_pieces_and_without_blocking_the_event_loop_to_the_same_digest
+a remembered digest is not reused once the bytes change, even at the same size and mtime (CMP-11)	evidence_ledger::a_remembered_digest_is_not_reused_once_the_bytes_change_even_at_the_same_size_and_mtime
+is stable for the same bytes and absent for an artifact that is not there	evidence_ledger::is_stable_for_the_same_bytes_and_absent_for_an_artifact_that_is_not_there
+names its scheme, so a digest written under an older one cannot pass as this	evidence_ledger::names_its_scheme_so_a_digest_written_under_an_older_one_cannot_pass_as_this
+moves when the data folder changes, with the executable untouched	evidence_ledger::moves_when_the_data_folder_changes_with_the_executable_untouched
+adopts only a layout it can recognise	evidence_ledger::adopts_only_a_layout_it_can_recognise
+tells two players shipped side by side apart	evidence_ledger::tells_two_players_shipped_side_by_side_apart
+measures the listed files, and ignores runtime output beside them	evidence_ledger::measures_the_listed_files_and_ignores_runtime_output_beside_them
+a manifest that leaves the GAME out is not adopted: the executable's BYTES stay in the identity (D78)	evidence_ledger::a_manifest_that_leaves_the_game_out_is_not_adopted_the_executables_bytes_stay_in_the_identity
+a manifest lists the WHOLE game beside a player, or it is not adopted (Codex D78 review #1)	evidence_ledger::a_manifest_lists_the_whole_game_beside_a_player_or_it_is_not_adopted
+native plugins beside a player are runtime too, and a data folder in any case is the data folder (Codex on 04dd905d #8, #9)	evidence_ledger::native_plugins_beside_a_player_are_runtime_too_and_a_data_folder_in_any_case_is_the_data_folder
+a declared file that is missing means no digest whatever its position in the list (Codex on 04dd905d #10)	evidence_ledger::a_declared_file_that_is_missing_means_no_digest_whatever_its_position_in_the_list
+membership is by resolved identity: a case-twin does not stand in for the executable (Codex round 3 #3)	evidence_ledger::membership_is_by_resolved_identity_a_case_twin_does_not_stand_in_for_the_executable
+an Android player is its .apk WITH the expansion file beside it (Codex round 3 #4)	evidence_ledger::an_android_player_is_its_apk_with_the_expansion_file_beside_it
+nothing outside the layout: a symlink to another build refuses the manifest	evidence_ledger::nothing_outside_the_layout_a_symlink_to_another_build_refuses_the_manifest
+a declared file the tree does not have means NO digest, not a walk of what is left (Codex D78 review #5)	evidence_ledger::a_declared_file_the_tree_does_not_have_means_no_digest_not_a_walk_of_what_is_left
+a bundle's manifest lists the bundle in full: a decoy beside the binary is not the binary (Codex D78 review #2)	evidence_ledger::a_bundles_manifest_lists_the_bundle_in_full_a_decoy_beside_the_binary_is_not_the_binary
+a WebGL player is index.html WITH its Build folder (Codex D78 review #3)	evidence_ledger::a_webgl_player_is_index_html_with_its_build_folder
+a REFORMATTED manifest is the same artifact, and a dropped file is not	evidence_ledger::a_reformatted_manifest_is_the_same_artifact_and_a_dropped_file_is_not
+a manifest that drops a file is a different manifest	evidence_ledger::a_manifest_that_drops_a_file_is_a_different_manifest
+a manifest it cannot use is no manifest: the layout answers instead	evidence_ledger::a_manifest_it_cannot_use_is_no_manifest_the_layout_answers_instead
+a file the manifest names and the tree does not have has no digest	evidence_ledger::a_file_the_manifest_names_and_the_tree_does_not_have_has_no_digest
+
+# src/campaign/negative-controls.test.ts
+shows the registration gate catching a project whose registrations are gone	negative_controls::shows_the_registration_gate_catching_a_project_whose_registrations_are_gone
+shows the identity gate catching a handheld build with nobody's name on it	negative_controls::shows_the_identity_gate_catching_a_handheld_build_with_nobodys_name_on_it
+says a control is not applicable rather than counting it as passed	negative_controls::says_a_control_is_not_applicable_rather_than_counting_it_as_passed
+does not run a control it cannot set up, and says which	negative_controls::does_not_run_a_control_it_cannot_set_up_and_says_which
+does not call a gate dead for a defect that never applied to this game	negative_controls::does_not_call_a_gate_dead_for_a_defect_that_never_applied_to_this_game
+changes nothing on disk	negative_controls::changes_nothing_on_disk
+counts what ran, and says so in one line	negative_controls::counts_what_ran_and_says_so_in_one_line
+says plainly when no control could run	negative_controls::says_plainly_when_no_control_could_run
+
+# src/campaign/project-identity.test.ts
+reads the fields a store submission needs	project_identity::reads_the_fields_a_store_submission_needs
+reads Unity's own default company as nobody having set one	project_identity::reads_unitys_own_default_company_as_nobody_having_set_one
+says it could not read rather than reporting empty fields	project_identity::says_it_could_not_read_rather_than_reporting_empty_fields
+names no orientation for a code Unity does not define	project_identity::names_no_orientation_for_a_code_unity_does_not_define
+reads an unambiguous statement	project_identity::reads_an_unambiguous_statement
+reads nothing from a document that names both, or neither	project_identity::reads_nothing_from_a_document_that_names_both_or_neither
+refuses a handheld delivery with no company name and no identifier	project_identity::refuses_a_handheld_delivery_with_no_company_name_and_no_identifier
+discloses the same gap without refusing when no handheld platform is asked for	project_identity::discloses_the_same_gap_without_refusing_when_no_handheld_platform_is_asked_for
+refuses an orientation the document states and the project contradicts	project_identity::refuses_an_orientation_the_document_states_and_the_project_contradicts
+takes auto-rotation as answering a portrait document	project_identity::takes_auto_rotation_as_answering_a_portrait_document
+calls an orientation the document never states an assumption, not a defect	project_identity::calls_an_orientation_the_document_never_states_an_assumption_not_a_defect
+refuses nothing it could not measure, and says the measurement did not happen	project_identity::refuses_nothing_it_could_not_measure_and_says_the_measurement_did_not_happen
+says it measured whenever the file was read, refusal or not	project_identity::says_it_measured_whenever_the_file_was_read_refusal_or_not
+
+# src/campaign/judged-rows-rule.test.ts
+# The second case is reshaped: the original swaps the judge's predicate under the block and the report
+# and sees them follow it. The port has no seam to swap it, so it holds both to the judge's own answer
+# over every kind and status.
+the judge exports its rule, and it keeps look and feel, aspirations, waived and excluded rows out	w6b_judged_rows::the_judge_keeps_what_cannot_decide_out
+the ACCEPTANCE block and the scope report follow the judge's rule when it changes	w6b_judged_rows::the_block_and_the_report_follow_the_judges_rule
+
+# src/campaign/playthrough-scenarios.test.ts
+REACHED requires each specific observation and ordered captured frames	w6b_scenarios::reached_requires_each_observation_and_ordered_frames
+REFUSED overrides a reached claim for every refusal signal	w6b_scenarios::refused_overrides_a_reached_claim
+reports every absent scenario as not-measured by name	w6b_scenarios::absent_scenarios_are_not_measured_by_name
+parses only whole scenario numbers and preserves absent fields instead of zero	w6b_scenarios::only_whole_numbers_and_absent_fields_stay_absent
+accepts only strings and booleans without coercing hostile scenario objects	w6b_scenarios::hostile_values_are_not_coerced
+duplicate scenario ids cannot cherry-pick a success	w6b_scenarios::duplicate_ids_cannot_cherry_pick_a_success
+maps only supported whole requirements and rejects unrelated scenario success	w6b_scenarios::maps_only_supported_whole_requirements
+
+# src/campaign/playthrough-verdict.test.ts
+carries defensively parsed record.scenarios through the verdict reader	w6b_verdict::carries_scenarios_through_the_reader
+old files keep their play result while explicitly reporting scenarios not measured	w6b_verdict::old_files_report_scenarios_not_measured
+gate output gives a human-readable line for shown refused and unmeasured scenarios	w6b_verdict::gate_output_has_a_line_for_each_scenario
+reports the sha256 of the very bytes it parsed, so a receipt is held against one read (plan 1.3)	w6b_verdict::reports_the_sha_of_the_bytes_it_parsed
+ok WITHOUT play behind it is not ok, and says what is missing	w6b_verdict::ok_without_play_behind_it_is_not_ok
+a file whose stored mtime lands a fraction BEFORE the sprint start is fresh; a real earlier verdict is still stale	w6b_verdict::a_hair_before_the_sprint_is_fresh_and_an_earlier_one_stale
+a verdict whose mtime reads one kernel tick before the sprint start is fresh (X-7: Linux coarse mtime)	w6b_verdict::one_kernel_tick_before_the_sprint_is_fresh
+absent, stale and unreadable are three different facts, none of them evidence	w6b_verdict::absent_stale_and_unreadable_are_three_facts
+a fresh ok verdict carries the terminal state, the taps, the frames and the auto-start fact	w6b_verdict::a_fresh_ok_verdict_carries_the_play
+the built player's verdict is read from its own path and names its medium (2026-09-10)	w6b_verdict::the_built_players_verdict_has_its_own_path
+the runtime dump rides along in the evidence (2026-09-10)	w6b_verdict::the_runtime_dump_rides_along
+timing rides along, named by its medium, and is absent when the verdict has none	w6b_verdict::timing_is_named_by_its_medium_or_absent
+a failed verdict names its reasons, and the directive repeats them	w6b_verdict::a_failed_verdict_names_its_reasons
+a game with no registered driver is named as unplayable, without the auto-start remark	w6b_verdict::a_game_with_no_driver_is_unplayable
+missing and stale verdicts get their own directive wording	w6b_verdict::missing_and_stale_have_their_own_wording
+names how many sessions the GAME identified and how many rest on the driver's acceptance	w6b_verdict::names_whose_word_each_identity_is
+does not invent index 0 or 0 actions	w6b_verdict::omitted_session_fields_stay_omitted
+returns unreadable instead of throwing, for every non-object JSON	w6b_verdict::every_non_object_json_is_unreadable
+keeps only string reasons	w6b_verdict::keeps_only_string_reasons
+refuses another attempt's verdict and accepts one with no id	w6b_verdict::another_attempts_verdict_is_refused
+refuses a touched file whose measuredAt predates the sprint, or comes from the future	w6b_verdict::the_writers_own_stamp_is_held_to_the_sprint
+carries reachedOutcome through the reader, so the level count cannot count it	w6b_verdict::a_contradictory_session_is_not_counted
+drops a negative observed index and keeps a reported zero	w6b_verdict::drops_a_negative_observed_index_and_keeps_zero
+refuses a scenario whose captures and save artifact do not exist	w6b_verdict::refuses_a_scenario_with_no_captures_or_save_on_disk
+accepts a save whose NAME contains dots, because a segment is what climbs (wiring)	w6b_verdict::accepts_a_save_whose_name_contains_dots
+a save/load that names no artifact is not measured on the producer's word alone	w6b_verdict::a_save_that_names_no_artifact_is_not_measured
+an artifact path that climbs out of the project is refused, even when that file EXISTS (guard)	w6b_verdict::an_artifact_outside_the_project_is_refused
+#11 the verdict cannot be its own save artifact, and neither can a directory or a link	w6b_verdict::neither_the_verdict_a_folder_nor_a_link_is_a_save
+#12 a DIRECTORY named like a capture is not a capture (and an index is a position)	w6b_verdict::a_folder_named_like_a_capture_is_not_a_capture
+accepts a real Windows path inside the project, and still refuses one outside it	w6b_verdict::inside_root_accepts_windows_paths
+knows a Windows absolute path is absolute	w6b_verdict::knows_a_windows_absolute_path
+refuses a climb written with either separator, and does not mistake a dotted name for one	w6b_verdict::refuses_a_climb_with_either_separator
+
+# src/campaign/requirement-ledger.test.ts
+drops a waiver whose ask changed, keeps one whose wording only moved, and retires what the document lost	w6b_ledger::drops_a_changed_waiver_keeps_a_cosmetic_one_and_retires_the_lost
+does not count a changed row the plan still excludes as reopened: it stays out of judgement	w6b_ledger::a_changed_excluded_row_is_not_reopened
+keeps a model-added row whose quote is still in the document, bound to the new revision, and owes the model pass again	w6b_ledger::keeps_a_model_row_still_quoted_and_owes_the_pass_again
+adopts only an identity-bearing requirement with the same content, never one that shares a subject or carries no identity	w6b_ledger::adopts_only_an_identity_with_the_same_content
+a new ladder owns the rows again and lifts the old plan's exclusions, keeping results and waivers	w6b_ledger::a_new_ladder_owns_the_rows_again
+a waived row keeps its waiver and an owner: the sprint that plans its section under the new ladder	w6b_ledger::a_waived_row_keeps_its_waiver_and_an_owner
+a waived row under a heading the new plan excludes is given no owner, so lifting the waiver leaves it excluded	w6b_ledger::a_waived_row_under_an_excluded_heading_has_no_owner
+the amendment's counts add up to the rows it read, and no waiver is said to need a person for a row the plan excludes	w6b_ledger::the_amendments_counts_add_up
+a waived row reworded into another section keeps its waiver and is owned by whoever plans that section	w6b_ledger::a_waived_row_that_moved_is_owned_by_its_new_section
+a pass whose every call failed adds nothing and stays owed	w6b_ledger::a_pass_whose_calls_all_failed_stays_owed
+
+# src/campaign/review-findings.test.ts
+reads the JSON tail after the reviewer's prose	w6b_review::reads_the_tail_after_prose
+reads a fenced, pretty-printed tail, and the LAST findings object wins over an example in the prose	w6b_review::the_last_findings_object_wins
+an answer with no tail is found: false; entries of neither shape are unreadable, not dropped	w6b_review::no_tail_is_not_found_and_odd_entries_are_unreadable
+a weak check retires its test once, reopens the row, and only a new check passing on a measured revision closes it	w6b_review::a_weak_check_retires_its_test_and_reopens_the_row
+a weak call on a row that never blocks, has no current test, or no such id is disclosed and changes nothing	w6b_review::a_weak_call_that_changes_nothing_is_disclosed
+a label names a row only when exactly one row carries it	w6b_review::a_label_names_a_row_only_when_one_carries_it
+a verbatim quote, line breaks aside, becomes a queued review-added row	w6b_review::a_verbatim_quote_becomes_a_review_row
+a paraphrase, a short quote, a known row, apparatus and an aspiration are disclosed only	w6b_review::what_is_not_a_new_rule_is_disclosed_only
+one review adds at most REVIEW_MAX_ADDED_ROWS rows; the rest are disclosed	w6b_review::one_review_adds_at_most_the_cap
+a quote is read only against the text the rows were read from	w6b_review::a_quote_is_read_against_the_rows_text
+never closes: no finding moves a failing row, and no tail is disclosed	w6b_review::never_closes
+only a pass rests on the weak check: a failing, check-fault or unmeasured row keeps its status and its last result, and only its test is retired	w6b_review::only_a_pass_rests_on_the_weak_check
+one review reopens at most REVIEW_MAX_REOPENED_ROWS rows; the rest are disclosed and keep their test	w6b_review::one_review_reopens_at_most_the_cap
+lists the rows that can block, with their current test only	w6b_review::lists_the_rows_that_can_block
+
+# src/campaign/scope-settle-manager.test.ts
+# None of the 41 is ported: each needs campaign-manager.ts (unit W9), which is not ported.
+a typed task_stuck with failing owned rows: a free bounce, a charged bounce, then parked with its rows queued and the next sprint submitted	left: drives CampaignManager (W9)
+stuck, but every owned row passed checks written by a different model: green, with the scope-proven caveat	left: drives CampaignManager (W9)
+the same rows written by a worker's own model do not prove scope: a stuck run is not green	left: drives CampaignManager (W9)
+a milestone that owns no rows: green on done and passing gates (vacuous); a spent gate is not green	left: drives CampaignManager (W9)
+a vacuous milestone whose no-work bounce was spent is not green: the second completion no longer stands either way	left: drives CampaignManager (W9)
+a red record naming only acceptance tests is the gate's to judge; a mixed list fails the sprint as before	left: drives CampaignManager (W9)
+an unfiltered run's red line names no test, as production derives it: this attempt's fresh record, red only on acceptance checks, leaves the sprint to the gate	left: drives CampaignManager (W9)
+no prose verdict, and the producer's record red only on acceptance checks (exit 2, 'Failed(Child)'): the sprint is the gate's to judge	left: drives CampaignManager (W9)
+a red line that states no counts is not the record's run: an acceptance-only record from earlier in the attempt does not waive 'the game threw'	left: drives CampaignManager (W9)
+a record red only on acceptance names fails the sprint as before when it is red for another reason too, or is another run	left: drives CampaignManager (W9)
+an outage key takes the existing outage path with the attempt uncharged	left: drives CampaignManager (W9)
+a lost publication is the machinery's, not the sprint's: one uncharged resubmit, then the budget applies	left: drives CampaignManager (W9)
+the uncharged resubmit is spent only when a resubmit follows: a lost publication at the attempt limit leaves it for the next budget	left: drives CampaignManager (W9)
+W01's rule on a completed run: an outage under the machinery's own error takes the outage path	left: drives CampaignManager (W9)
+W01's rule on a completed run: an error the worker's own run raised is red, not an uncharged resubmit	left: drives CampaignManager (W9)
+a tampered check is red, and the stored bytes are put back	left: drives CampaignManager (W9)
+a worker file outside the folder that answers for a check is named as the worker's, not as a restored system file	left: drives CampaignManager (W9)
+a check fault calls the writer without charging; past its budget the milestone parks and the row is a check fault	left: drives CampaignManager (W9)
+a row the writer cannot observe gets one uncharged round naming what to expose, and is red after it	left: drives CampaignManager (W9)
+a campaign from before the gate gets its rows at its next settle, and the chat is told what was read	left: drives CampaignManager (W9)
+a regression stays a regression after the run that found it, also on a row a parked milestone owns	left: drives CampaignManager (W9)
+a check bound to something the game does not register is written again and measured again in the same settle	left: drives CampaignManager (W9)
+a worker's dispute of a failing check goes to its writer, and the revised check is what decides	left: drives CampaignManager (W9)
+a file the system rewrote that no longer compiles is the system's fault: never charged, and its good siblings are not rebound	left: drives CampaignManager (W9)
+the other direction: bytes that compiled and that the worker's change broke are rebound, and the rebound check decides	left: drives CampaignManager (W9)
+results are bound to the revision the gate's closure reads, and no system commit lands between the run and the gate	left: drives CampaignManager (W9)
+a check the system repairs at the final milestone is its own commit, and the gate does not read it as the tree moving under its proofs	left: drives CampaignManager (W9)
+…while a publication that lands in the same window is still the tree moving under the proofs	left: drives CampaignManager (W9)
+a project without git binds results to its content fingerprint — the revision closure reads there — so passing rows close	left: drives CampaignManager (W9)
+a park at the last milestone falls through to the delivery gate, which names the failing rows	left: drives CampaignManager (W9)
+a parked milestone counts as settled: a spent coverage sprint leads to the final proof sprint, not a stop	left: drives CampaignManager (W9)
+holds delivery naming the row, is asked once a round, and the next settle replaces the check once — its writer told why — and delivers	left: drives CampaignManager (W9)
+a weak check on a row an earlier milestone owns is queued for a coverage sprint	left: drives CampaignManager (W9)
+the settle writes the replacement with the reviewer's reason, and a retired test leaves its file even when no replacement is written yet	left: drives CampaignManager (W9)
+the same settles make the same decisions as off, with a verdict recorded and the checks taken back out of the project	left: drives CampaignManager (W9)
+off calls no writer and no runner, writes no verdict, and settles a stuck completion as before	left: drives CampaignManager (W9)
+splits the open rows: half stay, in GDD order, the rest move to a split sprint, and the directive names the kept rows	left: drives CampaignManager (W9)
+a third overrun parks a milestone that owns rows instead of stopping the campaign, and the ladder moves on	left: drives CampaignManager (W9)
+never splits the last planned milestone into one after it: its rows stay, half of them first	left: drives CampaignManager (W9)
+the check-fault wording revives twice and then asks a person	left: tests UNMEASURABLE_PROOF_RE, an export of campaign-manager.ts (W9)
+the writer's write and repair calls and the planner's ledger and coverage calls run in the campaign's billing scope	left: drives CampaignManager (W9)

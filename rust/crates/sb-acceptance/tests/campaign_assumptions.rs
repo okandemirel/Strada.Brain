@@ -1,5 +1,5 @@
 //! `campaign-assumptions.test.ts`: the assumption store. Its cases about what the identity
-//! judge hands the store are with `project_identity`.
+//! judge hands the store are in the `project_identity` test.
 
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]

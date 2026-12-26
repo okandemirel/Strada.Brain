@@ -1,4 +1,5 @@
-//! `project-identity.test.ts`.
+//! `project-identity.test.ts`, and the cases of `campaign-assumptions.test.ts` about what the
+//! identity judge hands the store.
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
@@ -197,4 +198,76 @@ fn says_it_measured_whenever_the_file_was_read_refusal_or_not() {
     assert!(judge(&bare, "Portrait only.", true).measured);
     let wrong = identity(true, true, ScreenOrientation::Landscape);
     assert!(judge(&wrong, "Portrait only.", true).measured);
+}
+
+fn assumed(fields: ProjectIdentity, gdd: &str, handheld: bool) -> IdentityVerdict {
+    judge(
+        &ProjectIdentity {
+            read: true,
+            ..fields
+        },
+        gdd,
+        handheld,
+    )
+}
+
+#[test]
+fn names_the_orientation_it_shipped_when_the_document_states_none() {
+    let verdict = assumed(
+        ProjectIdentity {
+            company_name: Some("W".to_owned()),
+            bundle_ids: ids(&[("Android", "a.b")]),
+            orientation: Some(ScreenOrientation::Landscape),
+            ..ProjectIdentity::default()
+        },
+        "A raft drifts down a river.",
+        true,
+    );
+    let [only] = &verdict.assumptions[..] else {
+        panic!("one assumption");
+    };
+    assert_eq!(
+        (only.kind.as_str(), only.what.as_str(), only.value.as_str()),
+        ("platform", "screen orientation", "landscape")
+    );
+    assert!(only.why.contains("states no orientation"));
+}
+
+#[test]
+fn names_shipping_without_an_application_identity_on_a_desktop_document() {
+    let verdict = assumed(
+        ProjectIdentity {
+            orientation: Some(ScreenOrientation::Landscape),
+            ..ProjectIdentity::default()
+        },
+        "Windows, landscape.",
+        false,
+    );
+    assert!(
+        verdict
+            .assumptions
+            .iter()
+            .any(|a| a.what == "application identity")
+    );
+}
+
+#[test]
+fn assumes_nothing_where_the_document_decided() {
+    let verdict = assumed(
+        ProjectIdentity {
+            company_name: Some("W".to_owned()),
+            bundle_ids: ids(&[("Android", "a.b")]),
+            orientation: Some(ScreenOrientation::Portrait),
+            ..ProjectIdentity::default()
+        },
+        "Portrait only. Android.",
+        true,
+    );
+    assert!(verdict.assumptions.is_empty());
+}
+
+#[test]
+fn assumes_nothing_it_could_not_measure() {
+    let verdict = judge(&ProjectIdentity::default(), "Portrait only.", true);
+    assert!(verdict.assumptions.is_empty());
 }
