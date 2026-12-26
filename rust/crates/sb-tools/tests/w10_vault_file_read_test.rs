@@ -226,7 +226,11 @@ fn range_reads_beyond_file_length_are_served_from_vault_read_file() {
 fn reads_without_a_vault_registry_never_touch_counters() {
     in_world(|w| async move {
         let before = get_vault_file_read_stats();
-        let members = [("path", text("plain.ts")), ("limit", Value::Number(2.0))];
+        let members = [
+            ("path", text("plain.ts")),
+            ("offset", Value::Number(1.0)),
+            ("limit", Value::Number(2.0)),
+        ];
         let result = call(&FileReadTool, &members, &context(&w.outside.0)).await;
         assert_eq!(result.is_error, None);
         assert_eq!(since(before), (0, 0, 0));

@@ -49,6 +49,12 @@ fn plain(folder: &Folder) -> ObsidianVault {
     make(folder, &Embedding::new(), &Vectors::new(true))
 }
 
+/// The store of `obsidian-vault.test.ts` does not say it is semantic, so that a hit can only come
+/// from the text.
+fn lexical(folder: &Folder) -> ObsidianVault {
+    make(folder, &Embedding::new(), &Vectors::new(false))
+}
+
 fn with_notes(notes: &[(&str, &str)]) -> Folder {
     let folder = Folder::new();
     for (path, body) in notes {
@@ -87,7 +93,7 @@ fn nested() -> Folder {
 fn indexes_nested_note_paths_relative_to_the_root() {
     let folder = nested();
     test(async move {
-        let vault = plain(&folder);
+        let vault = lexical(&folder);
         vault.init().await.unwrap();
         assert!(paths(&vault).contains(&"Folder/Sub.md".to_owned()));
         let result = vault.query(query("NestedNeedle")).await.unwrap();
@@ -102,7 +108,7 @@ fn does_not_index_metadata_or_secret_like_json() {
     folder.write(".obsidian/app.json", "{\"token\":\"hidden\"}");
     folder.write("Folder/credentials.json", "{\"token\":\"hidden\"}");
     test(async move {
-        let vault = plain(&folder);
+        let vault = lexical(&folder);
         vault.init().await.unwrap();
         let listed = paths(&vault);
         assert!(!listed.contains(&".obsidian/app.json".to_owned()));
@@ -132,7 +138,7 @@ fn enforces_the_path_policy_for_reads_and_writes() {
     folder.write(".obsidian/app.json", "{\"theme\":\"dark\"}");
     folder.write("Folder/credentials.json", "{\"token\":\"hidden\"}");
     test(async move {
-        let vault = plain(&folder);
+        let vault = lexical(&folder);
         for (path, said) in [
             ("/Folder/Sub.md", "path escapes vault root"),
             (".obsidian/app.json", "not allowed"),
@@ -156,7 +162,7 @@ fn rejects_link_reads_and_fallback_writes() {
     let outside = with_notes(&[("Leak.md", "leak")]);
     symlink(outside.path("Leak.md"), folder.path("Folder/Leak.md")).unwrap();
     test(async move {
-        let vault = plain(&folder);
+        let vault = lexical(&folder);
         for said in [
             read_refusal(&vault, "Folder/Leak.md").await,
             write_refusal(&vault, "Folder/Leak.md").await,
@@ -199,7 +205,9 @@ fn concurrent_syncs_leave_no_orphan_vectors() {
         }
         assert_eq!(paths(&vault).len(), 6);
         let before = vectors.ids().len();
-        all(syncs(3)).await;
+        for result in all(syncs(3)).await {
+            result.unwrap();
+        }
         assert_eq!(vectors.ids().len(), before);
         vault.dispose().await.unwrap();
     });
@@ -272,7 +280,9 @@ fn a_reindex_that_breaks_a_constraint_leaves_the_tables_untouched() {
     let store = SqliteVaultStore::new(&Db::spawn().unwrap(), &path).unwrap();
     store.migrate().unwrap();
 
-    // The test rests on the link from a chunk to its file.
+    // The test rests on foreign keys being enforced, and on the link from a chunk to its file.
+    let enforced = pragma_rows(&path, "PRAGMA foreign_keys");
+    assert_eq!(enforced[0].get("foreign_keys"), Some(&Value::Number(1.0)));
     let links = pragma_rows(&path, "PRAGMA foreign_key_list(vault_chunks)");
     let text = |row: &sb_js::json::Object, key: &str| {
         row.get(key)
@@ -428,8 +438,9 @@ fn a_deleted_caller_is_no_longer_reported() {
         let callee = "typescript::src/callee.ts::helper";
         let from_caller = |e: &VaultEdge| e.from_symbol.starts_with("typescript::src/caller.ts::");
         let q = VaultQuery {
+            text: JsString::from("helper"),
             focus_files: Some(vec!["src/caller.ts".to_owned()]),
-            ..query("helper")
+            ..VaultQuery::default()
         };
         vault.query(q).await.unwrap();
         assert!(callers(&vault, callee).await.iter().any(from_caller));
@@ -476,7 +487,7 @@ fn a_failed_embed_leaves_none_of_the_old_vectors() {
 #[test]
 fn redact_replaces_the_root_and_the_home_folder() {
     let root = "/var/folders/abc/Strada.Brain";
-    let home = std::env::var("HOME").unwrap();
+    let home = sb_log::runtime_paths::home_dir();
     let raw = format!("ENOENT: {root}/{CANVAS}.tmp and home {home}/Documents/foo");
     let out = redact_paths_in_message(&raw, root, None);
     assert!(!out.contains(root));
