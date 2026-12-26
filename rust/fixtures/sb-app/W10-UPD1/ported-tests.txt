@@ -1,0 +1,4 @@
+The lists of the original test cases of unit W10-UPD1:
+
+- ported-tests-updater.txt: the auto-updater files
+- ported-tests-rest.txt: boot report, activity registry, launcher, daemon, supervisor death
