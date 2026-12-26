@@ -229,8 +229,8 @@ impl Run {
         Value::Array(
             lines
                 .iter()
+                .filter(|&line| string(line, "level").as_deref() != Some("debug"))
                 .cloned()
-                .filter(|line| string(line, "level").as_deref() != Some("debug"))
                 .collect(),
         )
     }

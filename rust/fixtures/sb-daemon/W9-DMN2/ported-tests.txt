@@ -1,0 +1,200 @@
+# src/daemon/heartbeat-loop.test.ts
+start() begins interval, isRunning returns true	heartbeat_loop_test::heartbeat::lifecycle::start_begins_interval_is_running_returns_true
+stop() clears interval and sets running to false	heartbeat_loop_test::heartbeat::lifecycle::stop_clears_interval_and_sets_running_to_false
+start() stores daemon_was_running state	heartbeat_loop_test::heartbeat::lifecycle::start_stores_daemon_was_running_state
+stop() stores daemon_was_running=false	heartbeat_loop_test::heartbeat::lifecycle::stop_stores_daemon_was_running_false
+stop() then start() keeps every trigger armed — a pause must not dispose (audited 2026-09-02)	heartbeat_loop_test::heartbeat::lifecycle::stop_then_start_keeps_every_trigger_armed
+an unscheduled checklist item fires once, not once per process start (TSK-11)	heartbeat_loop_test::heartbeat::lifecycle::an_unscheduled_checklist_item_fires_once_not_once_per_process_start
+a cron occurrence that fell while the daemon was down runs on restart (TSK-17)	heartbeat_loop_test::heartbeat::lifecycle::a_cron_occurrence_that_fell_while_the_daemon_was_down_runs_on_restart
+shutdown() stops the loop and disposes every trigger (process exit path)	heartbeat_loop_test::heartbeat::lifecycle::shutdown_stops_the_loop_and_disposes_every_trigger
+content dedup judges the fire being evaluated, not the previous one (audited 2026-09-02)	heartbeat_loop_test::heartbeat::lifecycle::content_dedup_judges_the_fire_being_evaluated_not_the_previous_one
+an approval-only (deploy) trigger fires without submitting an agent task (audited 2026-09-02)	heartbeat_loop_test::heartbeat::lifecycle::an_approval_only_deploy_trigger_fires_without_submitting_an_agent_task
+an approval-only (deploy) fire is still announced and still counts as activity (audited 2026-09-02)	heartbeat_loop_test::heartbeat::lifecycle::an_approval_only_deploy_fire_is_still_announced_and_still_counts_as_activity
+skips trigger submission while a foreground task is active and idlePause is enabled	heartbeat_loop_test::heartbeat::lifecycle::skips_trigger_submission_while_a_foreground_task_is_active_and_idle_pause_is_enabled
+tick() is called after intervalMs	heartbeat_loop_test::heartbeat::ticks::tick_is_called_after_interval_ms
+ticks once per configured interval — N intervals yield N ticks, not N/2 (audited 2026-09-02)	heartbeat_loop_test::heartbeat::ticks::ticks_once_per_configured_interval
+stop() then start() during an in-flight tick leaves exactly one timer chain (audited 2026-09-02)	heartbeat_loop_test::heartbeat::ticks::stop_then_start_during_an_in_flight_tick_leaves_exactly_one_timer_chain
+user activity reaches the Agent Core with the chat it came from (audit agent-core-goals#2/#7)	heartbeat_loop_test::heartbeat::ticks::user_activity_reaches_the_agent_core_with_the_chat_it_came_from
+tick() iterates over registry.getActive() and calls shouldFire(now)	heartbeat_loop_test::heartbeat::ticks::tick_iterates_over_registry_get_active_and_calls_should_fire
+when shouldFire returns true, trigger.onFired is called and task is submitted	heartbeat_loop_test::heartbeat::ticks::when_should_fire_returns_true_on_fired_is_called_and_task_is_submitted
+submitted task has origin 'daemon'	heartbeat_loop_test::heartbeat::ticks::submitted_task_has_origin_daemon
+when circuit breaker isOpen(), trigger is skipped	heartbeat_loop_test::heartbeat::ticks::when_circuit_breaker_is_open_trigger_is_skipped
+when budgetTracker.isExceeded(), tick breaks early	heartbeat_loop_test::heartbeat::ticks::when_budget_tracker_is_exceeded_tick_breaks_early
+on trigger task completion, circuit breaker recordSuccess() is tracked	heartbeat_loop_test::heartbeat::ticks::on_trigger_task_completion_circuit_breaker_record_success_is_tracked
+opens a trigger's circuit after its tasks fail failureThreshold times in a row (TSK-13)	heartbeat_loop_test::heartbeat::ticks::opens_a_triggers_circuit_after_its_tasks_fail_failure_threshold_times_in_a_row
+records a failure for a task that failed inside submit (queue overflow) (TSK-13)	heartbeat_loop_test::heartbeat::ticks::records_a_failure_for_a_task_that_failed_inside_submit
+prunes the daemon ledgers on the first tick and then at most daily (TSK-20)	heartbeat_loop_test::heartbeat::ticks::prunes_the_daemon_ledgers_on_the_first_tick_and_then_at_most_daily
+on trigger fire failure, circuit breaker recordFailure() is called	heartbeat_loop_test::heartbeat::ticks::on_trigger_fire_failure_circuit_breaker_record_failure_is_called
+approval queue expireStale() is called each tick	heartbeat_loop_test::heartbeat::ticks::approval_queue_expire_stale_is_called_each_tick
+no log output on idle ticks (only on trigger fire or error)	heartbeat_loop_test::heartbeat::ticks::no_log_output_on_idle_ticks
+getDaemonStatus() returns correct status	heartbeat_loop_test::heartbeat::ticks::get_daemon_status_returns_correct_status
+isRunning() returns correct state	heartbeat_loop_test::heartbeat::ticks::is_running_returns_correct_state
+trigger with pending/executing task is skipped (overlap suppression)	heartbeat_loop_test::heartbeat::ticks::trigger_with_pending_or_executing_task_is_skipped
+emits daemon:tick event on each tick	heartbeat_loop_test::heartbeat::ticks::emits_daemon_tick_event_on_each_tick
+emits daemon:trigger_fired on successful fire	heartbeat_loop_test::heartbeat::ticks::emits_daemon_trigger_fired_on_successful_fire
+emits daemon:budget_exceeded when budget is exceeded	heartbeat_loop_test::heartbeat::ticks::emits_daemon_budget_exceeded_when_budget_is_exceeded
+records activity on trigger fire	heartbeat_loop_test::heartbeat::ticks::records_activity_on_trigger_fire
+works without identityManager	heartbeat_loop_test::heartbeat::ticks::works_without_identity_manager
+getCircuitBreaker returns breaker for known trigger	heartbeat_loop_test::heartbeat::ticks::get_circuit_breaker_returns_breaker_for_known_trigger
+getCircuitBreaker returns undefined for unknown trigger	heartbeat_loop_test::heartbeat::ticks::get_circuit_breaker_returns_undefined_for_unknown_trigger
+refreshes deployment readiness when a user task settles	heartbeat_loop_test::heartbeat::ticks::refreshes_deployment_readiness_when_a_user_task_settles
+does not refresh deployment readiness for daemon-origin tasks	heartbeat_loop_test::heartbeat::ticks::does_not_refresh_deployment_readiness_for_daemon_origin_tasks
+deduplicates concurrent deployment readiness refreshes	heartbeat_loop_test::heartbeat::ticks::deduplicates_concurrent_deployment_readiness_refreshes
+calls insertTriggerFireHistory with success after trigger fires	heartbeat_loop_test::heartbeat::history::calls_insert_trigger_fire_history_with_success_after_trigger_fires
+calls insertTriggerFireHistory with failure when trigger throws	heartbeat_loop_test::heartbeat::history::calls_insert_trigger_fire_history_with_failure_when_trigger_throws
+calls insertTriggerFireHistory with deduplicated when suppressed	heartbeat_loop_test::heartbeat::history::calls_insert_trigger_fire_history_with_deduplicated_when_suppressed
+tick() calls pruneTriggerFireHistoryByAge before trigger evaluation	heartbeat_loop_test::heartbeat::history::tick_calls_prune_trigger_fire_history_by_age_before_trigger_evaluation
+tick() uses config.triggerFireRetentionDays * 86400000 as retentionMs	heartbeat_loop_test::heartbeat::history::tick_uses_trigger_fire_retention_days_as_retention_ms
+when pruned count > 0, emits daemon:maintenance event	heartbeat_loop_test::heartbeat::history::when_pruned_count_is_positive_emits_daemon_maintenance_event
+when pruned count is 0, no maintenance event is emitted and no log output	heartbeat_loop_test::heartbeat::history::when_pruned_count_is_0_no_maintenance_event_is_emitted_and_no_log_output
+when pruning throws, tick logs warn and continues to trigger evaluation	heartbeat_loop_test::heartbeat::history::when_pruning_throws_tick_logs_warn_and_continues_to_trigger_evaluation
+emits debug-level log when entries are actually pruned	heartbeat_loop_test::heartbeat::history::emits_debug_level_log_when_entries_are_actually_pruned
+fires nothing while every provider of the chain is cooling	heartbeat_loop_test::heartbeat::walls::fires_nothing_while_every_provider_of_the_chain_is_cooling
+fires again as soon as one provider is usable	heartbeat_loop_test::heartbeat::walls::fires_again_as_soon_as_one_provider_is_usable
+skips every trigger once daemon spend reaches subLimits.daemonDailyUsd, even with no global limit set	heartbeat_loop_test::heartbeat::walls::skips_every_trigger_once_daemon_spend_reaches_the_daemon_sub_limit
+still dispatches when daemon spend is under the sub-limit	heartbeat_loop_test::heartbeat::walls::still_dispatches_when_daemon_spend_is_under_the_sub_limit
+emits the sub-limit breach once, not on every tick while spend stays over (audited 2026-09-02)	heartbeat_loop_test::heartbeat::walls::emits_the_sub_limit_breach_once_not_on_every_tick_while_spend_stays_over
+notifies with the amounts and emits once while spend stays over, then re-arms	heartbeat_loop_test::heartbeat::walls::notifies_with_the_amounts_and_emits_once_while_spend_stays_over_then_re_arms
+reports the monthly wall's amounts when the monthly limit is the one reached	heartbeat_loop_test::heartbeat::walls::reports_the_monthly_walls_amounts_when_the_monthly_limit_is_the_one_reached
+gives the per-trigger fallback the wall's amounts too, not the daemon's spend against $0.00	heartbeat_loop_test::heartbeat::walls::gives_the_per_trigger_fallback_the_walls_amounts_too
+says when work in flight, not recorded spend, filled the window	heartbeat_loop_test::heartbeat::walls::says_when_work_in_flight_not_recorded_spend_filled_the_window
+emits a second warning on a fresh crossing after the sliding window drained	heartbeat_loop_test::heartbeat::walls::emits_a_second_warning_on_a_fresh_crossing_after_the_sliding_window_drained
+emits one warning while pct oscillates 0.79 <-> 0.81 around warnPct 0.8	heartbeat_loop_test::heartbeat::walls::emits_one_warning_while_pct_oscillates_around_warn_pct
+runs the trigger's action: submits its task, off-schedule, and records the fire	heartbeat_loop_test::heartbeat::fire_now::runs_the_triggers_action_submits_its_task_off_schedule_and_records_the_fire
+is refused when the daemon budget is exhausted, and nothing fires	heartbeat_loop_test::heartbeat::fire_now::is_refused_when_the_daemon_budget_is_exhausted_and_nothing_fires
+is refused by the unified daemon sub-limit, as a tick is	heartbeat_loop_test::heartbeat::fire_now::is_refused_by_the_unified_daemon_sub_limit_as_a_tick_is
+queues an approval-only trigger's action for approval instead of running a task	heartbeat_loop_test::heartbeat::fire_now::queues_an_approval_only_triggers_action_for_approval_instead_of_running_a_task
+does not override the deploy trigger's own gates: no readiness, no proposal	heartbeat_loop_test::heartbeat::fire_now::does_not_override_the_deploy_triggers_own_gates
+does not invent work for an event-driven trigger with nothing waiting	heartbeat_loop_test::heartbeat::fire_now::does_not_invent_work_for_an_event_driven_trigger_with_nothing_waiting
+is refused while the trigger's circuit breaker is open	heartbeat_loop_test::heartbeat::fire_now::is_refused_while_the_triggers_circuit_breaker_is_open
+is refused within the trigger's cooldown, like a scheduled fire	heartbeat_loop_test::heartbeat::fire_now::is_refused_within_the_triggers_cooldown_like_a_scheduled_fire
+is refused while the trigger's previous task still runs	heartbeat_loop_test::heartbeat::fire_now::is_refused_while_the_triggers_previous_task_still_runs
+names an unknown trigger, and fires nothing while the heartbeat is stopped	heartbeat_loop_test::heartbeat::fire_now::names_an_unknown_trigger_and_fires_nothing_while_the_heartbeat_is_stopped
+consumes a cron occurrence that is due, so the next tick does not run it again	heartbeat_loop_test::heartbeat::fire_now::consumes_a_cron_occurrence_that_is_due_so_the_next_tick_does_not_run_it_again
+does not start a cycle once the daemon sub-limit is reached	heartbeat_loop_test::heartbeat::walls::does_not_start_a_cycle_once_the_daemon_sub_limit_is_reached
+does not start a cycle once the global daily budget is exhausted	heartbeat_loop_test::heartbeat::walls::does_not_start_a_cycle_once_the_global_daily_budget_is_exhausted
+still starts a cycle under budget	heartbeat_loop_test::heartbeat::walls::still_starts_a_cycle_under_budget
+# src/daemon/heartbeat-loop.shipped-triggers.test.ts
+open no task and fire nothing a model would be asked about, for two hours of heartbeat	heartbeat_shipped_triggers_test::open_no_task_and_fire_nothing_a_model_would_be_asked_about_for_two_hours_of_heartbeat
+control: the same harness does see a cron trigger's tasks, so the zero above is a measurement	heartbeat_shipped_triggers_test::control_the_same_harness_does_see_a_cron_triggers_tasks
+the guardian opens no task on a green tree and ONE task naming the error on a red one	heartbeat_shipped_triggers_test::the_guardian_opens_no_task_on_a_green_tree_and_one_task_naming_the_error_on_a_red_one
+
+# src/daemon/real-tree-guardian.test.ts
+RealTreeGuardian > does nothing while sprint work is running	real_tree_guardian_test::does_nothing_while_sprint_work_is_running
+RealTreeGuardian > a verifier that cannot run is reported, not swallowed: warn with the reason, escalate after 4 blind ticks (audited 2026-09-02)	real_tree_guardian_test::a_verifier_that_cannot_run_is_reported_not_swallowed_warn_with_the_reason_escalate_after_4_blind_ticks_audited_2026_09_02
+RealTreeGuardian > does nothing on a green tree	real_tree_guardian_test::does_nothing_on_a_green_tree
+RealTreeGuardian > on red: submits ONE lease-free fix task with the error list, then goes quiet	real_tree_guardian_test::on_red_submits_one_lease_free_fix_task_with_the_error_list_then_goes_quiet
+RealTreeGuardian > does not stack a second fix while the first is still executing	real_tree_guardian_test::does_not_stack_a_second_fix_while_the_first_is_still_executing
+a write-back earns a prompt look, sprint or no sprint > noteWriteBack verifies despite active foreground work and submits the fix on red	real_tree_guardian_test::note_write_back_verifies_despite_active_foreground_work_and_submits_the_fix_on_red
+a write-back earns a prompt look, sprint or no sprint > start() looks once shortly after boot, before the first periodic tick	real_tree_guardian_test::start_looks_once_shortly_after_boot_before_the_first_periodic_tick
+a repair that is not converging > escalates instead of looping when the error count never improves	real_tree_guardian_test::escalates_instead_of_looping_when_the_error_count_never_improves
+a repair that is not converging > keeps working while each attempt beats the last	real_tree_guardian_test::keeps_working_while_each_attempt_beats_the_last
+a repair that is not converging > a verdict naming no count leaves the old fingerprint rule in charge	real_tree_guardian_test::a_verdict_naming_no_count_leaves_the_old_fingerprint_rule_in_charge
+a green tick is not silence > notes a steady green at most hourly, but at least hourly	real_tree_guardian_test::notes_a_steady_green_at_most_hourly_but_at_least_hourly
+a green tick is not silence > announces the recovery when a red tree turns green	real_tree_guardian_test::announces_the_recovery_when_a_red_tree_turns_green
+one fix task cannot hold the tree forever > cancels a fix task that overran, and counts it as no progress	real_tree_guardian_test::cancels_a_fix_task_that_overran_and_counts_it_as_no_progress
+one fix task cannot hold the tree forever > leaves a fix task alone while it is within budget	real_tree_guardian_test::leaves_a_fix_task_alone_while_it_is_within_budget
+one fix task cannot hold the tree forever > does not spend the budget on queue time: a fix still pending behind sprint work is neither cancelled nor counted	real_tree_guardian_test::does_not_spend_the_budget_on_queue_time_a_fix_still_pending_behind_sprint_work_is_neither_cancelled_nor_counted
+one fix task cannot hold the tree forever > keeps verifying while the fix waits in the queue: red is not counted, green withdraws the fix and announces the recovery	real_tree_guardian_test::keeps_verifying_while_the_fix_waits_in_the_queue_red_is_not_counted_green_withdraws_the_fix_and_announces_the_recovery
+one fix task cannot hold the tree forever > a queued fix that starts while the verdict is taken is not withdrawn by it	real_tree_guardian_test::a_queued_fix_that_starts_while_the_verdict_is_taken_is_not_withdrawn_by_it
+one fix task cannot hold the tree forever > counts an overrun once: two overrunning fixes are two attempts, the third escalates	real_tree_guardian_test::counts_an_overrun_once_two_overrunning_fixes_are_two_attempts_the_third_escalates
+the play rung's fix waits in the same queue > a queued play fix is played again, not withdrawn by a green compile, and withdrawn once the game plays	real_tree_guardian_test::a_queued_play_fix_is_played_again_not_withdrawn_by_a_green_compile_and_withdrawn_once_the_game_plays
+the play rung's fix waits in the same queue > a queued play fix gives way to a compile fix when the tree stops compiling	real_tree_guardian_test::a_queued_play_fix_gives_way_to_a_compile_fix_when_the_tree_stops_compiling
+the play rung's fix waits in the same queue > a play fix withdrawn before it ran is not an attempt: break/heal cycles during a sprint never escalate the play rung	real_tree_guardian_test::a_play_fix_withdrawn_before_it_ran_is_not_an_attempt_break_heal_cycles_during_a_sprint_never_escalate_the_play_rung
+the play rung's fix waits in the same queue > a play fix that ran still counts after the next one is withdrawn: the third real attempt escalates	real_tree_guardian_test::a_play_fix_that_ran_still_counts_after_the_next_one_is_withdrawn_the_third_real_attempt_escalates
+the play rung's fix waits in the same queue > a play fix whose write-back broke the build still counts once the compile fix is withdrawn	real_tree_guardian_test::a_play_fix_whose_write_back_broke_the_build_still_counts_once_the_compile_fix_is_withdrawn
+the fix task is told the errors, not the whole verdict > names each distinct error once, marks the CS warning as a warning, and drops the stack frames (measured 2026-09-08: one error arrived buried in thousands of characters)	real_tree_guardian_test::names_each_distinct_error_once_marks_the_cs_warning_as_a_warning_and_drops_the_stack_frames_measured_2026_09_08_one_error_arrived_buried_in_thousands_of_characters
+the fix task is told the errors, not the whole verdict > the submitted fix prompt carries the compact form	real_tree_guardian_test::the_submitted_fix_prompt_carries_the_compact_form
+the fix task is told the errors, not the whole verdict > leaves prose and JSON without an error list untouched	real_tree_guardian_test::leaves_prose_and_json_without_an_error_list_untouched
+snapshot() — what the channels read > is unknown before the first verdict and never green by default	real_tree_guardian_test::is_unknown_before_the_first_verdict_and_never_green_by_default
+snapshot() — what the channels read > records the red verdict with its count and the fix task, then green after recovery	real_tree_guardian_test::records_the_red_verdict_with_its_count_and_the_fix_task_then_green_after_recovery
+snapshot() — what the channels read > reports a verifier that could not run as blind, with the streak	real_tree_guardian_test::reports_a_verifier_that_could_not_run_as_blind_with_the_streak
+the play rung: a tree that compiles but cannot be played is red of its own kind (audited 2026-09-10: the guardian only ever compiled) > on green compile it plays once, and a failed play-through submits ONE fix task naming the verdict	real_tree_guardian_test::on_green_compile_it_plays_once_and_a_failed_play_through_submits_one_fix_task_naming_the_verdict
+the play rung: a tree that compiles but cannot be played is red of its own kind (audited 2026-09-10: the guardian only ever compiled) > an ok play-through submits nothing and is not repeated until something changes	real_tree_guardian_test::an_ok_play_through_submits_nothing_and_is_not_repeated_until_something_changes
+the play rung: a tree that compiles but cannot be played is red of its own kind (audited 2026-09-10: the guardian only ever compiled) > a red compile never reaches the play rung, and a blind play-through submits nothing	real_tree_guardian_test::a_red_compile_never_reaches_the_play_rung_and_a_blind_play_through_submits_nothing
+the play rung: a tree that compiles but cannot be played is red of its own kind (audited 2026-09-10: the guardian only ever compiled) > keeps play verification pending when an attempt measured NOTHING (Codex 2026-09-12 AE#12)	real_tree_guardian_test::keeps_play_verification_pending_when_an_attempt_measured_nothing_codex_2026_09_12_ae_12
+
+# src/daemon/reporting/digest-formatter.test.ts
+formatDigest > produces markdown with TL;DR, errors, triggers, tasks, learning, budget, and dashboard link	digest_formatter_test::produces_markdown_with_tl_dr_errors_triggers_tasks_learning_budget_and_dashboard_link
+formatDigest > skips budget section when budget is not configured	digest_formatter_test::skips_budget_section_when_budget_is_not_configured
+formatDigest > skips trigger section when no triggers exist	digest_formatter_test::skips_trigger_section_when_no_triggers_exist
+formatDigest > produces 'All quiet' one-liner when no activity	digest_formatter_test::produces_all_quiet_one_liner_when_no_activity
+formatDigest > places errors section BEFORE other sections	digest_formatter_test::places_errors_section_before_other_sections
+formatDigest > uses named triggers with fire counts	digest_formatter_test::uses_named_triggers_with_fire_counts
+formatDigest > shows deltas for instincts and budget	digest_formatter_test::shows_deltas_for_instincts_and_budget
+truncateForChannel > respects Telegram 4096 limit with fallback suffix	digest_formatter_test::respects_telegram_4096_limit_with_fallback_suffix
+truncateForChannel > does not truncate for web (unlimited)	digest_formatter_test::does_not_truncate_for_web_unlimited
+truncateForChannel > does not truncate for CLI (unlimited)	digest_formatter_test::does_not_truncate_for_cli_unlimited
+truncateForChannel > returns original if within limit	digest_formatter_test::returns_original_if_within_limit
+
+# src/daemon/reporting/digest-reporter.test.ts
+DigestReporter.sendDigest > collects snapshot data and delivers via channelSender	digest_reporter_test::collects_snapshot_data_and_delivers_via_channel_sender
+DigestReporter.sendDigest > delivers to a chat bound after construction via setChatId	digest_reporter_test::delivers_to_a_chat_bound_after_construction_via_set_chat_id
+DigestReporter.sendDigest > updates digest_state with timestamp and counters after sending	digest_reporter_test::updates_digest_state_with_timestamp_and_counters_after_sending
+DigestReporter.sendDigest > emits daemon:digest_sent event	digest_reporter_test::emits_daemon_digest_sent_event
+DigestReporter.sendDigest > a failed send leaves the delta baseline untouched and reports delivered:false (audited 2026-09-02)	digest_reporter_test::a_failed_send_leaves_the_delta_baseline_untouched_and_reports_delivered_false_audited_2026_09_02
+DigestReporter.sendDigest > answers whether the digest was delivered, and why not (daemon#7)	digest_reporter_test::answers_whether_the_digest_was_delivered_and_why_not_daemon_7
+DigestReporter.sendDigest > gracefully handles missing channel (logs warning, skips delivery)	digest_reporter_test::gracefully_handles_missing_channel_logs_warning_skips_delivery
+DigestReporter.sendDigest > tracks deltas between consecutive digests	digest_reporter_test::tracks_deltas_between_consecutive_digests
+DigestReporter.previewDigest > formats the digest sendDigest() would send, without sending it, emitting, or moving the baseline	digest_reporter_test::formats_the_digest_send_digest_would_send_without_sending_it_emitting_or_moving_the_baseline
+DigestReporter.start > creates croner Cron job with configured schedule and timezone	digest_reporter_test::creates_croner_cron_job_with_configured_schedule_and_timezone
+DigestReporter.start > does not create cron job when disabled	digest_reporter_test::does_not_create_cron_job_when_disabled
+DigestReporter.stop > stops the cron job	digest_reporter_test::stops_the_cron_job
+DigestReporter.getLastDigestTime > returns undefined when no digest has been sent	left: only exercises getLastDigestTime, which is not ported
+DigestReporter.getLastDigestTime > returns timestamp after sending a digest	digest_reporter_test::returns_timestamp_after_sending_a_digest; getLastDigestTime is not ported, the daemon_state key digest_last_timestamp is read
+
+# src/daemon/reporting/quiet-hours.test.ts
+QuietHoursManager > isQuietHours() > returns true for 23:00 when range is 22:00-08:00 (overnight)	quiet_hours_test::returns_true_for_23_00_when_range_is_22_00_08_00_overnight
+QuietHoursManager > isQuietHours() > returns false for 10:00 when range is 22:00-08:00	quiet_hours_test::returns_false_for_10_00_when_range_is_22_00_08_00
+QuietHoursManager > isQuietHours() > returns true for 02:00 when range is 22:00-08:00 (overnight past midnight)	quiet_hours_test::returns_true_for_02_00_when_range_is_22_00_08_00_overnight_past_midnight
+QuietHoursManager > isQuietHours() > returns false when disabled (enabled: false)	quiet_hours_test::returns_false_when_disabled_enabled_false
+QuietHoursManager > shouldBypass() > returns true for critical urgency	quiet_hours_test::returns_true_for_critical_urgency
+QuietHoursManager > shouldBypass() > returns false for high urgency	quiet_hours_test::returns_false_for_high_urgency
+QuietHoursManager > shouldBypass() > returns false for low urgency	quiet_hours_test::returns_false_for_low_urgency
+QuietHoursManager > bufferNotification() > persists to SQLite via DaemonStorage	quiet_hours_test::persists_to_sqlite_via_daemon_storage
+QuietHoursManager > bufferNotification() > prunes buffer when full, protecting high/critical	quiet_hours_test::prunes_buffer_when_full_protecting_high_critical
+QuietHoursManager > drainBuffer() > returns all buffered sorted by urgency (critical first) then timestamp	quiet_hours_test::returns_all_buffered_sorted_by_urgency_critical_first_then_timestamp
+
+# src/daemon/reporting/notification-router.test.ts
+NotificationRouter > notify() > with urgency 'low' routes to configured channels	notification_router_test::with_urgency_low_routes_to_configured_channels
+NotificationRouter > notify() > keeps medium urgency out of chat by default	notification_router_test::keeps_medium_urgency_out_of_chat_by_default
+NotificationRouter > notify() > with urgency below minLevel is suppressed (not delivered)	notification_router_test::with_urgency_below_min_level_is_suppressed_not_delivered
+NotificationRouter > notify() > with 'silent' urgency logs to history but never delivers to channels	notification_router_test::with_silent_urgency_logs_to_history_but_never_delivers_to_channels
+NotificationRouter > EventBus auto-routing > auto-routes daemon:trigger_fired as 'low'	notification_router_test::auto_routes_daemon_trigger_fired_as_low
+NotificationRouter > EventBus auto-routing > auto-routes daemon:budget_exceeded as 'high'	notification_router_test::auto_routes_daemon_budget_exceeded_as_high
+NotificationRouter > EventBus auto-routing > auto-routes daemon:trigger_failed as 'medium'	notification_router_test::auto_routes_daemon_trigger_failed_as_medium
+NotificationRouter > EventBus auto-routing > stop unsubscribes daemon event listeners	notification_router_test::stop_unsubscribes_daemon_event_listeners
+NotificationRouter > time-window grouping > collapses 5 same-type events within groupingWindowMs into single notification with count	notification_router_test::collapses_5_same_type_events_within_grouping_window_ms_into_single_notification_with_count
+NotificationRouter > per-urgency rate limiting > limits low urgency to 1 per minute	notification_router_test::limits_low_urgency_to_1_per_minute
+NotificationRouter > per-urgency rate limiting > critical urgency is unlimited	notification_router_test::critical_urgency_is_unlimited
+NotificationRouter > quiet hours integration > during quiet hours, non-critical notifications buffered instead of delivered	notification_router_test::during_quiet_hours_non_critical_notifications_buffered_instead_of_delivered; the clock is pinned to the next UTC noon, not 2026-06-21 (virtual time only goes forward)
+NotificationRouter > quiet hours integration > critical urgency bypasses quiet hours and delivers immediately	notification_router_test::critical_urgency_bypasses_quiet_hours_and_delivers_immediately
+NotificationRouter > getHistory() > delegates to storage getNotificationHistory	notification_router_test::delegates_to_storage_get_notification_history
+NotificationRouter > getHistory() > filters by urgency level when provided	notification_router_test::filters_by_urgency_level_when_provided
+NotificationRouter > high urgency routing to chat > sends markdown to chat channel for high urgency	notification_router_test::sends_markdown_to_chat_channel_for_high_urgency
+NotificationRouter > high urgency routing to chat > formats notification with action hint	notification_router_test::formats_notification_with_action_hint
+NotificationRouter > notification without channel sender > works when no channelSender is provided	notification_router_test::works_when_no_channel_sender_is_provided
+NotificationRouter > event emission > emits daemon:notification_routed after delivery	notification_router_test::emits_daemon_notification_routed_after_delivery
+NotificationRouter > event emission > emits buffered=true when notification is buffered during quiet hours	notification_router_test::emits_buffered_true_when_notification_is_buffered_during_quiet_hours; the clock is pinned to the next UTC noon, not 2026-06-21 (virtual time only goes forward)
+NotificationRouter > grouping window expiry > groups rapid-fire same-source events within the window	notification_router_test::groups_rapid_fire_same_source_events_within_the_window
+NotificationRouter > medium urgency rate limit > allows up to 5 medium notifications per minute	notification_router_test::allows_up_to_5_medium_notifications_per_minute
+NotificationRouter > goal events auto-routing > auto-routes goal:failed as high urgency	notification_router_test::auto_routes_goal_failed_as_high_urgency
+NotificationRouter > goal events auto-routing > auto-routes goal:complete as low urgency	notification_router_test::auto_routes_goal_complete_as_low_urgency
+NotificationRouter > owner routing (2.9) > delivers chat A's goal notification to A's channel after chat B spoke last, and never falls back to the last inbound	notification_router_test::delivers_chat_a_s_goal_notification_to_a_s_channel_after_chat_b_spoke_last_and_never_falls_back_to_the_last_inbound; fallbackChatId is not ported, the chat of the owner-less send is read
+NotificationRouter > owner routing (2.9) > keeps a configured admin chat as the fallback over any inbound	notification_router_test::keeps_a_configured_admin_chat_as_the_fallback_over_any_inbound
+NotificationRouter > a notification belongs to its owner (round 8) > is not delivered elsewhere when the owning channel is not configured (#6)	notification_router_test::is_not_delivered_elsewhere_when_the_owning_channel_is_not_configured_6
+NotificationRouter > a notification belongs to its owner (round 8) > groups per owner, so each chat hears about its own work (#8)	notification_router_test::groups_per_owner_so_each_chat_hears_about_its_own_work_8
+NotificationRouter > a notification belongs to its owner (round 8) > drains quiet-hours buffers to their own chats (#9)	notification_router_test::drains_quiet_hours_buffers_to_their_own_chats_9
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > refuses a Slack-owned notification when the only configured channel is the CLI, naming the reason	notification_router_test::refuses_a_slack_owned_notification_when_the_only_configured_channel_is_the_cli_naming_the_reason
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > still delivers when the single configured channel IS the owner	notification_router_test::still_delivers_when_the_single_configured_channel_is_the_owner
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > refuses when the channel answers nothing about ownership instead of reading that as a match	notification_router_test::refuses_when_the_channel_answers_nothing_about_ownership_instead_of_reading_that_as_a_match
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > refuses when the configured channel cannot be identified at all	notification_router_test::refuses_when_the_configured_channel_cannot_be_identified_at_all
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > refuses the same delivery on the quiet-hours drain as on the immediate path	notification_router_test::refuses_the_same_delivery_on_the_quiet_hours_drain_as_on_the_immediate_path
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > drains a buffered notification the single channel does own	notification_router_test::drains_a_buffered_notification_the_single_channel_does_own
+NotificationRouter > notify() answers what it delivered (daemon#7) > names every channel it reached	notification_router_test::names_every_channel_it_reached
+NotificationRouter > notify() answers what it delivered (daemon#7) > says why when it delivered nothing now	notification_router_test::says_why_when_it_delivered_nothing_now; the clock is pinned to the next UTC noon, not 2026-06-21 (virtual time only goes forward)
+NotificationRouter > notify() answers what it delivered (daemon#7) > names the routed chat it missed: not bound yet, or a send that failed	notification_router_test::names_the_routed_chat_it_missed_not_bound_yet_or_a_send_that_failed
+NotificationRouter > approval requests (daemon#4) > announces a deployment proposal at DEPLOY_NOTIFICATION_URGENCY, so its default 'high' reaches chat	notification_router_test::announces_a_deployment_proposal_at_deploy_notification_urgency_so_its_default_high_reaches_chat; DeployTrigger is not ported, the test makes its ApprovalQueue enqueue call itself
+NotificationRouter > approval requests (daemon#4) > lets a deployment proposal set to 'critical' through quiet hours	notification_router_test::lets_a_deployment_proposal_set_to_critical_through_quiet_hours; DeployTrigger is not ported, the test makes its ApprovalQueue enqueue call itself, and the clock is pinned to the next UTC noon, not 2026-06-21 (virtual time only goes forward)
+NotificationRouter > approval requests (daemon#4) > keeps an approval whose producer names no urgency at medium	notification_router_test::keeps_an_approval_whose_producer_names_no_urgency_at_medium
+NotificationRouter > approval requests (daemon#4) > names only `strada daemon` commands that exist, with the arguments they take	left: the `strada daemon` command tree (daemon-cli.ts registerDaemonCommands) is not in rust/, so there is nothing to resolve the hints against

@@ -62,3 +62,13 @@ Nothing here is wired into the binary. The unit that wires the daemon bootstrap 
 - The router's timer and bus listeners: maintenance and `notify`, failures handled detached.
 
 No other function of the five files is async in the original.
+
+## Original tests
+
+`rust/fixtures/sb-daemon/W9-DMN2/ported-tests.txt` names each case: the five files of the unit,
+`notification-router.test.ts` (not on the unit's list) and the two heartbeat-loop files W9-DMN1
+left. Two cases are left: one only reads `getLastDigestTime`, one walks the `strada daemon`
+command tree, which is not on the base.
+
+The shipped-triggers test builds the triggers itself, since the original's loader is not ported;
+it knows cron triggers only and panics on another kind.
