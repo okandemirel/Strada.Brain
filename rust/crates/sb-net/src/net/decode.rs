@@ -46,7 +46,7 @@ fn inflate(raw: &mut Decompress, input: &mut &[u8], out: &mut Vec<u8>) -> Result
         let mut piece = vec![0; PIECE];
         let status = raw
             .decompress(input, &mut piece, FlushDecompress::Sync)
-            .map_err(|_| data_error("invalid block type"))?;
+            .map_err(|error| data_error(error.message().unwrap_or("invalid block type")))?;
         let used = usize::try_from(raw.total_in() - read).unwrap_or_default();
         let made = usize::try_from(raw.total_out() - written).unwrap_or_default();
         *input = input.get(used..).unwrap_or_default();
