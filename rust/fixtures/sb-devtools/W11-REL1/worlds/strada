@@ -1,0 +1,7 @@
+#!/bin/sh
+# A stand-in for the binary: like it, `start` and `cli` run the sources of the install it sits in.
+root=$(cd "$(dirname "$0")/.." && pwd)
+case "$1" in
+  start | cli) [ -f "$root/src/index.ts" ] && exec node --import "$root/node_modules/tsx/dist/loader.mjs" "$root/src/index.ts" "$@" ;;
+esac
+exec node "$root/dist/index.js" "$@"

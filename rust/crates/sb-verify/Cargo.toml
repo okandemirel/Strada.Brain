@@ -18,18 +18,21 @@ sb-contracts = { path = "../sb-contracts" }
 sb-js.workspace = true
 sb-log.workspace = true
 sb-proc = { path = "../sb-proc" }
+sb-providers = { path = "../sb-providers" }
 sb-rt.workspace = true
 sb-security = { path = "../sb-security" }
 sb-values = { path = "../sb-values" }
 thiserror.workspace = true
 
 flate2.workspace = true
+getrandom.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
 sb-verify = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+async-trait = "0.1"
 
 [lints]
 workspace = true

@@ -1,0 +1,34 @@
+#!/bin/sh
+# A stand-in for `npm pack`: the published file set of the folder it runs in.
+dest=
+previous=
+for arg; do
+  [ "$previous" = "--pack-destination" ] && dest=$arg
+  previous=$arg
+done
+spec=$2
+case "$spec" in
+  --*)
+    case "$FAKE_NPM" in
+      pack-fails) echo "npm error: pack is broken" >&2; exit 1 ;;
+      pack-nothing) exit 0 ;;
+    esac
+    stage=$(mktemp -d)
+    mkdir -p "$stage/package"
+    cp -r package.json dist "$stage/package/"
+    top=package
+    [ "$FAKE_NPM" = "no-package-dir" ] && { mv "$stage/package" "$stage/other"; top=other; }
+    tar -czf "$dest/strada-brain-new.tgz" -C "$stage" "$top"
+    rm -rf "$stage"
+    ;;
+  *)
+    case "$FAKE_NPM" in
+      registry-older) stage=$(mktemp -d); mkdir -p "$stage/package/dist/channels/web/static"
+        sed 's/1\.2\.3/1.2.2/' package.json > "$stage/package/package.json"
+        cp dist/index.js "$stage/package/dist/"; : > "$stage/package/dist/channels/web/static/index.html"
+        tar -czf "$dest/strada-brain-1.2.2.tgz" -C "$stage" package; rm -rf "$stage" ;;
+      registry-silent) ;;
+      *) echo "npm error 404 $spec is not in this registry" >&2; exit 1 ;;
+    esac
+    ;;
+esac
