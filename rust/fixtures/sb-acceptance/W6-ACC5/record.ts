@@ -322,8 +322,8 @@ times(90, () => {
     });
     const { campaign: _, ...rest } = out;
     const pkg = assembleDeliveryPackage(out);
-    const byKey = (o: object) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
-    return { facts: byKey({ now: rest.now, ...(rest.diff === undefined ? {} : { diff: byKey(rest.diff) }) }), document: JSON.stringify(pkg), calls };
+    const sortedDeep = (v: any): any => (Array.isArray(v) ? v.map(sortedDeep) : v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sortedDeep(x)])) : v);
+    return { facts: sortedDeep(rest), document: JSON.stringify(pkg), calls };
   });
 });
 

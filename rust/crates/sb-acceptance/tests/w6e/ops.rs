@@ -7,6 +7,7 @@ use std::rc::Rc;
 use sb_acceptance::campaign::batch_plan::*;
 use sb_acceptance::campaign::build_status::*;
 use sb_acceptance::campaign::campaign_status::*;
+use sb_acceptance::campaign::campaign_storage::codec::{decode_milestone, encode_milestone};
 use sb_acceptance::campaign::delivery_package::*;
 use sb_acceptance::campaign::scene_hygiene::*;
 use sb_acceptance::campaign::scope_types::ScopeGateMode;
@@ -398,6 +399,25 @@ fn assemble(input: &Value) -> Outcome {
     }
 }
 
+fn sorted_deep(value: &Value) -> Value {
+    if let Some(items) = value.as_array() {
+        return array(items.iter().map(sorted_deep));
+    }
+    let Some(o) = value.as_object() else {
+        return value.clone();
+    };
+    let by_key: BTreeMap<String, Value> = o
+        .iter()
+        .map(|(k, v)| (k.to_string_lossy(), sorted_deep(v)))
+        .collect();
+    Value::Object(
+        by_key
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.clone()))
+            .collect(),
+    )
+}
+
 fn facts_value(f: &DeliveryPackageFacts) -> Value {
     let js = |x: &Option<JsString>| x.clone().map(s);
     let n = |x: Option<f64>| x.map(sb_replay::number);
@@ -426,8 +446,82 @@ fn facts_value(f: &DeliveryPackageFacts) -> Value {
             ("note", js(&d.note)),
         ])
     });
+    let artifact = f.artifact.as_ref().map(|a| {
+        // The verdict as a stored milestone writes it.
+        let verdict = a.verdict.clone().map(|v| {
+            let mut m = decode_milestone(&Value::Object(Object::new()));
+            m.evidence.build_verdict = Some(v);
+            encode_milestone(&m)
+                .get("buildVerdict")
+                .cloned()
+                .expect("a verdict")
+        });
+        of([
+            ("verdict", verdict),
+            ("onDisk", b(a.on_disk)),
+            ("sha256", js(&a.sha256)),
+            ("runCommand", js(&a.run_command)),
+            ("note", js(&a.note)),
+        ])
+    });
+    let how_to_run = f.how_to_run.as_ref().map(|h| {
+        of([
+            ("path", js(&h.path)),
+            ("writtenAt", n(h.written_at)),
+            ("suiteCommand", js(&h.suite_command)),
+            ("note", js(&h.note)),
+        ])
+    });
+    let recording = f.recording.as_ref().map(|r| {
+        of([
+            ("path", js(&r.path)),
+            ("sizeBytes", n(r.size_bytes)),
+            ("kind", js(&r.kind)),
+            ("href", js(&r.href)),
+            ("note", js(&r.note)),
+        ])
+    });
+    let spend = f.spend.as_ref().map(|x| {
+        of([
+            ("usd", n(x.usd)),
+            ("usdNote", js(&x.usd_note)),
+            ("durationMs", n(x.duration_ms)),
+            ("durationNote", js(&x.duration_note)),
+            ("source", js(&x.source)),
+        ])
+    });
+    let text = |x: &str| Some(s(x));
+    let receipts = f.receipts.as_ref().map(|rows| {
+        array(rows.iter().map(|r| {
+            of([
+                ("runId", text(&r.run_id)),
+                ("campaignId", text(&r.campaign_id)),
+                ("generation", n(Some(r.generation))),
+                ("milestoneId", text(&r.milestone_id)),
+                ("attemptId", text(&r.attempt_id)),
+                ("kind", text(&r.kind)),
+                ("medium", text(&r.medium)),
+                ("target", r.target.as_deref().map(s)),
+                ("issuedAt", n(Some(r.issued_at))),
+                ("state", text(&r.state)),
+                ("receivedAt", n(r.received_at)),
+                ("refusal", r.refusal.as_deref().map(s)),
+                ("detail", r.detail.as_deref().map(s)),
+                ("recordSha256", r.record_sha256.as_deref().map(s)),
+            ])
+        }))
+    });
     // Key order of the facts object is not behaviour; both sides compare sorted.
-    sorted(of([("diff", diff.map(sorted)), ("now", n(f.now))]))
+    sorted_deep(&of([
+        ("now", n(f.now)),
+        ("diff", diff),
+        ("artifact", artifact),
+        ("howToRun", how_to_run),
+        ("recording", recording),
+        ("spend", spend),
+        ("receipts", receipts),
+        ("receiptsNote", js(&f.receipts_note)),
+    ]))
 }
 
 fn gather(input: &Value) -> Outcome {

@@ -251,19 +251,7 @@ impl DeliveryPackage {
         self.document.get(key).and_then(Value::as_str)
     }
 
-    pub fn campaign_id(&self) -> Option<&JsString> {
-        self.text("campaignId")
-    }
-
     pub fn task_id(&self) -> Option<&JsString> {
         self.text("taskId")
-    }
-
-    pub fn title(&self) -> Option<&JsString> {
-        self.text("title")
-    }
-
-    pub fn campaign_state(&self) -> Option<&JsString> {
-        self.text("campaignState")
     }
 }

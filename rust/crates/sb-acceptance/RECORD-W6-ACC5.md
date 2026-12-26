@@ -13,13 +13,24 @@
 | scene-hygiene.ts | 361 |
 | total | 2433 |
 
-| Port, src/campaign | holds |
-| --- | --- |
-| delivery_package.rs, delivery_package/{model,pieces,verdicts,gather,assemble,render,store}.rs | delivery-package.ts, split as the unit proposes |
-| campaign_status.rs, campaign_status/{snapshot,format,to_value}.rs | campaign-status.ts |
-| build_status.rs | build-status.ts |
-| batch_plan.rs | batch-plan.ts |
-| scene_hygiene.rs | scene-hygiene.ts |
+| Port, src/campaign | lines | of |
+| --- | ---: | --- |
+| batch_plan.rs | 139 | batch-plan.ts |
+| scene_hygiene.rs | 409 | scene-hygiene.ts |
+| build_status.rs | 282 | build-status.ts |
+| campaign_status.rs | 16 | campaign-status.ts |
+| campaign_status/snapshot.rs | 454 | |
+| campaign_status/format.rs | 599 | |
+| campaign_status/to_value.rs | 206 | |
+| delivery_package.rs | 32 | delivery-package.ts, split as the unit proposes |
+| delivery_package/model.rs | 257 | |
+| delivery_package/pieces.rs | 996 | |
+| delivery_package/verdicts.rs | 137 | |
+| delivery_package/gather.rs | 363 | |
+| delivery_package/assemble.rs | 118 | |
+| delivery_package/render.rs | 214 | |
+| delivery_package/store.rs | 402 | |
+| total | 4624 | |
 
 Changes to files of other units, all additive: `campaign/mod.rs` (five module lines);
 `campaign/campaign_storage.rs` (`repo` is `pub(crate)`); `campaign/campaign_storage/repo.rs`
@@ -58,7 +69,11 @@ sides.
   `CampaignManager` (W9) and are left.
 
 Not compared: the key order of the scene hygiene report and of the facts the gatherer returns
-(neither is serialized anywhere; both sides are sorted).
+(neither is serialized anywhere; both sides are sorted). Every part of the facts is compared.
+
+Cases whose result is the system's own (the real file system): the default reader in
+`tests/scene_hygiene.rs`, the default measurer in `tests/build_status.rs`, and both in the on-disk
+cases of `check_w6e.rs`.
 
 ## How the port differs in shape
 

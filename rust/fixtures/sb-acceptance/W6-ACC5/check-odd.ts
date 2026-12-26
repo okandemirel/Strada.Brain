@@ -129,8 +129,9 @@ SOURCES.forEach((sources, i) => CLOCKS.forEach((clock, j) => {
       selectFrame: s.frame && ((r: string, since: number) => { calls.push(`frame ${r} ${since}`); return s.frame; }),
     });
     const pkg = assembleDeliveryPackage(out);
-    const byKey = (o: object) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
-    return { facts: byKey({ now: out.now, diff: byKey(out.diff!) }), document: JSON.stringify(pkg), calls };
+    const sortedDeep = (v: any): any => (Array.isArray(v) ? v.map(sortedDeep) : v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sortedDeep(x)])) : v);
+    const { campaign: _, ...rest } = out;
+    return { facts: sortedDeep(rest), document: JSON.stringify(pkg), calls };
   });
 }));
 
