@@ -61,6 +61,28 @@ impl Setup {
     }
 }
 
+/// A channel that is not connected, served by a listener of its own: what the original drives
+/// with mock sockets and mock requests.
+pub struct TestPortal {
+    pub channel: WebChannel,
+    pub port: u16,
+    pub listener: sb_web::channels::web::channel::TestListener,
+    pub dir: TempDir,
+}
+
+impl TestPortal {
+    pub fn new(setup: Setup) -> Self {
+        let (channel, dir) = setup.build();
+        let listener = channel.test_listener();
+        Self {
+            port: listener.port(),
+            listener,
+            channel,
+            dir,
+        }
+    }
+}
+
 /// Waits (in real time) until `done`.
 pub async fn until(what: &str, done: impl Fn() -> bool) {
     for _ in 0..2500 {
@@ -529,4 +551,59 @@ impl Dashboard {
     pub fn clear(&self) {
         self.requests.borrow_mut().clear();
     }
+}
+
+// ─── sessions ────────────────────────────────────────────────────────────────
+
+/// A socket and the `connected` frame its `session_init` was answered with.
+pub struct Session {
+    pub ws: Ws,
+    pub connected: Value,
+    pub chat_id: String,
+    pub reconnect_token: String,
+}
+
+/// The `connected` frames so far.
+fn connected_count(ws: &Ws) -> usize {
+    ws.of_type("connected").len()
+}
+
+/// Sends a `session_init` or `reconnect` frame on `ws` and waits for its answer.
+pub async fn handshake(ws: &Ws, init: &Value) -> Value {
+    let before = connected_count(ws);
+    ws.send(init);
+    until("the session", || connected_count(ws) > before).await;
+    // What is replayed follows the answer in the same turn.
+    ws.sync().await;
+    ws.of_type("connected").remove(before)
+}
+
+/// A new socket after its `session_init`.
+pub async fn session_with(port: u16, init: &Value) -> Session {
+    let ws = Ws::open(port).await;
+    let connected = handshake(&ws, init).await;
+    let text = |key: &str| connected[key].as_str().unwrap_or_default().to_owned();
+    Session {
+        chat_id: text("chatId"),
+        reconnect_token: text("reconnectToken"),
+        connected,
+        ws,
+    }
+}
+
+/// A socket whose `session_init` claims `profile_id`, with the token that proves it.
+pub async fn connect_profile(channel: &WebChannel, port: u16, profile_id: Option<&str>) -> Session {
+    let mut init = serde_json::json!({ "type": "session_init" });
+    if let Some(id) = profile_id {
+        let identity = channel.test_identity_store().issue(Some(id)).unwrap();
+        init["profileId"] = identity.profile_id.into();
+        init["profileToken"] = identity.profile_token.into();
+    }
+    session_with(port, &init).await
+}
+
+/// Ends the socket and waits until the channel has seen it.
+pub async fn close_socket(channel: &WebChannel, ws: &Ws, chat_id: &str) {
+    ws.destroy();
+    until("the disconnect", || !channel.test_has_client(chat_id)).await;
 }

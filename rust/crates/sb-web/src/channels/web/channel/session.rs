@@ -191,6 +191,12 @@ impl WebChannel {
         self.0.identity_store.issue(None).map(Some)
     }
 
+    /// The original's tests call the private `resolveWebIdentity`.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_resolve_web_identity(&self, data: &Value) -> Result<Option<WebIdentity>, DbError> {
+        self.resolve_web_identity(data, None)
+    }
+
     /// Identity activity bookkeeping is best-effort.
     pub(super) fn record_identity_activity(&self, recorded: Result<(), DbError>) {
         if let Err(error) = recorded {

@@ -1,5 +1,7 @@
 //! What the original's tests reach through a mock socket, a mock request or a private member.
 
+use sb_security::channels::web::web_identity_store::WebIdentityStore;
+
 use super::super::transport::http::Server;
 use super::WebChannel;
 
@@ -17,6 +19,16 @@ impl TestListener {
 }
 
 impl WebChannel {
+    /// `identityStore`.
+    pub fn test_identity_store(&self) -> &WebIdentityStore {
+        &self.0.identity_store
+    }
+
+    /// `clients.has(chatId)`.
+    pub fn test_has_client(&self, chat_id: &str) -> bool {
+        self.0.clients.borrow().contains_key(chat_id)
+    }
+
     /// `attachmentStore.linkScopeKey()`.
     pub fn test_link_scope_key(&self) -> Result<Vec<u8>, sb_sqlite::DbError> {
         self.0.attachment_store.link_scope_key()
