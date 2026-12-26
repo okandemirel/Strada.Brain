@@ -2073,6 +2073,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-devtools"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "sb-config",
+ "sb-js",
+ "sb-log",
+ "sb-net",
+ "sb-replay",
+ "sb-rt",
+ "sb-sqlite",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-door"
 version = "0.1.0"
 dependencies = [
