@@ -200,7 +200,7 @@ impl Tasks {
 
 fn task(id: String, status: TaskStatus, origin: Option<TaskOrigin>) -> Task {
     Task {
-        id: id.into(),
+        id,
         chat_id: "daemon".to_owned(),
         channel_type: "daemon".to_owned(),
         conversation_id: None,

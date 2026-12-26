@@ -1,5 +1,7 @@
 //! Scripted tick sequences of the original loop, replayed step by step.
 
+#![allow(clippy::unwrap_used)]
+
 mod common;
 
 use std::cell::{Cell, RefCell};
@@ -129,7 +131,7 @@ struct Activity;
 impl IdentityActivity for Activity {
     fn record_activity(&self) -> Result<(), AppError> {
         // In the log, between the lines around it.
-        sb_log::get_logger_safe().debug("<activity>", None).unwrap();
+        let _ = sb_log::get_logger_safe().debug("<activity>", None);
         Ok(())
     }
 }
@@ -189,7 +191,11 @@ fn outcome(outcome: &TriggerFireOutcome) -> Value {
 fn logged(file: &str, from: &mut usize) -> Value {
     let all = std::fs::read_to_string(file).unwrap_or_default();
     let new = all.split_at(*from).1.to_owned();
-    *from += new.as_bytes().len();
+    // A byte offset into the file.
+    #[allow(clippy::disallowed_methods)]
+    {
+        *from += new.len();
+    }
     let lines = new.lines().map(|line| {
         let mut entry = match parse(line).unwrap() {
             Value::Object(ref o) => o.clone(),
@@ -207,7 +213,7 @@ fn logged(file: &str, from: &mut usize) -> Value {
 
 fn mask(value: &Value) -> Value {
     let uuid =
-        |s: &str| s.as_bytes().len() == 36 && s.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
+        |s: &str| s.chars().count() == 36 && s.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
     match value {
         Value::String(s) if uuid(&s.to_string_lossy()) => text("<id>"),
         Value::Array(items) => Value::Array(items.iter().map(mask).collect()),
