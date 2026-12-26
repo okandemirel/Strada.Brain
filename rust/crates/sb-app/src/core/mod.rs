@@ -1,6 +1,9 @@
 pub mod auto_updater;
 pub mod boot_report;
+pub mod chain_readiness;
 pub mod channel_activity_registry;
 pub(crate) mod crash;
 pub mod launcher;
+pub mod provider_config;
+pub mod response_provider_preflight;
 pub mod update_history;

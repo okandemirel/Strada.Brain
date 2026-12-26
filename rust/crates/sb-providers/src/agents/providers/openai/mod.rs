@@ -256,6 +256,10 @@ impl IAIProvider for OpenAiProvider {
         self.0.name.clone()
     }
 
+    fn last_health_detail(&self) -> Option<String> {
+        self.get_last_health_detail()
+    }
+
     fn model(&self) -> Option<String> {
         Some(self.0.model.clone())
     }

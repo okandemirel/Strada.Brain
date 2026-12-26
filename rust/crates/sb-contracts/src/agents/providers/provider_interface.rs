@@ -82,6 +82,11 @@ pub trait IAIProvider {
     /// `provider.disableThinking = on`, on a provider that declares the property.
     fn set_disable_thinking(&self, _on: bool) {}
 
+    /// `getLastHealthDetail?()`: why the last health check failed, on a provider that says.
+    fn last_health_detail(&self) -> Option<String> {
+        None
+    }
+
     /// `providerCount`, which only a fallback chain has.
     fn provider_count(&self) -> Option<usize> {
         None
