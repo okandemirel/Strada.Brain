@@ -4,8 +4,8 @@
 
 | Original | lines | Port, rust/crates/sb-verify/src/agents | lines |
 | --- | ---: | --- | ---: |
-| autonomy/error-recovery.ts | 773 | autonomy/error_recovery.rs, recovery/{mod,categories,parsers,render,exposures}.rs | 855 |
-| autonomy/execution-journal.ts | 493 | autonomy/execution_journal.rs | 576 |
+| autonomy/error-recovery.ts | 773 | autonomy/error_recovery.rs, recovery/{mod,categories,parsers,render,exposures}.rs | 861 |
+| autonomy/execution-journal.ts | 493 | autonomy/execution_journal.rs | 572 |
 | autonomy/loop-recovery-review.ts | 130 | autonomy/loop_recovery_review.rs | 170 |
 | autonomy/control-loop-tracker.ts | 586 | autonomy/control_loop_tracker.rs, loop/{mod,gates,stall,policy}.rs | 660 |
 | autonomy/progress-assessment.ts | 331 | autonomy/progress_assessment.rs | 423 |
@@ -85,4 +85,19 @@ No other function of the unit is async or awaits.
 An independent check then ran 138,712 inputs of its own through both sides. It found one fault,
 `floor(x + 0.5)` where the original uses `Math.round` (repaired, with a test for each place).
 
+- regressions.json: the one case of seed 90311 that shows the learning chain's ticks. The other
+  two sets pass without that repair; this one does not.
+
 The original's test cases: `fixtures/sb-verify/W4-VER4/ported-tests.txt`.
+
+## Gates
+
+On the branch with feat/rust-port merged, Node 26.15.0, without debug info (disk space):
+`cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` pass;
+`cargo test --workspace` 8848 passed, 0 failed (before regressions.json, which is one more
+replayed file in an existing test); `npx vitest run src/tests/provider-key-literals.test.ts` 3 passed.
+
+`scripts/ci/check-fix-guarded.mjs` names commit dfc9d8f: it does not see Rust tests, and the case
+that guards that fix came in a later commit. `src/tests/fix-guarded.test.ts` fails 3 of 20 here,
+the same on feat/rust-port. macOS was not run.
+- End: Sat Dec 26 01:12:20 UTC 2026
