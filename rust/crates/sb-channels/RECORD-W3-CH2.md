@@ -101,6 +101,7 @@ Numbers are lines of `bot.ts` and `rate-limiter.ts`. "=" means the Rust function
   | `relogin` | connect, disconnect and connect again |
   | `midlogin`, `midconnect`, `backoff` | disconnect while READY is awaited, before the address is known, between two connections |
   | `timeout`, `guilds` | READY that does not come, a guild that does not come |
+  | `together` | a guild that comes in the same read as READY |
   | `cache`, `echo` | what is kept of the dispatches; when a direct channel is asked for |
   | `errors` | the texts of failed requests, and which are sent again |
 - `ported-tests.txt`: every case of the seven test files.

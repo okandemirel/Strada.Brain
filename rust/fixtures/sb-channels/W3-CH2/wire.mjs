@@ -169,8 +169,9 @@ function gateway(connection) {
         v: 10, user: bot, guilds: (guilds ?? ["900"]).map((id) => ({ id, unavailable: true })), session_id: "session",
         resume_gateway_url: resumeAt ?? `ws://127.0.0.1:${port}`, application: { id: "1000", flags: 0 },
       });
-      // Apart from READY, so that what follows the login does so on both sides.
-      setTimeout(() => dispatch("GUILD_CREATE", guild), 100);
+      // By itself, so that it comes in a read of its own; or in the same read as READY.
+      if (script.together) dispatch("GUILD_CREATE", guild);
+      else setTimeout(() => dispatch("GUILD_CREATE", guild), 100);
     }
     if (payload.op === 6) {
       log(`resume ${payload.d.session_id}`);

@@ -459,6 +459,10 @@ fn heard_frame(fake: &Heard, frame: &Message) {
                     "application": { "id": BOT, "flags": 0 },
                 }),
             );
+            // By itself, so that it comes in a read of its own; or in the same read as READY.
+            if fake.script["together"] == true {
+                return fake.dispatch("GUILD_CREATE", guild());
+            }
             let fake = fake.clone();
             detach("guild", async move {
                 sleep(100.0).await;
@@ -745,6 +749,7 @@ scripts! {
     disconnect_between_two_connections "backoff"
     ready_does_not_come "timeout"
     a_guild_does_not_come "guilds"
+    a_guild_comes_with_ready "together"
     what_is_kept_of_the_dispatches "cache"
     a_direct_channel_is_asked_for_until_its_last_message_is_known "echo"
     what_a_failed_request_says "errors"

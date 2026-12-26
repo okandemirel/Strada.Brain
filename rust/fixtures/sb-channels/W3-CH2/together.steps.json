@@ -1,0 +1,9 @@
+{
+  "logs": true, "closes": false, "together": true,
+  "steps": [
+    ["connect"],
+    ["health"],
+    ["sendText", "100", "at once"],
+    ["disconnect"]
+  ]
+}
