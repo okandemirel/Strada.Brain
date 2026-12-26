@@ -1,4 +1,7 @@
 //! `agents/`.
 
+pub mod orchestrator_autonomy_tracker;
+pub mod orchestrator_phase_telemetry;
 pub mod orchestrator_runtime_utils;
+pub mod orchestrator_supervisor_fallback;
 pub mod tool_args_record;
