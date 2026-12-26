@@ -1,6 +1,7 @@
 //! `common/openai-subscription-auth.ts`: the ChatGPT/Codex subscription credential in the Codex
 //! CLI's auth file, and its refresh.
 
+use sb_js::json::truthy;
 use std::cell::RefCell;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -148,16 +149,6 @@ fn iso(ms: f64) -> Result<String, AppError> {
         name: "RangeError".to_owned(),
         ..AppError::new("Invalid time value")
     })
-}
-
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
 }
 
 fn type_error(message: impl Into<String>) -> AppError {

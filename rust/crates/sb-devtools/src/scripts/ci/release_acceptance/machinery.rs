@@ -1,5 +1,6 @@
 //! `ScenarioRun`, `run` and the helpers on the file system and on release file sets.
 
+pub(super) use sb_js::json::truthy;
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -361,16 +362,5 @@ pub(super) fn property(value: &Value, key: &str) -> Result<Value, String> {
             shown(value)
         )),
         _ => Ok(value.get(key).cloned().unwrap_or(Value::Undefined)),
-    }
-}
-
-/// `!!value`.
-pub(super) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
     }
 }

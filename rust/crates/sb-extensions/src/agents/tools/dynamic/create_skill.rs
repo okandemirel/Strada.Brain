@@ -1,5 +1,6 @@
 //! `agents/tools/dynamic/create-skill.ts`: writes a `SKILL.md` for future sessions.
 
+use sb_js::json::truthy;
 use std::future::ready;
 
 use sb_contracts::AppError;
@@ -50,16 +51,6 @@ fn trimmed_member(input: &Object, name: &str, fallback: &str) -> Result<JsString
         Some(value) => text_of(value)?,
     };
     Ok(JsString::from_units(trim_units(text.units()).to_vec()))
-}
-
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
 }
 
 fn not_a_function(what: &str) -> AppError {

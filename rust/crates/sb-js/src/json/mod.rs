@@ -29,6 +29,18 @@ pub enum Value {
     Object(Object),
 }
 
+/// `!!value`.
+#[must_use]
+pub fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Undefined | Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => *n != 0.0 && !n.is_nan(),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
 /// Runs one level of a walk down a value, on a new piece of stack when little is left.
 fn level<T>(run: impl FnOnce() -> T) -> T {
     const RED_ZONE: usize = 128 * 1024;

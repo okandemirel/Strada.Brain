@@ -1,5 +1,6 @@
 //! A value as `page.evaluate` gives it, and JavaScript's text of a value.
 
+pub(crate) use sb_js::json::truthy;
 use sb_js::json::{Object, Value};
 use sb_js::number::{number_to_string, to_number};
 use sb_js::{DepthGuard, JsString};
@@ -89,17 +90,6 @@ impl JsValue {
                 text.into()
             }
         })
-    }
-}
-
-/// `!value` is false.
-pub(crate) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.units().is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
     }
 }
 

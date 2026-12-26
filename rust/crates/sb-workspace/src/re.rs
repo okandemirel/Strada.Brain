@@ -2,16 +2,7 @@
 
 use sb_js::JsError;
 use sb_js::jsre::RegExp;
-
-pub(crate) fn compile(source: &str, flags: &str) -> RegExp {
-    match RegExp::from_str(source, flags) {
-        Ok(re) => re,
-        Err(e) => panic!(
-            "a fixed expression does not compile: {source}: {}",
-            e.message
-        ),
-    }
-}
+pub(crate) use sb_js::jsre::fixed as compile;
 
 /// `re.test(text)`, from the start of the text.
 pub(crate) fn test(re: &RegExp, text: &str) -> Result<bool, JsError> {

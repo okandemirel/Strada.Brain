@@ -42,16 +42,7 @@ pub(super) fn random_uuid() -> String {
     if let Err(error) = getrandom::fill(&mut b) {
         panic!("no random bytes for a UUID: {error}");
     }
-    b[6] = (b[6] & 0x0f) | 0x40;
-    b[8] = (b[8] & 0x3f) | 0x80;
-    let mut out = String::with_capacity(36);
-    for (i, byte) in b.iter().enumerate() {
-        if matches!(i, 4 | 6 | 8 | 10) {
-            out.push('-');
-        }
-        out.push_str(&format!("{byte:02x}"));
-    }
-    out
+    sb_js::uuid_v4(b)
 }
 
 /// A trusted generation-aware liveness probe.

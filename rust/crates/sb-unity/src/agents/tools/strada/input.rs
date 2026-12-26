@@ -1,6 +1,8 @@
 //! What JavaScript makes of the unchecked input of the tools: the casts of the original check
 //! nothing, so a value of another kind is coerced or throws.
 
+pub(super) use sb_js::json::truthy;
+use sb_js::jsre::fixed;
 use std::sync::LazyLock;
 
 use sb_contracts::AppError;
@@ -45,16 +47,6 @@ pub(super) fn given<'a>(input: &'a Object, key: &str) -> Option<&'a Value> {
 /// `String(input[key] ?? "")`.
 pub(super) fn string_or_empty(input: &Object, key: &str) -> Result<JsString, AppError> {
     given(input, key).map_or_else(|| Ok(JsString::new()), string_of)
-}
-
-pub(super) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null | Value::Undefined => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        _ => true,
-    }
 }
 
 /// `value.length`, where it has one.
@@ -145,16 +137,6 @@ pub(super) fn property(item: &Value, key: &str) -> Result<Value, AppError> {
         ))),
         Value::Object(o) => Ok(o.get(key).cloned().unwrap_or(Value::Undefined)),
         _ => Ok(Value::Undefined),
-    }
-}
-
-fn fixed(source: &str, flags: &str) -> RegExp {
-    match RegExp::from_str(source, flags) {
-        Ok(re) => re,
-        Err(e) => panic!(
-            "a fixed expression does not compile: {source}: {}",
-            e.message
-        ),
     }
 }
 

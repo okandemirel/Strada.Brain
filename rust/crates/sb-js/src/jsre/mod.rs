@@ -794,6 +794,22 @@ fn substitute(template: &[u16], sub: &Substitution<'_>, out: &mut Vec<u16>) {
     }
 }
 
+/// An expression written in the program, compiled.
+///
+/// # Panics
+///
+/// It does not compile: a mistake in the program, never in outside data.
+#[must_use]
+pub fn fixed(source: &str, flags: &str) -> RegExp {
+    match RegExp::from_str(source, flags) {
+        Ok(re) => re,
+        Err(e) => panic!(
+            "a fixed expression does not compile: {source}: {}",
+            e.message
+        ),
+    }
+}
+
 /// `GetSubstitution(matched, str, position, captures, namedCaptures,
 /// replacementTemplate)`: `captures[i]` is group `i + 1`; `named_captures`
 /// holds the properties of the groups object (`None` for `undefined`).

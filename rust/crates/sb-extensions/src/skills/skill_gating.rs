@@ -1,5 +1,6 @@
 //! `skills/skill-gating.ts`: whether what a skill says it needs is there.
 
+pub(crate) use sb_js::json::truthy;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -26,17 +27,6 @@ pub struct GateWorld {
     pub env: Rc<ProcessEnv>,
     /// Runs `which`; its environment is `env`.
     pub host: Rc<dyn Host>,
-}
-
-/// JavaScript truthiness.
-pub(crate) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
 }
 
 /// `requires[key]` of whatever `requires` is.

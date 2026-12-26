@@ -1,6 +1,6 @@
 //! Small string calls of the original.
 
-use sb_js::json::Value;
+pub(crate) use sb_js::json::truthy;
 use sb_js::jsre::{self, RegExp};
 use sb_js::{JsError, JsString};
 
@@ -25,15 +25,4 @@ pub(crate) fn remove_all(pattern: &str, text: &JsString) -> Result<JsString, JsE
         &mut re,
         &[],
     )?))
-}
-
-/// JavaScript's truthiness of a value read from outside.
-pub(crate) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null | Value::Undefined => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        _ => true,
-    }
 }

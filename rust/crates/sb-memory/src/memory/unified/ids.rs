@@ -41,16 +41,5 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 pub(crate) fn random_uuid() -> Result<String, getrandom::Error> {
     let mut bytes = [0_u8; 16];
     random_bytes(&mut bytes)?;
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    let text = hex(&bytes);
-    let part = |from: usize, to: usize| text.get(from..to).unwrap_or_default();
-    Ok(format!(
-        "{}-{}-{}-{}-{}",
-        part(0, 8),
-        part(8, 12),
-        part(12, 16),
-        part(16, 20),
-        part(20, 32)
-    ))
+    Ok(sb_js::uuid_v4(bytes))
 }

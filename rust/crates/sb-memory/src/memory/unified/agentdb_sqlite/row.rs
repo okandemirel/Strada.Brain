@@ -9,6 +9,7 @@ use sb_contracts::memory::memory_interface::{MemoryEntryBase, MemoryEntryBody, M
 use sb_contracts::memory::unified::unified_memory_interface::{
     MemoryTier, UnifiedMemoryEntry, UnifiedState,
 };
+pub(crate) use sb_js::json::truthy;
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
 
@@ -294,16 +295,6 @@ fn strings(value: &Value) -> Option<Vec<JsString>> {
         .iter()
         .map(|v| v.as_str().cloned())
         .collect()
-}
-
-pub(crate) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.units().is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
 }
 
 /// The entry of one row of `getAllMemories`. `embedding_provenance` is what the row says: the

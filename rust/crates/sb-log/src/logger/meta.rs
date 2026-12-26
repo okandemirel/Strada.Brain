@@ -117,13 +117,7 @@ pub fn date_value(ms: f64) -> MetaValue {
 /// JavaScript's truth of a value.
 pub(super) fn truthy(value: &MetaValue) -> bool {
     match value {
-        MetaValue::Data(value) => match value {
-            Value::Undefined | Value::Null => false,
-            Value::Bool(b) => *b,
-            Value::Number(n) => *n != 0.0 && !n.is_nan(),
-            Value::String(s) => !s.is_empty(),
-            Value::Array(_) | Value::Object(_) => true,
-        },
+        MetaValue::Data(value) => sb_js::json::truthy(value),
         _ => true,
     }
 }

@@ -1,5 +1,6 @@
 //! `metadata.json`, the index marker and the binary file of the vectors.
 
+use sb_js::json::truthy;
 use sb_js::json::{Object, Value, parse, stringify};
 use sb_js::number::number_to_string;
 use sb_log::{MetaValue, get_logger_safe};
@@ -530,14 +531,4 @@ async fn state_of_copies(store: &HnswVectorStore) -> Result<(), StoreError> {
         state.quantized.set(label, length);
     }
     Ok(())
-}
-
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
 }

@@ -22,6 +22,7 @@ mod timer;
 pub mod unicode;
 pub mod uri;
 mod utf16;
+mod uuid;
 pub mod whatwg_url;
 pub mod zod;
 
@@ -42,3 +43,4 @@ pub use utf16::{
     char_code_at, cmp16, index_of16, last_index_of_units, last_index_of16, len16, slice16,
     substring16,
 };
+pub use uuid::uuid_v4;

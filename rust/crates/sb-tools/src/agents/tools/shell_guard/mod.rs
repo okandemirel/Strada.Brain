@@ -9,6 +9,7 @@ pub mod glob_fs;
 pub mod judge;
 pub mod prepare;
 
+pub(crate) use sb_js::jsre::fixed as fixed_re;
 use sb_js::jsre::{Match, RegExp};
 use sb_js::{JsError, JsString};
 
@@ -31,17 +32,6 @@ pub(crate) fn units(text: &str) -> Vec<u16> {
 /// Lone surrogates become U+FFFD, as Node writes them to the system.
 pub(crate) fn lossy(units: &[u16]) -> String {
     String::from_utf16_lossy(units)
-}
-
-/// A fixed expression of the original.
-pub(crate) fn fixed_re(source: &str, flags: &str) -> RegExp {
-    match RegExp::from_str(source, flags) {
-        Ok(re) => re,
-        Err(e) => panic!(
-            "a fixed expression does not compile: {source}: {}",
-            e.message
-        ),
-    }
 }
 
 /// A `static` expression, compiled on first use.
