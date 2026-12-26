@@ -14,7 +14,7 @@ use sb_contracts::traits::{
     TaskControl, TaskControlSubmitOptions, TaskControlSubmitOptionsSupervisorMode,
 };
 use sb_contracts::{AppError, LocalFuture};
-use sb_js::json::{self, Object, Value};
+use sb_js::json::{self, Value};
 use sb_js::jsre::{ErrorKind, JsError, RegExp, replace_all};
 use sb_js::number::{number_to_string, to_number};
 use sb_js::{DepthGuard, JsString, js_concat, js_join};
@@ -157,13 +157,9 @@ fn regex(source: &str, flags: &str) -> Result<RegExp, DaemonError> {
 /// `value?.key` of a parsed JSON value.
 fn member<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     match value {
-        Value::Object(object) => object_get(object, key),
+        Value::Object(object) => object.get(key),
         _ => None,
     }
-}
-
-fn object_get<'a>(object: &'a Object, key: &str) -> Option<&'a Value> {
-    object.get(key)
 }
 
 /// The nesting at which joining an array runs out of stack.
@@ -262,16 +258,14 @@ fn is_error_entry(entry: &Value) -> Result<bool, DaemonError> {
 /// The messages that differ in more than case and spacing, empty ones dropped.
 fn distinct(messages: Vec<JsString>) -> Result<Vec<JsString>, DaemonError> {
     let mut spaces = regex(r"\s+", "g")?;
-    let mut seen: Vec<JsString> = Vec::new();
-    let mut seen_set = std::collections::HashSet::new();
+    let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
     for message in messages {
         let collapsed = replace_all(message.units(), &mut spaces, &[u16::from(b' ')])?;
         let key = lower(&JsString::from_units(collapsed));
-        if key.is_empty() || !seen_set.insert(key.units().to_vec()) {
+        if key.is_empty() || !seen.insert(key.units().to_vec()) {
             continue;
         }
-        seen.push(key);
         out.push(message);
     }
     Ok(out)
