@@ -653,7 +653,7 @@ fn block(
             is_error,
         } => array([
             s("tool_result"),
-            s(tool_use_id.as_str()),
+            tool_use_id.clone(),
             Value::String(content),
             null_or(is_error.map(Value::Bool)),
         ]),

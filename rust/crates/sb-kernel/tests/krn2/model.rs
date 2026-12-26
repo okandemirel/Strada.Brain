@@ -189,9 +189,13 @@ fn response(v: &Value) -> ProviderResponse {
         tool_calls: list(v, "toolCalls")
             .iter()
             .map(|call| ToolCall {
-                id: text(call, "id"),
+                id: text(call, "id").into(),
                 name: text(call, "name"),
-                input: at(call, "input").as_object().cloned().unwrap_or_default(),
+                input: at(call, "input")
+                    .as_object()
+                    .cloned()
+                    .unwrap_or_default()
+                    .into(),
                 provider_metadata: None,
             })
             .collect(),

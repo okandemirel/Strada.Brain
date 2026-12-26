@@ -205,12 +205,12 @@ fn contract_block(block: &Value) -> Option<MessageContent> {
             })
         }
         "tool_use" => Some(MessageContent::ToolUse {
-            id: lossy(property(block, "id")),
+            id: property(block, "id").clone(),
             name: lossy(property(block, "name")),
-            input: json_object(property(block, "input")),
+            input: property(block, "input").clone(),
         }),
         "tool_result" => Some(MessageContent::ToolResult {
-            tool_use_id: lossy(property(block, "tool_use_id")),
+            tool_use_id: property(block, "tool_use_id").clone(),
             content: text_of(property(block, "content")),
             is_error: property(block, "is_error").as_bool(),
         }),
@@ -226,9 +226,9 @@ pub fn to_contract(message: &Object) -> ConversationMessage {
             calls
                 .iter()
                 .map(|call| ToolCall {
-                    id: lossy(property(call, "id")),
+                    id: property(call, "id").clone(),
                     name: lossy(property(call, "name")),
-                    input: json_object(property(call, "input")),
+                    input: property(call, "input").clone(),
                     provider_metadata: property(call, "providerMetadata")
                         .as_object()
                         .map(|_| json_object(property(call, "providerMetadata"))),

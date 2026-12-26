@@ -82,17 +82,18 @@ fn str_of(v: &Value) -> String {
 
 fn foreign() -> Vec<ConversationMessage> {
     let call = |id: &str, path: &str| ToolCall {
-        id: id.to_owned(),
+        id: id.into(),
         name: "file_read".to_owned(),
         input: json::parse(&format!(r#"{{"path":"{path}"}}"#))
             .unwrap()
             .as_object()
             .cloned()
-            .unwrap(),
+            .unwrap()
+            .into(),
         provider_metadata: None,
     };
     let result = |id: &str, content: &str| MessageContent::ToolResult {
-        tool_use_id: id.to_owned(),
+        tool_use_id: id.into(),
         content: content.into(),
         is_error: None,
     };
@@ -524,9 +525,9 @@ fn live_claude(pipe: &Rc<Pipe>) -> Rc<dyn IStreamingProvider> {
 fn assert_file_write(response: &ProviderResponse, id: &str) {
     assert_eq!(response.tool_calls.len(), 1);
     let call = &response.tool_calls[0];
-    assert_eq!((call.id.as_str(), call.name.as_str()), (id, "file_write"));
+    assert_eq!((&call.id, call.name.as_str()), (&id.into(), "file_write"));
     assert_eq!(
-        json::stringify(&Value::Object(call.input.clone())).unwrap(),
+        json::stringify(&call.input.clone()).unwrap(),
         r#"{"path":"a.txt"}"#
     );
 }
@@ -973,11 +974,11 @@ fn hook_tool_call_parses() {
         let call = &response.tool_calls[0];
         assert!(call.provider_metadata.is_none());
         assert_eq!(
-            (call.id.as_str(), call.name.as_str()),
-            ("tool-autonomy", "file_write")
+            (&call.id, call.name.as_str()),
+            (&"tool-autonomy".into(), "file_write")
         );
         assert_eq!(
-            json::stringify(&Value::Object(call.input.clone())).unwrap(),
+            json::stringify(&call.input.clone()).unwrap(),
             r#"{"path":"Assets/autonomy-proof.txt","content":"autonomy ok\n"}"#
         );
     });

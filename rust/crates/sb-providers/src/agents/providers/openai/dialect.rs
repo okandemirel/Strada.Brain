@@ -32,7 +32,9 @@ pub trait Dialect {
     }
 
     /// What `buildMessages` does to the base's result.
-    fn adapt_messages(&self, _messages: &mut Vec<Value>) {}
+    fn adapt_messages(&self, _messages: &mut Vec<Value>) -> Result<(), AppError> {
+        Ok(())
+    }
 
     /// Whether the class overrides `buildHeaders`: its own `await` of the base's.
     fn overrides_headers(&self) -> bool {

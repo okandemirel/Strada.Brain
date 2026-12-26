@@ -141,9 +141,9 @@ fn block_value(block: &MessageContent) -> Value {
         }
         MessageContent::ToolUse { id, name, input } => {
             out.insert("type", "tool_use");
-            out.insert("id", id.as_str());
+            out.insert("id", id.clone());
             out.insert("name", name.as_str());
-            out.insert("input", Value::Object(input.clone()));
+            out.insert("input", input.clone());
         }
         MessageContent::ToolResult {
             tool_use_id,
@@ -151,7 +151,7 @@ fn block_value(block: &MessageContent) -> Value {
             is_error,
         } => {
             out.insert("type", "tool_result");
-            out.insert("tool_use_id", tool_use_id.as_str());
+            out.insert("tool_use_id", tool_use_id.clone());
             out.insert("content", content.clone());
             if let Some(is_error) = is_error {
                 out.insert("is_error", *is_error);
@@ -186,12 +186,15 @@ fn block(value: &Value) -> Option<MessageContent> {
             MessageContent::Image { source }
         }
         "tool_use" => MessageContent::ToolUse {
-            id: text("id")?,
+            id: object.get("id").cloned().unwrap_or(Value::Undefined),
             name: text("name")?,
-            input: object.get("input")?.as_object()?.clone(),
+            input: object.get("input").cloned().unwrap_or(Value::Undefined),
         },
         "tool_result" => MessageContent::ToolResult {
-            tool_use_id: text("tool_use_id")?,
+            tool_use_id: object
+                .get("tool_use_id")
+                .cloned()
+                .unwrap_or(Value::Undefined),
             content: js("content")?,
             is_error: object.get("is_error").and_then(Value::as_bool),
         },

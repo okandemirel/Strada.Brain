@@ -1436,7 +1436,7 @@ fn split(input: &Value) -> Value {
     let calls: Vec<ToolCall> = list(input, "calls")
         .iter()
         .map(|c| ToolCall {
-            id: text(c, "id"),
+            id: text(c, "id").into(),
             name: text(c, "name"),
             input: Default::default(),
             provider_metadata: None,
@@ -1458,7 +1458,7 @@ fn split(input: &Value) -> Value {
     let runnable: Vec<Value> = x
         .runnable
         .iter()
-        .map(|t| format!("{}{}", t.id, t.name).into())
+        .map(|t| format!("{}{}", t.id.as_str().unwrap().to_string_lossy(), t.name).into())
         .collect();
     let refusals: Vec<Value> = x
         .refusals
@@ -1466,8 +1466,8 @@ fn split(input: &Value) -> Value {
         .map(|v| {
             let mut line = JsString::from(format!(
                 "{} {} {} ",
-                v.tool_call_id,
-                v.tool_call_id,
+                v.tool_call_id.as_str().unwrap().to_string_lossy(),
+                v.tool_call_id.as_str().unwrap().to_string_lossy(),
                 v.is_error.unwrap()
             ));
             line.push(&v.content);

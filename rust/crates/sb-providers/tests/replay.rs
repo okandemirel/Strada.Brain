@@ -360,7 +360,7 @@ fn pure(op: &str, args: &[Value]) -> Result<Value, AppError> {
 fn block_in(v: &Value) -> MessageContent {
     if text_at(v, "type").as_deref() == Some("tool_result") {
         MessageContent::ToolResult {
-            tool_use_id: text_at(v, "tool_use_id").unwrap(),
+            tool_use_id: text_at(v, "tool_use_id").unwrap().into(),
             content: js_at(v, "content").unwrap(),
             is_error: bool_at(v, "is_error"),
         }
@@ -379,7 +379,7 @@ fn block_out(block: &MessageContent) -> Value {
             is_error,
         } => obj(vec![
             ("type", s("tool_result")),
-            ("tool_use_id", s(tool_use_id)),
+            ("tool_use_id", tool_use_id.clone()),
             ("content", js(content.clone())),
             ("is_error", opt(*is_error, b)),
         ]),
@@ -398,9 +398,9 @@ fn message_in(v: &Value) -> ConversationMessage {
                     .unwrap()
                     .iter()
                     .map(|c| ToolCall {
-                        id: text_at(c, "id").unwrap(),
+                        id: text_at(c, "id").unwrap().into(),
                         name: text_at(c, "name").unwrap(),
-                        input: c.get("input").unwrap().as_object().unwrap().clone(),
+                        input: c.get("input").unwrap().as_object().unwrap().clone().into(),
                         provider_metadata: None,
                     })
                     .collect()
@@ -440,9 +440,9 @@ fn message_out(message: &ConversationMessage) -> Value {
                         .iter()
                         .map(|c| {
                             obj(vec![
-                                ("id", s(&c.id)),
+                                ("id", c.id.clone()),
                                 ("name", s(&c.name)),
-                                ("input", Value::Object(c.input.clone())),
+                                ("input", c.input.clone()),
                             ])
                         })
                         .collect())

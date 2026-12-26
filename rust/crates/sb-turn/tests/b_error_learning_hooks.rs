@@ -52,7 +52,7 @@ impl ErrorLessons for Lessons {
 #[test]
 fn carries_the_runs_user_from_the_autonomy_bundle_through_the_recovery_engine() {
     let failing = ToolResult {
-        tool_call_id: "t".to_owned(),
+        tool_call_id: "t".into(),
         content: JsString::from(
             "\n### Errors\n  Assets/Irrigation/Valve.cs(3,7): CS0246 — The type or namespace name 'Sprinkler' could not be found\n",
         ),

@@ -161,7 +161,7 @@ mod every_way_a_script_changes_arms_the_compile_gate_aut_16 {
 
     fn tracked(tool: &str, input: &str) -> SelfVerification {
         let ok = ToolResult {
-            tool_call_id: "t".to_owned(),
+            tool_call_id: "t".into(),
             content: js("done"),
             is_error: Some(false),
             metadata: None,

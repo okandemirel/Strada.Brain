@@ -348,7 +348,7 @@ fn user(text: &str) -> ConversationMessage {
 fn tool_result(id: &str, content: &str) -> ConversationMessage {
     ConversationMessage::User(UserMessage {
         content: UserContent::Blocks(vec![MessageContent::ToolResult {
-            tool_use_id: id.to_owned(),
+            tool_use_id: id.into(),
             content: content.into(),
             is_error: None,
         }]),
@@ -365,9 +365,9 @@ fn assistant(content: &str, calls: Option<Vec<ToolCall>>) -> ConversationMessage
 
 fn call_of(id: &str, name: &str, input: &str, metadata: Option<&str>) -> ToolCall {
     ToolCall {
-        id: id.to_owned(),
+        id: id.into(),
         name: name.to_owned(),
-        input: value(input).as_object().unwrap().clone(),
+        input: value(input).as_object().unwrap().clone().into(),
         provider_metadata: metadata.map(|m| value(m).as_object().unwrap().clone()),
     }
 }
@@ -599,7 +599,7 @@ fn falls_back_to_raw_arguments_when_json_arguments_are_malformed() {
         .unwrap();
         assert_eq!(result.tool_calls.len(), 1);
         assert_json(
-            &Value::Object(result.tool_calls[0].input.clone()),
+            &result.tool_calls[0].input.clone(),
             r#"{"_rawArguments":"not valid json {{{"}"#,
         );
     });
@@ -857,10 +857,7 @@ fn treats_subscription_function_call_argument_streaming_as_stream_progress() {
         assert!(chunks.contains(&String::new()));
         assert_eq!(result.tool_calls.len(), 1);
         assert_eq!(result.tool_calls[0].name, "do_thing");
-        assert_json(
-            &Value::Object(result.tool_calls[0].input.clone()),
-            r#"{"x":1}"#,
-        );
+        assert_json(&result.tool_calls[0].input.clone(), r#"{"x":1}"#);
     });
 }
 

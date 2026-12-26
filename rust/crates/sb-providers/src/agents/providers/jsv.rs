@@ -29,6 +29,30 @@ pub(crate) fn json_stringify(value: &Value) -> Result<String, AppError> {
     json::stringify(value).map_err(js_error)
 }
 
+/// What `createHash(..).update(value)` throws for a value that is no text.
+pub(crate) fn hash_data_error(value: &Value) -> AppError {
+    let received = match value {
+        Value::Undefined => "undefined".to_owned(),
+        Value::Null => "null".to_owned(),
+        Value::Array(_) => "an instance of Array".to_owned(),
+        Value::Object(_) => "an instance of Object".to_owned(),
+        Value::Bool(b) => format!("type boolean ({b})"),
+        other => format!("type number ({})", text_of(other).to_string_lossy()),
+    };
+    type_error(format!(
+        "The \"data\" argument must be of type string or an instance of Buffer, TypedArray, \
+         or DataView. Received {received}"
+    ))
+}
+
+/// `{ key: JSON.stringify(value) }`: nothing for `undefined`.
+pub(crate) fn json_stringify_field(value: &Value) -> Result<Value, AppError> {
+    Ok(match value {
+        Value::Undefined => Value::Undefined,
+        value => json_stringify(value)?.into(),
+    })
+}
+
 /// `value.key`, which throws when `value` is `null` or `undefined`.
 pub(crate) fn prop<'a>(value: Option<&'a Value>, key: &str) -> Result<Option<&'a Value>, AppError> {
     match value {

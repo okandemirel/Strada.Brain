@@ -265,7 +265,7 @@ impl Inner {
         on_chunk: StreamCallback,
         options: ProviderCallOptions,
     ) -> Result<ProviderResponse, AppError> {
-        let wire = self.build_messages(&system_prompt, &messages);
+        let wire = self.build_messages(&system_prompt, &messages)?;
         let wire_tools = convert_tool_definitions(&tools);
         let count = wire.len();
         let mut meta = Meta::new();

@@ -11,7 +11,9 @@ pub use crate::agents::tool_args_record::summarize_tool_args;
 
 use sb_contracts::AppError;
 use sb_contracts::agents::agent_state::AgentPhase;
-use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolResult};
+use sb_contracts::agents::providers::provider_core_interface::{
+    ToolCall, ToolResult, input_fields,
+};
 use sb_contracts::agents::supervisor::supervisor_types::{WorkerRunResult, WorkerToolTrace};
 use sb_contracts::learning::error_signature::ErrorSignature;
 use sb_js::json::{Object, Value};
@@ -167,7 +169,7 @@ pub struct ToolTrackingParams<'a> {
 fn log_call(chat_id: &str, call: &ToolCall, result: &ToolResult) -> Result<(), AppError> {
     let logger = get_logger_safe();
     let failed = result.is_error == Some(true);
-    let target = failure_target(&call.input);
+    let target = failure_target(&input_fields(&call.input));
     let base = || {
         let mut meta = Meta::new();
         meta.insert("tool", call.name.as_str());
@@ -251,11 +253,11 @@ pub fn track_and_record_tool_results(params: ToolTrackingParams<'_>) -> Result<(
         task_planner.track_tool_call(
             &call.name,
             failed,
-            &call.input,
+            &input_fields(&call.input),
             &result.content,
             result.metadata.as_ref(),
         );
-        self_verification.track(&call.name, &call.input, result)?;
+        self_verification.track(&call.name, &input_fields(&call.input), result)?;
         if let Some(delegated) = delegated {
             self_verification.ingest_worker_result(&delegated);
             if let Some(collector) = worker_collector.as_deref_mut() {
@@ -265,7 +267,7 @@ pub fn track_and_record_tool_results(params: ToolTrackingParams<'_>) -> Result<(
         // The metadata names what a generator wrote, which its input does not.
         strada_conformance.track_tool_call(
             &call.name,
-            &call.input,
+            &input_fields(&call.input),
             failed,
             &result.content,
             result.metadata.as_ref(),
@@ -279,7 +281,7 @@ pub fn track_and_record_tool_results(params: ToolTrackingParams<'_>) -> Result<(
                 summary: result.content.slice(0, Some(200)),
                 timestamp: sb_rt::date_now(),
                 workspace_id: workspace_id.map(str::to_owned),
-                args: summarize_tool_args(Some(&Value::Object(call.input.clone())))
+                args: summarize_tool_args(Some(&call.input))
                     .map(|args| JsString::from(args.as_str())),
             });
         }

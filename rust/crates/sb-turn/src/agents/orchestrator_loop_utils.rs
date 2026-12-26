@@ -6,7 +6,7 @@ use sb_contracts::agents::agent_state::{
 };
 use sb_contracts::agents::orchestrator_runtime_utils::StepErrorCategory;
 use sb_contracts::agents::providers::provider_core_interface::{
-    MessageContent, ToolCall, ToolResult,
+    MessageContent, ToolCall, ToolResult, input_fields,
 };
 use sb_js::json::Value;
 use sb_js::{JsError, JsString};
@@ -237,7 +237,7 @@ pub fn record_step_results_and_check_reflection(
             .then(|| call.input.get("command").and_then(Value::as_str).cloned())
             .flatten();
         let timestamp = sb_rt::date_now();
-        let input_signature = step_input_signature(Some(&Value::Object(call.input.clone())))?;
+        let input_signature = step_input_signature(Some(&call.input))?;
         let error_category = if is_error {
             Some(classify_step_error_category(&summary)?)
         } else {
@@ -250,7 +250,7 @@ pub fn record_step_results_and_check_reflection(
             timestamp,
             error_category,
             input_signature: Some(input_signature),
-            target_path: step_target_path(Some(&call.input)),
+            target_path: step_target_path(Some(&input_fields(&call.input))),
             command,
         });
         consecutive_errors = if is_error {

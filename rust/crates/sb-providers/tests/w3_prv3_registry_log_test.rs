@@ -159,9 +159,9 @@ fn writes_one_provider_call_line_with_who_answered_how_long_and_what_it_cost() {
     world(|| async {
         let mut reply = reply(StopReason::ToolUse, (11000.0, 300.0), None);
         reply.tool_calls = vec![ToolCall {
-            id: "1".to_owned(),
+            id: "1".into(),
             name: "file_read".to_owned(),
-            input: Object::new(),
+            input: Object::new().into(),
             provider_metadata: None,
         }];
         reply.served_by = Some(ProviderServedBy {

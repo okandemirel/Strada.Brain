@@ -532,8 +532,10 @@ async fn check_tool(
             )
         },
     )?;
-    let input = stringify(&Value::Object(call.input.clone()))
-        .map_err(|e| AppError::new(e.message.to_string()))?;
+    let input = match &call.input {
+        Value::Undefined => "undefined".to_owned(),
+        input => stringify(input).map_err(|e| AppError::new(e.message.to_string()))?,
+    };
     Ok(format!(
         "called {PROBE_TOOL_NAME}({input}), answered {} with the tool's per-run value",
         snippet(&answer)

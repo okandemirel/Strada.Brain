@@ -139,9 +139,14 @@ fn assistant(content: &str, tool_calls: Option<Vec<ToolCall>>) -> ConversationMe
 
 fn call(id: &str, name: &str, input: &str) -> ToolCall {
     ToolCall {
-        id: id.to_owned(),
+        id: id.into(),
         name: name.to_owned(),
-        input: json::parse(input).unwrap().as_object().cloned().unwrap(),
+        input: json::parse(input)
+            .unwrap()
+            .as_object()
+            .cloned()
+            .unwrap()
+            .into(),
         provider_metadata: None,
     }
 }
@@ -160,7 +165,7 @@ fn text_block(text: &str) -> MessageContent {
 
 fn tool_result(id: &str, content: &str, is_error: Option<bool>) -> MessageContent {
     MessageContent::ToolResult {
-        tool_use_id: id.to_owned(),
+        tool_use_id: id.into(),
         content: content.into(),
         is_error,
     }

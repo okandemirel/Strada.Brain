@@ -32,7 +32,7 @@ fn run(
     let calls: Vec<ToolCall> = tools
         .iter()
         .map(|name| ToolCall {
-            id: (*name).to_owned(),
+            id: (*name).into(),
             name: (*name).to_owned(),
             input: Default::default(),
             provider_metadata: None,
@@ -41,7 +41,7 @@ fn run(
     let results: Vec<ToolResult> = results
         .iter()
         .map(|(content, is_error)| ToolResult {
-            tool_call_id: String::new(),
+            tool_call_id: String::new().into(),
             content: (*content).into(),
             is_error: is_error.then_some(true),
             metadata: None,

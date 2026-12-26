@@ -43,7 +43,7 @@ fn shell_run(command: &str, exit_code: i32, stdout: &str, stderr: &str) -> Shell
 /// The step the loop records of the result as the orchestrator hands it on.
 fn recorded(run: &ShellRun) -> AgentState {
     let mut result = ToolResult {
-        tool_call_id: "call_0".to_owned(),
+        tool_call_id: "call_0".into(),
         content: run.content.as_str().into(),
         is_error: Some(run.is_error),
         metadata: None,

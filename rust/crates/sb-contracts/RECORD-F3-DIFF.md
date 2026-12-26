@@ -1,3 +1,36 @@
 # F3-DIFF: differences between port and original
 
 - Start: Sat Dec 26 14:13:48 UTC 2026
+
+Base: `feat/rust-next` at c8db7d7b. Recorded under Node 26.15.0.
+
+## 1. Tool calls without `id`, arguments that are no object: open on the base, repaired
+
+Recorded first: `rust/fixtures/sb-providers/F3-DIFF/record.ts` (688 cases, 15 client kinds: each
+sends fixed odd histories, reads odd replies whole and streamed, and sends what it read back).
+`sb-providers/tests/f3_diff_tool_calls.rs` compares the request bytes, the calls read and the
+errors; it cannot compile against the old type, and the old type wrote `"id":""`.
+
+The recordings showed that a `null` or numeric `id` is sent back as it is and that a missing
+`input` is left out, so both fields are a `sb_js` value and `Value::Undefined` says "not there":
+
+- `ToolCall.id`, `ToolCall.input`, `ToolResult.tool_call_id`, `MessageContent::ToolUse.{id,input}`,
+  `MessageContent::ToolResult.tool_use_id`. `Value::default()` is `null`, not absent.
+- sb-providers: replies are read as they are (no `_rawArguments` for Claude and Ollama, no
+  text made of an id); `JSON.parse` of arguments that are no text reads `String(arguments)`;
+  `toClaudeToolId` and `toMistralToolId` leave an id that already reads as legal and throw
+  Node's TypeError for another value that is no text (`adapt_messages` returns a `Result`).
+- sb-records, sb-session: stored and session messages keep the values.
+- sb-kernel: `phase_write_refusal_result` and `PhaseCallSplit::refusal` take `&Value`.
+- sb-turn (only what the type forced): `model_facing_result` takes `&Value`; the step, log,
+  trace and tracker calls read the arguments through `input_fields`.
+- sb-verify, sb-devtools: the one constructor and the one stringify each.
+
+Tests changed because they stated the old difference: `contract_inputs` in
+`w3_prv2_wire.rs` (which turned recorded inputs into `_rawArguments`) is gone; the recorded
+values are now compared as they are.
+
+Left: where the original reads a member of an `input` that is `null` or absent inside the engine
+(planner, verification, conformance) it throws; the port reads no member (`input_fields`), and
+those collaborators stringify `{}` for another non-object. That is the engine's typed interface
+(`&Object`), not what is sent. A call without a `name` is still sent with `"name":""`.

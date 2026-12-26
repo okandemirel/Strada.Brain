@@ -123,7 +123,7 @@ fn track(
         panic!("no input");
     };
     let result = ToolResult {
-        tool_call_id: "t".to_owned(),
+        tool_call_id: "t".into(),
         content: content.into(),
         is_error,
         metadata,

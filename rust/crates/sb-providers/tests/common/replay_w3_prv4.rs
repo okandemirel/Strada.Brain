@@ -999,13 +999,14 @@ impl IAIProvider for Scripted {
             tool_calls: list(&step, "calls")
                 .iter()
                 .map(|call| ToolCall {
-                    id: text(call, "id"),
+                    id: text(call, "id").into(),
                     name: text(call, "name"),
                     input: call
                         .get("input")
                         .and_then(Value::as_object)
                         .cloned()
-                        .unwrap_or_default(),
+                        .unwrap_or_default()
+                        .into(),
                     provider_metadata: None,
                 })
                 .collect(),

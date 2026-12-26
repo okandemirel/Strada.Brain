@@ -301,9 +301,9 @@ impl Member {
                         text: JsString::from(text(&act, "text").as_str()),
                         tool_calls: (0..calls)
                             .map(|i| ToolCall {
-                                id: format!("t{i}"),
+                                id: format!("t{i}").into(),
                                 name: "n".to_owned(),
-                                input: Object::new(),
+                                input: Object::new().into(),
                                 provider_metadata: None,
                             })
                             .collect(),

@@ -12,7 +12,7 @@ const SUITE: &str = "Assets/Modules/KilnModule/Tests/Runtime/KilnScheduleTests.c
 /// A result with no call id and no error flag.
 fn bare(content: &str, is_error: Option<bool>) -> ToolResult {
     ToolResult {
-        tool_call_id: String::new(),
+        tool_call_id: String::new().into(),
         content: content.into(),
         is_error,
         metadata: None,

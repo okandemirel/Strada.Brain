@@ -1414,7 +1414,7 @@ fn message(v: &Value) -> ConversationMessage {
                 .map(|b| match get(b, "text") {
                     Some(text) => MessageContent::Text { text: js_of(text) },
                     None => MessageContent::ToolResult {
-                        tool_use_id: "t".to_owned(),
+                        tool_use_id: "t".into(),
                         content: js_of(b.get("content").unwrap()),
                         is_error: None,
                     },

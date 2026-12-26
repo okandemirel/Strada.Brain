@@ -70,18 +70,25 @@ const DEPRECATED_MODELS: &[(&str, &str)] = &[
 ];
 
 /// `toClaudeToolId`: an Anthropic-legal tool id, the same for a call and its result.
-pub fn to_claude_tool_id(id: &str) -> String {
+pub fn to_claude_tool_id(id: &Value) -> Result<Value, AppError> {
     let legal = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
-    if !id.is_empty() && id.chars().all(legal) {
-        return id.to_owned();
+    let text = jsv::text_of(id).to_string_lossy();
+    if !text.is_empty() && text.chars().all(legal) {
+        return Ok(id.clone());
     }
-    let hash: String = Sha256::digest(id.as_bytes())
+    let Value::String(_) = id else {
+        return Err(jsv::hash_data_error(id));
+    };
+    let hash: String = Sha256::digest(text.as_bytes())
         .iter()
         .take(4)
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    let sanitised: String = id.chars().map(|c| if legal(c) { c } else { '_' }).collect();
-    format!("{sanitised}_{hash}")
+    let sanitised: String = text
+        .chars()
+        .map(|c| if legal(c) { c } else { '_' })
+        .collect();
+    Ok(format!("{sanitised}_{hash}").into())
 }
 
 /// How a Claude account is signed for.
@@ -166,7 +173,7 @@ fn text_block(text: &JsString) -> Object {
     jsv::object([("type", "text".into()), ("text", text.clone().into())])
 }
 
-fn build_messages(messages: &[ConversationMessage]) -> Vec<Value> {
+fn build_messages(messages: &[ConversationMessage]) -> Result<Vec<Value>, AppError> {
     let mut result = Vec::new();
     let message =
         |role: &str, content: Value| jsv::value([("role", role.into()), ("content", content)]);
@@ -175,11 +182,11 @@ fn build_messages(messages: &[ConversationMessage]) -> Vec<Value> {
             ConversationMessage::User(user) => match user.content {
                 UserContent::Text(text) => result.push(message("user", text.into())),
                 UserContent::Blocks(blocks) => {
-                    let content: Vec<Value> = blocks
+                    let content = blocks
                         .iter()
-                        .filter_map(user_block)
-                        .map(Value::Object)
-                        .collect();
+                        .filter_map(|block| user_block(block).transpose())
+                        .map(|block| block.map(Value::Object))
+                        .collect::<Result<Vec<Value>, AppError>>()?;
                     if !content.is_empty() {
                         result.push(message("user", Value::Array(content)));
                     }
@@ -192,14 +199,14 @@ fn build_messages(messages: &[ConversationMessage]) -> Vec<Value> {
                         if !assistant.content.is_empty() {
                             content.push(Value::Object(text_block(&assistant.content)));
                         }
-                        content.extend(calls.into_iter().map(|call| {
-                            jsv::value([
+                        for call in calls {
+                            content.push(jsv::value([
                                 ("type", "tool_use".into()),
-                                ("id", to_claude_tool_id(&call.id).into()),
+                                ("id", to_claude_tool_id(&call.id)?),
                                 ("name", call.name.into()),
-                                ("input", Value::Object(call.input)),
-                            ])
-                        }));
+                                ("input", call.input),
+                            ]));
+                        }
                         result.push(message("assistant", Value::Array(content)));
                     }
                     None => result.push(message("assistant", assistant.content.into())),
@@ -207,11 +214,11 @@ fn build_messages(messages: &[ConversationMessage]) -> Vec<Value> {
             }
         }
     }
-    result
+    Ok(result)
 }
 
-fn user_block(block: &MessageContent) -> Option<Object> {
-    match block {
+fn user_block(block: &MessageContent) -> Result<Option<Object>, AppError> {
+    Ok(match block {
         MessageContent::Text { text } => Some(text_block(text)),
         MessageContent::Image { source } => {
             let source = match source {
@@ -233,7 +240,7 @@ fn user_block(block: &MessageContent) -> Option<Object> {
         } => {
             let mut result = jsv::object([
                 ("type", "tool_result".into()),
-                ("tool_use_id", to_claude_tool_id(tool_use_id).into()),
+                ("tool_use_id", to_claude_tool_id(tool_use_id)?),
                 ("content", content.clone().into()),
             ]);
             if let Some(is_error) = is_error {
@@ -242,7 +249,7 @@ fn user_block(block: &MessageContent) -> Option<Object> {
             Some(result)
         }
         MessageContent::ToolUse { .. } => None,
-    }
+    })
 }
 
 impl Inner {
@@ -274,7 +281,7 @@ impl Inner {
             Some(n) if n > 0.0 => n.floor().min(capabilities.max_tokens),
             _ => capabilities.max_tokens,
         };
-        let messages = build_messages(messages);
+        let messages = build_messages(messages)?;
         let message_count = messages.len();
         let tool_count = wire_tools.len();
         let mut body = jsv::object([
@@ -497,18 +504,9 @@ fn parse_response(response: &Value) -> Result<ProviderResponse, AppError> {
                 text.push(&string_of(block.get("text")));
             }
             Some(kind) if kind.to_string_lossy() == "tool_use" => {
-                let input = match block.get("input") {
-                    Some(Value::Object(object)) => object.clone(),
-                    other => {
-                        let raw = match other {
-                            Some(value) => jsv::json_stringify(value)?,
-                            None => "undefined".to_owned(),
-                        };
-                        jsv::object([("_rawArguments", raw.into())])
-                    }
-                };
+                let input = block.get("input").cloned().unwrap_or(Value::Undefined);
                 tool_calls.push(ToolCall {
-                    id: string_of(block.get("id")).to_string_lossy(),
+                    id: block.get("id").cloned().unwrap_or(Value::Undefined),
                     name: string_of(block.get("name")).to_string_lossy(),
                     input,
                     provider_metadata: None,
