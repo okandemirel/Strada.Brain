@@ -4,14 +4,18 @@
 
 | original (`src/daemon/`) | lines | port (`crates/sb-daemon/src/daemon/`) | lines |
 |---|---|---|---|
-| real-tree-guardian.ts | 787 | real_tree_guardian.rs | 1101 |
+| real-tree-guardian.ts | 787 | real_tree_guardian.rs | 1095 |
 | reporting/digest-formatter.ts | 268 | reporting/digest_formatter.rs | 365 |
-| reporting/digest-reporter.ts | 367 | reporting/digest_reporter.rs | 431 |
+| reporting/digest-reporter.ts | 367 | reporting/digest_reporter.rs | 429 |
 | reporting/notification-router.ts | 632 | reporting/notification_router.rs | 905 |
 | reporting/quiet-hours.ts | 117 | reporting/quiet_hours.rs | 115 |
 
 Recorded cases (`rust/fixtures/sb-daemon/W9-DMN2/`): `guardian.json` (690 guardian lives) and
 `reporting.json` (1480 cases: formatting, truncation, quiet hours, router and reporter lives).
+Added by the check: `guardian-late.json` (265 lives: answers that come late, overlapping
+looks), `reporting-late.json` (386 cases: late chats, overlapping calls, restarts), and
+`digest-new-york.json` and `digest-lord-howe.json` (40 digest lives each, recorded from
+`reporting-late.ts` with `--tz`).
 The V8 stack of a logged error is not recorded: the port has none.
 
 ## Lower crates (additive)
@@ -22,6 +26,13 @@ implementer over a real task manager has to override it. None exists yet outside
 Dev-dependencies added: `async-trait` (for the fakes of the async contracts) and `sb-channels`,
 which is not on the unit's list of workspace dependencies: one router test routes through the
 real `HubChannel`.
+
+## W9-DMN1's croner, changed
+
+`croner/mod.rs` gained `Cron::ms_to_next`: the original measures the wait from now as the
+process's wall clock reads it. `croner/date.rs` reads a zone-less time as `Date` does, the
+earlier of a repeated one (they differed on a half-hour clock change). `noteWriteBack`'s source
+is a Rust `String`; its only caller passes a task id.
 
 ## Left out
 
