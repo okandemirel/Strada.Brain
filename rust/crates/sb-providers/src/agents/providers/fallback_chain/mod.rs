@@ -33,6 +33,9 @@ pub use report::describe_cooling_chain;
 /// Told the provider and model of one chain position.
 pub type ModelNotice = Rc<dyn Fn(&str, &str)>;
 
+/// The same of a member that went silent. What it throws ends the call, as in the original.
+pub type SilenceNotice = Rc<dyn Fn(&str, &str) -> Result<(), AppError>>;
+
 /// Canonical provider name and model id for one chain position.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChainAttemptMeta {
@@ -50,7 +53,7 @@ pub struct FallbackChainOptions {
     pub attempt_timeout_ms: Option<f64>,
     pub attempt_meta: Vec<ChainAttemptMeta>,
     /// An attempt timed out with no first response.
-    pub on_model_unresponsive: Option<ModelNotice>,
+    pub on_model_unresponsive: Option<SilenceNotice>,
     /// An attempt succeeded.
     pub on_model_responsive: Option<ModelNotice>,
     /// A member failed.
@@ -65,7 +68,7 @@ struct Inner {
     providers: Vec<Rc<dyn IAIProvider>>,
     attempt_timeout_ms: f64,
     attempt_meta: Vec<ChainAttemptMeta>,
-    on_model_unresponsive: Option<ModelNotice>,
+    on_model_unresponsive: Option<SilenceNotice>,
     on_model_responsive: Option<ModelNotice>,
     on_member_failure: ModelNotice,
     /// Recovery probes in flight, by provider, so a second caller waits for the probe.

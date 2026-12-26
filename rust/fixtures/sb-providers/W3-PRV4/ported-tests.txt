@@ -1,0 +1,255 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A third column says how a counterpart differs, what it does not cover or what stands in. Shared helpers
+are tests/common/w3_prv4_manager.rs and w3_prv4_selection.rs. (`it.each` is one row for all its values.)
+Throughout: the registry and the preference store are the real ones, so providers have their real names
+(`Kimi (Moonshot)`, chains joined by `→`), and each test has its own health registry, not the process's one.
+
+# src/agents/context-ceilings.test.ts
+a hung 57k turn lowers the planning window below the declared 128k, and only ever downwards	w3_prv4_catalog_test::a_hung_57k_turn_lowers_the_planning_window_below_the_declared_128k_and_only_ever_downwards
+persists beside provider health and is read back after a restart (store re-configured)	w3_prv4_catalog_test::persists_beside_provider_health_and_is_read_back_after_a_restart_store_re_configured
+the display name and the assignment name are ONE provider (Codex 2026-09-11 #5, C#35)	w3_prv4_catalog_test::the_display_name_and_the_assignment_name_are_one_provider_codex_2026_09_11_5_c_35
+an empty observation records nothing	w3_prv4_catalog_test::an_empty_observation_records_nothing
+a hang on model A does not shrink model B of the same provider	w3_prv4_catalog_test::a_hang_on_model_a_does_not_shrink_model_b_of_the_same_provider
+a hang on a prompt small for the declared window teaches nothing	w3_prv4_catalog_test::a_hang_on_a_prompt_small_for_the_declared_window_teaches_nothing
+a ceiling lapses after its time-to-live	w3_prv4_catalog_test::a_ceiling_lapses_after_its_time_to_live
+a successful call larger than the ceiling lifts it	w3_prv4_catalog_test::a_successful_call_larger_than_the_ceiling_lifts_it
+
+# src/agents/providers/provider-catalog.test.ts
+marks an empty catalog as stale and degraded	w3_prv4_catalog_test::marks_an_empty_catalog_as_stale_and_degraded
+surfaces routing metadata for stale providers	w3_prv4_catalog_test::surfaces_routing_metadata_for_stale_providers
+increments assignment version after refresh	w3_prv4_catalog_test::increments_assignment_version_after_refresh
+
+# src/agents/providers/validate-configured-model.test.ts
+returns ok:true with no correction when the configured model is in the live list	w3_prv4_catalog_test::returns_ok_true_with_no_correction_when_the_configured_model_is_in_the_live_list
+returns ok:true for a namespaced configured model against a bare live catalog	w3_prv4_catalog_test::returns_ok_true_for_a_namespaced_configured_model_against_a_bare_live_catalog
+returns ok:true for a bare configured model against a namespaced live catalog	w3_prv4_catalog_test::returns_ok_true_for_a_bare_configured_model_against_a_namespaced_live_catalog
+returns ok:false with a live corrected model and a reason naming provider + stale id when stale	w3_prv4_catalog_test::returns_ok_false_with_a_live_corrected_model_and_a_reason_naming_provider_stale_id_when_stale
+returns ok:true when the live list is empty (discovery unavailable — cannot validate)	w3_prv4_catalog_test::returns_ok_true_when_the_live_list_is_empty_discovery_unavailable_cannot_validate
+prefers a same-family live model as the correction over unrelated ids	w3_prv4_catalog_test::prefers_a_same_family_live_model_as_the_correction_over_unrelated_ids
+prefers a same provider/-prefix live model when no closer family match exists	w3_prv4_catalog_test::prefers_a_same_provider_prefix_live_model_when_no_closer_family_match_exists
+falls back to the first live id when nothing shares a prefix/family	w3_prv4_catalog_test::falls_back_to_the_first_live_id_when_nothing_shares_a_prefix_family
+
+# src/agents/providers/provider-manager.test.ts
+returns the default provider when no chat preference exists	w3_prv4_manager_test::returns_the_default_provider_when_no_chat_preference_exists
+reports canonical default provider info instead of fallback chain name	w3_prv4_manager_test::reports_canonical_default_provider_info_instead_of_fallback_chain_name
+wraps a preferred provider with the configured fallback chain	w3_prv4_manager_test::wraps_a_preferred_provider_with_the_configured_fallback_chain	the registry is real: order and models read off the "Provider ready" lines, credentials off the requests
+a STRICT chain admits no provider outside it (measured live 2026-09-11)	w3_prv4_manager_test::a_strict_chain_admits_no_provider_outside_it_measured_live_2026_09_11
+…and a provider INSIDE the strict chain is still preferred	w3_prv4_manager_test::and_a_provider_inside_the_strict_chain_is_still_preferred
+returns a resilient routed provider with fallbacks behind it	w3_prv4_manager_test::returns_a_resilient_routed_provider_with_fallbacks_behind_it
+threads per-provider base-URL overrides (opencode) plus ollama into buildProviderChain	w3_prv4_manager_test::threads_per_provider_base_url_overrides_opencode_plus_ollama_into_buildproviderchain	the base URLs are read off the requests; ollama is added to the chain so that its URL is dialled
+canonicalizes labeled provider names before preference storage and direct lookup	w3_prv4_manager_test::canonicalizes_labeled_provider_names_before_preference_storage_and_direct_lookup
+inherits the most recent selection as a global default so it survives profileId churn	w3_prv4_manager_test::inherits_the_most_recent_selection_as_a_global_default_so_it_survives_profileid_churn
+seeds the global default from the most recent existing preference on startup	w3_prv4_manager_test::seeds_the_global_default_from_the_most_recent_existing_preference_on_startup
+does not overwrite an existing global default when seeding on startup	w3_prv4_manager_test::does_not_overwrite_an_existing_global_default_when_seeding_on_startup
+lets an explicit per-chat preference override the inherited global default	w3_prv4_manager_test::lets_an_explicit_per_chat_preference_override_the_inherited_global_default
+attaches health status to getActiveInfo only when the selected provider is unhealthy	w3_prv4_manager_test::attaches_health_status_to_getactiveinfo_only_when_the_selected_provider_is_unhealthy
+reads a preference saved as "anthropic" against the health Claude records as "claude" (PRV-18)	w3_prv4_manager_test::reads_a_preference_saved_as_anthropic_against_the_health_claude_records_as_claude_prv_18
+limits execution candidates to the configured default chain	w3_prv4_manager_test::limits_execution_candidates_to_the_configured_default_chain
+prepends the active worker to the execution pool when selected outside the default chain	w3_prv4_manager_test::prepends_the_active_worker_to_the_execution_pool_when_selected_outside_the_default_chain
+falls back to the default provider when resilient chain creation fails	w3_prv4_manager_test::falls_back_to_the_default_provider_when_resilient_chain_creation_fails	no member has a credential, in place of a builder that throws once
+merges official source features into provider capabilities	w3_prv4_manager_test::merges_official_source_features_into_provider_capabilities
+materializes a direct provider and singleton execution pool when hard-pinned	w3_prv4_manager_test::materializes_a_direct_provider_and_singleton_execution_pool_when_hard_pinned
+reports the real default model for a claude-pinned chat instead of "default" (L3)	w3_prv4_manager_test::reports_the_real_default_model_for_a_claude_pinned_chat_instead_of_default_l3
+builds a subscription-only Claude seat with its subscription credential (PRV-10)	w3_prv4_manager_test::builds_a_subscription_only_claude_seat_with_its_subscription_credential_prv_10	the credential is read off the request the built provider sends
+throws instead of silently falling back when a hard-pinned provider cannot be built (L4)	w3_prv4_manager_test::throws_instead_of_silently_falling_back_when_a_hard_pinned_provider_cannot_be_built_l4	the pinned seat has no credential, in place of a createProvider that throws once
+surfaces official model signals in the provider model list when the shared catalog lags	w3_prv4_manager_test::surfaces_official_model_signals_in_the_provider_model_list_when_the_shared_catalog_lags
+does not leak the aggregate-timeout timer when models resolve fast	w3_prv4_manager_test::does_not_leak_the_aggregate_timeout_timer_when_models_resolve_fast	idle() under the virtual clock would jump to an armed timer
+surfaces catalog freshness and capability drift telemetry for execution candidates	w3_prv4_manager_test::surfaces_catalog_freshness_and_capability_drift_telemetry_for_execution_candidates	on the qwen seat: the real kimi provider reasons, the original stand-in did not
+builds a resilient provider chain with a custom fallback order	w3_prv4_manager_test::builds_a_resilient_provider_chain_with_a_custom_fallback_order
+returns null from buildResilientProviderWithOrder when order is empty	w3_prv4_manager_test::returns_null_from_buildresilientproviderwithorder_when_order_is_empty
+caches providers from buildResilientProviderWithOrder	w3_prv4_manager_test::caches_providers_from_buildresilientproviderwithorder
+mirrors a catalog-listed model to the global default	w3_prv4_manager_test::mirrors_a_catalog_listed_model_to_the_global_default
+does NOT mirror an unlisted model — global default is left unchanged	w3_prv4_manager_test::does_not_mirror_an_unlisted_model_global_default_is_left_unchanged
+mirrors when the catalog is unknown/empty (cannot disprove)	w3_prv4_manager_test::mirrors_when_the_catalog_is_unknown_empty_cannot_disprove
+matches namespaced vs bare model ids when validating	w3_prv4_manager_test::matches_namespaced_vs_bare_model_ids_when_validating
+demotes the global default after the strike threshold	w3_prv4_manager_test::demotes_the_global_default_after_the_strike_threshold
+does not demote a different model	w3_prv4_manager_test::does_not_demote_a_different_model
+demotes a namespaced global default on a bare-id strike	w3_prv4_manager_test::demotes_a_namespaced_global_default_on_a_bare_id_strike
+never demotes a hard-pinned model	w3_prv4_manager_test::never_demotes_a_hard_pinned_model
+recordModelResponsive resets the strike count	w3_prv4_manager_test::recordmodelresponsive_resets_the_strike_count
+demotes a provider-only global default (no explicit model) on its default model's strikes	w3_prv4_manager_test::demotes_a_provider_only_global_default_no_explicit_model_on_its_default_models_strikes
+wires the unresponsive callbacks into the provider chain it builds	w3_prv4_manager_test::wires_the_unresponsive_callbacks_into_the_provider_chain_it_builds
+
+# src/agents/providers/provider-manager-reset.test.ts
+undoes a pin for chats that never made a choice	w3_prv4_manager_store_test::undoes_a_pin_for_chats_that_never_made_a_choice
+stays undone after a restart, though another chat still has its own choice	w3_prv4_manager_store_test::stays_undone_after_a_restart_though_another_chat_still_has_its_own_choice
+
+# src/agents/providers/provider-preferences.test.ts
+persists selection mode together with provider/model	w3_prv4_manager_store_test::persists_selection_mode_together_with_provider_model
+migrates legacy rows to bias mode by default	w3_prv4_manager_store_test::migrates_legacy_rows_to_bias_mode_by_default
+returns the most recently updated preference, optionally excluding a chat id	w3_prv4_manager_store_test::returns_the_most_recently_updated_preference_optionally_excluding_a_chat_id	"no exclusion" is get_most_recent(""): the port takes the id to leave out
+getMostRecent returns undefined when the store is empty	w3_prv4_manager_store_test::getmostrecent_returns_undefined_when_the_store_is_empty
+
+# src/agents/providers/routable-providers.test.ts
+offers only the chain when the chain is exhaustive	w3_prv4_manager_store_test::offers_only_the_chain_when_the_chain_is_exhaustive	a built manager with those credentials, in place of a stubbed listAvailable: preset order
+offers everything when the operator pinned nothing	w3_prv4_manager_store_test::offers_everything_when_the_operator_pinned_nothing	as above: preset order, openai first
+never returns an empty pool: a chain nothing matches falls back	w3_prv4_manager_store_test::never_returns_an_empty_pool_a_chain_nothing_matches_falls_back	as above: preset order, openai first
+one predicate governs every door (Codex 2026-09-12 P#1)	w3_prv4_manager_store_test::one_predicate_governs_every_door_codex_2026_09_12_p_1	no spy on the primary build: the default provider comes back and the warning is logged
+judges the seat a name means, not how the chain spelled it	w3_prv4_manager_store_test::judges_the_seat_a_name_means_not_how_the_chain_spelled_it
+
+# src/agents/providers/provider-outage-describe.test.ts
+names each member and how long it is out	w3_prv4_outage_test::names_each_member_and_how_long_it_is_out
+ignores providers that are not live chain members	w3_prv4_outage_test::ignores_providers_that_are_not_live_chain_members
+says it trimmed the list instead of capping it silently	w3_prv4_outage_test::says_it_trimmed_the_list_instead_of_capping_it_silently
+returns empty when no chain member is declared, so a caller can fall back	w3_prv4_outage_test::returns_empty_when_no_chain_member_is_declared_so_a_caller_can_fall_back
+
+# src/agents/providers/provider-outage-down.test.ts
+still reports an outage when every chain member is down	w3_prv4_outage_test::still_reports_an_outage_when_every_chain_member_is_down	the clock is moved past the cooldowns instead of rewriting them
+reports capacity as soon as one member recovers	w3_prv4_outage_test::reports_capacity_as_soon_as_one_member_recovers	the clock is moved past the cooldowns instead of rewriting them
+
+# src/agents/providers/provider-outage.test.ts
+a declared chain member with NO health entry is available capacity	w3_prv4_outage_test::a_declared_chain_member_with_no_health_entry_is_available_capacity
+matches a chain declared as "anthropic" to the health Claude records under "claude" (PRV-18)	w3_prv4_outage_test::matches_a_chain_declared_as_anthropic_to_the_health_claude_records_under_claude_prv_18
+still reports the wait when every declared member is cooling	w3_prv4_outage_test::still_reports_the_wait_when_every_declared_member_is_cooling
+a member whose cooldown lapsed reads as down only for a short grace, then as capacity to probe	w3_prv4_outage_test::a_member_whose_cooldown_lapsed_reads_as_down_only_for_a_short_grace_then_as_capacity_to_probe	the clock is moved instead of rewriting cooldownUntil, and p-other is benched a minute after p-cool
+an available member short-circuits to 0	w3_prv4_outage_test::an_available_member_short_circuits_to_0
+createProvider labels each registry name separately (opencode vs opencode2)	w3_prv4_outage_test::createprovider_labels_each_registry_name_separately_opencode_vs_opencode2
+is Infinity with no failure on record, and the age of the newest chain member failure otherwise — a probe success does not erase it	w3_prv4_outage_test::is_infinity_with_no_failure_on_record_and_the_age_of_the_newest_chain_member_failure_otherwise_a_probe_success_does_not_erase_it
+
+# src/agents/review/codex-second-opinion.test.ts
+passes model, effort, read-only sandbox and the project dir, and keeps the answer after the footer	w3_prv4_codex_test::passes_model_effort_read_only_sandbox_and_the_project_dir_and_keeps_the_answer_after_the_footer
+a quoted footer inside the answer does not turn a rejection into the quoted pass	w3_prv4_codex_test::a_quoted_footer_inside_the_answer_does_not_turn_a_rejection_into_the_quoted_pass
+diagnostics without a VERDICT line are not a review	w3_prv4_codex_test::diagnostics_without_a_verdict_line_are_not_a_review
+a prompt that asked no verdict accepts plain text, and the -o file wins over stdout	w3_prv4_codex_test::a_prompt_that_asked_no_verdict_accepts_plain_text_and_the_o_file_wins_over_stdout
+the deadline settles even when a descendant keeps the pipes open	w3_prv4_codex_test::the_deadline_settles_even_when_a_descendant_keeps_the_pipes_open
+a process that ends normally settles on close with its exit code	w3_prv4_codex_test::a_process_that_ends_normally_settles_on_close_with_its_exit_code
+reports a failure as unavailable, never as an empty pass	w3_prv4_codex_test::reports_a_failure_as_unavailable_never_as_an_empty_pass
+times out instead of hanging a delivery	w3_prv4_codex_test::times_out_instead_of_hanging_a_delivery
+extracts the answer even without a footer, and the prompt carries the measurements	w3_prv4_codex_test::extracts_the_answer_even_without_a_footer_and_the_prompt_carries_the_measurements
+hands a GDD that is not in the project over as text, bounded, instead of '(unknown path) — read it' (review campaign-artifacts P3)	w3_prv4_codex_test::hands_a_gdd_that_is_not_in_the_project_over_as_text_bounded_instead_of_unknown_path_read_it_review_campaign_artifacts_p3
+without rows it is the advisory question it always was, byte for byte	w3_prv4_codex_test::without_rows_it_is_the_advisory_question_it_always_was_byte_for_byte
+with rows it carries the rows and the stored checks, and asks for a findings tail that can only reopen or add	w3_prv4_codex_test::with_rows_it_carries_the_rows_and_the_stored_checks_and_asks_for_a_findings_tail_that_can_only_reopen_or_add
+the rows and checks stay within REVIEW_ROWS_MAX_CHARS, and what does not fit is counted	w3_prv4_codex_test::the_rows_and_checks_stay_within_review_rows_max_chars_and_what_does_not_fit_is_counted
+on Windows the whole prompt fits the command line: the rows and checks give way, never the question	w3_prv4_codex_test::on_windows_the_whole_prompt_fits_the_command_line_the_rows_and_checks_give_way_never_the_question
+the rows section stays within REVIEW_ROWS_MAX_CHARS UTF-8 bytes when the rows are multi-byte	w3_prv4_codex_test::the_rows_section_stays_within_review_rows_max_chars_utf_8_bytes_when_the_rows_are_multi_byte
+on Linux the head counts too: a long non-Latin GDD and ladder leave the rows less room, never past one argument's 128 KiB	w3_prv4_codex_test::on_linux_the_head_counts_too_a_long_non_latin_gdd_and_ladder_leave_the_rows_less_room_never_past_one_arguments_128_kib
+on Windows the quotes count as libuv escapes them: the command line stays within 32,767 characters	w3_prv4_codex_test::on_windows_the_quotes_count_as_libuv_escapes_them_the_command_line_stays_within_32_767_characters
+the report shows what the findings changed beside the verbatim answer	w3_prv4_codex_test::the_report_shows_what_the_findings_changed_beside_the_verbatim_answer
+ends the options before the prompt, so a prompt starting with "-" stays the prompt	w3_prv4_codex_test::ends_the_options_before_the_prompt_so_a_prompt_starting_with_stays_the_prompt
+runs the npm shim's script with Node on Windows, since a .cmd cannot be spawned without a shell	w3_prv4_codex_test::runs_the_npm_shims_script_with_node_on_windows_since_a_cmd_cannot_be_spawned_without_a_shell	Windows-shaped paths and a stand-in existsSync: the port joins with win32 rules
+prefers a native codex.exe on Windows, and runs plain codex elsewhere	w3_prv4_codex_test::prefers_a_native_codex_exe_on_windows_and_runs_plain_codex_elsewhere
+
+# src/agents/providers/selection/model-chooser.test.ts
+price alone never does	w3_prv4_chooser_test::price_alone_never_does
+a newcomer good at the kind of work does, and says why	w3_prv4_chooser_test::a_newcomer_good_at_the_kind_of_work_does_and_says_why
+not one that scores under the measured current model	w3_prv4_chooser_test::not_one_that_scores_under_the_measured_current_model
+not one proven on another kind of work	w3_prv4_chooser_test::not_one_proven_on_another_kind_of_work
+another of the owner's own models only when the current one is weak	w3_prv4_chooser_test::another_of_the_owners_own_models_only_when_the_current_one_is_weak
+a reviewer's seat only for a strong record of ten	w3_prv4_chooser_test::a_reviewers_seat_only_for_a_strong_record_of_ten
+the better worth of two, by the preset's weights	w3_prv4_chooser_test::the_better_worth_of_two_by_the_presets_weights	ROUTING_PRESETS.balanced is stood in by its numbers
+never pick a model with %s	w3_prv4_chooser_test::never_pick_a_model_over_the_owners_limits
+an explicit ceiling admits what the derived one refuses	w3_prv4_chooser_test::an_explicit_ceiling_admits_what_the_derived_one_refuses
+MODEL_PINS moves the pinned seat to its pin without any verdict	w3_prv4_chooser_test::model_pins_moves_the_pinned_seat_to_its_pin_without_any_verdict
+reads an OpenCode id the same with and without the seat's namespace	w3_prv4_chooser_test::reads_an_opencode_id_the_same_with_and_without_the_seats_namespace
+never pick a benched model, one that left its list, or one that failed the conversation	w3_prv4_chooser_test::never_pick_a_benched_model_one_that_left_its_list_or_one_that_failed_the_conversation
+a paid model never takes over from a free one while a free seat is live	w3_prv4_chooser_test::a_paid_model_never_takes_over_from_a_free_one_while_a_free_seat_is_live
+the next message of the chat keeps the model, and a new chat decides again	w3_prv4_chooser_test::the_next_message_of_the_chat_keeps_the_model_and_a_new_chat_decides_again
+a kept 'no change' stays too	w3_prv4_chooser_test::a_kept_no_change_stays_too
+a %s task run decides for itself	w3_prv4_chooser_test::a_campaign_daemon_or_agent_task_run_decides_for_itself
+a model that failed a conversation is not picked for it again	w3_prv4_chooser_test::a_model_that_failed_a_conversation_is_not_picked_for_it_again
+only the current model failing opens a kept 'no change' again	w3_prv4_chooser_test::only_the_current_model_failing_opens_a_kept_no_change_again
+an owner's change of the chat's model opens the choice again	w3_prv4_chooser_test::an_owners_change_of_the_chats_model_opens_the_choice_again
+leaves a hard pin, a delegated node and a sub-agent's own tier alone	w3_prv4_chooser_test::leaves_a_hard_pin_a_delegated_node_and_a_sub_agents_own_tier_alone
+shows a substitution in the routing view, naming both models	w3_prv4_chooser_test::shows_a_substitution_in_the_routing_view_naming_both_models
+explains a choice in one line, once per conversation	w3_prv4_chooser_test::explains_a_choice_in_one_line_once_per_conversation
+carries the current model's own record and price, and is written though nothing holds it	w3_prv4_chooser_test::carries_the_current_models_own_record_and_price_and_is_written_though_nothing_holds_it
+says unproven, no verdict and an unknown price of a model nothing is known about	w3_prv4_chooser_test::says_unproven_no_verdict_and_an_unknown_price_of_a_model_nothing_is_known_about
+leaves out what it does not allow, a pinned model included	w3_prv4_chooser_test::leaves_out_what_it_does_not_allow_a_pinned_model_included
+never costs more than the current model for a cheap tier, and takes the best for a premium one	w3_prv4_chooser_test::never_costs_more_than_the_current_model_for_a_cheap_tier_and_takes_the_best_for_a_premium_one
+keeps a local tier on local seats	w3_prv4_chooser_test::keeps_a_local_tier_on_local_seats
+takes only a model known to see images when the work needs it	w3_prv4_chooser_test::takes_only_a_model_known_to_see_images_when_the_work_needs_it
+finishes the newcomer with the most verdicts before starting another	w3_prv4_chooser_test::finishes_the_newcomer_with_the_most_verdicts_before_starting_another
+stops at weak, and at ten verdicts without good	w3_prv4_chooser_test::stops_at_weak_and_at_ten_verdicts_without_good
+keeps trying a good newcomer until it can replace a current model with %i of %i, and then it does	w3_prv4_chooser_test::keeps_trying_a_good_newcomer_until_it_can_replace_the_current_model_and_then_it_does
+ends a good newcomer's trial at thirty verdicts, when more cannot change its record	w3_prv4_chooser_test::ends_a_good_newcomers_trial_at_thirty_verdicts_when_more_cannot_change_its_record
+gives a model that files no verdict thirty turns on a kind, then the next one its turn	w3_prv4_chooser_test::gives_a_model_that_files_no_verdict_thirty_turns_on_a_kind_then_the_next_one_its_turn
+never takes one of the owner's own models, a model over the limits, or a paid one while a free seat is live	w3_prv4_chooser_test::never_takes_the_owners_own_models_a_model_over_the_limits_or_a_paid_one_while_free_is_live
+takes every fifth low-risk pick of a kind, and no other pick	w3_prv4_chooser_test::takes_every_fifth_low_risk_pick_of_a_kind_and_no_other_pick
+
+# src/agents/providers/selection/model-probe.test.ts
+sends response_format on a %s seat and passes a model that answers right	w3_prv4_probe_test::sends_response_format_on_a_seat_and_passes_a_model_that_answers_right
+asks once without a refused field, passes on a valid reply and leaves the field off	w3_prv4_probe_test::asks_once_without_a_refused_field_passes_on_a_valid_reply_and_leaves_the_field_off
+asks without the field after any 400 naming it, whatever the wording	w3_prv4_probe_test::asks_without_the_field_after_any_400_naming_it_whatever_the_wording
+rejects a model that accepts the field and returns something else, and leaves the field off	w3_prv4_probe_test::rejects_a_model_that_accepts_the_field_and_returns_something_else_and_leaves_the_field_off
+does not take a fenced reply as honouring a field it was sent	w3_prv4_probe_test::does_not_take_a_fenced_reply_as_honouring_a_field_it_was_sent
+rejects on a failed %s check	w3_prv4_probe_test::rejects_on_a_failed_check
+retries once at the higher cap after max_tokens, then rejects, never past 7 calls	w3_prv4_probe_test::retries_once_at_the_higher_cap_after_max_tokens_then_rejects_never_past_7_calls
+reads a %i '%s' as %s and writes no seat health	w3_prv4_probe_test::reads_an_error_as_a_state_and_writes_no_seat_health	the original reads the shared registry's entries; here no registry recorded any failure on the test's thread (a bare provider is given no registry)
+starts no call the budget refuses, and gives no verdict when it refuses part way	w3_prv4_probe_test::starts_no_call_the_budget_refuses_and_gives_no_verdict_when_it_refuses_part_way
+is sent once a probe established it, and not otherwise	w3_prv4_probe_test::is_sent_once_a_probe_established_it_and_not_otherwise
+is dropped, once, when the endpoint refuses it, and the roster is told	w3_prv4_probe_test::is_dropped_once_when_the_endpoint_refuses_it_and_the_roster_is_told
+stays on when the endpoint complains about one caller's schema: %s	w3_prv4_probe_test::stays_on_when_the_endpoint_complains_about_one_callers_schema
+is turned off by: %s	w3_prv4_probe_test::is_turned_off_by_a_message_saying_the_field_is_not_taken
+covers every JSON Schema construct the built-in tools use	w3_prv4_probe_test::covers_every_json_schema_construct_the_built_in_tools_use	the built-in tools' constructs are recorded from the original (core/tool-registry.ts is a later unit)
+
+# src/agents/providers/selection/model-roster.test.ts
+keeps what it learned across a restart and through a model leaving the list	w3_prv4_limits_test::keeps_what_it_learned_across_a_restart_and_through_a_model_leaving_the_list
+backs off 1, 2, 4 and then 30 days while a model is not measured, and 30 after a rejection	w3_prv4_limits_test::backs_off_1_2_4_and_then_30_days_while_not_measured_and_30_after_a_rejection
+knows an OpenCode model by its bare id and by its namespaced spelling	w3_prv4_limits_test::knows_an_opencode_model_by_its_bare_id_and_by_its_namespaced_spelling
+
+# src/agents/providers/selection/model-verdicts.test.ts
+a %s changes no count, the pooled one included	w3_prv4_verdicts_test::a_review_source_changes_no_count_the_pooled_one_included
+a reviewer's status on a work source, or a review phase with no source, is still not work	w3_prv4_verdicts_test::a_reviewers_status_on_a_work_source_or_a_review_phase_with_no_source_is_still_not_work
+counts a run with several replans once, by its last verdict	w3_prv4_verdicts_test::counts_a_run_with_several_replans_once_by_its_last_verdict
+records nothing when the synthesis call itself failed, and a failure when the model answered nothing usable	w3_prv4_verdicts_test::records_nothing_when_the_synthesis_call_failed_and_a_failure_when_nothing_usable_was_answered
+records a failure when a worker's own answer says the work did not succeed, whatever usage its path carried	w3_prv4_verdicts_test::records_a_failure_when_a_workers_own_answer_says_the_work_did_not_succeed
+names the member that served; a chain that named none records nothing	w3_prv4_verdicts_test::names_the_member_that_served_a_chain_that_named_none_records_nothing
+files a member named anthropic under the claude seat	w3_prv4_verdicts_test::files_a_member_named_anthropic_under_the_claude_seat
+records nothing for a name that is no configured seat	w3_prv4_verdicts_test::records_nothing_for_a_name_that_is_no_configured_seat
+leaves anything under five verdicts unproven	w3_prv4_verdicts_test::leaves_anything_under_five_verdicts_unproven
+grades from the score with its prior	w3_prv4_verdicts_test::grades_from_the_score_with_its_prior
+counts at most the newest thirty	w3_prv4_verdicts_test::counts_at_most_the_newest_thirty
+drops verdicts older than thirty days	w3_prv4_verdicts_test::drops_verdicts_older_than_thirty_days
+replaces the worker's own verdict, for the model that served its last call	w3_prv4_verdicts_test::replaces_the_workers_own_verdict_for_the_model_that_served_its_last_call
+files a run whose worker said nothing that counts	w3_prv4_verdicts_test::files_a_run_whose_worker_said_nothing_that_counts
+records nothing when who did the work is not known	w3_prv4_verdicts_test::records_nothing_when_who_did_the_work_is_not_known
+files its verdicts under the kind it was chosen for, not the one its prompt reads as	w3_prv4_verdicts_test::files_its_verdicts_under_the_kind_it_was_chosen_for_not_the_one_its_prompt_reads_as
+an answer that admits it is a failure, whatever kind of work: %s	w3_prv4_verdicts_test::an_answer_that_admits_it_is_a_failure_whatever_kind_of_work
+an admission beside a change and other work reported done is not one	w3_prv4_verdicts_test::an_admission_beside_a_change_and_other_work_reported_done_is_not_one
+an explanation that says what cannot be done admits nothing	w3_prv4_verdicts_test::an_explanation_that_says_what_cannot_be_done_admits_nothing	asserted on the evidence recorded from the original (run-evidence.ts is a later unit)
+work claimed as its own with nothing changed is a failure: %s	w3_prv4_verdicts_test::work_claimed_as_its_own_with_nothing_changed_is_a_failure
+an answer about the project claims nothing: %s	w3_prv4_verdicts_test::an_answer_about_the_project_claims_nothing
+what stands undone fails work that should change something, not a finding that says so	w3_prv4_verdicts_test::what_stands_undone_fails_work_that_should_change_something_not_a_finding_that_says_so
+no success is counted on a say-so alone, and code in the answer is not nothing	w3_prv4_verdicts_test::no_success_is_counted_on_a_say_so_alone_and_code_in_the_answer_is_not_nothing
+counts a change, and counts nothing when a shell or engine tool may have made one	w3_prv4_verdicts_test::counts_a_change_and_counts_nothing_when_a_shell_or_engine_tool_may_have_made_one	the last assertion (a failed call changes nothing) is on the evidence recorded from the original
+a step given up on the way does not fail a run that changed something: %s	w3_prv4_verdicts_test::a_step_given_up_on_the_way_does_not_fail_a_run_that_changed_something
+a finding that quotes or describes a failure is an answer (%s): %s	w3_prv4_verdicts_test::a_finding_that_quotes_or_describes_a_failure_is_an_answer
+a change that leaves the bug standing is still a failure	w3_prv4_verdicts_test::a_change_that_leaves_the_bug_standing_is_still_a_failure
+takes back a success filed before the run finished, or one filed after it	w3_prv4_verdicts_test::takes_back_a_success_filed_before_the_run_finished_or_one_filed_after_it
+drops a success that the run can neither show nor deny, and takes a verifier's word for it	w3_prv4_verdicts_test::drops_a_success_the_run_can_neither_show_nor_deny_and_takes_a_verifiers_word_for_it
+a verifier's pass does not stand over a run that claims work it never did	w3_prv4_verdicts_test::a_verifiers_pass_does_not_stand_over_a_run_that_claims_work_it_never_did
+
+# src/agents/providers/selection/owner-limits.test.ts
+%s excludes %s's %s	w3_prv4_limits_test::model_exclude_excludes_however_it_is_written
+%s leaves %s's %s	w3_prv4_limits_test::model_exclude_leaves_other_models
+refuses a found free model when every configured model is paid	w3_prv4_limits_test::refuses_a_found_free_model_when_every_configured_model_is_paid
+allows it once the owner runs a free model himself, as a seat's model or a stated one	w3_prv4_limits_test::allows_it_once_the_owner_runs_a_free_model_himself_as_a_seats_model_or_a_stated_one
+allows a free model the owner pinned by name	w3_prv4_limits_test::allows_a_free_model_the_owner_pinned_by_name
+
+# src/agents/providers/selection/probe-scheduler.test.ts
+probes only models inside the owner's limits, and says why not for the rest	w3_prv4_scheduler_test::probes_only_models_inside_the_owners_limits_and_says_why_not_for_the_rest
+takes the ceiling from the dearest configured model, tiers included, or from the setting	w3_prv4_scheduler_test::takes_the_ceiling_from_the_dearest_configured_model_tiers_included_or_from_the_setting
+calls no other model on a pinned seat	w3_prv4_scheduler_test::calls_no_other_model_on_a_pinned_seat
+probes never-tried models first, free before paid and newest first	w3_prv4_scheduler_test::probes_never_tried_models_first_free_before_paid_and_newest_first
+is not held by three free models that always answer 429	w3_prv4_scheduler_test::is_not_held_by_three_free_models_that_always_answer_429
+starts at most MODEL_PROBES_PER_DAY probes in a day, and none when it is 0	w3_prv4_scheduler_test::starts_at_most_model_probes_per_day_probes_in_a_day_and_none_when_it_is_0
+rejects a model that keeps stopping at max_tokens, for 30 days	w3_prv4_scheduler_test::rejects_a_model_that_keeps_stopping_at_max_tokens_for_30_days
+writes a roster row for a failed probe	w3_prv4_scheduler_test::writes_a_roster_row_for_a_failed_probe
+starts no paid call once the wall is reached, while free models are still probed	w3_prv4_scheduler_test::starts_no_paid_call_once_the_wall_is_reached_while_free_models_are_still_probed	partial: the port's budget closure takes no source argument (whoever wires it passes "daemon"), so that canSpend was asked as daemon is not asserted
+probes no paid model without a budget manager	w3_prv4_scheduler_test::probes_no_paid_model_without_a_budget_manager
+sends nothing for a paid model once the %s wall of the real budget manager is reached	w3_prv4_scheduler_test::sends_nothing_for_a_paid_model_once_a_wall_of_the_real_budget_manager_is_reached	the storage is sb-budget's test stand-in for DaemonStorage
+gives no verdict when the wall is reached part way	w3_prv4_scheduler_test::gives_no_verdict_when_the_wall_is_reached_part_way
+shows the pins, the owner's model a list does not name, and a bench	w3_prv4_scheduler_test::shows_the_pins_the_owners_model_a_list_does_not_name_and_a_bench
+
+# src/agents/providers/selection/probe-seats.test.ts
+asks for the model being probed, not the seat's pinned one	w3_prv4_limits_test::asks_for_the_model_being_probed_not_the_seats_pinned_one
+
+# src/agents/providers/selection/routing-info.test.ts
+is the one a substitution named	w3_prv4_routing_test::is_the_one_a_substitution_named
+is otherwise the identity's own choice on that seat, under any spelling of the seat	w3_prv4_routing_test::is_otherwise_the_identitys_own_choice_on_that_seat_under_any_spelling_of_the_seat
+is otherwise the seat's configured model, and nothing for a seat that is not there	w3_prv4_routing_test::is_otherwise_the_seats_configured_model_and_nothing_for_a_seat_that_is_not_there
+says the mode, the ceiling, the pins and the counts per state, with no decision recorded	w3_prv4_routing_test::says_the_mode_the_ceiling_the_pins_and_the_counts_per_state_with_no_decision_recorded
+tells a pinned chat how to undo its pin	w3_prv4_routing_test::tells_a_pinned_chat_how_to_undo_its_pin
+names the model of each decision	w3_prv4_routing_test::names_the_model_of_each_decision
+is nothing where there is nothing to show	w3_prv4_routing_test::is_nothing_where_there_is_nothing_to_show
+is joined to it though the list spells the model with its namespace	w3_prv4_routing_test::is_joined_to_it_though_the_list_spells_the_model_with_its_namespace

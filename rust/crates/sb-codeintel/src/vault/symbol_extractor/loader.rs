@@ -72,11 +72,11 @@ pub(super) fn line_count(content: &[u16]) -> f64 {
 
 /// The text the tree was made from. The tree's offsets are bytes, two to a code unit.
 #[derive(Clone, Copy)]
-pub(super) struct Source<'a>(&'a [u16]);
+pub struct Source<'a>(&'a [u16]);
 
 impl<'a> Source<'a> {
     /// `node.text`.
-    pub(super) fn units(self, node: Node<'_>) -> &'a [u16] {
+    pub fn units(self, node: Node<'_>) -> &'a [u16] {
         self.0
             .get(node.start_byte() / 2..node.end_byte() / 2)
             .unwrap_or_default()
@@ -99,4 +99,12 @@ pub(super) fn last_line(node: Node<'_>) -> f64 {
 /// `namedChild(0)` to `namedChild(namedChildCount - 1)`.
 pub(super) fn named_children(node: Node<'_>) -> Vec<Node<'_>> {
     node.named_children(&mut node.walk()).collect()
+}
+
+/// `withParsedTree("csharp", content, visit)`, for a caller in another crate.
+pub async fn with_csharp_tree<T>(
+    content: &JsString,
+    visit: impl FnOnce(Source<'_>, Node<'_>) -> Result<T, JsError>,
+) -> Result<T, AppError> {
+    with_parsed_tree(Language::Csharp, content, visit).await
 }

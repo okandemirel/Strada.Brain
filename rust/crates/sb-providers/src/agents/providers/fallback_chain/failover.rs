@@ -489,7 +489,7 @@ impl Inner {
         if error.class == Some(ErrorClass::FirstResponseTimeout)
             && let (Some(m), Some(unresponsive)) = (meta_i, &self.on_model_unresponsive)
         {
-            unresponsive(&m.provider, &m.model);
+            unresponsive(&m.provider, &m.model)?;
         }
 
         let quota_hard_stop = matches!(error.class, Some(ErrorClass::QuotaExhausted { .. }))
