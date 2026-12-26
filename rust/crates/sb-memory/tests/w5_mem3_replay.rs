@@ -3,6 +3,8 @@
 
 #![allow(clippy::unwrap_used, clippy::string_slice)]
 
+mod unmeasured_store;
+
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -23,6 +25,7 @@ use sb_memory::memory::unified::migration::{
 };
 use sb_replay::{Case, Outcome, assert_replay};
 use sb_sqlite::Db;
+use unmeasured_store::unmeasured;
 
 /// The pinned clock of the recording.
 const NOW: f64 = 1_500_000_000_000.0;
@@ -1019,7 +1022,10 @@ struct AdapterWorld {
 
 impl AdapterWorld {
     fn open(world: &Value, dir: &str, db: &Db) -> AgentDbAdapter {
-        AgentDbAdapter::new(AgentDbMemory::new(config_of(world, dir), db.clone()))
+        AgentDbAdapter::new(unmeasured(AgentDbMemory::new(
+            config_of(world, dir),
+            db.clone(),
+        )))
     }
 }
 
