@@ -34,3 +34,13 @@ Left: where the original reads a member of an `input` that is `null` or absent i
 (planner, verification, conformance) it throws; the port reads no member (`input_fields`), and
 those collaborators stringify `{}` for another non-object. That is the engine's typed interface
 (`&Object`), not what is sent. A call without a `name` is still sent with `"name":""`.
+
+## 5. Play-through `scenarios` on the typed milestone: closed
+
+Was open on the base (RECORD-W6-ACC5.md, "Differences that remain"). `PlaythroughEvidence` now
+carries `scenarios` (the stored rows verbatim), the reader fills it in the original's key order,
+the codec reads and writes it after `reasons`, and the status text reads the field. A changed
+`playthroughVerdict` / `playerPlaythrough` is now written whole over the stored one (the original
+assigns a new verdict, it never writes into one), so no key of the old verdict stays.
+Guard: `sb-acceptance/tests/f3_diff_scenarios.rs` (28 cases,
+`fixtures/sb-acceptance/F3-DIFF/record-scenarios.ts`).

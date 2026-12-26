@@ -12,6 +12,7 @@ use sb_js::number::{number_to_string, to_fixed};
 use sb_js::{JsString, path};
 
 use super::file_freshness::written_before;
+use super::playthrough_scenarios::encode_scenarios;
 use super::scope::{cat, join, trimmed};
 use super::types::{
     PlaythroughEvidence, PlaythroughFrames, PlaythroughPerf, PlaythroughSession, RuntimeSceneDump,
@@ -196,6 +197,7 @@ pub fn read_playthrough_verdict(
         bytes_sha256: Some(bytes_sha256),
         ok: Some(claims_ok && evidenced),
         reasons: Some(reasons),
+        scenarios: Some(encode_scenarios(&scenarios)),
         measured_at: text(parsed.get("measuredAt")),
         ..PlaythroughEvidence::default()
     };
