@@ -1,9 +1,11 @@
 //! The requirement ledger.
 
+use sb_js::JsString;
 use sb_js::json::Value;
 
 use super::{Obj, array, flag, js, js_strings, list, number, object, string, strings, word};
 use crate::campaign::gdd_claims::ClaimKind;
+use crate::campaign::requirement_rows::PLAN_EXCLUSION_PREFIX;
 use crate::campaign::scope_types::{
     AcceptanceCheckRef, NumberingGap, OwnershipReason, RequirementBounds, RequirementKind,
     RequirementLedger, RequirementOverflow, RequirementRow, RequirementSource, RequirementStatus,
@@ -107,8 +109,20 @@ pub(super) fn decode_row(value: &Value) -> RequirementRow {
     }
 }
 
-/// The extractor's keys, then `owner`, `last` and `waiver`, which are assigned later.
+/// The extractor's keys, then what is assigned later: the plan's own exclusion, `owner`, `last` and
+/// `waiver`.
 pub(super) fn encode_row(row: &RequirementRow) -> Value {
+    let prefix = JsString::from(PLAN_EXCLUSION_PREFIX);
+    let (by_plan, by_extractor) = row
+        .excluded_because
+        .clone()
+        .map_or((None, None), |because| {
+            if because.units().starts_with(prefix.units()) {
+                (Some(because), None)
+            } else {
+                (None, Some(because))
+            }
+        });
     Obj::new()
         .put("rid", row.rid.as_str())
         .put("encoded", row.encoded.clone())
@@ -140,10 +154,11 @@ pub(super) fn encode_row(row: &RequirementRow) -> Value {
             }),
         )
         .put("status", row.status.as_str())
-        .opt("excludedBecause", row.excluded_because.clone())
+        .opt("excludedBecause", by_extractor)
         .put("checks", array(&row.checks, encode_check))
         .put("gddSha256", row.gdd_sha256.as_str())
         .put("gddRevision", row.gdd_revision)
+        .opt("excludedBecause", by_plan)
         .opt("owner", row.owner.as_deref())
         .opt("last", row.last.as_ref().map(encode_result))
         .opt(

@@ -4,7 +4,6 @@
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
-use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use sb_acceptance::campaign::campaign_storage::{
@@ -796,6 +795,7 @@ fn keys_files_by_campaign_and_path_a_rewrite_replaces_other_campaigns_and_milest
     assert_eq!(m2.len(), 1);
     assert_eq!(m2[0].file.milestone_id, "m2");
     let c2 = w.storage.list_acceptance("c2", None).unwrap();
+    assert_eq!(c2.len(), 1);
     assert_eq!(c2[0].file.source, JsString::from(TRICKY_SOURCE));
 }
 
@@ -1026,14 +1026,11 @@ fn pre_scope_database(db: &Db, path: &str) -> Raw {
         "DROP TABLE IF EXISTS campaign_acceptance; DROP TABLE IF EXISTS campaign_judgements;
          ALTER TABLE campaigns DROP COLUMN requirements_json;
          ALTER TABLE campaigns DROP COLUMN scope_gate_since;
+         ALTER TABLE campaigns DROP COLUMN started_from;
          INSERT INTO campaigns (id, chat_id, channel_type, user_id, project_root, state, created_at, updated_at)
          VALUES ('c_old', 'chat', 'cli', 'u', '/p', 'executing', 1, 1);",
     );
     raw
-}
-
-fn exists(p: &Path) -> bool {
-    p.exists()
 }
 
 #[test]
@@ -1041,17 +1038,61 @@ fn opens_gains_the_columns_and_tables_and_reads_null_as_no_ledger() {
     let dir = TempDir::new().unwrap();
     let db = Db::spawn().unwrap();
     let path = path_in(&dir);
-    pre_scope_database(&db, &path);
+    let raw = pre_scope_database(&db, &path);
     let storage = open(&db, &path);
+    for (name, sql) in [
+        (
+            "requirements_json",
+            "SELECT count(*) AS n FROM pragma_table_info('campaigns') WHERE name = ?",
+        ),
+        (
+            "scope_gate_since",
+            "SELECT count(*) AS n FROM pragma_table_info('campaigns') WHERE name = ?",
+        ),
+        (
+            "started_from",
+            "SELECT count(*) AS n FROM pragma_table_info('campaigns') WHERE name = ?",
+        ),
+        (
+            "campaign_acceptance",
+            "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = ?",
+        ),
+        (
+            "campaign_judgements",
+            "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = ?",
+        ),
+    ] {
+        let found = raw.get(sql, vec![name.into()]);
+        assert_eq!(found.get("n"), Some(&Value::from(1.0)), "{name}");
+    }
     let old = storage.get("c_old").unwrap().unwrap();
+    assert_eq!(old.started_from, None);
     assert_eq!(old.requirements, None);
     assert_eq!(old.requirements_unreadable, None);
+    assert_eq!(old.check_faults, None);
     assert_eq!(old.scope_gate_since, None);
     assert!(storage.list_acceptance("c_old", None).unwrap().is_empty());
     assert!(storage.list_judgements("c_old", None).unwrap().is_empty());
-    storage.put_acceptance("c_old", &tricky(), 1.0).unwrap();
+
+    // The migrated database takes everything the scope gate stores.
+    let mut now = old;
+    now.campaign.requirements = Some(ledger(&[("r1", "open")]));
+    now.campaign.scope_gate_since = Some(7.0);
+    now.campaign.started_from = Some(StartedFrom::NamedDesign);
+    storage.save(&now).unwrap();
+    let door = || storage.get("c_old").unwrap().unwrap().started_from;
+    assert_eq!(door(), Some(StartedFrom::NamedDesign));
+    // A later save that does not carry the door keeps what was recorded.
+    let mut later = storage.get("c_old").unwrap().unwrap();
+    later.campaign.started_from = None;
+    storage.save(&later).unwrap();
+    assert_eq!(door(), Some(StartedFrom::NamedDesign));
+    storage.put_acceptance("c_old", &tricky(), 8.0).unwrap();
+    append(&storage, "c_old", "m1#1", 9.0, "m1", red());
+    let read = storage.get("c_old").unwrap().unwrap();
+    assert_eq!(read.scope_gate_since, Some(7.0));
     assert_eq!(storage.list_acceptance("c_old", None).unwrap().len(), 1);
-    assert!(exists(&PathBuf::from(&path)));
+    assert_eq!(storage.list_judgements("c_old", None).unwrap().len(), 1);
 }
 
 #[test]

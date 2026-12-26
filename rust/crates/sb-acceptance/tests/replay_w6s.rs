@@ -1,13 +1,16 @@
 //! Cases recorded from `campaign-storage.ts` (`fixtures/sb-acceptance/W6-ACC4/record-s.ts`):
 //! `cases-s.json`, and `heldout-s.json` of another seed, recorded after the port matched.
-//! `SB_HELD_OUT_STORAGE` names one more.
+//! `check-s.json` is the checker's (`check-s.ts`). `SB_HELD_OUT_STORAGE` names one more.
 
 #![allow(clippy::unwrap_used)]
 
 use std::path::{Path, PathBuf};
 
 use sb_acceptance::campaign::campaign_storage::*;
-use sb_acceptance::campaign::model::{MilestoneStatus, StartedFrom};
+use sb_acceptance::campaign::model::{Campaign, MilestoneStatus, StartedFrom};
+use sb_acceptance::campaign::requirement_ledger::*;
+use sb_acceptance::campaign::requirement_rows::{ApprovedDocument, OwnerCandidate};
+use sb_acceptance::campaign::scope_report::{WaiverRequest, apply_waiver};
 use sb_acceptance::campaign::scope_types::*;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
@@ -99,11 +102,15 @@ impl Raw {
     }
 
     fn insert(&self, columns: &Object) {
+        self.insert_into("campaigns", columns);
+    }
+
+    fn insert_into(&self, table: &str, columns: &Object) {
         let names: Vec<String> = columns.keys().map(|k| k.to_string_lossy()).collect();
         let marks = vec!["?"; names.len()].join(", ");
         let params = columns.iter().map(|(_, v)| v.clone()).collect();
         let sql = format!(
-            "INSERT INTO campaigns ({}) VALUES ({marks})",
+            "INSERT INTO {table} ({}) VALUES ({marks})",
             names.join(", ")
         );
         self.run(sql, params);
@@ -174,8 +181,82 @@ fn change_case(input: &Value) -> Value {
     }
     let row_status = RequirementStatus::parse(&text(at(input, "rowStatus"))).unwrap();
     loaded.campaign.requirements.as_mut().unwrap().rows[1].status = row_status;
+    for (n, change) in list(at(input, "moves")).iter().enumerate() {
+        let [what, which, k] = list(change) else {
+            panic!("a move is what, which and where")
+        };
+        let k = number(k) as usize;
+        if text(which) == "rows" {
+            move_in(
+                &mut loaded.campaign.requirements.as_mut().unwrap().rows,
+                &text(what),
+                k,
+                None,
+            );
+        } else {
+            let new = codec::decode_milestone(&object([
+                ("id", format!("new{n}").into()),
+                ("title", "N".into()),
+                ("prompt", "q".into()),
+            ]));
+            move_in(&mut loaded.campaign.milestones, &text(what), k, Some(new));
+        }
+    }
     storage.save(&loaded).unwrap();
     w.raw(&a).stored("c1")
+}
+
+/// One removal, exchange or insertion of the checker's `change` cases.
+fn move_in<T>(items: &mut Vec<T>, what: &str, k: usize, new: Option<T>) {
+    match (what, new) {
+        ("drop", _) if k < items.len() => {
+            items.remove(k);
+        }
+        ("swap", _) if k + 1 < items.len() => items.swap(k, k + 1),
+        ("add", Some(new)) => items.insert(k.min(items.len()), new),
+        _ => {}
+    }
+}
+
+/// Stored verdicts as the file holds them, listed.
+fn judgements_case(input: &Value) -> Value {
+    let mut w = World::new();
+    let a = w.path();
+    let s = w.open(&a, false);
+    for row in list(at(input, "rows")) {
+        let columns = row.as_object().unwrap();
+        w.raw(&a).insert_into("campaign_judgements", columns);
+    }
+    let milestone = input
+        .get("milestone")
+        .and_then(Value::as_str)
+        .map(JsString::to_string_lossy);
+    let listed = s.list_judgements("c1", milestone.as_deref()).unwrap();
+    Value::Array(
+        listed
+            .into_iter()
+            .map(|j| {
+                let mut o = Object::new();
+                o.insert("campaignId", j.campaign_id.as_str());
+                o.insert("milestoneId", j.milestone_id.as_str());
+                o.insert("attemptKey", j.attempt_key.as_str());
+                o.insert("atMs", j.at_ms);
+                o.insert("mode", j.mode.as_str());
+                o.insert("revision", j.revision.as_str());
+                o.insert("judgement", j.judgement);
+                if let Some(read) = j.input {
+                    o.insert("input", read);
+                }
+                o.insert("inputSha256", j.input_sha256.as_str());
+                if let Some(why) = j.unreadable {
+                    o.insert("unreadable", why);
+                }
+                // What JSON loses, the recorder lost too.
+                let written = sb_js::json::stringify(&Value::Object(o)).unwrap();
+                sb_js::json::parse(&written).unwrap()
+            })
+            .collect(),
+    )
 }
 
 fn ids(list: &[StoredCampaign]) -> Value {
@@ -244,6 +325,115 @@ fn query_case(input: &Value) -> Value {
             Value::Array(after.into_iter().map(Value::Object).collect()),
         ),
     ])
+}
+
+fn sorted(v: &Value) -> Value {
+    match v {
+        Value::Array(items) => Value::Array(items.iter().map(sorted).collect()),
+        Value::Object(o) => {
+            let mut keys: Vec<&JsString> = o.keys().collect();
+            keys.sort_by(|a, b| a.units().cmp(b.units()));
+            Value::Object(
+                keys.into_iter()
+                    .map(|k| (k.clone(), sorted(at(v, &k.to_string_lossy()))))
+                    .collect(),
+            )
+        }
+        other => other.clone(),
+    }
+}
+
+/// A ledger over its life, through a save and a load at each step.
+fn life_case(input: &Value) -> Value {
+    let mut w = World::new();
+    let a = w.path();
+    let s = w.open(&a, false);
+    w.raw(&a).insert(at(input, "columns").as_object().unwrap());
+    let words = |v: &Value| -> Vec<JsString> {
+        list(v).iter().filter_map(|x| x.as_str().cloned()).collect()
+    };
+    let owners = |v: &Value| -> Vec<OwnerCandidate> {
+        list(at(v, "milestones"))
+            .iter()
+            .map(|m| OwnerCandidate {
+                id: text(at(m, "id")),
+                covered_sections: m.get("coveredSections").map(words),
+                prompt: at(m, "prompt").as_str().cloned(),
+            })
+            .collect()
+    };
+    let options = |v: &Value, at_ms: f64| LedgerReadOptions {
+        at_ms,
+        max_rows: None,
+        excluded: words(at(v, "excluded")),
+    };
+    let mut texts = Vec::new();
+    let mut keep = |change: &dyn Fn(&mut Campaign)| {
+        let mut c = s.get("c1").unwrap().unwrap();
+        change(&mut c.campaign);
+        s.save(&c).unwrap();
+        let stored = at(&w.raw(&a).stored("c1"), "requirements_json").clone();
+        texts.push(if texts.is_empty() {
+            stored
+        } else {
+            sorted(&sb_js::json::parse(&text(&stored)).unwrap())
+        });
+    };
+    keep(&|c| {
+        let document = ApprovedDocument {
+            gdd_text: at(input, "gddText").as_str(),
+            gdd_sha256: Some("a"),
+            gdd_revision: Some(1.0),
+        };
+        let built = build_ledger(document, &owners(input), &options(input, 1.0), &[]).unwrap();
+        c.requirements = built.map(|b| b.ledger);
+    });
+    for (n, step) in list(at(input, "steps")).iter().enumerate() {
+        keep(&|c| {
+            let at_ms = n as f64;
+            let options = options(step, 10.0 + at_ms);
+            let ledger = c.requirements.clone().unwrap();
+            match text(at(step, "what")).as_str() {
+                "amend" => {
+                    let gdd = GddRef {
+                        gdd_sha256: format!("s{n}"),
+                        gdd_revision: at_ms + 2.0,
+                    };
+                    let document = at(step, "gddText").as_str().unwrap();
+                    let read = reread_ledger(&ledger, document, &gdd, &owners(step), &options);
+                    c.requirements = Some(read.unwrap().ledger);
+                }
+                "own" => {
+                    c.requirements = Some(reown_ledger(&ledger, &owners(step), &options).unwrap());
+                }
+                "waive" => {
+                    let request = WaiverRequest {
+                        target: at(step, "target").as_str().unwrap().clone(),
+                        reason: "cut".into(),
+                        user_id: "u".into(),
+                        at_ms: 5.0,
+                    };
+                    apply_waiver(c, &request).unwrap();
+                }
+                _ => {
+                    let rows = &mut c.requirements.as_mut().unwrap().rows;
+                    let k = n % rows.len();
+                    rows[k].status = RequirementStatus::Passing;
+                    rows[k].last = Some(RowResult {
+                        revision: "r".into(),
+                        run_id: None,
+                        at_ms,
+                        outcome: RowOutcome::Pass,
+                        detail: "d".into(),
+                        compiled_before: None,
+                        check_sha: None,
+                        passed_with: None,
+                    });
+                }
+            }
+        });
+    }
+    Value::Array(texts)
 }
 
 fn writer(v: &Value) -> AcceptanceWriter {
@@ -485,6 +675,8 @@ fn run(case: &Case) -> Outcome {
         "acceptance" => acceptance_case(input),
         "assumption" => assumption_case(input),
         "open" => open_case(input),
+        "life" => life_case(input),
+        "judgements" => judgements_case(input),
         other => panic!("unknown op {other}"),
     })
 }
@@ -505,6 +697,11 @@ fn check(path: &Path) {
 #[test]
 fn recorded_storage_cases() {
     check(&fixture("cases-s.json"));
+}
+
+#[test]
+fn checker_storage_cases() {
+    check(&fixture("check-s.json"));
 }
 
 #[test]
