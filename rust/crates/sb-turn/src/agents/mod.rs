@@ -8,5 +8,6 @@ pub mod orchestrator_phase_telemetry;
 pub mod orchestrator_runtime_utils;
 pub mod orchestrator_supervisor_fallback;
 pub mod orchestrator_supervisor_routing;
+pub mod orchestrator_tool_execution;
 pub mod providers;
 pub mod tool_args_record;
