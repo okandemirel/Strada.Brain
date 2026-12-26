@@ -503,6 +503,7 @@ pub fn verifier(
             review_decision: None,
             stage_results: None,
         },
+        summary: summary.into(),
     }
 }
 

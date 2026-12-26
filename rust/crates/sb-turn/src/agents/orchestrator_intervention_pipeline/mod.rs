@@ -98,6 +98,8 @@ pub struct VerifierIntervention {
     pub kind: VerifierInterventionKind,
     pub gate: Option<JsString>,
     pub result: VerifierPipelineResult,
+    /// `result.summary` with any split surrogate pair kept.
+    pub summary: JsString,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

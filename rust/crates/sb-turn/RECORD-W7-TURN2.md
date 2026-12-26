@@ -21,15 +21,15 @@ call sites exist only under `cfg(any(test, feature = "test-hooks"))`.
 (later units implement it). The file is named `deps` because it is what the brief's `ports`
 split would have held.
 
-## Change to a lower crate (additive)
+## Changes to a lower crate (additive)
 
-`sb-verify`, `agents/autonomy/execution_journal.rs`: `record_loop_recovery_episode_as(fingerprint,
-decision: &JsString, summary)`. The old method delegates to it. The original passes the decision
-text through unchecked, which the old method's signature could not carry.
+`sb-verify`, `agents/autonomy/execution_journal.rs`, two methods the old ones delegate to:
 
-`sb-verify`, `verifier_pipeline/evidence.rs`: `VerifierPipelineResult.summary` is a `JsString`.
-The visibility review's reason becomes the summary, and it is cut at 220 units: a pair split
-there stays split in the journal, the phase outcome and the recovery.
+- `record_loop_recovery_episode_as(fingerprint, decision: &JsString, summary)`: the original passes
+  the decision text through unchecked, which the old signature could not carry.
+- `record_verifier_result_as(result, summary: &JsString)`: the visibility review's reason becomes
+  the verifier's summary and is cut at 220 units, so it can end in half a surrogate pair.
+  `VerifierIntervention.summary` carries it in `sb-turn`.
 
 ## Left out or folded
 

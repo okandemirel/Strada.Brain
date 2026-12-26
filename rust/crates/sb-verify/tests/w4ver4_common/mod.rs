@@ -250,7 +250,7 @@ pub fn verifier_result(v: &Value) -> VerifierPipelineResult {
             _ => VerifierPipelineDecision::Replan,
         },
         gate: opt_text(v, "gate"),
-        summary: text(v, "summary"),
+        summary: string(v, "summary"),
         checks: Vec::new(),
         evidence: plan.evidence,
         review_decision: None,

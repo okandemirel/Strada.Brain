@@ -209,9 +209,9 @@ pub(crate) async fn evaluate_bg_completion(
     }
     core.execution_journal
         .borrow_mut()
-        .record_verifier_result(&verifier.result);
+        .record_verifier_result_as(&verifier.result, &verifier.summary);
 
-    let summary = verifier.result.summary.clone();
+    let summary = verifier.summary.clone();
     let verifier_gate = non_empty(verifier.gate.as_ref());
     if verifier.kind == VerifierInterventionKind::Continue
         && let Some(gate) = verifier_gate

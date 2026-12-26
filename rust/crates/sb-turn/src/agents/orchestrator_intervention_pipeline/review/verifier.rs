@@ -126,12 +126,12 @@ fn result_of(
     plan: &VerifierPipelinePlan,
     decision: VerifierPipelineDecision,
     gate: Option<JsString>,
-    summary: JsString,
+    summary: &JsString,
 ) -> VerifierPipelineResult {
     VerifierPipelineResult {
         decision,
         gate,
-        summary,
+        summary: summary.to_string_lossy(),
         checks: plan.checks.clone(),
         evidence: plan.evidence.clone(),
         review_decision: None,
@@ -228,8 +228,9 @@ impl VisibilityGate {
                     &plan,
                     VerifierPipelineDecision::Continue,
                     Some(gate),
-                    summary,
+                    &summary,
                 ),
+                summary,
             }))
         }
         .await;
@@ -361,7 +362,8 @@ pub async fn resolve_verifier_intervention(
         return Ok(VerifierIntervention {
             kind: VerifierInterventionKind::Continue,
             gate: gate.clone(),
-            result: result_of(&plan, VerifierPipelineDecision::Continue, gate, summary),
+            result: result_of(&plan, VerifierPipelineDecision::Continue, gate, &summary),
+            summary,
         });
     }
 
@@ -394,6 +396,7 @@ pub async fn resolve_verifier_intervention(
             VerifierPipelineDecision::Approve => VerifierInterventionKind::Approve,
         },
         gate: plan.gate.clone(),
-        result: result_of(&plan, plan.initial_decision, plan.gate.clone(), summary),
+        result: result_of(&plan, plan.initial_decision, plan.gate.clone(), &summary),
+        summary,
     })
 }

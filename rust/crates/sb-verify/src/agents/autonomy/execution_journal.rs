@@ -193,7 +193,17 @@ impl ExecutionJournal {
     }
 
     pub fn record_verifier_result(&mut self, result: &VerifierPipelineResult) {
-        let summary = result.summary.clone();
+        self.record_verifier_result_as(result, &JsString::from(result.summary.as_str()));
+    }
+
+    /// [`Self::record_verifier_result`] with the summary as the original holds it: a cut may
+    /// have split a surrogate pair, which `result.summary` cannot keep.
+    pub fn record_verifier_result_as(
+        &mut self,
+        result: &VerifierPipelineResult,
+        summary: &JsString,
+    ) {
+        let summary = summary.clone();
         self.last_verifier_summary = Some(summary.clone());
         self.last_required_actions = extract_required_actions(result.gate.as_ref());
         if result.decision == VerifierPipelineDecision::Approve {

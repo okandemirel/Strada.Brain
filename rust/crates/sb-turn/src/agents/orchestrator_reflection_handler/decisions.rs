@@ -429,9 +429,9 @@ pub(crate) async fn complete_interactive(
     if mode.is_reflection() {
         core.execution_journal
             .borrow_mut()
-            .record_verifier_result(&verifier.result);
+            .record_verifier_result_as(&verifier.result, &verifier.summary);
     }
-    let summary = verifier.result.summary.clone();
+    let summary = verifier.summary.clone();
     let verifier_gate = non_empty(verifier.gate.as_ref());
 
     if verifier.kind == VerifierInterventionKind::Continue
