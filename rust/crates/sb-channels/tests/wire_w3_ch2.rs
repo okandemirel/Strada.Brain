@@ -366,6 +366,8 @@ async fn refuse(mut stream: TcpStream, status: u16) {
 async fn gateway(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
     loop {
         let (stream, _) = listener.accept().await.map_err(thrown)?;
+        // As `ws` does: a frame does not wait for the last one's acknowledgement.
+        stream.set_nodelay(true).map_err(thrown)?;
         let refused = fake.refused.borrow_mut().pop_front();
         if let Some(status) = refused {
             detach("gateway refusal", async move {

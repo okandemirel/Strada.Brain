@@ -90,7 +90,7 @@ Numbers are lines of `bot.ts` and `rate-limiter.ts`. "=" means the Rust function
   against the same fake in Rust, each script in a process of its own, and compares every request with its query and
   whether it carries the token, the identify and resume, the close codes, what the channel reported and, where the
   script asks for them, the log lines. Masked: confirmation ids, embed timestamps, the latency of `/status`, the
-  time a session limit resets at. The scripts play in real time; the longest takes about 100 s.
+  time a session limit resets at. The scripts play in real time; the longest takes about a minute.
 
   | Script | What it plays |
   |---|---|

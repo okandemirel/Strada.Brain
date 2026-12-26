@@ -92,8 +92,6 @@ pub(super) struct Run {
     token: String,
     url: String,
     logged_in: Task<Result<(), AppError>>,
-    /// Connected, with the login not told yet.
-    connected: Cell<bool>,
     phase: Cell<Phase>,
     /// Set when this side closes: what to do once the other side has closed too.
     closing: Cell<Option<Next>>,
@@ -112,21 +110,12 @@ impl Run {
             token: token.to_owned(),
             url,
             logged_in,
-            connected: Cell::new(false),
             phase: Cell::new(Phase::Idle),
             closing: Cell::new(None),
             in_silence: Cell::new(false),
             sender: RefCell::default(),
             dropped: Task::pending(),
             stopped: Task::pending(),
-        }
-    }
-
-    /// The login goes on once all that one read brought is taken: a guild that comes with `READY`
-    /// is known by then.
-    fn tell_login(&self) {
-        if self.connected.take() {
-            self.logged_in.settle(Ok(()));
         }
     }
 
@@ -178,9 +167,6 @@ pub(super) async fn run(shared: Rc<Shared>, run: Rc<Run>) -> Result<(), Thrown> 
                 return Poll::Ready(Got::Late);
             }
             let item = shard.poll_next_unpin(cx).map(Got::Item);
-            if item.is_pending() {
-                run.tell_login();
-            }
             // A connection that ends without a close is not told: the shard is already on the
             // next one.
             let connected = matches!(run.phase.get(), Phase::Identifying | Phase::Open);
@@ -289,7 +275,6 @@ fn connect(shared: &Shared, run: &Run) -> Shard {
 
 /// The connection closed.
 fn ended(shared: &Shared, run: &Run, code: u16) -> Next {
-    run.tell_login();
     // The shard waits for no guild until it has connected again; its timer runs on.
     shared.awaited_guilds.take();
     let closing = run.closing.get();
@@ -413,7 +398,7 @@ fn dispatched(shared: &Rc<Shared>, run: &Run, frame: &Value, late: &mut Option<P
             run.phase.set(Phase::Open);
             *late = None;
             ready_packet(shared, data);
-            run.connected.set(true);
+            run.logged_in.settle(Ok(()));
             wait_for_guilds(shared);
         }
         "RESUMED" => {
@@ -422,7 +407,7 @@ fn dispatched(shared: &Rc<Shared>, run: &Run, frame: &Value, late: &mut Option<P
                 shard_id: 0.0,
                 replayed_events: now.unwrap_or_default() - shared.sequence_at_hello.get(),
             });
-            run.connected.set(true);
+            run.logged_in.settle(Ok(()));
         }
         _ if hold(shared, &name, data) => {}
         _ => {
