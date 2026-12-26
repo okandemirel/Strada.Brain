@@ -14,7 +14,7 @@ use super::super::transport::ws::WsSocket;
 use super::super::ws_protocol::{StreamUpdatePayload, next_stream_update};
 use super::{WebChannel, log_debug, map_set, object, stringify};
 
-const MAX_PENDING_DELIVERY_FRAMES: usize = 20;
+pub(super) const MAX_PENDING_DELIVERY_FRAMES: usize = 20;
 /// Frame types kept for a chat that has no live socket.
 const REPLAYABLE_FRAME_TYPES: [&str; 5] = [
     "markdown",

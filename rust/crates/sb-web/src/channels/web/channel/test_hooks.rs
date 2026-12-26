@@ -29,6 +29,55 @@ impl WebChannel {
         self.0.clients.borrow().contains_key(chat_id)
     }
 
+    /// `wsHeartbeatTick()`.
+    pub fn test_heartbeat_tick(&self) {
+        self.ws_heartbeat_tick();
+    }
+
+    /// `pendingConfirmations.size`.
+    pub fn test_pending_confirmations(&self) -> usize {
+        self.0.pending_confirmations.borrow().len()
+    }
+
+    /// `settledConfirmations`: its size, and the chat and option of `confirm_id`.
+    pub fn test_settled_confirmations(
+        &self,
+        confirm_id: &str,
+    ) -> (usize, Option<(String, String)>) {
+        let settled = self.0.settled_confirmations.borrow();
+        let entry = settled
+            .get(confirm_id)
+            .map(|e| (e.chat_id.clone(), e.option.to_string_lossy()));
+        (settled.len(), entry)
+    }
+
+    /// `pendingDelivery.get(chatId)`, each frame as JSON text.
+    pub fn test_pending_delivery(&self, chat_id: &str) -> Option<Vec<String>> {
+        let pending = self.0.pending_delivery.borrow();
+        let frames = pending.get(chat_id)?;
+        Some(
+            frames
+                .iter()
+                .map(|frame| sb_js::json::stringify(frame).unwrap_or_default())
+                .collect(),
+        )
+    }
+
+    /// `WebChannel.MAX_PENDING_DELIVERY_FRAMES`.
+    pub fn test_max_pending_delivery_frames() -> usize {
+        super::delivery::MAX_PENDING_DELIVERY_FRAMES
+    }
+
+    /// `recentlyDisconnected.size`.
+    pub fn test_recently_disconnected(&self) -> usize {
+        self.0.recently_disconnected.borrow().len()
+    }
+
+    /// `streamChatIds.has(streamId)`.
+    pub fn test_has_stream(&self, stream_id: &str) -> bool {
+        self.0.stream_chat_ids.borrow().contains_key(stream_id)
+    }
+
     /// `attachmentStore.linkScopeKey()`.
     pub fn test_link_scope_key(&self) -> Result<Vec<u8>, sb_sqlite::DbError> {
         self.0.attachment_store.link_scope_key()

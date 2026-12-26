@@ -83,15 +83,17 @@ impl TestPortal {
     }
 }
 
-/// Waits (in real time) until `done`.
+/// Waits until `done`, letting the sockets be read. It arms no timer, so that it works under
+/// virtual time too.
 pub async fn until(what: &str, done: impl Fn() -> bool) {
-    for _ in 0..2500 {
-        if done() {
-            return;
-        }
-        sleep(2.0).await;
+    let started = std::time::Instant::now();
+    while !done() {
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "timed out waiting for {what}"
+        );
+        sb_rt::set_immediate().await;
     }
-    panic!("timed out waiting for {what}");
 }
 
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
