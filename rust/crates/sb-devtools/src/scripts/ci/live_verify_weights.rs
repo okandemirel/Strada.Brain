@@ -1,10 +1,16 @@
 //! `scripts/ci/live-verify-weights.mjs`: local model weights against the real Hugging Face hub.
 
 use std::fs;
-use std::io::{Read, Write};
-use std::process::{Command, Stdio};
+use std::io::Write;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::sync::mpsc;
+#[cfg(unix)]
+use std::{
+    io::{self, Read},
+    os::{fd::OwnedFd, unix::net::UnixStream},
+    process::{Command, Stdio},
+    time::{Duration, Instant},
+};
 
 use sb_js::json::{Object, Value, parse, stringify, stringify_pretty};
 use sb_js::number::{number_to_string, round, to_fixed};
@@ -20,6 +26,8 @@ use sb_unity::assets_local::weights_lock::{
 };
 
 use crate::scripts::ci::network_guard;
+#[cfg(unix)]
+use crate::scripts::support::send_signal;
 use crate::scripts::support::{
     exists, fs_error, make_dirs, make_temp, read_text, remove_all, thrown, uncaught,
 };
@@ -32,6 +40,7 @@ const REQUIRED_DIST: [&str; 3] = [
 
 const ADOPT_RESULT_PREFIX: &str = "LIVE_VERIFY_ADOPT_RESULT ";
 /// `spawnSync`'s default is 1 MiB; the script raises it.
+#[cfg(unix)]
 const MAX_BUFFER: usize = 32 * 1024 * 1024;
 
 pub const WEIGHTS_CHECKS: [(&str, &str); 6] = [
@@ -542,6 +551,7 @@ fn must(condition: bool, message: impl FnOnce() -> String) -> Result<(), String>
     if condition { Ok(()) } else { Err(message()) }
 }
 
+#[derive(Default)]
 struct Spawned {
     /// `None`: ended by a signal, or never started.
     status: Option<i32>,
@@ -551,76 +561,115 @@ struct Spawned {
     error: Option<String>,
 }
 
-/// `spawnSync(command, args, { encoding: "utf8", timeout })`.
-fn spawn_sync(command: &str, args: &[&str], env: &Env, timeout_ms: u64) -> Spawned {
-    let mut spawned = Spawned {
-        status: None,
-        stdout: String::new(),
-        stderr: String::new(),
-        error: None,
+#[cfg(unix)]
+fn launch(
+    command: &str,
+    args: &[&str],
+    env: &Env,
+) -> io::Result<(std::process::Child, [Option<UnixStream>; 2])> {
+    let start = |program: &str, before: Option<&str>| {
+        let (stdout, their_stdout) = UnixStream::pair()?;
+        let (stderr, their_stderr) = UnixStream::pair()?;
+        stdout.set_nonblocking(true)?;
+        stderr.set_nonblocking(true)?;
+        let mut child = Command::new(program)
+            .args(before)
+            .args(args)
+            .env_clear()
+            .envs(env)
+            .stdin(Stdio::piped())
+            .stdout(OwnedFd::from(their_stdout))
+            .stderr(OwnedFd::from(their_stderr))
+            .spawn()?;
+        drop(child.stdin.take());
+        Ok::<_, io::Error>((child, [Some(stdout), Some(stderr)]))
     };
-    let started = Command::new(command)
-        .args(args)
-        .env_clear()
-        .envs(env)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn();
-    let mut child = match started {
-        Ok(child) => child,
+    match start(command, None) {
+        // `execvp`, which starts Node's children, gives a file without a `#!` line to `sh`.
+        Err(e) if e.raw_os_error() == Some(libc::ENOEXEC) => start("/bin/sh", Some(command)),
+        started => started,
+    }
+}
+
+/// Reads what has arrived on `pipe`, which is `None` from its end on. True when all pipes
+/// together brought more than [`MAX_BUFFER`].
+#[cfg(unix)]
+fn hear(pipe: &mut Option<UnixStream>, into: &mut Vec<u8>, total: &mut usize) -> bool {
+    let mut buffer = [0; 65536];
+    while let Some(open) = pipe {
+        match open.read(&mut buffer) {
+            Ok(n) if n > 0 => {
+                into.extend(buffer.iter().take(n));
+                *total += n;
+                if *total > MAX_BUFFER {
+                    return true;
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => return false,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            _ => *pipe = None,
+        }
+    }
+    false
+}
+
+/// `spawnSync(command, args, { encoding: "utf8", timeout })`: over when the child has exited and
+/// nothing holds its pipes. Past the timeout or the buffer the child gets a `SIGTERM`, the pipes
+/// are closed, and what was read so far is kept.
+#[cfg(unix)]
+fn spawn_sync(command: &str, args: &[&str], env: &Env, timeout_ms: u64) -> Spawned {
+    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+    let (mut child, mut pipes) = match launch(command, args, env) {
+        Ok(launched) => launched,
         Err(e) => {
             let reason = sb_log::node_fs::reason(&e);
-            let code = reason
-                .split_once(':')
-                .map_or(reason.as_str(), |(code, _)| code);
-            spawned.error = Some(format!("spawnSync {command} {code}"));
-            return spawned;
+            let code = reason.split(':').next().unwrap_or_default();
+            return Spawned {
+                error: Some(format!("spawnSync {command} {code}")),
+                ..Spawned::default()
+            };
         }
     };
-    drop(child.stdin.take());
-    fn reader(from: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
-        std::thread::spawn(move || {
-            let mut bytes = Vec::new();
-            if let Some(from) = from {
-                // What was read before an error is kept.
-                let _ = from.take(MAX_BUFFER as u64 + 1).read_to_end(&mut bytes);
-            }
-            bytes
-        })
+    let mut heard = [Vec::new(), Vec::new()];
+    let mut total = 0;
+    let (status, failure) = loop {
+        let status = child.try_wait().ok().flatten();
+        let over = pipes
+            .iter_mut()
+            .zip(&mut heard)
+            .any(|(pipe, into)| hear(pipe, into, &mut total));
+        let failure = if over {
+            "ENOBUFS"
+        } else if status.is_some() && pipes.iter().all(Option::is_none) {
+            break (status, None);
+        } else if Instant::now() >= deadline {
+            "ETIMEDOUT"
+        } else {
+            std::thread::sleep(Duration::from_millis(2));
+            continue;
+        };
+        if status.is_none() {
+            send_signal(child.id(), libc::SIGTERM);
+        }
+        drop(pipes);
+        break (child.wait().ok(), Some(failure));
+    };
+    let [stdout, stderr] = heard.map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+    Spawned {
+        status: status.and_then(|s| s.code()),
+        stdout,
+        stderr,
+        error: failure.map(|code| format!("spawnSync {command} {code}")),
     }
-    let out = reader(child.stdout.take());
-    let err = reader(child.stderr.take());
-    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) if Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            _ => {
-                spawned.error = Some(format!("spawnSync {command} ETIMEDOUT"));
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
-        }
-    };
-    // A grandchild may hold the pipes of a child that was killed.
-    let read = |thread: std::thread::JoinHandle<Vec<u8>>| {
-        if status.is_none() && !thread.is_finished() {
-            return Vec::new();
-        }
-        thread.join().unwrap_or_default()
-    };
-    let (out, err) = (read(out), read(err));
-    if out.len() > MAX_BUFFER || err.len() > MAX_BUFFER {
-        spawned.error = Some(format!("spawnSync {command} ENOBUFS"));
+}
+
+/// Never reached: the run refuses Windows before it starts anything.
+#[cfg(not(unix))]
+fn spawn_sync(command: &str, _: &[&str], _: &Env, _: u64) -> Spawned {
+    Spawned {
+        error: Some(format!("spawnSync {command} ENOSYS")),
+        ..Spawned::default()
     }
-    spawned.status = status.and_then(|s| s.code());
-    spawned.stdout = String::from_utf8_lossy(&out).into_owned();
-    spawned.stderr = String::from_utf8_lossy(&err).into_owned();
-    spawned
 }
 
 fn exit_of(status: Option<i32>) -> String {
@@ -632,6 +681,9 @@ fn last400(text: &str) -> String {
 }
 
 fn run_tool(command: &str, args: &[&str], env: &Env, timeout_ms: u64) -> Result<String, String> {
+    if command.is_empty() {
+        return Err("The argument 'file' cannot be empty. Received ''".to_owned());
+    }
     let ran = spawn_sync(command, args, env, timeout_ms);
     let output = sb_js::trim(&format!("{}{}", ran.stdout, ran.stderr)).to_owned();
     if ran.error.is_some() || ran.status != Some(0) {
@@ -936,18 +988,10 @@ fn perform(
         ))
     });
 
-    let fetched = if run.waiting() {
-        Some(download(chosen(spec), env, root))
-    } else {
-        None
-    };
-    let ran = fetched.map(|(lines, result)| {
-        for line in lines {
-            (run.out)(&line);
-        }
-        result
-    });
-    run.done("download", ran);
+    let fetched = run
+        .waiting()
+        .then(|| download(chosen(spec)?, env, root, run.out));
+    run.done("download", fetched);
 
     run.run("pin", || {
         let found = chosen(spec)?;
@@ -1038,45 +1082,47 @@ fn read_pin(lock_path: &str, id: &str) -> Result<WeightsPin, String> {
         .ok_or_else(missing)
 }
 
-/// The runner's own fetch; the progress lines come back with the check's result.
+/// The runner's own fetch, on a thread of its own: each progress line is printed as it comes.
 fn download(
-    spec: Result<&'static LocalModelSpec, String>,
+    spec: &'static LocalModelSpec,
     env: &Env,
     root: &str,
-) -> (Vec<String>, Result<String, String>) {
-    let lines: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
-    let result = spec.and_then(|spec| {
-        make_dirs(&path::join(&[root, "weights"]))?;
-        let started = sb_rt::date_now();
-        let heard = Rc::clone(&lines);
+    out: &mut dyn FnMut(&str),
+) -> Result<String, String> {
+    make_dirs(&path::join(&[root, "weights"]))?;
+    let started = sb_rt::date_now();
+    let vars = env.clone().into_iter().collect();
+    let (say, heard) = mpsc::channel::<String>();
+    let fetch = std::thread::spawn(move || {
+        set_env(Some(vars));
         let fetched = sb_rt::run(async move {
             let progress: Progress = Some(Rc::new(move |line: &str| {
-                heard
-                    .borrow_mut()
-                    .push(format!("live-verify-weights:   runner: {line}"));
+                // The other end listens until this one is dropped.
+                let _ = say.send(line.to_owned());
             }));
             LocalModelRunner::default()
                 .fetch_weights_only(spec, &progress)
                 .await
-        })
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.0)?;
-        let detail = fetched.detail.to_string_lossy();
-        must(fetched.ok, || {
-            format!("the runner's fetch failed: {detail}")
-        })?;
-        let seconds = round((sb_rt::date_now() - started) / 1000.0);
-        let hub = env
-            .get("HF_ENDPOINT")
-            .map_or("https://huggingface.co", String::as_str);
-        Ok(format!(
-            "{}, from {hub} in {} s",
-            detail.strip_suffix('.').unwrap_or(&detail),
-            number_to_string(seconds)
-        ))
+        });
+        let fetched = fetched.map_err(|e| e.to_string())?.map_err(|e| e.0)?;
+        Ok::<_, String>((fetched.ok, fetched.detail.to_string_lossy()))
     });
-    let lines = lines.borrow().clone();
-    (lines, result)
+    for line in heard {
+        out(&format!("live-verify-weights:   runner: {line}"));
+    }
+    let (ok, detail) = fetch
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
+    must(ok, || format!("the runner's fetch failed: {detail}"))?;
+    let seconds = round((sb_rt::date_now() - started) / 1000.0);
+    let hub = env
+        .get("HF_ENDPOINT")
+        .map_or("https://huggingface.co", String::as_str);
+    Ok(format!(
+        "{}, from {hub} in {} s",
+        detail.strip_suffix('.').unwrap_or(&detail),
+        number_to_string(seconds)
+    ))
 }
 
 /// An install cached before the lock existed: the weights on disk, no pin.
@@ -1134,4 +1180,55 @@ fn adoption(
     let verdict = evaluate_adoption(&spec.id, &spec.weights_ref, downloaded, &lock, &report)?;
     must(verdict.ok, || verdict.detail.clone())?;
     Ok(verdict.detail)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    fn sh(script: &str, timeout_ms: u64) -> Spawned {
+        let env = Env::from_iter([("PATH".to_owned(), "/usr/bin:/bin".to_owned())]);
+        spawn_sync("sh", &["-c", script], &env, timeout_ms)
+    }
+
+    #[test]
+    fn a_tool_past_its_time_is_asked_to_end_and_what_it_printed_is_kept() {
+        let dir = make_temp(&Env::default(), "strada-late-").unwrap();
+        let told = path::join(&[&dir, "told"]);
+        let ran = sh(
+            &format!(
+                "trap 'echo told > \"{told}\"; exit 0' TERM; echo partial; echo loud >&2; while :; do sleep 0.05; done"
+            ),
+            1_500,
+        );
+        let was_told = exists(&told);
+        remove_all(&dir);
+        assert_eq!(ran.error.as_deref(), Some("spawnSync sh ETIMEDOUT"));
+        assert_eq!(
+            (ran.stdout.as_str(), ran.stderr.as_str()),
+            ("partial\n", "loud\n")
+        );
+        assert!(was_told);
+    }
+
+    #[test]
+    fn a_pipe_held_by_what_the_tool_left_behind_runs_into_the_timeout() {
+        let started = Instant::now();
+        let ran = sh("sleep 20 & echo v", 1_500);
+        assert_eq!(ran.error.as_deref(), Some("spawnSync sh ETIMEDOUT"));
+        assert_eq!((ran.status, ran.stdout.as_str()), (Some(0), "v\n"));
+        assert!(started.elapsed() < Duration::from_secs(15));
+    }
+
+    #[test]
+    fn the_buffer_is_one_for_both_streams() {
+        let print = |bytes: usize| format!("head -c {bytes} /dev/zero");
+        let half = MAX_BUFFER / 2;
+        let full = sh(&format!("{0}; {0} >&2", print(half)), 60_000);
+        assert_eq!((full.error, full.status), (None, Some(0)));
+        let over = sh(&format!("{0}; {0} >&2", print(half + 1)), 60_000);
+        assert_eq!(over.error.as_deref(), Some("spawnSync sh ENOBUFS"));
+    }
 }

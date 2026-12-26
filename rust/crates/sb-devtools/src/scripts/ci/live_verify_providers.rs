@@ -883,7 +883,13 @@ fn run(
         "live-verify-providers: {LABEL} at {base_url}, model {model} ({model_source}), max tokens {}",
         number_to_string(MAX_TOKENS)
     ));
-    let checks = {
+    let checks = if level.is_empty() {
+        // Without a level the logger throws at every line, and each call logs before it sends.
+        Ok(checks_in(
+            "fail",
+            Some("colors[Colorizer.allColors[lookup]] is not a function"),
+        ))
+    } else {
         let (env, api_key, model, base_url) = (
             env.clone(),
             api_key.clone(),

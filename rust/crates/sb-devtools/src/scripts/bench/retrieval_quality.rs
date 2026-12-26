@@ -1,6 +1,7 @@
 //! `scripts/bench/retrieval-quality.mjs`: does the vault's search find the right chunks.
 
 use std::fs;
+use std::sync::LazyLock;
 
 use sb_contracts::vault::vault_interface::{VaultChunk, VaultFile, VaultFileKind, VaultFileLang};
 use sb_js::json::{Object, Value, parse, stringify_pretty};
@@ -8,7 +9,7 @@ use sb_js::number::{number_to_string, to_fixed};
 use sb_js::{DepthGuard, JsString, Regex, cmp16, locale_compare, path};
 use sb_log::runtime_paths::Env;
 use sb_retrieval::vault::chunker::chunk_file;
-use sb_retrieval::vault::fts_query::escape_fts_query;
+use sb_retrieval::vault::fts_query::{VaultQueryError, escape_fts_query};
 use sb_retrieval::vault::sqlite_vault_store::SqliteVaultStore;
 use sb_sqlite::Db;
 use sha2::{Digest, Sha256};
@@ -231,7 +232,8 @@ fn score(store: &SqliteVaultStore, queries: &[Query]) -> Result<Scored, String> 
     let mut sums = [0.0_f64; 4];
     let mut zero_hit = 0;
     for Query { query, relevant } in queries {
-        let fts = escape_fts_query(&query.as_str().into()).map_err(|e| e.to_string())?;
+        let fts = escape_fts_query(&query.as_str().into())
+            .map_err(|e| format!("{}: {e}", VaultQueryError::NAME))?;
         let ranked: Vec<String> = store
             .search_fts(&fts, TOP_K as f64)
             .into_iter()
@@ -645,9 +647,12 @@ fn check(
     let mut missing = Vec::new();
     for (family, m) in &result.families {
         static UNDEFINED: Value = Value::Undefined;
+        static METHOD: LazyLock<Value> = LazyLock::new(|| Value::Object(Object::new()));
         let all = member(&base, "families")?;
         let b = match all {
             Value::Object(o) => o.get(*family).unwrap_or(&UNDEFINED),
+            // A text has a `split` of its own, without a metric in it.
+            Value::String(_) if *family == "split" => &METHOD,
             _ => &UNDEFINED,
         };
         if !truthy(b) {
