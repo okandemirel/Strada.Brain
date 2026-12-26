@@ -235,7 +235,7 @@ const memoryCases: Case[] = [
   memory("proto-null-then-object", memoryFiles({ "2026-01-02-a.md": entry({}, body(), ["__proto__: null", "__proto__: {\"tier_reason\":\"x\"}"]).replace("tier: 1", "tier: 0") })),
   memory("proto-kept-by-text", memoryFiles({ "2026-01-02-a.md": entry({}, body(), ["__proto__: {\"tier_reason\":\"x\"}", "__proto__: text"]).replace("tier: 1", "tier: 0") })),
   memory("order-by-date-and-name", memoryFiles({
-    "b.md": entry({ id: "b", decided_on: "2026-01-10" }), "A.md": entry({ id: "A", decided_on: "2026-01-10" }), "a.md": entry({ id: "a", decided_on: "2026-01-10" }),
+    "b.md": entry({ id: "b", decided_on: "2026-01-10" }), "A.md": entry({ id: "A", decided_on: "2026-01-10" }), "aa.md": entry({ id: "aa", decided_on: "2026-01-10" }),
     "_.md": entry({ id: "_", decided_on: "2026-01-10" }), "é.md": entry({ id: "e", decided_on: "2026-01-10" }), "z.md": entry({ id: "z", decided_on: "2026-01-9" }),
     "n.md": entry({ id: "n", decided_on: "-" }), "m.md": entry({ id: "m", decided_on: "5" }),
   })),
