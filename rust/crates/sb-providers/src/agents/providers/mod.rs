@@ -33,6 +33,7 @@ pub mod provider_error_status;
 pub mod provider_health;
 pub mod provider_identity;
 pub mod provider_knowledge;
+pub mod provider_manager;
 pub mod provider_model_catalog;
 pub mod provider_model_catalog_store;
 pub mod provider_outage;
