@@ -1,0 +1,38 @@
+[package]
+name = "sb-daemon"
+description = "The daemon core: heartbeat loop, triggers, dedup, circuit breakers and approvals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-js.workspace = true
+sb-rt.workspace = true
+sb-log.workspace = true
+sb-contracts.workspace = true
+sb-budget = { path = "../sb-budget" }
+sb-providers = { path = "../sb-providers" }
+sb-records = { path = "../sb-records" }
+
+getrandom.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+sb-turn = { path = "../sb-turn" }
+sb-verify = { path = "../sb-verify" }
+sb-config = { path = "../sb-config" }
+sb-records = { path = "../sb-records", features = ["test-hooks"] }
+sb-replay.workspace = true
+sb-sqlite.workspace = true
+sb-retrieval = { path = "../sb-retrieval" }
+
+[lints]
+workspace = true
+
+# The test binary is also the port's side of the crash run.
+[[test]]
+name = "crash"
+harness = false
