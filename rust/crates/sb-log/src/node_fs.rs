@@ -1,6 +1,7 @@
-//! What Node says when the file system refuses, and its recursive `mkdir`, whose errors are not
-//! the system's own.
+//! What Node says when the file system refuses, its recursive `mkdir`, whose errors are not
+//! the system's own, and its `copyFile`.
 
+use std::fs::{self, File};
 use std::io;
 use std::path::Path;
 
@@ -147,47 +148,61 @@ pub fn make_dirs(dir: &Path) -> io::Result<()> {
     std::fs::create_dir_all(dir)
 }
 
-/// `fsp.mkdir(dir, { recursive: true })`, or its failure and the folder it stopped at, which the
-/// synchronous call does not name; a link to nothing on the way is not a folder.
-#[cfg(unix)]
-pub fn make_dirs_async(dir: &str) -> Result<(), (io::Error, &str)> {
-    let mut pending = vec![dir];
-    // Those whose parent has been asked for: under `/proc` it is there and the child is not made.
-    let mut asked: Vec<&str> = Vec::new();
-    while let Some(next) = pending.pop() {
-        let Err(e) = std::fs::create_dir(next) else {
-            continue;
-        };
-        let stopped = |code: i32| Err((io::Error::from_raw_os_error(code), next));
-        let code = e.raw_os_error().unwrap_or_default();
-        match code {
-            libc::EACCES | libc::ENOSPC | libc::ENOTDIR | libc::EPERM => return stopped(code),
-            libc::ENOENT if asked.contains(&next) => return stopped(code),
-            libc::ENOENT => {
-                asked.push(next);
-                if let Some((up, _)) = next.rsplit_once('/') {
-                    pending.extend([next, up]);
-                }
-                continue;
-            }
-            _ => {}
-        }
-        match std::fs::metadata(next) {
-            Ok(found) if found.is_dir() => {}
-            _ if code == libc::EEXIST && !pending.is_empty() => return stopped(libc::ENOTDIR),
-            Ok(_) => return stopped(libc::EEXIST),
-            Err(e) => return stopped(e.raw_os_error().unwrap_or_default()),
+/// `copyFileSync(from, to)` and `fsp.copyFile(from, to)`, as libuv does both: a new file takes
+/// the source's mode, a file that is the source is left alone, and a copy that fails once the
+/// target is open takes the target away. The target gets the source's times before its bytes, so
+/// an empty copy keeps them, and the source's owner and group where the system allows it. The
+/// caller words the failure.
+///
+/// # Errors
+///
+/// What the system refused.
+pub fn copy_file(from: &str, to: &str) -> io::Result<()> {
+    let mut source = File::open(from)?;
+    let found = source.metadata()?;
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
+        options.mode(found.mode());
+    }
+    let mut target = options.open(to)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let there = target.metadata()?;
+        if (found.dev(), found.ino()) == (there.dev(), there.ino()) {
+            return Ok(());
         }
     }
-    Ok(())
-}
-
-#[cfg(not(unix))]
-pub fn make_dirs_async(dir: &str) -> Result<(), (io::Error, &str)> {
-    std::fs::create_dir_all(dir).map_err(|e| (e, dir))
+    let filled = target
+        .set_len(0)
+        .and_then(|()| {
+            let _ = found.accessed().and_then(|accessed| {
+                let times = fs::FileTimes::new().set_accessed(accessed);
+                target.set_times(times.set_modified(found.modified()?))
+            });
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt as _;
+                let _ = std::os::unix::fs::fchown(&target, Some(found.uid()), Some(found.gid()));
+            }
+            target.set_permissions(found.permissions())
+        })
+        .and_then(|()| match cfg!(target_os = "macos") && found.is_dir() {
+            // The copyfile(3) that libuv calls there says this of a folder.
+            true => Err(io::Error::from_raw_os_error(libc::ENOTSUP)),
+            false => io::copy(&mut source, &mut target),
+        });
+    if filled.is_err() {
+        let _ = fs::remove_file(to);
+    }
+    filled.map(drop)
 }
 
 #[cfg(all(test, unix))]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use std::io;
 
@@ -199,5 +214,31 @@ mod tests {
         assert_eq!(reason(libc::EPERM), "EPERM: operation not permitted");
         assert_eq!(reason(libc::EACCES), "EACCES: permission denied");
         assert_eq!(reason(libc::ENOSYS), "ENOSYS: function not implemented");
+    }
+
+    /// libuv puts the source's times on the target before the bytes, so a copy of nothing keeps
+    /// them.
+    #[test]
+    fn an_empty_copy_keeps_the_times_of_the_source() {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        std::fs::write(&from, "").unwrap();
+        let then = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        std::fs::File::options()
+            .write(true)
+            .open(&from)
+            .unwrap()
+            .set_modified(then)
+            .unwrap();
+        super::copy_file(&from, &to).unwrap();
+        assert_eq!(std::fs::metadata(&to).unwrap().modified().unwrap(), then);
+    }
+
+    /// `mkdir("", { recursive: true })` of `fs/promises` is refused, as Node 26 refuses it.
+    #[test]
+    fn a_folder_without_a_name_is_not_made() {
+        let (error, at) = super::make_dirs_promised("", 0o777).unwrap_err();
+        assert_eq!(super::reason(&error), "ENOENT: no such file or directory");
+        assert_eq!(at, "");
     }
 }

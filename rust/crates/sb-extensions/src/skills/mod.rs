@@ -80,8 +80,8 @@ pub(crate) fn make_dirs_async(dir: &str) -> Result<(), SkillError> {
             "path", dir,
         )));
     }
-    sb_log::node_fs::make_dirs_async(dir)
-        .map_err(|(e, stopped)| SkillError::fs(&e, "mkdir", Some(stopped)))
+    sb_log::node_fs::make_dirs_promised(dir, 0o777)
+        .map_err(|(e, stopped)| SkillError::fs(&e, "mkdir", Some(&stopped)))
 }
 
 /// `writeFile(path, data)`.

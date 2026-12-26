@@ -6,7 +6,7 @@ use std::collections::hash_map::RandomState;
 use std::fs::{self, File, Metadata, OpenOptions, Permissions};
 use std::hash::BuildHasher;
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
@@ -113,31 +113,9 @@ pub(crate) fn chmod(p: &str, mode: u32) -> Result<(), Error> {
     fs::set_permissions(p, Permissions::from_mode(mode)).map_err(|e| on_path(&e, "chmod", p))
 }
 
-/// `copyFileSync` as libuv does it: a new file takes the source's mode, a file that is the
-/// source is left alone, and a destination half written is removed.
+/// `copyFileSync(from, to)`.
 pub(crate) fn copy_file(from: &str, to: &str) -> Result<(), Error> {
-    let fail = |e: io::Error| on_two(&e, "copyfile", from, to);
-    let mut source = File::open(from).map_err(fail)?;
-    let found = source.metadata().map_err(fail)?;
-    let mut destination = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .mode(found.mode())
-        .open(to)
-        .map_err(fail)?;
-    let there = destination.metadata().map_err(fail)?;
-    if (there.dev(), there.ino()) == (found.dev(), found.ino()) {
-        return Ok(());
-    }
-    let copied = destination
-        .set_len(0)
-        .and_then(|()| destination.set_permissions(found.permissions()))
-        .and_then(|()| io::copy(&mut source, &mut destination));
-    copied.map(drop).map_err(|e| {
-        let _ = fs::remove_file(to);
-        fail(e)
-    })
+    sb_log::node_fs::copy_file(from, to).map_err(|e| on_two(&e, "copyfile", from, to))
 }
 
 pub(crate) fn rename(from: &str, to: &str) -> Result<(), Error> {
