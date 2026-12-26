@@ -197,6 +197,9 @@ fn headers_timeout() -> Thrown {
     )
 }
 
+/// How long the pinned client's unused connection waits for a request: its undici sets no limit.
+const SPARE_KEEP_MS: f64 = 600_000.0;
+
 /// The ports `fetch` refuses.
 const BAD_PORTS: &[u16] = &[
     1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102,
@@ -259,7 +262,7 @@ impl Stop {
 }
 
 /// Follows the caller's signal with `stop`, until dropped.
-struct Following(Option<(AbortSignal, u64)>);
+struct Following(Option<(AbortSignal, Vec<u64>)>);
 
 impl Following {
     fn new(signal: Option<&AbortSignal>, stop: &Stop) -> Self {
@@ -272,15 +275,27 @@ impl Following {
                 stop.raise(Thrown::from_reason(reason));
                 Ok(())
             });
-            (signal.clone(), id)
+            (signal.clone(), vec![id])
         }))
+    }
+
+    /// What else the caller's abort does, after it has stopped the request.
+    fn then(&mut self, also: impl FnOnce() + 'static) {
+        if let Some((signal, ids)) = &mut self.0 {
+            ids.push(signal.add_listener(move |_| {
+                also();
+                Ok(())
+            }));
+        }
     }
 }
 
 impl Drop for Following {
     fn drop(&mut self) {
-        if let Some((signal, id)) = &self.0 {
-            signal.remove_listener(*id);
+        if let Some((signal, ids)) = &self.0 {
+            for id in ids {
+                signal.remove_listener(*id);
+            }
         }
     }
 }
@@ -535,6 +550,26 @@ impl Client {
             Kind::Pinned(pinned) => Lookup::Pinned(pinned.clone()),
             Kind::Agent(_) => Lookup::System,
         }
+    }
+
+    /// The pinned client's undici connects anew at once when it has destroyed a connection
+    /// itself, sends nothing on the new one and gives it to the next request. Node's does not.
+    fn spare(&self, url: &Parts) {
+        let inner = &self.0;
+        if matches!(inner.kind, Kind::Global(_)) || inner.closed.get() || inner.destroyed.get() {
+            return;
+        }
+        let (client, url) = (self.clone(), url.clone());
+        start(async move {
+            if let Ok(conn) = client.open(&url, None).await
+                && !client.0.closed.get()
+                && !client.0.destroyed.get()
+            {
+                let key = format!("{} ", url.origin());
+                let idle = Idle::new(key, conn, SPARE_KEEP_MS);
+                client.0.pool.borrow_mut().push(idle);
+            }
+        });
     }
 
     fn idle(&self, key: &str) -> Option<Conn> {
@@ -806,7 +841,9 @@ impl Client {
         };
 
         if hop.stalls() {
-            return Err(stop.stopped().await);
+            let why = stop.stopped().await;
+            self.spare(url);
+            return Err(why);
         }
         let bytes = self.request_bytes(hop, proxy.as_ref());
         let answered = async {
@@ -859,7 +896,13 @@ impl Client {
         };
         let (head, conn) = stop
             .run(HEADERS_TIMEOUT_MS, headers_timeout, answered)
-            .await?;
+            .await
+            .inspect_err(|_| {
+                // Given up by this side: stopped, or refused as too short.
+                if stop.why().is_some() || hop.falls_short() {
+                    self.spare(url);
+                }
+            })?;
         if head.status == 407.0 && proxy.is_some() && url.scheme == "http" {
             return Err(Thrown::coded(
                 "InvalidArgumentError",
@@ -1080,13 +1123,24 @@ impl Client {
                 _active: active,
             })),
             stop,
+            url: hop.url.clone(),
+            over: Cell::new(false),
             following: RefCell::new(Some(following)),
             last: RefCell::default(),
             cancelled: Cell::new(false),
         };
         reading.finish_if_done();
+        let reading = Rc::new(reading);
+        let abandoned = Rc::downgrade(&reading);
+        if let Some(following) = reading.following.borrow_mut().as_mut() {
+            following.then(move || {
+                if let Some(reading) = abandoned.upgrade() {
+                    reading.abandon();
+                }
+            });
+        }
         let body: Option<Rc<dyn BodyStream>> = (!no_body).then(|| {
-            let body: Rc<dyn BodyStream> = Rc::new(NetBody(Rc::new(reading)));
+            let body: Rc<dyn BodyStream> = Rc::new(NetBody(reading));
             body
         });
         let mut response = Response::new(head.status, head.headers, body);
@@ -1176,6 +1230,9 @@ struct Reading {
     /// `None` while a read holds it, and once the body has ended.
     state: RefCell<Option<State>>,
     stop: Stop,
+    url: Parts,
+    /// The connection has been dealt with: the body ended, failed or was given up.
+    over: Cell<bool>,
     /// Follows the caller's signal until the body's end has been read: an abort before that
     /// fails the body, whole as it may have arrived.
     following: RefCell<Option<Following>>,
@@ -1194,6 +1251,7 @@ impl Reading {
             .as_ref()
             .is_some_and(|s| s.framing.done());
         if done && let Some(state) = self.state.take() {
+            self.over.set(true);
             let inner = &self.client.0;
             if let Some((key, keep)) = state.pool
                 && !inner.closed.get()
@@ -1206,6 +1264,35 @@ impl Reading {
             // What the decoders miss at the end of their input is the next read's.
             if let Err(error) = state.decoder.end() {
                 self.stop.raise(error);
+            }
+        }
+    }
+
+    /// Given up before its end. A body that has all arrived leaves its connection to the next
+    /// request; any other is destroyed.
+    fn abandon(&self) {
+        let state = self.state.take();
+        if self.over.replace(true) {
+            return;
+        }
+        let arrived = state.as_ref().is_some_and(|state| {
+            let rest = state.framing.arrived(&state.conn);
+            rest.is_some_and(|rest| rest.is_empty())
+        });
+        match state {
+            Some(mut state) if arrived => {
+                if let Some((key, keep)) = state.pool.take()
+                    && !self.client.0.closed.get()
+                    && !self.client.0.destroyed.get()
+                {
+                    state.conn.buffer.clear();
+                    let idle = Idle::new(key, state.conn, keep);
+                    self.client.0.pool.borrow_mut().push(idle);
+                }
+            }
+            state => {
+                drop(state);
+                self.client.spare(&self.url);
             }
         }
     }
@@ -1254,6 +1341,11 @@ impl Reading {
                         (e, None) if e.name() == "TypeError" => error,
                         (_, None) => Thrown::caused("terminated", error),
                     };
+                    if error.name() == "BodyTimeoutError" {
+                        self.abandon();
+                    }
+                    // Failed by the other side, unless it was given up above.
+                    self.over.set(true);
                     self.stop.raise(error.clone());
                     return Err(error);
                 }
@@ -1302,8 +1394,7 @@ impl BodyStream for NetBody {
     fn cancel(&self) -> Task<Result<(), Thrown>> {
         self.0.cancelled.set(true);
         self.0.stop.raise(Thrown::abort_error());
-        let dropped = self.0.state.take();
-        drop(dropped);
+        self.0.abandon();
         let done = Task::pending();
         done.settle(Ok(()));
         done

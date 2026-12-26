@@ -1,0 +1,640 @@
+[
+  {
+    "client": "pinned",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": "9",
+    "body": "abc",
+    "results": [
+      "UND_ERR_REQ_CONTENT_LENGTH_MISMATCH",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/first",
+    "then": "read",
+    "method": "PUT",
+    "stated": "4",
+    "body": "",
+    "results": [
+      "UND_ERR_REQ_CONTENT_LENGTH_MISMATCH",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": "0",
+    "body": "abc",
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/first",
+    "then": "read",
+    "method": "GET",
+    "stated": "3",
+    "body": null,
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": "3",
+    "body": "abc",
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": "1",
+    "body": "abc",
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": "5",
+    "body": "abc",
+    "results": [
+      "UND_ERR_REQ_CONTENT_LENGTH_MISMATCH",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/first",
+    "then": "read",
+    "method": "HEAD",
+    "stated": "2",
+    "body": null,
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/first",
+    "then": "read",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": null,
+    "body": "abc",
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/hang-up",
+    "then": "read",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "UND_ERR_SOCKET",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/garbage",
+    "then": "read",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "HPE_INVALID_CONSTANT",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/half",
+    "then": "read",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "UND_ERR_SOCKET",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/stall",
+    "then": "read",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/stall",
+    "then": "cancel",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "cancelled",
+      "ok"
+    ],
+    "open": [
+      2,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "pinned",
+    "path": "/whole",
+    "then": "cancel",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "cancelled",
+      "ok"
+    ],
+    "open": [
+      1,
+      1
+    ],
+    "connections": [
+      "part of the first;GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": "9",
+    "body": "abc",
+    "results": [
+      "UND_ERR_REQ_CONTENT_LENGTH_MISMATCH",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/first",
+    "then": "read",
+    "method": "PUT",
+    "stated": "4",
+    "body": "",
+    "results": [
+      "UND_ERR_REQ_CONTENT_LENGTH_MISMATCH",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": "0",
+    "body": "abc",
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/first",
+    "then": "read",
+    "method": "GET",
+    "stated": "3",
+    "body": null,
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": "3",
+    "body": "abc",
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": "1",
+    "body": "abc",
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": "5",
+    "body": "abc",
+    "results": [
+      "UND_ERR_REQ_CONTENT_LENGTH_MISMATCH",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/first",
+    "then": "read",
+    "method": "HEAD",
+    "stated": "2",
+    "body": null,
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/first",
+    "then": "read",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/first",
+    "then": "read",
+    "method": "POST",
+    "stated": null,
+    "body": "abc",
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/hang-up",
+    "then": "read",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "UND_ERR_SOCKET",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/garbage",
+    "then": "read",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "TypeError",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/half",
+    "then": "read",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "UND_ERR_SOCKET",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/stall",
+    "then": "read",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "TimeoutError",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/stall",
+    "then": "cancel",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "cancelled",
+      "ok"
+    ],
+    "open": [
+      1,
+      2
+    ],
+    "connections": [
+      "part of the first;",
+      "GET /after;"
+    ]
+  },
+  {
+    "client": "global",
+    "path": "/whole",
+    "then": "cancel",
+    "method": "GET",
+    "stated": null,
+    "body": null,
+    "results": [
+      "cancelled",
+      "ok"
+    ],
+    "open": [
+      1,
+      1
+    ],
+    "connections": [
+      "part of the first;GET /after;"
+    ]
+  }
+]
