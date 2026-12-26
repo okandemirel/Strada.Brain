@@ -17,7 +17,7 @@ use sb_contracts::{AppError, ErrorClass};
 use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_providers::agents::providers::fallback_chain::{
-    ChainAttemptMeta, FallbackChainOptions, FallbackChainProvider, ModelNotice,
+    ChainAttemptMeta, FallbackChainOptions, FallbackChainProvider, ModelNotice, SilenceNotice,
     describe_cooling_chain,
 };
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
@@ -1101,6 +1101,14 @@ fn notice(into: &Notices) -> Option<ModelNotice> {
     }))
 }
 
+fn silence(into: &Notices) -> Option<SilenceNotice> {
+    let tell = notice(into)?;
+    Some(Rc::new(move |provider, model| {
+        tell(provider, model);
+        Ok(())
+    }))
+}
+
 #[test]
 fn notifies_onmodelunresponsive_provider_model_when_an_attempt_times_out() {
     world(|| async {
@@ -1110,7 +1118,7 @@ fn notifies_onmodelunresponsive_provider_model_when_an_attempt_times_out() {
             p![hang, p2],
             FallbackChainOptions {
                 attempt_meta: metas(&[("opencode", "dead-model"), ("claude", "claude-x")]),
-                on_model_unresponsive: notice(&unresponsive),
+                on_model_unresponsive: silence(&unresponsive),
                 ..budget(50.0)
             },
             &health(),
@@ -1190,7 +1198,7 @@ fn does_not_mark_a_rate_limited_model_unresponsive_no_auto_demote_for_429() {
             p![p],
             FallbackChainOptions {
                 attempt_meta: metas(&[("opencode", "qwen")]),
-                on_model_unresponsive: notice(&unresponsive),
+                on_model_unresponsive: silence(&unresponsive),
                 ..budget(40.0)
             },
             &health(),
@@ -1270,7 +1278,7 @@ fn does_not_auto_demote_the_quota_blocked_provider_as_unresponsive_it_answered_w
             p![a, b],
             FallbackChainOptions {
                 attempt_meta: metas(&[("opencode", "deepseek"), ("openai", "gpt")]),
-                on_model_unresponsive: notice(&unresponsive),
+                on_model_unresponsive: silence(&unresponsive),
                 ..FallbackChainOptions::default()
             },
             &health(),

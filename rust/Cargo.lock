@@ -820,6 +820,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tower-service",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -2011,6 +2012,7 @@ name = "sb-channels"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "bytes",
  "futures-util",
  "getrandom 0.3.4",
  "hashlink 0.12.3",
@@ -2031,11 +2033,15 @@ dependencies = [
  "sb-security",
  "sb-sqlite",
  "sb-values",
+ "serde_json",
  "sha2",
  "thiserror",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
+ "tokio-websockets",
+ "twilight-gateway",
+ "twilight-http",
  "webpki-roots",
 ]
 
@@ -2364,6 +2370,7 @@ dependencies = [
  "hashlink 0.12.3",
  "libm",
  "sb-budget",
+ "sb-codeintel",
  "sb-config",
  "sb-contracts",
  "sb-js",
@@ -3112,6 +3119,7 @@ version = "0.13.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c0b2bf81da5942ea4a3754b29770ad29a37c37b87de363977814d1c8773cee8"
 dependencies = [
+ "aws-lc-rs",
  "base64 0.22.1",
  "bytes",
  "fastrand",
@@ -3119,10 +3127,13 @@ dependencies = [
  "futures-sink",
  "http",
  "httparse",
+ "rustls-pki-types",
  "sha1_smol",
  "simdutf8",
  "tokio",
+ "tokio-rustls",
  "tokio-util",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -3280,12 +3291,15 @@ version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6e0c109c978d39708f6db201cb560a3bd01bd40ac2bedd1d8aa957e7bfb7f64"
 dependencies = [
+ "brotli-decompressor 5.0.3",
  "fastrand",
  "http",
  "http-body-util",
  "hyper",
+ "hyper-rustls",
  "hyper-util",
  "percent-encoding",
+ "rustls",
  "serde",
  "serde_json",
  "tokio",

@@ -1,0 +1,11 @@
+[
+ "> connecting",
+ "log info Starting Discord bot...",
+ "GET /gateway/bot",
+ "> disconnecting",
+ "log info Stopping Discord bot...",
+ "disconnect ok",
+ "> wait",
+ "> health",
+ "health false"
+]

@@ -1,0 +1,159 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none; text after a `;` in the second column says which
+assertions are left or differ. Shared stand-ins are tests/discord_common/mod.rs and tests/common/mod.rs.
+
+# src/channels/discord/bot.attachments.test.ts
+a shared PDF GDD reaches intake with its bytes, so the campaign builds THAT document	discord_bot_attachments_test::a_shared_pdf_gdd_reaches_intake_with_its_bytes_so_the_campaign_builds_that_document; detectCampaignIntent (campaign/campaign-intake.ts, a later wave) is left: the message it is given is asserted to hold the document and its bytes
+a GDD in a format the bot cannot take is refused out loud, not dropped while the caption goes on	discord_bot_attachments_test::a_gdd_in_a_format_the_bot_cannot_take_is_refused_out_loud
+a document whose download fails is refused, not forwarded as a bare link	discord_bot_attachments_test::a_document_whose_download_fails_is_refused_not_forwarded_as_a_bare_link
+one refused file stops the whole message, even next to a file that was accepted	discord_bot_attachments_test::one_refused_file_stops_the_whole_message
+an image whose download fails still goes through on its CDN URL	discord_bot_attachments_test::an_image_whose_download_fails_still_goes_through_on_its_cdn_url
+sends with no parsed mentions, so @everyone, @here and role pings in a reply stay inert	discord_bot_attachments_test::sends_with_no_parsed_mentions_so_everyone_here_and_role_pings_stay_inert; the client options are asserted; wire_w3_ch2 has the bodies that carry them
+
+# src/channels/discord/bot.confirmation.test.ts
+builds a sendable prompt for five 100-char options and a 6600-char plan	discord_bot_confirmation_test::builds_a_sendable_prompt_for_five_100_char_options_and_a_6600_char_plan; through requestConfirmation
+resolves the option the clicked button's index names	discord_bot_confirmation_test::resolves_the_option_the_clicked_buttons_index_names; the click arrives as an interaction event
+a prompt that could not be sent settles as not answered, not as 'cancelled'	discord_bot_confirmation_test::a_prompt_that_could_not_be_sent_settles_as_not_answered_not_as_cancelled; the send fails three times, in place of the stubbed enqueueMessage
+a prompt pending at disconnect settles as not answered	discord_bot_confirmation_test::a_prompt_pending_at_disconnect_settles_as_not_answered
+
+# src/channels/discord/bot.slash-reply.test.ts
+answers when the handler returns before any reply was sent	discord_bot_slash_reply_test::answers_when_the_handler_returns_before_any_reply_was_sent
+a reply produced while the command is handled still goes into the interaction, once	discord_bot_slash_reply_test::a_reply_produced_while_the_command_is_handled_still_goes_into_the_interaction_once
+answers with an error message when the handler throws	discord_bot_slash_reply_test::answers_with_an_error_message_when_the_handler_throws; the rejection is seen as the listener's log line
+
+# src/channels/discord/bot.test.ts
+should create instance with required params	discord_bot_test::should_create_instance_with_required_params; its name stands for the defined instance
+claims channel snowflakes and no other shape	discord_bot_test::claims_channel_snowflakes_and_no_other_shape
+should create instance with slash commands	discord_bot_test::should_create_instance_with_slash_commands; its name stands for the defined instance
+should connect and set isConnected	discord_bot_test::should_connect_and_set_is_connected
+should disconnect and set isConnected to false	discord_bot_test::should_disconnect_and_set_is_connected_to_false
+rejects queued messages on disconnect	discord_bot_test::rejects_queued_messages_on_disconnect; queued through sendText
+rejects retry-pending messages and clears their timers on disconnect	discord_bot_test::rejects_retry_pending_messages_and_clears_their_timers_on_disconnect; the retry timer is the queue's own, from a failed send, in place of the planted one
+should send text message	discord_bot_test::should_send_text_message; also the send itself
+splits a >2000-char text message into multiple chunks instead of truncating	discord_bot_test::splits_a_2000_char_text_message_into_multiple_chunks_instead_of_truncating; re-pointed from getClient (A10): the stand-in records the sends
+should send markdown message	discord_bot_test::should_send_markdown_message
+should send rich embed	left with A10 (bot.ts, no caller of this method outside the tests)
+should send typing indicator	discord_bot_test::should_send_typing_indicator
+should send confirmation request	discord_bot_test::should_send_confirmation_request
+binds confirmation buttons to the original requester when userId is provided	discord_bot_test::binds_confirmation_buttons_to_the_original_requester_when_user_id_is_provided; the click arrives as an interaction event
+should start streaming message	discord_bot_test::should_start_streaming_message
+should update streaming message	discord_bot_test::should_update_streaming_message
+should finalize streaming message	discord_bot_test::should_finalize_streaming_message
+should create thread	discord_bot_test::should_create_thread; the stand-in names the thread t-channel123
+should create thread with options	discord_bot_test::should_create_thread_with_options
+should send in thread	discord_bot_test::should_send_in_thread
+should send markdown in thread	discord_bot_test::should_send_markdown_in_thread
+should set message handler	discord_bot_test::should_set_message_handler
+should return the Discord client	left with A10 (bot.ts, no caller of this method outside the tests)
+should pass attachments=undefined when message has no attachments	discord_bot_test::should_pass_attachments_undefined_when_message_has_no_attachments
+should authorize regular messages via allowed Discord role IDs	discord_bot_test::should_authorize_regular_messages_via_allowed_discord_role_ids; re-pointed from getClient (A10): the message arrives as an event
+should extract image attachment	discord_bot_test::should_extract_image_attachment
+should extract video attachment	discord_bot_test::should_extract_video_attachment
+should extract audio attachment	discord_bot_test::should_extract_audio_attachment
+should default to document type for unknown content types	discord_bot_test::should_default_to_document_type_for_unknown_content_types
+should handle null contentType as document	discord_bot_test::should_handle_null_content_type_as_document
+should extract multiple attachments of mixed types	discord_bot_test::should_extract_multiple_attachments_of_mixed_types
+should check user authorization	discord_bot_test::should_check_user_authorization
+should check role authorization	discord_bot_test::should_check_role_authorization
+should allow if user ID matches regardless of roles	discord_bot_test::should_allow_if_user_id_matches_regardless_of_roles
+authorizes slash commands via Discord role IDs carried on the interaction member	discord_bot_test::authorizes_slash_commands_via_discord_role_ids_carried_on_the_interaction_member; the command arrives as an interaction event
+ignores a reaction from a member the channel does not accept	discord_bot_test::ignores_a_reaction_from_a_member_the_channel_does_not_accept
+counts a reaction from an allowlisted user or an allowlisted role	discord_bot_test::counts_a_reaction_from_an_allowlisted_user_or_an_allowlisted_role
+records each chunk's message id with the response attribution, and plain sends not at all	discord_bot_test::records_each_chunks_message_id_with_the_response_attribution_and_plain_sends_not_at_all; re-pointed from getClient and processQueuedMessage: through sendMarkdown
+carries the attribution from sendMarkdown to the queued send	discord_bot_test::carries_the_attribution_from_send_markdown_to_the_queued_send; seen at the feedback port after the send, in place of the spy on enqueueMessage
+FIFO: processQueuedMessage is called in enqueue order	discord_bot_test::fifo_process_queued_message_is_called_in_enqueue_order; the order is that of the sends' channel fetches
+timeout eviction: enqueued items are rejected when they exceed MESSAGE_TIMEOUT_MS	discord_bot_test::timeout_eviction_enqueued_items_are_rejected_when_they_exceed_message_timeout_ms; the item grows old behind a send that hangs, in place of the backdated stamp
+disconnect-reject: pending enqueued item is rejected on disconnect	discord_bot_test::disconnect_reject_pending_enqueued_item_is_rejected_on_disconnect
+retry counter: after a transient failure the item is PARKED at the head with a retry timer (audit 12F5)	discord_bot_test::retry_counter_after_a_transient_failure_the_item_is_parked_at_the_head_with_a_retry_timer
+
+# src/channels/discord/commands.test.ts
+should have correct name and description	discord_commands_test::ask_should_have_correct_name_and_description
+should have required question option	discord_commands_test::should_have_required_question_option
+should have optional stream option	discord_commands_test::should_have_optional_stream_option
+should have correct name and description	discord_commands_test::analyze_should_have_correct_name_and_description
+should have optional scope option with choices	discord_commands_test::should_have_optional_scope_option_with_choices
+should have correct name and description	discord_commands_test::generate_should_have_correct_name_and_description
+should have required type option	discord_commands_test::should_have_required_type_option
+should have required name option	discord_commands_test::should_have_required_name_option
+should have optional description option	discord_commands_test::should_have_optional_description_option
+should have optional namespace option	discord_commands_test::should_have_optional_namespace_option
+should have correct type choices	discord_commands_test::should_have_correct_type_choices
+should have correct name and description	discord_commands_test::status_should_have_correct_name_and_description
+should have no options	discord_commands_test::should_have_no_options
+should have correct name and description	discord_commands_test::help_should_have_correct_name_and_description
+should have correct name and description	discord_commands_test::search_should_have_correct_name_and_description
+should have required query option	discord_commands_test::should_have_required_query_option
+should have optional type option with choices	discord_commands_test::should_have_optional_type_option_with_choices
+should have correct name and description	discord_commands_test::thread_should_have_correct_name_and_description
+should have required topic option	discord_commands_test::should_have_required_topic_option
+should have optional initial_message option	discord_commands_test::should_have_optional_initial_message_option
+should have correct name and description	discord_commands_test::autonomous_should_have_correct_name_and_description
+should have required action option	discord_commands_test::autonomous_should_have_required_action_option
+should have optional hours option	discord_commands_test::should_have_optional_hours_option
+should have correct name and description	discord_commands_test::model_should_have_correct_name_and_description
+should have required action option	discord_commands_test::model_should_have_required_action_option
+should have optional model option	discord_commands_test::should_have_optional_model_option
+should have correct name and description	discord_commands_test::reload_should_have_correct_name_and_description
+should require Administrator permission	discord_commands_test::should_require_administrator_permission
+should return all non-admin commands	discord_commands_test::should_return_all_non_admin_commands
+should not include admin commands	discord_commands_test::should_not_include_admin_commands
+should return all commands including admin	left with A8 (commands.ts: bot.ts registers and switches on commandName itself); the case calls only the left-out function
+should find existing command	left with A8 (commands.ts: bot.ts registers and switches on commandName itself); the case calls only the left-out function
+should return undefined for non-existent command	left with A8 (commands.ts: bot.ts registers and switches on commandName itself); the case calls only the left-out function
+
+# src/channels/discord/formatters.test.ts
+should convert headers to bold	discord_formatters_test::should_convert_headers_to_bold
+should preserve code blocks	discord_formatters_test::should_preserve_code_blocks
+should convert spoilers	discord_formatters_test::should_convert_spoilers
+should clean up excessive newlines	discord_formatters_test::should_clean_up_excessive_newlines
+should not truncate short messages	discord_formatters_test::should_not_truncate_short_messages
+should truncate long messages	discord_formatters_test::should_truncate_long_messages
+should not add ellipsis when disabled	discord_formatters_test::should_not_add_ellipsis_when_disabled
+never exceeds maxLength even when maxLength is smaller than the ellipsis	discord_formatters_test::never_exceeds_max_length_even_when_max_length_is_smaller_than_the_ellipsis
+should use 4096 as default limit	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should not split short messages	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should split long messages at paragraph breaks	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should split at sentence ends when no paragraph break	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should format code with language	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should format code without language	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should trim code	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should wrap in backticks	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should use double backticks for content with backticks	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should wrap in spoiler tags	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should format user mention	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should format role mention	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should format channel mention	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should format timestamp with default style	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should format timestamp with custom style	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should escape asterisks	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should escape underscores	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should escape backticks	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should escape tildes	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should escape pipes	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should escape backslashes	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should escape and format file path	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should format diff with filename	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should format diff without filename	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should add quote prefix to each line	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+should use >>> prefix	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+splits oversized paragraph text into 3 chunks at default 2000 limit	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+truncateForDiscord cuts mid-word with plain substring + ellipsis	discord_formatters_test::truncate_for_discord_cuts_mid_word_with_plain_substring_and_ellipsis
+prefers a paragraph break found past 50% of maxLength	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+formatCodeBlock keeps inner fences verbatim and trims the code	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+truncates multi-byte text by UTF-16 length (may split surrogate pairs)	discord_formatters_test::truncates_multi_byte_text_by_utf16_length
+formatQuote prefixes lines with '> ' and does not escape	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+mentions are byte-identical to the Slack formatter's output	left with A7 (formatters.ts, bot.ts imports only the two that stay); the case calls only left-out functions
+
+# src/channels/discord/rate-limiter.test.ts
+should allow immediate acquire within burst limit	discord_rate_limiter_test::should_allow_immediate_acquire_within_burst_limit
+should delay when burst is exhausted	discord_rate_limiter_test::should_delay_when_burst_is_exhausted
+tryAcquire should return true when tokens available	left with A9 (rate-limiter.ts: bot.ts calls acquire, reportRateLimitError and dispose); the case observes only left-out members
+tryAcquire should return false when burst exhausted	left with A9 (rate-limiter.ts: bot.ts calls acquire, reportRateLimitError and dispose); the case observes only left-out members
+should report rate limit errors and cooldown	discord_rate_limiter_test::should_report_rate_limit_errors_and_cooldown; re-pointed from tryAcquire and getStatus (A9): the warning's count, and a request that waits out the cooldown
+should reset error count on success	left with A9 (rate-limiter.ts: bot.ts calls acquire, reportRateLimitError and dispose); the case observes only left-out members
+should return status information	left with A9 (rate-limiter.ts: bot.ts calls acquire, reportRateLimitError and dispose); the case observes only left-out members
+should allow requests within channel limit	discord_rate_limiter_test::should_allow_requests_within_channel_limit; PerChannelRateLimiter is left out (A9); the limiter it stood on is what runs
+should track different channels separately	discord_rate_limiter_test::should_track_different_channels_separately; PerChannelRateLimiter is left out (A9); the limiter it stood on is what runs
+should report channel rate limits	left with A9 (rate-limiter.ts: bot.ts calls acquire, reportRateLimitError and dispose); the case observes only left-out members
+should return channel statuses	left with A9 (rate-limiter.ts: bot.ts calls acquire, reportRateLimitError and dispose); the case observes only left-out members
+should clean up old channel entries	left with A9 (rate-limiter.ts: bot.ts calls acquire, reportRateLimitError and dispose); the case observes only left-out members

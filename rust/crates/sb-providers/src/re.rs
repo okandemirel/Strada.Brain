@@ -30,3 +30,13 @@ macro_rules! fixed {
     };
 }
 pub(crate) use fixed;
+
+/// `text.replace(re, replacement)` of a global expression; the text itself where the match
+/// gives up.
+pub(crate) fn replace_all(re: &RegExp, text: &str, replacement: &str) -> String {
+    let mut re = re.clone();
+    sb_js::jsre::replace_all(&units(text), &mut re, &units(replacement)).map_or_else(
+        |_| text.to_owned(),
+        |replaced| String::from_utf16_lossy(&replaced),
+    )
+}

@@ -1,0 +1,23 @@
+{
+  "logs": true,
+  "steps": [
+    ["connect"],
+    ["health"],
+    ["disconnect"],
+    ["health"],
+    ["typing", "100"],
+    ["connect"],
+    ["health"],
+    ["dispatch", "MESSAGE_CREATE", {"id": "5101", "channel_id": "100", "content": "text 5101", "author": {"id": "77", "username": "u77", "discriminator": "0", "avatar": null}, "timestamp": "2026-01-01T00:00:00+00:00", "edited_timestamp": null, "tts": false, "mention_everyone": false, "mentions": [], "mention_roles": [], "attachments": [], "embeds": [], "pinned": false, "type": 0, "guild_id": "900", "member": {"roles": ["901"], "joined_at": "2026-01-01T00:00:00+00:00", "deaf": false, "mute": false, "flags": 0, "permissions": "0"}}],
+    ["disconnect"],
+    ["health"],
+    ["dispatch", "MESSAGE_CREATE", {"id": "5102", "channel_id": "100", "content": "text 5102", "author": {"id": "77", "username": "u77", "discriminator": "0", "avatar": null}, "timestamp": "2026-01-01T00:00:00+00:00", "edited_timestamp": null, "tts": false, "mention_everyone": false, "mentions": [], "mention_roles": [], "attachments": [], "embeds": [], "pinned": false, "type": 0, "guild_id": "900", "member": {"roles": ["901"], "joined_at": "2026-01-01T00:00:00+00:00", "deaf": false, "mute": false, "flags": 0, "permissions": "0"}}],
+    ["dispatch", "MESSAGE_REACTION_ADD", {"user_id": "77", "channel_id": "100", "message_id": "5102", "emoji": {"id": null, "name": "👍"}, "burst": false, "type": 0, "guild_id": "900", "member": {"user": {"id": "77", "username": "u77", "discriminator": "0", "avatar": null}, "roles": [], "joined_at": "2026-01-01T00:00:00+00:00", "deaf": false, "mute": false, "flags": 0, "permissions": "0"}}],
+    ["dispatch", "MESSAGE_REACTION_ADD", {"user_id": "77", "channel_id": "100", "message_id": "4999", "emoji": {"id": null, "name": "👍"}, "burst": false, "type": 0, "guild_id": "900", "member": {"user": {"id": "77", "username": "u77", "discriminator": "0", "avatar": null}, "roles": [], "joined_at": "2026-01-01T00:00:00+00:00", "deaf": false, "mute": false, "flags": 0, "permissions": "0"}}],
+    ["command", "help", []],
+    ["command", "ask", [{"name": "question", "type": 3, "value": "still?"}]],
+    ["wait", 5000],
+    ["connect"],
+    ["health"]
+  ]
+}

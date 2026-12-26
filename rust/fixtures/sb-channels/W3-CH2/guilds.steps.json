@@ -1,0 +1,21 @@
+{
+  "logs": true, "identify": [{"guilds": ["900", "910"]}],
+  "steps": [
+    ["connect"],
+    ["health"],
+    ["dispatch", "MESSAGE_CREATE", {"id": "5201", "channel_id": "100", "content": "text 5201", "author": {"id": "77", "username": "u77", "discriminator": "0", "avatar": null}, "timestamp": "2026-01-01T00:00:00+00:00", "edited_timestamp": null, "tts": false, "mention_everyone": false, "mentions": [], "mention_roles": [], "attachments": [], "embeds": [], "pinned": false, "type": 0, "guild_id": "900", "member": {"roles": ["901"], "joined_at": "2026-01-01T00:00:00+00:00", "deaf": false, "mute": false, "flags": 0, "permissions": "0"}}],
+    ["wait", 15500],
+    ["health"],
+    ["sendText", "300", "again"],
+    ["sendText", "300", "again"],
+    ["sendText", "301", "again"],
+    ["dispatch", "GUILD_CREATE", {"id": "910", "name": "h", "unavailable": false, "roles": [], "channels": [{"id": "310", "type": 0, "guild_id": "910", "name": "room310", "position": 0, "permission_overwrites": []}], "members": [], "emojis": [], "stickers": []}],
+    ["sendText", "310", "again"],
+    ["sendText", "300", "again"],
+    ["dispatch", "GUILD_DELETE", {"id": "910", "unavailable": true}],
+    ["sendText", "310", "again"],
+    ["dispatch", "GUILD_DELETE", {"id": "910"}],
+    ["sendText", "310", "again"],
+    ["sendText", "301", "again"]
+  ]
+}

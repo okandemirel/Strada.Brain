@@ -1,0 +1,11 @@
+[
+ "> connect",
+ "log info Starting Discord bot...",
+ "GET /gateway/bot",
+ "connect failed Not enough sessions remaining to spawn 1 shards; only 0 remaining; resets at <time>",
+ "> health",
+ "health false",
+ "> disconnect",
+ "log info Stopping Discord bot...",
+ "disconnect ok"
+]

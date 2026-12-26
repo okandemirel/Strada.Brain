@@ -322,7 +322,12 @@ pub async fn overlap(input: &Value) -> Value {
     let options = FallbackChainOptions {
         attempt_timeout_ms: num(input, "timeout"),
         attempt_meta: list(input, "meta").iter().map(meta).collect(),
-        on_model_unresponsive: notice("unresponsive"),
+        on_model_unresponsive: notice("unresponsive").map(|tell| -> SilenceNotice {
+            Rc::new(move |p, m| {
+                tell(p, m);
+                Ok(())
+            })
+        }),
         on_model_responsive: notice("responsive"),
         on_member_failure: notice("failure"),
     };

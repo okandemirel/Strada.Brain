@@ -460,7 +460,13 @@ async fn chain_case(input: Value, start: f64) -> Value {
                     newcomer: field(m, "newcomer").and_then(Value::as_bool),
                 })
                 .collect(),
-            on_model_unresponsive: Some(notice("unresponsive")),
+            on_model_unresponsive: Some({
+                let tell = notice("unresponsive");
+                Rc::new(move |p, m| {
+                    tell(p, m);
+                    Ok(())
+                })
+            }),
             on_model_responsive: Some(notice("responsive")),
             on_member_failure: Some(notice("failure")),
         },

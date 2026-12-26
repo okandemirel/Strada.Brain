@@ -1,0 +1,11 @@
+{
+  "logs": true, "refuse": [503], "identify": [{"resumeAt": "ws://127.0.0.1:1"}],
+  "steps": [
+    ["connect"],
+    ["wait", 3000],
+    ["health"],
+    ["sendText", "100", "from the dead"],
+    ["drop"],
+    ["disconnect"]
+  ]
+}

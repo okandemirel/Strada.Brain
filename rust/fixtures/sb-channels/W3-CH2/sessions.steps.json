@@ -1,0 +1,8 @@
+{
+  "logs": true, "remaining": 0,
+  "steps": [
+    ["connect"],
+    ["health"],
+    ["disconnect"]
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "logs": true, "closes": false,
+  "steps": [
+    ["connect"],
+    ["dispatch", "TYPING_START", {}],
+    ["frame", {"op": 9, "d": true}],
+    ["wait", 1500],
+    ["sendText", "100", "resumed"],
+    ["health"]
+  ]
+}
