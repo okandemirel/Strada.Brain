@@ -19,7 +19,7 @@ pub const MESH_SHAPE_ALIASES: [(&str, &str); 6] = [
 ];
 
 /// Members a plain object has from its prototype, which `MESH_SHAPE_ALIASES[shape]` finds too.
-pub(super) const OBJECT_PROTOTYPE_KEYS: [&str; 12] = [
+pub(crate) const OBJECT_PROTOTYPE_KEYS: [&str; 12] = [
     "constructor",
     "toString",
     "toLocaleString",

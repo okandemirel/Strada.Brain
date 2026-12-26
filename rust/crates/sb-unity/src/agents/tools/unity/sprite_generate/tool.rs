@@ -31,7 +31,7 @@ const SCHEMA: &str = include_str!("schema.json");
 pub(super) type Answer = Result<ToolExecutionResult, AppError>;
 
 /// `{ content }`, with no `isError` at all.
-pub(super) fn said(content: impl Into<JsString>) -> ToolExecutionResult {
+pub(crate) fn said(content: impl Into<JsString>) -> ToolExecutionResult {
     ToolExecutionResult {
         content: content.into(),
         is_error: None,
@@ -40,7 +40,7 @@ pub(super) fn said(content: impl Into<JsString>) -> ToolExecutionResult {
 }
 
 /// `{ content, isError: true }`.
-pub(super) fn failed(content: impl Into<JsString>) -> ToolExecutionResult {
+pub(crate) fn failed(content: impl Into<JsString>) -> ToolExecutionResult {
     ToolExecutionResult {
         is_error: Some(true),
         ..said(content)
@@ -48,7 +48,7 @@ pub(super) fn failed(content: impl Into<JsString>) -> ToolExecutionResult {
 }
 
 /// The strings one after another.
-pub(super) fn joined(parts: &[&JsString]) -> JsString {
+pub(crate) fn joined(parts: &[&JsString]) -> JsString {
     let mut out = JsString::new();
     for part in parts {
         out.push(part);
@@ -56,12 +56,12 @@ pub(super) fn joined(parts: &[&JsString]) -> JsString {
     out
 }
 
-pub(super) fn js(text: &str) -> JsString {
+pub(crate) fn js(text: &str) -> JsString {
     JsString::from(text)
 }
 
 /// `String(value)`.
-pub(super) fn text_of(value: &Value) -> Result<JsString, AppError> {
+pub(crate) fn text_of(value: &Value) -> Result<JsString, AppError> {
     match value {
         Value::String(s) => Ok(s.clone()),
         other => template_string(other, &mut DepthGuard::new(1000))
@@ -74,7 +74,7 @@ pub(super) fn text_of(value: &Value) -> Result<JsString, AppError> {
 }
 
 /// `input[key]`, when it is not `undefined`.
-pub(super) fn given<'a>(input: &'a Object, key: &str) -> Option<&'a Value> {
+pub(crate) fn given<'a>(input: &'a Object, key: &str) -> Option<&'a Value> {
     input.get(key).filter(|v| !matches!(v, Value::Undefined))
 }
 
@@ -84,19 +84,19 @@ pub(super) fn given_text(input: &Object, key: &str) -> Result<Option<JsString>, 
 }
 
 /// `String(input[key] ?? fallback)`.
-pub(super) fn text_or(input: &Object, key: &str, fallback: &str) -> Result<JsString, AppError> {
+pub(crate) fn text_or(input: &Object, key: &str, fallback: &str) -> Result<JsString, AppError> {
     match given(input, key) {
         None | Some(Value::Null) => Ok(js(fallback)),
         Some(value) => text_of(value),
     }
 }
 
-pub(super) fn is_true(input: &Object, key: &str) -> bool {
+pub(crate) fn is_true(input: &Object, key: &str) -> bool {
     matches!(input.get(key), Some(Value::Bool(true)))
 }
 
 /// `/^[A-Za-z][\w-]{0,40}$/`.
-pub(super) fn is_sprite_name(name: &JsString) -> bool {
+pub(crate) fn is_sprite_name(name: &JsString) -> bool {
     let units = name.units();
     let byte = |u: &u16| u8::try_from(*u).unwrap_or(0);
     (1..=41).contains(&units.len())
@@ -107,7 +107,7 @@ pub(super) fn is_sprite_name(name: &JsString) -> bool {
 }
 
 /// Whether a folder, its backslashes read as slashes, is under `Assets`.
-pub(super) fn is_under_assets(dir: &JsString) -> bool {
+pub(crate) fn is_under_assets(dir: &JsString) -> bool {
     starts_under_assets(dir.units(), true)
 }
 

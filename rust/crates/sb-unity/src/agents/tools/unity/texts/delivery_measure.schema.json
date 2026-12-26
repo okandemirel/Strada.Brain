@@ -1,0 +1,1 @@
+{"type":"object","properties":{"listPlaceholders":{"type":"boolean","description":"Also list placeholder-grade sprite paths (up to 60, bound ones first). Default true."}}}

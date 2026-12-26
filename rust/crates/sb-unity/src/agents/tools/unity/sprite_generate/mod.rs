@@ -12,7 +12,11 @@ mod prompt;
 mod provider;
 mod raster;
 mod target;
-mod tool;
+pub(crate) mod tool;
+pub(crate) use draw_pipeline::strip_trailing_slashes;
+pub(crate) use raster::OBJECT_PROTOTYPE_KEYS;
+pub(crate) use target::starts_under_assets;
+pub(crate) use tool::is_sprite_name;
 
 pub use meta::sprite_meta;
 pub use png::{RgbaSizeMismatch, encode_png};
