@@ -234,6 +234,13 @@ async function play(x: any): Promise<string[]> {
     clock.advance(round < 400 ? 500 : 30_000);
   }
   spinning = false;
+  // When the terminal persist fails, the bus closes while the channel's sink may still be
+  // draining, and how far it got depends on the folded acknowledgement race (W7-15): the run
+  // settles some turns earlier or later. Its turn is left off then; its round still counts.
+  if (x.fail?.method === "persistTerminal") {
+    const at = trace.findIndex((l) => /^\d+\.\d+ (result|threw) /.test(l));
+    if (at >= 0) trace[at] = trace[at]!.replace(/^(\d+)\.\d+ /, "$1.* ");
+  }
   return [
     ...trace,
     `session ${J([session.messages, session.lastInputTokens ?? null])}`,

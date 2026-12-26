@@ -1568,6 +1568,22 @@ pub async fn play(x: Value, mark: String) -> Value {
     world.spinning.set(false);
 
     let mut lines = world.trace.take();
+    // As the recording does: after a failed terminal persist the turn of the settling depends on
+    // how far the channel's sink had drained, which the folded acknowledgement race moves.
+    let persist_fails = get(&world.x, "fail")
+        .and_then(|fail| lossy(fail, "method"))
+        .is_some_and(|method| method == "persistTerminal");
+    if persist_fails {
+        for line in &mut lines {
+            if let Some((stamp, rest)) = line.split_once(' ')
+                && (rest.starts_with("result ") || rest.starts_with("threw "))
+                && let Some((round, _)) = stamp.split_once('.')
+            {
+                *line = format!("{round}.* {rest}");
+                break;
+            }
+        }
+    }
     let session = world.session.borrow();
     let messages = list(
         session
