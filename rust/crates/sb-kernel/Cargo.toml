@@ -23,6 +23,8 @@ thiserror.workspace = true
 
 [dev-dependencies]
 sb-kernel = { path = ".", features = ["test-hooks"] }
+sb-records = { path = "../sb-records", features = ["test-hooks"] }
+async-trait = "0.1"
 sb-replay.workspace = true
 
 [lints]

@@ -2195,6 +2195,7 @@ dependencies = [
 name = "sb-kernel"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "sb-config",
  "sb-contracts",
  "sb-js",
