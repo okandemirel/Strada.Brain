@@ -47,6 +47,7 @@ Seven cases of `tool-registry.test.ts` exercise nothing but these and are not po
 | tryStradaMcpReconnect | one `await` | `try_lazy_reconnect(..).await`, or `yield_now` with no runtime |
 | browser registration | `await import` | `yield_now` |
 | speech registration | `await import` | `yield_now` |
+| (none: the runtime's unhandled-rejection rule) | | the watcher of `defer` awaits the task, then `set_immediate`, before it reports a failure |
 | ToolCatalog::execute | (trait glue) | forwards to `execute` |
 
 Measured in the original under tsx and under a tsc build, cold and warm: the browser and speech

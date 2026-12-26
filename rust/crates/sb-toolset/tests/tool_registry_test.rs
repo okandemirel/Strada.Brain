@@ -396,13 +396,13 @@ fn delegates_to_the_tools_execute_method() {
     let mut input = Object::new();
     input.insert("arg", 1.0);
     let context = ToolContext {
-        project_path: "/tmp".to_owned(),
+        working_directory: "/tmp".to_owned(),
         ..ToolContext::default()
     };
     let (content, _) = execute(&registry, "exec_tool", input.clone(), context);
 
     assert_eq!(content, "executed exec_tool");
-    assert_eq!(*calls.borrow(), [(input, "/tmp".to_owned())]);
+    assert_eq!(*calls.borrow(), [(input, String::new(), "/tmp".to_owned())]);
 }
 
 #[test]

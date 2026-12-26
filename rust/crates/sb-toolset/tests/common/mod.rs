@@ -194,7 +194,8 @@ pub struct Mock {
     pub metadata: Option<IntrinsicMetadata>,
     pub read_only_undeclared: bool,
     pub answer: String,
-    pub calls: Rc<RefCell<Vec<(Object, String)>>>,
+    /// Input, project path and working directory of each call.
+    pub calls: Rc<RefCell<Vec<(Object, String, String)>>>,
 }
 
 impl Mock {
@@ -233,9 +234,11 @@ impl IToolBase for Mock {
         input: Object,
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
-        self.calls
-            .borrow_mut()
-            .push((input, context.project_path.clone()));
+        self.calls.borrow_mut().push((
+            input,
+            context.project_path.clone(),
+            context.working_directory.clone(),
+        ));
         Ok(ToolExecutionResult {
             content: self.answer.as_str().into(),
             is_error: None,
