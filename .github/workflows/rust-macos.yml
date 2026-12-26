@@ -1,0 +1,60 @@
+# The Rust workspace on macOS. Linux is covered where the units are written; this run covers what only
+# macOS shows: file names, links, its own ps, tar and sh.
+name: Rust on macOS
+
+on:
+  push:
+    branches:
+      - feat/rust-next
+      - feat/rust-port
+    paths:
+      - "rust/**"
+      - ".github/workflows/rust-macos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  lint:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Format and clippy
+        working-directory: rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets -- -D warnings
+
+  test:
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      # Some tests run the original beside the port.
+      - run: npm ci
+      - name: Tests of part ${{ matrix.part }}
+        working-directory: rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          python3 ci/shard.py ${{ matrix.part }} 4
