@@ -2153,6 +2153,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-goals"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "sb-budget",
+ "sb-config",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-providers",
+ "sb-records",
+ "sb-replay",
+ "sb-rt",
+ "sb-sqlite",
+ "sb-values",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-grammars"
 version = "0.1.0"
 dependencies = [
