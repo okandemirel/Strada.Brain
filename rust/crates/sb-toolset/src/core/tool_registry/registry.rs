@@ -1,7 +1,7 @@
 //! The registry itself: registration, lookup, dispatch and life cycle.
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use sb_config::config::config_types::Config;
 use sb_contracts::AppError;
@@ -17,7 +17,7 @@ use sb_log::{Meta, MetaValue, get_logger, get_logger_safe};
 use sb_nodehost::agents::plugins::plugin_loader::PluginLoader;
 use sb_nodehost::core::strada_mcp_tool_loader::{
     LoadError, MetadataMap, RegisteredMetadata, StradaMcpRuntime, ToolRegistryLike, ToolResolver,
-    register_strada_mcp_tools,
+    ToolWatcher, register_strada_mcp_tools,
 };
 use sb_rt::{Task, Thrown, all, detach, set_immediate, start, yield_now};
 use sb_security::security::read_only_guard::{ReadOnlyToolTraits, check_read_only_tool_access};
@@ -64,6 +64,8 @@ pub(super) struct Inner {
     /// In the order of the `Set`.
     withheld_for_read_only: RefCell<Vec<String>>,
     pub pending: RefCell<Vec<Deferred>>,
+    /// Who keeps a copy of what `get` answers: the resolvers handed to Strada.MCP.
+    watchers: RefCell<Vec<Weak<dyn ToolWatcher>>>,
     pub host: ToolHost,
 }
 
@@ -115,6 +117,7 @@ impl ToolRegistry {
                 read_only_mode: Cell::new(false),
                 withheld_for_read_only: RefCell::default(),
                 pending: RefCell::default(),
+                watchers: RefCell::default(),
                 host,
             }),
         }
@@ -217,7 +220,7 @@ impl ToolRegistry {
         );
         let mut withheld = self.inner.withheld_for_read_only.borrow().clone();
         if !withheld.is_empty() {
-            withheld.sort_by(|a, b| cmp_text(a, b));
+            withheld.sort_by(|a, b| cmp16(a, b));
             let _ = logger.info(
                 "READ_ONLY_MODE: tools not declared read-only were not registered",
                 Some(meta([("withheld", strings(&withheld))])),
@@ -322,6 +325,7 @@ impl ToolRegistry {
             .tools
             .borrow_mut()
             .push((name.clone(), tool.clone()));
+        self.changed(&name);
 
         if let Some(metadata) = metadata {
             let full = ToolMetadata {
@@ -379,8 +383,21 @@ impl ToolRegistry {
             .metadata
             .borrow_mut()
             .retain(|(key, _)| key != name);
+        self.changed(name);
         drop(removed);
         true
+    }
+
+    /// `get(name)` answers something else than before.
+    fn changed(&self, name: &str) {
+        let watchers: Vec<_> = {
+            let mut watchers = self.inner.watchers.borrow_mut();
+            watchers.retain(|watcher| watcher.strong_count() > 0);
+            watchers.iter().filter_map(Weak::upgrade).collect()
+        };
+        for watcher in watchers {
+            watcher.changed(name);
+        }
     }
 
     /// Get a tool by name.
@@ -442,7 +459,7 @@ impl ToolRegistry {
                 .iter()
                 .map(|(key, _)| key.clone())
                 .collect();
-            available.sort_by(|a, b| cmp_text(a, b));
+            available.sort_by(|a, b| cmp16(a, b));
             let total = available.len();
             let sample = available
                 .iter()
@@ -526,10 +543,13 @@ impl ToolRegistry {
     /// Clear all tools.
     pub fn clear(&self) -> Result<(), AppError> {
         self.shutdown()?;
-        self.inner.tools.borrow_mut().clear();
+        let removed = std::mem::take(&mut *self.inner.tools.borrow_mut());
         self.inner.metadata.borrow_mut().clear();
         self.inner.withheld_for_read_only.borrow_mut().clear();
         self.inner.initialized.set(false);
+        for (name, _) in &removed {
+            self.changed(name);
+        }
         Ok(())
     }
 
@@ -557,10 +577,6 @@ impl ToolRegistry {
     }
 }
 
-fn cmp_text(a: &str, b: &str) -> std::cmp::Ordering {
-    cmp16(a, b)
-}
-
 fn refusal(content: String) -> ToolExecutionResult {
     ToolExecutionResult {
         content: JsString::from(content.as_str()),
@@ -579,11 +595,25 @@ fn failure(error: &LoadError) -> (bool, JsString) {
 }
 
 /// `{ get: (name) => this.get(name) }`.
-struct Resolver(std::rc::Weak<Inner>);
+struct Resolver(Weak<Inner>);
 
 impl ToolResolver for Resolver {
     fn get(&self, name: &str) -> Option<Rc<dyn ITool>> {
         ToolRegistry::from_inner(self.0.upgrade()?).get(name)
+    }
+
+    fn names(&self) -> Vec<String> {
+        let inner = self.0.upgrade();
+        inner.map_or_else(Vec::new, |inner| {
+            let tools = inner.tools.borrow();
+            tools.iter().map(|(name, _)| name.clone()).collect()
+        })
+    }
+
+    fn watch(&self, watcher: Weak<dyn ToolWatcher>) {
+        if let Some(inner) = self.0.upgrade() {
+            inner.watchers.borrow_mut().push(watcher);
+        }
     }
 }
 

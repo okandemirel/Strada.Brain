@@ -89,6 +89,15 @@ impl Drop for Inner {
 #[derive(Clone)]
 pub struct Helper(Rc<Inner>);
 
+/// A [`Helper`] for what the helper itself holds.
+pub(super) struct WeakHelper(Weak<Inner>);
+
+impl WeakHelper {
+    pub(super) fn upgrade(&self) -> Option<Helper> {
+        self.0.upgrade().map(Helper)
+    }
+}
+
 fn lost() -> McpThrown {
     McpThrown::new(LOST_MESSAGE)
 }
@@ -374,6 +383,21 @@ impl Helper {
         frame.insert("op", op);
         frame.insert("args", args);
         let _ = self.write(&Value::from(frame));
+    }
+
+    /// [`notify`](Self::notify), to the helper process that has this number and to no later one.
+    pub(super) fn notify_only(&self, generation: u64, op: &str, args: Value) {
+        if self.is_current(generation) {
+            self.notify(op, args);
+        }
+    }
+
+    pub(super) fn generation(&self) -> u64 {
+        self.0.generation.get()
+    }
+
+    pub(super) fn downgrade(&self) -> WeakHelper {
+        WeakHelper(Rc::downgrade(&self.0))
     }
 
     /// A round trip that blocks the spine, as the synchronous call it stands for does.

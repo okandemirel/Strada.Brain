@@ -14,6 +14,31 @@ type Store = (TypeId, Option<Rc<dyn Any>>);
 #[derive(Clone, Default)]
 pub struct Ambient(Option<Rc<[Store]>>);
 
+impl Ambient {
+    /// `AsyncLocalStorage.snapshot()`: the chain of the caller, for work that comes back later
+    /// from outside it.
+    pub fn snapshot() -> Self {
+        current()
+    }
+
+    /// Calls `run` under this chain; what it starts keeps it.
+    pub fn run<R>(&self, run: impl FnOnce() -> R) -> R {
+        let _outer = Restore(Some(enter(self.clone())));
+        run()
+    }
+}
+
+/// Puts the chain it holds back when dropped.
+struct Restore(Option<Ambient>);
+
+impl Drop for Restore {
+    fn drop(&mut self) {
+        if let Some(outer) = self.0.take() {
+            enter(outer);
+        }
+    }
+}
+
 thread_local! {
     static CHAIN: RefCell<Ambient> = RefCell::default();
 }
@@ -72,15 +97,5 @@ pub fn without_ambient<T: 'static, F: Future>(future: F) -> impl Future<Output =
 
 /// `run(value, fn)` for a `fn` that is not awaited here: it, and what it starts, have the value.
 pub fn ambient_scope<T: 'static, R>(value: T, run: impl FnOnce() -> R) -> R {
-    struct Restore(Option<Ambient>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            if let Some(outer) = self.0.take() {
-                enter(outer);
-            }
-        }
-    }
-    let chain = with_value(TypeId::of::<T>(), Some(Rc::new(value)));
-    let _outer = Restore(Some(enter(chain)));
-    run()
+    with_value(TypeId::of::<T>(), Some(Rc::new(value))).run(run)
 }

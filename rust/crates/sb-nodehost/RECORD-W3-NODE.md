@@ -150,15 +150,12 @@ origin/feat/rust-port merged before the end (cfab2cb); nothing needed repair. On
 
 ## Not done
 
-- The batch resolver (`setToolResolver`): core/tool-registry.ts, a later wave, hands one to the
-  tool. It needs a request from the helper back into Rust; until then the names inside
-  `batch_execute` run Strada.MCP's own tools.
 - macOS has not run the tests.
 
 ## Differences and limits
 
-- The batch resolver (`setToolResolver`) and the function and object members of `ToolContext` do
-  not cross to the helper.
+- The function and object members of `ToolContext` do not cross to the helper. The batch resolver
+  (`setToolResolver`) does since W7-SET.
 - A metadata flag that is no boolean crosses as its truthiness. Plugin manifest members that are
   missing read as falsy.
 - A plugin result `content` that is no string becomes its JSON text.
