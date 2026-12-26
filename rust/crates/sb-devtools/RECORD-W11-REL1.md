@@ -12,7 +12,7 @@
 | scripts/release/cli-release-smoke.mjs | 874 | release/cli_release_smoke.rs, cli_release_smoke/{session,scenarios}.rs | 1214 |
 | scripts/release/mock-kimi-hook.mjs | 684 | release/mock_kimi_hook.rs, release/mock_fetch_shim.mjs | 1030 |
 | scripts/ci/boot-smoke.mjs | 180 | ci/boot_smoke.rs | 363 |
-| scripts/audit-env-coverage.mjs | 226 | audit_env_coverage.rs | 571 |
+| scripts/audit-env-coverage.mjs | 226 | audit_env_coverage.rs | 579 |
 
 Shared: support.rs (461), main.rs (87), module files. Tests: 1521 lines, record.ts 466, the fake
 world pieces 341.
@@ -82,6 +82,24 @@ Known difference: the text of an uncaught error holds no Node source line and no
   release smoke 0, release acceptance 3 (registry has no older release), and an upgrade from a given
   older release with equal JSON reports.
 - Original cases: ported-tests.txt.
+
+Not pinned: an output-limit stop of a child that handles SIGTERM. The original gave exit 1 in 12 of
+12 runs, the port in 35 of 36 (a race between the signal and the pipe closing), so it is not
+recorded. The reading of a child's pipes where there is no `poll` was built and tried on Linux only.
+
+## Gates
+
+After the merge of origin/feat/rust-port at b991cee29: `cargo fmt --check` and
+`cargo clippy --all-targets -- -D warnings` clean; `cargo test --no-fail-fast` 337 suites, 4072
+passed, 3 failed, 7 ignored. All three were this crate's: two env audit cases (two names the merge
+brought into the Rust reads) and the acceptance replay (a test port inside Linux's ephemeral range
+was taken). Both causes are repaired and `cargo test -p sb-devtools` passes; the other crates were
+not run again. provider-key-literals: 3 passed.
+
+Outside the unit's proof: `scripts/ci/check-fix-guarded.mjs --base origin/feat/rust-port` names two
+pushed fix commits (9d31156c7, 6cdf288af) because they change record.ts and no vitest file; cargo
+tests replay what it records, and pushed commits are not rewritten. Three tests of
+src/tests/fix-guarded.test.ts fail here and, the same three, on origin/feat/rust-port alone.
 
 ## Waits
 
