@@ -152,13 +152,27 @@ pub fn handle_upgrade(
     })))
 }
 
+/// `maxFragments`: of one message.
+const MAX_FRAGMENTS: usize = 16 * 1024;
+/// `maxBufferedChunks`: reads of the socket that one frame may wait in.
+const MAX_BUFFERED_CHUNKS: usize = 256 * 1024;
+
 /// The message being assembled.
 #[derive(Default)]
 struct Assembly {
+    /// The reads the next frame has waited in.
+    chunks: usize,
     /// The opcode of the first fragment, 0 when none.
     fragmented: u8,
+    fragments: usize,
     total: u64,
     data: Vec<u8>,
+}
+
+impl Assembly {
+    fn waits_too_long(&self) -> bool {
+        self.chunks > MAX_BUFFERED_CHUNKS
+    }
 }
 
 enum Step {
@@ -285,9 +299,6 @@ impl WsSocket {
         if second & 0x80 == 0 {
             return Step::Fail(1002);
         }
-        if !fin && message.fragmented == 0 {
-            message.fragmented = opcode;
-        }
         let (length, header) = match short {
             126 => match buffer.get(2..4) {
                 Some(&[a, b]) => (u64::from(u16::from_be_bytes([a, b])), 4),
@@ -347,6 +358,13 @@ impl WsSocket {
             }
             10 => events.pong(),
             _ => {
+                message.fragments += 1;
+                if message.fragments > MAX_FRAGMENTS {
+                    return Step::Fail(1008);
+                }
+                if !fin && message.fragmented == 0 {
+                    message.fragmented = opcode;
+                }
                 message.total += length as u64;
                 message.data.append(&mut data);
                 if fin {
@@ -370,9 +388,15 @@ impl WsSocket {
             let mut listening = true;
             loop {
                 while listening {
-                    match ws.step(&mut buffer, &mut message, events.as_ref()) {
+                    let step = if message.waits_too_long() {
+                        Step::Fail(1008)
+                    } else {
+                        ws.step(&mut buffer, &mut message, events.as_ref())
+                    };
+                    match step {
                         Step::Wait => break,
-                        Step::Continue => {}
+                        // What is left came with the last read.
+                        Step::Continue => message.chunks = usize::from(!buffer.is_empty()),
                         Step::Fail(code) => {
                             listening = false;
                             ws.0.errored.set(true);
@@ -391,6 +415,7 @@ impl WsSocket {
                 };
                 if listening {
                     buffer.extend(bytes);
+                    message.chunks += 1;
                 }
             }
             ws.0.state.set(ReadyState::Closing);
@@ -402,5 +427,21 @@ impl WsSocket {
             events.gone();
             drop(guard);
         }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_frame_waits_in_so_many_reads_and_no_more() {
+        let mut message = Assembly {
+            chunks: 256 * 1024,
+            ..Assembly::default()
+        };
+        assert!(!message.waits_too_long());
+        message.chunks += 1;
+        assert!(message.waits_too_long());
     }
 }

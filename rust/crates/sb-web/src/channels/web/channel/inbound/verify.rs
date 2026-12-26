@@ -47,9 +47,9 @@ impl WebChannel {
             log_warn(
                 "verify:check_criterion rejected — invalid payload",
                 &[
-                    ("taskId", raw_task.to_string_lossy().into()),
-                    ("criterionId", raw_criterion.to_string_lossy().into()),
-                    ("checkType", check_type.to_string_lossy().into()),
+                    ("taskId", raw_task.clone().into()),
+                    ("criterionId", raw_criterion.clone().into()),
+                    ("checkType", check_type.clone().into()),
                 ],
             );
             let or = |safe: String, raw: JsString| {
@@ -152,8 +152,8 @@ impl WebChannel {
             log_warn(
                 "verify:gate_decision rejected — invalid payload",
                 &[
-                    ("taskId", raw_task.to_string_lossy().into()),
-                    ("verdict", verdict.to_string_lossy().into()),
+                    ("taskId", raw_task.clone().into()),
+                    ("verdict", verdict.clone().into()),
                 ],
             );
             let shown = if task_id.is_empty() {

@@ -1,58 +1,30 @@
 //! Node's `http.Server` (26.15.0), as far as the web channel meets it.
 
 use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::net::ToSocketAddrs;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use sb_js::date;
-use sb_rt::{AbortController, AbortReason, Task, abortable, date_now, race, sleep, start};
+use sb_rt::{
+    AbortController, AbortReason, Task, TimerHandle, abortable, date_now, set_immediate,
+    set_interval, set_timeout, sleep, start,
+};
+use tokio::sync::Notify;
 
+use super::parser::{Head as ParsedHead, Parser, Refused, Sink};
 use super::sock::Sock;
 
-/// `maxHeaderSize`.
-const MAX_HEADER_SIZE: usize = 16 * 1024;
 /// `headersTimeout`.
 const HEADERS_TIMEOUT_MS: f64 = 60_000.0;
+/// `requestTimeout`.
+const REQUEST_TIMEOUT_MS: f64 = 300_000.0;
+/// `connectionsCheckingInterval`: how often the two above are looked at.
+const CHECKING_INTERVAL_MS: f64 = 30_000.0;
 /// `keepAliveTimeout` with its buffer.
 const KEEP_ALIVE_TIMEOUT_MS: f64 = 6_000.0;
-
-const METHODS: [&str; 35] = [
-    "DELETE",
-    "GET",
-    "HEAD",
-    "POST",
-    "PUT",
-    "CONNECT",
-    "OPTIONS",
-    "TRACE",
-    "COPY",
-    "LOCK",
-    "MKCOL",
-    "MOVE",
-    "PROPFIND",
-    "PROPPATCH",
-    "SEARCH",
-    "UNLOCK",
-    "BIND",
-    "REBIND",
-    "UNBIND",
-    "ACL",
-    "REPORT",
-    "MKACTIVITY",
-    "CHECKOUT",
-    "MERGE",
-    "M-SEARCH",
-    "NOTIFY",
-    "SUBSCRIBE",
-    "UNSUBSCRIBE",
-    "PATCH",
-    "PURGE",
-    "MKCALENDAR",
-    "LINK",
-    "UNLINK",
-    "SOURCE",
-    "QUERY",
-];
+/// A request body holds this much before the socket is no longer read.
+const HIGH_WATER_MARK: usize = 64 * 1024;
 
 /// `http.STATUS_CODES`.
 pub fn status_text(status: u16) -> &'static str {
@@ -124,17 +96,12 @@ pub fn status_text(status: u16) -> &'static str {
     }
 }
 
-fn latin1(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| char::from(*b)).collect()
-}
-
 /// The head of a request.
 #[derive(Clone, Debug, Default)]
 pub struct Request {
     pub method: String,
     /// `req.url`: the request target as it was sent.
     pub url: String,
-    pub http11: bool,
     /// Names in lower case, values as Node reads them (latin1), in the order they came.
     pub headers: Vec<(String, String)>,
     pub remote_address: Option<String>,
@@ -179,31 +146,16 @@ impl Request {
         }
         Some(joined)
     }
-
-    fn has_token(&self, name: &str, token: &str) -> bool {
-        self.header(name).is_some_and(|value| {
-            value
-                .split(',')
-                .any(|part| part.trim().eq_ignore_ascii_case(token))
-        })
-    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Framing {
-    /// This many bytes of a plain body are left.
-    Length(u64),
-    ChunkSize,
-    ChunkData(u64),
-    ChunkEnd,
-    Trailers,
-    Done,
-    Broken,
-}
-
-struct Reader {
-    buffer: Vec<u8>,
-    framing: Framing,
+/// `/(?:^|\W)word(?:$|\W)/i.test(value)`.
+fn names_word(value: &str, word: &[u8]) -> bool {
+    let value = value.to_ascii_lowercase().into_bytes();
+    let part_of_word = |b: Option<&u8>| b.is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_');
+    value.windows(word.len()).enumerate().any(|(at, part)| {
+        let before = at.checked_sub(1).and_then(|before| value.get(before));
+        part == word && !part_of_word(before) && !part_of_word(value.get(at + word.len()))
+    })
 }
 
 /// One event of a request body.
@@ -215,97 +167,64 @@ pub enum BodyEvent {
     Error,
 }
 
+#[derive(Default)]
+struct Incoming {
+    chunks: RefCell<VecDeque<Vec<u8>>>,
+    buffered: Cell<usize>,
+    complete: Cell<bool>,
+    aborted: Cell<bool>,
+    /// Nobody will read it: what comes is dropped.
+    dumped: Cell<bool>,
+    changed: Notify,
+    /// The connection waits for this body to be read.
+    drained: Rc<Notify>,
+}
+
 /// The body of a request. Clones read the same stream.
 #[derive(Clone)]
-pub struct Body {
-    sock: Sock,
-    reader: Rc<RefCell<Reader>>,
-}
-
-fn line(buffer: &mut Vec<u8>) -> Option<Vec<u8>> {
-    let end = buffer.windows(2).position(|pair| pair == b"\r\n")?;
-    let mut taken: Vec<u8> = buffer.drain(..end + 2).collect();
-    taken.truncate(end);
-    Some(taken)
-}
+pub struct Body(Rc<Incoming>);
 
 impl Body {
-    /// What the buffer holds of the body; `None` when more bytes are needed.
-    fn parse(reader: &mut Reader) -> Option<BodyEvent> {
-        loop {
-            match reader.framing {
-                Framing::Done => return Some(BodyEvent::End),
-                Framing::Broken => return Some(BodyEvent::Error),
-                Framing::Length(0) => reader.framing = Framing::Done,
-                Framing::Length(left) | Framing::ChunkData(left) if left > 0 => {
-                    if reader.buffer.is_empty() {
-                        return None;
-                    }
-                    let take = usize::try_from(left)
-                        .unwrap_or(usize::MAX)
-                        .min(reader.buffer.len());
-                    let data = reader.buffer.drain(..take).collect();
-                    let left = left - take as u64;
-                    reader.framing = match reader.framing {
-                        Framing::Length(_) => Framing::Length(left),
-                        _ => Framing::ChunkData(left),
-                    };
-                    return Some(BodyEvent::Data(data));
-                }
-                Framing::Length(_) | Framing::ChunkData(_) => reader.framing = Framing::ChunkEnd,
-                Framing::ChunkEnd => {
-                    if reader.buffer.len() < 2 {
-                        return None;
-                    }
-                    let end: Vec<u8> = reader.buffer.drain(..2).collect();
-                    reader.framing = if end == b"\r\n" {
-                        Framing::ChunkSize
-                    } else {
-                        Framing::Broken
-                    };
-                }
-                Framing::ChunkSize => {
-                    let Some(line) = line(&mut reader.buffer) else {
-                        if reader.buffer.len() > MAX_HEADER_SIZE {
-                            reader.framing = Framing::Broken;
-                            continue;
-                        }
-                        return None;
-                    };
-                    let size = line.split(|b| *b == b';').next().unwrap_or_default();
-                    let size = std::str::from_utf8(size)
-                        .ok()
-                        .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_hexdigit()))
-                        .and_then(|s| u64::from_str_radix(s, 16).ok());
-                    reader.framing = match size {
-                        Some(0) => Framing::Trailers,
-                        Some(size) => Framing::ChunkData(size),
-                        None => Framing::Broken,
-                    };
-                }
-                Framing::Trailers => {
-                    let line = line(&mut reader.buffer)?;
-                    if line.is_empty() {
-                        reader.framing = Framing::Done;
-                    }
-                }
-            }
+    fn push(&self, bytes: &[u8]) {
+        if !self.0.dumped.get() {
+            self.0.chunks.borrow_mut().push_back(bytes.to_vec());
+            self.0.buffered.set(self.0.buffered.get() + bytes.len());
+            self.0.changed.notify_one();
         }
+    }
+
+    fn complete(&self) {
+        self.0.complete.set(true);
+        self.0.changed.notify_one();
+    }
+
+    fn abort(&self) {
+        self.0.aborted.set(true);
+        self.0.changed.notify_one();
+    }
+
+    fn dump(&self) {
+        self.0.dumped.set(true);
+        self.0.chunks.borrow_mut().clear();
+        self.0.buffered.set(0);
+        self.0.drained.notify_one();
     }
 
     pub async fn next(&self) -> BodyEvent {
         loop {
-            let parsed = Self::parse(&mut self.reader.borrow_mut());
-            if let Some(event) = parsed {
-                return event;
+            if self.0.aborted.get() && !self.0.complete.get() {
+                return BodyEvent::Error;
             }
-            match self.sock.read().await {
-                Some(bytes) => self.reader.borrow_mut().buffer.extend(bytes),
-                None => {
-                    self.reader.borrow_mut().framing = Framing::Broken;
-                    return BodyEvent::Error;
-                }
+            let chunk = self.0.chunks.borrow_mut().pop_front();
+            if let Some(chunk) = chunk {
+                self.0.buffered.set(self.0.buffered.get() - chunk.len());
+                self.0.drained.notify_one();
+                return BodyEvent::Data(chunk);
             }
+            if self.0.complete.get() {
+                return BodyEvent::End;
+            }
+            self.0.changed.notified().await;
         }
     }
 }
@@ -317,9 +236,13 @@ struct Head {
 
 struct Writer {
     sock: Sock,
-    http11: bool,
+    /// `useChunkedEncodingByDefault`.
+    may_chunk: bool,
     is_head: bool,
     keep_alive: Cell<bool>,
+    /// What was written before the socket was this response's; `None` once it is.
+    waiting: RefCell<Option<Vec<u8>>>,
+    assigned: Task<()>,
     /// `writeHead` was called and its bytes are not out yet.
     head: RefCell<Option<Head>>,
     headers_sent: Cell<bool>,
@@ -327,6 +250,7 @@ struct Writer {
     reason: Cell<Option<&'static str>>,
     chunked: Cell<bool>,
     ended: Cell<bool>,
+    destroyed: Cell<bool>,
     finished: Task<()>,
 }
 
@@ -394,11 +318,10 @@ impl Response {
         }
         let has_body = !self.0.is_head && !matches!(head.status, 100..=199 | 204 | 304);
         if has_body && !length {
-            if self.0.http11 {
-                self.0.chunked.set(true);
-            } else {
-                self.0.keep_alive.set(false);
-            }
+            self.0.chunked.set(self.0.may_chunk);
+        }
+        if !length && !self.0.may_chunk {
+            self.0.keep_alive.set(false);
         }
         if !connection {
             out.push_str(if self.0.keep_alive.get() {
@@ -435,8 +358,40 @@ impl Response {
         }
         let mut out = self.take_head();
         self.frame(&mut out, data);
-        self.0.sock.write(&out);
-        self.0.sock.flushed().await;
+        self.put(&out);
+        let destroyed = self.0.sock.destroyed();
+        if abortable(self.0.assigned.clone().into_future(), destroyed)
+            .await
+            .is_ok()
+        {
+            self.0.sock.flushed().await;
+        }
+    }
+
+    /// Bytes for the socket, kept while an earlier response has it.
+    fn put(&self, bytes: &[u8]) {
+        match self.0.waiting.borrow_mut().as_mut() {
+            Some(waiting) => waiting.extend_from_slice(bytes),
+            None => self.0.sock.write(bytes),
+        }
+    }
+
+    /// `res.assignSocket`: this response is next.
+    fn assign(&self) {
+        let waiting = self.0.waiting.borrow_mut().take();
+        self.0.sock.write(&waiting.unwrap_or_default());
+        self.0.assigned.settle(());
+        if self.0.destroyed.get() {
+            self.0.sock.destroy();
+        }
+        if self.0.ended.get() {
+            self.0.finished.settle(());
+        }
+    }
+
+    /// The head has left, or what follows would not be read as one.
+    fn head_is_out(&self) -> bool {
+        self.0.headers_sent.get() && self.0.head.borrow().is_none()
     }
 
     /// `res.end(body)`.
@@ -449,15 +404,20 @@ impl Response {
         if self.0.chunked.get() {
             out.extend_from_slice(b"0\r\n\r\n");
         }
-        self.0.sock.write(&out);
-        self.0.finished.settle(());
+        self.put(&out);
+        if self.0.assigned.is_settled() {
+            self.0.finished.settle(());
+        }
     }
 
     /// The end of a pipeline whose source failed: the socket is destroyed.
     pub fn destroy(&self) {
         self.0.ended.set(true);
-        self.0.sock.destroy();
-        self.0.finished.settle(());
+        self.0.destroyed.set(true);
+        if self.0.assigned.is_settled() {
+            self.0.sock.destroy();
+            self.0.finished.settle(());
+        }
     }
 
     pub fn is_destroyed(&self) -> bool {
@@ -512,12 +472,21 @@ struct State {
     closing: AbortController,
     open: Cell<usize>,
     closed: RefCell<Vec<Task<()>>>,
+    connections: RefCell<Vec<Weak<Connection>>>,
+    /// Looks for requests that take too long.
+    checking: RefCell<Option<TimerHandle>>,
     port: u16,
     #[cfg(any(test, feature = "test-hooks"))]
     address: std::net::IpAddr,
 }
 
 impl State {
+    fn connections(&self) -> Vec<Rc<Connection>> {
+        let mut list = self.connections.borrow_mut();
+        list.retain(|connection| connection.strong_count() > 0);
+        list.iter().filter_map(Weak::upgrade).collect()
+    }
+
     fn settle_when_idle(&self) {
         if self.closing.signal().aborted() && self.open.get() == 0 {
             for waiting in self.closed.take() {
@@ -571,10 +540,20 @@ impl Server {
             closing: AbortController::new(),
             open: Cell::new(0),
             closed: RefCell::default(),
+            connections: RefCell::default(),
+            checking: RefCell::default(),
             port,
             #[cfg(any(test, feature = "test-hooks"))]
             address: bound.ip(),
         });
+        let checked = Rc::downgrade(&state);
+        let checking = set_interval(CHECKING_INTERVAL_MS, move || {
+            for connection in checked.upgrade().iter().flat_map(|s| s.connections()) {
+                connection.check_time();
+            }
+        });
+        checking.unref();
+        *state.checking.borrow_mut() = Some(checking);
         let accepting = state.clone();
         drop(start(async move {
             let signal = accepting.closing.signal();
@@ -591,13 +570,25 @@ impl Server {
                 };
                 accepting.open.set(accepting.open.get() + 1);
                 let guard = ConnectionGuard(accepting.clone());
-                drop(start(connection(
+                let connection = Rc::new(Connection {
                     sock,
-                    Some(peer.ip().to_string()),
-                    guard,
-                    on_request.clone(),
-                    on_upgrade.clone(),
-                )));
+                    remote_address: Some(peer.ip().to_string()),
+                    on_request: on_request.clone(),
+                    current: RefCell::default(),
+                    waiting: RefCell::default(),
+                    bodies: RefCell::default(),
+                    upgrade: RefCell::default(),
+                    drained: Rc::default(),
+                    idle: RefCell::default(),
+                    message_start: Cell::new(Some(date_now())),
+                    head_read: Cell::new(false),
+                    received: Cell::new(false),
+                });
+                accepting
+                    .connections
+                    .borrow_mut()
+                    .push(Rc::downgrade(&connection));
+                drop(start(connection.run(guard, on_upgrade.clone())));
             }
         }));
         Ok(Self(state))
@@ -619,242 +610,354 @@ impl Server {
         let closed = Task::pending();
         self.0.closed.borrow_mut().push(closed.clone());
         self.0.closing.abort(AbortReason::Aborted);
+        if let Some(checking) = self.0.checking.borrow_mut().take() {
+            checking.clear();
+        }
+        // `closeIdleConnections`.
+        for connection in self.0.connections() {
+            if connection.is_idle() {
+                connection.sock.destroy();
+            }
+        }
         self.0.settle_when_idle();
         closed
     }
 }
 
-enum Parsed {
-    Request(Box<Request>, Framing, usize),
-    Partial,
-    Refused(u16),
-}
-
-fn parse_head(buffer: &[u8]) -> Parsed {
-    let mut headers = vec![httparse::EMPTY_HEADER; 2000];
-    let mut request = httparse::Request::new(&mut headers);
-    let used = match request.parse(buffer) {
-        Ok(httparse::Status::Complete(used)) => used,
-        Ok(httparse::Status::Partial) => {
-            return if buffer.len() > MAX_HEADER_SIZE {
-                Parsed::Refused(431)
-            } else {
-                Parsed::Partial
-            };
-        }
-        Err(_) => return Parsed::Refused(400),
-    };
-    if used > MAX_HEADER_SIZE {
-        return Parsed::Refused(431);
-    }
-    let (Some(method), Some(target), Some(version)) =
-        (request.method, request.path, request.version)
-    else {
-        return Parsed::Refused(400);
-    };
-    if !METHODS.contains(&method) {
-        return Parsed::Refused(400);
-    }
-    let head = Request {
-        method: method.to_owned(),
-        url: latin1(target.as_bytes()),
-        http11: version == 1,
-        headers: request
-            .headers
-            .iter()
-            .map(|h| (h.name.to_ascii_lowercase(), latin1(h.value)))
-            .collect(),
-        remote_address: None,
-    };
-    let mut lengths = head.headers.iter().filter(|(n, _)| n == "content-length");
-    let length = lengths.next().map(|(_, v)| v.as_str());
-    let encoding = head.header("transfer-encoding");
-    let framing = match (length, encoding) {
-        (Some(_), Some(_)) => return Parsed::Refused(400),
-        (Some(length), None) => {
-            let same = lengths.all(|(_, v)| v == length);
-            let digits = !length.is_empty() && length.bytes().all(|b| b.is_ascii_digit());
-            match length.parse::<u64>() {
-                Ok(length) if same && digits => Framing::Length(length),
-                _ => return Parsed::Refused(400),
-            }
-        }
-        (None, Some(encoding)) => {
-            let last = encoding.split(',').next_back().unwrap_or_default();
-            if !last.trim().eq_ignore_ascii_case("chunked") {
-                return Parsed::Refused(400);
-            }
-            Framing::ChunkSize
-        }
-        (None, None) => Framing::Done,
-    };
-    Parsed::Request(Box::new(head), framing, used)
-}
-
-/// The answer of a request the parser or the server itself refuses; the socket then closes.
-fn refuse(sock: &Sock, status: u16) {
-    let out = format!(
-        "HTTP/1.1 {status} {}\r\nConnection: close\r\n\r\n",
-        status_text(status)
-    );
-    sock.write(out.as_bytes());
-    sock.end();
-}
-
-/// Reads the next head into `buffer`; `None` when the connection is done with.
-async fn next_head(
-    sock: &Sock,
-    buffer: &mut Vec<u8>,
-    state: &State,
-    first: bool,
-) -> Option<(Box<Request>, Framing)> {
-    let started = date_now();
-    loop {
-        // Empty lines before a request line are skipped.
-        while buffer.first().is_some_and(|b| matches!(b, b'\r' | b'\n')) {
-            buffer.remove(0);
-        }
-        match parse_head(buffer) {
-            Parsed::Request(request, framing, used) => {
-                buffer.drain(..used);
-                return Some((request, framing));
-            }
-            Parsed::Refused(status) => {
-                refuse(sock, status);
-                return None;
-            }
-            Parsed::Partial => {}
-        }
-        let idle = buffer.is_empty() && !first;
-        let limit = if idle {
-            KEEP_ALIVE_TIMEOUT_MS
-        } else {
-            HEADERS_TIMEOUT_MS - (date_now() - started)
-        };
-        let reading = {
-            let sock = sock.clone();
-            let closing = state.closing.signal().clone();
-            let empty = buffer.is_empty();
-            start(async move {
-                if empty {
-                    abortable(sock.read(), &closing).await.ok().flatten()
-                } else {
-                    sock.read().await
-                }
-            })
-        };
-        let timeout = start(async move {
-            sleep(limit.max(0.0)).await;
-            None::<Vec<u8>>
-        });
-        let won = race(vec![reading, timeout]).await;
-        match won.value {
-            Some(bytes) => buffer.extend(bytes),
-            None => {
-                if won.index == 1 && !idle {
-                    refuse(sock, 408);
-                } else {
-                    sock.destroy();
-                }
-                return None;
-            }
-        }
-    }
-}
-
-async fn connection(
+/// An accepted socket and the exchanges on it.
+struct Connection {
     sock: Sock,
     remote_address: Option<String>,
-    guard: ConnectionGuard,
     on_request: OnRequest,
-    on_upgrade: OnUpgrade,
-) {
-    let state = guard.0.clone();
-    let mut buffer = Vec::new();
-    let mut first = true;
-    loop {
-        let Some((mut request, framing)) = next_head(&sock, &mut buffer, &state, first).await
-        else {
-            break;
-        };
-        first = false;
-        request.remote_address.clone_from(&remote_address);
-        if request.method == "CONNECT" {
-            sock.destroy();
-            break;
-        }
-        if request.has_token("connection", "upgrade") && request.header("upgrade").is_some() {
-            on_upgrade(*request, sock, buffer, guard);
+    /// The response that has the socket, and those that wait for it.
+    current: RefCell<Option<Response>>,
+    waiting: RefCell<VecDeque<Response>>,
+    /// The bodies of the requests not answered yet; the last one is being received.
+    bodies: RefCell<VecDeque<Body>>,
+    upgrade: RefCell<Option<Request>>,
+    drained: Rc<Notify>,
+    /// Set after an answer, until the next request.
+    idle: RefCell<Option<TimerHandle>>,
+    /// When the message being received began; `None` between two messages.
+    message_start: Cell<Option<f64>>,
+    head_read: Cell<bool>,
+    received: Cell<bool>,
+}
+
+impl Sink for Rc<Connection> {
+    fn begin(&mut self) {
+        self.received.set(true);
+        self.head_read.set(false);
+        self.message_start.set(Some(date_now()));
+    }
+
+    fn head(&mut self, head: ParsedHead) {
+        self.head_read.set(true);
+        if self.sock.is_destroyed() {
             return;
         }
-        let keep_alive = if request.http11 {
-            !request.has_token("connection", "close")
-        } else {
-            request.has_token("connection", "keep-alive")
+        if let Some(idle) = self.idle.borrow_mut().take() {
+            idle.clear();
+        }
+        let request = Request {
+            method: head.method,
+            url: head.url,
+            headers: head.headers,
+            remote_address: self.remote_address.clone(),
         };
+        if head.upgrade {
+            *self.upgrade.borrow_mut() = Some(request);
+            return;
+        }
+        self.dispatch(request, head.version, head.keep_alive);
+    }
+
+    fn data(&mut self, bytes: &[u8]) {
+        if let Some(body) = self.receiving() {
+            body.push(bytes);
+        }
+    }
+
+    fn complete(&mut self) {
+        self.message_start.set(None);
+        if let Some(body) = self.receiving() {
+            body.complete();
+        }
+    }
+}
+
+impl Connection {
+    /// The body of the message being received, unless that message asks for another protocol.
+    fn receiving(&self) -> Option<Body> {
+        if self.upgrade.borrow().is_some() {
+            return None;
+        }
+        let last = self.bodies.borrow().back().cloned();
+        last.filter(|body| !body.0.complete.get())
+    }
+
+    /// `parserOnIncoming`.
+    fn dispatch(self: &Rc<Self>, request: Request, version: (u8, u8), keep_alive: bool) {
+        let chunks = request.header("te");
+        let first = self.current.borrow().is_none();
         let response = Response(Rc::new(Writer {
-            sock: sock.clone(),
-            http11: request.http11,
+            sock: self.sock.clone(),
+            may_chunk: (version.0 >= 1 && version.1 >= 1)
+                || chunks.is_some_and(|te| names_word(&te, b"chunked")),
             is_head: request.method == "HEAD",
             keep_alive: Cell::new(keep_alive),
+            waiting: RefCell::new(Some(Vec::new())),
+            assigned: Task::pending(),
             head: RefCell::default(),
             headers_sent: Cell::new(false),
             reason: Cell::default(),
             chunked: Cell::new(false),
             ended: Cell::new(false),
+            destroyed: Cell::new(false),
             finished: Task::pending(),
         }));
-        let body = Body {
-            sock: sock.clone(),
-            reader: Rc::new(RefCell::new(Reader {
-                buffer: std::mem::take(&mut buffer),
-                framing,
-            })),
-        };
-        let exchange = Exchange {
-            req: Rc::new(*request),
-            res: response.clone(),
-            body: body.clone(),
-        };
-        let request = exchange.req.clone();
-        if request.http11 && request.header("host").is_none() {
-            // `requireHostHeader`.
-            let _ = response.write_head(400, &[("Connection".to_owned(), "close".to_owned())]);
-            response.end(b"");
+        let body = Body(Rc::new(Incoming {
+            drained: self.drained.clone(),
+            ..Incoming::default()
+        }));
+        self.bodies.borrow_mut().push_back(body.clone());
+        if first {
+            *self.current.borrow_mut() = Some(response.clone());
+            response.assign();
         } else {
-            match request.header("expect") {
-                Some(expect) if request.http11 => {
-                    if expect.eq_ignore_ascii_case("100-continue") {
-                        sock.write(b"HTTP/1.1 100 Continue\r\n\r\n");
-                        on_request(exchange);
-                    } else {
-                        let _ = response.write_head(417, &[]);
-                        response.end(b"");
-                    }
+            self.waiting.borrow_mut().push_back(response.clone());
+        }
+        let (connection, done) = (self.clone(), response.clone());
+        drop(start(async move {
+            done.0.finished.clone().await;
+            done.0.sock.flushed().await;
+            connection.answered(&done).await;
+        }));
+
+        let exchange = Exchange {
+            req: Rc::new(request),
+            res: response.clone(),
+            body,
+        };
+        if version == (1, 1) {
+            if exchange.req.header("host").is_none() {
+                // `requireHostHeader`.
+                let _ = response.write_head(400, &[("Connection".to_owned(), "close".to_owned())]);
+                return response.end(b"");
+            }
+            if let Some(expect) = exchange.req.header("expect") {
+                if !names_word(&expect, b"100-continue") {
+                    let _ = response.write_head(417, &[]);
+                    return response.end(b"");
                 }
-                _ => on_request(exchange),
+                response.put(b"HTTP/1.1 100 Continue\r\n\r\n");
             }
         }
-        response.0.finished.clone().await;
-        if !response.0.keep_alive.get() || sock.is_destroyed() {
-            break;
+        (self.on_request)(exchange);
+    }
+
+    /// `resOnFinish`.
+    async fn answered(&self, response: &Response) {
+        let body = self.bodies.borrow_mut().pop_front();
+        if let Some(body) = body {
+            body.dump();
         }
-        // What the handler did not read of the body is discarded.
-        loop {
-            match body.next().await {
-                BodyEvent::Data(_) => {}
-                BodyEvent::End => break,
-                BodyEvent::Error => {
-                    sock.destroy();
-                    return;
-                }
+        *self.current.borrow_mut() = None;
+        if self.sock.is_destroyed() {
+            return;
+        }
+        if !response.0.keep_alive.get() {
+            // `destroySoon`: what is queued still leaves.
+            self.sock.end();
+            self.sock.flushed().await;
+            self.sock.destroy();
+            return;
+        }
+        let next = self.waiting.borrow_mut().pop_front();
+        match next {
+            Some(next) => {
+                *self.current.borrow_mut() = Some(next.clone());
+                next.assign();
             }
-        }
-        buffer = std::mem::take(&mut body.reader.borrow_mut().buffer);
-        if state.closing.signal().aborted() && buffer.is_empty() {
-            break;
+            None => self.wait_idle(),
         }
     }
-    // `destroySoon`: what is queued still leaves.
-    sock.end();
+
+    /// Starts the time a kept connection has for its next request.
+    fn wait_idle(&self) {
+        let sock = self.sock.clone();
+        let timer = set_timeout(KEEP_ALIVE_TIMEOUT_MS, move || sock.destroy());
+        if let Some(earlier) = self.idle.borrow_mut().replace(timer) {
+            earlier.clear();
+        }
+    }
+
+    /// Received nothing yet, or between two messages with nothing left to answer.
+    fn is_idle(&self) -> bool {
+        let between = self.message_start.get().is_none() || !self.received.get();
+        between
+            && self
+                .current
+                .borrow()
+                .as_ref()
+                .is_none_or(|response| response.0.ended.get())
+    }
+
+    /// `checkConnections`.
+    fn check_time(&self) {
+        let Some(started) = self.message_start.get() else {
+            return;
+        };
+        let taken = date_now() - started;
+        if taken > REQUEST_TIMEOUT_MS || (!self.head_read.get() && taken > HEADERS_TIMEOUT_MS) {
+            self.fail(408);
+        }
+    }
+
+    /// `socketOnError`: the refusal is written unless a response has begun, and the socket goes.
+    fn fail(&self, status: u16) {
+        let begun = self
+            .current
+            .borrow()
+            .as_ref()
+            .is_some_and(Response::head_is_out);
+        if !begun {
+            let reason = status_text(status);
+            let out = format!("HTTP/1.1 {status} {reason}\r\nConnection: close\r\n\r\n");
+            self.sock.write(out.as_bytes());
+        }
+        self.sock.destroy();
+    }
+
+    fn is_full(&self) -> bool {
+        let last = self.bodies.borrow().back().cloned();
+        last.is_some_and(|body| body.0.buffered.get() >= HIGH_WATER_MARK)
+    }
+
+    async fn run(self: Rc<Self>, guard: ConnectionGuard, on_upgrade: OnUpgrade) {
+        let mut parser = Parser::default();
+        loop {
+            while self.is_full() {
+                let drained = self.drained.notified();
+                if abortable(drained, self.sock.destroyed()).await.is_err() {
+                    break;
+                }
+            }
+            let Some(bytes) = self.sock.read().await else {
+                if !self.sock.is_destroyed() {
+                    self.ended(&parser).await;
+                }
+                break;
+            };
+            if self.idle.borrow().is_some() {
+                self.wait_idle();
+            }
+            match parser.execute(&bytes, &mut self.clone()) {
+                Err(Refused(status)) => {
+                    if !self.sock.is_destroyed() {
+                        self.fail(status);
+                    }
+                }
+                Ok(None) => {}
+                Ok(Some(taken)) => {
+                    let request = self.upgrade.borrow_mut().take();
+                    match request {
+                        Some(request) if request.method != "CONNECT" => {
+                            let rest = bytes.get(taken..).unwrap_or_default().to_vec();
+                            on_upgrade(request, self.sock.clone(), rest, guard);
+                            return;
+                        }
+                        // Nobody listens for `connect`.
+                        _ => self.sock.destroy(),
+                    }
+                }
+            }
+            // The next bytes, or the end, are seen in a later turn.
+            set_immediate().await;
+        }
+        // `abortIncoming`.
+        for body in self.bodies.borrow().iter() {
+            body.abort();
+        }
+        // `abortOutgoing`: nothing waits for an answer that has nowhere to go.
+        let waiting = self.waiting.take();
+        for response in self.current.borrow().iter().chain(&waiting) {
+            response.0.finished.settle(());
+        }
+        if let Some(idle) = self.idle.borrow_mut().take() {
+            idle.clear();
+        }
+    }
+
+    /// `socketOnEnd`: the other side sends no more, and gets nothing that is not queued yet.
+    async fn ended(&self, parser: &Parser) {
+        match parser.finish() {
+            Err(Refused(status)) => self.fail(status),
+            Ok(()) => {
+                self.sock.end();
+                self.sock.flushed().await;
+                self.sock.destroy();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+// Test code may unwrap.
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpStream;
+
+    use super::*;
+
+    /// Resolves to the time from now to the end of a connection on which `sent` was written.
+    fn lasts(port: u16, sent: &'static str) -> Task<f64> {
+        start(async move {
+            let began = date_now();
+            let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+            stream.write_all(sent.as_bytes()).await.unwrap();
+            let mut answer = Vec::new();
+            let _ = stream.read_to_end(&mut answer).await;
+            date_now() - began
+        })
+    }
+
+    #[test]
+    fn close_ends_idle_connections_and_leaves_the_others_their_idle_time() {
+        sb_rt::run(async {
+            let on_request: OnRequest = Rc::new(|exchange| {
+                let wait = if exchange.req.url == "/slow" {
+                    600.0
+                } else {
+                    0.0
+                };
+                drop(start(async move {
+                    sleep(wait).await;
+                    let _ = exchange.res.write_head(200, &[]);
+                    exchange.res.end(b"x");
+                }));
+            });
+            let on_upgrade: OnUpgrade = Rc::new(|_, _, _, _| {});
+            let server = Server::listen(0, "127.0.0.1", on_request, on_upgrade).unwrap();
+            let port = server.port();
+            let idle = lasts(port, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+            let silent = lasts(port, "");
+            let slow = lasts(port, "GET /slow HTTP/1.1\r\nHost: a\r\n\r\n");
+            let partial = lasts(
+                port,
+                "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\n\r\nab",
+            );
+            sleep(300.0).await;
+            let closed = server.close();
+            assert!(idle.await < 3000.0);
+            assert!(silent.await < 3000.0);
+            assert!(!closed.is_settled());
+            // The answer comes after `close`; the connection then waits for another request.
+            assert!(slow.await >= 6000.0);
+            assert!(partial.await >= 5900.0);
+            closed.await;
+        })
+        .unwrap();
+    }
 }

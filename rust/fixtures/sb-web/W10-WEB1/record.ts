@@ -152,6 +152,36 @@ function exchange(port: number, request: Buffer): Promise<any> {
   });
 }
 
+/**
+ * Bytes as they are, in `parts` a moment apart, then a half close when `end` is set: everything
+ * the server sends within `hold` ms and whether it closed.
+ */
+function rawExchange(port: number, parts: Buffer[], end: boolean, hold: number): Promise<any> {
+  return new Promise((done) => {
+    const socket = net.connect({ port, host: "127.0.0.1", allowHalfOpen: true });
+    let data = Buffer.alloc(0);
+    let closed = false;
+    const finish = () => {
+      clearTimeout(timer);
+      socket.destroy();
+      // A long run of one character stands as its length.
+      done({ raw: data.toString("latin1").replace(/([a-z])\1{99,}/g, (run, char) => `<${char} x ${run.length}>`), closed });
+    };
+    const timer = setTimeout(finish, hold);
+    const over = () => ((closed = true), finish());
+    socket.on("data", (chunk) => (data = Buffer.concat([data, chunk])));
+    socket.on("end", over);
+    socket.on("error", over);
+    void (async () => {
+      for (const [index, part] of parts.entries()) {
+        if (index > 0) await sleep(40);
+        socket.write(part);
+      }
+      if (end) socket.end();
+    })();
+  });
+}
+
 /** `{{a.chatId}}`, `{{port}}`, `{{rep:x:100}}`. */
 function fill(value: any, vars: Record<string, string>): any {
   if (typeof value === "string") {
@@ -234,6 +264,12 @@ async function run(scenario: any): Promise<unknown[]> {
       const [line, ...headers] = data.slice(0, end).split("\r\n");
       const kept = headers.filter((h) => /^(authorization|origin|referer|x-strada|content-type|content-length|cache-control|pragma|accept:)/i.test(h)).map((h) => h.toLowerCase().startsWith("x-") ? h : h).sort();
       event({ dashboard: line, headers: kept, body: data.length > end + 4 + 200 ? `${data.length - end - 4} bytes` : data.slice(end + 4) });
+      const reply = /reply=(\w+)/.exec(line!)?.[1];
+      if (reply !== undefined) {
+        const canned = setup.replies[reply];
+        if (canned !== "hang") socket.end(Buffer.from(fill(canned, { dashboardPort: String((dashboard.address() as net.AddressInfo).port) }), "latin1"));
+        return;
+      }
       const status = /status=(\d+)/.exec(line!)?.[1] ?? "200";
       const body = '{"from":"dashboard"}';
       socket.end(`HTTP/1.1 ${status} X\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n${body}`);
@@ -264,6 +300,10 @@ async function run(scenario: any): Promise<unknown[]> {
           attachments: msg.attachments?.map((a: any) => ({ type: a.type, name: a.name, mimeType: a.mimeType, size: a.size, data: a.data.toString("base64") })) ?? null,
         },
       });
+      if (setup.slow) {
+        await sleep(setup.slow);
+        event({ handled: msg.text });
+      }
       if (msg.text.includes("FAIL") || setup.handler === "fail") throw new Error("request timed out while asking the provider");
     });
   }
@@ -276,6 +316,7 @@ async function run(scenario: any): Promise<unknown[]> {
   if (setup.resolver) {
     channel.setTaskOwnerResolver(async (taskId: string) => {
       event({ resolve: taskId });
+      if (setup.slow) await sleep(setup.slow);
       if (setup.resolver[taskId] === "throw") throw new Error("store is down");
       const owner = setup.resolver[taskId];
       return owner === undefined ? null : (vars[owner] ?? owner);
@@ -284,6 +325,7 @@ async function run(scenario: any): Promise<unknown[]> {
   if (setup.provider) {
     channel.setBuildStatusProvider(async ({ measure }: { measure: boolean }) => {
       event({ provider: measure });
+      if (setup.slow) await sleep(setup.slow);
       if (setup.provider === "fail") throw new Error("measurement failed");
       return { measured: measure, gate: "green" };
     });
@@ -390,6 +432,9 @@ async function run(scenario: any): Promise<unknown[]> {
       const lines = [step.http, ...(step.headers ?? []), ...(step.noHost ? [] : [`Host: ${step.host ?? `127.0.0.1:${port}`}`]), ...(step.body === undefined ? [] : [`Content-Length: ${body.length}`]), "Connection: close"];
       events.push({ response: await exchange(port, Buffer.concat([Buffer.from(`${lines.join("\r\n")}\r\n\r\n`, "latin1"), body])) });
       if (step.saveStatus) vars[step.saveStatus] = "";
+    } else if (step.raw !== undefined) {
+      const parts = (Array.isArray(step.raw) ? step.raw : [step.raw]).map((part: string) => Buffer.from(part, "latin1"));
+      events.push({ response: await rawExchange(port, parts, step.end === true, step.hold ?? 700) });
     } else if (step.call !== undefined) {
       try {
         await api(step.call, step.args ?? []);
@@ -434,6 +479,7 @@ function mask(transcript: unknown[], vars: Record<string, string>): unknown[] {
       .replace(/Date: [^\r\n]*GMT/g, "Date: <DATE>")
       .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "<ISO>")
       .replace(/(timestamp":)\d{13}/g, "$1<NOW>")
+      .replace(/(?:[0-9a-f]+\r\n(?=\{"status":"[a-z]+","timestamp"))?(\{"status":"[a-z]+","timestamp":"<ISO>","channel":"web","uptime":)[0-9.]+/g, "$1<UPTIME>")
       .replace(/(uptime":)[0-9.]+/g, "$1<UPTIME>");
   const walk = (value: any, key?: string): any => {
     if (typeof value === "string") return text(value);

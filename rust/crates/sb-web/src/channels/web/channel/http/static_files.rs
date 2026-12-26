@@ -9,7 +9,7 @@ use sb_config::common::web_static_dir::resolve_web_static_dir;
 use sb_js::path::{extname, join, resolve};
 use sb_js::uri::SearchParams;
 use sb_js::whatwg_url::parse_url;
-use sb_rt::{next_tick, start};
+use sb_rt::{set_immediate, start};
 use sb_values::common::setup_contract::SETUP_QUERY_PARAM;
 
 use super::super::super::r#static::index::INDEX_HTML;
@@ -70,20 +70,20 @@ pub fn get_canonical_web_redirect_target(url: &str) -> Option<String> {
 /// True when `path` is a regular file.
 async fn is_servable_file(path: &str) -> bool {
     // `fs.stat` answers in a later turn of the loop.
-    next_tick().await;
+    set_immediate().await;
     std::fs::metadata(path).is_ok_and(|meta| meta.is_file())
 }
 
 /// `pipeline(createReadStream(...), res)`: a file that fails to read tears the response down.
 pub(super) async fn stream_file(res: Response, file: std::io::Result<File>) {
     let Ok(mut file) = file else {
-        next_tick().await;
+        set_immediate().await;
         res.destroy();
         return;
     };
     let mut buffer = vec![0; CHUNK];
     loop {
-        next_tick().await;
+        set_immediate().await;
         if res.is_destroyed() {
             return;
         }
@@ -100,6 +100,8 @@ impl WebChannel {
     async fn send_static(&self, res: &Response, path: String, content_type: &str) -> Handled {
         let head = headers(&[&SECURITY_HEADERS, &[("Content-Type", content_type)]]);
         res.write_head(200, &head)?;
+        // Opening the file takes a turn, and each read another.
+        set_immediate().await;
         start(stream_file(res.clone(), File::open(path))).await;
         Ok(())
     }
@@ -137,7 +139,7 @@ impl WebChannel {
         if self.0.packaged_static_dir.as_deref() == Some(static_dir) {
             let head = headers(&[&SECURITY_HEADERS, &[("Content-Type", HTML)]]);
             res.write_head(200, &head)?;
-            next_tick().await;
+            set_immediate().await;
             res.write(INDEX_HTML).await;
             res.end(b"");
             return Ok(());

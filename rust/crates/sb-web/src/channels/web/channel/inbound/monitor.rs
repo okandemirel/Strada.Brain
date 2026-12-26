@@ -51,7 +51,7 @@ impl WebChannel {
     fn reject_task_id(event: &str, raw: JsString) {
         log_warn(
             &format!("{event} rejected — invalid taskId"),
-            &[("raw", raw.to_string_lossy().into())],
+            &[("raw", raw.into())],
         );
     }
 

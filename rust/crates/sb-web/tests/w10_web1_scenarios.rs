@@ -294,6 +294,67 @@ async fn exchange(port: u16, request: Vec<u8>) -> Value {
     ])
 }
 
+/// Bytes as they are, in `parts` a moment apart, then a half close when `end` is set.
+async fn raw_exchange(port: u16, parts: Vec<Vec<u8>>, end: bool, hold: f64) -> Value {
+    let stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let (mut read_half, mut write_half) = stream.into_split();
+    let data = Rc::new(RefCell::new(Vec::new()));
+    let read = {
+        let data = data.clone();
+        sb_rt::start(async move {
+            let mut chunk = vec![0; 65536];
+            loop {
+                match read_half.read(&mut chunk).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => data.borrow_mut().extend(&chunk[..n]),
+                }
+            }
+        })
+    };
+    // Kept until the end: dropping the writing half closes it.
+    let writing = sb_rt::start(async move {
+        for (index, part) in parts.into_iter().enumerate() {
+            if index > 0 {
+                sleep(40.0).await;
+            }
+            let _ = write_half.write_all(&part).await;
+        }
+        if end {
+            let _ = write_half.shutdown().await;
+        }
+        Rc::new(write_half)
+    });
+    let closed = sb_rt::race(vec![read, sb_rt::start(sleep(hold))])
+        .await
+        .index
+        == 0;
+    let data = data.borrow().clone();
+    drop(writing);
+    object([
+        ("raw", text(&runs(&latin1(&data)))),
+        ("closed", Value::Bool(closed)),
+    ])
+}
+
+/// A long run of one letter stands as its length.
+fn runs(value: &str) -> String {
+    let chars: Vec<char> = value.chars().collect();
+    chars
+        .chunk_by(|a, b| a == b)
+        .map(|run| match run {
+            [char, ..] if run.len() >= 100 && char.is_ascii_lowercase() => {
+                format!("<{char} x {}>", run.len())
+            }
+            _ => run.iter().collect(),
+        })
+        .collect()
+}
+
+/// `Buffer.from(text, "latin1")`.
+fn latin1_bytes(text: &str) -> Vec<u8> {
+    text.chars().map(|c| c as u32 as u8).collect()
+}
+
 // ─── stand-ins ───────────────────────────────────────────────────────────────
 
 struct Feedback(Events);
@@ -436,12 +497,13 @@ impl Host for Npm {
 
 // ─── the dashboard the proxy forwards to ─────────────────────────────────────
 
-async fn dashboard(events: Events) -> u16 {
+async fn dashboard(events: Events, replies: Value) -> u16 {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     sb_rt::detach("dashboard", async move {
         while let Ok((mut socket, _)) = listener.accept().await {
             let events = events.clone();
+            let replies = replies.clone();
             sb_rt::detach("dashboard request", async move {
                 let mut data = Vec::new();
                 let mut chunk = vec![0; 65536];
@@ -501,6 +563,23 @@ async fn dashboard(events: Events) -> u16 {
                         ),
                         ("body", text(&body)),
                     ]));
+                    if let Some((_, name)) = line.split_once("reply=") {
+                        let name: String = name
+                            .chars()
+                            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                            .collect();
+                        let canned = string(&replies, &name).unwrap();
+                        if canned == "hang" {
+                            // Until the other side gives up.
+                            while !matches!(socket.read(&mut chunk).await, Ok(0) | Err(_)) {}
+                            return Ok(());
+                        }
+                        let vars = HashMap::from([("dashboardPort".to_owned(), port.to_string())]);
+                        let _ = socket
+                            .write_all(&latin1_bytes(&fill_text(&canned, &vars)))
+                            .await;
+                        return Ok(());
+                    }
                     let status = line
                         .split_once("status=")
                         .map(|(_, rest)| {
@@ -557,7 +636,10 @@ fn fill_text(value: &str, vars: &HashMap<String, String>) -> String {
 
 fn fill(value: &Value, vars: &HashMap<String, String>) -> Value {
     match value {
-        Value::String(s) => text(&fill_text(&s.to_string_lossy(), vars)),
+        // Without a name to fill in, the text keeps its lone surrogates.
+        Value::String(s) if s.to_string_lossy().contains("{{") => {
+            text(&fill_text(&s.to_string_lossy(), vars))
+        }
         Value::Array(items) => Value::Array(items.iter().map(|v| fill(v, vars)).collect()),
         Value::Object(map) => {
             let mut out = Object::new();
@@ -620,11 +702,12 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
     );
     env.insert("SECRET_API_KEY".into(), "not-for-children".into());
 
+    let replies = get(&setup, "replies").cloned().unwrap_or(object([]));
     let dashboard_port = if get(&setup, "noDashboard").is_some() {
-        dashboard(events.clone()).await;
+        dashboard(events.clone(), replies).await;
         1
     } else {
-        dashboard(events.clone()).await
+        dashboard(events.clone(), replies).await
     };
 
     let options = WebChannelOptions {
@@ -654,6 +737,7 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
     }
     let vars: Rc<RefCell<HashMap<String, String>>> = Rc::default();
 
+    let slow = get(&setup, "slow").map_or(0.0, sb_replay::to_number);
     let handler = string(&setup, "handler");
     if handler.as_deref() != Some("none") {
         let events = events.clone();
@@ -662,18 +746,24 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
             let said = msg.text.to_string_lossy().to_string();
             let units = msg.text.units().len();
             let shown = if units > 200 {
-                format!(
-                    "{units} units: {}",
-                    String::from_utf16_lossy(&msg.text.units()[units - 120..])
-                )
+                let mut shown = JsString::from(format!("{units} units: "));
+                shown.push(&JsString::from_units(
+                    msg.text.units()[units - 120..].to_vec(),
+                ));
+                shown
             } else {
-                said.clone()
+                msg.text.clone()
             };
             events
                 .borrow_mut()
-                .push(object([("handler", describe::message(&msg, &shown))]));
+                .push(object([("handler", describe::message(&msg, shown))]));
             let fail = failing || said.contains("FAIL");
+            let events = events.clone();
             Box::pin(async move {
+                if slow > 0.0 {
+                    sleep(slow).await;
+                    events.borrow_mut().push(object([("handled", text(&said))]));
+                }
                 if fail {
                     Err(AppError::new("request timed out while asking the provider"))
                 } else {
@@ -711,7 +801,12 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
                 )),
                 None => Ok(None),
             };
-            Box::pin(async move { answer })
+            Box::pin(async move {
+                if slow > 0.0 {
+                    sleep(slow).await;
+                }
+                answer
+            })
         }));
     }
     if let Some(provider) = string(&setup, "provider") {
@@ -728,7 +823,12 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
                     ("gate", text("green")),
                 ]))
             };
-            Box::pin(async move { answer })
+            Box::pin(async move {
+                if slow > 0.0 {
+                    sleep(slow).await;
+                }
+                answer
+            })
         })));
     }
     channel.set_feedback_handler(Some(Rc::new(Feedback(events.clone()))));
@@ -832,13 +932,18 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
                 lines.push(format!("Content-Length: {}", body.len()));
             }
             lines.push("Connection: close".to_owned());
-            // `Buffer.from(head, "latin1")`.
-            let mut request: Vec<u8> = format!("{}\r\n\r\n", lines.join("\r\n"))
-                .chars()
-                .map(|c| c as u32 as u8)
-                .collect();
+            let mut request = latin1_bytes(&format!("{}\r\n\r\n", lines.join("\r\n")));
             request.extend(body.unwrap_or_default().into_bytes());
             let response = exchange(port, request).await;
+            events.borrow_mut().push(object([("response", response)]));
+        } else if let Some(raw) = get(&step, "raw") {
+            let parts = match raw {
+                Value::Array(parts) => parts.iter().map(|p| latin1_bytes(&lossy(p))).collect(),
+                one => vec![latin1_bytes(&lossy(one))],
+            };
+            let end = get(&step, "end") == Some(&Value::Bool(true));
+            let hold = get(&step, "hold").map_or(700.0, sb_replay::to_number);
+            let response = raw_exchange(port, parts, end, hold).await;
             events.borrow_mut().push(object([("response", response)]));
         } else if let Some(method) = string(&step, "call") {
             call(&channel, &method, &list(get(&step, "args")), &events, &vars).await;
@@ -927,7 +1032,10 @@ async fn call(
     vars: &Rc<RefCell<HashMap<String, String>>>,
 ) {
     let word = |i: usize| lossy(&args[i]);
-    let units = |i: usize| JsString::from(lossy(&args[i]));
+    let units = |i: usize| match &args[i] {
+        Value::String(s) => s.clone(),
+        other => JsString::from(lossy(other)),
+    };
     let result: Result<(), AppError> = match method {
         "sendAttachment" => {
             let spec = &args[1];
@@ -959,7 +1067,8 @@ async fn call(
             let channel = channel.clone();
             let events = events.clone();
             sb_rt::detach("confirmation", async move {
-                let answer = channel.request_confirmation(request).await.unwrap();
+                let asked = async move { channel.request_confirmation(request).await };
+                let answer = sb_rt::start(asked).await.unwrap();
                 events
                     .borrow_mut()
                     .push(object([("confirmed", Value::String(answer))]));
@@ -1056,13 +1165,18 @@ use mask_support::mask;
 #[test]
 fn the_scenarios_of_the_original_run_the_same_on_the_port() {
     // `SB_FIXTURE`: another recording of the same shape, such as the portal probe.
-    let fixture = std::env::var("SB_FIXTURE").unwrap_or_else(|_| {
-        format!(
-            "{}/../../fixtures/sb-web/W10-WEB1/transcripts.json",
-            env!("CARGO_MANIFEST_DIR")
-        )
-    });
-    let cases = sb_replay::load(std::path::Path::new(&fixture)).unwrap();
+    let fixtures = match std::env::var("SB_FIXTURE") {
+        Ok(fixture) => vec![fixture],
+        Err(_) => ["transcripts.json", "held-out.json"]
+            .map(|name| {
+                let root = env!("CARGO_MANIFEST_DIR");
+                format!("{root}/../../fixtures/sb-web/W10-WEB1/{name}")
+            })
+            .to_vec(),
+    };
+    let cases = fixtures
+        .iter()
+        .flat_map(|fixture| sb_replay::load(std::path::Path::new(fixture)).unwrap());
     let root = std::env::temp_dir().join(format!("sb-web-replay-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let root = root.canonicalize().unwrap().to_string_lossy().into_owned();
@@ -1070,7 +1184,6 @@ fn the_scenarios_of_the_original_run_the_same_on_the_port() {
     let before = std::env::current_dir().unwrap();
     let only = std::env::var("SB_ONLY").ok();
     let cases: Vec<_> = cases
-        .into_iter()
         .filter(|c| only.as_ref().is_none_or(|o| c.name == *o))
         .collect();
 

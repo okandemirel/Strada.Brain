@@ -67,11 +67,21 @@ impl Mask {
             |_| "<ISO>".to_owned(),
         );
         let value = replace(&value, "(?<=timestamp\":)\\d{13}", |_| "<NOW>".to_owned());
+        // The size line of a health chunk follows the length of its uptime.
+        let value = replace(
+            &value,
+            "[0-9a-f]+\\r\\n(?=\\{\"status\":\"[a-z]+\",\"timestamp\")",
+            |_| String::new(),
+        );
         replace(&value, "(?<=uptime\":)[0-9.]+", |_| "<UPTIME>".to_owned())
     }
 
     fn walk(&mut self, value: &Value, key: Option<&str>) -> Value {
         match value {
+            // Nothing that is masked stands beside a lone surrogate.
+            Value::String(s) if s.units() != s.to_string_lossy().encode_utf16().collect::<Vec<_>>() => {
+                value.clone()
+            }
             Value::String(s) => Value::from(self.text(&s.to_string_lossy()).as_str()),
             Value::Number(n)
                 if key == Some("dashboardPort")
@@ -145,9 +155,10 @@ pub fn comparable(value: &Value) -> Value {
     }
 }
 
-/// Where two transcripts first differ. The order of an object's members counts.
+/// The steps where two transcripts differ. The order of an object's members counts.
 pub fn difference(expected: &Value, actual: &Value) -> Option<String> {
     let (expected_steps, actual_steps) = (expected.as_array()?, actual.as_array()?);
+    let mut found = Vec::new();
     for (index, step) in expected_steps.iter().enumerate() {
         let want = json::stringify(step).unwrap();
         let got = actual_steps
@@ -165,12 +176,15 @@ pub fn difference(expected: &Value, actual: &Value) -> Option<String> {
                     .take(360)
                     .collect::<String>()
             };
-            return Some(format!(
+            found.push(format!(
                 "step {index}\n  original: {}\n  port:     {}",
                 around(&want),
                 around(&got)
             ));
         }
     }
-    (expected_steps.len() != actual_steps.len()).then(|| "another number of steps".to_owned())
+    if expected_steps.len() != actual_steps.len() {
+        found.push("another number of steps".to_owned());
+    }
+    (!found.is_empty()).then(|| found.join("\n"))
 }

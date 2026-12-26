@@ -6,6 +6,7 @@ use sb_contracts::channels::channel_messages_interface::{AttachmentType, Incomin
 use sb_contracts::learning::feedback::response_attribution::{
     ReactionSource, ReactionTarget, ReactionType, ResponseAttribution,
 };
+use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_values::common::setup_contract::PostSetupBootstrapContext;
 
@@ -73,10 +74,9 @@ pub fn standing(value: Option<InstanceStanding>) -> Value {
     };
     let mut facts = Object::new();
     facts.insert("shared", Value::Bool(value.facts.shared));
-    facts.insert(
-        "ownerProfileId",
-        value.facts.owner_profile_id.as_deref().map_or(Value::Null, text),
-    );
+    if let Some(owner) = &value.facts.owner_profile_id {
+        facts.insert("ownerProfileId", text(owner));
+    }
     let mut out = Object::new();
     out.insert("facts", Value::Object(facts));
     out.insert("role", text(value.role.as_str()));
@@ -84,7 +84,7 @@ pub fn standing(value: Option<InstanceStanding>) -> Value {
 }
 
 /// The members the recorder names, `attachments: null` where the message has none.
-pub fn message(msg: &IncomingMessage, shown: &str) -> Value {
+pub fn message(msg: &IncomingMessage, shown: JsString) -> Value {
     let attachments = msg.attachments.as_ref().map_or(Value::Null, |list| {
         Value::Array(
             list.iter()
@@ -123,7 +123,7 @@ pub fn message(msg: &IncomingMessage, shown: &str) -> Value {
         out.insert("conversationId", text(conversation));
     }
     out.insert("userId", text(&msg.user_id));
-    out.insert("text", text(shown));
+    out.insert("text", Value::String(shown));
     out.insert("attachments", attachments);
     Value::Object(out)
 }

@@ -7,7 +7,7 @@ use std::io;
 use std::net::Shutdown;
 use std::rc::Rc;
 
-use sb_rt::{AbortController, AbortReason, abortable, start};
+use sb_rt::{AbortController, AbortReason, AbortSignal, abortable, start};
 use tokio::net::TcpStream;
 use tokio::sync::Notify;
 
@@ -30,6 +30,8 @@ pub struct Sock(Rc<Inner>);
 
 impl Sock {
     pub fn new(stream: TcpStream) -> io::Result<Self> {
+        // As `net.Server` hands sockets to `http`: small writes do not wait for each other.
+        stream.set_nodelay(true)?;
         let stream = stream.into_std()?;
         let control = stream.try_clone()?;
         let sock = Self(Rc::new(Inner {
@@ -45,6 +47,10 @@ impl Sock {
         let writer = sock.clone();
         drop(start(async move { writer.drain().await }));
         Ok(sock)
+    }
+
+    pub fn destroyed(&self) -> &AbortSignal {
+        self.0.destroyed.signal()
     }
 
     pub fn is_destroyed(&self) -> bool {
@@ -160,5 +166,24 @@ impl Sock {
                 Err(_) => return None,
             }
         }
+    }
+}
+
+#[cfg(test)]
+// Test code may unwrap.
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_accepted_socket_does_not_hold_small_writes_back() {
+        sb_rt::run(async {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let _client = TcpStream::connect(address).await.unwrap();
+            let (stream, _) = listener.accept().await.unwrap();
+            assert!(Sock::new(stream).unwrap().0.stream.nodelay().unwrap());
+        })
+        .unwrap();
     }
 }
