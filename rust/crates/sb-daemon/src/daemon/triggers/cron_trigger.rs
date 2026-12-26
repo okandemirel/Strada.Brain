@@ -38,6 +38,8 @@ impl CronTrigger {
         timezone: Option<&str>,
     ) -> Result<Self, AppError> {
         let constructed = date_now();
+        // `timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone`
+        let timezone = timezone.or(sb_js::date::system_zone().0);
         let cron = Cron::new(cron_expression, timezone).map_err(cron_thrown)?;
         Ok(CronTrigger {
             metadata,

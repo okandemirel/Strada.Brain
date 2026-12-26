@@ -111,7 +111,7 @@ getNextRun returns the next scheduled time from croner	cron_trigger_test::get_ne
 getState returns active by default	cron_trigger_test::get_state_returns_active_by_default
 timezone parameter is passed to croner	cron_trigger_test::timezone_parameter_is_passed_to_croner
 constructor with invalid cron expression throws	cron_trigger_test::constructor_with_invalid_cron_expression_throws
-# src/daemon/triggers/checklist-trigger.test.ts
+# src/daemon/triggers/checklist-trigger.test.ts (dates moved 56 years, to 2082: the test clock only goes forward)
 previewFireDescription returns exactly what onFired will publish, without recording the fire (audited 2026-09-02)	checklist_trigger_test::checklist_trigger_preview_fire_description_returns_exactly_what_on_fired_will_publish_without_recording_the_fire_audited_2026_09_02
 carries the HEARTBEAT.md cooldown into metadata, and keeps it across onFired (audited 2026-09-02)	checklist_trigger_test::checklist_trigger_carries_the_heartbeat_md_cooldown_into_metadata_and_keeps_it_across_on_fired_audited_2026_09_02
 metadata has correct name, type, and initial description	checklist_trigger_test::checklist_trigger_metadata_has_correct_name_type_and_initial_description
@@ -242,7 +242,7 @@ onFired with multiple files uses plural 'files' in description	file_watch_trigge
 debounce timers are independent per path	file_watch_trigger_test::file_watch_trigger_debounce_timers_are_independent_per_path
 debounce keeps only the last event type for the same path	file_watch_trigger_test::file_watch_trigger_debounce_keeps_only_the_last_event_type_for_the_same_path
 onFired description shows 'deleted' for unlinked files	file_watch_trigger_test::file_watch_trigger_on_fired_description_shows_deleted_for_unlinked_files
-# src/daemon/triggers/file-watch-trigger.real-watcher.test.ts
+# src/daemon/triggers/file-watch-trigger.real-watcher.test.ts (Linux: all three pass; macOS, Windows: wait for a run there)
 never buffers a .git, node_modules or *.d.ts write under the parser's default ignore list	file_watch_trigger_real_watcher_test::file_watch_trigger_ignore_patterns_under_the_installed_chokidar_never_buffers_a_git_node_modules_or_d_ts_write_under_the_parser_s_default_ignore_list
 honours an `ignore:` line's globs (*.meta, Library/**) and keeps the built-in .git and node_modules exclusions	file_watch_trigger_real_watcher_test::file_watch_trigger_ignore_patterns_under_the_installed_chokidar_honours_an_ignore_line_s_globs_meta_library_and_keeps_the_built_in_git_and_node_modules_exclusions
 judges patterns relative to the watch root, so a root inside a directory the list names is still watched	file_watch_trigger_real_watcher_test::file_watch_trigger_ignore_patterns_under_the_installed_chokidar_judges_patterns_relative_to_the_watch_root_so_a_root_inside_a_directory_the_list_names_is_still_watched

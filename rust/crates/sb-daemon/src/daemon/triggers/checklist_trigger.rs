@@ -74,7 +74,8 @@ impl ChecklistTrigger {
                 cooldown_seconds: def.base.cooldown,
             }),
             original_action: def.base.action.clone(),
-            timezone: timezone.map(str::to_owned),
+            // `timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone`
+            timezone: timezone.or(sb_js::date::system_zone().0).map(str::to_owned),
             state: RefCell::new(State {
                 items: def.items.iter().cloned().map(Rc::new).collect(),
                 ..State::default()

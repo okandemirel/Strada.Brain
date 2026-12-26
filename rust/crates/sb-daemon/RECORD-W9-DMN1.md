@@ -70,18 +70,39 @@ No other function of the unit is async in the original.
 
 ## Durable writes and crash matrix
 
-All are single statements of daemon.db, outside any transaction of this unit. The order of a
-start, two approval requests, one approval and three ticks (both triggers fire; both tasks
-fail; a submission fails at once; the second approval expires) is printed by
-`cargo test -p sb-daemon --test crash -- --nocapture`:
+All are single statements of daemon.db, outside any transaction of this unit. The writes of a
+start, two approval requests, one approval, two task outcomes and three ticks (the first fires
+both triggers, the second has its submission fail, in the third the other approval expires), in
+the order `cargo test -p sb-daemon --test crash -- --nocapture` prints them:
 
-1. `daemon_state`: daemon was running (start).
-2. `approval_queue` insert, one per request.
-3. A decision: `approval_queue` update, then `audit_log` insert.
-4. A tick: expiry (update and audit, when one is due), the retention deletes (approval queue,
-   fire history, notification history, deployment log, budget entries), then for each fired
-   trigger `daemon_state` (trigger state) and `trigger_fire_history`.
-5. A task outcome: `circuit_breaker_state`.
+1. replace daemon_state
+2. insert approval_queue
+3. insert approval_queue
+4. update approval_queue
+5. insert audit_log
+6. delete approval_queue
+7. delete trigger_fire_history
+8. delete notification_history
+9. delete deployment_log
+10. delete budget_entries
+11. replace daemon_state
+12. insert trigger_fire_history
+13. replace daemon_state
+14. insert trigger_fire_history
+15. replace circuit_breaker_state
+16. replace circuit_breaker_state
+17. delete approval_queue
+18. delete trigger_fire_history
+19. replace daemon_state
+20. replace circuit_breaker_state
+21. insert trigger_fire_history
+22. update approval_queue
+23. insert audit_log
+24. delete approval_queue
+25. delete trigger_fire_history
+26. replace daemon_state
+27. replace circuit_breaker_state
+28. insert trigger_fire_history
 
 The test kills each side before and after each of the 28 writes and lets the other side and
 itself take over what is left, against the original doing both. All end with the same rows.
@@ -97,16 +118,21 @@ random worlds with restarts, consolidation, deployment checks, the agent core, b
 file bursts and failing writes, and one interrupted consolidation; made from the independent
 check's harness).
 
-`heartbeat-loop.test.ts` runs with W9-DMN2, as does `heartbeat-loop.shipped-triggers.test.ts`;
-neither is in `ported-tests.txt`. The loop's paths are covered here by the two recordings above.
+`heartbeat-loop.test.ts` runs with W9-DMN2 and is not in `ported-tests.txt`;
+`heartbeat-loop.shipped-triggers.test.ts` is not in this unit's list and is not ported. The
+loop's paths are covered here by the two recordings above.
 
 ## Independent check
 
 A checker who did not write the port compared both sides on inputs of its own (cron 19,959,
 parser 15,000, loop worlds 2,600, triggers, webhook and dedup 29,040) and found no difference
 that the daemon reaches in normal use. Differences that remain, none repaired:
-- `croner` with no time zone: 5 cases around Lord Howe's half-hour clock change. From reading,
-  every caller passes a zone.
+- `croner` given no time zone at all: 5 cases around Lord Howe's half-hour clock change. No
+  product path asks for that: `CronTrigger` and `ChecklistTrigger` always pass a name, the
+  resolved one when none is configured (`timezone ?? Intl...timeZone`). The port's triggers did
+  not do that until this session's last fix, which `tests/process_zone_test.rs` holds: under
+  `TZ=""` the name is `Etc/Unknown`, which `croner` refuses. That file's outcome is the
+  system's own.
 - A cron time in the year 99 in New York is another instant.
 - Approval `params` stored as a JSON array (written only by hand, `enqueue` takes an object)
   reads back as an object with number keys.
@@ -117,7 +143,9 @@ file watcher (the three Linux cases).
 
 ## What waits
 
-- macOS and Windows: the three cases of `file_watch_trigger_real_watcher_test.rs` (run on Linux).
+- macOS and Windows: the three cases of `file_watch_trigger_real_watcher_test.rs`. On Linux
+  the original's three and the port's three pass. The watcher's events themselves are not
+  recorded from the original on any platform.
 
 ## Gates
 
@@ -125,5 +153,9 @@ On Linux with Node 26.15.0, after the last merge of origin/feat/rust-next: `carg
 `cargo clippy --all-targets -- -D warnings`, `cargo test --no-fail-fast` (12771 passed, 0 failed)
 and the provider-key-literals test pass. Before that merge `sb-turn --test replay_gate` failed in
 this session ("eight nodes deleting at once"), also with the base's `sb-contracts` of the time.
+
+The time-zone fix came after that run and touches `sb-daemon` only, which no crate depends on:
+fmt, clippy over the workspace, `cargo test -p sb-daemon` (296 passed; also 292 under
+`TZ=Pacific/Chatham` before the fix) and the literals test pass after it.
 
 Run with `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0` to fit the machine's disk.
