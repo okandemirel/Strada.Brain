@@ -753,6 +753,7 @@ fn list_acceptance_returns_exactly_the_bytes_that_were_put() {
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].file, file);
     assert_eq!(listed[0].written_at_ms, 1000.0);
+    let stored_bytes = TRICKY_SOURCE.as_bytes();
     let stored = w.raw().get(
         "SELECT typeof(source) AS t, length(source) AS n FROM campaign_acceptance",
         vec![],
@@ -760,7 +761,7 @@ fn list_acceptance_returns_exactly_the_bytes_that_were_put() {
     assert_eq!(stored.get("t"), Some(&Value::from("blob")));
     assert_eq!(
         stored.get("n"),
-        Some(&Value::from(TRICKY_SOURCE.len() as f64))
+        Some(&Value::from(stored_bytes.len() as f64))
     );
 }
 
