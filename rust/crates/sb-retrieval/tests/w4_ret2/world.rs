@@ -1053,7 +1053,7 @@ impl World {
 /// A folder under `base` whose path is 180 units long: a context budget counts file paths, so
 /// their length is part of the result.
 fn pinned(base: &str) -> String {
-    let root = format!("{base}/{}", "w".repeat(180 - base.len() - 1));
+    let root = format!("{base}/{}", "w".repeat(180 - sb_js::len16(base) - 1));
     fs::create_dir(&root).unwrap();
     root
 }
