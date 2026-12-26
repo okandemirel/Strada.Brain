@@ -34,6 +34,7 @@ async-trait = "0.1"
 [dev-dependencies]
 sb-turn = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+sb-sqlite.workspace = true
 serde_json.workspace = true
 
 [lints]
