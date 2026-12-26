@@ -149,13 +149,12 @@ file watcher (the three Linux cases).
 
 ## Gates
 
-On Linux with Node 26.15.0, after the last merge of origin/feat/rust-next: `cargo fmt --check`,
-`cargo clippy --all-targets -- -D warnings`, `cargo test --no-fail-fast` (12771 passed, 0 failed)
-and the provider-key-literals test pass. Before that merge `sb-turn --test replay_gate` failed in
-this session ("eight nodes deleting at once"), also with the base's `sb-contracts` of the time.
-
-The time-zone fix came after that run and touches `sb-daemon` only, which no crate depends on:
-fmt, clippy over the workspace, `cargo test -p sb-daemon` (296 passed; also 292 under
-`TZ=Pacific/Chatham` before the fix) and the literals test pass after it.
+On Linux with Node 26.15.0, after the last merge of origin/feat/rust-next and with all code of
+this unit in: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
+`cargo test --no-fail-fast` (12775 passed, 0 failed) and the provider-key-literals test pass.
+Earlier in the session, before a later merge, `sb-turn --test replay_gate` failed
+("eight nodes deleting at once"), also with the base's `sb-contracts` of the time.
 
 Run with `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0` to fit the machine's disk.
+
+- End: Sat Dec 26 19:52:02 UTC 2026
