@@ -113,6 +113,14 @@ pub fn trimmed_len(text: &JsString) -> usize {
     sb_js::trim_units(text.units()).len()
 }
 
+/// V8's words when recursion runs out of stack.
+pub(crate) fn stack_overflow() -> JsError {
+    JsError {
+        kind: ErrorKind::RangeError,
+        message: "Maximum call stack size exceeded".to_owned(),
+    }
+}
+
 /// V8's words for reading a member of `null` or `undefined`.
 pub fn cannot_read(value: &Value, key: &str) -> JsError {
     let of = if matches!(value, Value::Null) {

@@ -7,5 +7,6 @@ pub mod orchestrator_session_manager_last_user;
 pub mod orchestrator_session_manager_task_turn;
 pub mod orchestrator_session_manager_trim;
 pub mod recall_ledger;
+pub mod session_compaction;
 pub mod session_memory_transcript;
 pub mod turn_context;
