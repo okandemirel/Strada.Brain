@@ -103,7 +103,20 @@ mod unix {
                 }
             }
         }
-        out
+        // An age counted in seconds, too: "failed 0 s ago" is "1 s ago" for the one that starts second.
+        let parts: Vec<&str> = out.split(" s ago").collect();
+        let last = parts.len() - 1;
+        parts
+            .iter()
+            .enumerate()
+            .map(|(i, part)| match i {
+                _ if i == last => (*part).to_owned(),
+                _ => format!(
+                    "{}N s ago",
+                    part.trim_end_matches(|c: char| c.is_ascii_digit())
+                ),
+            })
+            .collect()
     }
 
     fn original(scenario_file: &Path, root: &Path) -> Value {
