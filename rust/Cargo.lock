@@ -1993,6 +1993,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-agent"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sb-budget",
+ "sb-codeintel",
+ "sb-config",
+ "sb-contracts",
+ "sb-engine",
+ "sb-goals",
+ "sb-js",
+ "sb-kernel",
+ "sb-learning",
+ "sb-log",
+ "sb-memory",
+ "sb-net",
+ "sb-prompt",
+ "sb-providers",
+ "sb-records",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-security",
+ "sb-session",
+ "sb-tools",
+ "sb-turn",
+ "sb-values",
+ "sb-verify",
+ "sb-workspace",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-app"
 version = "0.1.0"
 dependencies = [

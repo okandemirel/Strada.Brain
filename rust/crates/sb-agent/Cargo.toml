@@ -1,0 +1,47 @@
+[package]
+name = "sb-agent"
+description = "The orchestrator shell over the turn and engine crates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Stand-ins for the parts of the orchestrator another unit ports; tests only.
+test-hooks = []
+
+[dependencies]
+sb-budget = { path = "../sb-budget" }
+sb-codeintel = { path = "../sb-codeintel" }
+sb-config = { path = "../sb-config" }
+sb-contracts = { path = "../sb-contracts" }
+sb-engine = { path = "../sb-engine" }
+sb-goals = { path = "../sb-goals" }
+sb-js.workspace = true
+sb-kernel = { path = "../sb-kernel" }
+sb-learning = { path = "../sb-learning" }
+sb-log.workspace = true
+sb-memory = { path = "../sb-memory" }
+sb-net = { path = "../sb-net" }
+sb-prompt = { path = "../sb-prompt" }
+sb-providers = { path = "../sb-providers" }
+sb-records = { path = "../sb-records" }
+sb-retrieval = { path = "../sb-retrieval" }
+sb-rt.workspace = true
+sb-security = { path = "../sb-security" }
+sb-session = { path = "../sb-session" }
+sb-turn = { path = "../sb-turn" }
+sb-values = { path = "../sb-values" }
+sb-verify = { path = "../sb-verify" }
+sb-workspace = { path = "../sb-workspace" }
+sb-tools = { path = "../sb-tools" }
+thiserror.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+sb-replay.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true
