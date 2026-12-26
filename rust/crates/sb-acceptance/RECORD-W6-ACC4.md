@@ -8,7 +8,7 @@
 
 | Original (lines) | Port |
 |---|---|
-| `campaign/campaign-storage.ts` (1194) | `campaign/campaign_storage.rs` (facade), `campaign_storage/{schema,row,repo,acceptance_blobs,judgement_log,assumption_log,records}.rs`, `schema.sql`, `save.sql` (1530 lines with the facade) |
+| `campaign/campaign-storage.ts` (1194) | `campaign/campaign_storage.rs` (facade), `campaign_storage/{schema,row,repo,acceptance_blobs,judgement_log,assumption_log,records}.rs`, `schema.sql`, `save.sql` (1675 lines with the facade, without the SQL) |
 | `campaign/campaign-report-parsers.ts` (59) | `campaign_report_parsers.rs` (106) |
 
 The statements in `schema.sql` and `save.sql` are the original's text.
@@ -48,6 +48,17 @@ function; database work goes to the database thread through the synchronous hand
 - A `state` column holding a word nobody defined reads as `failed`.
 - A typed test reference drops keys it has no field for in a value built anew; a stored row keeps them.
 
+- A column of the wrong SQLite type (text in `draft_attempts`, say) reads as absent or 0, where the original
+  passes the value on.
+- A stored field of the wrong JSON type reads as absent, so a change that removes it finds nothing to remove
+  and the stored value stays; the original deletes the key.
+- Two milestones with the same id that read the same can trade the keys nothing reads when one save also
+  moves them.
+- Order of keys in a stored ledger row, never its content: `rereadLedger` builds each row anew and Node writes
+  it in that order (`owner`, `waiver`, `last` after the extractor's keys); the port keeps the stored order of a
+  row it read and writes `owner`, `last`, `waiver` in a new one. A verdict's `input_sha256` is taken over the
+  text as written, so it can differ from Node's for such a row; each side reads the other's.
+
 ### Change to a lower crate
 
 `sb-sqlite` (`src/thread.rs`), additive: `Db::open_existing(path, readonly)`, for the read-only open.
@@ -61,7 +72,7 @@ by `tests/replay_w6s.rs`. `campaigns.db` is written by each side and read and wr
 
 ## Writer C: the campaign storage's JSON codec
 
-`campaign_storage/codec.rs` and `codec/{ledger,judge,evidence,milestone,merge}.rs` (1570 lines). The original
+`campaign_storage/codec.rs` and `codec/{ledger,judge,evidence,milestone,merge}.rs` (1585 lines). The original
 has no codec: `campaign-storage.ts` casts what `JSON.parse` gives and stringifies what it is handed.
 
 - Encoders write keys in the order the original's producers build each object, and omit what is absent.
@@ -83,8 +94,8 @@ a value built in Rust does not have it):
 
 - `ScenarioPlaythroughEvidence.scenarios` is not part of `types::PlaythroughEvidence`.
 - A judgement's input: `AcceptanceSource` has no `writtenAtMs`, and `GreenIntegrity` has no `nodes` or
-  unreviewed-node count, so a newly appended input lacks them and its `input_sha256` differs from Node's for
-  the same settle.
+  `unverifiedNodes`. The caller hands them over in `JudgementEntry.unjudged` (`InputExtras`); an entry
+  appended without them lacks them, and its `input_sha256` then differs from Node's for the same settle.
 - Milestone keys of a new object follow the construction order in the source; Node's order also depends on
   which later assignment came first.
 - `encode_run` tells the early refusal's key order from the judged one by what the result holds.
@@ -198,6 +209,38 @@ No other function of these files is async, on either side.
   verdicts. Decoded by `codec::decode_green_input`, replayed by
   `tests/replay_w6b_rejudge.rs`.
 - Test counterparts: `fixtures/sb-acceptance/W6-ACC4/ported-tests.txt`.
+
+## Checker
+
+Compared with the original:
+
+- Two more seeds of each author's script (31337 and 20261, `rejudge` included): all equal.
+- `check-s.ts` (`check-s.json`, `tests/replay_w6s.rs`): milestones and ledgers whose parts are replaced by odd
+  JSON (wrong types, `1e999`, `-0`, lone surrogates, `__proto__`, number-like and doubled keys, shuffled
+  order), saved unchanged and after changes, removals, swaps and additions; stored verdicts with damaged
+  columns and equal times; a ledger built, amended, waived and given new owners through a save and a load at
+  each step.
+- `check-b.ts` (`check-b.json`, `tests/replay_w6b.rs`): texts cut beside surrogate pairs, white space only one
+  language trims, case folding, odd numbers and dates, long lists, nested and broken JSON tails.
+- Further seeds of both scripts (`check-s.ts` 4 and then 2 of twelve times the cases, `check-b.ts` 6 of eight
+  times) matched before they were set aside. The differences the first runs showed are the repair of
+  `excludedBecause` below and three of the storage part's "Differences".
+- Every test the list names was counted against its original by its assertions, and those with fewer were read
+  side by side.
+
+Repaired:
+
+- `rejudge_campaign` asked `prose_failure` before `stamps_in`; the original asks for the stamps first
+  (`replay_w6b_rejudge::asks_for_the_stamps_before_the_prose`).
+- A row the plan excludes was written with `excludedBecause` after `status`; the original appends it after
+  `gddRevision`, and only the extractor's own exclusion stands after `status` (`check-s.json`, the first text
+  of the `life` cases).
+- The test of the older database left out the columns and tables gained, the door kept over a later save and
+  the verdict stored after the migration; the file it starts from still had `started_from`. The test that keys
+  files by campaign and path did not count the other campaign's files.
+- This record: line counts, the verdict input's extra fields, and the last four "Differences" of the storage part.
+
+The names left out were searched for again over `src` and `scripts`: as recorded.
 
 ## Cases left
 
