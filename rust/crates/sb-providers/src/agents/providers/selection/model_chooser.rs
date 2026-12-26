@@ -16,10 +16,10 @@ use super::model_shape::ModelShapeFacts;
 use super::model_verdicts::{ModelRecord, VerdictLabel, VerdictRecord};
 use super::owner_limits::{OwnerLimits, PriceOf, blended};
 use super::probe_seats::ProbeSeats;
-use sb_contracts::agents::providers::provider_core_interface::ServedModel;
 use super::trial_policy::{TRIAL_MAX_RUNS, TrialEntry, by_trial_order, still_on_trial};
 use crate::agent_core::routing::free_seats_first::{FreeSeatsFirst, Seat};
 use crate::agents::providers::provider_behavioral_profiles::WorkloadType;
+use sb_contracts::agents::providers::provider_core_interface::ServedModel;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SeatModel {
@@ -106,15 +106,21 @@ const UNPROVEN_SCORE: f64 = 0.5;
 /// A role nobody can measure needs this many verdicts, over all kinds.
 const UNMEASURED_ROLE_VERDICTS: f64 = 10.0;
 
+/// What a seat lists.
+pub type ServedOf = Box<dyn Fn(&str) -> Vec<ServedModel>>;
+
+/// What is known about the shape of one seat's model.
+pub type FactsOf = Box<dyn Fn(&str, &str) -> Option<ModelShapeFacts>>;
+
 pub struct ChooserDeps {
     pub limits: Rc<OwnerLimits>,
     pub seats: Rc<dyn ProbeSeats>,
     /// The seat's own list.
-    pub served: Box<dyn Fn(&str) -> Vec<ServedModel>>,
+    pub served: ServedOf,
     pub roster: Rc<ModelRosterStore>,
     pub records: Box<dyn Fn() -> Result<Vec<ModelRecord>, AppError>>,
     pub price: PriceOf,
-    pub facts: Box<dyn Fn(&str, &str) -> Option<ModelShapeFacts>>,
+    pub facts: FactsOf,
     /// The seat passes the health gate.
     pub available: Box<dyn Fn(&str) -> bool>,
     pub weights: Box<dyn Fn() -> RoutingWeights>,
@@ -302,9 +308,8 @@ impl RosterChooser {
         if sees(&own) && !sees(&other) {
             return false;
         }
-        own.and_then(|f| f.context_window).is_none_or(|window| {
-            other.and_then(|f| f.context_window).unwrap_or(0.0) >= window
-        })
+        own.and_then(|f| f.context_window)
+            .is_none_or(|window| other.and_then(|f| f.context_window).unwrap_or(0.0) >= window)
     }
 
     /// Live, unbenched, able to do what the current model can, and allowed for this asking place
@@ -334,8 +339,7 @@ impl RosterChooser {
             }
         }
         if request.vision == Some(true)
-            && (self.deps.facts)(&candidate.seat, &candidate.model)
-                .and_then(|f| f.supports_vision)
+            && (self.deps.facts)(&candidate.seat, &candidate.model).and_then(|f| f.supports_vision)
                 != Some(true)
         {
             return Ok(false);
@@ -438,8 +442,7 @@ impl ModelChooser for RosterChooser {
         }
 
         let records = by_key((self.deps.records)()?);
-        let judged =
-            |model: &SeatModel| verdicts_for(&records, request.role, request.kind, model);
+        let judged = |model: &SeatModel| verdicts_for(&records, request.role, request.kind, model);
         let proven = |verdicts: &VerdictRecord| match request.role {
             ChoiceRole::Worker => {
                 matches!(verdicts.label, VerdictLabel::Good | VerdictLabel::Strong)
@@ -450,8 +453,7 @@ impl ModelChooser for RosterChooser {
         };
         let own = judged(baseline);
         let bar = bar_of(own);
-        let score =
-            |candidate: &SeatModel| judged(candidate).map_or(UNPROVEN_SCORE, |v| v.score);
+        let score = |candidate: &SeatModel| judged(candidate).map_or(UNPROVEN_SCORE, |v| v.score);
         // A current model the account no longer serves cannot be kept.
         let lost = self.gone(&baseline.seat, &baseline.model);
 
@@ -512,7 +514,11 @@ impl ModelChooser for RosterChooser {
                 None => 1.0,
                 Some(price) if ceiling > 0.0 => {
                     let share = blended(&price) / ceiling;
-                    if share.is_nan() { share } else { share.min(1.0) }
+                    if share.is_nan() {
+                        share
+                    } else {
+                        share.min(1.0)
+                    }
                 }
                 Some(price) if blended(&price) > 0.0 => 1.0,
                 Some(_) => 0.0,
@@ -556,12 +562,19 @@ impl ModelChooser for RosterChooser {
         let records = by_key((self.deps.records)()?);
         let candidates = self.candidates();
         let baseline_key = seat_model_key(&baseline.seat, &baseline.model);
-        let bar = bar_of(records.get(&baseline_key).and_then(|r| r.kind(kind.as_str())));
+        let bar = bar_of(
+            records
+                .get(&baseline_key)
+                .and_then(|r| r.kind(kind.as_str())),
+        );
         let mut waiting: Vec<usize> = Vec::new();
         let mut order: HashMap<usize, (Option<VerdictRecord>, TrialEntry)> = HashMap::new();
         for (at, candidate) in candidates.iter().enumerate() {
             let key = candidate.key();
-            let verdicts = records.get(&key).and_then(|r| r.kind(kind.as_str())).copied();
+            let verdicts = records
+                .get(&key)
+                .and_then(|r| r.kind(kind.as_str()))
+                .copied();
             if !candidate.newcomer
                 || key == baseline_key
                 || request.failed.as_ref().is_some_and(|f| f.contains(&key))
@@ -572,9 +585,7 @@ impl ModelChooser for RosterChooser {
             if self.tried.borrow().get(&turn).copied().unwrap_or(0.0) >= TRIAL_MAX_RUNS {
                 continue;
             }
-            if !still_on_trial(verdicts.as_ref(), bar)
-                || !self.fits(candidate, request, false)?
-            {
+            if !still_on_trial(verdicts.as_ref(), bar) || !self.fits(candidate, request, false)? {
                 continue;
             }
             let release_date =
