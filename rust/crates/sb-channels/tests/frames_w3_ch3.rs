@@ -181,7 +181,11 @@ impl Steps {
         let lines = |v: Vec<String>| array(v.iter().map(|l| text(l)));
         let client = self.client();
         self.seen.set(events().len());
-        let wire = std::mem::take(&mut *self.slack.wire.lock().unwrap());
+        let mut wire = std::mem::take(&mut *self.slack.wire.lock().unwrap());
+        // As the recording does: requests in flight together arrive in either order.
+        if name.ends_with(" connect") {
+            wire.sort();
+        }
         let frames = std::mem::take(&mut *self.slack.frames.lock().unwrap());
         let step = obj([
             ("wire", lines(wire)),

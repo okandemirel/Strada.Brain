@@ -509,7 +509,6 @@ async fn channel(input: Value, clock: Clock) {
             }
             "generateModal" => {
                 let opened = open_generate_modal(&world, &s(0), &s(1));
-                let opened = start(async move { opened.await.map(drop) });
                 watch(op, opened, unit);
             }
             "upload" => {

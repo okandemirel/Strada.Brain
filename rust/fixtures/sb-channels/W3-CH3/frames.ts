@@ -118,6 +118,10 @@ async function until(what: () => boolean): Promise<void> {
 const record = recorder("sb-channels/W3-CH3");
 /** One step: what it did on the wire, on the socket and in the process. */
 function step(name: string): void {
+  // Bolt's own auth.test is still in flight when the channel connects, on a connection of its
+  // own: which request the server reads first is chance. The replay scenarios hold the order of
+  // the calls; here the two connect steps hold which requests are made.
+  if (name.endsWith(" connect")) wire.sort();
   record.case(name, "frames", null, () => ({ wire, frames, client }));
   wire = [];
   frames = [];

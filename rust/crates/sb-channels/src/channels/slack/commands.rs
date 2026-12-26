@@ -11,11 +11,11 @@ use sb_js::JsString;
 use sb_js::json::Value;
 use sb_js::jsre::{RegExp, split};
 use sb_log::{Level, Meta, get_logger_safe};
-use sb_rt::{date_now, start};
+use sb_rt::{Task, date_now, start};
 use sb_security::security::access_policy::{EmptyAllowlistMode, is_allowed_by_single_id_policy};
 
 use super::blocks::{create_help_blocks, create_processing_block, object};
-use super::bolt::{BoltApp, Call, CommandArgs, Listener, SlackError, WebApi, member};
+use super::bolt::{BoltApp, CommandArgs, Listener, SlackError, WebApi, member};
 use super::formatters::escape_slack_text;
 
 /// `SlashCommandAuthConfig`.
@@ -425,7 +425,11 @@ async fn routed(
 }
 
 /// `openGenerateModal`.
-pub fn open_generate_modal(client: &dyn WebApi, trigger_id: &str, callback_id: &str) -> Call {
+pub fn open_generate_modal(
+    client: &dyn WebApi,
+    trigger_id: &str,
+    callback_id: &str,
+) -> Task<Result<(), SlackError>> {
     let plain = |text: &str| object([("type", "plain_text".into()), ("text", text.into())]);
     let option =
         |label: &str, value: &str| object([("text", plain(label)), ("value", value.into())]);
@@ -505,10 +509,11 @@ pub fn open_generate_modal(client: &dyn WebApi, trigger_id: &str, callback_id: &
             ]),
         ),
     ]);
-    client.call(
+    let sent = client.call(
         "views.open",
         object([("trigger_id", trigger_id.into()), ("view", view)]),
-    )
+    );
+    start(async move { sent.await.map(drop) })
 }
 
 /// `isValidWorkspace`: closed where no allowlist is configured.
