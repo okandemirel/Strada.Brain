@@ -9,16 +9,16 @@
 | `setup_wizard/mod.rs` (state, dependencies) | 224 | `setup-wizard.ts` (1857) |
 | `setup_wizard/env_schema.rs` | 201 | |
 | `setup_wizard/env_lines.rs` | 377 | |
-| `setup_wizard/save.rs` | 485 | |
-| `setup_wizard/handoff.rs` | 265 | |
-| `setup_wizard/server.rs` | 572 | |
+| `setup_wizard/save.rs` | 531 | |
+| `setup_wizard/handoff.rs` | 289 | |
+| `setup_wizard/server.rs` | 700 | |
 | `setup_wizard/static_pages.rs` | 110 | |
 | `setup_wizard/project.rs` | 361 | |
 | `setup_wizard/providers.rs` | 356 | |
 | `setup_wizard/js.rs` (reading a JSON value as JavaScript does) | 71 | |
 | `setup_doctor.rs` | 842 | `setup-doctor.ts` (480) |
-| `status_report.rs` | 558 | `status-report.ts` (224) |
-| `response_provider_preflight.rs` | 273 | `response-provider-preflight.ts` (193) |
+| `status_report.rs` | 553 | `status-report.ts` (224) |
+| `response_provider_preflight.rs` | 253 | `response-provider-preflight.ts` (193) |
 | `provider_config.rs` | 170 | `provider-config.ts` (131) |
 | `chain_readiness.rs` | 137 | `chain-readiness.ts` (120) |
 
@@ -49,7 +49,7 @@ doctor is `process.versions.node` of the Node the launcher runs; composition pas
 
 ## Left out
 
-Nothing of the six files. `PreflightDeps` has no dispose step: no provider of the port has one.
+Nothing of the six files. The preflight has no dispose step: no provider of the port has one.
 
 ## Await points of the async functions
 
@@ -68,12 +68,31 @@ Nothing of the six files. `PreflightDeps` has no dispose step: no provider of th
 - `gather_status_report`: the health probe (the request, then the body).
 - `preflight_response_providers`: each provider's health check in turn.
 
-## Differences from the original that no reader of the pages can tell
+## Differences from the original that remain
 
-- hyper writes the size of a chunk in capital hex digits.
+All are at the edge of HTTP, and none is reached by the setup pages. hyper gives no way to them.
+
+- The size of a chunk is written in capital hex digits.
 - An HTTP/1.0 request is answered as `HTTP/1.0`; Node answers `HTTP/1.1` with `Connection: close`.
-- A request target or header hyper refuses may be one Node accepts.
+  An HTTP/1.0 keep-alive is echoed.
+- A `#fragment` of a request target is dropped.
+- `100 Continue` is not sent for a request with no body, or when `Expect` has other words too.
+- A bare 400 or 431 reply adds `Content-Length: 0`.
+- From reading only: Node drops headers past about 1,000; here they are kept.
 - The port is a `u16`.
+
+## Proof
+
+- Recorded from the original with Node 26.15.0 (`rust/fixtures/sb-app/W10-SET1/`): a whole setup
+  with its `.env` and provider calls, status read-outs, doctor runs. Replayed by the
+  `w10_set1_*_replay.rs` tests.
+- Original cases: 102 of 102 ported (`ported-tests.txt`); no earlier unit had left one for these
+  files.
+- Independent check, held-out inputs (`heldout-*`, `w10_set1_heldout_*.rs`): 245 wizard, 115 status
+  and 77 doctor cases and the shared functions. It repaired: keys and auth files that are not text,
+  long log details, HTTP edges (`100 Continue`, 417, methods, header limits), health files shaped as
+  arrays, values with no text; and removed an unused indirection of the preflight.
+- Not compared: odd campaign rows, the errors of `listen` other than a taken port.
 
 ## Waiting for macOS and Windows
 
