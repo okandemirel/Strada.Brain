@@ -31,6 +31,11 @@ pub enum ErrorClass {
     RateLimited,
     /// An SDK error that carries its HTTP status as a number.
     ApiStatus(f64),
+    /// A REST error a catcher reads `status` and `retryAfter` from.
+    HttpStatus {
+        status: f64,
+        retry_after_ms: Option<f64>,
+    },
 }
 
 // Never compared for identity, as with the counts above.
