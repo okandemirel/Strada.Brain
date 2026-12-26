@@ -29,6 +29,9 @@ Changes outside the files of this unit, all additive:
 - `rag/reranker.rs`: `extract_query_terms` and `compute_keyword_score` are `pub(crate)`.
 - `rag/vector_store/flat_store.rs`: `FileVectorStore::store_path`.
 - `Cargo.toml`: dependencies `sb-providers` and `sb-values`.
+- `sb-contracts`, `rag/traits.rs`: `EmbeddingReply` and `IEmbeddingProvider::embed_reply`, which has
+  a default. The cache asks with it, so that a vector the provider's answer lacks is told from an
+  empty one; OpenAI and Ollama answer it.
 
 ## Left out or folded
 
@@ -79,7 +82,7 @@ standing for file system work that leaves the loop.
 | cache `initialize` | `readPersisted` | the same, ready at the call |
 | cache `readPersisted` | `readFile` (binary, then legacy) | blocking reads: a `fn` |
 | cache `shutdown` | `mkdir`, `writeFile` | blocking calls, each a ready value |
-| cache `embed` | `inner.embed` | the same |
+| cache `embed` | `inner.embed` | the same, as `embed_reply` |
 | OpenAI `embed` | `embedBatchWithRetry` per batch | the same |
 | `embedBatchWithRetry` | `fetchWithRetry`, `response.json` | the same |
 | Ollama `embed` | batch endpoint; returns the sequential one's promise | the same, with its microtask |
@@ -92,24 +95,37 @@ of the two indexers take a turn of the loop because calls made meanwhile go ahea
 ## Replay
 
 `fixtures/sb-retrieval/W4-RET2/record.ts` records the original with Node 26.15.0;
-`tests/w4_ret2_replay.rs` replays `cases.json`, 452 cases over 14 operations, with the order of
+`tests/w4_ret2_replay.rs` replays `cases.json`, 462 cases over 14 operations, with the order of
 embed, store, fetch and log calls. Seven held-out seeds (101 to 707, 1,480 cases each) match;
 `SB_W4_RET2_CASES` names such a recording. Providers answer from a scripted `fetch` that records the
 request bytes; there was no live provider and no local Ollama.
+
+Checked afterwards with inputs of another hand, eight seeds of 6,450 cases: odd names, folders and
+links among the files, stores that throw, calls that run at once, damaged and odd cache files, and
+providers asked through the cache. The original ran with one file system thread
+(`UV_THREADPOOL_SIZE=1`): with more, the order its glob lists several folders in varies from run to
+run. Repaired, each with a recorded case: an answer without a vector or without `embeddings` behind
+the cache (`openai-cached-*`, `ollama-cached-*`), a legacy cache entry without a key, which keeps its
+place (`cache-legacy-no-key`), and which entry a refused save names
+(`cache-legacy-short-row-first`).
 
 Not compared in the recordings:
 
 - The lines of `[HNSWVectorStore]`, and scores beyond six decimals: the store is unit W4-RET1's,
   whose index is exact where the original's is the HNSW library.
+- Vectors with elements that are no numbers, which the port holds as the numbers they stand for.
 - Which of two walks running at once reads a file first: it depends on the disk in the original.
   The random scenarios ask for at most one walk at a time.
 
 ## Differences that remain
 
-- The contract types hold no `undefined`: a provider reply without a vector or without
-  `embeddings` gives an empty list.
+- `EmbeddingBatch` holds no `undefined` or `null`: from `embed` of a provider that is not behind the
+  cache, an answer without a vector or without `embeddings` gives an empty list, and a vector that
+  is `null` or no list is an empty one everywhere.
+- Members of a stored documentation chunk of another JSON type than the original writes (a title
+  that is a number) are read as missing, as RECORD-W4-RET1.md says of the stores.
 - A legacy JSON cache with an `embedding` that is no array holds an empty vector.
 - A package or MCP version that is not a string is held as its text.
 - `frameworkOnly` and `projectOnly` reach the composite pipeline through `search_framework` only:
   the trait's `SearchOptions` cannot carry them, and no caller in `src` sets them.
-- An OpenAI batch size that does not advance ends the list, where the original never returns.
+- An OpenAI batch size of zero or less ends the list. No configuration sets one.

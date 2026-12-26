@@ -274,19 +274,36 @@ async fn provider(input: Value) -> Value {
             fetch.clone(),
         ))
     };
-    let texts: Vec<JsString> = list(input.get("texts")).iter().map(js).collect();
-    let embedding = made.clone();
-    let result = match start(async move { embedding.embed(texts).await }).await {
-        Ok(batch) => object([("ok", batch_value(&batch))]),
-        Err(e) => object([("err", text(&failure(&e, "")))]),
+    // With `again` the provider is asked through the cache, as the product asks it.
+    let more = get(&input, "again");
+    let target: Rc<dyn IEmbeddingProvider> = match more {
+        Some(_) => Rc::new(CachedEmbeddingProvider::new(
+            made.clone(),
+            CachedEmbeddingProviderOptions::default(),
+        )),
+        None => made.clone(),
     };
-    object([
-        ("name", text(&made.name())),
-        ("dimensions", num(made.dimensions())),
-        ("result", result),
-        ("calls", arr(fetch.seen.borrow().iter().cloned())),
-        ("logs", logs.take()),
-    ])
+    let mut results = Vec::new();
+    for texts in input.get("texts").into_iter().chain(&list(more)) {
+        let texts: Vec<JsString> = list(Some(texts)).iter().map(js).collect();
+        let embedding = target.clone();
+        results.push(
+            match start(async move { embedding.embed(texts).await }).await {
+                Ok(batch) => object([("ok", batch_value(&batch))]),
+                Err(e) => object([("err", text(&failure(&e, "")))]),
+            },
+        );
+    }
+    let mut out = Object::new();
+    out.insert("name", text(&made.name()));
+    out.insert("dimensions", num(made.dimensions()));
+    out.insert("result", results.remove(0));
+    if more.is_some() {
+        out.insert("again", Value::Array(results));
+    }
+    out.insert("calls", arr(fetch.seen.borrow().iter().cloned()));
+    out.insert("logs", logs.take());
+    Value::Object(out)
 }
 
 async fn resolve(input: Value) -> Value {
@@ -407,84 +424,100 @@ async fn cache(input: Value) -> Value {
     if matches!(input.get("dirInTheWay"), Some(Value::Bool(true))) {
         fs::write(&dir, "not a folder").unwrap();
     }
+    for name in list(input.get("dirs")) {
+        fs::create_dir_all(format!("{dir}/{}", string(&name))).unwrap();
+    }
     let events: Events = Rc::default();
     let inner = Rc::new(Stub {
         name: str_of(&input, "name").unwrap(),
         dimensions: num_of(&input, "dimensions").unwrap(),
         events: events.clone(),
     });
-    let max = num_of(&input, "max");
-    let persist = !matches!(input.get("persist"), Some(Value::Bool(false)));
-    let open = |persist: bool| {
-        Rc::new(CachedEmbeddingProvider::new(
-            inner.clone(),
-            CachedEmbeddingProviderOptions {
-                max_cache_size: max,
-                persist_path: persist.then(|| dir.clone()),
-            },
-        ))
-    };
-    let mut made = open(persist);
+    let world = Rc::new(CacheWorld {
+        inner,
+        max: num_of(&input, "max"),
+        dir,
+        root,
+        events: events.clone(),
+        made: RefCell::new(None),
+    });
+    world.open(!matches!(input.get("persist"), Some(Value::Bool(false))));
     for step in list(input.get("steps")) {
-        let step = list(Some(&step));
-        let op = string(&step[0]);
-        let arg = step.get(1).cloned().unwrap_or(Value::Undefined);
-        let outcome: Result<(), AppError> = match op.as_str() {
-            "initialize" => {
-                let made = made.clone();
-                start(async move { made.initialize().await }).await
-            }
-            "shutdown" => {
-                let made = made.clone();
-                start(async move { made.shutdown().await }).await
-            }
-            "embed" => {
-                let texts: Vec<JsString> = list(Some(&arg)).iter().map(js).collect();
-                let made = made.clone();
-                match start(async move { made.embed(texts).await }).await {
-                    Ok(batch) => {
-                        events
-                            .borrow_mut()
-                            .push(arr([text("embed"), batch_value(&batch)]));
-                        Ok(())
-                    }
-                    Err(e) => Err(e),
-                }
-            }
-            "adopt" => {
-                made.adopt_measured_dimensions(to_number(&arg));
-                Ok(())
-            }
-            "dimensions" => {
-                events
-                    .borrow_mut()
-                    .push(arr([text("dimensions"), num(made.dimensions())]));
-                Ok(())
-            }
-            "reopen" => {
-                made = open(true);
-                Ok(())
-            }
-            "file" => {
-                let file = fs::read(format!("{dir}/embedding-cache.bin"));
-                let hex = file.map_or(Value::Null, |bytes| {
-                    text(&bytes.iter().map(|b| format!("{b:02x}")).collect::<String>())
-                });
-                events.borrow_mut().push(arr([text("file"), hex]));
-                Ok(())
-            }
-            other => panic!("unknown step {other}"),
-        };
-        if let Err(e) = outcome {
-            events
-                .borrow_mut()
-                .push(arr([text("error"), text(&op), text(&failure(&e, &root))]));
-        }
+        world.clone().step(step).await;
         let lines = logs.take();
         events.borrow_mut().push(arr([text("logs"), lines]));
     }
     let out = events.borrow().clone();
     Value::Array(out)
+}
+
+struct CacheWorld {
+    inner: Rc<Stub>,
+    max: Option<f64>,
+    dir: String,
+    root: String,
+    events: Events,
+    made: RefCell<Option<Rc<CachedEmbeddingProvider>>>,
+}
+
+impl CacheWorld {
+    fn open(&self, persist: bool) {
+        self.made.replace(Some(Rc::new(CachedEmbeddingProvider::new(
+            self.inner.clone(),
+            CachedEmbeddingProviderOptions {
+                max_cache_size: self.max,
+                persist_path: persist.then(|| self.dir.clone()),
+            },
+        ))));
+    }
+
+    fn event(&self, items: impl IntoIterator<Item = Value>) {
+        self.events.borrow_mut().push(arr(items));
+    }
+
+    async fn act(self: Rc<Self>, op: String, arg: Value) -> Result<(), AppError> {
+        let made = self.made.borrow().clone().unwrap();
+        match op.as_str() {
+            "initialize" => start(async move { made.initialize().await }).await?,
+            "shutdown" => start(async move { made.shutdown().await }).await?,
+            "embed" => {
+                let texts: Vec<JsString> = list(Some(&arg)).iter().map(js).collect();
+                let batch = start(async move { made.embed(texts).await }).await?;
+                self.event([text("embed"), batch_value(&batch)]);
+            }
+            "adopt" => made.adopt_measured_dimensions(to_number(&arg)),
+            "dimensions" => self.event([text("dimensions"), num(made.dimensions())]),
+            "reopen" => self.open(true),
+            "file" => {
+                let file = fs::read(format!("{}/embedding-cache.bin", self.dir));
+                let hex = file.map_or(Value::Null, |bytes| {
+                    text(&bytes.iter().map(|b| format!("{b:02x}")).collect::<String>())
+                });
+                self.event([text("file"), hex]);
+            }
+            "together" => {
+                let tasks = list(Some(&arg))
+                    .into_iter()
+                    .map(|step| start(self.clone().step(step)))
+                    .collect();
+                all(tasks).await;
+            }
+            other => panic!("unknown step {other}"),
+        }
+        Ok(())
+    }
+
+    fn step(self: Rc<Self>, step: Value) -> std::pin::Pin<Box<dyn Future<Output = ()>>> {
+        Box::pin(async move {
+            let step = list(Some(&step));
+            let op = string(&step[0]);
+            let arg = step.get(1).cloned().unwrap_or(Value::Undefined);
+            if let Err(e) = self.clone().act(op.clone(), arg).await {
+                let message = failure(&e, &self.root);
+                self.event([text("error"), text(&op), text(&message)]);
+            }
+        })
+    }
 }
 
 // ─── the version tagger ──────────────────────────────────────────────────────
@@ -525,7 +558,7 @@ fn versions(input: &Value) -> Value {
         modules_path: at("modulesPath").map(|p| p.as_str().into()),
         mcp_installed: installed("mcpInstalled"),
         mcp_path: at("mcpPath"),
-        mcp_version: deps_in.get("mcpVersion").cloned().unwrap_or_default(),
+        mcp_version: get(deps_in, "mcpVersion").cloned().unwrap_or_default(),
         ..Default::default()
     };
     let roots = arr(discover_package_roots(&deps).iter().map(|r| {
@@ -668,9 +701,27 @@ struct Memory {
     listing: bool,
     root: String,
     entries: RefCell<Vec<VectorEntry>>,
+    failing: Failing,
 }
 
+/// The store calls that throw, as `<store>.<call>`.
+type Failing = Rc<RefCell<Vec<String>>>;
+
 impl Memory {
+    fn may(&self, call: &str) -> Result<(), AppError> {
+        if !self
+            .failing
+            .borrow()
+            .contains(&format!("{}.{call}", self.name))
+        {
+            return Ok(());
+        }
+        Err(AppError {
+            name: "TypeError".to_owned(),
+            ..AppError::new(format!("{} refused {call}", self.name))
+        })
+    }
+
     fn log(&self, call: &str, rest: impl IntoIterator<Item = Value>) {
         let mut line = vec![text(self.name), text(call)];
         line.extend(rest);
@@ -708,12 +759,12 @@ fn cosine(a: &[f64], b: &[f64]) -> f64 {
 impl IVectorStore for Memory {
     async fn initialize(&self) -> Result<(), AppError> {
         self.log("initialize", []);
-        Ok(())
+        self.may("initialize")
     }
 
     async fn shutdown(&self) -> Result<(), AppError> {
         self.log("shutdown", []);
-        Ok(())
+        self.may("shutdown")
     }
 
     async fn upsert(&self, added: Vec<VectorEntry>) -> Result<(), AppError> {
@@ -737,6 +788,7 @@ impl IVectorStore for Memory {
             ])
         }));
         self.log("upsert", [rows]);
+        self.may("upsert")?;
         let mut entries = self.entries.borrow_mut();
         for e in added {
             entries.retain(|o| o.id != e.id);
@@ -747,12 +799,14 @@ impl IVectorStore for Memory {
 
     async fn remove(&self, ids: Vec<String>) -> Result<(), AppError> {
         self.log("remove", [num(ids.len() as f64)]);
+        self.may("remove")?;
         self.entries.borrow_mut().retain(|e| !ids.contains(&e.id));
         Ok(())
     }
 
     async fn remove_by_file(&self, file_path: &str) -> Result<(), AppError> {
         self.log("removeByFile", [text(&self.rel(file_path))]);
+        self.may("removeByFile")?;
         self.entries
             .borrow_mut()
             .retain(|e| e.chunk.base.file_path != file_path);
@@ -761,6 +815,7 @@ impl IVectorStore for Memory {
 
     async fn search(&self, vector: &[f64], top_k: f64) -> Result<Vec<VectorSearchHit>, AppError> {
         self.log("search", [num(top_k)]);
+        self.may("search")?;
         let mut hits: Vec<VectorSearchHit> = self
             .entries
             .borrow()
@@ -806,6 +861,9 @@ impl IVectorStore for Memory {
         if !self.listing {
             return None;
         }
+        if let Err(error) = self.may("listIndexedFiles") {
+            return Some(Err(error));
+        }
         let mut files: Vec<IndexedFile> = Vec::new();
         for e in self.entries.borrow().iter() {
             let file = IndexedFile {
@@ -829,6 +887,7 @@ struct World {
     store: Option<Rc<Memory>>,
     doc_store: Rc<Memory>,
     config: Value,
+    failing: Failing,
     /// The harness's own list; the composite was given a copy.
     packages: RefCell<Vec<PackageRoot>>,
     open: RefCell<Option<(RAGPipeline, DocRAGPipeline, CompositeRAGPipeline)>>,
@@ -947,6 +1006,17 @@ impl World {
                     let _ = fs::remove_file(path);
                 }
             }
+            "mkdir" => fs::create_dir_all(self.at(&string(&first))).unwrap(),
+            "link" => link(&string(second.as_ref().unwrap()), &self.at(&string(&first))),
+            "bytes" => fs::write(
+                self.at(&string(&first)),
+                unhex(&string(second.as_ref().unwrap())),
+            )
+            .unwrap(),
+            "fail" => {
+                self.failing
+                    .replace(list(Some(&first)).iter().map(string).collect());
+            }
             "version" => {
                 for package in self.packages.borrow_mut().iter_mut() {
                     package.version = string(&first);
@@ -976,7 +1046,8 @@ impl World {
                 self.event([text("removed"), first]);
             }
             "indexProject" => {
-                let (target, path) = (self.target(), format!("{}/project", self.root));
+                let folder = str_or(&first, "project");
+                let (target, path) = (self.target(), format!("{}/{folder}", self.root));
                 let stats = start(async move { target.index_project(&path, None).await }).await?;
                 let errors = arr(stats.errors.iter().map(|e| {
                     arr([
@@ -1058,12 +1129,27 @@ fn pinned(base: &str) -> String {
     root
 }
 
+/// The text, or `other` where a step has no such argument.
+fn str_or(value: &Value, other: &str) -> String {
+    value
+        .as_str()
+        .map_or_else(|| other.to_owned(), JsString::to_string_lossy)
+}
+
+fn link(target: &str, at: &str) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, at).unwrap();
+    #[cfg(not(unix))]
+    panic!("no link from {at} to {target}");
+}
+
 async fn pipeline(input: Value) -> Value {
     let temp = TempDir::new().unwrap();
     let root = pinned(fs::canonicalize(temp.path()).unwrap().to_str().unwrap());
     let mut logs = Logs::new(&root);
     let events: Events = Rc::default();
     fs::create_dir_all(format!("{root}/project")).unwrap();
+    let failing = Failing::default();
     let memory = |name, listing| {
         Rc::new(Memory {
             name,
@@ -1071,6 +1157,7 @@ async fn pipeline(input: Value) -> Value {
             listing,
             root: root.clone(),
             entries: RefCell::default(),
+            failing: failing.clone(),
         })
     };
     let listing = !matches!(input.get("listing"), Some(Value::Bool(false)));
@@ -1079,7 +1166,10 @@ async fn pipeline(input: Value) -> Value {
         .map(|p| {
             let name = str_of(p, "name").unwrap();
             PackageRoot {
-                path: format!("{root}/pkg/{name}"),
+                path: match str_of(p, "path") {
+                    Some(path) => format!("{root}/{path}"),
+                    None => format!("{root}/pkg/{name}"),
+                },
                 version: str_of(p, "version").unwrap(),
                 name,
             }
@@ -1097,6 +1187,7 @@ async fn pipeline(input: Value) -> Value {
             .then(|| memory("code", listing)),
         doc_store: memory("docs", true),
         config: input.get("config").cloned().unwrap_or_default(),
+        failing: failing.clone(),
         packages: RefCell::new(packages),
         open: RefCell::new(None),
     });

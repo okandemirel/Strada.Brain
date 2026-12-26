@@ -142,6 +142,7 @@ const data = (...rows: [number, number[]][]) => ({ data: rows.map(([index, embed
 export function fixedProviders(): Case[] {
   const openai = (name: string, texts: string[], replies: any[], options: any = {}): Case => [name, "provider", { kind: "openai", options: { apiKey: "test-key", ...options }, texts, replies }];
   const ollama = (name: string, texts: string[], replies: any[], options: any = {}): Case => [name, "provider", { kind: "ollama", options, texts, replies }];
+  const cached = ([name, op, input]: Case, again: string[][]): Case => [name, op, { ...input, again }];
   return [
     openai("openai-empty", [], [json(200, {})]),
     openai("openai-order", ["a", "b", "é😀"], [json(200, data([2, [3]], [0, [1]], [1, [2]]))]),
@@ -159,6 +160,11 @@ export function fixedProviders(): Case[] {
     ollama("ollama-second-fails", ["a", "b"], [json(400, {}), json(200, { embedding: [1] }), { status: 503, body: "", headers: {} }]),
     ollama("ollama-unreachable", ["a"], [{ throw: "fetch failed" }], { model: "all-minilm" }),
     ollama("ollama-null", ["a"], [json(200, null), json(200, null)]),
+    // Asked through the cache, which tells a vector that is missing from an empty one.
+    cached(openai("openai-cached-no-vector", ["a", "b"], [json(200, { data: [{ index: 0, embedding: [1] }, { index: 1 }] }), json(200, data([0, [2]]))]), [["a"], ["b"], ["a", "b"]]),
+    cached(openai("openai-cached-empty-vector", ["a"], [json(200, data([0, []]))]), [["a"]]),
+    cached(ollama("ollama-cached-no-list", ["a"], [json(200, {}), json(200, { embeddings: null }), json(200, { embeddings: [[1]] })]), [["a"], ["a"]]),
+    cached(ollama("ollama-cached-no-vector", ["a"], [json(404, {}), json(200, { error: "loading" })]), [["a"]]),
     ...cacheCases(),
     ...versionCases(),
   ];
@@ -188,6 +194,11 @@ function cacheCases(): Case[] {
     make("cache-legacy-null-entry", { files: legacy({ providerName: "stub:m", dimensions: 3, entries: [null] }) }, load),
     make("cache-legacy-no-embedding", { files: legacy({ providerName: "stub:m", dimensions: 3, entries: [{ key: "k" }] }) }, [["initialize"], ["shutdown"], ["file"]]),
     make("cache-legacy-number-key", { files: legacy({ providerName: "stub:m", dimensions: 3, entries: [{ key: 5, embedding: [1, 2, 3] }] }) }, [["initialize"], ["shutdown"], ["file"]]),
+    // An entry without a key keeps its place.
+    make("cache-legacy-no-key", { max: 2, files: legacy({ ...good, entries: [good.entries[0], { embedding: [1, 2, 3] }] }) }, [["initialize"], ["embed", ["a", "b"]], ["embed", ["a", "b", "c"]], ["initialize"], ["shutdown"]]),
+    make("cache-legacy-short-row-first", { files: legacy({ ...good, entries: [{ key: "k", embedding: [1, 2] }, { key: "z" }] }) }, [["initialize"], ["shutdown"], ["file"]]),
+    make("cache-folder-as-file", { dirs: ["embedding-cache.bin"] }, load),
+    make("cache-together", { max: 2 }, [["together", [["embed", ["a", "b"]], ["embed", ["b", "c"]], ["embed", ["a"]]]], ["embed", ["b", "c"]]]),
     make("cache-dir-in-the-way", { dirInTheWay: true }, [["initialize"], ["embed", ["a"]], ["shutdown"]]),
   ];
 }
@@ -240,6 +251,12 @@ export function fixedWorlds(): Case[] {
     world("hnsw-new", { store: "file", config: {} }, [...project, ["initialize"], ["usingHnsw"], ["indexProject"], ["search", "water"], ["shutdown"], ["reopen"], ["initialize"], ["indexProject"], ["delete", "project/Assets/Water.cs"], ["indexProject"], ["search", "tray", { minScore: -1 }], ["shutdown"]]),
     world("hnsw-migrate", { store: "file", config: {} }, [["write", "vectors/vectors.bin", ""], ["write", "vectors/chunks.json", "[]"], ["initialize"], ["usingHnsw"], ["shutdown"]]),
     world("hnsw-blocked", { store: "file", config: { hnswConfig: { M: 4 } } }, [["write", "vectors/hnsw", "in the way"], ["initialize"], ["usingHnsw"], ["indexFile", "p/A.cs", TRAY], ["search", "seed tray"], ["shutdown"]]),
+    world("odd-files", {}, [["write", "project/Assets/Tray.cs", TRAY], ["write", "project/Assets/.Hidden.cs", WATER], ["mkdir", "project/Assets/Folder.cs"], ["link", "project/Assets/Gone.cs", "nowhere"], ["write", "outside/Pool.cs", DAMAGE],
+      ["link", "project/Assets/Linked.cs", "../../outside/Pool.cs"], ["link", "project/Assets/linked", "../../outside"], ["write", "project/Assets/Text.cs", ""], ["bytes", "project/Assets/Text.cs", "efbbbf636c61737320412c20ff207b7d"],
+      ["initialize"], ["indexProject"], ["indexProject", "project/Assets/"], ["indexProject", "nowhere"], ["search", "pool", { minScore: -1 }]]),
+    world("store-fails", { composite: true, packages: [{ name: "strada.core", version: "1.0.0" }] }, [["write", "project/Tray.cs", TRAY], ...core, ["fail", ["code.initialize", "docs.initialize"]], ["initialize"], ["fail", ["code.upsert", "docs.upsert"]], ["indexProject"],
+      ["fail", []], ["indexProject"], ["delete", "project/Tray.cs"], ["delete", "pkg/strada.core/README.md"], ["fail", ["code.removeByFile", "docs.remove"]], ["indexProject"], ["indexPackage", 0], ["fail", ["docs.listIndexedFiles"]], ["indexPackage", 0],
+      ["fail", ["docs.search"]], ["search", "pool"], ["fail", ["code.search"]], ["search", "pool"], ["fail", ["code.shutdown"]], ["indexProject"], ["indexPackage", 0], ["shutdown"], ["reopen"], ["fail", ["code.listIndexedFiles"]], ["initialize"], ["search", "pool"]]),
     world("composite", { composite: true, packages: [{ name: "strada.core", version: "1.0.0" }] }, [...project, ...core, ["initialize"], ["indexProject"], ["search", "pool damage vine"], ["search", "pool", { topK: 2 }],
       ["search", "water", { filePattern: "**/Assets/**", filePatternRoot: "project" }], ["search", "FAILEMBED"], ["search", "NOVEC"], ["search", "seed", { queryEmbedding: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0] }],
       ["format", "pool damage vine seed water"], ["format", "pool damage vine seed water", undefined, { maxTokens: 200, truncationStrategy: "drop_lowest", contextLines: 2 }],

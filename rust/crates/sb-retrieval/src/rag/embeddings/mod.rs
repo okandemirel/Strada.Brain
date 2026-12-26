@@ -14,4 +14,4 @@ pub mod openai_embeddings;
 
 mod shared;
 
-use shared::{logged, logger, number_of, numbers, response_json};
+use shared::{batch_of, cannot_read, logged, logger, number_of, numbers, reply, response_json};

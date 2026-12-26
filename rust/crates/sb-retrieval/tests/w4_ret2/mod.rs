@@ -24,14 +24,19 @@ use sb_retrieval::rag::docs::composite_rag_pipeline::CompositeRAGPipeline;
 use sb_retrieval::rag::docs::doc_chunker::{chunk_csharp_example, chunk_markdown, chunk_xml_docs};
 use sb_retrieval::rag::docs::framework_reranker::rerank_with_framework_priority;
 use sb_retrieval::rag::embeddings::embedding_cache_codec::{
-    EmbeddingCacheEntry, EmbeddingCachePayload, decode_embedding_cache, encode_embedding_cache,
+    CodecError, EmbeddingCacheEntry, EmbeddingCachePayload, decode_embedding_cache,
+    encode_embedding_cache,
 };
 use sb_retrieval::rag::embeddings::hash_embeddings::{HashEmbeddingOptions, HashEmbeddingProvider};
 use sb_retrieval::rag::rag_pipeline::{CodeStore, RAGPipeline, RAGPipelineConfig};
 
 pub fn get<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     v.get(key)
-        .filter(|x| !matches!(x, Value::Undefined) && x.get("$js").is_none())
+        .filter(|x| !matches!(x, Value::Undefined) && !is_undefined(x))
+}
+
+fn is_undefined(v: &Value) -> bool {
+    matches!(v.get("$js"), Some(Value::String(what)) if *what == *"undefined")
 }
 
 pub fn str_of(v: &Value, key: &str) -> Option<String> {
@@ -219,6 +224,7 @@ pub fn pure(op: &str, input: &Value) -> Option<Outcome> {
     match op {
         "encodeCache" => Some(match encode_embedding_cache(&payload(input)) {
             Ok(bytes) => Outcome::Ok(text(&hex(&bytes))),
+            Err(e @ CodecError::OutOfRange(_)) => error("RangeError", &e.to_string()),
             Err(e) => error("Error", &e.to_string()),
         }),
         "decodeCache" => {

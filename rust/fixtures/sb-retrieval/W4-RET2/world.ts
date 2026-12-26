@@ -1,6 +1,6 @@
 // The stateful parts of the original, run against collaborators that log every call.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -63,13 +63,19 @@ export async function provider(input: any, ring: Ring) {
   const logs = logReader(ring, (s) => s);
   return withFetch(input.replies, async (calls) => {
     const made = input.kind === "openai" ? new OpenAIEmbeddingProvider(input.options) : new OllamaEmbeddingProvider(input.options);
-    let result: unknown;
-    try {
-      result = { ok: await made.embed(input.texts) };
-    } catch (error) {
-      result = { err: failure(error) };
-    }
-    return { name: made.name, dimensions: made.dimensions, result, calls, logs: logs() };
+    // With `again` the provider is asked through the cache, as the product asks it.
+    const target = input.again ? new CachedEmbeddingProvider(made) : made;
+    const ask = async (texts: string[]) => {
+      try {
+        return { ok: await target.embed(texts) };
+      } catch (error) {
+        return { err: failure(error) };
+      }
+    };
+    const result = await ask(input.texts);
+    const again = [];
+    for (const texts of input.again ?? []) again.push(await ask(texts));
+    return { name: made.name, dimensions: made.dimensions, result, ...(input.again ? { again } : {}), calls, logs: logs() };
   });
 }
 
@@ -105,6 +111,7 @@ export async function cache(input: any, ring: Ring) {
     writeFileSync(join(dir, name), content.hex !== undefined ? Buffer.from(content.hex, "hex") : content.text);
   }
   if (input.dirInTheWay) writeFileSync(dir, "not a folder");
+  for (const name of input.dirs ?? []) mkdirSync(join(dir, name), { recursive: true });
   const events: unknown[] = [];
   const inner = {
     name: input.name,
@@ -118,7 +125,7 @@ export async function cache(input: any, ring: Ring) {
     },
   };
   let made = new CachedEmbeddingProvider(inner, { maxCacheSize: input.max, persistPath: input.persist === false ? undefined : dir });
-  for (const [op, arg] of input.steps) {
+  async function step([op, arg]: any[], quiet = false): Promise<void> {
     try {
       if (op === "initialize") await made.initialize();
       else if (op === "shutdown") await made.shutdown();
@@ -128,13 +135,15 @@ export async function cache(input: any, ring: Ring) {
       else if (op === "reopen") made = new CachedEmbeddingProvider(inner, { maxCacheSize: input.max, persistPath: dir });
       else if (op === "file") {
         const file = join(dir, "embedding-cache.bin");
-        events.push(["file", existsSync(file) ? readFileSync(file).toString("hex") : null]);
+        events.push(["file", statSync(file, { throwIfNoEntry: false })?.isFile() ? readFileSync(file).toString("hex") : null]);
       }
+      else if (op === "together") await Promise.all(arg.map((s: any[]) => step(s, true)));
     } catch (error) {
       events.push(["error", op, mask(failure(error))]);
     }
-    events.push(["logs", logs()]);
+    if (!quiet) events.push(["logs", logs()]);
   }
+  for (const s of input.steps) await step(s);
   rmSync(root, { recursive: true, force: true });
   return events;
 }
@@ -190,7 +199,8 @@ function embedder(events: unknown[], mask: (s: string) => string) {
 }
 
 /** A store that keeps its entries in memory and logs each call. */
-function memoryStore(name: string, events: unknown[], listing: boolean, mask: (s: string) => string) {
+function memoryStore(name: string, events: unknown[], listing: boolean, mask: (s: string) => string, failing: Set<string>) {
+  const may = (call: string) => { if (failing.has(`${name}.${call}`)) throw new TypeError(`${name} refused ${call}`); };
   let entries: any[] = [];
   const cosine = (a: number[], b: number[]) => {
     let dot = 0, na = 0, nb = 0;
@@ -199,22 +209,26 @@ function memoryStore(name: string, events: unknown[], listing: boolean, mask: (s
   };
   const rel = (p: string) => mask(p).replace(/^<root>\/(project|pkg)\//, "$1/");
   const store: any = {
-    async initialize() { events.push([name, "initialize"]); },
-    async shutdown() { events.push([name, "shutdown"]); },
+    async initialize() { events.push([name, "initialize"]); may("initialize"); },
+    async shutdown() { events.push([name, "shutdown"]); may("shutdown"); },
     async upsert(added: any[]) {
       events.push([name, "upsert", added.map((e) => [rel(e.chunk.filePath), e.chunk.kind, e.chunk.fileContentHash ?? null, Object.keys(e.chunk).filter((k) => e.chunk[k] !== undefined).join()])]);
+      may("upsert");
       for (const e of added) entries = entries.filter((o) => o.id !== e.id).concat(e);
     },
     async remove(ids: string[]) {
       events.push([name, "remove", ids.length]);
+      may("remove");
       entries = entries.filter((e) => !ids.includes(e.id));
     },
     async removeByFile(filePath: string) {
       events.push([name, "removeByFile", rel(filePath)]);
+      may("removeByFile");
       entries = entries.filter((e) => e.chunk.filePath !== filePath);
     },
     async search(vector: number[], topK: number) {
       events.push([name, "search", topK]);
+      may("search");
       return entries
         .map((e) => ({ id: e.id, chunk: e.chunk, score: cosine(vector, e.vector) }))
         .sort((a, b) => b.score - a.score)
@@ -226,6 +240,7 @@ function memoryStore(name: string, events: unknown[], listing: boolean, mask: (s
   };
   if (listing) {
     store.listIndexedFiles = () => {
+      may("listIndexedFiles");
       const files = new Map<string, any>();
       for (const e of entries) files.set(e.chunk.filePath, { filePath: e.chunk.filePath, fileContentHash: e.chunk.fileContentHash });
       return [...files.values()];
@@ -242,8 +257,9 @@ export async function pipeline(input: any, ring: Ring) {
   const project = join(root, "project");
   mkdirSync(project, { recursive: true });
   const provider = embedder(events, mask);
-  const store = input.store === "memory" ? memoryStore("code", events, input.listing !== false, mask) : undefined;
-  const docStore = memoryStore("docs", events, true, mask);
+  const failing = new Set<string>();
+  const store = input.store === "memory" ? memoryStore("code", events, input.listing !== false, mask, failing) : undefined;
+  const docStore = memoryStore("docs", events, true, mask, failing);
   const open = () => {
     const vectors = store ?? new FileVectorStore(join(root, "vectors"), provider.dimensions);
     return new RAGPipeline(provider, vectors, input.config);
@@ -251,10 +267,10 @@ export async function pipeline(input: any, ring: Ring) {
   let code = open();
   let docs: any;
   let composite: any;
-  const packages = (input.packages ?? []).map((p: any) => ({ name: p.name, version: p.version, path: join(root, "pkg", p.name) }));
+  const packages = (input.packages ?? []).map((p: any) => ({ name: p.name, version: p.version, path: p.path === undefined ? join(root, "pkg", p.name) : `${root}/${p.path}` }));
   const makeComposite = () => {
     docs = new DocRAGPipeline(provider, docStore);
-    composite = new CompositeRAGPipeline(code, docs, provider, packages);
+    composite = new CompositeRAGPipeline(code, docs, provider, packages.map((p: any) => ({ ...p })));
   };
   makeComposite();
   const at = (rel: string) => join(root, rel);
@@ -266,6 +282,10 @@ export async function pipeline(input: any, ring: Ring) {
     try {
       if (op === "write") put(root, { [args[0]]: args[1] });
       else if (op === "delete") rmSync(at(args[0]), { force: true, recursive: true });
+      else if (op === "mkdir") mkdirSync(at(args[0]), { recursive: true });
+      else if (op === "link") symlinkSync(args[1], at(args[0]));
+      else if (op === "bytes") writeFileSync(at(args[0]), Buffer.from(args[1], "hex"));
+      else if (op === "fail") { failing.clear(); for (const call of args[0]) failing.add(call); }
       else if (op === "version") for (const p of packages) p.version = args[0];
       else if (op === "initialize") await target.initialize();
       else if (op === "shutdown") await target.shutdown();
@@ -273,7 +293,7 @@ export async function pipeline(input: any, ring: Ring) {
       else if (op === "indexFile") events.push(["indexed", await target.indexFile(at(args[0]), args[1])]);
       else if (op === "removeFile") { await target.removeFile(at(args[0])); events.push(["removed", args[0]]); }
       else if (op === "indexProject") {
-        const stats = await target.indexProject(project);
+        const stats = await target.indexProject(args[0] === undefined ? project : `${root}/${args[0]}`);
         events.push(["stats", stats.totalFiles, stats.totalChunks, stats.changedFiles, stats.errors.map((e: any) => [mask(e.filePath), mask(e.error)])]);
       }
       else if (op === "indexPackage") events.push(["package", await docs.indexPackage(packages[args[0]])]);

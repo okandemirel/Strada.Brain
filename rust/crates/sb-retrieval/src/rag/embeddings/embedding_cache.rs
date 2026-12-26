@@ -21,7 +21,7 @@ use sha2::{Digest, Sha256};
 use super::embedding_cache_codec::{
     EmbeddingCacheEntry, EmbeddingCachePayload, decode_embedding_cache, encode_embedding_cache,
 };
-use super::{logged, logger, number_of};
+use super::{cannot_read, logged, logger, number_of};
 use crate::rag::error::{StoreError, meta};
 use crate::rag::fsx;
 
@@ -36,11 +36,14 @@ pub struct CachedEmbeddingProviderOptions {
     pub persist_path: Option<String>,
 }
 
-/// A cached value; nothing is the `undefined` of a legacy entry that had no vector.
+/// A cached value; nothing is the `undefined` of a legacy entry or an answer without a vector.
 type Held = Option<Vec<f64>>;
 
 /// A key a legacy file held that is no text. It never matches a hash, and the save refuses it.
 const NOT_TEXT: char = '\u{0}';
+
+/// The key of a legacy entry that had none.
+const NO_KEY: &str = "\u{0}undefined";
 
 enum Persisted {
     Binary(EmbeddingCachePayload),
@@ -49,6 +52,7 @@ enum Persisted {
 }
 
 struct State {
+    /// Bounded by [`CachedEmbeddingProvider::set`].
     cache: LruCache<String, Held>,
     /// The keys whose value is `undefined`: a miss that does not count as a use.
     holes: HashSet<String>,
@@ -80,7 +84,7 @@ impl CachedEmbeddingProvider {
             max_cache_size,
             persist_path: options.persist_path,
             state: RefCell::new(State {
-                cache: LruCache::new(max_cache_size),
+                cache: LruCache::new(f64::INFINITY),
                 holes: HashSet::new(),
             }),
             dirty: Cell::new(false),
@@ -105,6 +109,13 @@ impl CachedEmbeddingProvider {
             state.holes.remove(&key);
         } else {
             state.holes.insert(key.clone());
+        }
+        // The least recently used key makes room. A legacy entry without a key is not found by it.
+        if state.cache.get(&key).is_none() && state.cache.size() as f64 >= self.max_cache_size {
+            let first = state.cache.entries().next().map(|(first, _)| first.clone());
+            if let Some(first) = first.filter(|first| first != NO_KEY) {
+                state.cache.delete(&first);
+            }
         }
         state.cache.set(key, value);
     }
@@ -279,10 +290,13 @@ impl CachedEmbeddingProvider {
 
         let saved = async {
             ready(fsx::make_dirs(persist_path)).await?;
-            let payload = self.payload()?;
+            let (payload, hole) = self.payload()?;
             let count = payload.entries.len() as f64;
             let encoded = encode_embedding_cache(&payload)
                 .map_err(|error| AppError::new(error.to_string()))?;
+            if hole {
+                return Err(cannot_read("undefined", "length"));
+            }
             ready(fsx::write(&file, &encoded)).await?;
             self.dirty.set(false);
             logged(logger.debug(
@@ -306,8 +320,9 @@ impl CachedEmbeddingProvider {
         Ok(())
     }
 
-    /// What is held, least recently used first.
-    fn payload(&self) -> Result<EmbeddingCachePayload, AppError> {
+    /// What is held, least recently used first, up to the first `undefined`, and whether there is
+    /// one: the original meets it after the entries before it.
+    fn payload(&self) -> Result<(EmbeddingCachePayload, bool), AppError> {
         let state = self.state.borrow();
         if let Some(received) = state
             .cache
@@ -318,24 +333,23 @@ impl CachedEmbeddingProvider {
                 "The first argument must be of type string or an instance of Buffer, ArrayBuffer, or Array or an Array-like Object. Received {received}"
             )));
         }
-        let entries = state
+        let entries: Vec<EmbeddingCacheEntry> = state
             .cache
             .entries()
-            .map(|(key, held)| match held {
-                Some(embedding) => Ok(EmbeddingCacheEntry {
+            .map_while(|(key, held)| {
+                Some(EmbeddingCacheEntry {
                     key: key.clone(),
-                    embedding: embedding.clone(),
-                }),
-                None => Err(type_error(
-                    "Cannot read properties of undefined (reading 'length')",
-                )),
+                    embedding: held.clone()?,
+                })
             })
-            .collect::<Result<_, _>>()?;
-        Ok(EmbeddingCachePayload {
+            .collect();
+        let hole = entries.len() < state.cache.size();
+        let payload = EmbeddingCachePayload {
             provider_name: self.inner.name(),
             dimensions: self.inner.dimensions(),
             entries,
-        })
+        };
+        Ok((payload, hole))
     }
 
     /// `inner.name`, `\0`, `inner.dimensions`, `\0`, the text.
@@ -398,21 +412,22 @@ impl CachedEmbeddingProvider {
                 .collect();
             let count = wanted.len();
             let inner = self.inner.clone();
-            let result = start(async move { inner.embed(wanted).await }).await?;
+            let result = start(async move { inner.embed_reply(wanted).await }).await?;
+            let found = result.embeddings?;
             // A short batch must not poison the cache.
-            if result.embeddings.len() != count {
+            if found.len() != count {
                 return Err(AppError::new(format!(
                     "EmbeddingCache: provider returned {} embeddings for {count} texts",
-                    result.embeddings.len()
+                    found.len()
                 )));
             }
             usage.total_tokens = result.usage.total_tokens;
-            for (&original, embedding) in uncached.iter().zip(result.embeddings) {
+            for (&original, embedding) in uncached.iter().zip(found) {
                 if let Some(key) = keys.get(original) {
-                    self.set(key.clone(), Some(embedding.clone()));
+                    self.set(key.clone(), embedding.clone());
                 }
                 if let Some(slot) = assembled.get_mut(original) {
-                    *slot = Some(embedding);
+                    *slot = embedding;
                 }
             }
             self.dirty.set(true);

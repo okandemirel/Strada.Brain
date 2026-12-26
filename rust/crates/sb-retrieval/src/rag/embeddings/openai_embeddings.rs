@@ -4,8 +4,8 @@
 use std::rc::Rc;
 
 use sb_contracts::AppError;
-use sb_contracts::rag::traits::IEmbeddingProvider;
-use sb_contracts::rag::types::{EmbeddingBatch, EmbeddingUsage};
+use sb_contracts::rag::traits::{EmbeddingReply, IEmbeddingProvider};
+use sb_contracts::rag::types::EmbeddingBatch;
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_log::MetaValue;
@@ -14,7 +14,7 @@ use sb_net::net::{Fetch, RequestInit};
 use sb_rt::start;
 use sb_security::security::browser_security::FetchBody;
 
-use super::{logged, logger, numbers, response_json};
+use super::{batch_of, cannot_read, logged, logger, numbers, reply, response_json};
 use crate::rag::error::meta;
 
 const KNOWN_MODELS: [(&str, f64); 3] = [
@@ -62,19 +62,15 @@ struct Inner {
 pub struct OpenAIEmbeddingProvider(Rc<Inner>);
 
 fn member<'a>(value: &'a Value, key: &str) -> Result<Option<&'a Value>, AppError> {
-    let of = match value {
-        Value::Null => "null",
-        Value::Undefined => "undefined",
-        _ => return Ok(value.get(key)),
-    };
-    Err(AppError {
-        name: "TypeError".to_owned(),
-        ..AppError::new(format!("Cannot read properties of {of} (reading '{key}')"))
-    })
+    match value {
+        Value::Null => Err(cannot_read("null", key)),
+        Value::Undefined => Err(cannot_read("undefined", key)),
+        _ => Ok(value.get(key)),
+    }
 }
 
 /// `data` put back into the order of the texts, by `index`.
-fn in_order(response: &Value) -> Result<Vec<Vec<f64>>, AppError> {
+fn in_order(response: &Value) -> Result<Vec<Option<Vec<f64>>>, AppError> {
     let undefined = Value::Undefined;
     let data = member(response, "data")?.unwrap_or(&undefined);
     let Value::Array(items) = data else {
@@ -136,8 +132,7 @@ impl OpenAIEmbeddingProvider {
         let size = self.0.batch_size;
         let mut batches = Vec::new();
         let mut from = 0.0;
-        // `slice` cuts fractions off both ends. A size that does not advance ends the list here,
-        // where the original never returns.
+        // `slice` cuts fractions off both ends. A size that does not advance ends the list.
         while from < texts.len() as f64 {
             let to = from + size;
             let bounds = (from as usize, (to as usize).min(texts.len()));
@@ -150,7 +145,7 @@ impl OpenAIEmbeddingProvider {
         batches
     }
 
-    async fn embed_texts(&self, texts: Vec<JsString>) -> Result<EmbeddingBatch, AppError> {
+    async fn embed_texts(&self, texts: Vec<JsString>) -> Result<EmbeddingReply, AppError> {
         let mut total = 0.0;
         let mut embeddings = Vec::new();
         if !texts.is_empty() {
@@ -182,15 +177,7 @@ impl OpenAIEmbeddingProvider {
                 meta([("totalTokens", MetaValue::from(total))]),
             ))?;
         }
-        Ok(EmbeddingBatch {
-            embeddings,
-            usage: EmbeddingUsage {
-                total_tokens: total,
-                prompt_tokens: None,
-            },
-            model: None,
-            dimensions: None,
-        })
+        Ok(reply(embeddings, total))
     }
 
     async fn embed_batch_with_retry(&self, texts: Vec<JsString>) -> Result<Value, AppError> {
@@ -246,6 +233,10 @@ impl IEmbeddingProvider for OpenAIEmbeddingProvider {
     }
 
     async fn embed(&self, texts: Vec<JsString>) -> Result<EmbeddingBatch, AppError> {
+        self.embed_texts(texts).await.map(batch_of)
+    }
+
+    async fn embed_reply(&self, texts: Vec<JsString>) -> Result<EmbeddingReply, AppError> {
         self.embed_texts(texts).await
     }
 }

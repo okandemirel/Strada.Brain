@@ -4,8 +4,8 @@
 use std::rc::Rc;
 
 use sb_contracts::AppError;
-use sb_contracts::rag::traits::IEmbeddingProvider;
-use sb_contracts::rag::types::{EmbeddingBatch, EmbeddingUsage};
+use sb_contracts::rag::traits::{EmbeddingReply, IEmbeddingProvider};
+use sb_contracts::rag::types::EmbeddingBatch;
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_log::MetaValue;
@@ -13,7 +13,7 @@ use sb_net::net::{Fetch, RequestInit, Response};
 use sb_rt::{start, yield_now};
 use sb_security::security::browser_security::FetchBody;
 
-use super::{logged, logger, numbers, response_json};
+use super::{batch_of, cannot_read, logged, logger, numbers, reply, response_json};
 use crate::rag::error::meta;
 
 const KNOWN_MODELS: [(&str, f64); 8] = [
@@ -45,16 +45,6 @@ struct Inner {
 #[derive(Clone)]
 pub struct OllamaEmbeddingProvider(Rc<Inner>);
 
-fn cannot_read(value: &Value, key: &str) -> Result<(), AppError> {
-    if !matches!(value, Value::Null) {
-        return Ok(());
-    }
-    Err(AppError {
-        name: "TypeError".to_owned(),
-        ..AppError::new(format!("Cannot read properties of null (reading '{key}')"))
-    })
-}
-
 impl OllamaEmbeddingProvider {
     pub fn new(options: OllamaEmbeddingOptions, fetch: Rc<dyn Fetch>) -> Self {
         let model = options
@@ -80,9 +70,9 @@ impl OllamaEmbeddingProvider {
         }))
     }
 
-    async fn embed_texts(&self, texts: Vec<JsString>) -> Result<EmbeddingBatch, AppError> {
+    async fn embed_texts(&self, texts: Vec<JsString>) -> Result<EmbeddingReply, AppError> {
         if texts.is_empty() {
-            return Ok(batch(Vec::new(), 0.0));
+            return Ok(reply(Vec::new(), 0.0));
         }
         let logger = logger()?;
         logged(logger.debug(
@@ -137,7 +127,7 @@ impl OllamaEmbeddingProvider {
     async fn embed_via_batch_endpoint(
         &self,
         texts: Vec<JsString>,
-    ) -> Result<EmbeddingBatch, AppError> {
+    ) -> Result<EmbeddingReply, AppError> {
         let url = format!("{}/api/embed", self.0.base_url);
         let input = Value::Array(texts.into_iter().map(Value::String).collect());
         let response = self.post(&url, "input", input).await?;
@@ -151,22 +141,29 @@ impl OllamaEmbeddingProvider {
         }
 
         let data = response_json(&response).await?;
-        cannot_read(&data, "prompt_eval_count")?;
+        if matches!(data, Value::Null) {
+            return Err(cannot_read("null", "prompt_eval_count"));
+        }
         let total = data
             .get("prompt_eval_count")
             .filter(|c| !matches!(c, Value::Null))
             .map_or(0.0, super::number_of);
         let embeddings = match data.get("embeddings") {
-            Some(Value::Array(items)) => items.iter().map(|v| numbers(Some(v))).collect(),
-            _ => Vec::new(),
+            Some(Value::Array(items)) => Ok(items.iter().map(|v| numbers(Some(v))).collect()),
+            Some(Value::Null) => Err(cannot_read("null", "length")),
+            None => Err(cannot_read("undefined", "length")),
+            Some(_) => Ok(Vec::new()),
         };
-        Ok(batch(embeddings, total))
+        Ok(EmbeddingReply {
+            embeddings,
+            ..reply(Vec::new(), total)
+        })
     }
 
     async fn embed_via_sequential_endpoint(
         &self,
         texts: Vec<JsString>,
-    ) -> Result<EmbeddingBatch, AppError> {
+    ) -> Result<EmbeddingReply, AppError> {
         let logger = logger()?;
         let url = format!("{}/api/embeddings", self.0.base_url);
         let total = texts.len() as f64;
@@ -189,12 +186,14 @@ impl OllamaEmbeddingProvider {
                 )));
             }
             let data = response_json(&response).await?;
-            cannot_read(&data, "embedding")?;
+            if matches!(data, Value::Null) {
+                return Err(cannot_read("null", "embedding"));
+            }
             embeddings.push(numbers(data.get("embedding")));
         }
 
         // This endpoint counts no tokens.
-        Ok(batch(embeddings, 0.0))
+        Ok(reply(embeddings, 0.0))
     }
 }
 
@@ -204,18 +203,6 @@ async fn body_text(response: &Response) -> String {
         .text()
         .await
         .unwrap_or_else(|_| "(unreadable)".to_owned())
-}
-
-fn batch(embeddings: Vec<Vec<f64>>, total_tokens: f64) -> EmbeddingBatch {
-    EmbeddingBatch {
-        embeddings,
-        usage: EmbeddingUsage {
-            total_tokens,
-            prompt_tokens: None,
-        },
-        model: None,
-        dimensions: None,
-    }
 }
 
 #[async_trait::async_trait(?Send)]
@@ -229,6 +216,10 @@ impl IEmbeddingProvider for OllamaEmbeddingProvider {
     }
 
     async fn embed(&self, texts: Vec<JsString>) -> Result<EmbeddingBatch, AppError> {
+        self.embed_texts(texts).await.map(batch_of)
+    }
+
+    async fn embed_reply(&self, texts: Vec<JsString>) -> Result<EmbeddingReply, AppError> {
         self.embed_texts(texts).await
     }
 }
