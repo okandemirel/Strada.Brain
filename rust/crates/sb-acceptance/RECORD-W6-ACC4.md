@@ -236,7 +236,7 @@ Repaired:
   `gddRevision`, and only the extractor's own exclusion stands after `status` (`check-s.json`, the first text
   of the `life` cases).
 - The test of the older database left out the columns and tables gained, the door kept over a later save and
-  the verdict stored after the migration; the file it starts from still had `started_from`. The test that keys
+  the verdict stored after the migration (its file now also starts without `started_from`). The test that keys
   files by campaign and path did not count the other campaign's files.
 - This record: line counts, the verdict input's extra fields, and the last four "Differences" of the storage part.
 
