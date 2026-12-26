@@ -122,3 +122,5 @@ The records of W4-REC1 and W2-LAUNCH still describe the old loop.
 - `sb-channels/tests/slack_http_f1_diff.rs`: the case with two addresses is Linux only.
 - `sb-net` reads the real process environment at the first `fetch`: a test run started with
   `NODE_USE_ENV_PROXY=1` and a proxy set sends the local fakes through it, as Node would.
+
+- End: Sat Dec 26 12:14:21 UTC 2026
