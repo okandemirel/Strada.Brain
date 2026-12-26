@@ -19,7 +19,7 @@ use sb_nodehost::core::strada_mcp_tool_loader::{
     LoadError, MetadataMap, RegisteredMetadata, StradaMcpRuntime, ToolRegistryLike, ToolResolver,
     register_strada_mcp_tools,
 };
-use sb_rt::{Task, Thrown, detach, set_immediate, start, yield_now};
+use sb_rt::{Task, Thrown, all, detach, set_immediate, start, yield_now};
 use sb_security::security::read_only_guard::{ReadOnlyToolTraits, check_read_only_tool_access};
 
 use super::builtin_catalog::ToolRegistryOptions;
@@ -477,13 +477,9 @@ impl ToolRegistry {
             deferred.awaited.set(true);
         }
         let mut reasons: Vec<String> = Vec::new();
-        let mut rejected = Vec::new();
-        for deferred in pending {
-            if let Err(error) = deferred.task.await {
-                rejected.push(error);
-            }
-        }
-        yield_now().await;
+        // `await Promise.allSettled(…)`: a failure is a value here, so `all` waits for each.
+        let results = all(pending.into_iter().map(|deferred| deferred.task).collect()).await;
+        let rejected: Vec<AppError> = results.into_iter().filter_map(Result::err).collect();
         let logger = get_logger().map_err(logger_error)?;
         if !rejected.is_empty() {
             for error in &rejected {

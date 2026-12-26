@@ -90,6 +90,48 @@ export const scenarios = {
   "mcp refused in the project": { mcp: { tools: MCP_TOOLS }, inProject: true },
 };
 
+const good = { without: noRouter, autoConnect: false, tools: [
+  { name: "browser_automation", metadata: MCP_META() },
+  { name: "speech_to_text", metadata: MCP_META() },
+  { name: "vault_search", metadata: MCP_META() },
+  { name: "ask_user", metadata: MCP_META() },
+  { name: "unity_offline", metadata: MCP_META() },
+  { name: "unity_writes", metadata: MCP_META({ dangerous: true, readOnly: false }) },
+] };
+const broken = { bootstrapThrows: "Cannot find package 'zod'" };
+const said = (...sections) => sections.map((section) => ["execute", "agent_status", { section }]);
+const full_options = { vault: true, memory: true, rag: true, metrics: true, stores: true, identity: true, daemon: true };
+
+/** Registries that live on: calls after `initialize`, a second `initialize`, two at once. */
+export const lives = {
+  "what the introspection tools are given": { steps: [
+    ["init", full_options], ["wait"], ...said("tools", "memory", "identity", "daemon", "all"),
+    ["execute", "learning_stats", {}], ["execute", "vault_status", {}],
+    ["register", "late_tool", { readOnly: true }], ["register", "late_absent_tool", { available: false }], ["unregister", "file_read"],
+    ...said("tools"), ["clear"], ["init", {}], ["execute", "learning_stats", {}],
+  ] },
+  "introspection with only a collector": { dotnet: true, steps: [["init", { metrics: true }], ["wait"], ...said("all"), ["execute", "learning_stats", {}]] },
+  "one of the two stores": { steps: [["init", { learning: true }], ["execute", "learning_stats", {}], ["clear"], ["init", { stored: true }], ["execute", "learning_stats", {}]] },
+  "read only, then not": { key: "test-key", steps: [
+    ["init", { readOnly: true }], ["wait"], ["execute", "file_write", {}], ["execute", "FILE_WRITE", {}], ["clear"],
+    ["execute", "file_write", {}], ["register", "undeclared", null], ["init", { shell: false }], ["wait"], ["list"], ["execute", "shell_exec", {}],
+  ] },
+  "not read only, then read only": { steps: [["init", {}], ["wait"], ["clear"], ["init", { readOnly: true }], ["wait"], ["list"], ["clear"], ["register", "undeclared", null], ["execute", "undeclared", {}]] },
+  "Strada.MCP fails, then loads": { mcps: { good, broken }, key: "test-key", steps: [
+    ["init", { mcp: "broken" }], ["wait"], ["clear"], ["init", { mcp: "good" }], ["wait"], ["list"], ["clear"], ["init", { mcp: "broken" }], ["list"], ["shutdown"], ["list"],
+  ] },
+  "Strada.MCP read only": { mcps: { good }, key: "test-key", steps: [["init", { mcp: "good", readOnly: true, vault: true }], ["wait"], ["list"], ["execute", "unity_writes", {}]] },
+  "a failed initialize, then another": { steps: [["register", "git_push", { readOnly: true }], ["init", {}], ["list"], ["init", {}], ["unregister", "git_push"], ["init", {}], ["clear"], ["init", {}], ["wait"], ["wait"]] },
+  "two at once": { mcps: { good }, key: "test-key", steps: [["pair", { mcp: "good" }, { mcp: "good" }], ["wait"], ["list"], ["init", {}]] },
+  "cleared before the late tools": { key: "test-key", steps: [["init", {}], ["clear"], ["init", {}], ["clear"], ["init", {}], ["wait"], ["list"]] },
+  "names the guard reads its own way": { readOnly: true, steps: [
+    ["init", { readOnly: true }], ["wait"],
+    ...["FILE_WRITE", " git_push ", "x:shell_exec", "a:b:file_edit", "file_write:", "tools:File_Rename", "\ufeffgit_stash", "x: dotnet_new"].flatMap((name) => [["register", name, { readOnly: true }], ["execute", name, {}]]),
+    ["list"],
+  ] },
+  "ticks of the wait": { key: "test-key", steps: [["init", {}], ["settle"], ["ticks"], ["ticks"], ["clear"], ["init", {}], ["clear"], ["init", {}], ["clear"], ["init", {}], ["settle"], ["ticks"]] },
+};
+
 /** Sequences of registry calls on tools of the registry's own, drawn from `next`. */
 export function sequences(next, count) {
   const pick = (list) => list[Math.floor(next() * list.length)];

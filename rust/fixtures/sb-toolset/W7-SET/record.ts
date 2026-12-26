@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { classifyRuntimeToolMetadata, ToolRegistry } from "../../../../src/core/tool-registry.js";
 import { createLogger, getLogRingBuffer } from "../../../../src/utils/logger.js";
-import { scenarios, sequences } from "./scenarios.mjs";
+import { lives, scenarios, sequences } from "./scenarios.mjs";
 
 const record = recorder("sb-toolset/W7-SET");
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "sb-toolset-")));
@@ -44,6 +44,17 @@ const memoryManager = { getStats: () => ({ totalEntries: 7, hasAnalysisCache: tr
 const ragPipeline = {} as never;
 const metricsCollector = { getSnapshot: () => { throw new Error("no snapshot"); } } as never;
 
+/** Strada.MCP's stand-in at `pkg`, playing `mcp`. */
+function install(pkg: string, mcp: any, root: string) {
+  mkdirSync(dirname(pkg), { recursive: true });
+  cpSync(join(here, "..", "..", "sb-nodehost", "strada-mcp"), pkg, { recursive: true });
+  renameSync(join(pkg, "lib"), join(pkg, "dist"));
+  writeFileSync(join(pkg, "scenario.json"), JSON.stringify(mcp).replaceAll("<root>", root));
+  writeFileSync(join(pkg, "trace"), "");
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "strada-mcp", type: "module", version: "9.0.0" }));
+  for (const file of mcp.without ?? []) rmSync(join(pkg, file));
+}
+
 /** One description and schema per name, the same in every configuration. */
 const definitions: Record<string, string> = {};
 
@@ -54,19 +65,10 @@ for (const [name, scenario] of Object.entries(JSON.parse(JSON.stringify(scenario
     logged((t) => t);
     const root = join(temp, `s${++number}`);
     const mask = (text: string) => text.replaceAll(root, "<root>").replaceAll(temp, "<temp>");
-    const real = <T>(value: T): T => (value === undefined ? value : JSON.parse(JSON.stringify(value).replaceAll("<root>", root)));
     const project = join(root, "Game");
     mkdirSync(join(project, "Assets"), { recursive: true });
     const pkg = scenario.inProject ? join(project, "Packages", "Submodules", "Strada.MCP") : join(root, "mcp");
-    if (scenario.mcp) {
-      mkdirSync(dirname(pkg), { recursive: true });
-      cpSync(join(here, "..", "..", "sb-nodehost", "strada-mcp"), pkg, { recursive: true });
-      renameSync(join(pkg, "lib"), join(pkg, "dist"));
-      writeFileSync(join(pkg, "scenario.json"), JSON.stringify(real(scenario.mcp)));
-      writeFileSync(join(pkg, "trace"), "");
-      writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "strada-mcp", type: "module", version: "9.0.0" }));
-      for (const file of scenario.mcp.without ?? []) rmSync(join(pkg, file));
-    }
+    if (scenario.mcp) install(pkg, scenario.mcp, root);
     let pluginDirs: string[] | undefined;
     if (scenario.plugins) {
       const dir = join(root, "plugins");
@@ -214,6 +216,96 @@ for (const [name, sequence] of Object.entries(sequences(random(Number(process.en
       }
     }
     return out;
+  });
+}
+
+const snapshot = { uptime: 185_000, totalMessages: 12, activeSessions: 2, readOnlyMode: true };
+const identity = { agentName: "Ada", bootCount: 4, cumulativeUptimeMs: 7_260_000, firstBootTs: 1_700_000_000_000, totalMessages: 31, totalTasks: 5 };
+const daemon = { running: true, intervalMs: 45_000, triggerCount: 3, lastTick: new Date(1_700_000_100_000), budgetUsage: { usedUsd: 1.5, limitUsd: 6, pct: 0.25 } };
+const learned = { instinctCount: 9, activeInstinctCount: 8, runtimeArtifactCount: 7, activeRuntimeArtifactCount: 6, trajectoryCount: 5, errorPatternCount: 4, observationCount: 3, unprocessedObservationCount: 2 };
+const aggregation = { totalTasks: 8, successCount: 6, failureCount: 1, partialCount: 1, completionRate: 0.75, avgIterations: 3, avgToolCalls: 11, instinctReusePct: 50 };
+for (const [name, life] of Object.entries(JSON.parse(JSON.stringify(lives)) as Record<string, any>)) {
+  await record.caseAsync(`life ${name}`, "life", life, async () => {
+    logged((t) => t);
+    const root = join(temp, `l${++number}`);
+    const mask = (text: string) => text.replaceAll(root, "<root>").replaceAll(temp, "<temp>");
+    const project = join(root, "Game");
+    mkdirSync(join(project, "Assets"), { recursive: true });
+    for (const [at, mcp] of Object.entries(life.mcps ?? {})) install(join(root, at), mcp, root);
+    process.env.PATH = life.dotnet ? `${bin}:${dotnetBin}` : bin;
+    if (life.key === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = life.key;
+    const registry = new ToolRegistry();
+    const notices: string[] = [];
+    const initialize = (on: any) =>
+      registry
+        .initialize(
+          {
+            shellEnabled: on.shell ?? true,
+            security: { readOnlyMode: on.readOnly ?? false },
+            unityProjectPath: project,
+            logLevel: "debug",
+            strada: {
+              mcpPath: on.mcp ? join(root, on.mcp) : undefined,
+              unityBridgePort: 7691,
+              unityBridgeAutoConnect: false,
+              unityBridgeTimeout: 5_000,
+              scriptExecuteEnabled: false,
+              reflectionInvokeEnabled: false,
+            },
+          } as never,
+          {
+            vaultRegistry: on.vault ? vaultRegistry : undefined,
+            memoryManager: on.memory ? memoryManager : undefined,
+            ragPipeline: on.rag ? ragPipeline : undefined,
+            metricsCollector: on.metrics ? ({ getSnapshot: () => snapshot } as never) : undefined,
+            learningStorage: on.stores || on.learning ? ({ getStats: () => learned } as never) : undefined,
+            metricsStorage: on.stores || on.stored ? ({ getAggregation: () => aggregation } as never) : undefined,
+            getIdentityState: on.identity ? () => identity as never : undefined,
+            getDaemonStatus: on.daemon ? () => daemon as never : undefined,
+            onDegraded: (notice: string) => void notices.push(mask(notice)),
+          },
+        )
+        .then(() => null, failure);
+    const context = { projectPath: project, workingDirectory: project, readOnly: false } as never;
+    const play = async ([op, ...rest]: any[]) => {
+      try {
+        if (op === "init") return await initialize(rest[0]);
+        if (op === "pair") return await Promise.all(rest.map(initialize));
+        if (op === "wait") return (await registry.waitForRegistrations()) ?? null;
+        if (op === "settle") return (await settled()) ?? null;
+        if (op === "ticks") {
+          let done = false;
+          let ticks = 0;
+          void (async () => {
+            await registry.waitForRegistrations();
+            done = true;
+          })();
+          for (; !done; ticks++) await null;
+          return ticks;
+        }
+        if (op === "register") {
+          const tool = { name: rest[0], description: "mine", inputSchema: { type: "object", properties: {} }, execute: async () => ({ content: "mine" }) };
+          return registry.register(tool, rest[1] ?? undefined) ?? null;
+        }
+        if (op === "unregister") return registry.unregister(rest[0]);
+        if (op === "execute") {
+          const result = await registry.execute(rest[0], rest[1], context);
+          return [result.content, result.isError ?? null];
+        }
+        if (op === "clear") return registry.clear() ?? null;
+        if (op === "shutdown") return registry.shutdown() ?? null;
+        return [registry.getAllTools().map((tool) => tool.name), registry.getAvailableToolNames(), registry.getStradaMcpRuntimeStatus()?.toolCount ?? null];
+      } catch (error) {
+        return failure(error);
+      }
+    };
+    const out: unknown[] = [];
+    for (const step of life.steps) {
+      const said = await play(step);
+      out.push(JSON.parse(mask(JSON.stringify([said, registry.count, registry.getStradaMcpLoadFailure(), logged((t) => t)]))));
+    }
+    return { out, notices };
   });
 }
 
