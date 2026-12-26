@@ -19,7 +19,7 @@ use sb_nodehost::core::strada_mcp_tool_loader::{
     LoadError, MetadataMap, RegisteredMetadata, StradaMcpRuntime, ToolRegistryLike, ToolResolver,
     register_strada_mcp_tools,
 };
-use sb_rt::{Task, Thrown, detach, start, yield_now};
+use sb_rt::{Task, Thrown, detach, set_immediate, start, yield_now};
 use sb_security::security::read_only_guard::{ReadOnlyToolTraits, check_read_only_tool_access};
 
 use super::builtin_catalog::ToolRegistryOptions;
@@ -63,8 +63,15 @@ pub(super) struct Inner {
     read_only_mode: Cell<bool>,
     /// In the order of the `Set`.
     withheld_for_read_only: RefCell<Vec<String>>,
-    pub pending: RefCell<Vec<Task<Result<(), AppError>>>>,
+    pub pending: RefCell<Vec<Deferred>>,
     pub host: ToolHost,
+}
+
+/// A deferred registration, and whether anyone has asked how it ended.
+#[derive(Clone)]
+pub(super) struct Deferred {
+    task: Task<Result<(), AppError>>,
+    awaited: Rc<Cell<bool>>,
 }
 
 /// `ToolRegistry`. Clones share one registry.
@@ -466,10 +473,13 @@ impl ToolRegistry {
             return Ok(());
         }
         let total = pending.len();
+        for deferred in &pending {
+            deferred.awaited.set(true);
+        }
         let mut reasons: Vec<String> = Vec::new();
         let mut rejected = Vec::new();
-        for task in pending {
-            if let Err(error) = task.await {
+        for deferred in pending {
+            if let Err(error) = deferred.task.await {
                 rejected.push(error);
             }
         }
@@ -496,14 +506,25 @@ impl ToolRegistry {
         Ok(())
     }
 
-    /// Queues a deferred registration; a failure nobody waits for is an unhandled rejection.
+    /// Queues a deferred registration. One that failed and that nothing waits for by the time
+    /// the loop turns is an unhandled rejection, as the original's is.
     pub(super) fn defer(&self, registration: impl Future<Output = Result<(), AppError>> + 'static) {
-        let task = start(registration);
-        let watched = task.clone();
+        let deferred = Deferred {
+            task: start(registration),
+            awaited: Rc::default(),
+        };
+        let watched = deferred.clone();
         detach("tool registration", async move {
-            watched.await.map_err(|error| Thrown(error.message))
+            let Err(error) = watched.task.await else {
+                return Ok(());
+            };
+            set_immediate().await;
+            if watched.awaited.get() {
+                return Ok(());
+            }
+            Err(Thrown(error.message))
         });
-        self.inner.pending.borrow_mut().push(task);
+        self.inner.pending.borrow_mut().push(deferred);
     }
 
     /// Clear all tools.
@@ -525,6 +546,12 @@ impl ToolRegistry {
         }
         *self.inner.mcp_runtime.borrow_mut() = None;
         Ok(())
+    }
+
+    /// READ_ONLY_MODE without `initialize`.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn set_read_only_mode(&self) {
+        self.inner.read_only_mode.set(true);
     }
 
     /// Puts a stand-in where the loaded runtime is kept.

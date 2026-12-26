@@ -37,7 +37,10 @@ libc.workspace = true
 
 [dev-dependencies]
 sb-toolset = { path = ".", features = ["test-hooks"] }
+sb-learning = { path = "../sb-learning" }
+sb-net = { path = "../sb-net" }
 sb-replay.workspace = true
+sb-sqlite = { path = "../sb-sqlite" }
 
 [lints]
 workspace = true

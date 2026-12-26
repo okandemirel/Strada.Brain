@@ -1,0 +1,222 @@
+// Records sb-toolset's cases from the original: what a registry holds, says and logs after
+// `initialize` in each configuration, and random sequences of its calls.
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { classifyRuntimeToolMetadata, ToolRegistry } from "../../../../src/core/tool-registry.js";
+import { createLogger, getLogRingBuffer } from "../../../../src/utils/logger.js";
+import { scenarios, sequences } from "./scenarios.mjs";
+
+const record = recorder("sb-toolset/W7-SET");
+const temp = realpathSync(mkdtempSync(join(tmpdir(), "sb-toolset-")));
+createLogger("debug", join(temp, "log"));
+const here = dirname(fileURLToPath(import.meta.url));
+const settled = () => new Promise((done) => setTimeout(done, 80));
+const json = (value: unknown) => (value === undefined ? null : JSON.parse(JSON.stringify(value)));
+const failure = (error: any) => ({ name: String(error?.name), message: String(error?.message) });
+
+// No program of the recording machine: `which` finds nothing, `dotnet` is there when asked.
+const bin = join(temp, "bin");
+const dotnetBin = join(temp, "dotnet-bin");
+for (const dir of [bin, dotnetBin]) mkdirSync(dir);
+const script = (dir: string, name: string, body: string) => {
+  writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`);
+  chmodSync(join(dir, name), 0o755);
+};
+script(bin, "which", "exit 1");
+script(bin, "npm", "exit 1");
+script(dotnetBin, "dotnet", "echo 9.0.100");
+process.env.STRADA_INSTALL_ROOT = join(temp, "none", "Strada.Brain");
+
+let seen = new Set<unknown>(getLogRingBuffer());
+function logged(mask: (text: string) => string) {
+  const out = getLogRingBuffer()
+    .filter((entry) => !seen.has(entry))
+    .map(({ level, message, meta }) => JSON.parse(mask(JSON.stringify({ level, message, meta: meta ?? null }))));
+  seen = new Set(getLogRingBuffer());
+  return out;
+}
+
+const vaultRegistry = { get: () => undefined, list: () => [], resolveVaultForPath: () => undefined } as never;
+const memoryManager = { getStats: () => ({ totalEntries: 7, hasAnalysisCache: true }) } as never;
+const ragPipeline = {} as never;
+const metricsCollector = { getSnapshot: () => { throw new Error("no snapshot"); } } as never;
+
+/** One description and schema per name, the same in every configuration. */
+const definitions: Record<string, string> = {};
+
+let number = 0;
+// Through JSON: a member that is `undefined` is one that is not there, on both sides.
+for (const [name, scenario] of Object.entries(JSON.parse(JSON.stringify(scenarios)) as Record<string, any>)) {
+  await record.caseAsync(`scenario ${name}`, "scenario", scenario, async () => {
+    logged((t) => t);
+    const root = join(temp, `s${++number}`);
+    const mask = (text: string) => text.replaceAll(root, "<root>").replaceAll(temp, "<temp>");
+    const real = <T>(value: T): T => (value === undefined ? value : JSON.parse(JSON.stringify(value).replaceAll("<root>", root)));
+    const project = join(root, "Game");
+    mkdirSync(join(project, "Assets"), { recursive: true });
+    const pkg = scenario.inProject ? join(project, "Packages", "Submodules", "Strada.MCP") : join(root, "mcp");
+    if (scenario.mcp) {
+      mkdirSync(dirname(pkg), { recursive: true });
+      cpSync(join(here, "..", "..", "sb-nodehost", "strada-mcp"), pkg, { recursive: true });
+      renameSync(join(pkg, "lib"), join(pkg, "dist"));
+      writeFileSync(join(pkg, "scenario.json"), JSON.stringify(real(scenario.mcp)));
+      writeFileSync(join(pkg, "trace"), "");
+      writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "strada-mcp", type: "module", version: "9.0.0" }));
+      for (const file of scenario.mcp.without ?? []) rmSync(join(pkg, file));
+    }
+    let pluginDirs: string[] | undefined;
+    if (scenario.plugins) {
+      const dir = join(root, "plugins");
+      if (!scenario.noFolder) {
+        mkdirSync(dir);
+        for (const [file, content] of Object.entries(scenario.plugins)) {
+          mkdirSync(dirname(join(dir, file)), { recursive: true });
+          writeFileSync(join(dir, file), content as string);
+        }
+      }
+      pluginDirs = [dir];
+    }
+    process.env.PATH = scenario.dotnet ? `${bin}:${dotnetBin}` : bin;
+    if (scenario.key === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = scenario.key;
+
+    const config = {
+      shellEnabled: scenario.shell ?? true,
+      security: { readOnlyMode: scenario.readOnly ?? false },
+      unityProjectPath: project,
+      logLevel: "debug",
+      strada: {
+        mcpPath: scenario.mcp ? pkg : undefined,
+        unityBridgePort: 7691,
+        unityBridgeAutoConnect: scenario.mcp?.autoConnect ?? true,
+        unityBridgeTimeout: 5_000,
+        scriptExecuteEnabled: false,
+        reflectionInvokeEnabled: false,
+      },
+    } as never;
+    const notices: string[] = [];
+    const options = {
+      vaultRegistry: scenario.vault ? vaultRegistry : undefined,
+      memoryManager: scenario.memory ? memoryManager : undefined,
+      ragPipeline: scenario.rag ? ragPipeline : undefined,
+      metricsCollector: scenario.metrics ? metricsCollector : undefined,
+      onDegraded: (notice: string) => {
+        notices.push(mask(notice));
+        if (scenario.noticeThrows) throw new Error(scenario.noticeThrows);
+      },
+    };
+    const registry = new ToolRegistry(pluginDirs);
+    const stand = (tool: string) => ({ name: tool, description: "mine", inputSchema: { type: "object" }, execute: async () => ({ content: "mine" }) });
+    if (scenario.preRegister) registry.register(stand(scenario.preRegister), { readOnly: true });
+    let init: unknown = null;
+    try {
+      await registry.initialize(config, options);
+    } catch (error) {
+      init = failure(error);
+    }
+    if (scenario.twice) await registry.initialize(config, options);
+    const initLogs = logged(mask);
+    await registry.waitForRegistrations();
+    await settled();
+    const waitLogs = logged(mask);
+
+    const tools = (registry as any).tools as Map<string, any>;
+    for (const [key, tool] of tools) {
+      const definition = JSON.stringify({ description: tool.description, inputSchema: tool.inputSchema });
+      const own = tool.description === "mine" || tool.isPlugin ? `${name}: ${key}` : key;
+      // A Strada.MCP tool is the scenario's own.
+      const id = registry.getMetadata(key)?.dependencies ? `mcp: ${key}` : own;
+      if (definitions[id] !== undefined && definitions[id] !== definition) throw new Error(`two definitions of ${id}`);
+      definitions[id] = definition;
+    }
+    const list = [...tools.keys()].map((key) => {
+      const tool = tools.get(key);
+      const own = tool.description === "mine" || tool.isPlugin ? `${name}: ${key}` : key;
+      return registry.getMetadata(key)?.dependencies ? `mcp: ${key}` : own;
+    });
+
+    const calls: unknown[] = [];
+    const context = { projectPath: project, workingDirectory: project, readOnly: false } as never;
+    for (const [tool, input] of [["nothing_here", {}], ["file_write", { path: "x", content: "y" }], ["dotnet_build", {}], ["agent_status", {}]] as const) {
+      if (tool === "file_write" && !scenario.readOnly) continue;
+      if (tool === "dotnet_build" && !scenario.readOnly) continue;
+      if (tool === "agent_status" && !(scenario.metrics && !scenario.readOnly)) continue;
+      try {
+        const result = await registry.execute(tool, input, context);
+        calls.push([tool, result.content, result.isError ?? null]);
+      } catch (error) {
+        calls.push([tool, failure(error)]);
+      }
+    }
+    const reconnect = await registry.tryStradaMcpReconnect().catch(failure);
+    let status: unknown;
+    try {
+      status = JSON.parse(mask(JSON.stringify(registry.getStradaMcpRuntimeStatus())));
+    } catch (error) {
+      status = failure(error);
+    }
+    const out = {
+      init,
+      list,
+      count: registry.count,
+      available: registry.getAvailableToolNames(),
+      metadata: mask(JSON.stringify([...registry.getMetadataMap()].map(([, value]) => value))),
+      inventory: mask(JSON.stringify(registry.getToolInventory())),
+      notices,
+      loadFailure: JSON.parse(mask(JSON.stringify(registry.getStradaMcpLoadFailure()))),
+      initLogs,
+      waitLogs,
+      calls,
+      reconnect,
+      status,
+    };
+    logged(mask);
+    registry.clear();
+    const cleared = { count: registry.count, has: registry.has("file_read"), status: json(registry.getStradaMcpRuntimeStatus()), failure: JSON.parse(mask(JSON.stringify(registry.getStradaMcpLoadFailure()))) };
+    return { ...out, cleared };
+  });
+}
+
+record.case("definitions", "definitions", null, () => definitions);
+
+process.env.PATH = bin;
+for (const [name, sequence] of Object.entries(sequences(random(Number(process.env.SB_SEED ?? 1)), 60))) {
+  await record.caseAsync(name, "sequence", sequence, async () => {
+    const registry = new ToolRegistry();
+    if (sequence.readOnly) (registry as any).readOnlyMode = true;
+    const out: unknown[] = [];
+    let made = 0;
+    for (const [op, tool, ...rest] of sequence.steps as any[]) {
+      const mock = () => {
+        const n = ++made;
+        return { name: tool, description: `${tool} ${n}`, inputSchema: { type: "object", properties: {} }, execute: async () => ({ content: `${tool} ran ${n}` }) };
+      };
+      try {
+        if (op === "register") registry.register(mock(), rest[0] ?? undefined), out.push("ok");
+        else if (op === "registerOrUpdate") registry.registerOrUpdate(mock(), rest[0] ?? undefined), out.push("ok");
+        else if (op === "unregister") out.push(registry.unregister(tool));
+        else if (op === "execute") {
+          const result = await registry.execute(tool, {}, {} as never);
+          out.push([result.content, result.isError ?? null]);
+        } else if (op === "inventory") out.push(JSON.stringify([registry.getToolInventory(), [...registry.getMetadataMap().values()], registry.count, registry.has("a"), registry.get("a")?.description ?? null]));
+        else if (op === "available") out.push(registry.getAvailableToolNames());
+        else if (op === "clear") registry.clear(), out.push("ok");
+        else {
+          const [declared, parameters, category] = rest as [any, string[], any];
+          const probe = { ...mock(), inputSchema: { type: "object", properties: Object.fromEntries(parameters.map((p) => [p, {}])) }, ...(declared === null ? {} : { metadata: declared }) };
+          out.push(JSON.stringify(classifyRuntimeToolMetadata(probe as never, category)));
+        }
+      } catch (error) {
+        out.push(failure(error));
+      }
+    }
+    return out;
+  });
+}
+
+record.write();
+rmSync(temp, { recursive: true, force: true });
+process.exit(0);
