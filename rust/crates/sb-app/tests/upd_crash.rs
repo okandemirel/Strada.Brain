@@ -159,11 +159,7 @@ mod unix {
                 fields.insert("busy", Value::Bool(false));
             }
             let scenario_file = work.join("restart.json");
-            fs::write(
-                &scenario_file,
-                json::stringify(&restart).unwrap(),
-            )
-            .unwrap();
+            fs::write(&scenario_file, json::stringify(&restart).unwrap()).unwrap();
             for nth in 1.. {
                 let root = work.join("root");
                 let kept = work.join("kept");
