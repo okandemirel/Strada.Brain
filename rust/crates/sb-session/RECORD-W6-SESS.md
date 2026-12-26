@@ -124,9 +124,11 @@ On Linux, after the last merge of `origin/feat/rust-port` (74eb620a), with Node 
 
 - `cargo fmt --all --check`: clean.
 - `cargo clippy --workspace --all-targets -- -D warnings`: clean.
-- `cargo test --workspace --no-fail-fast`: 10345 passed, none failed. Changes made after that run are confined to this crate, where
-  `fmt`, `clippy` and its tests (243 passed) were run again. Built without debug
-  information and incremental state, for disk space.
+- `cargo test --workspace --no-fail-fast`: 10345 passed, none failed. Built without debug
+  information and incremental state, for disk space. Changes made after that run are confined to
+  this crate, where `fmt`, `clippy` and its tests (243 passed) were run again.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
 
 Nothing was run on macOS.
+
+- End: Sat Dec 26 06:39:19 UTC 2026
