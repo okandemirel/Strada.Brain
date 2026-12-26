@@ -435,6 +435,8 @@ impl Lock {
 
     fn clean(&self, line: &str) -> String {
         let mut line = line.replace(&self.root, "$T");
+        // Before the ids: a host may be named after one.
+        line = line.replace(&json_of(host_name()), "\"$HOST\"");
         let uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
         let found = Regex::new(uuid, "g").unwrap().match_all(&line).unwrap();
         for captures in found {
@@ -442,7 +444,6 @@ impl Lock {
             let short = self.id(&id);
             line = line.replace(&id, &short);
         }
-        line = line.replace(&json_of(host_name()), "\"$HOST\"");
         line = line.replace(
             &format!("\"pid\":{}", std::process::id()),
             "\"pid\":\"$SELF\"",

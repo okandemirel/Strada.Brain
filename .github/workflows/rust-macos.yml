@@ -31,6 +31,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      # The grammars are built from the npm packages' sources.
+      - run: npm ci
       - name: Format and clippy
         working-directory: rust
         run: |
@@ -53,6 +59,8 @@ jobs:
           cache: npm
       # Some tests run the original beside the port.
       - run: npm ci
+      # Two recorded cases read the machine's own zone, which was this one.
+      - run: sudo ln -sf /var/db/timezone/zoneinfo/Europe/Istanbul /etc/localtime && date
       - name: Tests of part ${{ matrix.part }}
         working-directory: rust
         run: |
