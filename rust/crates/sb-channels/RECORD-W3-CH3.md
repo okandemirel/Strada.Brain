@@ -123,3 +123,14 @@ The other 65 of the 67 cases are in `edges.json`.
 In the frames: 429 with Retry-After, the three requests of an upload, socket hello,
 acknowledgements, a server's disconnect and the reconnection, the HTTP receiver's signature and
 age checks, `url_verification`, `ssl_check` and the 404 after three seconds without an ack.
+
+## Gates
+
+On Linux, on the branch with `origin/feat/rust-port` merged up to b9948a18 (merge 23fb05ac):
+`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and
+`cargo test --workspace` pass (833 results ok, none failed), and so does
+`src/tests/provider-key-literals.test.ts`. The test run had incremental caches and debug info
+off, for disk space. Commits that reached the base during that run (`sb-app`, `sb-memory`) are
+not merged; they merge without conflicts.
+
+- End: Sat Dec 26 04:46:24 UTC 2026
