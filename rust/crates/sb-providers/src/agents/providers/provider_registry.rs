@@ -25,6 +25,7 @@ use crate::agents::providers::subscription_credential::{
     SubscriptionCredentialFields, has_anthropic_subscription_credential,
     has_open_ai_subscription_credential,
 };
+use crate::agents::providers::selection::model_shape::CapabilityCell;
 use crate::agents::providers::{
     deepseek, fireworks, gemini, groq, kimi, minimax, mistral, opencode, openrouter, qwen, together,
 };
@@ -140,6 +141,51 @@ pub fn create_provider(
     requested: &ProviderConfig,
     deps: &ProviderDeps,
 ) -> Result<Rc<dyn IAIProvider>, AppError> {
+    create_probe_provider(requested, deps).map(|built| built.provider)
+}
+
+/// A provider with the capability cell of its own instance, which the probe writes.
+pub struct ProbeProvider {
+    pub provider: Rc<dyn IAIProvider>,
+    /// `None` for a provider that keeps none (a fake).
+    pub cell: Option<Rc<dyn HasCapabilityCell>>,
+}
+
+pub trait HasCapabilityCell {
+    fn capability_cell(&self) -> &CapabilityCell;
+}
+
+impl HasCapabilityCell for ClaudeProvider {
+    fn capability_cell(&self) -> &CapabilityCell {
+        ClaudeProvider::capability_cell(self)
+    }
+}
+
+impl HasCapabilityCell for OllamaProvider {
+    fn capability_cell(&self) -> &CapabilityCell {
+        OllamaProvider::capability_cell(self)
+    }
+}
+
+impl HasCapabilityCell for OpenAiProvider {
+    fn capability_cell(&self) -> &CapabilityCell {
+        OpenAiProvider::capability_cell(self)
+    }
+}
+
+fn shared<P: IAIProvider + HasCapabilityCell + 'static>(provider: P) -> ProbeProvider {
+    let provider = Rc::new(provider);
+    ProbeProvider {
+        provider: provider.clone(),
+        cell: Some(provider),
+    }
+}
+
+/// [`create_provider`], keeping the way to the instance's capability cell.
+pub fn create_probe_provider(
+    requested: &ProviderConfig,
+    deps: &ProviderDeps,
+) -> Result<ProbeProvider, AppError> {
     // A pinned seat's model is sent as written, also by a ChatGPT subscription.
     let pin = pin_for(&requested.name, requested.model.as_deref());
     let mut config = requested.clone();
@@ -162,17 +208,17 @@ pub fn create_provider(
     Ok(match build_provider(&config, deps)? {
         Built::Claude(provider) => {
             overlay_model_shape(provider.capability_cell(), name, &model, cap_from_facts)?;
-            Rc::new(provider)
+            shared(provider)
         }
         Built::Ollama(provider) => {
             overlay_model_shape(provider.capability_cell(), name, &model, cap_from_facts)?;
-            Rc::new(provider)
+            shared(provider)
         }
         Built::OpenAi(provider) => {
             if !unshaped {
                 overlay_model_shape(provider.capability_cell(), name, &model, cap_from_facts)?;
             }
-            Rc::new(provider)
+            shared(provider)
         }
     })
 }

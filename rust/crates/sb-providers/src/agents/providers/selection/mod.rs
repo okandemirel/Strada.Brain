@@ -6,6 +6,7 @@ pub mod model_chooser;
 pub mod model_facts;
 pub mod model_feeds;
 pub mod model_pins;
+pub mod model_probe;
 pub mod model_roster;
 pub mod model_selector;
 pub mod model_shape;

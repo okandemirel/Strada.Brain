@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_config::config::model_selection_settings::ModelSelectionMode;
+use sb_js::JsString;
 
 use super::conversation_hold::seat_model_key;
 use super::model_verdicts::{ModelRecord, VerdictRecord};
@@ -19,7 +20,7 @@ pub struct RosterCandidate {
     /// Blended $ per million tokens; `None` is "unknown".
     pub price: Option<f64>,
     /// Why it is not probed, or why the last probe ended as it did.
-    pub reason: Option<String>,
+    pub reason: Option<JsString>,
     pub failed_check: Option<String>,
     pub response_format: Option<bool>,
     pub probed_at: Option<f64>,

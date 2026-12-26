@@ -3,12 +3,11 @@
 
 use std::rc::Rc;
 
-use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_log::{Meta, get_logger_safe};
 
 use crate::agents::providers::openai::ProviderDeps;
 use crate::agents::providers::provider_registry::{
-    ProviderConfig, ProviderCredential, create_provider,
+    ProbeProvider, ProviderConfig, ProviderCredential, create_probe_provider,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,7 +23,7 @@ pub trait ProbeSeats {
     /// False for a seat whose class never sends a response schema.
     fn sends_schema(&self, seat: &str) -> bool;
     /// A new bare provider for exactly this (seat, model).
-    fn create(&self, seat: &str, model: &str) -> Option<Rc<dyn IAIProvider>>;
+    fn create(&self, seat: &str, model: &str) -> Option<ProbeProvider>;
 }
 
 /// What the seats ask of the provider manager.
@@ -58,7 +57,7 @@ impl<M: SeatManager + ?Sized> ProbeSeats for ManagerSeats<M> {
         seat != "ollama"
     }
 
-    fn create(&self, seat: &str, model: &str) -> Option<Rc<dyn IAIProvider>> {
+    fn create(&self, seat: &str, model: &str) -> Option<ProbeProvider> {
         let lookup = |record: &[(String, String)]| {
             record
                 .iter()
@@ -78,7 +77,7 @@ impl<M: SeatManager + ?Sized> ProbeSeats for ManagerSeats<M> {
             // A probe asks for a listed model by name, which a subscription sends only when told to.
             account_listed_model: Some(true),
         };
-        match create_provider(&config, &self.deps) {
+        match create_probe_provider(&config, &self.deps) {
             Ok(provider) => Some(provider),
             Err(error) => {
                 let mut meta = Meta::new();

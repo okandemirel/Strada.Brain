@@ -2339,6 +2339,7 @@ dependencies = [
  "hashlink 0.12.3",
  "libm",
  "sb-budget",
+ "sb-codeintel",
  "sb-config",
  "sb-contracts",
  "sb-js",

@@ -15,6 +15,7 @@ test-hooks = []
 async-trait = "0.1"
 sb-config.workspace = true
 sb-budget = { path = "../sb-budget" }
+sb-codeintel = { path = "../sb-codeintel" }
 sb-contracts.workspace = true
 sb-js.workspace = true
 sb-net = { path = "../sb-net" }

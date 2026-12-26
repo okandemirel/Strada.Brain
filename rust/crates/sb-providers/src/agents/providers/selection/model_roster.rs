@@ -5,6 +5,7 @@
 use std::cell::RefCell;
 
 use sb_contracts::AppError;
+use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_log::{Meta, get_logger_safe};
 use sb_sqlite::{Connection, Db, DbError, Handle, SqliteProfile};
@@ -43,11 +44,11 @@ pub enum ProbeVerdict {
     },
     Rejected {
         failed_check: ProbeCheck,
-        reason: String,
+        reason: JsString,
         response_format: Option<bool>,
     },
     Unmeasured {
-        reason: String,
+        reason: JsString,
         response_format: Option<bool>,
     },
 }
@@ -100,7 +101,7 @@ pub struct RosterRow {
     pub model: String,
     pub state: String,
     pub failed_check: Option<String>,
-    pub reason: Option<String>,
+    pub reason: Option<JsString>,
     pub response_format: Option<bool>,
     /// Probes ever started.
     pub attempts: f64,
@@ -171,7 +172,7 @@ fn row_of(columns: &Object) -> RosterRow {
         model: text("model"),
         state: text("state"),
         failed_check: stated("failed_check").map(|_| text("failed_check")),
-        reason: stated("reason").map(|_| text("reason")),
+        reason: stated("reason").map(|value| to_text(&value)),
         response_format: match column("response_format") {
             Value::Null => None,
             value => Some(value == Value::Number(1.0)),
@@ -568,7 +569,7 @@ impl ModelRosterStore {
                 row.model.as_str().into(),
                 row.state.as_str().into(),
                 optional_text(row.failed_check.as_deref()),
-                optional_text(row.reason.as_deref()),
+                row.reason.clone().map_or(Value::Null, Value::String),
                 optional_number(row.response_format.map(|on| if on { 1.0 } else { 0.0 })),
                 Value::Number(row.attempts),
                 Value::Number(row.failures),
