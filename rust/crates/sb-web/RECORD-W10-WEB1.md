@@ -16,8 +16,8 @@ Crate `sb-web` (POSIX only, as `sb_js::path` is).
 | `index.ts` (1) | not ported (W10-21) |
 
 New code with no source file: `channels/web/transport/` stands for Node's `http` server and
-`ws` 8.23.1 as the channel configures them, down to the bytes; `node_bytes.rs` for `Buffer`
-and `crypto` helpers.
+`ws` 8.23.1 as the channel configures them, down to the bytes (`parser.rs` follows llhttp
+9.5.0 with Node's limits); `node_bytes.rs` for `Buffer` and `crypto` helpers.
 
 ## Added to lower crates (additive)
 
@@ -62,7 +62,7 @@ and `crypto` helpers.
 | `run_verification` | one turn for `fs.access` |
 | `on_gate_decision` | ownership |
 | `handle_http` | the route's handler |
-| `serve_static` | `is_servable_file`, the stream |
+| `serve_static` | one turn for `stat`, one for `open`, one per read |
 | `serve_attachment` | the stream |
 | `serve_build_status` | the single-flight measurement or the provider |
 | `proxy_to_dashboard` | the body, the request, the response text |
@@ -75,21 +75,30 @@ Sends, streaming calls and `send_attachment` await nothing, as in the original.
   scenarios: frames, close codes, HTTP bytes, handler calls, bus events, logs);
   `tests/w10_web1_scenarios.rs` runs the same on the port. `record.ts` listens on loopback,
   so it fences the network itself instead of running through `record.mjs`.
+- `held-out.ts` and `held-out.json`: 7 scenarios of the independent check. `record.ts` takes
+  the scenarios module as its second argument.
 - `portal.ts`: every file, page and `/api/` path of the built portal, and a chat, compared
   byte for byte (not committed as a fixture: it follows the portal build).
 - `ported-tests.txt`: every original case.
 
 ## Differences that remain
 
-- `Attachment.name` is a `String`: a lone surrogate left by the 255-unit cut is `U+FFFD`.
-- The refusal reason of `provider_switch` shows a lone surrogate as `U+FFFD`.
-- Pipelined HTTP requests on one connection are handled one after another.
+- A lone surrogate becomes `U+FFFD` in inbound and outgoing attachment names, the feedback
+  `messageRef`, and the refusal texts of typed commands and `provider_switch`.
+- The uptime of `/health` can differ in its last digits (`sb-rt` `exec.rs` uses
+  `as_secs_f64`; a shared crate, left as it is).
+- `Connection: close` in a trailer with another request in the same write: Node answers 400
+  after the 200, the port closes.
+- An upgrade request with a body is handed over after the body, Node at once.
+- `run_verification` waits one tick for `fs.access`, not a whole turn of the loop.
+- The buffered-read limit is tested as a counter only; a failing `TCP_NODELAY` has no test.
 - The verify child takes no `shell` option (it is for `npm.cmd`; the crate is POSIX only).
 
 ## Waiting
 
 - Opening the portal in a real browser.
 - Windows: file cases, and the `npm.cmd` shell spawn.
-- macOS run of the tests.
+- macOS run of the tests; watch the steps where the server refuses while client bytes are
+  still unread (431, 413, bodies over 64 KiB).
 - Cases of `orchestrator.test.ts` and `background-executor.test.ts`: `sb-agent` and
   `sb-tasks` are not on this base.
