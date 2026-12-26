@@ -174,6 +174,7 @@ fn input_from_record(
             detail: Some("no compile verdict was recorded for this milestone".into()),
         },
     };
+    let integrity = recorded_integrity(tip.as_ref(), deps.stamps_in);
     let prose_failure = tip.as_ref().is_some_and(|t| {
         t.status == "completed" && (deps.prose_failure)(&t.result.clone().unwrap_or_default())
     });
@@ -193,7 +194,7 @@ fn input_from_record(
             .filter(|s| s.milestone_id == m.spec.id)
             .cloned()
             .collect(),
-        integrity: recorded_integrity(tip.as_ref(), deps.stamps_in),
+        integrity,
         gates: recorded_gates(m),
         prose_failure,
         unbound: None,

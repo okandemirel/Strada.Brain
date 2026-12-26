@@ -1,7 +1,7 @@
 //! Cases recorded from the originals of the play-through, scope report, requirement ledger and
 //! review files (`fixtures/sb-acceptance/W6-ACC4/record-b.ts`): `cases-b.json`, and
-//! `heldout-b.json` of another seed, recorded after the port matched. `SB_HELD_OUT_B` names one
-//! more.
+//! `heldout-b.json` of another seed, recorded after the port matched. `check-b.json` is the
+//! checker's (`check-b.ts`). `SB_HELD_OUT_B` names one more.
 
 #![allow(clippy::unwrap_used)]
 
@@ -31,6 +31,11 @@ fn recorded_cases() {
 #[test]
 fn held_out_cases() {
     check(&fixture("heldout-b.json"));
+}
+
+#[test]
+fn checker_cases() {
+    check(&fixture("check-b.json"));
 }
 
 #[test]
