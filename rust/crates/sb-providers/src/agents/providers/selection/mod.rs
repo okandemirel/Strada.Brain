@@ -9,6 +9,7 @@ pub mod model_pins;
 pub mod model_roster;
 pub mod model_selector;
 pub mod model_shape;
+pub mod model_unresponsive;
 pub mod model_verdicts;
 pub mod seat_price;
 pub mod served_list;
