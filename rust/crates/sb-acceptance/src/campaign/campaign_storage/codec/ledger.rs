@@ -181,24 +181,28 @@ pub(crate) fn carried_order(row: &RequirementRow, previous: &RequirementRow) -> 
     StoredRow(Some(Box::new(Value::Object(out))))
 }
 
-/// An object is assigned whole. A list is rebuilt around the elements it had, which stay as
-/// they were read.
+/// An object is assigned whole. A list is rebuilt around the elements it had: each stays the
+/// object that was read, with what changed written into it.
 fn changed(kept: &Value, was: Option<&Value>, now: &Value) -> Value {
-    let (Some(kept), Some(was), Some(items)) = (
-        kept.as_array(),
-        was.and_then(Value::as_array),
-        now.as_array(),
-    ) else {
-        return now.clone();
-    };
-    let element = |item: &Value| {
-        was.iter()
-            .position(|w| w == item)
-            .and_then(|i| kept.get(i))
-            .unwrap_or(item)
-            .clone()
-    };
-    Value::Array(items.iter().map(element).collect())
+    match (kept, was, now) {
+        (Value::Array(_), Some(was @ Value::Array(_)), Value::Array(_)) => merge(kept, was, now),
+        _ => now.clone(),
+    }
+}
+
+/// Keeps the row's key order as it now stands. Called where a key is first assigned, so that
+/// one assigned later goes behind it.
+pub(crate) fn keep_order(row: &mut RequirementRow) {
+    row.stored = StoredRow(Some(Box::new(encode_row(row))));
+}
+
+/// `delete row[key]`, for a row whose field is still set: a later assignment of the key puts it
+/// at the end. The caller clears the field.
+pub(crate) fn forget_key(row: &mut RequirementRow, key: &str) {
+    keep_order(row);
+    if let Some(Value::Object(object)) = row.stored.0.as_deref_mut() {
+        object.remove(key);
+    }
 }
 
 /// The extractor's keys, then what is assigned later: the plan's own exclusion, `owner`, `last` and

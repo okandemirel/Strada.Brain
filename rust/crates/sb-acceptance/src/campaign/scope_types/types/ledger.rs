@@ -162,7 +162,7 @@ pub struct RowSpan {
     pub end: f64,
 }
 
-/// The value a row was read from. The original's row is that object, so its key order (and the
+/// The value a row was read from, or the last one its key order was kept in. The original's row is that object, so its key order (and the
 /// keys nothing here reads) is part of what it writes again. It does not take part in equality.
 #[derive(Clone, Debug, Default)]
 pub struct StoredRow(pub Option<Box<Value>>);
@@ -170,15 +170,6 @@ pub struct StoredRow(pub Option<Box<Value>>);
 impl PartialEq for StoredRow {
     fn eq(&self, _: &Self) -> bool {
         true
-    }
-}
-
-impl StoredRow {
-    /// `delete row[key]`: a later assignment of the key puts it at the end.
-    pub fn forget(&mut self, key: &str) {
-        if let Some(Value::Object(object)) = self.0.as_deref_mut() {
-            object.remove(key);
-        }
     }
 }
 

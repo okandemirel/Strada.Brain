@@ -53,10 +53,11 @@ into it, so both `requirements_json` and a verdict's `input_json` / `input_sha25
 a key deleted and assigned again goes last (`reown`, the review's dropped `last`), and a row carried over a
 reread keeps the old row's objects and the original's `waiver`-before-`last` order. The ledger's `rows` are
 saved as written, not merged back into the stored order.
-Left: several keys first assigned to one row within one process are written in the order `excludedBecause`,
-`owner`, `last`, `waiver`, whatever order they were assigned in.
-Guard: `sb-acceptance/tests/f3_diff_ledger_order.rs` (40 cases,
-`fixtures/sb-acceptance/F3-DIFF/record-ledger.ts`).
+Keys assigned to one row within one process follow the order of assignment (`keep_order`, called where the
+port assigns `owner`, `excludedBecause` and `waiver`). Code that assigns `last` itself needs no call: the next
+of those assignments, or the save, puts it behind what was there.
+Guard: `sb-acceptance/tests/f3_diff_ledger_order.rs` (40 and 55 cases,
+`fixtures/sb-acceptance/F3-DIFF/record-ledger.ts` and `record-ledger-steps.ts`).
 
 ## 3. Trajectory retriever against the real store: tests added, no difference found
 

@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use sb_js::{JsError, JsString};
 
 use super::{lower, trimmed};
+use crate::campaign::campaign_storage::codec::keep_order;
 use crate::campaign::model::Campaign;
 use crate::campaign::requirement_identity::decode_requirement;
 use crate::campaign::scope_types::{
@@ -152,6 +153,7 @@ pub fn carry_waivers(
         {
             row.status = RequirementStatus::Waived;
             row.waiver.clone_from(decided);
+            keep_order(row);
         }
     }
     dequeue_waived(saving)?;
@@ -208,6 +210,7 @@ pub fn apply_waiver(
             at_ms: request.at_ms,
             reason: request.reason.clone(),
         });
+        keep_order(row);
         out.waived.push(row.clone());
     }
     out.dequeued = dequeue_waived(campaign)?;

@@ -8,6 +8,7 @@ use sb_js::json::{Value, parse_js, stringify};
 use sb_js::{JsError, JsString};
 use sb_providers::agents::review::codex_second_opinion::ReviewRow;
 
+use super::campaign_storage::codec::forget_key;
 use super::model::GateMode;
 use super::requirement_rows::{RowsFromQuotesOptions, rows_from_quotes};
 use super::scope::{cat, clip, trimmed};
@@ -313,8 +314,8 @@ pub fn apply_review_findings(
         // Only a pass rests on the check called weak.
         if row.status == RequirementStatus::Passing {
             row.status = RequirementStatus::Open;
+            forget_key(row, "last");
             row.last = None;
-            row.stored.forget("last");
         }
         reopened.push(row.clone());
     }
