@@ -2197,6 +2197,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-engine"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "sb-budget",
+ "sb-config",
+ "sb-contracts",
+ "sb-goals",
+ "sb-js",
+ "sb-kernel",
+ "sb-log",
+ "sb-providers",
+ "sb-replay",
+ "sb-rt",
+ "sb-session",
+ "sb-turn",
+ "sb-verify",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-extensions"
 version = "0.1.0"
 dependencies = [
