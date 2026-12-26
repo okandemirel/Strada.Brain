@@ -1,6 +1,6 @@
 //! What the replay tests share: fixture values in, fixture values out, and goal trees.
 
-#![allow(dead_code, clippy::unwrap_used)]
+#![allow(dead_code, unused_imports, clippy::unwrap_used)]
 
 use sb_contracts::goals::types::{GoalNode, GoalNodes, GoalStatus, GoalTree, ReviewStatus};
 use sb_js::JsString;
@@ -112,3 +112,5 @@ pub fn clock_at(remainder: f64) {
     let ahead = (remainder - now % 1000.0 + 1000.0) % 1000.0;
     sb_rt::pass_virtual_time(ahead as u64);
 }
+
+pub mod kit;
