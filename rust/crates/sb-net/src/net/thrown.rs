@@ -14,8 +14,8 @@ pub struct ErrorInfo {
     /// A string on Node's errors, a number on a `DOMException`.
     pub code: Option<Value>,
     pub errno: Option<f64>,
-    pub syscall: Option<String>,
-    pub hostname: Option<String>,
+    pub syscall: Option<JsString>,
+    pub hostname: Option<JsString>,
     pub cause: Option<Thrown>,
     /// `Object.prototype.toString` calls it `[object DOMException]`.
     pub dom: bool,

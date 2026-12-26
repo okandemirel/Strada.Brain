@@ -148,8 +148,8 @@ fn make_error(spec: &Value) -> Thrown {
         message: field(spec, "message").as_str().cloned().unwrap_or_default(),
         code: (!is_undefined(code)).then(|| code.clone()),
         errno: opt_num(spec, "errno"),
-        syscall: opt_text(spec, "syscall"),
-        hostname: opt_text(spec, "hostname"),
+        syscall: field(spec, "syscall").as_str().cloned(),
+        hostname: field(spec, "hostname").as_str().cloned(),
         cause: (!is_undefined(field(spec, "cause"))).then(|| make_error(field(spec, "cause"))),
         dom: false,
     }))

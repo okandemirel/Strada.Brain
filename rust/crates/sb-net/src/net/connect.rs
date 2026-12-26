@@ -104,7 +104,7 @@ fn system_error(error: &io::Error, syscall: &str, message: String) -> Thrown {
         message: message.into(),
         code: Some(Value::from(errno_name(error))),
         errno: error.raw_os_error().map(|n| -f64::from(n)),
-        syscall: Some(syscall.to_owned()),
+        syscall: Some(syscall.into()),
         ..ErrorInfo::default()
     })
 }
@@ -370,8 +370,8 @@ fn lookup_failure(error: sb_contracts::AppError, host: &str) -> Thrown {
         message: error.message.into(),
         code: error.code.map(Value::from),
         errno,
-        syscall: from_system.then(|| "getaddrinfo".to_owned()),
-        hostname: from_system.then(|| host.to_owned()),
+        syscall: from_system.then(|| "getaddrinfo".into()),
+        hostname: from_system.then(|| host.into()),
         ..ErrorInfo::default()
     })
 }
