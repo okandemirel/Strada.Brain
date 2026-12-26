@@ -3,7 +3,7 @@
 - Start: Fri Dec 25 23:12:24 UTC 2026
 
 Ported by three writers and checked by one checker. Recorded with Node 26.15.0. Every test of the eight
-listed files has a row in `fixtures/sb-acceptance/W6-ACC3/ported-{files,settle,author}.txt` (154 tests,
+listed files has a row in `fixtures/sb-acceptance/W6-ACC3/ported-tests.txt` (154 tests,
 one left: the type check that needs `ProviderManager`). Every dependency unit was on the base.
 
 ## Area "files": acceptance files and constructs
@@ -74,7 +74,7 @@ None.
   `heldout-files.json` (1470 cases, `SB_SEED=40961`) replay equal in `tests/replay_files.rs`. Tree cases hold the
   whole tree (path, mode, bytes, link target) before and after `materialize`, `restoreAcceptance`
   and `removeEphemeral`; `setEphemeralExclude` is seen through those three.
-- Every `it` of the two test files: `ported-files.txt`.
+- Every `it` of the two test files: `ported-tests.txt`.
 - All three walks of the original sort what `readdir` returns, so no case depends on the system's
   order. The `norepo` cases need a temp folder that is in no git repository, and are their own test.
 - The two ephemeral tests run the local `git` (`init`, `check-ignore`, `status`).
@@ -92,8 +92,8 @@ No Unity editor: the C# is compared as bytes only. macOS was not run.
 | `campaign/playmode-run.ts` | 282 | `playmode_run` | 383 |
 
 Proof: `record-settle.ts` → `cases-settle.json` and, with `SB_SEED=90210`, `heldout-settle.json`
-(3420 cases each; 8 `derive` cases of each are inputs for the ported tests, not replayed), replayed by `tests/replay_settle.rs`. The 40 tests of the two TypeScript test
-files are listed in `ported-settle.txt`; `acceptance-prompt.ts` has no test file of its own and is
+(3412 cases each), replayed by `tests/replay_settle.rs`. The 40 tests of the two TypeScript test
+files are listed in `ported-tests.txt`; `acceptance-prompt.ts` has no test file of its own and is
 covered by the recorded cases.
 
 ### Await points
@@ -129,9 +129,7 @@ None.
 
 ### Not done
 - `UNMEASURABLE_PROOF_RE` belongs to `campaign-manager`; one test holds a copy of it, which the
-  port of that file must replace with its own. `deriveTestVerdict` is in `sb-records`, not a dependency here; four tests read its
-  verdicts from the recorded `derive` cases.
-
+  port of that file must replace with its own.
 ## Area "author": acceptance-author, acceptance-checkout, acceptance-gate
 
 | original | lines | Rust (`sb_acceptance::campaign::`) | lines |
@@ -143,7 +141,7 @@ None.
 Proof: `record-author.ts` → `cases-author.json` and, with `SB_SEED=58213`, `heldout-author.json`
 (2536 cases each), replayed by `tests/replay_author.rs`: results, error texts, log lines, billed
 rows, and every collaborator call with the microtask it was made in. The 49 tests of the four
-TypeScript test files are in `ported-author.txt` (48 ported, 1 left); `acceptance-checkout.ts` has no
+TypeScript test files are in `ported-tests.txt` (48 ported, 1 left); `acceptance-checkout.ts` has no
 test file of its own and is carried by the recorded cases.
 
 The `measure` cases whose run record cannot be removed (`recordDisk` `dir`, `parentFile`) hold the
@@ -204,11 +202,12 @@ Repaired, each with a test:
 - git's standard error counts against `maxBuffer`.
 - git past its 20 s is sent SIGTERM (`acceptance_checkout_git.rs`).
 
-Clean-up without a change of behaviour: one `join` and one `mtime_ms` for this unit and the code beside it
-(`scope_verdict.rs`, `file_freshness.rs`, `visual_conformance/frame_select.rs`); `acceptance_files` no
-longer re-exports `ACCEPTANCE_DIR`.
+Clean-up without a change of behaviour: one `join` for this unit and `scope_verdict.rs`;
+`acceptance_files` no longer re-exports `ACCEPTANCE_DIR`.
 
-## Lower-crate additions
+## Dependencies and lower-crate additions
+
+Dev-dependency `sb-records`: the settle tests call `derive_test_verdict`.
 
 `sb_codeintel::intelligence::framework::terminate`: the existing function, now public.
 
@@ -224,4 +223,8 @@ longer re-exports `ACCEPTANCE_DIR`.
 After merging `origin/feat/rust-port`, with Node 26.15.0: `cargo fmt --all --check` and
 `cargo clippy --workspace --all-targets -- -D warnings` pass; `cargo test --workspace` 4504 passed,
 0 failed, 7 ignored. After the last repair: fmt and workspace clippy again, and the tests of
-`sb-acceptance` and `sb-codeintel`.
+`sb-acceptance` and `sb-codeintel` (964 passed, 0 failed).
+
+The gates ran as root. `a_folder_the_system_will_not_let_go_is_worded_as_rm_words_it`
+(`acceptance_files_disk`) and `a_previous_record_the_system_will_not_let_go_is_worded_as_rm_words_it`
+(`acceptance_gate`) return early there; both were run and passed as an unprivileged user on the final tree.

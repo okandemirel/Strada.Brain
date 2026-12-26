@@ -12,7 +12,6 @@ import {
   recordFailsOnlyOnAcceptance, scopeBounceText, scopeDeliveryProofs, timeBoxSplit, withoutScopeBlock, workerIntegrity, writerFaultClass,
   SCOPE_GATE_MARKER,
 } from "../../../../src/campaign/scope-settle.js";
-import { deriveTestVerdict } from "../../../../src/tasks/test-verdict.js";
 import { pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
 const record = recorder("sb-acceptance/W6-ACC3 (settle)");
@@ -127,19 +126,6 @@ times(120, () => call("failsOnly", { names: maybe(names, 1) && !chance(8) ? name
 times(150, () => call("recordOnly", { record: chance(10) ? undefined : workerRecord() }, (i) => recordFailsOnlyOnAcceptance(i.record)));
 const A1 = testName(1);
 const A2 = testName(2);
-const six = Array.from({ length: 6 }, (_, i) => `Strada.Acceptance.M1.Acceptance_M1.R00${i}_cccccc`);
-const LINES = [
-  "PlayMode verification FAILED: 1 of 9 tests failed (unfiltered — the whole PlayMode suite).",
-  "PlayMode verification FAILED: 2 of 9 tests failed (unfiltered — the whole PlayMode suite).",
-  "EditMode tests all passed, but the game threw while running. A passing assertion does not mean nothing broke.",
-  "PlayMode verification FAILED: the scene did not load",
-  "PlayMode verification FAILED: no test executed, because the project does not compile — the test assembly was never built. Fix these first:",
-  `PlayMode verification FAILED: 2 of 2 tests failed (filter: ${A1};${A2})`,
-  `PlayMode verification FAILED: 2 of 2 tests failed (filter: ${A1};Ferry.Tests.Dock.Opens)`,
-  `PlayMode verification FAILED: 6 of 6 tests failed (filter: ${six.join(";")})`,
-];
-// The verdicts production derives; scope-settle.test.ts's Rust counterparts read them by line.
-LINES.forEach((line, i) => record.case(`derive ${i}`, "derive", { line }, () => plain(deriveTestVerdict([{ toolName: "unity_playmode_verify", content: line }]))));
 const DETAILS = ["1 of 9 tests failed", "2 OF 2 TEST FAILED", "1 of 1 test failed", "01 of 009 tests failed", "3 of 9 tests failed then 1 of 9 tests failed", "١ of ٩ tests failed", "nothing compiled", "", "😀 1 of 2 tests failed", "1 of  2 tests failed"];
 times(220, () => {
   const prose = chance(10) ? undefined : {

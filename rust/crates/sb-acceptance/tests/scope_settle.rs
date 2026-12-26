@@ -1,13 +1,11 @@
 //! `src/campaign/scope-settle.test.ts`: what the settle path does with a scope verdict. Invented
 //! rows only.
 //!
-//! The prose verdicts are those `deriveTestVerdict` of the original gave, read from the recorded
-//! cases. `UNMEASURABLE_PROOF_RE` stands here as a copy until `campaign-manager` is ported.
+//! `UNMEASURABLE_PROOF_RE` stands here as a copy until `campaign-manager` is ported.
 
 #![allow(clippy::unwrap_used)]
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 
 use sb_acceptance::campaign::playmode_run::PlaymodeRunEvidence;
 use sb_acceptance::campaign::scope_settle::*;
@@ -15,7 +13,7 @@ use sb_acceptance::campaign::scope_types::*;
 use sb_acceptance::campaign::scope_verdict::judge_milestone;
 use sb_contracts::tasks::test_verdict::{TaskRunIntegrity, TaskTestVerdict};
 use sb_js::JsString;
-use sb_js::json::Value;
+use sb_records::tasks::test_verdict::{TestEvidence, derive_test_verdict};
 use sb_values::agents::autonomy::terminal_key::{RunIntegrity, RunIntegritySource, TerminalKey};
 
 fn js(text: &str) -> JsString {
@@ -104,31 +102,16 @@ fn is_true_only_for_a_complete_list_of_acceptance_names_under_the_cap() {
     assert!(!fails_only_on_acceptance(Some(&capped), Some(0.0)));
 }
 
-/// `deriveTestVerdict` of one line of the verification tool, as the original gave it.
+/// `deriveTestVerdict` of one line of the verification tool.
 fn prose(line: &str) -> (TaskTestVerdict, Option<bool>) {
-    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-acceptance/W6-ACC3/cases-settle.json");
-    let cases = sb_replay::load(&fixture).unwrap();
-    let case = cases
-        .iter()
-        .find(|c| {
-            c.op == "derive"
-                && c.input.get("line").and_then(Value::as_str) == Some(&JsString::from(line))
-        })
-        .unwrap();
-    let sb_replay::Outcome::Ok(got) = &case.expect else {
-        panic!("a verdict");
-    };
-    let verdict = TaskTestVerdict {
-        detail: got.get("detail").and_then(Value::as_str).unwrap().clone(),
-        failed_tests: got
-            .get("failedTests")
-            .and_then(Value::as_array)
-            .map(|names| names.iter().map(|n| lossy(n.as_str().unwrap())).collect()),
-        failed_tests_omitted: got.get("failedTestsOmitted").and_then(Value::as_number),
-        ..Default::default()
-    };
-    (verdict, got.get("testsGreen").and_then(Value::as_bool))
+    let verdict = derive_test_verdict(&[TestEvidence {
+        content: js(line),
+        is_error: None,
+        tool_name: Some("unity_playmode_verify".to_owned()),
+    }])
+    .unwrap();
+    let green = verdict.tests_green;
+    (verdict, green)
 }
 
 fn worker_record(change: impl FnOnce(&mut WorkerRunRecord)) -> WorkerRunRecord {

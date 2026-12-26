@@ -560,9 +560,7 @@ fn run(case: &Case) -> Outcome {
 }
 
 fn check(path: &Path) {
-    let mut cases = sb_replay::load(path).unwrap();
-    // `deriveTestVerdict` is not this unit's: its verdicts are read by the ported tests.
-    cases.retain(|case| case.op != "derive");
+    let cases = sb_replay::load(path).unwrap();
     let report = sb_replay::replay(&cases, run);
     assert_eq!(report.failed, 0, "{report}");
 }

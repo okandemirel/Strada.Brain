@@ -27,6 +27,7 @@ sha2.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-records = { path = "../sb-records" }
 sb-replay.workspace = true
 
 [lints]

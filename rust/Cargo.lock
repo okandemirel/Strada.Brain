@@ -1920,6 +1920,7 @@ dependencies = [
  "sb-log",
  "sb-proc",
  "sb-providers",
+ "sb-records",
  "sb-replay",
  "sb-rt",
  "sb-values",
