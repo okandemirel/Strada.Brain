@@ -31,6 +31,10 @@ split would have held.
   the verifier's summary and is cut at 220 units, so it can end in half a surrogate pair.
   `VerifierIntervention.summary` carries it in `sb-turn`.
 
+`sb-budget`, `tests/billed_call_tripwire_test.rs`: one row added to the allowlist, for the
+reviewer call of the intervention pipeline. The original lists that file with 2 calls; here the
+two reviews call through one helper, so the count is 1.
+
 ## Left out or folded
 
 - **ports, sink (and a separate types module for the pipeline)**: no function of their own.
