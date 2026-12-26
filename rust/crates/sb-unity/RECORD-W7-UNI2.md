@@ -22,6 +22,8 @@ Also new: `agents/tools/unity/deflate.rs`, `fsx.rs` (the file calls, with Node's
 zlib-rs and miniz_oxide, so no crate gives the same PNG bytes. The port is its own level-9
 deflate, matched against Node on 200 random buffers and by every recorded PNG.
 
+Since unit F2-SLIM `deflate.rs` is gone and `flate2` writes the PNG data (RECORD-F2-SLIM.md).
+
 ## Left out
 
 - `localAssetsRoot` (local-model-runner.ts 1307-1309). Proof: `grep -rnw localAssetsRoot src scripts`
