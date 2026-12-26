@@ -120,3 +120,10 @@ Fixtures in `rust/fixtures/sb-engine/W7-ENG1/`, recorded with Node 26.15.0.
 
 The runner does not wire the phase router, so no `ReplayStorage` for `LearningStorage` is
 implemented here.
+
+## Since F3-DIFF
+
+A tool call's id is a value. `tool.started` carries a text (`sb-contracts`, not widened here): a
+text id passes as it is, any other value is written as its JSON text and an absent one as empty.
+No reader of that event on this base looks at the id. The port's trace row id is a text too;
+filling it is for the unit that implements the port.

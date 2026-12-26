@@ -24,7 +24,7 @@ use sb_engine::agent_core::runner::agent_runner::{
 use sb_engine::agent_core::runner::orchestrator_port::*;
 use sb_engine::agent_core::runner::v2_agent_runner::{V2AgentRunner, V2RunnerDeps};
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_kernel::agent_core::control::budget::create_budget;
 use sb_kernel::agent_core::control::budget_scope::{debit_run_budget, run_budget};
 use sb_kernel::agent_core::control::failure_ledger::{HealthCore, create_failure_ledger};
@@ -131,7 +131,7 @@ pub fn tool_use(text: &str, id: &str, name: &str) -> ProviderResponse {
         tool_calls: vec![ToolCall {
             id: id.into(),
             name: name.into(),
-            input: Object::new(),
+            input: Value::Object(Object::new()),
             provider_metadata: None,
         }],
         ..response()

@@ -1115,7 +1115,7 @@ impl ToolPort for Port {
     ) -> LocalFuture<'static, Result<ToolTurnResult, AppError>> {
         let w = self.0.clone();
         Box::pin(async move {
-            let ids = |calls: &[ToolCall]| list(calls.iter().map(|c| s(&c.id)));
+            let ids = |calls: &[ToolCall]| list(calls.iter().map(|c| c.id.clone()));
             let k = w.call(
                 "executeToolCalls",
                 list([
@@ -1124,7 +1124,7 @@ impl ToolPort for Port {
                     js(&p.response_text),
                     scope(Some(&p.run_scope)),
                     ids(&p.split.as_made),
-                    list(p.split.refusals.iter().map(|r| s(&r.tool_call_id))),
+                    list(p.split.refusals.iter().map(|r| r.tool_call_id.clone())),
                 ]),
             )?;
             let a = nth(&w.x, "tools", k).unwrap_or(Value::Null);
@@ -1148,7 +1148,7 @@ impl ToolPort for Port {
                     ToolTurnRow {
                         row: ToolTraceRow {
                             tool_name: c.name.clone(),
-                            tool_call_id: c.id.clone(),
+                            tool_call_id: c.id.as_str().unwrap().to_string_lossy(),
                             success: !bad,
                             args: text(&a, "args"),
                             result_text: text(&a, "resultText"),
@@ -1468,9 +1468,9 @@ fn response_of(v: &Value) -> ProviderResponse {
             .unwrap_or_default()
             .iter()
             .map(|c| ToolCall {
-                id: lossy(c, "id").unwrap(),
+                id: get(c, "id").cloned().unwrap(),
                 name: lossy(c, "name").unwrap(),
-                input: get(c, "input").and_then(Value::as_object).cloned().unwrap(),
+                input: get(c, "input").cloned().unwrap(),
                 provider_metadata: None,
             })
             .collect(),

@@ -24,7 +24,7 @@ use sb_engine::agent_core::runner::agent_runner::{
 use sb_engine::agent_core::runner::orchestrator_port::*;
 use sb_engine::agent_core::runner::v2_agent_runner::{V2AgentRunner, V2RunnerDeps};
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_kernel::agent_core::control::control_plane::{ControlPlaneDeps, create_control_plane};
 use sb_kernel::agent_core::control::iteration_health_core_adapter::IterationHealthCoreAdapter;
 use sb_kernel::agent_core::control::policy::PolicySeed;
@@ -68,7 +68,7 @@ pub fn call(id: &str, name: &str) -> ToolCall {
     ToolCall {
         id: id.into(),
         name: name.into(),
-        input: Object::new(),
+        input: Value::Object(Object::new()),
         provider_metadata: None,
     }
 }
@@ -627,7 +627,7 @@ impl ToolPort for Port {
             trace.push(ToolTurnRow {
                 row: ToolTraceRow {
                     tool_name: c.name.clone(),
-                    tool_call_id: c.id.clone(),
+                    tool_call_id: c.id.as_str().unwrap().to_string_lossy(),
                     success,
                     args: None,
                     result_text: None,

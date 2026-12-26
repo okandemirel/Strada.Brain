@@ -559,7 +559,12 @@ fn d2_the_assistant_pre_tool_text_is_threaded_to_execute_tool_calls() {
         assert!(turn.calls.iter().any(|c| c.name == "edit_file"));
         assert_eq!(turn.response_text, "thinking before the tools");
         assert!(turn.run_scope.signal().aborted(), "not the run's signal");
-        let runnable: Vec<_> = turn.split.runnable.iter().map(|c| &*c.id).collect();
+        let runnable: Vec<_> = turn
+            .split
+            .runnable
+            .iter()
+            .map(|c| c.id.as_str().unwrap().to_string_lossy())
+            .collect();
         assert_eq!(runnable, ["tc-1"]);
         assert!(turn.split.refusals.is_empty());
     });

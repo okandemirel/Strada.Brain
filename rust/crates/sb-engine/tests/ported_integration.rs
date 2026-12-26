@@ -15,6 +15,7 @@ use sb_contracts::agents::agent_state::AgentPhase;
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
 use sb_engine::agent_core::runner::agent_runner::{RunnerMode, TerminalStatus};
+use sb_js::json::Value;
 use sb_kernel::agent_core::engine::phase_write_access::phase_write_refusal;
 use sb_rt::CancelReason;
 
@@ -37,10 +38,12 @@ fn phases(world: &World) -> Vec<AgentPhase> {
 /// The ids of the calls each tool turn ran.
 fn ran(world: &World) -> Vec<Vec<String>> {
     let seen = world.seen.borrow();
-    let ids = seen
-        .tool_turns
-        .iter()
-        .map(|t| t.calls.iter().map(|c| c.id.clone()).collect());
+    let ids = seen.tool_turns.iter().map(|t| {
+        t.calls
+            .iter()
+            .map(|c| c.id.as_str().unwrap().to_string_lossy())
+            .collect()
+    });
     ids.collect()
 }
 
@@ -88,12 +91,15 @@ fn assert_refused(world: &World, turn: usize, id: &str, phase: AgentPhase) {
     let seen = world.seen.borrow();
     let turn = &seen.tool_turns[turn];
     assert_eq!(turn.state.phase, phase);
-    let refusal = turn.split.refusal(id).expect("the write was not refused");
+    let refusal = turn
+        .split
+        .refusal(&id.into())
+        .expect("the write was not refused");
     assert_eq!(
         refusal.content.to_string_lossy(),
         phase_write_refusal(phase)
     );
-    assert!(turn.calls.iter().all(|c| c.id != id));
+    assert!(turn.calls.iter().all(|c| c.id != Value::from(id)));
 }
 
 #[test]
