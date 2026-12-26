@@ -1,0 +1,10 @@
+{
+  "logs": true,
+  "steps": [
+    ["connect"],
+    ["dropping"],
+    ["disconnect"],
+    ["wait", 7000],
+    ["health"]
+  ]
+}

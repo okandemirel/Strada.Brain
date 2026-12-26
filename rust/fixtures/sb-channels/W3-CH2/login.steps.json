@@ -1,0 +1,17 @@
+{
+  "logs": true,
+  "identify": [{ "close": 4004 }],
+  "steps": [
+    ["answer", "GET /gateway/bot", 401, { "message": "401: Unauthorized", "code": 0 }, 1],
+    ["connect"],
+    ["health"],
+    ["wait", 5500],
+    ["connect"],
+    ["health"],
+    ["connect"],
+    ["health"],
+    ["sendText", "100", "third time"],
+    ["disconnect"],
+    ["health"]
+  ]
+}

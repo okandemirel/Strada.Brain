@@ -1,0 +1,21 @@
+[
+ "> connect",
+ "log info Starting Discord bot...",
+ "GET /gateway/bot",
+ "log info Discord shard reconnecting {\"shardId\":0}",
+ "connect failed Unexpected server response: 503",
+ "> wait",
+ "identify 38401",
+ "log info Discord bot logged in as u1000",
+ "> health",
+ "health false",
+ "> sendText 100",
+ "sendText failed Expected token to be set for this request, but none was present",
+ "> drop",
+ "log info Discord shard reconnecting {\"shardId\":0}",
+ "log info Discord shard reconnecting {\"shardId\":0}",
+ "identify 38401",
+ "> disconnect",
+ "log info Stopping Discord bot...",
+ "disconnect ok"
+]

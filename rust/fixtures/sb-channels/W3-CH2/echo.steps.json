@@ -1,0 +1,9 @@
+{
+  "steps": [
+    ["connect"],
+    ["sendText", "200", "first"],
+    ["dispatch", "MESSAGE_CREATE", {"id": "5401", "channel_id": "200", "content": "text 5401", "author": {"id": "1000", "username": "brain", "discriminator": "0", "avatar": null, "bot": true}, "timestamp": "2026-01-01T00:00:00+00:00", "edited_timestamp": null, "tts": false, "mention_everyone": false, "mentions": [], "mention_roles": [], "attachments": [], "embeds": [], "pinned": false, "type": 0}],
+    ["sendText", "200", "second"],
+    ["sendText", "200", "third"]
+  ]
+}

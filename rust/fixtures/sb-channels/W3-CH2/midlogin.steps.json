@@ -1,0 +1,9 @@
+{
+  "logs": true, "identify": [{"silent": true}],
+  "steps": [
+    ["connecting"],
+    ["disconnecting"],
+    ["wait", 6500],
+    ["health"]
+  ]
+}

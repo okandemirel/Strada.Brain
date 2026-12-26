@@ -1,0 +1,32 @@
+{
+  "guildId": "900",
+  "steps": [
+    ["connect"],
+    ["sendText", "100", "hello"],
+    ["sendMarkdown", "100", "**bold** text"],
+    ["sendText", "200", "to a dm"],
+    ["typing", "100"],
+    ["sendText", "999", "to nowhere"],
+    ["sendText", "998", "forbidden"],
+    ["sendText", "101", "into a category"],
+    ["sendText", "997", "limited once"],
+    ["sendText", "996", "server trouble once"],
+    ["createThread", "100", "talk"],
+    ["stream", "100", "part", "part and more", "part and more, done"],
+    ["message", { "id": "5001", "channel_id": "100", "guild_id": "900", "content": "hi bot", "author": "77", "roles": ["901"] }],
+    ["message", { "id": "5002", "channel_id": "100", "guild_id": "900", "content": "from a bot", "author": "78", "bot": true, "roles": [] }],
+    ["message", { "id": "5003", "channel_id": "200", "content": "hi in a dm", "author": "77" }],
+    ["message", { "id": "5004", "channel_id": "100", "guild_id": "900", "content": "who am I", "author": "66", "roles": [] }],
+    ["confirm", "100", "Proceed?", ["Yes", "No"]],
+    ["click", "100", "77", 1],
+    ["command", "status", []],
+    ["command", "ask", [{ "name": "question", "type": 3, "value": "why?" }]],
+    ["command", "thread", [{ "name": "topic", "type": 3, "value": "planning" }]],
+    ["react", "5001", "👍", "77"],
+    ["react", "4000", "👎", "77"],
+    ["react", "7002", "👎", "66"],
+    ["resume"],
+    ["sendText", "100", "after resume"],
+    ["disconnect"]
+  ]
+}

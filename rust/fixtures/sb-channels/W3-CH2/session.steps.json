@@ -1,0 +1,25 @@
+{
+  "logs": true,
+  "steps": [
+    ["health"],
+    ["connect"],
+    ["health"],
+    ["dispatch", "TYPING_START", {}],
+    ["resume"],
+    ["frame", { "op": 7, "d": null }], ["wait", 6500],
+    ["health"],
+    ["sendText", "100", "after a reconnect"],
+    ["drop"],
+    ["sendText", "100", "after a drop"],
+    ["frame", { "op": 9, "d": false }], ["wait", 6500],
+    ["sendText", "100", "after a new session"],
+    ["close", 4007],
+    ["close", 1000],
+    ["health"],
+    ["sendText", "101", "no text there"],
+    ["close", 4014],
+    ["health"],
+    ["disconnect"],
+    ["health"]
+  ]
+}
