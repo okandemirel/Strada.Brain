@@ -235,3 +235,11 @@ a third overrun parks a milestone that owns rows instead of stopping the campaig
 never splits the last planned milestone into one after it: its rows stay, half of them first	left: drives CampaignManager (W9)
 the check-fault wording revives twice and then asks a person	left: tests UNMEASURABLE_PROOF_RE, an export of campaign-manager.ts (W9)
 the writer's write and repair calls and the planner's ledger and coverage calls run in the campaign's billing scope	left: drives CampaignManager (W9)
+
+# src/campaign/campaign-scope-report.test.ts: its `rowsNamedBy` cases (added by the checker). The other 17
+# cases ask CampaignManager or the campaign status (W9).
+reads one label through the forms a person writes it in	w6b_rows_named::reads_one_label_through_the_forms_a_person_writes_it_in
+does not take one label for another that differs only in a digit	w6b_rows_named::does_not_take_one_label_for_another_that_differs_only_in_a_digit
+names a row by its id before trying it as a label	w6b_rows_named::names_a_row_by_its_id_before_trying_it_as_a_label
+names a section and every subsection under it, and nothing beside it	w6b_rows_named::names_a_section_and_every_subsection_under_it_and_nothing_beside_it
+waives nothing for a target that names nothing, an empty one included	w6b_rows_named::waives_nothing_for_a_target_that_names_nothing_an_empty_one_included

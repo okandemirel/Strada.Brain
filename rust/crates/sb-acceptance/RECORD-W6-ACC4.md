@@ -21,7 +21,7 @@ The statements in `schema.sql` and `save.sql` are the original's text.
   calls it ("keys files by campaign and path ...") also checks replacing and keeping apart, so it is ported
   without the two delete calls.
 - [W6-05] `acceptanceTestRows` (`scope-report.ts` 62-69): its definition and `campaign-scope-report.test.ts`,
-  not a test of this unit.
+  in a case that asks `CampaignManager` (W9).
 - [W6-05] `NEGATIVE_CONTROL_SETTINGS_PATH`: its declaration only.
 - [W6-05] `reconcileDeferred`: `types.ts` only (the field and a comment). Stored rows that carry the key read,
   and keep it when written back.
@@ -177,7 +177,7 @@ Listed by name in `rust/fixtures/sb-acceptance/W6-ACC4/ported-tests.txt`.
 ### Left out, with proof
 
 - `acceptanceTestRows` (scope-report.ts 62-69): `grep -rnw acceptanceTestRows src scripts` finds its
-  definition and `campaign-scope-report.test.ts` only, which is not one of this unit's tests.
+  definition and `campaign-scope-report.test.ts` only; the case there asks `CampaignManager` (W9).
 - `PlaythroughScenarioRecord` (playthrough-scenarios.ts 75-78): a type that
   `grep -rnw PlaythroughScenarioRecord src scripts` finds at its definition only.
 
@@ -222,7 +222,10 @@ Compared with the original:
   each step.
 - `check-b.ts` (`check-b.json`, `tests/replay_w6b.rs`): texts cut beside surrogate pairs, white space only one
   language trims, case folding, odd numbers and dates, long lists, nested and broken JSON tails.
-- Further seeds of both scripts (`check-s.ts` 4 and then 2 of twelve times the cases, `check-b.ts` 6 of eight
+- `check-a.ts` (`check-a.json`, `tests/replay_w6a.rs`): settings files that are folders, line ends and marks,
+  odd keys and codes, ties in the worst performance, artifact names and manifests with unusual paths; two more
+  seeds of ten times the cases matched.
+- Further seeds of the first two scripts (`check-s.ts` 4 and then 2 of twelve times the cases, `check-b.ts` 6 of eight
   times) matched before they were set aside. The differences the first runs showed are the repair of
   `excludedBecause` below and three of the storage part's "Differences".
 - Every test the list names was counted against its original by its assertions, and those with fewer were read
@@ -236,8 +239,11 @@ Repaired:
   `gddRevision`, and only the extractor's own exclusion stands after `status` (`check-s.json`, the first text
   of the `life` cases).
 - The test of the older database left out the columns and tables gained, the door kept over a later save and
-  the verdict stored after the migration (its file now also starts without `started_from`). The test that keys
-  files by campaign and path did not count the other campaign's files.
+  the verdict stored after the migration. The test that keys
+  files by campaign and path did not count the other campaign's files, the one that refuses to change a verdict
+  did not count the verdicts, and the one on omitted session fields did not compare the whole session.
+- The five `rowsNamedBy` cases of `campaign-scope-report.test.ts` were in no unit's list
+  (`tests/w6b_rows_named.rs`).
 - This record: line counts, the verdict input's extra fields, and the last four "Differences" of the storage part.
 
 The names left out were searched for again over `src` and `scripts`: as recorded.
@@ -246,5 +252,7 @@ The names left out were searched for again over `src` and `scripts`: as recorded
 
 - `scope-settle-manager` (41): 40 drive `CampaignManager` and one tests `UNMEASURABLE_PROOF_RE` of
   `campaign-manager.ts` (W9).
+- `campaign-scope-report` (17 of 22): they ask `CampaignManager` or the campaign status (W9). No unit's list named
+  this file.
 - `campaign-status-failed` (3 of 4): they ask `CampaignManager` (W9).
 - Nothing has been run on macOS.

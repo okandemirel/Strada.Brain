@@ -1,6 +1,6 @@
 //! Cases recorded from the original (`fixtures/sb-acceptance/W6-ACC4/record-a.ts`):
 //! `cases-a.json`, and `heldout-a.json` of another seed, recorded after the port matched.
-//! `SB_HELD_OUT_A` names one more. The evidence database is also written by each side and read by
+//! `check-a.json` is the checker's (`check-a.ts`); `SB_HELD_OUT_A` names one more. The evidence database is also written by each side and read by
 //! the other (`driver-a.ts`; needs `node` on `PATH`).
 
 #![allow(clippy::unwrap_used)]
@@ -457,6 +457,11 @@ fn recorded_evidence_identity_and_control_cases() {
 #[test]
 fn held_out_evidence_identity_and_control_cases() {
     check(&fixture("heldout-a.json"));
+}
+
+#[test]
+fn checker_evidence_identity_and_control_cases() {
+    check(&fixture("check-a.json"));
 }
 
 #[test]

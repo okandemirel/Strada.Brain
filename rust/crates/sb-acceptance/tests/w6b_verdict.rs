@@ -12,6 +12,7 @@ use sb_acceptance::campaign::file_freshness::FILE_MTIME_TOLERANCE_MS;
 use sb_acceptance::campaign::gdd_claims::{OutcomeRule, finished_session_indices};
 use sb_acceptance::campaign::playthrough_scenarios::*;
 use sb_acceptance::campaign::playthrough_verdict::*;
+use sb_acceptance::campaign::types::PlaythroughSession;
 use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_replay::TempDir;
@@ -567,12 +568,15 @@ fn omitted_session_fields_stay_omitted() {
         r#"[{"outcome":"Won","seconds":1},{"index":1,"outcome":"Won","actions":4,"seconds":2}]"#,
         2,
     );
-    assert_eq!((parsed[0].index, parsed[0].actions), (None, None));
-    assert_eq!(parsed[0].seconds, Some(1.0));
-    assert_eq!(
-        (parsed[1].index, parsed[1].actions, parsed[1].seconds),
-        (Some(1.0), Some(4.0), Some(2.0))
-    );
+    let won = |index, actions, seconds| PlaythroughSession {
+        outcome: Some("Won".into()),
+        index,
+        actions,
+        seconds,
+        ..PlaythroughSession::default()
+    };
+    assert_eq!(parsed[0], won(None, None, Some(1.0)));
+    assert_eq!(parsed[1], won(Some(1.0), Some(4.0), Some(2.0)));
     let prints = read(
         r#"[{"index":1,"outcome":"Won","actions":4,"seconds":5,"contentFingerprint":"aaa-3-7"},{"index":2,"outcome":"Won","actions":4,"seconds":5}]"#,
         2,

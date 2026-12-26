@@ -989,6 +989,7 @@ fn refuses_to_change_or_remove_a_verdict_once_it_is_written() {
         assert!(error.to_string().contains("append-only"), "{error}");
     }
     let listed = w.storage.list_judgements("c1", None).unwrap();
+    assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].judgement, codec::encode_judgement(&red()));
 }
 
@@ -1026,7 +1027,6 @@ fn pre_scope_database(db: &Db, path: &str) -> Raw {
         "DROP TABLE IF EXISTS campaign_acceptance; DROP TABLE IF EXISTS campaign_judgements;
          ALTER TABLE campaigns DROP COLUMN requirements_json;
          ALTER TABLE campaigns DROP COLUMN scope_gate_since;
-         ALTER TABLE campaigns DROP COLUMN started_from;
          INSERT INTO campaigns (id, chat_id, channel_type, user_id, project_root, state, created_at, updated_at)
          VALUES ('c_old', 'chat', 'cli', 'u', '/p', 'executing', 1, 1);",
     );
