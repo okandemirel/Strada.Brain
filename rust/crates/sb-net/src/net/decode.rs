@@ -1,8 +1,9 @@
 //! `content-encoding`, undone as Node's zlib streams do it for undici.
 
 use brotli_decompressor::{BrotliDecompressStream, BrotliResult, BrotliState, StandardAlloc};
-use flate2::{Crc, Decompress, FlushDecompress, Status};
+use flate2::Crc;
 use sb_js::json::Value;
+use zlib_rs::{Inflate, InflateFlush, Status};
 use zstd::stream::raw::{DParameter, InBuffer, Operation, OutBuffer};
 
 use crate::net::thrown::{ErrorInfo, Thrown};
@@ -39,14 +40,19 @@ enum Coding {
     Zstd(Zstd),
 }
 
+/// A raw deflate stream over the full window.
+fn new_inflate() -> Inflate {
+    Inflate::new(false, 15)
+}
+
 /// Runs the deflate stream over `input`, takes what it used and says whether it ended.
-fn inflate(raw: &mut Decompress, input: &mut &[u8], out: &mut Vec<u8>) -> Result<bool, Broken> {
+fn inflate(raw: &mut Inflate, input: &mut &[u8], out: &mut Vec<u8>) -> Result<bool, Broken> {
     loop {
         let (read, written) = (raw.total_in(), raw.total_out());
         let mut piece = vec![0; PIECE];
         let status = raw
-            .decompress(input, &mut piece, FlushDecompress::Sync)
-            .map_err(|error| data_error(error.message().unwrap_or("invalid block type")))?;
+            .decompress(input, &mut piece, InflateFlush::SyncFlush)
+            .map_err(|_| data_error(raw.error_message().unwrap_or("invalid block type")))?;
         let used = usize::try_from(raw.total_in() - read).unwrap_or_default();
         let made = usize::try_from(raw.total_out() - written).unwrap_or_default();
         *input = input.get(used..).unwrap_or_default();
@@ -72,7 +78,7 @@ enum GzipAt {
 
 struct Gzip {
     at: GzipAt,
-    raw: Decompress,
+    raw: Inflate,
     check: Crc,
 }
 
@@ -127,7 +133,7 @@ impl Gzip {
     fn new() -> Self {
         Self {
             at: GzipAt::Header(Vec::new()),
-            raw: Decompress::new(false),
+            raw: new_inflate(),
             check: Crc::new(),
         }
     }
@@ -142,7 +148,7 @@ impl Gzip {
                         return Ok(());
                     };
                     input = input.get(end - before..).unwrap_or_default();
-                    self.raw = Decompress::new(false);
+                    self.raw = new_inflate();
                     self.check = Crc::new();
                     self.at = GzipAt::Data;
                 }
@@ -187,7 +193,7 @@ impl Gzip {
 struct Zlib {
     /// The two bytes of the header, `None` once read and for a raw stream.
     header: Option<Vec<u8>>,
-    raw: Decompress,
+    raw: Inflate,
     /// The Adler-32 of a zlib stream.
     sum: Option<(u32, u32)>,
     trailer: Vec<u8>,
@@ -199,7 +205,7 @@ impl Zlib {
         let zlib = first & 0x0f == 0x08;
         Self {
             header: zlib.then(Vec::new),
-            raw: Decompress::new(false),
+            raw: new_inflate(),
             sum: zlib.then_some((1, 0)),
             trailer: Vec::new(),
             ended: false,

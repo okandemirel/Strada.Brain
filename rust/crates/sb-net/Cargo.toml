@@ -21,7 +21,8 @@ thiserror.workspace = true
 
 base64 = "0.22"
 brotli-decompressor = "5"
-flate2 = { workspace = true, features = ["zlib-rs"] }
+flate2.workspace = true
+zlib-rs.workspace = true
 getrandom.workspace = true
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 rustls-pki-types = { version = "1", features = ["std"] }

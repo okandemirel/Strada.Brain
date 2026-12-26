@@ -2298,6 +2298,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "webpki-roots",
+ "zlib-rs",
  "zstd",
 ]
 

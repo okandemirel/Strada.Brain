@@ -23,6 +23,8 @@ sb-security = { path = "crates/sb-security" }
 sb-net = { path = "crates/sb-net" }
 
 flate2 = "1"
+# Directly, not as flate2's backend: that would change what every crate compresses to.
+zlib-rs = "0.6"
 getrandom = "0.3"
 hashlink = "0.12"
 icu_collator = "2.2"
