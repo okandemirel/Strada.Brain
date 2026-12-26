@@ -9,3 +9,8 @@ mod runner;
 fn the_recorded_cases_replay_equal() {
     runner::run_fixture("cases.json");
 }
+
+#[test]
+fn inputs_drawn_after_the_port_replay_equal() {
+    runner::run_fixture("heldout.json");
+}
