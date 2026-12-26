@@ -292,6 +292,13 @@ for (const [kind, ...args] of script.steps) {
   } else if (kind === "dropping") {
     socket.terminate();
     await wait(30);
+  } else if (kind === "reset") {
+    socket._socket.resetAndDestroy();
+    await wait(6000);
+  } else if (kind === "broken") {
+    // A frame with all reserved bits set, which no client takes.
+    socket._socket.write(Buffer.from([0xff, 0x00]));
+    await wait(6000);
   } else if (kind === "close") {
     socket.close(args[0]);
     await wait(6000);

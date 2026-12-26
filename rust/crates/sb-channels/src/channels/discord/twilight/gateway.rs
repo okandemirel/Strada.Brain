@@ -3,7 +3,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::future::{Future, IntoFuture as _, poll_fn};
-use std::io::ErrorKind;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Context, Poll};
@@ -32,6 +31,8 @@ const HANDSHAKE_WAIT_MS: f64 = 30_000.0;
 const LARGE_THRESHOLD: f64 = 50.0;
 /// What the identify says of the library.
 const LIBRARY: &str = "@discordjs/ws 1.2.3";
+/// `CloseCodes.Resuming` of `@discordjs/ws`.
+const RESUMING: u16 = 4200;
 /// How long `ws` waits for the other side to close.
 const CLOSE_WAIT_MS: f64 = 30_000.0;
 /// The dispatches `discord.js` takes before it is ready.
@@ -81,7 +82,7 @@ impl Next {
     /// The code this side closes with: `Resuming` where the session is kept, else `Normal`.
     fn close_code(self) -> u16 {
         match self {
-            Next::Resume => 4200,
+            Next::Resume => RESUMING,
             _ => 1000,
         }
     }
@@ -320,24 +321,57 @@ async fn connection(
                 // The answer to a close of the other side goes out now.
                 let _ = socket.flush().await;
                 let code = frame.map_or(1005, |f| u16::from(f.code));
-                return Some(ended(shared, run, code));
+                let next = ended(shared, run, code);
+                if code == RESUMING && !link.closed {
+                    return unnoticed(run, link, asked, dropped).await;
+                }
+                return Some(next);
             }
             Got::Item(Some(Ok(_))) => {}
-            Got::Item(Some(Err(SocketError::Io(error))))
-                if error.kind() == ErrorKind::ConnectionReset && !link.closed =>
-            {
-                // `failedToConnectDueToNetworkError`: the next connection does not resume.
-                let next = ended(shared, run, 1006);
-                shared.session.take();
-                return Some(if next == Next::Resume {
-                    Next::Identify
-                } else {
-                    next
-                });
+            Got::Item(Some(Err(error))) if !link.closed && socket::refusal(&error).is_some() => {
+                let code = socket::refusal(&error).unwrap_or(1002);
+                let mut late = timer(CLOSE_WAIT_MS);
+                let mut over = Box::pin(socket::give_up(&mut socket, code));
+                poll_fn(
+                    |cx| match due(&mut late, cx) || dropped.as_mut().poll(cx).is_ready() {
+                        true => Poll::Ready(()),
+                        false => over.as_mut().poll(cx),
+                    },
+                )
+                .await;
+                return Some(ended(shared, run, 1006));
             }
             Got::Item(Some(Err(_)) | None) => return Some(ended(shared, run, 1006)),
         }
     }
+}
+
+/// The connection ended with the library's own code, which it takes for its own doing: only a
+/// heartbeat that is not answered brings it back.
+async fn unnoticed(
+    run: &Run,
+    mut link: Link,
+    mut asked: Pin<Box<impl Future<Output = ()>>>,
+    dropped: &mut Pin<Box<impl Future<Output = ()>>>,
+) -> Option<Next> {
+    run.phase.set(Phase::Open);
+    poll_fn(|cx| {
+        if dropped.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(None);
+        }
+        if asked.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(Some(Next::Stop));
+        }
+        while due(&mut link.beat, cx) {
+            if !link.acked {
+                return Poll::Ready(Some(Next::Resume));
+            }
+            link.acked = false;
+            link.beat = timer(link.interval);
+        }
+        Poll::Pending
+    })
+    .await
 }
 
 /// Sends this side's close and waits for the other's.
@@ -426,8 +460,6 @@ fn ended(shared: &Shared, run: &Run, code: u16) -> Next {
     shared.emit(ClientEvent::ShardReconnecting { shard_id: 0.0 });
     let next = closing.unwrap_or(match code {
         1000 | 4003 | 4005 | 4007 | 4008 => Next::Identify,
-        // The library's own code, from the other side: nothing is done.
-        4200 => Next::Stop,
         _ => Next::Resume,
     });
     if next == Next::Identify {
@@ -439,22 +471,11 @@ fn ended(shared: &Shared, run: &Run, code: u16) -> Next {
 /// The connection was not made.
 fn refused(shared: &Shared, run: &Run, error: &ConnectError) -> Next {
     shared.emit(ClientEvent::ShardReconnecting { shard_id: 0.0 });
-    let message = match error {
-        // `KnownNetworkErrorCodes`.
-        ConnectError::Io(error)
-            if [
-                ErrorKind::ConnectionRefused,
-                ErrorKind::ConnectionReset,
-                ErrorKind::TimedOut,
-            ]
-            .contains(&error.kind()) =>
-        {
-            shared.session.take();
-            return Next::Identify;
-        }
-        other => other.to_string(),
-    };
-    run.logged_in.settle(Err(AppError::new(message)));
+    if error.is_network() {
+        shared.session.take();
+        return Next::Identify;
+    }
+    run.logged_in.settle(Err(AppError::new(error.to_string())));
     Next::Resume
 }
 
@@ -489,10 +510,10 @@ async fn take(shared: &Rc<Shared>, run: &Run, socket: &mut Socket, link: &mut Li
             if !shared.throttled.replace(true) {
                 let _ = super::address(shared).await;
             }
-            let at = shared.next_identify.get().max(date_now());
-            shared.next_identify.set(at + IDENTIFY_MS);
+            let wait = identify_wait(shared.next_identify.get() - date_now(), jitter());
+            shared.next_identify.set(date_now() + wait + IDENTIFY_MS);
             link.late = None;
-            link.identify = timer(at - date_now());
+            link.identify = timer(wait);
         }
         Some(11.0) => {
             link.acked = true;
@@ -514,6 +535,15 @@ async fn take(shared: &Rc<Shared>, run: &Run, socket: &mut Socket, link: &mut Li
             }
         }
         _ => {}
+    }
+}
+
+/// `waitForIdentify`: what is left until the next identify, and up to 1.5 s more.
+fn identify_wait(left: f64, random: f64) -> f64 {
+    if left > 0.0 {
+        left + random * 1500.0
+    } else {
+        0.0
     }
 }
 
@@ -664,5 +694,16 @@ pub(super) fn created_at(id: &str) -> f64 {
     match id.parse::<u64>() {
         Ok(id) => ((id >> 22) + 1_420_070_400_000) as f64,
         Err(_) => date_now(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::identify_wait;
+
+    #[test]
+    fn an_identify_that_waits_waits_a_little_longer() {
+        assert_eq!(identify_wait(-1.0, 0.5).to_bits(), 0f64.to_bits());
+        assert_eq!(identify_wait(4000.0, 0.5).to_bits(), 4750f64.to_bits());
     }
 }

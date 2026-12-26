@@ -69,6 +69,10 @@ type Heard = Rc<Fake>;
 enum Down {
     Frame(Message),
     Drop,
+    /// Ends the connection with a reset.
+    Reset,
+    /// Bytes that are no frame.
+    Raw(&'static [u8]),
 }
 
 fn thrown(error: impl std::fmt::Display) -> Thrown {
@@ -380,12 +384,18 @@ async fn gateway(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
             });
             continue;
         }
+        // The same connection, for what goes past the websocket.
+        let stream = stream.into_std().map_err(thrown)?;
+        let bare = stream.try_clone().map_err(thrown)?;
+        let bare = TcpStream::from_std(bare).map_err(thrown)?;
+        let stream = TcpStream::from_std(stream).map_err(thrown)?;
         // A connection that is given up before its upgrade is none.
         let Ok(socket) = tokio_tungstenite::accept_async(stream).await else {
             continue;
         };
         let (mut sink, mut frames) = socket.split();
         let (sender, mut outgoing) = unbounded_channel::<Down>();
+        let end = sender.clone();
         *fake.socket.borrow_mut() = Some(sender);
         let dropped: Task<()> = Task::pending();
         let drop_it = dropped.clone();
@@ -396,6 +406,15 @@ async fn gateway(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
                         if sink.send(message).await.is_err() {
                             break;
                         }
+                    }
+                    Down::Raw(bytes) => {
+                        bare.writable().await.map_err(thrown)?;
+                        bare.try_write(bytes).map_err(thrown)?;
+                    }
+                    Down::Reset => {
+                        bare.set_zero_linger().map_err(thrown)?;
+                        drop_it.settle(());
+                        break;
                     }
                     Down::Drop => {
                         drop_it.settle(());
@@ -444,6 +463,8 @@ async fn gateway(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
                 }
                 heard_frame(&fake, &frame, acks);
             }
+            // The writer may have ended before.
+            let _ = end.send(Down::Drop);
             Ok(())
         });
     }
@@ -619,6 +640,15 @@ async fn step(fake: &Heard, bot: &DiscordChannel, step: &Value) {
             fake.drop_connection();
             sleep(if kind == "drop" { 6000.0 } else { 30.0 }).await;
         }
+        "reset" | "broken" => {
+            let down = if kind == "reset" {
+                Down::Reset
+            } else {
+                Down::Raw(&[0xff, 0x00])
+            };
+            let _ = fake.socket.borrow().as_ref().unwrap().send(down);
+            sleep(6000.0).await;
+        }
         "close" => {
             fake.send(close(step[1].as_u64().unwrap()));
             sleep(6000.0).await;
@@ -777,6 +807,9 @@ scripts! {
     disconnect_before_the_hello "../F1-DIFF/hello-destroy"
     told_to_reconnect_the_close_code_says_resume "../F1-DIFF/reconnect"
     a_heartbeat_without_an_answer_is_resumed "../F1-DIFF/zombie"
+    a_close_with_the_library_s_own_code_is_noticed_by_the_heartbeat "../F1-DIFF/close-4200"
+    a_reset_connection_is_resumed "../F1-DIFF/reset"
+    a_broken_frame_closes_the_connection "../F1-DIFF/broken"
     a_guild_does_not_come "guilds"
     a_guild_comes_with_ready "together"
     what_is_kept_of_the_dispatches "cache"

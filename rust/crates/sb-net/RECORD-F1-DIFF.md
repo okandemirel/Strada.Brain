@@ -67,8 +67,10 @@ The records of W4-REC1 and W2-LAUNCH still describe the old loop.
   other. `twilight/limits.rs` is the library's `SequentialHandler`.
 - Addresses of one name that fail in different ways are all still called `ECONNREFUSED`; Node words
   each one. Through a proxy, and on Socket Mode's own socket, the host is still named.
-- From the libraries' source, not recorded: a 4200 close sent by the gateway, a reset in the middle
-  of a gateway connection, the order of mixed IPv4 and IPv6 addresses.
+- From the libraries' source, not recorded: the order of mixed IPv4 and IPv6 addresses, a gateway
+  whose name cannot be looked up for the moment, the up to 1.5 s more that an identify waits.
+- A 4200 close sent by the gateway, a reset and a broken frame are recorded: `close-4200`, `reset`,
+  `broken`.
 - The hello test waits 7 s through a test hook; the 60 s are checked as a constant.
 - `wire_w3_ch2.rs` reads 4200 as 4000 in the older scripts, as `wire.mjs` does.
 
