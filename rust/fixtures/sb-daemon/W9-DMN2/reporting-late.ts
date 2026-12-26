@@ -211,8 +211,7 @@ for (let i = 0; i < (abroad ? 0 : 25 * scale); i++) {
 }
 
 const KEYS = ["digest_last_timestamp", "digest_last_tasks_completed", "digest_last_active_instincts", "digest_last_budget_used"];
-// While the digest's zone shows an hour twice and the process's does not, the job is due at
-// every millisecond: such a life is recorded on its own, below, and kept short.
+// Where each digest life starts, a little before a change of the clocks, and the digest's zone.
 const STARTS: Record<string, [number, string][]> = {
   UTC: [
     [Date.UTC(2091, 2, 11, 6, 40), "America/New_York"], [Date.UTC(2091, 2, 25, 0, 30), "Europe/Berlin"], [Date.UTC(2091, 9, 6, 15, 0), "Australia/Lord_Howe"],
