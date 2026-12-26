@@ -3,7 +3,7 @@
 use sb_security::channels::web::web_identity_store::WebIdentityStore;
 
 use super::super::identity_issue_limiter::IdentityIssueLimiter;
-use super::super::transport::http::Server;
+use super::super::transport::http::{Request, Server};
 use super::super::web_attachment_store::WebAttachmentStore;
 use super::WebChannel;
 
@@ -133,6 +133,15 @@ impl WebChannel {
 
     /// The server's request and upgrade handlers on a free loopback port, without `connect`.
     pub fn test_listener(&self) -> TestListener {
+        self.listener_as(None)
+    }
+
+    /// `handleWsConnection(ws, address)`: a listener whose sockets come from `address`.
+    pub fn test_listener_from(&self, address: &str) -> TestListener {
+        self.listener_as(Some(address.to_owned()))
+    }
+
+    fn listener_as(&self, address: Option<String>) -> TestListener {
         let channel = self.clone();
         let upgraded = self.clone();
         TestListener(
@@ -140,12 +149,25 @@ impl WebChannel {
                 0,
                 "127.0.0.1",
                 std::rc::Rc::new(move |exchange| channel.clone().serve(exchange)),
-                std::rc::Rc::new(move |request, sock, head, guard| {
+                std::rc::Rc::new(move |mut request: Request, sock, head, guard| {
+                    if let Some(address) = &address {
+                        request.remote_address = Some(address.clone());
+                    }
                     upgraded.upgrade(request, &sock, head, guard);
                 }),
             )
             .expect("a loopback port"),
         )
+    }
+
+    /// `monitorFrameVisibleTo(origin, profileId)`.
+    pub fn test_monitor_frame_visible(&self, origin: &str, profile_id: &str) -> bool {
+        self.monitor_frame_visible_to(Some(&origin.into()), profile_id, None)
+    }
+
+    /// `instanceFacts().shared`.
+    pub fn test_instance_shared(&self) -> bool {
+        self.instance_facts().shared
     }
 
     /// A listener whose every request goes to `proxyToDashboard`, past `handleHttp`'s gates.
