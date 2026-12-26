@@ -66,7 +66,7 @@ Numbers are lines of `bot.ts` and `rate-limiter.ts`. "=" means the Rust function
 | `sendInThread` | 830, 831, 839, 840 | `send_in_thread` | = |
 | event callbacks | 897, 899, 914, 922, 943, 960 | `inbound::{on_message_create, message_create, on_reaction_add, reaction_add}`, `slash::on_interaction` | = |
 | `handleButtonInteraction` | 981-1020 | `handle_button_interaction`, `respond` | = |
-| `handleSlashCommand` | 1032-1243 | `handle_slash_command`, `defer`, `edit`, `status`, `help`, `thread` | = |
+| `handleSlashCommand` | 1032-1243 | `handle_slash_command`, `defer`, `edit`, `status`, `help`, `thread` | =; each command's reply callback is an `async` function awaited in turn, as in the original |
 | `isReactingUserAllowed` | 1259 | `reacting_user_allowed` | = |
 | `handleRegularMessage` | 1308, 1332, 1364, 1380, 1383, 1390 | `handle_regular_message`, `reply` | = |
 | `routeMessage` | 1400, 1425, 1428, 1433 | `route_message` | = |
@@ -82,6 +82,7 @@ Numbers are lines of `bot.ts` and `rate-limiter.ts`. "=" means the Rust function
   draw found differences in the order of what settles, one missing error (`/ask` with a value that is no string)
   and the ticks of `import`; all are repaired and the draw replays equal. The generator's sizes were lowered
   afterwards to keep the file small, and it was drawn again with the same seed.
+- `process.uptime` is pinned to 0 by the recorder, and `DiscordDeps::uptime` is pinned the same way in replay.
 - In the recordings, an `Error` in a log's `meta` is `{}`, ids of the queue's own entries have a count of their
   own, which nothing shows, and embed timestamps are `<time>`.
 - Channel frames: `wire.mjs` runs the original `bot.ts` on the real `discord.js` against a fake gateway and REST
@@ -129,3 +130,5 @@ The channel's own code is the same whichever client it has; these are the librar
 - No run against a real Discord account.
 - `bot.attachments.test.ts`: the assertion on `detectCampaignIntent` waits for `campaign/campaign-intake.ts`; the
   ported case asserts what that function would be given.
+
+- End: Sat Dec 26 06:03:54 UTC 2026
