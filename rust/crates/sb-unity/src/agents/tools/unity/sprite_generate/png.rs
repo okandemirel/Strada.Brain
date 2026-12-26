@@ -1,6 +1,10 @@
 //! PNG encoder (RGBA8, filter-0 scanlines).
 
-use super::super::deflate::deflate_level_9;
+use std::io::Write as _;
+
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
+
 use super::super::png_chunk::png_chunk;
 
 #[derive(Debug, thiserror::Error)]
@@ -37,8 +41,16 @@ pub fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, RgbaS
     Ok([
         &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a][..],
         &png_chunk("IHDR", &ihdr),
-        &png_chunk("IDAT", &deflate_level_9(&raw)),
+        &png_chunk("IDAT", &deflate(&raw)),
         &png_chunk("IEND", &[]),
     ]
     .concat())
+}
+
+/// `deflateSync(data, { level: 9 })`: the same content, not the same bytes as Node's zlib.
+fn deflate(data: &[u8]) -> Vec<u8> {
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
+    // A write into a vector does not fail.
+    let _ = encoder.write_all(data);
+    encoder.finish().unwrap_or_default()
 }

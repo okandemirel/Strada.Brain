@@ -13,6 +13,7 @@ test-hooks = []
 
 [dependencies]
 async-trait = "0.1"
+flate2.workspace = true
 getrandom.workspace = true
 libc.workspace = true
 sb-budget = { path = "../sb-budget" }
