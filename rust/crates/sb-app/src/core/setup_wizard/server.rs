@@ -7,7 +7,8 @@ use std::task::{Context, Poll};
 
 use http_body_util::BodyExt;
 use hyper::body::{Body, Bytes, Frame, Incoming};
-use hyper::header::HeaderValue;
+use hyper::header::{CONNECTION, CONTENT_LENGTH, EXPECT, HOST, HeaderValue};
+use hyper::http::request::Parts;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode, Version};
@@ -159,11 +160,76 @@ impl Body for Chunked {
 /// What Node says about a connection it keeps.
 fn keep_alive(response: &mut Response<Chunked>) {
     let headers = response.headers_mut();
-    headers.insert(
-        hyper::header::CONNECTION,
-        HeaderValue::from_static("keep-alive"),
-    );
+    headers.insert(CONNECTION, HeaderValue::from_static("keep-alive"));
     headers.insert("keep-alive", HeaderValue::from_static("timeout=5"));
+}
+
+/// The methods Node's parser knows. Any other is no request.
+const METHODS: [&str; 35] = [
+    "ACL",
+    "BIND",
+    "CHECKOUT",
+    "CONNECT",
+    "COPY",
+    "DELETE",
+    "GET",
+    "HEAD",
+    "LINK",
+    "LOCK",
+    "M-SEARCH",
+    "MERGE",
+    "MKACTIVITY",
+    "MKCALENDAR",
+    "MKCOL",
+    "MOVE",
+    "NOTIFY",
+    "OPTIONS",
+    "PATCH",
+    "POST",
+    "PROPFIND",
+    "PROPPATCH",
+    "PURGE",
+    "PUT",
+    "QUERY",
+    "REBIND",
+    "REPORT",
+    "SEARCH",
+    "SOURCE",
+    "SUBSCRIBE",
+    "TRACE",
+    "UNBIND",
+    "UNLINK",
+    "UNLOCK",
+    "UNSUBSCRIBE",
+];
+
+/// The most the head of a request may hold, as Node's `maxHeaderSize`.
+const MAX_HEAD: usize = 16 * 1024;
+/// Node refuses no number of headers which that much holds.
+const MAX_HEADERS: usize = MAX_HEAD / 4;
+
+/// Node's own answer to what it does not hand to the handler.
+fn bare(status: StatusCode) -> Response<Chunked> {
+    let mut response = Response::new(Chunked(None));
+    *response.status_mut() = status;
+    response
+}
+
+/// Whether the client expects `100 Continue`: Node's `/(?:^|\W)100-continue(?:$|\W)/i`.
+fn expects_continue(expect: &str) -> bool {
+    let expect = expect.to_ascii_lowercase();
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut from = expect.as_str();
+    let mut before = None;
+    while let Some((left, right)) = from.split_once("100-continue") {
+        let last = left.chars().next_back().or(before);
+        if !last.is_some_and(word) && !right.chars().next().is_some_and(word) {
+            return true;
+        }
+        before = Some('e');
+        from = right;
+    }
+    false
 }
 
 /// Node's `keepAliveTimeout` and the margin it adds to it.
@@ -186,14 +252,49 @@ impl HostRefusalResponse for Refusal {
     }
 }
 
-/// The body of a request, not yet read.
-pub(super) struct RequestBody(Incoming);
+/// The body of a request, not yet read but for what [`RequestBody::invited`] came upon.
+pub(super) struct RequestBody {
+    first: Option<Result<Frame<Bytes>, hyper::Error>>,
+    rest: Incoming,
+}
 
 impl RequestBody {
+    fn of(rest: Incoming) -> Self {
+        Self { first: None, rest }
+    }
+
+    /// The body of a client that waits for `100 Continue`, which Node writes before the request
+    /// is looked at. hyper writes it once the body is asked for, at the next turn of the
+    /// connection.
+    async fn invited(rest: Incoming) -> Self {
+        let mut out = Self::of(rest);
+        let mut asked = false;
+        std::future::poll_fn(|cx| {
+            if asked {
+                return Poll::Ready(());
+            }
+            asked = true;
+            if let Poll::Ready(first) = Pin::new(&mut out.rest).poll_frame(cx) {
+                out.first = first;
+            }
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        })
+        .await;
+        out
+    }
+
+    async fn frame(&mut self) -> Option<Result<Frame<Bytes>, hyper::Error>> {
+        match self.first.take() {
+            None => self.rest.frame().await,
+            first => first,
+        }
+    }
+
     /// The body as text. A body past the limit ends the connection with no answer.
     pub(super) async fn read(mut self) -> Result<String, InternalError> {
         let mut bytes = Vec::new();
-        while let Some(frame) = self.0.frame().await {
+        while let Some(frame) = self.frame().await {
             let frame = frame.map_err(|_| InternalError)?;
             if let Ok(data) = frame.into_data() {
                 if bytes.len() + data.len() > MAX_BODY {
@@ -349,6 +450,8 @@ impl SetupWizard {
         let mut connection = std::pin::pin!(
             http1::Builder::new()
                 .title_case_headers(true)
+                .max_buf_size(MAX_HEAD)
+                .max_headers(MAX_HEADERS)
                 .serve_connection(TokioIo::new(stream), service)
         );
         let either = AbortSignal::any(&[server.closing.signal().clone(), idle.signal().clone()]);
@@ -370,13 +473,25 @@ impl SetupWizard {
 
     async fn respond(&self, request: Request<Incoming>) -> Result<Response<Chunked>, Destroyed> {
         let kept = request.version() == Version::HTTP_11
-            && !request
-                .headers()
-                .get_all(hyper::header::CONNECTION)
-                .iter()
-                .any(|v| latin1(v.as_bytes()).to_ascii_lowercase().contains("close"));
-        let bad = request.version() == Version::HTTP_11
-            && !request.headers().contains_key(hyper::header::HOST);
+            && !request.headers().get_all(CONNECTION).iter().any(|v| {
+                let value = latin1(v.as_bytes());
+                value
+                    .split(',')
+                    .any(|token| token.trim().eq_ignore_ascii_case("close"))
+            });
+        let bad = request.version() == Version::HTTP_11 && !request.headers().contains_key(HOST);
+        // Node closes a tunnel nobody listens for.
+        if request.method() == Method::CONNECT {
+            return Err(Destroyed);
+        }
+        if !METHODS.contains(&request.method().as_str()) {
+            let mut response = bare(StatusCode::BAD_REQUEST);
+            let headers = response.headers_mut();
+            headers.insert(CONNECTION, HeaderValue::from_static("close"));
+            // As hyper refuses what it cannot read itself.
+            headers.insert(CONTENT_LENGTH, HeaderValue::from_static("0"));
+            return Ok(response);
+        }
         let mut response = self.answer(request).await?;
         if kept && !bad {
             keep_alive(&mut response);
@@ -387,18 +502,28 @@ impl SetupWizard {
     async fn answer(&self, request: Request<Incoming>) -> Result<Response<Chunked>, Destroyed> {
         let version = request.version();
         // Node answers an HTTP/1.1 request without a `Host` itself.
-        let host = request
-            .headers()
-            .get(hyper::header::HOST)
-            .map(|v| latin1(v.as_bytes()));
+        let host = request.headers().get(HOST).map(|v| latin1(v.as_bytes()));
         if host.is_none() && version == Version::HTTP_11 {
-            let mut response = Response::new(Chunked(None));
-            *response.status_mut() = StatusCode::BAD_REQUEST;
+            let mut response = bare(StatusCode::BAD_REQUEST);
             response
                 .headers_mut()
-                .insert(hyper::header::CONNECTION, HeaderValue::from_static("close"));
+                .insert(CONNECTION, HeaderValue::from_static("close"));
             return Ok(response);
         }
+        let expect = request
+            .headers()
+            .get(EXPECT)
+            .filter(|_| version == Version::HTTP_11)
+            .map(|v| expects_continue(&latin1(v.as_bytes())));
+        if expect == Some(false) {
+            return Ok(bare(StatusCode::EXPECTATION_FAILED));
+        }
+        let (head, body) = request.into_parts();
+        let body = if expect == Some(true) {
+            RequestBody::invited(body).await
+        } else {
+            RequestBody::of(body)
+        };
         let options = HostCheckOptions {
             allowed_hosts: self.0.allowed_hosts.clone(),
             trusted_origins: Vec::new(),
@@ -413,7 +538,7 @@ impl SetupWizard {
             };
             return Ok(answer.response());
         }
-        let answer = self.handle_request(request).await;
+        let answer = self.handle_request(&head, body).await;
         if TOO_LARGE.replace(false) {
             return Err(Destroyed);
         }
@@ -451,11 +576,15 @@ impl SetupWizard {
         Answer::json(409, &Value::Object(out))
     }
 
-    async fn handle_request(&self, request: Request<Incoming>) -> Result<Answer, InternalError> {
-        let url = request.uri().to_string();
-        let method = request.method().clone();
+    async fn handle_request(
+        &self,
+        request: &Parts,
+        body: RequestBody,
+    ) -> Result<Answer, InternalError> {
+        let url = request.uri.to_string();
+        let method = request.method.clone();
         let tokens: Vec<String> = request
-            .headers()
+            .headers
             .get_all("x-csrf-token")
             .iter()
             .map(|v| latin1(v.as_bytes()))
@@ -463,7 +592,6 @@ impl SetupWizard {
         // Node joins the values of a header that comes again.
         let token = (!tokens.is_empty()).then(|| tokens.join(", "));
         let token = token.as_deref();
-        let body = RequestBody(request.into_body());
         let get = method == Method::GET;
         let post = method == Method::POST;
 

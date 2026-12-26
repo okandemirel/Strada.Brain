@@ -32,25 +32,6 @@ pub struct ResponseProviderPreflightResult {
     pub failures: Vec<ResponseProviderPreflightFailure>,
 }
 
-/// `createProvider` as the preflight calls it.
-pub type CreateProvider =
-    Rc<dyn Fn(&ProviderConfig, &ProviderDeps) -> Result<Rc<dyn IAIProvider>, AppError>>;
-
-/// What the probe builds providers with.
-pub struct PreflightDeps {
-    pub providers: ProviderDeps,
-    pub create: CreateProvider,
-}
-
-impl PreflightDeps {
-    pub fn new(providers: ProviderDeps) -> Self {
-        Self {
-            providers,
-            create: Rc::new(create_provider),
-        }
-    }
-}
-
 /// `preflightResponseProviders` as setup and the doctor call it: names, credentials, models and
 /// base URLs. A test hands in another.
 pub type Preflight = Rc<
@@ -63,7 +44,7 @@ pub type Preflight = Rc<
 >;
 
 /// [`preflight_response_providers`] over `deps`.
-pub fn preflight_with(deps: Rc<PreflightDeps>) -> Preflight {
+pub fn preflight_with(deps: Rc<ProviderDeps>) -> Preflight {
     Rc::new(move |names, credentials, models, base_urls| {
         let deps = deps.clone();
         Box::pin(async move {
@@ -205,7 +186,7 @@ pub async fn preflight_response_providers(
     credentials: &ProviderCredentialMap,
     models: Option<&[(String, String)]>,
     base_urls: Option<&[(String, String)]>,
-    deps: &PreflightDeps,
+    deps: &ProviderDeps,
 ) -> Result<ResponseProviderPreflightResult, AppError> {
     let mut seen = HashSet::new();
     let names: Vec<String> = provider_names
@@ -232,7 +213,7 @@ pub async fn preflight_response_providers(
         };
         // What the original does inside its `try`; an error of it is a failed probe.
         let probed: Result<Option<(String, String)>, AppError> = async {
-            let provider = (deps.create)(&config, &deps.providers)?;
+            let provider = create_provider(&config, deps)?;
             let healthy = match provider.health_check() {
                 Some(check) => check.await?,
                 None => true,
@@ -246,7 +227,7 @@ pub async fn preflight_response_providers(
                 &name,
                 credential,
                 Some(provider.as_ref()),
-                &deps.providers,
+                deps,
             )?;
             Ok(Some((name, detail)))
         }
@@ -258,8 +239,7 @@ pub async fn preflight_response_providers(
             }
             Ok(Some(failed)) => failed,
             Err(_) => {
-                let detail =
-                    safe_failure_detail(&provider_id, &label, credential, None, &deps.providers)?;
+                let detail = safe_failure_detail(&provider_id, &label, credential, None, deps)?;
                 (label, detail)
             }
         };

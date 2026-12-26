@@ -47,20 +47,38 @@ fn chain_names(config: &Object) -> Result<Vec<String>, Thrown> {
         .collect())
 }
 
-/// What each provider of the chain signs in with, taken from the request. A value that is no
-/// text is taken as its text.
-fn request_credentials(config: &Object) -> Result<ProviderCredentialMap, Thrown> {
-    let value = |key: &str| -> Result<Option<String>, Thrown> {
-        match member(config, key) {
-            None | Some(Value::Null) => Ok(None),
-            value => string_of(value).map(Some),
-        }
+/// The key of a provider that was given no text for one: it is taken for the provider's settings,
+/// whose `apiKey` it then sends. `absent` gives what that is where there is none, or a `null`.
+fn odd_key(value: &Value, absent: impl Fn(Option<&Value>) -> String) -> Result<String, Thrown> {
+    match value
+        .as_object()
+        .and_then(|settings| member(settings, "apiKey"))
+    {
+        inner @ (None | Some(Value::Null)) => Ok(absent(inner)),
+        inner => string_of(inner),
+    }
+}
+
+/// What each provider of the chain signs in with, taken from the request.
+fn request_credentials(config: &Object, env: &Env) -> Result<ProviderCredentialMap, Thrown> {
+    let set = |key: &str| member(config, key).filter(|v| truthy(Some(v)));
+    let string_set = |key: &str| set(key).map(|v| string_of(Some(v))).transpose();
+    let key_of = |key: &str, absent: &dyn Fn(Option<&Value>) -> String| match set(key) {
+        None => Ok(None),
+        Some(Value::String(text)) => Ok(Some(text.to_string_lossy())),
+        Some(odd) => odd_key(odd, absent).map(Some),
+    };
+    // It goes into a template of the header.
+    let api_key = |key: &str| {
+        key_of(key, &|inner| {
+            inner.map_or("undefined", |_| "null").to_owned()
+        })
     };
     let mut out = ProviderCredentialMap::new();
     for provider in KNOWN_PROVIDERS {
         let key = PROVIDER_ID_TO_ENV_KEY.iter().find(|(p, _)| *p == provider);
         let api_key = match key {
-            Some((_, key)) => value(key)?,
+            Some((_, key)) => api_key(key)?,
             None => None,
         };
         out.insert(
@@ -72,7 +90,14 @@ fn request_credentials(config: &Object) -> Result<ProviderCredentialMap, Thrown>
         );
     }
     let claude = ProviderCredential {
-        api_key: value("ANTHROPIC_API_KEY")?,
+        // Its SDK reads the process's key in the place of a missing one, not of a `null`. A blank
+        // one is as good as none to it: the probe then fails before it asks.
+        api_key: key_of("ANTHROPIC_API_KEY", &|inner| {
+            let own = env.get("ANTHROPIC_API_KEY").filter(|_| inner.is_none());
+            own.map(|k| trim(k).to_owned())
+                .filter(|k| !k.is_empty())
+                .unwrap_or_else(|| " ".to_owned())
+        })?,
         anthropic_auth_mode: Some(
             if is(member(config, "ANTHROPIC_AUTH_MODE"), "claude-subscription") {
                 AnthropicAuthMode::ClaudeSubscription
@@ -80,7 +105,7 @@ fn request_credentials(config: &Object) -> Result<ProviderCredentialMap, Thrown>
                 AnthropicAuthMode::ApiKey
             },
         ),
-        anthropic_auth_token: value("ANTHROPIC_AUTH_TOKEN")?,
+        anthropic_auth_token: string_set("ANTHROPIC_AUTH_TOKEN")?,
         ..ProviderCredential::default()
     };
     out.insert("claude".to_owned(), claude.clone());
@@ -88,7 +113,8 @@ fn request_credentials(config: &Object) -> Result<ProviderCredentialMap, Thrown>
     out.insert(
         "openai".to_owned(),
         ProviderCredential {
-            api_key: value("OPENAI_API_KEY")?,
+            // The one that gets it as a member of its settings.
+            api_key: string_set("OPENAI_API_KEY")?,
             openai_auth_mode: Some(
                 if is(member(config, "OPENAI_AUTH_MODE"), "chatgpt-subscription") {
                     OpenAiAuthMode::ChatgptSubscription
@@ -96,11 +122,21 @@ fn request_credentials(config: &Object) -> Result<ProviderCredentialMap, Thrown>
                     OpenAiAuthMode::ApiKey
                 },
             ),
-            openai_chatgpt_auth_file: value("OPENAI_CHATGPT_AUTH_FILE")?,
+            openai_chatgpt_auth_file: text(member(config, "OPENAI_CHATGPT_AUTH_FILE")),
             ..ProviderCredential::default()
         },
     );
     Ok(out)
+}
+
+/// Whether the preflight of `openai` throws: a sign-in file that is no text is no path.
+fn odd_auth_file(config: &Object) -> bool {
+    let file = member(config, "OPENAI_CHATGPT_AUTH_FILE");
+    let subscription = is(member(config, "OPENAI_AUTH_MODE"), "chatgpt-subscription");
+    match file {
+        None | Some(Value::Null | Value::String(_)) => false,
+        file => subscription || truthy(file),
+    }
 }
 
 /// `buildPostSetupBootstrap(config)`.
@@ -210,14 +246,24 @@ impl SetupWizard {
             .map(|u| vec![("opencode".to_owned(), u)])
             .unwrap_or_default();
 
+        // The providers before the one that throws are still asked.
+        let thrower = names.iter().position(|n| n == "openai");
+        let thrower = thrower.filter(|_| odd_auth_file(config));
         let preflight = (self.0.deps.preflight)(
-            names.clone(),
-            request_credentials(config)?,
+            names
+                .iter()
+                .take(thrower.unwrap_or(usize::MAX))
+                .cloned()
+                .collect(),
+            request_credentials(config, &self.0.deps.env)?,
             models,
             base_urls,
         )
         .await
         .map_err(|_| InternalError)?;
+        if thrower.is_some() {
+            return Err(InternalError);
+        }
 
         // One readiness policy for save, doctor and boot.
         let verdict = evaluate_chain_readiness(&preflight, &names);

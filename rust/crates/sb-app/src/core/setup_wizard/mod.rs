@@ -46,7 +46,7 @@ pub use js::Thrown;
 pub use providers::{LiveModelIds, validate_provider_model_selection};
 pub use static_pages::inject_setup_mode_marker;
 
-use super::response_provider_preflight::{Preflight, PreflightDeps, preflight_with};
+use super::response_provider_preflight::{Preflight, preflight_with};
 pub use server::{ListenError, build_setup_access_url, build_setup_ready_url};
 
 /// `createProvider` as the model probe calls it.
@@ -89,7 +89,7 @@ impl WizardDeps {
             env: env.clone(),
             spawn_sync: spawn_sync.clone(),
         };
-        self.preflight = preflight_with(Rc::new(PreflightDeps::new(deps())));
+        self.preflight = preflight_with(Rc::new(deps()));
         self.auth_fetch = Rc::new(AuthFetch(deps().http));
         let probe = deps();
         self.probe_factory = Rc::new(move |config| create_provider(config, &probe));
@@ -107,7 +107,7 @@ impl WizardDeps {
                 spawn_sync: spawn_sync.clone(),
             }
         };
-        let preflight = preflight_with(Rc::new(PreflightDeps::new(provider_deps())));
+        let preflight = preflight_with(Rc::new(provider_deps()));
         let probe = provider_deps();
         let codex = platform.clone();
         let claude = platform.clone();

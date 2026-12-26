@@ -182,7 +182,11 @@ fn lists_only_providers_whose_cooldown_is_still_ahead_newest_bench_first() {
     let r = read_provider_benches(&file, NOW);
     assert!(r.readable);
     assert_eq!(r.total, 3);
-    let names: Vec<String> = r.benched.iter().map(|b| b.name.to_string_lossy()).collect();
+    let names: Vec<String> = r
+        .benched
+        .iter()
+        .map(|b| b.name.as_str().unwrap().to_string_lossy())
+        .collect();
     assert_eq!(names, ["openai"]);
 
     let ceiling = format!(

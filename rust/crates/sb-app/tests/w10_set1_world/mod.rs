@@ -16,8 +16,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU16, Ordering};
 
 use sb_app::core::response_provider_preflight::{
-    PreflightDeps, ResponseProviderPreflightFailure, ResponseProviderPreflightResult,
-    preflight_with,
+    ResponseProviderPreflightFailure, ResponseProviderPreflightResult, preflight_with,
 };
 use sb_app::core::setup_doctor::DoctorDeps;
 use sb_app::core::setup_wizard::{SetupWizard, SetupWizardOptions, WizardDeps};
@@ -207,7 +206,7 @@ impl World {
             node_version: node.to_owned(),
             host: Rc::new(SystemHost::default()),
             pid: f64::from(std::process::id()),
-            preflight: preflight_with(Rc::new(PreflightDeps::new(providers))),
+            preflight: preflight_with(Rc::new(providers)),
             deps_host: self.deps_host(),
             spawn_sync: Rc::new(NoPrograms),
             fetch: self.sink.clone(),
@@ -540,5 +539,78 @@ impl IAIProvider for Listing {
     fn list_models(&self) -> Option<LocalFuture<'_, Result<Vec<String>, AppError>>> {
         let models = self.0.clone();
         Some(Box::pin(async move { Ok(models) }))
+    }
+}
+
+/// Starts the fake programs of `<home>/bin` and no others.
+pub struct Programs {
+    bin: String,
+    home: String,
+}
+
+impl Programs {
+    pub fn of(home: &str) -> Self {
+        Self {
+            bin: format!("{home}/bin"),
+            home: home.to_owned(),
+        }
+    }
+}
+
+impl SpawnSync for Programs {
+    fn spawn_sync(
+        &self,
+        command: &str,
+        args: &[&str],
+        _options: SyncOptions,
+    ) -> Result<SyncResult, AppError> {
+        let out = std::process::Command::new("/bin/sh")
+            .arg(format!("{}/{command}", self.bin))
+            .args(args)
+            .env("HOME", &self.home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        Ok(SyncResult {
+            status: out.status.code(),
+            stdout: Some(String::from_utf8_lossy(&out.stdout).into_owned()),
+            error: None,
+        })
+    }
+}
+
+/// Provider answers by address, and the calls that asked for them.
+pub struct Providers {
+    /// A part of the address, the status and the body; `404` where no part is in the address.
+    pub answers: Vec<(String, f64, String)>,
+    /// The address, the method and the key.
+    pub called: RefCell<Vec<(String, String, String)>>,
+}
+
+impl Fetch for Providers {
+    fn fetch(&self, url: &str, init: RequestInit) -> Task<Result<Response, Thrown>> {
+        let headers = match Headers::from_init(&init.headers) {
+            Ok(headers) => headers,
+            Err(error) => return settled(Err(error)),
+        };
+        let units = |value: &str| value.encode_utf16().any(|unit| unit > 255);
+        if init.headers.iter().any(|(_, value)| units(value)) {
+            return settled(Err(Thrown::type_error("no ByteString")));
+        }
+        let key = headers
+            .get("authorization")
+            .or_else(|| headers.get("x-api-key"));
+        self.called.borrow_mut().push((
+            url.to_owned(),
+            init.method.unwrap_or_else(|| "GET".to_owned()),
+            key.unwrap_or_default(),
+        ));
+        let found = self.answers.iter().find(|(part, ..)| url.contains(part));
+        let (status, body) = found.map_or((404.0, "{}"), |(_, s, b)| (*s, b.as_str()));
+        let mut headers = Headers::new();
+        if found.is_some() {
+            headers.push("content-type", "application/json");
+        }
+        settled(Ok(Response::new(status, headers, Some(Once::of(body)))))
     }
 }

@@ -28,7 +28,8 @@ const JOIN_DEPTH: usize = 4_400;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProviderBench {
-    pub name: JsString,
+    /// Whatever JSON it is; it becomes a text as the line is written.
+    pub name: Value,
     pub status: JsString,
     pub consecutive_failures: f64,
     pub cooldown_until: f64,
@@ -203,12 +204,12 @@ fn string_or(value: Option<&Value>, fallback: &str) -> JsString {
 }
 
 /// `${value}`.
-fn text_of(value: &Value) -> Option<JsString> {
+fn text_of(value: &Value) -> Result<JsString, JsError> {
     match value {
-        Value::String(s) => Some(s.clone()),
-        other => template_string(other, &mut DepthGuard::new(JOIN_DEPTH))
-            .ok()
-            .map(|s| s.as_str().into()),
+        Value::String(s) => Ok(s.clone()),
+        other => {
+            template_string(other, &mut DepthGuard::new(JOIN_DEPTH)).map(|s| s.as_str().into())
+        }
     }
 }
 
@@ -216,7 +217,8 @@ fn text_of(value: &Value) -> Option<JsString> {
 /// the original throws on reads as not readable.
 fn benches_of(text: &str, now: f64) -> Option<(Vec<ProviderBench>, usize)> {
     let raw = json::parse(text).ok()?;
-    if matches!(raw, Value::Null) {
+    // The `entries` of an array is its method, which the loop cannot walk.
+    if matches!(raw, Value::Null | Value::Array(_)) {
         return None;
     }
     let entries = raw.as_object().and_then(|o| o.get("entries"));
@@ -252,10 +254,7 @@ fn benches_of(text: &str, now: f64) -> Option<(Vec<ProviderBench>, usize)> {
         let status = string_or(member("status"), "unknown");
         if cooldown_until > now {
             benched.push(ProviderBench {
-                name: match &name {
-                    Some(name) => text_of(name)?,
-                    None => "undefined".into(),
-                },
+                name: name.unwrap_or(Value::Undefined),
                 status,
                 consecutive_failures: member("consecutiveFailures")
                     .and_then(Value::as_number)
@@ -381,22 +380,22 @@ fn dashed(value: Option<&JsString>, cut: i64) -> JsString {
 }
 
 /// `Number(value)`.
-fn number_of(value: Option<&Value>) -> f64 {
-    match value {
+fn number_of(value: Option<&Value>) -> Result<f64, JsError> {
+    Ok(match value {
         Some(Value::Number(n)) => *n,
         Some(Value::Bool(b)) => f64::from(u8::from(*b)),
         Some(Value::Null) => 0.0,
         Some(Value::Undefined) | None => f64::NAN,
-        Some(other) => text_of(other).map_or(f64::NAN, |t| to_number(&t.to_string_lossy())),
-    }
+        Some(other) => to_number(&text_of(other)?.to_string_lossy()),
+    })
 }
 
-/// What rendering throws: a record of the updater that cannot be described.
+/// What rendering throws: a record that cannot be described.
 #[derive(Debug, thiserror::Error)]
 pub enum RenderError {
     #[error(transparent)]
     Update(#[from] UpdateError),
-    #[error(transparent)]
+    #[error("{}", .0.message)]
     Js(#[from] JsError),
 }
 
@@ -406,7 +405,7 @@ pub fn render_status_report(r: &StatusReport) -> Result<Vec<JsString>, RenderErr
 
     if r.health.reachable {
         let status = match &r.health.status {
-            Some(value) => text_of(value).unwrap_or_else(|| "unknown".into()),
+            Some(value) => text_of(value)?,
             None => "unknown".into(),
         };
         let up = r
@@ -455,7 +454,7 @@ pub fn render_status_report(r: &StatusReport) -> Result<Vec<JsString>, RenderErr
             let when = describe_when(b.cooldown_until, now);
             lines.push(line(&[
                 &text("- "),
-                &b.name,
+                &text_of(&b.name)?,
                 &text(": "),
                 &b.status,
                 &text(format!(", {failures} failure{plural}, retry {when}")),
@@ -466,21 +465,17 @@ pub fn render_status_report(r: &StatusReport) -> Result<Vec<JsString>, RenderErr
 
     for (name, c) in r.ceilings.iter() {
         let member = |key: &str| c.as_object().and_then(|o| o.get(key));
-        let shown = |key: &str| {
-            member(key)
-                .and_then(text_of)
-                .unwrap_or_else(|| "undefined".into())
-        };
+        let shown = |key: &str| member(key).map_or(Ok("undefined".into()), text_of);
         lines.push(line(&[
             &text("Context ceiling learned: "),
             name,
             &text(" answers below "),
-            &shown("observedTokens"),
+            &shown("observedTokens")?,
             &text(" tokens — planning at "),
-            &shown("ceiling"),
+            &shown("ceiling")?,
             &text(format!(
                 " ({})",
-                describe_ago(now - number_of(member("learnedAt")))
+                describe_ago(now - number_of(member("learnedAt"))?)
             )),
         ]));
     }

@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use sb_app::core::provider_config::ProviderCredentialMap;
 use sb_app::core::response_provider_preflight::{
-    PreflightDeps, ResponseProviderPreflightResult, preflight_response_providers,
+    ResponseProviderPreflightResult, preflight_response_providers,
 };
 use sb_config::config::config_types::types::providers::AnthropicAuthMode;
 use sb_providers::agents::providers::openai::ProviderDeps;
@@ -22,11 +22,11 @@ fn probe(
     credential: Option<ProviderCredential>,
 ) -> (Vec<String>, usize, Vec<(String, String)>) {
     let world = World::new();
-    let deps = PreflightDeps::new(ProviderDeps {
+    let deps = ProviderDeps {
         http: world.sink.clone(),
         env: world.env.clone(),
         spawn_sync: Rc::new(NoPrograms),
-    });
+    };
     let mut credentials = ProviderCredentialMap::new();
     if let Some(credential) = credential {
         credentials.insert(name.to_owned(), credential);

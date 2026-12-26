@@ -5,7 +5,7 @@ use sb_config::common::setup_state::{
 };
 use sb_js::json::{Object, Value};
 use sb_js::number::number_to_string;
-use sb_js::{inspect_str, len16};
+use sb_js::{JsString, inspect_js, len16};
 use sb_rt::Task;
 use sb_values::common::setup_contract::{
     PostSetupBootstrap, SetupProviderFailure, SetupStatusResponse,
@@ -19,13 +19,37 @@ pub(super) enum Detail<'a> {
     Number(f64),
 }
 
+/// `util.inspect` of a member's text: a long one is written a line at a time, a very long one is
+/// cut.
+fn inspected(text: &str) -> String {
+    /// `breakLength` less the indentation and 4.
+    const ONE_PIECE: usize = 74;
+    const MOST: usize = 10_000;
+    let text = JsString::from(text);
+    let units = text.units();
+    let shown = units.get(..MOST).unwrap_or(units);
+    let quoted = |piece: &[u16]| inspect_js(&JsString::from_units(piece.to_vec()));
+    let mut out = if shown.len() > ONE_PIECE {
+        let pieces = shown.split_inclusive(|&u| u == u16::from(b'\n'));
+        pieces.map(quoted).collect::<Vec<_>>().join(" +\n    ")
+    } else {
+        quoted(shown)
+    };
+    let more = units.len() - shown.len();
+    if more > 0 {
+        let plural = if more > 1 { "s" } else { "" };
+        out.push_str(&format!("... {more} more character{plural}"));
+    }
+    out
+}
+
 /// `console.log(`[setup] ${event}`, detail)`: the object as `util.inspect` writes it, on one line
 /// while it fits in 80 columns.
 fn lifecycle_line(event: &str, detail: &[(&str, Detail<'_>)]) -> String {
     let entries: Vec<String> = detail
         .iter()
         .map(|(key, value)| match value {
-            Detail::Text(Some(text)) => format!("{key}: {}", inspect_str(text)),
+            Detail::Text(Some(text)) => format!("{key}: {}", inspected(text)),
             Detail::Text(None) => format!("{key}: undefined"),
             Detail::Number(n) => format!("{key}: {}", number_to_string(*n)),
         })
