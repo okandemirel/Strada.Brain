@@ -110,3 +110,11 @@ All are at the edge of HTTP, and none is reached by the setup pages. hyper gives
 
 Drive letters and separators in the path checks, folder browsing and Unity detection on both, and
 the doctor and wizard replays on macOS (they are `cfg(unix)`, recorded on Linux).
+
+## Gates, on the final code (Linux)
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: pass.
+- `cargo test --no-fail-fast`, whole workspace: 11625 passed, 0 failed, 12 ignored (none in this unit).
+- `npx vitest run src/tests/provider-key-literals.test.ts`: pass.
+
+- End: Sat Dec 26 13:47:15 UTC 2026
