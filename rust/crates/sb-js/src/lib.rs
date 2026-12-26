@@ -12,6 +12,7 @@ mod js_string;
 pub mod json;
 #[allow(clippy::all, clippy::disallowed_methods, clippy::string_slice)]
 pub mod jsre;
+mod log10;
 pub mod number;
 pub mod path;
 mod regex;
@@ -31,6 +32,7 @@ pub use depth::DepthGuard;
 pub use error::{ErrorKind, JsError};
 pub use inspect::{inspect_js, inspect_str};
 pub use js_string::{JsString, js_concat, js_join};
+pub use log10::log10;
 pub use regex::{Captures, Regex};
 pub use sort::sort_by;
 pub use template::template_string;

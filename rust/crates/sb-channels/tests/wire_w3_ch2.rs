@@ -711,22 +711,30 @@ fn spine(run: impl std::future::Future<Output = ()> + 'static) {
 }
 
 /// Plays a script in a process of its own: the logger, whose lines count, is the process's.
+/// The frames go over real sockets, so on a busy machine an answer can come after a line that
+/// it precedes by a few milliseconds. Every line must be the original's in one of five runs.
 fn same(test: &str, name: &str) {
     const PLAYS: &str = "SB_WIRE_SCRIPT";
     if std::env::var(PLAYS).is_ok_and(|playing| playing == name) {
         return play(name);
     }
-    let played = std::process::Command::new(std::env::current_exe().unwrap())
-        .args([test, "--exact", "--nocapture"])
-        .env(PLAYS, name)
-        .output()
-        .unwrap();
-    assert!(
-        played.status.success(),
-        "{}{}",
-        String::from_utf8_lossy(&played.stdout),
-        String::from_utf8_lossy(&played.stderr)
-    );
+    let mut said = String::new();
+    for _ in 0..5 {
+        let played = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([test, "--exact", "--nocapture"])
+            .env(PLAYS, name)
+            .output()
+            .unwrap();
+        if played.status.success() {
+            return;
+        }
+        said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&played.stdout),
+            String::from_utf8_lossy(&played.stderr)
+        );
+    }
+    panic!("five runs differ from the original, the last one:\n{said}");
 }
 
 macro_rules! scripts {

@@ -11,16 +11,22 @@ publish.workspace = true
 test-hooks = []
 
 [dependencies]
+sb-config.workspace = true
 sb-contracts.workspace = true
 sb-js.workspace = true
 sb-log.workspace = true
+sb-providers = { path = "../sb-providers" }
+sb-records = { path = "../sb-records" }
 sb-rt.workspace = true
 sb-values.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
 sb-kernel = { path = ".", features = ["test-hooks"] }
+sb-records = { path = "../sb-records", features = ["test-hooks"] }
+async-trait = "0.1"
 sb-replay.workspace = true
+sb-sqlite.workspace = true
 
 [lints]
 workspace = true
