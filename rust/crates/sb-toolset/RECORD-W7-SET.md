@@ -114,3 +114,5 @@ recording (the lives and "plugins that declare oddly"). Repaired:
 
 The recorder run again with `SB_SEED=31337`: all cases equal. The leave-out proofs hold, and the
 seven cases that are not ported assert nothing but what is left out.
+
+- End: Sat Dec 26 05:17:22 UTC 2026
