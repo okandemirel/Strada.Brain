@@ -2632,6 +2632,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-turn"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sb-codeintel",
+ "sb-config",
+ "sb-contracts",
+ "sb-goals",
+ "sb-js",
+ "sb-kernel",
+ "sb-log",
+ "sb-memory",
+ "sb-net",
+ "sb-prompt",
+ "sb-providers",
+ "sb-records",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-sqlite",
+ "sb-values",
+ "sb-verify",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-unity"
 version = "0.1.0"
 dependencies = [

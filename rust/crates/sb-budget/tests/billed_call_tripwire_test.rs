@@ -31,7 +31,7 @@ const PROVIDER_METHODS: [&str; 3] = ["chat", "chat_stream", "chat_stream_structu
 const STREAM_OR_CHAT: &str = "stream_or_chat_text";
 
 /// Files (under `rust/crates/`) allowed to call a provider directly, with their exact count.
-const ALLOWED: [(&str, usize, &str); 7] = [
+const ALLOWED: [(&str, usize, &str); 8] = [
     (
         "sb-kernel/src/agent_core/routing/consensus/reviewer.rs",
         1,
@@ -69,6 +69,12 @@ const ALLOWED: [(&str, usize, &str); 7] = [
         4,
         "scripts/ci/live-verify-providers.mjs, outside the src/ the TS scans: a developer check \
          with no ledger, whose probes are what it runs",
+    ),
+    (
+        "sb-turn/src/agents/providers/selection/chosen_provider.rs",
+        5,
+        "a pass-through: a boot-time holder calls the wrapper and bills the reply it gets back, \
+         so billing here would book it twice",
     ),
 ];
 

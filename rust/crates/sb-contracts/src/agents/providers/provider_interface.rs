@@ -91,6 +91,11 @@ pub trait IAIProvider {
     fn as_streaming(self: Rc<Self>) -> Option<Rc<dyn IStreamingProvider>> {
         None
     }
+
+    /// The provider as a structured-streaming one, when it has `chatStreamStructured`.
+    fn as_structured_streaming(self: Rc<Self>) -> Option<Rc<dyn IStructuredStreamingProvider>> {
+        None
+    }
 }
 
 /// A provider that streams text.

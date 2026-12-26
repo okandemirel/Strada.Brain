@@ -1,0 +1,36 @@
+[package]
+name = "sb-turn"
+description = "Turn helpers, write gate and supervisor routing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-codeintel = { path = "../sb-codeintel" }
+sb-config = { path = "../sb-config" }
+sb-contracts = { path = "../sb-contracts" }
+sb-goals = { path = "../sb-goals" }
+sb-js.workspace = true
+sb-kernel = { path = "../sb-kernel" }
+sb-log.workspace = true
+sb-memory = { path = "../sb-memory" }
+sb-net = { path = "../sb-net" }
+sb-prompt = { path = "../sb-prompt" }
+sb-providers = { path = "../sb-providers" }
+sb-records = { path = "../sb-records" }
+sb-rt.workspace = true
+sb-security = { path = "../sb-security" }
+sb-values = { path = "../sb-values" }
+sb-verify = { path = "../sb-verify" }
+thiserror.workspace = true
+async-trait = "0.1"
+
+[dev-dependencies]
+sb-replay.workspace = true
+sb-sqlite.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
