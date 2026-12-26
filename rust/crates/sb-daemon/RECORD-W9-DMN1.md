@@ -92,8 +92,36 @@ uses and W4-REC1 left out. The random ids of approvals are blanked.
 
 `rust/fixtures/sb-daemon/W9-DMN1`: `cron.json` (3741 cases, zone given per case),
 `tick.json` (12 scenarios of the loop, 4 of them a week long, on an injected clock: decisions,
-events, task submissions and daemon rows), `parser.json` (1961 cases).
+events, task submissions and daemon rows), `parser.json` (1961 cases), `loop_paths.json` (60
+random worlds with restarts, consolidation, deployment checks, the agent core, both budget walls,
+file bursts and failing writes, and one interrupted consolidation; made from the independent
+check's harness).
+
+`heartbeat-loop.test.ts` runs with W9-DMN2, as does `heartbeat-loop.shipped-triggers.test.ts`;
+neither is in `ported-tests.txt`. The loop's paths are covered here by the two recordings above.
+
+## Independent check
+
+A checker who did not write the port compared both sides on inputs of its own (cron 19,959,
+parser 15,000, loop worlds 2,600, triggers, webhook and dedup 29,040) and found no difference
+that the daemon reaches in normal use. Differences that remain, none repaired:
+- `croner` with no time zone: 5 cases around Lord Howe's half-hour clock change. From reading,
+  every caller passes a zone.
+- A cron time in the year 99 in New York is another instant.
+- Approval `params` stored as a JSON array (written only by hand, `enqueue` takes an object)
+  reads back as an object with number keys.
+- A lone surrogate in HEARTBEAT.md cannot be held: the file is read as UTF-8 text.
+
+Not compared on inputs of its own: the security policy (read, and its tests) and the real
+file watcher (the three Linux cases).
 
 ## What waits
 
 - macOS and Windows: the three cases of `file_watch_trigger_real_watcher_test.rs` (run on Linux).
+
+## Gates
+
+On Linux, after merging origin/feat/rust-next: `cargo fmt --check`, `cargo clippy --all-targets
+-- -D warnings` and the provider-key-literals test pass. `cargo test --no-fail-fast` has one
+failure outside this unit, `sb-turn --test replay_gate` ("eight nodes deleting at once"), which
+fails the same with the base's `sb-contracts`.

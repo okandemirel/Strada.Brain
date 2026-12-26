@@ -176,6 +176,47 @@ impl Tasks {
         }
     }
 
+    pub fn last(&self) -> String {
+        format!("task_{}", self.made.get())
+    }
+    pub fn add(&self, id: &str, origin: Option<&str>) {
+        self.known.borrow_mut().retain(|t| t.id != id);
+        self.known.borrow_mut().push(task(
+            id.to_owned(),
+            TaskStatus::Completed,
+            origin.map(|o| {
+                if o == "daemon" {
+                    TaskOrigin::Daemon
+                } else {
+                    TaskOrigin::User
+                }
+            }),
+        ));
+    }
+    pub fn settle2(&self, id: &str, event_name: &str) -> Option<String> {
+        if let Some(task) = self.known.borrow_mut().iter_mut().find(|t| *t.id == *id) {
+            task.status = match event_name {
+                "completed" => TaskStatus::Completed,
+                "failed" => TaskStatus::Failed,
+                _ => TaskStatus::Cancelled,
+            };
+        }
+        let wanted = format!("task:{event_name}");
+        let l: Vec<TaskListener> = self
+            .listeners
+            .borrow()
+            .iter()
+            .filter(|(e, _)| *e == wanted)
+            .map(|(_, l)| Rc::clone(l))
+            .collect();
+        for l in l {
+            if let Err(e) = l(id) {
+                return Some(e.message);
+            }
+        }
+        None
+    }
+
     pub fn settle(&self, id: &str, event_name: &str) {
         if let Some(task) = self.known.borrow_mut().iter_mut().find(|t| *t.id == *id) {
             task.status = match event_name {
