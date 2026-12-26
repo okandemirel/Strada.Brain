@@ -1,0 +1,41 @@
+[package]
+name = "sb-turn"
+description = "Turn helpers, write gate and supervisor routing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# What only the crate's own tests use. No product build enables it.
+test-hooks = []
+
+[dependencies]
+sb-codeintel = { path = "../sb-codeintel" }
+sb-config = { path = "../sb-config" }
+sb-contracts = { path = "../sb-contracts" }
+sb-goals = { path = "../sb-goals" }
+sb-js.workspace = true
+sb-kernel = { path = "../sb-kernel" }
+sb-log.workspace = true
+sb-memory = { path = "../sb-memory" }
+sb-net = { path = "../sb-net" }
+sb-prompt = { path = "../sb-prompt" }
+sb-providers = { path = "../sb-providers" }
+sb-records = { path = "../sb-records" }
+sb-rt.workspace = true
+sb-security = { path = "../sb-security" }
+sb-session = { path = "../sb-session" }
+sb-values = { path = "../sb-values" }
+sb-verify = { path = "../sb-verify" }
+thiserror.workspace = true
+
+[dev-dependencies]
+sb-turn = { path = ".", features = ["test-hooks"] }
+sb-replay.workspace = true
+async-trait = "0.1"
+serde_json.workspace = true
+
+[lints]
+workspace = true
