@@ -1,6 +1,14 @@
 //! `rag/rag-pipeline.ts`: the index of a project's C# code. [`indexer`] chunks, embeds and
 //! stores files, [`retriever`] searches and reranks, [`context_format`] renders what was found
 //! within a token budget, and [`store_factory`] opens the store and learns what it holds.
+//!
+//! Indexing walks the project's `*.cs` files, skips those whose content hash is unchanged, chunks
+//! the rest, embeds a file's chunks in one batch and writes them to one store: the HNSW index
+//! when the pipeline was given a [`FileVectorStore`](crate::rag::vector_store::FileVectorStore)
+//! and may use it, else the given store. Searching embeds the query, takes `top_k` times the
+//! candidate multiplier (3) from the store, filters by kind and file pattern, reranks (vector
+//! similarity 60%, keywords 25%, structure 15%), and keeps what reaches `min_score` (0.15) up to
+//! `top_k` (8).
 
 pub mod context_format;
 pub mod indexer;
