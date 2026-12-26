@@ -1,0 +1,30 @@
+[package]
+name = "sb-goals"
+description = "Goal trees and the chat helpers around them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-js.workspace = true
+sb-log.workspace = true
+sb-rt.workspace = true
+sb-sqlite.workspace = true
+sb-values.workspace = true
+sb-contracts.workspace = true
+sb-config.workspace = true
+sb-budget = { path = "../sb-budget" }
+sb-providers = { path = "../sb-providers" }
+sb-records = { path = "../sb-records" }
+
+getrandom.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+sb-replay.workspace = true
+
+[lints]
+workspace = true

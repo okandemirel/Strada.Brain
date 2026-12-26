@@ -50,6 +50,12 @@ pub trait IAIProvider {
 
     fn capabilities(&self) -> ProviderCapabilities;
 
+    /// The `model` property a concrete provider happens to have, which is not part of the
+    /// original's interface; the gateway reads it for an event label.
+    fn model(&self) -> Option<String> {
+        None
+    }
+
     async fn chat(
         &self,
         system_prompt: &JsString,

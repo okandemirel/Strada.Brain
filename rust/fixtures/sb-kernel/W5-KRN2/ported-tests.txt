@@ -1,0 +1,168 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A third column says how a counterpart differs, what it does not cover or what stands in. Shared helpers
+are tests/w5_krn2_core_common and tests/w5_krn2_router_common.
+
+# src/agent-core/model/model-gateway.test.ts
+calls the silentStream port with the request args + dual signal, returns its response	w5_krn2_core_gateway::calls_the_silentstream_port_with_the_request_args_dual_signal_returns_its_response	the `streamed` assertion goes with the left-out field (W5-14, line 92)
+FORWARDS req.runClock verbatim into silentStream's 8th arg (Phase 1c liveness re-arm)	w5_krn2_core_gateway::forwards_req_runclock_verbatim_into_silentstream_s_8th_arg_phase_1c_liveness_re_arm	the handle is opaque to the gateway (Rc<dyn Any>), so the throwing sentinel has no counterpart
+FORWARDS req.turnContext into silentStream's 9th arg and leaves the system prompt alone	w5_krn2_core_gateway::forwards_req_turncontext_into_silentstream_s_9th_arg_and_leaves_the_system_prompt_alone
+emits model.call.started then model.call.finished around the call	w5_krn2_core_gateway::emits_model_call_started_then_model_call_finished_around_the_call
+reports streaming:false when the provider does not support streaming	w5_krn2_core_gateway::reports_streaming_false_when_the_provider_does_not_support_streaming
+falls back to provider name 'unknown' when name is empty	w5_krn2_core_gateway::falls_back_to_provider_name_unknown_when_name_is_empty
+derives ONE answer delta from the final response text	w5_krn2_core_gateway::derives_one_answer_delta_from_the_final_response_text
+emits NO delta when the final response text is empty	w5_krn2_core_gateway::emits_no_delta_when_the_final_response_text_is_empty
+emits a model.delta per non-empty chunk and a heartbeat per empty chunk	w5_krn2_core_gateway::emits_a_model_delta_per_non_empty_chunk_and_a_heartbeat_per_empty_chunk	re-pointed: the chunk tee is left out (W5-14); the heartbeat comes through onLiveness and the delta from the final response
+does NOT call provider.chatStream directly — only the port (delegation, not reimplementation)	w5_krn2_core_gateway::does_not_call_provider_chatstream_directly_only_the_port_delegation_not_reimplementation
+marks empty:true for a no-text no-tool response and reflects it in the result	w5_krn2_core_gateway::marks_empty_true_for_a_no_text_no_tool_response_and_reflects_it_in_the_result
+honors the explicit meta.empty signal	w5_krn2_core_gateway::honors_the_explicit_meta_empty_signal
+does NOT invoke a capture by default (no sink injected)	w5_krn2_core_gateway::does_not_invoke_a_capture_by_default_no_sink_injected	asserts that the delta reached the bus; there is no capture to inject (W5-14)
+invokes the capture ONLY when explicitly injected (proves the seam exists but is off by default)	left	only asserts that the left-out visibleAnswerCapture is called (W5-14)
+
+# src/agent-core/routing/consensus-manager.test.ts
+returns high confidence for clean session	w5_krn2_core_consensus::returns_high_confidence_for_clean_session
+returns low confidence for complex task on cheap model with errors	w5_krn2_core_consensus::returns_low_confidence_for_complex_task_on_cheap_model_with_errors
+reduces confidence for capability mismatch	w5_krn2_core_consensus::reduces_confidence_for_capability_mismatch
+clamps to 0.0-1.0 range	w5_krn2_core_consensus::clamps_to_0_0_1_0_range
+falls back to a neutral capability tier when runtime capabilities are unavailable	w5_krn2_core_consensus::falls_back_to_a_neutral_capability_tier_when_runtime_capabilities_are_unavailable
+skips when disabled	w5_krn2_core_consensus::skips_when_disabled
+skips when only 1 provider	w5_krn2_core_consensus::skips_when_only_1_provider
+skips when confidence above threshold	w5_krn2_core_consensus::skips_when_confidence_above_threshold
+reviews for destructive operations with low confidence	w5_krn2_core_consensus::reviews_for_destructive_operations_with_low_confidence
+re-executes for very low confidence	w5_krn2_core_consensus::re_executes_for_very_low_confidence
+critical-only mode skips non-critical tasks	w5_krn2_core_consensus::critical_only_mode_skips_non_critical_tasks
+critical-only mode reviews critical tasks	w5_krn2_core_consensus::critical_only_mode_reviews_critical_tasks
+verify returns agreed:true when skipping	w5_krn2_core_consensus::verify_returns_agreed_true_when_skipping
+verify performs review with tool call serialization	w5_krn2_core_consensus::verify_performs_review_with_tool_call_serialization
+verify returns agreed:false on review failure (fail-safe)	w5_krn2_core_consensus::verify_returns_agreed_false_on_review_failure_fail_safe
+treats malformed reviewer output as not approved	w5_krn2_core_consensus::treats_malformed_reviewer_output_as_not_approved
+a tool-calling turn is reviewed, not re-executed: the reviewer is offered no tools (audit agent-core-goals#4)	w5_krn2_core_consensus::a_tool_calling_turn_is_reviewed_not_re_executed_the_reviewer_is_offered_no_tools_audit_agent_core_goals_4
+re-execute: same tools used by both providers -> agreed:true	w5_krn2_core_consensus::re_execute_same_tools_used_by_both_providers_agreed_true	through consensus_manager::test_hooks
+re-execute: completely different tools -> agreed:false (low overlap)	w5_krn2_core_consensus::re_execute_completely_different_tools_agreed_false_low_overlap	through consensus_manager::test_hooks
+re-execute: both text responses -> sends comparison prompt	w5_krn2_core_consensus::re_execute_both_text_responses_sends_comparison_prompt
+re-execute: both text, comparison disagrees -> agreed:false	w5_krn2_core_consensus::re_execute_both_text_comparison_disagrees_agreed_false
+parseApproval: JSON with 'agreed' key -> true	w5_krn2_core_consensus::parseapproval_json_with_agreed_key_true
+parseApproval: positive keyword 'approved' -> true	w5_krn2_core_consensus::parseapproval_positive_keyword_approved_true
+parseApproval: positive keyword 'agree' -> true (via review)	w5_krn2_core_consensus::parseapproval_positive_keyword_agree_true_via_review
+parseApproval: ambiguous text without keywords -> false (fail-closed)	w5_krn2_core_consensus::parseapproval_ambiguous_text_without_keywords_false_fail_closed
+parseApproval: 'not approved' overrides 'approved' keyword -> false	w5_krn2_core_consensus::parseapproval_not_approved_overrides_approved_keyword_false
+parseApproval: a nested {approved:true} inside a rejection does NOT flip to approved	w5_krn2_core_consensus::parseapproval_a_nested_approved_true_inside_a_rejection_does_not_flip_to_approved
+parseApproval: conflicting top-level verdicts fail closed	w5_krn2_core_consensus::parseapproval_conflicting_top_level_verdicts_fail_closed
+parseApproval: prose 'incorrect' is a rejection, not approval via the 'correct' substring	w5_krn2_core_consensus::parseapproval_prose_incorrect_is_a_rejection_not_approval_via_the_correct_substring
+parseApproval: a quoted verdict %s is read as %s, never truthy-coerced	w5_krn2_core_consensus::parseapproval_a_quoted_verdict_s_is_read_as_s_never_truthy_coerced
+the review strategy returns the reviewer call's usage	w5_krn2_core_consensus::the_review_strategy_returns_the_reviewer_call_s_usage	through consensus_manager::test_hooks (private method in the original)
+each call is attributed to who SERVED it, superseded tokens included (Codex 2026-09-17 #1, #2)	w5_krn2_core_consensus::each_call_is_attributed_to_who_served_it_superseded_tokens_included_codex_2026_09_17_1_2	through consensus_manager::test_hooks
+a reviewer error that carries usage is spend too (Codex 2026-09-17 round 3)	w5_krn2_core_consensus::a_reviewer_error_that_carries_usage_is_spend_too_codex_2026_09_17_round_3	the spy on shouldConsult is replaced by a confidence that chooses "review"
+a failure after the first call still reports what that call spent (Codex 2026-09-17 #3)	w5_krn2_core_consensus::a_failure_after_the_first_call_still_reports_what_that_call_spent_codex_2026_09_17_3	the spy on shouldConsult is replaced by a confidence that chooses "re-execute"
+the re-execute strategy sums BOTH reviewer calls	w5_krn2_core_consensus::the_re_execute_strategy_sums_both_reviewer_calls	through consensus_manager::test_hooks
+
+# src/agent-core/routing/phase-verdict.test.ts
+derives clean verdicts for approved phases	w5_krn2_core_phase_verdict::derives_clean_verdicts_for_approved_phases
+derives retry and failure verdicts for continued and failed phases	w5_krn2_core_phase_verdict::derives_retry_and_failure_verdicts_for_continued_and_failed_phases
+falls back to a neutral score when no status exists	w5_krn2_core_phase_verdict::falls_back_to_a_neutral_score_when_no_status_exists
+
+# src/agent-core/routing/task-classifier.test.ts
+classifies trivially short prompts as conversational (< 20 chars)	w5_krn2_core_classifier::classifies_trivially_short_prompts_as_conversational_20_chars
+classifies short code tasks normally (>= 20 chars)	w5_krn2_core_classifier::classifies_short_code_tasks_normally_20_chars
+classifies medium questions as simple-question (20-60 chars with ?)	w5_krn2_core_classifier::classifies_medium_questions_as_simple_question_20_60_chars_with
+classifies code generation	w5_krn2_core_classifier::classifies_code_generation
+classifies planning	w5_krn2_core_classifier::classifies_planning
+classifies debugging with CS error codes	w5_krn2_core_classifier::classifies_debugging_with_cs_error_codes
+classifies refactoring	w5_krn2_core_classifier::classifies_refactoring
+classifies code review	w5_krn2_core_classifier::classifies_code_review
+classifies analysis	w5_krn2_core_classifier::classifies_analysis
+defaults to code-generation for ambiguous prompts	w5_krn2_core_classifier::defaults_to_code_generation_for_ambiguous_prompts
+classifies short non-English prompts as code-generation (>= 20 chars)	w5_krn2_core_classifier::classifies_short_non_english_prompts_as_code_generation_20_chars
+classifies longer non-English prompts as code-generation (>= 40 chars)	w5_krn2_core_classifier::classifies_longer_non_english_prompts_as_code_generation_40_chars
+classifies very short non-English questions as conversational (< 20 chars)	w5_krn2_core_classifier::classifies_very_short_non_english_questions_as_conversational_20_chars
+classifies longer non-English questions as simple-question (20-60 chars with ?)	w5_krn2_core_classifier::classifies_longer_non_english_questions_as_simple_question_20_60_chars_with
+classifies Turkish multi-action prompt as code-generation with full tool access	w5_krn2_core_classifier::classifies_turkish_multi_action_prompt_as_code_generation_with_full_tool_access
+detects trivial complexity for very short prompts	w5_krn2_core_classifier::detects_trivial_complexity_for_very_short_prompts
+detects simple complexity for short prompts	w5_krn2_core_classifier::detects_simple_complexity_for_short_prompts
+complexity is length-based: >= 120 chars = complex (best-effort signal, not a gate)	w5_krn2_core_classifier::complexity_is_length_based_120_chars_complex_best_effort_signal_not_a_gate
+CJK prompts get moderate complexity due to shorter char count — LLM handles actual decomposition	w5_krn2_core_classifier::cjk_prompts_get_moderate_complexity_due_to_shorter_char_count_llm_handles_actual_decomposition
+detects moderate for medium-length prompts (60-120 chars)	w5_krn2_core_classifier::detects_moderate_for_medium_length_prompts_60_120_chars
+assigns low criticality to conversational messages	w5_krn2_core_classifier::assigns_low_criticality_to_conversational_messages
+assigns medium criticality by default	w5_krn2_core_classifier::assigns_medium_criticality_by_default
+classifies destructive tool calls as critical	w5_krn2_core_classifier::classifies_destructive_tool_calls_as_critical
+classifies shell_exec as critical	w5_krn2_core_classifier::classifies_shell_exec_as_critical
+classifies git_push as critical	w5_krn2_core_classifier::classifies_git_push_as_critical
+classifies write tools as medium criticality	w5_krn2_core_classifier::classifies_write_tools_as_medium_criticality
+classifies file_edit as medium criticality	w5_krn2_core_classifier::classifies_file_edit_as_medium_criticality
+classifies read tools as low criticality	w5_krn2_core_classifier::classifies_read_tools_as_low_criticality
+classifies dotnet_build as low criticality	w5_krn2_core_classifier::classifies_dotnet_build_as_low_criticality
+classifies dotnet_test as low criticality	w5_krn2_core_classifier::classifies_dotnet_test_as_low_criticality
+defaults unknown tools to medium criticality code-generation	w5_krn2_core_classifier::defaults_unknown_tools_to_medium_criticality_code_generation
+
+# src/agent-core/routing/task-classifier-gating.test.ts
+calls a ${length}-character request "${expected}"	w5_krn2_core_classifier_gating::calls_a_length_character_request_expected
+draws the complex boundary at 120 characters	w5_krn2_core_classifier_gating::draws_the_complex_boundary_at_120_characters
+is blind to how many things the request actually names	w5_krn2_core_classifier_gating::is_blind_to_how_many_things_the_request_actually_names
+
+# src/agent-core/routing/provider-router.test.ts
+returns the only available provider directly	w5_krn2_router_provider_test::returns_the_only_available_provider_directly
+keeps zero-overhead fast path without scanning replay storage	w5_krn2_router_provider_test::keeps_zero_overhead_fast_path_without_scanning_replay_storage
+selects a capable provider for planning tasks	w5_krn2_router_provider_test::selects_a_capable_provider_for_planning_tasks
+selects a cheap provider for simple questions in budget mode	w5_krn2_router_provider_test::selects_a_cheap_provider_for_simple_questions_in_budget_mode
+prefers fresher and more aligned catalog telemetry when providers are otherwise close	w5_krn2_router_provider_test::prefers_fresher_and_more_aligned_catalog_telemetry_when_providers_are_otherwise_close
+exposes catalog assignment metadata through resolveWithCatalog	w5_krn2_router_provider_test::exposes_catalog_assignment_metadata_through_resolve_with_catalog
+records routing decisions	w5_krn2_router_provider_test::records_routing_decisions
+limits stored decisions to max	w5_krn2_router_provider_test::limits_stored_decisions_to_max
+records runtime execution traces separately from routing intent	w5_krn2_router_provider_test::records_runtime_execution_traces_separately_from_routing_intent
+records phase outcomes separately from execution traces	w5_krn2_router_provider_test::records_phase_outcomes_separately_from_execution_traces
+builds an adaptive phase scoreboard and prefers providers with cleaner runtime history	w5_krn2_router_provider_test::builds_an_adaptive_phase_scoreboard_and_prefers_providers_with_cleaner_runtime_history
+penalizes rollback-heavy and verifier-dirty histories even when raw approvals look similar	w5_krn2_router_provider_test::penalizes_rollback_heavy_and_verifier_dirty_histories_even_when_raw_approvals_look_similar
+uses persisted trajectory replay signals for task-specific phase bias	w5_krn2_router_provider_test::uses_persisted_trajectory_replay_signals_for_task_specific_phase_bias
+changes behavior when preset is switched	w5_krn2_router_provider_test::changes_behavior_when_preset_is_switched
+boosts diversity for reflecting phase	w5_krn2_router_provider_test::boosts_diversity_for_reflecting_phase
+does not crash when reflecting with no previous provider	w5_krn2_router_provider_test::does_not_crash_when_reflecting_with_no_previous_provider
+routes within the identity-specific execution pool instead of every configured provider	w5_krn2_router_provider_test::routes_within_the_identity_specific_execution_pool_instead_of_every_configured_provider
+does not let tenant A's last provider bias tenant B's diversity scoring	w5_krn2_router_provider_test::does_not_let_tenant_a_s_last_provider_bias_tenant_b_s_diversity_scoring
+still applies the diversity prior within a single identity	w5_krn2_router_provider_test::still_applies_the_diversity_prior_within_a_single_identity
+does not let a provider's reviewer history leak into its executor routing bias	w5_krn2_router_provider_test::does_not_let_a_provider_s_reviewer_history_leak_into_its_executor_routing_bias
+calls the snapshot factory at most N times for N providers in resolve()	w5_krn2_router_provider_test::calls_the_snapshot_factory_at_most_n_times_for_n_providers_in_resolve	counts model-intelligence lookups, one per snapshot, instead of spying; also asserted on the priced seats, where scoring happens
+produces the same provider selection with and without spy instrumentation	w5_krn2_router_provider_test::produces_the_same_provider_selection_with_and_without_spy_instrumentation	with and without the counting lookup
+calls the snapshot factory at most N times for N providers in resolveRanked()	w5_krn2_router_provider_test::calls_the_snapshot_factory_at_most_n_times_for_n_providers_in_resolve_ranked	counts model-intelligence lookups, one per snapshot, instead of spying
+resolveRanked ordering is unchanged across two calls on the same fixture	w5_krn2_router_provider_test::resolve_ranked_ordering_is_unchanged_across_two_calls_on_the_same_fixture
+returns all providers sorted by score descending	w5_krn2_router_provider_test::returns_all_providers_sorted_by_score_descending
+returns single provider for single-provider scenarios	w5_krn2_router_provider_test::returns_single_provider_for_single_provider_scenarios
+does not record a decision (side-effect free)	w5_krn2_router_provider_test::does_not_record_a_decision_side_effect_free
+respects phase-aware weight adjustment	w5_krn2_router_provider_test::respects_phase_aware_weight_adjustment
+feeds recorded outcomes into per-model rankings, best first	w5_krn2_router_provider_test::feeds_recorded_outcomes_into_per_model_rankings_best_first
+prunes de-supported models via the live-models map	w5_krn2_router_provider_test::prunes_de_supported_models_via_the_live_models_map
+returns empty rankings + snapshots when no dynamic store is wired	w5_krn2_router_provider_test::returns_empty_rankings_snapshots_when_no_dynamic_store_is_wired
+drops a provider in cooldown from the candidate pool	w5_krn2_router_provider_test::drops_a_provider_in_cooldown_from_the_candidate_pool
+collapses to the single live provider when every other one is cooling	w5_krn2_router_provider_test::collapses_to_the_single_live_provider_when_every_other_one_is_cooling
+keeps the full pool (and says so) when every candidate is cooling, rather than routing to nobody	w5_krn2_router_provider_test::keeps_the_full_pool_and_says_so_when_every_candidate_is_cooling_rather_than_routing_to_nobody
+applies the health gate inside an explicit allowedProviderNames pool too	w5_krn2_router_provider_test::applies_the_health_gate_inside_an_explicit_allowed_provider_names_pool_too	re-pointed: `allowedProviderNames` is left out (W5-31); the explicit pool is the manager's execution pool
+
+# src/agent-core/routing/provider-router-free-seats.test.ts
+never picks a paid seat while a free seat is live (${preset}, every task type and phase, 10 turns each)	w5_krn2_router_free_seats_test::never_picks_a_paid_seat_while_a_free_seat_is_live	one test for all three presets (the original loops over them)
+still spreads turns between the free seats on reflection	w5_krn2_router_free_seats_test::still_spreads_turns_between_the_free_seats_on_reflection
+orders the fallback chain free seats first, with the paid seats kept at its tail	w5_krn2_router_free_seats_test::orders_the_fallback_chain_free_seats_first_with_the_paid_seats_kept_at_its_tail
+keeps the paid seat for the tail when one free seat is the only live candidate	w5_krn2_router_free_seats_test::keeps_the_paid_seat_for_the_tail_when_one_free_seat_is_the_only_live_candidate
+opens a paid seat only when every free seat is benched, and logs the switch once	w5_krn2_router_free_seats_test::opens_a_paid_seat_only_when_every_free_seat_is_benched_and_logs_the_switch_once
+keeps the paid seats closed without a health source, and with a registry that recorded nothing	w5_krn2_router_free_seats_test::keeps_the_paid_seats_closed_without_a_health_source_and_with_a_registry_that_recorded_nothing
+leaves a pool with no free seat to scoring, with no log line	w5_krn2_router_free_seats_test::leaves_a_pool_with_no_free_seat_to_scoring_with_no_log_line
+
+# src/agent-core/routing/trajectory-phase-signal-retriever.test.ts
+aggregates phase/provider replay signals from similar trajectories	w5_krn2_router_signals_test::aggregates_phase_provider_replay_signals_from_similar_trajectories	`ReplayStorage` mock stands in for LearningStorage (W5-LRN1); failureCount is left out (W5-31), asserted as one sample scoring below neutral
+does not penalize an approved phase because a later phase failed	w5_krn2_router_signals_test::does_not_penalize_an_approved_phase_because_a_later_phase_failed	`ReplayStorage` mock (W5-LRN1); successCount/failureCount left out (W5-31), sampleSize asserted
+down-weights synthesis replay signals when the latest verdict for a trajectory is poor	w5_krn2_router_signals_test::down_weights_synthesis_replay_signals_when_the_latest_verdict_for_a_trajectory_is_poor	`ReplayStorage` mock (W5-LRN1)
+does not apply trajectory verdict weighting to planning replay signals	w5_krn2_router_signals_test::does_not_apply_trajectory_verdict_weighting_to_planning_replay_signals	`ReplayStorage` mock (W5-LRN1)
+
+# src/agents/providers/selection/held-limits.test.ts
+is kept while the limits still allow it	w5_krn2_router_selection_test::is_kept_while_the_limits_still_allow_it
+ends when the free seat is back	w5_krn2_router_selection_test::ends_when_the_free_seat_is_back
+outlives a cooldown of its seat	w5_krn2_router_selection_test::outlives_a_cooldown_of_its_seat
+ends when its price goes above the ceiling	w5_krn2_router_selection_test::ends_when_its_price_goes_above_the_ceiling
+ends when the account stops listing it	w5_krn2_router_selection_test::ends_when_the_account_stops_listing_it
+of 'no change' ends when the current model leaves the account's list	w5_krn2_router_selection_test::of_no_change_ends_when_the_current_model_leaves_the_account_s_list
+is left for a passed model with no record	w5_krn2_router_selection_test::is_left_for_a_passed_model_with_no_record
+is left for a dearer model on a cheap tier rather than asked again	w5_krn2_router_selection_test::is_left_for_a_dearer_model_on_a_cheap_tier_rather_than_asked_again
+is left for a listed model, never for one measured weak while another is there	w5_krn2_router_selection_test::is_left_for_a_listed_model_never_for_one_measured_weak_while_another_is_there
+is not one the list never named, as with an alias of a dated id	w5_krn2_router_selection_test::is_not_one_the_list_never_named_as_with_an_alias_of_a_dated_id
+does not count as a live free seat	w5_krn2_router_selection_test::does_not_count_as_a_live_free_seat
+
+# src/agents/providers/selection/routing-view.test.ts
+lists a choice made with no task, in every chat's view, and a chat's own only in its view	w5_krn2_router_selection_test::lists_a_choice_made_with_no_task_in_every_chat_s_view_and_a_chat_s_own_only_in_its_view
+
