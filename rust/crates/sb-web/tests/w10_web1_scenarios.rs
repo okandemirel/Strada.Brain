@@ -25,6 +25,7 @@ use sb_log::logger::{create_logger, get_log_ring_buffer};
 use sb_proc::host::{Child, ChildEvent, ExitStatus, Host, Listener, ProcError, SpawnSpec};
 use sb_replay::Outcome;
 use sb_rt::{set_timeout, sleep};
+use sha2::Digest;
 use sb_web::channels::web::channel::{WebChannel, WebChannelDeps, WebChannelOptions};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -234,6 +235,19 @@ fn frame(opcode: u8, payload: &[u8], fin: bool) -> Vec<u8> {
     out
 }
 
+/// A large body stands as its digest.
+fn short(bytes: &[u8]) -> String {
+    if bytes.len() > 4000 {
+        let digest: String = sha2::Sha256::digest(bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        format!("sha256:{digest} {}", bytes.len())
+    } else {
+        latin1(bytes)
+    }
+}
+
 /// One HTTP exchange: everything the server sends until it closes.
 async fn exchange(port: u16, request: Vec<u8>) -> Value {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
@@ -262,7 +276,7 @@ async fn exchange(port: u16, request: Vec<u8>) -> Value {
         .to_ascii_lowercase()
         .contains("transfer-encoding: chunked")
     {
-        return object([("head", text(&head)), ("body", text(&latin1(&rest)))]);
+        return object([("head", text(&head)), ("body", text(&short(&rest)))]);
     }
     let mut chunks = Vec::new();
     while let Some(line) = find(&rest, b"\r\n") {
@@ -270,7 +284,7 @@ async fn exchange(port: u16, request: Vec<u8>) -> Value {
         if size == 0 {
             break;
         }
-        chunks.push(text(&latin1(&rest[line + 2..line + 2 + size])));
+        chunks.push(text(&short(&rest[line + 2..line + 2 + size])));
         rest.drain(..line + 2 + size + 2);
     }
     object([
@@ -635,7 +649,9 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
     });
     let channel = WebChannel::new(0.0, f64::from(dashboard_port), options, deps).unwrap();
     if get(&setup, "packagedStatic").is_none() {
-        channel.set_static_dir(format!("{dir}/static"));
+        channel.set_static_dir(
+            string(&setup, "staticDir").unwrap_or_else(|| format!("{dir}/static")),
+        );
     }
     let vars: Rc<RefCell<HashMap<String, String>>> = Rc::default();
 
@@ -1040,10 +1056,13 @@ use mask_support::mask;
 
 #[test]
 fn the_scenarios_of_the_original_run_the_same_on_the_port() {
-    let fixture = format!(
-        "{}/../../fixtures/sb-web/W10-WEB1/transcripts.json",
-        env!("CARGO_MANIFEST_DIR")
-    );
+    // `SB_FIXTURE`: another recording of the same shape, such as the portal probe.
+    let fixture = std::env::var("SB_FIXTURE").unwrap_or_else(|_| {
+        format!(
+            "{}/../../fixtures/sb-web/W10-WEB1/transcripts.json",
+            env!("CARGO_MANIFEST_DIR")
+        )
+    });
     let cases = sb_replay::load(std::path::Path::new(&fixture)).unwrap();
     let root = std::env::temp_dir().join(format!("sb-web-replay-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();

@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fence } from "../../../crates/sb-replay/node/fence.mjs";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
-import { scenarios } from "./scenarios.js";
+import { createHash } from "node:crypto";
 
 const childProcess = createRequire(import.meta.url)("node:child_process");
 const listen = net.Server.prototype.listen;
@@ -130,13 +130,16 @@ function exchange(port: number, request: Buffer): Promise<any> {
       if (end < 0) return done({ head: data.toString("latin1") });
       const head = data.subarray(0, end + 4).toString("latin1");
       let rest = data.subarray(end + 4);
-      if (!/transfer-encoding: chunked/i.test(head)) return done({ head, body: rest.toString("latin1") });
+      // A large body stands as its digest.
+      const short = (bytes: Buffer) =>
+        bytes.length > 4000 ? `sha256:${createHash("sha256").update(bytes).digest("hex")} ${bytes.length}` : bytes.toString("latin1");
+      if (!/transfer-encoding: chunked/i.test(head)) return done({ head, body: short(rest) });
       const chunks: string[] = [];
       for (;;) {
         const line = rest.indexOf("\r\n");
         const size = parseInt(rest.subarray(0, line).toString(), 16);
         if (line < 0 || !size) break;
-        chunks.push(rest.subarray(line + 2, line + 2 + size).toString("latin1"));
+        chunks.push(short(rest.subarray(line + 2, line + 2 + size)));
         rest = rest.subarray(line + 2 + size + 2);
       }
       done({ head, chunks, tail: rest.toString("latin1") });
@@ -245,7 +248,9 @@ async function run(scenario: any): Promise<unknown[]> {
     ...(setup.trustedOrigins ? { trustedOrigins: setup.trustedOrigins } : {}),
     ...(setup.allowedHosts ? { allowedHosts: setup.allowedHosts } : {}),
   }) as any;
-  if (!setup.packagedStatic) channel.staticDir = join(dir, "static");
+  // The packaged directory holds only the placeholder; a built portal elsewhere in the
+  // checkout must not take its place.
+  channel.staticDir = setup.packagedStatic ? `${repository}/src/channels/web/static` : (setup.staticDir ?? join(dir, "static"));
 
   if (setup.handler !== "none") {
     channel.onMessage(async (msg: any) => {
@@ -441,6 +446,7 @@ function mask(transcript: unknown[], vars: Record<string, string>): unknown[] {
   return walk(JSON.parse(JSON.stringify(transcript)));
 }
 
+const { scenarios } = await import(resolve(repository, process.argv[3] ?? "rust/fixtures/sb-web/W10-WEB1/scenarios.ts"));
 const record = recorder("sb-web/W10-WEB1");
 for (const scenario of scenarios) {
   const transcript = await run(scenario);
