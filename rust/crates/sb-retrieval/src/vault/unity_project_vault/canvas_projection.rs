@@ -25,8 +25,26 @@ pub(crate) fn serialized_canvas(core: &VaultCore) -> Result<String, AppError> {
     json::stringify_pretty(&canvas.to_value(), "  ").map_err(|e| AppError::new(e.message))
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static FAIL_WRITES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Makes every canvas write of this thread fail as a real one does, with an error that names the
+/// path, until it is turned off again.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn fail_canvas_writes(fail: bool) {
+    FAIL_WRITES.set(fail);
+}
+
 /// Writes through a temporary file of its own, so that a reader never sees half a document.
 pub(crate) async fn publish(path: String, text: String) -> Result<(), AppError> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if FAIL_WRITES.get() {
+        return Err(AppError::new(format!(
+            "EISDIR: illegal operation on a directory, open '{path}.tmp'"
+        )));
+    }
     write_file_atomic(&path, text.as_bytes(), AtomicWriteOptions::default())
         .await
         .map_err(|error| {
