@@ -76,32 +76,52 @@ Numbers are lines of `bot.ts` and `rate-limiter.ts`. "=" means the Rust function
 
 ## Proof
 
-- `fixtures/sb-channels/W3-CH2/scenarios.json`: 184 cases recorded from the original over a stand-in client
+- `fixtures/sb-channels/W3-CH2/scenarios.json`: 185 cases recorded from the original over a stand-in client
   (`record.ts`, `world.ts`, `stubs.mjs`, `scenarios.ts`), replayed by `tests/replay_w3_ch2.rs`.
 - `heldout.json`: 660 cases drawn by `heldout.ts` with `SB_SEED=8383082` after the port was written. The first
   draw found differences in the order of what settles, one missing error (`/ask` with a value that is no string)
   and the ticks of `import`; all are repaired and the draw replays equal. The generator's sizes were lowered
   afterwards to keep the file small, and it was drawn again with the same seed.
-- In the recordings, an `Error` in a log's `meta` is `{}`, ids of the queue's own entries are not counted, and
-  embed timestamps are `<time>`.
+- In the recordings, an `Error` in a log's `meta` is `{}`, ids of the queue's own entries have a count of their
+  own, which nothing shows, and embed timestamps are `<time>`.
 - Channel frames: `wire.mjs` runs the original `bot.ts` on the real `discord.js` against a fake gateway and REST
-  server on loopback and writes `wire.json` (`node --import tsx wire.mjs > wire.json`, outside `record.mjs`, which
-  refuses to listen). `tests/wire_w3_ch2.rs` runs the port over twilight against the same fake in Rust and compares
-  every request, the identify and resume, the close codes and what the channel reported. Masked: confirmation ids,
-  embed timestamps, the latency of `/status`.
+  server on loopback, outside `record.mjs`, which refuses to listen. `node --import tsx wire.mjs <name> >
+  <name>.json` plays `<name>.steps.json` (`wire` without a name). `tests/wire_w3_ch2.rs` runs the port over twilight
+  against the same fake in Rust, each script in a process of its own, and compares every request with its query and
+  whether it carries the token, the identify and resume, the close codes, what the channel reported and, where the
+  script asks for them, the log lines. Masked: confirmation ids, embed timestamps, the latency of `/status`, the
+  time a session limit resets at. The scripts play in real time; the longest takes about 100 s.
+
+  | Script | What it plays |
+  |---|---|
+  | `wire` | messages, prompts, streams, threads, interactions, reactions, one reconnection |
+  | `session` | op 7, op 9 with `false`, closes and drops: resume, new session, a fatal code |
+  | `invalid` | op 9 with `true` |
+  | `login`, `refused`, `sessions` | refused tokens and close codes, a refused upgrade, no sessions left |
+  | `relogin` | connect, disconnect and connect again |
+  | `midlogin`, `midconnect`, `backoff` | disconnect while READY is awaited, before the address is known, between two connections |
+  | `timeout`, `guilds` | READY that does not come, a guild that does not come |
+  | `cache`, `echo` | what is kept of the dispatches; when a direct channel is asked for |
+  | `errors` | the texts of failed requests, and which are sent again |
 - `ported-tests.txt`: every case of the seven test files.
 
 ## Where the client over twilight is not `discord.js`
 
 The channel's own code is the same whichever client it has; these are the library's edges.
 
-- A server error whose body is not JSON loses its status in `twilight-http`; it is retried like any server error
+- An error whose body is not JSON loses its status in `twilight-http`, a 4xx too: it is retried like a server error
   and ends as `Internal Server Error` whatever the status was.
 - A request that fails below HTTP has twilight's error text, not undici's, and is not retried (`discord.js` retries
-  a reset connection).
+  a reset connection). A socket error of the gateway has twilight's text too.
 - The `User-Agent` is twilight's; `@original` is not written as `%40original`.
+- Where `discord.js` closes a connection to resume it, its code is 4200 and here 4000. The fake logs both as 4000.
+- After op 9 with `true`, `discord.js` resumes on the connection it has; here a new one is opened, and the channel is
+  told of neither.
+- A hello that does not come is not timed out (`discord.js`: 60 s).
+- An interaction without a `channel` has an empty chat id, not `null`.
+- Interaction callbacks go out one after another; `discord.js` sends them side by side.
 - The client events `warn` and `invalidated` are never emitted: `discord.js` raises them from its own internals.
-- Only the cache the channel can observe is kept (channels, roles, members, known users, message ids).
+- Only the cache the channel can observe is kept (channels and their threads, roles, members, users, messages).
 
 ## Open
 
