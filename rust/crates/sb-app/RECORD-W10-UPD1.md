@@ -98,3 +98,12 @@ body it calls inline (`check_body`, `apply_git`, a `try` block) is not one of th
 - `tests/upd_crash.rs`: the updater killed before each durable write of six runs (63 kills), then started again by the
   port and by the original on the same files.
 - Every original test case, ported or left with the reason: `ported-tests.txt` (198 ported, 1 left).
+
+## Gates
+
+On Linux with Node 26.15.0, after merging `feat/rust-port`: `cargo fmt --check` and
+`cargo clippy --all-targets -- -D warnings` pass; `npx vitest run src/tests/provider-key-literals.test.ts` passes.
+`cargo test --no-fail-fast` has one failing target, outside this unit and equal to `feat/rust-port`:
+`sb-devtools --test recorded_tools_test`, where `tar` names itself `tar:` and the recording holds `/usr/bin/tar:`.
+
+- End: Sat Dec 26 03:54:01 UTC 2026
