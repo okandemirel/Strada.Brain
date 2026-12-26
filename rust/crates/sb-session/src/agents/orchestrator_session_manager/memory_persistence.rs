@@ -2,6 +2,9 @@
 
 use std::rc::Rc;
 
+use hashlink::LinkedHashMap;
+use hashlink::linked_hash_map::RawEntryMut;
+
 use sb_contracts::goals::types::GoalTree;
 use sb_contracts::memory::manager::StoreConversationOptions;
 use sb_js::JsString;
@@ -17,6 +20,16 @@ use crate::agents::recall_ledger::without_recalled_memory;
 use crate::agents::session_memory_transcript::{conversation_transcript, message_text_preview};
 
 use super::{SessionManager, SessionRef, Write};
+
+/// `Map.set`: a key that is there keeps its place.
+fn set_keeping_place<V>(map: &mut LinkedHashMap<String, V>, key: &str, value: V) {
+    match map.raw_entry_mut().from_key(key) {
+        RawEntryMut::Occupied(mut held) => *held.get_mut() = value,
+        RawEntryMut::Vacant(slot) => {
+            slot.insert(key.to_owned(), value);
+        }
+    }
+}
 
 /// Minimum interval between debounced memory writes of a chat.
 const PERSIST_DEBOUNCE_MS: f64 = 5_000.0;
@@ -87,9 +100,7 @@ impl SessionManager {
             if now - last < PERSIST_DEBOUNCE_MS {
                 return Ok(());
             }
-            self.last_persist_time
-                .borrow_mut()
-                .insert(chat_id.clone(), now);
+            set_keeping_place(&mut self.last_persist_time.borrow_mut(), &chat_id, now);
         }
 
         let stored: Result<(), SessionError> = async {
@@ -205,15 +216,7 @@ impl SessionManager {
                 .collect();
             all.extend(others);
         }
-        // `Map.set` keeps the place of a key that is there.
-        match pending.raw_entry_mut().from_key(conversation_scope) {
-            hashlink::linked_hash_map::RawEntryMut::Occupied(mut held) => {
-                *held.get_mut() = all;
-            }
-            hashlink::linked_hash_map::RawEntryMut::Vacant(slot) => {
-                slot.insert(conversation_scope.to_owned(), all);
-            }
-        }
+        set_keeping_place(&mut pending, conversation_scope, all);
     }
 
     pub fn take_pending_resume_trees(

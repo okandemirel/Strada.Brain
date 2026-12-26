@@ -23,20 +23,13 @@ pub struct FinalResponse {
 
 impl SessionManager {
     pub fn get_visible_transcript(&self, session: &SessionRef) -> Vec<Message> {
-        session
-            .borrow_mut()
-            .visible_messages
-            .get_or_insert_default()
-            .clone()
+        Self::ensure_visible_messages(&mut session.borrow_mut()).clone()
     }
 
     fn append_visible(session: &SessionRef, message: Message) {
         let session = &mut *session.borrow_mut();
         session.messages.push(message.clone());
-        session
-            .visible_messages
-            .get_or_insert_default()
-            .push(message);
+        Self::ensure_visible_messages(session).push(message);
     }
 
     pub fn append_visible_user_message(&self, session: &SessionRef, content: impl Into<Value>) {

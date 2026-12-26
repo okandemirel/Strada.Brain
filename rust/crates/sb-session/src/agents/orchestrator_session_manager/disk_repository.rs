@@ -1,5 +1,6 @@
 //! Session files: written beside the memory store, restored when a chat comes back.
 
+use std::cell::RefCell;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -7,6 +8,7 @@ use std::rc::Rc;
 use std::sync::atomic::Ordering;
 use std::time::UNIX_EPOCH;
 
+use hashlink::LinkedHashMap;
 use sb_js::json::Value;
 use sb_log::node_fs;
 use sb_rt::common::atomic_file::{AtomicWriteOptions, write_file_atomic};
@@ -27,6 +29,11 @@ fn join(dir: &str, name: &str) -> String {
 }
 
 impl SessionManager {
+    /// The times of the last memory write of each chat, for the orchestrator's debouncing.
+    pub fn persist_time_map(&self) -> &RefCell<LinkedHashMap<String, f64>> {
+        &self.last_persist_time
+    }
+
     pub(super) async fn flush_pending_writes(&self) {
         // A settling memory store starts the disk write, so loop until nothing new was added.
         loop {

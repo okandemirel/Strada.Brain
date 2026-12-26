@@ -5,11 +5,14 @@ use std::cell::RefCell;
 use std::thread::LocalKey;
 
 use sb_js::json::Value;
-use sb_js::{Captures, JsError, Regex, trim};
+use sb_js::{Captures, DepthGuard, JsError, JsString, Regex, trim};
 
 use crate::agents::message::{
     Message, content, is, member, nullish, property, role_is, type_error,
 };
+
+/// Where the original runs out of stack on a chain of wrappers.
+const MAX_WRAPPER_DEPTH: usize = 1_310;
 
 /// One literal pattern of the original.
 #[derive(Clone, Copy)]
@@ -297,18 +300,19 @@ fn provably_succeeded_segments(statement: &str) -> Result<Vec<String>, JsError> 
 }
 
 /// `mutatesSomething({ command })`.
-fn command_mutates(command: &str, depth: usize) -> Result<bool, JsError> {
+fn command_mutates(command: &str, depth: &mut DepthGuard) -> Result<bool, JsError> {
     // Each level unwraps a wrapper, `find -exec` or `xargs` of a shorter command.
-    if depth > 2_000 {
-        return Err(crate::agents::message::stack_overflow());
-    }
+    depth.enter(|depth| mutates_at(command, depth))?
+}
+
+fn mutates_at(command: &str, depth: &mut DepthGuard) -> Result<bool, JsError> {
     let trimmed: Vec<char> = trim(command).chars().collect();
     let stripped = strip_shell_comments(&trimmed)?;
     let raw = trim(&stripped);
     // A wrapper runs its body: `sh -c "touch x"` is judged as `touch x`.
     match shell_wrapper_body(raw)? {
         Wrapper::Proves => return Ok(false),
-        Wrapper::Body(body) => return command_mutates(&body, depth + 1),
+        Wrapper::Body(body) => return command_mutates(&body, depth),
         Wrapper::None => {}
     }
     // Syntax this inference does not read proves nothing; quoted text is blanked first.
@@ -378,7 +382,10 @@ fn mutates_something(input: Option<&Value>) -> Result<bool, JsError> {
         return Ok(!read.test(&action.to_string_lossy())?);
     }
     match input.get("command").and_then(Value::as_str) {
-        Some(command) => command_mutates(&command.to_string_lossy(), 0),
+        Some(command) => command_mutates(
+            &command.to_string_lossy(),
+            &mut DepthGuard::new(MAX_WRAPPER_DEPTH),
+        ),
         None => Ok(true),
     }
 }
@@ -487,7 +494,7 @@ fn without_redirections<'a>(words: &[&'a str]) -> Result<Vec<&'a str>, JsError> 
 }
 
 /// Does one pipeline stage positively mutate something?
-fn stage_mutates(segment: &str, depth: usize) -> Result<bool, JsError> {
+fn stage_mutates(segment: &str, depth: &mut DepthGuard) -> Result<bool, JsError> {
     // A redirection writes, unless to /dev/null or to a variable.
     if re!(r"(?:^|[^<>])>\s*(?!\/dev\/null\b|\$)\S", "u").test(&segment.replace(">>", ">"))? {
         return Ok(true);
@@ -531,7 +538,7 @@ fn stage_mutates(segment: &str, depth: usize) -> Result<bool, JsError> {
         // -exec runs a program: it writes only if that program does.
         let exec = re!(r"\s-(?:exec|execdir|ok)\s+(.+?)(?:\s*[;+]|$)", "u").exec(&rest)?;
         return match exec {
-            Some(found) => command_mutates(group(&found, 1), depth + 1),
+            Some(found) => command_mutates(group(&found, 1), depth),
             None => Ok(false),
         };
     }
@@ -610,7 +617,7 @@ fn stage_mutates(segment: &str, depth: usize) -> Result<bool, JsError> {
         return if program.is_empty() {
             Ok(false)
         } else {
-            command_mutates(&program.join(" "), depth + 1)
+            command_mutates(&program.join(" "), depth)
         };
     }
     // tee with nothing to write to writes nothing; its input redirections are not files.
@@ -653,13 +660,20 @@ fn stage_mutates(segment: &str, depth: usize) -> Result<bool, JsError> {
 
 /// Did the shell tool's own footer say exit 0? A result that echoes another command, or none,
 /// proves nothing.
-fn shell_result_exited_zero(content: &str, command: Option<&str>) -> Result<bool, JsError> {
+fn shell_result_exited_zero(units: &JsString, command: Option<&JsString>) -> Result<bool, JsError> {
     let footer = re!(r"^Exit code: (\d+) \| Duration: \d+ms[ \t]*(?=\n|$)", "u");
-    let echo = command.map(|c| format!("$ {}\n", trim(c)));
-    if let Some(rest) = echo.and_then(|echo| content.strip_prefix(&echo)) {
-        let found = footer.exec(rest)?;
+    let echo = command.map(|c| {
+        let mut echo = JsString::from("$ ");
+        echo.push(&JsString::from_units(sb_js::trim_units(c.units()).to_vec()));
+        echo.push_str("\n");
+        echo
+    });
+    if let Some(rest) = echo.and_then(|echo| units.units().strip_prefix(echo.units())) {
+        let found = footer.exec(&JsString::from_units(rest.to_vec()).to_string_lossy())?;
         return Ok(found.is_some_and(|f| sb_js::number::to_number(group(&f, 1)) == 0.0));
     }
+    let content = units.to_string_lossy();
+    let content = content.as_str();
     if content.starts_with("$ ") {
         return Ok(false);
     }
@@ -677,6 +691,18 @@ fn shell_result_exited_zero(content: &str, command: Option<&str>) -> Result<bool
     Ok(found
         .last()
         .is_some_and(|f| sb_js::number::to_number(group(f, 1)) == 0.0))
+}
+
+/// What `for … of` says of a value it cannot walk.
+fn not_iterable(value: &Value) -> JsError {
+    let what = match value {
+        Value::Bool(b) => format!("boolean {b}"),
+        Value::Number(n) => format!("number {}", sb_js::number::number_to_string(*n)),
+        _ => "object".to_owned(),
+    };
+    type_error(format!(
+        "{what} is not iterable (cannot read property Symbol(Symbol.iterator))"
+    ))
 }
 
 /// The calls of the assistant turns, the last of an id winning.
@@ -713,8 +739,10 @@ pub(super) fn write_succeeded_after(
         let calls = member(message, "tool_calls");
         match calls {
             Value::Array(calls) => calls.iter().for_each(|c| remember(&mut used, c)),
+            // A string's characters have no id to remember.
+            Value::String(_) => {}
             other if nullish(other) => {}
-            _ => return Err(type_error("message.tool_calls is not iterable")),
+            other => return Err(not_iterable(other)),
         }
         if let Value::Array(blocks) = content(message) {
             for block in blocks.iter().filter(|b| is(b, "type", "tool_use")) {
@@ -746,8 +774,7 @@ pub(super) fn write_succeeded_after(
             {
                 continue;
             }
-            let text = text.to_string_lossy();
-            if error_word.test(&text)? {
+            if error_word.test(&text.to_string_lossy())? {
                 continue;
             }
             let id = property(block, "tool_use_id");
@@ -762,9 +789,8 @@ pub(super) fn write_succeeded_after(
                 let command = call
                     .input
                     .and_then(|i| i.get("command"))
-                    .and_then(Value::as_str)
-                    .map(sb_js::JsString::to_string_lossy);
-                if !shell_result_exited_zero(&text, command.as_deref())? {
+                    .and_then(Value::as_str);
+                if !shell_result_exited_zero(text, command)? {
                     continue;
                 }
             }

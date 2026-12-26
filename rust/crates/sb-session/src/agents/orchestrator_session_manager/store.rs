@@ -175,6 +175,11 @@ impl SessionManager {
         )
     }
 
+    /// The session's visible transcript, made when it has none.
+    pub(super) fn ensure_visible_messages(session: &mut Session) -> &mut Vec<Message> {
+        session.visible_messages.get_or_insert_default()
+    }
+
     /// Drop the sessions idle for longer than `max_age_ms` (default an hour), summarizing and
     /// persisting each. Returns their chat ids.
     pub fn cleanup_sessions(
@@ -232,10 +237,5 @@ impl SessionManager {
             expired.push(chat_id);
         }
         Ok(expired)
-    }
-
-    /// The times of the last memory write of each chat, for the orchestrator's debouncing.
-    pub fn persist_time_map(&self) -> &RefCell<LinkedHashMap<String, f64>> {
-        &self.last_persist_time
     }
 }

@@ -5,6 +5,8 @@ mod codec;
 mod disk_repository;
 mod interaction_texts;
 mod memory_persistence;
+#[cfg(test)]
+mod shell_patterns_test;
 mod shell_write_inference;
 mod store;
 mod visible_messaging;
