@@ -74,6 +74,10 @@ await on("a shell line that fails its build, then the tools", [
   step("shell_exec", { command: "cd linked; dotnet build -c Staging" }, [FAILED]), step("dotnet_test", { no_build: true, project: "Game.Core" }),
   step("dotnet_build", { project: "Game.Tests", configuration: "Staging" }), step("dotnet_test", { no_build: true }),
 ]);
+for (const before of ["echo ", "echo  ", "sudo ", "sudo  ", "cat .env ", "cat .env  ", "cat .env\ud83d ", "sudo \ude00"]) {
+  // The refusals and the failure cut a long command at 200 units, in the middle of a character or not.
+  await on(`a long line of ${JSON.stringify(before)}`, [step("shell_exec", { command: before + "\u{1F600}".repeat(120) }, [{ throws: refused }])]);
+}
 
 // ─── drawn ───
 

@@ -136,7 +136,12 @@ fn judge_line(folder: &Folder, input: &Value) -> Value {
                 .collect()
         }),
     );
-    let mut answer = vec![("scan", scan), ("predicate", predicate)];
+    // The scan is over text: a line with half a character reaches it through the tool.
+    let whole = get(input, "command").unwrap().as_str().unwrap();
+    let mut answer = Vec::new();
+    if whole.to_utf8().is_some() {
+        answer = vec![("scan", scan), ("predicate", predicate)];
+    }
     // A refusal cuts the command at 200 units, and the folder's name is not as long elsewhere.
     let template = get(input, "command").unwrap().as_str().unwrap();
     let marks = template
@@ -144,12 +149,12 @@ fn judge_line(folder: &Folder, input: &Value) -> Value {
         .windows(2)
         .filter(|pair| pair[0] == 0x24 && (pair[1] == 0x54 || pair[1] == 0x42))
         .count();
-    if budget.is_none() && template.len() + 100 * marks <= 200 {
+    if budget.is_none() && (marks == 0 || template.len() + 100 * marks <= 200) {
         let mut process = vec![("PATH".to_owned(), format!("{}/nowhere", folder.base))];
         process.extend(env);
         let host = TestHost::new(process);
         let mut arguments = sb_js::json::Object::new();
-        arguments.insert("command", text(&command));
+        arguments.insert("command", get(&given, "command").unwrap().clone());
         let on = host.clone();
         let exec = sb_rt::run(async move {
             let controller = sb_rt::AbortController::new();

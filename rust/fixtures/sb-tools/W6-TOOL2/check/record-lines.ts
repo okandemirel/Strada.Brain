@@ -64,7 +64,7 @@ const disguise = (text: string): string => {
 const written = (name: string, odds: number): string => {
   let out = "";
   let at = 0;
-  // Whole characters: the path scan of the port is over text, without lone surrogates.
+  // Whole characters; `halved` splits some afterwards.
   const characters = [...name];
   while (at < characters.length) {
     const size = 1 + below(4);
@@ -110,7 +110,13 @@ const scrambled = (text: string): string => {
   }
   return units.join("");
 };
-const line = (): string => scrambled(`${chance(0.35) ? pick(BEFORE) : ""}${statement()}`);
+/** Half a character put in, or a run of whole ones long enough for the refusal's cut to split one. */
+const halved = (text: string): string => {
+  const at = below(text.length + 1);
+  return chance(0.5) ? text.slice(0, at) + pick(["\ud83d", "\ude00"]) + text.slice(at) : text.slice(0, at) + "\ud83d\ude00".repeat(120).slice(below(2), 205 + below(2)) + text.slice(at);
+};
+const drawn = (): string => scrambled(`${chance(0.35) ? pick(BEFORE) : ""}${statement()}`);
+const line = (): string => (chance(0.08) ? halved(drawn()) : drawn());
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), "w6t2-held-")));
 const root = join(base, "project");
@@ -144,8 +150,8 @@ for (let i = 0; i < lines!; i += 1) {
     cmd: chance(0.15),
     ...(chance(0.2) ? { budget: pick([0, 1, 3, 12, 20, 40]) } : {}),
   };
-  // A "**" or a "*" from "/" would list this machine.
-  if (input.cwd === "/" || /(^|[^\w.\]}'")*?])\/[*?[{@!+$"'\\]/.test(input.command)) {
+  // A glob from "/" would list this machine: only a folder's name or a word may stand before it.
+  if (input.cwd === "/" || /(^|[^\w.])\//.test(input.command.replaceAll(/\$[TB]\//g, "x/"))) {
     input.budget = 0;
   }
   const env = Object.fromEntries(Object.entries(input.env).map(([k, v]) => [k, here(v)]));
@@ -153,12 +159,13 @@ for (let i = 0; i < lines!; i += 1) {
   Object.assign(process.env, { PATH: join(base, "nowhere"), ...env });
   await record.caseAsync(`line ${i}`, "line", input, () =>
     judged(mask, async () => ({
-      scan: () => sensitiveCommandPaths(here(input.command), here(input.cwd), {
+      // The port's scan is over text: a line with half a character reaches it through the tool.
+      ...(input.command.isWellFormed() ? { scan: () => sensitiveCommandPaths(here(input.command), here(input.cwd), {
         env, cmd: input.cmd, ...(input.home === undefined ? {} : { home: here(input.home) }), ...(input.budget === undefined ? {} : { globEntryBudget: input.budget }),
       }),
-      predicate: () => [...predicateExitCodes(input.command)],
+      predicate: () => [...predicateExitCodes(input.command)] } : {}),
       // A refusal cuts the command at 200 units, and the folder's name is not as long elsewhere.
-      ...(input.budget === undefined && input.command.length + 100 * (input.command.split(/\$[TB]/).length - 1) <= 200
+      ...(input.budget === undefined && (!/\$[TB]/.test(input.command) || input.command.length + 100 * (input.command.split(/\$[TB]/).length - 1) <= 200)
         ? { exec: () => tool.execute({ command: here(input.command) }, { projectPath: here(input.cwd), workingDirectory: root, readOnly: false, signal: AbortSignal.abort() } as never) }
         : {}),
     })));
