@@ -83,3 +83,5 @@ Equal in number and order.
   waits for W5-LRN1.
 - `sb-providers`' private `log10` (`provider_knowledge.rs`) differs from Node in the last bit for some
   inputs (4591 and 5427, for example). It is another unit's code; `sb_js::log10` answers as Node does.
+
+- End: Sat Dec 26 08:49:18 UTC 2026
