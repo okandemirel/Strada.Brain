@@ -22,3 +22,16 @@ fn the_recorded_updater_runs_replay_equal() {
     });
     assert!(report.total >= 250, "{report}");
 }
+
+/// `fixtures/sb-app/F1-DIFF/record-version.ts`: a remote `version` that is not text.
+#[test]
+fn a_remote_version_is_handed_out_as_the_manifest_holds_it() {
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/F1-DIFF/version.json");
+    let report = assert_replay(&fixture, |case: &Case| {
+        let temp = TempDir::new().unwrap();
+        let root = fs::canonicalize(temp.path()).unwrap();
+        Outcome::ok(sb_rt::run(upd_drive::run(case.input.clone(), root, false)).unwrap())
+    });
+    assert_eq!(report.total, 12, "{report}");
+}

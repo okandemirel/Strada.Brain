@@ -231,7 +231,10 @@ fn check_value(r: UpdateCheckResult) -> Value {
             "currentVersion".to_owned(),
             Value::from(r.current_version.as_str()),
         ),
-        ("latestVersion".to_owned(), opt(r.latest_version)),
+        (
+            "latestVersion".to_owned(),
+            r.latest_version.unwrap_or(Value::Null),
+        ),
     ];
     if let Some(revision) = r.latest_revision {
         pairs.push(("latestRevision".to_owned(), opt(revision)));

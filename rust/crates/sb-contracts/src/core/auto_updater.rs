@@ -4,7 +4,9 @@
 pub struct UpdateCheckResult {
     pub available: bool,
     pub current_version: String,
-    pub latest_version: Option<String>,
+    /// `string | null` by its declaration; a remote `package.json` hands over whatever its
+    /// `version` holds.
+    pub latest_version: Option<sb_js::json::Value>,
     /// Absent and `null` differ in the source.
     pub latest_revision: Option<Option<String>>,
     pub held_back: Option<String>,
