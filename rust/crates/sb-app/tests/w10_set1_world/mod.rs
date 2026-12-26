@@ -9,16 +9,26 @@
     dead_code
 )]
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU16, Ordering};
 
-use sb_app::core::response_provider_preflight::{PreflightDeps, preflight_with};
+use sb_app::core::response_provider_preflight::{
+    PreflightDeps, ResponseProviderPreflightFailure, ResponseProviderPreflightResult,
+    preflight_with,
+};
 use sb_app::core::setup_doctor::DoctorDeps;
 use sb_app::core::setup_wizard::{SetupWizard, SetupWizardOptions, WizardDeps};
 use sb_config::config::strada_deps::DepsHost;
-use sb_contracts::AppError;
+use sb_contracts::agents::providers::provider_core_interface::{
+    ConversationMessage, ProviderCapabilities, ProviderResponse, ToolDefinition,
+};
+use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
+use sb_contracts::{AppError, LocalFuture};
+use sb_js::JsString;
+use sb_js::json::{self, Object, Value};
 use sb_log::runtime_paths::{Env, Platform};
 use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
 use sb_proc::host::SystemHost;
@@ -82,7 +92,7 @@ impl Fetch for Sink {
 }
 
 /// No program that signs in is started: every command fails.
-struct NoPrograms;
+pub struct NoPrograms;
 
 impl SpawnSync for NoPrograms {
     fn spawn_sync(
@@ -155,6 +165,11 @@ impl World {
         }
     }
 
+    /// The folder the `.env` is written in, for a test that writes none before a save.
+    pub fn configuration_folder(&self) {
+        fs::create_dir_all(format!("{}/.strada", self.home)).unwrap();
+    }
+
     /// Writes the `.env` and lays it under the environment, as loading the configuration does.
     pub fn dotenv(&mut self, text: &str) {
         write(format!("{}/.strada/.env", self.home), text);
@@ -220,17 +235,16 @@ impl World {
     }
 }
 
-/// A free port of four digits, so that a body naming it is as long as a recorded one.
+/// A free port of four digits, so that a body naming it is as long as a recorded one. One
+/// counter for the process: tests of one binary run side by side and must not be given the same.
+/// It stays clear of the ports the tests write into a `.env` by hand.
 pub fn free_port() -> u16 {
-    thread_local!(static NEXT: Cell<u16> = const { Cell::new(0) });
-    let mut port = NEXT.get();
-    if port == 0 {
-        port = 4000 + (std::process::id() % 4000) as u16;
-    }
+    static NEXT: AtomicU16 = AtomicU16::new(0);
+    let seed = 4200 + (std::process::id() % 4000) as u16;
+    let _ = NEXT.compare_exchange(0, seed, Ordering::SeqCst, Ordering::SeqCst);
     loop {
-        port = if port >= 9999 { 4000 } else { port + 1 };
+        let port = 4200 + (NEXT.fetch_add(1, Ordering::SeqCst) - 4200) % 5800;
         if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
-            NEXT.set(port);
             return port;
         }
     }
@@ -262,4 +276,269 @@ pub async fn exchange(port: u16, request: &str) -> String {
         .split_inclusive("\r\n")
         .filter(|line| !line.to_ascii_lowercase().starts_with("date: "))
         .collect()
+}
+
+/// A key that looks like one of a provider only once it is put together.
+pub const KIMI: &str = concat!("s", "k-kimi");
+
+/// An object of texts, in this order.
+pub fn object(pairs: &[(&str, &str)]) -> Object {
+    let mut out = Object::new();
+    for (key, value) in pairs {
+        out.insert(*key, *value);
+    }
+    out
+}
+
+pub fn parsed(text: &str) -> Value {
+    json::parse(text).unwrap()
+}
+
+/// The member at `path`, its names split by dots; `None` where there is none.
+pub fn at<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
+    path.split('.')
+        .try_fold(value, |value, name| value.as_object()?.get(name))
+}
+
+/// Every member `expected` names is in `actual` with that value: `toMatchObject`.
+pub fn assert_matches(actual: &Value, expected: &str) {
+    fn holds(actual: &Value, expected: &Value) -> bool {
+        match (actual, expected) {
+            (Value::Object(actual), Value::Object(expected)) => expected
+                .iter()
+                .all(|(key, value)| actual.get(key.clone()).is_some_and(|a| holds(a, value))),
+            _ => actual == expected,
+        }
+    }
+    assert!(
+        holds(actual, &parsed(expected)),
+        "{} does not match {expected}",
+        json::stringify(actual).unwrap()
+    );
+}
+
+/// The whole of `actual` is `expected`: `toEqual`, the order of the members aside.
+pub fn assert_json(actual: &Value, expected: &str) {
+    fn equal(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Object(a), Value::Object(b)) => {
+                a.iter().count() == b.iter().count()
+                    && b.iter()
+                        .all(|(key, b)| a.get(key.clone()).is_some_and(|a| equal(a, b)))
+            }
+            (Value::Array(a), Value::Array(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| equal(a, b))
+            }
+            _ => a == b,
+        }
+    }
+    assert!(
+        equal(actual, &parsed(expected)),
+        "{} is not {expected}",
+        json::stringify(actual).unwrap()
+    );
+}
+
+/// One response: the status, the head and the body with its chunks put together.
+pub struct Reply {
+    pub status: u16,
+    pub head: String,
+    pub body: String,
+}
+
+impl Reply {
+    pub fn json(&self) -> Value {
+        parsed(&self.body)
+    }
+}
+
+/// The bytes of a chunked body.
+fn dechunk(body: &str) -> String {
+    let mut rest = body;
+    let mut out = String::new();
+    while let Some((size, after)) = rest.split_once("\r\n") {
+        let size = usize::from_str_radix(size, 16).unwrap();
+        if size == 0 {
+            break;
+        }
+        out.push_str(&after[..size]);
+        rest = after[size..].strip_prefix("\r\n").unwrap();
+    }
+    out
+}
+
+pub async fn send(
+    port: u16,
+    method: &str,
+    path: &str,
+    host: &str,
+    token: Option<&str>,
+    body: Option<&str>,
+) -> Reply {
+    let mut request = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+    if let Some(token) = token {
+        request.push_str(&format!("x-csrf-token: {token}\r\n"));
+    }
+    if method == "POST" {
+        let length = body.map_or(0, str::len);
+        request.push_str(&format!("Content-Length: {length}\r\n"));
+    }
+    request.push_str("\r\n");
+    request.push_str(body.unwrap_or_default());
+    let got = exchange(port, &request).await;
+    let (head, body) = got.split_once("\r\n\r\n").unwrap();
+    let status = head.split(' ').nth(1).unwrap().parse().unwrap();
+    let body = if head.to_ascii_lowercase().contains("chunked") {
+        dechunk(body)
+    } else {
+        body.to_owned()
+    };
+    Reply {
+        status,
+        head: head.to_owned(),
+        body,
+    }
+}
+
+/// The local browser of a listening wizard. It sends the token unless told otherwise.
+#[derive(Clone, Copy)]
+pub struct Browser {
+    pub port: u16,
+}
+
+impl Browser {
+    async fn request(
+        self,
+        method: &str,
+        path: &str,
+        token: Option<&str>,
+        body: Option<&str>,
+    ) -> Reply {
+        let host = format!("127.0.0.1:{}", self.port);
+        send(self.port, method, path, &host, token, body).await
+    }
+
+    pub async fn get(self, path: &str) -> Reply {
+        self.request("GET", path, Some(TOKEN), None).await
+    }
+
+    pub async fn get_without_token(self, path: &str) -> Reply {
+        self.request("GET", path, None, None).await
+    }
+
+    pub async fn post(self, path: &str, body: &str) -> Reply {
+        self.request("POST", path, Some(TOKEN), Some(body)).await
+    }
+
+    pub async fn post_without_token(self, path: &str, body: &str) -> Reply {
+        self.request("POST", path, None, Some(body)).await
+    }
+
+    /// `POST /api/setup` with these answers.
+    pub async fn save(self, answers: &[(&str, &str)]) -> Reply {
+        let body = json::stringify(&Value::Object(object(answers))).unwrap();
+        self.post("/api/setup", &body).await
+    }
+}
+
+/// What the preflight was called with.
+#[derive(Clone)]
+pub struct PreflightCall {
+    pub names: Vec<String>,
+    pub models: Vec<(String, String)>,
+    pub base_urls: Vec<(String, String)>,
+}
+
+/// A preflight that records its calls and answers what the test says.
+#[derive(Clone)]
+pub struct Mock {
+    pub calls: Rc<RefCell<Vec<PreflightCall>>>,
+    result: Rc<RefCell<ResponseProviderPreflightResult>>,
+}
+
+impl Default for Mock {
+    fn default() -> Self {
+        let mock = Self {
+            calls: Rc::default(),
+            result: Rc::default(),
+        };
+        mock.answer(&["kimi"], &[]);
+        mock
+    }
+}
+
+impl Mock {
+    /// `failures` are provider id, provider name and detail.
+    pub fn answer(&self, passed: &[&str], failures: &[(&str, &str, &str)]) {
+        *self.result.borrow_mut() = ResponseProviderPreflightResult {
+            passed_provider_ids: passed.iter().map(|p| (*p).to_owned()).collect(),
+            failures: failures
+                .iter()
+                .map(|(id, name, detail)| ResponseProviderPreflightFailure {
+                    provider_id: (*id).to_owned(),
+                    provider_name: (*name).to_owned(),
+                    detail: (*detail).to_owned(),
+                })
+                .collect(),
+        };
+    }
+
+    pub fn preflight(&self) -> sb_app::core::response_provider_preflight::Preflight {
+        let mock = self.clone();
+        Rc::new(move |names, _credentials, models, base_urls| {
+            mock.calls.borrow_mut().push(PreflightCall {
+                names,
+                models,
+                base_urls,
+            });
+            let result = mock.result.borrow().clone();
+            Box::pin(async move { Ok(result) })
+        })
+    }
+}
+
+/// Listens, lets `run` speak to the wizard, then shuts it down.
+pub fn serve<T: Clone + 'static, F: Future<Output = T> + 'static>(
+    wizard: &SetupWizard,
+    port: u16,
+    run: impl FnOnce(Browser) -> F + 'static,
+) -> T {
+    let wizard = wizard.clone();
+    sb_rt::run(async move {
+        wizard.listen().await.unwrap();
+        let out = run(Browser { port }).await;
+        wizard.shutdown().await;
+        Ok::<_, ()>(out)
+    })
+    .unwrap()
+    .unwrap()
+}
+
+/// A provider that only lists these models.
+pub struct Listing(pub Vec<String>);
+
+#[async_trait::async_trait(?Send)]
+impl IAIProvider for Listing {
+    fn name(&self) -> String {
+        "listing".to_owned()
+    }
+
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities::default()
+    }
+
+    async fn chat(
+        &self,
+        _system_prompt: &JsString,
+        _messages: Vec<ConversationMessage>,
+        _tools: Vec<ToolDefinition>,
+        _options: Option<ProviderCallOptions>,
+    ) -> Result<ProviderResponse, AppError> {
+        Err(AppError::new("the probe does not chat"))
+    }
+
+    fn list_models(&self) -> Option<LocalFuture<'_, Result<Vec<String>, AppError>>> {
+        let models = self.0.clone();
+        Some(Box::pin(async move { Ok(models) }))
+    }
 }
