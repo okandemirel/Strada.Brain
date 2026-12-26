@@ -16,12 +16,12 @@ the merged crates. No porting error showed.
 | `sb-retrieval/tests/w10_vault_watcher_test.rs` | 117 | watcher.integration, watcher.symlink |
 | `sb-retrieval/tests/w10_vault_registry_test.rs` | 72 | one vault-registry case |
 | `sb-retrieval/tests/w10_vault_unity_test.rs` | 594 | unity-project-vault.*, self-vault, phase2.acceptance |
-| `sb-retrieval/tests/w10_vault_obsidian_test.rs` | 520 | obsidian-vault, obsidian-vault.hardening |
+| `sb-retrieval/tests/w10_vault_obsidian_test.rs` | 531 | obsidian-vault, obsidian-vault.hardening |
 | `sb-retrieval/tests/w10/mod.rs` | 26 | a child process with its own environment |
 | `sb-config/tests/w10_vault_config_test.rs` | 34 | config |
 | `sb-codeintel/tests/w10_vault_extractors_test.rs` | 235 | symbol-extractor.*, framework-types-compat |
 | `sb-prompt/tests/w10_vault_context_test.rs` | 230 | acceptance, strada-knowledge-vault-path |
-| `sb-tools/tests/w10_vault_file_read_test.rs` | 315 | file-read-vault-first, vault-hit-miss-telemetry |
+| `sb-tools/tests/w10_vault_file_read_test.rs` | 319 | file-read-vault-first, vault-hit-miss-telemetry |
 
 `fixtures/sb-retrieval/W10-VLT1/`: `ported-tests.txt` (175 cases) and copies of
 `tests/fixtures/{ts-mini,unity-mini}`.
@@ -120,3 +120,17 @@ what the original case states):
 Left as they are, as no assertion depends on them: the vector stores of the phase 2 cases (they do
 not query) and the score the store of the ppr cases gives, the model name and size of the adapter
 cases' provider, and the name of the file outside the vault in the telemetry cases. Not run on macOS.
+
+## Gates
+
+On Linux with Node 26.15.0, after merging `origin/feat/rust-port` (merge 18fdc0d56), debug
+information and incremental builds off (the disk allowance does not hold the full build):
+
+- `cargo fmt --all --check`: passes.
+- `cargo clippy --all-targets -- -D warnings`: passes.
+- `cargo test --workspace --no-fail-fast`: 4886 passed, 0 failed, 7 ignored.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+
+Commits that reached `origin/feat/rust-port` while these ran are not merged.
+
+- End: Sat Dec 26 06:38:08 UTC 2026
