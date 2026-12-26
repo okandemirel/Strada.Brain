@@ -31,7 +31,7 @@ const PROVIDER_METHODS: [&str; 3] = ["chat", "chat_stream", "chat_stream_structu
 const STREAM_OR_CHAT: &str = "stream_or_chat_text";
 
 /// Files (under `rust/crates/`) allowed to call a provider directly, with their exact count.
-const ALLOWED: [(&str, usize, &str); 8] = [
+const ALLOWED: [(&str, usize, &str); 9] = [
     (
         "sb-kernel/src/agent_core/routing/consensus/reviewer.rs",
         1,
@@ -75,6 +75,11 @@ const ALLOWED: [(&str, usize, &str); 8] = [
         5,
         "a pass-through: a boot-time holder calls the wrapper and bills the reply it gets back, \
          so billing here would book it twice",
+    ),
+    (
+        "sb-turn/src/agents/orchestrator_intervention_pipeline/review/clarification.rs",
+        1,
+        "reviewer calls billed with record_auxiliary_usage; the two reviews share one helper",
     ),
 ];
 
