@@ -25,8 +25,8 @@ use sb_log::logger::{create_logger, get_log_ring_buffer};
 use sb_proc::host::{Child, ChildEvent, ExitStatus, Host, Listener, ProcError, SpawnSpec};
 use sb_replay::Outcome;
 use sb_rt::{set_timeout, sleep};
-use sha2::Digest;
 use sb_web::channels::web::channel::{WebChannel, WebChannelDeps, WebChannelOptions};
+use sha2::Digest;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
@@ -649,9 +649,8 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
     });
     let channel = WebChannel::new(0.0, f64::from(dashboard_port), options, deps).unwrap();
     if get(&setup, "packagedStatic").is_none() {
-        channel.set_static_dir(
-            string(&setup, "staticDir").unwrap_or_else(|| format!("{dir}/static")),
-        );
+        channel
+            .set_static_dir(string(&setup, "staticDir").unwrap_or_else(|| format!("{dir}/static")));
     }
     let vars: Rc<RefCell<HashMap<String, String>>> = Rc::default();
 

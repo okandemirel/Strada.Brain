@@ -206,6 +206,9 @@ struct Inner {
     closed: Cell<bool>,
     #[cfg(any(test, feature = "test-hooks"))]
     sweeps: Cell<u32>,
+    /// Runs between a copy being staged and the row that claims it being inserted.
+    #[cfg(any(test, feature = "test-hooks"))]
+    before_insert: RefCell<Option<Box<dyn Fn()>>>,
 }
 
 /// `WebAttachmentStore`. Clones are the same store.
@@ -347,6 +350,8 @@ impl WebAttachmentStore {
             closed: Cell::new(false),
             #[cfg(any(test, feature = "test-hooks"))]
             sweeps: Cell::new(0),
+            #[cfg(any(test, feature = "test-hooks"))]
+            before_insert: RefCell::default(),
         }));
         // Expiry before the orphan sweep, and both at startup.
         store.purge_expired(date_now())?;
@@ -385,6 +390,18 @@ impl WebAttachmentStore {
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn idle_sweeps(&self) -> u32 {
         self.0.sweeps.get()
+    }
+
+    /// The original's test wraps the private insert statement.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn set_before_insert(&self, hook: Option<Box<dyn Fn()>>) {
+        *self.0.before_insert.borrow_mut() = hook;
+    }
+
+    /// The tick a timer had already queued: the original's test calls the private `sweepIdle`.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn sweep_idle_now(&self) {
+        self.sweep_idle();
     }
 
     /// The timer half of retention.
@@ -586,6 +603,10 @@ impl WebAttachmentStore {
         snapshot: &Snapshot,
         now: f64,
     ) -> Result<(), DbError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(hook) = self.0.before_insert.borrow().as_ref() {
+            hook();
+        }
         let params = vec![
             Sql::Text(token.to_owned()),
             Sql::Text(attachment.name.clone()),

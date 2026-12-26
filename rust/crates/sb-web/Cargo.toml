@@ -38,6 +38,7 @@ tokio = { workspace = true, features = ["io-util", "net", "sync"] }
 [dev-dependencies]
 sb-web = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+sb-security = { workspace = true, features = ["test-hooks"] }
 serde_json.workspace = true
 
 [lints]
