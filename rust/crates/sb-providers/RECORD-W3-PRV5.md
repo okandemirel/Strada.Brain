@@ -50,6 +50,9 @@ All of these come from typed boundaries; none is reached by what the original it
 - Text stored in a numeric column of `model_info` reads as `NaN` where the original carries the
   text.
 - A lone surrogate in a model id of a feed becomes U+FFFD.
+- V8 quotes one UTF-16 unit of the text `JSON.parse` cannot read; when that is half of a surrogate
+  pair, the logged message holds U+FFFD in its place, as an error's text is a Rust string.
+- A source or feed at a `data:` address is not read: `sb-net` answers "fetch failed".
 - The hand-written models are stamped at first use, not when the module loads.
 - A logged error has no `stack`.
 - `rankProvidersForWorkload` is not in the port (W3-PRV3); the one test that compared with it
@@ -84,6 +87,10 @@ The profile persistence is synchronous in the original; its trait methods answer
   registry and signals, knowledge, both feeds with the facts and the merge, catalog and store,
   profile database, and the service with its logs, fetches and database dumps. Three databases
   written by the original are read by the port. `tests/w3_prv5_replay.rs` runs both.
+- `record-checker.ts` and `checker.json` (1034 cases) are the checker's: odd text and JSON, bodies
+  in chunks and at the size limit, odd rows, and refreshes that overlap or are cut by a shutdown.
+  `tests/w3_prv5_checker_test.rs` runs them, and shows that a running refresh timer and the
+  installed lookups keep their owner until it is stopped, as in the original.
 - The comparison sorts object keys except where their order is behaviour (log meta, registry
   providers, catalog snapshot): the port's answers are structs. The persisted files and database
   rows are compared as they are.
