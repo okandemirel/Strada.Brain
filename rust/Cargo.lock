@@ -2407,11 +2407,13 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-net",
+ "sb-providers",
  "sb-replay",
  "sb-retrieval",
  "sb-rt",
  "sb-security",
  "sb-sqlite",
+ "sb-values",
  "sha2",
  "thiserror",
 ]

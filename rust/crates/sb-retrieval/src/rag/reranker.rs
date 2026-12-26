@@ -32,7 +32,7 @@ impl From<SearchResult> for Candidate {
 }
 
 /// Lower-cased, split on everything but `a-z0-9`, terms of under two characters dropped.
-fn extract_query_terms(query: &str) -> Vec<String> {
+pub(crate) fn extract_query_terms(query: &str) -> Vec<String> {
     sb_js::to_lower_case(query)
         .split(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit()))
         .filter(|t| sb_js::len16(t) >= 2)
@@ -41,7 +41,7 @@ fn extract_query_terms(query: &str) -> Vec<String> {
 }
 
 /// The fraction of the terms that are in the content, case ignored.
-fn compute_keyword_score(content: &str, terms: &[String]) -> f64 {
+pub(crate) fn compute_keyword_score(content: &str, terms: &[String]) -> f64 {
     if terms.is_empty() {
         return 0.0;
     }

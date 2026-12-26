@@ -21,6 +21,8 @@ sb-budget = { path = "../sb-budget" }
 sb-security = { path = "../sb-security" }
 sb-config = { path = "../sb-config" }
 sb-net = { path = "../sb-net" }
+sb-providers = { path = "../sb-providers" }
+sb-values = { path = "../sb-values" }
 sb-sqlite.workspace = true
 
 async-trait = "0.1"
