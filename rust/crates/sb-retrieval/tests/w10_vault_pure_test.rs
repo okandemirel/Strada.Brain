@@ -19,8 +19,8 @@ use sb_retrieval::vault::ppr::{PprOptions, run_ppr};
 use sb_retrieval::vault::query_pipeline::{Ranked, pack_by_budget, rrf_fuse};
 use sb_retrieval::vault::write_hook::{ReindexingVault, WriteHook};
 use sb_rt::{run, sleep};
-use w10::with_env;
 use w4::vaults::Folder;
+use w10::with_env;
 
 fn unity_mini() -> String {
     let at = concat!(
@@ -36,7 +36,11 @@ fn unity_mini() -> String {
 
 // -- chunker.test.ts ------------------------------------------------------------------------------
 
-fn chunk(path: &str, content: &str, lang: &str) -> Vec<sb_contracts::vault::vault_interface::VaultChunk> {
+fn chunk(
+    path: &str,
+    content: &str,
+    lang: &str,
+) -> Vec<sb_contracts::vault::vault_interface::VaultChunk> {
     chunk_file(path, &JsString::from(content), lang)
 }
 
@@ -97,9 +101,14 @@ fn huge_count() -> usize {
 
 #[test]
 fn caps_a_pathological_large_file_to_the_default() {
-    with_env("caps_a_pathological_large_file_to_the_default", CAP, None, || {
-        assert_eq!(huge_count(), 200);
-    });
+    with_env(
+        "caps_a_pathological_large_file_to_the_default",
+        CAP,
+        None,
+        || {
+            assert_eq!(huge_count(), 200);
+        },
+    );
 }
 
 #[test]
@@ -147,14 +156,27 @@ fn emits_json_canvas_with_a_node_per_symbol_and_an_edge_per_call() {
     assert_eq!(canvas.nodes.len(), 2);
     assert_eq!(canvas.edges.len(), 1);
     let value = canvas.to_value();
-    let node = value.as_object().unwrap().get("nodes").unwrap().as_array().unwrap()[0]
+    let node = value
+        .as_object()
+        .unwrap()
+        .get("nodes")
+        .unwrap()
+        .as_array()
+        .unwrap()[0]
         .as_object()
         .unwrap();
     assert!(node.get("id").unwrap().as_str().is_some());
     for key in ["x", "y", "width", "height"] {
         assert!(matches!(node.get(key), Some(Value::Number(_))), "{key}");
     }
-    assert_eq!(node.get("type").unwrap().as_str().unwrap().to_string_lossy(), "text");
+    assert_eq!(
+        node.get("type")
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_string_lossy(),
+        "text"
+    );
     assert_eq!(canvas.edges[0].from_node, "a");
     assert_eq!(canvas.edges[0].to_node, "b");
 }
@@ -162,7 +184,11 @@ fn emits_json_canvas_with_a_node_per_symbol_and_an_edge_per_call() {
 #[test]
 fn skips_edges_whose_endpoints_are_missing() {
     let edges = [calls("a", "csharp::unresolved::Foo", 1.0)];
-    assert!(build_canvas(&[class("a")], &edges, &[], &[]).edges.is_empty());
+    assert!(
+        build_canvas(&[class("a")], &edges, &[], &[])
+            .edges
+            .is_empty()
+    );
 }
 
 // -- ppr.test.ts ----------------------------------------------------------------------------------
@@ -189,7 +215,11 @@ fn options(epsilon: f64) -> PprOptions {
 
 #[test]
 fn single_seed_converges_and_the_seed_dominates() {
-    let edges = [calls("a", "b", 0.0), calls("b", "c", 0.0), calls("c", "a", 0.0)];
+    let edges = [
+        calls("a", "b", 0.0),
+        calls("b", "c", 0.0),
+        calls("c", "a", 0.0),
+    ];
     let scores = ppr(&edges, "a", options(1e-6));
     assert!(score(&scores, "a") > score(&scores, "b"));
     assert!(score(&scores, "a") > score(&scores, "c"));
@@ -382,4 +412,3 @@ fn does_not_list_oversized_files() {
     folder.write("Huge.ts", &"x".repeat(2 * 1024 * 1024 + 1));
     assert!(!listed(folder.root.clone(), None).contains(&"Huge.ts".to_owned()));
 }
-

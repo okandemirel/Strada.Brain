@@ -116,10 +116,7 @@ fn each_parse_has_a_parser_of_its_own() {
     let again = parse(TYPESCRIPT, a.units()).unwrap();
     assert!(broken.root_node().has_error());
     assert_eq!(first.root_node().kind(), "program");
-    assert_eq!(
-        first.root_node().to_sexp(),
-        again.root_node().to_sexp()
-    );
+    assert_eq!(first.root_node().to_sexp(), again.root_node().to_sexp());
 }
 
 // -- symbol-extractor.markdown.test.ts ------------------------------------------------------------

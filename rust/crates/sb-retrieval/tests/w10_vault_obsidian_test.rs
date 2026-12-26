@@ -70,12 +70,7 @@ fn query(text: &str) -> VaultQuery {
 }
 
 async fn links_to(vault: &ObsidianVault, path: &str) -> Vec<VaultWikilink> {
-    vault
-        .list_backlinks(path)
-        .unwrap()
-        .await
-        .unwrap()
-        .wikilinks
+    vault.list_backlinks(path).unwrap().await.unwrap().wikilinks
 }
 
 async fn callers(vault: &ObsidianVault, id: &str) -> Vec<VaultEdge> {
@@ -117,7 +112,12 @@ fn does_not_index_metadata_or_secret_like_json() {
 }
 
 async fn read_refusal(vault: &ObsidianVault, path: &str) -> String {
-    vault.read_file(path).await.unwrap_err().message.to_lowercase()
+    vault
+        .read_file(path)
+        .await
+        .unwrap_err()
+        .message
+        .to_lowercase()
 }
 
 async fn write_refusal(vault: &ObsidianVault, path: &str) -> String {
@@ -215,7 +215,11 @@ fn a_wikilink_of_another_case_resolves_to_the_stored_case() {
         let vault = plain(&folder);
         vault.init().await.unwrap();
         let links = links_to(&vault, "Note.md").await;
-        assert!(links.iter().any(|w| w.from_note == "Source.md" && w.resolved));
+        assert!(
+            links
+                .iter()
+                .any(|w| w.from_note == "Source.md" && w.resolved)
+        );
         assert!(links.iter().all(|w| w.target == "Note.md"));
         vault.dispose().await.unwrap();
     });
@@ -254,7 +258,9 @@ fn a_write_error_is_scrubbed_of_the_absolute_path() {
 fn pragma_rows(db_path: &str, sql: &'static str) -> Vec<sb_js::json::Object> {
     let db = Db::spawn().unwrap();
     let handle = db.open(db_path).unwrap();
-    let rows = db.with(&handle, move |c| sb_sqlite::all(c, sql, &[])).unwrap();
+    let rows = db
+        .with(&handle, move |c| sb_sqlite::all(c, sql, &[]))
+        .unwrap();
     db.close(&handle).unwrap();
     rows
 }

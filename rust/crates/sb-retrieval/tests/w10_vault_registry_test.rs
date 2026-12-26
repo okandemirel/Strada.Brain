@@ -64,7 +64,7 @@ fn validates_runtime_created_vault_roots_against_the_allowed_roots() {
         );
         registry.create_and_register(&allowed.root).await.unwrap();
         // `Folder` names itself by its real path.
-        assert_eq!(*calls.borrow(), [allowed.root.clone()]);
+        assert_eq!(*calls.borrow(), std::slice::from_ref(&allowed.root));
         assert!(registry.get("created").is_some());
         registry.dispose_all().await;
     })

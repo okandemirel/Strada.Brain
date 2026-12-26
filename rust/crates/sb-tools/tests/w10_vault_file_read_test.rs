@@ -286,7 +286,9 @@ fn counts_stale_reads_once_per_mtime_size_drift_detection() {
             w.read_a().await;
             write(
                 &w.project.join(&["src", "a.ts"]),
-                &format!("// iteration-{i}\nexport class Alpha {{\n  greet(): string {{ return 'hi'; }}\n  extra{i}(): number {{ return {i}; }}\n}}\nexport function topLevel(): void {{}}\n"),
+                &format!(
+                    "// iteration-{i}\nexport class Alpha {{\n  greet(): string {{ return 'hi'; }}\n  extra{i}(): number {{ return {i}; }}\n}}\nexport function topLevel(): void {{}}\n"
+                ),
             );
             let before = get_vault_file_read_stats();
             w.read_a().await;
