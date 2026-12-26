@@ -11,7 +11,7 @@ use sb_log::{Meta, get_logger_safe};
 use sb_memory::memory::unified::user_profile_store::resolve_autonomous_mode_with_default;
 use sb_records::tasks::chat_work_store::{ChatWorkStore, ClosedState};
 use sb_rt::common::asking_a_person::while_asking_a_person;
-use sb_rt::{AbortSignal, Owned, Task, start, yield_now};
+use sb_rt::{AbortSignal, Owned, Task, set_immediate, start, yield_now};
 use sb_security::security::dm_policy::DMPolicy;
 use sb_verify::agents::autonomy::batch_write_gate::{BatchOperation, BatchParse};
 use sb_verify::agents::write_judge::{
@@ -153,13 +153,16 @@ struct Gate {
 impl Gate {
     async fn judge(&self) -> Result<Judged, AppError> {
         let ledger = self.store.read(&self.root).map_err(records)?.ledger;
-        start(judge_write(
+        let judged = start(judge_write(
             self.operations.clone(),
             self.context.clone(),
             Owned::new(ledger),
-        ))
-        .await
-        .map_err(range_error)
+        ));
+        // The judge reads the file system: in Node it never settles within the microtasks that
+        // are queued, so what they end (the question ahead of this one) ends first. The port's
+        // file calls are ready at once.
+        set_immediate().await;
+        judged.await.map_err(range_error)
     }
 
     /// No wait between this and `approve`: what is ruled on is what gets booked.
@@ -408,6 +411,8 @@ impl Question {
 }
 
 async fn canonical(path: String) -> String {
+    // `await realpath(path)`: as in [`Gate::judge`].
+    set_immediate().await;
     let real = std::future::ready(std::fs::canonicalize(&path)).await;
     match real {
         Ok(real) => real.to_string_lossy().into_owned(),
