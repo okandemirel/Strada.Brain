@@ -108,3 +108,4 @@ The profile persistence is synchronous in the original; its trait methods answer
 - The recorded feeds are invented, in the shape of the real ones. A live fetch of LiteLLM and
   models.dev by the port waits.
 - `ported-tests.txt`: the 78 `it`s of the six test files, each with its counterpart.
+- End: Sat Dec 26 01:38:40 UTC 2026
