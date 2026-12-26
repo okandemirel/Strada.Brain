@@ -8,7 +8,7 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use common::World;
-use sb_js::json::Value;
+use sb_js::json::{self, Value};
 use sb_replay::{Case, Outcome, load_here, replay};
 
 fn run(case: &Case) -> Outcome {
@@ -28,6 +28,22 @@ fn run(case: &Case) -> Outcome {
     Outcome::Ok(Value::from(seen))
 }
 
+/// macOS has no `/dev/full`, and whether a file may be made there is refused with EPERM (27, where
+/// the cases were recorded) or with EACCES (26): this system is asked which.
+fn as_this_macos_refuses(case: &mut Case) {
+    const RECORDED: &str = "EPERM: operation not permitted, open";
+    let refused = std::fs::File::create("/dev/full").unwrap_err();
+    if refused.raw_os_error() != Some(libc::EACCES) {
+        return;
+    }
+    let Outcome::Ok(lines) = &case.expect else {
+        return;
+    };
+    let text = json::stringify(lines).unwrap();
+    let text = text.replace(RECORDED, "EACCES: permission denied, open");
+    case.expect = Outcome::Ok(json::parse(&text).unwrap());
+}
+
 #[test]
 fn every_recorded_scenario_plays_the_same() {
     // Another fixture, for inputs made after the port was written.
@@ -43,7 +59,10 @@ fn every_recorded_scenario_plays_the_same() {
         |other| vec![other],
     ) {
         // tar's words and the full device are the system's: the original recorded on macOS.
-        let cases = load_here(&fixture).unwrap();
+        let mut cases = load_here(&fixture).unwrap();
+        if cfg!(target_os = "macos") {
+            cases.iter_mut().for_each(as_this_macos_refuses);
+        }
         assert!(!cases.is_empty());
         let report = replay(&cases, run);
         assert!(report.failed == 0, "{}: {report}", fixture.display());

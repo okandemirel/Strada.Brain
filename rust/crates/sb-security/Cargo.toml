@@ -21,7 +21,10 @@ sb-rt.workspace = true
 sb-sqlite.workspace = true
 sb-values.workspace = true
 
+foreign-types.workspace = true
 getrandom.workspace = true
+openssl.workspace = true
+openssl-sys.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
