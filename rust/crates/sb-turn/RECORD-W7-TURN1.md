@@ -133,6 +133,9 @@ next step early. Now:
 Recorded with the earlier driver (only the patience raised), three times idle and five times with
 16 busy processes on 4 cores and a `git` that sleeps first, three cases differed: "side by side
 Yes Yes Yes", "side by side Yes No" and "eight nodes deleting at once".
+Six earlier loaded recordings with the 3 s limit, leaving out the runs of a case that gave up,
+also showed "abort of the one in the queue", "trust after three", "a deny takes it back",
+"earlier attempts share the outcome" and "ten large yeses" differing, each missing lines.
 
 Against the earlier recording, 78 cases are unchanged. In the four "side by side" cases the same
 lines stand in another order: the third call is judged before the first answer. "booked while
@@ -143,8 +146,9 @@ booked". No world keeps an answer racing a judgement still under way.
 Ten recordings and ten replays idle, and ten of each under that load, were all equal to the
 committed file. `SB_SEED=4711` recorded idle and under load gives one file, which replays. With
 two neighbouring lines of case 20 swapped the replay fails at that case. The longest single wait of
-the port under load was 29 s. turns, flows, extras, routing and pure start no process and wait for
-no length of real time: each recorded three times under the load equals its file, and each replays
+the port under load was 29 s. turns, flows, extras, routing and pure wait for no length of real
+time and never give up on a count. turns starts `git`, one call after the other; the other four
+start none. Each was recorded three times under the load, equal to its file, and each replays
 under it.
 
-- End: Sat Dec 26 19:49:49 UTC 2026
+- End: Sat Dec 26 20:33:25 UTC 2026
