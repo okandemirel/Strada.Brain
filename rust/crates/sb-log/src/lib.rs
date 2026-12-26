@@ -12,8 +12,8 @@ pub mod secret_sanitizer;
 
 pub use api_key_redaction::{redact_secrets_in_file_text, redact_sensitive_text};
 pub use logger::{
-    Level, LogEntry, Logger, LoggerError, Meta, MetaValue, SafeLogger, create_logger,
-    get_log_ring_buffer, get_logger, get_logger_safe, logger,
+    Level, LogEntry, Logger, LoggerError, Meta, MetaValue, NotInitialized, SafeLogger,
+    create_logger, get_log_ring_buffer, get_logger, get_logger_safe, logger,
 };
 pub use runtime_paths::{RuntimePathOptions, RuntimePaths, resolve_runtime_paths};
 pub use secret_patterns::{

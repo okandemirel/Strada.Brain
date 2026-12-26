@@ -256,6 +256,10 @@ impl IAIProvider for OpenAiProvider {
         self.0.name.clone()
     }
 
+    fn model(&self) -> Option<String> {
+        Some(self.0.model.clone())
+    }
+
     fn capabilities(&self) -> ProviderCapabilities {
         self.0.capabilities.read().unwrap_or_default()
     }

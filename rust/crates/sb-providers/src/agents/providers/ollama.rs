@@ -260,6 +260,10 @@ impl IAIProvider for OllamaProvider {
         "ollama".to_owned()
     }
 
+    fn model(&self) -> Option<String> {
+        Some(self.0.model.clone())
+    }
+
     fn capabilities(&self) -> ProviderCapabilities {
         self.0.capabilities.read().unwrap_or_default()
     }

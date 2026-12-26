@@ -2204,12 +2204,17 @@ dependencies = [
 name = "sb-kernel"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "sb-config",
  "sb-contracts",
  "sb-js",
  "sb-kernel",
  "sb-log",
+ "sb-providers",
+ "sb-records",
  "sb-replay",
  "sb-rt",
+ "sb-sqlite",
  "sb-values",
  "thiserror",
 ]
