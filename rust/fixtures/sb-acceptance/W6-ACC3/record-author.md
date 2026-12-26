@@ -14,7 +14,7 @@ test file of its own and is carried by the recorded cases.
 
 The `measure` cases whose run record cannot be removed (`recordDisk` `dir`, `parentFile`) hold the
 operating system's own refusal. They are a test of their own
-(`a_run_record_that_cannot_be_removed_matches_the_original`), recorded on Linux.
+(`a_run_record_that_cannot_be_removed_matches_the_original`), recorded on Linux and run there only.
 
 ### Await points
 
@@ -35,7 +35,7 @@ Everything else is synchronous on both sides.
   finds nothing, and `ProviderHealthRegistry::new` is the only constructor. Whoever wires the writer
   passes the registry's `is_available`.
 - The type check that `ProviderManager` is a `WriterProviderSource`: no Rust crate declares a
-  `ProviderManager` (`grep -rn "struct ProviderManager\b" rust/crates/*/src` finds nothing).
+  `ProviderManager` (`grep -rli "provider_manager\|ProviderManager" rust/crates/*/src` finds nothing).
 
 ### Shape differences
 - `WriterProviderSource` is a trait over `PickedProviders`; the two optional methods default to
@@ -55,3 +55,4 @@ None. No dependency added or removed.
 ### Not done
 - The process usage ledger (`createProviderUsageLedger`) is a later unit; the usage tests book through
   a stand-in, as `sb-unity`'s do.
+- Nothing was run on macOS.

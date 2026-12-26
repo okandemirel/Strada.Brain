@@ -33,7 +33,7 @@ const sorted = <T>(value: T): T => (value === undefined ? (null as T) : (JSON.pa
 let n = 0;
 const name = (op: string) => `${op} ${n++}`;
 
-// Taken at the logger itself: winston's ring lags behind when the console is slow.
+// Taken at the logger itself.
 const logRoot = mkdtempSync(join(tmpdir(), "acc3-log-"));
 const logger = createLogger("debug", join(logRoot, "log.txt")) as unknown as Record<string, (message: string, meta?: unknown) => void>;
 let logged: unknown[] = [];
