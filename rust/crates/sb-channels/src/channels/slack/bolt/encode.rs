@@ -80,7 +80,9 @@ pub fn file_form(boundary: &str, data: &[u8]) -> Vec<u8> {
 }
 
 fn unescape(text: &str) -> String {
-    let mut bytes = Vec::with_capacity(text.as_bytes().iter().count());
+    // Bytes are what is decoded here.
+    #[allow(clippy::disallowed_methods)]
+    let mut bytes = Vec::with_capacity(text.len());
     let mut rest = text.bytes();
     let hex = |b: u8| char::from(b).to_digit(16);
     while let Some(byte) = rest.next() {

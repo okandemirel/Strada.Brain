@@ -121,6 +121,29 @@ const channels: [string, unknown][] = [
   ["command routed handler throws", on(slash("/strada-model", "boom"), slash("/strada-autonomous", "boom", { user_id: "U1" }))],
 ];
 
+/** The same step, with the next one in the same turn. */
+const now = (...step: unknown[]) => ({ do: step, now: true });
+const after = (...steps: ({ do: unknown[]; now?: boolean } | unknown[])[]) => ({ config: allow, steps: [{ do: ["connect"] }, ...steps.map((s) => (Array.isArray(s) ? { do: s } : s))] });
+const typing = now("typing", "C123");
+const refused = now("message", msg("x", { user: "U9" }));
+const react = now("event", "reaction_added", reaction("+1"), { team_id: "T1" });
+const S1 = "stream_000000010000";
+const overlapped: [string, unknown][] = [
+  ["overlap confirm", after(now("confirm", "C123", "q"), typing, typing, refused, react, ["typing", "C123"])],
+  ["overlap click", after(["confirm", "C123", "q"], now("action", click(`${P}_opt0`)), typing, typing, refused, ["typing", "C123"])],
+  ["overlap start", after(now("start", "C123"), typing, typing, refused, react, ["typing", "C123"])],
+  ["overlap update", after(["start", "C123"], now("update", "C123", S1, "a"), typing, typing, refused, ["typing", "C123"])],
+  ["overlap finalize", after(["start", "C123"], now("finalize", "C123", S1, ["abcdefgh\n", 700]), typing, typing, refused, typing, typing, ["typing", "C123"])],
+  ["overlap finalize and confirm", after(["start", "C123"], now("finalize", "C123", S1, ["abcdefgh\n", 700]), now("confirm", "C123", "q"), now("confirm", "D1X", "r"), ["start", "C123"])],
+  ["overlap sends", after(now("sendText", "C123", "a"), now("sendMarkdown", "C123", "b", "r"), now("upload", "C123", txt, "f"), now("modal", "tr", {}), typing, ["advance", 500])],
+  ["overlap streams and confirms", after(now("start", "C123"), now("confirm", "C123", "one"), now("start", "D1X"), now("confirm", "D1X", "two"), ["typing", "C123"])],
+  ["overlap commands", after(now("command", "/strada-ask", { user_id: "U1", team_id: "T1", channel_id: "C1", text: "q" }), now("command", "/strada-model", { user_id: "U1", team_id: "T1", channel_id: "C1", text: "m" }), now("command", "/strada-help", { user_id: "U9", team_id: "T1", channel_id: "C1", text: "" }), now("confirm", "C123", "q"), typing, ["typing", "C123"])],
+  ["overlap disconnect", after(now("start", "C123"), now("confirm", "C123", "q"), now("sendText", "C123", "a"), now("disconnect"), typing, ["typing", "C123"])],
+  ["overlap messages", after(now("message", msg("a")), now("message", msg("boom")), now("message", msg("ask")), refused, typing, ["typing", "C123"])],
+  ["overlap connect", { config: allow, steps: [now("connect"), now("sendText", "C123", "early"), typing, typing, typing, { do: ["advance", 100] }, now("disconnect"), typing, typing, { do: ["typing", "C123"] }] }],
+  ["hanging answers", { config: allow, plans: { ack: [{ hang: "a" }], respond: [{ hang: "r" }], stop: [{ hang: "s" }], "files.uploadV2": [{ hang: "u" }] }, steps: D(["connect"], ["command", "/strada-ask", { user_id: "U1", team_id: "T1", channel_id: "C1", text: "q" }], ["release", "a"], ["release", "r"], ["upload", "C123", txt, "f"], ["advance", 100], ["release", "u"], ["disconnect"], ["release", "s"]) }],
+];
+
 const limiterCase = (name: string, tiers: unknown, steps: unknown[]): Case => [`limiter ${name}`, "limiter", { tiers, steps }];
 const A = (method: string, tier: number) => ({ acquire: method, tier });
 const W = (advance: number) => ({ advance });
@@ -187,4 +210,4 @@ const pureCases: Case[] = [
 /** A field left out is left out, not the recorder's marker for `undefined`. */
 const bare = (input: unknown) => JSON.parse(JSON.stringify(input));
 
-export const scenarios: Case[] = [...pureCases, ...limiters, ...streams, ...channels.map(([n, i]): Case => [n, "channel", bare(i)])];
+export const scenarios: Case[] = [...pureCases, ...limiters, ...streams, ...[...channels, ...overlapped].map(([n, i]): Case => [n, "channel", bare(i)])];

@@ -109,7 +109,14 @@ impl SlackDeps {
             download: process_download(),
             random_uuid: Rc::new(random_uuid),
             random,
-            env: Rc::new(std::env::vars().collect()),
+            env: Rc::new(
+                std::env::vars_os()
+                    .map(|(name, value)| {
+                        let text = |s: std::ffi::OsString| s.to_string_lossy().into_owned();
+                        (text(name), text(value))
+                    })
+                    .collect(),
+            ),
         }
     }
 }
@@ -520,9 +527,8 @@ impl IChannelAdapter for SlackChannel {
 }
 
 impl HubMember for SlackChannel {
-    fn typing_indicator<'a>(&'a self, _chat_id: &'a str) -> Optional<'a> {
-        // Slack has no typing indicator for bots.
-        Some(Box::pin(std::future::ready(Ok(()))))
+    fn typing_indicator<'a>(&'a self, chat_id: &'a str) -> Optional<'a> {
+        Some(Box::pin(self.send_typing_indicator(chat_id)))
     }
     fn stream_start<'a>(&'a self, chat_id: &'a str) -> Optional<'a, Option<String>> {
         Some(self.start_streaming_message(chat_id))

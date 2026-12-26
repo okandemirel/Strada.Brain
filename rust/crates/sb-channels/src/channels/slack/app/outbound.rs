@@ -17,6 +17,7 @@ use crate::channels::message_queue::{MessageQueue, MessageQueueOptions, QueueOrd
 use crate::channels::slack::blocks::object;
 use crate::channels::slack::bolt::{SlackError, Upload, member};
 use crate::channels::slack::formatters::format_to_slack_mrkdwn;
+use crate::channels::slack::returned;
 
 const MAX_RETRIES: f64 = 3.0;
 const RETRY_BASE_DELAY_MS: f64 = 1000.0;
@@ -266,8 +267,12 @@ impl SlackChannel {
         self.enqueue(chat_id, None, body, 5.0).await
     }
 
-    /// `sendTypingIndicator`: Slack has none for bots.
+    /// `sendTypingIndicator`: Slack has none for bots. `return Promise.resolve()` takes its
+    /// two ticks.
     pub async fn send_typing_indicator(&self, _chat_id: &str) -> Result<(), AppError> {
+        let resolved = Task::pending();
+        resolved.settle(());
+        returned(resolved).await;
         Ok(())
     }
 

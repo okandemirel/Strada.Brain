@@ -97,6 +97,20 @@ impl World {
 
     /// One call: logged now, answered as its plan says.
     pub fn call(&self, name: &str, shown: &str) -> Call {
+        self.answer(name, shown, |value| value)
+    }
+
+    /// A call whose answer is nothing.
+    pub fn done(&self, name: &str, shown: &str) -> Call<()> {
+        self.answer(name, shown, drop)
+    }
+
+    fn answer<T: Clone + 'static>(
+        &self,
+        name: &str,
+        shown: &str,
+        map: impl FnOnce(Value) -> T + 'static,
+    ) -> Call<T> {
         log(format!("{name} {} {shown}", number(self.0.clock.since())));
         let spec = self
             .0
@@ -112,26 +126,15 @@ impl World {
                 start(async move {
                     held.await.map_err(SlackError::new)?;
                     let then = spec.get("then").cloned().unwrap_or(Value::Null);
-                    world.outcome(&name, &then)
+                    world.outcome(&name, &then).map(map)
                 })
             }
             None => {
                 let done = Task::pending();
-                done.settle(self.outcome(name, &spec));
+                done.settle(self.outcome(name, &spec).map(map));
                 done
             }
         }
-    }
-
-    /// A call whose answer is nothing.
-    pub fn done(&self, name: &str, shown: &str) -> Call<()> {
-        let answer = self.call(name, shown);
-        if let Some(settled) = answer.peek() {
-            let done = Task::pending();
-            done.settle(settled.map(drop));
-            return done;
-        }
-        start(async move { answer.await.map(drop) })
     }
 }
 

@@ -3,12 +3,24 @@
 //
 //   node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-channels/W3-CH3/record.ts <out>
 import "./stubs.mjs";
+import crypto from "node:crypto";
+import { syncBuiltinESMExports } from "node:module";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { advance, drain, events, gates, install, json, log, reset, since } from "../W3-CH1/world.js";
 import { scenarios } from "./scenarios.js";
 import { heldout } from "./heldout.js";
 
 install();
+
+// The shared queue draws an id for each of its entries, which nothing outside the queue sees; only
+// the ids the channel itself puts into Slack's messages are counted.
+let drawn = 0;
+let queued = 0;
+crypto.randomUUID = (() => {
+  if (new Error().stack!.includes("message-queue")) return `queue-${++queued}`;
+  return `${String(++drawn).padStart(8, "0")}-0000-4000-8000-000000000000`;
+}) as never;
+syncBuiltinESMExports();
 
 // The shared world moves `setTimeout` only; this channel also runs on intervals. As Node does, an
 // interval is armed again after its callback returns.
@@ -240,6 +252,7 @@ for (const [name, op, input] of cases) {
   else
     await record.caseAsync(name, op, input, async () => {
       reset();
+      drawn = 0;
       gate.reset();
       await runners[op]!(input);
       await drain();

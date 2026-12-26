@@ -587,4 +587,6 @@ fn replays_the_recorded_slack_channel() {
     init_logger();
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-channels/W3-CH3");
     assert_replay(&folder.join("scenarios.json"), run);
+    // Inputs drawn after the port was written (`SB_SEED=550217`).
+    assert_replay(&folder.join("heldout.json"), run);
 }
