@@ -118,3 +118,18 @@ was found to remove.
 Not covered by held-out inputs: tool offer, interactive v2 and the write hook. The
 clarification site of the repair follows `orchestrator.ts` `toolCall.input["question"]` by
 reading: a Rust test covers it, no driver ran it on the original.
+
+## Gates on the final tree (Linux, Node 26.15.0, `npm ci` under it)
+
+Base tested: `origin/feat/rust-next` at `39095d39a`.
+
+| Command | Result |
+| --- | --- |
+| `cargo fmt --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test --workspace --no-fail-fast` (`CARGO_INCREMENTAL=0`, dev and test debug 0) | 15036 passed, 0 failed, 13 ignored |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
+
+Not run: macOS. No recording was made, so none was replayed under load.
+
+- End: Wed Dec 30 22:55:02 UTC 2026
