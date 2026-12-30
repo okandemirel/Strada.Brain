@@ -554,7 +554,7 @@ impl Orchestrator {
             && let Some(registry) = &self.vault_registry
             && !tool_context.project_path.is_empty()
         {
-            let input = input_object(&active.input);
+            let input = super::interactive_driver::fields_read(&active.input, "path")?;
             let raw_symbol = input.get("symbol");
             let symbol_within_cap =
                 !matches!(raw_symbol, Some(Value::String(s)) if s.len() > MAX_SYMBOL_LEN);

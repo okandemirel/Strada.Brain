@@ -1,0 +1,430 @@
+# W10-WEB3: the original cases of the dashboard server and its routes. None is left out.
+# src/dashboard/templates/dashboard.jobs.test.ts and dashboard.token.test.ts test dashboard.js,
+# which stays JavaScript: they stay as they are and run against the embedded file.
+
+# Unit W10-WEB3, server-level cases: every case of the original test files, ported (Rust test) or left (with the reason).
+# src/dashboard/server.test.ts
+serves health endpoint	sb-web/tests/w10_web3_server_test.rs::serves_health_endpoint
+serves metrics endpoint	sb-web/tests/w10_web3_server_test.rs::serves_metrics_endpoint
+overlays active foreground task count onto metrics when it exceeds active sessions	sb-web/tests/w10_web3_server_test.rs::overlays_the_active_foreground_task_count_onto_metrics
+serves dashboard HTML	sb-web/tests/w10_web3_server_test.rs::serves_dashboard_html
+returns 404 for unknown routes	sb-web/tests/w10_web3_server_test.rs::returns_404_for_unknown_routes
+merges orchestrator sessions with active foreground tasks	sb-web/tests/w10_web3_server_test.rs::merges_orchestrator_sessions_with_active_foreground_tasks
+allows tokenless mutable dashboard requests from trusted origins	sb-web/tests/w10_web3_server_test.rs::allows_tokenless_mutable_requests_from_trusted_origins
+rejects a tokenless mutable dashboard request from an untrusted loopback port	sb-web/tests/w10_web3_server_test.rs::rejects_a_tokenless_mutable_request_from_an_untrusted_loopback_port
+rejects tokenless mutable dashboard requests without trusted origin metadata	sb-web/tests/w10_web3_server_test.rs::rejects_tokenless_mutable_requests_without_trusted_origin_metadata
+warns at startup when no dashboard token is configured	sb-web/tests/w10_web3_server_log_test.rs::warns_at_startup_when_no_dashboard_token_is_configured
+does not warn about a missing auth token when a dashboard token is configured	sb-web/tests/w10_web3_server_log_test.rs::does_not_warn_about_a_missing_auth_token_when_a_dashboard_token_is_configured
+forwards vault update events from runtime-registered vaults to the WebSocket dashboard	sb-web/tests/w10_web3_server_test.rs::forwards_vault_updates_of_runtime_registered_vaults_to_the_websocket_dashboard
+returns trigger objects compatible with dashboard view contracts	sb-web/tests/w10_web3_server_test.rs::returns_trigger_objects_compatible_with_dashboard_view_contracts
+returns provider payloads compatible with both settings page and model selector	sb-web/tests/w10_web3_server_test.rs::returns_provider_payloads_for_the_settings_page_and_the_model_selector
+returns config catalog metadata for the admin config page	sb-web/tests/w10_web3_server_test.rs::returns_config_catalog_metadata_for_the_admin_config_page
+masks the credentials an MCP server entry carries in its env	sb-web/tests/w10_web3_server_test.rs::masks_the_credentials_an_mcp_server_entry_carries_in_its_env
+returns the shared boot report for settings surfaces	sb-web/tests/w10_web3_server_test.rs::returns_the_shared_boot_report_for_settings_surfaces
+refreshes the shared provider catalog instead of creating a temporary service	sb-web/tests/w10_web3_server_test.rs::refreshes_the_shared_provider_catalog_instead_of_creating_a_temporary_service
+includes catalog freshness metadata on /api/providers/models without breaking name/models	sb-web/tests/w10_web3_server_test.rs::includes_catalog_freshness_metadata_on_providers_models
+refreshes the catalog through POST /api/providers/models/refresh	sb-web/tests/w10_web3_server_test.rs::refreshes_the_catalog_through_post_api_providers_models_refresh
+returns runtime execution traces alongside routing decisions	sb-web/tests/w10_web3_server_test.rs::returns_runtime_execution_traces_alongside_routing_decisions
+resolves provider and autonomy settings against identity-aware keys when supplied	sb-web/tests/w10_web3_server_test.rs::resolves_provider_and_autonomy_settings_against_identity_aware_keys
+hydrates autonomous defaults for identity-scoped autonomous lookups	sb-web/tests/w10_web3_server_test.rs::hydrates_autonomous_defaults_for_identity_scoped_autonomous_lookups
+returns 200 with MetricsAggregation JSON when metricsStorage is registered	sb-web/tests/w10_web3_server_test.rs::agent_metrics_returns_the_aggregation_when_metrics_storage_is_registered
+returns 503 when metricsStorage is not registered	sb-web/tests/w10_web3_server_test.rs::agent_metrics_returns_503_when_metrics_storage_is_not_registered
+passes session query param as sessionId filter	sb-web/tests/w10_web3_server_test.rs::agent_metrics_passes_the_session_query_param_as_a_session_filter
+passes type query param as taskType filter	sb-web/tests/w10_web3_server_test.rs::agent_metrics_passes_the_type_query_param_as_a_task_type_filter
+includes lifecycle field in response when learningStorage is registered	sb-web/tests/w10_web3_server_test.rs::agent_metrics_includes_the_lifecycle_when_learning_storage_is_registered
+omits lifecycle field when learningStorage is not registered	sb-web/tests/w10_web3_server_test.rs::agent_metrics_omits_the_lifecycle_without_learning_storage
+parses since duration shorthand into timestamp filter	sb-web/tests/w10_web3_server_test.rs::agent_metrics_parses_the_since_shorthand_into_a_timestamp_filter
+includes identity object when identityManager is set	sb-web/tests/w10_web3_server_test.rs::daemon_includes_the_identity_when_an_identity_manager_is_set
+preserves heartbeatLoop/registry on a later partial setDaemonContext call	sb-web/tests/w10_web3_server_test.rs::daemon_keeps_the_loop_and_registry_on_a_later_partial_set_daemon_context
+includes capabilityManifest string when set	sb-web/tests/w10_web3_server_test.rs::daemon_includes_the_capability_manifest_when_set
+includes startup notices when set	sb-web/tests/w10_web3_server_test.rs::daemon_includes_the_startup_notices_when_set
+includes triggerHistory from trigger registry metadata	sb-web/tests/w10_web3_server_test.rs::daemon_includes_the_trigger_history_from_the_registry_metadata
+returns identity: null when identityManager is not set	sb-web/tests/w10_web3_server_test.rs::daemon_returns_a_null_identity_without_an_identity_manager
+returns capabilityManifest: null when not set	sb-web/tests/w10_web3_server_test.rs::daemon_returns_a_null_capability_manifest_when_not_set
+dashboard HTML includes identity section and trigger history table	sb-web/tests/w10_web3_server_test.rs::dashboard_html_includes_the_identity_section_and_trigger_history_table
+returns default maintenance data when no memory manager registered	sb-web/tests/w10_web3_server_test.rs::maintenance_returns_defaults_without_a_memory_manager
+returns decay stats from memory manager when getDecayStats is available	sb-web/tests/w10_web3_server_test.rs::maintenance_returns_the_decay_stats_of_the_memory_manager
+dashboard HTML includes maintenance section	sb-web/tests/w10_web3_server_test.rs::dashboard_html_includes_the_maintenance_section
+returns empty chains array when no learning storage registered	sb-web/tests/w10_web3_server_test.rs::chain_resilience_returns_an_empty_list_without_learning_storage
+returns chain list with V2 metadata from learning storage	sb-web/tests/w10_web3_server_test.rs::chain_resilience_returns_chains_with_v2_metadata
+returns V1 chains as non-reversible and sequential	sb-web/tests/w10_web3_server_test.rs::chain_resilience_returns_v1_chains_as_non_reversible_and_sequential
+detects parallel-capable chains with DAG branches	sb-web/tests/w10_web3_server_test.rs::chain_resilience_detects_parallel_capable_chains_with_dag_branches
+dashboard HTML includes chain resilience section	sb-web/tests/w10_web3_server_test.rs::dashboard_html_includes_the_chain_resilience_section
+refuses a guest — and an unidentified caller — POST /api/daemon/stop	sb-web/tests/w10_web3_server_identity_test.rs::refuses_a_guest_and_an_unidentified_caller_post_api_daemon_stop
+covers every entry to the same powers, not just daemon/stop	sb-web/tests/w10_web3_server_identity_test.rs::covers_every_entry_to_the_same_powers_not_just_daemon_stop
+leaves reads and a caller's own traffic alone	sb-web/tests/w10_web3_server_identity_test.rs::leaves_reads_and_a_callers_own_traffic_alone
+keeps the instance that has issued no web identity working, with no headers	sb-web/tests/w10_web3_server_identity_test.rs::keeps_the_instance_that_has_issued_no_web_identity_working_with_no_headers
+answers 503 when the identity state cannot be read (round 13 #14)	sb-web/tests/w10_web3_server_identity_test.rs::answers_503_when_the_identity_state_cannot_be_read
+does not change a victim's autonomous mode through /api/user/autonomousXYZ	sb-web/tests/w10_web3_server_identity_test.rs::does_not_change_a_victims_autonomous_mode_through_a_suffixed_path
+hands the route the text the client sent	sb-web/tests/w10_web3_server_identity_test.rs::hands_the_route_the_text_the_client_sent
+walks arrays: a credential inside mcpServers[] is masked like a top-level one	sb-web/tests/w10_web3_server_identity_test.rs::walks_arrays_a_credential_inside_mcp_servers_is_masked_like_a_top_level_one
+# src/dashboard/server.operator-token.test.ts
+is written while the dashboard listens: its URL, this pid and a fresh random token, readable by this user only	sb-web/tests/w10_web3_server_operator_test.rs::is_written_while_the_dashboard_listens_with_its_url_pid_and_a_fresh_token_for_this_user_only
+is removed on stop	sb-web/tests/w10_web3_server_operator_test.rs::is_removed_on_stop
+is left alone on stop when another run has replaced it	sb-web/tests/w10_web3_server_operator_test.rs::is_left_alone_on_stop_when_another_run_has_replaced_it
+is never written into a log	sb-web/tests/w10_web3_server_log_test.rs::the_operator_token_is_never_written_into_a_log
+allowlists only routes that are owner-only for every other caller	sb-web/tests/w10_web3_server_operator_test.rs::allowlists_only_routes_that_are_owner_only_for_every_other_caller
+is accepted on every allowlisted route with no Origin, no bearer and no owner identity, on a shared instance	sb-web/tests/w10_web3_server_operator_test.rs::is_accepted_on_every_allowlisted_route_with_no_origin_bearer_or_owner_identity
+stands in for the dashboard bearer on those routes	sb-web/tests/w10_web3_server_operator_test.rs::stands_in_for_the_dashboard_bearer_on_those_routes
+with a wrong or missing token, falls through to the existing gates	sb-web/tests/w10_web3_server_operator_test.rs::with_a_wrong_or_missing_token_falls_through_to_the_existing_gates
+is ignored anywhere but its header: never read from a query string	sb-web/tests/w10_web3_server_operator_test.rs::is_ignored_anywhere_but_its_header_never_read_from_a_query_string
+opens no route outside the allowlist	sb-web/tests/w10_web3_server_operator_test.rs::opens_no_route_outside_the_allowlist
+refuses a foreign Origin, with or without the token	sb-web/tests/w10_web3_server_operator_test.rs::refuses_a_foreign_origin_with_or_without_the_token
+never approves a CORS preflight, so a browser page cannot send the header cross-origin	sb-web/tests/w10_web3_server_operator_test.rs::never_approves_a_cors_preflight_so_a_page_cannot_send_the_header_cross_origin
+refuses a guest identity on every new owner-only route, and serves the owner	sb-web/tests/w10_web3_server_operator_test.rs::refuses_a_guest_identity_on_every_new_owner_only_route_and_serves_the_owner
+requires a JSON body by declared type, validated before anything changes	sb-web/tests/w10_web3_server_operator_test.rs::requires_a_json_body_by_declared_type_validated_before_anything_changes
+fires, resets and persists by trigger name, and names a trigger it cannot find	sb-web/tests/w10_web3_server_operator_test.rs::fires_resets_and_persists_by_trigger_name_and_names_a_trigger_it_cannot_find
+passes arguments through as the commands give them	sb-web/tests/w10_web3_server_operator_test.rs::passes_arguments_through_as_the_commands_give_them
+proposes a deployment only when asked to, and only when ready	sb-web/tests/w10_web3_server_operator_test.rs::proposes_a_deployment_only_when_asked_to_and_only_when_ready
+serves the reads the CLI makes, and a digest preview sends nothing	sb-web/tests/w10_web3_server_operator_test.rs::serves_the_reads_the_cli_makes_and_a_digest_preview_sends_nothing
+answers 503 for a change and enabled:false for a read when the runtime runs without daemon mode	sb-web/tests/w10_web3_server_operator_test.rs::answers_503_for_a_change_and_enabled_false_for_a_read_without_daemon_mode
+answers 202 { jobId } at once, reports the job running, then done with the cycle's result	sb-web/tests/w10_web3_server_operator_test.rs::answers_202_at_once_reports_the_job_running_then_done_with_the_cycles_result
+reports a failed job with its error	sb-web/tests/w10_web3_server_operator_test.rs::reports_a_failed_job_with_its_error
+runs one job per kind: a second start while one runs is a 409 naming it, and starts nothing	sb-web/tests/w10_web3_server_operator_test.rs::runs_one_job_per_kind_a_second_start_is_a_409_naming_it_and_starts_nothing
+answers 404 for a job it does not have	sb-web/tests/w10_web3_server_operator_test.rs::answers_404_for_a_job_it_does_not_have
+serves the job read through the dashboard's read gates: the bearer, never the operator token	sb-web/tests/w10_web3_server_operator_test.rs::serves_the_job_read_through_the_read_gates_the_bearer_never_the_operator_token
+answers a runtime without deployment at once, with no job	sb-web/tests/w10_web3_server_operator_test.rs::answers_a_runtime_without_deployment_at_once_with_no_job
+# src/dashboard/server.malformed-params.test.ts
+GET /api/monitor/task/% answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_monitor_task_answers_400
+POST /api/monitor/task/%/approve answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::post_monitor_task_approve_answers_400
+POST /api/monitor/task/%/skip answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::post_monitor_task_skip_answers_400
+GET /api/canvas/project/% answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_canvas_project_answers_400
+POST /api/canvas/%/export answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::post_canvas_export_answers_400
+GET /api/canvas/% answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_canvas_answers_400
+PUT /api/canvas/% answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::put_canvas_answers_400
+DELETE /api/canvas/% answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::delete_canvas_answers_400
+POST /api/skills/%/enable answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::post_skill_enable_answers_400
+POST /api/skills/%/disable answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::post_skill_disable_answers_400
+DELETE /api/personality/profiles/% answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::delete_personality_profile_answers_400
+DELETE /api/vaults/% answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::delete_vault_answers_400
+GET /api/vaults/%/canvas answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_vault_canvas_answers_400
+POST /api/vaults/%/regenerate-canvas answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::post_vault_regenerate_canvas_answers_400
+GET /api/vaults/%/symbols/by-name?q=x answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_vault_symbols_by_name_answers_400
+GET /api/vaults/%/symbols/s/callers answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_vault_symbol_callers_answers_400
+GET /api/vaults/v/symbols/%/callers answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_symbol_callers_of_a_vault_answers_400
+POST /api/vaults/%/symbols/s/summarize answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::post_vault_symbol_summarize_answers_400
+POST /api/vaults/v/symbols/%/summarize answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::post_symbol_summarize_of_a_vault_answers_400
+GET /api/vaults/%/notes/n/backlinks answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_vault_note_backlinks_answers_400
+GET /api/vaults/v/notes/%/backlinks answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_note_backlinks_of_a_vault_answers_400
+GET /api/vaults/%/stats answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_vault_stats_answers_400
+GET /api/vaults/%/tree answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_vault_tree_answers_400
+GET /api/vaults/%/file answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_vault_file_answers_400
+GET /api/vaults/%/search answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_vault_search_answers_400
+POST /api/vaults/%/sync answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::post_vault_sync_answers_400
+GET /api/workspace/history/% answers 400 and the process keeps running	sb-web/tests/w10_web3_server_misc_test.rs::get_workspace_history_answers_400
+answers 500 — not an uncaughtException — when any handler throws	sb-web/tests/w10_web3_server_misc_test.rs::answers_500_not_an_uncaught_exception_when_any_handler_throws
+# src/dashboard/server.webhook-auth.test.ts
+accepts X-Webhook-Secret alone	sb-web/tests/w10_web3_server_misc_test.rs::accepts_x_webhook_secret_alone
+still refuses a request with neither credential, or a wrong secret	sb-web/tests/w10_web3_server_misc_test.rs::still_refuses_a_request_with_neither_credential_or_a_wrong_secret
+still accepts the dashboard bearer on the webhook route	sb-web/tests/w10_web3_server_misc_test.rs::still_accepts_the_dashboard_bearer_on_the_webhook_route
+does not extend the exemption to neighbouring paths	sb-web/tests/w10_web3_server_misc_test.rs::does_not_extend_the_exemption_to_neighbouring_paths
+# src/dashboard/listeners.host-header.test.ts (DashboardServer cases; the WebSocket and Prometheus cases belong to their listeners' unit)
+refuses GET /api/config for a foreign Host and serves it for loopback	sb-web/tests/w10_web3_server_misc_test.rs::refuses_get_api_config_for_a_foreign_host_and_serves_it_for_loopback
+serves the hosts named by HTTP_ALLOWED_HOSTS (a container behind a proxy)	sb-web/tests/w10_web3_server_misc_test.rs::serves_the_hosts_named_by_http_allowed_hosts
+# src/dashboard/mutation-coverage.test.ts (the table and the source scan are over the Rust route modules)
+has a written decision for every mutating route guard, in every module	sb-web/tests/w10_web3_server_coverage_test.rs::has_a_written_decision_for_every_mutating_route_guard_in_every_module
+classifies each centrally gated sample exactly as the live table does	sb-web/tests/w10_web3_server_coverage_test.rs::classifies_each_centrally_gated_sample_exactly_as_the_live_table_does
+classifies aliases of the same power identically	sb-web/tests/w10_web3_server_coverage_test.rs::classifies_aliases_of_the_same_power_identically
+refuses a guest and serves the owner — canvas-routes.ts: if (method === "POST" && exportMatch) {	sb-web/tests/w10_web3_server_coverage_test.rs::canvas_export_is_the_owning_identitys
+refuses a guest and serves the owner — canvas-routes.ts: if (method === "PUT" && sessionMatch) {	sb-web/tests/w10_web3_server_coverage_test.rs::canvas_put_is_the_owning_identitys
+refuses a guest and serves the owner — canvas-routes.ts: if (method === "DELETE" && deleteMatch) {	sb-web/tests/w10_web3_server_coverage_test.rs::canvas_delete_is_the_owning_identitys
+refuses a guest and serves the owner — change-review-routes.ts: if (method !== "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::change_review_decisions_are_the_owners
+refuses a guest and serves the owner — monitor-routes.ts: if (method === 'POST' && approveMatch) {	sb-web/tests/w10_web3_server_coverage_test.rs::monitor_approve_is_the_tasks_identitys
+refuses a guest and serves the owner — monitor-routes.ts: if (method === 'POST' && skipMatch) {	sb-web/tests/w10_web3_server_coverage_test.rs::monitor_skip_is_the_tasks_identitys
+refuses a guest and serves the owner — monitor-routes.ts: if (method === 'POST' && (url === '/api/monitor/export' || url.startsWith('/api/monitor/export?'))) {	sb-web/tests/w10_web3_server_coverage_test.rs::monitor_export_changes_nothing
+refuses a guest and serves the owner — project-history-routes.ts: if (method !== "GET") {	sb-web/tests/w10_web3_server_coverage_test.rs::project_history_is_read_only
+refuses a guest and serves the owner — server-daemon-routes.ts: if (url.startsWith("/api/daemon/approvals/") && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::daemon_approval_decisions
+refuses a guest and serves the owner — server-daemon-routes.ts: if ((url === "/api/daemon/start" || url === "/api/daemon/stop") && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::daemon_stop
+refuses a guest and serves the owner — server-daemon-routes.ts: if (method === "POST" && url === "/api/update") {	sb-web/tests/w10_web3_server_coverage_test.rs::daemon_update
+refuses a guest and serves the owner — server-daemon-routes.ts: if (method === "POST" && (url === "/api/webhook" || url.startsWith("/api/webhook?"))) {	sb-web/tests/w10_web3_server_coverage_test.rs::webhook_authenticates_itself
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (url === "/api/daemon/trigger" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_trigger
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (url === "/api/daemon/circuit/reset" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_circuit_reset
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (url === "/api/daemon/budget/reset" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_budget_reset
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (url === "/api/daemon/digest/send" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_digest_send
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (url === "/api/daemon/notify" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_notify
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (id && agentAction?.[2] === "stop" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_agent_stop
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (id && agentAction?.[2] === "start" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_agent_start
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (id && agentAction?.[2] === "budget" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_agent_budget
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (url === "/api/delegations/tier" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_delegation_tier
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (url === "/api/consolidation/run" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_consolidation_run
+refuses a guest and serves the owner — server-daemon-control-routes.ts: if (url === "/api/consolidation/undo" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::control_consolidation_undo
+refuses a guest and serves the owner — server-mcp-routes.ts: if (method !== "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::mcp_reconnect
+refuses a guest and serves the owner — server-personality-routes.ts: if (method === "POST" && url === "/api/personality/profiles") {	sb-web/tests/w10_web3_server_coverage_test.rs::personality_profiles
+refuses a guest and serves the owner — server-personality-routes.ts: if (method === "DELETE" && url.startsWith("/api/personality/profiles/")) {	sb-web/tests/w10_web3_server_coverage_test.rs::personality_profile_delete
+refuses a guest and serves the owner — server-personality-routes.ts: if (method === "POST" && url === "/api/personality/switch") {	sb-web/tests/w10_web3_server_coverage_test.rs::personality_switch
+refuses a guest and serves the owner — server-personality-routes.ts: if (method === "POST" && canonicalPath(url) === "/api/user/autonomous") {	sb-web/tests/w10_web3_server_coverage_test.rs::user_autonomous
+refuses a guest and serves the owner — server-provider-routes.ts: if (method === "POST" && url === "/api/providers/switch") {	sb-web/tests/w10_web3_server_coverage_test.rs::provider_switch
+refuses a guest and serves the owner — server-provider-routes.ts: if (method === "POST" && (url === "/api/models/refresh" || url === "/api/providers/models/refresh")) {	sb-web/tests/w10_web3_server_coverage_test.rs::provider_models_refresh
+refuses a guest and serves the owner — server-provider-routes.ts: if (method === "POST" && url === "/api/routing/preset") {	sb-web/tests/w10_web3_server_coverage_test.rs::routing_preset
+refuses a guest and serves the owner — server-settings-routes.ts: if (url === "/api/budget/config" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::budget_config
+refuses a guest and serves the owner — server-settings-routes.ts: if (url === "/api/settings/rate-limits" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::settings_rate_limits
+refuses a guest and serves the owner — server-settings-routes.ts: if (method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::settings_voice
+refuses a guest and serves the owner — server-skills-routes.ts: if (url === "/api/skills/install" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::skills_install
+refuses a guest and serves the owner — server-skills-routes.ts: if (enableMatch && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::skills_enable
+refuses a guest and serves the owner — server-skills-routes.ts: if (disableMatch && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::skills_disable
+refuses a guest and serves the owner — server-system-routes.ts: if (url === "/api/deployment/check" && method === "POST") {	sb-web/tests/w10_web3_server_coverage_test.rs::deployment_check
+refuses a guest and serves the owner — server-vault-routes.ts: if (pathOnly === '/api/vaults' && method === 'POST') {	sb-web/tests/w10_web3_server_coverage_test.rs::vault_register
+refuses a guest and serves the owner — server-vault-routes.ts: if (deleteMatch && method === 'DELETE') {	sb-web/tests/w10_web3_server_coverage_test.rs::vault_delete
+refuses a guest and serves the owner — server-vault-routes.ts: if (regenCanvasMatch && method === 'POST') {	sb-web/tests/w10_web3_server_coverage_test.rs::vault_regenerate_canvas
+refuses a guest and serves the owner — server-vault-routes.ts: if (summarizeMatch && method === 'POST') {	sb-web/tests/w10_web3_server_coverage_test.rs::vault_summarize
+refuses a guest and serves the owner — server-vault-routes.ts: if (op === 'search' && method === 'POST') {	sb-web/tests/w10_web3_server_coverage_test.rs::vault_search
+refuses a guest and serves the owner — server-vault-routes.ts: if (op === 'sync' && method === 'POST') {	sb-web/tests/w10_web3_server_coverage_test.rs::vault_sync
+refuses a guest and serves the owner — server.ts: method !== "GET" &&	sb-web/tests/w10_web3_server_coverage_test.rs::the_central_gate_is_wired
+refuses a guest and serves the owner — server.ts: method === "POST" && (url === "/api/webhook" || url.startsWith("/api/webhook?"));	sb-web/tests/w10_web3_server_coverage_test.rs::the_webhook_exemption_names_one_route
+uses no unanchored path prefix in any mutating route guard	sb-web/tests/w10_web3_server_coverage_test.rs::uses_no_unanchored_path_prefix_in_any_mutating_route_guard
+refuses the suffix variant of a centrally gated path, and does not act on it	sb-web/tests/w10_web3_server_coverage_test.rs::refuses_the_suffix_variant_of_a_centrally_gated_path_and_does_not_act_on_it
+# src/dashboard/monitor-activity.scope.test.ts
+does not hand the owner the guest's request, nor the guest the owner's	sb-web/tests/w10_web3_server_monitor_test.rs::does_not_hand_the_owner_the_guests_request_nor_the_guest_the_owners
+applies the limit to what the reader may see, not to the whole ring	sb-web/tests/w10_web3_server_monitor_test.rs::applies_the_limit_to_what_the_reader_may_see_not_to_the_whole_ring
+leaves another identity's review entry out of the owner's report	sb-web/tests/w10_web3_server_monitor_test.rs::leaves_another_identitys_review_entry_out_of_the_owners_report
+# src/dashboard/monitor-read-scope.test.ts
+/api/monitor/dag and /tasks hand a guest its own tree, never the newer owner tree	sb-web/tests/w10_web3_server_monitor_test.rs::dag_and_tasks_hand_a_guest_its_own_tree_never_the_newer_owner_tree
+naming another identity's root or node answers like an unknown one	sb-web/tests/w10_web3_server_monitor_test.rs::naming_another_identitys_root_or_node_answers_like_an_unknown_one
+the owner is not given the guest's boards either	sb-web/tests/w10_web3_server_monitor_test.rs::the_owner_is_not_given_the_guests_boards_either
+the export carries only the reader's own boards	sb-web/tests/w10_web3_server_monitor_test.rs::the_export_carries_only_the_readers_own_boards
+standalone tasks are scoped the same way	sb-web/tests/w10_web3_server_monitor_test.rs::standalone_tasks_are_scoped_the_same_way
+an unidentified caller sees only boards that belong to no web identity	sb-web/tests/w10_web3_server_monitor_test.rs::an_unidentified_caller_sees_only_boards_that_belong_to_no_web_identity
+/api/goals?session= and ?rootId= withhold another identity's trees	sb-web/tests/w10_web3_server_monitor_test.rs::goals_by_session_and_root_id_withhold_another_identitys_trees
+answers 503 when the identity state cannot be read	sb-web/tests/w10_web3_server_monitor_test.rs::answers_503_when_the_identity_state_cannot_be_read
+# src/core/bind-host.test.ts (the DashboardServer cases; W2-CFG1 left them)
+the dashboard server binds the configured host	sb-web/tests/w10_web3_server_misc_test.rs::the_dashboard_server_binds_the_configured_host
+still binds loopback when BIND_HOST is unset	sb-web/tests/w10_web3_server_misc_test.rs::still_binds_loopback_when_bind_host_is_unset
+# No original case: the_page_and_its_script_are_the_originals_and_the_hash_is_the_scripts (w10_web3_server_misc_test) holds the embedded page and script to src/dashboard/templates;
+# dashboard.jobs.test.ts and dashboard.token.test.ts stay in TypeScript and run against that dashboard.js.
+
+# Unit W10-WEB3, route modules: every case of the original test files, ported (Rust test).
+# A case made from a table (it.each, a for loop) keeps its source title, one line per row. All are ported; none is left.
+# src/dashboard/daemon-jobs.test.ts
+starts the work at once and reports running, then done with its result	sb-web/tests/w10_web3_routes_daemon_jobs.rs::starts_at_once_and_reports_running_then_done
+keeps a failure's message, whether the work rejects or throws before it starts	sb-web/tests/w10_web3_routes_daemon_jobs.rs::keeps_a_failures_message
+runs one job per kind: a second start is told which one is running, and another kind still starts	sb-web/tests/w10_web3_routes_daemon_jobs.rs::runs_one_job_per_kind
+forgets a finished job once its retention has passed, but never a running one	sb-web/tests/w10_web3_routes_daemon_jobs.rs::forgets_a_finished_job_after_its_retention_but_never_a_running_one
+is bounded: the oldest finished jobs make room	sb-web/tests/w10_web3_routes_daemon_jobs.rs::is_bounded_the_oldest_finished_jobs_make_room
+answers undefined for an id it never issued	sb-web/tests/w10_web3_routes_daemon_jobs.rs::answers_nothing_for_an_id_it_never_issued
+# src/dashboard/server-daemon-routes.test.ts
+# The mocked "schedule" trigger type is Cron here and the mocked "error" fire result Failure; history is read through GET /api/daemon.
+returns false for an unknown URL	sb-web/tests/w10_web3_routes_daemon.rs::an_unknown_url_is_not_handled
+returns false for GET /api/vaults (other handler's domain)	sb-web/tests/w10_web3_routes_daemon.rs::the_vaults_url_is_not_handled
+returns 503 when daemonApprovalQueue is not in ctx	sb-web/tests/w10_web3_routes_daemon.rs::an_approval_without_a_queue_is_503
+returns 404 for an unknown approval id	sb-web/tests/w10_web3_routes_daemon.rs::an_unknown_approval_id_is_404
+approves an existing entry and returns { status: 'approved' }	sb-web/tests/w10_web3_routes_daemon.rs::approves_an_existing_entry
+returns 409 naming the actual status when the decision did not land (audited 2026-09-02)	sb-web/tests/w10_web3_routes_daemon.rs::a_decision_that_did_not_land_is_409_naming_the_status
+denies an existing entry and returns { status: 'denied' }	sb-web/tests/w10_web3_routes_daemon.rs::denies_an_existing_entry
+returns 404 for a malformed approval URL (no action segment)	sb-web/tests/w10_web3_routes_daemon.rs::an_approval_url_without_an_action_is_404
+returns 503 when daemonHeartbeatLoop is not in ctx	sb-web/tests/w10_web3_routes_daemon.rs::a_start_without_a_daemon_is_503
+starts a stopped daemon and returns { status: 'started' }	sb-web/tests/w10_web3_routes_daemon.rs::starts_a_stopped_daemon
+returns { status: 'already_running' } when daemon is already running	sb-web/tests/w10_web3_routes_daemon.rs::a_running_daemon_is_already_running
+stops a running daemon and returns { status: 'stopped' }	sb-web/tests/w10_web3_routes_daemon.rs::stops_a_running_daemon
+returns { status: 'already_stopped' } when daemon is already stopped	sb-web/tests/w10_web3_routes_daemon.rs::a_stopped_daemon_is_already_stopped
+returns configured:false when no daemonHeartbeatLoop in ctx	sb-web/tests/w10_web3_routes_daemon.rs::a_daemon_that_is_not_there_is_not_configured
+returns configured daemon status with triggers and approval queue	sb-web/tests/w10_web3_routes_daemon.rs::a_configured_daemon_answers_its_triggers_and_queue
+returns empty list when no daemonRegistry	sb-web/tests/w10_web3_routes_daemon.rs::the_trigger_list_is_empty_without_a_registry
+maps triggers with state and nextRun	sb-web/tests/w10_web3_routes_daemon.rs::a_trigger_has_its_state_and_next_run
+marks disabled triggers as not enabled	sb-web/tests/w10_web3_routes_daemon.rs::a_disabled_trigger_is_not_enabled
+returns 503 when no autoUpdater in ctx	sb-web/tests/w10_web3_routes_daemon.rs::an_update_check_without_an_updater_is_503
+returns 429 when update check requested within 60s	sb-web/tests/w10_web3_routes_daemon.rs::a_second_update_check_within_60_seconds_is_429
+calls autoUpdater.requestImmediateCheck and returns up_to_date when no update	sb-web/tests/w10_web3_routes_daemon.rs::an_update_check_with_nothing_new_is_up_to_date
+says held_back, not update_pending, when a failed update holds the new one back	sb-web/tests/w10_web3_routes_daemon.rs::a_held_back_update_says_held_back
+returns empty fires array when daemonStorage is not in ctx	sb-web/tests/w10_web3_routes_daemon.rs::history_without_a_storage_has_no_fires
+maps fire history from daemonStorage	sb-web/tests/w10_web3_routes_daemon.rs::history_maps_the_stored_fires
+returns empty fires when daemonStorage.getTriggerFireHistory throws	sb-web/tests/w10_web3_routes_daemon.rs::history_of_a_failing_storage_has_no_fires
+passes the VERIFIED profile id, so the owner can read its own decision back	sb-web/tests/w10_web3_routes_daemon.rs::a_verified_profile_is_recorded_as_the_decider
+records nothing rather than a falsehood when the caller proved no identity	sb-web/tests/w10_web3_routes_daemon.rs::a_caller_that_proved_no_identity_is_recorded_as_nobody
+names nobody when the id is claimed but the token does not verify	sb-web/tests/w10_web3_routes_daemon.rs::a_claimed_id_with_a_token_that_does_not_verify_names_nobody
+# src/dashboard/server-mcp-routes.test.ts
+returns not-installed payload when ctx has no toolRegistry	sb-web/tests/w10_web3_routes_mcp.rs::status_is_not_installed_without_a_tool_registry
+returns sanitized status without sourcePath or activeEditorInstanceId	sb-web/tests/w10_web3_routes_mcp.rs::status_is_sanitized
+returns not-installed payload when registry status is null	sb-web/tests/w10_web3_routes_mcp.rs::status_is_not_installed_when_the_registry_has_none
+reconnects and returns sanitized status	sb-web/tests/w10_web3_routes_mcp.rs::reconnects_and_answers_the_sanitized_status
+returns 503 when no reconnect-capable registry is available	sb-web/tests/w10_web3_routes_mcp.rs::reconnect_is_503_without_a_capable_registry
+returns 405 for GET /api/mcp/reconnect	sb-web/tests/w10_web3_routes_mcp.rs::get_reconnect_is_405
+returns false for unknown /api/mcp URLs	sb-web/tests/w10_web3_routes_mcp.rs::an_unknown_mcp_url_is_not_handled
+# src/dashboard/server-provider-routes.test.ts
+returns false for an unmatched URL	sb-web/tests/w10_web3_routes_provider.rs::an_unmatched_url_is_not_handled
+returns 501 without a provider manager	sb-web/tests/w10_web3_routes_provider.rs::available_is_501_without_a_provider_manager
+returns the available providers	sb-web/tests/w10_web3_routes_provider.rs::available_lists_the_providers
+returns 400 when chatId is missing	sb-web/tests/w10_web3_routes_provider.rs::active_without_a_chat_id_is_400
+returns 400 when chatId exceeds 128 chars	sb-web/tests/w10_web3_routes_provider.rs::active_with_a_chat_id_over_128_chars_is_400
+returns the active provider and execution pool	sb-web/tests/w10_web3_routes_provider.rs::active_answers_the_provider_and_the_execution_pool
+returns 400 when chatId/provider are missing	sb-web/tests/w10_web3_routes_provider.rs::a_switch_without_chat_id_and_provider_is_400
+returns 400 for an invalid model name	sb-web/tests/w10_web3_routes_provider.rs::a_switch_to_an_invalid_model_name_is_400
+returns 400 for an unknown provider	sb-web/tests/w10_web3_routes_provider.rs::a_switch_to_an_unknown_provider_is_400
+switches provider with preference-bias by default	sb-web/tests/w10_web3_routes_provider.rs::a_switch_prefers_by_default
+hardPin: true selects strada-hard-pin mode	sb-web/tests/w10_web3_routes_provider.rs::a_hard_pin_selects_the_hard_pin_mode
+writes nothing when readJsonBody resolves null (error already sent)	sb-web/tests/w10_web3_routes_provider.rs::a_body_that_reads_as_nothing_is_not_answered
+returns 429 with Retry-After within the 60s window	sb-web/tests/w10_web3_routes_provider.rs::a_refresh_within_60_seconds_is_429
+returns 501 when the manager has no refreshCatalog	sb-web/tests/w10_web3_routes_provider.rs::a_refresh_without_a_refresh_catalog_is_501
+returns 501 without a provider router	sb-web/tests/w10_web3_routes_provider.rs::a_preset_without_a_router_is_501
+returns 400 for an invalid preset	sb-web/tests/w10_web3_routes_provider.rs::an_invalid_preset_is_400
+applies a valid preset	sb-web/tests/w10_web3_routes_provider.rs::a_valid_preset_is_applied
+carries what model selection knows, %s	sb-web/tests/w10_web3_routes_provider.rs::scores_carry_the_roster_without_router_rankings
+carries what model selection knows, %s	sb-web/tests/w10_web3_routes_provider.rs::scores_carry_the_roster_with_router_rankings
+# src/dashboard/server-personality-routes.test.ts
+returns false for an unrelated URL	sb-web/tests/w10_web3_routes_personality.rs::an_unrelated_url_is_not_handled
+returns false for /api/vaults	sb-web/tests/w10_web3_routes_personality.rs::the_vaults_url_is_not_handled
+returns { personality: null } when no soulLoader in ctx	sb-web/tests/w10_web3_routes_personality.rs::personality_is_null_without_a_soul_loader
+returns full personality shape when soulLoader is present	sb-web/tests/w10_web3_routes_personality.rs::personality_has_the_content_and_profiles
+overrides activeProfile from userProfileStore when chatId provided and persona set	sb-web/tests/w10_web3_routes_personality.rs::a_users_persona_overrides_the_active_profile
+does not override activeProfile when persona is 'default'	sb-web/tests/w10_web3_routes_personality.rs::the_default_persona_overrides_nothing
+returns 501 when no soulLoader in ctx	sb-web/tests/w10_web3_routes_personality.rs::a_profile_cannot_be_created_without_a_soul_loader
+returns 400 for an invalid profile name (special chars)	sb-web/tests/w10_web3_routes_personality.rs::a_profile_name_with_special_characters_is_400
+returns 400 for an empty profile name	sb-web/tests/w10_web3_routes_personality.rs::an_empty_profile_name_is_400
+returns 400 for system profiles (e.g. 'default')	sb-web/tests/w10_web3_routes_personality.rs::a_system_profile_cannot_be_created
+saves a valid profile and returns 200 with updated list	sb-web/tests/w10_web3_routes_personality.rs::a_valid_profile_is_saved
+returns 501 when no soulLoader in ctx	sb-web/tests/w10_web3_routes_personality.rs::a_profile_cannot_be_deleted_without_a_soul_loader
+returns 400 for a system profile like 'default'	sb-web/tests/w10_web3_routes_personality.rs::a_system_profile_cannot_be_deleted
+deletes a custom profile and returns { success: true }	sb-web/tests/w10_web3_routes_personality.rs::a_custom_profile_is_deleted
+returns 404 when deleteProfile returns false	sb-web/tests/w10_web3_routes_personality.rs::a_delete_that_fails_is_404
+returns 501 when no soulLoader	sb-web/tests/w10_web3_routes_personality.rs::a_switch_without_a_soul_loader_is_501
+returns 400 for an invalid profile name	sb-web/tests/w10_web3_routes_personality.rs::a_switch_to_an_invalid_name_is_400
+returns 400 when profile is not in the available list	sb-web/tests/w10_web3_routes_personality.rs::a_switch_to_a_profile_that_is_not_listed_is_400
+switches profile, persists per-user persona, and returns { success: true, activeProfile }	sb-web/tests/w10_web3_routes_personality.rs::a_switch_persists_the_users_persona
+resolves identity via userId when chatId is absent and persists under it	sb-web/tests/w10_web3_routes_personality.rs::a_switch_resolves_the_identity_from_the_user_id
+returns 400 (not a silent success) when no persistable identity resolves	sb-web/tests/w10_web3_routes_personality.rs::a_switch_without_an_identity_is_400_not_a_silent_success
+returns 400 for an oversized identity value	sb-web/tests/w10_web3_routes_personality.rs::a_switch_with_an_oversized_identity_is_400
+returns 501 when no userProfileStore	sb-web/tests/w10_web3_routes_personality.rs::reading_the_mode_without_a_store_is_501
+returns 400 when chatId query param is missing	sb-web/tests/w10_web3_routes_personality.rs::reading_the_mode_without_a_chat_id_is_400
+returns 400 for an oversized chatId (> DASHBOARD_IDENTITY_MAX_LENGTH)	sb-web/tests/w10_web3_routes_personality.rs::reading_the_mode_with_an_oversized_chat_id_is_400
+returns autonomous mode result for a valid chatId	sb-web/tests/w10_web3_routes_personality.rs::reads_the_mode_of_a_chat
+returns 501 when no userProfileStore	sb-web/tests/w10_web3_routes_personality.rs::setting_the_mode_without_a_store_is_501
+returns 400 when chatId is missing	sb-web/tests/w10_web3_routes_personality.rs::setting_the_mode_without_a_chat_id_is_400
+returns 400 when `enabled` field is missing from body	sb-web/tests/w10_web3_routes_personality.rs::a_body_without_enabled_is_400
+returns 400 when hours is out of range	sb-web/tests/w10_web3_routes_personality.rs::hours_out_of_range_are_400
+sets autonomous mode and returns { success: true, enabled, expiresAt }	sb-web/tests/w10_web3_routes_personality.rs::sets_the_mode_with_an_expiry
+sets autonomous mode without expiry when hours not provided	sb-web/tests/w10_web3_routes_personality.rs::sets_the_mode_without_an_expiry_when_no_hours_are_given
+# src/dashboard/server-settings-routes.test.ts
+GET with empty storage returns null voice fields and global scope	sb-web/tests/w10_web3_routes_settings.rs::voice_get_of_an_empty_storage_is_null_fields_and_the_global_scope
+POST persists portal voice fields under global scope	sb-web/tests/w10_web3_routes_settings.rs::voice_post_persists_the_portal_fields_globally
+GET after POST round-trips the portal voice fields	sb-web/tests/w10_web3_routes_settings.rs::voice_get_after_post_has_the_portal_fields
+POST with ?chatId=abc persists under that scope without touching global	sb-web/tests/w10_web3_routes_settings.rs::voice_post_with_a_chat_id_stays_in_its_scope
+legacy enabled/language/speed fields still persist and read back	sb-web/tests/w10_web3_routes_settings.rs::voice_legacy_fields_persist_and_read_back
+ignores non-boolean values for the portal voice fields	sb-web/tests/w10_web3_routes_settings.rs::voice_ignores_non_boolean_portal_fields
+returns 405 for unsupported methods	sb-web/tests/w10_web3_routes_settings.rs::voice_put_is_405
+returns 503 when storage is unavailable	sb-web/tests/w10_web3_routes_settings.rs::voice_is_503_without_storage
+returns false for an unmatched URL	sb-web/tests/w10_web3_routes_settings.rs::an_unmatched_url_is_not_handled
+returns 503 without a budget manager	sb-web/tests/w10_web3_routes_settings.rs::budget_is_503_without_a_budget_manager
+merges the snapshot with the config	sb-web/tests/w10_web3_routes_settings.rs::budget_merges_the_snapshot_with_the_config
+maps a snapshot failure to 500	sb-web/tests/w10_web3_routes_settings.rs::a_budget_snapshot_failure_is_500
+%s	sb-web/tests/w10_web3_routes_settings.rs::budget_history_clamps_99_days_to_30
+%s	sb-web/tests/w10_web3_routes_settings.rs::budget_history_clamps_0_days_to_1
+%s	sb-web/tests/w10_web3_routes_settings.rs::budget_history_defaults_to_7_days
+updates the config and echoes the stored config	sb-web/tests/w10_web3_routes_settings.rs::budget_config_post_updates_and_echoes_the_stored_config
+maps an updateConfig failure to 400	sb-web/tests/w10_web3_routes_settings.rs::a_budget_config_failure_is_400
+GET returns 503 without storage	sb-web/tests/w10_web3_routes_settings.rs::rate_limits_get_is_503_without_storage
+GET returns numeric zero defaults when no overrides exist	sb-web/tests/w10_web3_routes_settings.rs::rate_limits_get_is_numeric_zeros_without_overrides
+POST persists only the provided keys	sb-web/tests/w10_web3_routes_settings.rs::rate_limits_post_persists_only_the_given_keys
+returns false for unrelated URLs	sb-web/tests/w10_web3_routes_settings.rs::an_unrelated_url_is_not_handled_with_storage
+returns 503 for rate-limits GET when storage is unavailable	sb-web/tests/w10_web3_routes_settings.rs::rate_limits_get_says_the_storage_is_not_available
+returns 503 for voice when storage is unavailable	sb-web/tests/w10_web3_routes_settings.rs::voice_get_says_the_storage_is_not_available
+GET returns zeros when no overrides have been written	sb-web/tests/w10_web3_routes_settings.rs::rate_limits_get_is_zeros_when_nothing_was_written
+POST persists overrides that a subsequent GET reads back (real DB roundtrip)	sb-web/tests/w10_web3_routes_settings.rs::rate_limits_round_trip_through_the_database
+POST only updates the fields present in the body	sb-web/tests/w10_web3_routes_settings.rs::rate_limits_post_updates_only_the_fields_in_the_body
+tokensPerDay round-trips through the same key the GET handler reads	sb-web/tests/w10_web3_routes_settings.rs::tokens_per_day_round_trips_through_the_key_get_reads
+returns 400 for an invalid JSON body on POST	sb-web/tests/w10_web3_routes_settings.rs::rate_limits_post_of_invalid_json_is_400
+GET returns nulls (with default global chatId) when nothing is stored	sb-web/tests/w10_web3_routes_settings.rs::voice_db_get_is_null_fields_when_nothing_is_stored
+POST persists voice settings that a subsequent GET reads back (real DB roundtrip)	sb-web/tests/w10_web3_routes_settings.rs::voice_settings_round_trip_through_the_database
+isolates voice settings per chatId scope	sb-web/tests/w10_web3_routes_settings.rs::voice_settings_are_apart_per_chat
+POST only updates the voice fields present in the body	sb-web/tests/w10_web3_routes_settings.rs::voice_post_updates_only_the_fields_in_the_body
+coerces enabled to a boolean string regardless of truthy input	sb-web/tests/w10_web3_routes_settings.rs::voice_enabled_is_stored_as_a_boolean_string
+returns 405 for unsupported methods on the voice route	sb-web/tests/w10_web3_routes_settings.rs::voice_put_is_405_with_the_database
+returns 400 for an invalid JSON body on voice POST	sb-web/tests/w10_web3_routes_settings.rs::voice_post_of_invalid_json_is_400
+rate-limit overrides written via POST survive a close + reopen of the same DB file	sb-web/tests/w10_web3_routes_settings.rs::rate_limit_overrides_survive_a_close_and_reopen
+refuses ${label} with a 400 that names the field and changes nothing	sb-web/tests/w10_web3_routes_settings.rs::refuses_a_negative_limit
+refuses ${label} with a 400 that names the field and changes nothing	sb-web/tests/w10_web3_routes_settings.rs::refuses_a_non_numeric_limit
+refuses ${label} with a 400 that names the field and changes nothing	sb-web/tests/w10_web3_routes_settings.rs::refuses_an_absurd_limit
+refuses ${label} with a 400 that names the field and changes nothing	sb-web/tests/w10_web3_routes_settings.rs::refuses_a_fractional_limit
+refuses ${label} with a 400 that names the field and changes nothing	sb-web/tests/w10_web3_routes_settings.rs::refuses_a_boolean_limit
+refuses ${label} with a 400 that names the field and changes nothing	sb-web/tests/w10_web3_routes_settings.rs::refuses_nan
+refuses a bad value with NO limiter wired — the route validates, not only the limiter	sb-web/tests/w10_web3_routes_settings.rs::refuses_a_bad_value_with_no_limiter_wired
+refuses the WHOLE body when one field of several is bad (no partial write)	sb-web/tests/w10_web3_routes_settings.rs::refuses_the_whole_body_when_one_field_is_bad
+a good POST changes what the limiter actually enforces	sb-web/tests/w10_web3_routes_settings.rs::a_good_post_changes_what_the_limiter_enforces
+a good POST also relaxes a limit on the live limiter	sb-web/tests/w10_web3_routes_settings.rs::a_good_post_relaxes_a_limit_on_the_live_limiter
+GUARD: a valid POST still persists every field and still works with no limiter wired	sb-web/tests/w10_web3_routes_settings.rs::a_valid_post_persists_every_field_with_no_limiter_wired
+GUARD: zero stays legal — it is how the UI says 'unlimited'	sb-web/tests/w10_web3_routes_settings.rs::zero_stays_legal_as_unlimited
+GUARD: a numeric string from an API client is accepted as the number it is	sb-web/tests/w10_web3_routes_settings.rs::a_numeric_string_is_the_number_it_is
+GET returns the limits the running limiter enforces, not zeros (#22)	sb-web/tests/w10_web3_routes_settings.rs::get_reports_the_limits_the_running_limiter_enforces
+editing one field in the portal leaves every other limit enforced (#22)	sb-web/tests/w10_web3_routes_settings.rs::editing_one_field_leaves_every_other_limit_enforced
+GET falls back to the stored override when no limiter is wired (guard)	sb-web/tests/w10_web3_routes_settings.rs::get_falls_back_to_the_stored_override_without_a_limiter
+GET ignores a corrupt stored override rather than reporting it as a limit (guard)	sb-web/tests/w10_web3_routes_settings.rs::get_ignores_a_corrupt_stored_override
+a storage failure part-way through leaves BOTH the store and the live policy unchanged (#23)	sb-web/tests/w10_web3_routes_settings.rs::a_failure_part_way_leaves_the_store_and_the_live_policy_unchanged
+a store with no transaction support puts back what each row said (#23)	sb-web/tests/w10_web3_routes_settings.rs::a_store_without_transactions_puts_back_what_each_row_said
+a good POST still commits and takes effect (guard)	sb-web/tests/w10_web3_routes_settings.rs::a_good_post_commits_and_takes_effect
+# src/dashboard/server-settings-routes.budget-body.test.ts
+stores nothing when any field is invalid	sb-web/tests/w10_web3_routes_budget_body.rs::stores_nothing_when_any_field_is_invalid
+refuses a non-numeric warnPct the store's range check let through	sb-web/tests/w10_web3_routes_budget_body.rs::refuses_a_non_numeric_warn_pct
+stores a fully valid body	sb-web/tests/w10_web3_routes_budget_body.rs::stores_a_fully_valid_body
+# src/dashboard/server-skills-routes.test.ts
+answers a disable with appliesOnRestart while GET still lists the live (active) entry	sb-web/tests/w10_web3_routes_skills.rs::a_disable_says_it_applies_on_restart_and_the_list_still_says_active
+answers an enable with appliesOnRestart too	sb-web/tests/w10_web3_routes_skills.rs::an_enable_says_it_applies_on_restart_too
+rejects an invalid skill name with 400 and no config write (guard)	sb-web/tests/w10_web3_routes_skills.rs::an_invalid_skill_name_is_400_and_nothing_is_written
+# src/dashboard/server-system-routes.test.ts
+returns false for an unknown URL	sb-web/tests/w10_web3_routes_system.rs::an_unknown_url_is_not_handled
+returns { trees: [] } when ctx.goalStorage is undefined	sb-web/tests/w10_web3_routes_system.rs::goals_are_empty_without_a_goal_storage
+returns { trees: [] } for an unknown rootId when goalStorage exists	sb-web/tests/w10_web3_routes_system.rs::goals_of_an_unknown_root_are_empty
+returns 503 when ctx.metricsStorage is undefined	sb-web/tests/w10_web3_routes_system.rs::agent_metrics_are_503_without_a_storage
+returns 400 for an invalid type param	sb-web/tests/w10_web3_routes_system.rs::an_invalid_type_is_400
+returns 400 for an invalid status param	sb-web/tests/w10_web3_routes_system.rs::an_invalid_status_is_400
+returns 400 for an unparseable since param instead of silently answering all-time (audited 2026-09-02)	sb-web/tests/w10_web3_routes_system.rs::an_unreadable_since_is_400_and_nothing_is_aggregated
+applies a parseable since window to the aggregation filter	sb-web/tests/w10_web3_routes_system.rs::a_since_window_is_applied_to_the_aggregation
+returns { enabled: false } when agentManager is absent	sb-web/tests/w10_web3_routes_system.rs::agents_are_not_enabled_without_an_agent_manager
+returns { enabled: false } when delegationLog is absent	sb-web/tests/w10_web3_routes_system.rs::delegations_are_not_enabled_without_a_delegation_log
+returns { enabled: false } when consolidationEngine is absent	sb-web/tests/w10_web3_routes_system.rs::consolidation_is_not_enabled_without_an_engine
+returns { enabled: false } when deploymentExecutor is absent	sb-web/tests/w10_web3_routes_system.rs::deployment_is_not_enabled_without_an_executor
+returns { bootReport: null } when bootReport is undefined	sb-web/tests/w10_web3_routes_system.rs::the_boot_report_is_null_when_there_is_none
+returns channel info with enabled:false when no channel in ctx	sb-web/tests/w10_web3_routes_system.rs::channels_are_listed_as_not_enabled_without_a_channel
+returns { sessions: [], count: 0 } with no orchestratorSessions and no taskManager	sb-web/tests/w10_web3_routes_system.rs::sessions_are_empty_with_neither_source
+returns the ring buffer contents as-is without re-sanitizing	sb-web/tests/w10_web3_routes_logs.rs::the_buffer_is_served_as_it_is
+returns count matching the number of ring-buffer entries	sb-web/tests/w10_web3_routes_logs.rs::the_count_is_the_number_of_entries
+returns fallback identity with agentName and deps:null when no identityManager	sb-web/tests/w10_web3_routes_system.rs::the_fallback_identity_has_the_agent_name_and_no_deps
+falls back to 'Strada Brain' when STRADA_AGENT_NAME is not set	sb-web/tests/w10_web3_routes_system.rs::the_fallback_agent_name_is_strada_brain
+returns the metrics snapshot from ctx.metrics.getSnapshot	sb-web/tests/w10_web3_routes_system.rs::metrics_are_the_snapshot
+overrides activeSessions with activeForegroundTasks when it is larger	sb-web/tests/w10_web3_routes_system.rs::more_foreground_tasks_than_sessions_are_the_active_sessions
+serves a failed tool's error without the credential it echoed, as /api/tools does	sb-web/tests/w10_web3_routes_system.rs::a_failed_tools_error_is_served_without_the_credential_it_echoed
+serializes a minimal GoalTree with one node	sb-web/tests/w10_web3_routes_system.rs::a_one_node_tree_is_serialized
+reflects the root node status in the serialized status field	sb-web/tests/w10_web3_routes_system.rs::the_status_is_the_root_nodes
+returns [] for an empty input array	sb-web/tests/w10_web3_routes_system.rs::no_counters_are_no_weeks
+aggregates mixed events for two week starts and sorts descending	sb-web/tests/w10_web3_routes_system.rs::two_weeks_are_aggregated_newest_first
+ignores unknown event types silently	sb-web/tests/w10_web3_routes_system.rs::unknown_event_types_are_ignored
+returns null when learningStorage is absent	sb-web/tests/w10_web3_routes_system.rs::lifecycle_data_is_nothing_without_a_learning_storage
+returns statusCounts breakdown when learningStorage.getInstincts returns mixed statuses	sb-web/tests/w10_web3_routes_system.rs::lifecycle_data_counts_the_statuses
+returns null when learningStorage.getInstincts throws	sb-web/tests/w10_web3_routes_system.rs::lifecycle_data_is_nothing_when_the_storage_throws
+# src/dashboard/change-review-routes.test.ts
+hands out the published review id and its entries, in the portal's path form	sb-web/tests/w10_web3_routes_change_review.rs::hands_out_the_published_review
+says there is nothing to review when no run has published	sb-web/tests/w10_web3_routes_change_review.rs::says_there_is_nothing_to_review
+previews one review by id, and 404s an id that is not recorded	sb-web/tests/w10_web3_routes_change_review.rs::previews_one_review_and_404s_an_unknown_id
+stops offering a review once it has been resolved	sb-web/tests/w10_web3_routes_change_review.rs::stops_offering_a_resolved_review
+puts the previous bytes back and removes the created file	sb-web/tests/w10_web3_routes_change_review.rs::puts_the_previous_bytes_back_and_removes_the_created_file
+takes back the trust that let an undone change through (ADR-017)	sb-web/tests/w10_web3_routes_change_review.rs::takes_back_the_trust_of_an_undone_change
+reports what it did in terms the portal can trust: only `applied` names a reverted path	sb-web/tests/w10_web3_routes_change_review.rs::only_applied_names_a_reverted_path
+refuses when a path moved since the run published it, and touches nothing	sb-web/tests/w10_web3_routes_change_review.rs::refuses_when_a_path_moved_since_the_publish
+refuses a partial rejection, names the paths it would also have reverted, and changes nothing	sb-web/tests/w10_web3_routes_change_review.rs::refuses_a_partial_rejection_and_names_the_other_paths
+refuses a mixed keep/undo set the same way	sb-web/tests/w10_web3_routes_change_review.rs::refuses_a_mixed_keep_and_undo_set
+keeping resolves the review and leaves the run's bytes in place	sb-web/tests/w10_web3_routes_change_review.rs::keeping_resolves_the_review_and_leaves_the_bytes
+a decision for a path this review never touched	sb-web/tests/w10_web3_routes_change_review.rs::a_decision_for_a_path_the_review_never_touched_is_409
+an id that is not a review id never reaches the filesystem	sb-web/tests/w10_web3_routes_change_review.rs::an_id_that_is_not_a_review_id_is_400
+no decisions, an unknown decision, and a duplicated path	sb-web/tests/w10_web3_routes_change_review.rs::no_decisions_an_unknown_one_and_a_duplicated_path_are_400
+a method that is not POST on the decisions path	sb-web/tests/w10_web3_routes_change_review.rs::a_method_that_is_not_post_on_the_decisions_path_is_405
+an unconfigured project root	sb-web/tests/w10_web3_routes_change_review.rs::an_unconfigured_project_root_is_400
+URLs that belong to the file explorer are left alone	sb-web/tests/w10_web3_routes_change_review.rs::the_file_explorers_urls_are_left_alone
+an unknown change-review URL is a 404, not a fall-through	sb-web/tests/w10_web3_routes_change_review.rs::an_unknown_change_review_url_is_404
+a guest may not revert the owner's run, and the project is untouched	sb-web/tests/w10_web3_routes_change_review.rs::a_guest_may_not_revert_the_owners_run
+a guest may not list or preview the review either	sb-web/tests/w10_web3_routes_change_review.rs::a_guest_may_not_list_or_preview_either
+the owner may, and the bytes move	sb-web/tests/w10_web3_routes_change_review.rs::the_owner_may_and_the_bytes_move
+the owner's id with a token that does not verify is not the owner	sb-web/tests/w10_web3_routes_change_review.rs::the_owners_id_with_a_bad_token_is_not_the_owner
+an unattributed request is refused once the instance is shared	sb-web/tests/w10_web3_routes_change_review.rs::an_unattributed_request_is_refused_on_a_shared_instance
+refuses an unattributed decision on a one-identity instance that HAS an owner	sb-web/tests/w10_web3_routes_change_review.rs::an_unattributed_decision_is_refused_once_there_is_an_owner
+an instance with no identities at all decides with no identity at all	sb-web/tests/w10_web3_routes_change_review.rs::an_instance_with_no_identities_decides_without_one
+answers 503 and touches nothing, instead of granting the anonymous caller	sb-web/tests/w10_web3_routes_change_review.rs::an_unreadable_store_is_503_and_touches_nothing
+refuses the reads too, rather than previewing somebody else's run	sb-web/tests/w10_web3_routes_change_review.rs::an_unreadable_store_refuses_the_reads_too
+recovers as soon as the store is readable again — no restart, no latch	sb-web/tests/w10_web3_routes_change_review.rs::recovers_as_soon_as_the_store_is_readable
+GET …/change-review/% answers 400	sb-web/tests/w10_web3_routes_change_review.rs::a_bare_percent_id_is_400
+POST …/change-review/%E0%A4%A/decisions answers 400	sb-web/tests/w10_web3_routes_change_review.rs::a_truncated_escape_in_a_decision_url_is_400
+replays the acknowledgement of an undo that already happened	sb-web/tests/w10_web3_routes_change_review.rs::replays_the_acknowledgement_of_an_undo
+replays a keep the same way	sb-web/tests/w10_web3_routes_change_review.rs::replays_a_keep
+a different decision for the same review is not a replay	sb-web/tests/w10_web3_routes_change_review.rs::a_different_decision_is_not_a_replay
+keeping one path of two is refused and names the undecided one	sb-web/tests/w10_web3_routes_change_review.rs::keeping_one_path_of_two_is_refused
+keeping every path still resolves it	sb-web/tests/w10_web3_routes_change_review.rs::keeping_every_path_resolves_it
+reverts a file whose name the socket cut inside a character	sb-web/tests/w10_web3_routes_change_review.rs::reverts_a_file_whose_name_the_socket_cut_inside_a_character
+
+# Beyond the original's cases
+a path with a lone surrogate is named as it was asked	sb-web/tests/w10_web3_routes_change_review.rs::a_path_with_a_lone_surrogate_is_named_as_it_was_asked
