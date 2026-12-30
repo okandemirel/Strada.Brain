@@ -108,7 +108,8 @@ Repaired, each held by heldout.json unless a test is named:
 - Error texts are Node's (`ENOENT: no such file or directory, scandir '...'`, `spawnSync npm ENOENT`,
   `... is not iterable (...)`, JSON errors); no empty line after a program that failed silently.
 - Every signal is named, in the build gate and in the batch runner.
-- The temporary directory is private (0700) and also taken from TMP and TEMP.
+- The temporary directory is private (0700), also taken from TMP and TEMP, and /tmp when all three are
+  empty (check_test).
 - hooks-install normalises the path of `core.hooksPath`.
 - fix-guarded: a run past its time does not wait for what it started (check_test), and a declaration
   file ends with TypeScript's own message; the two output streams are decoded apart.
@@ -117,3 +118,6 @@ Repaired, each held by heldout.json unless a test is named:
 - pre_push_hook_test failed now and then when the hook ended before its input was written.
 
 Not compared: Windows, and outputs beyond the originals' `maxBuffer`.
+
+Taken out as needed by nothing: `without_git`, the check that the project's directory exists, and the
+second table of signal names.

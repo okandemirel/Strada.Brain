@@ -82,3 +82,25 @@ fn a_project_that_is_not_there_has_no_test_that_reads_the_build() {
         Gate::Skip("no selected test reads dist/ (0 test file(s) in the repo do)".to_owned())
     );
 }
+
+#[test]
+fn an_empty_tmpdir_means_the_systems_own_and_not_the_current_folder() {
+    let world = World::new();
+    world.commit(&[("src/a.sh", Some("1\n"))], "chore: start");
+    world.commit(
+        &[("src/a.sh", Some("2\n")), ("src/a.test.ts", Some(""))],
+        "fix: two",
+    );
+    // The worktree is where the test runner is started.
+    common::fake(&world, "node", "pwd >> \"$LOG\"\nexit 1");
+    let said = world.binary_with(
+        &["fix-guarded", "--base", "HEAD~1"],
+        &[("TMPDIR", ""), ("TMP", ""), ("TEMP", "")],
+    );
+    assert_eq!(said.status, 1, "{}", said.stderr);
+    let calls = world.calls();
+    assert!(
+        calls.contains("\n/tmp/fix-guarded-") || calls.contains("\n/private/tmp/fix-guarded-"),
+        "{calls}"
+    );
+}

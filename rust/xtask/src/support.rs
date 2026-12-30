@@ -414,7 +414,13 @@ fn tmpdir(env: &Env) -> String {
         .filter_map(|name| env.get(&OsString::from(name)))
         .find(|value| !value.is_empty())
         .map_or_else(
-            || std::env::temp_dir().to_string_lossy().into_owned(),
+            || {
+                if cfg!(windows) {
+                    std::env::temp_dir().to_string_lossy().into_owned()
+                } else {
+                    "/tmp".to_owned()
+                }
+            },
             |value| value.to_string_lossy().into_owned(),
         );
     match dir.strip_suffix('/') {
