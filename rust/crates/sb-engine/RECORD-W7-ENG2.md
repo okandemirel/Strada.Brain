@@ -65,6 +65,10 @@ Ported as they are (owner list): `toolTurnAffinity`, `projectWorldFingerprint`.
 
 ## Lower crates (additive)
 
+- `sb-budget`, `billed_call_tripwire_test`: the original's own allowlist row for this file
+  (`billed-call-tripwire.test.ts`: `"agent-core/engine/review.ts": { calls: 2 }`). `review.rs`
+  calls the provider directly twice and bills each reply with `record_auxiliary_usage`, as
+  `review.ts` does. The count stays exact.
 - `sb-contracts`: `WorkerUsageEvent::model` (a run's own calls carry it to the run's `onUsage`).
 - `sb-turn`: `ToolExecutionOptions::goal_context` (the original passes `goalContext` to tools);
   the test helper `common_w7t2::provider_of` and one test case.
@@ -114,16 +118,19 @@ RECORD-W7-ENG1.md leaves to the implementor); the unit that implements `PortDeps
 - `build_reflection_core_context` fails without an execution strategy; the original builds the
   context. Setup always makes one. Making it optional changes a `sb-turn` type.
 - `touchedFiles` that is not a list of texts is not representable.
-- An unknown default language becomes English; the original passes the text on.
-- `is_not_text` does not throw on a null block; the consensus usage sink swallows a rate
-  limiter's error.
+- An unknown default language becomes English; the original passes the text on (the port's
+  language is an enum, `sb-goals`).
+- `is_not_text` does not throw on a null block; the blocks are those the session built.
+- The consensus usage sink swallows a rate limiter's error: the sink's type returns nothing
+  (`sb-turn`).
 - `PortDeps::random_uuid` is new: the original calls `randomUUID` itself.
 
 ## Left open by earlier units
 
 - Settled: the W7-ENG1 integration cases marked `left (W7-ENG2)`, the text-consensus cases and
   the two shared-loop cases (`tests/ported_eng2_integration.rs`).
-- Not settled: `tool.started` with an id that is no text (needs a changed, not added, type in
+- Not settled: the two parent-run cases of W7-TURN2 (they need `DelegationManager` and the
+  metrics storage, not on the base); `tool.started` with an id that is no text (needs a changed, not added, type in
   `sb-contracts`); `ReplayStorage` for `LearningStorage` (the unit that wires the phase router).
 
 ## Proof
@@ -143,3 +150,36 @@ Fixtures in `rust/fixtures/sb-engine/W7-ENG2/`, Node 26.15.0.
 - Not compared: unlimited epochs with auto-continue; exact turns across the provider pin's
   dynamic import and in the persona and instinct runs (order and content only); the
   error-learning hooks (read only).
+
+## Where a ported case differs from the original's
+
+- Orchestrator code is stood in by mocks behind the deps traits (tool execution, the run session,
+  the task-context scope, the phase write access), and `consensus-real-path` counts shell and
+  reviewer calls in the tool executor.
+- The instinct retriever is a real one over a temporary store: "called with the prompt" reads as
+  "the instinct the prompt triggers is in the run's set". "`getProfile` was called" is the Turkish
+  final text.
+- Handlers are the real ones, steered by hooks: "handler not called" is a hook count; "handler
+  recorded nothing" uses an empty answer; lease and run scope are read where loop recovery takes
+  them; `isWriteCapable` is read from whether a later success clears a refused write.
+- The trim recall pads the history with 200 turn pairs, as the trim is real. A read-only streak is
+  produced by real reads. The shared-loop pair runs as whole runs. The delegated billing case runs
+  in worker mode, as the request's `mode` is never read. `pairing` uses a disagreeing reviewer
+  where the original mocks a module. The notice budget's figure is read from the run context.
+
+## Gates
+
+On the branch with `feat/rust-next` at bd3aad54 (with W8-KIT1) merged, Node 26.15.0:
+
+- `cargo fmt --all --check`: clean.
+- `cargo clippy --workspace --all-targets -- -D warnings`: exit 0.
+- `cargo test --workspace --no-fail-fast`: 13472 passed, 42 failed, 13 ignored in a shell that had
+  Node 22 on PATH. The 19 test targets with a failure were run again under Node 26.15.0: 18
+  passed. `sb-channels --test edges_w3_ch3` fails on one case of 65 (`socket an ack after the
+  server asks to reconnect`, "0s" against "1s"); it fails the same way on bd3aad54 without this
+  branch.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+- Held-out recordings, replayed after the merge: `run` (`SB_SEED=4242`) 300 of 300, `dispatch`
+  900 of 900, `pure` passed.
+- All seven recorders gave byte-identical fixtures again under 50 busy loops on 4 cores
+  (`run` with `SB_SEED=1`, the others with no seed set).
