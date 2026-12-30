@@ -67,8 +67,11 @@ were identical.
 | --- | --- |
 | `cargo fmt --check` | clean |
 | `cargo clippy --all-targets -- -D warnings` | clean |
-| `cargo test --workspace --no-fail-fast` (with `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`: the default build did not fit the disk) | exit 0; summary lines add to 14763 passed, 0 failed, 13 ignored |
+| `cargo test --workspace --no-fail-fast` (with `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`: the default build did not fit the disk) | exit 0; summary lines add to 15022 passed, 0 failed, 13 ignored (after the last merge) |
 | `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
 | `cargo test -p sb-agent --test ported_agt1` without `/tmp/test-project` | 1 passed |
 
-`origin/feat/rust-next` had nothing new to merge. Not run: macOS.
+`origin/feat/rust-next` was merged last with W8-DEL2 and W9-CAM2, without conflicts, and the
+gates above ran on that tree. Not run: macOS.
+
+- End: Wed Dec 30 19:55:02 UTC 2026
