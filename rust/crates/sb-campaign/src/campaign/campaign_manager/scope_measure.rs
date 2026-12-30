@@ -1007,7 +1007,8 @@ impl CampaignManager {
         let (state, reasons) = match &scope.judgement {
             Judgement::Green { .. } => {
                 campaign.with(|c| {
-                    assign_milestone(c, milestone_id, &["judgementBasis"], |m| {
+                    let keys = ["judgementBasis", "parked", "scopeResubmits"];
+                    assign_milestone(c, milestone_id, &keys, |m| {
                         m.status = MilestoneStatus::Green;
                         m.evidence.judgement_basis = Some(JudgementBasis::Typed);
                         m.evidence.parked = None;
@@ -1058,7 +1059,15 @@ impl CampaignManager {
             ScopeAction::Bounce { .. } | ScopeAction::ResubmitUncharged { .. } => {
                 let text = scope_bounce_text(state, reasons, &scope.revision, &scope.failures);
                 campaign.with(|c| {
-                    assign_milestone(c, milestone_id, &["scopeBounces", "scopeResubmits"], |m| {
+                    // Only the key that is assigned takes a place.
+                    let keys: &[&str] = match action {
+                        ScopeAction::Bounce { .. } => &["scopeBounces"],
+                        ScopeAction::ResubmitUncharged {
+                            why: ResubmitWhy::Unmeasurable,
+                        } => &["scopeResubmits"],
+                        _ => &[],
+                    };
+                    assign_milestone(c, milestone_id, keys, |m| {
                         match action {
                             ScopeAction::Bounce { .. } => {
                                 m.budgets.scope_bounces =
