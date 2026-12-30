@@ -106,3 +106,20 @@ wrapping, and `git`'s input. All are repaired with tests (commit `00f0948c`).
 
 ## Gates
 
+On Linux, Node 26.15.0, after merging `origin/feat/rust-next` (the one commit merged after this run
+adds a macOS fixture only):
+
+- `cargo fmt --check`: clean.
+- `cargo clippy --all-targets -- -D warnings`: clean.
+- `cargo test --no-fail-fast`: 13396 passed, 1 failed, 13 ignored.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+- Both recordings, made again under heavy load on 3 cores, are byte-identical; the 29 `sb-testkit`
+  tests passed under the same load.
+
+The one failure is not in this unit's files:
+`sb-budget --test billed_call_tripwire_test`,
+`no_file_outside_the_allowlist_calls_a_provider_directly`, names lines 273 and 529 of
+`sb-engine/src/agent_core/engine/review.rs`. That file came with the merge of the unfinished W7-ENG2
+branch and is left as it was there.
+
+Not run: macOS, and `scripts/` gates beyond the ones above.
