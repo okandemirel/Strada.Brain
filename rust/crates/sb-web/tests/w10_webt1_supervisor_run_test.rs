@@ -4,6 +4,8 @@
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;
+#[path = "w10_webt1_support/recorded.rs"]
+mod recorded;
 
 use std::rc::Rc;
 
@@ -199,6 +201,9 @@ fn keeps_one_profiles_supervisor_run_from_another_profile_live_or_on_replay() {
 
         let alice = connect_profile(&portal.channel, portal.port, Some(A)).await;
         let bob = connect_profile(&portal.channel, portal.port, Some(B)).await;
+        alice.ws.sync().await;
+        bob.ws.sync().await;
+        let from = (alice.ws.messages().len(), bob.ws.messages().len());
 
         let mut context = SupervisorContext::default();
         context.envelope.chat_id = "chat-alice".to_owned();
@@ -209,6 +214,13 @@ fn keeps_one_profiles_supervisor_run_from_another_profile_live_or_on_replay() {
             .unwrap();
         alice.ws.sync().await;
         bob.ws.sync().await;
+
+        // Frame for frame what the original sends each of the two.
+        let original = recorded::recorded("supervisor");
+        for (name, session, from) in [("alice", &alice, from.0), ("bob", &bob, from.1)] {
+            let sent = serde_json::Value::Array(session.ws.messages().split_off(from));
+            assert_eq!(recorded::mask(&sent), original[name], "{name}");
+        }
 
         let activity = text(&alice, Some("monitor:agent_activity"));
         assert!(

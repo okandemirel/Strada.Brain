@@ -4,11 +4,13 @@
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;
+#[path = "w10_webt1_support/recorded.rs"]
+mod recorded;
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use common::web::{Setup, TestPortal, Ws, connect_profile, until};
+use common::web::{Setup, TestPortal, Ws, connect_profile};
 use sb_contracts::channels::channel_core_interface::IChannelReceiver;
 use sb_contracts::channels::channel_interface::IChannelAdapter;
 use sb_contracts::tasks::command_handler::ChatCaller;
@@ -135,6 +137,18 @@ fn said(ws: &Ws) -> String {
         .join("\n")
 }
 
+/// Waits for a state, long enough for a loaded machine.
+async fn until(what: &str, done: impl Fn() -> bool) {
+    let started = std::time::Instant::now();
+    while !done() {
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(60),
+            "timed out waiting for {what}"
+        );
+        sb_rt::sleep(1.0).await;
+    }
+}
+
 fn refused_line(text: &str) -> bool {
     text.lines().any(|line| {
         line.strip_prefix("Refused: guest identity ")
@@ -228,6 +242,23 @@ fn refuses_a_guests_plain_language_budget_change_that_never_reached_the_portals_
         owner.ws.sync().await;
         assert_eq!(*budget.0.borrow(), [100_000_000.0]);
         assert!(!said(&owner.ws).contains("Refused"));
+
+        // The very words the original says to each.
+        let original = recorded::recorded("budget");
+        for (name, ws) in [("guest", &guest.ws), ("owner", &owner.ws)] {
+            let texts: Vec<_> = ws
+                .messages()
+                .iter()
+                .filter(|m| m["text"].is_string())
+                .map(|m| serde_json::json!({ "type": m["type"], "text": m["text"] }))
+                .collect();
+            assert_eq!(serde_json::Value::Array(texts), original[name], "{name}");
+        }
+        assert_eq!(
+            original["budgetCalls"][0]["interactiveTokenBudget"],
+            100_000_000
+        );
+        assert_eq!(original["resumes"], 1);
 
         router.dispose();
         sb_contracts::channels::channel_core_interface::IChannelCore::disconnect(&channel)

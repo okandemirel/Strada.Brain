@@ -5,6 +5,8 @@
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;
+#[path = "w10_webt1_support/recorded.rs"]
+mod recorded;
 #[path = "w10_webt1_support/relay.rs"]
 mod relay;
 mod w10_web3_server_support;
@@ -174,6 +176,39 @@ fn the_dashboard_itself_still_trusts_no_proxy_origin_only_the_portals_vouching_g
                 .text()
                 .contains("Trusted same-origin request required")
         );
+        portal.stop().await;
+    })
+    .unwrap();
+}
+
+/// Status and body of every request, as the original answers it.
+#[test]
+fn answers_each_request_as_the_original_does() {
+    sb_rt::run(async {
+        let portal = Portal::start().await;
+        let original = recorded::recorded("proxy");
+        let cases = original.as_array().unwrap();
+        assert_eq!(cases.len(), 11);
+        for case in cases {
+            let own = format!("http://127.0.0.1:{}", portal.port);
+            let headers: Vec<(&str, &str)> = case["headers"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .map(|(name, value)| {
+                    let value = value.as_str().unwrap();
+                    (name.as_str(), if value == "<own>" { &own } else { value })
+                })
+                .collect();
+            let port = if case["to"] == "portal" {
+                portal.port
+            } else {
+                portal.dashboard_port
+            };
+            let reply = mutation(port, &headers).await;
+            assert_eq!(f64::from(reply.status), case["status"], "{}", case["name"]);
+            assert_eq!(reply.text(), case["body"], "{}", case["name"]);
+        }
         portal.stop().await;
     })
     .unwrap();
