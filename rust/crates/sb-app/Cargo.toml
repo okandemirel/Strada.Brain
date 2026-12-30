@@ -42,6 +42,7 @@ http-body-util = "0.1"
 sb-js.workspace = true
 sb-verify = { path = "../sb-verify" }
 sb-toolset = { path = "../sb-toolset" }
+sb-tools = { path = "../sb-tools" }
 sb-tasks = { path = "../sb-tasks" }
 sb-prompt = { path = "../sb-prompt" }
 sb-kernel = { path = "../sb-kernel" }

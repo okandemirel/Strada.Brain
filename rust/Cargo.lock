@@ -2069,6 +2069,7 @@ dependencies = [
  "sb-security",
  "sb-sqlite",
  "sb-tasks",
+ "sb-tools",
  "sb-toolset",
  "sb-turn",
  "sb-values",

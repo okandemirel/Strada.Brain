@@ -19,7 +19,7 @@ use sb_contracts::channels::channel_interface::IChannelAdapter;
 use sb_contracts::core::event_bus::LearningEvent;
 use sb_contracts::daemon::daemon_events::DaemonEvent;
 use sb_contracts::daemon::daemon_types::{
-    ChecklistTriggerDef, FileWatchTriggerDef, HeartbeatTriggerDef, ITrigger, TriggerMetadata,
+    FileWatchTriggerDef, HeartbeatTriggerDef, ITrigger, TriggerMetadata,
 };
 use sb_contracts::goals::types::GoalTree;
 use sb_contracts::memory::memory_interface::IMemoryManager;
@@ -165,7 +165,7 @@ pub struct LearningResult {
     pub pattern_matcher: Option<Rc<PatternMatcher>>,
     /// The error-learning hooks, for the per-task engine to use.
     pub error_learning_hooks: Option<Rc<ErrorLearningHooks>>,
-    pub event_bus: Option<Rc<dyn sb_rt::Emit<LearningEvent>>>,
+    pub event_bus: Option<sb_rt::Bus<LearningEvent>>,
     pub learning_queue: Option<Rc<LearningQueue>>,
     pub intervention_engine: Option<Rc<InterventionEngine>>,
     pub notices: Vec<String>,
@@ -443,8 +443,6 @@ pub struct DaemonTriggerStageDeps {
     pub parse_heartbeat_file: Option<Box<dyn Fn(&str) -> Vec<HeartbeatTriggerDef>>>,
     pub create_cron_trigger: Option<CreateCronTrigger>,
     pub create_file_watch_trigger: Option<Box<dyn Fn(&FileWatchTriggerDef) -> Rc<dyn ITrigger>>>,
-    pub create_checklist_trigger:
-        Option<Box<dyn Fn(&ChecklistTriggerDef, Option<&str>) -> Rc<dyn ITrigger>>>,
     pub create_webhook_trigger: Option<Box<dyn Fn(&str, &str, Option<f64>) -> Rc<WebhookTrigger>>>,
 }
 
