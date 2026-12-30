@@ -295,6 +295,16 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
             for client in clients.values() {
                 barrier(client).await;
             }
+            if step.get("beat").is_some() {
+                // As the recorder: a closed client that answers is seen to its end in this step.
+                until("the closed clients to end", || {
+                    clients.values().all(|c| {
+                        let mute = c.state.borrow().mute;
+                        mute || c.state.borrow().ended || !c.has_close()
+                    })
+                })
+                .await;
+            }
         } else if let Some(ms) = step["advance"].as_f64() {
             clock.set(clock.get() + ms);
             WebSocketDashboardServer::test_pin_clock(clock.get());
