@@ -4,7 +4,8 @@
 Every crate is in exactly one part. Parts are evened out by the number of test programs, which is
 what building them costs. A test program that fails is run once more alone: some measure real time
 and fail beside others on a small machine. The part fails if any fails twice, or if nothing ran,
-or at once when nothing is said for SILENCE seconds: a test program hangs.
+or at once when nothing is said for SILENCE seconds: a test program hangs. When a signal ends cargo
+itself, the part is run once more from the start, and says so.
 """
 
 import json
@@ -64,9 +65,20 @@ def passed(said):
     return sum(int(n) for n in re.findall(r"^test result: \w+\. (\d+) passed", said, re.M))
 
 
-code, said = cargo_test([*crates, "--no-fail-fast"])
+def whole_part():
+    code, said = cargo_test([*crates, "--no-fail-fast"])
+    again = sorted(set(re.findall(r"to rerun pass `([^`]+)`", said)))
+    if code != 0 and not again:
+        print(f"cargo ended with {code} (below zero: a signal) and named no test program", flush=True)
+    return code, said, again
+
+
+code, said, again = whole_part()
+if code < 0 and not again:
+    # Something ended cargo itself: what came after was not measured. Once more, and only once.
+    print("CARGO WAS KILLED, the whole part runs again", flush=True)
+    code, said, again = whole_part()
 total = passed(said)
-again = sorted(set(re.findall(r"to rerun pass `([^`]+)`", said)))
 twice = []
 if code != 0 and not again:
     twice.append("the build, or a program that named no target")
