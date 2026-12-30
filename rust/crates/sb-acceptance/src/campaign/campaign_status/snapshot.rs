@@ -186,7 +186,7 @@ fn document(campaign: &StoredCampaign, index: usize, m: &CampaignMilestone) -> V
 /// The named scenarios a verdict carries.
 /// Only what the status text reads is taken: the first row of each name, and whether every row,
 /// of a known name or not, says `not-measured`.
-fn read_scenarios(stored: &Value) -> Option<Vec<PlaythroughScenarioResult>> {
+pub fn read_scenarios(stored: &Value) -> Option<Vec<PlaythroughScenarioResult>> {
     let rows = stored.as_array()?;
     let known = || PLAYTHROUGH_SCENARIOS.iter().map(|&(id, _)| id);
     let mut results: Vec<PlaythroughScenarioResult> = Vec::new();

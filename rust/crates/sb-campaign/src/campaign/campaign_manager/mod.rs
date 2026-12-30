@@ -9,6 +9,7 @@
 
 pub mod commands;
 pub mod coverage;
+pub mod delivery;
 pub mod gdd_repository;
 pub mod intake_gate;
 pub mod ledger_sync;

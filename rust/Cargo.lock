@@ -2117,9 +2117,11 @@ name = "sb-campaign"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "getrandom 0.3.4",
  "sb-acceptance",
  "sb-budget",
  "sb-campaign",
+ "sb-codeintel",
  "sb-config",
  "sb-contracts",
  "sb-js",
