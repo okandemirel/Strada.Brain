@@ -7,7 +7,7 @@ use sb_contracts::agents::multi::agent_types::AgentInstance;
 use sb_log::logger::{Meta, get_logger, get_logger_safe};
 use sb_memory::memory::unified::agentdb_memory::AgentDbMemory;
 use sb_memory::memory::unified::agentdb_vector::{RE_EMBED_BATCH_SIZE, ReEmbedOptions};
-use sb_rt::{Task, start};
+use sb_rt::{Task, start, yield_now};
 
 use super::lifecycle::{AgentManager, LiveAgent};
 
@@ -80,7 +80,13 @@ impl AgentManager {
         let previous = self.memory_re_embed_queue.borrow().clone();
         let next = start(async move {
             previous.await;
-            if let Err(error) = re_embed(agent_id.clone(), memory).await {
+            // `.then(async ..)` adopts the pass a tick after it began, `.catch(..)` follows a
+            // tick after its end.
+            let pass = start(re_embed(agent_id.clone(), memory));
+            yield_now().await;
+            let outcome = pass.await;
+            yield_now().await;
+            if let Err(error) = outcome {
                 let mut meta = Meta::new();
                 meta.insert("agentId", agent_id.as_str());
                 meta.insert("error", error.message);

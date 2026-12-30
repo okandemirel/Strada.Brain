@@ -16,7 +16,7 @@ use sb_contracts::memory::unified::unified_memory_interface::{
 use sb_js::JsString;
 use sb_log::logger::get_log_ring_buffer;
 use sb_memory::memory::unified::agentdb_memory::AgentDbMemory;
-use sb_rt::{Task, date_now, sleep, start};
+use sb_rt::{Task, date_now, sleep, start, yield_now};
 
 use super::AgentManager;
 use support::{Fx, logged, memory_of, route, run};
@@ -261,7 +261,7 @@ fn re_embeds_old_hash_rows_in_bounded_paced_batches_without_blocking_agent_start
         assert_eq!(texts.len(), ROWS);
         // Paced: each batch waits the pause after the one before it.
         let at: Vec<f64> = provider.batches.borrow().iter().map(|b| b.1).collect();
-        assert!(at[2] - at[1] >= 250.0, "{at:?}");
+        assert!(at.windows(2).all(|w| w[1] - w[0] >= 250.0), "{at:?}");
 
         for row in rows(&memory).await {
             assert_eq!((row.1.as_str(), row.2), (PROVIDER_ID, PROVIDER_DIMS));
@@ -350,5 +350,31 @@ fn without_a_provider_an_agent_memory_keeps_hash_fallback_vectors_at_the_configu
         assert_eq!(memory.count_entries_awaiting_re_embed(), 0.0);
         manager.when_memory_re_embed_idle().await;
         assert!(pass_lines(&id).is_empty());
+    });
+}
+
+/// Not a case of the original's file. `then(async ..).catch(..)`: a pass with nothing to do
+/// holds the queue five ticks, and the next one starts in the fifth.
+#[test]
+fn an_empty_pass_holds_the_queue_as_long_as_the_original_does() {
+    run(async |fx| {
+        let provider = Provider::new();
+        let manager = manager(&fx, Some(&provider));
+        hello(&fx, &manager).await;
+        let (id, memory) = live_memory(&manager);
+        for (passes, expected) in [(1, 5), (2, 9)] {
+            manager.when_memory_re_embed_idle().await;
+            for _ in 0..passes {
+                manager.queue_memory_re_embed(id.clone(), memory.clone());
+            }
+            let idle = manager.when_memory_re_embed_idle();
+            let over = start(async move { idle.await });
+            let mut ticks = 0;
+            while !over.is_settled() && ticks < 100 {
+                yield_now().await;
+                ticks += 1;
+            }
+            assert_eq!(ticks, expected, "{passes} passes");
+        }
     });
 }
