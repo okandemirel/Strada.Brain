@@ -4,6 +4,7 @@
 pub mod canvas_routes;
 pub mod canvas_storage;
 pub mod change_review_routes;
+mod clock;
 pub mod daemon_jobs;
 pub mod episode_goal_roots;
 pub mod json_body;

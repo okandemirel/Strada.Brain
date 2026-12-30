@@ -19,7 +19,7 @@ use sb_providers::agents::providers::provider_knowledge::{
 use sb_providers::agents::providers::selection::model_selector::{ActiveInfo, AvailableProvider};
 use sb_providers::agents::providers::selection::roster_view::read_roster_view;
 use sb_providers::agents::providers::selection::routing_info::{SeatModels, decision_model};
-use sb_rt::{Thrown, date_now, detach};
+use sb_rt::{Thrown, detach};
 
 use super::json_body::read_json_body;
 use super::json_views;
@@ -474,7 +474,7 @@ fn capabilities(res: &Response, ctx: &Rc<RouteContext>) {
 
 fn refresh(res: &Response, ctx: &RouteContext) -> Result<(), AppError> {
     const UNAVAILABLE: &str = "Provider catalog refresh not available";
-    let now = date_now();
+    let now = super::clock::now();
     let last = ctx.last_model_refresh_ms.get();
     if last != 0.0 && !last.is_nan() && now - last < 60_000.0 {
         let retry_after = ((60_000.0 - (now - last)) / 1000.0).ceil();

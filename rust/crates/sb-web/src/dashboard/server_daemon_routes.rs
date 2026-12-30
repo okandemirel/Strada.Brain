@@ -8,7 +8,7 @@ use sb_contracts::daemon::daemon_types::{ITrigger, TriggerState};
 use sb_contracts::traits::UpdateControl;
 use sb_js::json::{Object, Value};
 use sb_js::{DepthGuard, JsString};
-use sb_rt::{Thrown, date_now, detach};
+use sb_rt::{Thrown, detach};
 use sb_security::channels::web::instance_authorization::{
     ViewerResolution, verified_request_identity,
 };
@@ -305,7 +305,7 @@ fn update_check(res: &Response, ctx: &RouteContext) -> Result<(), AppError> {
         send_json_error(res, 503, "Auto-updater not available");
         return Ok(());
     };
-    let now = date_now();
+    let now = super::clock::now();
     let since = now - ctx.last_update_check_ms.get();
     if since < 60_000.0 {
         let retry_after = ((60_000.0 - since) / 1000.0).ceil();
@@ -412,7 +412,7 @@ fn webhook(ex: &Exchange, ctx: &Rc<RouteContext>) {
     }
 
     let source_ip = ex.req.remote_address.as_deref().unwrap_or("unknown");
-    let now = date_now();
+    let now = super::clock::now();
     if let Some(limiter) = &ctx.webhook_rate_limiter {
         limiter.cleanup(now);
         if !limiter.is_allowed(now, source_ip) {
