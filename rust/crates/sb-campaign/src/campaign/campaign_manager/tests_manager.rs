@@ -1234,13 +1234,7 @@ fn set_task(world: &World, id: &str, patch: &Value) {
 
 fn run(case: &Case) -> Outcome {
     let scenario = case.input.clone();
-    let out = sb_rt::run(play(scenario)).unwrap();
-    // `CAM2_DUMP=<dir>` writes what this run gave, to compare by hand.
-    if let Ok(dir) = std::env::var("CAM2_DUMP") {
-        let file = format!("{dir}/{}.json", case.name.replace(['/', ' ', ':'], "_"));
-        std::fs::write(file, &*sb_js::json::stringify(&out).unwrap()).unwrap();
-    }
-    Outcome::Ok(out)
+    Outcome::Ok(sb_rt::run(play(scenario)).unwrap())
 }
 
 #[test]
