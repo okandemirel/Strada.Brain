@@ -6,7 +6,7 @@ use std::rc::Rc;
 use sb_rt::{Task, start, yield_now};
 
 use super::*;
-use crate::agents::multi::agent_budget_tracker::CostOptions;
+use sb_orchestrate::agents::multi::agent_budget_tracker::CostOptions;
 
 fn spend(w: &World, usd: f64) {
     w.tracker
@@ -22,7 +22,12 @@ fn spend(w: &World, usd: f64) {
 }
 
 /// A cap resolver answering `cap`, and whom it was asked about.
-fn cap(cap: Option<f64>) -> (super::super::AgentBudgetCap, Rc<RefCell<Vec<String>>>) {
+fn cap(
+    cap: Option<f64>,
+) -> (
+    sb_orchestrate::agents::multi::delegation::delegation_manager::AgentBudgetCap,
+    Rc<RefCell<Vec<String>>>,
+) {
     let asked: Rc<RefCell<Vec<String>>> = Rc::default();
     let seen = asked.clone();
     (

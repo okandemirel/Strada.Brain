@@ -16,11 +16,11 @@ use sb_kernel::agent_core::control::policy::{PolicySeed, RunMode};
 use sb_rt::agent_core::control::clock::FakeClock;
 use sb_rt::{AbortController, AbortSignal, sleep, start};
 
-use super::super::DELEGATION_ABORT_GRACE_MS;
 use super::leases::{FakeLeases, commits};
 use super::*;
-use crate::agents::multi::delegation::delegation_tool::DelegationParent;
-use crate::agents::multi::delegation::swarm_tool::SwarmTool;
+use sb_orchestrate::agents::multi::delegation::delegation_manager::DELEGATION_ABORT_GRACE_MS;
+use sb_orchestrate::agents::multi::delegation::delegation_tool::DelegationParent;
+use sb_orchestrate::agents::multi::delegation::swarm_tool::SwarmTool;
 
 fn verify() -> DelegationRequest {
     request("code_review", "Verify Telescope.cs")

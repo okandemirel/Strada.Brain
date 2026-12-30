@@ -1,8 +1,7 @@
-//! `delegation-manager.test.ts`, in the crate because some cases read what the manager keeps to
-//! itself. As the original's, the sub-agent's orchestrator and runner are stand-ins (the case
-//! scripts what a run does); the providers, the log, the tracker and the leases are the real
-//! ones. `delegateAsync` and the three slot cases are in [`super::slot_tests`].
-#![allow(clippy::unwrap_used)]
+//! `delegation-manager.test.ts`. As in the original, the sub-agent's orchestrator and runner are
+//! stand-ins (the case scripts what a run does); the providers, the log, the tracker and the
+//! leases are the real ones. `delegateAsync` is not ported; the three slot cases are in the
+//! crate, in `delegation_manager/slot_tests.rs`.
 
 mod basics;
 mod budget;
@@ -47,13 +46,14 @@ use sb_records::daemon::daemon_storage::DaemonStorage;
 use sb_rt::{Emit, Task};
 use sb_security::security::browser_security::FetchBody;
 
-use super::chain_scope_tests::quiet_logger;
-use super::{
+use sb_orchestrate::agents::multi::agent_budget_tracker::AgentBudgetTracker;
+use sb_orchestrate::agents::multi::delegation::delegation_log::{
+    DelegationLog, DelegationLogEntry,
+};
+use sb_orchestrate::agents::multi::delegation::delegation_manager::{
     DelegateOrchestrator, DelegationManager, DelegationManagerOptions, OrchestratorFactory,
 };
-use crate::agents::multi::agent_budget_tracker::AgentBudgetTracker;
-use crate::agents::multi::delegation::delegation_log::{DelegationLog, DelegationLogEntry};
-use crate::agents::multi::delegation::tier_router::TierRouter;
+use sb_orchestrate::agents::multi::delegation::tier_router::TierRouter;
 
 pub(super) const PARENT: &str = "parent-001";
 pub(super) const DONE: &str = "Sub-agent completed the task successfully.";
@@ -574,6 +574,17 @@ pub(super) fn refused(result: Result<DelegationResult, AppError>) -> String {
         Ok(result) => panic!("the delegation succeeded: {:?}", result.content),
         Err(error) => error.message,
     }
+}
+
+/// The original's quiet logger: a real `ProviderManager` cannot build a provider without one.
+fn quiet_logger() {
+    static LOGGER: std::sync::Once = std::sync::Once::new();
+    LOGGER.call_once(|| {
+        if sb_log::logger::get_logger().is_err() {
+            let file = std::env::temp_dir().join(format!("delt1-{}.log", std::process::id()));
+            sb_log::logger::create_logger("error", &file.to_string_lossy()).unwrap();
+        }
+    });
 }
 
 pub(super) fn run(test: impl AsyncFnOnce() + 'static) {

@@ -11,9 +11,9 @@ use sb_js::json::Value;
 use sb_values::common::cost_model::{CacheableTokenUsage, estimate_cost_with_cache};
 use sb_workspace::agents::multi::workspace_lease_manager::WorkspaceLeaseRequest;
 
-use super::super::LeaseSource;
 use super::*;
-use crate::agents::multi::delegation::delegation_log::DelegationStart;
+use sb_orchestrate::agents::multi::delegation::delegation_log::DelegationStart;
+use sb_orchestrate::agents::multi::delegation::delegation_manager::LeaseSource;
 
 #[test]
 fn hands_the_parents_authorized_paths_down_to_the_sub_agent() {

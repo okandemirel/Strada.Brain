@@ -15,8 +15,8 @@ use sb_workspace::agents::multi::workspace_lease_manager::{
     WorkspaceLeaseManager, WorkspaceLeaseManagerOptions, WorkspaceLeaseRequest,
 };
 
-use super::super::LeaseSource;
 use super::*;
+use sb_orchestrate::agents::multi::delegation::delegation_manager::LeaseSource;
 
 pub(super) type Commit =
     Rc<dyn Fn() -> LocalFuture<'static, Result<WorkspaceCommitResult, AppError>>>;
@@ -117,13 +117,16 @@ impl WorkspaceLease for Lease {
     }
 }
 
-impl LeaseSource for Rc<FakeLeases> {
+/// The fake as the manager's lease manager; the case keeps its own handle on the counts.
+pub(super) struct Shared(pub(super) Rc<FakeLeases>);
+
+impl LeaseSource for Shared {
     fn acquire_lease(
         &self,
         request: WorkspaceLeaseRequest,
     ) -> LocalFuture<'static, Result<Rc<dyn WorkspaceLease>, AppError>> {
-        self.requests.borrow_mut().push(request);
-        let leases = self.clone();
+        self.0.requests.borrow_mut().push(request);
+        let leases = self.0.clone();
         Box::pin(async move {
             if leases.acquire_ms > 0.0 {
                 sleep(leases.acquire_ms).await;
@@ -132,7 +135,7 @@ impl LeaseSource for Rc<FakeLeases> {
         })
     }
     fn dispose(&self) -> LocalFuture<'static, ()> {
-        self.disposals.set(self.disposals.get() + 1);
+        self.0.disposals.set(self.0.disposals.get() + 1);
         Box::pin(async {})
     }
 }
@@ -140,7 +143,7 @@ impl LeaseSource for Rc<FakeLeases> {
 impl World {
     /// A manager whose lease manager is `leases`.
     pub(super) fn leased(self: &Rc<Self>, leases: &Rc<FakeLeases>) -> Rc<DelegationManager> {
-        let source = Rc::new(leases.clone());
+        let source = Rc::new(Shared(leases.clone()));
         self.manager(|o| o.workspace_lease_manager = Some(source))
     }
 }

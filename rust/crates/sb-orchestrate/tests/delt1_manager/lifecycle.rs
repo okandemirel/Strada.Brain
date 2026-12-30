@@ -7,7 +7,7 @@ use sb_contracts::agents::multi::delegation::delegation_types::ModelTier;
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_rt::{date_now, sleep, start};
 
-use super::leases::{Commit, FakeLeases};
+use super::leases::{Commit, FakeLeases, Shared};
 use super::*;
 
 #[test]
@@ -169,7 +169,7 @@ fn waits_for_in_flight_lease_commits_before_returning_then_disposes_the_lease_ma
         let w = world();
         w.run_with(hangs());
         let (leases, resolved) = slow(60.0);
-        let source = Rc::new(leases.clone());
+        let source = Rc::new(Shared(leases.clone()));
         let manager = w.manager(|o| o.workspace_lease_manager = Some(source));
         let delegation = start(manager.delegate(request("code_review", "Write Telescope.cs")));
         sleep(20.0).await;
@@ -194,7 +194,7 @@ fn bounds_the_wait_and_says_how_many_delegations_were_still_committing() {
         let w = world();
         w.run_with(hangs());
         let (leases, resolved) = slow(10_000.0);
-        let source = Rc::new(leases.clone());
+        let source = Rc::new(Shared(leases.clone()));
         let manager = w.manager(|o| o.workspace_lease_manager = Some(source));
         let delegation = start(manager.delegate(request("code_review", "Write Telescope.cs")));
         sleep(20.0).await;

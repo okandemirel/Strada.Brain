@@ -12,24 +12,27 @@ use sb_rt::{date_now, sleep};
 
 use super::basics::asks_its_provider;
 use super::*;
-use crate::agents::multi::delegation::tier_router::TierRouter;
+use sb_orchestrate::agents::multi::delegation::tier_router::TierRouter;
 
 #[test]
 fn a_tier_without_an_explicit_model_uses_the_deployments_configured_model_not_the_paid_preset() {
     run(async || {
+        // The original reads `getDefaultModelForProvider`; here the provider it built asks once.
         let w = world();
+        w.run_with(asks_its_provider());
+        let tiers = tiers_with(ModelTier::Cheap, "opencode");
         let manager = w.manager(|o| {
-            o.config.tiers = tiers_with(ModelTier::Cheap, "opencode");
+            o.tier_router = Rc::new(TierRouter::new(&tiers, None).unwrap());
+            o.config.tiers = tiers;
             o.provider_models = Some(vec![(
                 "opencode".to_owned(),
                 "nemotron-3.5-lightning-free".to_owned(),
             )]);
             o.api_keys = api_keys(&["opencode"]);
         });
-        assert_eq!(
-            manager.get_default_model_for_provider("opencode").unwrap(),
-            "nemotron-3.5-lightning-free"
-        );
+        let result = manager.delegate(review()).await.unwrap();
+        assert_eq!(result.metadata.model, "nemotron-3.5-lightning-free");
+        assert_eq!(w.sink.0.borrow()[0].1, "nemotron-3.5-lightning-free");
     });
 }
 
