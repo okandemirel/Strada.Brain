@@ -102,4 +102,4 @@ The port's helpers carry these awaits: `dispatch` and `handle_command` those of 
 `find_checkpoint`, `resubmit_blocked` and `replay` those of `replayLastCheckpoint`; `implicit_recovery` those of
 `tryHandleImplicitRecovery`; `say`, `say_js`, `markdown` and `markdown_js` the sends.
 
-- End: Wed Dec 30 22:03:42 UTC 2026
+- End: Wed Dec 30 22:04:08 UTC 2026
