@@ -70,10 +70,13 @@ impl IChannelSender for Said {
 
 impl Channel for Said {}
 
+/// A command: chat, command, arguments, user, channel.
+type Handled = (String, TaskCommand, Vec<String>, String, String);
+
 /// A command handler that only notes what it was asked.
 #[derive(Default)]
 struct Gate {
-    handled: RefCell<Vec<(String, TaskCommand, Vec<String>, String, String)>>,
+    handled: RefCell<Vec<Handled>>,
     probes: RefCell<Vec<(String, String, String, String)>>,
     recovers: bool,
 }
@@ -351,7 +354,7 @@ fn sends_startup_notices_once_before_the_first_task() {
     });
 }
 
-fn command_of(command: TaskCommand) -> (String, TaskCommand, Vec<String>, String, String) {
+fn command_of(command: TaskCommand) -> Handled {
     (
         "chat-1".to_owned(),
         command,

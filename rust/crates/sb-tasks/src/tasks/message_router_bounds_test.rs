@@ -149,7 +149,8 @@ fn bounds_queue_notice_cooldowns_and_clears_it_on_dispose() {
             router.clone().send_burst_or_queue_notice(batch, true).await;
         }
         let size = router.queue_notice_cooldowns.borrow().len();
-        assert!(size <= 500 && size < 600, "{size}");
+        // Which also holds it under the 600 inserted.
+        assert!(size <= 500, "{size}");
         router.dispose();
         assert_eq!(router.queue_notice_cooldowns.borrow().len(), 0);
     })
