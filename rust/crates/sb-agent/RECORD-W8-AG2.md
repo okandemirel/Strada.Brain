@@ -35,7 +35,7 @@ W8-19 (the orchestrator's side of trajectory-level credit) is
   finds `orchestrator.ts` only; `grep -n "clock: runClock"
   src/agent-core/runner/v2-agent-runner.ts` finds :264. The `git log -S` step says nothing: the
   clone is shallow. A hung stream still ends at the clock's ceiling (`replay_turn`, case "a
-  hung stream ends").
+  hung stream ends"; `ported_ag2_main_credit::a_stream_that_ignores_its_signal_ends_at_the_calls_ceiling`).
 - W8-02, goal-result synthesis and resolvePersonaContent. `grep -rn
   synthesizeGoalExecutionResult src web-portal/src scripts | grep -v test` finds the definition
   and one comment.
@@ -67,7 +67,8 @@ W8-19 (the orchestrator's side of trajectory-level credit) is
 | `sb-rt` | `Task::ptr_eq` |
 | `sb-budget` | a tripwire row for `turn_call.rs` (two model-turn calls; the original's list covers them) |
 
-`sb-agent` depends now also on `sb-tools`, `sb-workspace`, `sb-sqlite` and `async-trait`.
+`sb-agent` depends now also on `sb-tools`, `sb-workspace`, `sb-sqlite` and `async-trait`; its
+tests also on `sb-kernel` and `sb-verify` with `test-hooks`.
 
 In the first half's files: `Orchestrator` lost two fields it only held
 (`re_retrieval_config`, `pending_resume_trees`) and gained `env`, `chat_work` and
@@ -83,6 +84,11 @@ asked, the trajectory and metric rows. Masked: ids, instants, the run's folder a
 its length. A call's messages are kept as a hash in the long runs. A session file is not
 compared where two messages are sent together: the original's two writes race.
 
+Only a background run carries a cancel signal. A short one (a read, then an answer) is
+cancelled at every call it makes of the harness's collaborators, one case each; a long one
+(a write that ends blocked) at its first 40. Each ends with exactly one result, and neither side
+writes a session file for a background run.
+
 `fixtures/sb-agent/W8-AG2/held.ts` is a second set, chosen apart from the first, replayed by
 `tests/replay_held.rs`: 93 cases over the same world (`world.ts`). `gates` drives
 `executeToolCalls` directly, `awaits` calls single methods, `turns` runs whole messages. Among
@@ -95,14 +101,16 @@ after that promise when it was still pending, two when it had settled: `returned
 
 Of each `async` method of the original in this unit's lines, in source order; the Rust awaits
 at the same places. A method listed as "none" returns another promise without awaiting it: the
-port gives it that promise's ticks (`returned`, or two `yield_now`s where the text says so in
-`orchestrator/mod.rs`). Methods not listed are not `async`.
+port gives it that promise's ticks (`returned` in `orchestrator/mod.rs`, described under
+"Recorded cases"). Methods not listed are not `async`.
 
 - `handleMessage`: `current`
 - `handleDepsSetup`: `sessionManager.sendVisibleAssistantText`, `installStradaDep`, `sessionManager.sendVisibleAssistantText` ×5
 - `handleModulesPrompt`: `sessionManager.sendVisibleAssistantText`, `installStradaDep`, `sessionManager.sendVisibleAssistantText` ×3
 - `processMessage`: `sessionManager.sendVisibleAssistantMarkdown` ×6, `sessionManager.sendVisibleAssistantText`, `resolveAutonomousModeWithDefault`, `maybeUpdateUserProfileFromPrompt`, `learningPipeline.teachExplicit`, `learningPipeline.recordCorrection`, `sessionManager.persistSessionToMemory`, `runner.run`, `renderTail`, `sessionManager.sendVisibleAssistantText`, `sessionManager.persistSessionToMemory`
-- `silentStreamFallback`: `provider.chat`, `silentStreamFallback`, `Promise.race`, `silentStreamFallback`, `Promise.race`, `silentStreamFallback`
+- `silentStreamFallback`: `provider.chat`
+- `silentStream`: `silentStreamFallback`, `Promise.race`, `silentStreamFallback` (its
+  `Promise.race` at :4521 and the fallback at :4548 are the left-out watchdog arm)
 - `resolveInteractiveToolCall`: `channel.requestConfirmation`
 - `reviewBatchedOperations`: `reviewSelfManagedWriteOperation`
 - `runVisibilityReview`: none
@@ -117,6 +125,14 @@ port gives it that promise's ticks (`returned`, or two `yield_now`s where the te
 - `runReactiveGoalDecomposition`: none
 - `maybeFireVaultWriteHook`: `import`, `vaultWriteHook.afterWrite`
 
+## Not done, or compared by reading only
+
+- A tool `input` that is not an object reaches the tool as `{}`; providers send objects.
+- A successful Strada.Core or Modules install, and a tool call through the capability registry,
+  were compared by reading only.
+- `sb-goals/W6-GOAL` has rows marked as closing with W8 that drive the command handler's entry
+  points, not `orchestrator.ts`; they are not carried here.
+
 ## Sizes
 
 | What | Lines |
@@ -130,3 +146,12 @@ port gives it that promise's ticks (`returned`, or two `yield_now`s where the te
 
 `fixtures/sb-agent/W8-AG2/ported-tests.txt` names every row the first half left for
 this unit (332 rows, 6 left), with the Rust test that carries it or the reason it is left.
+
+## Gates
+
+On Linux, Node 26.15.0, after merging `origin/feat/rust-next` at 42263f5c: `cargo fmt
+--check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`,
+`cargo clippy -p sb-agent --lib -- -D warnings` (no test hooks) and `npx vitest run
+src/tests/provider-key-literals.test.ts` pass. Not run on macOS.
+
+- End: Wed Dec 30 16:58:38 UTC 2026
