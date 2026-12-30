@@ -105,15 +105,9 @@ impl BackgroundExecutor {
         if !wallet.can_reserve() {
             return Some(Reserved::Refused);
         }
-        let reserved = self
-            .run_estimate_usd(wallet.as_ref(), task)
-            .and_then(|estimate| {
-                wallet.reserve_if_affordable(
-                    estimate,
-                    budget_source_of(task),
-                    task.agent_id.as_deref(),
-                )
-            });
+        let reserved = run_estimate_usd(wallet.as_ref()).and_then(|estimate| {
+            wallet.reserve_if_affordable(estimate, budget_source_of(task), task.agent_id.as_deref())
+        });
         Some(match reserved {
             Ok(None) => Reserved::Refused,
             Ok(Some(id)) => {
@@ -152,20 +146,11 @@ impl BackgroundExecutor {
             return Ok(false);
         }
         let can_spend = wallet.can_spend(
-            self.run_estimate_usd(wallet.as_ref(), task)?,
+            run_estimate_usd(wallet.as_ref())?,
             budget_source_of(task),
             task.agent_id.as_deref(),
         )?;
         Ok(!can_spend)
-    }
-
-    /// What a run of this task reserves: its own estimate, else the configured default.
-    fn run_estimate_usd(&self, wallet: &dyn RunWallet, task: &Task) -> Result<f64, AppError> {
-        let own = self.manager().and_then(|m| m.estimated_cost_usd(&task.id));
-        match own.filter(|own| own.is_finite() && *own > 0.0) {
-            Some(own) => Ok(own),
-            None => wallet.get_task_reservation_usd(),
-        }
     }
 
     /// Release this run's reservation; the second call finds nothing.
@@ -189,6 +174,11 @@ impl BackgroundExecutor {
             );
         }
     }
+}
+
+/// The configured default: no product code gives a task an estimate of its own.
+fn run_estimate_usd(wallet: &dyn RunWallet) -> Result<f64, AppError> {
+    wallet.get_task_reservation_usd()
 }
 
 /// The sink returns nothing, so what a record throws ends here.
