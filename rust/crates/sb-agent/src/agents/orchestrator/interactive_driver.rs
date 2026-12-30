@@ -165,14 +165,13 @@ impl Orchestrator {
         } else {
             InteractionReviewMode::Background
         };
-        let empty = Object::new();
-        let input = call.input.as_object().unwrap_or(&empty);
         let id = &call.id;
         if call.name == "show_plan" {
             let explicit = match task_prompt.filter(|p| !p.is_empty()) {
                 Some(prompt) => js(user_explicitly_asked_for_plan(&prompt))?,
                 None => false,
             };
+            let input = &fields_read(&call.input, "summary")?;
             if !explicit {
                 let review = js(review_autonomous_plan(input, interaction_mode))?;
                 return Ok(Some(tool_result(id, review.content, review.is_error)));
@@ -273,6 +272,7 @@ impl Orchestrator {
             return Ok(None);
         }
         if call.name == "ask_user" {
+            let input = &fields_read(&call.input, "question")?;
             let review = js(review_autonomous_question(input, interaction_mode))?;
             return Ok(Some(tool_result(id, review.content, review.is_error)));
         }
@@ -320,6 +320,7 @@ impl Orchestrator {
             }
             match tool_name.as_str() {
                 "shell_exec" => {
+                    fields_read(&input, "command")?;
                     // The command as it will run, newlines included.
                     let command = js(normalize_shell_command_for_review(fields.get("command")))?;
                     if command.is_empty() {
@@ -346,6 +347,7 @@ impl Orchestrator {
                         .await
                 }
                 "file_rename" => {
+                    fields_read(&input, "old_path")?;
                     let old_path = text("old_path");
                     let new_path = text("new_path");
                     if old_path.is_empty() || new_path.is_empty() {
@@ -363,16 +365,20 @@ impl Orchestrator {
                         },
                     )
                 }
-                "git_commit" => Ok(if text("message").len() < 3 {
-                    refused("git commit message is too short")
-                } else {
-                    APPROVED
-                }),
+                "git_commit" => {
+                    fields_read(&input, "message")?;
+                    Ok(if text("message").len() < 3 {
+                        refused("git commit message is too short")
+                    } else {
+                        APPROVED
+                    })
+                }
                 "file_write"
                 | "file_create"
                 | "file_edit"
                 | "file_delete"
                 | "file_delete_directory" => {
+                    fields_read(&input, "path")?;
                     let path = text("path");
                     if path.is_empty() {
                         return Ok(refused("target path is missing"));
@@ -386,7 +392,7 @@ impl Orchestrator {
                     }
                     Ok(APPROVED)
                 }
-                "batch_execute" => match self.batch_operations(fields) {
+                "batch_execute" => match self.batch_operations(&input)? {
                     BatchParse::Unreviewable { reason } => {
                         Ok(refused(format!("batch cannot be reviewed: {reason}")))
                     }
@@ -505,21 +511,21 @@ impl Orchestrator {
         tool_name: &str,
         input: &Value,
     ) -> Result<Option<BatchParse>, AppError> {
-        let empty = Object::new();
-        let fields = input.as_object().unwrap_or(&empty);
         if BATCH_DISPATCH_TOOLS.contains(&tool_name) {
-            return Ok(Some(self.batch_operations(fields)));
+            return Ok(Some(self.batch_operations(input)?));
         }
-        self.chain_operations(tool_name, fields)
+        let empty = Object::new();
+        self.chain_operations(tool_name, input.as_object().unwrap_or(&empty))
     }
 
     /// A batch's operations, with a dispatcher among them refused as a nested batch is.
-    fn batch_operations(&self, input: &Object) -> BatchParse {
+    fn batch_operations(&self, input: &Value) -> Result<BatchParse, AppError> {
         let dispatches = |name: &str| self.dispatches_in_turn(name);
-        self.held_operations_only(
-            parse_batch_operations(input, Some(&dispatches)),
+        let input = fields_read(input, "operations")?;
+        Ok(self.held_operations_only(
+            parse_batch_operations(&input, Some(&dispatches)),
             |index, tool| format!("operation {index} names {tool}"),
-        )
+        ))
     }
 
     /// A synthesized chain's plan, read the way a batch is.
@@ -671,10 +677,9 @@ impl Orchestrator {
         language: ProgressLanguage,
     ) -> Result<TaskProgressSignal, AppError> {
         let names: Vec<String> = tool_calls.iter().map(|c| c.name.clone()).collect();
-        let empty = Object::new();
         let mut files: Vec<String> = Vec::new();
         for call in tool_calls {
-            let file = js(extract_file_path(call.input.as_object().unwrap_or(&empty)))?;
+            let file = js(extract_file_path(&fields_read(&call.input, "path")?))?;
             if !sb_js::trim(&file).is_empty() && !files.contains(&file) {
                 files.push(file);
             }
@@ -745,6 +750,23 @@ impl Orchestrator {
             &command,
         )
     }
+}
+
+/// The fields of a tool's input, whose first read is of `key`: a model's arguments can be `null`,
+/// and that read is then the error. Any other value that is no object has no field.
+pub(super) fn fields_read(input: &Value, key: &str) -> Result<Object, AppError> {
+    let kind = match input {
+        Value::Null => "null",
+        Value::Undefined => "undefined",
+        other => return Ok(other.as_object().cloned().unwrap_or_default()),
+    };
+    Err(AppError {
+        name: "TypeError".to_owned(),
+        message: format!("Cannot read properties of {kind} (reading '{key}')"),
+        code: None,
+        spend: None,
+        class: None,
+    })
 }
 
 /// The router's recent records, as the replay reads them.
