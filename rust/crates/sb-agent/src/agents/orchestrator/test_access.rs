@@ -19,7 +19,9 @@ use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
 use super::dependency_setup::AskUserClarification;
 use super::{CheckpointParams, Orchestrator, WorkerToolMetadata};
 use crate::error::AgentError;
+use sb_contracts::agent_core::runner::agent_runner::TerminalStatus;
 use sb_turn::agents::orchestrator_clarification::ClarificationIntervention;
+use sb_values::agents::resilience_messages::MessageKey;
 
 impl Orchestrator {
     /// What `registerTool` ends with, for a test that knows the metadata it arrives at.
@@ -172,6 +174,14 @@ impl Orchestrator {
     ) -> Result<ClarificationIntervention, AgentError> {
         self.resolve_ask_user_clarification_intervention(params)
             .await
+    }
+
+    pub fn terminal_message_for_tests(
+        &self,
+        reason: Option<&str>,
+        status: Option<TerminalStatus>,
+    ) -> Option<MessageKey> {
+        self.map_terminal_reason_to_message_key(reason, status)
     }
 
     pub fn resolve_scope_for_tests(&self, chat_id: &str) -> (String, super::ScopeLabel) {

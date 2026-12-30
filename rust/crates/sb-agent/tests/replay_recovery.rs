@@ -19,6 +19,7 @@ use sb_budget::budget::owner::{BudgetProcessOptions, OwnerRow};
 use sb_budget::budget::reservations::ReservationRow;
 use sb_budget::budget::unified_budget_manager::UnifiedBudgetManager;
 use sb_contracts::AppError;
+use sb_contracts::agent_core::runner::agent_runner::TerminalStatus;
 use sb_contracts::channels::channel_messages_interface::{ChannelType, IncomingMessage};
 use sb_contracts::tasks::types::{Task, TaskStatus};
 use sb_contracts::traits::TaskControl;
@@ -26,6 +27,9 @@ use sb_goals::tasks::checkpoint_replay::{ReplayStart, note_replayed_run};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_memory::memory::unified::user_profile_store::UserProfileStore;
+use sb_providers::agents::providers::provider_health::{
+    PartialHealthConfig, ProviderHealthRegistry,
+};
 use sb_records::checkpoint_store::{Checkpoint, TaskCheckpointStore};
 use sb_replay::{Outcome, TempDir};
 use sb_rt::{Hooks, Task as Waiting, use_virtual_time};
@@ -365,6 +369,36 @@ async fn retry(input: Value, trace: Trace, done: Waiting<()>) -> Value {
     ])
 }
 
+fn terminal(input: Value) -> Value {
+    let health = ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default());
+    for failure in list(&input, "failures") {
+        health.record_failure("mock", &failure.as_str().unwrap().to_string_lossy());
+    }
+    let mut opts = options(
+        Rc::new(Providers(Scripted::silent())),
+        Vec::new(),
+        Rc::default(),
+        "/project",
+    );
+    opts.provider_health = health;
+    let o = Orchestrator::new(opts).unwrap();
+    let statuses = [
+        None,
+        Some(TerminalStatus::Completed),
+        Some(TerminalStatus::Failed),
+        Some(TerminalStatus::Blocked),
+    ];
+    let mut out = Vec::new();
+    for reason in list(&input, "reasons") {
+        let reason = reason.as_str().map(JsString::to_string_lossy);
+        for status in statuses {
+            let key = o.terminal_message_for_tests(reason.as_deref(), status);
+            out.push(key.map_or(Value::Null, |k| s(k.as_str())));
+        }
+    }
+    array(out)
+}
+
 async fn bootstrap(input: Value) -> Value {
     let db = Db::spawn().unwrap();
     let handle = db.open(":memory:").unwrap();
@@ -475,6 +509,7 @@ fn the_recorded_recoveries_replay_equal() {
                     "resume" => resume(input).await,
                     "retry" => retry(input, unhandled, done).await,
                     "bootstrap" => bootstrap(input).await,
+                    "terminal" => terminal(input),
                     "consent" => array(
                         list(&input, "texts")
                             .iter()

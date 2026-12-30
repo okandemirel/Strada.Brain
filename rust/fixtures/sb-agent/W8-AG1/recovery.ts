@@ -8,6 +8,7 @@ import { TaskCheckpointStore } from "../../../../src/tasks/task-checkpoint-store
 import { UserProfileStore } from "../../../../src/memory/unified/user-profile-store.js";
 import { DMPolicy } from "../../../../src/security/dm-policy.js";
 import { noteReplayedRun } from "../../../../src/tasks/checkpoint-replay.js";
+import { ProviderHealthRegistry } from "../../../../src/agents/providers/provider-health.js";
 import { isInstallConsent } from "../../../../src/agents/orchestrator.js";
 import { build, channel, logs } from "./common.js";
 
@@ -194,5 +195,21 @@ const CONSENT = [
   "evet", "Evet, kur", "  yes", "YES please", "kur", "kurulsun", "yesterday", "eyes", "okur", "no", "", "yes1", "yes_", "yes!", "evet.", "\u00a0yes", "\nkur", "\u212Aur", "ye\u017F", "yes\u0130", "evet😀", "yesé", "yes\u0663", "no, yes",
 ];
 rec.case("consent", "consent", { texts: CONSENT }, () => CONSENT.map((t) => isInstallConsent(t)));
+
+const REASONS = [null, "", "anything else", "budget-exhausted:tokens", "budget-exhausted:usd", "provider-stall", "verdict-stop:loop-detected", "ask_user"];
+const HEALTH: Array<[string, string[]]> = [
+  ["no failures", []],
+  ["quota down", ["429 You exceeded your current quota", "429 quota", "429 quota", "429 quota", "429 quota", "429 quota"]],
+  ["down for another cause", ["fetch failed", "fetch failed", "fetch failed", "fetch failed", "fetch failed", "fetch failed"]],
+  ["one quota failure", ["usage limit reached"]],
+];
+for (const [name, failures] of HEALTH) {
+  rec.case(`terminal ${name}`, "terminal", { failures, reasons: REASONS }, () => {
+    ProviderHealthRegistry.resetInstance();
+    for (const f of failures) ProviderHealthRegistry.getInstance().recordFailure("mock", f);
+    const o = build();
+    return REASONS.flatMap((reason) => [null, "completed", "failed", "blocked"].map((status) => o.mapTerminalReasonToMessageKey(reason ?? undefined, status ?? undefined) ?? null));
+  });
+}
 
 rec.write();
