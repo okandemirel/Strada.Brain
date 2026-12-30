@@ -35,6 +35,7 @@ const mask = (value: unknown, project: string): unknown =>
 
 async function turns(input: any) {
   ProviderHealthRegistry.resetInstance();
+  Date.now = () => 1_800_000_000_000;
   const project = mkdtempSync(join(tmpdir(), "ag2-"));
   const trace: unknown[] = [];
   for (const file of input.files ?? []) writeFileSync(join(project, file), `class ${file} {}\n`);
@@ -43,24 +44,40 @@ async function turns(input: any) {
   const abort = new AbortController();
   let calls = 0;
   const point = () => { if (++calls === input.cancelAt) { trace.push(["cancel"]); abort.abort(); } };
-  const provider = {
-    name: "mock",
-    capabilities: capabilities(),
-    chat: async (system: string, messages: any[], tools: any[]) => {
+  const answer = (kind: string, messages: any[], tools: any[]) => {
       point();
       const sent = JSON.parse(JSON.stringify(messages));
       const names = tools.map((t) => t.name);
       // A background run makes a hundred calls and more: their messages are kept as a hash.
-      if (input.worker) {
+      if (input.worker || input.compact) {
         for (const message of sent) { delete message.taskTurn; delete message.systemTurn; }
-        trace.push(["chat", sent.length, fnv(JSON.stringify(sent).split(project).join("<project>")), names]);
-      } else trace.push(["chat", sent, names]);
-      const reply = replies.shift() ?? { text: "**DONE** nothing left." };
+        trace.push([kind, sent.length, fnv(JSON.stringify(sent).split(project).join("<project>")), names]);
+      } else trace.push([kind, sent, names]);
+      return replies.shift() ?? { text: "**DONE** nothing left." };
+  };
+  const respond = (reply: any) => {
       if (reply.throws) throw new Error(reply.throws);
       const toolCalls = reply.calls ?? [];
       return { text: reply.text ?? "", toolCalls, stopReason: toolCalls.length ? "tool_use" : "end_turn", usage };
-    },
   };
+  const provider: any = {
+    name: "mock",
+    capabilities: { ...capabilities(), streaming: !!input.streaming },
+    chat: async (_system: string, messages: any[], tools: any[]) => respond(answer("chat", messages, tools)),
+  };
+  if (input.streaming) {
+    provider.chatStream = async (_system: string, messages: any[], tools: any[], onChunk: (chunk: string) => void) => {
+      const reply = answer("stream", messages, tools);
+      if (reply.hang) {
+        // The pinned clock stands still; the ceiling's 400 ms pass on it as they do on a timer.
+        Date.now = () => 1_800_000_000_400;
+        return new Promise(() => {});
+      }
+      const response = respond(reply);
+      if (response.text) onChunk(response.text);
+      return response;
+    };
+  }
   const tools = input.tools.map((t: any) => ({
     name: t.name,
     description: `the ${t.name} tool`,
@@ -104,7 +121,8 @@ async function turns(input: any) {
     memoryManager: memoryManager as never,
     readOnly: false,
     requireConfirmation: !!input.requireConfirmation,
-    streamingEnabled: false,
+    streamingEnabled: !!input.streaming,
+    ...(input.streaming ? { streamInitialTimeoutMs: 400, streamStallTimeoutMs: 400 } : {}),
   } as never);
   if (input.worker) await work(orchestrator, input, trace, abort.signal);
   else for (const [i, text] of input.messages.entries()) {
@@ -258,6 +276,29 @@ const job = {
 };
 scenarios.push(["a background run", job]);
 for (let k = 1; k <= 8; k++) scenarios.push([`a background run cancelled at call ${k}`, { ...job, cancelAt: k }]);
+
+const stream = (world: object) => ({ streaming: true, messages: ["Look at the tower class"], ...world });
+scenarios.push(
+  ["a stream answers", stream({ replies: [{ text: "**DONE** three towers." }] })],
+  ["a silent stream falls back", stream({ replies: [{}, { text: "**DONE** three towers." }] })],
+  ["a failing stream falls back", stream({ replies: [{ throws: "socket hang up" }, { text: "**DONE** three towers." }] })],
+  ["a refused stream is not retried", stream({ replies: [{ throws: "429 rate limit" }, { text: "**DONE** unused." }] })],
+  ["a hung stream ends", stream({ replies: [{ hang: true }, { text: "**DONE** three towers." }] })],
+  ["a hard timeout compacts and falls back", stream({
+    compact: true,
+    tools: [{ name: "file_read", content: "class Tower {}\n".repeat(6000) }],
+    replies: [
+      { text: "", calls: [call("r1", "file_read", { path: "Tower.cs" })] },
+      { text: "", calls: [call("r2", "file_read", { path: "Wall.cs" })] },
+      { text: "", calls: [call("r3", "file_read", { path: "Gate.cs" })] },
+      { throws: "stream hard-timeout after 600000ms with no output" },
+      { text: "**DONE** read all three." },
+    ],
+  })],
+);
+
+// A hung stream leaves nothing that would keep the process alive: the ceiling's timer does not.
+setInterval(() => {}, 1000);
 
 for (const [i, [name, world]] of scenarios.entries()) {
   const input = { chat: `chat-${i + 1}`, tools: TOOLS, ...world };

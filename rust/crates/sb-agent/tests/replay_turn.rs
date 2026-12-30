@@ -17,9 +17,11 @@ use sb_contracts::agent_core::events::agent_event::ProgressInput;
 use sb_contracts::agents::agent_state::AgentState;
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, MessageContent, ProviderCapabilities, ProviderResponse, StopReason,
-    TokenUsage, ToolCall, ToolDefinition, UserContent,
+    StreamCallback, TokenUsage, ToolCall, ToolDefinition, UserContent,
 };
-use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
+use sb_contracts::agents::providers::provider_interface::{
+    IAIProvider, IStreamingProvider, ProviderCallOptions,
+};
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult,
 };
@@ -74,6 +76,7 @@ impl Points {
 
 struct Model {
     points: Points,
+    streaming: bool,
     /// The project of a background run, whose messages are kept as a hash.
     compact: Option<String>,
     replies: RefCell<VecDeque<Value>>,
@@ -157,7 +160,13 @@ impl IAIProvider for Model {
         "mock".to_owned()
     }
     fn capabilities(&self) -> ProviderCapabilities {
-        capabilities(false)
+        ProviderCapabilities {
+            streaming: self.streaming,
+            ..capabilities(false)
+        }
+    }
+    fn as_streaming(self: Rc<Self>) -> Option<Rc<dyn IStreamingProvider>> {
+        self.streaming.then_some(self as Rc<dyn IStreamingProvider>)
     }
     async fn chat(
         &self,
@@ -166,48 +175,86 @@ impl IAIProvider for Model {
         tools: Vec<ToolDefinition>,
         _options: Option<ProviderCallOptions>,
     ) -> Result<ProviderResponse, AppError> {
+        let reply = self.ask("chat", messages, tools);
+        respond(&reply)
+    }
+}
+
+#[async_trait::async_trait(?Send)]
+impl IStreamingProvider for Model {
+    async fn chat_stream(
+        &self,
+        _system_prompt: &JsString,
+        messages: Vec<ConversationMessage>,
+        tools: Vec<ToolDefinition>,
+        on_chunk: StreamCallback,
+        _options: Option<ProviderCallOptions>,
+    ) -> Result<ProviderResponse, AppError> {
+        let reply = self.ask("stream", messages, tools);
+        if truthy(&reply, "hang") {
+            return std::future::pending().await;
+        }
+        let response = respond(&reply)?;
+        if !response.text.units().is_empty() {
+            on_chunk(response.text.clone());
+        }
+        Ok(response)
+    }
+}
+
+impl Model {
+    /// Records what a call was sent and takes the next reply.
+    fn ask(
+        &self,
+        kind: &str,
+        messages: Vec<ConversationMessage>,
+        tools: Vec<ToolDefinition>,
+    ) -> Value {
         self.points.point();
         let sent = array(messages.iter().map(message).collect());
         let names = strings(tools.into_iter().map(|tool| tool.name));
         let line = match &self.compact {
             Some(project) => vec![
-                s("chat"),
+                s(kind),
                 Value::from(messages.len() as f64),
                 Value::from(fnv(&sent, project)),
                 names,
             ],
-            None => vec![s("chat"), sent, names],
+            None => vec![s(kind), sent, names],
         };
         self.trace.borrow_mut().push(array(line));
         let reply = self.replies.borrow_mut().pop_front();
-        let reply = reply.unwrap_or_else(|| obj(vec![("text", s("**DONE** nothing left."))]));
-        if let Some(message) = text(&reply, "throws") {
-            return Err(AppError::new(message.as_str()));
-        }
-        let tool_calls: Vec<ToolCall> = list(&reply, "calls")
-            .iter()
-            .map(|call| ToolCall {
-                id: call.get("id").cloned().unwrap(),
-                name: text(call, "name").unwrap(),
-                input: call.get("input").cloned().unwrap(),
-                provider_metadata: None,
-            })
-            .collect();
-        let mut response = response(JsString::from(
-            text(&reply, "text").unwrap_or_default().as_str(),
-        ));
-        if !tool_calls.is_empty() {
-            response.stop_reason = StopReason::ToolUse;
-        }
-        response.tool_calls = tool_calls;
-        response.usage = Some(TokenUsage {
-            input_tokens: 12.0,
-            output_tokens: 5.0,
-            total_tokens: 17.0,
-            ..Default::default()
-        });
-        Ok(response)
+        reply.unwrap_or_else(|| obj(vec![("text", s("**DONE** nothing left."))]))
     }
+}
+
+fn respond(reply: &Value) -> Result<ProviderResponse, AppError> {
+    if let Some(message) = text(reply, "throws") {
+        return Err(AppError::new(message.as_str()));
+    }
+    let tool_calls: Vec<ToolCall> = list(reply, "calls")
+        .iter()
+        .map(|call| ToolCall {
+            id: call.get("id").cloned().unwrap(),
+            name: text(call, "name").unwrap(),
+            input: call.get("input").cloned().unwrap(),
+            provider_metadata: None,
+        })
+        .collect();
+    let mut response = response(JsString::from(
+        text(reply, "text").unwrap_or_default().as_str(),
+    ));
+    if !tool_calls.is_empty() {
+        response.stop_reason = StopReason::ToolUse;
+    }
+    response.tool_calls = tool_calls;
+    response.usage = Some(TokenUsage {
+        input_tokens: 12.0,
+        output_tokens: 5.0,
+        total_tokens: 17.0,
+        ..Default::default()
+    });
+    Ok(response)
 }
 
 struct Recorded {
@@ -316,7 +363,9 @@ async fn turns(input: Value) -> Value {
     };
     let model = Rc::new(Model {
         points: points.clone(),
-        compact: truthy(&input, "worker").then(|| project.path().to_owned()),
+        streaming: truthy(&input, "streaming"),
+        compact: (truthy(&input, "worker") || truthy(&input, "compact"))
+            .then(|| project.path().to_owned()),
         replies: RefCell::new(list(&input, "replies").iter().cloned().collect()),
         trace: trace.clone(),
     });
@@ -350,7 +399,11 @@ async fn turns(input: Value) -> Value {
     options.memory_db_path = Some(format!("{}/memory", project.path()));
     options.read_only = false;
     options.require_confirmation = truthy(&input, "requireConfirmation");
-    options.streaming_enabled = Some(false);
+    options.streaming_enabled = Some(truthy(&input, "streaming"));
+    if truthy(&input, "streaming") {
+        options.stream_initial_timeout_ms = Some(400.0);
+        options.stream_stall_timeout_ms = Some(400.0);
+    }
     let orchestrator = Orchestrator::new(options).unwrap();
     let messages = list(&input, "messages");
     let chats = if truthy(&input, "worker") {
@@ -525,7 +578,10 @@ fn without_marks(mut expected: Value) -> Value {
             let Some([kind, messages, tools]) = entry.as_array() else {
                 return entry.clone();
             };
-            if kind.as_str().map(JsString::to_string_lossy).as_deref() != Some("chat") {
+            if !matches!(
+                kind.as_str().map(JsString::to_string_lossy).as_deref(),
+                Some("chat" | "stream")
+            ) {
                 return entry.clone();
             }
             let messages = messages.as_array().unwrap().iter().map(|message| {
