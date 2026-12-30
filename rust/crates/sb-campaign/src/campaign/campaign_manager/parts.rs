@@ -47,7 +47,7 @@ pub trait OtherParts {
         output: &JsString,
         count_attempt: bool,
     ) -> Result<(), Error>;
-    fn project_revision(&self) -> Result<String, Error>;
+    async fn project_revision(&self) -> Result<String, Error>;
     async fn ensure_ledger(&self, campaign: &CampaignCell) -> Result<LedgerOutcome, Error>;
     fn ensure_ledger_read(&self, campaign: &CampaignCell) -> Result<LedgerOutcome, Error>;
     async fn complete_ledger_pass_after_submit(&self, campaign_id: &str) -> Result<(), Error>;
@@ -159,9 +159,12 @@ impl CampaignManager {
         })
     }
 
-    pub(crate) fn call_project_revision(&self) -> Result<String, Error> {
-        stand_in!(self, project_revision());
-        self.project_revision()
+    pub(crate) fn call_project_revision(&self) -> Task<Result<String, Error>> {
+        let this = self.rc();
+        start(async move {
+            stand_in_async!(this, project_revision());
+            this.project_revision().await
+        })
     }
 
     pub(crate) fn call_ensure_ledger(
