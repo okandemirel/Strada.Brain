@@ -51,6 +51,9 @@ Not changed, so not yet switched over: `.github/workflows/ci.yml` and `package.j
 
 ## Differences
 
+- The git calls of `test-integrity` and of the gate runner drop `GIT_*`, as the brief asks of a check that
+  reads history. The originals hand them on there (only check-fix-guarded drops them), so with such a
+  variable set the verdicts can differ. Held by check_test; no recorded world sets one for these two.
 - An error the original does not catch ends with `Error: <message>` instead of Node's trace: the same
   message, without the error's class.
 - The `maxBuffer` limits of the child processes are not ported: a larger output is read whole.
@@ -102,7 +105,6 @@ Repaired, each held by heldout.json unless a test is named:
 
 - gates: what asking vitest leaves in the environment (NODE_ENV, MODE, DEV, PROD, BASE_URL) now reaches
   the gates after it, and what vitest prints is shown.
-- test-integrity and gates pass `GIT_*` on to git, as the originals do; only fix-guarded drops it.
 - dist/ freshness: files are visited in name order, so equal times name the same file; times compare
   as `mtimeMs` does (check_test); a missing project is no error (check_test).
 - Error texts are Node's (`ENOENT: no such file or directory, scandir '...'`, `spawnSync npm ENOENT`,

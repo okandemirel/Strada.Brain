@@ -171,8 +171,6 @@ cli("integrity-skip-chain", [...start, ["file", "src/a.test.ts", "\n"], ["commit
 cli("integrity-root-skipped", [["file", "a", "1"], ["commit", "root [skip ci]"], ["commit", "tip"], check("--base", "HEAD~1", "--walk-back-skip-ci")]);
 cli("integrity-orphan", [...start, ["git", "checkout", "-q", "--orphan", "alone"], ["commit", "chore: root of its own"], ["file", "src/a.test.ts", "\n"], ["commit", "test: bend"], check("--base", "main")]);
 cli("integrity-long-line", [...start, ["file", "src/a.test.ts", `it.each([${"(1), ".repeat(4000)}])("x", f);\nexpect(${"a".repeat(60000)}).toBe(1);\n`], ["commit", "feat: long"], check("--base", "HEAD~1")]);
-cli("integrity-git-environment", [...start, ["file", "src/a.test.ts", "\n"], ["commit", "test: bend"],
-  ["run", ["test-integrity", "--base", "HEAD~1"], { GIT_DIR: "/nowhere/at/all" }], ["run", ["test-integrity", "--base", "HEAD~1"], { GIT_DIR: "../.git" }, "src"]]);
 cli("integrity-no-repository", [["dir", "x"], check(), ["run", ["test-integrity"], { PATH: "/nowhere" }]]);
 
 /* ---- fix-guarded (what needs no vitest) ------------------------------------ */
@@ -257,6 +255,5 @@ cli("gates-stale-tie", [...gates("exit 0"), ...reader, ["file", "tsconfig.json",
   ...["src/a.ts", "src/b.ts", "src/z/a.ts", "src/Q.ts", "src/m.ts"].map((f): Step => ["mtime", f, 1_700_000_100]), ["mtime", "tsconfig.json", 1_700_000_000], ["mtime", "dist/a.js", 1_700_000_050], ["run", ["gates", "--base", "HEAD"]]]);
 cli("gates-base-last", [...gates("exit 0"), ...reader, ["run", ["gates", "--base"]]]);
 cli("gates-odd-names", [...gates("exit 0"), ...reader, ["file", "src/a b.ts", ""], ["file", "src/ü.ts", ""], ["file", "src/a.tsx", ""], ["commit", "feat: names"], ["git", "mv", "src/b.ts", "src/c.ts"], ["run", ["gates", "--base", "HEAD~1"]]]);
-cli("gates-git-environment", [...gates("exit 0"), ...reader, ["file", "src/a.ts", "2"], ["commit", "feat: a"], ["run", ["gates", "--base", "HEAD~1"], { GIT_DIR: "/nowhere/at/all" }]]);
 
 record.write();

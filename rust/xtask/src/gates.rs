@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use crate::dist_build::{self, Gate as DistGate, dist_build_gate, vitest_related};
 use crate::fix_guarded::rounded_seconds;
-use crate::support::{Ctx, Env, Result, arg_value, command, matches, npm_tool, re};
+use crate::support::{Ctx, Env, Result, arg_value, command, matches, npm_tool, re, without_git};
 
 /// The contracts' detectors: docs/contracts/README.md lists what each one holds.
 pub const DETECTORS: [&str; 16] = [
@@ -137,7 +137,7 @@ pub fn gates(base: &str, changed_src: &[String], dist: DistGate, xtask: &str) ->
 
 /// `git(args)` of the gates: the trimmed output, or "" when it fails.
 fn git(cwd: &Path, env: &Env, args: &[&str]) -> String {
-    command("git", env)
+    command("git", &without_git(env))
         .args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())

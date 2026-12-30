@@ -369,9 +369,18 @@ pub fn command(program: &str, env: &Env) -> Command {
     command
 }
 
-/// `execFileSync("git", args)`: stdout, or the error it throws.
+/// The environment without `GIT_*`: an inherited `GIT_DIR` would have a check judge another history.
+#[must_use]
+pub fn without_git(env: &Env) -> Env {
+    env.iter()
+        .filter(|(k, _)| !k.to_string_lossy().starts_with("GIT_"))
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect()
+}
+
+/// `execFileSync("git", args)` without `GIT_*`: stdout, or the error it throws.
 pub fn git(cwd: &Path, env: &Env, args: &[&str]) -> Result<String> {
-    let output = command("git", env)
+    let output = command("git", &without_git(env))
         .args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())

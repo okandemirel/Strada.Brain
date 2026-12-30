@@ -12,6 +12,7 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 use common::World;
 use xtask::dist_build::{Gate, State, build, dist_build_gate, dist_freshness};
 use xtask::fix_guarded::run_vitest;
+use xtask::gates::changed_src;
 use xtask::support::Ctx;
 
 /// `mtimeMs` is `sec * 1000 + nsec / 1e6`: these two differ there, and not as fractions of seconds.
@@ -103,4 +104,23 @@ fn an_empty_tmpdir_means_the_systems_own_and_not_the_current_folder() {
         calls.contains("\n/tmp/fix-guarded-") || calls.contains("\n/private/tmp/fix-guarded-"),
         "{calls}"
     );
+}
+
+/// Here the port differs: the originals of these two hand an inherited `GIT_DIR` on to git.
+#[test]
+fn a_check_that_reads_history_drops_git_variables() {
+    let world = World::new();
+    world.commit(&[("src/a.ts", Some("1"))], "feat: a");
+    world.commit(&[("src/a.ts", Some("2"))], "feat: b");
+    let args = ["test-integrity", "--base", "HEAD~1"];
+    let plain = world.run(&args);
+    let steered = world.run_in("", &args, &[("GIT_DIR", "/nowhere/at/all")]);
+    assert_eq!(plain.status, 0, "{}", plain.stderr);
+    assert_eq!(
+        (steered.status, steered.stdout, steered.stderr),
+        (plain.status, plain.stdout, plain.stderr)
+    );
+    let mut env = world.env.clone();
+    env.insert("GIT_DIR".into(), "/nowhere/at/all".into());
+    assert_eq!(changed_src(&world.root, &env, "HEAD~1"), ["src/a.ts"]);
 }
