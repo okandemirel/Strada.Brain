@@ -158,6 +158,42 @@ fn sign_of(text: &str) -> (f64, &str) {
     }
 }
 
+/// The digits after the point of `value.toString(36)` for `0 <= value < 1`, as V8 writes them
+/// (`DoubleToRadixCString`).
+pub fn fraction_digits_36(value: f64) -> String {
+    const RADIX: f64 = 36.0;
+    if !(value > 0.0 && value < 1.0) {
+        return String::new();
+    }
+    let next = f64::from_bits(value.to_bits() + 1);
+    // Half the distance to the next double, but never zero.
+    let mut delta = (0.5 * (next - value)).max(f64::from_bits(1));
+    let mut fraction = value;
+    let mut digits: Vec<u32> = Vec::new();
+    while fraction >= delta {
+        fraction *= RADIX;
+        delta *= RADIX;
+        let digit = fraction as u32;
+        digits.push(digit);
+        fraction -= f64::from(digit);
+        // Round to even.
+        if (fraction > 0.5 || (fraction == 0.5 && digit & 1 == 1)) && fraction + delta > 1.0 {
+            // Carry back over the digits already written.
+            while let Some(last) = digits.pop() {
+                if last + 1 < 36 {
+                    digits.push(last + 1);
+                    break;
+                }
+            }
+            break;
+        }
+    }
+    digits
+        .into_iter()
+        .filter_map(|d| char::from_digit(d, 36))
+        .collect()
+}
+
 /// The value of digits in `radix` as V8 rounds it: correctly for 10 and the powers of two,
 /// approximately past 2^53 for the rest.
 fn whole_number(digits: &str, radix: u32) -> f64 {
