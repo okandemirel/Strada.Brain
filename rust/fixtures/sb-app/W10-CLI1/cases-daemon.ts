@@ -19,6 +19,9 @@ const AGENT = {
   budgetUsed: 1.25,
 };
 const ID = AGENT.id;
+// One without the members the CLI fills in itself, and one it only passes on.
+const { key: _key, budgetUsed: _used, ...bare } = AGENT;
+const SECOND = { ...bare, id: "ffffffff-1111-2222-3333-444455556666", status: "stopped", extra: { z: 1 } };
 
 /** A read: its command, the path it asks, answers that fit, and the dashboard's answer off. */
 const READS: Array<[string, string, Array<[string, unknown]>]> = [
@@ -81,7 +84,7 @@ const READS: Array<[string, string, Array<[string, unknown]>]> = [
     ["none", { config: { rollbackEnabled: false, parallelEnabled: true, maxParallelBranches: 1, compensationTimeoutMs: 1 } }],
   ]],
   ["agent list", "/api/agents", [
-    ["agents", { enabled: true, agents: [AGENT, { ...AGENT, id: "ffffffff-1111-2222-3333-444455556666", status: "stopped", key: undefined, budgetUsed: undefined, extra: { z: 1 } }] }],
+    ["agents", { enabled: true, agents: [AGENT, SECOND] }],
     ["none", { enabled: true }],
     ["off", { enabled: false }],
   ]],

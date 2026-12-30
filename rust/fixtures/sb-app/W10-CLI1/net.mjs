@@ -5,7 +5,8 @@ import { fence } from "../../../crates/sb-replay/node/fence.mjs";
 const port = Number(process.env["SB_PORT"] ?? 0);
 fence(
   (what) => new Error(`sb-replay: no network while recording (${what})`),
-  (to) => ["127.0.0.1", "localhost"].includes(to.host) && Number(to.port) === port,
+  // 1999 is where nothing listens: the refusal there is the system's.
+  (to) => ["127.0.0.1", "localhost"].includes(to.host) && [port, 1999].includes(Number(to.port)),
 );
 globalThis.fetch = async () => {
   const answer = process.env["SB_REGISTRY"];

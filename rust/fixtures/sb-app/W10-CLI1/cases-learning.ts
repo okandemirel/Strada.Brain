@@ -136,15 +136,13 @@ export function learningCases(add: Add): void {
   const DAY_AGO = "{NOW-1d}";
   const task = (id: string, session: string, type: string, status: string, ended: string, ids: string[]): string =>
     `INSERT INTO task_metrics (id, session_id, task_type, task_description, completion_status, paor_iterations, tool_call_count, instinct_ids, instinct_count, started_at, completed_at, duration_ms) VALUES (${text(id)}, ${text(session)}, '${type}', 'a task', '${status}', 3, 7, ${text(JSON.stringify(ids))}, ${ids.length}, ${ended} - 1000, ${ended}, 1000)`;
-  const WEEK = 7 * 86_400_000;
-  const weekStart = Math.floor(Date.now() / WEEK) * WEEK;
   const METRICS = [
     ...RULES,
     task("t1", "chat-a", "interactive", "success", DAY_AGO, ["i-bad", "i-good"]),
     task("t2", "chat-a", "background", "failure", "{NOW-3d}", []),
     task("t3", "chat-b", "interactive", "partial", "{NOW-40d}", ["i-good"]),
     task("t4", "chat-b", "subtask", "success", DAY_AGO, []),
-    `INSERT INTO instinct_weekly_counters (week_start, event_type, count) VALUES (${weekStart}, 'promoted', 2), (${weekStart}, 'cooling_started', 1), (${weekStart - WEEK}, 'deprecated', 4)`,
+    `INSERT INTO instinct_weekly_counters (week_start, event_type, count) VALUES ({WEEK-0}, 'promoted', 2), ({WEEK-0}, 'cooling_started', 1), ({WEEK-1}, 'deprecated', 4)`,
   ];
   const withMetrics = (name: string, line: string | string[]): void => cli(name, line, { seed: METRICS });
   cli("help metrics", "metrics --help");

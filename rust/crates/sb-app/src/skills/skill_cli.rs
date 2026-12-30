@@ -584,7 +584,8 @@ async fn update(deps: &SkillCliDeps, name: &str, io: &mut Io<'_, '_>) -> Result<
         "git",
         &["--version".to_owned()],
         None,
-        None,
+        // `process.env`, which is the world's.
+        Some(&[]),
         None,
     )
     .await

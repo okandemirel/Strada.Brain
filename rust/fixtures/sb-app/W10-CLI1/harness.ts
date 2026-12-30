@@ -2,7 +2,8 @@
 // dashboard on this machine (or none), with a fake `git` first on PATH. Every value is invented.
 //
 // In a case `<home>` stands for its folder, `<port>` for the dashboard's port, `<credential>`
-// for where the operator credential lives and `{NOW-3d}` for that long ago, in milliseconds.
+// for where the operator credential lives, `{NOW-3d}` for that long ago and `{WEEK-1}` for the
+// start of the week before this one, in milliseconds.
 import { spawn } from "node:child_process";
 import {
   chmodSync,
@@ -86,7 +87,9 @@ async function seeded(dbPath: string, setup: Setup): Promise<void> {
 }
 
 export const ago = (text: string): string =>
-  text.replace(/\{NOW-(\d+(?:\.\d+)?)d\}/g, (_, days: string) => String(Math.round(Date.now() - Number(days) * DAY)));
+  text
+    .replace(/\{NOW-(\d+(?:\.\d+)?)d\}/g, (_, days: string) => String(Math.round(Date.now() - Number(days) * DAY)))
+    .replace(/\{WEEK-(\d+)\}/g, (_, weeks: string) => String((Math.floor(Date.now() / (7 * DAY)) - Number(weeks)) * 7 * DAY));
 
 export async function run(setup: Setup): Promise<unknown> {
   const made = mkdtempSync(join(tmpdir(), "c-"));
