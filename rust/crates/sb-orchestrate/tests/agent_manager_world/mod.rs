@@ -137,15 +137,15 @@ impl World {
         let mut at = 0;
         while at < bytes.len() {
             if is_uuid(at) {
-                out.push_str(&text[from..at]);
-                out.push_str(&self.label(&text[at..at + 36]));
+                out.push_str(text.get(from..at).unwrap());
+                out.push_str(&self.label(text.get(at..at + 36).unwrap()));
                 at += 36;
                 from = at;
             } else {
                 at += 1;
             }
         }
-        out.push_str(&text[from..]);
+        out.push_str(text.get(from..).unwrap());
         out
     }
 
