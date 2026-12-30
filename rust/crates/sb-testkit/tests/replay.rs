@@ -33,7 +33,7 @@ use sb_js::json::{Object, Value, parse_js};
 use sb_net::net::{Fetch, RequestInit};
 use sb_replay::{Case, Outcome, assert_replay, to_number};
 use sb_retrieval::vault::embedding_adapter::{EmbeddingProvider, VectorStore};
-use sb_rt::{date_now, set_immediate, sleep, start, yield_now};
+use sb_rt::{date_now, set_immediate, start, yield_now};
 use sb_security::security::browser_security::FetchBody;
 use sb_testkit::dashboard::test_support::mock_http::*;
 use sb_testkit::test_helpers::{
@@ -1646,21 +1646,23 @@ async fn http_script(input: Value) -> Value {
                 }
             }
             "wait" => {
-                if let Some(after) = given(&step, "after") {
+                let late = given(&step, "after").map(|after| {
                     let (res, after) = (res.clone(), to_number(&after) as u32);
-                    drop(start(async move {
+                    start(async move {
                         for _ in 0..after {
                             set_immediate().await;
                         }
                         res.end(Some(&"late".into()));
-                    }));
-                }
+                    })
+                });
                 wait_for_response(&res).await;
                 say(
                     &log,
                     ["waited".into(), (res.end.call_count() as f64).into()],
                 );
-                sleep(20.0).await;
+                if let Some(late) = late {
+                    late.await;
+                }
             }
             other => panic!("unknown step {other}"),
         }

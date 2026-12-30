@@ -245,5 +245,43 @@ export function drawn(next: () => number): Script[] {
     const config = custom({ supportsStreaming: flag(), supportsRichMessaging: flag(), supportsInteractivity: flag(), autoConfirm: flag() });
     scripts.push(channel(`drawn channel ${n}`, config, [...many(4 + int(12), step), { do: "dump" }], "custom", many(8, next)));
   }
+  // Appended last: the draws above keep their values.
+  for (let n = 0; n < 40; n++) {
+    const tokens = () => pick([0, 1, 7, 1000, 123456]);
+    const reply = () => pick<() => Step>([
+      () => ({ text: words(), usage: [tokens(), tokens()] }),
+      () => ({ text: words(), usage: [tokens(), tokens()] }),
+      () => ({ text: words() }),
+      () => ({ throw: "down" }),
+    ])();
+    const providers = many(1 + int(2), () => ({ name: pick(["claude", "openai", "kimi", "ollama", "nobody"]), replies: many(1 + int(4), reply), streaming: next() < 0.4 }));
+    const used = providers.map(() => 0);
+    let billed: { inputTokens: number; outputTokens: number }[] = [];
+    let purposes: string[] = [];
+    const steps = many(2 + int(8), (): Step => {
+      const provider = int(providers.length);
+      const p = providers[provider]!;
+      const what = pick(["chat", "text", "text", "text", "direct", "expect", "expect"]);
+      if (what === "expect") {
+        const calls = billed.map((c) => ({ ...c }));
+        const wrong = pick(["none", "none", "tokens", "more", "fewer", "purpose", "provider"]);
+        if (wrong === "tokens" && calls.length > 0) calls[0]!.outputTokens += 1;
+        if (wrong === "more") calls.push({ inputTokens: 0, outputTokens: 0 });
+        if (wrong === "fewer") calls.pop();
+        return { do: "expect", expected: { purpose: wrong === "purpose" ? "z" : (purposes[0] ?? "p"), provider: wrong === "provider" ? "openai" : p.name, calls } };
+      }
+      const purpose = pick(["p", "q"]);
+      const ownerless = pick(["chat", "chat", "chat", "daemon", "agent", undefined]);
+      const scripted: Step = p.replies[Math.min(used[provider]!, p.replies.length - 1)]!;
+      const reaches = !(what === "chat" && p.streaming) && !(what === "direct" && p.streaming);
+      if (reaches) used[provider]! += 1;
+      if (what !== "direct" && reaches && scripted.usage !== undefined && (scripted.usage[0] > 0 || scripted.usage[1] > 0)) {
+        billed.push({ inputTokens: scripted.usage[0], outputTokens: scripted.usage[1] });
+        purposes.push(purpose);
+      }
+      return { do: what, provider, purpose, ...(ownerless === undefined ? {} : { ownerless }) };
+    });
+    scripts.push([`drawn ledger ${n}`, "ledger", { providers, steps }]);
+  }
   return scripts;
 }

@@ -339,16 +339,20 @@ async function httpScript(input: Step): Promise<unknown> {
         for await (const chunk of req) say("chunk", [...(chunk as Buffer)]);
         break;
       }
-      case "wait":
+      case "wait": {
+        let late = Promise.resolve();
         if (step.after !== undefined) {
-          let turns = 0;
-          const later = (): void => { if (++turns < step.after) setImmediate(later); else res.end("late"); };
-          setImmediate(later);
+          late = new Promise<void>((done) => {
+            let turns = 0;
+            const later = (): void => { if (++turns < step.after) setImmediate(later); else { res.end("late"); done(); } };
+            setImmediate(later);
+          });
         }
         await waitForResponse(res);
         say("waited", (res.end as any).mock.calls.length);
-        await new Promise((done) => setTimeout(done, 20));
+        await late;
         break;
+      }
       default: throw new Error(`unknown step ${step.do}`);
     }
   }

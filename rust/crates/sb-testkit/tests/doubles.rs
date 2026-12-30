@@ -5,6 +5,10 @@ use std::cell::RefCell;
 use std::process::Command;
 use std::rc::Rc;
 
+use sb_budget::agents::providers::billed_call::{
+    OwnerlessBilling, ProviderCallBilling, billed_stream_or_chat_text,
+};
+use sb_budget::budget::budget_types::BudgetSource;
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, supports_streaming};
 use sb_contracts::agents::tools::tool_interface::ITool;
@@ -22,6 +26,9 @@ use sb_testkit::test_helpers::{
     create_fake_vector_store, create_mock_channel, create_mock_provider, create_mock_tool,
     create_temp_dir_tracker, create_tool_context, with_temp_dir,
 };
+use sb_testkit::tests::helpers::campaign_billing_assertions::{
+    BilledCall, expect_billed_as_campaign_work,
+};
 use sb_testkit::tests::helpers::decoy_home::new_decoy_home;
 use sb_testkit::tests::helpers::local_fixtures::{
     LOCAL_FIXTURES_DIR, local_fixture_path_in, repo_root,
@@ -31,6 +38,9 @@ use sb_testkit::tests::helpers::mock_channel::{
 };
 use sb_testkit::tests::helpers::mock_provider::{
     MockProviderConfig, create_mock_provider as create_scripted, create_mock_tool_call,
+};
+use sb_testkit::tests::helpers::usage_ledger_harness::{
+    ScriptedReply, install_usage_ledger_harness, scripted_provider, usage,
 };
 
 #[test]
@@ -69,6 +79,42 @@ fn every_double_goes_where_the_trait_of_the_ported_crate_is_wanted() {
 
         let call = create_mock_tool_call("i", "n", Object::new());
         assert_eq!(call.name, "n");
+    })
+    .unwrap();
+}
+
+#[test]
+fn the_ledger_harness_takes_what_a_billed_call_of_a_scripted_provider_costs() {
+    let logs = TempDir::new().unwrap();
+    sb_log::logger::create_logger("error", &logs.join("t.log")).unwrap();
+    sb_rt::run(async {
+        let harness = install_usage_ledger_harness().unwrap();
+        let replies = vec![ScriptedReply::Reply {
+            text: "r".into(),
+            usage: Some(usage(1000.0, 200.0)),
+        }];
+        let chatting: Rc<dyn IAIProvider> =
+            Rc::new(scripted_provider("claude", replies.clone(), false));
+        let streaming: Rc<dyn IAIProvider> = Rc::new(scripted_provider("claude", replies, true));
+        assert!(supports_streaming(chatting.clone()).is_none());
+        assert!(supports_streaming(streaming.clone()).is_some());
+        for provider in [chatting, streaming] {
+            let billing = ProviderCallBilling::Ownerless(OwnerlessBilling {
+                purpose: "plan".to_owned(),
+                ownerless: BudgetSource::Chat,
+                campaign_id: None,
+                served: None,
+            });
+            billed_stream_or_chat_text(provider, billing, "s".into(), "m".into(), None, None)
+                .await
+                .unwrap();
+        }
+        let one = BilledCall {
+            input_tokens: 1000.0,
+            output_tokens: 200.0,
+        };
+        expect_billed_as_campaign_work(&harness, "plan", "claude", &[one, one]);
+        harness.uninstall();
     })
     .unwrap();
 }
