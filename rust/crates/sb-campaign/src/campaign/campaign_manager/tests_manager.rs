@@ -32,10 +32,10 @@ use super::stubs_cam5::{Amended, NamedGdd};
 use super::tasks::{CampaignTasks, SettleListener};
 use super::{CampaignCell, CampaignManager, CampaignManagerOptions, CampaignMessenger};
 use crate::Error;
-use crate::re::{Rx, js_regex};
 use crate::campaign::campaign_planner::{
     CoverageGaps, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
 };
+use crate::re::{Rx, js_regex};
 
 /// The clock the recorder starts at.
 const T0: f64 = 1_800_000_000_000.0;
@@ -76,10 +76,10 @@ fn list(value: &Value, key: &str) -> Vec<JsString> {
 
 /// What the scenario tells the fakes to do, and what they were asked.
 #[derive(Default)]
-struct World {
-    log: RefCell<Vec<Value>>,
+pub(super) struct World {
+    pub(super) log: RefCell<Vec<Value>>,
     script: RefCell<Object>,
-    tasks: RefCell<Vec<Task>>,
+    pub(super) tasks: RefCell<Vec<Task>>,
     deliberate: RefCell<Vec<String>>,
     next_task: Cell<usize>,
     on_tell: RefCell<Option<(String, String)>>,
@@ -100,7 +100,9 @@ impl World {
     }
 
     fn truthy(&self, key: &str) -> bool {
-        self.scripted(key).and_then(|v| v.as_bool()).unwrap_or(false)
+        self.scripted(key)
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
     }
 
     fn task(&self, id: &str) -> Option<Task> {
@@ -108,10 +110,11 @@ impl World {
     }
 
     fn note(&self) -> Option<JsString> {
-        self.scripted("ledgerNote").and_then(|v| v.as_str().cloned())
+        self.scripted("ledgerNote")
+            .and_then(|v| v.as_str().cloned())
     }
 
-    fn new_task(&self, id: &str, chat_id: &str) -> Task {
+    pub(super) fn new_task(&self, id: &str, chat_id: &str) -> Task {
         Task {
             id: id.to_owned(),
             chat_id: chat_id.to_owned(),
@@ -147,7 +150,7 @@ impl World {
     }
 }
 
-struct Fake(Rc<World>);
+pub(super) struct Fake(pub(super) Rc<World>);
 
 impl CampaignTasks for Fake {
     fn submit(
@@ -605,22 +608,15 @@ impl Run {
 
     fn manager(&self) -> Rc<CampaignManager> {
         let db_path = format!("{}/campaigns.db", self.root.path());
-        let storage = CampaignStorage::new(
-            self.db.clone(),
-            &db_path,
-            CampaignStorageOptions::default(),
-        )
-        .unwrap();
+        let storage =
+            CampaignStorage::new(self.db.clone(), &db_path, CampaignStorageOptions::default())
+                .unwrap();
         let world = self.world.clone();
         let side = self.side.clone();
         let messenger: CampaignMessenger = Rc::new(move |chat_id, markdown| {
             let (world, side) = (world.clone(), side.clone());
             Box::pin(async move {
-                world.log([
-                    "tell".into(),
-                    chat_id.into(),
-                    markdown.clone().into(),
-                ]);
+                world.log(["tell".into(), chat_id.into(), markdown.clone().into()]);
                 let hit = world
                     .on_tell
                     .borrow()
@@ -681,7 +677,9 @@ impl Run {
 fn masked(value: &Value, base: f64, root: &str) -> Value {
     let near = |n: f64| (n - base).abs() < 1e10;
     match value {
-        Value::Number(n) if near(*n) => format!("@{}", sb_js::number::number_to_string(n - base)).into(),
+        Value::Number(n) if near(*n) => {
+            format!("@{}", sb_js::number::number_to_string(n - base)).into()
+        }
         Value::String(s) => mask_text(&s.to_string_lossy().replace(root, "<root>"), base).into(),
         Value::Array(all) => Value::Array(all.iter().map(|v| masked(v, base, root)).collect()),
         Value::Object(all) => Value::Object(
@@ -712,7 +710,7 @@ fn mask_text(text: &str, base: f64) -> String {
             }
             let digits: String = chars[i..j].iter().collect();
             match digits.parse::<f64>() {
-                Ok(n) if digits.len() == 13 && (n - base).abs() < 1e10 => {
+                Ok(n) if sb_js::len16(&digits) == 13 && (n - base).abs() < 1e10 => {
                     result.push_str(&format!("@{}", sb_js::number::number_to_string(n - base)));
                 }
                 _ => result.push_str(&digits),
@@ -759,8 +757,7 @@ async fn play(scenario: Value) -> Value {
     sb_rt::use_virtual_time();
     let base = sb_rt::date_now();
     let root = TempDir::new().unwrap();
-    std::fs::create_dir_all(std::path::Path::new(&root.path()).join("project"))
-        .unwrap();
+    std::fs::create_dir_all(std::path::Path::new(&root.path()).join("project")).unwrap();
     let db = Db::spawn().unwrap();
     let db_path = format!("{}/campaigns.db", root.path());
     drop(CampaignStorage::new(db.clone(), &db_path, CampaignStorageOptions::default()).unwrap());
@@ -814,13 +811,19 @@ async fn play(scenario: Value) -> Value {
                 manager.try_handle_incoming(&message).await.map(Value::from)
             }
             "file" => {
-                let path = std::path::Path::new(&run.root.path()).join("project").join(word(1));
+                let path = std::path::Path::new(&run.root.path())
+                    .join("project")
+                    .join(word(1));
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
                 std::fs::write(path, word(2)).unwrap();
                 Ok(Value::Null)
             }
             "remove" => {
-                let _ = std::fs::remove_file(std::path::Path::new(&run.root.path()).join("project").join(word(1)));
+                let _ = std::fs::remove_file(
+                    std::path::Path::new(&run.root.path())
+                        .join("project")
+                        .join(word(1)),
+                );
                 Ok(Value::Null)
             }
             "set" => {
@@ -828,7 +831,9 @@ async fn play(scenario: Value) -> Value {
                 Ok(Value::Null)
             }
             "quota" => {
-                manager.health.record_quota_exhausted(&word(1), "429 quota exhausted");
+                manager
+                    .health
+                    .record_quota_exhausted(&word(1), "429 quota exhausted");
                 Ok(Value::Null)
             }
             "sql" => {
@@ -892,8 +897,7 @@ async fn play(scenario: Value) -> Value {
             }
             other => panic!("unknown step {other}"),
         };
-        let result =
-            result.unwrap_or_else(|e| object([("thrown", e.message().into())]));
+        let result = result.unwrap_or_else(|e| object([("thrown", e.message().into())]));
         sb_rt::idle().await;
         let now = object([
             ("result", result),
@@ -937,7 +941,7 @@ fn run(case: &Case) -> Outcome {
     // `CAM2_DUMP=<dir>` writes what this run gave, to compare by hand.
     if let Ok(dir) = std::env::var("CAM2_DUMP") {
         let file = format!("{dir}/{}.json", case.name.replace(['/', ' ', ':'], "_"));
-        std::fs::write(file, sb_js::json::stringify(&out).unwrap().to_string()).unwrap();
+        std::fs::write(file, &*sb_js::json::stringify(&out).unwrap()).unwrap();
     }
     Outcome::Ok(out)
 }
@@ -948,3 +952,6 @@ fn the_manager_does_as_the_original() {
         .join("../../fixtures/sb-campaign/W9-CAM2/manager.json");
     assert_replay(&path, run);
 }
+
+#[path = "tests_ported.rs"]
+mod ported;

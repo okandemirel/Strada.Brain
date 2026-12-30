@@ -283,8 +283,11 @@ impl CampaignManager {
                 others,
             } => {
                 // Persist the supplied design into the repo FIRST.
-                let gdd_path =
-                    self.call_persist_supplied_gdd(&gdd_text, &source_name, confirm.then_some(true))?;
+                let gdd_path = self.call_persist_supplied_gdd(
+                    &gdd_text,
+                    &source_name,
+                    confirm.then_some(true),
+                )?;
                 if confirm {
                     let trimmed = trim_units(msg.text.units());
                     let request = if trimmed.is_empty() {

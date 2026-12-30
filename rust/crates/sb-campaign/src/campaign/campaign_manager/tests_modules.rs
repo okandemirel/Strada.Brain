@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+use sb_acceptance::campaign::campaign_storage::codec;
 use sb_acceptance::campaign::model::{CampaignMilestone, MilestoneSpec, MilestoneStatus};
 use sb_js::JsString;
 use sb_js::json::Value;
@@ -13,7 +14,9 @@ use super::commands::{AMEND_GDD_RE, APPROVE_RE, CANCEL_RE, REVISE_RE, REVIVE_RE}
 use super::coverage::{
     coverage_gap_items, coverage_gap_of, coverage_requirement_of, is_art_gap, unscheduled_gaps,
 };
-use super::gdd_repository::{gdd_name_distance, held_document_name, is_gdd_name, drafted_gdd_paths};
+use super::gdd_repository::{
+    drafted_gdd_paths, gdd_name_distance, held_document_name, is_gdd_name,
+};
 use super::ledger_sync::{
     closure_holds, gap_key, reconcile_capability_gaps, requirement_key, restore_legacy_wordings,
 };
@@ -28,6 +31,7 @@ use super::settle::classify::{
     proofs_span_two_revisions,
 };
 use super::settle::time_box::strip_time_box_directives;
+use super::transition::remember_owned_task;
 use crate::re::Rx;
 
 fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
@@ -103,7 +107,9 @@ fn text_case(t: &JsString) -> Value {
         ("stripTimeBox", strip_time_box_directives(t).unwrap().into()),
         (
             "unmeasurable",
-            has_unmeasurable_proof(std::slice::from_ref(t)).unwrap().into(),
+            has_unmeasurable_proof(std::slice::from_ref(t))
+                .unwrap()
+                .into(),
         ),
         ("playthroughTag", playthrough_failure_tag(units).into()),
         ("capabilityWork", capability_gap_work(t).into()),
@@ -133,7 +139,10 @@ fn text_case(t: &JsString) -> Value {
         ("cancel", CANCEL_RE.test(trimmed).unwrap().into()),
         ("notPlayer", not_a_player_here(units).unwrap().into()),
         ("unrunnable", unrunnable_here(units).unwrap().into()),
-        ("unmeasurableProof", unmeasurable_proof(units).unwrap().into()),
+        (
+            "unmeasurableProof",
+            unmeasurable_proof(units).unwrap().into(),
+        ),
     ])
 }
 
@@ -260,4 +269,147 @@ fn the_helpers_answer_as_the_original() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-campaign/W9-CAM2/modules.json");
     assert_replay(&path, run);
+}
+
+/// The arguments of one call the original's own tests made, answered by the port.
+fn call_case(op: &str, args: &[Value]) -> Value {
+    let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Null);
+    let word = |i: usize| arg(i).as_str().cloned().unwrap_or_default();
+    let number = |i: usize, or: f64| arg(i).as_number().unwrap_or(or);
+    let words = |value: &Value| -> Vec<JsString> {
+        value
+            .as_array()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|v| v.as_str().cloned())
+            .collect()
+    };
+    let one = |i: usize| codec::decode_milestone(&arg(i));
+    let all = |i: usize| -> Vec<CampaignMilestone> {
+        arg(i)
+            .as_array()
+            .unwrap_or_default()
+            .iter()
+            .map(codec::decode_milestone)
+            .collect()
+    };
+    let plain = |i: usize| word(i).to_string_lossy();
+    match op {
+        "isOutageCausedSettle" => is_outage_caused_settle(
+            &word(0),
+            number(1, 0.0),
+            number(2, f64::INFINITY),
+            number(3, 0.0),
+        )
+        .unwrap()
+        .into(),
+        "isArtGap" => is_art_gap(&word(0)).unwrap().into(),
+        "gddNameDistance" => gdd_name_distance(&plain(0)).unwrap().into(),
+        "requirementKey" => requirement_key(&word(0)).unwrap().into(),
+        "stripTimeBoxDirectives" => strip_time_box_directives(&word(0)).unwrap().into(),
+        "hasUnmeasurableProof" => has_unmeasurable_proof(&words(&arg(0))).unwrap().into(),
+        "proofsSpanTwoRevisions" => proofs_span_two_revisions(&plain(0), &plain(1)).into(),
+        "proofSignature" => proof_signature(
+            &words(&arg(0)),
+            flag(&arg(1), "structureRefused"),
+            flag(&arg(1), "compileBroken"),
+        )
+        .unwrap()
+        .into(),
+        "capabilityGapWork" => capability_gap_work(&word(0)).into(),
+        "repairsForRequirement" => {
+            (repairs_for_requirement(&all(0), &word(1)).unwrap() as f64).into()
+        }
+        "withRepairBudget" => {
+            let budget = with_repair_budget(&words(&arg(0)), &all(1)).unwrap();
+            object([
+                ("schedulable", strings(budget.schedulable)),
+                ("spent", strings(budget.spent)),
+            ])
+        }
+        "unscheduledGaps" => strings(
+            unscheduled_gaps(&words(&arg(0)), &all(1), flag(&arg(2), "reopenCompleted")).unwrap(),
+        ),
+        "coverageRequirementOf" => {
+            let r = coverage_requirement_of(&one(0)).unwrap();
+            object([("text", r.text.into()), ("identified", r.identified.into())])
+        }
+        "attemptRunId" => attempt_run_id(&one(0)).into(),
+        "closureHolds" => {
+            let m = arg(0);
+            closure_holds(
+                get(&m, "coverageClosed").and_then(Value::as_bool),
+                text(&m, "coverageClosedRevision")
+                    .map(|t| t.to_string_lossy())
+                    .as_deref(),
+                &plain(1),
+            )
+            .into()
+        }
+        "restoreLegacyWordings" => {
+            let campaign = arg(0);
+            let milestones: Vec<CampaignMilestone> = get(&campaign, "milestones")
+                .and_then(Value::as_array)
+                .unwrap_or_default()
+                .iter()
+                .map(codec::decode_milestone)
+                .collect();
+            let pending = get(&campaign, "pendingCoverageGaps").map(&words);
+            strings(
+                restore_legacy_wordings(&milestones, pending.as_deref(), &words(&arg(1))).unwrap(),
+            )
+        }
+        "reconcileCapabilityGaps" => {
+            let mut milestones = all(0);
+            let ret = reconcile_capability_gaps(&mut milestones).unwrap();
+            object([
+                ("ret", strings(ret)),
+                (
+                    "after",
+                    Value::Array(
+                        milestones
+                            .iter()
+                            .map(|m| {
+                                Value::Array(vec![
+                                    m.status.as_str().into(),
+                                    or_null(m.spec.coverage_gap.clone()),
+                                ])
+                            })
+                            .collect(),
+                    ),
+                ),
+            ])
+        }
+        "rememberOwnedTask" => {
+            let mut milestone = one(0);
+            remember_owned_task(&mut milestone, &plain(1));
+            object([
+                ("ret", Value::Null),
+                ("after", codec::encode_milestone(&milestone)),
+            ])
+        }
+        other => panic!("unknown op {other}"),
+    }
+}
+
+#[test]
+fn the_helpers_answer_the_original_tests_calls() {
+    for file in [
+        "art-gap-vocabulary",
+        "gdd-discovery",
+        "ledger-closure",
+        "manager",
+        "outage-settle",
+        "prose-only",
+        "requirement-identity-closure",
+        "requirement-identity-wiring",
+    ] {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+            "../../fixtures/sb-campaign/W9-CAM2/tests-{file}.json"
+        ));
+        assert_replay(&path, |case| {
+            let args = case.input.as_array().unwrap_or_default();
+            Outcome::Ok(call_case(&case.op, args))
+        });
+    }
 }
