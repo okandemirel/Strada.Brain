@@ -1816,11 +1816,6 @@ fn run(case: &Case) -> Outcome {
     }
     let pinned = !case.name.starts_with("git:") && !case.name.starts_with("argv:");
     let out = sb_rt::run(play(input, pinned)).unwrap();
-    // `CAM4_DUMP=<dir>` writes what this run gave, to compare by hand.
-    if let Ok(dir) = std::env::var("CAM4_DUMP") {
-        let file = format!("{dir}/{}.json", case.name.replace(['/', ' ', ':'], "_"));
-        std::fs::write(file, &*sb_js::json::stringify(&out).unwrap()).unwrap();
-    }
     Outcome::Ok(unordered_evidence(&out))
 }
 
@@ -2056,12 +2051,11 @@ fn a_held_write_lock_commits_nothing() {
         ] {
             git(&g.project, args).unwrap();
         }
-        let held = sb_rt::common::project_write_lock::acquire_project_write_lock(
-            &g.project,
-            Default::default(),
-        )
-        .await;
-        assert!(held.acquired);
+        // Another writer's lock, fresh: written by hand, as the original's case does.
+        let held = format!("{}/.strada/locks/project-write.lock", g.project);
+        std::fs::create_dir_all(&held).unwrap();
+        let owner = r#"{"token":"someone-else"}"#;
+        std::fs::write(format!("{held}/owner"), owner).unwrap();
         let note = g
             .manager
             .commit_milestone_work(&g.cell, "m1")
@@ -2073,7 +2067,6 @@ fn a_held_write_lock_commits_nothing() {
         let log = git(&g.project, &["log", "--oneline"]).unwrap();
         assert_eq!(log.trim().lines().count(), 1, "{log}");
         close(g).await;
-        held.release();
     })
     .unwrap();
 }

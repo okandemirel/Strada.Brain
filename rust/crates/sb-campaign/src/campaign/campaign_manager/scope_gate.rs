@@ -794,7 +794,16 @@ impl CampaignManager {
         };
         // `await import("../common/project-write-lock.js")`.
         yield_now().await;
-        let lock = self.write_lock().await;
+        let root = self.project_root.clone();
+        let timeout_ms = Some(self.project_lock_timeout_ms);
+        let lock = start(async move {
+            let options = LockOptions {
+                timeout_ms,
+                stale_ms: None,
+            };
+            Rc::new(acquire_project_write_lock(&root, options).await)
+        })
+        .await;
         if !lock.acquired {
             warn(
                 "Acceptance checks not committed — the project write lock could not be taken",
@@ -864,24 +873,6 @@ impl CampaignManager {
         ))
         .await;
         Ok(())
-    }
-
-    async fn write_lock(&self) -> Rc<sb_rt::common::project_write_lock::ProjectWriteLockHandle> {
-        let root = self.project_root.clone();
-        let timeout_ms = Some(self.project_lock_timeout_ms);
-        start(async move {
-            Rc::new(
-                acquire_project_write_lock(
-                    &root,
-                    LockOptions {
-                        timeout_ms,
-                        stale_ms: None,
-                    },
-                )
-                .await,
-            )
-        })
-        .await
     }
 
     /// The revision the delivery proofs are read against, past the scope gate's own commits.
