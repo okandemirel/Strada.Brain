@@ -25,6 +25,7 @@ sb-contracts.workspace = true
 sb-instance = { path = "../sb-instance" }
 sb-net.workspace = true
 sb-proc = { path = "../sb-proc" }
+sb-channels = { path = "../sb-channels" }
 sb-security.workspace = true
 sb-rt.workspace = true
 thiserror.workspace = true

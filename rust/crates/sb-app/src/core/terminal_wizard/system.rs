@@ -1,0 +1,202 @@
+//! What the wizard uses of the real process: the terminal and the programs it starts.
+
+use std::cell::Cell;
+use std::io::IsTerminal;
+use std::process::{Command, Stdio};
+use std::rc::Rc;
+
+use sb_channels::channels::cli::repl::{Readline, ReadlineEvents, Terminal};
+use sb_channels::channels::cli::stdio::StdTerminal;
+use sb_log::runtime_paths::Env;
+use sb_rt::start;
+
+/// The programs the wizard starts.
+pub trait Commands {
+    /// `spawnSync` with the terminal handed to the program. The exit code, if it left by one.
+    fn run_inherited(
+        &self,
+        program: &str,
+        args: &[&str],
+        cwd: &str,
+        env: &Env,
+        shell: bool,
+    ) -> Option<i32>;
+
+    /// `spawn` of a detached program that is not waited for. `verbatim` hands Windows the
+    /// arguments as they are. An error is a program that could not be started.
+    fn spawn_detached(
+        &self,
+        program: &str,
+        args: &[String],
+        env: &Env,
+        verbatim: bool,
+    ) -> std::io::Result<()>;
+}
+
+pub struct SystemCommands;
+
+impl Commands for SystemCommands {
+    fn run_inherited(
+        &self,
+        program: &str,
+        args: &[&str],
+        cwd: &str,
+        env: &Env,
+        shell: bool,
+    ) -> Option<i32> {
+        let mut command = if shell {
+            shell_command(program, args)
+        } else {
+            let mut command = Command::new(program);
+            command.args(args);
+            command
+        };
+        command
+            .current_dir(cwd)
+            .env_clear()
+            .envs(env)
+            .status()
+            .ok()?
+            .code()
+    }
+
+    fn spawn_detached(
+        &self,
+        program: &str,
+        args: &[String],
+        env: &Env,
+        verbatim: bool,
+    ) -> std::io::Result<()> {
+        let mut command = Command::new(program);
+        add_args(&mut command, args, verbatim);
+        command
+            .env_clear()
+            .envs(env)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        detach(&mut command);
+        command.spawn().map(drop)
+    }
+}
+
+/// What `spawnSync` with `shell: true` starts.
+#[cfg(windows)]
+fn shell_command(program: &str, args: &[&str]) -> Command {
+    use std::os::windows::process::CommandExt;
+    let comspec = std::env::var_os("ComSpec").unwrap_or_else(|| "cmd.exe".into());
+    let mut command = Command::new(comspec);
+    command.raw_arg(format!("/d /s /c \"{program} {}\"", args.join(" ")));
+    command
+}
+
+#[cfg(not(windows))]
+fn shell_command(program: &str, args: &[&str]) -> Command {
+    let mut command = Command::new("/bin/sh");
+    command
+        .arg("-c")
+        .arg(format!("{program} {}", args.join(" ")));
+    command
+}
+
+#[cfg(windows)]
+fn add_args(command: &mut Command, args: &[String], verbatim: bool) {
+    use std::os::windows::process::CommandExt;
+    if verbatim {
+        for arg in args {
+            command.raw_arg(arg);
+        }
+    } else {
+        command.args(args);
+    }
+}
+
+#[cfg(not(windows))]
+fn add_args(command: &mut Command, args: &[String], _verbatim: bool) {
+    command.args(args);
+}
+
+#[cfg(windows)]
+fn detach(command: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+    command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+}
+
+#[cfg(unix)]
+fn detach(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    command.process_group(0);
+}
+
+/// The process's terminal. `readline` closes on Ctrl+C at a terminal, so while the interface
+/// is open Ctrl+C closes it; afterwards it ends the process as usual.
+pub struct SystemTerminal;
+
+impl Terminal for SystemTerminal {
+    fn log(&self, text: &str) {
+        StdTerminal.log(text);
+    }
+
+    fn error(&self, text: &str) {
+        StdTerminal.error(text);
+    }
+
+    fn write(&self, text: &str) {
+        StdTerminal.write(text);
+    }
+
+    fn create_interface(&self, events: ReadlineEvents) -> Rc<dyn Readline> {
+        let open = Rc::new(Cell::new(true));
+        let ReadlineEvents { line, close } = events;
+        let closed = open.clone();
+        let interface = StdTerminal.create_interface(ReadlineEvents {
+            line,
+            close: Box::new(move || {
+                closed.set(false);
+                close();
+            }),
+        });
+        if std::io::stdin().is_terminal() {
+            close_on_interrupt(interface.clone(), open);
+        }
+        interface
+    }
+}
+
+#[cfg(unix)]
+fn close_on_interrupt(interface: Rc<dyn Readline>, open: Rc<Cell<bool>>) {
+    use tokio::signal::unix::{SignalKind, signal};
+    let Ok(mut interrupts) = signal(SignalKind::interrupt()) else {
+        return;
+    };
+    drop(start(async move {
+        while interrupts.recv().await.is_some() {
+            if open.get() {
+                interface.close();
+            } else {
+                // The handler stays installed: put the default back and raise again.
+                // SAFETY: sets one signal to its default action and sends it to this process.
+                #[allow(unsafe_code)]
+                unsafe {
+                    libc::signal(libc::SIGINT, libc::SIG_DFL);
+                    libc::raise(libc::SIGINT);
+                }
+            }
+        }
+    }));
+}
+
+#[cfg(windows)]
+fn close_on_interrupt(interface: Rc<dyn Readline>, open: Rc<Cell<bool>>) {
+    drop(start(async move {
+        while tokio::signal::ctrl_c().await.is_ok() {
+            if !open.get() {
+                // `STATUS_CONTROL_C_EXIT`, what an unhandled Ctrl+C leaves.
+                std::process::exit(0xC000_013A_u32.cast_signed());
+            }
+            interface.close();
+        }
+    }));
+}
