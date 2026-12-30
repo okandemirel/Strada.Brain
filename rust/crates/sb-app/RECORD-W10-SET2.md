@@ -107,4 +107,11 @@ A real terminal (line editing, Ctrl+C, Ctrl+D) and a real browser on both; on Wi
 
 ## Gates
 
-Workspace test run still in progress.
+On Linux with Node 26.15.0, after merging `origin/feat/rust-next` (W10-WEB2):
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: pass.
+- `cargo test --no-fail-fast`, whole workspace: 13719 passed, 1 failed, 13 ignored (none in this
+  unit). The failure is `sb-budget`'s `no_file_outside_the_allowlist_calls_a_provider_directly`,
+  which names `sb-engine/src/agent_core/engine/review.rs` lines 273 and 529. Both files are the
+  base branch's, untouched here.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: pass.
