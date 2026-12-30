@@ -474,6 +474,8 @@ struct Shape {
     hosts: Vec<String>,
     token: Option<String>,
     credential: Option<String>,
+    /// The home folder the server's skills live under, as the recorder gives the original one.
+    home: String,
 }
 
 impl Shape {
@@ -490,7 +492,7 @@ impl Shape {
             env: Rc::new(sb_log::runtime_paths::Env::default()),
             machine: Machine {
                 world: World {
-                    env: ProcessEnv::from_entries(Vec::new()),
+                    env: ProcessEnv::from_entries(vec![("HOME".to_owned(), self.home)]),
                     host: Rc::new(w10_web3_server_support::NoHost),
                     db: db.clone(),
                 },
@@ -566,6 +568,7 @@ fn build(setup: &Value, root: &TempDir, index: usize, logger: &'static Logger) -
         hosts: names("hosts"),
         token: text(setup, "token"),
         credential: credential.clone(),
+        home: root.join("user"),
     }
     .build(&db);
     let config = get(setup, "config").and_then(Value::as_object).cloned();
@@ -673,6 +676,23 @@ fn recorded_of(step: &Value, texts: &[Value]) -> [String; 3] {
 
 #[test]
 fn the_server_answers_logs_and_keeps_its_credential_as_the_original_does() {
+    replay(false);
+}
+
+/// The servers whose recording holds the system's own error texts (`EADDRINUSE`, `EISDIR`,
+/// `ENOTDIR`).
+#[test]
+fn the_credential_file_servers_answer_as_recorded_with_the_systems_error_texts() {
+    replay(true);
+}
+
+/// Replays the servers named `credential …`, or all the others.
+fn replay(credential: bool) {
+    // The process has one logger.
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = TURN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let unhandled = Rc::new(RefCell::new(None::<Rc<Table>>));
     let heard = unhandled.clone();
     let hooks = sb_rt::Hooks {
@@ -695,8 +715,17 @@ fn the_server_answers_logs_and_keeps_its_credential_as_the_original_does() {
         let fixture = json::parse(fixture).unwrap();
         let mut clock = number(&fixture, "clock").unwrap();
         let mut wrong = Vec::new();
+        let mut ran = 0;
         for (index, recorded) in list(&fixture, "servers").iter().enumerate() {
             let name = text(recorded, "name").unwrap();
+            if name.starts_with("credential ") != credential {
+                // The clock runs on through the servers left to the other test.
+                for step in list(recorded, "steps") {
+                    clock += number(step, "advance").unwrap_or(0.0);
+                }
+                continue;
+            }
+            ran += 1;
             let setup = get(recorded, "setup").unwrap();
             let texts = list(recorded, "texts");
             set_clock(Some(clock));
@@ -741,6 +770,7 @@ fn the_server_answers_logs_and_keeps_its_credential_as_the_original_does() {
             running.server.stop().await;
         }
         set_clock(None);
+        assert_eq!(ran, if credential { 8 } else { 13 });
         let total = wrong.len();
         wrong.truncate(40);
         assert!(wrong.is_empty(), "{total} differ\n{}", wrong.join("\n"));

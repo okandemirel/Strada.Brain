@@ -11,7 +11,7 @@ recording of its own. No product code changed.
 | File | Lines | What |
 |---|---|---|
 | crates/sb-web/tests/w10_webt3_budget_write_test.rs | 129 | the config write that fails |
-| crates/sb-web/tests/w10_webt3_held_out.rs | 749 | replay of the held-out recording |
+| crates/sb-web/tests/w10_webt3_held_out.rs | 779 | replay of the held-out recording |
 | fixtures/sb-web/W10-WEBT3/held-out-cases.ts | 225 | the independent check's inputs |
 | fixtures/sb-web/W10-WEBT3/record-held-out.ts | 343 | records the original |
 | fixtures/sb-web/W10-WEBT3/held-out.json | 1 | the recording: 21 servers, 1,016 steps |
@@ -29,8 +29,13 @@ The budget answer of "merges the snapshot with the config" is checked in part th
 whole by `W10-WEB3/held-out.json`.
 
 No new recording was needed for a case. The held-out recording is the independent check's; it
-listens on loopback, so it does not run through `record.mjs`. Its system error texts
-(`EADDRINUSE`, `ENOTDIR`, `EISDIR`) are recorded on Linux and not yet run on macOS.
+listens on loopback, so it does not run through `record.mjs`.
+
+The eight servers named `credential …` (13 to 20: `fresh`, `stale`, `directory`, `below a file`,
+`none`, `fresh `, `freshremoved`, `freshsame`) hold the system's own error texts (`EADDRINUSE`,
+`EISDIR`, `ENOTDIR`). They are replayed by a test of their own,
+`the_credential_file_servers_answer_as_recorded_with_the_systems_error_texts`. Recorded on Linux,
+not yet run on macOS. `load_here` reads the `record.mjs` case format, which this recording is not.
 
 ## Await points
 
