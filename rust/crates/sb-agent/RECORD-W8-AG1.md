@@ -111,6 +111,9 @@ of `chatWriteHost`) and the provider manager's `get_catalog_snapshot` (the optio
 ## Where the Rust differs in form
 
 - `renderInteractiveResilienceEvent` returns the engine's error where a message cannot be built.
+- The worker tool list of the context builder and the system prompt handed to the engine answer with
+  a fallback (an empty list, the prompt as last built) where the original would throw: with no
+  logger, or with an identity time that cannot be written.
 - `onPlanningUsage` with an undefined usage cannot be expressed.
 - A closed store is replayed with a store that was never initialised.
 - Active provider info without a provider name cannot be built with the Rust types.
