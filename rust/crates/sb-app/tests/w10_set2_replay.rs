@@ -17,13 +17,17 @@ fn main() -> std::process::ExitCode {
 }
 
 #[cfg(unix)]
+mod common;
+
+#[cfg(unix)]
 mod unix {
     use std::fs;
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
     use std::path::{Path, PathBuf};
-    use std::process::{Command, ExitCode, Stdio};
+    use std::process::{Command, ExitCode, ExitStatus, Stdio};
     use std::rc::Rc;
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
@@ -419,6 +423,70 @@ mod unix {
         ])
     }
 
+    /// Ctrl+C at the first question, typed at a terminal: how the wizard ends and what it
+    /// printed last. The original over the same two terminals gives the same.
+    fn interrupted(root: &Path, install: &Path, prints_to_terminal: bool) -> (ExitStatus, bool) {
+        let super::common::Pty { mut master, slave } = super::common::pty(80);
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("HOME", root)
+            .env("STRADA_HOME", root)
+            .env("STRADA_INSTALL_ROOT", install)
+            .env("SB_REQUESTS", root.join("requests.log"))
+            .env("SB_MODE", "terminal")
+            .env("SB_WIZARD_CHILD", "1")
+            .stdin(slave.try_clone().unwrap())
+            .stderr(Stdio::null());
+        if prints_to_terminal {
+            command.stdout(slave);
+        } else {
+            command.stdout(Stdio::piped());
+        }
+        // SAFETY: both calls are async-signal-safe; descriptor 0 is the terminal by then.
+        // The request is an `unsigned int` on macOS.
+        #[allow(unsafe_code, clippy::useless_conversion)]
+        unsafe {
+            command.pre_exec(|| {
+                if libc::setsid() < 0 || libc::ioctl(0, libc::TIOCSCTTY.into(), 0) < 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        let mut child = command.spawn().unwrap();
+        // The terminal ends when the child's descriptors are the last ones.
+        drop(command);
+        let (printed, reader) = match child.stdout.take() {
+            Some(pipe) => collect(pipe),
+            None => collect(master.try_clone().unwrap()),
+        };
+        let shows = |text: &str| String::from_utf8_lossy(&printed.lock().unwrap()).contains(text);
+        let asked = until("the question", || shows("? Unity project path: "));
+        master.write_all(b"\x03").unwrap();
+        let mut status = None;
+        let ended = until("the end", || {
+            status = child.try_wait().unwrap();
+            status.is_some()
+        });
+        if ended.is_err() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        reader.join().unwrap();
+        asked.and(ended).unwrap();
+        (status.unwrap(), shows("Setup cancelled."))
+    }
+
+    fn check_interrupts(root: &Path, install: &Path) {
+        let (status, cancelled) = interrupted(root, install, true);
+        assert_eq!((status.code(), cancelled), (Some(0), true));
+        // A `readline` that writes to a pipe leaves Ctrl+C to the system.
+        let (status, cancelled) = interrupted(root, install, false);
+        assert_eq!((status.signal(), cancelled), (Some(libc::SIGINT), false));
+    }
+
     fn recorded(value: &Value) -> String {
         match value {
             Value::Null => "null".to_owned(),
@@ -445,6 +513,9 @@ mod unix {
         fs::create_dir_all(install.join("src/core")).unwrap();
         let bin = root.join("bin");
         fake_programs(&bin);
+        if filter.is_none() {
+            check_interrupts(&root, &install);
+        }
 
         let (mut run, mut failed) = (0, 0);
         let mut files: Vec<PathBuf> = fs::read_dir(&fixtures)

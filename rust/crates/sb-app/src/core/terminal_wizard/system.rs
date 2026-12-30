@@ -130,8 +130,9 @@ fn detach(command: &mut Command) {
     command.process_group(0);
 }
 
-/// The process's terminal. `readline` closes on Ctrl+C at a terminal, so while the interface
-/// is open Ctrl+C closes it; afterwards it ends the process as usual.
+/// The process's terminal. `readline` closes on Ctrl+C when it both reads from and writes to a
+/// terminal, so while the interface is open Ctrl+C closes it; otherwise it ends the process as
+/// usual.
 pub struct SystemTerminal;
 
 impl Terminal for SystemTerminal {
@@ -158,7 +159,7 @@ impl Terminal for SystemTerminal {
                 close();
             }),
         });
-        if std::io::stdin().is_terminal() {
+        if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
             close_on_interrupt(interface.clone(), open);
         }
         interface
