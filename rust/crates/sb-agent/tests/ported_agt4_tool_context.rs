@@ -115,11 +115,10 @@ fn puts_source_project_path_in_the_tool_context_even_under_a_lease() {
         .await
         .unwrap();
 
-        let seen = probe.0.borrow();
+        let seen = probe.0.borrow().clone();
         assert_eq!(seen.len(), 1, "the probe tool never ran");
         assert_eq!(seen[0].0, lease.path());
         assert_eq!(seen[0].1, Some(project.path()));
-        drop(seen);
         orch.dispose().await;
     });
 }

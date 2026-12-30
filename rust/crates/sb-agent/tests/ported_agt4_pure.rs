@@ -188,9 +188,8 @@ mod provider_refusal {
 
     /// The text of the streaming error path, from its log line to the fallback.
     fn streaming_error_path() -> &'static str {
-        let at = TURN_CALL.find("\"Silent stream error\"").unwrap();
-        let end = at + TURN_CALL[at..].find("silent_stream_fallback(").unwrap();
-        &TURN_CALL[at..end]
+        let (_, after) = TURN_CALL.split_once("\"Silent stream error\"").unwrap();
+        after.split_once("silent_stream_fallback(").unwrap().0
     }
 
     #[test]
@@ -225,16 +224,14 @@ mod provider_refusal {
 
     #[test]
     fn the_hung_turns_size_becomes_the_providers_learned_context_ceiling() {
-        let at = COMPACTION
-            .find("fn compact_session_after_hard_timeout(")
+        let (before, body) = COMPACTION
+            .split_once("fn compact_session_after_hard_timeout(")
             .unwrap();
-        let body = &COMPACTION[at..];
         assert!(body.contains("record_context_ceiling("));
         assert!(body.contains(".map_or(provider_name, |p| p.provider_name.as_str())"));
-        let plan = &COMPACTION[..at];
-        let plan = &plan[plan
-            .find("let effective = effective_context_window(")
-            .unwrap()..];
+        let (_, plan) = before
+            .split_once("let effective = effective_context_window(")
+            .unwrap();
         assert!(plan.contains("declared.unwrap_or(DEFAULT_CONTEXT_WINDOW),"));
         assert!(plan.contains("model: model_id,"));
     }
