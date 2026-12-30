@@ -152,6 +152,7 @@ pub struct PhoneBuildContext {
     pub ticketed: TicketedPlatformBuild,
 }
 
+#[derive(Clone)]
 enum Attempt {
     Built {
         artifact_path: JsString,
@@ -256,9 +257,15 @@ async fn make_beside(
         why,
         simulator_sdk,
     };
+    let context = Rc::new(context);
     for platform in &candidates {
         let platform = *platform;
-        let tried = attempt(platform, &context, installer.as_ref(), &project).await?;
+        let tried = {
+            let (context, installer, project) =
+                (context.clone(), installer.clone(), project.clone());
+            start(async move { attempt(platform, &context, installer.as_ref(), &project).await })
+                .await?
+        };
         match tried {
             Attempt::Not {
                 outcome: Failure::NoModule,

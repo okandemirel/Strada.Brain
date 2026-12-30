@@ -2079,6 +2079,7 @@ dependencies = [
 name = "sb-campaign"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "sb-acceptance",
  "sb-budget",
  "sb-config",

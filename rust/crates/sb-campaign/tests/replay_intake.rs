@@ -236,3 +236,21 @@ fn the_recorded_messages_read_as_the_original_reads_them() {
     let report = assert_replay(&path, run);
     assert!(report.total >= 500);
 }
+
+/// What the original's own intake and attached-design tests asked and were answered, each case
+/// under its test's name (`capture.setup.ts`).
+#[test]
+fn the_original_intake_tests() {
+    for file in [
+        "tests-intake.json",
+        "tests-intake-request.json",
+        "tests-attached-design.json",
+        "tests-attached-design-many.json",
+        "tests-bot.attachments.json",
+    ] {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/sb-campaign/W9-CAM1")
+            .join(file);
+        assert_replay(&path, run);
+    }
+}

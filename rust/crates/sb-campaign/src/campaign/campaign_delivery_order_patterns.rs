@@ -1,6 +1,6 @@
 //! `campaign-delivery-order.ts`: its patterns.
 //! Generated from the original’s own constants (`.source` and `.flags` as Node has them);
-//! `tests/patterns.rs` holds them against the recorded values.
+//! The recorded replays run them on the recorded texts.
 
 use crate::re::js_regex;
 

@@ -18,7 +18,7 @@ use sb_js::{JsError, JsString, len16, trim_units};
 use sb_log::{Meta, get_logger_safe};
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
 use sb_providers::agents::providers::provider_outage::all_providers_cooling_down_ms;
-use sb_rt::{Task, yield_now};
+use sb_rt::{Task, start, yield_now};
 use sb_values::agents::leaked_reasoning::strip_leaked_reasoning;
 use sb_values::campaign::campaign_planner::{balanced_json_objects, structural_outline};
 
@@ -64,6 +64,7 @@ struct Titled {
     covered_sections: Vec<JsString>,
 }
 
+#[derive(Clone)]
 pub struct CampaignPlanner {
     provider: Option<Rc<dyn IAIProvider>>,
     /// STREAMING_ENABLED: `Some(false)` plans with `chat()`.
@@ -174,7 +175,10 @@ impl CampaignPlanner {
         }
         let scope = measure_gdd_scope(gdd_text.clone())?;
         let system = planner_system(&scope, gdd_path.is_some(), scope_gate.unwrap_or_default());
-        let planning = self.gdd_for_planning(gdd_text).await?;
+        let planning = {
+            let (this, gdd_text) = (self.clone(), gdd_text.clone());
+            start(async move { this.gdd_for_planning(&gdd_text).await }).await?
+        };
 
         // No file, no path.
         let mut user_message = JsString::new();
@@ -238,7 +242,13 @@ impl CampaignPlanner {
             }
         }
         // Two short answers instead of one long one.
-        match self.plan_in_stages(&system, &user_message, &scope).await {
+        let staged = {
+            let this = self.clone();
+            let (system, user_message, scope) =
+                (system.clone(), user_message.clone(), scope.clone());
+            start(async move { this.plan_in_stages(&system, &user_message, &scope).await })
+        };
+        match staged.await {
             Ok(staged) => {
                 let uncovered = uncovered_sections(&scope.headings, &claimed(&staged))?;
                 let mut meta = Meta::new();
@@ -270,7 +280,7 @@ impl CampaignPlanner {
         user_message: &JsString,
         scope: &GddScope,
     ) -> Result<PlannedLadder, Error> {
-        let mut ladder = self.plan_once(system, ask).await?;
+        let mut ladder = self.started_plan_once(system, ask).await?;
         let mut uncovered = uncovered_sections(&scope.headings, &claimed(&ladder))?;
         if !uncovered.is_empty() {
             // Once: name the sections nobody claimed. What is still unclaimed is recorded.
@@ -289,7 +299,7 @@ impl CampaignPlanner {
             again.push(&quoted_list(&uncovered));
             again.push_str(". Return the ladder again with every one of them covered by some milestone's coveredSections (add or extend milestones), or listed in \"excluded\" with the GDD's own reason.");
             let second: Result<(), Error> = async {
-                let again = self.plan_once(system, &again).await?;
+                let again = self.started_plan_once(system, &again).await?;
                 let again_uncovered = uncovered_sections(&scope.headings, &claimed(&again))?;
                 if again_uncovered.len() <= uncovered.len() {
                     ladder = again;
@@ -533,6 +543,16 @@ impl CampaignPlanner {
             sections: chunks.len(),
             failed: failed as usize,
         })
+    }
+
+    /// `this.planOnce(...)`, the call made at once.
+    fn started_plan_once(
+        &self,
+        system: &str,
+        user_message: &JsString,
+    ) -> Task<Result<MilestoneLadder, Error>> {
+        let (this, system, user_message) = (self.clone(), system.to_owned(), user_message.clone());
+        start(async move { this.plan_once(&system, &user_message).await })
     }
 
     async fn plan_once(

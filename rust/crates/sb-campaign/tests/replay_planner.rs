@@ -7,13 +7,14 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use async_trait::async_trait;
-use sb_acceptance::campaign::gdd_scope::measure_gdd_scope;
+use sb_acceptance::campaign::gdd_scope::{GddAsks, GddScope, measure_gdd_scope};
+use sb_acceptance::campaign::requirement_identity::requirement_text;
 use sb_acceptance::campaign::types::PlannedLadder;
 use sb_campaign::campaign::campaign_planner::{
     CampaignPlanner, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
     EvidenceBearingMilestone, PlanningText, closing_fact, group_headings_into_milestones,
     looks_like_json_echo, names_content, planner_system, quotable_facts_of, quote_is_about,
-    says_it_is_not_there,
+    requirement_tokens, says_it_is_not_there, split_gdd_sections, window_gdd,
 };
 use sb_config::config::scope_gate_mode::ScopeGateMode;
 use sb_contracts::AppError;
@@ -26,6 +27,7 @@ use sb_js::JsString;
 use sb_js::json::Value;
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
 use sb_replay::{Case, Outcome, assert_replay, object};
+use sb_values::campaign::campaign_planner::balanced_json_objects;
 use sha2::{Digest, Sha256};
 
 fn text(value: &Value, key: &str) -> Option<JsString> {
@@ -218,6 +220,43 @@ fn milestones(input: &Value) -> Vec<CoverageMilestone> {
         .collect()
 }
 
+fn milestones_untitled(input: &Value) -> Vec<EvidenceBearingMilestone> {
+    input
+        .get("milestones")
+        .and_then(Value::as_array)
+        .unwrap_or_default()
+        .iter()
+        .map(evidence)
+        .collect()
+}
+
+/// The scope a case is about: measured from its document, or as a test built it.
+fn scope_of(input: &Value) -> GddScope {
+    let Some(scope) = input.get("scope") else {
+        return measure_gdd_scope(text(input, "gdd").unwrap()).unwrap();
+    };
+    let number = |key| scope.get(key).and_then(Value::as_number);
+    let asks = scope.get("asks").unwrap();
+    let asked = |key| flag(asks, key) == Some(true);
+    GddScope {
+        headings: list(scope, "headings"),
+        elements: number("elements").unwrap() as usize,
+        levels: number("levels"),
+        screens: number("screens").unwrap() as usize,
+        asks: GddAsks {
+            audio: asked("audio"),
+            save: asked("save"),
+            onboarding: asked("onboarding"),
+            settings: asked("settings"),
+            performance: asked("performance"),
+            build: asked("build"),
+            ui: asked("ui"),
+        },
+        min_milestones: number("minMilestones").unwrap(),
+        max_milestones: number("maxMilestones").unwrap(),
+    }
+}
+
 /// `{ ok, calls }` or `{ error, calls }`.
 fn answered(result: Result<Value, String>, calls: &Rc<RefCell<Vec<Value>>>) -> Value {
     let calls = Value::Array(calls.borrow().clone());
@@ -236,7 +275,7 @@ fn brief_value(out: &PlanningText) -> [(&'static str, Value); 4] {
     ]
 }
 
-async fn call(op: String, input: Value) -> Value {
+async fn call(op: String, input: Value, captured: bool) -> Value {
     let calls: Rc<RefCell<Vec<Value>>> = Rc::default();
     match op.as_str() {
         "plan" => {
@@ -255,12 +294,26 @@ async fn call(op: String, input: Value) -> Value {
                 &calls,
             )
         }
+        "complete" => {
+            let result = planner(&input, &calls)
+                .complete(
+                    &plain(&input, "system").unwrap(),
+                    &text(&input, "user").unwrap(),
+                )
+                .await;
+            answered(result.map(Value::String).map_err(|e| e.to_string()), &calls)
+        }
         "brief" => {
             let out = planner(&input, &calls)
                 .gdd_for_planning(&text(&input, "gdd").unwrap())
                 .await
                 .unwrap();
             let [text, briefed, sections, failed] = brief_value(&out);
+            // A case captured from a test keeps `{ ok, calls }`; a recorded one is flat.
+            if captured {
+                let ok = object([text, briefed, sections, failed]);
+                return answered(Ok(ok), &calls);
+            }
             object([
                 text,
                 briefed,
@@ -282,10 +335,20 @@ async fn call(op: String, input: Value) -> Value {
             let result = planner(&input, &calls)
                 .audit_coverage(&text(&input, "gdd").unwrap(), &milestones(&input), &options)
                 .await;
-            answered(
-                result.map(|m| strings(&m)).map_err(|e| e.to_string()),
-                &calls,
-            )
+            // The port always stamps identities (the one product caller asks for them); a test
+            // that did not is compared on the requirements' text.
+            let stamped = raw.and_then(|o| o.get("identity")) == Some(&Value::Bool(true));
+            let result = result.map(|missing| {
+                if stamped {
+                    return strings(&missing);
+                }
+                let texts: Vec<JsString> = missing
+                    .iter()
+                    .map(|m| requirement_text(m).unwrap())
+                    .collect();
+                strings(&texts)
+            });
+            answered(result.map_err(|e| e.to_string()), &calls)
         }
         "resolve" => {
             let options = input
@@ -333,6 +396,34 @@ fn pure(case: &Case) -> Option<Value> {
                     .collect(),
             )
         }
+        "names" => Value::Bool(names_content(text(input, "line").unwrap().units()).unwrap()),
+        "tokens" => Value::Array(
+            requirement_tokens(&plain(input, "text").unwrap())
+                .into_iter()
+                .map(Value::from)
+                .collect(),
+        ),
+        "window" => held(&window_gdd(
+            &text(input, "gdd").unwrap(),
+            input.get("cap").and_then(Value::as_number),
+        )),
+        "split" => Value::Array(
+            split_gdd_sections(
+                &text(input, "gdd").unwrap(),
+                input.get("size").and_then(Value::as_number),
+                input.get("max").and_then(Value::as_number),
+            )
+            .unwrap()
+            .iter()
+            .map(|c| {
+                object([
+                    ("heading", Value::String(c.heading.clone())),
+                    ("text", held(&c.text)),
+                ])
+            })
+            .collect(),
+        ),
+        "balanced" => strings(&balanced_json_objects(&text(input, "text").unwrap())),
         "content" => Value::Array(
             list(input, "facts")
                 .iter()
@@ -350,6 +441,13 @@ fn pure(case: &Case) -> Option<Value> {
                 .map(|t| Value::Bool(looks_like_json_echo(t.units()).unwrap()))
                 .collect(),
         ),
+        "quotable" => {
+            let all = milestones_untitled(input);
+            strings(&quotable_facts_of(&all).unwrap())
+        }
+        "closing" => closing_fact(&text(input, "requirement").unwrap(), &list(input, "facts"))
+            .unwrap()
+            .map_or(Value::Null, |f| Value::String(f.clone())),
         "facts" => {
             let all: Vec<EvidenceBearingMilestone> =
                 milestones(input).into_iter().map(|m| m.evidence).collect();
@@ -361,7 +459,7 @@ fn pure(case: &Case) -> Option<Value> {
             object([("all", strings(&facts)), ("closing", closing)])
         }
         "group" => {
-            let scope = measure_gdd_scope(text(input, "gdd").unwrap()).unwrap();
+            let scope = scope_of(input);
             Value::Array(
                 group_headings_into_milestones(&scope)
                     .unwrap()
@@ -376,7 +474,7 @@ fn pure(case: &Case) -> Option<Value> {
             )
         }
         "system" => {
-            let scope = measure_gdd_scope(text(input, "gdd").unwrap()).unwrap();
+            let scope = scope_of(input);
             let system = planner_system(
                 &scope,
                 flag(input, "saved").unwrap(),
@@ -389,16 +487,38 @@ fn pure(case: &Case) -> Option<Value> {
     Some(value)
 }
 
+fn run(case: &Case, captured: bool) -> Outcome {
+    if let Some(value) = pure(case) {
+        return Outcome::ok(value);
+    }
+    let (op, input) = (case.op.clone(), case.input.clone());
+    Outcome::ok(sb_rt::run(async move { call(op, input, captured).await }).unwrap())
+}
+
+fn fixture(file: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/sb-campaign/W9-CAM1")
+        .join(file)
+}
+
 #[test]
 fn replays_the_recorded_planner() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-campaign/W9-CAM1/planner.json");
-    assert_replay(&path, |case| {
-        if let Some(value) = pure(case) {
-            return Outcome::ok(value);
-        }
-        let (op, input) = (case.op.clone(), case.input.clone());
-        let value = sb_rt::run(async move { call(op, input).await }).unwrap();
-        Outcome::ok(value)
-    });
+    assert_replay(&fixture("planner.json"), |case| run(case, false));
+}
+
+/// What the original's own planner and coverage tests asked and were answered, each case under
+/// its test's name (`capture.setup.ts`).
+#[test]
+fn the_original_planner_tests() {
+    for file in [
+        "tests-planner.json",
+        "tests-planner-parse.json",
+        "tests-planner-structure.json",
+        "tests-planner-usage.json",
+        "tests-coverage-audit-retry.json",
+        "tests-requirement-identity.json",
+        "tests-requirement-identity-closure.json",
+    ] {
+        assert_replay(&fixture(file), |case| run(case, true));
+    }
 }
