@@ -42,6 +42,9 @@ No new recording: no case needs more from the original than its own assertions.
 | --- | --- | --- |
 | `rust/crates/sb-agent/RECORD-W8-AGT3.md` | | new |
 | `rust/fixtures/sb-agent/W8-AGT3/ported-tests.txt` | | new |
+| `src/agents/orchestrator/{interactive_driver,dependency_setup,tool_execution}.rs` | | `null` input (Check) |
+| `src/agents/orchestrator/test_access.rs` | | `batch_progress_for_tests` |
+| `tests/ported_agt3_null_input.rs` | | new |
 
 ## Await points
 
@@ -64,8 +67,23 @@ that exists, and the bodies hold the originals' assertions.
 Compared per call: id, content, `isError`, metadata, the tools run in order with input and
 context, every confirmation (chat, user, question, options, details), and how many ran at once.
 
-- The 22: a call whose whole input is `null`, a list or a scalar. The port's providers never make
-  one (`sb-providers/RECORD-W3-PRV2.md`), so nothing was changed.
+- The 22: a call whose whole input is `null`, a list or a scalar. `parse_tool_arguments`
+  (`sb-providers`) passes on what `JSON.parse` gives, as the original does, so these arrive
+  (the note in `sb-providers/RECORD-W3-PRV2.md` that they become `{_rawArguments}` is out of date).
+  - Repaired, 7: for `null` the original fails at the first field read (`Tool execution failed:
+    Cannot read properties of null (reading 'path')`); the port read an empty object and gave a
+    review refusal. Now `fields_read` (`interactive_driver.rs`) gives that error in the write
+    review, the batch, `show_plan` and `ask_user` reviews, the clarification review, the
+    vault-first read and the progress signal.
+  - Open, 1: `null` for a writing tool without a review case (`patch_thing`). The original fails
+    in the judge of a chat's writes; the port asks the person and then runs the tool with `{}`.
+    `ChatWriteCall.input` in `sb-turn` is an `Object`; it would have to be a `Value`.
+  - Open, 14: the tool itself is given `{}`, as `ITool::execute` takes an `Object`. A tool that
+    reads a field of a list or a scalar finds none either way; for `null` the original's tool
+    throws at its first read.
+  - Read, not run: a synthesized chain with a mapping from the user's input throws on `null` and
+    on a scalar in the original (`in` operator, `mapStepInput`); `planned_operations` in
+    `sb-learning` takes an `Object`.
 - The 18, open: an `offset` or `limit` that is not a number (`"abc"`, `{}`). The original shows
   `NaN` as the last line and no lines; the port shows the file. The cause is two `f64::min` in
   `vault_file_read` (`sb-tools/src/agents/tools/file_read.rs`), where `Math.min` gives `NaN`. With
@@ -80,4 +98,6 @@ change made at least one case about it fail; all were reverted.
 Commands, from `rust/`: `cargo test -p sb-agent` (all pass); from the root: `npx vitest run` with
 the 14 files (107 pass).
 
-No repair in this crate, and nothing of this unit's additions to remove.
+Repair tests: `tests/ported_agt3_null_input.rs` (6; with `fields_read` answering an empty object
+for `null`, 5 fail, and the sixth holds what must not change). Nothing of this unit's additions
+was found to remove.

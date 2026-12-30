@@ -139,3 +139,11 @@ ignores non-Edit/Write tool names	left: W8-14 (rust/plan/slim/wave-W8.md), apply
 # Cases whose result is the system's own (links), per platform
 orchestrator-framework-paths-gate :: matches the root through a symlink in either direction	linux: passed; macos: not run (cfg(unix))
 orchestrator-vault-interceptor :: a vault rooted at an alias of the project serves the file too	linux: passed; macos: not run (unix symlink)
+
+# Cases of the check, not in the original's tests: a tool call whose input is `null`
+the write review and the plan review fail at their first read	ported_agt3_null_input::the_write_review_and_the_plan_review_fail_at_their_first_read
+a list or a scalar has no field and is refused by the review	ported_agt3_null_input::a_list_or_a_scalar_has_no_field_and_is_refused_by_the_review
+a file read the vault may answer fails before the tool	ported_agt3_null_input::a_file_read_the_vault_may_answer_fails_before_the_tool
+in the background the question review fails at its first read	ported_agt3_null_input::in_the_background_the_question_review_fails_at_its_first_read
+a batch with such a call has no progress signal	ported_agt3_null_input::a_batch_with_such_a_call_has_no_progress_signal
+the clarification review fails at its first read	ported_agt3_null_input::the_clarification_review_fails_at_its_first_read

@@ -6,12 +6,13 @@ use std::rc::Rc;
 
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::TokenUsage;
-use sb_contracts::agents::providers::provider_core_interface::ToolDefinition;
+use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolDefinition};
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_engine::agent_core::engine::accounting::{
     RecordExecutionTraceParams, RecordPhaseOutcomeParams,
 };
+use sb_goals::tasks::progress_signals::ProgressLanguage;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_session::agents::orchestrator_session_manager::SessionManager;
@@ -227,6 +228,13 @@ impl Orchestrator {
 }
 
 impl Orchestrator {
+    /// Whether the batch's progress signal could be built, as the tool turn asks it.
+    pub fn batch_progress_for_tests(&self, calls: &[ToolCall]) -> Result<(), AppError> {
+        let text = JsString::from("work");
+        self.build_tool_batch_progress_signal(&text, &text, calls, ProgressLanguage::En)
+            .map(|_| ())
+    }
+
     pub fn tool_descriptions_for_tests(&self) -> Vec<String> {
         self.tools
             .borrow()
