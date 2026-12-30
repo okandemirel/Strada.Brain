@@ -71,8 +71,7 @@ Cases earlier units left for these files: W8-DEL1's slot cases, closed in
 - The run-deps shell review is checked by its verdict.
 - The RAG measurement runs on the real clock (the search tool's 2 s limit fires
   at once under virtual time).
-- The supervisor threshold case passes `Complex` where the original passes
-  `'simple'`, which the original reads as complex.
+- The supervisor threshold case passes `Complex`.
 - DM policy owner state is seeded with `init_from_profile`.
 - Not ported: the live-provider mode (`RAG_LIVE_MEASURE`) and the report files
   (`RAG_MEASURE_OUT`, `DELEGATE_DEPS_MEASURE_OUT`). The root-deps measurement
@@ -80,7 +79,7 @@ Cases earlier units left for these files: W8-DEL1's slot cases, closed in
 
 ## Independent check
 
-- Opus, with its own inputs: the W8-DEL1 recorders at seeds 9001 and 9002 and
+- An independent checker, with its own inputs: the W8-DEL1 recorders at seeds 9001 and 9002 and
   880 own scenarios (220 per seed, 9001-9004) matched. Two early differences
   were limits of the replay harness (custom token counts ignored; an empty
   thrown string).
