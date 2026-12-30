@@ -1,0 +1,35 @@
+[package]
+name = "sb-tasks"
+description = "The task system front: task manager, message router, intent parser, progress and auto-resume"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-js.workspace = true
+sb-rt.workspace = true
+sb-log.workspace = true
+sb-values.workspace = true
+sb-contracts.workspace = true
+sb-sqlite.workspace = true
+sb-config.workspace = true
+sb-security.workspace = true
+sb-providers = { path = "../sb-providers" }
+sb-records = { path = "../sb-records" }
+sb-verify = { path = "../sb-verify" }
+sb-goals = { path = "../sb-goals" }
+sb-learning = { path = "../sb-learning" }
+sb-memory = { path = "../sb-memory" }
+sb-turn = { path = "../sb-turn" }
+
+async-trait = "0.1"
+hashlink.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+sb-replay.workspace = true
+
+[lints]
+workspace = true

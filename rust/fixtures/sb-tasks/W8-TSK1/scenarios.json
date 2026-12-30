@@ -1,0 +1,7888 @@
+[
+{
+"name": "lifecycle complete fail block and terminal guards",
+"setup": {
+"throwingListeners": [
+"completed",
+"blocked"
+],
+"lateListeners": [
+"completed",
+"failed",
+"blocked"
+]
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix the build ü😀 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+},
+{
+"op": "submit",
+"prompt": "second",
+"chat": "c2",
+"options": {
+"origin": "daemon",
+"triggerName": "nightly",
+"userId": "ann",
+"conversationId": " conv ",
+"agentId": "a1",
+"campaignId": "camp",
+"forceSharedPlanning": true,
+"userContent": "content",
+"attachments": [
+"shot.png"
+],
+"supervisorMode": "off",
+"workspacePolicy": "none"
+}
+},
+{
+"op": "status",
+"t": 0,
+"status": "planning"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "progress",
+"t": 0,
+"message": "Reading files"
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "Looking",
+"userSummary": "  Summary  "
+}
+},
+{
+"op": "sink",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "Editing",
+"userSummary": "   ",
+"files": [
+"a.ts"
+]
+}
+},
+{
+"op": "verification",
+"t": 0,
+"verdict": {
+"testsGreen": true,
+"detail": "npm test",
+"unfiltered": false
+}
+},
+{
+"op": "complete",
+"t": 0,
+"text": "Done. api_key=abcdefghijklmnop1234567890"
+},
+{
+"op": "complete",
+"t": 0,
+"text": "again"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "cancel",
+"t": 0
+},
+{
+"op": "cancel",
+"t": 0,
+"reason": "user"
+},
+{
+"op": "fail",
+"t": 0,
+"text": "late failure"
+},
+{
+"op": "get",
+"t": 0
+},
+{
+"op": "block",
+"t": 1,
+"text": "blocked here"
+},
+{
+"op": "block",
+"t": 1,
+"text": "blocked again"
+},
+{
+"op": "notice",
+"t": 1,
+"text": "budget spent"
+},
+{
+"op": "notice",
+"t": 1,
+"text": "more"
+},
+{
+"op": "complete",
+"t": 1,
+"text": "after block"
+},
+{
+"op": "submit",
+"prompt": "third"
+},
+{
+"op": "cancel",
+"t": 2,
+"reason": "superseded"
+},
+{
+"op": "cancel",
+"t": 2
+},
+{
+"op": "cancel",
+"t": 2,
+"reason": "user"
+},
+{
+"op": "cancel",
+"t": 2,
+"reason": "user"
+},
+{
+"op": "block",
+"t": 2,
+"text": "after cancel"
+},
+{
+"op": "notice",
+"t": 2,
+"text": "after cancel"
+},
+{
+"op": "complete",
+"t": 2,
+"text": "after cancel"
+},
+{
+"op": "fail",
+"t": 2,
+"text": "after cancel"
+},
+{
+"op": "submit",
+"prompt": "fourth"
+},
+{
+"op": "block",
+"t": 3,
+"text": "parked"
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "submit",
+"prompt": "fifth"
+},
+{
+"op": "block",
+"t": 4,
+"text": "parked"
+},
+{
+"op": "setAside",
+"t": 4
+},
+{
+"op": "setAside",
+"t": 4
+},
+{
+"op": "touch",
+"t": 4
+},
+{
+"op": "submit",
+"prompt": "sixth"
+},
+{
+"op": "announceOnce",
+"t": 5,
+"notices": [
+"one",
+"two"
+]
+},
+{
+"op": "announceOnce",
+"t": 5,
+"notices": [
+"three"
+],
+"throws": true
+},
+{
+"op": "announceOnce",
+"t": 5,
+"notices": []
+},
+{
+"op": "cancel",
+"t": 99
+},
+{
+"op": "get",
+"t": 99
+},
+{
+"op": "complete",
+"t": 99,
+"text": "nobody"
+},
+{
+"op": "notice",
+"t": 99,
+"text": "nobody"
+}
+]
+},
+{
+"name": "a throwing listener leaves submit and the other calls",
+"setup": {
+"throwingListeners": [
+"created",
+"progress",
+"cancelled",
+"status"
+]
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "first"
+},
+{
+"op": "progress",
+"t": 0,
+"message": "p"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "cancel",
+"t": 0
+}
+]
+},
+{
+"name": "enqueue overflow",
+"setup": {},
+"ops": [
+{
+"op": "enqueueThrows"
+},
+{
+"op": "submit",
+"prompt": "overflow",
+"options": {
+"orchestrator": true
+}
+},
+{
+"op": "retry",
+"t": 0
+},
+{
+"op": "enqueueThrows"
+},
+{
+"op": "retry",
+"t": 1
+},
+{
+"op": "get",
+"t": 2
+}
+]
+},
+{
+"name": "pause resume and paused continuation",
+"setup": {},
+"ops": [
+{
+"op": "submit",
+"prompt": "work",
+"options": {
+"userId": "ann",
+"orchestrator": true
+}
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "checkpoint",
+"t": 0,
+"touchedFiles": [
+"a.ts",
+"b.cs"
+]
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "status",
+"t": 1,
+"status": "executing"
+},
+{
+"op": "pause",
+"t": 1
+},
+{
+"op": "cancel",
+"t": 1
+},
+{
+"op": "resume",
+"t": 1
+},
+{
+"op": "submit",
+"prompt": "other"
+},
+{
+"op": "status",
+"t": 2,
+"status": "executing"
+},
+{
+"op": "pause",
+"t": 2
+},
+{
+"op": "submit",
+"prompt": "child of other",
+"options": {
+"parentId": 2
+}
+},
+{
+"op": "resume",
+"t": 2
+},
+{
+"op": "get",
+"t": 2
+},
+{
+"op": "submit",
+"prompt": "third"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "enqueueThrows"
+},
+{
+"op": "resume",
+"t": 4
+},
+{
+"op": "get",
+"t": 4
+},
+{
+"op": "resume",
+"t": 4
+}
+]
+},
+{
+"name": "retry prompts follow the lineage",
+"setup": {},
+"ops": [
+{
+"op": "submit",
+"prompt": "original request"
+},
+{
+"op": "checkpoint",
+"t": 0,
+"touchedFiles": [
+"f0.cs",
+"f1.cs",
+"f2.cs",
+"f3.cs",
+"f4.cs",
+"f5.cs",
+"f6.cs",
+"f7.cs",
+"f8.cs",
+"f9.cs",
+"f10.cs",
+"f11.cs",
+"f12.cs",
+"f13.cs",
+"f14.cs",
+"f15.cs",
+"f16.cs",
+"f17.cs",
+"f18.cs",
+"f19.cs",
+"f20.cs",
+"f21.cs",
+"f22.cs",
+"f23.cs",
+"f24.cs",
+"f25.cs",
+"f26.cs",
+"f27.cs",
+"f28.cs",
+"f29.cs",
+"f30.cs",
+"f31.cs",
+"f32.cs",
+"f33.cs",
+"f34.cs",
+"f35.cs",
+"f36.cs",
+"f37.cs",
+"f38.cs",
+"f39.cs",
+"f40.cs",
+"f41.cs",
+"f42.cs",
+"f43.cs",
+"f44.cs"
+]
+},
+{
+"op": "fail",
+"t": 0,
+"text": "Transient failure: socket hang up. Reaped: no progress signal for 60 minutes."
+},
+{
+"op": "priorProgress",
+"t": 0
+},
+{
+"op": "retry",
+"t": 0
+},
+{
+"op": "block",
+"t": 1,
+"text": "Partial work: wrote the parser. yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+},
+{
+"op": "priorProgress",
+"t": 0
+},
+{
+"op": "retry",
+"t": 1
+},
+{
+"op": "block",
+"t": 2,
+"text": "Auto-retry 3/10 in ~120s"
+},
+{
+"op": "retry",
+"t": 2
+},
+{
+"op": "complete",
+"t": 3,
+"text": "finished"
+},
+{
+"op": "retry",
+"t": 3
+},
+{
+"op": "retry",
+"t": 2
+},
+{
+"op": "latest",
+"t": 0
+},
+{
+"op": "rootId",
+"t": 3
+},
+{
+"op": "inLineage",
+"root": 0,
+"t": 3
+},
+{
+"op": "inLineage",
+"root": 1,
+"t": 0
+},
+{
+"op": "inLineage",
+"root": 0,
+"t": 0
+},
+{
+"op": "deliberateStop",
+"t": 3
+},
+{
+"op": "liveInLineage",
+"t": 0
+},
+{
+"op": "list"
+},
+{
+"op": "list",
+"limit": 2
+},
+{
+"op": "recoverable"
+},
+{
+"op": "recoverable",
+"limit": 1
+},
+{
+"op": "lineageCancelled",
+"t": 0
+},
+{
+"op": "staleWake",
+"t": 0,
+"tip": 3
+},
+{
+"op": "staleWake",
+"t": 1
+},
+{
+"op": "submit",
+"prompt": "stop me"
+},
+{
+"op": "retry",
+"t": 4
+},
+{
+"op": "cancel",
+"t": 4,
+"reason": "user"
+},
+{
+"op": "deliberateStop",
+"t": 4
+},
+{
+"op": "lineageCancelled",
+"t": 4
+},
+{
+"op": "staleWake",
+"t": 4,
+"tip": 4
+},
+{
+"op": "retry",
+"t": 4
+},
+{
+"op": "liveInLineage",
+"t": 4
+}
+]
+},
+{
+"name": "goal backed tasks",
+"setup": {},
+"ops": [
+{
+"op": "goalTree",
+"root": "g1",
+"status": "executing",
+"nodes": [
+{
+"id": "g1",
+"task": "goal",
+"status": "executing"
+},
+{
+"id": "n1",
+"task": "first step",
+"status": "completed",
+"parentId": "g1",
+"depth": 1,
+"result": "ok"
+},
+{
+"id": "n2",
+"task": "second step",
+"status": "failed",
+"parentId": "g1",
+"depth": 1,
+"error": "boom",
+"dependsOn": [
+"n1"
+]
+},
+{
+"id": "n3",
+"task": "third step",
+"status": "skipped",
+"parentId": "g1",
+"depth": 1,
+"dependsOn": [
+"n2"
+]
+}
+]
+},
+{
+"op": "submit",
+"prompt": "goal work",
+"options": {
+"goalRootId": "g1",
+"userId": "ann"
+}
+},
+{
+"op": "retryGoal",
+"goal": "g1"
+},
+{
+"op": "replan",
+"goal": "g1",
+"reasons": [
+"x"
+]
+},
+{
+"op": "resumeGoal",
+"goal": "g1"
+},
+{
+"op": "block",
+"t": 0,
+"text": "two steps failed"
+},
+{
+"op": "retryGoal",
+"goal": "g1",
+"node": "n2"
+},
+{
+"op": "block",
+"t": 1,
+"text": "again"
+},
+{
+"op": "replan",
+"goal": "g1",
+"reasons": [
+"reason 0 token=abcdefgh12345678abcdefgh",
+"reason 1 token=abcdefgh12345678abcdefgh",
+"reason 2 token=abcdefgh12345678abcdefgh",
+"reason 3 token=abcdefgh12345678abcdefgh",
+"reason 4 token=abcdefgh12345678abcdefgh",
+"reason 5 token=abcdefgh12345678abcdefgh",
+"reason 6 token=abcdefgh12345678abcdefgh",
+"reason 7 token=abcdefgh12345678abcdefgh",
+"reason 8 token=abcdefgh12345678abcdefgh",
+"reason 9 token=abcdefgh12345678abcdefgh",
+"reason 10 token=abcdefgh12345678abcdefgh",
+"reason 11 token=abcdefgh12345678abcdefgh"
+]
+},
+{
+"op": "fail",
+"t": 2,
+"text": "boom"
+},
+{
+"op": "resumeGoal",
+"goal": "g1"
+},
+{
+"op": "block",
+"t": 3,
+"text": "blocked"
+},
+{
+"op": "resumeGoal",
+"goal": "g1"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "resume",
+"t": 4
+},
+{
+"op": "cancelGoal",
+"goal": "g1",
+"reason": "user"
+},
+{
+"op": "cancelGoal",
+"goal": "nothing"
+},
+{
+"op": "retryGoal",
+"goal": "nothing"
+},
+{
+"op": "replan",
+"goal": "nothing"
+},
+{
+"op": "resumeGoal",
+"goal": "nothing"
+},
+{
+"op": "submit",
+"prompt": "treeless",
+"options": {
+"goalRootId": "g2",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "fail",
+"t": 6,
+"text": "x"
+},
+{
+"op": "retry",
+"t": 6
+},
+{
+"op": "fail",
+"t": 7,
+"text": "y"
+},
+{
+"op": "retryGoal",
+"goal": "g2"
+},
+{
+"op": "fail",
+"t": 8,
+"text": "z"
+},
+{
+"op": "resumeGoal",
+"goal": "g2"
+},
+{
+"op": "fail",
+"t": 9,
+"text": "w"
+},
+{
+"op": "replan",
+"goal": "g2"
+},
+{
+"op": "submit",
+"prompt": "late attach"
+},
+{
+"op": "attachGoalRoot",
+"t": 11,
+"goal": "g3"
+},
+{
+"op": "get",
+"t": 11
+},
+{
+"op": "priorProgress",
+"t": 99
+}
+]
+},
+{
+"name": "without goal storage or checkpoints",
+"setup": {
+"goalStorage": false,
+"checkpoints": false
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "goal work",
+"options": {
+"goalRootId": "g1"
+}
+},
+{
+"op": "block",
+"t": 0,
+"text": "b"
+},
+{
+"op": "replan",
+"goal": "g1"
+},
+{
+"op": "block",
+"t": 1,
+"text": "b"
+},
+{
+"op": "resumeGoal",
+"goal": "g1"
+},
+{
+"op": "status",
+"t": 2,
+"status": "executing"
+},
+{
+"op": "pause",
+"t": 2
+},
+{
+"op": "resume",
+"t": 2
+},
+{
+"op": "priorProgress",
+"t": 0
+},
+{
+"op": "recover"
+}
+]
+},
+{
+"name": "queries",
+"setup": {},
+"ops": [
+{
+"op": "submit",
+"prompt": "a",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 5000
+},
+{
+"op": "submit",
+"prompt": "b",
+"chat": "c2",
+"channel": "daemon"
+},
+{
+"op": "submit",
+"prompt": "c",
+"chat": "c3",
+"options": {
+"origin": "daemon"
+}
+},
+{
+"op": "submit",
+"prompt": "d",
+"chat": "c4"
+},
+{
+"op": "submit",
+"prompt": "e",
+"chat": "c1"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "status",
+"t": 1,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 10000
+},
+{
+"op": "status",
+"t": 3,
+"status": "waiting_for_input"
+},
+{
+"op": "status",
+"t": 4,
+"status": "paused"
+},
+{
+"op": "stuck",
+"ms": 5000
+},
+{
+"op": "stuck",
+"ms": 60000
+},
+{
+"op": "touch",
+"t": 0
+},
+{
+"op": "stuck",
+"ms": 5000
+},
+{
+"op": "active"
+},
+{
+"op": "allActive"
+},
+{
+"op": "foreground"
+},
+{
+"op": "foreground",
+"excluded": [
+"c1"
+]
+},
+{
+"op": "foreground",
+"excluded": [
+"c1",
+"c3",
+"c4"
+]
+},
+{
+"op": "latestUserChat"
+},
+{
+"op": "pausedByRestart"
+},
+{
+"op": "recoverable"
+}
+]
+},
+{
+"name": "shutdown",
+"setup": {
+"throwingListeners": [
+"failed"
+]
+},
+"ops": [
+{
+"op": "goalTree",
+"root": "g1",
+"status": "executing",
+"nodes": [
+{
+"id": "g1",
+"task": "goal",
+"status": "executing"
+},
+{
+"id": "n1",
+"task": "first step",
+"status": "completed",
+"parentId": "g1",
+"depth": 1,
+"result": "ok"
+},
+{
+"id": "n2",
+"task": "second step",
+"status": "failed",
+"parentId": "g1",
+"depth": 1,
+"error": "boom",
+"dependsOn": [
+"n1"
+]
+},
+{
+"id": "n3",
+"task": "third step",
+"status": "skipped",
+"parentId": "g1",
+"depth": 1,
+"dependsOn": [
+"n2"
+]
+}
+]
+},
+{
+"op": "goalTree",
+"root": "g2",
+"status": "executing",
+"nodes": [
+{
+"id": "g2",
+"task": "d"
+}
+]
+},
+{
+"op": "submit",
+"prompt": "user goal",
+"options": {
+"goalRootId": "g1"
+}
+},
+{
+"op": "submit",
+"prompt": "daemon goal",
+"options": {
+"goalRootId": "g2",
+"origin": "daemon"
+}
+},
+{
+"op": "submit",
+"prompt": "plain"
+},
+{
+"op": "submit",
+"prompt": "done"
+},
+{
+"op": "complete",
+"t": 3,
+"text": "ok"
+},
+{
+"op": "shutdown"
+},
+{
+"op": "shutdown",
+"reason": "going down"
+},
+{
+"op": "recoverable"
+},
+{
+"op": "pausedByRestart"
+},
+{
+"op": "retry",
+"t": 0
+}
+]
+},
+{
+"name": "recovery of this process and of an earlier one",
+"setup": {},
+"ops": [
+{
+"op": "goalTree",
+"root": "g1",
+"status": "executing",
+"nodes": [
+{
+"id": "g1",
+"task": "goal",
+"status": "executing"
+},
+{
+"id": "n1",
+"task": "first step",
+"status": "completed",
+"parentId": "g1",
+"depth": 1,
+"result": "ok"
+},
+{
+"id": "n2",
+"task": "second step",
+"status": "failed",
+"parentId": "g1",
+"depth": 1,
+"error": "boom",
+"dependsOn": [
+"n1"
+]
+},
+{
+"id": "n3",
+"task": "third step",
+"status": "skipped",
+"parentId": "g1",
+"depth": 1,
+"dependsOn": [
+"n2"
+]
+}
+]
+},
+{
+"op": "goalTree",
+"root": "g2",
+"status": "executing",
+"nodes": [
+{
+"id": "g2",
+"task": "d"
+}
+]
+},
+{
+"op": "submit",
+"prompt": "user goal",
+"options": {
+"goalRootId": "g1"
+}
+},
+{
+"op": "submit",
+"prompt": "daemon goal",
+"options": {
+"goalRootId": "g2",
+"origin": "daemon"
+}
+},
+{
+"op": "submit",
+"prompt": "plain"
+},
+{
+"op": "submit",
+"prompt": "daemon plain",
+"options": {
+"origin": "daemon"
+}
+},
+{
+"op": "submit",
+"prompt": "paused and continued"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "submit",
+"prompt": "continuation",
+"options": {
+"parentId": 4
+}
+},
+{
+"op": "submit",
+"prompt": "old done"
+},
+{
+"op": "complete",
+"t": 6,
+"text": "ok"
+},
+{
+"op": "age",
+"t": 6,
+"days": 31
+},
+{
+"op": "submit",
+"prompt": "recent done"
+},
+{
+"op": "complete",
+"t": 7,
+"text": "ok"
+},
+{
+"op": "age",
+"t": 7,
+"days": 29
+},
+{
+"op": "snapshot",
+"file": "recovery-input.db"
+},
+{
+"op": "recover"
+},
+{
+"op": "restart"
+},
+{
+"op": "submit",
+"prompt": "submitted after restart"
+},
+{
+"op": "recover"
+},
+{
+"op": "pausedByRestart"
+},
+{
+"op": "pausedByRestart",
+"limit": 1
+},
+{
+"op": "recoverable"
+},
+{
+"op": "recover"
+},
+{
+"op": "get",
+"t": 6
+},
+{
+"op": "get",
+"t": 7
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "resume",
+"t": 2
+}
+]
+},
+{
+"name": "recovery on a recorded database",
+"setup": {
+"database": "recovery-input.db"
+},
+"ops": [
+{
+"op": "recover"
+},
+{
+"op": "pausedByRestart"
+},
+{
+"op": "allActive"
+},
+{
+"op": "recoverable"
+},
+{
+"op": "recover"
+}
+]
+},
+{
+"name": "the table of incoming messages",
+"setup": {
+"router": {
+"burstWindowMs": 100
+}
+},
+"ops": [
+{
+"op": "say",
+"text": "/status"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "/cancel task_deadbeef"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "/retry"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "/pause"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "/resume task_x now"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "/help"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "/tasks"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "/autonomous on 2"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "/constructor"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "/__proto__"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "/unknown thing"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "status"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "cancel"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "durum"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "iptal"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "devam et"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "retry"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "pause everything"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "what is the status of the build"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "add a main menu scene"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "  "
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "\n"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "ünite testleri yaz 😀"
+},
+{
+"op": "advance",
+"ms": 150
+}
+]
+},
+{
+"name": "bursts and queue notices",
+"setup": {
+"router": {
+"burstWindowMs": 100,
+"maxBurstMessages": 3
+},
+"channel": {
+"system": true
+}
+},
+"ops": [
+{
+"op": "say",
+"text": "one"
+},
+{
+"op": "advance",
+"ms": 50
+},
+{
+"op": "say",
+"text": "two"
+},
+{
+"op": "advance",
+"ms": 99
+},
+{
+"op": "advance",
+"ms": 5
+},
+{
+"op": "say",
+"text": "three"
+},
+{
+"op": "say",
+"text": "four",
+"user": "bob"
+},
+{
+"op": "say",
+"text": "five"
+},
+{
+"op": "say",
+"text": "six"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "seven"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "eight"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "advance",
+"ms": 15000
+},
+{
+"op": "say",
+"text": "nine"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "with file",
+"attachments": [
+"a.png"
+],
+"conversation": "conv"
+},
+{
+"op": "say",
+"text": "and text",
+"conversation": "conv"
+},
+{
+"op": "say",
+"text": "/status",
+"conversation": "conv"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "a",
+"user": "ann"
+},
+{
+"op": "say",
+"text": "b",
+"user": "bob"
+},
+{
+"op": "say",
+"text": "/help"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "x",
+"user": "  "
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "pending"
+},
+{
+"op": "dispose",
+"what": "router"
+},
+{
+"op": "advance",
+"ms": 500
+}
+]
+},
+{
+"name": "startup notice campaign and recovery probe",
+"setup": {
+"router": {
+"notices": [
+" vault is off ",
+"vault is off",
+"",
+"no embeddings"
+],
+"campaign": true
+},
+"channel": {
+"fail": [
+"sendMarkdown",
+"sendText"
+]
+}
+},
+"ops": [
+{
+"op": "say",
+"text": "first"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "second"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "third",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "hello",
+"pre": true
+},
+{
+"op": "say",
+"text": "/status",
+"pre": true
+},
+{
+"op": "say",
+"text": "  ",
+"pre": true
+},
+{
+"op": "command",
+"set": {
+"handled": true
+}
+},
+{
+"op": "say",
+"text": "devam et",
+"pre": true
+},
+{
+"op": "say",
+"text": "devam et"
+},
+{
+"op": "say",
+"text": "retry",
+"attachments": [
+"a"
+]
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "command",
+"set": {
+"handled": false,
+"throws": true
+}
+},
+{
+"op": "say",
+"text": "retry"
+},
+{
+"op": "say",
+"text": "retry",
+"pre": true
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "command",
+"set": {
+"throws": false
+}
+},
+{
+"op": "campaign",
+"set": {
+"handled": true
+}
+},
+{
+"op": "say",
+"text": "kampanya devam"
+},
+{
+"op": "say",
+"text": "evet",
+"pre": true
+},
+{
+"op": "campaign",
+"set": {
+"handled": false,
+"throws": true
+}
+},
+{
+"op": "say",
+"text": "evet"
+},
+{
+"op": "say",
+"text": "evet",
+"pre": true
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "say",
+"text": "late",
+"chat": "c3"
+},
+{
+"op": "advance",
+"ms": 200
+}
+]
+},
+{
+"name": "a command that throws and no channel",
+"setup": {
+"router": {
+"noChannel": true,
+"notices": [
+"n"
+]
+}
+},
+"ops": [
+{
+"op": "command",
+"set": {
+"handleThrows": true
+}
+},
+{
+"op": "say",
+"text": "/status"
+},
+{
+"op": "say",
+"text": "work"
+},
+{
+"op": "say",
+"text": "more work"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "again"
+},
+{
+"op": "advance",
+"ms": 200
+}
+]
+},
+{
+"name": "answers to pending questions",
+"setup": {
+"router": {}
+},
+"ops": [
+{
+"op": "say",
+"text": "make a menu"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "block",
+"t": 0,
+"text": "Which colour?\n\nPaused on a question for you. Reply here with your answer and the work continues."
+},
+{
+"op": "say",
+"text": "blue",
+"user": "bob"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "blue"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "green"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "block",
+"t": 2,
+"text": "Stuck.\n\nPaused after repeated failures. Reply with guidance (what to change or try) and the work continues."
+},
+{
+"op": "checkpoint",
+"t": 2,
+"touchedFiles": [
+"Menu.cs"
+]
+},
+{
+"op": "say",
+"text": "try another way",
+"conversation": "c1"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "x",
+"chat": "c9"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "block",
+"t": 4,
+"text": "Paused on a question. This campaign sprint does not wait for a reply; a retried attempt is told to decide for itself."
+},
+{
+"op": "say",
+"text": "y",
+"chat": "c9"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "continuation",
+"from": {
+"channelType": "web",
+"chatId": "c9"
+},
+"reply": "r"
+},
+{
+"op": "continuation",
+"from": {
+"channelType": "web",
+"chatId": "c1",
+"userId": "ann"
+},
+"reply": "r"
+}
+]
+},
+{
+"name": "heartbeats on a plain channel",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "standard",
+"heartbeatAfterMs": 10000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"rich": true,
+"system": true
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix the login screen"
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "Reading the code",
+"userSummary": "Reading the code"
+}
+},
+{
+"op": "advance",
+"ms": 800
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "Editing files",
+"files": [
+"Login.cs",
+"b.cs"
+]
+}
+},
+{
+"op": "advance",
+"ms": 500
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": "plain text progress"
+},
+{
+"op": "advance",
+"ms": 2000
+},
+{
+"op": "advance",
+"ms": 10000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "Planning the goal"
+}
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "advance",
+"ms": 61000
+},
+{
+"op": "complete",
+"t": 0,
+"text": "Login fixed."
+},
+{
+"op": "advance",
+"ms": 100000
+},
+{
+"op": "submit",
+"prompt": "Sahne ekle lütfen",
+"chat": "c2",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "block",
+"t": 1,
+"text": "Need a decision."
+},
+{
+"op": "notice",
+"t": 1,
+"text": "A notice."
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "fail me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "fail",
+"t": 2,
+"text": "ECONNREFUSED 401 unauthorized"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "cancel me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "pause me"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "dispose with timers"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "dispose",
+"what": "reporter"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "complete",
+"t": 5,
+"text": "silent"
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "heartbeats on a streaming channel",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "standard",
+"heartbeatAfterMs": 10000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true,
+"rich": true
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix the login screen"
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "Reading the code",
+"userSummary": "Reading the code"
+}
+},
+{
+"op": "advance",
+"ms": 800
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "Editing files",
+"files": [
+"Login.cs",
+"b.cs"
+]
+}
+},
+{
+"op": "advance",
+"ms": 500
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": "plain text progress"
+},
+{
+"op": "advance",
+"ms": 2000
+},
+{
+"op": "advance",
+"ms": 10000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "Planning the goal"
+}
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "advance",
+"ms": 61000
+},
+{
+"op": "complete",
+"t": 0,
+"text": "Login fixed."
+},
+{
+"op": "advance",
+"ms": 100000
+},
+{
+"op": "submit",
+"prompt": "Sahne ekle lütfen",
+"chat": "c2",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "block",
+"t": 1,
+"text": "Need a decision."
+},
+{
+"op": "notice",
+"t": 1,
+"text": "A notice."
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "fail me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "fail",
+"t": 2,
+"text": "ECONNREFUSED 401 unauthorized"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "cancel me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "pause me"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "dispose with timers"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "dispose",
+"what": "reporter"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "complete",
+"t": 5,
+"text": "silent"
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "silent first streaming in turkish",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 10000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+},
+"language": "tr"
+},
+"channel": {
+"stream": true,
+"system": true
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix the login screen"
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "Reading the code",
+"userSummary": "Reading the code"
+}
+},
+{
+"op": "advance",
+"ms": 800
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "Editing files",
+"files": [
+"Login.cs",
+"b.cs"
+]
+}
+},
+{
+"op": "advance",
+"ms": 500
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": "plain text progress"
+},
+{
+"op": "advance",
+"ms": 2000
+},
+{
+"op": "advance",
+"ms": 10000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "Planning the goal"
+}
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "advance",
+"ms": 61000
+},
+{
+"op": "complete",
+"t": 0,
+"text": "Login fixed."
+},
+{
+"op": "advance",
+"ms": 100000
+},
+{
+"op": "submit",
+"prompt": "Sahne ekle lütfen",
+"chat": "c2",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "block",
+"t": 1,
+"text": "Need a decision."
+},
+{
+"op": "notice",
+"t": 1,
+"text": "A notice."
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "fail me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "fail",
+"t": 2,
+"text": "ECONNREFUSED 401 unauthorized"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "cancel me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "pause me"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "dispose with timers"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "dispose",
+"what": "reporter"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "complete",
+"t": 5,
+"text": "silent"
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "silent first plain",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 10000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix the login screen"
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "Reading the code",
+"userSummary": "Reading the code"
+}
+},
+{
+"op": "advance",
+"ms": 800
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "Editing files",
+"files": [
+"Login.cs",
+"b.cs"
+]
+}
+},
+{
+"op": "advance",
+"ms": 500
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": "plain text progress"
+},
+{
+"op": "advance",
+"ms": 2000
+},
+{
+"op": "advance",
+"ms": 10000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "Planning the goal"
+}
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "advance",
+"ms": 61000
+},
+{
+"op": "complete",
+"t": 0,
+"text": "Login fixed."
+},
+{
+"op": "advance",
+"ms": 100000
+},
+{
+"op": "submit",
+"prompt": "Sahne ekle lütfen",
+"chat": "c2",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "block",
+"t": 1,
+"text": "Need a decision."
+},
+{
+"op": "notice",
+"t": 1,
+"text": "A notice."
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "fail me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "fail",
+"t": 2,
+"text": "ECONNREFUSED 401 unauthorized"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "cancel me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "pause me"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "dispose with timers"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "dispose",
+"what": "reporter"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "complete",
+"t": 5,
+"text": "silent"
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "phase driven default",
+"setup": {
+"reporter": {},
+"channel": {
+"stream": true
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix the login screen"
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "Reading the code",
+"userSummary": "Reading the code"
+}
+},
+{
+"op": "advance",
+"ms": 800
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "Editing files",
+"files": [
+"Login.cs",
+"b.cs"
+]
+}
+},
+{
+"op": "advance",
+"ms": 500
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": "plain text progress"
+},
+{
+"op": "advance",
+"ms": 2000
+},
+{
+"op": "advance",
+"ms": 10000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "Planning the goal"
+}
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "advance",
+"ms": 61000
+},
+{
+"op": "complete",
+"t": 0,
+"text": "Login fixed."
+},
+{
+"op": "advance",
+"ms": 100000
+},
+{
+"op": "submit",
+"prompt": "Sahne ekle lütfen",
+"chat": "c2",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "block",
+"t": 1,
+"text": "Need a decision."
+},
+{
+"op": "notice",
+"t": 1,
+"text": "A notice."
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "fail me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "fail",
+"t": 2,
+"text": "ECONNREFUSED 401 unauthorized"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "cancel me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "pause me"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "dispose with timers"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "dispose",
+"what": "reporter"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "complete",
+"t": 5,
+"text": "silent"
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "every send fails",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "standard",
+"heartbeatAfterMs": 10000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true,
+"rich": true,
+"system": true,
+"fail": [
+"typing",
+"sendMarkdown",
+"sendText",
+"sendSystemMessage",
+"updateStream",
+"finalizeStream"
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix the login screen"
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "Reading the code",
+"userSummary": "Reading the code"
+}
+},
+{
+"op": "advance",
+"ms": 800
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "Editing files",
+"files": [
+"Login.cs",
+"b.cs"
+]
+}
+},
+{
+"op": "advance",
+"ms": 500
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": "plain text progress"
+},
+{
+"op": "advance",
+"ms": 2000
+},
+{
+"op": "advance",
+"ms": 10000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "Planning the goal"
+}
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "advance",
+"ms": 61000
+},
+{
+"op": "complete",
+"t": 0,
+"text": "Login fixed."
+},
+{
+"op": "advance",
+"ms": 100000
+},
+{
+"op": "submit",
+"prompt": "Sahne ekle lütfen",
+"chat": "c2",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "block",
+"t": 1,
+"text": "Need a decision."
+},
+{
+"op": "notice",
+"t": 1,
+"text": "A notice."
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "fail me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "fail",
+"t": 2,
+"text": "ECONNREFUSED 401 unauthorized"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "cancel me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "pause me"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "dispose with timers"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "dispose",
+"what": "reporter"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "complete",
+"t": 5,
+"text": "silent"
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "no stream id",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "standard",
+"heartbeatAfterMs": 10000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true,
+"noStreamId": true
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix the login screen"
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "Reading the code",
+"userSummary": "Reading the code"
+}
+},
+{
+"op": "advance",
+"ms": 800
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "Editing files",
+"files": [
+"Login.cs",
+"b.cs"
+]
+}
+},
+{
+"op": "advance",
+"ms": 500
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": "plain text progress"
+},
+{
+"op": "advance",
+"ms": 2000
+},
+{
+"op": "advance",
+"ms": 10000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "Planning the goal"
+}
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "advance",
+"ms": 61000
+},
+{
+"op": "complete",
+"t": 0,
+"text": "Login fixed."
+},
+{
+"op": "advance",
+"ms": 100000
+},
+{
+"op": "submit",
+"prompt": "Sahne ekle lütfen",
+"chat": "c2",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "block",
+"t": 1,
+"text": "Need a decision."
+},
+{
+"op": "notice",
+"t": 1,
+"text": "A notice."
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "fail me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "fail",
+"t": 2,
+"text": "ECONNREFUSED 401 unauthorized"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "cancel me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "pause me"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "dispose with timers"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "dispose",
+"what": "reporter"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "complete",
+"t": 5,
+"text": "silent"
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "stream does not start",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "standard",
+"heartbeatAfterMs": 10000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true,
+"fail": [
+"startStream"
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix the login screen"
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "Reading the code",
+"userSummary": "Reading the code"
+}
+},
+{
+"op": "advance",
+"ms": 800
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "Editing files",
+"files": [
+"Login.cs",
+"b.cs"
+]
+}
+},
+{
+"op": "advance",
+"ms": 500
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": "plain text progress"
+},
+{
+"op": "advance",
+"ms": 2000
+},
+{
+"op": "advance",
+"ms": 10000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "Planning the goal"
+}
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "advance",
+"ms": 61000
+},
+{
+"op": "complete",
+"t": 0,
+"text": "Login fixed."
+},
+{
+"op": "advance",
+"ms": 100000
+},
+{
+"op": "submit",
+"prompt": "Sahne ekle lütfen",
+"chat": "c2",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "block",
+"t": 1,
+"text": "Need a decision."
+},
+{
+"op": "notice",
+"t": 1,
+"text": "A notice."
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "fail me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "fail",
+"t": 2,
+"text": "ECONNREFUSED 401 unauthorized"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "cancel me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "pause me"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "dispose with timers"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "dispose",
+"what": "reporter"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "complete",
+"t": 5,
+"text": "silent"
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "staged run responses",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "standard",
+"heartbeatAfterMs": 10000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+},
+"runResponses": {
+"0": "\n\n⚠ a learned rule",
+"1": ""
+}
+},
+"channel": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix the login screen"
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "Reading the code",
+"userSummary": "Reading the code"
+}
+},
+{
+"op": "advance",
+"ms": 800
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "Editing files",
+"files": [
+"Login.cs",
+"b.cs"
+]
+}
+},
+{
+"op": "advance",
+"ms": 500
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": "plain text progress"
+},
+{
+"op": "advance",
+"ms": 2000
+},
+{
+"op": "advance",
+"ms": 10000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "Planning the goal"
+}
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "advance",
+"ms": 61000
+},
+{
+"op": "complete",
+"t": 0,
+"text": "Login fixed."
+},
+{
+"op": "advance",
+"ms": 100000
+},
+{
+"op": "submit",
+"prompt": "Sahne ekle lütfen",
+"chat": "c2",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "advance",
+"ms": 30000
+},
+{
+"op": "block",
+"t": 1,
+"text": "Need a decision."
+},
+{
+"op": "notice",
+"t": 1,
+"text": "A notice."
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "fail me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "fail",
+"t": 2,
+"text": "ECONNREFUSED 401 unauthorized"
+},
+{
+"op": "advance",
+"ms": 1000
+},
+{
+"op": "submit",
+"prompt": "cancel me"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "pause me"
+},
+{
+"op": "status",
+"t": 4,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "pause",
+"t": 4
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "submit",
+"prompt": "dispose with timers"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 25000
+},
+{
+"op": "dispose",
+"what": "reporter"
+},
+{
+"op": "progress",
+"t": 5,
+"message": "p"
+},
+{
+"op": "complete",
+"t": 5,
+"text": "silent"
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "autonomous command",
+"setup": {},
+"ops": [
+{
+"op": "autonomous",
+"args": []
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+],
+"defaultEnabled": true,
+"defaultHours": 2
+},
+{
+"op": "autonomous",
+"args": [
+"ON",
+"abc"
+]
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+"0"
+]
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+"169"
+]
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+"1.5"
+]
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+]
+},
+{
+"op": "advance",
+"ms": 3600000
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+]
+},
+{
+"op": "advance",
+"ms": 3600000
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+]
+},
+{
+"op": "autonomous",
+"args": [
+"on"
+],
+"noHeartbeat": true
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+""
+],
+"defaultHours": 6
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+" 0x10 "
+]
+},
+{
+"op": "autonomous",
+"args": [
+"off"
+]
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+],
+"defaultEnabled": true
+},
+{
+"op": "autonomous",
+"args": [
+"bogus"
+]
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+],
+"noStore": true
+},
+{
+"op": "autonomous",
+"args": [
+"trust"
+],
+"noStore": true,
+"user": "ann"
+},
+{
+"op": "autonomous",
+"args": [
+"trust",
+"x"
+]
+},
+{
+"op": "autonomous",
+"args": [
+"TRUST",
+"reset"
+],
+"user": "ann"
+},
+{
+"op": "submit",
+"prompt": "trusted"
+},
+{
+"op": "trust",
+"t": 0,
+"project": "/p",
+"kind": "large-change"
+},
+{
+"op": "autonomous",
+"args": [
+"trust"
+],
+"user": "ann"
+},
+{
+"op": "autonomous",
+"args": [
+"trust"
+]
+}
+]
+},
+{
+"name": "provider bench notices",
+"setup": {
+"channel": {
+"system": true
+}
+},
+"ops": [
+{
+"op": "bench",
+"event": {
+"provider": "alpha",
+"reason": "401",
+"benchedForMs": 3600000
+}
+},
+{
+"op": "submit",
+"prompt": "Fix the build"
+},
+{
+"op": "submit",
+"prompt": "Derlemeyi düzelt lütfen",
+"chat": "c2"
+},
+{
+"op": "submit",
+"prompt": "again in c1"
+},
+{
+"op": "submit",
+"prompt": "daemon run",
+"chat": "c3",
+"channel": "daemon"
+},
+{
+"op": "submit",
+"prompt": "goal run",
+"chat": "c4",
+"channel": "goal"
+},
+{
+"op": "bench",
+"event": {
+"provider": "alpha",
+"reason": "401 unauthorized",
+"benchedForMs": 90000,
+"continuingOn": "beta"
+}
+},
+{
+"op": "channelFail",
+"methods": [
+"sendSystemMessage"
+]
+},
+{
+"op": "bench",
+"event": {
+"provider": "beta",
+"reason": "403",
+"benchedForMs": 5400000,
+"continuingOn": null
+}
+}
+]
+},
+{
+"name": "microtasks of the router",
+"setup": {
+"router": {
+"notices": [
+"n"
+],
+"campaign": true
+},
+"channel": {
+"system": false,
+"pace": {}
+}
+},
+"ops": [
+{
+"op": "say",
+"text": "first",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "second",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "/status",
+"ticks": 30
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "one"
+},
+{
+"op": "say",
+"text": "two"
+},
+{
+"op": "say",
+"text": "/help me",
+"ticks": 40
+},
+{
+"op": "say",
+"text": "a"
+},
+{
+"op": "say",
+"text": "b",
+"user": "bob"
+},
+{
+"op": "say",
+"text": "/status",
+"ticks": 40,
+"pre": true
+},
+{
+"op": "say",
+"text": "third",
+"pre": true,
+"ticks": 30
+},
+{
+"op": "say",
+"text": "third",
+"pre": true,
+"ticks": 30,
+"attachments": [
+"a.png"
+]
+},
+{
+"op": "campaign",
+"set": {
+"handled": true
+}
+},
+{
+"op": "say",
+"text": "buf",
+"ticks": 1
+},
+{
+"op": "say",
+"text": "evet",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "evet",
+"ticks": 30,
+"pre": true
+},
+{
+"op": "campaign",
+"set": {
+"throws": true
+}
+},
+{
+"op": "say",
+"text": "evet",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "evet",
+"ticks": 30,
+"pre": true
+},
+{
+"op": "campaign",
+"set": {
+"handled": false,
+"throws": false
+}
+},
+{
+"op": "command",
+"set": {
+"handled": true
+}
+},
+{
+"op": "say",
+"text": "devam et",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "devam et",
+"ticks": 30,
+"pre": true
+},
+{
+"op": "command",
+"set": {
+"throws": true
+}
+},
+{
+"op": "say",
+"text": "devam et",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "devam et",
+"ticks": 30,
+"pre": true
+},
+{
+"op": "command",
+"set": {
+"handleThrows": true
+}
+},
+{
+"op": "say",
+"text": "/status",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "/status",
+"ticks": 30,
+"pre": true
+}
+]
+},
+{
+"name": "messages routed at once",
+"setup": {
+"router": {
+"notices": [
+"n"
+],
+"campaign": true,
+"maxBurstMessages": 2
+},
+"channel": {
+"system": false,
+"pace": {}
+}
+},
+"ops": [
+{
+"op": "together",
+"ticks": 40,
+"ops": [
+{
+"op": "say",
+"text": "one",
+"chat": "c1"
+},
+{
+"op": "say",
+"text": "/status",
+"chat": "c1"
+},
+{
+"op": "say",
+"text": "two",
+"chat": "c2"
+},
+{
+"op": "say",
+"text": "three",
+"chat": "c1"
+}
+]
+},
+{
+"op": "advance",
+"ms": 300
+},
+{
+"op": "together",
+"ticks": 40,
+"ops": [
+{
+"op": "say",
+"text": "one"
+},
+{
+"op": "say",
+"text": "two"
+},
+{
+"op": "say",
+"text": "three"
+},
+{
+"op": "say",
+"text": "/status"
+},
+{
+"op": "say",
+"text": "four",
+"user": "bob"
+}
+]
+},
+{
+"op": "advance",
+"ms": 300
+},
+{
+"op": "channelFail",
+"methods": [
+"sendText",
+"sendMarkdown",
+"sendSystemMessage"
+]
+},
+{
+"op": "together",
+"ticks": 40,
+"ops": [
+{
+"op": "say",
+"text": "x",
+"chat": "c5"
+},
+{
+"op": "say",
+"text": "/status",
+"chat": "c5"
+},
+{
+"op": "say",
+"text": "y",
+"chat": "c6"
+}
+]
+},
+{
+"op": "say",
+"text": "z",
+"chat": "c5"
+},
+{
+"op": "say",
+"text": "/status",
+"chat": "c5",
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 300
+}
+]
+},
+{
+"name": "microtasks of the autonomous command and the bench notice",
+"setup": {
+"channel": {
+"system": false,
+"pace": {}
+}
+},
+"ops": [
+{
+"op": "autonomous",
+"args": [],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"on"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+"0"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+"0x10"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+" 5 "
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+"1.5"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"ON",
+"1e2"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+""
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+"1_0"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+"168.0001"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"on",
+"Infinity"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"off"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"x"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"trust"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"TRUST",
+"RESET"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"trust",
+"y"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"\u0130"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"STATUS"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+],
+"defaultEnabled": true,
+"defaultHours": 0.04,
+"ticks": 25
+},
+{
+"op": "submit",
+"prompt": "Fix it"
+},
+{
+"op": "submit",
+"prompt": "ikinci i\u015fi d\u00fczelt",
+"chat": "c2"
+},
+{
+"op": "submit",
+"prompt": "third"
+},
+{
+"op": "bench",
+"ticks": 25,
+"event": {
+"provider": "p",
+"reason": "401",
+"benchedForMs": 100
+}
+},
+{
+"op": "channelFail",
+"methods": [
+"sendText",
+"sendSystemMessage"
+]
+},
+{
+"op": "bench",
+"ticks": 25,
+"event": {
+"provider": "p",
+"reason": "401",
+"benchedForMs": 100,
+"continuingOn": null
+}
+},
+{
+"op": "autonomous",
+"args": [
+"off"
+],
+"ticks": 25
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+],
+"noStore": true,
+"ticks": 25
+},
+{
+"op": "together",
+"ticks": 30,
+"ops": [
+{
+"op": "autonomous",
+"args": [
+"on"
+]
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+]
+},
+{
+"op": "autonomous",
+"args": [
+"off"
+]
+}
+]
+}
+]
+},
+{
+"name": "microtasks of the reporter without a stream id",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true,
+"system": true,
+"noStreamId": true,
+"pace": {}
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix it"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1100
+},
+{
+"op": "progress",
+"t": 0,
+"message": "one",
+"ticks": 20
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "g1",
+"userSummary": "Goal"
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "e",
+"files": [
+"a.cs"
+]
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "verification",
+"message": "e"
+},
+"ticks": 20
+},
+{
+"op": "complete",
+"t": 0,
+"text": "done",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "b"
+},
+{
+"op": "progress",
+"t": 1,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 1600
+},
+{
+"op": "fail",
+"t": 1,
+"text": "rate limit 429",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "c"
+},
+{
+"op": "block",
+"t": 2,
+"text": "stuck",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "d"
+},
+{
+"op": "advance",
+"ms": 1001
+},
+{
+"op": "cancel",
+"t": 3,
+"ticks": 20
+}
+]
+},
+{
+"name": "microtasks of the reporter when updates fail",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true,
+"fail": [
+"updateStream",
+"finalizeStream",
+"sendText"
+],
+"pace": {}
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix it"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1100
+},
+{
+"op": "progress",
+"t": 0,
+"message": "one",
+"ticks": 20
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "g1",
+"userSummary": "Goal"
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "e",
+"files": [
+"a.cs"
+]
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "verification",
+"message": "e"
+},
+"ticks": 20
+},
+{
+"op": "complete",
+"t": 0,
+"text": "done",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "b"
+},
+{
+"op": "progress",
+"t": 1,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 1600
+},
+{
+"op": "fail",
+"t": 1,
+"text": "rate limit 429",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "c"
+},
+{
+"op": "block",
+"t": 2,
+"text": "stuck",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "d"
+},
+{
+"op": "advance",
+"ms": 1001
+},
+{
+"op": "cancel",
+"t": 3,
+"ticks": 20
+}
+]
+},
+{
+"name": "microtasks of the reporter when no stream starts",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true,
+"fail": [
+"startStream"
+],
+"pace": {}
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix it"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1100
+},
+{
+"op": "progress",
+"t": 0,
+"message": "one",
+"ticks": 20
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "g1",
+"userSummary": "Goal"
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "e",
+"files": [
+"a.cs"
+]
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "verification",
+"message": "e"
+},
+"ticks": 20
+},
+{
+"op": "complete",
+"t": 0,
+"text": "done",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "b"
+},
+{
+"op": "progress",
+"t": 1,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 1600
+},
+{
+"op": "fail",
+"t": 1,
+"text": "rate limit 429",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "c"
+},
+{
+"op": "block",
+"t": 2,
+"text": "stuck",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "d"
+},
+{
+"op": "advance",
+"ms": 1001
+},
+{
+"op": "cancel",
+"t": 3,
+"ticks": 20
+}
+]
+},
+{
+"name": "microtasks of the router on a slower channel",
+"setup": {
+"router": {
+"notices": [
+"n"
+],
+"campaign": true
+},
+"channel": {
+"system": true,
+"pace": {
+"ticks": 3
+}
+}
+},
+"ops": [
+{
+"op": "say",
+"text": "first",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "second",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "/status",
+"ticks": 30
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "one"
+},
+{
+"op": "say",
+"text": "two"
+},
+{
+"op": "say",
+"text": "/help me",
+"ticks": 40
+},
+{
+"op": "say",
+"text": "a"
+},
+{
+"op": "say",
+"text": "b",
+"user": "bob"
+},
+{
+"op": "say",
+"text": "/status",
+"ticks": 40,
+"pre": true
+},
+{
+"op": "say",
+"text": "third",
+"pre": true,
+"ticks": 30
+},
+{
+"op": "say",
+"text": "third",
+"pre": true,
+"ticks": 30,
+"attachments": [
+"a.png"
+]
+},
+{
+"op": "campaign",
+"set": {
+"handled": true
+}
+},
+{
+"op": "say",
+"text": "buf",
+"ticks": 1
+},
+{
+"op": "say",
+"text": "evet",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "evet",
+"ticks": 30,
+"pre": true
+},
+{
+"op": "campaign",
+"set": {
+"throws": true
+}
+},
+{
+"op": "say",
+"text": "evet",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "evet",
+"ticks": 30,
+"pre": true
+},
+{
+"op": "campaign",
+"set": {
+"handled": false,
+"throws": false
+}
+},
+{
+"op": "command",
+"set": {
+"handled": true
+}
+},
+{
+"op": "say",
+"text": "devam et",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "devam et",
+"ticks": 30,
+"pre": true
+},
+{
+"op": "command",
+"set": {
+"throws": true
+}
+},
+{
+"op": "say",
+"text": "devam et",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "devam et",
+"ticks": 30,
+"pre": true
+},
+{
+"op": "command",
+"set": {
+"handleThrows": true
+}
+},
+{
+"op": "say",
+"text": "/status",
+"ticks": 30
+},
+{
+"op": "say",
+"text": "/status",
+"ticks": 30,
+"pre": true
+}
+]
+},
+{
+"name": "a stream that starts slowly",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true,
+"pace": {
+"ms": 1500
+}
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix it"
+},
+{
+"op": "advance",
+"ms": 1005
+},
+{
+"op": "progress",
+"t": 0,
+"message": "one"
+},
+{
+"op": "advance",
+"ms": 10
+},
+{
+"op": "progress",
+"t": 0,
+"message": "two"
+},
+{
+"op": "advance",
+"ms": 50
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "three"
+}
+},
+{
+"op": "advance",
+"ms": 2000
+},
+{
+"op": "complete",
+"t": 0,
+"text": "done"
+},
+{
+"op": "advance",
+"ms": 5000
+},
+{
+"op": "submit",
+"prompt": "again"
+},
+{
+"op": "advance",
+"ms": 1010
+},
+{
+"op": "complete",
+"t": 1,
+"text": "quick"
+},
+{
+"op": "advance",
+"ms": 5000
+},
+{
+"op": "submit",
+"prompt": "x"
+},
+{
+"op": "advance",
+"ms": 1010
+},
+{
+"op": "dispose",
+"what": "reporter"
+},
+{
+"op": "progress",
+"t": 2,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 5000
+}
+]
+},
+{
+"name": "odd messages",
+"setup": {
+"router": {
+"notices": [
+"\ufeff x \u00a0",
+"x",
+" "
+],
+"maxBurstMessages": 4
+},
+"channel": {
+"system": true
+}
+},
+"ops": [
+{
+"op": "say",
+"text": ""
+},
+{
+"op": "say",
+"text": " \n\u00a0"
+},
+{
+"op": "say",
+"text": " \n",
+"pre": true
+},
+{
+"op": "say",
+"text": "/constructor a b"
+},
+{
+"op": "say",
+"text": "/__proto__"
+},
+{
+"op": "say",
+"text": "constructor"
+},
+{
+"op": "say",
+"text": "/STATUS"
+},
+{
+"op": "say",
+"text": "/durum"
+},
+{
+"op": "say",
+"text": "DURUM"
+},
+{
+"op": "say",
+"text": "iptal et"
+},
+{
+"op": "say",
+"text": "\ud800 hi"
+},
+{
+"op": "say",
+"text": "a",
+"user": ""
+},
+{
+"op": "say",
+"text": "b",
+"user": " "
+},
+{
+"op": "say",
+"text": "c",
+"conversation": " "
+},
+{
+"op": "say",
+"text": "d",
+"conversation": ""
+},
+{
+"op": "say",
+"text": "e",
+"conversation": "k1"
+},
+{
+"op": "advance",
+"ms": 150
+},
+{
+"op": "say",
+"text": "one",
+"conversation": "k1"
+},
+{
+"op": "say",
+"text": "\u0130ki \u015fey",
+"conversation": "k1",
+"attachments": [
+"1"
+]
+},
+{
+"op": "say",
+"text": "\u00fc\u00e7",
+"conversation": "k1",
+"attachments": [
+"2",
+"3"
+]
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "late",
+"conversation": "k1"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "late2",
+"conversation": "k1"
+},
+{
+"op": "advance",
+"ms": 14700
+},
+{
+"op": "say",
+"text": "late3",
+"conversation": "k1"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "advance",
+"ms": 16000
+},
+{
+"op": "say",
+"text": "Son",
+"conversation": "k1"
+},
+{
+"op": "say",
+"text": "T\u00fcrk\u00e7e mesaj",
+"conversation": "k1"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "m0",
+"user": "u"
+},
+{
+"op": "say",
+"text": "m1",
+"user": "u"
+},
+{
+"op": "say",
+"text": "m2",
+"user": "u"
+},
+{
+"op": "say",
+"text": "m3",
+"user": "u"
+},
+{
+"op": "say",
+"text": "m4",
+"user": "u"
+},
+{
+"op": "say",
+"text": "m5",
+"user": "u"
+},
+{
+"op": "say",
+"text": "m6",
+"user": "u"
+},
+{
+"op": "say",
+"text": "m7",
+"user": "u"
+},
+{
+"op": "say",
+"text": "m8",
+"user": "u"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "allActive"
+}
+]
+},
+{
+"name": "questions",
+"setup": {
+"router": {},
+"reporter": {},
+"channel": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "make it",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "checkpoint",
+"t": 0,
+"touchedFiles": [
+"a.cs",
+"\u00fc.cs"
+]
+},
+{
+"op": "block",
+"t": 0,
+"text": "Which?\n\nPaused on a question for you. Reply here with your answer and the work continues."
+},
+{
+"op": "continuation",
+"from": {
+"channelType": "web",
+"chatId": "c1"
+},
+"reply": "x"
+},
+{
+"op": "continuation",
+"from": {
+"channelType": "web",
+"chatId": "c1",
+"userId": ""
+},
+"reply": "x"
+},
+{
+"op": "continuation",
+"from": {
+"channelType": "web",
+"chatId": "c1",
+"userId": "ann",
+"conversationId": " c1 "
+},
+"reply": "\ud800"
+},
+{
+"op": "continuation",
+"from": {
+"channelType": "web",
+"chatId": "zz",
+"userId": "ann",
+"conversationId": "\u00a0c1"
+},
+"reply": "y"
+},
+{
+"op": "continuation",
+"from": {
+"channelType": "cli",
+"chatId": "c1",
+"userId": "ann"
+},
+"reply": "y"
+},
+{
+"op": "say",
+"text": "  blue  "
+},
+{
+"op": "say",
+"text": "and red"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "more"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "sql",
+"sql": "UPDATE tasks SET parent_id = NULL"
+},
+{
+"op": "sql",
+"db": "checkpoints",
+"sql": "UPDATE task_checkpoints SET payload = 'nope'"
+},
+{
+"op": "say",
+"text": "green"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "sql",
+"sql": "UPDATE tasks SET parent_id = NULL"
+},
+{
+"op": "sql",
+"sql": "UPDATE tasks SET status='odd' WHERE id='$1'"
+},
+{
+"op": "say",
+"text": "grey"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "closeTasks"
+},
+{
+"op": "say",
+"text": "dead"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "dead",
+"ticks": 9
+},
+{
+"op": "say",
+"text": "/status",
+"ticks": 9
+}
+]
+},
+{
+"name": "a broken table under the router",
+"setup": {
+"router": {
+"maxBurstMessages": 2
+},
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "w",
+"options": {
+"userId": "ann"
+}
+},
+{
+"op": "sql",
+"sql": "DROP TABLE task_progress"
+},
+{
+"op": "say",
+"text": "x"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "x"
+},
+{
+"op": "say",
+"text": "y"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "progress",
+"t": 0,
+"message": "m"
+},
+{
+"op": "complete",
+"t": 0,
+"text": "r"
+},
+{
+"op": "fail",
+"t": 0,
+"text": "r"
+},
+{
+"op": "cancel",
+"t": 0
+},
+{
+"op": "allActive"
+},
+{
+"op": "foreground"
+},
+{
+"op": "liveInLineage",
+"t": 0
+},
+{
+"op": "priorProgress",
+"t": 0
+},
+{
+"op": "recover"
+},
+{
+"op": "shutdown"
+}
+]
+},
+{
+"name": "closed storage",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"rich": true
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "w",
+"options": {
+"goalRootId": "g"
+}
+},
+{
+"op": "closeTasks"
+},
+{
+"op": "complete",
+"t": 0,
+"text": "x"
+},
+{
+"op": "fail",
+"t": 0,
+"text": "x"
+},
+{
+"op": "block",
+"t": 0,
+"text": "x"
+},
+{
+"op": "notice",
+"t": 0,
+"text": "x"
+},
+{
+"op": "setAside",
+"t": 0
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "verification",
+"t": 0,
+"verdict": {
+"testsGreen": true,
+"detail": "d"
+}
+},
+{
+"op": "progress",
+"t": 0,
+"message": "m"
+},
+{
+"op": "touch",
+"t": 0
+},
+{
+"op": "attachGoalRoot",
+"t": 0,
+"goal": "g"
+},
+{
+"op": "cancel",
+"t": 0
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "retry",
+"t": 0
+},
+{
+"op": "get",
+"t": 0
+},
+{
+"op": "latest",
+"t": 0
+},
+{
+"op": "rootId",
+"t": 0
+},
+{
+"op": "deliberateStop",
+"t": 0
+},
+{
+"op": "liveInLineage",
+"t": 0
+},
+{
+"op": "priorProgress",
+"t": 0
+},
+{
+"op": "staleWake",
+"t": 0
+},
+{
+"op": "announceOnce",
+"t": 0,
+"notices": [
+"n"
+]
+},
+{
+"op": "inLineage",
+"root": 0,
+"t": 0
+},
+{
+"op": "inLineage",
+"root": 0,
+"t": "task_x"
+},
+{
+"op": "cancelGoal",
+"goal": "g"
+},
+{
+"op": "retryGoal",
+"goal": "g"
+},
+{
+"op": "replan",
+"goal": "g",
+"reasons": []
+},
+{
+"op": "resumeGoal",
+"goal": "g"
+},
+{
+"op": "latestUserChat"
+},
+{
+"op": "list"
+},
+{
+"op": "stuck",
+"ms": 0
+},
+{
+"op": "active"
+},
+{
+"op": "allActive"
+},
+{
+"op": "pausedByRestart"
+},
+{
+"op": "recoverable"
+},
+{
+"op": "recover"
+},
+{
+"op": "shutdown"
+},
+{
+"op": "submit",
+"prompt": "y"
+},
+{
+"op": "bench",
+"event": {
+"provider": "p",
+"reason": "401",
+"benchedForMs": 100
+}
+},
+{
+"op": "advance",
+"ms": 3000
+}
+]
+},
+{
+"name": "complete on enqueue",
+"setup": {
+"react": [
+{
+"on": "enqueue",
+"do": "complete"
+}
+],
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true
+},
+"lateListeners": [
+"completed",
+"blocked",
+"cancelled",
+"status"
+]
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "w",
+"options": {
+"orchestrator": true
+}
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "progress",
+"t": 0,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 1200
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "block",
+"t": 1,
+"text": "b"
+},
+{
+"op": "announceOnce",
+"t": 1,
+"notices": [
+"one",
+"two"
+]
+},
+{
+"op": "setAside",
+"t": 1
+},
+{
+"op": "complete",
+"t": 1,
+"text": "r"
+},
+{
+"op": "submit",
+"prompt": "x"
+},
+{
+"op": "cancel",
+"t": 2
+},
+{
+"op": "submit",
+"prompt": "y"
+},
+{
+"op": "fail",
+"t": 3,
+"text": "f"
+},
+{
+"op": "retry",
+"t": 3
+},
+{
+"op": "complete",
+"t": 4,
+"text": "r"
+},
+{
+"op": "advance",
+"ms": 5000
+}
+]
+},
+{
+"name": "retry on blocked",
+"setup": {
+"react": [
+{
+"on": "blocked",
+"do": "retry"
+}
+],
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true
+},
+"lateListeners": [
+"completed",
+"blocked",
+"cancelled",
+"status"
+]
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "w",
+"options": {
+"orchestrator": true
+}
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "progress",
+"t": 0,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 1200
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "block",
+"t": 1,
+"text": "b"
+},
+{
+"op": "announceOnce",
+"t": 1,
+"notices": [
+"one",
+"two"
+]
+},
+{
+"op": "setAside",
+"t": 1
+},
+{
+"op": "complete",
+"t": 1,
+"text": "r"
+},
+{
+"op": "submit",
+"prompt": "x"
+},
+{
+"op": "cancel",
+"t": 2
+},
+{
+"op": "submit",
+"prompt": "y"
+},
+{
+"op": "fail",
+"t": 3,
+"text": "f"
+},
+{
+"op": "retry",
+"t": 3
+},
+{
+"op": "complete",
+"t": 4,
+"text": "r"
+},
+{
+"op": "advance",
+"ms": 5000
+}
+]
+},
+{
+"name": "cancel on abort",
+"setup": {
+"react": [
+{
+"on": "abort",
+"do": "cancel"
+}
+],
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true
+},
+"lateListeners": [
+"completed",
+"blocked",
+"cancelled",
+"status"
+]
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "w",
+"options": {
+"orchestrator": true
+}
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "progress",
+"t": 0,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 1200
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "block",
+"t": 1,
+"text": "b"
+},
+{
+"op": "announceOnce",
+"t": 1,
+"notices": [
+"one",
+"two"
+]
+},
+{
+"op": "setAside",
+"t": 1
+},
+{
+"op": "complete",
+"t": 1,
+"text": "r"
+},
+{
+"op": "submit",
+"prompt": "x"
+},
+{
+"op": "cancel",
+"t": 2
+},
+{
+"op": "submit",
+"prompt": "y"
+},
+{
+"op": "fail",
+"t": 3,
+"text": "f"
+},
+{
+"op": "retry",
+"t": 3
+},
+{
+"op": "complete",
+"t": 4,
+"text": "r"
+},
+{
+"op": "advance",
+"ms": 5000
+}
+]
+},
+{
+"name": "executor pause throws",
+"setup": {
+"executorThrows": [
+"pause"
+]
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "w"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "checkpoint",
+"t": 0,
+"touchedFiles": [
+"x"
+]
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "get",
+"t": 0
+},
+{
+"op": "status",
+"t": 0,
+"status": "paused"
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "cancel",
+"t": 0
+},
+{
+"op": "get",
+"t": 0
+}
+]
+},
+{
+"name": "executor resume throws",
+"setup": {
+"executorThrows": [
+"resume"
+]
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "w"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "checkpoint",
+"t": 0,
+"touchedFiles": [
+"x"
+]
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "get",
+"t": 0
+},
+{
+"op": "status",
+"t": 0,
+"status": "paused"
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "cancel",
+"t": 0
+},
+{
+"op": "get",
+"t": 0
+}
+]
+},
+{
+"name": "checkpoint files of other types",
+"setup": {},
+"ops": [
+{
+"op": "submit",
+"prompt": "w",
+"options": {
+"conversationId": "k",
+"userId": "ann"
+}
+},
+{
+"op": "checkpoint",
+"t": 0,
+"touchedFiles": [
+"x"
+]
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "sql",
+"db": "checkpoints",
+"sql": "UPDATE task_checkpoints SET payload = '{\"touchedFiles\":[null,1,{\"a\":1},[\"x\",[\"y\",null]],\"z\"]}'"
+},
+{
+"op": "priorProgress",
+"t": 0
+},
+{
+"op": "block",
+"t": 0,
+"text": "b"
+},
+{
+"op": "retry",
+"t": 0
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "pause",
+"t": 0,
+"ticks": 4
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "priorProgress",
+"t": 0
+}
+]
+},
+{
+"name": "a pause keeps what the rolling checkpoint held",
+"setup": {},
+"ops": [
+{
+"op": "submit",
+"prompt": "w",
+"options": {
+"conversationId": "k",
+"userId": "ann"
+}
+},
+{
+"op": "checkpoint",
+"t": 0,
+"touchedFiles": [
+"x"
+]
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "sql",
+"db": "checkpoints",
+"sql": "UPDATE task_checkpoints SET payload = '{\"touchedFiles\":[\"a\"],\"extra\":{\"k\":[1]},\"conversationId\":\"old\",\"userId\":\"u\",\"stage\":\"weird\",\"timestamp\":1}'"
+},
+{
+"op": "priorProgress",
+"t": 0
+},
+{
+"op": "block",
+"t": 0,
+"text": "b"
+},
+{
+"op": "retry",
+"t": 0
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "pause",
+"t": 0,
+"ticks": 4
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "priorProgress",
+"t": 0
+}
+]
+},
+{
+"name": "goal continuations",
+"setup": {},
+"ops": [
+{
+"op": "goalTree",
+"root": "g",
+"status": "executing",
+"nodes": [
+{
+"id": "g",
+"task": "goal",
+"status": "executing"
+},
+{
+"id": "n0",
+"task": "step 0",
+"status": "completed",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n1",
+"task": "step 1",
+"status": "completed",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n2",
+"task": "step 2",
+"status": "completed",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n3",
+"task": "step 3",
+"status": "completed",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n4",
+"task": "step 4",
+"status": "completed",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n5",
+"task": "step 5",
+"status": "completed",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n6",
+"task": "step 6",
+"status": "completed",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n7",
+"task": "step 7",
+"status": "completed",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n8",
+"task": "step 8",
+"status": "completed",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n9",
+"task": "step 9",
+"status": "completed",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n10",
+"task": "step 10",
+"status": "completed",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n11",
+"task": "step 11",
+"status": "completed",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n12",
+"task": "step 12",
+"status": "completed",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n13",
+"task": "step 13",
+"status": "completed",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n14",
+"task": "step 14",
+"status": "completed",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n15",
+"task": "step 15",
+"status": "completed",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n16",
+"task": "step 16",
+"status": "failed",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n17",
+"task": "step 17",
+"status": "skipped",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n18",
+"task": "step 18",
+"status": "pending",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n19",
+"task": "step 19",
+"status": "executing",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n20",
+"task": "step 20",
+"status": "completed",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n21",
+"task": "step 21",
+"status": "failed",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n22",
+"task": "step 22",
+"status": "skipped",
+"parentId": "g",
+"depth": 1
+},
+{
+"id": "n23",
+"task": "step 23",
+"status": "pending",
+"parentId": "g",
+"depth": 1,
+"result": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+},
+{
+"id": "n24",
+"task": "step 24",
+"status": "executing",
+"parentId": "g",
+"depth": 1
+}
+]
+},
+{
+"op": "submit",
+"prompt": "goal work",
+"options": {
+"goalRootId": "g",
+"orchestrator": true,
+"forceSharedPlanning": false,
+"userContent": "uc",
+"attachments": [
+"a"
+],
+"supervisorMode": "off",
+"workspacePolicy": "none",
+"triggerName": "t",
+"agentId": "ag",
+"campaignId": "ca",
+"conversationId": "k",
+"userId": "ann"
+}
+},
+{
+"op": "replan",
+"goal": "g",
+"reasons": [
+"x"
+]
+},
+{
+"op": "block",
+"t": 0,
+"text": "b"
+},
+{
+"op": "replan",
+"goal": "g",
+"reasons": [
+"r0 \ud800",
+"r1 \ud800",
+"r2 \ud800",
+"r3 \ud800",
+"r4 \ud800",
+"r5 \ud800",
+"r6 \ud800",
+"r7 \ud800",
+"r8 \ud800",
+"r9 \ud800",
+"r10 \ud800",
+"r11 \ud800"
+]
+},
+{
+"op": "replan",
+"goal": "g",
+"reasons": []
+},
+{
+"op": "retryGoal",
+"goal": "g",
+"node": "n16"
+},
+{
+"op": "retryGoal",
+"goal": "g",
+"node": "nope"
+},
+{
+"op": "cancel",
+"t": 3
+},
+{
+"op": "resumeGoal",
+"goal": "g"
+},
+{
+"op": "cancelGoal",
+"goal": "g",
+"reason": "superseded"
+},
+{
+"op": "retryGoal",
+"goal": "g",
+"node": "n16"
+},
+{
+"op": "status",
+"t": 4,
+"status": "paused"
+},
+{
+"op": "resume",
+"t": 4
+},
+{
+"op": "sql",
+"db": "goals",
+"sql": "DROP TABLE goal_nodes"
+},
+{
+"op": "fail",
+"t": 5,
+"text": "f"
+},
+{
+"op": "replan",
+"goal": "g",
+"reasons": [
+"x"
+]
+},
+{
+"op": "retryGoal",
+"goal": "g"
+},
+{
+"op": "resumeGoal",
+"goal": "g"
+},
+{
+"op": "sql",
+"db": "goals",
+"sql": "DROP TABLE goal_trees"
+},
+{
+"op": "replan",
+"goal": "g",
+"reasons": [
+"x"
+]
+},
+{
+"op": "retry",
+"t": 5
+},
+{
+"op": "recover"
+},
+{
+"op": "shutdown"
+}
+]
+},
+{
+"name": "lineage loops",
+"setup": {},
+"ops": [
+{
+"op": "submit",
+"prompt": "w0"
+},
+{
+"op": "submit",
+"prompt": "w1",
+"options": {
+"parentId": 0
+}
+},
+{
+"op": "submit",
+"prompt": "w2",
+"options": {
+"parentId": 1
+}
+},
+{
+"op": "sql",
+"sql": "UPDATE tasks SET parent_id='$2' WHERE id='$0'"
+},
+{
+"op": "block",
+"t": 0,
+"text": "b"
+},
+{
+"op": "latest",
+"t": 0
+},
+{
+"op": "rootId",
+"t": 0
+},
+{
+"op": "liveInLineage",
+"t": 0
+},
+{
+"op": "deliberateStop",
+"t": 0
+},
+{
+"op": "lineageCancelled",
+"t": 0
+},
+{
+"op": "retry",
+"t": 0
+},
+{
+"op": "block",
+"t": 1,
+"text": "b"
+},
+{
+"op": "latest",
+"t": 1
+},
+{
+"op": "rootId",
+"t": 1
+},
+{
+"op": "liveInLineage",
+"t": 1
+},
+{
+"op": "deliberateStop",
+"t": 1
+},
+{
+"op": "lineageCancelled",
+"t": 1
+},
+{
+"op": "retry",
+"t": 1
+},
+{
+"op": "block",
+"t": 2,
+"text": "b"
+},
+{
+"op": "latest",
+"t": 2
+},
+{
+"op": "rootId",
+"t": 2
+},
+{
+"op": "liveInLineage",
+"t": 2
+},
+{
+"op": "deliberateStop",
+"t": 2
+},
+{
+"op": "lineageCancelled",
+"t": 2
+},
+{
+"op": "retry",
+"t": 2
+},
+{
+"op": "cancel",
+"t": 1
+},
+{
+"op": "lineageCancelled",
+"t": 0
+},
+{
+"op": "lineageCancelled",
+"t": 1
+},
+{
+"op": "lineageCancelled",
+"t": 2
+},
+{
+"op": "lineageCancelled",
+"t": 3
+},
+{
+"op": "lineageCancelled",
+"t": 4
+},
+{
+"op": "deliberateStop",
+"t": 0
+},
+{
+"op": "deliberateStop",
+"t": 1
+},
+{
+"op": "deliberateStop",
+"t": 2
+},
+{
+"op": "deliberateStop",
+"t": 3
+},
+{
+"op": "deliberateStop",
+"t": 4
+}
+]
+},
+{
+"name": "supersession",
+"setup": {},
+"ops": [
+{
+"op": "submit",
+"prompt": "a"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "enqueueThrows"
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "get",
+"t": 0
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "status",
+"t": 0,
+"status": "paused"
+},
+{
+"op": "get",
+"t": 0
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "complete",
+"t": 2,
+"text": "x"
+},
+{
+"op": "cancel",
+"t": 0,
+"reason": "user"
+},
+{
+"op": "cancel",
+"t": 0,
+"reason": "user"
+},
+{
+"op": "cancel",
+"t": 2,
+"reason": "user"
+},
+{
+"op": "retry",
+"t": 0
+},
+{
+"op": "retry",
+"t": 2
+},
+{
+"op": "sql",
+"sql": "UPDATE tasks SET status='paused' WHERE id='$0'"
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "sql",
+"sql": "UPDATE tasks SET status='paused' WHERE id='$0'"
+},
+{
+"op": "recover"
+},
+{
+"op": "get",
+"t": 0
+}
+]
+},
+{
+"name": "throwing paused",
+"setup": {
+"throwingListeners": [
+"paused"
+],
+"lateListeners": [
+"paused"
+],
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"router": {
+"maxBurstMessages": 2
+},
+"channel": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "w",
+"options": {
+"goalRootId": "g"
+}
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "progress",
+"t": 0,
+"message": "m"
+},
+{
+"op": "pause",
+"t": 0
+},
+{
+"op": "resume",
+"t": 0
+},
+{
+"op": "block",
+"t": 0,
+"text": "b"
+},
+{
+"op": "notice",
+"t": 0,
+"text": "n"
+},
+{
+"op": "announceOnce",
+"t": 0,
+"notices": [
+"n"
+]
+},
+{
+"op": "announceOnce",
+"t": 0,
+"notices": [
+"n"
+],
+"throws": true
+},
+{
+"op": "setAside",
+"t": 0
+},
+{
+"op": "cancel",
+"t": 0,
+"reason": "user"
+},
+{
+"op": "submit",
+"prompt": "x"
+},
+{
+"op": "say",
+"text": "a"
+},
+{
+"op": "say",
+"text": "b"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "say",
+"text": "/status"
+},
+{
+"op": "say",
+"text": "q"
+},
+{
+"op": "say",
+"text": "/status"
+},
+{
+"op": "bench",
+"event": {
+"provider": "p",
+"reason": "401",
+"benchedForMs": 100
+}
+},
+{
+"op": "complete",
+"t": 1,
+"text": "r"
+},
+{
+"op": "restart"
+},
+{
+"op": "recover"
+},
+{
+"op": "submit",
+"prompt": "z"
+},
+{
+"op": "shutdown"
+}
+]
+},
+{
+"name": "profile store fails",
+"setup": {},
+"ops": [
+{
+"op": "autonomous",
+"args": [
+"on",
+"3"
+]
+},
+{
+"op": "sql",
+"db": "profiles",
+"sql": "DROP TABLE user_profiles"
+},
+{
+"op": "autonomous",
+"args": [
+"on"
+],
+"ticks": 9
+},
+{
+"op": "autonomous",
+"args": [
+"off"
+],
+"ticks": 9
+},
+{
+"op": "autonomous",
+"args": [
+"status"
+],
+"ticks": 9
+},
+{
+"op": "autonomous",
+"args": [],
+"ticks": 9
+}
+]
+},
+{
+"name": "progress row cap",
+"setup": {},
+"ops": [
+{
+"op": "submit",
+"prompt": "w"
+},
+{
+"op": "sql",
+"sql": "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<520) INSERT INTO task_progress(task_id,timestamp,message) SELECT '$0', 1000+i, 'm'||i FROM n"
+},
+{
+"op": "restart"
+},
+{
+"op": "recover"
+},
+{
+"op": "recover"
+}
+]
+},
+{
+"name": "a run and a burst outlive their owners",
+"setup": {
+"router": {
+"notices": [
+"n"
+]
+},
+"channel": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "work"
+},
+{
+"op": "restart"
+},
+{
+"op": "sink",
+"t": 0,
+"message": "still going"
+},
+{
+"op": "get",
+"t": 0
+},
+{
+"op": "say",
+"text": "buffered"
+},
+{
+"op": "drop"
+},
+{
+"op": "advance",
+"ms": 200
+},
+{
+"op": "allActive"
+}
+]
+},
+{
+"name": "microtasks of the reporter when the notice without a stream id fails",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"stream": true,
+"noStreamId": true,
+"fail": [
+"sendText"
+],
+"pace": {}
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix it"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1100
+},
+{
+"op": "progress",
+"t": 0,
+"message": "one",
+"ticks": 20
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "g1",
+"userSummary": "Goal"
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "e",
+"files": [
+"a.cs"
+]
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "verification",
+"message": "e"
+},
+"ticks": 20
+},
+{
+"op": "complete",
+"t": 0,
+"text": "done",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "b"
+},
+{
+"op": "progress",
+"t": 1,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 1600
+},
+{
+"op": "fail",
+"t": 1,
+"text": "rate limit 429",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "c"
+},
+{
+"op": "block",
+"t": 2,
+"text": "stuck",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "d"
+},
+{
+"op": "advance",
+"ms": 1001
+},
+{
+"op": "cancel",
+"t": 3,
+"ticks": 20
+}
+]
+},
+{
+"name": "microtasks of the reporter when a notice fails",
+"setup": {
+"reporter": {
+"interaction": {
+"mode": "silent-first",
+"heartbeatAfterMs": 1000,
+"heartbeatIntervalMs": 30000,
+"escalationPolicy": "hard-blockers-only"
+}
+},
+"channel": {
+"fail": [
+"sendText"
+],
+"pace": {}
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "Fix it"
+},
+{
+"op": "status",
+"t": 0,
+"status": "executing"
+},
+{
+"op": "advance",
+"ms": 1100
+},
+{
+"op": "progress",
+"t": 0,
+"message": "one",
+"ticks": 20
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "goal",
+"message": "g1",
+"userSummary": "Goal"
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 4000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "editing",
+"message": "e",
+"files": [
+"a.cs"
+]
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 60000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "verification",
+"message": "e"
+},
+"ticks": 20
+},
+{
+"op": "advance",
+"ms": 200000
+},
+{
+"op": "progress",
+"t": 0,
+"message": {
+"kind": "analysis",
+"message": "later"
+},
+"ticks": 20
+},
+{
+"op": "complete",
+"t": 0,
+"text": "done",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "b"
+},
+{
+"op": "progress",
+"t": 1,
+"message": "p"
+},
+{
+"op": "advance",
+"ms": 1600
+},
+{
+"op": "fail",
+"t": 1,
+"text": "rate limit 429",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "c"
+},
+{
+"op": "block",
+"t": 2,
+"text": "stuck",
+"ticks": 20
+},
+{
+"op": "submit",
+"prompt": "d"
+},
+{
+"op": "advance",
+"ms": 1001
+},
+{
+"op": "cancel",
+"t": 3,
+"ticks": 20
+}
+]
+},
+{
+"name": "a run outlives the manager",
+"setup": {
+"channel": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "work"
+},
+{
+"op": "restart"
+},
+{
+"op": "sink",
+"t": 0,
+"message": "still going"
+},
+{
+"op": "get",
+"t": 0
+}
+]
+}
+]
