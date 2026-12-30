@@ -310,6 +310,7 @@ impl CanvasStorage {
     }
 
     // ── Owner list W10-10: delete and the project listing ──────────────────────────────
+    // canvas-storage.ts lines 57-58, 107-113 (their statements) and 239-270.
 
     pub fn delete(&self, session_id: &str) -> Result<bool, DbError> {
         let params = [Value::from(session_id)];

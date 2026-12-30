@@ -33,6 +33,7 @@ use sb_values::common::capability_contract::BootReport;
 
 use super::canvas_storage::CanvasStorage;
 use super::monitor_routes::MonitorActivityLog;
+// `WsBroadcaster` is owner list W10-12.
 use super::server_vault_routes::{VaultFactory, WsBroadcaster};
 use crate::channels::web::transport::http::{InvalidHeader, Request, Response};
 
@@ -429,6 +430,7 @@ pub struct RouteContext {
 
     // Workspace
     pub workspace_bus: Option<sb_contracts::dashboard::workspace_bus::WorkspaceBus>,
+    /// Owner list W10-08 (server-types.ts line 501): read only by the monitor REST reads.
     pub monitor_activity_log: Rc<MonitorActivityLog>,
     pub canvas_storage: Option<Rc<CanvasStorage>>,
     pub project_root: Option<String>,
@@ -440,6 +442,7 @@ pub struct RouteContext {
     pub vault_factory: Option<Rc<dyn VaultFactory>>,
 
     pub unified_budget_manager: Option<Rc<UnifiedBudgetManager>>,
+    /// Owner list W10-12 (server-types.ts lines 52, 516): the vault and budget updates.
     pub ws_server: Option<Rc<dyn WsBroadcaster>>,
 
     // Rate limiting state
