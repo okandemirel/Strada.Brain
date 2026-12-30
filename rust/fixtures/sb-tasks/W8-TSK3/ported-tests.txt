@@ -67,7 +67,7 @@ by %s: the row is set aside and its timers are stale (a plain 'devam et')	checkp
 a second /retry while it runs starts nothing	checkpoint_replay_outcome_test::a_second_retry_while_it_runs_starts_nothing
 
 # src/agents/multi/agent-manager-routing.test.ts
-a turn followed by /routing info lists the routing decision and the runtime execution	left with W8-DEL2: drives a turn through an AgentManager-built orchestrator, and AgentManager is not on this base
+a turn followed by /routing info lists the routing decision and the runtime execution	agent_manager_routing_test::a_turn_followed_by_routing_info_lists_the_routing_decision_and_the_runtime_execution
 
 # src/tasks/message-router.test.ts
 records one message per submitted batch on the collector	message_router_test::records_one_message_per_submitted_batch_on_the_collector

@@ -34,7 +34,8 @@ whether the vault can watch. The proof, run again on this branch:
 
 - `sb-acceptance`: feature `test-hooks`, with `MilestoneStatusSnapshot::bare` behind
   `cfg(any(test, feature = "test-hooks"))`; a dev-dependency of sb-tasks turns it on.
-- `sb-tasks`: dev-dependency on `sb-engine` (the checkpoint outcome test builds a real orchestrator);
+- `sb-tasks`: dev-dependencies on `sb-engine` and `sb-orchestrate` (two tests build a real orchestrator and agent
+  manager);
   `tasks/message_router.rs` gained a `#[cfg(test)]` module line for the one case that reads the router's
   cooldown map.
 - `sb-goals` and `sb-tasks`: the reads of `ReplayTasks` and the listeners of `TaskEvents` return a `Result`, and
