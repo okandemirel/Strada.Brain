@@ -463,6 +463,7 @@ impl Tasks {
     fn row(&self, t: &Value) -> TaskRow {
         let agent_id = num_of(t, "agent").map(|k| self.world.agent_id(k));
         TaskRow {
+            estimated_cost_usd: None,
             id: "task_1".to_owned(),
             chat_id: text_of(t, "chatId").unwrap(),
             channel_type: text_of(t, "channelType").unwrap(),

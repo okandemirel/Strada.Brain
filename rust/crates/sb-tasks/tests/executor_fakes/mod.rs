@@ -99,6 +99,7 @@ pub fn bare_not_cooling(manager: Rc<dyn ExecutorTasks>) -> BackgroundExecutor {
 /// A row of a person's mission in the CLI, blocked, with the prompt "sprint".
 pub fn task(id: &str) -> Task {
     Task {
+        estimated_cost_usd: None,
         id: id.to_owned(),
         chat_id: "cli-local".to_owned(),
         channel_type: "cli".to_owned(),

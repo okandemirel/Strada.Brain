@@ -4015,6 +4015,155 @@
 ]
 },
 {
+"name": "a task's own estimate is reserved",
+"setup": {
+"estimates": {
+"[a]": 2.5,
+"[b]": 0,
+"[c]": -2,
+"[d]": "NaN",
+"[e]": "Infinity",
+"[h]": 0.25
+},
+"wallet": {},
+"runs": {
+"[a]": [
+{}
+],
+"[b]": [
+{}
+],
+"[c]": [
+{}
+],
+"[d]": [
+{}
+],
+"[e]": [
+{}
+],
+"[h]": [
+{}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] one",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[b] zero",
+"chat": "c2",
+"options": {
+"agentId": "g"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[c] minus",
+"chat": "c3"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[d] nan",
+"chat": "c4"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[e] endless",
+"chat": "c5"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[h] own",
+"chat": "c6",
+"options": {
+"agentId": "g",
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "a task's own estimate is asked about while it waits for the budget",
+"setup": {
+"estimates": {
+"[w]": 3
+},
+"wallet": {
+"refuse": 1
+},
+"runs": {
+"[w]": [
+{
+"wait": 1
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[w] walled",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "wallet",
+"set": {
+"canSpend": false
+}
+},
+{
+"op": "advance",
+"ms": 3700000
+},
+{
+"op": "wallet",
+"set": {
+"canSpend": true
+}
+},
+{
+"op": "advance",
+"ms": 3700000
+}
+]
+},
+{
 "name": "attaching the goal root throws 1 times",
 "setup": {
 "faults": {

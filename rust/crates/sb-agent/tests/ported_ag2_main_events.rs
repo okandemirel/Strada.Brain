@@ -586,6 +586,7 @@ impl TaskControl for Tasks {
             options,
         ));
         Ok(Task {
+            estimated_cost_usd: None,
             id: "task_abc123".to_owned(),
             chat_id,
             channel_type,

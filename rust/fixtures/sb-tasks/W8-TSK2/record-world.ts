@@ -385,6 +385,14 @@ async function play(scenario: any): Promise<any> {
       const enqueue = executor.enqueue.bind(executor);
       executor.enqueue = (task: any, ...rest: any[]) => enqueue({ ...task, monitorScope: setup.monitorScope }, ...rest);
     }
+    // No product code gives a task an estimate of its own: set it on the task that reaches the queue.
+    if (setup.estimates !== undefined) {
+      const enqueue = executor.enqueue.bind(executor);
+      executor.enqueue = (task: any, ...rest: any[]) => {
+        const own = Object.entries(setup.estimates).find(([tag]) => task.prompt.startsWith(tag));
+        return enqueue(own ? { ...task, estimatedCostUsd: Number(own[1]) } : task, ...rest);
+      };
+    }
     manager = new TaskManager(storage, executor, goals);
     for (const name of ["created", "progress", "completed", "failed", "blocked", "cancelled", "paused", "status"]) {
       manager.on(`task:${name}`, (...args: any[]) => {

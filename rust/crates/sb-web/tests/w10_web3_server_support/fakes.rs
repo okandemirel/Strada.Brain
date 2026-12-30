@@ -37,6 +37,7 @@ impl DashboardOrchestratorSessions for Sessions {
 
 pub fn task(id: &str, chat: &str, channel: &str, title: &str) -> Task {
     Task {
+        estimated_cost_usd: None,
         id: id.to_owned(),
         chat_id: chat.to_owned(),
         channel_type: channel.to_owned(),

@@ -189,6 +189,7 @@ impl Rig {
 
     fn task_at(&self, id: &str, status: TaskStatus, created_at: f64, parent: Option<&str>) {
         self.manager.rows.borrow_mut().push(Task {
+            estimated_cost_usd: None,
             id: id.to_owned(),
             chat_id: CHAT.to_owned(),
             channel_type: "cli".to_owned(),

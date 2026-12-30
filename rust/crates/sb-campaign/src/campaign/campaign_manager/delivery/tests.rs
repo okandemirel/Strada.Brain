@@ -360,6 +360,7 @@ impl DeviceInstaller for NoDevice {
 
 fn task_of(id: &str, created_at: f64) -> Task {
     Task {
+        estimated_cost_usd: None,
         id: id.to_owned(),
         chat_id: "c1".to_owned(),
         channel_type: String::new(),

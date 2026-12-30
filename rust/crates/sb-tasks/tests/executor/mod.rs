@@ -384,6 +384,7 @@ impl World {
                 monitor_scope: opt(setup, "monitorScope")
                     .and_then(Value::as_str)
                     .map(ToString::to_string),
+                estimates: estimates(setup),
             }) as Rc<dyn IBackgroundExecutor>,
             self.goals.clone(),
         );
@@ -953,4 +954,20 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
         result.insert("reserved", rows(&db, &path, reserved));
     }
     normalize(Value::Object(result), start, &dir, root.as_deref())
+}
+
+/// `setup.estimates`, each value as `Number()` reads it.
+fn estimates(setup: &Value) -> Vec<(String, f64)> {
+    let Some(map) = opt(setup, "estimates").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    map.iter()
+        .map(|(tag, value)| {
+            let own = value.as_str().map_or_else(
+                || sb_replay::to_number(value),
+                |text| sb_js::number::to_number(&text.to_string_lossy()),
+            );
+            (tag.to_string_lossy(), own)
+        })
+        .collect()
 }

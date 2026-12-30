@@ -104,6 +104,7 @@ pub fn one(key: &str, value: Value) -> Value {
 
 pub fn task(id: &str, status: TaskStatus) -> Task {
     Task {
+        estimated_cost_usd: None,
         id: id.to_owned(),
         chat_id: "daemon".to_owned(),
         channel_type: "daemon".to_owned(),

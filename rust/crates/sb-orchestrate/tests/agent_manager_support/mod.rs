@@ -457,6 +457,7 @@ impl Tasks {
             .iter()
             .filter(|t| chat.is_none_or(|c| t.0 == c))
             .map(|(chat_id, conversation, agent_id)| TaskRow {
+                estimated_cost_usd: None,
                 id: "task_1".to_owned(),
                 chat_id: (*chat_id).to_owned(),
                 channel_type: "web".to_owned(),

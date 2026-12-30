@@ -134,6 +134,7 @@ impl World {
 
     pub(super) fn new_task(&self, id: &str, chat_id: &str) -> Task {
         Task {
+            estimated_cost_usd: None,
             id: id.to_owned(),
             chat_id: chat_id.to_owned(),
             channel_type: String::new(),
