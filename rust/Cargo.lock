@@ -2827,6 +2827,7 @@ dependencies = [
  "sb-log",
  "sb-memory",
  "sb-orchestrate",
+ "sb-proc",
  "sb-prompt",
  "sb-providers",
  "sb-records",
@@ -2835,10 +2836,12 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "sb-sqlite",
+ "sb-tasks",
  "sb-tools",
  "sb-turn",
  "sb-values",
  "sb-verify",
+ "sb-workspace",
  "thiserror",
 ]
 
