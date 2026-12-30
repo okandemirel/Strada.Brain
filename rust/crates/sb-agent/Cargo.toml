@@ -34,9 +34,9 @@ sb-session = { path = "../sb-session" }
 sb-turn = { path = "../sb-turn" }
 sb-values = { path = "../sb-values" }
 sb-verify = { path = "../sb-verify" }
-sb-workspace = { path = "../sb-workspace" }
-sb-tools = { path = "../sb-tools" }
 thiserror.workspace = true
+getrandom.workspace = true
+hashlink.workspace = true
 
 [dev-dependencies]
 async-trait = "0.1"

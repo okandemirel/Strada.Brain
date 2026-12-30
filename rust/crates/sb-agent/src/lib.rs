@@ -2,3 +2,4 @@
 //! Modules follow the TypeScript paths under `src/`.
 
 pub mod agents;
+pub mod error;

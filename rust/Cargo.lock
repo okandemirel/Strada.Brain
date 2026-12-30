@@ -1997,6 +1997,8 @@ name = "sb-agent"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "getrandom 0.3.4",
+ "hashlink 0.12.3",
  "sb-budget",
  "sb-codeintel",
  "sb-config",
@@ -2017,11 +2019,9 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "sb-session",
- "sb-tools",
  "sb-turn",
  "sb-values",
  "sb-verify",
- "sb-workspace",
  "tempfile",
  "thiserror",
 ]
