@@ -76,4 +76,16 @@ over live agents: no file is opened or closed there.
 
 ## Checks
 
-(filled in at the end)
+On Linux, Node 26.15.0, after merging `feat/rust-next`:
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
+- `cargo test --no-fail-fast`, whole workspace: 15007 passed, 0 failed, 13 ignored (none in this
+  unit's files).
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+- The recording made again under load (16 busy processes) is byte for byte the committed one, and
+  its replay passed three times under the same load.
+
+An independent check compared the port with the original on 42 held-out scenarios of its own and
+repaired what it found (commits `d2d9c93d`..`ffeb166a`).
+
+- End: Wed Dec 30 18:57:14 UTC 2026
