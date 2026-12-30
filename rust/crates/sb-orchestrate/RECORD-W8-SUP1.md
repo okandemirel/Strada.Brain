@@ -81,3 +81,38 @@ Each proof was run again on this base; no product caller appeared.
 
 Both replays take other recordings through `SB_HELD_OUT`; the drivers draw from
 `SB_SEED`.
+
+## Existing tests
+
+`rust/fixtures/sb-orchestrate/W8-SUP1/ported-tests.txt` has one line per original
+case, ported or left with its reason, including rows earlier units left for these
+sources. It also covers `provider-assigner-free-seats` and
+`supervisor-triage-usage`. Four acceptance-writer cases of `role-choice` are in
+`rust/crates/sb-acceptance/tests/ported_role_choice.rs`, a new file in a lower
+crate. No case is platform-dependent.
+
+## Independent check
+
+Drawn runs and pure-function cases on inputs of the checker's own were compared on
+both sides. Two differences were repaired, each with a test in
+`tests/checked_against_the_original.rs`: when a node waiting for a slot launches,
+and what an argument list says about an unfiltered run. Two unused items were
+removed.
+
+Not compared on inputs of its own: node model choice with real picks, run-budget
+slices, the logger-not-initialised path, and the deadline helpers outside brain
+runs. macOS has not been run.
+
+## Gates (Linux, Node 26.15.0)
+
+- `cargo fmt --check`: clean.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo test --workspace --no-fail-fast`: 13886 passed, 1 failed, 13 ignored.
+  The failure is `sb-budget`'s `no_file_outside_the_allowlist_calls_a_provider_directly`,
+  in no file of this unit: `sb-engine/.../engine/review.rs` (fails the same way on
+  `origin/feat/rust-next` itself), and `sb-agent/.../orchestrator/synthesis.rs` and
+  `supervisor_admission.rs` (from the merged W8-AG1 branch).
+- `npx vitest run src/tests/provider-key-literals.test.ts`: passed.
+- Both recordings made twice under load (24 busy loops on 4 cores): identical.
+- `origin/feat/rust-next` had no commit missing from this branch at the end.
+
