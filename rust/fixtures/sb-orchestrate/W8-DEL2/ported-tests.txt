@@ -1,0 +1,86 @@
+The AgentManager cases of the original, by name. Unless a note says otherwise a case is
+ported as it stands. In agent-manager.test.ts the stand-in's handle_message answers nothing
+(the orchestrator's does not either): where the original read "mock response" back, the case
+checks that the stand-in got the message. No case is platform-dependent.
+
+# src/agents/multi/agent-manager.test.ts
+routes first message to a lazily created agent	ported: ported_agent_manager.rs::routes_first_message_to_a_lazily_created_agent
+routes same channelType:chatId to the same agent	ported: ported_agent_manager.rs::routes_same_channel_type_chat_id_to_the_same_agent
+reuses the same agent when a stable conversation id survives chat session changes	ported: ported_agent_manager.rs::reuses_the_same_agent_when_a_stable_conversation_id_survives_chat_session_changes
+creates different agents for different channelType:chatId	ported: ported_agent_manager.rs::creates_different_agents_for_different_channel_type_chat_id
+creates different agents for same chatId but different channelType	ported: ported_agent_manager.rs::creates_different_agents_for_same_chat_id_but_different_channel_type
+each agent has its own Orchestrator	ported: ported_agent_manager.rs::each_agent_has_its_own_orchestrator
+each agent has isolated memory path under agents/{agentId}/	ported: ported_agent_manager.rs::each_agent_has_isolated_memory_path_under_agents_agent_id
+submits plain messages to the background task system when configured	ported: ported_agent_manager.rs::submits_plain_messages_to_the_background_task_system_when_configured
+batches consecutive background messages for the same conversation when burst mode is enabled	ported: ported_agent_manager.rs::batches_consecutive_background_messages_for_the_same_conversation_when_burst_mode_is_enabled
+acknowledges when a background follow-up is queued behind an active task	ported: ported_agent_manager.rs::acknowledges_when_a_background_follow_up_is_queued_behind_an_active_task
+passes the shared user profile store into per-agent orchestrators	ported: ported_agent_manager.rs::passes_the_shared_user_profile_store_into_per_agent_orchestrators
+passes STREAMING_ENABLED into per-agent orchestrators (N-3)	ported: ported_agent_manager.rs::passes_streaming_enabled_into_per_agent_orchestrators_n_3
+passes the shared provider router into per-agent orchestrators (N-2)	ported: ported_agent_manager.rs::passes_the_shared_provider_router_into_per_agent_orchestrators_n_2
+gives per-agent orchestrators the task checkpoint store, so budget and provider stops can be resumed	ported: ported_agent_manager.rs::gives_per_agent_orchestrators_the_task_checkpoint_store_so_budget_and_provider_stops_can_be_resumed
+wires the shared workspace runtime into existing and future per-agent orchestrators	ported: ported_agent_manager.rs::wires_the_shared_workspace_runtime_into_existing_and_future_per_agent_orchestrators
+shutdown names every un-submitted message it drops	ported: ported_agent_manager.rs::shutdown_names_every_un_submitted_message_it_drops
+stopAgent tells the user which buffered messages were not started	ported: ported_agent_manager.rs::stop_agent_tells_the_user_which_buffered_messages_were_not_started
+seeds a new agent's cap from the unified subLimits.agentDefaultUsd the portal writes, not the boot-time env default	ported: ported_agent_manager.rs::seeds_a_new_agents_cap_from_the_unified_sub_limits_agent_default_usd_the_portal_writes_not_the_boot_time_env_default
+records per-agent usage from orchestrator token callbacks	ported: ported_agent_manager.rs::records_per_agent_usage_from_orchestrator_token_callbacks
+books one usage event once, with the unified manager wired (not again as daemon spend)	ported: ported_agent_manager.rs::books_one_usage_event_once_with_the_unified_manager_wired_not_again_as_daemon_spend
+rejects message when agent budget is exceeded	ported: ported_agent_manager.rs::rejects_message_when_agent_budget_is_exceeded
+emits agent:budget_exceeded event when budget hit	ported: ported_agent_manager.rs::emits_agent_budget_exceeded_event_when_budget_hit
+other agents are unaffected when one exceeds budget	ported: ported_agent_manager.rs::other_agents_are_unaffected_when_one_exceeds_budget
+rejects messages for stopped agents	ported: ported_agent_manager.rs::rejects_messages_for_stopped_agents
+emits agent:stopped event	ported: ported_agent_manager.rs::emits_agent_stopped_event
+startAgent resumes a stopped agent	ported: ported_agent_manager.rs::start_agent_resumes_a_stopped_agent
+force stop releases live resources so startAgent reloads cleanly	ported: ported_agent_manager.rs::force_stop_releases_live_resources_so_start_agent_reloads_cleanly
+emits agent:created on first message for a new key	ported: ported_agent_manager.rs::emits_agent_created_on_first_message_for_a_new_key
+does not emit agent:created on subsequent messages for same key	ported: ported_agent_manager.rs::does_not_emit_agent_created_on_subsequent_messages_for_same_key
+evicts oldest idle agent when at maxConcurrent limit	ported: ported_agent_manager.rs::evicts_oldest_idle_agent_when_at_max_concurrent_limit
+emits agent:evicted when evicting for max concurrent	ported: ported_agent_manager.rs::emits_agent_evicted_when_evicting_for_max_concurrent
+does not evict active agents when all are within idle timeout (C4)	ported: ported_agent_manager.rs::does_not_evict_active_agents_when_all_are_within_idle_timeout_c4
+evicts agents inactive longer than idleTimeoutMs	ported: ported_agent_manager.rs::evicts_agents_inactive_longer_than_idle_timeout_ms
+emits agent:evicted for each evicted idle agent	ported: ported_agent_manager.rs::emits_agent_evicted_for_each_evicted_idle_agent
+does not evict agents that are still within timeout	ported: ported_agent_manager.rs::does_not_evict_agents_that_are_still_within_timeout
+does not evict an agent that has an in-flight request (eviction race guard)	ported: ported_agent_manager.rs::does_not_evict_an_agent_that_has_an_in_flight_request_eviction_race_guard
+is not evicted by the idle sweep until its task ends	ported: ported_agent_manager.rs::is_not_evicted_by_the_idle_sweep_until_its_task_ends
+is matched by conversation when the task carries no agent id	ported: ported_agent_manager.rs::is_matched_by_conversation_when_the_task_carries_no_agent_id
+is not evicted to make room for a new agent at maxConcurrent	ported: ported_agent_manager.rs::is_not_evicted_to_make_room_for_a_new_agent_at_max_concurrent
+refuses a forced stop, keeping its resources live	ported: ported_agent_manager.rs::refuses_a_forced_stop_keeping_its_resources_live
+getAgent returns agent info by id	ported: ported_agent_manager.rs::get_agent_returns_agent_info_by_id
+getAllAgents returns all agent instances	ported: ported_agent_manager.rs::get_all_agents_returns_all_agent_instances
+getAgent returns undefined for unknown id	ported: ported_agent_manager.rs::get_agent_returns_undefined_for_unknown_id
+closes all agent memory connections	ported: ported_agent_manager.rs::closes_all_agent_memory_connections
+closes an agent's memory only after its orchestrator's session writes have landed	ported: ported_agent_manager.rs::closes_an_agents_memory_only_after_its_orchestrators_session_writes_have_landed
+an idle eviction closes the memory only after the session writes have landed	ported: ported_agent_manager.rs::an_idle_eviction_closes_the_memory_only_after_the_session_writes_have_landed
+updates budget cap for an agent	ported: ported_agent_manager.rs::updates_budget_cap_for_an_agent
+updates lastActivity on each routed message	ported: ported_agent_manager.rs::updates_last_activity_on_each_routed_message
+syncs memoryEntryCount back into the registry after message handling	ported: ported_agent_manager.rs::syncs_memory_entry_count_back_into_the_registry_after_message_handling
+emits agent:started when resuming a stopped agent	ported: ported_agent_manager.rs::emits_agent_started_when_resuming_a_stopped_agent
+creates only one agent when two concurrent messages arrive for same new key	ported: ported_agent_manager.rs::creates_only_one_agent_when_two_concurrent_messages_arrive_for_same_new_key
+evicts budget_exceeded agents past idle timeout	ported: ported_agent_manager.rs::evicts_budget_exceeded_agents_past_idle_timeout
+resets evicted agent status to active on reload via routeMessage	ported: ported_agent_manager.rs::resets_evicted_agent_status_to_active_on_reload_via_route_message
+rejects invalid agent ID format in buildAgentResources	ported: ported_agent_manager.rs::rejects_invalid_agent_id_format_in_build_agent_resources
+
+# src/agents/multi/agent-manager-run-deps.test.ts
+classifies a registry-declared Unity writer as a write that runs serially, and hides it while the bridge is down	ported: ported_agent_manager_run_deps.rs::classifies_a_registry_declared_unity_writer_as_a_write_that_runs_serially_and_hides_it_while_the_bridge_is_down
+bounds the run by the live USD headroom and the operator's TASK_* limits	ported: ported_agent_manager_run_deps.rs::bounds_the_run_by_the_live_usd_headroom_and_the_operators_task_limits
+wires a budget manager set after an agent is already live	ported: ported_agent_manager_run_deps.rs::wires_a_budget_manager_set_after_an_agent_is_already_live
+hands the run the learning, intervention, trajectory and consensus hooks the root run has	ported: ported_agent_manager_run_deps.rs::hands_the_run_the_learning_intervention_trajectory_and_consensus_hooks_the_root_run_has (the hooks are read from the options the orchestrator is built from, not from its private fields)
+gives each agent's orchestrator the command handler's owner rule	ported: ported_agent_manager_run_deps.rs::gives_each_agents_orchestrator_the_command_handlers_owner_rule
+spreads the one shared deps object at both sites	ported: ported_agent_manager_run_deps.rs::spreads_the_one_shared_deps_object_at_both_sites (the per-agent half; bootstrap's site is not ported)
+gives the per-agent orchestrator every option the root gets, or names why not	left: compares with bootstrap's root construction site, which is not ported
+lists in ROOT_ONLY only options the root really has and the agent really lacks	ported: ported_agent_manager_run_deps.rs::lists_in_root_only_only_options_the_root_really_has_and_the_agent_really_lacks (the half about the agent; bootstrap's site is not ported)
+hands bootstrap's shared deps to the multi-agent stage	left: reads bootstrap.ts, which is not ported
+spreads the one shared deps object at the delegated site	ported: ported_agent_manager_run_deps.rs::spreads_the_one_shared_deps_object_at_the_delegated_site
+gives the delegated orchestrator every option the root gets, or names why not	left: compares with bootstrap's root construction site, which is not ported
+lists in DELEGATE_EXEMPT only options the root really has and the delegate really lacks	ported: ported_agent_manager_run_deps.rs::lists_in_delegate_exempt_only_options_the_root_really_has_and_the_delegate_really_lacks (the half about the delegate; bootstrap's site is not ported)
+
+# src/agents/multi/agent-manager-memory-embedding.test.ts
+opens an agent memory with the root memory's embedder: provider vectors at its size and provenance	ported: embedding_tests.rs::opens_an_agent_memory_with_the_root_memorys_embedder_provider_vectors_at_its_size_and_provenance
+re-embeds old hash rows in bounded, paced batches without blocking agent start; they become vector-searchable	ported: embedding_tests.rs::re_embeds_old_hash_rows_in_bounded_paced_batches_without_blocking_agent_start_they_become_vector_searchable (at the product's batch of 16 and pause of 250 ms with 40 rows: memoryConfig.reEmbed is left out)
+a restart resumes with the rows left and never redoes finished ones	ported: embedding_tests.rs::a_restart_resumes_with_the_rows_left_and_never_redoes_finished_ones (at the product's batch of 16 with 40 rows: memoryConfig.reEmbed is left out)
+without a provider an agent memory keeps hash-fallback vectors at the configured size (unchanged)	ported: embedding_tests.rs::without_a_provider_an_agent_memory_keeps_hash_fallback_vectors_at_the_configured_size_unchanged
+
+# src/agents/multi/framework-prompt-propagation.test.ts (left to this unit by rust/fixtures/sb-agent/W8-AG1)
+AgentManager passes its accessor through to the sub-agent orchestrator	ported: ported_agent_manager.rs::agent_manager_passes_its_accessor_through_to_the_sub_agent_orchestrator
+
+# src/agents/multi/agent-manager-routing.test.ts
+a turn followed by /routing info lists the routing decision and the runtime execution	left: needs the command handler, which is not on this branch's base
