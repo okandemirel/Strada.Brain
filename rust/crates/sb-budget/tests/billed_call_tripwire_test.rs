@@ -31,7 +31,7 @@ const PROVIDER_METHODS: [&str; 3] = ["chat", "chat_stream", "chat_stream_structu
 const STREAM_OR_CHAT: &str = "stream_or_chat_text";
 
 /// Files (under `rust/crates/`) allowed to call a provider directly, with their exact count.
-const ALLOWED: [(&str, usize, &str); 12] = [
+const ALLOWED: [(&str, usize, &str); 13] = [
     (
         "sb-agent/src/agents/orchestrator/supervisor_admission.rs",
         1,
@@ -41,6 +41,12 @@ const ALLOWED: [(&str, usize, &str); 12] = [
         "sb-agent/src/agents/orchestrator/synthesis.rs",
         1,
         "the synthesis call, billed with record_provider_usage on its reply",
+    ),
+    (
+        "sb-agent/src/agents/orchestrator/turn_call.rs",
+        2,
+        "model turns: the silent stream and its non-streaming fallback, billed with \
+         record_provider_usage on the reply",
     ),
     (
         "sb-kernel/src/agent_core/routing/consensus/reviewer.rs",

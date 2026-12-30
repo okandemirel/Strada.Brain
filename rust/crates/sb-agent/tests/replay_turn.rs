@@ -3,375 +3,18 @@
 #![allow(clippy::unwrap_used, clippy::unimplemented)]
 
 mod common;
-
-use std::cell::RefCell;
-use std::collections::VecDeque;
-use std::path::Path;
-use std::rc::Rc;
-
-use common::*;
-use sb_agent::agents::orchestrator::{Orchestrator, OrchestratorChannel, OrchestratorOptions};
-use sb_contracts::AppError;
-use sb_contracts::agents::providers::provider_core_interface::{
-    ConversationMessage, MessageContent, ProviderCapabilities, ProviderResponse, StopReason,
-    TokenUsage, ToolCall, ToolDefinition, UserContent,
-};
-use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
-use sb_contracts::agents::tools::tool_core_interface::{
-    IToolBase, ToolContext, ToolExecutionResult,
-};
-use sb_contracts::agents::tools::tool_interface::ITool;
-use sb_contracts::channels::channel_core_interface::{
-    ConfirmationRequest, IChannelInteractive, IChannelSender, SendMarkdownOptions,
-};
-use sb_contracts::channels::channel_interface::Channel;
-use sb_contracts::channels::channel_messages_interface::{ChannelType, IncomingMessage};
-use sb_js::JsString;
-use sb_js::json::{Object, Value};
-use sb_providers::agents::providers::provider_health::{
-    PartialHealthConfig, ProviderHealthRegistry,
-};
-use sb_replay::{Outcome, TempDir};
-
 mod memory;
-use memory::Memory;
+mod turns;
 
-type Trace = Rc<RefCell<Vec<Value>>>;
+use std::path::Path;
+
+use sb_js::JsString;
+use sb_js::json::Value;
+use sb_replay::{Outcome, TempDir};
+use turns::turns;
 
 fn array(items: Vec<Value>) -> Value {
     Value::Array(items)
-}
-
-fn js(text: &JsString) -> Value {
-    Value::String(text.clone())
-}
-
-struct Model {
-    replies: RefCell<VecDeque<Value>>,
-    trace: Trace,
-}
-
-fn block(content: &MessageContent) -> Value {
-    match content {
-        MessageContent::Text { text } => obj(vec![("type", s("text")), ("text", js(text))]),
-        MessageContent::ToolUse { id, name, input } => obj(vec![
-            ("type", s("tool_use")),
-            ("id", id.clone()),
-            ("name", s(name)),
-            ("input", input.clone()),
-        ]),
-        MessageContent::ToolResult {
-            tool_use_id,
-            content,
-            is_error,
-        } => {
-            let mut entries = vec![
-                ("type", s("tool_result")),
-                ("tool_use_id", tool_use_id.clone()),
-                ("content", js(content)),
-            ];
-            if let Some(is_error) = is_error {
-                entries.push(("is_error", Value::Bool(*is_error)));
-            }
-            obj(entries)
-        }
-        MessageContent::Image { .. } => s("image"),
-    }
-}
-
-fn message(message: &ConversationMessage) -> Value {
-    match message {
-        ConversationMessage::User(user) => obj(vec![
-            ("role", s("user")),
-            (
-                "content",
-                match &user.content {
-                    UserContent::Text(text) => js(text),
-                    UserContent::Blocks(blocks) => array(blocks.iter().map(block).collect()),
-                },
-            ),
-        ]),
-        ConversationMessage::Assistant(assistant) => {
-            let mut entries = vec![
-                ("role", s("assistant")),
-                ("content", js(&assistant.content)),
-            ];
-            if let Some(calls) = &assistant.tool_calls {
-                let calls = calls.iter().map(|call| {
-                    obj(vec![
-                        ("id", call.id.clone()),
-                        ("name", s(&call.name)),
-                        ("input", call.input.clone()),
-                    ])
-                });
-                entries.push(("tool_calls", array(calls.collect())));
-            }
-            obj(entries)
-        }
-    }
-}
-
-#[async_trait::async_trait(?Send)]
-impl IAIProvider for Model {
-    fn name(&self) -> String {
-        "mock".to_owned()
-    }
-    fn capabilities(&self) -> ProviderCapabilities {
-        capabilities(false)
-    }
-    async fn chat(
-        &self,
-        _system_prompt: &JsString,
-        messages: Vec<ConversationMessage>,
-        tools: Vec<ToolDefinition>,
-        _options: Option<ProviderCallOptions>,
-    ) -> Result<ProviderResponse, AppError> {
-        self.trace.borrow_mut().push(array(vec![
-            s("chat"),
-            array(messages.iter().map(message).collect()),
-            strings(tools.into_iter().map(|tool| tool.name)),
-        ]));
-        let reply = self.replies.borrow_mut().pop_front();
-        let reply = reply.unwrap_or_else(|| obj(vec![("text", s("**DONE** nothing left."))]));
-        if let Some(message) = text(&reply, "throws") {
-            return Err(AppError::new(message.as_str()));
-        }
-        let tool_calls: Vec<ToolCall> = list(&reply, "calls")
-            .iter()
-            .map(|call| ToolCall {
-                id: call.get("id").cloned().unwrap(),
-                name: text(call, "name").unwrap(),
-                input: call.get("input").cloned().unwrap(),
-                provider_metadata: None,
-            })
-            .collect();
-        let mut response = response(JsString::from(
-            text(&reply, "text").unwrap_or_default().as_str(),
-        ));
-        if !tool_calls.is_empty() {
-            response.stop_reason = StopReason::ToolUse;
-        }
-        response.tool_calls = tool_calls;
-        response.usage = Some(TokenUsage {
-            input_tokens: 12.0,
-            output_tokens: 5.0,
-            total_tokens: 17.0,
-            ..Default::default()
-        });
-        Ok(response)
-    }
-}
-
-struct Recorded {
-    name: String,
-    content: String,
-    is_error: bool,
-    trace: Trace,
-}
-
-#[async_trait::async_trait(?Send)]
-impl IToolBase for Recorded {
-    fn name(&self) -> String {
-        self.name.clone()
-    }
-    fn description(&self) -> String {
-        format!("the {} tool", self.name)
-    }
-    fn input_schema(&self) -> Object {
-        let mut schema = Object::new();
-        schema.insert("type", s("object"));
-        schema.insert("properties", Value::Object(Object::new()));
-        schema
-    }
-    async fn execute(
-        &self,
-        input: Object,
-        _context: ToolContext,
-    ) -> Result<ToolExecutionResult, AppError> {
-        self.trace
-            .borrow_mut()
-            .push(array(vec![s("tool"), s(&self.name), Value::Object(input)]));
-        Ok(ToolExecutionResult {
-            content: JsString::from(self.content.as_str()),
-            is_error: Some(self.is_error),
-            metadata: None,
-        })
-    }
-}
-
-impl ITool for Recorded {}
-
-struct Chat {
-    trace: Trace,
-    confirm: Option<String>,
-}
-
-#[async_trait::async_trait(?Send)]
-impl IChannelSender for Chat {
-    async fn send_text(&self, chat_id: &str, text: &JsString) -> Result<(), AppError> {
-        self.trace
-            .borrow_mut()
-            .push(array(vec![s("text"), s(chat_id), js(text)]));
-        Ok(())
-    }
-    async fn send_markdown(
-        &self,
-        chat_id: &str,
-        markdown: &JsString,
-        _: Option<SendMarkdownOptions>,
-    ) -> Result<(), AppError> {
-        self.trace
-            .borrow_mut()
-            .push(array(vec![s("markdown"), s(chat_id), js(markdown)]));
-        Ok(())
-    }
-}
-
-#[async_trait::async_trait(?Send)]
-impl IChannelInteractive for Chat {
-    async fn request_confirmation(&self, req: ConfirmationRequest) -> Result<JsString, AppError> {
-        self.trace.borrow_mut().push(array(vec![
-            s("confirm"),
-            js(&req.question),
-            array(req.options.iter().map(js).collect()),
-            req.details.as_ref().map_or(Value::Null, js),
-        ]));
-        Ok(JsString::from(self.confirm.clone().unwrap().as_str()))
-    }
-}
-
-impl Channel for Chat {
-    fn interactive(&self) -> Option<&dyn IChannelInteractive> {
-        self.confirm.is_some().then_some(self)
-    }
-}
-
-async fn turns(input: Value) -> Value {
-    let project = TempDir::new().unwrap();
-    let trace: Trace = Trace::default();
-    let model = Rc::new(Model {
-        replies: RefCell::new(list(&input, "replies").iter().cloned().collect()),
-        trace: trace.clone(),
-    });
-    let tools: Vec<Rc<dyn ITool>> = list(&input, "tools")
-        .iter()
-        .map(|tool| {
-            Rc::new(Recorded {
-                name: text(tool, "name").unwrap(),
-                content: text(tool, "content")
-                    .unwrap_or_else(|| format!("{} done", text(tool, "name").unwrap())),
-                is_error: truthy(tool, "isError"),
-                trace: trace.clone(),
-            }) as Rc<dyn ITool>
-        })
-        .collect();
-    let channel: Rc<dyn OrchestratorChannel> = Rc::new(Chat {
-        trace: trace.clone(),
-        confirm: text(&input, "confirm"),
-    });
-    let health = ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default());
-    let mut options = OrchestratorOptions::new(
-        Rc::new(Providers(model)),
-        tools,
-        channel,
-        project.path().to_owned(),
-        health,
-    );
-    let memory = Rc::new(Memory::default());
-    options.memory_manager = Some(memory.clone());
-    options.memory_db_path = Some(format!("{}/memory", project.path()));
-    options.read_only = false;
-    options.require_confirmation = truthy(&input, "requireConfirmation");
-    options.streaming_enabled = Some(false);
-    let orchestrator = Orchestrator::new(options).unwrap();
-    for (i, text) in list(&input, "messages").iter().enumerate() {
-        let handled = orchestrator
-            .handle_message(IncomingMessage {
-                channel_type: ChannelType::Cli,
-                chat_id: "chat-1".to_owned(),
-                conversation_id: None,
-                monitor_scope: None,
-                user_id: "user-1".to_owned(),
-                text: text.as_str().unwrap().clone(),
-                attachments: None,
-                reply_to: None,
-                reply_token: None,
-                timestamp: sb_rt::date_now(),
-            })
-            .await;
-        trace.borrow_mut().push(match handled {
-            Ok(()) => array(vec![s("handled"), Value::from(i as f64)]),
-            Err(e) => array(vec![s("threw"), Value::from(i as f64), s(&e.message)]),
-        });
-    }
-    orchestrator.dispose().await;
-
-    let stored = memory
-        .stored
-        .borrow()
-        .iter()
-        .map(|(chat, summary)| array(vec![s(chat), js(summary)]))
-        .collect();
-    let sessions = format!("{}/memory/sessions", project.path());
-    let mut names: Vec<String> = std::fs::read_dir(&sessions)
-        .map(|entries| {
-            entries
-                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
-    names.sort();
-    let files = names
-        .iter()
-        .map(|name| {
-            let file = std::fs::read_to_string(format!("{sessions}/{name}")).unwrap();
-            array(vec![s(name), sb_js::json::parse(&file).unwrap()])
-        })
-        .collect();
-    let trace = array(trace.borrow().clone());
-    mask(
-        obj(vec![
-            ("trace", trace),
-            ("stored", array(stored)),
-            ("files", array(files)),
-        ]),
-        &project.path(),
-    )
-}
-
-/// Ids, instants and the run's folder differ from run to run (as the script masks them).
-fn mask(value: Value, project: &str) -> Value {
-    let text = sb_js::json::stringify(&value)
-        .unwrap()
-        .replace(project, "<project>");
-    let patterns = [
-        (
-            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
-            "<uuid>",
-        ),
-        (r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z", "<date>"),
-        (r"(?<![\d.])1[6-9]\d{11}(?![\d.])", "0"),
-    ];
-    let mut text = JsString::from(text.as_str());
-    for (pattern, with) in patterns {
-        text = replace_all(&text, pattern, with);
-    }
-    sb_js::json::parse(&text.to_string_lossy()).unwrap()
-}
-
-fn replace_all(text: &JsString, pattern: &str, with: &str) -> JsString {
-    let units: Vec<u16> = pattern.encode_utf16().collect();
-    let mut regex = sb_js::jsre::RegExp::new(&units, "g").unwrap();
-    let source = text.units();
-    let (mut out, mut kept) = (Vec::new(), 0);
-    while let Some(found) = regex.exec(source) {
-        let (start, end) = found.captures[0].unwrap();
-        out.extend_from_slice(&source[kept..start]);
-        out.extend(with.encode_utf16());
-        kept = end;
-    }
-    out.extend_from_slice(&source[kept..]);
-    JsString::from_units(out)
 }
 
 /// The provider's copy of a message has no harness marks; the port's messages never carry them.
@@ -382,10 +25,14 @@ fn without_marks(mut expected: Value) -> Value {
     let trace = trace
         .iter()
         .map(|entry| {
-            let Some([kind, messages, tools]) = entry.as_array() else {
+            // A hashed entry has four parts and was stripped as it was recorded.
+            let Some([kind, messages, tools, prompt]) = entry.as_array() else {
                 return entry.clone();
             };
-            if kind.as_str().map(JsString::to_string_lossy).as_deref() != Some("chat") {
+            if !matches!(
+                kind.as_str().map(JsString::to_string_lossy).as_deref(),
+                Some("chat" | "stream")
+            ) {
                 return entry.clone();
             }
             let messages = messages.as_array().unwrap().iter().map(|message| {
@@ -394,7 +41,12 @@ fn without_marks(mut expected: Value) -> Value {
                 message.remove("systemTurn");
                 Value::Object(message)
             });
-            array(vec![kind.clone(), array(messages.collect()), tools.clone()])
+            array(vec![
+                kind.clone(),
+                array(messages.collect()),
+                tools.clone(),
+                prompt.clone(),
+            ])
         })
         .collect();
     if let Value::Object(object) = &mut expected {
@@ -406,7 +58,7 @@ fn without_marks(mut expected: Value) -> Value {
 #[test]
 fn the_recorded_turns_replay_equal() {
     let logs = TempDir::new().unwrap();
-    sb_log::create_logger("error", &format!("{}/turn.log", logs.path())).unwrap();
+    sb_log::create_logger("debug", &format!("{}/turn.log", logs.path())).unwrap();
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-agent/W8-AG2/turn.json");
     let mut cases = sb_replay::load(&fixture).unwrap();
