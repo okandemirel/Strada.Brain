@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_rt::Event;
 
 use crate::goals::types::{GoalTree, ReviewStatus};
@@ -158,6 +158,8 @@ pub struct MonitorTaskUpdate {
     pub root_id: String,
     pub node_id: String,
     pub status: String,
+    /// The node's own output, when the emitter carries it beside the declared members.
+    pub output: Option<JsString>,
     pub error: Option<JsString>,
     pub review_status: Option<String>,
     pub agent_id: Option<String>,
@@ -216,7 +218,8 @@ pub struct MonitorGateRequest {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MonitorGateResponse {
-    pub root_id: String,
+    /// The request body's `rootId` as it was sent, which may be any JSON value.
+    pub root_id: Value,
     pub node_id: String,
     pub action: GateAction,
     pub source: String,
@@ -239,6 +242,8 @@ pub struct MonitorMoveTask {
     pub to_column: Option<String>,
     pub new_status: Option<String>,
     pub new_review_status: Option<String>,
+    /// Read as the fallback of `new_review_status`; not a declared member.
+    pub review_status: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -444,6 +449,8 @@ pub struct SupervisorComplete {
     pub total_nodes: f64,
     pub succeeded: f64,
     pub failed: f64,
+    /// Sent by the supervisor beside the declared members.
+    pub blocked: Option<f64>,
     pub skipped: f64,
     pub cost: f64,
     pub duration: f64,

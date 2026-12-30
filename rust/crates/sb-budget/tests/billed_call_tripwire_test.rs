@@ -31,7 +31,7 @@ const PROVIDER_METHODS: [&str; 3] = ["chat", "chat_stream", "chat_stream_structu
 const STREAM_OR_CHAT: &str = "stream_or_chat_text";
 
 /// Files (under `rust/crates/`) allowed to call a provider directly, with their exact count.
-const ALLOWED: [(&str, usize, &str); 9] = [
+const ALLOWED: [(&str, usize, &str); 10] = [
     (
         "sb-kernel/src/agent_core/routing/consensus/reviewer.rs",
         1,
@@ -63,6 +63,11 @@ const ALLOWED: [(&str, usize, &str); 9] = [
         "sb-verify/src/agents/autonomy/progress_assessment.rs",
         1,
         "the assessment bills record_auxiliary_usage",
+    ),
+    (
+        "sb-engine/src/agent_core/engine/review.rs",
+        2,
+        "review and verify calls billed with record_auxiliary_usage",
     ),
     (
         "sb-devtools/src/scripts/ci/live_verify_providers.rs",
