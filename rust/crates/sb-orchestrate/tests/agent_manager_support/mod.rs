@@ -81,6 +81,7 @@ pub struct Stand {
     pub bus: RefCell<Option<WorkspaceBus>>,
     pub monitor: RefCell<Option<Rc<dyn MonitorSink>>>,
     pub checkpoints: RefCell<Option<Rc<TaskCheckpointStore>>>,
+    pub generator: RefCell<Option<Rc<dyn FrameworkKnowledge>>>,
 }
 
 impl Stand {
@@ -113,8 +114,9 @@ impl AgentOrchestrator for Stand {
     }
     fn set_framework_prompt_generator(
         &self,
-        _: Rc<dyn FrameworkKnowledge>,
+        generator: Rc<dyn FrameworkKnowledge>,
     ) -> Result<(), AppError> {
+        *self.generator.borrow_mut() = Some(generator);
         Ok(())
     }
     fn add_tool(&self, _: Rc<dyn ITool>) -> Result<(), AppError> {
@@ -343,6 +345,7 @@ impl Fx {
                     bus: RefCell::default(),
                     monitor: RefCell::default(),
                     checkpoints: RefCell::default(),
+                    generator: RefCell::default(),
                 });
                 seen.stands.borrow_mut().push(stand.clone());
                 Ok(stand as Rc<dyn AgentOrchestrator>)

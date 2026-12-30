@@ -9,7 +9,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use agent_manager_support::{Fx, Tasks, memory_of, route, run, submitted, takes_entries};
+use sb_agent::agents::orchestrator::FrameworkKnowledge;
+use sb_agent::error::AgentError;
 use sb_budget::budget::budget_config_store::{BudgetConfigUpdate, SubLimitsUpdate};
+use sb_codeintel::intelligence::framework::framework_prompt_generator::Trim;
 use sb_contracts::agents::multi::agent_types::{AgentInstance, AgentStatus, resolve_agent_key};
 use sb_contracts::channels::channel_messages_interface::ChannelType;
 use sb_contracts::memory::memory_interface::IMemoryManager;
@@ -287,6 +290,37 @@ fn wires_the_shared_workspace_runtime_into_existing_and_future_per_agent_orchest
             assert!(std::ptr::addr_eq(Rc::as_ptr(&held), Rc::as_ptr(&lifecycle)));
         }
     });
+}
+
+/// A case of `framework-prompt-propagation.test.ts` that the orchestrator's unit left here.
+#[test]
+fn agent_manager_passes_its_accessor_through_to_the_sub_agent_orchestrator() {
+    run(async |fx| {
+        let generator: Rc<dyn FrameworkKnowledge> = Rc::new(Marker);
+        let asked = Rc::new(std::cell::Cell::new(0));
+        let (given, count) = (generator.clone(), asked.clone());
+        let manager = fx.manager_with(|o| {
+            o.framework_prompt_generator = Some(Rc::new(move || {
+                count.set(count.get() + 1);
+                Some(given.clone())
+            }));
+        });
+        hello(&fx, &manager).await;
+        assert_eq!(asked.get(), 1);
+        let held = fx.seen.stand(0).generator.borrow().clone().unwrap();
+        assert!(std::ptr::addr_eq(Rc::as_ptr(&held), Rc::as_ptr(&generator)));
+    });
+}
+
+struct Marker;
+
+impl FrameworkKnowledge for Marker {
+    fn build_framework_knowledge_section(&self) -> Result<Option<sb_js::JsString>, AgentError> {
+        Ok(None)
+    }
+    fn get_last_trim(&self) -> Option<Trim> {
+        None
+    }
 }
 
 // ─── buffered burst messages on shutdown / stop ─────────────────────────────
