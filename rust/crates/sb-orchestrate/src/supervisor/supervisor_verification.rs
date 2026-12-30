@@ -393,6 +393,7 @@ pub(crate) fn usage_sink(context: &SupervisorContext) -> Option<OnUsage> {
         let event: sb_contracts::tasks::types::TaskUsageEvent = event;
         sink(WorkerUsageEvent {
             provider: event.provider,
+            model: event.model,
             input_tokens: event.input_tokens,
             output_tokens: event.output_tokens,
             cache_creation_input_tokens: event.cache_creation_input_tokens,

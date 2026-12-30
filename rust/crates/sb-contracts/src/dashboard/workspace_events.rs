@@ -167,6 +167,8 @@ pub struct MonitorTaskUpdate {
     pub started_at: Option<f64>,
     pub completed_at: Option<f64>,
     pub conversation_id: Option<String>,
+    /// The node's own words, which the bridge stores as the row's result.
+    pub output: Option<JsString>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -444,6 +446,7 @@ pub struct SupervisorComplete {
     pub total_nodes: f64,
     pub succeeded: f64,
     pub failed: f64,
+    pub blocked: f64,
     pub skipped: f64,
     pub cost: f64,
     pub duration: f64,

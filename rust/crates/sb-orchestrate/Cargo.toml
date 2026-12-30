@@ -18,6 +18,7 @@ sb-providers = { path = "../sb-providers" }
 sb-goals = { path = "../sb-goals" }
 sb-kernel = { path = "../sb-kernel" }
 sb-prompt = { path = "../sb-prompt" }
+sb-agent = { path = "../sb-agent" }
 
 getrandom.workspace = true
 thiserror.workspace = true

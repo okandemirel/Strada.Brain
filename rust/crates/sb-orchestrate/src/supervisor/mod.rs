@@ -9,4 +9,5 @@ pub mod provider_assigner;
 pub mod required_evidence;
 pub mod result_aggregator;
 pub mod stopped_plan_summary;
+pub mod supervisor_dispatcher;
 pub mod supervisor_verification;
