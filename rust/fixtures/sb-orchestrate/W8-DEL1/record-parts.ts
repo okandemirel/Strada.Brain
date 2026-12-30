@@ -280,6 +280,7 @@ const swarm = (tasks: unknown[], over: Any = {}): Any => ({ tasks, types: TYPES,
 const swarms: [string, Any][] = [
   ["a context with no text", swarm([{ task: "Audit the parser.", context: { toString: 1 } }, two])],
   ["a type with no text", swarm([{ task: "Audit the parser.", type: { toString: 1 } }, two])],
+  ["two types with no text", swarm([{ task: "Audit the parser.", type: { toString: 1 } }, { task: "Audit the printer.", type: { toString: 1 } }, two])],
   ["a type with no text, last of a narrow pool", swarm([two, two, { task: "Audit the parser.", type: { toString: 1 } }], { width: 1 })],
   ...Array.from({ length: many(110) }, (_, n): [string, Any] => [`drawn ${n}`, drawn()]),
 ];

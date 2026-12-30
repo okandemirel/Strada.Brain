@@ -299,7 +299,13 @@ export async function run(scenario: Scenario, index: number, scratch: string, st
       const toolContext = { projectPath: callerPath, workingDirectory: callerPath, readOnly: false, signal: controller.signal, ...(parentRun ? { parentRun } : {}) } as never;
       if (call.input) {
         const tool = call.type === "swarm" ? new SwarmTool(types as never, manager, "parent-1" as never, 1, scenario.maxConcurrent ?? 3) : new DelegationTool(types.find((t) => t.name === call.type) as never, manager, "parent-1" as never, 1);
-        outcomes[at] = { tool: await tool.execute(call.input, toolContext) };
+        try {
+          outcomes[at] = { tool: await tool.execute(call.input, toolContext) };
+        } catch (error) {
+          outcomes[at] = { rejected: [(error as Error).name, (error as Error).message] };
+          // What the call left running ends within the scenario.
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+        }
         return;
       }
       try {

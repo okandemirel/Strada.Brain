@@ -96,6 +96,8 @@ const swarmed: [string, Partial<Scenario>, Record<string, unknown>][] = [
   ["a run's budget split too small", { liveBudget: { costUsd: 0.00001, outputTokens: 3 } }, three],
   ["a cap taken by the first", { cap: 0.001, answers: [{ text: "Done.", delayMs: 500 }] }, three],
   ["a member refused twice", { answers: [{ status: 400 }, { text: "One." }, { status: 400 }, { text: "Two." }] }, three],
+  ["a type with no text", {}, { tasks: [audit("parser"), audit("lexer", { type: { toString: 1 } }), audit("printer")] }],
+  ["a type with no text, met while others run", { maxConcurrent: 2, answers: [{ text: "Done.", delayMs: 100 }] }, { tasks: [audit("parser"), audit("lexer"), audit("printer", { type: { toString: 1 } }), audit("linker")] }],
   ["a cancel on the way", { cancelAtMs: 300, maxConcurrent: 1, answers: [{ text: "Done.", delayMs: 200 }] }, three],
 ];
 for (const [name, over, input] of swarmed) scenarios.push({ name: `swarm: ${name}`, calls: [{ type: "swarm", input }], ...over });

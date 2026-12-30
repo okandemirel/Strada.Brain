@@ -765,8 +765,18 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
                     Rc::new(DelegationTool::new(config, manager.clone(), parent, 1.0))
                 };
                 return start(async move {
-                    let result = tool.execute(given, tool_context).await.unwrap();
-                    obj(vec![("tool", tool_result(result))])
+                    match tool.execute(given, tool_context).await {
+                        Ok(result) => obj(vec![("tool", tool_result(result))]),
+                        Err(error) => {
+                            // What the call left running ends within the scenario.
+                            let ended = Task::pending();
+                            let end = ended.clone();
+                            set_timeout(5000.0, move || end.settle(()));
+                            ended.await;
+                            let said = vec![s(&error.name), s(&error.message)];
+                            obj(vec![("rejected", Value::Array(said))])
+                        }
+                    }
                 });
             }
             let request = DelegationRequest {
