@@ -86,6 +86,24 @@ pub trait TaskControl {
     ) -> Result<Vec<crate::tasks::types::Task>, crate::AppError>;
     fn list_all_active_tasks(&self) -> Result<Vec<crate::tasks::types::Task>, crate::AppError>;
     fn fail(&self, task_id: String, error: String) -> Result<(), crate::AppError>;
+    /// `listTasks(chatId)`: the newest ten tasks of a chat. An implementer over a real manager
+    /// overrides this.
+    fn list_tasks(
+        &self,
+        chat_id: String,
+    ) -> Result<Vec<crate::tasks::types::Task>, crate::AppError> {
+        let _ = chat_id;
+        Ok(Vec::new())
+    }
+    /// `countActiveForegroundTasks?.(excludedChatIds)`: `None` where the manager has no such
+    /// method.
+    fn count_active_foreground_tasks(
+        &self,
+        excluded_chat_ids: &[String],
+    ) -> Option<Result<f64, crate::AppError>> {
+        let _ = excluded_chat_ids;
+        None
+    }
     /// `hasActiveForegroundTasks?.()`: false where the manager has no such method.
     fn has_active_foreground_tasks(&self) -> Result<bool, crate::AppError> {
         Ok(false)

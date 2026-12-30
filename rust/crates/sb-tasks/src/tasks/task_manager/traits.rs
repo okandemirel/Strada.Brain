@@ -69,6 +69,21 @@ impl TaskControl for TaskManager {
         .map_err(Error::into_app)
     }
 
+    fn list_tasks(&self, chat_id: String) -> Result<Vec<Task>, AppError> {
+        TaskManager::list_tasks(self, &chat_id, None).map_err(Error::into_app)
+    }
+
+    fn count_active_foreground_tasks(
+        &self,
+        excluded_chat_ids: &[String],
+    ) -> Option<Result<f64, AppError>> {
+        Some(
+            TaskManager::count_active_foreground_tasks(self, excluded_chat_ids)
+                .map(|n| n as f64)
+                .map_err(Error::into_app),
+        )
+    }
+
     fn get_status(&self, task_id: String) -> Result<Option<Task>, AppError> {
         TaskManager::get_status(self, &task_id).map_err(Error::into_app)
     }
