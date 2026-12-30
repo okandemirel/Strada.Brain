@@ -6,6 +6,7 @@ pub mod clarification_review;
 mod completion;
 pub mod completion_review;
 pub mod completion_review_answers;
+pub use completion::drift::user_explicitly_asked_for_plan;
 pub mod constants;
 pub mod control_loop_tracker;
 pub mod error_recovery;

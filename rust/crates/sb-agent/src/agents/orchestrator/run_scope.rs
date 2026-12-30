@@ -3,6 +3,14 @@
 use std::future::Future;
 use std::rc::Rc;
 
+use sb_contracts::AppError;
+use sb_contracts::learning::feedback::response_attribution::RunResponse;
+use sb_engine::agent_core::engine::engine_deps::ToolExecutionMode;
+use sb_kernel::agent_core::engine::instinct_scope::instinct_scope_key;
+use sb_learning::learning::feedback::response_attribution::{
+    RunResponseParams, RunWarning, build_run_response,
+};
+
 use sb_providers::agents::providers::chat_scope::ChatContext;
 use sb_providers::agents::providers::selection::conversation_hold::{
     SelectionRun, with_selection_conversation,
@@ -144,6 +152,87 @@ impl Orchestrator {
         match self.resolve_task_run_id(Some(chat_id), None) {
             Some(run) => (scope_key(chat_id, &run), ScopeLabel::Run),
             None => (chat_id.to_owned(), ScopeLabel::Conversation),
+        }
+    }
+}
+
+impl Orchestrator {
+    /// The footer and attribution of this run; `None` where there is nothing to say and no
+    /// pipeline to attribute to.
+    pub(crate) fn build_run_response(
+        &self,
+        chat_id: &str,
+    ) -> Result<Option<RunResponse>, AppError> {
+        let context = self.get_task_execution_context();
+        let run_id = context.as_ref().and_then(|c| c.task_run_id.clone());
+        let key = instinct_scope_key(chat_id, run_id.as_deref());
+        let instinct_ids = self
+            .current_session_instinct_ids
+            .borrow()
+            .get(&key)
+            .cloned()
+            .unwrap_or_default();
+        let warnings = self
+            .run_warnings
+            .borrow()
+            .get(&key)
+            .cloned()
+            .unwrap_or_default();
+        let response = build_run_response(RunResponseParams {
+            instinct_ids,
+            warnings,
+            run_id,
+            requester_user_id: context.as_ref().and_then(|c| c.user_id.clone()),
+        })
+        .map_err(|e| AppError::new(e.to_string()))?;
+        Ok((self.learning_pipeline.is_some() || !response.footer.is_empty()).then_some(response))
+    }
+
+    /// At a run's teardown: a background run's response is staged for the progress reporter.
+    pub(crate) fn settle_run_response(
+        &self,
+        chat_id: &str,
+        tool_exec_mode: ToolExecutionMode,
+    ) -> Result<(), AppError> {
+        let run_id = self
+            .get_task_execution_context()
+            .and_then(|c| c.task_run_id.clone());
+        let named = run_id.as_deref().filter(|id| !id.is_empty());
+        if let Some(run_id) = named
+            && tool_exec_mode == ToolExecutionMode::Background
+            && let Some(response) = self.build_run_response(chat_id)?
+            && let Some(pipeline) = &self.learning_pipeline
+        {
+            pipeline
+                .get_response_attributions()
+                .stage_for_run(run_id, response);
+        }
+        self.run_warnings
+            .borrow_mut()
+            .remove(&instinct_scope_key(chat_id, run_id.as_deref()));
+        Ok(())
+    }
+
+    /// Remembers a warn-tier rule that fired in this run, once per rule.
+    pub(crate) fn note_run_warning(&self, chat_id: &str, warning: RunWarning) {
+        let run_id = self
+            .get_task_execution_context()
+            .and_then(|c| c.task_run_id.clone());
+        let key = instinct_scope_key(chat_id, run_id.as_deref());
+        let mut all = self.run_warnings.borrow_mut();
+        let mut warnings = all.get(&key).cloned().unwrap_or_default();
+        if warnings
+            .iter()
+            .any(|w| w.instinct_id == warning.instinct_id)
+            || warnings.len() >= 20
+        {
+            return;
+        }
+        warnings.push(warning);
+        all.replace(key, warnings);
+        // A tool call outside a run never gets a teardown: the oldest go past a bound.
+        while all.len() > 200 {
+            all.pop_front();
         }
     }
 }

@@ -4,12 +4,15 @@ use std::rc::Rc;
 
 use sb_codeintel::agents::dotnet_project_presence::{DOTNET_PROJECT_TOOLS, DotnetProjectPresence};
 use sb_contracts::agents::providers::provider_core_interface::ToolDefinition;
-use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::agents::tools::tool_interface::{ITool, get_tool_metadata};
 use sb_js::json::Value;
 use sb_js::number::to_fixed;
 use sb_log::logger::Meta;
 use sb_prompt::agents::tool_schema_budget::summarize_tool_schema_sizes;
 use sb_rt::start;
+use sb_security::security::read_only_guard::{ReadOnlyToolTraits, check_read_only_tool_access};
+use sb_values::common::constants::WRITE_OPERATIONS;
+use sb_verify::agents::autonomy::constants::looks_like_write_tool;
 
 use super::Orchestrator;
 use super::shell::SkillLoadVerdict;
@@ -114,6 +117,79 @@ impl Orchestrator {
             .borrow_mut()
             .get_or_insert_with(|| DotnetProjectPresence::new(&self.project_path))
             .check()
+    }
+
+    /// Holds the tool for the run, with what is known of it; read-only mode holds only what is
+    /// classified read-only.
+    pub(crate) fn register_tool(
+        &self,
+        tool: Rc<dyn ITool>,
+        metadata: Option<WorkerToolMetadata>,
+    ) -> Result<(), AgentError> {
+        let intrinsic = get_tool_metadata(tool.as_ref())?;
+        let name = tool.name();
+        let existing = self.tool_metadata_by_name.borrow().get(&name).cloned();
+        let declared = intrinsic
+            .as_ref()
+            .filter(|_| !tool.read_only_undeclared())
+            .map(|m| m.is_read_only);
+        let read_only = match metadata
+            .as_ref()
+            .and_then(|m| m.read_only)
+            .or_else(|| existing.as_ref().and_then(|m| m.read_only))
+            .or(declared)
+        {
+            Some(read_only) => read_only,
+            // A tool nobody described: the allowlist and its shape.
+            None => {
+                !WRITE_OPERATIONS.contains(&name.as_str())
+                    && !looks_like_write_tool(&name, Some(&Value::Object(tool.input_schema())))
+            }
+        };
+        let traits = ReadOnlyToolTraits {
+            read_only: Some(read_only),
+            read_only_inferred: None,
+        };
+        if !check_read_only_tool_access(&name, self.read_only, Some(traits)).allowed {
+            return Ok(());
+        }
+
+        let definition = ToolDefinition {
+            name: name.clone(),
+            description: tool.description(),
+            input_schema: tool.input_schema(),
+        };
+        let replaced = self.tools.borrow_mut().replace(name.clone(), tool);
+        drop(replaced);
+        let given = metadata.unwrap_or_default();
+        let existing = existing.unwrap_or_default();
+        let control_plane = name == "ask_user" || name == "show_plan";
+        self.tool_metadata_by_name.borrow_mut().replace(
+            name.clone(),
+            WorkerToolMetadata {
+                read_only: Some(read_only),
+                control_plane_only: Some(
+                    given
+                        .control_plane_only
+                        .or(existing.control_plane_only)
+                        .unwrap_or(control_plane),
+                ),
+                requires_bridge: Some(
+                    given
+                        .requires_bridge
+                        .or(existing.requires_bridge)
+                        .unwrap_or(false),
+                ),
+                available: Some(given.available.or(existing.available).unwrap_or(true)),
+                availability_reason: given.availability_reason.or(existing.availability_reason),
+            },
+        );
+        let mut definitions = self.tool_definitions.borrow_mut();
+        match definitions.iter_mut().find(|d| d.name == name) {
+            Some(held) => *held = definition,
+            None => definitions.push(definition),
+        }
+        Ok(())
     }
 
     /// Adds a tool to the run.

@@ -22,7 +22,6 @@ use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderC
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_replay::{Outcome, TempDir};
-use sb_turn::agents::orchestrator_interaction_policy::normalize_interactive_text;
 
 type Trace = Rc<RefCell<Vec<Value>>>;
 
@@ -198,9 +197,6 @@ async fn clarify(spec: Value) -> Value {
         Rc::default(),
         "/project",
     );
-    opts.test_hooks.normalize_interactive_text = Some(Rc::new(|value| {
-        normalize_interactive_text(Some(value)).unwrap()
-    }));
     let calls = trace.clone();
     opts.test_hooks.record_execution_trace = Some(Rc::new(move |p| {
         calls.borrow_mut().push(array(vec![

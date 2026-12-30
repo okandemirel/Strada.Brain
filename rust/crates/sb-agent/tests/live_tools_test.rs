@@ -67,13 +67,12 @@ fn input() -> AgentRunSetupInput {
 #[test]
 fn a_writer_added_during_the_run_ends_its_read_only_streak() {
     run(async {
-        let mut opts = options(
+        let opts = options(
             Rc::new(Providers(Scripted::silent())),
             Vec::new(),
             Rc::default(),
             "/project",
         );
-        opts.test_hooks.leave_profile = true;
         let o = Orchestrator::new(opts).unwrap();
         let health = Rc::new(IterationHealthTracker::new());
         let adapter = Rc::new(IterationHealthCoreAdapter::new(health.clone(), ""));
