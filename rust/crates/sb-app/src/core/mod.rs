@@ -13,6 +13,7 @@ pub mod channel_activity_registry;
 pub(crate) mod crash;
 pub mod framework_store_handoff;
 pub mod launcher;
+pub mod model_selection_boot;
 pub(crate) mod promise;
 pub mod provider_config;
 pub mod response_provider_preflight;
