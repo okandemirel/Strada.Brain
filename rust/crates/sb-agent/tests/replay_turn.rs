@@ -31,14 +31,19 @@ use sb_contracts::channels::channel_core_interface::{
 };
 use sb_contracts::channels::channel_interface::Channel;
 use sb_contracts::channels::channel_messages_interface::{ChannelType, IncomingMessage};
+use sb_contracts::learning::types::DEFAULT_LEARNING_CONFIG;
 use sb_engine::agent_core::runner::agent_runner::IOStrategy;
 use sb_engine::agent_core::runner::runner_factory::select_agent_runner;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_kernel::agent_core::runner::agent_runner::{AgentRunRequest, RunnerMode};
+use sb_learning::learning::pipeline::learning_pipeline::facade::LearningPipeline;
+use sb_learning::learning::storage::learning_storage::LearningStorage;
 use sb_providers::agents::providers::provider_health::{
     PartialHealthConfig, ProviderHealthRegistry,
 };
+use sb_records::metrics::metrics_recorder::MetricsRecorder;
+use sb_records::metrics::metrics_storage::MetricsStorage;
 use sb_replay::{Outcome, TempDir};
 use sb_rt::{AbortController, AbortReason, AbortSignal, Thrown};
 
@@ -404,6 +409,28 @@ async fn turns(input: Value) -> Value {
         options.stream_initial_timeout_ms = Some(400.0);
         options.stream_stall_timeout_ms = Some(400.0);
     }
+    // The stores a turn leaves rows in.
+    let db = sb_sqlite::Db::spawn().unwrap();
+    let records = truthy(&input, "records");
+    let mut stores = None;
+    if records {
+        let metrics = Rc::new(MetricsStorage::new(
+            db.clone(),
+            format!("{}/metrics.db", project.path()),
+        ));
+        metrics.initialize().unwrap();
+        let learning = LearningStorage::new(db.clone(), format!("{}/learning.db", project.path()));
+        learning.initialize().unwrap();
+        let mut config = DEFAULT_LEARNING_CONFIG.clone();
+        config.enabled = true;
+        config.batch_size = 1.0;
+        options.metrics_recorder = Some(Rc::new(MetricsRecorder::new(metrics.clone())));
+        options.learning_pipeline = Some(Rc::new(
+            LearningPipeline::new(learning.clone(), config, None, None, None).unwrap(),
+        ));
+
+        stores = Some((metrics, learning));
+    }
     let orchestrator = Orchestrator::new(options).unwrap();
     let messages = list(&input, "messages");
     let chats = if truthy(&input, "worker") {
@@ -457,14 +484,29 @@ async fn turns(input: Value) -> Value {
         })
         .collect();
     let trace = array(trace.borrow().clone());
-    mask(
-        obj(vec![
-            ("trace", trace),
-            ("stored", array(stored)),
-            ("files", array(files)),
-        ]),
-        &project.path(),
-    )
+    let mut result = vec![
+        ("trace", trace),
+        ("stored", array(stored)),
+        ("files", array(files)),
+    ];
+    if let Some((metrics, learning)) = stores {
+        learning.close().unwrap();
+        metrics.close().unwrap();
+        let rows = [
+            ("learning.db", "trajectories"),
+            ("metrics.db", "task_metrics"),
+        ]
+        .map(|(file, table)| {
+            let handle = db.open(&format!("{}/{file}", project.path())).unwrap();
+            let sql = format!("SELECT * FROM {table} ORDER BY rowid");
+            let rows = db
+                .with(&handle, move |c| sb_sqlite::all(c, &sql, &[]))
+                .unwrap();
+            array(rows.into_iter().map(Value::Object).collect())
+        });
+        result.push(("rows", array(rows.to_vec())));
+    }
+    mask(obj(result), &project.path())
 }
 
 struct Io {

@@ -8,6 +8,11 @@ import { pin, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { createLogger } from "../../../../src/utils/logger.js";
 import { Orchestrator } from "../../../../src/agents/orchestrator.js";
 import { selectAgentRunner } from "../../../../src/agent-core/runner/runner-factory.js";
+import Database from "better-sqlite3";
+import { MetricsRecorder } from "../../../../src/metrics/metrics-recorder.js";
+import { MetricsStorage } from "../../../../src/metrics/metrics-storage.js";
+import { LearningStorage } from "../../../../src/learning/storage/learning-storage.js";
+import { LearningPipeline } from "../../../../src/learning/pipeline/learning-pipeline.js";
 import { ProviderHealthRegistry } from "../../../../src/agents/providers/provider-health.js";
 
 createLogger("error", join(tmpdir(), "ag2-turn.log"));
@@ -106,7 +111,18 @@ async function turns(input: any) {
     getCachedAnalysis: async () => ({ kind: "ok", value: null }),
     storeConversation: async (chatId: string, summary: string) => { stored.push([chatId, summary]); return { kind: "ok", value: "m" }; },
   };
+  // The stores a turn leaves rows in.
+  const metrics = new MetricsStorage(join(project, "metrics.db"));
+  const learning = new LearningStorage(join(project, "learning.db"));
+  if (input.records) {
+    metrics.initialize();
+    learning.initialize();
+  }
   const orchestrator: any = new Orchestrator({
+    ...(input.records ? {
+      metricsRecorder: new MetricsRecorder(metrics),
+      learningPipeline: new LearningPipeline(learning, { enabled: true, batchSize: 1 } as never),
+    } : {}),
     providerManager: {
       getProvider: () => provider,
       getProviderByName: () => provider,
@@ -141,7 +157,18 @@ async function turns(input: any) {
   const files = existsSync(sessions)
     ? readdirSync(sessions).sort().map((name) => [name, JSON.parse(readFileSync(join(sessions, name), "utf8"))])
     : [];
-  const result = mask({ trace, stored, files }, project);
+  let rows: unknown[] = [];
+  if (input.records) {
+    learning.close();
+    metrics.close();
+    rows = [["learning.db", "trajectories"], ["metrics.db", "task_metrics"]].map(([file, table]) => {
+      const db = new Database(join(project, file!));
+      const all = db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all();
+      db.close();
+      return all;
+    });
+  }
+  const result = mask({ trace, stored, files, ...(input.records ? { rows } : {}) }, project);
   rmSync(project, { recursive: true, force: true });
   return result;
 }
@@ -295,6 +322,12 @@ scenarios.push(
       { text: "**DONE** read all three." },
     ],
   })],
+);
+
+scenarios.push(
+  ["rows of a turn that used tools", { records: true, messages: ["Look at the tower class"], replies: [look, { text: "**DONE** it is an empty class." }] }],
+  ["rows of a plain answer", { records: true, messages: ["How many towers are there?"], replies: [{ text: "**DONE** three." }] }],
+  ["rows of a background run", { ...job, records: true }],
 );
 
 // A hung stream leaves nothing that would keep the process alive: the ceiling's timer does not.
