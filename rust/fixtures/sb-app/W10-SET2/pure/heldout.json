@@ -805,6 +805,80 @@
    "clean": "y"
   }
  ],
+ "paths": [
+  {
+   "path": "/link",
+   "error": null
+  },
+  {
+   "path": "/link/",
+   "error": null
+  },
+  {
+   "path": "/link/..",
+   "error": null
+  },
+  {
+   "path": "/link/../beside",
+   "error": null
+  },
+  {
+   "path": "/link/../next",
+   "error": "Path does not exist: <ROOT>/link/../next"
+  },
+  {
+   "path": "/link/../../next",
+   "error": null
+  },
+  {
+   "path": "/real/../next/.",
+   "error": null
+  },
+  {
+   "path": "/none/../next",
+   "error": "Path does not exist: <ROOT>/none/../next"
+  },
+  {
+   "path": "/file",
+   "error": "Path must be a directory."
+  },
+  {
+   "path": "/file/",
+   "error": "Path must be a directory."
+  },
+  {
+   "path": "/file/.",
+   "error": "Path must be a directory."
+  },
+  {
+   "path": "/file/..",
+   "error": null
+  },
+  {
+   "path": "/file/../next",
+   "error": null
+  },
+  {
+   "path": "/file/next",
+   "error": "Path does not exist: <ROOT>/file/next"
+  },
+  {
+   "path": "/loop",
+   "error": "Path does not exist: <ROOT>/loop"
+  },
+  {
+   "path": "/dangling",
+   "error": "Path does not exist: <ROOT>/dangling"
+  },
+  {
+   "path": "/dangling/..",
+   "error": "Path does not exist: <ROOT>/dangling/.."
+  },
+  {
+   "path": "/next\u0000",
+   "error": "Path does not exist: <ROOT>/next\u0000"
+  }
+ ],
  "ports": [
   {
    "search": [

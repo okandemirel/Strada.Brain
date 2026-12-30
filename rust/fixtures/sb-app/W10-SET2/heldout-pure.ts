@@ -2,7 +2,7 @@
 //   sh rust/fixtures/sb-app/W10-SET2/record.sh rust/fixtures/sb-app/W10-SET2/heldout-pure.ts \
 //     rust/fixtures/sb-app/W10-SET2/pure/heldout.json
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as wizard from "../../../../src/core/terminal-wizard.ts";
 
@@ -109,6 +109,19 @@ async function browser(platform: string, program: string) {
   return { platform, url: still(url), program, args: still(readFileSync(seen, "utf8")).trimEnd().split("\n") };
 }
 
+// `link` leads to `real/inner`; `real/beside` and `next` each lie beside one end of it.
+const root = join(realpathSync(process.env.HOME!), "tree");
+for (const folder of ["real/inner", "real/beside", "next"]) mkdirSync(join(root, folder), { recursive: true });
+writeFileSync(join(root, "file"), "");
+symlinkSync("real/inner", join(root, "link"));
+symlinkSync("loop", join(root, "loop"));
+symlinkSync("gone", join(root, "dangling"));
+const paths = [
+  "/link", "/link/", "/link/..", "/link/../beside", "/link/../next", "/link/../../next", "/real/../next/.",
+  "/none/../next", "/file", "/file/", "/file/.", "/file/..", "/file/../next", "/file/next", "/loop", "/dangling",
+  "/dangling/..", "/next\0",
+];
+
 const attempt = (run: () => string) => {
   try {
     return run().replace(/(setup on )\S+/, "$1<TS>");
@@ -137,6 +150,10 @@ const out = {
   remaining: chains.map((chain) => ({ chain, left: wizard.getRemainingResponseProviderChoices(chain) })),
   opencode: platforms.map((p) => ({ platform: p ?? null, url: wizard.getOpencodeBaseUrl(p) })),
   sanitized: sanitized.map((text) => ({ text, clean: wizard.sanitizeEnvValue(text) })),
+  paths: paths.map((path) => ({
+    path,
+    error: wizard.validateUnityPath(root + path).error?.replace(root, "<ROOT>") ?? null,
+  })),
   ports: await Promise.all(searches.map(search)),
   browsers: [await browser("linux", "xdg-open"), await browser("darwin", "open"), await browser("win32", "cmd")],
 };

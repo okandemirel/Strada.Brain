@@ -12,7 +12,7 @@ use sb_app::core::terminal_wizard::{
     find_available_setup_wizard_port, generate_env_content, get_browser_command,
     get_channel_credential_fields, get_opencode_base_url, get_remaining_response_provider_choices,
     resolve_rag_setup, sanitize_env_value, terminal_wizard_owned_env_keys_for,
-    validate_channel_credentials,
+    validate_channel_credentials, validate_unity_path,
 };
 use sb_js::json::{self, Value};
 use sb_js::number::{number_to_string, to_number};
@@ -179,6 +179,30 @@ fn choices_left_addresses_and_cleaned_answers() {
             Some(sanitize_env_value(&text(&case, "text").unwrap())),
             text(&case, "clean")
         );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn paths_through_links() {
+    use std::fs;
+    use std::os::unix::fs::symlink;
+
+    let temp = sb_replay::TempDir::new().unwrap();
+    let root = fs::canonicalize(temp.path()).unwrap();
+    for folder in ["real/inner", "real/beside", "next"] {
+        fs::create_dir_all(root.join(folder)).unwrap();
+    }
+    fs::write(root.join("file"), "").unwrap();
+    symlink("real/inner", root.join("link")).unwrap();
+    symlink("loop", root.join("loop")).unwrap();
+    symlink("gone", root.join("dangling")).unwrap();
+    let root = root.to_str().unwrap();
+    for case in cases("paths") {
+        let path = text(&case, "path").unwrap();
+        let result = validate_unity_path(&format!("{root}{path}"));
+        let error = result.error.map(|e| e.replace(root, "<ROOT>"));
+        assert_eq!(error, text(&case, "error"), "{path:?}");
     }
 }
 
