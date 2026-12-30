@@ -8,7 +8,7 @@ The case list is `rust/fixtures/sb-agent/W8-AGT2/ported-tests.txt`.
 
 W5-LRN3, W5-LRN4, W8-KIT1 and W8-AG2 were on the base. W8-AG2 had already ported 89 of the
 94 cases; this unit did not write them a second time. The W8-AGT1 branch was merged in first
-for the shared support. W8-TSK3 is not on the base, and no case in this range builds a
+for the shared support. W8-TSK3 reached the base late; no case in this range builds a
 `CommandHandler`.
 
 ## Result
