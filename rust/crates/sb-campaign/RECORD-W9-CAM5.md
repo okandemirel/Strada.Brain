@@ -38,7 +38,7 @@ scenario in `part4.json` that fails without the change.
 
 | Difference | Change |
 |---|---|
-| The stored gate record of a review had `mode` last | `sb-acceptance` `campaign_storage/repo.rs` writes `mode` first |
+| The stored gate record of a new review had `mode` last | `sb-acceptance` `ReviewGate` has `mode_first`: a record a review made is written with `mode` first, as `reviewGateRecord` orders it; one read from storage keeps `mode` last, as the original's parser rebuilds it (`campaign_storage/repo.rs`, `campaign_report_parsers.rs`) |
 | A review row id cut through a surrogate pair was stored with U+FFFD | `sb-acceptance` `ReviewGate.reopened` and `added` are `Vec<JsString>` (not additive: a field type; the users are `campaign_report_parsers.rs` and two files here) |
 | A stored compile verdict lost its receipt | `sb-acceptance` `CompileVerdict` has `receipt`, the codec reads and writes it, and `codec/merge.rs` takes a changed verdict whole, as the assignment does, so its key order is the new one; `tests/w6b/mod.rs` reads the field |
 | The receipt of a failed player run was lost | `sb-campaign` `manager.rs`: `RunPlayer` now fails with `PlayerFailure { error, receipt }` (not additive: an error type; `?` on an `AppError` still converts into it); `ticket.rs` hands it to the ticket |

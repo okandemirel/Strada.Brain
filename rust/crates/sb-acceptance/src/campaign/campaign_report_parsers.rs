@@ -34,6 +34,7 @@ pub fn parse_independent_review(raw: &JsString) -> Option<IndependentReview> {
                 .get("mode")
                 .and_then(Value::as_str)
                 .and_then(|m| GateMode::parse(&m.to_string_lossy())),
+            mode_first: false,
         })
     });
     Some(IndependentReview {

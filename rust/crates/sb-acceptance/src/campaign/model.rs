@@ -242,6 +242,8 @@ pub struct ReviewGate {
     /// Each names a row, and its reason cut at a length in UTF-16 units.
     pub reopened: Vec<JsString>,
     pub added: Vec<JsString>,
+    /// A record a review just made lists `mode` first; one read from storage lists it last.
+    pub mode_first: bool,
     pub disclosed: Vec<JsString>,
     pub mode: Option<GateMode>,
 }

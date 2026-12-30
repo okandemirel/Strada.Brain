@@ -26,6 +26,7 @@ fn gate_of(record: ReviewGateRecord) -> ReviewGate {
     ReviewGate {
         reopened: record.reopened,
         added: record.added,
+        mode_first: true,
         disclosed: record.disclosed,
         mode: Some(record.mode),
     }
