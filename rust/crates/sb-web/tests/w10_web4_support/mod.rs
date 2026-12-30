@@ -1,5 +1,7 @@
 //! The port's side of `fixtures/sb-web/W10-WEB4/record.ts`, step for step.
 
+#![allow(dead_code)] // Each test file uses a part of it.
+
 pub mod client;
 pub mod exporter;
 pub mod log;
