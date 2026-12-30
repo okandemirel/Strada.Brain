@@ -126,3 +126,5 @@ runs. macOS has not been run.
 - Both recordings made twice under load (24 busy loops on 4 cores): identical.
 - `origin/feat/rust-next` had no commit missing from this branch at the end.
 
+
+- End: Wed Dec 30 11:59:04 UTC 2026
