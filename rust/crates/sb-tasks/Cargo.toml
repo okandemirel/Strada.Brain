@@ -53,7 +53,6 @@ sb-tasks = { path = ".", features = ["test-hooks"] }
 # The tool-liveness cases run one tool through the orchestrator.
 sb-agent = { path = "../sb-agent", features = ["test-hooks"] }
 sb-orchestrate = { path = "../sb-orchestrate" }
-sb-engine = { path = "../sb-engine" }
 sb-acceptance = { path = "../sb-acceptance", features = ["test-hooks"] }
 sb-replay.workspace = true
 sb-rt = { workspace = true, features = ["test-hooks"] }
