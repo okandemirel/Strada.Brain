@@ -20,6 +20,7 @@ use super::dependency_setup::AskUserClarification;
 use super::{CheckpointParams, Orchestrator, WorkerToolMetadata};
 use crate::error::AgentError;
 use sb_contracts::agent_core::runner::agent_runner::TerminalStatus;
+use sb_contracts::goals::types::GoalTree;
 use sb_turn::agents::orchestrator_clarification::ClarificationIntervention;
 use sb_values::agents::resilience_messages::MessageKey;
 
@@ -186,5 +187,25 @@ impl Orchestrator {
 
     pub fn resolve_scope_for_tests(&self, chat_id: &str) -> (String, super::ScopeLabel) {
         self.tool_breaker_scope(chat_id)
+    }
+}
+
+impl Orchestrator {
+    pub fn tool_descriptions_for_tests(&self) -> Vec<String> {
+        self.tools
+            .borrow()
+            .values()
+            .map(|tool| tool.description())
+            .collect()
+    }
+
+    pub fn put_goal_tree_for_tests(&self, scope: &str, tree: GoalTree) {
+        self.active_goal_trees
+            .borrow_mut()
+            .insert(scope.to_owned(), tree);
+    }
+
+    pub fn routed_chats_for_tests(&self) -> Vec<String> {
+        self.last_routing_by_chat.borrow().keys().cloned().collect()
     }
 }
