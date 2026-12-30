@@ -1,0 +1,151 @@
+# W8-AGT3: the original cases about gates and tool execution. One row per case: title, then the
+# Rust test (crate sb-agent, binary::module::function) or `left:` with the reason.
+# Rows other than the write-hook ones were ported by W8-AG1 (ported_surfaces) or W8-AG2 and were
+# read against the original again here.
+
+# src/agents/orchestrator-authorized-paths.test.ts
+a delegation whose task text names an outside path does not authorize it	ported_ag2_gates::authorized_paths::a_delegation_whose_task_text_names_an_outside_path_does_not_authorize_it
+a worker's model-written sub-goal does not add to the chat's authorization	ported_ag2_gates::authorized_paths::a_workers_model_written_sub_goal_does_not_add_to_the_chats_authorization
+a user-role turn the run synthesized (gate or tool-failure text) authorizes nothing	ported_ag2_gates::authorized_paths::a_user_role_turn_the_run_synthesized_gate_or_tool_failure_text_authorizes_nothing
+a path the user typed in their channel message is readable	ported_ag2_gates::authorized_paths::a_path_the_user_typed_in_their_channel_message_is_readable
+a delegated child never holds more than its parent	ported_ag2_gates::authorized_paths::a_delegated_child_never_holds_more_than_its_parent
+
+# src/agents/orchestrator-batch-gate.test.ts
+approves a batch whose writes would each be approved directly	ported_ag2_gates::batch_gate::approves_a_batch_whose_writes_would_each_be_approved_directly
+refuses a batch containing a write the direct path would refuse	ported_ag2_gates::batch_gate::refuses_a_batch_containing_a_write_the_direct_path_would_refuse
+refuses the whole batch, not just the bad operation	ported_ag2_gates::batch_gate::refuses_the_whole_batch_not_just_the_bad_operation
+lets reads through without treating them as writes	ported_ag2_gates::batch_gate::lets_reads_through_without_treating_them_as_writes
+refuses a batch it cannot read rather than finding no writes in it	ported_ag2_gates::batch_gate::refuses_a_batch_it_cannot_read_rather_than_finding_no_writes_in_it
+refuses a batch nested inside a batch	ported_ag2_gates::batch_gate::refuses_a_batch_nested_inside_a_batch
+
+# src/agents/orchestrator-composite-gate.test.ts
+# The three hot-load cases run a stand-in create_skill: sb-extensions is not a dependency allowed
+# to this unit.
+asks before a chain that deletes a file, as it asks before the delete alone	ported_ag2_gates::composite_gate::asks_before_a_chain_that_deletes_a_file_as_it_asks_before_the_delete_alone
+judges a chain's edits by the files they touch, not the chain's own input	ported_ag2_gates::composite_gate::judges_a_chains_edits_by_the_files_they_touch_not_the_chains_own_input
+refuses a chain whose shell step would be refused alone	ported_ag2_gates::composite_gate::refuses_a_chain_whose_shell_step_would_be_refused_alone
+holds a chain's file_write to the framework-paths wall	ported_ag2_gates::composite_gate::holds_a_chains_file_write_to_the_framework_paths_wall
+refuses a write whose input is only known once an earlier step has run	ported_ag2_gates::composite_gate::refuses_a_write_whose_input_is_only_known_once_an_earlier_step_has_run
+still runs a chain whose steps would each be approved directly	ported_ag2_gates::composite_gate::still_runs_a_chain_whose_steps_would_each_be_approved_directly
+does not delete a file unconfirmed under DESTRUCTIVE_ONLY	ported_ag2_gates::composite_gate::does_not_delete_a_file_unconfirmed_under_destructive_only
+does not run a chained rm -r that the same chain called directly is refused	ported_ag2_gates::composite_gate::does_not_run_a_chained_rm_r_that_the_same_chain_called_directly_is_refused
+does not size a chain's 200-line edit by the chain's own input under SMART	ported_ag2_gates::composite_gate::does_not_size_a_chains_200_line_edit_by_the_chains_own_input_under_smart
+does not delete a file unconfirmed through a chain synthesized after the orchestrator was built	ported_ag2_gates::composite_gate::does_not_delete_a_file_unconfirmed_through_a_chain_synthesized_after_the_orchestrator_was_built
+does not run a late chain's rm -r in the background	ported_ag2_gates::composite_gate::does_not_run_a_late_chains_rm_r_in_the_background
+does not take a hot-loaded writer it does not hold for a read	ported_ag2_gates::composite_gate::does_not_take_a_hot_loaded_writer_it_does_not_hold_for_a_read
+does not take a chain step it does not hold for a read	ported_ag2_gates::composite_gate::does_not_take_a_chain_step_it_does_not_hold_for_a_read
+still runs a batch of tools it holds	ported_ag2_gates::composite_gate::still_runs_a_batch_of_tools_it_holds
+is callable directly, and confirmed as the write it is	ported_ag2_gates::composite_gate::is_callable_directly_and_confirmed_as_the_write_it_is
+is callable in a batch, whose prompt names the operation	ported_ag2_gates::composite_gate::is_callable_in_a_batch_whose_prompt_names_the_operation
+does not let a hot-loaded tool displace one this run already holds under its name	ported_ag2_gates::composite_gate::does_not_let_a_hot_loaded_tool_displace_one_this_run_already_holds_under_its_name
+
+# src/agents/orchestrator-framework-paths-gate.test.ts
+blocks loose compilable game code under Assets/	ported_ag2_gates::framework_paths_gate::blocks_loose_compilable_game_code_under_assets
+allows the Strada module layout, editor tooling, tests and plugins	ported_ag2_gates::framework_paths_gate::allows_the_strada_module_layout_editor_tooling_tests_and_plugins
+does not touch non-code assets or non-Assets paths	ported_ag2_gates::framework_paths_gate::does_not_touch_non_code_assets_or_non_assets_paths
+refuses a rename that lands compilable code outside the module layout	ported_ag2_gates::framework_paths_gate::refuses_a_rename_that_lands_compilable_code_outside_the_module_layout
+refuses the same rename inside a batch	ported_ag2_gates::framework_paths_gate::refuses_the_same_rename_inside_a_batch
+allows a rename that stays within the module layout or moves non-code	ported_ag2_gates::framework_paths_gate::allows_a_rename_that_stays_within_the_module_layout_or_moves_non_code
+deletes are exempt (cleanup of legacy loose scripts stays possible)	ported_ag2_gates::framework_paths_gate::deletes_are_exempt_cleanup_of_legacy_loose_scripts_stays_possible
+explicit opt-out restores the old permissive behavior	ported_ag2_gates::framework_paths_gate::explicit_opt_out_restores_the_old_permissive_behavior
+points at Assets/Modules/…/Same.cs and at file_delete for the loose copy	ported_ag2_gates::framework_paths_gate::points_at_assets_modules_same_cs_and_at_file_delete_for_the_loose_copy
+names a twin that exists only in the run's lease	ported_ag2_gates::framework_paths_gate::names_a_twin_that_exists_only_in_the_runs_lease
+refuses absolute, dot-segment and backslash spellings of a loose script	ported_ag2_gates::framework_paths_gate::refuses_absolute_dot_segment_and_backslash_spellings_of_a_loose_script
+judges a rename destination and a batched write by the same resolved path	ported_ag2_gates::framework_paths_gate::judges_a_rename_destination_and_a_batched_write_by_the_same_resolved_path
+still allows the module layout and paths outside Assets/ when spelled absolutely	ported_ag2_gates::framework_paths_gate::still_allows_the_module_layout_and_paths_outside_assets_when_spelled_absolutely
+resolves against the run's lease, where the real checkout's path is redirected	ported_ag2_gates::framework_paths_gate::resolves_against_the_runs_lease_where_the_real_checkouts_path_is_redirected
+matches the root through a symlink in either direction (/var vs /private/var)	ported_ag2_gates::framework_paths_gate::matches_the_root_through_a_symlink_in_either_direction_var_vs_private_var
+
+# src/agents/orchestrator-interactive-v2.phase3.test.ts
+flag ON (interactive v2): the answer is rendered to the channel EXACTLY ONCE (deliverFinal is a no-op)	ported_ag2_turns_interactive::flag_on_the_answer_is_rendered_to_the_channel_exactly_once
+a DEPRECATED revert flag id (all-v1) aliases to the v2 default and still renders EXACTLY ONCE	ported_ag2_turns_interactive::a_deprecated_revert_flag_id_still_renders_exactly_once
+flag ON (v2): persistTerminal snapshots the execution journal onto the session (cross-turn continuity, gap #6)	ported_ag2_turns_interactive::persist_terminal_snapshots_the_execution_journal_onto_the_session
+flag ON (v2): a provider hard-stop renders the localized abort resilience message to the channel (gap #3/#8)	ported_ag2_turns_interactive::a_provider_hard_stop_renders_the_localized_abort_resilience_message
+flag ON (v2): a provider hard-stop settles the episode as FAILED, even mid-conversation	ported_ag2_turns_interactive::a_provider_hard_stop_settles_the_episode_as_failed
+renderInteractiveResilienceEvent maps each user-facing event to the right localized message	ported_ag2_turns_interactive::render_interactive_resilience_event_maps_each_user_facing_event
+flag ON (v2): 3.5 — an explicit plan request + plan-artifact response parks a review gate, presents the plan, terminates without a spurious abort, and the next approval clears the gate	ported_ag2_turns_interactive::an_explicit_plan_request_parks_a_review_gate_and_the_next_approval_clears_it
+flag ON (v2): 3.5 — a write named beside the plan the user asked to review does not skip the review, and runs nothing	ported_ag2_turns_interactive::a_write_named_beside_the_plan_does_not_skip_the_review_and_runs_nothing
+flag ON (v2): 3.5 — in a shared chat, another member's approval does not clear someone else's plan review (AUT-9)	ported_ag2_turns_interactive::in_a_shared_chat_another_members_approval_does_not_clear_someone_elses_plan_review
+flag ON (v2): 3.6 — a goal-block response submits exactly ONE background task, acks, and terminates (no inline double-run)	ported_ag2_turns_interactive::a_goal_block_response_submits_exactly_one_background_task_acks_and_terminates
+flag ON (v2): 3.6 regression — with NO taskManager wired, a goal-block does NOT false-terminate via handoff (the guard must CALL the lazy getter, not test its truthiness)	ported_ag2_turns_interactive::with_no_task_manager_a_goal_block_does_not_false_terminate_via_handoff
+flag ON (v2): 3.8 — goal-block detection takes precedence over the plan-review gate (v1 ordering)	ported_ag2_turns_interactive::goal_block_detection_takes_precedence_over_the_plan_review_gate
+flag ON (v2): 3.4 — exhausting the iteration budget renders the 'max steps' notice, not an abort	ported_ag2_turns_interactive::exhausting_the_iteration_budget_renders_the_max_steps_notice_not_an_abort
+flag ON (v2): 3.3 — exceeding the live token budget renders the token-budget notice, not an abort	ported_ag2_turns_interactive::exceeding_the_live_token_budget_renders_the_token_budget_notice_not_an_abort
+
+# src/agents/orchestrator-interactive-write-gate.test.ts
+refuses a loose Assets/Scripts/*.cs file_edit instead of running it unprompted	ported_ag2_gates::interactive_write_gate::refuses_a_loose_assets_scripts_cs_file_edit_instead_of_running_it_unprompted
+refuses a loose file_write with the wall's reason before any confirmation prompt	ported_ag2_gates::interactive_write_gate::refuses_a_loose_file_write_with_the_walls_reason_before_any_confirmation_prompt
+reviews the operations inside a batch_execute	ported_ag2_gates::interactive_write_gate::reviews_the_operations_inside_a_batch_execute
+asks the user before running a batch that carries a destructive operation	ported_ag2_gates::interactive_write_gate::asks_the_user_before_running_a_batch_that_carries_a_destructive_operation
+still lets a conforming edit through	ported_ag2_gates::interactive_write_gate::still_lets_a_conforming_edit_through
+does not ask before an 80-line edit of committed content	ported_ag2_gates::interactive_write_gate::does_not_ask_before_an_80_line_edit_of_committed_content
+asks before a one-line edit of content nothing keeps a copy of	ported_ag2_gates::interactive_write_gate::asks_before_a_one_line_edit_of_content_nothing_keeps_a_copy_of
+asks when what a write tool changes cannot be read from its input	ported_ag2_gates::interactive_write_gate::asks_when_what_a_write_tool_changes_cannot_be_read_from_its_input
+
+# src/agents/orchestrator-media.test.ts
+returns plain string when no attachments	ported_surfaces::returns_plain_string_when_no_attachments
+returns plain string when attachments is empty	ported_surfaces::returns_plain_string_when_attachments_is_empty
+returns text with notes when vision not supported	ported_surfaces::returns_text_with_notes_when_vision_not_supported
+returns MessageContent[] with image blocks when vision supported	ported_surfaces::returns_message_content_with_image_blocks_when_vision_supported
+uses URL source when data is missing but url is present	ported_surfaces::uses_url_source_when_data_is_missing_but_url_is_present
+skips non-image attachments in vision mode, adds text note	ported_surfaces::skips_non_image_attachments_in_vision_mode_adds_text_note
+handles image with no text	ported_surfaces::handles_image_with_no_text
+returns text with notes for non-vision attachments only	ported_surfaces::returns_text_with_notes_for_non_vision_attachments_only
+
+# src/agents/orchestrator-parallel-tools.test.ts
+runs a leading group of independent read-only tools concurrently, preserving id-keyed order	ported_ag2_gates_run::parallel_tools::runs_a_leading_group_of_independent_read_only_tools_concurrently_preserving_id_keyed_order
+keeps a read AFTER a write strictly serial (no overlap once a write appears)	ported_ag2_gates_run::parallel_tools::keeps_a_read_after_a_write_strictly_serial_no_overlap_once_a_write_appears
+parallelizes only the LEADING read group, then runs the write (and trailing read) serial	ported_ag2_gates_run::parallel_tools::parallelizes_only_the_leading_read_group_then_runs_the_write_and_trailing_read_serial
+runs a turn's dotnet_build then dotnet_test one after the other	ported_ag2_gates_run::parallel_tools::runs_a_turns_dotnet_build_then_dotnet_test_one_after_the_other
+
+# src/agents/orchestrator-phase-write-gate.test.ts
+is refused in ${phase}	ported_ag2_gates_run::phase_write_gate::is_refused_in_each_phase_that_does_not_write
+still runs while executing	ported_ag2_gates_run::phase_write_gate::still_runs_while_executing
+leaves reads alone in every phase	ported_ag2_gates_run::phase_write_gate::leaves_reads_alone_in_every_phase
+does not refuse when no phase is known	ported_ag2_gates_run::phase_write_gate::does_not_refuse_when_no_phase_is_known
+refuses an allowlisted write, a write a tool declares, and a batch, in every phase that does not write; create_skill passes	ported_ag2_gates_run::phase_write_gate::refuses_an_allowlisted_write_a_write_a_tool_declares_and_a_batch_in_every_phase_that_does_not_write_create_skill_passes
+the gate answers with the refusal text and nothing a reader could filter on	ported_ag2_gates_run::phase_write_gate::the_gate_answers_with_the_refusal_text_and_nothing_a_reader_could_filter_on
+refused while planning, then written while executing: the verifier approves in a project with nothing to verify with	ported_ag2_gates_run::phase_write_gate::refused_while_planning_then_written_while_executing_the_verifier_approves_in_a_project_with_nothing_to_verify_with
+a write that ran and failed still waits for a verification, even when the next write succeeds	ported_ag2_gates_run::phase_write_gate::a_write_that_ran_and_failed_still_waits_for_a_verification_even_when_the_next_write_succeeds
+three refusals while planning leave the reflection cadence of the executing batches after them as it was	ported_ag2_gates_run::phase_write_gate::three_refusals_while_planning_leave_the_reflection_cadence_of_the_executing_batches_after_them_as_it_was
+a refusal does not turn the model's DONE into CONTINUE; a write that ran and failed still does	ported_ag2_gates_run::phase_write_gate::a_refusal_does_not_turn_the_models_done_into_continue_a_write_that_ran_and_failed_still_does
+no planner, verification, conformance, worker trace, error-recovery advice, learning signal or journal entry	ported_ag2_gates_run::phase_write_gate::no_planner_verification_conformance_worker_trace_error_recovery_advice_learning_signal_or_journal_entry
+a read that ran and failed beside it is tracked as before	ported_ag2_gates_run::phase_write_gate::a_read_that_ran_and_failed_beside_it_is_tracked_as_before
+
+# src/agents/orchestrator-tool-duration-log.test.ts
+writes one info line per executed tool, naming the tool and how long it took	ported_ag2_gates_run::tool_duration_log::writes_one_info_line_per_executed_tool_naming_the_tool_and_how_long_it_took
+times a failing tool too: a retry loop is where the time goes	ported_ag2_gates_run::tool_duration_log::times_a_failing_tool_too_a_retry_loop_is_where_the_time_goes
+
+# src/agents/orchestrator-tool-offer.test.ts
+leaves out dotnet tools when the project has no solution	ported_surfaces::leaves_out_dotnet_tools_when_the_project_has_no_solution
+still offers the tool that works without an Editor	ported_surfaces::still_offers_the_tool_that_works_without_an_editor
+offers them once a solution exists	ported_surfaces::offers_them_once_a_solution_exists
+offers them for a .csproj as well as a .sln	ported_surfaces::offers_them_for_a_csproj_as_well_as_a_sln
+
+# src/agents/orchestrator-tool-run-scope.test.ts
+hands the run's signal and parent-run scope to the tool	ported_ag2_gates_run::tool_run_scope::hands_the_runs_signal_and_parent_run_scope_to_the_tool
+
+# src/agents/orchestrator-vault-interceptor.test.ts
+control: a vault rooted at the project serves a fresh file without running the tool	ported_ag2_turns_learning::control_a_vault_rooted_at_the_project_serves_a_fresh_file_without_running_the_tool
+a vault rooted at an alias of the project serves the file too	ported_ag2_turns_learning::a_vault_rooted_at_an_alias_of_the_project_serves_the_file_too
+sec-H2: a vault rooted ABOVE the project does not answer; the tool runs	ported_ag2_turns_learning::sec_h2_a_vault_rooted_above_the_project_does_not_answer_the_tool_runs
+sec-M3: a symbol over 200 characters never reaches the vault's symbol resolver	ported_ag2_turns_learning::sec_m3_a_symbol_over_200_characters_never_reaches_the_vaults_symbol_resolver
+a symbol within the cap is still resolved through the vault	ported_ag2_turns_learning::a_symbol_within_the_cap_is_still_resolved_through_the_vault
+
+# tests/vault/orchestrator-write-hook.test.ts
+invokes hook for Edit tool with path output	left: W8-14 (rust/plan/slim/wave-W8.md), applyWriteHookToToolResult has no caller but this test and is not ported; the product calls Orchestrator.maybeFireVaultWriteHook
+skips when hook is null	left: W8-14 (rust/plan/slim/wave-W8.md), applyWriteHookToToolResult has no caller but this test and is not ported; the product calls Orchestrator.maybeFireVaultWriteHook
+appends warning when hook returns non-null	left: W8-14 (rust/plan/slim/wave-W8.md), applyWriteHookToToolResult has no caller but this test and is not ported; the product calls Orchestrator.maybeFireVaultWriteHook
+ignores non-Edit/Write tool names	left: W8-14 (rust/plan/slim/wave-W8.md), applyWriteHookToToolResult has no caller but this test and is not ported; the product calls Orchestrator.maybeFireVaultWriteHook
+
+# Cases whose result is the system's own (links), per platform
+orchestrator-framework-paths-gate :: matches the root through a symlink in either direction	linux: passed; macos: not run (cfg(unix))
+orchestrator-vault-interceptor :: a vault rooted at an alias of the project serves the file too	linux: passed; macos: not run (unix symlink)
+
+# Cases of the check, not in the original's tests: a tool call whose input is `null`
+the write review and the plan review fail at their first read	ported_agt3_null_input::the_write_review_and_the_plan_review_fail_at_their_first_read
+a list or a scalar has no field and is refused by the review	ported_agt3_null_input::a_list_or_a_scalar_has_no_field_and_is_refused_by_the_review
+a file read the vault may answer fails before the tool	ported_agt3_null_input::a_file_read_the_vault_may_answer_fails_before_the_tool
+in the background the question review fails at its first read	ported_agt3_null_input::in_the_background_the_question_review_fails_at_its_first_read
+a batch with such a call has no progress signal	ported_agt3_null_input::a_batch_with_such_a_call_has_no_progress_signal
+the clarification review fails at its first read	ported_agt3_null_input::the_clarification_review_fails_at_its_first_read
