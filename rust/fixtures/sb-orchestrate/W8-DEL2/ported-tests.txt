@@ -83,4 +83,4 @@ without a provider an agent memory keeps hash-fallback vectors at the configured
 AgentManager passes its accessor through to the sub-agent orchestrator	ported: ported_agent_manager.rs::agent_manager_passes_its_accessor_through_to_the_sub_agent_orchestrator
 
 # src/agents/multi/agent-manager-routing.test.ts
-a turn followed by /routing info lists the routing decision and the runtime execution	left: needs the command handler, which is not on this branch's base
+a turn followed by /routing info lists the routing decision and the runtime execution	sb-tasks agent_manager_routing_test::a_turn_followed_by_routing_info_lists_the_routing_decision_and_the_runtime_execution (W8-TSK3)

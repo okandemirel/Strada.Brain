@@ -193,7 +193,7 @@ impl BuildTickets {
                         let milestone = dispatcher.current_milestone();
                         let value = dispatcher
                             .manager
-                            .under_ticket(
+                            .call_under_ticket(
                                 dispatcher.campaign.as_ref(),
                                 milestone.as_deref(),
                                 TicketBinding {
@@ -325,7 +325,7 @@ impl CampaignManager {
         &self,
         campaign: Option<&CampaignCell>,
     ) -> Result<PlayerBuildEvidence, Error> {
-        let platform = gdd_platform(self.gdd_text_of(campaign)?)?;
+        let platform = gdd_platform(self.call_gdd_text_of(campaign)?)?;
         let wanted: Vec<Option<BuildTarget>> = if platform.targets.is_empty() {
             vec![platform.target]
         } else {
@@ -474,7 +474,7 @@ impl CampaignManager {
             })
         };
         let context = PhoneBuildContext {
-            gdd_text: self.gdd_text_of(campaign)?,
+            gdd_text: self.call_gdd_text_of(campaign)?,
             project_root: self.project_root.clone(),
             installer: self.device_installer.clone(),
             build,
@@ -508,7 +508,7 @@ impl CampaignManager {
         artifact_path: Option<&str>,
     ) -> Result<PlayerRunSpec, Error> {
         let mut spec = PlayerRunSpec::default();
-        let Some(text) = self.gdd_text_of(campaign)? else {
+        let Some(text) = self.call_gdd_text_of(campaign)? else {
             return Ok(spec);
         };
         if sb_js::trim_units(text.units()).is_empty() {
@@ -667,7 +667,7 @@ impl CampaignManager {
         let Some(digest) = artifact_digest(artifact_path) else {
             return Ok(());
         };
-        let text = self.gdd_text_of(campaign)?;
+        let text = self.call_gdd_text_of(campaign)?;
         let finished = finished_session_indices(
             Some(evidence),
             OutcomeRule {
@@ -771,7 +771,7 @@ impl CampaignManager {
         verdict: &PlaythroughEvidence,
         spec: &PlayerRunSpec,
     ) -> Result<Option<String>, Error> {
-        let Some(text) = self.gdd_text_of(campaign)? else {
+        let Some(text) = self.call_gdd_text_of(campaign)? else {
             return Ok(None);
         };
         if !level_count_claimed(&text)? {
@@ -842,7 +842,7 @@ impl CampaignManager {
                 let (spec, run_id_out, decided) = (spec.clone(), run_id.clone(), decision.clone());
                 let run_player = run_player.clone();
                 let ran = start(async move {
-                    this.under_ticket(
+                    this.call_under_ticket(
                         cell.as_ref(),
                         Some(&id),
                         binding,

@@ -10,6 +10,7 @@
 mod assign;
 pub mod commands;
 pub mod coverage;
+pub mod delivery;
 mod evidence_gates;
 mod fingerprint;
 pub mod gdd_repository;

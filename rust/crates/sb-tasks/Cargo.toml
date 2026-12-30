@@ -27,12 +27,15 @@ sb-goals = { path = "../sb-goals" }
 sb-learning = { path = "../sb-learning" }
 sb-memory = { path = "../sb-memory" }
 sb-turn = { path = "../sb-turn" }
+sb-acceptance = { path = "../sb-acceptance" }
 sb-agent = { path = "../sb-agent" }
 sb-budget = { path = "../sb-budget" }
 sb-engine = { path = "../sb-engine" }
 sb-kernel = { path = "../sb-kernel" }
 sb-proc = { path = "../sb-proc" }
 sb-prompt = { path = "../sb-prompt" }
+sb-retrieval = { path = "../sb-retrieval" }
+sb-tools = { path = "../sb-tools" }
 sb-workspace = { path = "../sb-workspace" }
 
 async-trait = "0.1"
@@ -49,6 +52,8 @@ harness = false
 sb-tasks = { path = ".", features = ["test-hooks"] }
 # The tool-liveness cases run one tool through the orchestrator.
 sb-agent = { path = "../sb-agent", features = ["test-hooks"] }
+sb-orchestrate = { path = "../sb-orchestrate" }
+sb-acceptance = { path = "../sb-acceptance", features = ["test-hooks"] }
 sb-replay.workspace = true
 
 [lints]
