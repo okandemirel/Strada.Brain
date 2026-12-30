@@ -704,6 +704,10 @@ impl IChannelAdapter for WebChannel {
         )
     }
 
+    fn client_count(&self) -> Option<usize> {
+        Some(self.0.clients.borrow().len())
+    }
+
     fn set_post_setup_bootstrap_handler(&self, handler: Option<PostSetupBootstrapHandler>) {
         *self.0.post_setup_handler.borrow_mut() = handler;
         self.0.post_setup_consumed.set(false);
