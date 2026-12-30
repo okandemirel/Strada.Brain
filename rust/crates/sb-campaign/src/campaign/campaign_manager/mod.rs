@@ -21,6 +21,7 @@ pub mod manager;
 mod part3_calls;
 mod parts;
 pub mod planning;
+mod player_runs;
 pub mod player_verification;
 pub mod project_repo;
 pub mod prompts;
