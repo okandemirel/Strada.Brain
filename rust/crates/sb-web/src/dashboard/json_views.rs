@@ -10,7 +10,10 @@ use sb_contracts::daemon::reporting::notification_types::{
     NotificationHistoryEntry, NotificationOutcome,
 };
 use sb_contracts::goals::types::GoalTree;
+use sb_contracts::memory::manager::{DecayStats, MemoryHealth};
 use sb_contracts::skills::types::SkillEntry;
+use sb_daemon::daemon::deployment::deployment_types::ReadinessResult;
+use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_learning::learning::storage::learning_storage::{
     HealthAggregates, InstinctPerformance, Intervention,
@@ -595,5 +598,53 @@ pub fn boot_report(report: &BootReport) -> Value {
             ]),
         ),
         ("startupNotices", texts(&report.startup_notices)),
+    ])
+}
+
+// --- readiness, memory, logs ---
+
+pub fn readiness(r: &ReadinessResult) -> Object {
+    let mut out = Object::new();
+    out.insert("ready", Value::Bool(r.ready));
+    put(&mut out, "reason", r.reason.clone());
+    out.insert("testPassed", Value::Bool(r.test_passed));
+    out.insert("gitClean", Value::Bool(r.git_clean));
+    out.insert("branchMatch", Value::Bool(r.branch_match));
+    out.insert("timestamp", r.timestamp);
+    out.insert("cached", Value::Bool(r.cached));
+    out
+}
+
+pub fn memory_health(h: &MemoryHealth) -> Value {
+    object([
+        ("healthy", Value::Bool(h.healthy)),
+        ("issues", texts_js(&h.issues)),
+        ("storageUsagePercent", h.storage_usage_percent.into()),
+        ("indexHealth", h.index_health.as_str().into()),
+    ])
+}
+
+fn texts_js(items: &[JsString]) -> Value {
+    Value::Array(items.iter().map(|t| Value::from(t.clone())).collect())
+}
+
+pub fn decay_stats(d: &DecayStats) -> Value {
+    let mut tiers = Object::new();
+    for (name, tier) in &d.tiers {
+        tiers.insert(
+            name.as_str(),
+            object([
+                ("entries", tier.entries.into()),
+                ("avgScore", tier.avg_score.into()),
+                ("atFloor", tier.at_floor.into()),
+                ("lambda", tier.lambda.into()),
+            ]),
+        );
+    }
+    object([
+        ("enabled", Value::Bool(d.enabled)),
+        ("tiers", Value::Object(tiers)),
+        ("exemptDomains", texts(&d.exempt_domains)),
+        ("totalExempt", d.total_exempt.into()),
     ])
 }

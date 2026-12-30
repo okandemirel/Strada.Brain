@@ -81,6 +81,7 @@ pub fn context() -> RouteContext {
         ws_server: None,
         last_model_refresh_ms: Default::default(),
         last_update_check_ms: Default::default(),
+        env: Default::default(),
         get_autonomous_defaults: Rc::new(|| (false, 0.0)),
     }
 }

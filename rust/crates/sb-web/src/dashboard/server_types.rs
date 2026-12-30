@@ -434,6 +434,9 @@ pub struct RouteContext {
     pub last_update_check_ms: Rc<std::cell::Cell<f64>>,
 
     pub get_autonomous_defaults: Rc<dyn Fn() -> (bool, f64)>,
+
+    /// `process.env`, as `sb_app` builds it.
+    pub env: Rc<sb_log::runtime_paths::Env>,
 }
 
 /// An object of a body, members in the order given.

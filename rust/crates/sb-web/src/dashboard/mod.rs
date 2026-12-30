@@ -20,6 +20,8 @@ mod reply;
 pub mod route_segment;
 pub mod server_daemon_control_routes;
 pub mod server_daemon_routes;
+pub mod server_system_rest;
+pub mod server_system_routes;
 pub mod server_types;
 pub mod server_vault_routes;
 pub mod task_workspace_bridge;
