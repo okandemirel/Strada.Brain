@@ -24,10 +24,15 @@ The liveness hub is `sb_agent::agents::liveness_hub`, taken by merging
 ## Changes to lower crates (additive)
 
 - `sb-values`: `text_formatting::clip_flat`, used by the stopped-plan summary.
-- `sb-contracts`: `MonitorTaskUpdate.output` and `SupervisorComplete.blocked`
-  (`dashboard/workspace_events.rs`). One constructor in
-  `tests/workspace_events_test.rs` got `output: None`; no assertion changed.
+- `sb-contracts`: none in the end. The monitor fields this unit needs
+  (`MonitorTaskUpdate.output`, `SupervisorComplete.blocked`) arrived with W10-WEB2
+  on `feat/rust-next`, and its declarations are kept.
+- `sb-acceptance`: one new test file, `tests/ported_role_choice.rs`.
 - `rust/Cargo.lock`.
+
+The merge of the W8-AG1 branch also brings that unit's unfinished work (the
+liveness hub is what this unit needs of it); it is not on `feat/rust-next` yet, so
+it arrives there with this branch unless W8-AG1 lands first.
 
 ## Left out and folded
 
@@ -107,7 +112,7 @@ runs. macOS has not been run.
 
 - `cargo fmt --check`: clean.
 - `cargo clippy --workspace --all-targets -- -D warnings`: clean.
-- `cargo test --workspace --no-fail-fast`: 13886 passed, 1 failed, 13 ignored.
+- `cargo test --workspace --no-fail-fast`: 14159 passed, 1 failed, 13 ignored.
   The failure is `sb-budget`'s `no_file_outside_the_allowlist_calls_a_provider_directly`,
   in no file of this unit: `sb-engine/.../engine/review.rs` (fails the same way on
   `origin/feat/rust-next` itself), and `sb-agent/.../orchestrator/synthesis.rs` and
