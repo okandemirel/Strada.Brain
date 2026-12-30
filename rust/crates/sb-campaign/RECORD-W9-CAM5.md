@@ -62,6 +62,16 @@ runner of its own that returns an `AppError` needs `.into()`.
   the commit id.
 - `measure_gdd_claims` takes the live campaign, which part 3 reads the verified sessions from.
 - `codec/merge.rs`: one list of verdicts assigned whole, both units' entries in it.
+- Part 3's tests changed where the types did: `tests_part3.rs` (its player's error converts into
+  `PlayerFailure`; `build_delivery_report` of its stand-in is async) and `tests_manager.rs` (the
+  latter async).
+- The `ticket` step of `part4.json` now goes through part 3's entry, `call_under_ticket`, so the
+  binding and the receipt cross the conversion. Part 3's three bindings (suite, build,
+  play-through) pass no `processOwned`, `ownsProcess` or medium list in the original, and the
+  conversion's defaults match. The device runs of the settle (W9-CAM3) take their binding from
+  the device module: they should call `under_ticket` of `delivery/ticket.rs` with the whole one.
+- The cases W9-CAM4 lists as `left: a whole-manager flow` need submit and settle, so they wait for
+  W9-CAM3; none waited for part 3 alone.
 
 ## Left out, with its proof
 - `amendGdd` [W9-14]: `grep -rn "\.amendGdd(" src | grep -v test` prints nothing. Its test calls
@@ -87,6 +97,9 @@ In the order of the original's `await`s; every other method of this part is sync
 | `tree_for_closure` | revision, repository state, then dirtiness (not without a repository) [W9-12] |
 | `store_delivery_package` | the revision, after the package is stored and before the history is written [W9-12] |
 | `build_delivery_report` | `store_delivery_package`, its last step |
+| `open_requirements` (also) | `tree_for_closure`, before anything is judged [W9-12] |
+| `open_requirements_by_resolver` (also) | `tree_for_closure`; after the judgement, revision and dirtiness again, or repository state where there is no git; dirtiness once more for the reason [W9-12] |
+| `audit_remediation` (also) | `tree_for_closure`, before the audit [W9-12] |
 | `open_requirements` | the resolver for the repair ids (returned early), or for the unbound ones; neither when nothing is to be asked |
 | `open_requirements_by_resolver` | the coverage judgement (`judge_repairs`) once |
 | `judge_repairs` | the planner's `resolve_coverage_gaps`, started under the campaign's billing |
@@ -117,7 +130,8 @@ In the order of the original's `await`s; every other method of this part is sync
   (the recorder puts it into one order). The stored rows are compared as they are.
 - Under load (4 cores, load average 34): a new recording was byte-identical and the replay passed
   three times. A recording with the pinned clock in the past is identical too, and the replay
-  passes under a global git configuration that changes git's defaults.
+  passes under a global git configuration that changes git's defaults (the replay runs itself
+  again with no global or system git config, as it was recorded).
 - Independent check: 226 further scenarios of the checker's own on both sides, and a branch by
   branch read. No difference that could be repaired inside `sb-campaign`; the open ones are in the
   list above. Nothing was changed by it.
@@ -129,4 +143,3 @@ In the order of the original's `await`s; every other method of this part is sync
   without a file of this unit being involved (it changes nothing under `src/`, `scripts/`, `docs/`):
   `contract detectors` (3 cases of `fix-guarded.test.ts`) and `fix guarded` (fix commits inherited
   from the base). None of this unit's commits is a fix commit.
-- Not finished: W9-CAM2's record has no End line yet, so this record has none either.
