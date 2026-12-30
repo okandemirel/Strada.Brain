@@ -1,0 +1,2692 @@
+[
+ {
+  "name": "idea, stranger ignored, revisions to the budget",
+  "options": {},
+  "steps": [
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "msg",
+    "c1",
+    "u2",
+    "evet"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "what is the weather"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "revise: harder"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "revizyon — shorter"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "change: more"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "change: again"
+   ],
+   [
+    "msg",
+    "c1",
+    "u2",
+    "kampanya devam"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya devam"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "campaign cancel"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "campaign cancel"
+   ],
+   [
+    "msg",
+    "c9",
+    "u1",
+    "kampanya iptal"
+   ]
+  ]
+ },
+ {
+  "name": "idea approved, planned, cancelled and revived",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET gdd_path='docs/GDD.md' WHERE id='{id1}'"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "evet"
+   ],
+   [
+    "status",
+    "c1"
+   ],
+   [
+    "rows",
+    "c1"
+   ],
+   [
+    "msg",
+    "c1",
+    "u2",
+    "cancel the campaign"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "cancel the campaign"
+   ],
+   [
+    "status",
+    null
+   ],
+   [
+    "msg",
+    "c1",
+    "u2",
+    "campaign resume please"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "campaign resume please"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "campaign resume"
+   ],
+   [
+    "cancelCmd",
+    "c1",
+    "u1"
+   ],
+   [
+    "reviveCmd",
+    "c1",
+    "u1"
+   ],
+   [
+    "reviveCmd",
+    "c2",
+    "u1"
+   ]
+  ]
+ },
+ {
+  "name": "approval with nothing to approve",
+  "options": {},
+  "steps": [
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "onay"
+   ]
+  ]
+ },
+ {
+  "name": "revive says nothing when the submit does not run",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET gdd_path='docs/GDD.md' WHERE id='{id1}'"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "evet"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya durdur"
+   ],
+   [
+    "set",
+    "submitRuns",
+    false
+   ],
+   [
+    "set",
+    "ledgerNote",
+    "ledger note"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya devam"
+   ]
+  ]
+ },
+ {
+  "name": "gdd attachment, asked plainly",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "build the game in this GDD",
+    [
+     {
+      "type": "document",
+      "name": "GDD.md",
+      "b64": "IyBMaWdodGhvdXNlIOKAlCBHYW1lIERlc2lnbiBEb2N1bWVudAoKIyMgTG9vcApUaGUga2VlcGVyIGxpZ2h0cyB0aGUgbGFtcCBiZWZvcmUgdGhlIHNoaXBzIGFycml2ZSwgZXZlcnkgbmlnaHQsIGFuZCB0cmltcyB0aGUgd2ljay4KCiMjIENvbnRyb2xzCk1vdXNlIGFuZCBrZXlib2FyZC4gQ2xpY2sgdG8gbGlnaHQsIGhvbGQgdG8gdHJpbS4gRXNjYXBlIG9wZW5zIHRoZSBwYXVzZSBtZW51LgoKIyMgV2luClRocmVlIG5pZ2h0cyB3aXRob3V0IGEgd3JlY2suCg=="
+     }
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "gdd attachment, asked tentatively, confirmed gate",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game. GDD: see above.",
+    [
+     {
+      "type": "document",
+      "name": "GDD.md",
+      "b64": "IyBMaWdodGhvdXNlIOKAlCBHYW1lIERlc2lnbiBEb2N1bWVudAoKIyMgTG9vcApUaGUga2VlcGVyIGxpZ2h0cyB0aGUgbGFtcCBiZWZvcmUgdGhlIHNoaXBzIGFycml2ZSwgZXZlcnkgbmlnaHQsIGFuZCB0cmltcyB0aGUgd2ljay4KCiMjIENvbnRyb2xzCk1vdXNlIGFuZCBrZXlib2FyZC4gQ2xpY2sgdG8gbGlnaHQsIGhvbGQgdG8gdHJpbS4gRXNjYXBlIG9wZW5zIHRoZSBwYXVzZSBtZW51LgoKIyMgV2luClRocmVlIG5pZ2h0cyB3aXRob3V0IGEgd3JlY2suCg=="
+     }
+    ]
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "could you maybe build the game in this GDD?",
+    [
+     {
+      "type": "document",
+      "name": "GDD.md",
+      "b64": "IyBMaWdodGhvdXNlIOKAlCBHYW1lIERlc2lnbiBEb2N1bWVudAoKIyMgTG9vcApUaGUga2VlcGVyIGxpZ2h0cyB0aGUgbGFtcCBiZWZvcmUgdGhlIHNoaXBzIGFycml2ZSwgZXZlcnkgbmlnaHQsIGFuZCB0cmltcyB0aGUgd2ljay4KCiMjIENvbnRyb2xzCk1vdXNlIGFuZCBrZXlib2FyZC4gQ2xpY2sgdG8gbGlnaHQsIGhvbGQgdG8gdHJpbS4gRXNjYXBlIG9wZW5zIHRoZSBwYXVzZSBtZW51LgoKIyMgV2luClRocmVlIG5pZ2h0cyB3aXRob3V0IGEgd3JlY2suCg=="
+     }
+    ]
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "revise: use another"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "please Build the game from the GDD at docs/Other.md"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "evet"
+   ]
+  ]
+ },
+ {
+  "name": "from docs, named and refused",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/Missing.md"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "msg",
+    "c7",
+    "u3",
+    "Build this game from scratch: a sailing game about boats in a storm with daily runs."
+   ]
+  ]
+ },
+ {
+  "name": "from docs, nothing found",
+  "options": {},
+  "steps": [
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD"
+   ]
+  ]
+ },
+ {
+  "name": "maybe from docs",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game. GDD: docs/GDD.md maybe?"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "amend gdd"
+   ],
+   [
+    "msg",
+    "c1",
+    "u2",
+    "amend the gdd"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya iptal"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya devam"
+   ]
+  ]
+ },
+ {
+  "name": "amendments",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "amend gdd"
+   ],
+   [
+    "set",
+    "amend",
+    {
+     "hash": "0123456789abcdef",
+     "note": "rows re-read"
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "gdd amendment."
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "campaign cancel"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "/campaign amend gdd"
+   ],
+   [
+    "msg",
+    "c5",
+    "u1",
+    "amend gdd"
+   ]
+  ]
+ },
+ {
+  "name": "plan fails and is revived",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "planError",
+    "planner broke"
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "planError",
+    null
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya devam"
+   ]
+  ]
+ },
+ {
+  "name": "plan fails in a provider outage",
+  "options": {},
+  "steps": [
+   [
+    "quota",
+    "provider-a"
+   ],
+   [
+    "set",
+    "planError",
+    "429 quota exhausted"
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "planError",
+    null
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "advance",
+    60000
+   ]
+  ]
+ },
+ {
+  "name": "no document to plan from",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "set",
+    "persisted",
+    null
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ]
+  ]
+ },
+ {
+  "name": "approval expires",
+  "options": {
+   "approvalTimeoutMs": 7200000
+  },
+  "steps": [
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    3600001
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "hello there"
+   ],
+   [
+    "advance",
+    3600001
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya devam"
+   ]
+  ]
+ },
+ {
+  "name": "approval written to after arming",
+  "options": {
+   "approvalTimeoutMs": 7200000
+  },
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET gdd_path='docs/GDD.md' WHERE id='{id1}'"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    3000000
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET updated_at=updated_at+3000000 WHERE id='{id1}'"
+   ],
+   [
+    "advance",
+    4300000
+   ],
+   [
+    "advance",
+    3000001
+   ]
+  ]
+ },
+ {
+  "name": "approval longer than a timer can hold",
+  "options": {
+   "approvalTimeoutMs": 5000000000
+  },
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET gdd_path='docs/GDD.md' WHERE id='{id1}'"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    2147483648
+   ],
+   [
+    "advance",
+    2147483648
+   ]
+  ]
+ },
+ {
+  "name": "confirm gate expires",
+  "options": {
+   "approvalTimeoutMs": 7200000
+  },
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game. GDD: docs/GDD.md maybe?"
+   ],
+   [
+    "advance",
+    7200001
+   ],
+   [
+    "remove",
+    "docs/GDD.md"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya devam"
+   ]
+  ]
+ },
+ {
+  "name": "restart while executing, tip pending",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "pending",
+     "result": "done it",
+     "error": null
+    }
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart while executing, tip paused",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "paused",
+     "result": "done it",
+     "error": null
+    }
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart while executing, tip completed",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed",
+     "result": "done it",
+     "error": null
+    }
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart while executing, tip failed",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed",
+     "result": "done it",
+     "error": "boom"
+    }
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart while executing, tip gone",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=replace(milestones_json,'\"taskId\":\"t1\"','\"taskId\":\"zz\"')"
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart, paused draft refused",
+  "options": {},
+  "steps": [
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "paused"
+    }
+   ],
+   [
+    "set",
+    "refuseResume",
+    true
+   ],
+   [
+    "restart"
+   ],
+   [
+    "set",
+    "refuseResume",
+    false
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "paused"
+    }
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart with a completed draft",
+  "options": {},
+  "steps": [
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed",
+     "result": "wrote docs/GDD.md"
+    }
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart with a cancelled draft",
+  "options": {},
+  "steps": [
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "cancelled",
+     "deliberate": true,
+     "cancelReason": "user"
+    }
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart after a person stopped the sprint",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "cancelled",
+     "cancelReason": "user"
+    }
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart while planning",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='planning' WHERE id='{id1}'"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='planning', milestones_json='[]'"
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart planning an unapproved idea",
+  "options": {},
+  "steps": [
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='planning' WHERE id='{id1}'"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET gdd_path='docs/GDD.md', state='planning'"
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart: terminal lineages and an unsent report",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='done' WHERE id='{id1}'"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart: a failed campaign keeps its lineage, a report that cannot be sent",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='failed' WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET delivery_reported=0, last_error='NOT DELIVERED — x'"
+   ],
+   [
+    "set",
+    "tellFails",
+    true
+   ],
+   [
+    "restart"
+   ],
+   [
+    "set",
+    "tellFails",
+    false
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
+  "name": "restart with a revival appointment",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='failed', auto_revive_at=updated_at+600000"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    119000
+   ],
+   [
+    "advance",
+    600000
+   ]
+  ]
+ },
+ {
+  "name": "revival appointment, stale and cancelled on purpose",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='failed', auto_revive_at=updated_at+600000"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET auto_revive_at=auto_revive_at+1000"
+   ],
+   [
+    "advance",
+    601000
+   ],
+   [
+    "restart"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "cancelled",
+     "cancelReason": "user"
+    }
+   ],
+   [
+    "advance",
+    601000
+   ]
+  ]
+ },
+ {
+  "name": "revival appointment while the project is busy",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='failed', auto_revive_at=updated_at+600000"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "msg",
+    "c9",
+    "u9",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "advance",
+    601000
+   ],
+   [
+    "advance",
+    301000
+   ]
+  ]
+ },
+ {
+  "name": "second writer: stop from a newer generation",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET gdd_path='docs/GDD.md' WHERE id='{id1}'"
+   ],
+   [
+    "onTell",
+    "GDD approved",
+    "UPDATE campaigns SET stop_generation=5"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "evet"
+   ]
+  ]
+ },
+ {
+  "name": "second writer: newer approved document",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET gdd_path='docs/GDD.md' WHERE id='{id1}'"
+   ],
+   [
+    "onTell",
+    "GDD approved",
+    "UPDATE campaigns SET gdd_revision=7, gdd_text='newer', gdd_sha256='ff', gdd_path='docs/New.md'"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "evet"
+   ]
+  ]
+ },
+ {
+  "name": "second writer: stop order carried forward",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET state='awaiting-approval' WHERE id='{id1}'"
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET gdd_path='docs/GDD.md' WHERE id='{id1}'"
+   ],
+   [
+    "onTell",
+    "GDD approved",
+    "UPDATE campaigns SET stop_requested_at=12345"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "evet"
+   ]
+  ]
+ },
+ {
+  "name": "message delivery fails",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "tellFails",
+    true
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "campaign cancel"
+   ]
+  ]
+ },
+ {
+  "name": "waive and rows without a ledger",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "waive",
+    "c1",
+    "u1",
+    "G-04",
+    "not needed"
+   ],
+   [
+    "waive",
+    "c1",
+    "u2",
+    "G-04",
+    "x"
+   ],
+   [
+    "waive",
+    "c1",
+    "u1",
+    "  ",
+    "x"
+   ],
+   [
+    "waive",
+    "c1",
+    "u1",
+    "G-04",
+    " \n "
+   ],
+   [
+    "waive",
+    "c3",
+    "u1",
+    "G-04",
+    "why"
+   ],
+   [
+    "rows",
+    "c1"
+   ],
+   [
+    "rows",
+    "c1",
+    "m1"
+   ],
+   [
+    "rejudge",
+    "c1"
+   ],
+   [
+    "rejudge",
+    "c1",
+    "nope"
+   ],
+   [
+    "rejudge",
+    "c1",
+    "  {id1} "
+   ]
+  ]
+ },
+ {
+  "name": "nothing at all",
+  "options": {},
+  "steps": [
+   [
+    "status",
+    "c1"
+   ],
+   [
+    "rows",
+    "c1"
+   ],
+   [
+    "rejudge",
+    "c1"
+   ],
+   [
+    "waive",
+    "c1",
+    "u1",
+    "G-1",
+    "why"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "campaign cancel"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya devam"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "amend gdd"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "evet"
+   ],
+   [
+    "dispose"
+   ]
+  ]
+ }
+]

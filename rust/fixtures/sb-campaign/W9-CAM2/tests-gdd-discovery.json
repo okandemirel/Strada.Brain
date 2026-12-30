@@ -1,0 +1,15 @@
+{"unit":"sb-campaign/W9-CAM2 (gdd-discovery.test.ts)","cases":[
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #0","op":"gddNameDistance","in":["docs/Brightwater_GDD.md"],"ok":0},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #1","op":"gddNameDistance","in":["docs/Game_Design_Document.md"],"ok":0},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #2","op":"gddNameDistance","in":["docs/Brightwater_GDD_Coverage_Table.md"],"ok":12},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #3","op":"gddNameDistance","in":["docs/Brightwater_GDD.md"],"ok":0},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #4","op":"gddNameDistance","in":["docs/worklog/Brightwater_GDD_Progress_Status_2031-02-19.md"],"ok":17},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #5","op":"gddNameDistance","in":["docs/Brightwater_GDD_v2.md"],"ok":1},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #6","op":"gddNameDistance","in":["docs/CHANGELOG.md"],"ok":99},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #7","op":"gddNameDistance","in":["docs/archive/GDD.md"],"ok":22},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #8","op":"gddNameDistance","in":["docs/Brightwater_GDD_2031_04_02.md"],"ok":3},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #9","op":"gddNameDistance","in":["docs/worklog/Brightwater_GDD.md"],"ok":2},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #10","op":"gddNameDistance","in":["docs/Brightwater_GDD.md"],"ok":0},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #11","op":"gddNameDistance","in":["docs/Brightwater_GDD_Lighting_Pass.md"],"ok":2},
+{"name":"which document is THE GDD > scores a name by how far it is from being a GDD and nothing else #12","op":"gddNameDistance","in":["docs/Brightwater_GDD_v2.md"],"ok":1}
+]}

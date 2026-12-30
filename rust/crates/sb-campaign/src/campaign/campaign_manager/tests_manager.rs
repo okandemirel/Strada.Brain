@@ -1,0 +1,957 @@
+//! The recorded scenarios of `CampaignManager` (`fixtures/sb-campaign/W9-CAM2/record-manager.ts`).
+
+#![allow(clippy::unwrap_used)]
+
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
+use sb_acceptance::campaign::model::{CampaignState, MilestoneStatus};
+use sb_acceptance::campaign::requirement_ledger::LedgerReadOptions;
+use sb_acceptance::campaign::types::{MilestoneLadder, MilestonePlan, PlannedLadder};
+use sb_config::config::scope_gate_mode::ScopeGateMode;
+use sb_contracts::AppError;
+use sb_contracts::channels::channel_messages_interface::{
+    Attachment, AttachmentType, ChannelType, IncomingMessage,
+};
+use sb_contracts::tasks::types::{Task, TaskCancelReason, TaskStatus};
+use sb_js::JsString;
+use sb_js::json::{Object, Value};
+use sb_providers::agents::providers::provider_health::{
+    PartialHealthConfig, ProviderHealthRegistry,
+};
+use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
+use sb_sqlite::{Db, Handle};
+use sb_tasks::tasks::task_manager::SubmitOptions;
+
+use super::parts::{OtherParts, SettleWork};
+use super::planning::CampaignPlanning;
+use super::stubs_cam4::LedgerOutcome;
+use super::stubs_cam5::{Amended, NamedGdd};
+use super::tasks::{CampaignTasks, SettleListener};
+use super::{CampaignCell, CampaignManager, CampaignManagerOptions, CampaignMessenger};
+use crate::Error;
+use crate::campaign::campaign_planner::{
+    CoverageGaps, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
+};
+use crate::re::{Rx, js_regex};
+
+/// The clock the recorder starts at.
+const T0: f64 = 1_800_000_000_000.0;
+
+fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+    value
+        .get(key)
+        .filter(|v| !matches!(v, Value::Undefined | Value::Null))
+}
+
+fn text(value: &Value, key: &str) -> Option<JsString> {
+    get(value, key).and_then(Value::as_str).cloned()
+}
+
+fn plain(value: &Value, key: &str) -> Option<String> {
+    text(value, key).map(|t| t.to_string_lossy())
+}
+
+fn string(value: &Value) -> String {
+    value
+        .as_str()
+        .map(JsString::to_string_lossy)
+        .unwrap_or_default()
+}
+
+fn or_null<T: Into<Value>>(value: Option<T>) -> Value {
+    value.map_or(Value::Null, Into::into)
+}
+
+fn list(value: &Value, key: &str) -> Vec<JsString> {
+    get(value, key)
+        .and_then(Value::as_array)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|v| v.as_str().cloned())
+        .collect()
+}
+
+/// What the scenario tells the fakes to do, and what they were asked.
+#[derive(Default)]
+pub(super) struct World {
+    pub(super) log: RefCell<Vec<Value>>,
+    script: RefCell<Object>,
+    pub(super) tasks: RefCell<Vec<Task>>,
+    deliberate: RefCell<Vec<String>>,
+    next_task: Cell<usize>,
+    on_tell: RefCell<Option<(String, String)>>,
+    manager: RefCell<std::rc::Weak<CampaignManager>>,
+}
+
+impl World {
+    fn log<const N: usize>(&self, entry: [Value; N]) {
+        self.log.borrow_mut().push(Value::Array(entry.into()));
+    }
+
+    fn scripted(&self, key: &str) -> Option<Value> {
+        self.script
+            .borrow()
+            .get(key)
+            .filter(|v| !matches!(v, Value::Undefined | Value::Null))
+            .cloned()
+    }
+
+    fn truthy(&self, key: &str) -> bool {
+        self.scripted(key)
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    }
+
+    fn task(&self, id: &str) -> Option<Task> {
+        self.tasks.borrow().iter().find(|t| t.id == id).cloned()
+    }
+
+    fn note(&self) -> Option<JsString> {
+        self.scripted("ledgerNote")
+            .and_then(|v| v.as_str().cloned())
+    }
+
+    pub(super) fn new_task(&self, id: &str, chat_id: &str) -> Task {
+        Task {
+            id: id.to_owned(),
+            chat_id: chat_id.to_owned(),
+            channel_type: String::new(),
+            conversation_id: None,
+            monitor_scope: None,
+            user_id: None,
+            goal_root_id: None,
+            agent_id: None,
+            campaign_id: None,
+            title: JsString::new(),
+            status: TaskStatus::Pending,
+            prompt: "sprint".into(),
+            result: None,
+            verification: None,
+            error: None,
+            progress: Vec::new(),
+            created_at: sb_rt::date_now(),
+            updated_at: 0.0,
+            cancel_reason: None,
+            completed_at: None,
+            parent_id: None,
+            origin: None,
+            trigger_name: None,
+            workspace_policy: None,
+            supervisor_mode: None,
+            goal_tree: None,
+            force_shared_planning: None,
+            user_content: None,
+            attachments: None,
+            orchestrator: None,
+        }
+    }
+}
+
+pub(super) struct Fake(pub(super) Rc<World>);
+
+impl CampaignTasks for Fake {
+    fn submit(
+        &self,
+        chat_id: &str,
+        channel_type: &str,
+        prompt: &JsString,
+        options: SubmitOptions,
+    ) -> Result<Task, AppError> {
+        let world = &self.0;
+        world.next_task.set(world.next_task.get() + 1);
+        let id = format!("t{}", world.next_task.get());
+        let mut task = world.new_task(&id, chat_id);
+        task.prompt = prompt.clone();
+        world.tasks.borrow_mut().push(task.clone());
+        world.log([
+            "submit".into(),
+            id.into(),
+            chat_id.into(),
+            channel_type.into(),
+            prompt.clone().into(),
+            or_null(options.campaign_id),
+            or_null(options.user_id),
+        ]);
+        Ok(task)
+    }
+
+    fn get_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        Ok(self.0.task(task_id))
+    }
+
+    fn find_latest_lineage_task(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        let Some(mut tip) = self.0.task(task_id) else {
+            return Ok(None);
+        };
+        while let Some(child) = self
+            .0
+            .tasks
+            .borrow()
+            .iter()
+            .rev()
+            .find(|t| t.parent_id.as_deref() == Some(tip.id.as_str()))
+        {
+            tip = child.clone();
+        }
+        Ok(Some(tip))
+    }
+
+    fn find_lineage_root_id(&self, task_id: &str) -> Result<Option<String>, AppError> {
+        let mut task = self.0.task(task_id);
+        while let Some(parent) = task
+            .as_ref()
+            .and_then(|t| t.parent_id.as_deref())
+            .and_then(|id| self.0.task(id))
+        {
+            task = Some(parent);
+        }
+        Ok(task.map(|t| t.id))
+    }
+
+    fn is_in_lineage(&self, _root_id: &str, _task_id: &str) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    fn lineage_has_deliberate_stop(&self, task_id: &str) -> Result<bool, AppError> {
+        Ok(self.0.deliberate.borrow().iter().any(|id| id == task_id))
+    }
+
+    fn list_live_in_lineage(&self, task_id: &str) -> Result<Vec<Task>, AppError> {
+        Ok(self
+            .0
+            .tasks
+            .borrow()
+            .iter()
+            .filter(|t| {
+                (t.id == task_id || t.parent_id.as_deref() == Some(task_id))
+                    && !matches!(
+                        t.status,
+                        TaskStatus::Completed | TaskStatus::Cancelled | TaskStatus::Failed
+                    )
+            })
+            .cloned()
+            .collect())
+    }
+
+    fn list_tasks(&self, chat_id: &str, _limit: f64) -> Result<Vec<Task>, AppError> {
+        Ok(self
+            .0
+            .tasks
+            .borrow()
+            .iter()
+            .rev()
+            .filter(|t| t.chat_id == chat_id)
+            .cloned()
+            .collect())
+    }
+
+    fn cancel(&self, task_id: &str, reason: Option<TaskCancelReason>) -> Result<bool, AppError> {
+        let reason = reason.map(|r| match r {
+            TaskCancelReason::User => "user",
+            TaskCancelReason::Superseded => "superseded",
+        });
+        self.0
+            .log(["cancel".into(), task_id.into(), or_null(reason)]);
+        let mut tasks = self.0.tasks.borrow_mut();
+        let task = tasks.iter_mut().find(|t| t.id == task_id);
+        Ok(task.map(|t| t.status = TaskStatus::Cancelled).is_some())
+    }
+
+    fn resume_task(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        self.0.log(["resumeTask".into(), task_id.into()]);
+        Ok(if self.0.truthy("refuseResume") {
+            None
+        } else {
+            self.0.task(task_id)
+        })
+    }
+
+    fn retry_task(&self, _task_id: &str) -> Result<Option<Task>, AppError> {
+        Ok(None)
+    }
+
+    fn prior_progress_summary(&self, _task_id: &str) -> Result<JsString, AppError> {
+        Ok(JsString::new())
+    }
+
+    fn on(&self, _event: &'static str, _listener: SettleListener) -> u64 {
+        0
+    }
+
+    fn off(&self, _event: &'static str, _id: u64) {}
+}
+
+#[async_trait::async_trait(?Send)]
+impl CampaignPlanning for Fake {
+    async fn plan_milestones(
+        &self,
+        gdd_text: &JsString,
+        gdd_path: Option<&JsString>,
+        style_note: Option<&JsString>,
+        scope_gate: Option<ScopeGateMode>,
+    ) -> Result<PlannedLadder, Error> {
+        self.0.log([
+            "plan".into(),
+            gdd_text.clone().into(),
+            or_null(gdd_path.cloned()),
+            or_null(style_note.cloned()),
+            or_null(scope_gate.map(|m| m.as_str())),
+        ]);
+        if let Some(message) = self.0.scripted("planError") {
+            return Err(Error::new(string(&message)));
+        }
+        let ladder = self.0.scripted("ladder").unwrap();
+        let milestones = get(&ladder, "milestones")
+            .and_then(Value::as_array)
+            .unwrap_or_default()
+            .iter()
+            .map(|m| MilestonePlan {
+                title: text(m, "title").unwrap(),
+                prompt: text(m, "prompt").unwrap(),
+                covered_sections: list(m, "coveredSections"),
+                deliverables: list(m, "deliverables"),
+            })
+            .collect();
+        let num = |key: &str| get(&ladder, key).and_then(Value::as_number).unwrap();
+        Ok(PlannedLadder {
+            ladder: MilestoneLadder {
+                milestones,
+                excluded: list(&ladder, "excluded"),
+            },
+            uncovered_sections: list(&ladder, "uncoveredSections"),
+            total_sections: num("totalSections"),
+            min_milestones: num("minMilestones"),
+            max_milestones: num("maxMilestones"),
+        })
+    }
+
+    async fn complete(&self, _system: &str, _user: &JsString) -> Result<JsString, Error> {
+        Ok(JsString::new())
+    }
+
+    async fn resolve_coverage_gaps(
+        &self,
+        _gdd_text: &JsString,
+        _requirements: &[JsString],
+        _milestones: &[CoverageMilestone],
+        _options: Option<&CoverageResolutionOptions>,
+    ) -> Result<CoverageGaps, Error> {
+        Err(Error::new("not scripted"))
+    }
+
+    async fn audit_coverage(
+        &self,
+        _gdd_text: &JsString,
+        _milestones: &[CoverageMilestone],
+        _options: &CoverageIdentityOptions,
+    ) -> Result<Vec<JsString>, Error> {
+        Err(Error::new("not scripted"))
+    }
+}
+
+#[async_trait::async_trait(?Send)]
+impl OtherParts for Fake {
+    fn submit_current_milestone(
+        &self,
+        campaign: &CampaignCell,
+        count_attempt: Option<bool>,
+    ) -> Result<(), Error> {
+        let (id, at, chat_id, channel) = campaign.with(|c| {
+            (
+                c.id.clone(),
+                c.current_milestone,
+                c.chat_id.clone(),
+                c.channel_type.clone(),
+            )
+        });
+        self.0.log([
+            "part".into(),
+            "submit".into(),
+            id.clone().into(),
+            at.into(),
+            or_null(count_attempt),
+        ]);
+        campaign.with(|c| c.state = CampaignState::Executing);
+        let runs = self
+            .0
+            .scripted("submitRuns")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+        let at = at as usize;
+        if runs && campaign.with(|c| c.milestones.len() > at) {
+            let options = SubmitOptions {
+                campaign_id: Some(id),
+                ..SubmitOptions::default()
+            };
+            let task = self.submit(&chat_id, &channel, &"sprint".into(), options)?;
+            campaign.with(|c| {
+                let m = &mut c.milestones[at];
+                m.status = MilestoneStatus::Running;
+                m.evidence.task_id = Some(task.id.clone());
+                m.evidence.task_ids.get_or_insert_default().push(task.id);
+            });
+        }
+        let manager = self.0.manager.borrow().upgrade().unwrap();
+        manager.persist(campaign, false)?;
+        Ok(())
+    }
+
+    fn enqueue_settle(&self, _campaign_id: &str, work: SettleWork) {
+        sb_rt::detach("work", async move {
+            work().await.map_err(|e| sb_rt::Thrown(e.message))
+        });
+    }
+
+    async fn handle_task_settled(
+        &self,
+        _task_id: &str,
+        _status: TaskStatus,
+        _output: &JsString,
+    ) -> Result<(), Error> {
+        Ok(())
+    }
+
+    async fn on_draft_settled(
+        &self,
+        campaign: &CampaignCell,
+        status: TaskStatus,
+        output: &JsString,
+    ) -> Result<(), Error> {
+        let id = campaign.with(|c| c.id.clone());
+        self.0.log([
+            "part".into(),
+            "draftSettled".into(),
+            id.into(),
+            status.as_str().into(),
+            output.clone().into(),
+        ]);
+        Ok(())
+    }
+
+    async fn on_milestone_outcome(
+        &self,
+        campaign: &CampaignCell,
+        milestone_id: &str,
+        status: TaskStatus,
+        output: &JsString,
+        count_attempt: bool,
+    ) -> Result<(), Error> {
+        let id = campaign.with(|c| c.id.clone());
+        self.0.log([
+            "part".into(),
+            "outcome".into(),
+            id.into(),
+            milestone_id.into(),
+            status.as_str().into(),
+            output.clone().into(),
+            count_attempt.into(),
+        ]);
+        Ok(())
+    }
+
+    fn project_revision(&self) -> Result<String, Error> {
+        Ok("abc123".to_owned())
+    }
+
+    async fn ensure_ledger(&self, campaign: &CampaignCell) -> Result<LedgerOutcome, Error> {
+        let id = campaign.with(|c| c.id.clone());
+        self.0
+            .log(["part".into(), "ensureLedger".into(), id.into()]);
+        Ok(LedgerOutcome {
+            changed: false,
+            note: self.0.note(),
+        })
+    }
+
+    fn ensure_ledger_read(&self, campaign: &CampaignCell) -> Result<LedgerOutcome, Error> {
+        let id = campaign.with(|c| c.id.clone());
+        self.0
+            .log(["part".into(), "ensureLedgerRead".into(), id.into()]);
+        Ok(LedgerOutcome {
+            changed: false,
+            note: self.0.note(),
+        })
+    }
+
+    async fn complete_ledger_pass_after_submit(&self, campaign_id: &str) -> Result<(), Error> {
+        self.0
+            .log(["part".into(), "completeLedger".into(), campaign_id.into()]);
+        Ok(())
+    }
+
+    fn ledger_options(&self, _campaign: &CampaignCell) -> Result<LedgerReadOptions, Error> {
+        Ok(LedgerReadOptions::default())
+    }
+
+    fn amend_approved_gdd(&self, campaign_id: &str) -> Result<Option<Amended>, Error> {
+        self.0
+            .log(["part".into(), "amend".into(), campaign_id.into()]);
+        Ok(self.0.scripted("amend").map(|a| Amended {
+            hash: plain(&a, "hash").unwrap(),
+            note: text(&a, "note"),
+        }))
+    }
+
+    async fn gather_independent_review(&self, campaign: &CampaignCell) -> Result<(), Error> {
+        let id = campaign.with(|c| c.id.clone());
+        self.0.log(["part".into(), "review".into(), id.into()]);
+        Ok(())
+    }
+
+    fn build_delivery_report(
+        &self,
+        campaign: &CampaignCell,
+        _negative_controls: bool,
+    ) -> Result<JsString, Error> {
+        let id = campaign.with(|c| c.id.clone());
+        self.0.log(["part".into(), "report".into(), id.into()]);
+        Ok("REPORT".into())
+    }
+
+    fn find_newest_gdd_path(&self, _written_since: Option<f64>) -> Result<Option<String>, Error> {
+        self.0.log(["part".into(), "findNewest".into()]);
+        Ok(self.0.scripted("newest").map(|v| string(&v)))
+    }
+
+    fn read_named_gdd(&self, named: &str) -> Result<NamedGdd, Error> {
+        self.0
+            .log(["part".into(), "readNamed".into(), named.into()]);
+        let found = self.0.scripted("named").and_then(|n| n.get(named).cloned());
+        Ok(match found {
+            Some(found) => NamedGdd::Read {
+                text: text(&found, "text").unwrap(),
+                path: plain(&found, "path").unwrap(),
+                source: plain(&found, "source").unwrap(),
+            },
+            None => NamedGdd::Refusal(format!("cannot read {named}").into()),
+        })
+    }
+
+    fn persist_supplied_gdd(
+        &self,
+        gdd_text: &JsString,
+        source_name: &str,
+        held: Option<bool>,
+    ) -> Result<Option<String>, Error> {
+        self.0.log([
+            "part".into(),
+            "persistSupplied".into(),
+            gdd_text.clone().into(),
+            source_name.into(),
+            or_null(held),
+        ]);
+        let persisted = self.0.script.borrow().get("persisted").cloned();
+        Ok(match persisted {
+            None => Some("docs/GDD.md".to_owned()),
+            Some(v) => v.as_str().map(JsString::to_string_lossy),
+        })
+    }
+
+    fn record_campaign_history(&self, _campaign: &CampaignCell) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+/// A second connection, as the recorder's.
+#[derive(Clone)]
+struct Side {
+    db: Db,
+    handle: Handle,
+}
+
+impl Side {
+    fn exec(&self, sql: &str) {
+        let sql = sql.to_owned();
+        self.db
+            .with(&self.handle, move |c| sb_sqlite::exec(c, &sql))
+            .unwrap();
+    }
+
+    fn rows(&self) -> Vec<Value> {
+        self.db
+            .with(&self.handle, |c| {
+                sb_sqlite::all(c, "SELECT * FROM campaigns ORDER BY rowid", &[])
+            })
+            .unwrap()
+            .into_iter()
+            .map(Value::Object)
+            .collect()
+    }
+
+    fn fill(&self, sql: &str) -> String {
+        let mut out = sql.to_owned();
+        for (i, row) in self.rows().iter().enumerate() {
+            let id = get(row, "id").map(string).unwrap_or_default();
+            out = out.replace(&format!("{{id{}}}", i + 1), &id);
+        }
+        out
+    }
+}
+
+struct Run {
+    world: Rc<World>,
+    root: TempDir,
+    db: Db,
+    side: Side,
+    options: Value,
+    /// One sequence for the whole scenario, as the recorder has one.
+    random: Rc<Cell<u32>>,
+}
+
+impl Run {
+    fn project(&self) -> String {
+        format!("{}/project", self.root.path())
+    }
+
+    fn manager(&self) -> Rc<CampaignManager> {
+        let db_path = format!("{}/campaigns.db", self.root.path());
+        let storage =
+            CampaignStorage::new(self.db.clone(), &db_path, CampaignStorageOptions::default())
+                .unwrap();
+        let world = self.world.clone();
+        let side = self.side.clone();
+        let messenger: CampaignMessenger = Rc::new(move |chat_id, markdown| {
+            let (world, side) = (world.clone(), side.clone());
+            Box::pin(async move {
+                world.log(["tell".into(), chat_id.into(), markdown.clone().into()]);
+                let hit = world
+                    .on_tell
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|(part, _)| markdown.to_string_lossy().contains(part));
+                if hit && let Some((_, sql)) = world.on_tell.borrow_mut().take() {
+                    side.exec(&sql);
+                }
+                if world.truthy("tellFails") {
+                    return Err(AppError::new("channel down"));
+                }
+                Ok(())
+            })
+        });
+        let state = self.random.clone();
+        let env = [("TZ".to_owned(), "UTC".to_owned())].into_iter().collect();
+        let manager = CampaignManager::new(CampaignManagerOptions {
+            storage: Rc::new(storage),
+            planner: Rc::new(Fake(self.world.clone())),
+            task_manager: Rc::new(Fake(self.world.clone())),
+            messenger,
+            project_root: self.project(),
+            approval_timeout_ms: get(&self.options, "approvalTimeoutMs").and_then(Value::as_number),
+            health: ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default()),
+            env,
+            db: self.db.clone(),
+            random: Rc::new(move || mulberry32(&state)),
+            implementation_revive_delay_ms: None,
+            vision_provider: None,
+            verify_compile: None,
+            receipts_expected: None,
+            build_player: None,
+            run_playmode_suite: None,
+            delivery_resume_delay_ms: None,
+            run_player: None,
+            device_installer: None,
+            attach: None,
+            independent_reviewer: None,
+            max_milestone_attempts: None,
+            max_draft_attempts: None,
+            retry_adoption_grace_ms: None,
+            completed_settle_delay_ms: None,
+            milestone_time_box_ms: None,
+            project_lock_timeout_ms: None,
+            style_analysis: None,
+            acceptance_author: None,
+            run_acceptance_suite: None,
+            scope_gate_mode: None,
+            max_requirement_rows: None,
+        });
+        manager.set_other_parts(Rc::new(Fake(self.world.clone())));
+        *self.world.manager.borrow_mut() = Rc::downgrade(&manager);
+        manager
+    }
+}
+
+/// Times as offsets from the start, and what only a clock face shows left out.
+fn masked(value: &Value, base: f64, root: &str) -> Value {
+    let near = |n: f64| (n - base).abs() < 1e10;
+    match value {
+        Value::Number(n) if near(*n) => {
+            format!("@{}", sb_js::number::number_to_string(n - base)).into()
+        }
+        Value::String(s) => mask_text(&s.to_string_lossy().replace(root, "<root>"), base).into(),
+        Value::Array(all) => Value::Array(all.iter().map(|v| masked(v, base, root)).collect()),
+        Value::Object(all) => Value::Object(
+            all.iter()
+                .map(|(k, v)| (k.to_string_lossy(), masked(v, base, root)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+js_regex!(CLOCK, r"\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?", "g");
+js_regex!(ISO, r"\d{4}-\d\d-\d\dT[\d:.]+Z", "g");
+
+fn mask_text(text: &str, base: f64) -> String {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let units = CLOCK.sub(&units, "<clock>").unwrap();
+    let out = String::from_utf16_lossy(&ISO.sub(&units, "<iso>").unwrap());
+    // Thirteen-digit times near the start.
+    let chars: Vec<char> = out.chars().collect();
+    let mut result = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i].is_ascii_digit() {
+            let mut j = i;
+            while j < chars.len() && chars[j].is_ascii_digit() {
+                j += 1;
+            }
+            let digits: String = chars[i..j].iter().collect();
+            match digits.parse::<f64>() {
+                Ok(n) if sb_js::len16(&digits) == 13 && (n - base).abs() < 1e10 => {
+                    result.push_str(&format!("@{}", sb_js::number::number_to_string(n - base)));
+                }
+                _ => result.push_str(&digits),
+            }
+            i = j;
+        } else {
+            result.push(chars[i]);
+            i += 1;
+        }
+    }
+    result
+}
+
+/// The recorder's `random`.
+fn mulberry32(state: &Cell<u32>) -> f64 {
+    state.set(state.get().wrapping_add(0x6d2b_79f5));
+    let s = state.get();
+    let mut t = (s ^ (s >> 15)).wrapping_mul(s | 1);
+    t ^= t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61));
+    f64::from(t ^ (t >> 14)) / 4_294_967_296.0
+}
+
+fn decode_base64(text: &str) -> Vec<u8> {
+    let (mut out, mut bits, mut held) = (Vec::new(), 0_u32, 0_u32);
+    for c in text.bytes().filter(|c| *c != b'=') {
+        let value = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            _ => 63,
+        };
+        bits = (bits << 6) | u32::from(value);
+        held += 6;
+        if held >= 8 {
+            held -= 8;
+            out.push((bits >> held) as u8);
+        }
+    }
+    out
+}
+
+async fn play(scenario: Value) -> Value {
+    sb_rt::use_virtual_time();
+    let base = sb_rt::date_now();
+    let root = TempDir::new().unwrap();
+    std::fs::create_dir_all(std::path::Path::new(&root.path()).join("project")).unwrap();
+    let db = Db::spawn().unwrap();
+    let db_path = format!("{}/campaigns.db", root.path());
+    drop(CampaignStorage::new(db.clone(), &db_path, CampaignStorageOptions::default()).unwrap());
+    let handle = db.open(&db_path).unwrap();
+    let run = Run {
+        world: Rc::default(),
+        random: Rc::new(Cell::new(7)),
+        side: Side {
+            db: db.clone(),
+            handle,
+        },
+        db,
+        root,
+        options: get(&scenario, "options").cloned().unwrap_or(Value::Null),
+    };
+    let world = run.world.clone();
+    let mut manager = run.manager();
+    let mut steps = Vec::new();
+    for step in get(&scenario, "steps").and_then(Value::as_array).unwrap() {
+        world.log.borrow_mut().clear();
+        let step = step.as_array().unwrap();
+        let arg = |i: usize| step.get(i).cloned().unwrap_or(Value::Null);
+        let word = |i: usize| string(&arg(i));
+        let maybe = |i: usize| arg(i).as_str().map(JsString::to_string_lossy);
+        let result: Result<Value, Error> = match word(0).as_str() {
+            "msg" => {
+                let attachments = arg(4).as_array().map(|all| {
+                    all.iter()
+                        .map(|a| Attachment {
+                            r#type: AttachmentType::Document,
+                            name: plain(a, "name").unwrap(),
+                            url: None,
+                            data: Some(decode_base64(&plain(a, "b64").unwrap())),
+                            mime_type: None,
+                            size: None,
+                        })
+                        .collect()
+                });
+                let message = IncomingMessage {
+                    channel_type: ChannelType::from("telegram"),
+                    chat_id: word(1),
+                    conversation_id: None,
+                    monitor_scope: None,
+                    user_id: word(2),
+                    text: word(3).into(),
+                    attachments,
+                    reply_to: None,
+                    reply_token: None,
+                    timestamp: sb_rt::date_now(),
+                };
+                manager.try_handle_incoming(&message).await.map(Value::from)
+            }
+            "file" => {
+                let path = std::path::Path::new(&run.root.path())
+                    .join("project")
+                    .join(word(1));
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, word(2)).unwrap();
+                Ok(Value::Null)
+            }
+            "remove" => {
+                let _ = std::fs::remove_file(
+                    std::path::Path::new(&run.root.path())
+                        .join("project")
+                        .join(word(1)),
+                );
+                Ok(Value::Null)
+            }
+            "set" => {
+                world.script.borrow_mut().insert(word(1), arg(2));
+                Ok(Value::Null)
+            }
+            "quota" => {
+                manager
+                    .health
+                    .record_quota_exhausted(&word(1), "429 quota exhausted");
+                Ok(Value::Null)
+            }
+            "sql" => {
+                run.side.exec(&run.side.fill(&word(1)));
+                Ok(Value::Null)
+            }
+            "onTell" => {
+                *world.on_tell.borrow_mut() = Some((word(1), run.side.fill(&word(2))));
+                Ok(Value::Null)
+            }
+            "task" => {
+                set_task(&world, &word(1), &arg(2));
+                Ok(Value::Null)
+            }
+            "advance" => {
+                sb_rt::sleep(arg(1).as_number().unwrap().min(2_147_483_647.0)).await;
+                let rest = arg(1).as_number().unwrap() - 2_147_483_647.0;
+                if rest > 0.0 {
+                    sb_rt::sleep(rest).await;
+                }
+                Ok(Value::Null)
+            }
+            "restart" => {
+                manager.dispose().unwrap().await;
+                manager = run.manager();
+                manager.resume_active().await.map(|()| Value::Null)
+            }
+            "cancelCmd" => manager
+                .cancel_by_command(&word(1), maybe(2).as_deref())
+                .await
+                .map(Value::from),
+            "reviveCmd" => manager
+                .revive_by_command(&word(1), maybe(2).as_deref())
+                .await
+                .map(Value::from),
+            "waive" => manager
+                .waive_by_command(&word(1), &word(2), &word(3).into(), &word(4).into())
+                .await
+                .map(Value::from),
+            "rows" => manager
+                .describe_rows(maybe(1).as_deref(), maybe(2).map(JsString::from).as_ref())
+                .map(or_null),
+            "rejudge" => manager
+                .rejudge_by_command(
+                    maybe(1).as_deref(),
+                    maybe(2).map(|id| run.side.fill(&id)).as_deref(),
+                )
+                .map(or_null),
+            "status" => manager.describe_status(maybe(1).as_deref()).map(|s| {
+                or_null(s.map(|s| {
+                    Value::Array(vec![
+                        s.id.into(),
+                        s.state.as_str().into(),
+                        (s.milestones.len() as f64).into(),
+                    ])
+                }))
+            }),
+            "dispose" => {
+                manager.dispose().unwrap().await;
+                Ok(Value::Null)
+            }
+            other => panic!("unknown step {other}"),
+        };
+        let result = result.unwrap_or_else(|e| object([("thrown", e.message().into())]));
+        sb_rt::idle().await;
+        let now = object([
+            ("result", result),
+            ("log", Value::Array(world.log.borrow().clone())),
+            ("rows", Value::Array(run.side.rows())),
+        ]);
+        steps.push(masked(&now, base, &run.root.path().to_string()));
+    }
+    Value::Array(steps)
+}
+
+fn set_task(world: &World, id: &str, patch: &Value) {
+    if world.task(id).is_none() {
+        let task = world.new_task(id, "c1");
+        world.tasks.borrow_mut().push(task);
+    }
+    if get(patch, "deliberate").and_then(Value::as_bool) == Some(true) {
+        world.deliberate.borrow_mut().push(id.to_owned());
+    }
+    let mut tasks = world.tasks.borrow_mut();
+    let task = tasks.iter_mut().find(|t| t.id == id).unwrap();
+    if let Some(status) = plain(patch, "status") {
+        task.status = match status.as_str() {
+            "paused" => TaskStatus::Paused,
+            "completed" => TaskStatus::Completed,
+            "failed" => TaskStatus::Failed,
+            "cancelled" => TaskStatus::Cancelled,
+            _ => TaskStatus::Pending,
+        };
+    }
+    task.result = text(patch, "result").or_else(|| task.result.take());
+    task.error = text(patch, "error").or_else(|| task.error.take());
+    if plain(patch, "cancelReason").as_deref() == Some("user") {
+        task.cancel_reason = Some(TaskCancelReason::User);
+    }
+}
+
+fn run(case: &Case) -> Outcome {
+    let scenario = case.input.clone();
+    let out = sb_rt::run(play(scenario)).unwrap();
+    // `CAM2_DUMP=<dir>` writes what this run gave, to compare by hand.
+    if let Ok(dir) = std::env::var("CAM2_DUMP") {
+        let file = format!("{dir}/{}.json", case.name.replace(['/', ' ', ':'], "_"));
+        std::fs::write(file, &*sb_js::json::stringify(&out).unwrap()).unwrap();
+    }
+    Outcome::Ok(out)
+}
+
+#[test]
+fn the_manager_does_as_the_original() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/sb-campaign/W9-CAM2/manager.json");
+    assert_replay(&path, run);
+}
+
+#[path = "tests_ported.rs"]
+mod ported;
