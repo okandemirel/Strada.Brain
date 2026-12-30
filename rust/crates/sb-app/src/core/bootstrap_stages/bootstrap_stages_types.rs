@@ -16,12 +16,26 @@ use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::channels::channel_interface::IChannelAdapter;
+use sb_contracts::core::event_bus::LearningEvent;
+use sb_contracts::daemon::daemon_events::DaemonEvent;
 use sb_contracts::daemon::daemon_types::{
     ChecklistTriggerDef, FileWatchTriggerDef, HeartbeatTriggerDef, ITrigger, TriggerMetadata,
 };
 use sb_contracts::goals::types::GoalTree;
 use sb_contracts::memory::memory_interface::IMemoryManager;
 use sb_contracts::rag::rag_interface::IRAGPipeline;
+use sb_contracts::traits::CampaignControl;
+use sb_daemon::daemon::dedup::trigger_deduplicator::TriggerDeduplicator;
+use sb_daemon::daemon::deployment::deployment_executor::{
+    DeploymentExecutor, DeploymentExecutorOptions,
+};
+use sb_daemon::daemon::heartbeat_loop::HeartbeatLoop;
+use sb_daemon::daemon::real_tree_guardian::RealTreeGuardian;
+use sb_daemon::daemon::security::approval_queue::ApprovalQueue;
+use sb_daemon::daemon::security::daemon_security_policy::DaemonSecurityPolicy;
+use sb_daemon::daemon::trigger_registry::TriggerRegistry;
+use sb_daemon::daemon::triggers::deploy_trigger::DeployTrigger;
+use sb_daemon::daemon::triggers::webhook_trigger::WebhookTrigger;
 use sb_goals::goals::goal_decomposer::GoalDecomposer;
 use sb_goals::goals::goal_storage::GoalStorage;
 use sb_kernel::agent_core::routing::confidence_estimator::ConfidenceEstimator;
@@ -41,19 +55,6 @@ use sb_learning::learning::pipeline::learning_pipeline::LearningPipeline;
 use sb_learning::learning::pipeline::learning_queue::LearningQueue;
 use sb_learning::learning::runtime_artifact_manager::RuntimeArtifactManager;
 use sb_learning::learning::storage::learning_storage::LearningStorage;
-use sb_contracts::core::event_bus::LearningEvent;
-use sb_contracts::daemon::daemon_events::DaemonEvent;
-use sb_contracts::traits::CampaignControl;
-use sb_daemon::daemon::dedup::trigger_deduplicator::TriggerDeduplicator;
-use sb_daemon::daemon::deployment::deployment_executor::{
-    DeploymentExecutor, DeploymentExecutorOptions,
-};
-use sb_daemon::daemon::heartbeat_loop::HeartbeatLoop;
-use sb_daemon::daemon::real_tree_guardian::RealTreeGuardian;
-use sb_daemon::daemon::security::approval_queue::ApprovalQueue;
-use sb_daemon::daemon::security::daemon_security_policy::DaemonSecurityPolicy;
-use sb_daemon::daemon::trigger_registry::TriggerRegistry;
-use sb_daemon::daemon::triggers::webhook_trigger::WebhookTrigger;
 use sb_memory::memory::unified::session_summarizer::SessionSummarizer;
 use sb_memory::memory::unified::task_execution_store::TaskExecutionStore;
 use sb_memory::memory::unified::user_profile_store::UserProfileStore;
@@ -86,7 +87,6 @@ use sb_tasks::tasks::message_router::MessageRouter;
 use sb_tasks::tasks::progress_reporter::{ProgressReporter, StagedRunResponses};
 use sb_tasks::tasks::task_manager::TaskManager;
 use sb_web::daemon::daemon_cli::{DaemonConsolidation, DaemonReadiness};
-use sb_daemon::daemon::triggers::deploy_trigger::DeployTrigger;
 use sb_web::dashboard::server::DashboardServer;
 
 use crate::core::auto_updater::AutoUpdater;
@@ -311,8 +311,7 @@ pub struct ProviderRuntimeStageDeps<M, Mem: ?Sized, Ch: ?Sized, E> {
         Box<dyn Fn(Rc<Config>) -> BootFuture<EmbeddingResolutionResult<E>>>,
     pub initialize_ai_provider: Box<dyn Fn(Rc<Config>) -> BootFuture<ProviderInitResult<M>>>,
     pub initialize_memory: Box<dyn Fn(Rc<Config>, Option<Rc<E>>) -> BootFuture<Option<Rc<Mem>>>>,
-    pub initialize_channel:
-        Box<dyn Fn(String, Rc<Config>, Rc<AuthManager>) -> BootFuture<Rc<Ch>>>,
+    pub initialize_channel: Box<dyn Fn(String, Rc<Config>, Rc<AuthManager>) -> BootFuture<Rc<Ch>>>,
     pub is_transient_embedding_verification_error: Box<dyn Fn(&str) -> bool>,
 }
 
@@ -328,17 +327,15 @@ pub struct KnowledgeStageDeps<E> {
 }
 
 pub struct OpsMonitoringStageDeps<Mem: ?Sized> {
-    pub initialize_dashboard: Box<
-        dyn Fn(Rc<Config>, Option<Rc<Mem>>) -> BootFuture<Option<Rc<DashboardServer>>>,
-    >,
-    pub initialize_rate_limiter: Box<dyn Fn(&Config) -> Option<Rc<RateLimiter>>>,
+    pub initialize_dashboard:
+        Box<dyn Fn(Rc<Config>, Option<Rc<Mem>>) -> BootFuture<Option<Rc<DashboardServer>>>>,
+    pub initialize_rate_limiter: Box<dyn Fn(&Config) -> Result<Option<Rc<RateLimiter>>, AppError>>,
 }
 
 #[derive(Default)]
 pub struct RuntimeStateStageDeps {
     pub create_metrics_storage: Option<Box<dyn Fn(&str) -> Rc<MetricsStorage>>>,
-    pub create_metrics_recorder:
-        Option<Box<dyn Fn(Rc<MetricsStorage>) -> Rc<MetricsRecorder>>>,
+    pub create_metrics_recorder: Option<Box<dyn Fn(Rc<MetricsStorage>) -> Rc<MetricsRecorder>>>,
     pub create_identity_manager: Option<Box<dyn Fn(&str, &str) -> Rc<IdentityStateManager>>>,
     pub create_runtime_artifact_manager:
         Option<Box<dyn Fn(LearningStorage) -> Rc<RuntimeArtifactManager>>>,
@@ -358,9 +355,8 @@ pub struct RuntimeStateStageDeps {
 }
 
 pub type DetectInterruptedTrees = Box<dyn Fn(&GoalStorage) -> Result<Vec<GoalTree>, String>>;
-pub type BuildCrashRecoveryContext = Box<
-    dyn Fn(bool, &IdentityState, Option<Vec<GoalTree>>) -> Option<CrashRecoveryContext>,
->;
+pub type BuildCrashRecoveryContext =
+    Box<dyn Fn(bool, &IdentityState, Option<Vec<GoalTree>>) -> Option<CrashRecoveryContext>>;
 
 #[derive(Default)]
 pub struct GoalContextStageDeps {
@@ -374,17 +370,14 @@ pub struct GoalContextStageDeps {
 
 #[derive(Default)]
 pub struct ToolRegistryStageDeps {
-    pub get_daemon_status:
-        Option<sb_toolset::core::tool_registry::DaemonStatusSource>,
+    pub get_daemon_status: Option<sb_toolset::core::tool_registry::DaemonStatusSource>,
 }
 
 #[derive(Default)]
 pub struct SessionRuntimeStageDeps {
-    pub create_soul_loader:
-        Option<Box<dyn Fn(&str, SoulLoaderOptions) -> Rc<SoulLoader>>>,
-    pub create_session_summarizer: Option<
-        Box<dyn Fn(Rc<dyn IAIProvider>, Rc<TaskExecutionStore>) -> Rc<SessionSummarizer>>,
-    >,
+    pub create_soul_loader: Option<Box<dyn Fn(&str, SoulLoaderOptions) -> Rc<SoulLoader>>>,
+    pub create_session_summarizer:
+        Option<Box<dyn Fn(Rc<dyn IAIProvider>, Rc<TaskExecutionStore>) -> Rc<SessionSummarizer>>>,
     pub create_dm_policy: Option<Box<dyn Fn(Rc<dyn IChannelAdapter>) -> Rc<DMPolicy>>>,
 }
 
@@ -394,9 +387,8 @@ pub struct TaskRuntimeStageDeps {
     pub create_daemon_event_bus: Option<Box<dyn Fn() -> Rc<dyn sb_rt::Emit<DaemonEvent>>>>,
     pub create_background_executor:
         Option<Box<dyn Fn(BackgroundExecutorOptions) -> Rc<BackgroundExecutor>>>,
-    pub create_task_manager: Option<
-        Box<dyn Fn(Rc<TaskStorage>, Rc<BackgroundExecutor>) -> Rc<TaskManager>>,
-    >,
+    pub create_task_manager:
+        Option<Box<dyn Fn(Rc<TaskStorage>, Rc<BackgroundExecutor>) -> Rc<TaskManager>>>,
     pub create_auto_updater: Option<
         Box<
             dyn Fn(
@@ -407,8 +399,7 @@ pub struct TaskRuntimeStageDeps {
         >,
     >,
     pub create_project_scope_fingerprint: Option<Box<dyn Fn(&str) -> String>>,
-    pub create_command_handler:
-        Option<Box<dyn Fn(CommandHandlerParams) -> Rc<CommandHandler>>>,
+    pub create_command_handler: Option<Box<dyn Fn(CommandHandlerParams) -> Rc<CommandHandler>>>,
     pub create_message_router: Option<Box<dyn Fn(MessageRouterParams) -> Rc<MessageRouter>>>,
     pub create_progress_reporter: Option<
         Box<
@@ -444,20 +435,17 @@ pub struct MessageRouterParams {
     pub max_burst_messages: f64,
 }
 
-pub type CreateCronTrigger =
-    Box<dyn Fn(TriggerMetadata, &str, Option<&str>) -> Rc<dyn ITrigger>>;
+pub type CreateCronTrigger = Box<dyn Fn(TriggerMetadata, &str, Option<&str>) -> Rc<dyn ITrigger>>;
 
 #[derive(Default)]
 pub struct DaemonTriggerStageDeps {
     pub read_file: Option<Box<dyn Fn(&str) -> Result<String, String>>>,
     pub parse_heartbeat_file: Option<Box<dyn Fn(&str) -> Vec<HeartbeatTriggerDef>>>,
     pub create_cron_trigger: Option<CreateCronTrigger>,
-    pub create_file_watch_trigger:
-        Option<Box<dyn Fn(&FileWatchTriggerDef) -> Rc<dyn ITrigger>>>,
+    pub create_file_watch_trigger: Option<Box<dyn Fn(&FileWatchTriggerDef) -> Rc<dyn ITrigger>>>,
     pub create_checklist_trigger:
         Option<Box<dyn Fn(&ChecklistTriggerDef, Option<&str>) -> Rc<dyn ITrigger>>>,
-    pub create_webhook_trigger:
-        Option<Box<dyn Fn(&str, &str, Option<f64>) -> Rc<WebhookTrigger>>>,
+    pub create_webhook_trigger: Option<Box<dyn Fn(&str, &str, Option<f64>) -> Rc<WebhookTrigger>>>,
 }
 
 #[derive(Default)]
@@ -466,8 +454,7 @@ pub struct DaemonHeartbeatStageDeps {
     pub triggers: DaemonTriggerStageDeps,
     pub create_daemon_storage: Option<Box<dyn Fn(&str) -> Rc<DaemonStorage>>>,
     pub create_trigger_registry: Option<Box<dyn Fn() -> Rc<TriggerRegistry>>>,
-    pub create_budget_tracker:
-        Option<Box<dyn Fn(Rc<DaemonStorage>, &Config) -> Rc<BudgetTracker>>>,
+    pub create_budget_tracker: Option<Box<dyn Fn(Rc<DaemonStorage>, &Config) -> Rc<BudgetTracker>>>,
     pub create_approval_queue: Option<
         Box<
             dyn Fn(
@@ -487,8 +474,7 @@ pub struct DaemonHeartbeatStageDeps {
         >,
     >,
     pub create_trigger_deduplicator: Option<Box<dyn Fn(f64) -> Rc<TriggerDeduplicator>>>,
-    pub create_heartbeat_loop:
-        Option<Box<dyn Fn(HeartbeatLoopParts) -> Rc<HeartbeatLoop>>>,
+    pub create_heartbeat_loop: Option<Box<dyn Fn(HeartbeatLoopParts) -> Rc<HeartbeatLoop>>>,
 }
 
 pub struct HeartbeatLoopParts {
@@ -506,18 +492,22 @@ pub struct HeartbeatLoopParts {
 
 #[derive(Default)]
 pub struct MultiAgentDelegationStageDeps {
-    pub create_agent_registry:
-        Option<Box<dyn Fn(sb_sqlite::Handle) -> Rc<AgentRegistry>>>,
+    pub create_agent_registry: Option<Box<dyn Fn(sb_sqlite::Handle) -> Rc<AgentRegistry>>>,
     pub create_agent_budget_tracker:
         Option<Box<dyn Fn(Rc<DaemonStorage>) -> Rc<AgentBudgetTracker>>>,
     pub create_agent_manager: Option<Box<dyn Fn() -> Rc<AgentManager>>>,
     pub create_delegation_log: Option<Box<dyn Fn(sb_sqlite::Handle) -> Rc<DelegationLog>>>,
-    pub create_tier_router:
-        Option<Box<dyn Fn(Rc<Config>, sb_sqlite::Handle) -> Rc<TierRouter>>>,
+    pub create_tier_router: Option<Box<dyn Fn(Rc<Config>, sb_sqlite::Handle) -> Rc<TierRouter>>>,
     pub create_delegation_manager: Option<Box<dyn Fn() -> Rc<DelegationManager>>>,
     pub create_delegation_tools: Option<
         Box<
-            dyn Fn(Rc<Config>, Rc<DelegationManager>, DelegationParent, f64, f64) -> Vec<Rc<dyn ITool>>,
+            dyn Fn(
+                Rc<Config>,
+                Rc<DelegationManager>,
+                DelegationParent,
+                f64,
+                f64,
+            ) -> Vec<Rc<dyn ITool>>,
         >,
     >,
     pub default_delegation_types:
@@ -554,9 +544,7 @@ pub struct DeploymentStageDeps {
             ) -> DeploymentExecutorContract,
         >,
     >,
-    pub create_deploy_circuit_breaker: Option<
-        Box<dyn Fn(f64, f64, f64) -> Rc<dyn std::any::Any>>,
-    >,
+    pub create_deploy_circuit_breaker: Option<Box<dyn Fn(f64, f64, f64) -> Rc<dyn std::any::Any>>>,
     pub create_deploy_trigger: Option<
         Box<
             dyn Fn(
@@ -569,13 +557,7 @@ pub struct DeploymentStageDeps {
         >,
     >,
     pub register_deploy_approval_bridge: Option<
-        Box<
-            dyn Fn(
-                Rc<dyn sb_rt::Emit<DaemonEvent>>,
-                Rc<ApprovalQueue>,
-                DeploymentTriggerContract,
-            ),
-        >,
+        Box<dyn Fn(Rc<dyn sb_rt::Emit<DaemonEvent>>, Rc<ApprovalQueue>, DeploymentTriggerContract)>,
     >,
 }
 
@@ -603,12 +585,19 @@ pub struct RuntimeIntelligenceStageDeps {
 #[derive(Default)]
 pub struct ToolChainStageDeps {
     pub create_chain_detector: Option<Box<dyn Fn(LearningStorage) -> Rc<ChainDetector>>>,
-    pub create_chain_synthesizer:
-        Option<Box<dyn Fn(LearningStorage) -> Rc<ChainSynthesizer>>>,
+    pub create_chain_synthesizer: Option<Box<dyn Fn(LearningStorage) -> Rc<ChainSynthesizer>>>,
     pub create_chain_validator: Option<
-        Box<dyn Fn(sb_learning::learning::chains::chain_validator::ChainValidatorDeps) -> Rc<ChainValidator>>,
+        Box<
+            dyn Fn(
+                sb_learning::learning::chains::chain_validator::ChainValidatorDeps,
+            ) -> Rc<ChainValidator>,
+        >,
     >,
     pub create_chain_manager: Option<
-        Box<dyn Fn(sb_learning::learning::chains::chain_manager::ChainManagerDeps) -> Rc<ChainManager>>,
+        Box<
+            dyn Fn(
+                sb_learning::learning::chains::chain_manager::ChainManagerDeps,
+            ) -> Rc<ChainManager>,
+        >,
     >,
 }

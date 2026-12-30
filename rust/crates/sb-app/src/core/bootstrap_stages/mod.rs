@@ -2,5 +2,6 @@
 
 pub mod bootstrap_stages_types;
 pub mod index;
+pub mod stage_providers;
 
 pub use index::*;
