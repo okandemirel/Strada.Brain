@@ -443,6 +443,10 @@ mod unix {
             command.stdout(slave);
         } else {
             command.stdout(Stdio::piped());
+            drop(slave);
+            // macOS keeps a process that ends until its terminal's echo (`^C`) is read. The
+            // thread ends with the terminal.
+            drop(collect(master.try_clone().unwrap()));
         }
         // SAFETY: both calls are async-signal-safe; descriptor 0 is the terminal by then.
         // The request is an `unsigned int` on macOS.
