@@ -323,10 +323,8 @@ impl CampaignManager {
             .rposition(|m| m.spec.id.starts_with("mfinal"));
         match last_final {
             Some(at) => {
-                campaign.freeze_milestone_order();
                 campaign.milestones.splice(at..at, sprints);
-                let mut reproven = Vec::new();
-                for (at, m) in campaign.milestones.iter_mut().enumerate() {
+                for m in &mut campaign.milestones {
                     if !m.spec.id.starts_with("mfinal") || m.status != MilestoneStatus::Green {
                         continue;
                     }
@@ -334,9 +332,7 @@ impl CampaignManager {
                     m.budgets.attempts = 0.0;
                     m.evidence.task_id = None;
                     m.budgets.delivery_verification_bounced = None;
-                    reproven.push(at);
                 }
-                campaign.order_keys_at(&reproven, &REPROVEN_KEYS);
             }
             None => campaign.milestones.extend(sprints),
         }
@@ -396,7 +392,7 @@ impl CampaignManager {
                     proof.evidence.task_id = None;
                     proof.budgets.delivery_verification_bounced = None;
                 }
-                campaign.order_keys_at(&[at], &REPROVEN_KEYS);
+                campaign.order_milestone_keys(at, &REPROVEN_KEYS);
                 at as f64
             }
             None => -1.0,
