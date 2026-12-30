@@ -2808,6 +2808,7 @@ dependencies = [
  "sb-budget",
  "sb-config",
  "sb-contracts",
+ "sb-engine",
  "sb-goals",
  "sb-js",
  "sb-kernel",
