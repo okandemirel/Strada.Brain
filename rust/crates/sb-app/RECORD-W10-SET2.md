@@ -117,3 +117,5 @@ On Linux with Node 26.15.0, after merging `origin/feat/rust-next` (`47deafd7b`, 
 - The workspace run came before the last changes, which are in `sb-app` only; no other crate
   depends on it (`cargo tree -i sb-app`). After them: fmt, clippy of `sb-app`, `cargo test -p
   sb-app` (391 passed, 0 failed) and the key-literal test pass.
+
+- End: Wed Dec 30 11:56:01 UTC 2026
