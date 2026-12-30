@@ -9,6 +9,7 @@ use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncStdio};
 
 /// What a test replaces.
 #[derive(Clone)]
+#[allow(clippy::type_complexity)]
 pub struct RuntimeUnityProjectDeps {
     pub spawn_sync: Rc<dyn SpawnSync>,
     /// `process.platform` names: `win32`, `darwin`, `linux`.

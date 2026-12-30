@@ -15,7 +15,7 @@ use sb_retrieval::vault::self_vault::SelfVault;
 use sb_retrieval::vault::unity_project_vault::{UnityProjectVault, UnityVaultDeps};
 use sb_retrieval::vault::vault_registry::VaultRegistry;
 use sb_retrieval::vault::watcher::WatchBackend;
-use sb_rt::{Task, start};
+use sb_rt::{Task, start, yield_now};
 use sb_sqlite::Db;
 use sha1::{Digest, Sha1};
 
@@ -77,8 +77,10 @@ pub fn index_in_background(
             if !current.is_some_and(|c| std::ptr::addr_eq(Rc::as_ptr(&c), Rc::as_ptr(&followed))) {
                 return Ok(false);
             }
-            if let Some(after_init) = after_init {
-                after_init().await?;
+            match after_init {
+                Some(after_init) => after_init().await?,
+                // `await afterInit?.()` takes a tick without one too.
+                None => yield_now().await,
             }
             log!(
                 Info,
@@ -152,7 +154,7 @@ pub async fn init_vaults_from_bootstrap(
     }
     let hash = short_hash(&project_path);
     let vault = (input.build)(UnityVaultDeps {
-        id: format!("unity:{hash}").into(),
+        id: format!("unity:{hash}"),
         root_path: project_path,
         embedding: input.embedding,
         vector_store: input.vector_store,
@@ -213,7 +215,7 @@ pub fn init_framework_vaults_from_bootstrap(
             .state
             .map(|_| sb_js::path::join(&[&input.state_root, &format!("{}-{hash}", target.name)]));
         let vault = (input.build)(UnityVaultDeps {
-            id: id.into(),
+            id,
             root_path: target.root_path.clone(),
             embedding: input.embedding.clone(),
             vector_store: (input.create_vector_store)(),
@@ -290,7 +292,7 @@ pub fn init_self_vault_from_bootstrap(
         return Ok(None);
     }
     let vault = (input.build)(UnityVaultDeps {
-        id: "self:strada-brain".to_owned().into(),
+        id: "self:strada-brain".to_owned(),
         root_path: input.repo_root,
         embedding: input.embedding,
         vector_store: input.vector_store,
@@ -327,7 +329,7 @@ pub fn init_obsidian_vault_from_bootstrap(
     };
     let hash = short_hash(&obsidian.vault_path);
     let vault = (input.build)(ObsidianVaultDeps {
-        id: format!("obsidian:{hash}").into(),
+        id: format!("obsidian:{hash}"),
         root_path: obsidian.vault_path,
         embedding: input.embedding,
         vector_store: input.vector_store,

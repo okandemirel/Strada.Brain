@@ -40,11 +40,9 @@ pub trait StageMemory {
 }
 
 impl StageMemory for BootMemory {
-    fn shutdown_memory(self: Rc<Self>) -> impl Future<Output = Result<(), AppError>> + 'static {
-        async move {
-            // The result it answers is not read; only a throw counts.
-            self.manager.shutdown().await.map(drop)
-        }
+    async fn shutdown_memory(self: Rc<Self>) -> Result<(), AppError> {
+        // The result it answers is not read; only a throw counts.
+        self.manager.shutdown().await.map(drop)
     }
 }
 
@@ -54,8 +52,8 @@ pub trait StageChannel {
 }
 
 impl StageChannel for dyn HubMember {
-    fn disconnect_channel(self: Rc<Self>) -> impl Future<Output = Result<(), AppError>> + 'static {
-        async move { IChannelCore::disconnect(&*self).await }
+    async fn disconnect_channel(self: Rc<Self>) -> Result<(), AppError> {
+        IChannelCore::disconnect(&*self).await
     }
 }
 

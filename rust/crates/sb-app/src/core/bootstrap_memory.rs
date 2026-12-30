@@ -157,6 +157,7 @@ impl BootAgentDb for AgentDbMemory {
 }
 
 /// The collaborators of the memory boot.
+#[allow(clippy::type_complexity)]
 pub struct MemoryBootDeps {
     pub create_agentdb: Box<dyn Fn(UnifiedMemoryConfig) -> Rc<dyn BootAgentDb>>,
     /// Builds a `FileMemoryManager` on the path and initializes it.
@@ -219,13 +220,13 @@ pub fn embedding_provider_identity(
         if !name.contains(&model) {
             parts.push(model);
         }
-    } else if !WEAK_IDENTITY_LOGGED.swap(true, Ordering::Relaxed) {
-        if let Some(logger) = logger {
-            let _ = logger.warn(
+    } else if !WEAK_IDENTITY_LOGGED.swap(true, Ordering::Relaxed)
+        && let Some(logger) = logger
+    {
+        let _ = logger.warn(
                 format!("[Bootstrap] Embedding provider \"{name}\" exposes no model id; vector provenance falls back to name:dimensions, so two models with the same name and dimensions would share one index"),
                 None,
             );
-        }
     }
     parts.push(format!("{}d", number_to_string(dimensions)));
     parts.join(":")
@@ -423,10 +424,8 @@ async fn finalize_agentdb(
     }
 
     // Not waited for: hash embeddings move to real ones.
-    if has_provider {
-        if let Some(pass) = agentdb.re_embed_hash_entries() {
-            drop(start(report_re_embedding(pass, logger)));
-        }
+    if has_provider && let Some(pass) = agentdb.re_embed_hash_entries() {
+        drop(start(report_re_embedding(pass, logger)));
     }
 
     Ok(agentdb.boot_memory())

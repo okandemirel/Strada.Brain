@@ -15,7 +15,7 @@ use sb_log::runtime_paths::Env;
 use sb_records::dashboard::metrics::{MemoryStats as PrometheusMemoryStats, MetricsCollector};
 use sb_records::metrics::metrics_recorder::MetricsRecorder;
 use sb_records::metrics::metrics_storage::MetricsStorage;
-use sb_rt::{Task, start};
+use sb_rt::{Task, start, yield_now};
 use sb_sqlite::Db;
 use sb_web::dashboard::prometheus::{PrometheusMetrics, PrometheusOptions};
 use sb_web::dashboard::server::DashboardServer;
@@ -188,6 +188,8 @@ pub async fn initialize_ops_monitoring_stage<Mem: StatsMemory + ?Sized + 'static
     let manager = memory_manager.map(|memory| memory.memory_manager());
     let listening: Result<(), AppError> = async {
         if config.websocket_dashboard.enabled {
+            // `await import(...)`.
+            yield_now().await;
             let stats = manager.clone();
             let server = (servers.web_socket)(WebSocketDashboardServerOptions {
                 port: config.websocket_dashboard.port,
@@ -220,6 +222,7 @@ pub async fn initialize_ops_monitoring_stage<Mem: StatsMemory + ?Sized + 'static
         }
 
         if config.prometheus.enabled {
+            yield_now().await;
             let stats = manager.clone();
             let server = (servers.prometheus)(PrometheusOptions {
                 port: config.prometheus.port,

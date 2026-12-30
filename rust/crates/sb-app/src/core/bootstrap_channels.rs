@@ -53,6 +53,7 @@ fn text(value: &Option<String>) -> Option<&str> {
 
 /// `initializeChannel`. With several members (`web,telegram`) every one boots, and a hub
 /// routes each chat to the member it arrived on.
+#[allow(clippy::type_complexity)]
 pub fn initialize_channel<'a>(
     channel_type: &'a str,
     config: &'a Config,

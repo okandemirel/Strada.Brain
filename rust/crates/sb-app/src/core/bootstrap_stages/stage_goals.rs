@@ -34,7 +34,7 @@ use sb_records::identity::crash_recovery::build_crash_recovery_context;
 use sb_records::identity::identity_state::IdentityStateManager;
 use sb_records::metrics::metrics_storage::MetricsStorage;
 use sb_retrieval::vault::vault_registry::VaultRegistry;
-use sb_rt::{Bus, BusListener, Handled};
+use sb_rt::{Bus, BusListener, Handled, yield_now};
 use sb_sqlite::Db;
 use sb_tools::agents::tools::learning_stats::{AggregationSource, LearningStatsSource};
 use sb_toolset::core::tool_registry::{
@@ -252,7 +252,7 @@ pub async fn initialize_tool_chain_stage(
         return none;
     };
 
-    match build_tool_chain(params, deps, storage, bus) {
+    match build_tool_chain(params, deps, storage, bus).await {
         Ok(manager) => {
             let _ = logger.info("Tool chain synthesis initialized", None);
             ToolChainStageResult {
@@ -269,7 +269,7 @@ pub async fn initialize_tool_chain_stage(
     }
 }
 
-fn build_tool_chain(
+async fn build_tool_chain(
     params: ToolChainParams,
     deps: &ToolChainStageDeps,
     storage: LearningStorage,
@@ -342,6 +342,8 @@ fn build_tool_chain(
     *late.borrow_mut() = Some(manager.clone());
 
     manager.start()?;
+    // `await chainManager.start()`: the listener below comes a tick later.
+    yield_now().await;
 
     if let Some(queue) = params.learning_queue {
         let listener: BusListener<LearningEvent> = Rc::new(move |event| {

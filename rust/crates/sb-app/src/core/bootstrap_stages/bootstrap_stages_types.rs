@@ -4,6 +4,9 @@
 //! An optional factory is what the original writes as `deps.createX?.(..) ?? new X(..)`: none
 //! means the stage builds the real thing.
 
+// The factories are written out as the original declares them.
+#![allow(clippy::type_complexity)]
+
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;

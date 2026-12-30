@@ -86,6 +86,7 @@ type CreateMatcher =
 type BuildDescriptors = Box<dyn Fn(&dyn SupervisorProviders) -> Vec<ProviderDescriptor>>;
 
 /// What a test replaces.
+#[allow(clippy::type_complexity)]
 #[derive(Default)]
 pub struct SupervisorStageDeps {
     pub create_capability_matcher: Option<CreateMatcher>,
@@ -146,10 +147,7 @@ pub fn build_provider_descriptors(providers: &dyn SupervisorProviders) -> Vec<Pr
             }
 
             let key = sb_js::to_lower_case(&entry.name);
-            if let Some(profile) = profiles
-                .iter()
-                .find(|p| p.provider_id == JsString::from(key.as_str()))
-            {
+            if let Some(profile) = profiles.iter().find(|p| p.provider_id == *key.as_str()) {
                 let mut lift = |tag, value: f64| {
                     set(&mut scores, tag, |have| sb_js::number::js_max(have, value));
                 };
@@ -204,6 +202,7 @@ fn provider_strengths_summary(provider_name: Option<&str>) -> Option<String> {
     ))
 }
 
+#[allow(clippy::type_complexity)]
 pub struct SupervisorStageParams {
     pub config: Rc<Config>,
     pub logger: &'static Logger,
@@ -316,7 +315,7 @@ fn build_supervisor(
         Some(supervisor_node_choice(providers.clone())),
     ));
     let verify_node = create_supervisor_node_verifier(
-        providers,
+        providers.clone(),
         params.health.clone(),
         Some(params.config.streaming_enabled),
     );
@@ -339,6 +338,11 @@ fn build_supervisor(
             .map(JsString::from);
     context.framework_knowledge = params.get_framework_knowledge;
     context.project_inventory = params.get_project_inventory;
+    // The original asks once more, for a context window the decomposer's context does not
+    // carry here.
+    if let Some(primary) = descriptors.first() {
+        providers.capabilities(&primary.name, Some(&primary.model));
+    }
     decomposer.set_context(context);
 
     let options = SupervisorBrainOptions {
