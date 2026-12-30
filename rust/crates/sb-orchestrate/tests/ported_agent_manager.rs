@@ -274,6 +274,9 @@ fn gives_per_agent_orchestrators_the_task_checkpoint_store_so_budget_and_provide
     });
 }
 
+/// What a bus carries is one value for all its clones, and another for another bus.
+type Mark = std::cell::Cell<u8>;
+
 #[test]
 fn wires_the_shared_workspace_runtime_into_existing_and_future_per_agent_orchestrators() {
     run(async |fx| {
@@ -285,7 +288,11 @@ fn wires_the_shared_workspace_runtime_into_existing_and_future_per_agent_orchest
         say(&fx, &manager, "chat-2").await;
         for at in [0, 1] {
             let stand = fx.seen.stand(at);
-            assert!(stand.bus.borrow().is_some());
+            let held = stand.bus.borrow().clone().unwrap();
+            assert!(Rc::ptr_eq(
+                &held.attached::<Mark>(),
+                &bus.attached::<Mark>()
+            ));
             let held = stand.monitor.borrow().clone().unwrap();
             assert!(std::ptr::addr_eq(Rc::as_ptr(&held), Rc::as_ptr(&lifecycle)));
         }
@@ -325,13 +332,18 @@ impl FrameworkKnowledge for Marker {
 
 // ─── buffered burst messages on shutdown / stop ─────────────────────────────
 
-fn drops() -> Vec<sb_log::logger::LogEntry> {
+/// The drops one site logged: the ring is one for the process, and the cases run side by side.
+fn drops(site: &str) -> Vec<sb_log::logger::LogEntry> {
+    let site = sb_js::JsString::from(site);
     sb_log::logger::get_log_ring_buffer()
         .into_iter()
         .filter(|l| {
             l.message
                 .to_string_lossy()
                 .starts_with("Buffered burst messages dropped")
+                && l.meta.as_ref().is_some_and(|meta| {
+                    meta.get("site").and_then(|held| held.as_str()) == Some(&site)
+                })
         })
         .collect()
 }
@@ -351,10 +363,10 @@ fn shutdown_names_every_un_submitted_message_it_drops() {
         route(&manager, fx.msg("chat-1", "and flag the dry beds")).await;
         assert!(calls.borrow().is_empty());
         assert!(fx.seen.sent.borrow().is_empty());
-        let before = drops().len();
+        let before = drops("shutdown").len();
         start(manager.clone().shutdown()).await.unwrap();
         assert!(calls.borrow().is_empty());
-        let after = drops();
+        let after = drops("shutdown");
         assert_eq!(after.len(), before + 1, "the drop was silent");
         let meta = sb_js::json::stringify(&sb_js::json::Value::Object(
             after.last().unwrap().meta.clone().unwrap(),
@@ -379,7 +391,7 @@ fn stop_agent_tells_the_user_which_buffered_messages_were_not_started() {
         )
         .await;
         let agent = fx.row(0);
-        let before = drops().len();
+        let before = drops("stopAgent").len();
         start(manager.clone().stop_agent(agent.id, false))
             .await
             .unwrap();
@@ -394,7 +406,7 @@ fn stop_agent_tells_the_user_which_buffered_messages_were_not_started() {
                 .unwrap()
                 .contains("chart the greenhouse humidity log")
         );
-        assert_eq!(drops().len(), before + 1);
+        assert_eq!(drops("stopAgent").len(), before + 1);
     });
 }
 
