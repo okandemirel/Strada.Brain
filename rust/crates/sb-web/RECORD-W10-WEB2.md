@@ -44,7 +44,7 @@ The originals are 4752 lines; the port is 6529 lines (5696 without blank and com
 - sb-rt: `Bus::attached` (state keyed by one bus, the original's WeakMap).
 - sb-retrieval: `VaultRegistry::pending_registrations` (the vault routes' WeakMap).
 - sb-tools: `vault_search_tool::string_array` is public.
-- sb-contracts, not additive: `MonitorGateResponse.root_id` is a JSON `Value`, the body's member as it is.
+- sb-contracts: `MonitorGateResponse.root_id_sent`, the body's `rootId` when its text does not carry it.
 - sb-security: `error_text` is public.
 - sb-web: `channels/web` `mod transport` is public; `lib.rs` names `dashboard`; dependencies on sb-budget, sb-daemon, sb-learning, sb-nodehost, sb-records, sb-retrieval, sb-tools, and sb-testkit for tests.
 
@@ -63,17 +63,19 @@ Every other function of the unit is synchronous, as in the original.
 ## Differences the types force
 
 - The vault routes take typed vault results: a sync answer always holds `failed`, and a result that is not an object cannot occur.
-- A dashboard value this port has no type for yet (`daemonCliContext`) is carried as `Any`.
+- `DaemonContext` (`daemon/daemon-cli.ts`) is named as ported in sb-web; `git grep "struct DaemonContext"` finds none on `feat/rust-next`, so `daemonCliContext` is carried as `Any`.
 
 ## Recorded and replayed
 
-`rust/fixtures/sb-web/W10-WEB2/record.ts` calls the original's handlers over invented stores and writes `cases.json`: the route probe (caller, status, headers, body, gate events), the monitor bridge's frames for a scripted run, and the canvas rows. `tests/w10_web2_replay.rs` answers the same requests over a loopback server. Clock values and random ids are masked on both sides. The replay holds symlinks, so it is `cfg(unix)`. Recorded again under load (60 busy processes on 4 cores): the same.
+`rust/fixtures/sb-web/W10-WEB2/record.ts` calls the original's handlers over invented stores and writes `cases.json`: the route probe (caller, status, headers, body, gate events), the monitor bridge's frames for a scripted run, and the canvas rows. `tests/w10_web2_replay.rs` answers the same requests over a loopback server. Clock values and random ids are masked on both sides. The replay holds symlinks, so it is `cfg(unix)`. Recorded again under load (60 busy processes on 4 cores): the same; that was before the rows for refusals were added.
+
+Refusals of the original with no probe row: the workspace routes' 500 `Failed to list directory` and `Failed to read file` and 403 `Access denied` need a file system that refuses a read, and the recorder runs as root; 404 `Diff not found` is left out (W10-21).
 
 Every case of the original test files: `rust/fixtures/sb-web/W10-WEB2/ported-tests.txt`.
 
 ## Independent check
 
-A second writer compared both sides on inputs of its own (1,661 requests over loopback HTTP and 64 scripted bridge runs with 4 seeds) and read each original against its port. Five differences, each repaired with a test (`tests/w10_web2_event_wire_test.rs`; its member-order expectations come from reading the emitters):
+An independent checker compared both sides on inputs of its own (1,661 requests over loopback HTTP and 64 scripted bridge runs with 4 seeds; those scripts and their Rust harnesses were not committed) and read each original against its port. Five differences, each repaired with a test (`tests/w10_web2_event_wire_test.rs`; its member-order expectations come from reading the emitters):
 
 - the 503 reason of the monitor routes names the error's own class;
 - the member order of `monitor:task_update`, of the supervisor's `progress:narrative`, and of the two `canvas:agent_draw` emitters;
@@ -85,8 +87,7 @@ A second writer compared both sides on inputs of its own (1,661 requests over lo
 - Vault search: a lone surrogate in `langFilter` or `focusFiles` becomes U+FFFD, since the query holds Rust strings.
 - Learning bridge: a `taskId` on `tool:result` is not read; the event type has no such member and nothing under `src` sends one.
 
-## Gates
+## Left as cases
 
-On Linux with Node 26.15.0, from `rust/`: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` are clean. `cargo test --no-fail-fast`: 13667 passed, 1 failed, 13 ignored. The failure is `billed_call_tripwire_test::no_file_outside_the_allowlist_calls_a_provider_directly` over `sb-engine/src/agent_core/engine/review.rs`, which this branch does not change: it is the same on `feat/rust-next` at bd3aad54a. `npx vitest run src/tests/provider-key-literals.test.ts` passes. `feat/rust-next` is merged.
+In `ported-tests.txt`: two `monitor:clear` cases (W10-30), and seven cases an earlier unit left for these files, which are still left (they need SupervisorBrain, or the engine, task or agent-runner harnesses): one of `channel.test.ts`, one of `orchestrator.test.ts`, two of `background-executor.test.ts`, three step-DAG cases of `v2-agent-runner.integration.test.ts`.
 
-- End: Wed Dec 30 10:43:56 UTC 2026

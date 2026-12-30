@@ -194,7 +194,10 @@ pub fn payload_value(event: &WorkspaceEvent) -> Value {
             .done(),
         E::MonitorGateResponse(p) => literal()
             .with("nodeId", text(&p.node_id))
-            .with("rootId", p.root_id.clone())
+            .with(
+                "rootId",
+                p.root_id_sent.clone().unwrap_or_else(|| text(&p.root_id)),
+            )
             .with("action", text(p.action.as_str()))
             .with("source", text(&p.source))
             .with("timestamp", number(p.timestamp))

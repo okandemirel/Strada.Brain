@@ -339,7 +339,7 @@ fn approve_keeps_a_root_id_cut_inside_a_character() {
         socket.read_to_end(&mut reply).await.unwrap();
         assert!(reply.starts_with(b"HTTP/1.1 200"));
         assert_eq!(heard.borrow().len(), 1);
-        assert_eq!(heard.borrow()[0].root_id, root_id.into());
+        assert_eq!(heard.borrow()[0].root_id, root_id);
         server.close();
     });
 }

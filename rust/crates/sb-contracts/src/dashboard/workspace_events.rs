@@ -218,8 +218,11 @@ pub struct MonitorGateRequest {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MonitorGateResponse {
-    /// The request body's `rootId` as it was sent, which may be any JSON value.
-    pub root_id: Value,
+    /// The body's `rootId` as text.
+    pub root_id: String,
+    /// The body's `rootId` as it was sent when it is not that text (the original
+    /// passes on whatever the body held).
+    pub root_id_sent: Option<Value>,
     pub node_id: String,
     pub action: GateAction,
     pub source: String,
