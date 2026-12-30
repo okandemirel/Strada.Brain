@@ -7,10 +7,16 @@ use sb_config::dotenv::{EncryptedVault, check_vault};
 use sb_js::trim;
 use sb_log::runtime_paths::{self, Env, RuntimePathOptions, RuntimePaths, RuntimePathsError};
 
+pub mod command_io;
 pub mod core;
+pub mod daemon;
 pub mod gateway;
+pub mod learning;
+pub mod metrics;
 #[cfg(unix)]
 pub mod node_stdio;
+pub mod skills;
+pub mod storage_world;
 
 /// `shouldRunFromSource` of `source-launcher.mjs`: with no argument, or one of these among
 /// them, the launcher tells the app it is a source checkout, unless `STRADA_SOURCE_CHECKOUT`

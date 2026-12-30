@@ -1,9 +1,10 @@
-//! The part of commander 12 the ported commands use: subcommands, boolean long options,
-//! positional arguments, `help`, and its error and help text. Positional options are on, as
-//! `src/index.ts` has them, and excess arguments are allowed, commander 12's default.
+//! The part of commander 12 the ported commands use: subcommands, long options with and
+//! without a value (with a shown default, or required), positional arguments, `help`, and its
+//! error and help text. Positional options are on, as `src/index.ts` has them, and excess
+//! arguments are allowed, commander 12's default.
 //!
-//! What is missing and needs adding with the first command that uses it: short flags, options
-//! with a value, variadic arguments, aliases, defaults in help.
+//! What is missing and needs adding with the first command that uses it: short flags, variadic
+//! arguments, aliases.
 
 use sb_js::{Regex, len16, locale_compare, slice16};
 
@@ -24,11 +25,24 @@ pub struct Argument {
     pub required: bool,
 }
 
-/// A boolean `--long` option.
+/// A `--long` option.
 #[derive(Debug)]
 pub struct Flag {
     pub long: &'static str,
     pub description: &'static str,
+    /// The value it takes; `None` is a boolean option.
+    pub value: Option<OptionValue>,
+}
+
+/// What `--long <placeholder>` takes.
+#[derive(Debug)]
+pub struct OptionValue {
+    /// `<n>`, as the option's definition writes it.
+    pub placeholder: &'static str,
+    /// The default commander shows in help. The command applies it itself.
+    pub default: Option<&'static str>,
+    /// `.requiredOption`.
+    pub mandatory: bool,
 }
 
 /// `process.stdout.columns` and `process.stderr.columns`, `None` when not a terminal.
@@ -51,6 +65,10 @@ pub enum Outcome {
         command: &'static str,
         arguments: Vec<String>,
         flags: Vec<&'static str>,
+        /// The options that took a value; the last one given wins.
+        values: Vec<(&'static str, String)>,
+        /// The names from the program down to the command.
+        path: Vec<String>,
     },
     /// Help or an error: write `text` to `stream` and leave with `code`.
     Exit {
@@ -83,6 +101,22 @@ struct Parsed {
     operands: Vec<String>,
     unknown: Vec<String>,
     flags: Vec<&'static str>,
+    values: Vec<(&'static str, String)>,
+}
+
+/// `command.options` term, `--limit <n>`.
+fn option_term(flag: &Flag) -> String {
+    match &flag.value {
+        Some(value) => format!("{} {}", flag.long, value.placeholder),
+        None => flag.long.to_owned(),
+    }
+}
+
+fn set_value(values: &mut Vec<(&'static str, String)>, long: &'static str, value: String) {
+    match values.iter_mut().find(|(name, _)| *name == long) {
+        Some(found) => found.1 = value,
+        None => values.push((long, value)),
+    }
 }
 
 fn find<'a>(command: &'a Command, name: &str) -> Option<&'a Command> {
@@ -98,7 +132,7 @@ fn is_help_flag(arg: &str) -> bool {
     arg == "-h" || arg == "--help"
 }
 
-fn parse_options(command: &Command, argv: &[String]) -> Parsed {
+fn parse_options(command: &Command, argv: &[String]) -> Result<Parsed, String> {
     let mut parsed = Parsed::default();
     let mut to_unknown = false;
     let mut args = argv.iter();
@@ -115,7 +149,29 @@ fn parse_options(command: &Command, argv: &[String]) -> Parsed {
         let maybe_option = arg != "-" && arg.starts_with('-');
         if maybe_option {
             if let Some(flag) = command.options.iter().find(|f| f.long == arg) {
-                parsed.flags.push(flag.long);
+                if flag.value.is_some() {
+                    let Some(value) = args.next() else {
+                        return Err(format!(
+                            "error: option '{}' argument missing",
+                            option_term(flag)
+                        ));
+                    };
+                    set_value(&mut parsed.values, flag.long, value.clone());
+                } else {
+                    parsed.flags.push(flag.long);
+                }
+                continue;
+            }
+            // `--long=value`.
+            if let Some((name, value)) = arg.split_once('=')
+                && len16(name) > 2
+                && name.starts_with("--")
+                && let Some(flag) = command
+                    .options
+                    .iter()
+                    .find(|f| f.long == name && f.value.is_some())
+            {
+                set_value(&mut parsed.values, flag.long, value.to_owned());
                 continue;
             }
             to_unknown = true;
@@ -138,7 +194,7 @@ fn parse_options(command: &Command, argv: &[String]) -> Parsed {
             parsed.operands.push(arg.clone());
         }
     }
-    parsed
+    Ok(parsed)
 }
 
 fn error(message: String) -> Outcome {
@@ -171,7 +227,10 @@ impl Parser {
         mut operands: Vec<String>,
         unknown: &[String],
     ) -> Outcome {
-        let parsed = parse_options(command, unknown);
+        let parsed = match parse_options(command, unknown) {
+            Ok(parsed) => parsed,
+            Err(message) => return error(message),
+        };
         operands.extend(parsed.operands);
         let unknown = parsed.unknown;
 
@@ -196,6 +255,16 @@ impl Parser {
         if !has_action && !operands.is_empty() {
             return error(unknown_command(command, &args));
         }
+        if let Some(flag) = command.options.iter().find(|f| {
+            f.value.as_ref().is_some_and(|v| v.mandatory)
+                && !parsed.values.iter().any(|(name, _)| *name == f.long)
+        }) && has_action
+        {
+            return error(format!(
+                "error: required option '{}' not specified",
+                option_term(flag)
+            ));
+        }
         if let Some(flag) = unknown.first() {
             return error(unknown_option(command, flag));
         }
@@ -217,6 +286,12 @@ impl Parser {
             command: command.name,
             arguments: args,
             flags: parsed.flags,
+            values: parsed.values,
+            path: parents
+                .iter()
+                .chain([&command.name])
+                .map(|name| (*name).to_owned())
+                .collect(),
         }
     }
 
@@ -368,21 +443,29 @@ fn subcommand_term(command: &Command) -> String {
     term
 }
 
+/// `Help.optionDescription`: a default is a string, shown as `JSON.stringify` writes it.
+fn option_description(flag: &Flag) -> String {
+    match flag.value.as_ref().and_then(|v| v.default) {
+        Some(default) => format!("{} (default: \"{default}\")", flag.description),
+        None => flag.description.to_owned(),
+    }
+}
+
 /// `Help.formatHelp`.
 fn format_help(parents: &[&str], command: &Command, width: usize) -> String {
-    let mut options: Vec<(String, &str)> = command
+    let mut options: Vec<(String, String)> = command
         .options
         .iter()
-        .map(|f| (f.long.to_owned(), f.description))
+        .map(|f| (option_term(f), option_description(f)))
         .collect();
-    options.push((HELP_FLAGS.to_owned(), HELP_DESCRIPTION));
-    let mut commands: Vec<(String, &str)> = command
+    options.push((HELP_FLAGS.to_owned(), HELP_DESCRIPTION.to_owned()));
+    let mut commands: Vec<(String, String)> = command
         .commands
         .iter()
-        .map(|c| (subcommand_term(c), c.description))
+        .map(|c| (subcommand_term(c), c.description.to_owned()))
         .collect();
     if has_help_command(command) {
-        commands.push(("help [command]".to_owned(), HELP_DESCRIPTION));
+        commands.push(("help [command]".to_owned(), HELP_DESCRIPTION.to_owned()));
     }
     let term_width = options
         .iter()
@@ -391,7 +474,7 @@ fn format_help(parents: &[&str], command: &Command, width: usize) -> String {
         .max()
         .unwrap_or_default();
 
-    let list = |items: &[(String, &str)]| -> String {
+    let list = |items: &[(String, String)]| -> String {
         let lines: Vec<String> = items
             .iter()
             .map(|(term, description)| {
