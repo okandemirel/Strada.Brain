@@ -9,4 +9,5 @@ pub mod response_provider_preflight;
 pub mod setup_doctor;
 pub mod setup_wizard;
 pub mod status_report;
+pub mod terminal_wizard;
 pub mod update_history;

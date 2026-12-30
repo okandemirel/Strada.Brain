@@ -2040,6 +2040,7 @@ dependencies = [
  "libc",
  "sb-acceptance",
  "sb-app",
+ "sb-channels",
  "sb-config",
  "sb-contracts",
  "sb-door",
