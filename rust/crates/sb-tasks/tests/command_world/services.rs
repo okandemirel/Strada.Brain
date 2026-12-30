@@ -172,35 +172,38 @@ impl ReplayTasks for Tasks {
         &self.holds
     }
 
-    fn get_status(&self, task_id: &str) -> Option<Task> {
+    fn get_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
         self.trace.call("tm.getStatus", vec![task_id.into()]);
-        self.find(task_id)
+        fail(&self.setup, "getStatus")?;
+        Ok(self.find(task_id))
     }
 
-    fn find_lineage_root_id(&self, task_id: &str) -> Option<String> {
+    fn find_lineage_root_id(&self, task_id: &str) -> Result<Option<String>, AppError> {
         self.trace
             .call("tm.findLineageRootId", vec![task_id.into()]);
-        self.mapped("roots", task_id)
+        fail(&self.setup, "findLineageRootId")?;
+        Ok(self.mapped("roots", task_id))
     }
 
-    fn find_latest_lineage_task(&self, root_id: &str) -> Option<Task> {
+    fn find_latest_lineage_task(&self, root_id: &str) -> Result<Option<Task>, AppError> {
         self.trace
             .call("tm.findLatestLineageTask", vec![root_id.into()]);
+        fail(&self.setup, "findLatestLineageTask")?;
         let id = self
             .mapped("latest", root_id)
             .unwrap_or_else(|| root_id.to_owned());
-        self.find(&id)
+        Ok(self.find(&id))
     }
 
     fn set_aside_blocked(&self, task_id: &str) -> Result<(), AppError> {
         self.trace.call("tm.setAsideBlocked", vec![task_id.into()]);
-        Ok(())
+        fail(&self.setup, "setAsideBlocked")
     }
 }
 
 impl CommandTasks for Tasks {
     fn task_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
-        Ok(ReplayTasks::get_status(self, task_id))
+        ReplayTasks::get_status(self, task_id)
     }
 
     fn list_tasks(&self, chat_id: &str, limit: Option<f64>) -> Result<Vec<Task>, AppError> {

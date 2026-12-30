@@ -3,10 +3,10 @@
 // every call on every service, the log lines and the result. `sb-tasks/tests/command_handler_replay.rs`
 // plays the same steps on the port.
 //
-// The clock stands still at the start of a scenario and only `advance` moves it. A task's `ago` is
+// Every scenario starts at the same time of a fixed date. The clock stands still at the start of a scenario and only `advance` moves it. A task's `ago` is
 // counted back from that start, its `at` is absolute.
 import { readFileSync, mkdtempSync, existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
@@ -20,8 +20,9 @@ const outDir = dirname(process.env.SB_REPLAY_OUT!);
 
 // ---- clock ----
 const realImmediate = setImmediate;
-const realNow = Date.now;
-let now = realNow();
+/** Where every scenario starts, on both sides: the age of a task with an absolute time is in the replies. */
+const START = 1_990_000_000_000;
+let now = START;
 let seq = 0;
 const timers = new Map<any, { due: number; cb: () => void; seq: number }>();
 globalThis.setTimeout = ((cb: () => void, ms?: number) => {
@@ -46,7 +47,11 @@ async function advance(ms: number) {
     if (!next) break;
     timers.delete(next[0]);
     now = next[1].due;
-    next[1].cb();
+    try {
+      next[1].cb();
+    } catch (error) {
+      trace.push(["uncaught", String(error)]);
+    }
   }
   now = target;
   await drain();
@@ -94,6 +99,7 @@ function makeTasks(world: any, start: number) {
   return {
     getStatus(id: string) {
       call("tm.getStatus", id);
+      fail(throws.getStatus);
       return copy(find(id));
     },
     listTasks(chatId: string, limit?: number) {
@@ -132,14 +138,17 @@ function makeTasks(world: any, start: number) {
     },
     findLineageRootId(id: string) {
       call("tm.findLineageRootId", id);
+      fail(throws.findLineageRootId);
       return tm.roots?.[id] ?? null;
     },
     findLatestLineageTask(id: string) {
       call("tm.findLatestLineageTask", id);
+      fail(throws.findLatestLineageTask);
       return copy(find(tm.latest?.[id] ?? id));
     },
     setAsideBlocked(id: string) {
       call("tm.setAsideBlocked", id);
+      fail(throws.setAsideBlocked);
     },
   };
 }
@@ -441,8 +450,27 @@ function placed(value: any, start: number): any {
   );
 }
 
+/** Starts every call of `calls` at once and counts `ticks` turns of the queue beside them. */
+async function together(handler: CommandHandler, step: any): Promise<void> {
+  const settled = step.calls.map((c: any, at: number) => {
+    const chat = c.chat ?? "c1";
+    const call: Promise<unknown> = c.op === "recover"
+      ? handler.tryHandleImplicitRecovery(chat, c.text, c.user, c.channel)
+      : handler.handle(chat, c.command, c.args ?? [], c.user, c.channel);
+    return call.then(
+      (value) => void trace.push(["done", at, value ?? null]),
+      (error: any) => void trace.push(["threw", at, error.name, error.message]),
+    );
+  });
+  for (let tick = 1; tick <= step.ticks; tick++) {
+    await null;
+    trace.push(["tick", tick]);
+  }
+  await Promise.all(settled);
+}
+
 async function play(scenario: any, index: number): Promise<any> {
-  now = Math.max(realNow(), now) + 1000;
+  now = START;
   const start = now;
   const world = placed(scenario.world ?? {}, start);
   timers.clear();
@@ -473,6 +501,7 @@ async function play(scenario: any, index: number): Promise<any> {
       },
       stop() {
         call("heartbeat.stop");
+        fail(setup.throws?.stop);
         running = false;
       },
       isRunning() {
@@ -481,6 +510,7 @@ async function play(scenario: any, index: number): Promise<any> {
       },
       getDaemonStatus() {
         call("heartbeat.getDaemonStatus");
+        fail(setup.throws?.getDaemonStatus);
         return { running, intervalMs: setup.intervalMs ?? 0, triggerCount: setup.triggerCount ?? 0, lastTick: null };
       },
     };
@@ -571,6 +601,9 @@ async function play(scenario: any, index: number): Promise<any> {
         case "advance":
           await advance(step.ms);
           break;
+        case "together":
+          await together(handler, step);
+          break;
         case "waiting":
           trace.push(["waiting", chatWorkStore().lineageOf(step.task)?.sender ?? null]);
           break;
@@ -596,8 +629,10 @@ function normalize(value: any, start: number): any {
   );
 }
 
-const heldOut = join(outDir, "scenarios.json");
-const scenarioFile = existsSync(heldOut) ? heldOut : join(here, "scenarios.json");
+// `held.json` is recorded from `held-scenarios.json`.
+const scenarioName = basename(process.env.SB_REPLAY_OUT!) === "held.json" ? "held-scenarios.json" : "scenarios.json";
+const heldOut = join(outDir, scenarioName);
+const scenarioFile = existsSync(heldOut) ? heldOut : join(here, scenarioName);
 const r = recorder("W8-TSK3");
 let index = 0;
 for (const scenario of JSON.parse(readFileSync(scenarioFile, "utf8"))) {

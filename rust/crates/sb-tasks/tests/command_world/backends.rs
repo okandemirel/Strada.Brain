@@ -505,14 +505,18 @@ impl AutonomousOverride for Policy {
 }
 
 impl HeartbeatLoopRef for Heartbeat {
-    fn start(&self) {
+    fn start(&self) -> Result<(), AppError> {
         self.trace.call("heartbeat.start", Vec::new());
+        fail(&self.setup, "start")?;
         self.running.set(true);
+        Ok(())
     }
 
-    fn stop(&self) {
+    fn stop(&self) -> Result<(), AppError> {
         self.trace.call("heartbeat.stop", Vec::new());
+        fail(&self.setup, "stop")?;
         self.running.set(false);
+        Ok(())
     }
 
     fn is_running(&self) -> bool {
@@ -520,14 +524,15 @@ impl HeartbeatLoopRef for Heartbeat {
         self.running.get()
     }
 
-    fn get_daemon_status(&self) -> DaemonStatus {
+    fn get_daemon_status(&self) -> Result<DaemonStatus, AppError> {
         self.trace.call("heartbeat.getDaemonStatus", Vec::new());
-        DaemonStatus {
+        fail(&self.setup, "getDaemonStatus")?;
+        Ok(DaemonStatus {
             running: self.running.get(),
             interval_ms: num(&self.setup, "intervalMs").unwrap_or(0.0),
             trigger_count: num(&self.setup, "triggerCount").unwrap_or(0.0),
             last_tick: None,
-        }
+        })
     }
 
     fn get_security_policy(&self) -> Option<Rc<dyn AutonomousOverride>> {
@@ -733,12 +738,14 @@ impl IVault for Vault {
 
     async fn stats(&self) -> Result<VaultStats, AppError> {
         self.note("vault.stats", "statsThrows")?;
+        let given = get(&self.setup, "stats");
+        let of = |key: &str, or: f64| given.and_then(|g| num(g, key)).unwrap_or(or);
         Ok(VaultStats {
-            file_count: 1.0,
+            file_count: of("fileCount", 1.0),
             symbol_count: 0.0,
-            chunk_count: 2.0,
+            chunk_count: of("chunkCount", 2.0),
             last_indexed_at: None,
-            db_bytes: 3.0,
+            db_bytes: of("dbBytes", 3.0),
         })
     }
 

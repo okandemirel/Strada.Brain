@@ -30,18 +30,24 @@ whether the vault can watch. The proof, run again on this branch:
 `grep -rn "function hasStartWatch" src --include=*.ts` names `tasks/command-handler.ts:259` and
 `agents/tools/vault-init-tool.ts:58`, the same test. Nothing else of this unit is left out.
 
-## Changes outside this unit (all additive)
+## Changes outside this unit
 
 - `sb-acceptance`: feature `test-hooks`, with `MilestoneStatusSnapshot::bare` behind
   `cfg(any(test, feature = "test-hooks"))`; a dev-dependency of sb-tasks turns it on.
 - `sb-tasks`: dev-dependency on `sb-engine` (the checkpoint outcome test builds a real orchestrator);
   `tasks/message_router.rs` gained a `#[cfg(test)]` module line for the one case that reads the router's
   cooldown map.
+- `sb-goals` and `sb-tasks`: the reads of `ReplayTasks` and the listeners of `TaskEvents` return a `Result`, and
+  so do `start`, `stop` and `get_daemon_status` of `HeartbeatLoopRef`: what throws there reaches the command, as in
+  the original.
 
 ## Proof
 
 - Recording: `rust/fixtures/sb-tasks/W8-TSK3/` (`record-world.ts`, `scenarios.json`, `world.json`), replayed by
   `tests/command_handler_replay.rs`, which also holds the table test over `TaskCommand::ALL`.
+- `held-scenarios.json` and `held.json` there: odd arguments, a service that throws at each call, and commands run at
+  the same time, with the turns of the queue each takes. Every scenario of both starts at one fixed date.
+- The two `await import()` take one turn here; the original's number depends on the module loader and is not compared.
 - Ported and closed cases: `rust/fixtures/sb-tasks/W8-TSK3/ported-tests.txt`.
 - No case depends on the platform.
 

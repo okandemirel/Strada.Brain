@@ -15,7 +15,7 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 use sb_contracts::tasks::types::{Task, TaskCancelReason, TaskStatus};
 use sb_goals::tasks::checkpoint_replay::{
-    CheckpointStore, ReplayHolds, ReplayStart, ReplayTasks, TaskEvents,
+    CheckpointStore, ReplayHolds, ReplayStart, ReplayTasks, TaskEventListener, TaskEvents,
     forget_finished_checkpoints, replay_by_hand, replayable_checkpoint, restore_failed_replay,
     running_attempt, still_running_notice,
 };
@@ -28,13 +28,11 @@ use sb_sqlite::Db;
 const CHAT: &str = "chat-1";
 const PROMPT: &str = "Build the invoice page";
 
-type Listener = Rc<dyn Fn(&str)>;
-
 /// The rows of `tasks.db`, in memory.
 #[derive(Default)]
 struct Manager {
     rows: RefCell<Vec<Task>>,
-    listeners: RefCell<Vec<(&'static str, Listener)>>,
+    listeners: RefCell<Vec<(&'static str, Rc<TaskEventListener>)>>,
     holds: ReplayHolds,
 }
 
@@ -54,7 +52,7 @@ impl Manager {
     }
 
     fn emit(&self, event: &str, id: &str) {
-        let heard: Vec<Listener> = self
+        let heard: Vec<Rc<TaskEventListener>> = self
             .listeners
             .borrow()
             .iter()
@@ -62,7 +60,7 @@ impl Manager {
             .map(|(_, listener)| listener.clone())
             .collect();
         for listener in heard {
-            listener(id);
+            listener(id).unwrap();
         }
     }
 
@@ -95,25 +93,27 @@ impl ReplayTasks for Manager {
         &self.holds
     }
 
-    fn get_status(&self, id: &str) -> Option<Task> {
-        self.load(id)
+    fn get_status(&self, id: &str) -> Result<Option<Task>, AppError> {
+        Ok(self.load(id))
     }
 
-    fn find_lineage_root_id(&self, id: &str) -> Option<String> {
-        let mut current = self.load(id)?;
+    fn find_lineage_root_id(&self, id: &str) -> Result<Option<String>, AppError> {
+        let Some(mut current) = self.load(id) else {
+            return Ok(None);
+        };
         while let Some(parent) = current.parent_id.as_deref().and_then(|p| self.load(p)) {
             current = parent;
         }
-        Some(current.id)
+        Ok(Some(current.id))
     }
 
-    fn find_latest_lineage_task(&self, root_id: &str) -> Option<Task> {
+    fn find_latest_lineage_task(&self, root_id: &str) -> Result<Option<Task>, AppError> {
         let rows = self.rows.borrow().clone();
-        rows.into_iter()
-            .filter(|t| {
-                t.id != root_id && self.find_lineage_root_id(&t.id).as_deref() == Some(root_id)
-            })
-            .max_by(|a, b| a.created_at.total_cmp(&b.created_at))
+        let root_of = |id: &str| self.find_lineage_root_id(id).unwrap();
+        Ok(rows
+            .into_iter()
+            .filter(|t| t.id != root_id && root_of(&t.id).as_deref() == Some(root_id))
+            .max_by(|a, b| a.created_at.total_cmp(&b.created_at)))
     }
 
     fn set_aside_blocked(&self, id: &str) -> Result<(), AppError> {
@@ -127,7 +127,7 @@ impl ReplayTasks for Manager {
 }
 
 impl TaskEvents for Manager {
-    fn on(&self, event: &'static str, listener: Box<dyn Fn(&str)>) {
+    fn on(&self, event: &'static str, listener: Box<TaskEventListener>) {
         self.listeners.borrow_mut().push((event, listener.into()));
     }
 }
@@ -262,7 +262,7 @@ impl Rig {
     }
 
     fn refused_while_running(&self, run_id: &str) -> bool {
-        let running = running_attempt(&*self.manager, run_id);
+        let running = running_attempt(&*self.manager, run_id).unwrap();
         if let Some(task) = &running {
             self.say(still_running_notice(&task.id, task.status));
         }

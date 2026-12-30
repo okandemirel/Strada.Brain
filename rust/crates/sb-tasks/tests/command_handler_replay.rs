@@ -25,25 +25,35 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+fn replay(name: &str, log: &str) {
+    assert_replay(&fixture(name), |case: &Case| {
+        let input = case.input.clone();
+        let trace = command_world::Trace::new(log);
+        let unhandled = trace.clone();
+        let uncaught = trace.clone();
+        let hooks = Hooks {
+            rejection: Box::new(move |_, thrown| {
+                unhandled.push(vec!["unhandled".into(), thrown.0.as_str().into()]);
+            }),
+            uncaught: Box::new(move |thrown| {
+                uncaught.push(vec!["uncaught".into(), thrown.0.as_str().into()]);
+            }),
+        };
+        let out = sb_rt::run_with(hooks, command_world::play(input, trace)).unwrap();
+        Outcome::Ok(out)
+    });
+}
+
+/// One test for both recordings: the logger is the process's. `held-scenarios.json` holds odd
+/// arguments, a service that throws at each call, and the turns of the queue each command takes
+/// beside others that run at the same time.
 #[test]
 fn the_command_handler_does_what_the_original_does() {
     let log_dir = sb_replay::TempDir::new().unwrap();
     let log = log_dir.join("log");
     sb_log::logger::create_logger_with_console("debug", &log, Box::new(std::io::sink())).unwrap();
-    assert_replay(&fixture("world.json"), |case: &Case| {
-        let input = case.input.clone();
-        let log = log.clone();
-        let trace = command_world::Trace::new(&log);
-        let unhandled = trace.clone();
-        let hooks = Hooks {
-            rejection: Box::new(move |_, thrown| {
-                unhandled.push(vec!["unhandled".into(), thrown.0.as_str().into()]);
-            }),
-            ..Hooks::default()
-        };
-        let out = sb_rt::run_with(hooks, command_world::play(input, trace)).unwrap();
-        Outcome::Ok(out)
-    });
+    replay("world.json", &log);
+    replay("held.json", &log);
 }
 
 /// No command is without a recorded case, from an owner and from a guest.

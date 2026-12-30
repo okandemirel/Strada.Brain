@@ -13,7 +13,7 @@ use sb_contracts::tasks::types::{Task, TaskCancelReason, TaskStatus};
 use sb_contracts::{AppError, LocalFuture};
 use sb_goals::tasks::checkpoint_replay as replay;
 use sb_goals::tasks::checkpoint_replay::{
-    CheckpointStore, ReplayHolds, ReplayStart, ReplayTasks, TaskEvents,
+    CheckpointStore, ReplayHolds, ReplayStart, ReplayTasks, TaskEventListener, TaskEvents,
 };
 use sb_js::JsString;
 use sb_js::json::{self, Value};
@@ -25,7 +25,7 @@ use support::*;
 
 const IDS: [&str; 4] = ["t1", "t2", "t3", "t4"];
 
-type Listeners = RefCell<HashMap<&'static str, Vec<Rc<dyn Fn(&str)>>>>;
+type Listeners = RefCell<HashMap<&'static str, Vec<Rc<TaskEventListener>>>>;
 
 struct World {
     input: Value,
@@ -135,21 +135,22 @@ impl ReplayTasks for World {
         &self.holds
     }
 
-    fn get_status(&self, id: &str) -> Option<Task> {
+    fn get_status(&self, id: &str) -> Result<Option<Task>, AppError> {
         self.see(vec!["getStatus".into(), string(id)]);
-        self.task(id)
+        Ok(self.task(id))
     }
 
-    fn find_lineage_root_id(&self, id: &str) -> Option<String> {
+    fn find_lineage_root_id(&self, id: &str) -> Result<Option<String>, AppError> {
         self.see(vec!["root".into(), string(id)]);
-        self.row(id).and_then(|row| opt_text(row, "root"))
+        Ok(self.row(id).and_then(|row| opt_text(row, "root")))
     }
 
-    fn find_latest_lineage_task(&self, id: &str) -> Option<Task> {
+    fn find_latest_lineage_task(&self, id: &str) -> Result<Option<Task>, AppError> {
         self.see(vec!["latest".into(), string(id)]);
-        self.row(id)
+        Ok(self
+            .row(id)
             .and_then(|row| opt_text(row, "latest"))
-            .and_then(|latest| self.task(&latest))
+            .and_then(|latest| self.task(&latest)))
     }
 
     fn set_aside_blocked(&self, id: &str) -> Result<(), AppError> {
@@ -159,7 +160,7 @@ impl ReplayTasks for World {
 }
 
 impl TaskEvents for World {
-    fn on(&self, event: &'static str, listener: Box<dyn Fn(&str)>) {
+    fn on(&self, event: &'static str, listener: Box<TaskEventListener>) {
         self.listeners
             .borrow_mut()
             .entry(event)
@@ -227,7 +228,7 @@ fn probe(world: &Rc<World>) {
         .filter(|id| replay::replay_in_flight(&**world, id))
         .map(|id| string(*id))
         .collect();
-    let running = replay::running_attempt(&**world, &text(&world.input, "run"));
+    let running = replay::running_attempt(&**world, &text(&world.input, "run")).unwrap();
     world.see(vec![
         "inFlight".into(),
         Value::Array(held),
@@ -262,7 +263,7 @@ async fn operate(world: Rc<World>) -> Result<Value, AppError> {
                     .cloned()
                     .unwrap_or_default();
                 for listener in listeners {
-                    listener(&text(event, "id"));
+                    listener(&text(event, "id"))?;
                 }
             }
             Value::Null
@@ -356,7 +357,7 @@ async fn operate(world: Rc<World>) -> Result<Value, AppError> {
             Value::Null
         }
         _ => {
-            let running = replay::running_attempt(&*tasks, &run);
+            let running = replay::running_attempt(&*tasks, &run)?;
             or_null(running, |t| {
                 string(replay::still_running_notice(&t.id, t.status).as_str())
             })

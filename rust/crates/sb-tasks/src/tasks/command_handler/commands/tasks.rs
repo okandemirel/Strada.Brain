@@ -484,7 +484,7 @@ impl CommandHandler {
                 return self.say(chat_id, START_FLAG).await;
             };
             let running = heartbeat.is_running();
-            let status = heartbeat.get_daemon_status();
+            let status = heartbeat.get_daemon_status()?;
             let interval = if status.interval_ms != 0.0 && !status.interval_ms.is_nan() {
                 format!(
                     "Interval: {}s",
@@ -508,7 +508,7 @@ impl CommandHandler {
             if heartbeat.is_running() {
                 return self.say(chat_id, "Daemon is already running.").await;
             }
-            heartbeat.start();
+            heartbeat.start()?;
             return self.say(chat_id, "Daemon started.").await;
         }
 
@@ -519,7 +519,7 @@ impl CommandHandler {
             if !heartbeat.is_running() {
                 return self.say(chat_id, "Daemon is already stopped.").await;
             }
-            heartbeat.stop();
+            heartbeat.stop()?;
             return self.say(chat_id, "Daemon stopped.").await;
         }
 
@@ -528,7 +528,7 @@ impl CommandHandler {
                 return self.say(chat_id, "Daemon mode is not available.").await;
             };
             // The trigger list is exposed through the daemon status
-            let status = heartbeat.get_daemon_status();
+            let status = heartbeat.get_daemon_status()?;
             if !status.running {
                 return self
                     .say(chat_id, "Daemon is not running. No active triggers.")

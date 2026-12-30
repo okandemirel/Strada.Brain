@@ -13,14 +13,13 @@ use sb_contracts::tasks::types::{Task, TaskCommand};
 use sb_js::json::Value;
 use sb_js::number::number_to_string;
 use sb_log::logger::MetaValue;
-use sb_rt::yield_now;
 use sb_security::channels::web::instance_access::{
     AccessDecision, AccessRequest, CommandAuthorization, InstanceActor, InstanceResource,
     InstanceSurface, command_privilege, decide_instance_access,
 };
 
 use super::commands::CommandHandler;
-use crate::js::{Level, awaited, log};
+use crate::js::{Level, log};
 
 /// How one chat channel's callers stand in the shared-instance model.
 #[derive(Clone, Debug, PartialEq)]
@@ -389,15 +388,13 @@ impl CommandHandler {
         run_id: &str,
     ) -> Result<bool, AppError> {
         let running =
-            sb_goals::tasks::checkpoint_replay::running_attempt(&*self.task_manager, run_id);
+            sb_goals::tasks::checkpoint_replay::running_attempt(&*self.task_manager, run_id)?;
         let Some(running) = running else {
-            // An async function that awaits nothing still settles a tick later.
-            yield_now().await;
             return Ok(false);
         };
         let notice =
             sb_goals::tasks::checkpoint_replay::still_running_notice(&running.id, running.status);
-        awaited(self.say(chat_id, &notice)).await?;
+        self.say(chat_id, &notice).await?;
         Ok(true)
     }
 }

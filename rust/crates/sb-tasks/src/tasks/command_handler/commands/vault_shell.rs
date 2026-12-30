@@ -170,7 +170,7 @@ async fn init_vault(
         async move { vault.init().await }
     });
     registry.track_init(&vault, init.clone());
-    awaited(std::future::IntoFuture::into_future(init)).await?;
+    init.await?;
     if let Some(watching) = vault.start_watch(None) {
         awaited(watching).await?;
     }

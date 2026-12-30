@@ -501,6 +501,46 @@ fn build(
     handler
 }
 
+/// Starts every call of `calls` at once and counts `ticks` turns of the queue beside them, as its
+/// twin does.
+async fn together(handler: &Rc<CommandHandler>, trace: &Trace, step: &Value) {
+    let mut settled = Vec::new();
+    for (at, call) in items(step, "calls").iter().enumerate() {
+        let chat = text(call, "chat").unwrap_or_else(|| "c1".to_owned());
+        let (user, channel) = (text(call, "user"), text(call, "channel"));
+        let handler = handler.clone();
+        let running = if text(call, "op").as_deref() == Some("recover") {
+            let text = js(call, "text").unwrap_or_default();
+            sb_rt::start(async move {
+                let answer = handler.try_handle_implicit_recovery(chat, text, user, channel);
+                answer.await.map(Value::from)
+            })
+        } else {
+            let command = TaskCommand::parse(&string(call, "command")).unwrap();
+            let args = strings(call, "args");
+            sb_rt::start(async move {
+                let done = handler.handle(chat, command, args, user, channel);
+                done.await.map(|()| Value::Null)
+            })
+        };
+        let trace = trace.clone();
+        settled.push(sb_rt::start(async move {
+            let at = Value::from(at as f64);
+            trace.push(match running.await {
+                Ok(value) => vec!["done".into(), at, value],
+                Err(e) => vec!["threw".into(), at, e.name.into(), e.message.into()],
+            });
+        }));
+    }
+    for tick in 1..=num(step, "ticks").unwrap() as usize {
+        sb_rt::yield_now().await;
+        trace.push(vec!["tick".into(), (tick as f64).into()]);
+    }
+    for one in settled {
+        one.await;
+    }
+}
+
 async fn step_of(
     handler: &Rc<CommandHandler>,
     trace: &Trace,
@@ -556,6 +596,7 @@ async fn step_of(
             trace.push(vec!["ret".into(), answer.into()]);
         }
         "advance" => advance(num(step, "ms").unwrap()).await,
+        "together" => together(handler, trace, step).await,
         "waiting" => {
             let lineage = chat_work_store(db)
                 .unwrap()
@@ -576,10 +617,33 @@ async fn advance(ms: f64) {
     }
 }
 
+/// Where every scenario starts, as its twin does: the age of a task with an absolute time is in
+/// the replies.
+const START: f64 = 1_990_000_000_000.0;
+
+/// The clock of the original stands still, so there every shell command takes `0ms`.
+fn without_durations(steps: &Value) -> Value {
+    let text = sb_js::json::stringify(steps).unwrap();
+    let mut parts = text.split("Duration: ");
+    let mut out = parts.next().unwrap().to_owned();
+    for part in parts {
+        let after = part.trim_start_matches(|c: char| c.is_ascii_digit());
+        out.push_str("Duration: 0");
+        out.push_str(after);
+    }
+    sb_js::json::parse(&out).unwrap()
+}
+
 pub async fn play(input: Value, trace: Trace) -> Value {
-    sb_rt::use_virtual_time();
+    let world = get(&input, "world").cloned();
+    let world = world.unwrap_or_else(|| object(Vec::new()));
+    // A shell command runs in real time; under a virtual clock its time limit is over at once.
+    if flag(&world, "realTime") != Some(true) {
+        sb_rt::use_virtual_time();
+        sb_rt::pass_virtual_time((START - sb_rt::date_now()) as u64);
+    }
     let start = sb_rt::date_now();
-    let world = placed(get(&input, "world").unwrap_or(&object(Vec::new())), start);
+    let world = placed(&world, start);
     let db = Db::spawn().unwrap();
     let chat = chat_work_store(&db).unwrap();
     chat.reset_trust("ann").unwrap();
@@ -628,5 +692,9 @@ pub async fn play(input: Value, trace: Trace) -> Value {
         let op = text(step, "op").unwrap_or_else(|| "handle".to_owned());
         steps.push(entry(op, trace.take()));
     }
-    normalized(&Value::from(steps), start)
+    let steps = normalized(&Value::from(steps), start);
+    if flag(&world, "realTime") == Some(true) {
+        return without_durations(&steps);
+    }
+    steps
 }

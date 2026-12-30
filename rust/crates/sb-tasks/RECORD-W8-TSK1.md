@@ -52,7 +52,6 @@ Nothing of the 18 files.
 
 - The contract's `ProgressSink` returns nothing, so an `addProgress` that throws inside the sink
   ends there; in the original it reaches the caller of the sink.
-- `ReplayTasks` reads cannot return an error: a failed read is one debug log line and `None`.
 - `get_logger_safe` stands where the original calls `getLogger()`.
 - `setMaxListeners(20)` (only a warning) and "listeners are called with the emitter as `this`"
   have nothing to port.

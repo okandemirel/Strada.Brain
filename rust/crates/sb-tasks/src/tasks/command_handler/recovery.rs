@@ -15,7 +15,7 @@ use sb_js::json::Value;
 use sb_js::number::{number_to_string, round, to_locale_string_en_us};
 use sb_js::{DepthGuard, JsError, JsString};
 use sb_records::checkpoint_store::Checkpoint;
-use sb_rt::{start, yield_now};
+use sb_rt::start;
 
 use super::access::type_error;
 use super::budget_parse::{TOKEN_BUDGET_MAX, TOKEN_BUDGET_MIN, validate_token_budget};
@@ -155,6 +155,10 @@ fn header_lines(verb: &str, cp: &Checkpoint) -> Result<Vec<JsString>, AppError> 
         Value::String(text) => truncate(text, 240.0),
         other if !truthy(other) => JsString::new(),
         Value::Array(items) if items.len() <= 240 => template(message)?,
+        Value::Array(items) => {
+            let kept = template(&Value::from(items[..237].to_vec()))?;
+            cat(&[kept.units(), &units("...")])
+        }
         _ => return Err(type_error("s.slice is not a function")),
     };
     let message_line = cat(&[&units("Last user message: "), message.units()]);
@@ -428,7 +432,6 @@ impl CommandHandler {
         user_id: Option<&str>,
     ) -> Result<(), AppError> {
         let Some(orchestrator) = self.wired(|w| w.orchestrator.clone()) else {
-            yield_now().await;
             return Ok(());
         };
         if awaited(self.refuse_while_running(chat_id, &task_id)).await? {
