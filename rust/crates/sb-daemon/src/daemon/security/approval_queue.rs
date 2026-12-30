@@ -44,7 +44,7 @@ pub struct ApprovalQueue {
     project_history: RefCell<Option<ProjectHistoryRecorder>>,
 }
 
-fn random_uuid() -> String {
+pub(crate) fn random_uuid() -> String {
     let mut bytes = [0_u8; 16];
     // Without the system's randomness Node would not have started either.
     if let Err(error) = getrandom::fill(&mut bytes) {
