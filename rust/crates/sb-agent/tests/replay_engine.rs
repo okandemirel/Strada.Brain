@@ -47,7 +47,7 @@ use sb_security::security::rate_limiter::{RateLimitOptions, RateLimiter};
 use sb_session::agents::orchestrator_session_manager::{Session, SessionRef};
 use sb_session::agents::recall_ledger::RecallLedger;
 use sb_sqlite::Db;
-use sb_turn::agents::orchestrator_intervention_pipeline::deps::SynthesisParams;
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::{SynthesisParams, UsageHandler};
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
     RoutingProviders, SupervisorExecutionStrategy,
 };
@@ -369,7 +369,7 @@ fn strategy_of(world: &World, pinned: bool) -> SupervisorExecutionStrategy {
     strategy
 }
 
-fn sink() -> (Rc<RefCell<Vec<Value>>>, Rc<dyn Fn(TaskUsageEvent)>) {
+fn sink() -> (Rc<RefCell<Vec<Value>>>, UsageHandler) {
     let used = Rc::new(RefCell::new(Vec::new()));
     let seen = used.clone();
     (
@@ -597,7 +597,7 @@ fn the_wired_engine_records_what_the_original_recorded() {
         let (op, input) = (case.op.clone(), case.input.clone());
         let out = Rc::new(RefCell::new(Value::Null));
         let kept = out.clone();
-        sb_rt::run(async move {
+        let ran = sb_rt::run(async move {
             sb_rt::use_virtual_time();
             STARTED.set(sb_rt::date_now());
             *kept.borrow_mut() = match op.as_str() {
@@ -607,6 +607,7 @@ fn the_wired_engine_records_what_the_original_recorded() {
                 other => panic!("unknown op {other}"),
             };
         });
+        ran.unwrap();
         Outcome::Ok(out.borrow().clone())
     });
     assert!(report.failed == 0, "{report}");
