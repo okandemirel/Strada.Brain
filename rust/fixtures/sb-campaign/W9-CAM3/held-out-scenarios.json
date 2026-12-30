@@ -9296,6 +9296,134 @@
   ]
  },
  {
+  "name": "compile: a receipt that does not hold, without and with a word",
+  "options": {
+   "compile": true,
+   "receiptsExpected": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "compile",
+    {
+     "ok": true,
+     "ran": true,
+     "errors": 0,
+     "receipt": "not a receipt"
+    }
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "set",
+    "compile",
+    {
+     "ok": true,
+     "ran": true,
+     "errors": 0,
+     "detail": "clean",
+     "receipt": "not a receipt"
+    }
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ]
+  ]
+ },
+ {
   "name": "a sprint that leaves the repository as it was",
   "options": {},
   "steps": [
@@ -47856,6 +47984,251 @@
    [
     "advance",
     3600000
+   ]
+  ]
+ },
+ {
+  "name": "a queued gap goes before a green final, which runs again",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true,
+   "attach": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Close the first gap.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 3",
+       "prompt": "Close the second gap.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "audit",
+    []
+   ],
+   [
+    "set",
+    "resolve",
+    {
+     "all": "closed"
+    }
+   ],
+   [
+    "file",
+    "ProjectSettings/EditorBuildSettings.asset",
+    "%YAML 1.1\n--- !u!1045 &1\nEditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Scenes/Main.unity\n    guid: 0\n"
+   ],
+   [
+    "file",
+    "Assets/Scenes/Main.unity",
+    "%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: Obj1\n--- !u!1 &2\nGameObject:\n  m_Name: Obj2\n--- !u!1 &3\nGameObject:\n  m_Name: Obj3\n--- !u!1 &4\nGameObject:\n  m_Name: Obj4\n--- !u!1 &5\nGameObject:\n  m_Name: Obj5\n--- !u!1 &6\nGameObject:\n  m_Name: Obj6\n--- !u!1 &7\nGameObject:\n  m_Name: Obj7\n--- !u!1 &8\nGameObject:\n  m_Name: Obj8\n"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[0].id','m1','$[1].id','mcov1-1','$[2].id','mfinal-2') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET current_milestone=1 WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[0].status','green','$[1].taskId','t1','$[1].taskIds',json('[\"t1\"]'),'$[1].status','running','$[1].attempts',2) WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[2].status','green','$[1].coverageGap','the storm never comes') WHERE id='{id1}'"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true,
+      "measuredAt": "{now}"
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "record": {
+       "scene": "Main",
+       "session": 1,
+       "outcome": "Won",
+       "reachedOutcome": true,
+       "startAccepted": true,
+       "autoStarted": false,
+       "actions": 12,
+       "sessionCount": 1
+      },
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      }
+     }
+    }
+   ],
+   [
+    "set",
+    "audit",
+    []
+   ],
+   [
+    "set",
+    "resolve",
+    {
+     "all": "closed"
+    }
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[2].visualBounces',1,'$[2].taskId','t0') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET pending_coverage_gaps='[\"a lamp\"]' WHERE id='{id1}'"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "no"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"record\": {\"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"reachedOutcome\": true, \"startAccepted\": true, \"autoStarted\": false, \"actions\": 12, \"sessionCount\": 1}, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"record\": {\"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"reachedOutcome\": true, \"startAccepted\": true, \"autoStarted\": false, \"actions\": 12, \"sessionCount\": 1}, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
    ]
   ]
  },

@@ -149,23 +149,23 @@ fn decode_budgets(value: &Value) -> GateBudgets {
     }
 }
 
-/// A refusal stands behind the verifier's words where there were any, and before the campaign's
-/// own where there were none.
+/// The verifier's answer, then the refusal of its proof. The refused detail repeats what the
+/// verifier said where it said anything, and then keeps the place it had.
 fn encode_compile(c: &CompileVerdict) -> Value {
     let refused = c.refused.as_ref().map(JsString::units).unwrap_or_default();
     let detail = c.detail.as_ref().map(JsString::units).unwrap_or_default();
     let reported: Vec<u16> = " — the verifier reported: ".encode_utf16().collect();
     let words = detail.strip_prefix(refused);
-    let late = c.refused.is_some() && words.is_some_and(|w| w.starts_with(&reported));
-    let refused = |now: bool| c.refused.clone().filter(|_| now);
+    let own = c.refused.is_none() || words.is_some_and(|w| w.starts_with(&reported));
+    let detail = |now: bool| c.detail.clone().filter(|_| now);
     Obj::new()
         .put("ok", c.ok)
         .put("ran", c.ran)
         .opt("errors", c.errors)
-        .opt("refused", refused(!late))
-        .opt("detail", c.detail.clone())
+        .opt("detail", detail(own))
         .opt("receipt", c.receipt.clone())
-        .opt("refused", refused(late))
+        .opt("refused", c.refused.clone())
+        .opt("detail", detail(!own))
         .done()
 }
 

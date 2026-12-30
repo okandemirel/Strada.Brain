@@ -31,7 +31,7 @@ pub(super) fn fakes(options: &mut CampaignManagerOptions, world: &Rc<World>, ask
                 };
                 Ok(CompileVerdict {
                     ok: flag("ok", true),
-                    receipt: None,
+                    receipt: said.as_ref().and_then(|s| text(s, "receipt")),
                     ran: flag("ran", true),
                     errors: said
                         .as_ref()

@@ -128,6 +128,7 @@ scenario("a sprint fails with a long verdict", start() + done("t1", "x" * 1_990 
 scenario("compile: errors without a word", start() + [put("compile", {"ok": False, "ran": True})] + sum([done(f"t{i}") for i in range(1, 6)], []), compile=True)
 scenario("compile: an old gate text is replaced", start() + [put("compile", {"ok": False, "ran": True, "errors": 2, "detail": "CS0103"})] + done("t1") + [put("compile", {"ok": False, "ran": True, "errors": 1, "detail": "CS0246"})] + done("t2") + [put("compile", {"ok": True, "ran": True})] + done("t3"), compile=True)
 scenario("compile: a proof without its receipt", start() + done("t1") + done("t2") + done("t3"), compile=True, receiptsExpected=True)
+scenario("compile: a receipt that does not hold, without and with a word", start() + [put("compile", {"ok": True, "ran": True, "errors": 0, "receipt": "not a receipt"})] + done("t1") + [put("compile", {"ok": True, "ran": True, "errors": 0, "detail": "clean", "receipt": "not a receipt"})] + done("t2") + done("t3"), compile=True, receiptsExpected=True)
 
 # ── A project in a repository ───────────────────────────────────────────────────
 IGNORE = [".gitignore", "Recordings/\nBuilds/\n.strada/\n"]
@@ -378,6 +379,7 @@ for name, more in [("the gaps stay open", [put("resolve", {"all": "open"})]), ("
     scenario(f"nothing left to run: {name}", spent([*nothing_left, *more], **dead) + end("t1", "failed", "spent it") + [wait(HOUR)], reviewer=True, attach=True)
 scenario("nothing left to run: the final was never passed", spent([*nothing_left, settings((2, "status", "'failed'"), (2, "attempts", 9))], **dead) + end("t1", "failed", "spent it") + [wait(HOUR)], reviewer=True, attach=True)
 scenario("nothing left to run: the final was never passed and the structure is refused", spent([*nothing_left, settings((2, "status", "'failed'"), (2, "attempts", 9)), *flat(14)], **dead) + end("t1", "failed", "spent it") + [wait(HOUR)], reviewer=True, attach=True)
+scenario("a queued gap goes before a green final, which runs again", spent([*nothing_left, *proofs, settings((2, "visualBounces", 1), (2, "taskId", "'t0'")), column("pending_coverage_gaps='[\"a lamp\"]'")], **dead) + end("t1", "failed", "no") + played + done("t2") + played + done("t3"), **ALL)
 scenario("nothing left to run: the ladder ends in no sprint for a gap", start() + [column("implementation_revives=9"), settings((0, "attempts", 9))] + end("t1", "failed", "no") + [wait(HOUR)])
 scenario("nothing left to run: seven gaps and no name", spent([column("pending_coverage_gaps='[\"a lamp\"]'"), *nothing_left], **dead) + end("t1", "failed", "no") + [wait(HOUR)])
 
