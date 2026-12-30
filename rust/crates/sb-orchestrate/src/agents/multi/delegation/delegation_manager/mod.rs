@@ -6,12 +6,12 @@ mod admission;
 mod billing;
 #[cfg(test)]
 mod chain_scope_tests;
-#[cfg(test)]
-mod slot_tests;
 mod delegation_run;
 mod escalation;
 mod lease_publication;
 mod provider_resolver;
+#[cfg(test)]
+mod slot_tests;
 mod sub_agent_providers;
 mod supervisor;
 

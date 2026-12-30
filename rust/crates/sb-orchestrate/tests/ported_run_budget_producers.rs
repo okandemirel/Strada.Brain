@@ -86,6 +86,9 @@ fn every_place_that_creates_a_run_budget_is_pinned_with_the_scope_or_parent_link
     );
     for (file, _, evidence, text) in producers {
         let source = std::fs::read_to_string(crates().join(&evidence)).unwrap();
-        assert!(source.contains(text), "{file}: no longer true in {evidence}");
+        assert!(
+            source.contains(text),
+            "{file}: no longer true in {evidence}"
+        );
     }
 }
