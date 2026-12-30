@@ -48,6 +48,7 @@ use crate::agents::multi::delegation::capture_channel::CaptureChannel;
 use crate::agents::multi::delegation::delegation_brief::delegation_brief;
 use crate::agents::multi::delegation::delegation_error::DelegationError;
 use crate::agents::multi::delegation::delegation_log::{DelegationCompletion, DelegationStart};
+use crate::agents::multi::delegation::delegation_tool::GivenText;
 use crate::agents::providers::selection::delegation_model_choice::{
     DelegationChoiceRequest, RunModel, delegation_model_choice,
 };
@@ -150,6 +151,7 @@ pub(super) struct Attempt {
     pub escalated_from: Option<ModelTier>,
     pub reservation_id: Option<String>,
     pub run_budget: Option<Rc<dyn Budget>>,
+    pub given: Rc<GivenText>,
 }
 
 /// The `try` block's state that its `catch` and `finally` read too.
@@ -346,7 +348,11 @@ impl DelegationManager {
                 },
                 tier,
                 r#type: &attempt.type_config.name,
-                task: &request.task,
+                task: attempt
+                    .given
+                    .unclassified
+                    .as_ref()
+                    .map_or(Ok(&request.task), Err),
                 escalated_from: attempt.escalated_from,
             },
             &self.opts.env,
@@ -597,17 +603,24 @@ impl DelegationManager {
         }
 
         let orchestrator = self.set_up_orchestrator(run)?;
+        if let Some(error) = &attempt.given.unwritten {
+            return Err(error.clone());
+        }
+        let mut brief = delegation_brief(
+            &attempt.type_config,
+            &request.task,
+            request.context.as_ref(),
+        );
+        if attempt.given.blank_context {
+            brief.push_str("\n\nContext: ");
+        }
         let message = IncomingMessage {
             channel_type: ChannelType::Cli,
             chat_id: run.delegate_chat_id.clone(),
             conversation_id: None,
             monitor_scope: None,
             user_id: "sub-agent".to_owned(),
-            text: delegation_brief(
-                &attempt.type_config,
-                &request.task,
-                request.context.as_ref(),
-            ),
+            text: brief,
             attachments: None,
             reply_to: None,
             reply_token: None,

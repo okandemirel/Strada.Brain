@@ -16,7 +16,7 @@ use sb_contracts::agents::tools::tool_core_interface::{
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::json::{Object, Value};
 use sb_js::{JsString, js_join};
-use sb_rt::{all, start};
+use sb_rt::{Task, all, start};
 
 use super::delegation_tool::{
     DelegationParent, Delegator, delegation_metadata, object_schema, resolve_delegation_parent,
@@ -75,12 +75,13 @@ impl Batch {
         }
     }
 
-    async fn runner(self: Rc<Self>) {
+    /// Fails where the original's runner throws: a type with no text.
+    async fn runner(self: Rc<Self>) -> Result<(), AppError> {
         loop {
             let index = self.next.get();
             self.next.set(index + 1);
             let Some((task, spec)) = self.tasks.get(index) else {
-                return;
+                return Ok(());
             };
             // A cancelled run launches no more members.
             if self
@@ -96,19 +97,14 @@ impl Batch {
                 continue;
             }
             let Some(Some(r#type)) = self.member_types.get(index) else {
-                let named = match spec.get("type") {
-                    Some(value) => template(value).map(|s| s.to_string_lossy()),
-                    None => Ok("undefined".to_owned()),
-                };
+                let named = template(spec.get("type").unwrap_or(&Value::Undefined))?;
                 self.set(
                     index,
-                    Err(match named {
-                        Ok(named) => AppError::new(format!(
-                            "not started: unknown delegation type \"{named}\" — valid types: {}",
-                            self.valid
-                        )),
-                        Err(error) => error,
-                    }),
+                    Err(AppError::new(format!(
+                        "not started: unknown delegation type \"{}\" — valid types: {}",
+                        named.to_string_lossy(),
+                        self.valid
+                    ))),
                 );
                 continue;
             };
@@ -143,6 +139,26 @@ impl Batch {
     }
 }
 
+/// `Promise.all`: every runner's end, or the first failure while the others run on.
+async fn all_runners(runners: Vec<Task<Result<(), AppError>>>) -> Result<(), AppError> {
+    let failed: Task<Result<(), AppError>> = Task::pending();
+    let ended = runners
+        .into_iter()
+        .map(|runner| {
+            let (ended, failed) = (Task::pending(), failed.clone());
+            let end = ended.clone();
+            runner.react(move |outcome| match outcome {
+                Ok(()) => end.settle(()),
+                Err(error) => failed.settle(Err(error.clone())),
+            });
+            ended
+        })
+        .collect();
+    let finished = failed.clone();
+    all(ended).react(move |_| finished.settle(Ok(())));
+    failed.await
+}
+
 impl SwarmTool {
     pub fn new(
         types: Vec<DelegationTypeConfig>,
@@ -160,7 +176,11 @@ impl SwarmTool {
         }
     }
 
-    async fn run(&self, input: &Object, context: ToolContext) -> ToolExecutionResult {
+    async fn run(
+        &self,
+        input: &Object,
+        context: ToolContext,
+    ) -> Result<ToolExecutionResult, AppError> {
         let raw: &[Value] = input
             .get("tasks")
             .and_then(Value::as_array)
@@ -180,11 +200,11 @@ impl SwarmTool {
         let malformed = raw.len() - accepted_count;
 
         if tasks.len() < 2 {
-            return ToolExecutionResult {
+            return Ok(ToolExecutionResult {
                 content: "swarm_tasks needs at least 2 independent tasks — for a single task use the delegate_* tool directly.".into(),
                 is_error: Some(true),
                 metadata: None,
-            };
+            });
         }
 
         let default_type = self
@@ -240,7 +260,7 @@ impl SwarmTool {
             results: RefCell::new((0..count).map(|_| None).collect()),
         });
         let runners = (0..width).map(|_| start(batch.clone().runner())).collect();
-        all(runners).await;
+        all_runners(runners).await?;
 
         let mut lines: Vec<JsString> =
             vec![format!("Swarm of {count} sub-agents finished.").into()];
@@ -307,11 +327,11 @@ impl SwarmTool {
             lines.push(format!("\n{failures} of {count} subtasks failed — handle them before reporting completion.").into());
         }
 
-        ToolExecutionResult {
+        Ok(ToolExecutionResult {
             content: js_join(&lines, "\n"),
             is_error: Some(failures == count),
             metadata: None,
-        }
+        })
     }
 }
 
@@ -365,7 +385,7 @@ impl IToolBase for SwarmTool {
         input: Object,
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
-        Ok(self.run(&input, context).await)
+        self.run(&input, context).await
     }
 }
 

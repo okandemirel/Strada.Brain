@@ -11,15 +11,17 @@ use sb_rt::start;
 use super::admission::Permit;
 use super::delegation_run::Attempt;
 use super::supervisor::DelegationManager;
+use crate::agents::multi::delegation::delegation_tool::GivenText;
 
 impl DelegationManager {
     pub(super) async fn execute_with_escalation(
         self: Rc<Self>,
         request: DelegationRequest,
+        given: GivenText,
         permit: Permit,
     ) -> Result<DelegationResult, AppError> {
         let reservation_id = permit.reservation_id.clone();
-        let result = start(self.clone().run_escalation(request, permit)).await;
+        let result = start(self.clone().run_escalation(request, given, permit)).await;
         // A reservation that outlives its delegation is a silent cap.
         if let Some(id) = &reservation_id {
             self.opts.budget_tracker.release(id);
@@ -30,6 +32,7 @@ impl DelegationManager {
     async fn run_escalation(
         self: Rc<Self>,
         request: DelegationRequest,
+        given: GivenText,
         permit: Permit,
     ) -> Result<DelegationResult, AppError> {
         let tier = permit.effective_tier;
@@ -39,6 +42,7 @@ impl DelegationManager {
             escalated_from: None,
             reservation_id: permit.reservation_id,
             run_budget: permit.run_budget,
+            given: Rc::new(given),
         };
         // Attempt 1, on the slot admission took.
         let first = start(

@@ -899,7 +899,7 @@ fn is_never_a_trials_on_a_retry_at_a_higher_tier() {
                                 run: &format!("run-{first}-{i}"),
                                 tier: ModelTier::Cheap,
                                 r#type: "file_summary",
-                                task: &task,
+                                task: Ok(&task),
                                 escalated_from,
                                 chat_id: "chat",
                                 spec: RunModel {

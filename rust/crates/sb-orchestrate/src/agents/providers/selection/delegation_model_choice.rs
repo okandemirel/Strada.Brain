@@ -56,7 +56,8 @@ pub struct DelegationChoiceRequest<'a> {
     pub run: &'a str,
     pub tier: ModelTier,
     pub r#type: &'a str,
-    pub task: &'a JsString,
+    /// The task, or what classifying it throws when it is not text.
+    pub task: Result<&'a JsString, &'a AppError>,
     /// Set on a retry at a higher tier, which is never a trial.
     pub escalated_from: Option<ModelTier>,
     /// The sub-agent's chat: its manager is asked what it runs there.
@@ -112,7 +113,8 @@ fn substituted(
     if tier_pinned(request.tier, router, Some(request.r#type), env) {
         return Ok(None);
     }
-    let task = TaskClassifier::new().classify(&request.task.to_string_lossy());
+    let task =
+        TaskClassifier::new().classify(&request.task.map_err(AppError::clone)?.to_string_lossy());
     let review = REVIEW.with_borrow_mut(|re| {
         re.last_index = 0;
         re.test(&request.r#type.encode_utf16().collect::<Vec<u16>>())

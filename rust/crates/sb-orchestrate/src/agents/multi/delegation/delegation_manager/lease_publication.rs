@@ -9,6 +9,7 @@ use sb_contracts::AppError;
 use sb_contracts::agents::multi::delegation::delegation_types::DelegationCommit;
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLease;
+use sb_js::json::Value;
 use sb_log::logger::{Meta, MetaValue, get_logger_safe};
 use sb_rt::{start, yield_now};
 use sb_workspace::agents::multi::kept_lease::{KeptLease, keep_lease_for_salvage};
@@ -48,9 +49,8 @@ impl Publication {
                     meta.insert("conflicts", outcome.conflicts.len() as f64);
                     meta.insert("failed", outcome.failed.len() as f64);
                     meta.insert("removed", outcome.removed.len() as f64);
-                    if let Some(under) = &outcome.conflicts_quarantined_under {
-                        meta.insert("quarantinedUnder", under.clone());
-                    }
+                    let under = outcome.conflicts_quarantined_under.as_deref();
+                    meta.insert("quarantinedUnder", under.map_or(Value::Null, Value::from));
                     let _ = get_logger_safe().info("Delegated workspace committed", Some(meta));
                 }
                 *self.outcome.borrow_mut() = Some(outcome);

@@ -4,33 +4,39 @@
 #![allow(clippy::unwrap_used)]
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::{Mutex, PoisonError};
 
 use hashlink::LinkedHashMap;
 use sb_agent::agents::orchestrator::WorkerToolMetadata;
+use sb_config::config::config_types::types::providers::{AnthropicAuthMode, OpenAiAuthMode};
+use sb_config::config::model_selection_settings::{ModelSelectionConfig, ModelSelectionMode};
 use sb_config::config::strada_deps::StradaDepsStatus;
+use sb_contracts::agent_core::control::budget::Budget;
 use sb_contracts::agent_core::control::run_clock::RunClockView;
+use sb_contracts::agent_core::routing::routing_types::RoutingPreset;
 use sb_contracts::agents::multi::delegation::delegation_types::{
     DEFAULT_DELEGATION_TYPES, DelegationConfig, DelegationMode, DelegationRequest,
     DelegationResult, DelegationTypeConfig, ModelTier,
 };
-use sb_contracts::config::subsystem_config_types::DelegationVerbosity;
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult,
 };
 use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::config::subsystem_config_types::DelegationVerbosity;
 use sb_contracts::core::event_bus::LearningEvent;
 use sb_contracts::traits::ParentRun;
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value, parse};
 use sb_kernel::agent_core::control::budget::create_budget;
+use sb_kernel::agent_core::routing::routing_presets::routing_preset;
+use sb_log::logger::{get_log_ring_buffer, get_logger_safe};
 use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
-use sb_security::security::browser_security::FetchBody;
 use sb_orchestrate::agents::multi::agent_budget_tracker::AgentBudgetTracker;
 use sb_orchestrate::agents::multi::delegation::delegation_log::{
     DelegationCompletion, DelegationLog, DelegationStart,
@@ -38,14 +44,36 @@ use sb_orchestrate::agents::multi::delegation::delegation_log::{
 use sb_orchestrate::agents::multi::delegation::delegation_manager::{
     DelegationManager, DelegationManagerOptions, LeaseSource, orchestrator_factory,
 };
+use sb_orchestrate::agents::multi::delegation::delegation_tool::{
+    DelegationParent, DelegationTool,
+};
+use sb_orchestrate::agents::multi::delegation::swarm_tool::SwarmTool;
 use sb_orchestrate::agents::multi::delegation::tier_router::TierRouter;
 use sb_providers::agents::providers::openai::ProviderDeps;
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
-use sb_providers::agents::providers::provider_registry::ProviderCredential;
+use sb_providers::agents::providers::provider_knowledge::{
+    ModelCapabilitySnapshot, ModelIntelligenceLookup,
+};
+use sb_providers::agents::providers::provider_registry::{ProbeProvider, ProviderCredential};
+use sb_providers::agents::providers::selection::model_chooser::{ChooserDeps, RosterChooser};
+use sb_providers::agents::providers::selection::model_roster::ModelRosterStore;
+use sb_providers::agents::providers::selection::model_selector::{
+    ModelSelector, install_model_selector,
+};
+use sb_providers::agents::providers::selection::owner_limits::{
+    OwnerLimits, OwnerLimitsDeps, PriceOf,
+};
+use sb_providers::agents::providers::selection::probe_seats::{ConfiguredSeat, ProbeSeats};
 use sb_records::daemon::daemon_storage::DaemonStorage;
 use sb_replay::{Outcome, assert_replay};
 use sb_rt::{AbortController, AbortReason, Emit, Task, date_now, set_timeout, start};
+use sb_security::security::browser_security::FetchBody;
+use sb_values::common::cost_model::ModelRates;
 use sb_workspace::agents::multi::workspace_lease_manager::WorkspaceLeaseRequest;
+
+#[path = "delegation_world/deployment.rs"]
+mod deployment;
+use deployment::{Catalog, LOG_MARK, Sink, couples, install_selection, logged, pairs, tool_result};
 
 const PARENT_TOOLS: [&str; 5] = [
     "file_read",
@@ -67,7 +95,7 @@ fn obj(entries: Vec<(&str, Value)>) -> Value {
     Value::Object(object)
 }
 
-fn text<'a>(v: &'a Value, key: &str) -> Option<String> {
+fn text(v: &Value, key: &str) -> Option<String> {
     v.get(key)
         .and_then(Value::as_str)
         .map(|t| t.to_string_lossy())
@@ -98,21 +126,6 @@ fn names(items: &[String]) -> Value {
 type Trace = Rc<RefCell<Vec<Value>>>;
 
 // ─── the provider, answered here ─────────────────────────────────────────────
-
-struct Once(RefCell<Option<Vec<u8>>>);
-
-impl BodyStream for Once {
-    fn read(&self) -> Task<Result<Option<Vec<u8>>, Thrown>> {
-        let chunk: Task<Result<Option<Vec<u8>>, Thrown>> = Task::pending();
-        chunk.settle(Ok(self.0.borrow_mut().take()));
-        chunk
-    }
-    fn cancel(&self) -> Task<Result<(), Thrown>> {
-        let done: Task<Result<(), Thrown>> = Task::pending();
-        done.settle(Ok(()));
-        done
-    }
-}
 
 /// Cancels the caller or shuts the manager down from inside the seam named.
 #[derive(Default)]
@@ -156,104 +169,6 @@ fn shut_down(manager: &Rc<DelegationManager>, settle: Option<f64>) -> Task<Value
         ]));
     });
     done
-}
-
-struct Sink {
-    inject: Rc<Inject>,
-    answers: RefCell<VecDeque<Value>>,
-    asked: Trace,
-}
-
-fn reply(status: f64, body: &str) -> Response {
-    Response::new(
-        status,
-        Headers::from_init(&[("content-type".to_owned(), "application/json".to_owned())]).unwrap(),
-        Some(Rc::new(Once(RefCell::new(Some(body.as_bytes().to_vec()))))),
-    )
-}
-
-impl Fetch for Sink {
-    fn fetch(&self, url: &str, init: RequestInit) -> Task<Result<Response, Thrown>> {
-        let body = match &init.body {
-            Some(FetchBody::Text(body)) => parse(body).unwrap(),
-            Some(FetchBody::Bytes(body)) => parse(&String::from_utf8_lossy(body)).unwrap(),
-            None => obj(Vec::new()),
-        };
-        let tools: Vec<Value> = list(&body, "tools")
-            .iter()
-            .map(|t| t.get("function").unwrap().get("name").unwrap().clone())
-            .collect();
-        self.inject.fire("asked");
-        self.asked.borrow_mut().push(obj(vec![
-            ("url", s(url)),
-            ("model", body.get("model").unwrap().clone()),
-            ("tools", Value::Array(tools)),
-        ]));
-        let answer = {
-            let mut answers = self.answers.borrow_mut();
-            if answers.len() > 1 {
-                answers.pop_front().unwrap()
-            } else {
-                answers.front().cloned().unwrap()
-            }
-        };
-        let done: Task<Result<Response, Thrown>> = Task::pending();
-        if answer.get("hang").is_some() {
-            if let Some(signal) = init.signal {
-                let done = done.clone();
-                signal.add_listener(move |reason| {
-                    done.settle(Err(Thrown::from_reason(reason)));
-                    Ok(())
-                });
-            }
-            return done;
-        }
-        let response = match num(&answer, "status") {
-            Some(status) => (
-                status,
-                r#"{"error":{"message":"bad request from the sink"}}"#.to_owned(),
-            ),
-            None => {
-                let body = obj(vec![
-                    (
-                        "choices",
-                        Value::Array(vec![obj(vec![
-                            (
-                                "message",
-                                obj(vec![
-                                    ("role", s("assistant")),
-                                    (
-                                        "content",
-                                        answer.get("text").cloned().unwrap_or_else(|| s("Done.")),
-                                    ),
-                                ]),
-                            ),
-                            ("finish_reason", s("stop")),
-                        ])]),
-                    ),
-                    (
-                        "usage",
-                        obj(vec![
-                            ("prompt_tokens", Value::Number(1000.0)),
-                            ("completion_tokens", Value::Number(200.0)),
-                            ("total_tokens", Value::Number(1200.0)),
-                        ]),
-                    ),
-                ]);
-                (200.0, sb_js::json::stringify(&body).unwrap())
-            }
-        };
-        match num(&answer, "delayMs") {
-            Some(delay) => {
-                let done = done.clone();
-                set_timeout(delay, move || {
-                    done.settle(Ok(reply(response.0, &response.1)));
-                });
-            }
-            None => done.settle(Ok(reply(response.0, &response.1))),
-        }
-        done
-    }
 }
 
 // ─── the collaborators ───────────────────────────────────────────────────────
@@ -410,7 +325,9 @@ impl WorkspaceLease for Lease {
         })
     }
     async fn release(&self) -> Result<(), AppError> {
-        self.calls.borrow_mut().push(obj(vec![("op", s("release"))]));
+        self.calls
+            .borrow_mut()
+            .push(obj(vec![("op", s("release"))]));
         self.inject.fire("release");
         durable(self.stored, "release", || {
             let _ = std::fs::remove_dir_all(&self.path);
@@ -434,11 +351,13 @@ impl LeaseSource for Leases {
         &self,
         request: WorkspaceLeaseRequest,
     ) -> LocalFuture<'static, Result<Rc<dyn WorkspaceLease>, AppError>> {
-        self.calls.borrow_mut().push(obj(vec![
+        let mut call = vec![
             ("op", s("acquire")),
             ("label", s(request.label.as_deref().unwrap_or_default())),
             ("forceTempCopy", Value::Bool(request.force_temp_copy)),
-        ]));
+        ];
+        call.extend(request.source_root.map(|root| ("sourceRoot", s(&root))));
+        self.calls.borrow_mut().push(obj(call));
         self.inject.fire("acquire");
         durable(self.stored, "acquire", || {
             std::fs::create_dir_all(&self.path).unwrap();
@@ -455,7 +374,9 @@ impl LeaseSource for Leases {
         Box::pin(std::future::ready(Ok(lease)))
     }
     fn dispose(&self) -> LocalFuture<'static, ()> {
-        self.calls.borrow_mut().push(obj(vec![("op", s("dispose"))]));
+        self.calls
+            .borrow_mut()
+            .push(obj(vec![("op", s("dispose"))]));
         Box::pin(std::future::ready(()))
     }
 }
@@ -471,17 +392,14 @@ impl RunClockView for Clock {
     }
 }
 
-struct Caller {
-    cost: f64,
-    tokens: f64,
-}
+struct Caller(Rc<dyn Budget>);
 
 impl ParentRun for Caller {
     fn signal(&self) -> sb_rt::AbortSignal {
         AbortController::new().signal().clone()
     }
-    fn budget(&self) -> Rc<dyn sb_contracts::agent_core::control::budget::Budget> {
-        create_budget(self.tokens, self.cost, None)
+    fn budget(&self) -> Rc<dyn Budget> {
+        self.0.clone()
     }
     fn clock_view(&self) -> Rc<dyn RunClockView> {
         Rc::new(Clock)
@@ -526,9 +444,10 @@ fn result_value(result: &DelegationResult) -> Value {
             ("failed", names(&commit.failed)),
             ("removed", names(&commit.removed)),
         ];
-        if let Some(under) = &commit.quarantined_under {
-            fields.push(("quarantinedUnder", s(under)));
-        }
+        fields.push((
+            "quarantinedUnder",
+            commit.quarantined_under.as_deref().map_or(Value::Null, s),
+        ));
         metadata.push(("commit", obj(fields)));
     }
     obj(vec![
@@ -623,14 +542,59 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
                 tier: tier_of(&text(t, "tier").unwrap()),
                 timeout_ms: num(t, "timeoutMs").unwrap(),
                 max_iterations: num(t, "maxIterations").unwrap(),
-                system_prompt: None,
+                system_prompt: t.get("systemPrompt").and_then(Value::as_str).cloned(),
             })
             .collect(),
         None => DEFAULT_DELEGATION_TYPES.clone(),
     };
 
+    for (kind, tier) in couples(&input, "overrides") {
+        router.set_override(&kind, tier_of(&tier)).unwrap();
+    }
     let env = sb_log::runtime_paths::Env::default();
     let health = ProviderHealthRegistry::new(Default::default(), env.clone());
+    for (method, provider) in couples(&input, "health") {
+        match method.as_str() {
+            "recordQuotaExhausted" => health.record_quota_exhausted(&provider, "refused"),
+            "recordOverloaded" => health.record_overloaded(&provider, "refused"),
+            "recordOverloadedShort" => health.record_overloaded_short(&provider, "refused"),
+            "recordFailure" => health.record_failure(&provider, "refused"),
+            other => panic!("health {other}"),
+        }
+    }
+    if !stored {
+        let _ = get_logger_safe().info(LOG_MARK, None);
+    }
+    let uninstall =
+        (input.get("selection") == Some(&Value::Bool(true))).then(|| install_selection(&db));
+    let credentials = match input.get("credentials") {
+        Some(given) => given
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(name, c)| {
+                let credential = ProviderCredential {
+                    api_key: text(c, "apiKey"),
+                    anthropic_auth_mode: text(c, "anthropicAuthMode")
+                        .map(|_| AnthropicAuthMode::ClaudeSubscription),
+                    anthropic_auth_token: text(c, "anthropicAuthToken"),
+                    openai_auth_mode: text(c, "openaiAuthMode")
+                        .map(|_| OpenAiAuthMode::ChatgptSubscription),
+                    openai_chatgpt_auth_file: text(c, "openaiChatgptAuthFile"),
+                    openai_subscription_access_token: text(c, "openaiSubscriptionAccessToken"),
+                    openai_subscription_account_id: text(c, "openaiSubscriptionAccountId"),
+                };
+                (name.to_string_lossy(), credential)
+            })
+            .collect(),
+        None => vec![(
+            "groq".to_owned(),
+            ProviderCredential {
+                api_key: Some(["sink", "-key"].concat()),
+                ..ProviderCredential::default()
+            },
+        )],
+    };
     let metadata: LinkedHashMap<String, WorkerToolMetadata> = PARENT_TOOLS
         .iter()
         .map(|name| {
@@ -645,6 +609,7 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
         .collect();
     let lease_path = format!("{scratch}/lease");
     let cap = num(&input, "cap");
+    let kinds = types.clone();
     let manager = DelegationManager::new(DelegationManagerOptions {
         authorized_paths_store: None,
         framework_prompt_generator: None,
@@ -674,19 +639,13 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
             .collect(),
         tool_metadata_by_name: Rc::new(RefCell::new(metadata)),
         shared_orchestrator_deps: Default::default(),
-        api_keys: HashMap::new(),
-        provider_credentials: Some(vec![(
-            "groq".to_owned(),
-            ProviderCredential {
-                api_key: Some(["sink", "-key"].concat()),
-                ..ProviderCredential::default()
-            },
-        )]),
-        provider_base_urls: None,
-        provider_models: None,
+        api_keys: pairs(&input, "apiKeys").into_iter().flatten().collect(),
+        provider_credentials: Some(credentials),
+        provider_base_urls: pairs(&input, "baseUrls"),
+        provider_models: pairs(&input, "models"),
         provider_response_timeout_ms: None,
         preferences_db_path: Some(format!("{scratch}/prefs.db")),
-        verified_local_providers: Vec::new(),
+        verified_local_providers: strings(&input, "locals"),
         provider_chain: strings(&input, "chain"),
         chain_is_exhaustive: input.get("exhaustive") == Some(&Value::Bool(true)),
         workspace_lease_manager: input.get("lease").map(|script| {
@@ -704,11 +663,17 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
         vault_registry: None,
         vault_write_hook_budget_ms: None,
         rag_pipeline: None,
-        model_intelligence: None,
+        model_intelligence: input.get("catalog").map(|models| {
+            Rc::new(Catalog {
+                models: models.clone(),
+                prices: input.get("seatPrices").cloned(),
+            }) as Rc<dyn ModelIntelligenceLookup>
+        }),
         get_agent_budget_cap: cap.map(|cap| Rc::new(move |_: &str| Some(cap)) as _),
         env: env.clone(),
         provider_deps: ProviderDeps {
             http: Rc::new(Sink {
+                show_brief: input.get("showBrief").is_some(),
                 inject: inject.clone(),
                 answers: RefCell::new(answers),
                 asked: asked.clone(),
@@ -727,12 +692,33 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
     if input.get("cancelBefore").is_some() {
         controller.abort(AbortReason::Aborted);
     }
-    let parent_run = input.get("runBudget").map(|b| {
-        Rc::new(Caller {
-            cost: num(b, "costUsd").unwrap(),
-            tokens: num(b, "outputTokens").unwrap(),
-        }) as Rc<dyn ParentRun>
-    });
+    if let Some(spent) = num(&input, "spent") {
+        tracker
+            .record_cost(&"parent-1".to_owned(), spent, None)
+            .unwrap();
+    }
+    let caller_path = match text(&input, "caller") {
+        Some(caller) => {
+            let path = format!("{scratch}/{caller}");
+            match caller.as_str() {
+                "tree" => std::fs::create_dir(&path).unwrap(),
+                "link" => std::os::unix::fs::symlink(&scratch, &path).unwrap(),
+                _ => {}
+            }
+            path
+        }
+        None => scratch.clone(),
+    };
+    let budget_of = |key: &str| {
+        let b = input.get(key)?;
+        let (tokens, cost) = (num(b, "outputTokens").unwrap(), num(b, "costUsd").unwrap());
+        Some(create_budget(tokens, cost, None))
+    };
+    let live_budget = budget_of("liveBudget");
+    let parent_run = live_budget
+        .clone()
+        .or_else(|| budget_of("runBudget"))
+        .map(|budget| Rc::new(Caller(budget)) as Rc<dyn ParentRun>);
     if let Some(at) = num(&input, "cancelAtMs") {
         let controller = controller.clone();
         set_timeout(at, move || controller.abort(AbortReason::Aborted));
@@ -759,8 +745,32 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
     let calls: Vec<Task<Value>> = list(&input, "calls")
         .iter()
         .map(|call| {
+            let tool_context = ToolContext {
+                project_path: caller_path.clone(),
+                working_directory: caller_path.clone(),
+                signal: Some(controller.signal().clone()),
+                parent_run: parent_run.clone(),
+                ..ToolContext::default()
+            };
+            let kind = text(call, "type").unwrap();
+            if let Some(given) = call.get("input") {
+                let given = given.as_object().unwrap().clone();
+                let parent = DelegationParent::Id("parent-1".to_owned());
+                let tool: Rc<dyn ITool> = if kind == "swarm" {
+                    let width = num(&input, "maxConcurrent").unwrap_or(3.0);
+                    let types = kinds.clone();
+                    Rc::new(SwarmTool::new(types, manager.clone(), parent, 1.0, width))
+                } else {
+                    let config = kinds.iter().find(|t| t.name == kind).unwrap().clone();
+                    Rc::new(DelegationTool::new(config, manager.clone(), parent, 1.0))
+                };
+                return start(async move {
+                    let result = tool.execute(given, tool_context).await.unwrap();
+                    obj(vec![("tool", tool_result(result))])
+                });
+            }
             let request = DelegationRequest {
-                r#type: text(call, "type").unwrap(),
+                r#type: kind,
                 task: JsString::from(
                     text(call, "task").unwrap_or_else(|| "Check the parser module.".to_owned()),
                 ),
@@ -768,13 +778,7 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
                 parent_agent_id: "parent-1".to_owned(),
                 depth: 0.0,
                 mode: DelegationMode::Sync,
-                tool_context: ToolContext {
-                    project_path: scratch.clone(),
-                    working_directory: scratch.clone(),
-                    signal: Some(controller.signal().clone()),
-                    parent_run: parent_run.clone(),
-                    ..ToolContext::default()
-                },
+                tool_context,
                 budget_slice: None,
             };
             let manager = manager.clone();
@@ -797,6 +801,9 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
         (None, None) => None,
     };
     *inject.manager.borrow_mut() = None;
+    if let Some(uninstall) = uninstall {
+        uninstall();
+    }
 
     let mut log_rows = rows(
         &db,
@@ -834,6 +841,13 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
         ("asked", Value::Array(asked.borrow().clone())),
         ("leaseCalls", Value::Array(lease_calls.borrow().clone())),
     ];
+    if !stored {
+        fields.push(("logs", logged()));
+    }
+    if let Some(left) = &live_budget {
+        let left = [left.remaining_cost_usd(), left.remaining_output_tokens()];
+        fields.push(("left", Value::Array(left.map(Value::Number).to_vec())));
+    }
     if let Some(report) = report {
         fields.push(("shutdown", report));
     }
@@ -859,19 +873,17 @@ fn shift(value: &mut Value, base: Option<f64>) {
     }
 }
 
-#[test]
-fn whole_delegations_answer_as_the_original_did() {
+/// The log's ring is the process's: one replay at a time.
+static LOGS: Mutex<()> = Mutex::new(());
+
+fn replay(fixture: impl AsRef<Path>) {
+    let _alone = LOGS.lock().unwrap_or_else(PoisonError::into_inner);
     let logs = tempfile::TempDir::new().unwrap();
-    sb_log::logger::create_logger("error", &logs.path().join("del1.log").to_string_lossy())
-        .unwrap();
+    sb_log::logger::create_logger("info", &logs.path().join("del1.log").to_string_lossy()).unwrap();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-orchestrate/W8-DEL1/delegation.json");
-    let only = std::env::var("DEL1_ONLY").unwrap_or_default();
+        .join("../../fixtures/sb-orchestrate/W8-DEL1")
+        .join(fixture);
     assert_replay(&fixture, |case| {
-        if !case.name.contains(&only) {
-            return case.expect.clone();
-        }
-        eprintln!("# {}", case.name);
         let dir = tempfile::TempDir::new().unwrap();
         let scratch = dir.path().to_string_lossy().into_owned();
         let input = case.input.clone();
@@ -885,4 +897,18 @@ fn whole_delegations_answer_as_the_original_did() {
         .unwrap();
         Outcome::Ok(out.borrow().clone())
     });
+}
+
+#[test]
+fn whole_delegations_answer_as_the_original_did() {
+    replay("delegation.json");
+}
+
+/// `SB_HELD_OUT_DEL1`: a file of `record-delegation-providers.ts` under another seed.
+#[test]
+fn delegations_over_drawn_deployments_answer_as_the_original_did() {
+    replay("providers.json");
+    if let Ok(more) = std::env::var("SB_HELD_OUT_DEL1") {
+        replay(more);
+    }
 }

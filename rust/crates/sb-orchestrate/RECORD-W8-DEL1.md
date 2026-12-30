@@ -77,7 +77,7 @@ An `await f()` of the original is `start(f()).await`. Everything not listed is s
 | `shutdown_and_report` | the race of every run's end and the deadline; `leases.dispose` (or one turn) |
 | `shutdown` | `shutdown_and_report` |
 | `DelegationTool::execute` | `delegate` |
-| `SwarmTool::execute` | every runner (`all`); a runner awaits `delegate` per member |
+| `SwarmTool::execute` | every runner, or the first that fails (`all_runners`); a runner awaits `delegate` per member |
 
 ## Durable writes of one delegation, in order
 
@@ -98,5 +98,13 @@ the table it leaves out). The provider preference database is compared whole.
 - `fixtures/sb-orchestrate/W8-DEL1/delegation.json`: whole delegations of the original
   (`record-delegation.ts`, `world.ts`), among them a cancel and a shutdown from inside every seam a
   run awaits or calls out through; replayed by `tests/replay_delegation.rs`.
+- `providers.json`: whole delegations over drawn deployments (`record-delegation-providers.ts`):
+  credentials, configured and local providers, chain, prices, health, tier specs and overrides,
+  model selection on and off, the caller's tree, a run's budget; and the delegation and swarm
+  tools given a model's arguments, text or not. Same test file.
+- `parts.json`: tier derivation, tier router, learned timeout, budget tracker, delegation log and
+  the two tools over a scripted manager (`record-parts.ts`); `tests/replay_delegation_parts.rs`.
+- Both recorders draw other and more cases under `SB_SEED`; `SB_HELD_OUT_DEL1` and
+  `SB_HELD_OUT_DEL1_PARTS` name such a file to the tests.
 - `agents.json`: the registry's rows and the tools' definitions; `tests/replay_agents.rs`.
 - `ported-tests.txt`: every original case.

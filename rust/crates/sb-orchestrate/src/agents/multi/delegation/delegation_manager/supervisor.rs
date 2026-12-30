@@ -31,7 +31,7 @@ use sb_sqlite::Db;
 use super::delegation_run::{ActiveDelegation, LeaseSource, OrchestratorFactory};
 use crate::agents::multi::agent_budget_tracker::AgentBudgetTracker;
 use crate::agents::multi::delegation::delegation_log::DelegationLog;
-use crate::agents::multi::delegation::delegation_tool::Delegator;
+use crate::agents::multi::delegation::delegation_tool::{Delegator, GivenText};
 use crate::agents::multi::delegation::tier_router::TierRouter;
 use crate::agents::multi::shared_orchestrator_deps::SharedOrchestratorDeps;
 
@@ -128,11 +128,19 @@ impl DelegationManager {
         self: &Rc<Self>,
         request: DelegationRequest,
     ) -> LocalFuture<'static, Result<DelegationResult, AppError>> {
+        self.delegate_text(request, GivenText::default())
+    }
+
+    fn delegate_text(
+        self: &Rc<Self>,
+        request: DelegationRequest,
+        given: GivenText,
+    ) -> LocalFuture<'static, Result<DelegationResult, AppError>> {
         let manager = self.clone();
         Box::pin(async move {
             let permit = manager.prepare_request(&request)?;
             // The slot and the reservation are released inside, on every path.
-            start(manager.execute_with_escalation(request, permit)).await
+            start(manager.execute_with_escalation(request, given, permit)).await
         })
     }
 
@@ -256,5 +264,13 @@ impl Delegator for DelegationManager {
         request: DelegationRequest,
     ) -> LocalFuture<'static, Result<DelegationResult, AppError>> {
         DelegationManager::delegate(&self, request)
+    }
+
+    fn delegate_given(
+        self: Rc<Self>,
+        request: DelegationRequest,
+        given: GivenText,
+    ) -> LocalFuture<'static, Result<DelegationResult, AppError>> {
+        self.delegate_text(request, given)
     }
 }

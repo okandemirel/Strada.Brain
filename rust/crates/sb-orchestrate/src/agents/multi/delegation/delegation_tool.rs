@@ -24,6 +24,27 @@ pub trait Delegator {
         self: Rc<Self>,
         request: DelegationRequest,
     ) -> LocalFuture<'static, Result<DelegationResult, AppError>>;
+
+    /// The same, for a `task` and `context` as a model gave them.
+    fn delegate_given(
+        self: Rc<Self>,
+        request: DelegationRequest,
+        _given: GivenText,
+    ) -> LocalFuture<'static, Result<DelegationResult, AppError>> {
+        self.delegate(request)
+    }
+}
+
+/// What a `task` or `context` that is not a string does later in the delegation. The request
+/// holds their text.
+#[derive(Clone, Debug, Default)]
+pub struct GivenText {
+    /// What classifying the task throws (`prompt.trim()`).
+    pub unclassified: Option<AppError>,
+    /// What writing the brief throws: the task or the context has no text.
+    pub unwritten: Option<AppError>,
+    /// The context counts as given, and its text is empty (`[]`).
+    pub blank_context: bool,
 }
 
 /// Who a delegation is booked and limited under: a fixed agent id, or one resolved per call
@@ -62,8 +83,25 @@ pub(crate) fn template(value: &Value) -> Result<JsString, AppError> {
         Value::String(s) => Ok(s.clone()),
         other => sb_js::template_string(other, &mut DepthGuard::new(3000))
             .map(JsString::from)
-            .map_err(|e| AppError::new(e.message)),
+            .map_err(|e| {
+                let mut error = AppError::new(e.message);
+                error.name = format!("{:?}", e.kind);
+                error
+            }),
     }
+}
+
+/// `prompt.trim()` of a task that is not a string.
+fn trim_error(task: Option<&Value>) -> Option<AppError> {
+    let message = match task {
+        Some(Value::String(_)) => return None,
+        None | Some(Value::Undefined) => "Cannot read properties of undefined (reading 'trim')",
+        Some(Value::Null) => "Cannot read properties of null (reading 'trim')",
+        Some(_) => "prompt.trim is not a function",
+    };
+    let mut error = AppError::new(message);
+    error.name = "TypeError".to_owned();
+    Some(error)
 }
 
 fn status_text(status: WorkerRunStatus) -> &'static str {
@@ -182,9 +220,8 @@ fn result_metadata(result: &DelegationResult, delegation_type: &str) -> ToolResu
         o.insert("conflicts", strings(&commit.conflicts));
         o.insert("failed", strings(&commit.failed));
         o.insert("removed", strings(&commit.removed));
-        if let Some(under) = &commit.quarantined_under {
-            o.insert("quarantinedUnder", under.as_str());
-        }
+        let under = commit.quarantined_under.as_deref();
+        o.insert("quarantinedUnder", under.map_or(Value::Null, Value::from));
         extra.insert("commit", Value::Object(o));
     }
     if let Some(worker) = &result.worker_result {
@@ -268,14 +305,22 @@ impl DelegationTool {
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
         // Always synchronous, even when a model still asks for mode "async".
-        let task = match input.get("task") {
-            Some(value) => template(value)?,
-            None => JsString::from("undefined"),
+        let mut given = GivenText {
+            unclassified: trim_error(input.get("task")),
+            ..GivenText::default()
         };
-        let extra = match input.get("context") {
-            Some(value) if sb_js::json::truthy(value) => Some(template(value)?),
-            _ => None,
+        let mut written = |value: &Value| {
+            template(value).unwrap_or_else(|error| {
+                given.unwritten.get_or_insert(error);
+                JsString::default()
+            })
         };
+        let task = written(input.get("task").unwrap_or(&Value::Undefined));
+        let extra = input
+            .get("context")
+            .filter(|value| sb_js::json::truthy(value))
+            .map(written);
+        given.blank_context = extra.as_ref().is_some_and(|text| text.units().is_empty());
         let request = DelegationRequest {
             r#type: self.type_config.name.clone(),
             task,
@@ -286,7 +331,7 @@ impl DelegationTool {
             tool_context: context,
             budget_slice: None,
         };
-        let result = start(self.manager.clone().delegate(request)).await?;
+        let result = start(self.manager.clone().delegate_given(request, given)).await?;
         // A blocked sub-agent stopped short of the task.
         let blocked = result
             .worker_result
