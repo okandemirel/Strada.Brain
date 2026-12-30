@@ -375,12 +375,20 @@ fn hydrates_configured_autonomous_defaults() {
 
         let mut incoming = message("telegram-chat-1", "hello from telegram");
         incoming.channel_type = ChannelType::Telegram;
-        // The original's message names no user. A message here always has the field; empty, it
-        // names none, and the profile's identity is the chat's.
-        incoming.user_id = String::new();
+        // The original's message names no user, so its policy keys the grant by the chat. A
+        // message here always has the field: naming the chat gives that key.
+        incoming.user_id = "telegram-chat-1".to_owned();
         orch.handle_message(incoming).await.unwrap();
         assert!(p.autonomous("telegram-chat-1").await);
-        assert!(p.policy.is_autonomous_active("telegram-chat-1", Some("")));
+        assert!(p.policy.is_autonomous_active("telegram-chat-1", None));
+
+        // An empty user: the profile is the chat's, the policy's key the empty name's.
+        let mut incoming = message("telegram-chat-2", "hello from telegram");
+        incoming.channel_type = ChannelType::Telegram;
+        incoming.user_id = String::new();
+        orch.handle_message(incoming).await.unwrap();
+        assert!(p.autonomous("telegram-chat-2").await);
+        assert!(p.policy.is_autonomous_active("telegram-chat-2", Some("")));
     });
 }
 

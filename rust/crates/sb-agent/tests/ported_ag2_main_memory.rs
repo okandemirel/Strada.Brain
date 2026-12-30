@@ -164,7 +164,10 @@ fn pins_the_active_tool_turn_provider_after_execution_starts() {
         assert!(!turns.is_empty());
         assert!(turns.iter().all(|name| *name == turns[0]), "{turns:?}");
         assert_eq!(seats.synth.chat_count(), 1);
-        assert!(sent(&seats.fx, "chat-pinned", "Pinned tool-turn response"));
+        assert!(seats.fx.channel.markdowns.borrow().contains(&(
+            "chat-pinned".to_owned(),
+            "Pinned tool-turn response".to_owned()
+        )));
     });
 }
 
@@ -942,9 +945,12 @@ fn does_not_inject_runtime_artifacts_that_depend_on_hidden_tools() {
         options.runtime_artifact_manager = Some(Rc::new(RuntimeArtifactManager::new(storage)));
         let orch = Orchestrator::new(options).unwrap();
         build_message(&orch, "chat-hidden-artifacts").await;
-        let prompt = last_prompt(&fx.provider);
-        assert!(!prompt.contains("## Runtime Self-Improvement"));
-        assert!(!prompt.contains("Use the bridge tool first."));
+        // No prompt of the run holds it, the last one's nor any before it.
+        assert!(fx.provider.chat_count() > 0);
+        for call in fx.provider.chats() {
+            assert!(!call.system.contains("## Runtime Self-Improvement"));
+            assert!(!call.system.contains("Use the bridge tool first."));
+        }
     });
 }
 
