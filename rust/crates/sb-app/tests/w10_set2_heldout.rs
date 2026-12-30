@@ -186,9 +186,8 @@ fn choices_left_addresses_and_cleaned_answers() {
 fn the_order_ports_are_asked_in() {
     for case in cases("ports") {
         let search = list(&case, "search");
-        let ports = |of: &Value| -> Option<Vec<f64>> {
-            Some(of.as_array()?.iter().map(number).collect())
-        };
+        let ports =
+            |of: &Value| -> Option<Vec<f64>> { Some(of.as_array()?.iter().map(number).collect()) };
         let preferred = to_number(&string(&search[0]).unwrap());
         let attempts = number_to_string(number(&search[1])).parse().unwrap();
         let free = ports(&search[2]).unwrap();
