@@ -2566,7 +2566,6 @@ dependencies = [
  "sb-providers",
  "sb-records",
  "sb-replay",
- "sb-retrieval",
  "sb-rt",
  "sb-security",
  "sb-sqlite",
