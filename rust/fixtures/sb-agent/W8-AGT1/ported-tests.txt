@@ -1,0 +1,73 @@
+# W8-AGT1: the original cases of orchestrator.test.ts lines 1-5160 (66). One row per case:
+# title, then the Rust test (crate sb-agent, binary::function) or `left:` with the reason.
+# Rows other than ported_agt1:: were ported by W8-AG1 or W8-AG2 and checked again here.
+# Lines 1-345 (shared helpers): tests/ag2_main_support, the module W8-AGT2 uses too;
+# createReplayTrajectory is in tests/ported_ag2_main_memory.rs, its only user.
+
+# src/agents/orchestrator.test.ts
+sends text response for a simple message	ported_ag2_main::sends_text_response_for_a_simple_message
+keeps control-plane tools out of worker tool pools	ported_ag2_main::keeps_control_plane_tools_out_of_worker_tool_pools
+filters bridge-required MCP tools from worker tool pools	ported_ag2_main::filters_bridge_required_mcp_tools_from_worker_tool_pools
+refreshes dynamic tool metadata when a tool is removed and re-added	ported_ag2_main::refreshes_dynamic_tool_metadata_when_a_tool_is_removed_and_re_added
+derives dynamic worker-tool metadata from enhanced tools added after construction	ported_ag2_main::derives_dynamic_worker_tool_metadata_from_enhanced_tools_added_after_construction
+persists only the visible transcript to conversation memory	ported_ag2_main::persists_only_the_visible_transcript_to_conversation_memory
+does not leak raw sub-goal scaffolding when goal synthesis fails	left: W8-02, synthesizeGoalExecutionResult has no caller in the product and is not ported; no unit unblocks it
+threads the user's selected persona into the decomposed final synthesis prompt (and falls back to the global soul for default)	left: W8-02, synthesizeGoalExecutionResult has no caller in the product and is not ported; no unit unblocks it
+does not leak the raw worker draft when supervisor synthesis fails	ported_agt1::does_not_leak_the_raw_worker_draft_when_supervisor_synthesis_fails
+builds provider intelligence from the identity-scoped preference instead of the raw chat id	ported_ag2_main::builds_provider_intelligence_from_the_identity_scoped_preference
+keeps the selected provider as executor while routing plan and synthesis through orchestrator-assigned workers	ported_ag2_main::keeps_the_selected_provider_as_executor_while_routing_plan_and_synthesis
+injects an exact response contract into orchestrated worker prompts for literal-output requests	ported_ag2_main::injects_an_exact_response_contract_into_orchestrated_worker_prompts
+rolls a re-scoped worker run UP to the parent goal episode (joinEpisode, not a new conversation)	ported_ag2_main::rolls_a_re_scoped_worker_run_up_to_the_parent_goal_episode
+runBackgroundTask JOINs the parent episode when monitorScope differs from the worker's own scope (non-dormant consumer)	ported_ag2_main::background_run_joins_the_parent_episode_when_monitor_scope_differs
+runBackgroundTask stays monitor-silent when monitorScope equals its own scope (supervisor node shares the parent scope; the DAG represents it)	ported_ag2_main::background_run_stays_monitor_silent_when_monitor_scope_is_its_own
+omits ephemeral workspace paths from worker artifacts when the lease is released by the caller	ported_ag2_main::omits_ephemeral_workspace_paths_from_worker_artifacts
+pins delegated worker runs to the supervisor-assigned provider	ported_ag2_main::pins_delegated_worker_runs_to_the_supervisor_assigned_provider
+canonicalizes delegated worker provider labels before pinning execution	ported_ag2_main::canonicalizes_delegated_worker_provider_labels_before_pinning_execution
+lets concurrent complex background tasks use supervisor on different conversations	ported_admission::lets_concurrent_complex_background_tasks_use_supervisor_on_different_conversations
+lets concurrent complex background tasks use supervisor on different channels with the same conversation scope	ported_ag2_main::concurrent_supervisor_runs_on_different_channels_with_one_conversation_scope
+builds a supervisor planning prompt for rich input without leaking it into the visible task	ported_admission::builds_a_supervisor_planning_prompt_for_rich_input_without_leaking_it_into_the_visible_task
+re-decomposes rich-input goal trees instead of reusing the prebuilt tree	ported_admission::re_decomposes_rich_input_goal_trees_instead_of_reusing_the_prebuilt_tree
+uses the candidate default model when selecting a vision planning provider	ported_admission::uses_the_candidate_default_model_when_selecting_a_vision_planning_provider
+falls back to the direct worker path when rich input cannot be grounded for supervisor planning	ported_admission::falls_back_to_the_direct_worker_path_when_rich_input_cannot_be_grounded_for_supervisor_planning
+forwards the shared worker envelope into supervisor execution	ported_admission::forwards_the_shared_worker_envelope_into_supervisor_execution
+enforces the exact visible output contract even when a single worker adds extra text	ported_ag2_main_memory::enforces_the_exact_visible_output_contract_for_a_single_worker
+pins the active tool-turn provider after execution starts to preserve provider-specific tool context	ported_ag2_main_memory::pins_the_active_tool_turn_provider_after_execution_starts
+captures an interactive user's name and injects it into later prompts	ported_ag2_main_memory::captures_an_interactive_users_name_and_injects_it_into_later_prompts
+persists assistant identity and response preferences from natural language instructions	ported_ag2_main_memory::persists_assistant_identity_and_response_preferences
+lets the user change assistant persona and personality mid-conversation via natural language	ported_ag2_main_memory::lets_the_user_change_assistant_persona_and_personality
+reuses a stable user identity for background tasks even when the chat session changes	ported_ag2_main_memory::reuses_a_stable_user_identity_for_background_tasks
+does not inject first-time onboarding into background tasks	ported_ag2_main_memory::does_not_inject_first_time_onboarding_into_background_tasks
+keeps first-run onboarding non-blocking for technical requests	ported_ag2_main_memory::keeps_first_run_onboarding_non_blocking_for_technical_requests
+sends a visible post-setup welcome and still learns profile preferences from the next technical reply	ported_ag2_main_memory::sends_a_visible_post_setup_welcome_and_still_learns_preferences
+injects task execution memory separately from user profile memory	ported_ag2_main_memory::injects_task_execution_memory_separately_from_user_profile_memory
+injects project/world memory separately from task execution memory	ported_ag2_main_memory::injects_project_world_memory_separately_from_task_execution_memory
+stores periodic session summaries under the stable profile identity	ported_ag2_main_memory::stores_periodic_session_summaries_under_the_stable_profile_identity
+injects execution replay memory from prior trajectories	ported_ag2_main_memory::injects_execution_replay_memory_from_prior_trajectories
+injects active runtime self-improvement artifacts but keeps shadow artifacts internal	ported_ag2_main_memory::injects_active_runtime_artifacts_but_keeps_shadow_artifacts_internal
+does not inject runtime artifacts that depend on tools hidden from the worker surface	ported_ag2_main_memory::does_not_inject_runtime_artifacts_that_depend_on_hidden_tools
+builds trajectory replay context from exact task replay context and project/world memory	ported_ag2_main_memory::builds_trajectory_replay_context_from_exact_task_replay_context
+does not fall back to coarse task execution memory when an exact task replay has no replay context	ported_ag2_main_memory::does_not_fall_back_to_coarse_memory_when_an_exact_replay_has_no_context
+falls back to chat-scoped summaries when a session mixes multiple participants	ported_ag2_main_memory::falls_back_to_chat_scoped_summaries_with_multiple_participants
+does not surface interrupted goal trees to unrelated conversations	ported_ag2_main_memory::does_not_surface_interrupted_goal_trees_to_unrelated_conversations
+resumes interrupted goal trees for the matching stable conversation identity	ported_ag2_main_memory::resumes_interrupted_goal_trees_for_the_matching_identity
+records the triggering message once when showing a resume prompt and continuing normally	ported_ag2_main_memory::records_the_triggering_message_once_with_a_resume_prompt
+does not mistake response-format instructions for the user's display name	ported_ag2_main_memory::does_not_mistake_response_format_instructions_for_a_display_name
+enables autonomous mode from natural language and skips write confirmation in the same turn	ported_ag2_main_flow::enables_autonomous_mode_from_natural_language
+asks the owner rule before a sentence turns autonomy on or switches the persona	left: W8-TSK3, tasks/command-handler.ts is not ported; the orchestrator side runs now with a stand-in CommandGate in ported_ag2_main_flow::asks_the_owner_rule_before_a_sentence_turns_autonomy_on, the CommandHandler half waits
+draws no refusal for an everyday sentence that only names a persona or approval	left: W8-TSK3, tasks/command-handler.ts is not ported; the orchestrator side runs now with a stand-in CommandGate in ported_ag2_main_flow::draws_no_refusal_for_an_everyday_sentence, the CommandHandler half waits
+never refuses a daemon run at setup and never reads its prompt into a profile	left: W8-TSK3, tasks/command-handler.ts is not ported; the orchestrator side runs now with a stand-in CommandGate in ported_ag2_main_flow::never_refuses_a_daemon_run_at_setup, the CommandHandler half waits
+never refuses a /goal run at setup and never reads its text into a profile	left: W8-TSK3, tasks/command-handler.ts is not ported; the orchestrator side runs now with a stand-in CommandGate in ported_ag2_main_flow::never_refuses_a_goal_run_at_setup, the CommandHandler half waits
+injects the AUTONOMOUS MODE directive into the system prompt for userId-keyed autonomous sessions	ported_ag2_main_flow::injects_the_autonomous_mode_directive
+hydrates configured autonomous defaults for new web and telegram-like identities	ported_ag2_main_flow::hydrates_configured_autonomous_defaults
+executes tool calls and loops back to provider	ported_ag2_main_flow::executes_tool_calls_and_loops_back_to_provider
+requests confirmation for write operations	ported_ag2_main_flow::requests_confirmation_for_write_operations
+requires Strada authoritative-source review before completing framework code changes	ported_ag2_main_flow::requires_strada_authoritative_source_review
+blocks completion until Strada reviews recent log errors and a clean follow-up verification passes	ported_ag2_main_flow::blocks_completion_until_recent_log_errors_are_reviewed
+continues autonomously when a draft asks the user what to do next without a blocker	ported_ag2_main_flow::continues_autonomously_when_a_draft_asks_what_to_do_next
+keeps partial-closure runtime hypotheses internal until the real issue is verified	ported_ag2_main_flow::keeps_partial_closure_hypotheses_internal_until_verified
+keeps interactive intake-style ask_user tool calls internal when Strada can still inspect locally	ported_ag2_main_flow::keeps_intake_style_ask_user_calls_internal
+keeps local technical-choice ask_user tool calls internal under hard-blockers-only escalation	ported_ag2_main_flow::keeps_technical_choice_ask_user_calls_internal
+keeps plain-text internal execution plans off the user surface and continues internally	ported_ag2_main_flow::keeps_plain_text_execution_plans_off_the_user_surface
+keeps internal tool-directed operational checklists off the user surface and continues with the tools	ported_ag2_main_flow::keeps_tool_directed_checklists_off_the_user_surface
+keeps show_plan internal even in interactive mode	ported_ag2_main_flow::keeps_show_plan_internal_even_in_interactive_mode
+waits for approval when the user explicitly asked to review a plan first	ported_ag2_main_plans::waits_for_approval_when_a_plan_review_was_asked_for
