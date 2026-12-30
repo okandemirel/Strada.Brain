@@ -183,18 +183,17 @@ impl CampaignManager {
             ms: r.ms,
             error: r.error.clone(),
         });
-        let gate = review.and_then(|r| r.gate.as_ref()).map(|g| {
-            let ids = |list: &[String]| list.iter().map(|i| JsString::from(i.as_str())).collect();
-            ReviewGateSummary {
-                reopened: ids(&g.reopened),
-                added: ids(&g.added),
+        let gate = review
+            .and_then(|r| r.gate.as_ref())
+            .map(|g| ReviewGateSummary {
+                reopened: g.reopened.clone(),
+                added: g.added.clone(),
                 disclosed: g.disclosed.clone(),
                 mode: g.mode.map(|m| match m {
                     sb_acceptance::campaign::model::GateMode::Shadow => GateMode::Shadow,
                     sb_acceptance::campaign::model::GateMode::On => GateMode::On,
                 }),
-            }
-        });
+            });
         lines.extend(render_second_opinion(opinion.as_ref(), gate.as_ref()));
         let structural = snapshot.milestones.iter().rev().find(|m| {
             m.evidence

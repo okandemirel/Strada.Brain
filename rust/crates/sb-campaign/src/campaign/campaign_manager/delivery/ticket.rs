@@ -14,6 +14,7 @@ use sb_js::json::Value;
 use sb_js::path::join;
 use sb_rt::date_now;
 
+use super::super::manager::PlayerFailure;
 use super::super::manager::warn;
 use super::super::{CampaignCell, CampaignManager};
 use super::cam4::RepoState;
@@ -62,6 +63,15 @@ impl From<Error> for TicketFailure {
         Self {
             error,
             receipt: None,
+        }
+    }
+}
+
+impl From<PlayerFailure> for TicketFailure {
+    fn from(failure: PlayerFailure) -> Self {
+        Self {
+            error: failure.error.into(),
+            receipt: failure.receipt,
         }
     }
 }

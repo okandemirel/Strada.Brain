@@ -21,7 +21,7 @@
 | `history.rs` | 243 | how-to-run, project history, the setters |
 | `cam4.rs` | 253 | the calls into part 3 (W9-CAM4) as stubs that panic, with their test stand-ins |
 
-Tests: `delivery/tests.rs` replays `fixtures/sb-campaign/W9-CAM5/part4.json` (42 scenarios,
+Tests: `delivery/tests.rs` replays `fixtures/sb-campaign/W9-CAM5/part4.json` (46 scenarios,
 recorded by `record-part4.ts` from the original); `delivery/tests_ported.rs` holds the original
 cases that earlier units left for these lines. `ported-tests.txt` lists the original cases that
 reach this part.
@@ -31,7 +31,20 @@ reach this part.
 - `sb-acceptance`: `read_scenarios` is public and re-exported.
 - `sb-campaign`: `campaign_manager/mod.rs` declares `delivery`; `stubs_cam5.rs` keeps only the two
   types its methods stood on (`Amended`, `NamedGdd`); `Cargo.toml` adds `sb-codeintel` and
-  `getrandom`. No signature of part 2 changed.
+  `getrandom`.
+
+Four differences the port first had, closed in the code of the units that own it. Each has a
+scenario in `part4.json` that fails without the change.
+
+| Difference | Change |
+|---|---|
+| The stored gate record of a review had `mode` last | `sb-acceptance` `campaign_storage/repo.rs` writes `mode` first |
+| A review row id cut through a surrogate pair was stored with U+FFFD | `sb-acceptance` `ReviewGate.reopened` and `added` are `Vec<JsString>` (not additive: a field type; the users are `campaign_report_parsers.rs` and two files here) |
+| A stored compile verdict lost its receipt | `sb-acceptance` `CompileVerdict` has `receipt`, the codec reads and writes it, and `codec/merge.rs` takes a changed verdict whole, as the assignment does, so its key order is the new one; `tests/w6b/mod.rs` reads the field |
+| The receipt of a failed player run was lost | `sb-campaign` `manager.rs`: `RunPlayer` now fails with `PlayerFailure { error, receipt }` (not additive: an error type; `?` on an `AppError` still converts into it); `ticket.rs` hands it to the ticket |
+
+Part 3 calls `RunPlayer`. Its `?` on the call converts through `From<PlayerFailure>`, but a test
+runner of its own that returns an `AppError` needs `.into()`.
 
 ## Left out, with its proof
 - `amendGdd` [W9-14]: `grep -rn "\.amendGdd(" src | grep -v test` prints nothing. Its test calls
@@ -70,26 +83,19 @@ In the order of the original's `await`s; every other method of this part is sync
 ## Not proven here, and open
 - Part 3's methods are stubs (`cam4.rs`). Whoever merges part 3 second removes them. On its branch
   `projectRevision` became async, which changes the callers here.
-- The stored gate record of an independent review has `mode` last where the original has it first
-  (`sb-acceptance`, `campaign_storage/repo.rs`); the replay puts `mode` last on both sides.
-- The same store holds review row ids as `String`, so an id whose 160-unit cut splits a surrogate
-  pair is stored with U+FFFD; the original keeps the half. The fix changes a type of `sb-acceptance`.
-- `CompileVerdict` of `sb-acceptance` has no `receipt` field and writes one key order; the original
-  stores the receipt. The replay compares a returned verdict in one fixed order.
 - A `milestones_json` value of the wrong type is dropped or replaced by the typed codec, where the
   original reads it as it lies.
 - Two milestones with one id (only a damaged row holds them): the port acts on the first.
-- The run player's error type carries no receipt, so a producer-failure receipt from it is not kept.
 - macOS was not run.
 
 ## Proof
-- Recorded cases: 42 scenarios in `part4.json`, equal on both sides. Record from the repository
+- Recorded cases: 46 scenarios in `part4.json`, equal on both sides. Record from the repository
   root with Node 26.15.0 after `npm ci`:
   `node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-campaign/W9-CAM5/record-part4.ts rust/fixtures/sb-campaign/W9-CAM5/part4.json`
   (`make-scenarios.py` writes `scenarios.json`). The report and how-to-run texts are compared byte
   for byte.
-- Two places are not compared as recorded: the recorder puts a compile verdict's keys into one
-  order, and the replay puts `mode` first in a gate record the port stored.
+- One thing is not compared as recorded: the key order of a compile verdict that a step returns
+  (the recorder puts it into one order). The stored rows are compared as they are.
 - Under load (4 cores, load average 34): a new recording was byte-identical and the replay passed
   three times. A recording with the pinned clock in the past is identical too, and the replay
   passes under a global git configuration that changes git's defaults.

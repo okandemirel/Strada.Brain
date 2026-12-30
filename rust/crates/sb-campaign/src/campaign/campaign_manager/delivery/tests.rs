@@ -10,7 +10,9 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
 use sb_acceptance::campaign::device_run::{DeviceInstaller, InstallAnswer, MobilePlatform};
-use sb_acceptance::campaign::model::{Campaign, CampaignMilestone};
+use sb_acceptance::campaign::model::{
+    Campaign, CampaignMilestone, CompileVerdict as StoredVerdict,
+};
 use sb_acceptance::campaign::playmode_run::PlaymodeRunEvidence;
 use sb_acceptance::campaign::producer_evidence::EvidenceDecision;
 use sb_acceptance::campaign::requirement_ledger::LedgerReadOptions;
@@ -28,6 +30,7 @@ use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
 use sb_sqlite::{Db, Handle, Param};
 use sb_tasks::tasks::task_manager::SubmitOptions;
 
+use super::super::manager::PlayerFailure;
 use super::super::manager::{CampaignSpend, RunAnswer};
 use super::super::parts::{OtherParts, SettleWork};
 use super::super::planning::CampaignPlanning;
@@ -37,12 +40,16 @@ use super::super::stubs_cam5::{Amended, NamedGdd};
 use super::super::tasks::{CampaignTasks, SettleListener};
 use super::super::{CampaignCell, CampaignManager, CampaignManagerOptions};
 use super::history::HowToRun;
+use super::ticket::TicketBinding;
 use super::{Cam4Parts, LedgerRead, RepoState, set_cam4_parts, set_run_ids};
 use crate::Error;
 use crate::campaign::campaign_planner::{
     CoverageGaps, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
 };
 use crate::re::{Rx, js_regex};
+use sb_acceptance::campaign::producer_evidence::{
+    AskedMedium, EvidenceKind, EvidenceMedium, RequestedSessions,
+};
 
 fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value
@@ -736,8 +743,6 @@ struct Run {
     root: String,
     project: String,
     campaign_id: String,
-    /// The scenario's own row holds a gate record, in the order it was given.
-    seeded_gate: bool,
 }
 
 impl Run {
@@ -886,6 +891,71 @@ impl Run {
                     Value::Array(listed)
                 }
             },
+            "compileStore" => {
+                let id = self.milestone(&arg(1)).spec.id;
+                let v = manager.measure_compile(Some(&self.held), Some(&id)).await;
+                self.held.with(|c| {
+                    if let Some(m) = c.milestones.iter_mut().find(|m| m.spec.id == id) {
+                        m.evidence.compile_verdict = Some(StoredVerdict {
+                            ok: v.ok,
+                            ran: v.ran,
+                            errors: v.errors,
+                            detail: v.detail,
+                            receipt: v.receipt,
+                            refused: v.refused,
+                        });
+                    }
+                });
+                manager.persist(&self.held, false)?.into()
+            }
+            "ticket" => {
+                // The player run of part 3 fails, with or without a receipt.
+                let receipt = arg(1).as_str().cloned();
+                let player: super::super::manager::RunPlayer = Rc::new(move |_, _, _, _| {
+                    let failure = PlayerFailure {
+                        error: AppError::new("unity_run_player failed"),
+                        receipt: receipt.clone(),
+                    };
+                    Box::pin(async move { Err(failure) })
+                });
+                let id = self.milestone(&Value::Null).spec.id;
+                let mut binding = TicketBinding::new(
+                    EvidenceKind::Playthrough,
+                    AskedMedium::One(EvidenceMedium::Player),
+                );
+                binding.requested_sessions = Some(RequestedSessions::List(vec![1.0]));
+                let decided = Rc::new(RefCell::new(None));
+                let seen = decided.clone();
+                let root = self.project.clone();
+                let ran = manager
+                    .under_ticket(
+                        Some(&self.held),
+                        Some(&id),
+                        binding,
+                        move |_| async move {
+                            player(root, JsString::new(), None, None).await?;
+                            Ok(((), None))
+                        },
+                        move |d| *seen.borrow_mut() = Some(d.clone()),
+                    )
+                    .await;
+                let decision = decided.borrow_mut().take();
+                let (admitted, refusal) = match decision {
+                    Some(EvidenceDecision::Refused { refusal, .. }) => {
+                        (Value::from(false), Value::from(refusal.as_str()))
+                    }
+                    Some(EvidenceDecision::Admitted { .. }) => (true.into(), Value::Null),
+                    None => (Value::Null, Value::Null),
+                };
+                object([
+                    (
+                        "thrown",
+                        ran.err().map_or(Value::Null, |e| e.message().into()),
+                    ),
+                    ("admitted", admitted),
+                    ("refusal", refusal),
+                ])
+            }
             "persist" => manager.persist(&self.held, false)?.into(),
             "designDoc" => {
                 let id = maybe(1).unwrap_or_else(|| self.campaign_id.clone());
@@ -967,11 +1037,7 @@ impl Run {
             ("log", Value::Array(self.world.log.borrow().clone())),
             (
                 "row",
-                if self.seeded_gate {
-                    one(rows(&self.db, &campaigns, "SELECT * FROM campaigns"))
-                } else {
-                    mode_first(one(rows(&self.db, &campaigns, "SELECT * FROM campaigns")))
-                },
+                one(rows(&self.db, &campaigns, "SELECT * FROM campaigns")),
             ),
             (
                 "packages",
@@ -999,35 +1065,6 @@ impl Run {
             ),
         ])
     }
-}
-
-/// The stored gate record of a review with `mode` first, where the original writes it:
-/// sb-acceptance's `independent_review_value` writes it last.
-fn mode_first(row: Value) -> Value {
-    let Some(columns) = row.as_object() else {
-        return row;
-    };
-    let mut columns = columns.clone();
-    let review = columns
-        .get("independent_review")
-        .and_then(Value::as_str)
-        .and_then(|raw| sb_js::json::parse_js(raw).ok());
-    if let Some(review) = review.as_ref().and_then(Value::as_object)
-        && let Some(gate) = review.get("gate").and_then(Value::as_object)
-    {
-        let mut first = Object::new();
-        if let Some(mode) = gate.get("mode") {
-            first.insert("mode", mode.clone());
-        }
-        for (key, value) in gate.iter().filter(|(k, _)| k.to_string_lossy() != "mode") {
-            first.insert(key.clone(), value.clone());
-        }
-        let mut review = review.clone();
-        review.insert("gate", Value::Object(first));
-        let text = sb_js::json::stringify(&Value::Object(review)).unwrap();
-        columns.insert("independent_review", Value::from(text.as_str()));
-    }
-    Value::Object(columns)
 }
 
 js_regex!(ISO, r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", "g");
@@ -1346,7 +1383,6 @@ async fn play(scenario: Value) -> Value {
         root,
         project: project.clone(),
         campaign_id,
-        seeded_gate: plain(row, "independent_review").is_some_and(|r| r.contains("\"gate\"")),
     };
     let mut steps = Vec::new();
     for step in array(get(&scenario, "steps")) {

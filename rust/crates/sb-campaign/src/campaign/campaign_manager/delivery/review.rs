@@ -23,10 +23,9 @@ use crate::Error;
 use crate::units::units;
 
 fn gate_of(record: ReviewGateRecord) -> ReviewGate {
-    let ids = |list: &[JsString]| list.iter().map(JsString::to_string_lossy).collect();
     ReviewGate {
-        reopened: ids(&record.reopened),
-        added: ids(&record.added),
+        reopened: record.reopened,
+        added: record.added,
         disclosed: record.disclosed,
         mode: Some(record.mode),
     }

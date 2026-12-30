@@ -98,7 +98,7 @@ done = campaign(milestones=[
               playthroughVerdict=PLAY, commits=["0123456789abcdef0123456789abcdef01234567"], taskId="t2"),
     milestone(3, "Final delivery", **FINAL_GOOD)],
     independentReview={"ok": True, "model": "m-1", "text": "Solid. One weak check.", "ms": 4200,
-                       "gate": {"reopened": ["r1"], "added": [], "disclosed": ["one finding named no row"], "mode": "on"}})
+                       "gate": {"mode": "on", "reopened": ["r1"], "added": [], "disclosed": ["one finding named no row"]}})
 git = [{"at": -80000, "message": "add the pebble", "files": {"Assets/Scripts/Sink.cs": "class Sink {}\n"}},
        {"at": -50000, "message": "notes", "files": {"docs/notes.md": "notes\n"}}]
 scenario("a finished campaign: report with controls, again with receipts, packages", done,
@@ -270,6 +270,25 @@ scenario("revived while the review ran", reviewed, [["review"]], options={"revie
          "duringReview": ["UPDATE campaigns SET stop_generation = 5"]}, answers=copy.deepcopy(answers))
 scenario("the ledger unreadable when the review answered", reviewed, [["review"]], options={"reviewer": True, "scopeGate": "on",
          "duringReview": ["UPDATE campaigns SET requirements_json = '{'"]}, answers=copy.deepcopy(answers))
+
+# A reason cut at its limit through a surrogate pair, stored and read back.
+for lead in ["x", "xy"]:
+    cut = json.dumps({"weakChecks": [{"rid": LEDGER["rows"][0]["rid"], "why": lead + "\U0001F600" * 120}],
+                      "missing": [{"gddQuote": quote, "why": lead + "\U0001F600" * 120}]})
+    scenario(f"a review reason cut near a surrogate pair, after {len(lead)}", reviewed, [["review"], ["report", False]],
+             options={"reviewer": True, "scopeGate": "on"},
+             answers={"review": [{"ok": True, "model": "m-1", "text": cut, "ms": 7}]},
+             acceptance=[{"milestoneId": "m1", "path": "Assets/StradaAcceptance/Hop.cs", "sha256": "0aef3e3f731cd8fb8cf3831d89bbc455d56309d0d6d0e03b0b0d71649b492d96", "source": "// the hop check\n", "writer": "system", "revisions": 1, "tests": []}])
+
+scenario("a stored compile verdict keeps its receipt", campaign("executing", milestones=[
+    milestone(1, "Core", compileVerdict={"ok": False, "ran": True, "errors": 2, "detail": "CS0103", "receipt": "{\"runId\":\"run-9\"}"}),
+    milestone(2, "Final", compileVerdict={"ok": False, "ran": True, "detail": "stale", "receipt": "r-2", "refused": "the compile proof was refused"})]),
+    [["persist"], ["report", True], ["compileStore", 1], ["report", True]],
+    options={"compile": True}, answers={"compile": [{"ok": False, "ran": True, "errors": 1, "detail": "CS0246", "receipt": "{\"runId\":\"run-1\"}"}]})
+
+# What a player run that failed still said for itself.
+scenario("the receipt of a failed player run", campaign("executing", milestones=[milestone(1, "Final", "running")]),
+         [["ticket", "{\"runId\":\"run-1\",\"completed\":false,\"timedOut\":true}"], ["ticket", "not a receipt"], ["ticket", "   "], ["ticket", None]])
 
 pathlib.Path(__file__).with_name("scenarios.json").write_text(json.dumps(scenarios, ensure_ascii=False, indent=1) + "\n")
 print(len(scenarios), "scenarios")

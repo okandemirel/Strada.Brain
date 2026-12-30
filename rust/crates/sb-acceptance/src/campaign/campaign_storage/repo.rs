@@ -66,13 +66,13 @@ pub(crate) fn plan_coverage_value(p: &PlanCoverage) -> Value {
 pub(crate) fn independent_review_value(r: &IndependentReview) -> Value {
     let gate = r.gate.as_ref().map(|g| {
         Value::Object(object([
-            ("reopened", list(&g.reopened)),
-            ("added", list(&g.added)),
-            ("disclosed", list(&g.disclosed)),
             (
                 "mode",
                 g.mode.map_or(Value::Undefined, |m| m.as_str().into()),
             ),
+            ("reopened", list(&g.reopened)),
+            ("added", list(&g.added)),
+            ("disclosed", list(&g.disclosed)),
         ]))
     });
     Value::Object(object([

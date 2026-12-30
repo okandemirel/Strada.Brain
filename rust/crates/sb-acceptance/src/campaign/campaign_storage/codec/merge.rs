@@ -31,9 +31,9 @@ fn merge_object(raw: &Object, base: &Object, mine: &Object) -> Object {
             (was, now) if was == now => {
                 out.insert(key.clone(), stored.clone());
             }
-            // A new play-through verdict is assigned whole, never written into: nothing of
-            // the old one stays.
-            (Some(_), Some(now)) if is_play_verdict(key) => {
+            // A new verdict is assigned whole, never written into: nothing of the old one stays,
+            // its key order included.
+            (Some(_), Some(now)) if is_whole_verdict(key) => {
                 out.insert(key.clone(), now.clone());
             }
             (Some(was), Some(now)) => {
@@ -54,8 +54,8 @@ fn merge_object(raw: &Object, base: &Object, mine: &Object) -> Object {
     out
 }
 
-fn is_play_verdict(key: &JsString) -> bool {
-    ["playthroughVerdict", "playerPlaythrough"]
+fn is_whole_verdict(key: &JsString) -> bool {
+    ["playthroughVerdict", "playerPlaythrough", "compileVerdict"]
         .iter()
         .any(|name| key.units().iter().copied().eq(name.encode_utf16()))
 }

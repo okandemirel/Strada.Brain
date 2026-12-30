@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { CampaignManager } from "../../../../src/campaign/campaign-manager.js";
 import { CampaignStorage } from "../../../../src/campaign/campaign-storage.js";
+import { ProducerFailure } from "../../../../src/campaign/producer-failure.js";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
 const T0 = 1_800_000_000_000;
@@ -193,6 +194,23 @@ async function play(scenario: any, input: any): Promise<unknown[]> {
       else if (op === "readPackage") result = manager.readDeliveryPackage(held.id, a ?? undefined) ?? null;
       else if (op === "receipts") result = manager.describeReceipts(held);
       else if (op === "review") result = await manager.gatherIndependentReview(held);
+      else if (op === "compileStore") {
+        // What the settle does with a verdict: assign it to the sprint and persist.
+        m().compileVerdict = await manager.measureCompile(held, m());
+        result = manager.persist(held);
+      } else if (op === "ticket") {
+        // The player run throws what `makeRunPlayer` throws, with or without a receipt.
+        let decision: any;
+        try {
+          await manager.underTicket(
+            held, held.milestones[held.milestones.length - 1], { kind: "playthrough", medium: "player", requestedSessions: [1] },
+            async () => { throw new ProducerFailure("unity_run_player failed", a ?? undefined); },
+            (d: any) => { decision = d; },
+          );
+        } catch (e: any) {
+          result = { thrown: e.message, admitted: decision?.admitted ?? null, refusal: decision?.refusal ?? null };
+        }
+      }
       else if (op === "structure") result = manager.measureDeliveryStructure(held);
       else if (op === "attach") {
         manager.attachStructureMeasurement(held, m());

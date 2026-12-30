@@ -65,6 +65,7 @@ fn decode_evidence(value: &Value) -> AttemptEvidence {
             ran: flag(c, "ran") == Some(true),
             errors: number(c, "errors"),
             detail: js(c, "detail"),
+            receipt: js(c, "receipt"),
             refused: js(c, "refused"),
         }),
         build_verdict: object(value, "buildVerdict").map(decode_build),
@@ -206,6 +207,7 @@ fn encode_evidence(out: Obj, e: &AttemptEvidence) -> Obj {
                     .put("ran", c.ran)
                     .opt("errors", c.errors)
                     .opt("detail", c.detail.clone())
+                    .opt("receipt", c.receipt.clone())
                     .opt("refused", c.refused.clone())
                     .done()
             }),

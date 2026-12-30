@@ -105,6 +105,8 @@ pub struct CompileVerdict {
     pub ran: bool,
     pub errors: Option<f64>,
     pub detail: Option<JsString>,
+    /// The verifier's receipt, stored with what it answered.
+    pub receipt: Option<JsString>,
     pub refused: Option<JsString>,
 }
 
@@ -237,8 +239,9 @@ pub struct PlanCoverage {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReviewGate {
-    pub reopened: Vec<String>,
-    pub added: Vec<String>,
+    /// Each names a row, and its reason cut at a length in UTF-16 units.
+    pub reopened: Vec<JsString>,
+    pub added: Vec<JsString>,
     pub disclosed: Vec<JsString>,
     pub mode: Option<GateMode>,
 }
