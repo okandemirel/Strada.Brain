@@ -13,10 +13,16 @@ const POINT: [&str; 3] = [
     "index_run_file_changes",
 ];
 /// Bulk writers that do not update the code index, each with the original's reason.
-const UNROUTED: [(&str, &str); 1] = [(
-    "sb-unity/src/agents/tools/unity/asset_store_cloud.rs#refresh_access_token",
-    "locks the folder of the Unity account link file, which is outside every project",
-)];
+const UNROUTED: [(&str, &str); 2] = [
+    (
+        "sb-campaign/src/campaign/campaign_manager/repo.rs#commit_milestone_work",
+        "stages and commits what is already in the tree; it changes no file in it",
+    ),
+    (
+        "sb-unity/src/agents/tools/unity/asset_store_cloud.rs#refresh_access_token",
+        "locks the folder of the Unity account link file, which is outside every project",
+    ),
+];
 
 #[derive(Debug, PartialEq)]
 struct Writer {
