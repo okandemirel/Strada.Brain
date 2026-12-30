@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsError;
-use sb_js::json::Object;
+use sb_js::json::Value;
 use sb_log::{Meta, get_logger_safe};
 use sb_memory::memory::unified::user_profile_store::resolve_autonomous_mode_with_default;
 use sb_records::tasks::chat_work_store::{ChatWorkStore, ClosedState};
@@ -46,7 +46,7 @@ pub struct ChatWriteCall {
     /// `tool.metadata.category` of the tool about to run.
     pub tool_category: Option<String>,
     pub tool_name: String,
-    pub input: Object,
+    pub input: Value,
     /// The steps of a batch or a chain; `None` for a tool that runs only itself.
     pub dispatched: Option<BatchParse>,
     /// Whether a step writes: a read named in a batch or chain is not judged.
@@ -115,7 +115,7 @@ async fn one_at_a_time(root: String, work: impl Future<Output = Ruled> + 'static
 
 fn range_error(error: JsError) -> AppError {
     let mut out = AppError::new(error.message);
-    out.name = "RangeError".to_owned();
+    out.name = format!("{:?}", error.kind);
     out
 }
 
@@ -273,7 +273,7 @@ struct Question {
     gate: Gate,
     host: ChatWriteHost,
     sender: Option<String>,
-    input: Object,
+    input: Value,
     chain: Option<Vec<BatchOperation>>,
     signal: Option<AbortSignal>,
 }
@@ -546,7 +546,7 @@ pub async fn rule_on_chat_write(call: ChatWriteCall) -> Result<Option<ChatWriteR
             .filter(|step| (call.is_write)(&step.tool))
             .map(|step| Operation {
                 tool: step.tool.clone(),
-                input: step.input.clone(),
+                input: Value::Object(step.input.clone()),
             })
             .collect(),
         _ => vec![Operation {
