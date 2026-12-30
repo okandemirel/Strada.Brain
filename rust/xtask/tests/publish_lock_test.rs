@@ -65,7 +65,13 @@ fn check_publish_lock_runs_when_started_by_a_symlinked_path() {
         .arg("check-publish-lock")
         .output()
         .unwrap();
-    // It judged the repository's own package.json: overrides and no shrinkwrap.
-    assert_eq!(run.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&run.stderr).starts_with("check-publish-lock: "));
+    // It judged the repository's own files, and said what the check says of them.
+    let file = |name: &str| std::fs::read_to_string(common::repository().join(name)).ok();
+    let message = check(
+        &value(&file("package.json").unwrap()),
+        file("npm-shrinkwrap.json").as_deref(),
+    );
+    assert_eq!(run.status.code(), Some(i32::from(message.is_some())));
+    let said = message.map_or_else(String::new, |m| format!("check-publish-lock: {m}\n"));
+    assert_eq!(String::from_utf8_lossy(&run.stderr), said);
 }
