@@ -1,6 +1,7 @@
 //! A milestone row of `milestones_json`, whose keys are flat: the spec, the status, what the
 //! attempts left and the budgets the gates spent.
 
+use sb_js::JsString;
 use sb_js::json::Value;
 
 use super::evidence::{
@@ -148,6 +149,26 @@ fn decode_budgets(value: &Value) -> GateBudgets {
     }
 }
 
+/// A refusal stands behind the verifier's words where there were any, and before the campaign's
+/// own where there were none.
+fn encode_compile(c: &CompileVerdict) -> Value {
+    let refused = c.refused.as_ref().map(JsString::units).unwrap_or_default();
+    let detail = c.detail.as_ref().map(JsString::units).unwrap_or_default();
+    let reported: Vec<u16> = " — the verifier reported: ".encode_utf16().collect();
+    let words = detail.strip_prefix(refused);
+    let late = c.refused.is_some() && words.is_some_and(|w| w.starts_with(&reported));
+    let refused = |now: bool| c.refused.clone().filter(|_| now);
+    Obj::new()
+        .put("ok", c.ok)
+        .put("ran", c.ran)
+        .opt("errors", c.errors)
+        .opt("refused", refused(!late))
+        .opt("detail", c.detail.clone())
+        .opt("receipt", c.receipt.clone())
+        .opt("refused", refused(late))
+        .done()
+}
+
 pub fn encode_milestone(milestone: &CampaignMilestone) -> Value {
     let CampaignMilestone {
         spec,
@@ -201,16 +222,7 @@ fn encode_evidence(out: Obj, e: &AttemptEvidence) -> Obj {
         .opt("testFailuresOmitted", e.test_failures_omitted)
         .opt(
             "compileVerdict",
-            e.compile_verdict.as_ref().map(|c| {
-                Obj::new()
-                    .put("ok", c.ok)
-                    .put("ran", c.ran)
-                    .opt("errors", c.errors)
-                    .opt("detail", c.detail.clone())
-                    .opt("receipt", c.receipt.clone())
-                    .opt("refused", c.refused.clone())
-                    .done()
-            }),
+            e.compile_verdict.as_ref().map(encode_compile),
         )
         .opt("buildVerdict", e.build_verdict.as_ref().map(encode_build))
         .opt("projectBuildTarget", e.project_build_target.clone())
