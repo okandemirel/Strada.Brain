@@ -182,9 +182,6 @@ pub struct Orchestrator {
     pub(crate) env: Rc<sb_log::runtime_paths::Env>,
     /// The records of chat work a judged write is kept in; the run's own store when unset.
     pub(crate) chat_work: Option<sb_turn::agents::orchestrator_write_gate::ChatWork>,
-    /// `channel.canRequestConfirmation?`.
-    pub(crate) can_request_confirmation:
-        Option<sb_turn::agents::orchestrator_write_gate::CanAskChat>,
     pub(crate) vault_write_hook: RefCell<Option<Rc<sb_retrieval::vault::write_hook::WriteHook>>>,
     pub(crate) vault_registry: Option<VaultRegistry>,
     pub(crate) vault_write_hook_budget_ms: f64,

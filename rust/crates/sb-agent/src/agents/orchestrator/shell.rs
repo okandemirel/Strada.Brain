@@ -200,7 +200,6 @@ pub struct OrchestratorOptions {
     /// `process.env`; empty when unset.
     pub env: Option<Rc<sb_log::runtime_paths::Env>>,
     pub chat_work: Option<sb_turn::agents::orchestrator_write_gate::ChatWork>,
-    pub can_request_confirmation: Option<sb_turn::agents::orchestrator_write_gate::CanAskChat>,
     pub vault_write_hook_budget_ms: Option<f64>,
     pub agent_core_clock: Option<Rc<dyn Clock>>,
     pub capability_registry: Option<Rc<CapabilityRegistry>>,
@@ -289,7 +288,6 @@ impl OrchestratorOptions {
             vault_registry: None,
             env: None,
             chat_work: None,
-            can_request_confirmation: None,
             vault_write_hook_budget_ms: None,
             agent_core_clock: None,
             capability_registry: None,
@@ -362,7 +360,6 @@ impl Orchestrator {
             vault_registry: opts.vault_registry,
             env: opts.env.unwrap_or_default(),
             chat_work: opts.chat_work,
-            can_request_confirmation: opts.can_request_confirmation,
             vault_write_hook: RefCell::new(None),
             vault_write_hook_budget_ms: opts.vault_write_hook_budget_ms.unwrap_or(200.0),
             provider_manager: opts.provider_manager,

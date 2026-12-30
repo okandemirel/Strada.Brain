@@ -8,7 +8,7 @@ use sb_prompt::PromptError;
 use sb_prompt::agents::orchestrator_trajectory_replay::{
     ExecutionRecords, TrajectoryReplayDeps, TrajectoryReplayParams, build_trajectory_replay_context,
 };
-use sb_rt::start;
+use sb_rt::{start, yield_now};
 use std::rc::Rc;
 
 use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolResult};
@@ -792,6 +792,12 @@ impl Orchestrator {
                 .await
                 .map_err(|e| AppError::new(e.to_string()))
         });
-        Box::pin(async move { start(async move { replay.await }).await })
+        Box::pin(async move {
+            let replay = replay.await;
+            // An async method that returns the helper's promise.
+            yield_now().await;
+            yield_now().await;
+            replay
+        })
     }
 }

@@ -185,7 +185,13 @@ impl Orchestrator {
         let channel: Rc<dyn Channel> = self.channel.clone();
         Ok(ChatWriteHost {
             channel,
-            can_request_confirmation: self.can_request_confirmation.clone(),
+            // A hub answers per chat; a channel without the method can ask.
+            can_request_confirmation: {
+                let channel: Rc<dyn Channel> = self.channel.clone();
+                Some(Rc::new(move |chat_id: &str| {
+                    channel.can_request_confirmation(chat_id).unwrap_or(true)
+                }))
+            },
             dm_policy: self.dm_policy.clone(),
             profiles: self.user_profile_store.clone().map(|store| store as _),
             autonomous_default:
@@ -271,11 +277,15 @@ impl Orchestrator {
         let current: Task<Result<(), AppError>> = start(async move {
             previous.await;
             let run = this.clone();
-            this.with_task_execution_context(context, move || async move {
-                run.route_message(msg).await.map_err(AgentError::from)
-            })
-            .await
-            .map_err(AgentError::into_app_error)
+            let turn = this
+                .with_task_execution_context(context, move || async move {
+                    run.route_message(msg).await.map_err(AgentError::from)
+                })
+                .await;
+            // The callback of `then` returns a promise too.
+            yield_now().await;
+            yield_now().await;
+            turn.map_err(AgentError::into_app_error)
         });
         let watched = current.clone();
         let chat = chat_id.clone();
@@ -296,7 +306,16 @@ impl Orchestrator {
         Ok((current, tracked, chat_id))
     }
 
+    /// `return this.x(msg)` in an async arrow: the promise is adopted two ticks after it
+    /// settles.
     async fn route_message(self: Rc<Self>, msg: IncomingMessage) -> Result<(), AppError> {
+        let turn = self.dispatch_message(msg).await;
+        yield_now().await;
+        yield_now().await;
+        turn
+    }
+
+    async fn dispatch_message(self: Rc<Self>, msg: IncomingMessage) -> Result<(), AppError> {
         // Strada.Core is missing and the setup has not run.
         let core_missing = self
             .strada_deps
@@ -551,9 +570,11 @@ impl Orchestrator {
             on_usage: opts.on_usage,
         };
         Box::pin(async move {
-            start(run_proactive_goal_decomposition(deps, options))
-                .await
-                .map_err(AgentError::into_app_error)
+            let decomposed = start(run_proactive_goal_decomposition(deps, options)).await;
+            // An async method that returns the helper's promise.
+            yield_now().await;
+            yield_now().await;
+            decomposed.map_err(AgentError::into_app_error)
         })
     }
 
@@ -570,9 +591,11 @@ impl Orchestrator {
             on_usage: opts.on_usage,
         };
         Box::pin(async move {
-            start(run_reactive_goal_decomposition(deps, options))
-                .await
-                .map_err(AgentError::into_app_error)
+            let decomposed = start(run_reactive_goal_decomposition(deps, options)).await;
+            // An async method that returns the helper's promise.
+            yield_now().await;
+            yield_now().await;
+            decomposed.map_err(AgentError::into_app_error)
         })
     }
 

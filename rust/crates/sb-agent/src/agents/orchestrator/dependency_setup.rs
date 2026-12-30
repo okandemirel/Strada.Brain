@@ -529,7 +529,7 @@ impl Orchestrator {
         }
         self.say(&chat_id, &session, "Strada.Core kuruluyor...".to_owned())
             .await?;
-        match self.install_dependency(FrameworkKind::Core).await {
+        match self.install_dependency(FrameworkKind::Core).await? {
             Ok(()) => {
                 self.deps_setup_complete.set(true);
                 self.say(
@@ -592,7 +592,7 @@ impl Orchestrator {
         }
         self.say(&chat_id, &session, "Strada.Modules kuruluyor...".to_owned())
             .await?;
-        match self.install_dependency(FrameworkKind::Modules).await {
+        match self.install_dependency(FrameworkKind::Modules).await? {
             Ok(()) => {
                 self.say(&chat_id, &session, "Strada.Modules kuruldu!".to_owned())
                     .await
@@ -605,8 +605,11 @@ impl Orchestrator {
     }
 
     /// Installs a package and, when that worked, reads the dependencies and the prompt again.
-    /// The error is the installer's text.
-    async fn install_dependency(self: &Rc<Self>, package: FrameworkKind) -> Result<(), JsString> {
+    /// The inner error is the installer's text; the outer one is thrown.
+    async fn install_dependency(
+        self: &Rc<Self>,
+        package: FrameworkKind,
+    ) -> Result<Result<(), JsString>, AppError> {
         let host = Rc::new(DepsHost::process((*self.env).clone()));
         let config = self
             .strada_config
@@ -618,12 +621,14 @@ impl Orchestrator {
             package,
             config.clone(),
         );
-        start(async move { install.await.map(|_| ()) }).await?;
+        if let Err(error) = start(async move { install.await.map(|_| ()) }).await {
+            return Ok(Err(error));
+        }
         let status = check_strada_deps(&host, &self.project_path, config.as_ref(), None);
         *self.strada_deps.borrow_mut() = Some(status);
         self.rebuild_base_system_prompt()
-            .map_err(|e| JsString::from(e.message().as_str()))?;
-        Ok(())
+            .map_err(AgentError::into_app_error)?;
+        Ok(Ok(()))
     }
 
     async fn say(

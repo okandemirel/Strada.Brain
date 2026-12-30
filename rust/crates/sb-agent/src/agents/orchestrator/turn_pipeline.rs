@@ -223,11 +223,12 @@ impl Orchestrator {
         if let Some(limiter) = self.rate_limiter.clone() {
             let check = app_js(limiter.check_message_rate(&user_id))?;
             if !check.allowed {
+                let mut meta = vec![("userId", user_id.clone())];
+                if let Some(reason) = &check.reason {
+                    meta.push(("reason", reason.clone()));
+                }
+                warn("Rate limited", &meta);
                 let reason = check.reason.unwrap_or_else(|| "undefined".to_owned());
-                warn(
-                    "Rate limited",
-                    &[("userId", user_id.clone()), ("reason", reason.clone())],
-                );
                 let retry = check
                     .retry_after_ms
                     .filter(|ms| *ms != 0.0 && !ms.is_nan())
