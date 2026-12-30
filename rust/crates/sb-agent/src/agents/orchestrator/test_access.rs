@@ -10,6 +10,7 @@ use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
+use sb_session::agents::orchestrator_session_manager::SessionManager;
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::SynthesisParams;
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
     SupervisorAssignment, SupervisorExecutionStrategy,
@@ -144,5 +145,11 @@ impl Orchestrator {
         object.insert("mixed", flag(session.mixed_participants));
         object.insert("messages", session.messages.len() as f64);
         Value::Object(object)
+    }
+}
+
+impl Orchestrator {
+    pub fn session_manager_for_tests(&self) -> Rc<SessionManager> {
+        self.session_manager.clone()
     }
 }

@@ -1,0 +1,485 @@
+//! `fixtures/sb-agent/W8-AG1/goals.ts`.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::cell::RefCell;
+use std::path::Path;
+use std::rc::Rc;
+
+use common::*;
+use hashlink::LinkedHashMap;
+use sb_agent::agents::orchestrator::Orchestrator;
+use sb_agent::agents::orchestrator_goal_decomposition::{
+    GoalDecompositionDeps, GoalTreeSink, ProactiveOptions, ReactiveOptions,
+    run_proactive_goal_decomposition, run_reactive_goal_decomposition,
+};
+use sb_agent::error::AgentError;
+use sb_contracts::AppError;
+use sb_contracts::agents::agent_state::create_initial_state;
+use sb_contracts::agents::providers::provider_core_interface::{
+    ConversationMessage, ProviderCapabilities, ProviderResponse, TokenUsage, ToolDefinition,
+    UserContent,
+};
+use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
+use sb_contracts::core::event_bus::LearningEvent;
+use sb_contracts::goals::types::{GoalNode, GoalStatus, GoalTree};
+use sb_contracts::traits::MonitorSink;
+use sb_goals::goals::decompose::decomposer::DecomposerSettings;
+use sb_goals::goals::goal_decomposer::GoalDecomposer;
+use sb_js::JsString;
+use sb_js::json::{self, Value};
+use sb_log::runtime_paths::Env;
+use sb_providers::agents::providers::provider_health::{
+    PartialHealthConfig, ProviderHealthRegistry,
+};
+use sb_replay::Outcome;
+use sb_rt::Emit;
+
+type Trace = Rc<RefCell<Vec<Value>>>;
+
+fn array(items: Vec<Value>) -> Value {
+    Value::Array(items)
+}
+
+fn undefined() -> Value {
+    obj(vec![("$js", s("undefined"))])
+}
+
+struct Planner {
+    spec: Value,
+    trace: Trace,
+}
+
+#[async_trait::async_trait(?Send)]
+impl IAIProvider for Planner {
+    fn name(&self) -> String {
+        "mock".to_owned()
+    }
+    fn capabilities(&self) -> ProviderCapabilities {
+        capabilities(false)
+    }
+    async fn chat(
+        &self,
+        system_prompt: &JsString,
+        messages: Vec<ConversationMessage>,
+        _tools: Vec<ToolDefinition>,
+        _options: Option<ProviderCallOptions>,
+    ) -> Result<ProviderResponse, AppError> {
+        let messages = messages
+            .iter()
+            .map(|m| {
+                let content = match m {
+                    ConversationMessage::User(u) => match &u.content {
+                        UserContent::Text(t) => Value::String(t.clone()),
+                        UserContent::Blocks(_) => panic!("blocks"),
+                    },
+                    ConversationMessage::Assistant(a) => Value::String(a.content.clone()),
+                };
+                obj(vec![("role", s(m.role())), ("content", content)])
+            })
+            .collect();
+        self.trace.borrow_mut().push(array(vec![
+            s("chat"),
+            Value::from(system_prompt.len() as f64),
+            array(messages),
+        ]));
+        if let Some(message) = text(&self.spec, "throws") {
+            return Err(AppError::new(message));
+        }
+        let mut out = response(
+            self.spec
+                .get("reply")
+                .and_then(Value::as_str)
+                .cloned()
+                .unwrap_or_default(),
+        );
+        if truthy(&self.spec, "usage") {
+            out.usage = Some(TokenUsage {
+                input_tokens: 11.0,
+                output_tokens: 7.0,
+                total_tokens: 18.0,
+                cache_creation_input_tokens: None,
+                cache_read_input_tokens: None,
+                cache_read_field: None,
+            });
+        }
+        Ok(out)
+    }
+}
+
+fn dag(tree: &GoalTree) -> Value {
+    array(
+        tree.nodes
+            .iter()
+            .map(|(_, n)| {
+                array(vec![
+                    s(&n.id),
+                    Value::String(n.task.clone()),
+                    s(n.status.as_str()),
+                    Value::from(n.depth),
+                    n.parent_id.as_deref().map_or(Value::Null, s),
+                    strings(n.depends_on.clone()),
+                ])
+            })
+            .collect(),
+    )
+}
+
+struct Monitor(Trace);
+
+impl MonitorSink for Monitor {
+    fn request_start(&self, _: String, _: String, _: Option<String>) -> Result<(), AppError> {
+        Err(AppError::new("unused"))
+    }
+    fn join_episode(&self, _: String, _: String, _: Option<String>) -> Result<(), AppError> {
+        Err(AppError::new("unused"))
+    }
+    fn goal_decomposed(
+        &self,
+        scope: String,
+        tree: GoalTree,
+        _: Option<String>,
+    ) -> Result<(), AppError> {
+        self.0
+            .borrow_mut()
+            .push(array(vec![s("decomposed"), s(&scope), dag(&tree)]));
+        Ok(())
+    }
+    fn goal_restructured(
+        &self,
+        scope: String,
+        tree: GoalTree,
+        _: Option<String>,
+    ) -> Result<(), AppError> {
+        self.0
+            .borrow_mut()
+            .push(array(vec![s("restructured"), s(&scope), dag(&tree)]));
+        Ok(())
+    }
+    fn request_end(
+        &self,
+        scope: String,
+        failed: Option<bool>,
+        _: Option<String>,
+    ) -> Result<(), AppError> {
+        self.0.borrow_mut().push(array(vec![
+            s("end"),
+            s(&scope),
+            failed.map_or_else(undefined, Value::from),
+        ]));
+        Ok(())
+    }
+    fn join_episode_end(
+        &self,
+        _: String,
+        _: Option<bool>,
+        _: Option<String>,
+    ) -> Result<(), AppError> {
+        Err(AppError::new("unused"))
+    }
+    fn step_batch(
+        &self,
+        _: String,
+        _: f64,
+        _: String,
+        _: Option<String>,
+        _: Option<bool>,
+    ) -> Result<(), AppError> {
+        Err(AppError::new("unused"))
+    }
+}
+
+struct Events(Trace);
+
+impl Emit<LearningEvent> for Events {
+    fn emit(&self, event: &LearningEvent) {
+        let LearningEvent::GoalStatusChanged(e) = event else {
+            panic!("an event of another kind");
+        };
+        self.0.borrow_mut().push(array(vec![
+            s("emit"),
+            s("goal:status-changed"),
+            obj(vec![
+                ("rootId", s(&e.root_id)),
+                ("nodeId", s(&e.node_id)),
+                ("status", s(e.status.as_str())),
+                ("depth", Value::from(e.depth)),
+                // The script's clock stands still.
+                ("timestamp", Value::from(1_800_000_000_000.0)),
+            ]),
+        ]));
+    }
+}
+
+struct Storage {
+    spec: Value,
+    trace: Trace,
+}
+
+impl GoalTreeSink for Storage {
+    fn upsert_tree(&self, tree: &GoalTree, status: &str) -> Result<(), AgentError> {
+        self.trace.borrow_mut().push(array(vec![
+            s("upsert"),
+            s(status),
+            Value::from(tree.nodes.len() as f64),
+        ]));
+        if truthy(&self.spec, "storageThrows") {
+            return Err(AgentError::other("disk full".to_owned()));
+        }
+        Ok(())
+    }
+}
+
+fn tree_of(nodes: &[Value]) -> GoalTree {
+    let entries: Vec<(String, GoalNode)> = nodes
+        .iter()
+        .map(|n| {
+            let n = n.as_array().unwrap();
+            let id = n[0].as_str().unwrap().to_string_lossy();
+            let node = GoalNode {
+                id: id.clone(),
+                status: GoalStatus::parse(&n[1].as_str().unwrap().to_string_lossy()).unwrap(),
+                depth: n[2].as_number().unwrap(),
+                parent_id: n[3].as_str().map(JsString::to_string_lossy),
+                task: JsString::from(format!("do {id}").as_str()),
+                depends_on: Vec::new(),
+                result: None,
+                error: None,
+                created_at: 1.0,
+                updated_at: 1.0,
+                started_at: None,
+                completed_at: None,
+                retry_count: None,
+                redecomposition_count: None,
+                review_status: None,
+                review_iterations: None,
+            };
+            (id, node)
+        })
+        .collect();
+    GoalTree {
+        root_id: entries.first().map_or("r".to_owned(), |(id, _)| id.clone()),
+        session_id: "scope-1".to_owned(),
+        task_description: JsString::from("the whole task"),
+        nodes: entries.into_iter().collect(),
+        created_at: 1.0,
+        plan_summary: None,
+    }
+}
+
+/// The path of an archived reply is the machine's.
+fn without_archive(line: &str) -> String {
+    let key = "\"archived\":\"";
+    let Some((head, tail)) = line.split_once(key) else {
+        return line.to_owned();
+    };
+    let (_, rest) = tail.split_once('"').unwrap();
+    format!("{head}{key}<file>\"{rest}")
+}
+
+/// Node ids are random: each is named by the order it is first seen in.
+fn named(value: Value) -> Value {
+    let text = json::stringify(&value).unwrap();
+    let mut ids: Vec<String> = Vec::new();
+    let mut out = String::new();
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find("goal_") {
+        let (head, tail) = rest.split_at(at);
+        out.push_str(head);
+        let digits = tail[5..].bytes().take_while(u8::is_ascii_digit).count();
+        let end = 5 + digits + 9;
+        let is_id = digits > 0
+            && tail.len() >= end
+            && tail.as_bytes()[5 + digits] == b'_'
+            && tail[5 + digits + 1..end]
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit());
+        if !is_id {
+            out.push_str("goal_");
+            rest = &tail[5..];
+            continue;
+        }
+        let id = &tail[..end];
+        let index = ids.iter().position(|held| held == id).unwrap_or_else(|| {
+            ids.push(id.to_owned());
+            ids.len() - 1
+        });
+        out.push_str(&format!("goal#{index}"));
+        rest = &tail[end..];
+    }
+    out.push_str(rest);
+    json::parse(&out).unwrap()
+}
+
+async fn decomposition(op: String, input: Value, home: String) -> Value {
+    let trace = Trace::default();
+    let sent = Rc::<Sent>::default();
+    let mut opts = options(
+        Rc::new(Providers(Scripted::silent())),
+        Vec::new(),
+        sent.clone(),
+        "/project",
+    );
+    if truthy(&input, "sendNoticeFails") {
+        opts.channel = Rc::new(Gone);
+    }
+    let o = Orchestrator::new(opts).unwrap();
+    let session_manager = o.session_manager_for_tests();
+    let session = session_manager.get_or_create_session("chat-1").unwrap();
+    let trees = Rc::new(RefCell::new(LinkedHashMap::new()));
+    if let Some(nodes) = input.get("nodes").and_then(Value::as_array) {
+        trees
+            .borrow_mut()
+            .insert("scope-1".to_owned(), tree_of(nodes));
+    }
+    let provider = Rc::new(Planner {
+        spec: input.clone(),
+        trace: trace.clone(),
+    });
+    let decomposer = (!truthy(&input, "noDecomposer")).then(|| {
+        GoalDecomposer::new(
+            Some(provider),
+            ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default()),
+            // Failed replies are archived under the home: never the real one.
+            Rc::new(Env::from([("STRADA_HOME".to_owned(), home.clone())])),
+            DecomposerSettings {
+                max_depth: 3.0,
+                outage_backoff_ms: vec![0.0],
+                streaming_enabled: Some(false),
+            },
+        )
+    });
+    let usage = trace.clone();
+    let deps = GoalDecompositionDeps {
+        goal_decomposer: decomposer,
+        active_goal_trees: trees.clone(),
+        session_manager,
+        monitor_lifecycle: (!truthy(&input, "noMonitor"))
+            .then(|| Rc::new(Monitor(trace.clone())) as Rc<dyn MonitorSink>),
+        event_emitter: Some(Rc::new(Events(trace.clone()))),
+        workspace_bus: None,
+        goal_storage: Some(Rc::new(Storage {
+            spec: input.clone(),
+            trace: trace.clone(),
+        })),
+        record_provider_usage: Rc::new(move |provider, spent, _, model| {
+            usage.borrow_mut().push(array(vec![
+                s("usage"),
+                s(provider),
+                spent.map_or(Value::Null, |u| {
+                    array(vec![
+                        Value::from(u.input_tokens),
+                        Value::from(u.output_tokens),
+                    ])
+                }),
+                model.map_or(Value::Null, s),
+            ]));
+        }),
+    };
+    mark();
+    let mut returned = Value::Null;
+    let mut thrown = Value::Null;
+    if op == "proactive" {
+        let mut state = create_initial_state(JsString::new());
+        state.plan = input.get("plan").and_then(Value::as_str).cloned();
+        let result = run_proactive_goal_decomposition(
+            deps,
+            ProactiveOptions {
+                conversation_scope: "scope-1".to_owned(),
+                user_message: input
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .cloned()
+                    .unwrap(),
+                chat_id: "chat-1".to_owned(),
+                session,
+                agent_state: state,
+                language: text(&input, "language"),
+                signal: None,
+                on_usage: None,
+            },
+        )
+        .await;
+        match result {
+            Ok(state) => returned = state.plan.map_or(Value::Null, Value::String),
+            Err(error) => thrown = array(vec![s(&error.name()), s(&error.message())]),
+        }
+    } else {
+        run_reactive_goal_decomposition(
+            deps,
+            ReactiveOptions {
+                conversation_scope: "scope-1".to_owned(),
+                chat_id: "chat-1".to_owned(),
+                session,
+                response_text: JsString::from("the test failed"),
+                on_usage: None,
+            },
+        )
+        .await
+        .unwrap();
+    }
+    let lines = array(
+        logs()
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|line| {
+                let line = line.as_str().unwrap().to_string_lossy();
+                (line.contains("ecompos") && (line.starts_with("warn") || line.starts_with("info")))
+                    .then(|| s(&without_archive(&line)))
+            })
+            .collect(),
+    );
+    let calls = trace.borrow().clone();
+    let sent = sent.0.borrow().clone();
+    let trees = trees
+        .borrow()
+        .iter()
+        .map(|(scope, t)| array(vec![s(scope), dag(t)]))
+        .collect();
+    named(obj(vec![
+        ("returned", returned),
+        ("thrown", thrown),
+        ("calls", array(calls)),
+        ("sent", array(sent)),
+        ("trees", array(trees)),
+        ("logs", lines),
+    ]))
+}
+
+/// A channel that is gone.
+struct Gone;
+
+#[async_trait::async_trait(?Send)]
+impl sb_contracts::channels::channel_core_interface::IChannelSender for Gone {
+    async fn send_text(&self, _: &str, _: &JsString) -> Result<(), AppError> {
+        Err(AppError::new("channel gone"))
+    }
+    async fn send_markdown(
+        &self,
+        _: &str,
+        _: &JsString,
+        _: Option<sb_contracts::channels::channel_core_interface::SendMarkdownOptions>,
+    ) -> Result<(), AppError> {
+        Err(AppError::new("channel gone"))
+    }
+}
+
+impl sb_contracts::channels::channel_interface::Channel for Gone {}
+
+#[test]
+fn the_recorded_decompositions_replay_equal() {
+    let logs = sb_replay::TempDir::new().unwrap();
+    sb_log::create_logger("debug", &format!("{}/goals.log", logs.path())).unwrap();
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-agent/W8-AG1/goals.json");
+    let cases = sb_replay::load(&fixture).unwrap();
+    let report = sb_replay::replay(&cases, |case| {
+        let (op, input) = (case.op.clone(), case.input.clone());
+        let home = logs.path().to_string();
+        Outcome::Ok(sb_rt::run(decomposition(op, input, home)).unwrap())
+    });
+    assert!(report.failed == 0, "{report}");
+}
