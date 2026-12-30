@@ -114,6 +114,7 @@ struct State {
 struct Inner {
     state: RefCell<State>,
     listeners: Listeners,
+    pending_registrations: std::rc::Rc<RefCell<std::collections::HashSet<String>>>,
 }
 
 /// `VaultRegistry`. Clones are one registry.
@@ -123,6 +124,11 @@ pub struct VaultRegistry(Rc<Inner>);
 impl VaultRegistry {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The ids a `POST /api/vaults` is registering, which the vault routes keep per registry.
+    pub fn pending_registrations(&self) -> Rc<RefCell<std::collections::HashSet<String>>> {
+        self.0.pending_registrations.clone()
     }
 
     fn set_init_state(&self, id: VaultId, state: VaultInitState) {
