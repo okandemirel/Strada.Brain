@@ -71,3 +71,10 @@ Both recordings were made again with 50 busy processes on 4 cores, and the repla
 
 - The tests, run there again.
 - The `process_*` series of macOS: resident memory is read with `proc_pidinfo`, which was not compiled here. The recording holds Linux's series only.
+
+## Gates, on Linux with Node 26.15.0, after the last merge of origin/feat/rust-next
+
+- `cargo fmt --check`: passes.
+- `cargo clippy --all-targets -- -D warnings`: passes.
+- `cargo test --no-fail-fast`: passes (run without debug information and incremental builds, to fit the disk).
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 of 3 pass.
