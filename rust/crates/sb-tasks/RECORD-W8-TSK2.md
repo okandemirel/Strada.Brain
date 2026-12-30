@@ -6,18 +6,20 @@
 
 `src/tasks/background-executor.ts`, 3366 lines, is `sb_tasks::tasks::background_executor`:
 
-| file | what |
-| --- | --- |
-| scheduler.rs | the queue and its slots, the inactivity watchdog, timers, shutdown |
-| task_run.rs | one run from admission to result, lease publication |
-| lease_publication.rs | the integration branches that exist before a run |
-| branch_integration.rs | post-delivery branch integration |
-| run_budget.rs | reservation, usage recording, the budget wall |
-| goal_projection.rs | progress, narrative, monitor, canvas and goal events |
-| supervision.rs | watchdog aborts, the lost-workspace and stuck-task reapers |
-| mission_recovery.rs, lineage.rs | replay, replan, keep-alive, re-arm after a restart |
-| ports.rs | the collaborators as traits, and the ported types behind each |
-| log.rs | the local logger getter |
+| file | lines | what |
+| --- | ---: | --- |
+| scheduler.rs | 672 | the queue and its slots, the inactivity watchdog, timers, shutdown |
+| task_run.rs | 1436 | one run from admission to result, lease publication |
+| lease_publication.rs | 17 | the integration branches that exist before a run |
+| branch_integration.rs | 297 | post-delivery branch integration |
+| run_budget.rs | 193 | reservation, usage recording, the budget wall |
+| goal_projection.rs | 484 | progress, narrative, monitor, canvas and goal events |
+| supervision.rs | 253 | watchdog aborts, the lost-workspace and stuck-task reapers |
+| mission_recovery.rs, lineage.rs | 972, 181 | replay, replan, keep-alive, re-arm after a restart |
+| ports.rs | 362 | the collaborators as traits, and the ported types behind each |
+| log.rs | 65 | the local logger getter |
+| mod.rs | 32 | module lines |
+| test_hooks.rs | 131 | tests only |
 
 Changes to lower crates, additive only:
 
@@ -26,7 +28,8 @@ Changes to lower crates, additive only:
 - `sb-rt`, `AbortSignal::ptr_eq`.
 
 `sb-tasks` has a `test-hooks` feature, on only for its own tests: what the ported cases and
-recordings reach that the product never calls.
+recordings reach that the product never calls. `sb-agent` and `sb-tasks` itself are
+dev-dependencies with that feature.
 
 ## Left out or folded, each proof run again
 
@@ -78,6 +81,10 @@ original's `await` of a settled value takes).
 
 ## Proof
 
+- `fixtures/sb-tasks/W8-TSK2/ported-tests.txt`: the cases of the twelve test files named by the
+  task (each `it.each` row is its own case) and the source-reading cases W8-TSK1 left; two
+  `sb-web` cases are left there, with the reason. The `BackgroundExecutor` cases of
+  `orchestrator-integration.test.ts` were already ported by W8-AG2.
 - `fixtures/sb-tasks/W8-TSK2/record-world.ts` drives the original executor behind its real task
   manager and stores; `tests/executor_replay.rs` plays the same operations on the port:
   96 scenarios. The engine is replaced at the runner seam, so there is no provider sink (the
@@ -86,10 +93,17 @@ original's `await` of a settled value takes).
   scenario has the real wallet and daemon budget. Two timers due in the same millisecond fire
   in the order they were set in the recorder and in the order of Node's timer lists in `sb-rt`,
   so no scenario depends on such a pair. Nor does one restart with a run in flight:
-  the recorder drops every timer there, the port's side only the executor's own. The `resultLength` log field is dropped in the scenarios that
+  the recorder drops every timer there, the port's side only the executor's own.
+  The recordings were made again under load and came out byte for byte the same.
+- Held-out inputs of the independent check: 190 of 193 written scenarios equal (the other three
+  are the `onGoalDecomposed` item above); 670 of 690 random ones, and each of the other 20 is a
+  same-millisecond timer pair or one of the two harness limits just named. The `resultLength` log field is dropped in the scenarios that
   remove a lease folder (it measures this machine's temp path; the text itself is compared).
 - `tests/executor_faults.rs`: cancel, reap and shutdown after each of 40 microtasks at three
-  points of a direct and a supervisor run. Each run ends once; a reaped run emits `failed` and
-  then `blocked`, as the original does (recorded).
+  points of a direct and a supervisor run. Each run ends with one terminal state; the reaped
+  runs assert the recorded events.
 - `tests/executor_crash.rs`: each side killed before and after every durable write of three
   task runs, and taken over by both. Needs `node` 26 on `PATH`.
+
+The git scenarios need `git` and use folders under `/tmp`, which they remove. They have run on
+Linux only; on macOS `/tmp` is a link and git answers with `/private/tmp`.
