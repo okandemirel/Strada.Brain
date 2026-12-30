@@ -363,6 +363,15 @@ impl Orchestrator {
         }
     }
 
+    /// `selectSupervisorPlanningProvider`, as the ported tests reach it.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn planning_provider_for_tests(
+        &self,
+        identity_key: &str,
+    ) -> Result<Option<Rc<dyn IAIProvider>>, AppError> {
+        self.select_supervisor_planning_provider(identity_key)
+    }
+
     fn select_supervisor_planning_provider(
         &self,
         identity_key: &str,

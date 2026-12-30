@@ -45,6 +45,9 @@ pub struct ChannelHost {
     pub web: WebChannelDeps,
     /// `process.env`, for `SLACK_HTTP_PORT`.
     pub env: Env,
+    /// Where a hub of several channels keeps who owns which chat. The product passes
+    /// `OwnerStoreOption::Default`, the file in the Strada home.
+    pub hub_owners: Rc<dyn Fn() -> OwnerStoreOption>,
 }
 
 fn text(value: &Option<String>) -> Option<&str> {
@@ -63,15 +66,39 @@ pub fn initialize_channel<'a>(
     Box::pin(async move {
         let members = parse_channel_spec(Some(channel_type));
         if members.len() > 1 {
-            let mut adapters = Vec::new();
-            for member in members {
-                adapters.push(initialize_channel(member.as_str(), config, auth, host).await?);
-            }
-            let hub = HubChannel::new(adapters, OwnerStoreOption::Default)?;
+            let kinds = members.iter().map(|m| m.as_str());
+            let hub = build_hub(kinds, config, auth, host).await?;
             return Ok(Rc::new(hub) as Rc<dyn HubMember>);
         }
         build_channel(channel_type, config, auth, host)
     })
+}
+
+/// One hub over a channel of each kind.
+async fn build_hub<'a>(
+    kinds: impl Iterator<Item = &'a str>,
+    config: &Config,
+    auth: &Rc<AuthManager>,
+    host: &ChannelHost,
+) -> Result<HubChannel, AppError> {
+    let mut adapters = Vec::new();
+    for kind in kinds {
+        adapters.push(initialize_channel(kind, config, auth, host).await?);
+    }
+    HubChannel::new(adapters, (host.hub_owners)())
+}
+
+/// [`initialize_channel`] of a spec with several members, as the hub itself, so that a test can
+/// read its members.
+#[cfg(any(test, feature = "test-hooks"))]
+pub async fn initialize_channel_hub(
+    channel_type: &str,
+    config: &Config,
+    auth: &Rc<AuthManager>,
+    host: &ChannelHost,
+) -> Result<HubChannel, AppError> {
+    let members = parse_channel_spec(Some(channel_type));
+    build_hub(members.iter().map(|m| m.as_str()), config, auth, host).await
 }
 
 fn build_channel(

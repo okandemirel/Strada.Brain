@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Doors the ported tests of other crates open; tests only.
+test-hooks = []
+
 [dependencies]
 sb-js.workspace = true
 sb-log.workspace = true

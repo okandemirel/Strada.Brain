@@ -64,6 +64,8 @@ tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "sign
 sb-app = { path = ".", features = ["test-hooks"] }
 libc.workspace = true
 sb-replay.workspace = true
+# The dashboard server's collaborators, which a test of the boot builds.
+sb-extensions = { path = "../sb-extensions" }
 
 [lints]
 workspace = true
@@ -77,3 +79,17 @@ harness = false
 [[test]]
 name = "w10_set2_replay"
 harness = false
+
+# W10-BOOT1: the ports of the boot modules' tests.
+[dev-dependencies.sb-memory]
+path = "../sb-memory"
+features = ["test-hooks"]
+
+# The orchestrator the model selection tests drive.
+[dev-dependencies.sb-agent]
+path = "../sb-agent"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-orchestrate]
+path = "../sb-orchestrate"
+features = ["test-hooks"]

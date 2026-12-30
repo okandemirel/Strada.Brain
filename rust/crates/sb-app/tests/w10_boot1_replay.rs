@@ -535,7 +535,7 @@ fn an_embedding_provider_keeps_the_identity_the_original_persists() {
             let cached = CachedEmbeddingProvider::new(
                 resolved.provider.into_provider(),
                 CachedEmbeddingProviderOptions {
-                    persist_path: Some(cache.into()),
+                    persist_path: Some(cache),
                     ..Default::default()
                 },
             );
@@ -684,7 +684,7 @@ struct NoMemory;
 
 impl StatsMemory for NoMemory {
     fn memory_manager(&self) -> Rc<dyn sb_contracts::memory::memory_interface::IMemoryManager> {
-        unimplemented!("no figures are asked for")
+        Rc::new(sb_memory::memory::file_memory_manager::FileMemoryManager::new("unused", None))
     }
 }
 

@@ -34,6 +34,10 @@ later) and `app_error.rs`.
 - `sb-web`: `channels/web/channel/hub_member.rs`, `HubMember` for `WebChannel`.
   `set_build_status_provider` downcasts to `BuildStatusProvider`, so that is what a caller passes.
 
+- `sb-agent` and `sb-orchestrate`: two test-only doors (`planning_provider_for_tests`,
+  `sub_agent_providers_for_tests`) behind `test-hooks`; `sb-orchestrate` gains that feature.
+- `ChannelHost` (this crate) takes `hub_owners`; the product passes `OwnerStoreOption::Default`.
+
 Merged into the base for this unit: `claude/dashboard-server-rust-port-3ua5o3` (W10-WEB3) and
 `claude/background-executor-rust-itv1so` (W8-TSK2). Neither was changed.
 
@@ -81,6 +85,12 @@ Merged into the base for this unit: `claude/dashboard-server-rust-port-3ua5o3` (
   `afterInit`, or one tick without it.
 - `initialize_goal_context_stage`, `initialize_supervisor_stage`, `start_model_selection`, the
   framework, self and Obsidian vault functions: none, as in the original.
+
+## Tests
+
+`fixtures/sb-app/W10-BOOT1/ported-tests.txt` lists every original case. `boot.json` there holds
+cases recorded from the original by `record.ts`, replayed by `tests/w10_boot1_replay.rs`.
+The "reads each seat's own model" free-seats case, left by W8-SUP1, is ported here.
 
 ## Wiring left to the unit that writes the bootstrap
 
