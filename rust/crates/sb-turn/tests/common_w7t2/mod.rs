@@ -288,6 +288,11 @@ impl World {
 
 struct Scripted(Rc<World>);
 
+/// The world's scripted provider, for a driver that builds its own strategy (W7-ENG2).
+pub fn provider_of(world: &Rc<World>) -> Rc<dyn IAIProvider> {
+    Rc::new(Scripted(Rc::clone(world)))
+}
+
 #[async_trait::async_trait(?Send)]
 impl IAIProvider for Scripted {
     fn name(&self) -> String {

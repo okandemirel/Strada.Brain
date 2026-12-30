@@ -16,18 +16,30 @@ sb-js.workspace = true
 sb-kernel = { path = "../sb-kernel" }
 sb-log.workspace = true
 sb-providers = { path = "../sb-providers" }
+sb-security = { path = "../sb-security" }
+sb-records = { path = "../sb-records" }
+sb-prompt = { path = "../sb-prompt" }
+sb-learning = { path = "../sb-learning" }
+sb-memory = { path = "../sb-memory" }
 sb-rt.workspace = true
 sb-session = { path = "../sb-session" }
 sb-turn = { path = "../sb-turn" }
 sb-verify = { path = "../sb-verify" }
+sb-values = { path = "../sb-values" }
 getrandom.workspace = true
 thiserror.workspace = true
+
+hashlink.workspace = true
 
 [dev-dependencies]
 async-trait = "0.1"
 # The clock's silence counter, which only tests read.
 sb-kernel = { path = "../sb-kernel", features = ["test-hooks"] }
 sb-replay.workspace = true
+sb-sqlite.workspace = true
+# The reset hooks of the run-wide notices and counters.
+sb-turn = { path = "../sb-turn", features = ["test-hooks"] }
+sb-verify = { path = "../sb-verify", features = ["test-hooks"] }
 tempfile = "3"
 
 [lints]
