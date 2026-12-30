@@ -2,6 +2,8 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+
+use hashlink::LinkedHashMap;
 use std::rc::Rc;
 
 use sb_contracts::agent_core::routing::routing_types::TaskClassification;
@@ -131,7 +133,8 @@ pub struct ContextBuilderDeps {
     pub task_execution_store: Option<Rc<dyn TaskExecutionReader>>,
     pub soul_loader: Option<Rc<dyn SoulContent>>,
     pub dm_policy: Option<Rc<dyn AutonomyGate>>,
-    pub active_goal_trees: Rc<RefCell<HashMap<String, GoalTree>>>,
+    /// The holder's own map, read where the section is written: after the memory layers.
+    pub active_goal_trees: Rc<RefCell<LinkedHashMap<String, GoalTree>>>,
     pub project_path: String,
     pub default_language: String,
     pub system_prompt: JsString,
