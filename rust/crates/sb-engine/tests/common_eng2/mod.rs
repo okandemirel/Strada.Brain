@@ -1,6 +1,8 @@
 //! What the W7-ENG2 tests share: fixture readers, silent collaborators and a run context.
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod deps;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

@@ -29,11 +29,17 @@ sb-values = { path = "../sb-values" }
 getrandom.workspace = true
 thiserror.workspace = true
 
+hashlink.workspace = true
+
 [dev-dependencies]
 async-trait = "0.1"
 # The clock's silence counter, which only tests read.
 sb-kernel = { path = "../sb-kernel", features = ["test-hooks"] }
 sb-replay.workspace = true
+sb-sqlite.workspace = true
+# The reset hooks of the run-wide notices and counters.
+sb-turn = { path = "../sb-turn", features = ["test-hooks"] }
+sb-verify = { path = "../sb-verify", features = ["test-hooks"] }
 tempfile = "3"
 
 [lints]
