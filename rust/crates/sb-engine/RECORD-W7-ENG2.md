@@ -65,6 +65,7 @@ Ported as they are (owner list): `toolTurnAffinity`, `projectWorldFingerprint`.
 
 ## Lower crates (additive)
 
+- `sb-contracts`: `WorkerUsageEvent::model` (a run's own calls carry it to the run's `onUsage`).
 - `sb-turn`: `ToolExecutionOptions::goal_context` (the original passes `goalContext` to tools);
   the test helper `common_w7t2::provider_of` and one test case.
 - In this crate, `BudgetManagerView::subscribe_config` (default: no subscription) and the
@@ -113,7 +114,9 @@ RECORD-W7-ENG1.md leaves to the implementor); the unit that implements `PortDeps
 - `build_reflection_core_context` fails without an execution strategy; the original builds the
   context. Setup always makes one. Making it optional changes a `sb-turn` type.
 - `touchedFiles` that is not a list of texts is not representable.
-- The run's `onUsage` gets no model name: `WorkerUsageEvent` (`sb-contracts`) has no field for it.
+- An unknown default language becomes English; the original passes the text on.
+- `is_not_text` does not throw on a null block; the consensus usage sink swallows a rate
+  limiter's error.
 - `PortDeps::random_uuid` is new: the original calls `randomUUID` itself.
 
 ## Left open by earlier units
@@ -133,3 +136,10 @@ Fixtures in `rust/fixtures/sb-engine/W7-ENG2/`, Node 26.15.0.
   stream request (hashes of prompt and messages, tool names), tool call, shell collaborator call,
   log line and the final session, each with its microtask turn.
 - `ported-tests.txt`; `SB_HELD_OUT_ENG2=<folder>` replays further recordings.
+- `check.ts`, `review.ts`, `check-with-taught.ts`, `check-no-logger.ts`: the independent check's
+  worlds (setup and provider pin, shell and visibility review, instincts and personas, a process
+  with no logger), replayed by `tests/check_eng2.rs` and `tests/check_eng2_no_logger.rs`.
+- The committed `run.json` is `run.ts` with `SB_SEED=1`.
+- Not compared: unlimited epochs with auto-continue; exact turns across the provider pin's
+  dynamic import and in the persona and instinct runs (order and content only); the
+  error-learning hooks (read only).

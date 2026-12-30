@@ -8,6 +8,7 @@ import { createRequire, syncBuiltinESMExports } from "node:module";
 import { pin, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { chance, clean, int, maybe, pick, seed } from "../../sb-turn/W7-TURN1/common.js";
 import { logs } from "../../sb-turn/W7-TURN1/logs.js";
+import { taughtBy } from "./check-taught.js";
 import { createLogger } from "../../../../src/utils/logger.js";
 import { resetUnverifiableState } from "../../../../src/agents/autonomy/verifier-pipeline-unverifiable.js";
 import { resetNoWorkEvidenceGates } from "../../../../src/agents/autonomy/verifier-pipeline.js";
@@ -17,20 +18,30 @@ import { createControlPlane } from "../../../../src/agent-core/control/control-p
 import { ModelGateway } from "../../../../src/agent-core/model/model-gateway.js";
 import { V2AgentRunner } from "../../../../src/agent-core/runner/v2-agent-runner.js";
 import { AgentEngine } from "../../../../src/agent-core/engine/agent-engine.js";
+import { ProviderHealthRegistry } from "../../../../src/agents/providers/provider-health.js";
+import { installModelSelector, ModelSelector } from "../../../../src/agents/providers/selection/model-selector.js";
+import { checkWorlds } from "./check-worlds.js";
 
 pin({ now: 1_800_000_000_000, seed });
 let uuids = 0;
 const crypto = createRequire(import.meta.url)("node:crypto");
 crypto.randomUUID = () => `uuid-${++uuids}`;
 syncBuiltinESMExports();
-createLogger("debug", join(tmpdir(), "eng2-run.log"));
+// "no-logger": worlds in a process whose logger was never made.
+if (process.env["SB_ENG2_CHECK"] !== "no-logger") createLogger("debug", join(tmpdir(), "eng2-run.log"));
 const rec = recorder("W7-ENG2-run");
 const J = (v: any) => JSON.stringify(v, (_k, n) => (n === Infinity ? "inf" : n)) ?? "undefined";
 const DEPS = { coreInstalled: true, corePath: "/core", modulesInstalled: true, modulesPath: "/modules", mcpInstalled: true, mcpPath: "/mcp", mcpVersion: "1.0.0", warnings: [] };
 const TASK = { type: "code-generation", complexity: "moderate", criticality: "medium" };
 const TOOLS = ["file_read", "file_write", "dotnet_build", "shell_exec"];
 
+/** Set by check.ts: the worlds of check-worlds.ts, whose `x` arms what the others leave out. */
+const CHECK = process.env["SB_ENG2_CHECK"] !== undefined;
+
 async function runWorld(world: any): Promise<string[]> {
+  const x = world.x ?? {};
+  ProviderHealthRegistry.resetInstance();
+  if (x.cooled) ProviderHealthRegistry.getInstance().recordQuotaExhausted(x.cooled, "quota exhausted");
   resetUnverifiableState();
   resetNoWorkEvidenceGates();
   const trace: string[] = [];
@@ -41,10 +52,15 @@ async function runWorld(world: any): Promise<string[]> {
   // The acknowledgement race the port leaves out (W7-15) takes other turns: the count restarts
   // at the first call that follows it. Bus events are W7-ENG1's to compare.
   let acked = false;
+  // A pin's health check awaits a dynamic import, whose turns are the module loader's: the count
+  // restarts at the first call after the pin is built.
+  let pinning = false;
   const push = (line: string) => {
-    if (!acked && /^(aware|messageKey|endTask|settleResponse|clearCredits) /.test(line)) { acked = true; ticks = 0; }
+    if (pinning && !line.startsWith("threw ")) { pinning = false; ticks = 0; }
+    if (/^(primary|picked) /.test(line)) pinning = true;
+    if (!acked && /^(aware|budgetCheckpoint|messageKey|endTask|settleResponse|clearCredits) /.test(line)) { acked = true; ticks = 0; }
     for (const entry of logs()) trace.push(`log ${entry}`);
-    trace.push(`${ticks} ${line}`);
+    trace.push(`${x.untimed ? "-" : ticks} ${line}`);
   };
   logs();
   uuids = 0;
@@ -67,6 +83,7 @@ async function runWorld(world: any): Promise<string[]> {
     },
   };
   const assignment = (role: string) => ({ role, providerName: `p-${role}`, modelId: `m-${role}`, provider, reason: "because" });
+  const pinned = { ...provider, name: "pinned", capabilities: { vision: !!x.vision } };
   const strategy = { task: world.task ?? TASK, planner: assignment("planner"), executor: assignment("executor"), reviewer: assignment("reviewer"), synthesizer: assignment("synthesizer"), usesMultipleProviders: false, providerPinned: false };
   const clarificationContext = {
     interactionConfig: { mode: "silent-first", heartbeatAfterMs: 1000, heartbeatIntervalMs: 1000, escalationPolicy: "hard-blockers-only" },
@@ -120,7 +137,41 @@ async function runWorld(world: any): Promise<string[]> {
     channel: { sendText: async () => {}, sendMarkdown: async (chatId: string, text: string) => { push(`send ${J([chatId, text])}`); thrown("send"); } },
     interactionPolicy: { get: () => undefined },
     activeGoalTrees: new Map(), pendingResumeTrees: new Map(), instinctRetriever: null, eventEmitter: null,
+    memoryManager: x.memory ? {
+      storeConversation: async (chatId: string, summary: string, options: any) => { push(`store ${J([chatId, summary.length, options])}`); return { kind: "ok", value: "m-1" }; },
+    } : undefined,
   } as any);
+  if (x.history || x.owner) {
+    const session = sm.getOrCreateSession("chat-1");
+    for (let i = 0; i < (x.history ?? 0); i++) session.messages.push({ role: i % 2 ? "assistant" : "user", content: `old ${i}` } as any);
+    session.memoryOwnerId = x.owner;
+  }
+  const profile = x.profile && {
+    chatId: "chat-1", displayName: "Ada", language: x.profile.language ?? "en", activePersona: x.profile.persona ?? "default",
+    preferences: x.profile.preferences ?? {}, lastTopics: [], firstSeenAt: 1, lastSeenAt: 2,
+  };
+  let profileReads = 0;
+  const profiles = x.profile || x.noProfile ? {
+    getProfile: (key: string) => {
+      push(`getProfile ${J(key)}`);
+      thrown("getProfile");
+      return !profile || (x.profile.late && profileReads++ === 0) ? null : profile;
+    },
+    touchLastSeen: (key: string) => { push(`touch ${J(key)}`); thrown("touch"); },
+    resolveLinkedIdentity: (channel: string, user: string) => { push(`linked ${J([channel, user])}`); return x.linked ?? null; },
+    setAutonomousMode: async (key: string, on: boolean, until?: number) => { push(`setAutonomous ${J([key, on, until === undefined ? null : until - Date.now()])}`); thrown("setAutonomous"); },
+    isAutonomousMode: async (key: string) => { push(`isAutonomous ${J(key)}`); thrown("isAutonomous"); return x.auto ?? { enabled: false }; },
+  } : undefined;
+  const lease: any = x.lease ? { id: "lease-1", kind: "copy", sourceRoot: project, leaseRoot: "/leases", path: "/leases/one", createdAt: 1, commit: async () => ({}), release: async () => {} } : undefined;
+  const stops: Array<() => void> = [];
+  if (x.substitute) {
+    const chooser: any = { choose: () => undefined, trial: () => undefined, standing: () => ({ label: "unproven", n: 0, price: "unknown" }), stands: () => true };
+    const selector = new ModelSelector(chooser, () => {}, Date.now);
+    selector.assign(world.taskRunId, { pick: { seat: x.substitute.seat, model: x.substitute.model, newcomer: false, accountListedModel: false, why: "better" }, baseline: { seat: "scripted", model: "m-1" }, assigned: true } as any);
+    stops.push(installModelSelector(selector));
+  }
+  const taught = x.untimed ? taughtBy(x) : undefined;
+  if (taught) stops.push(taught.stop);
   let scope: any;
   const instinctIds = new Map<string, string[]>();
   const builder = {
@@ -142,25 +193,56 @@ async function runWorld(world: any): Promise<string[]> {
       recordExecutionTrace: (r: any) => { push(`routerTrace ${J([r.provider, r.role, r.phase, r.source])}`); thrown("routerTrace"); },
     },
     metricsRecorder: world.noMetrics ? undefined : {
-      startTask: (t: any) => { push(`startTask ${J([t.sessionId ?? t.chatId, t.taskType])}`); return "metric-1"; },
+      startTask: (t: any) => {
+        push(`startTask ${J([t.sessionId ?? t.chatId, t.taskType])}`);
+        if (world.x) push(`startTask more ${J([t.taskDescription, t.parentTaskId, t.instinctIds])}`);
+        return "metric-1";
+      },
       endTask: (id: string, r: any) => { push(`endTask ${J([id, r.agentPhase, r.iterations, r.toolCallCount, r.hitMaxIterations, r.terminatedByIterationBudget])}`); thrown("endTask"); },
     },
     metrics: undefined,
     rateLimiter: undefined,
     sessionManager: sm,
-    defaultLanguage: "en",
-    userProfileStore: undefined,
+    defaultLanguage: x.language ?? "en",
+    userProfileStore: profiles,
     providerManager: {
       getProvider: () => provider,
-      getActiveInfo: () => ({ providerName: "scripted", model: "m-1", isDefault: true }),
-      getProviderCapabilities: () => undefined,
+      getActiveInfo: () => (x.noActive ? null : { providerName: "scripted", model: "m-1", isDefault: true }),
+      getProviderCapabilities: (name: string, model?: string) => {
+        if (world.x) push(`capabilities ${J([name, model])}`);
+        return x.contextWindow && { maxTokens: 1000, streaming: true, structuredStreaming: false, toolCalling: true, vision: false, systemPrompt: true, contextWindow: x.contextWindow };
+      },
+      ...(world.x ? {
+        getPrimaryProviderByName: (name: string, model?: string) => { push(`primary ${J([name, model])}`); thrown("primary"); return x.unknownPin ? null : pinned; },
+        buildPickedProvider: (pick: any, baseline: any, order?: any) => { push(`picked ${J([pick.seat, pick.model, baseline, order])}`); return x.substitute?.unbuildable ? undefined : pinned; },
+      } : {}),
       listAvailable: () => (world.providers ?? ["a", "b"]).map((name: string) => ({ name })),
     },
     projectPath: () => project,
     systemPrompt: () => "SYSTEM",
     taskClassifier: { classify: () => TASK, classifyToolCall: () => TASK },
     progressAssessmentEnabled: false,
-    taskManager: () => null,
+    taskManager: () => (x.tasks ? {} : null),
+    buildFixedSupervisorExecutionStrategy: (prompt: string, key: string, name: string, model: any, run: any) => {
+      push(`fixedStrategy ${J([prompt, key, name, model, run.name])}`);
+      thrown("fixedStrategy");
+      const all = (role: string) => ({ role, providerName: name, modelId: model, provider: run, reason: "pinned" });
+      return { task: TASK, planner: all("planner"), executor: all("executor"), reviewer: all("reviewer"), synthesizer: all("synthesizer"), usesMultipleProviders: false, providerPinned: true };
+    },
+    vaultRegistry: x.vaults && {
+      list: () => x.vaults.map((v: any) => ({
+        id: v.id,
+        query: async (q: any) => {
+          push(`vault ${J([v.id, q.text, q.topK, q.budgetTokens, q.focusFiles])}`);
+          if (v.throws) throw new Error("vault broke");
+          return { hits: v.hits.map((h: any) => ({ chunk: h })) };
+        },
+      })),
+    },
+    conformanceEnabled: x.conformance,
+    conformanceFrameworkPathsOnly: x.frameworkOnly,
+    ...(x.thresholds ?? {}),
+    maxIterations: x.maxIterations,
     interactionPolicy: { requirePlanReview: (...args: any[]) => { push(`requirePlanReview ${J(args)}`); thrown("gate"); } },
     buildInterventionDeps: (getSystemPrompt?: () => string) => { push(`buildInterventionDeps ${J(getSystemPrompt?.())}`); return handlers; },
     buildStructuredProgressSignal: (_p: string, _t: string, signal: any) => ({ ...signal, userSummary: `s:${signal.message}` }),
@@ -173,27 +255,43 @@ async function runWorld(world: any): Promise<string[]> {
     },
     runReactiveGoalDecomposition: async (o: any) => { push(`reactive ${J([o.conversationScope, o.chatId, o.responseText])}`); },
     stradaDeps: () => DEPS,
-    soulLoader: undefined,
-    instinctRetriever: undefined,
-    embeddingProvider: undefined,
-    modelIntelligence: undefined,
-    dmPolicy: undefined,
+    soulLoader: taught?.soul,
+    instinctRetriever: taught?.retriever,
+    embeddingProvider: x.embed && {
+      name: "embedder", dimensions: 2,
+      embed: async (texts: string[]) => {
+        push(`embed ${J(texts)}`);
+        if (x.embed === "throws") throw new Error("embedder broke");
+        return { embeddings: x.embed === "empty" ? [] : [[0.5, 0.25]], usage: { totalTokens: 1 } };
+      },
+    },
+    modelIntelligence: x.known && { getModelInfo: (id: string) => { push(`modelInfo ${J(id)}`); return { contextWindow: x.known }; } },
+    dmPolicy: x.dm && {
+      isAutonomousActive: (chat: string, user?: string) => { push(`dmActive ${J([chat, user])}`); return !!x.dm.active; },
+      initFromProfile: (chat: string, p: any, user?: string) => { push(`initFromProfile ${J([chat, p.autonomousMode, p.autonomousExpiresAt, user])}`); },
+    },
     currentSessionInstinctIds: instinctIds,
-    autonomousDefaultEnabled: false,
-    autonomousDefaultHours: 24,
+    autonomousDefaultEnabled: !!x.autoDefault,
+    autonomousDefaultHours: x.autoHours ?? 24,
     getContextBuilderContext: () => builder,
     getTaskExecutionContext: () => scope,
     withTaskExecutionContext: async (context: any, run: () => Promise<unknown>) => {
       push(`scope ${J([context.chatId, context.userId, context.identityKey, context.taskRunId, context.delegated])}`);
+      if (world.x) push(`scope more ${J([context.conversationId])}`);
       scope = context;
       return await run();
     },
     buildFreshRunSession: (request: any, queryText: string, vision: boolean) => {
       push(`freshSession ${J([request.mode, queryText, !!vision])}`);
-      return { messages: [{ role: "user", content: queryText }], visibleMessages: [], lastActivity: new Date(0) };
+      if (world.x) push(`freshSession more ${J([request.assignedProvider, request.assignedModel, request.monitorScope, request.parentMetricId, request.workspacePolicy, request.goalContext, request.workspaceLease?.id, request.workspaceLeaseRetained, request.instinctOwner])}`);
+      const old = Array.from({ length: x.history ?? 0 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `old ${i}` }));
+      return { messages: [...old, { role: "user", content: queryText }], visibleMessages: [], lastActivity: new Date(0) };
     },
-    maybeUpdateUserProfileFromPrompt: async (c: string, k: string, q: string, u?: string) => { push(`profile ${J([c, k, q, u])}`); thrown("profile"); },
-    noteGuidanceShown: () => {},
+    maybeUpdateUserProfileFromPrompt: async (c: string, k: string, q: string, u?: string, channel?: string) => {
+      push(`profile ${J([c, k, q, u])}`);
+      if (world.x) push(`profile more ${J([channel])}`);
+      thrown("profile");
+    },
     errorLearningHooks: undefined,
     monitorLifecycle: () => (world.monitor ? {
       requestStart: (...a: any[]) => { push(`monitor requestStart ${J(a)}`); },
@@ -210,6 +308,7 @@ async function runWorld(world: any): Promise<string[]> {
     executeToolCalls: async (chatId: string, calls: any[], options: any) => {
       const turn = world.turnResults?.[Math.min(toolTurns++, world.turnResults.length - 1)] ?? {};
       push(`execute ${J([chatId, calls, options.mode, options.userId, options.identityKey, options.taskPrompt, options.sessionMessages.length, options.agentState.phase, options.touchedFiles])}`);
+      if (world.x) push(`execute more ${J([options.recallUserId, options.projectPathOverride, options.workingDirectoryOverride, options.workspaceLease?.id, options.goalContext, options.strategy?.executor.providerName])}`);
       thrown("execute");
       return calls.map((c, i) => ({ toolCallId: c.id, content: turn.content?.[i] ?? `${c.name} done`, isError: !!turn.errors?.[i] }));
     },
@@ -224,18 +323,25 @@ async function runWorld(world: any): Promise<string[]> {
     saveBudgetExceededCheckpoint: async (p: any) => { push(`budgetCheckpoint ${J([p.taskId, p.used, p.budget])}`); },
     saveRollingCheckpoint: async (p: any) => { push(`rollingCheckpoint ${J([p.taskId, p.epoch])}`); },
     clearRunCheckpoint: world.noClear ? undefined : async (id: string) => { push(`clearCheckpoint ${id}`); thrown("clear"); },
-    portOnEpochRollover: (continued: boolean, epoch: number) => { push(`rollover ${J([continued, epoch])}`); },
+    portOnEpochRollover: (continued: boolean, epoch: number, _state: any, c: any) => {
+      push(`rollover ${J([continued, epoch])}`);
+      if (world.x) push(`context ${J([c.profileLanguage, c.progressLanguage, c.progressTitle, c.memoryOwnerId, c.userId, c.identityKey, c.conversationScope, c.joinsParentEpisode, c.workerMonitorScope, c.realTreeRun, c.workspaceLease?.id, c.workspaceLeaseRetained, c.goalContext, c.toolExecMode, c.metricId, c.requestText, c.channelType, c.fixedExecutionStrategy?.executor.providerName, c.cumulativeOutputTokens, c.plainLoopStepIndex, c.goalsDecomposed, c.lastToolNames, c.fixedExecutionStrategy?.executor.substitution?.pick.model])}`);
+    },
     recordInRunTrajectoryCredit: (p: any) => { push(`credit ${J([p.chatId, p.taskDescription, p.success, p.stepResults.length])}`); thrown("credit"); },
+    noteGuidanceShown: (c: string, ids: string[], run?: string) => { push(`guidance ${J([c, ids, run])}`); },
     settleRunResponse: (c: string, mode: string) => { push(`settleResponse ${J([c, mode])}`); },
     settleGoalTree: (c: string, status: string) => { push(`settleTree ${J([c, status])}`); },
     clearRunInstinctCredits: (c: string, t: any, run?: string) => { push(`clearCredits ${J([c, t, run])}`); },
     mapTerminalReasonToMessageKey: (reason: string | undefined, status: string) => { push(`messageKey ${J([reason, status])}`); return world.messageKey; },
     createGateway: () => new ModelGateway(stream as any),
     phaseRefuses: (name: string, phase: string) => { push(`phaseRefuses ${J([name, phase])}`); return !!world.refuse && name === world.refuse; },
-    unifiedBudgetManager: () => undefined,
+    unifiedBudgetManager: () => x.dollars && {
+      getInteractiveTokenBudget: () => world.budget ?? -1,
+      getSnapshot: () => ({ global: { daily: { limitUsd: x.dollars.limit, usedUsd: x.dollars.used }, monthly: { limitUsd: 0, usedUsd: 0 } } }),
+    },
     taskConfig: {
       interactiveMaxIterations: world.limit, backgroundEpochMaxIterations: world.limit, interactiveTokenBudget: world.budget ?? -1,
-      backgroundAutoContinue: false, interactiveAutoContinue: false, backgroundMaxEpochs: 1,
+      backgroundAutoContinue: !!x.continues, interactiveAutoContinue: !!x.continues, backgroundMaxEpochs: x.epochs ?? 1,
       concurrencyLimit: 1, messageBurstWindowMs: 0, messageBurstMaxMessages: 1,
     },
     streamInitialTimeoutMs: 600_000,
@@ -251,7 +357,7 @@ async function runWorld(world: any): Promise<string[]> {
     push(`last ${J(session.messages.at(-1))}`);
     if (turn.throws) throw new Error(turn.throws);
     const toolCalls = (turn.calls ?? []).map((c: any) => ({ id: c.id, name: c.name, input: c.input }));
-    return { text: turn.text, toolCalls, stopReason: toolCalls.length ? "tool_use" : "end_turn", usage: { inputTokens: 7, outputTokens: turn.output ?? 5, totalTokens: 7 + (turn.output ?? 5) } };
+    return { text: turn.text, toolCalls, stopReason: toolCalls.length ? "tool_use" : "end_turn", usage: { inputTokens: 7, outputTokens: turn.output ?? 5, totalTokens: 7 + (turn.output ?? 5), ...(turn.cached && { cacheReadInputTokens: turn.cached }) }, servedBy: turn.served };
   };
 
   const engine = new AgentEngine(engineDeps);
@@ -263,6 +369,9 @@ async function runWorld(world: any): Promise<string[]> {
   const request: any = {
     prompt: world.prompt, chatId: "chat-1", channelType: "web", userId: world.userId, conversationId: world.conversationId,
     taskRunId: world.taskRunId,
+    ...(x.request ?? {}),
+    ...(lease && { workspaceLease: lease }),
+    ...(x.usage && { onUsage: (u: any) => push(`onUsage ${J([u.provider, u.model, u.inputTokens, u.outputTokens, u.cacheCreationInputTokens, u.cacheReadInputTokens])}`) }),
   };
   const io: any = { mode: world.mode, onEvent: () => {}, deliverFinal: () => {}, externalSignal: abort.signal };
   if (world.cancelled) abort.abort();
@@ -281,10 +390,15 @@ async function runWorld(world: any): Promise<string[]> {
   );
   // A run that waits out a backoff sleeps on the pinned clock: it is moved on once the turns the
   // count allows are used up and the run has still not ended. Real time bounds the wait.
+  // Where turns are not counted, a run silent for 200 real milliseconds is taken to be waiting.
   const limit = process.hrtime.bigint() + 60_000_000_000n;
+  let heard = [0, process.hrtime.bigint()] as [number, bigint];
   while (!done) {
     await new Promise((resolve) => setImmediate(resolve));
-    if (!done && ticks >= 4000) { clock.advance(60_000); ticks = 0; queueMicrotask(spin); }
+    if (trace.length !== heard[0]) heard = [trace.length, process.hrtime.bigint()];
+    const waits = x.untimed ? process.hrtime.bigint() - heard[1] > 200_000_000n : ticks >= 4000;
+    if (waits) heard = [trace.length, process.hrtime.bigint()];
+    if (!done && waits) { clock.advance(60_000); ticks = 0; queueMicrotask(spin); }
     if (process.hrtime.bigint() > limit) throw new Error("the run does not end");
   }
   running = false;
@@ -296,6 +410,7 @@ async function runWorld(world: any): Promise<string[]> {
     push(`snapshot ${J(seen.lastJournalSnapshot)}`);
   }
   push(`instincts ${J([...instinctIds])}`);
+  for (const stop of stops) stop();
   return trace;
 }
 
@@ -326,9 +441,9 @@ function world(i: number) {
     replies: maybe(0.2, () => [pick(["{}", '{"decision":"approve"}', "THROW"])]),
   };
 }
-const COUNT = Number(process.env["SB_COUNT"] ?? 300);
+const COUNT = Number(process.env["SB_COUNT"] ?? (CHECK ? 160 : 300));
 for (let i = 0; i < COUNT; i++) {
-  const w = world(i);
+  const w = CHECK ? checkWorlds(world(i), process.env["SB_ENG2_CHECK"] === "taught") : world(i);
   await rec.caseAsync(`${w.mode} ${i}`, "world", w, () => runWorld(w));
 }
 rec.write();

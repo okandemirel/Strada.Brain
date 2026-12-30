@@ -60,6 +60,7 @@ pub(super) fn merge_usage(
     let new_of = |of: fn(&TokenUsage) -> Option<f64>| usage.and_then(of).unwrap_or(0.0);
     WorkerUsageEvent {
         provider: provider.to_owned(),
+        model: None,
         input_tokens: acc_of(|a| Some(a.input_tokens)) + new_of(|u| Some(u.input_tokens)),
         output_tokens: acc_of(|a| Some(a.output_tokens)) + new_of(|u| Some(u.output_tokens)),
         // Kept apart: the three are billed at different rates.
