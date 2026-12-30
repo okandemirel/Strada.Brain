@@ -13,10 +13,10 @@ Under `src/agents/multi/agent_manager/`:
 | `burst.rs` | 285 | batching of background messages and the notices |
 | `memory_maintenance.rs` | 143 | the paced re-embed and the memory count |
 | `types.rs` | 130 | errors, the orchestrator and registry seams, the memory config |
-| `eviction.rs` | 128 | idle eviction, eviction to make room, the memory cap |
+| `eviction.rs` | 135 | idle eviction, eviction to make room, the memory cap |
 | `live_pool.rs` | 57 | queries over the live agents |
 | `mod.rs` | 22 | the module |
-| `embedding_tests.rs` | 380 | the four memory-embedding cases |
+| `embedding_tests.rs` | 378 | the four memory-embedding cases |
 
 `SharedOrchestratorDeps` stays in `multi/shared_orchestrator_deps.rs` (W8-DEL1).
 
@@ -24,9 +24,9 @@ The options name what the original takes from the process: `env`, `provider_heal
 thread of the agent memories, and `create_orchestrator` (`agent_orchestrator_factory()` in the
 product).
 
-Tests and fixtures: `tests/replay_agent_manager.rs` with `tests/agent_manager_world/` (1,145),
+Tests and fixtures: `tests/replay_agent_manager.rs` with `tests/agent_manager_world/` (1,175),
 `tests/ported_agent_manager.rs` and `_run_deps.rs` with `tests/agent_manager_support/` (about
-2,200), `fixtures/sb-orchestrate/W8-DEL2/` (29 recorded scenarios and the case list).
+2,300), `fixtures/sb-orchestrate/W8-DEL2/` (29 recorded scenarios and the case list).
 
 Outside this unit's own files, all additive:
 
@@ -87,5 +87,3 @@ On Linux, Node 26.15.0, after merging `feat/rust-next`:
 
 An independent check compared the port with the original on 42 held-out scenarios of its own and
 repaired what it found (commits `d2d9c93d`..`ffeb166a`).
-
-- End: Wed Dec 30 18:57:14 UTC 2026

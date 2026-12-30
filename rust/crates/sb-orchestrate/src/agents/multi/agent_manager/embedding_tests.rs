@@ -16,7 +16,7 @@ use sb_contracts::memory::unified::unified_memory_interface::{
 use sb_js::JsString;
 use sb_log::logger::get_log_ring_buffer;
 use sb_memory::memory::unified::agentdb_memory::AgentDbMemory;
-use sb_rt::{Task, date_now, sleep, start, yield_now};
+use sb_rt::{Task, date_now, start, yield_now};
 
 use super::AgentManager;
 use support::{Fx, logged, memory_of, route, run};
