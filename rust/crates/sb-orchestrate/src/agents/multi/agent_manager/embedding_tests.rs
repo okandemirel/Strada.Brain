@@ -16,7 +16,7 @@ use sb_contracts::memory::unified::unified_memory_interface::{
 use sb_js::JsString;
 use sb_log::logger::get_log_ring_buffer;
 use sb_memory::memory::unified::agentdb_memory::AgentDbMemory;
-use sb_rt::{Task, date_now, sleep, start, yield_now};
+use sb_rt::{Task, date_now, start, yield_now};
 
 use super::AgentManager;
 use support::{Fx, logged, memory_of, route, run};
@@ -294,8 +294,6 @@ fn a_restart_resumes_with_the_rows_left_and_never_redoes_finished_ones() {
         let (id, _) = live_memory(&manager1);
         let first = boot1.first.borrow().clone().unwrap();
         first.await;
-        // The batch lands, and the pass pauses.
-        sleep(1.0).await;
         start(manager1.clone().shutdown()).await.unwrap();
         assert_eq!(boot1.sizes(), [16]);
         assert!(
