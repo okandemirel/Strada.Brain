@@ -25,7 +25,15 @@ thiserror.workspace = true
 async-trait = "0.1"
 
 [dev-dependencies]
+sb-config = { path = "../sb-config" }
+sb-sqlite = { path = "../sb-sqlite" }
+sb-testkit = { path = "../sb-testkit" }
+sb-turn = { path = "../sb-turn" }
 sb-replay.workspace = true
+# The ported tests bill through the real process ledger and run the real admission.
+sb-engine = { path = "../sb-engine" }
+sb-records = { path = "../sb-records" }
+sb-security = { path = "../sb-security" }
 
 [lints]
 workspace = true
