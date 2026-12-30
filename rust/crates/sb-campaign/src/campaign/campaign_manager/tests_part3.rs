@@ -23,6 +23,7 @@ use sb_acceptance::campaign::scope_types::{
 };
 use sb_acceptance::campaign::types::PlayerBuildEvidence;
 use sb_config::config::scope_gate_mode::ScopeGateMode;
+use sb_contracts::tasks::test_verdict::TaskTestVerdict;
 use sb_contracts::tasks::types::TaskStatus;
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
@@ -30,6 +31,7 @@ use sb_js::json::{Object, Value};
 use sb_providers::agents::providers::provider_health::{
     PartialHealthConfig, ProviderHealthRegistry,
 };
+use sb_records::tasks::test_verdict::parse_run_integrity;
 use sb_replay::{Case, Outcome, TempDir, object};
 use sb_sqlite::{Db, Handle};
 
@@ -123,7 +125,15 @@ impl Script {
                         let created = get(task, "createdAt").and_then(Value::as_number);
                         let mut tasks = world.tasks.borrow_mut();
                         let held = tasks.iter_mut().find(|t| t.id == id).unwrap();
-                        held.created_at = created.unwrap();
+                        held.created_at = created.unwrap_or(held.created_at);
+                        if let Some(raw) =
+                            get(task, "verification").and_then(|v| get(v, "runIntegrity"))
+                        {
+                            held.verification = Some(TaskTestVerdict {
+                                run_integrity: parse_run_integrity(raw),
+                                ..Default::default()
+                            });
+                        }
                     }
                 }
                 other => panic!("unknown script key {other}"),
@@ -620,7 +630,10 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
         retry_adoption_grace_ms: None,
         completed_settle_delay_ms: None,
         milestone_time_box_ms: None,
-        project_lock_timeout_ms: Some(50.0),
+        project_lock_timeout_ms: input
+            .get("setup")
+            .and_then(|s| get(s, "lockTimeoutMs"))
+            .and_then(Value::as_number),
         style_analysis: None,
         acceptance_author: flag(setup, "author").then(|| Rc::new(Author(script.clone())) as _),
         run_acceptance_suite: flag(setup, "runner").then(|| suite(&script, &project)),
@@ -1225,7 +1238,7 @@ fn part_three_does_as_the_original() {
 }
 
 /// A project with these files and a manager over it, the campaign row a recorded one.
-fn bare(files: &[[&str; 2]]) -> (Ground, Rc<World>) {
+fn bare(files: &[[&str; 2]], lock_timeout_ms: Option<f64>) -> (Ground, Rc<World>) {
     let cases = sb_replay::load_here(&fixture_path()).unwrap();
     let recorded = cases
         .iter()
@@ -1236,7 +1249,16 @@ fn bare(files: &[[&str; 2]]) -> (Ground, Rc<World>) {
         .map(|f| Value::Array(vec![f[0].into(), f[1].into()]))
         .collect();
     let input = object([
-        ("setup", object([("files", Value::Array(listed))])),
+        (
+            "setup",
+            object([
+                ("files", Value::Array(listed)),
+                (
+                    "lockTimeoutMs",
+                    lock_timeout_ms.map_or(Value::Null, Value::from),
+                ),
+            ]),
+        ),
         ("row", recorded.input.get("row").unwrap().clone()),
     ]);
     let world: Rc<World> = Rc::default();
@@ -1253,11 +1275,14 @@ async fn close(g: Ground) {
 #[test]
 fn the_fingerprint_sees_content_and_walks_a_cycle_once() {
     sb_rt::run(async {
-        let (g, _world) = bare(&[
-            ["Assets/Game.cs", "class Game { int x = 1; }"],
-            ["Assets/Library/Util.cs", "class Util {}"],
-            ["Library/cache.bin", "cache"],
-        ]);
+        let (g, _world) = bare(
+            &[
+                ["Assets/Game.cs", "class Game { int x = 1; }"],
+                ["Assets/Library/Util.cs", "class Util {}"],
+                ["Library/cache.bin", "cache"],
+            ],
+            None,
+        );
         let put = |rel: &str, content: &str| {
             std::fs::write(format!("{}/{rel}", g.project), content).unwrap();
         };
@@ -1291,27 +1316,37 @@ fn the_fingerprint_sees_content_and_walks_a_cycle_once() {
     .unwrap();
 }
 
-/// `campaign-fingerprint-coarse-clock.test.ts:183` and `:195`: a FIFO is fingerprinted by its
-/// stamps and never opened, and a tree that settled before the walk has no file read.
+/// `campaign-fingerprint-coarse-clock.test.ts:195`: a tree that settled before the walk has no
+/// file read.
 #[test]
-fn a_fifo_is_not_opened_and_a_settled_tree_is_not_read() {
+fn a_settled_tree_is_not_read() {
     sb_rt::run(async {
-        let (g, _world) = bare(&[["Assets/Game.cs", "class Game { int x = 1; }"]]);
+        let (g, _world) = bare(&[["Assets/Game.cs", "class Game { int x = 1; }"]], None);
         sb_rt::use_virtual_time();
-        // The files are stamped T0: an hour past it.
-        advance_to(T0 + 3_600_000.0).await;
+        // An hour past both the files' stamps and the clock that gave them their ctime.
+        advance_to(sb_rt::date_now().max(T0) + 3_600_000.0).await;
         HASHED.with(|h| h.borrow_mut().clear());
         let settled = g.manager.project_fingerprint();
         assert!(settled.starts_with("fp:"), "{settled}");
         assert_eq!(g.manager.project_fingerprint(), settled);
         let read = HASHED.with(|h| h.borrow().iter().any(|l| l.contains(":bytes=")));
         assert!(!read, "a settled file was read");
+        close(g).await;
+    })
+    .unwrap();
+}
+
+/// `campaign-fingerprint-coarse-clock.test.ts:183`: a FIFO just made is fingerprinted by its
+/// stamps and never opened (opening it would block until a writer came).
+#[test]
+fn a_fresh_fifo_is_not_opened() {
+    sb_rt::run(async {
+        let (g, _world) = bare(&[["Assets/Game.cs", "class Game { int x = 1; }"]], None);
         let made = Command::new("mkfifo")
             .arg(format!("{}/Assets/pipe", g.project))
             .status()
             .unwrap();
         assert!(made.success());
-        // Opening it would block until a writer came.
         assert!(g.manager.project_fingerprint().starts_with("fp:"));
         close(g).await;
     })
@@ -1322,7 +1357,7 @@ fn a_fifo_is_not_opened_and_a_settled_tree_is_not_read() {
 #[test]
 fn a_held_write_lock_commits_nothing() {
     sb_rt::run(async {
-        let (g, _world) = bare(&[["work.cs", "the sprint's work"]]);
+        let (g, _world) = bare(&[["work.cs", "the sprint's work"]], Some(50.0));
         for args in [
             &["init", "-q"][..],
             &[
