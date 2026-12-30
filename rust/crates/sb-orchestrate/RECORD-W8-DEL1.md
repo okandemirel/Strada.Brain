@@ -136,3 +136,19 @@ since `523b165af`, which is merged here.
 `W8-AG1` cases that drive a whole turn belong to the orchestrator (W8-AG2), and the two
 recovery-delegate cases of `W7-TURN2` (lines 20 and 21) are cases of the intervention pipeline,
 whose remaining assertions need the metrics rows of a later unit.
+
+## Checks
+
+On the tree with `feat/rust-next` merged at `523b165af`: `cargo fmt --all --check`,
+`cargo clippy --all-targets -- -D warnings`, `cargo test --no-fail-fast` (14937 passed, 0 failed)
+and `vitest run src/tests/provider-key-literals.test.ts` pass. Built without debug info and
+incremental output: with them the workspace's tests did not fit this machine's disk.
+
+Under 50 busy loops on 4 cores, before the last two merges of the base: the four recordings of the
+original came out byte for byte as committed, this crate's tests passed, the crash run passed
+(2146 s) and the chat-confirmation tests passed 10 of 10 times. Not run on macOS.
+
+One chat-confirmation case, the late yes (a 5 s budget, a 6 s answer), runs on the real clock:
+under virtual time it failed now and then, and the wait that lets the clock jump was not found.
+
+- End: Wed Dec 30 18:01:25 UTC 2026
