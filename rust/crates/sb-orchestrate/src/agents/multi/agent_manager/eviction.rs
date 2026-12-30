@@ -38,8 +38,15 @@ impl AgentManager {
 
         for key in to_evict {
             let live = self.agents.borrow().get(&key).cloned();
-            if let Some(live) = live {
-                self.detach_eviction(key, live);
+            match live {
+                Some(live) => self.detach_eviction(key, live),
+                // A listener's own sweep removed it: the original reads `orchestrator` of
+                // nothing inside the eviction nobody awaits.
+                None => detach("AgentManager.evictAgent", async {
+                    Err(Thrown(
+                        "Cannot read properties of undefined (reading 'orchestrator')".into(),
+                    ))
+                }),
             }
         }
     }
