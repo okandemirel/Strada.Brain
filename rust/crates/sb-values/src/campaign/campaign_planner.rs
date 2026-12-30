@@ -247,6 +247,24 @@ pub fn split_gdd_sections(
         .collect())
 }
 
+/// The headings, tables, lists and short definition lines of a text.
+fn structural_lines(text: &[u16]) -> Vec<u16> {
+    let lines: Vec<Vec<u16>> = text
+        .split(|&u| u == u16::from(b'\n'))
+        .filter(|line| {
+            test(&STRUCTURE_LINE_RE, line) || (test(&DEFINITION_LINE_RE, line) && line.len() <= 160)
+        })
+        .map(<[u16]>::to_vec)
+        .collect();
+    joined(&lines, "\n")
+}
+
+/// `structuralOutline` of `campaign/campaign-planner.ts`: what stands in for a section brief
+/// that could not be made. The original's `cap` is 4000 where it leaves it out.
+pub fn structural_outline(text: &JsString, cap: Option<i64>) -> JsString {
+    js(structural_lines(text.units())).slice(0, Some(cap.unwrap_or(4_000)))
+}
+
 /// `windowGdd`: a document over the threshold as its head, an extract of its middle and its
 /// tail.
 pub fn window_gdd(gdd_text: &JsString, full_threshold: Option<f64>) -> JsString {
@@ -261,15 +279,7 @@ pub fn window_gdd(gdd_text: &JsString, full_threshold: Option<f64>) -> JsString 
     let head = gdd_text.slice(0, Some(head_chars));
     let tail = gdd_text.slice(tail_chars.saturating_neg(), None);
     let middle = gdd_text.slice(head_chars, Some(tail_chars.saturating_neg()));
-    let lines: Vec<Vec<u16>> = middle
-        .units()
-        .split(|&u| u == u16::from(b'\n'))
-        .filter(|line| {
-            test(&STRUCTURE_LINE_RE, line) || (test(&DEFINITION_LINE_RE, line) && line.len() <= 160)
-        })
-        .map(<[u16]>::to_vec)
-        .collect();
-    let structural = js(joined(&lines, "\n"));
+    let structural = js(structural_lines(middle.units()));
     let mut outline = structural.slice(0, Some(integer(outline_chars)));
     let mut marker_note =
         "its structural outline (headings, tables, lists, schedules) follows".to_owned();
@@ -324,7 +334,7 @@ pub fn window_gdd(gdd_text: &JsString, full_threshold: Option<f64>) -> JsString 
     ))
 }
 
-const REQUIREMENT_STOPWORDS: [&str; 76] = [
+pub const REQUIREMENT_STOPWORDS: [&str; 76] = [
     "that",
     "this",
     "with",
@@ -480,7 +490,8 @@ fn stem_word(word: &str) -> Option<String> {
     Some(strip(&w, "e").unwrap_or(w))
 }
 
-fn stems_of(text: &str) -> Vec<String> {
+/// `stemsOf` of `campaign/campaign-planner.ts`: the stems of a text's words.
+pub fn stems_of(text: &str) -> Vec<String> {
     let split_camel = replace(&CAMEL_RE, &units(text), "$1 $2");
     let lower = sb_js::to_lower_case(&String::from_utf16_lossy(&split_camel));
     split(&NOT_WORD_RE, &units(&lower))
