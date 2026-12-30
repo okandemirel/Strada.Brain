@@ -1,6 +1,6 @@
 //! Original cases earlier units left for this file, each under its original name:
-//! `requirement-identity-closure.test.ts`, `requirement-identity-wiring.test.ts` and
-//! `delivery-identity-wiring.test.ts`.
+//! `requirement-identity-closure.test.ts`, `requirement-identity-wiring.test.ts`,
+//! `delivery-identity-wiring.test.ts` and the report cases of `visual-acceptance.test.ts`.
 
 #![allow(clippy::unwrap_used, clippy::unimplemented)]
 
@@ -16,6 +16,9 @@ use sb_acceptance::campaign::requirement_identity::{
     identify_requirements, requirement_text,
 };
 use sb_acceptance::campaign::types::PlannedLadder;
+use sb_acceptance::campaign::visual_conformance::{
+    AcceptanceOptions, FrameSelection, VisualCheckStatus, VisualConformance, visual_acceptance,
+};
 use sb_budget::campaign::campaign_billing::{campaign_billing, planning_billing};
 use sb_js::JsString;
 use sb_replay::TempDir;
@@ -639,4 +642,81 @@ fn records_the_choice_the_document_never_made_with_what_measured_it() {
         assumed,
         [("platform".to_owned(), "screen orientation".to_owned())]
     );
+}
+
+// `visual-acceptance.test.ts`, "the delivery report the user reads".
+
+/// A look the model judged, or none.
+fn report_for(look: Option<(bool, &str, AcceptanceOptions)>) -> String {
+    let dir = TempDir::new().unwrap();
+    let root = dir.path().to_owned();
+    let manager = bare_manager(&root, &root, Rc::new(Planner::default()));
+    fixed_tree(&manager, REV_NOW);
+    let mut sprint = row("m0", "Sprint 0", "p", None, MilestoneStatus::Green);
+    sprint.budgets.attempts = 1.0;
+    sprint.evidence.visual_verdict = look.map(|(matches, detail, opts)| {
+        let frame = FrameSelection {
+            path: Some("/proj/Recordings/f.png".into()),
+            captured_at_ms: Some(10.0),
+            reason: None,
+            truncated: None,
+        };
+        let checked = VisualConformance {
+            status: VisualCheckStatus::Checked,
+            detail: detail.into(),
+            matches: Some(matches),
+            frame_path: frame.path.clone(),
+            provider: Some("anthropic".into()),
+            reason: None,
+        };
+        visual_acceptance(&checked, &frame, opts)
+    });
+    let mut held = campaign("c1", "", vec![sprint]);
+    held.gdd_text = None;
+    held.state = CampaignState::Done;
+    let held = CampaignCell::new(held.into());
+    manager
+        .build_delivery_report(&held, false)
+        .unwrap()
+        .to_string_lossy()
+}
+
+#[test]
+fn a_delivery_nobody_looked_at_says_so() {
+    let report = report_for(None);
+    for said in [
+        "Does it look like the GDD?",
+        "VISUAL ACCEPTANCE NOT MEASURED",
+        "NEVER judged against the GDD",
+    ] {
+        assert!(report.contains(said), "{report}");
+    }
+}
+
+#[test]
+fn a_refused_look_that_outlived_its_bounce_is_delivered_with_the_refusal_in_the_report() {
+    let report = report_for(Some((
+        false,
+        "grey boxes, not the painted village",
+        AcceptanceOptions {
+            unresolved: true,
+            bounces: Some(1.0),
+        },
+    )));
+    for said in ["NO MATCH", "grey boxes", "refusal STANDS", "REFUSED it"] {
+        assert!(report.contains(said), "{report}");
+    }
+    assert!(!report.contains("VISUAL ACCEPTANCE NOT MEASURED"));
+}
+
+#[test]
+fn an_accepted_look_neither_hides_nor_caveats_itself() {
+    let report = report_for(Some((
+        true,
+        "low-poly cliffs in grey-blue, as described",
+        AcceptanceOptions::default(),
+    )));
+    assert!(report.contains("VISUAL ACCEPTANCE: MATCH"), "{report}");
+    assert!(!report.contains("NOT MEASURED"), "{report}");
+    assert!(!report.contains("REFUSED"), "{report}");
 }

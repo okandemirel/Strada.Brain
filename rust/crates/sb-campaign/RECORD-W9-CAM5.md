@@ -21,10 +21,10 @@
 | `history.rs` | 243 | how-to-run, project history, the setters |
 | `cam4.rs` | 253 | the calls into part 3 (W9-CAM4) as stubs that panic, with their test stand-ins |
 
-Tests: `tests.rs` (1433 lines) replays `fixtures/sb-campaign/W9-CAM5/part4.json` (42 scenarios,
-recorded by `record-part4.ts` from the original); `tests_ported.rs` (642 lines) holds the original
-cases that earlier units left for these lines. `ported-tests.txt` lists every original case that
-reaches this part.
+Tests: `delivery/tests.rs` replays `fixtures/sb-campaign/W9-CAM5/part4.json` (42 scenarios,
+recorded by `record-part4.ts` from the original); `delivery/tests_ported.rs` holds the original
+cases that earlier units left for these lines. `ported-tests.txt` lists the original cases that
+reach this part.
 
 ## Changes outside this unit's files (all additive)
 - `sb-codeintel`: `intelligence::framework::process` is public, and `exec_file_sync` with it.
@@ -39,7 +39,10 @@ reaches this part.
 
 ## Folded or kept apart [W9-16]
 Proof run: `sed -n '756,775p;5881,5885p;9766,9771p;2118,2125p;3386,3393p;3581,3587p;3799,3805p;3041,3046p;1864,1869p;8519,8532p;10462,10469p' src/campaign/campaign-manager.ts`.
-- `reviewedLedger` and `scopeLedger`: they differ only where the gate mode is unset (the default).
+- `reviewedLedger` and `scopeLedger`: they differ only where the gate mode is unset (the default),
+  and the port resolves the mode when the manager is built, so they are the same function. The one
+  implementation here is `reviewed_ledger` (`claims.rs`); part 3 has its own `scope_ledger` if it
+  keeps one, and whoever merges second keeps one of the two.
 - The capture directory walk of `freshCaptureEvidence` and `countCaptureFiles` is one function
   (`each_capture_file`); a device-capture folder has no capture extension, so both read the same.
 - `rootOf` and `lineageRootOf` differ when the lookup throws; both outcomes are kept.
@@ -74,9 +77,31 @@ In the order of the original's `await`s; every other method of this part is sync
 - `CompileVerdict` of `sb-acceptance` has no `receipt` field and writes one key order; the original
   stores the receipt. The replay compares a returned verdict in one fixed order.
 - A `milestones_json` value of the wrong type is dropped or replaced by the typed codec, where the
-  original reads it as it lies (and its report may throw).
+  original reads it as it lies.
 - Two milestones with one id (only a damaged row holds them): the port acts on the first.
 - The run player's error type carries no receipt, so a producer-failure receipt from it is not kept.
 - macOS was not run.
 
 ## Proof
+- Recorded cases: 42 scenarios in `part4.json`, equal on both sides. Record from the repository
+  root with Node 26.15.0 after `npm ci`:
+  `node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-campaign/W9-CAM5/record-part4.ts rust/fixtures/sb-campaign/W9-CAM5/part4.json`
+  (`make-scenarios.py` writes `scenarios.json`). The report and how-to-run texts are compared byte
+  for byte.
+- Two places are not compared as recorded: the recorder puts a compile verdict's keys into one
+  order, and the replay puts `mode` first in a gate record the port stored.
+- Under load (4 cores, load average 34): a new recording was byte-identical and the replay passed
+  three times. A recording with the pinned clock in the past is identical too, and the replay
+  passes under a global git configuration that changes git's defaults.
+- Independent check: 226 further scenarios of the checker's own on both sides, and a branch by
+  branch read. No difference that could be repaired inside `sb-campaign`; the open ones are in the
+  list above. Nothing was changed by it.
+- Workspace, after the last merges of the bases: `cargo fmt --check` and
+  `cargo clippy --all-targets -- -D warnings` clean, `cargo test --no-fail-fast` 0 failures;
+  `provider-key-literals.test.ts` 3 passed. `sb-campaign` run again after the last test changes:
+  clippy clean, 36 library tests and the other test programs pass.
+- `node scripts/ci/gates.mjs`: typecheck, repo map and test integrity pass. Two gates fail here
+  without a file of this unit being involved (it changes nothing under `src/`, `scripts/`, `docs/`):
+  `contract detectors` (3 cases of `fix-guarded.test.ts`) and `fix guarded` (fix commits inherited
+  from the base). None of this unit's commits is a fix commit.
+- Not finished: W9-CAM2's record has no End line yet, so this record has none either.

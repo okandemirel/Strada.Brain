@@ -288,21 +288,11 @@ async function play(scenario: any, input: any): Promise<unknown[]> {
   return out;
 }
 
-// Two key orders the lower crates fix for themselves, put into theirs: a compile verdict (a
-// struct in Rust, built in two orders here) and a review's gate record inside the stored row
-// (sb-acceptance writes `mode` last).
-function ordered(key: string, value: any): any {
+// A compile verdict is a struct in the port and is built in two key orders here: put into one.
+function ordered(_key: string, value: any): any {
   if (value && typeof value === "object" && !Array.isArray(value) && typeof value.ok === "boolean" && "ran" in value) {
     const { ok, ran, errors, detail, receipt, refused } = value;
     return Object.fromEntries(Object.entries({ ok, receipt, ran, errors, detail, refused }).filter(([, v]) => v !== undefined));
-  }
-  if (key === "independent_review" && typeof value === "string") {
-    const review = JSON.parse(value);
-    if (review.gate) {
-      const { mode, ...rest } = review.gate;
-      review.gate = { ...rest, mode };
-    }
-    return JSON.stringify(review);
   }
   return value;
 }

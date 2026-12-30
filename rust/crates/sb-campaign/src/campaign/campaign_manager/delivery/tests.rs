@@ -736,6 +736,8 @@ struct Run {
     root: String,
     project: String,
     campaign_id: String,
+    /// The scenario's own row holds a gate record, in the order it was given.
+    seeded_gate: bool,
 }
 
 impl Run {
@@ -965,7 +967,11 @@ impl Run {
             ("log", Value::Array(self.world.log.borrow().clone())),
             (
                 "row",
-                one(rows(&self.db, &campaigns, "SELECT * FROM campaigns")),
+                if self.seeded_gate {
+                    one(rows(&self.db, &campaigns, "SELECT * FROM campaigns"))
+                } else {
+                    mode_first(one(rows(&self.db, &campaigns, "SELECT * FROM campaigns")))
+                },
             ),
             (
                 "packages",
@@ -993,6 +999,35 @@ impl Run {
             ),
         ])
     }
+}
+
+/// The stored gate record of a review with `mode` first, where the original writes it:
+/// sb-acceptance's `independent_review_value` writes it last.
+fn mode_first(row: Value) -> Value {
+    let Some(columns) = row.as_object() else {
+        return row;
+    };
+    let mut columns = columns.clone();
+    let review = columns
+        .get("independent_review")
+        .and_then(Value::as_str)
+        .and_then(|raw| sb_js::json::parse_js(raw).ok());
+    if let Some(review) = review.as_ref().and_then(Value::as_object)
+        && let Some(gate) = review.get("gate").and_then(Value::as_object)
+    {
+        let mut first = Object::new();
+        if let Some(mode) = gate.get("mode") {
+            first.insert("mode", mode.clone());
+        }
+        for (key, value) in gate.iter().filter(|(k, _)| k.to_string_lossy() != "mode") {
+            first.insert(key.clone(), value.clone());
+        }
+        let mut review = review.clone();
+        review.insert("gate", Value::Object(first));
+        let text = sb_js::json::stringify(&Value::Object(review)).unwrap();
+        columns.insert("independent_review", Value::from(text.as_str()));
+    }
+    Value::Object(columns)
 }
 
 js_regex!(ISO, r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", "g");
@@ -1311,6 +1346,7 @@ async fn play(scenario: Value) -> Value {
         root,
         project: project.clone(),
         campaign_id,
+        seeded_gate: plain(row, "independent_review").is_some_and(|r| r.contains("\"gate\"")),
     };
     let mut steps = Vec::new();
     for step in array(get(&scenario, "steps")) {
