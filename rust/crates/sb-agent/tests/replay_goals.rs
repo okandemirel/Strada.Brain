@@ -284,32 +284,29 @@ fn named(value: Value) -> Value {
     let text = json::stringify(&value).unwrap();
     let mut ids: Vec<String> = Vec::new();
     let mut out = String::new();
-    let mut rest = text.as_str();
-    while let Some(at) = rest.find("goal_") {
-        let (head, tail) = rest.split_at(at);
-        out.push_str(head);
-        let digits = tail[5..].bytes().take_while(u8::is_ascii_digit).count();
-        let end = 5 + digits + 9;
-        let is_id = digits > 0
-            && tail.len() >= end
-            && tail.as_bytes()[5 + digits] == b'_'
-            && tail[5 + digits + 1..end]
-                .bytes()
-                .all(|b| b.is_ascii_hexdigit());
-        if !is_id {
+    let mut parts = text.split("goal_");
+    out.push_str(parts.next().unwrap_or_default());
+    for part in parts {
+        // `goal_<digits>_<8 hex digits>`; anything else is text.
+        let found = part.split_once('_').and_then(|(digits, tail)| {
+            let (hex, rest) = tail.split_at_checked(8)?;
+            (!digits.is_empty()
+                && digits.bytes().all(|b| b.is_ascii_digit())
+                && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+            .then(|| (format!("goal_{digits}_{hex}"), rest))
+        });
+        let Some((id, rest)) = found else {
             out.push_str("goal_");
-            rest = &tail[5..];
+            out.push_str(part);
             continue;
-        }
-        let id = &tail[..end];
-        let index = ids.iter().position(|held| held == id).unwrap_or_else(|| {
-            ids.push(id.to_owned());
+        };
+        let index = ids.iter().position(|held| *held == id).unwrap_or_else(|| {
+            ids.push(id);
             ids.len() - 1
         });
         out.push_str(&format!("goal#{index}"));
-        rest = &tail[end..];
+        out.push_str(rest);
     }
-    out.push_str(rest);
     json::parse(&out).unwrap()
 }
 
