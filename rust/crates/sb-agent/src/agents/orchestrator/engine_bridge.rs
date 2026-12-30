@@ -3,13 +3,17 @@
 use std::rc::{Rc, Weak};
 
 use sb_contracts::AppError;
+use sb_contracts::agent_core::routing::routing_types::{
+    ExecutionPhase, ExecutionTraceSource, PhaseOutcomeStatus, PhaseOutcomeTelemetry,
+    TaskClassification,
+};
 use sb_contracts::agents::providers::provider_core_interface::TokenUsage;
 use sb_engine::agent_core::engine::budget::{
     BudgetDeps, BudgetManagerSource, BudgetManagerView, get_live_interactive_token_budget,
 };
-use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
-    ExecutionTraceRecord, PhaseOutcomeCallParams, UsageHandler,
-};
+use sb_js::JsString;
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
+use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::SupervisorAssignment;
 
 use super::Orchestrator;
 
@@ -17,9 +21,38 @@ use super::Orchestrator;
 pub type ProviderUsageHook =
     Rc<dyn Fn(&str, Option<&TokenUsage>, Option<&UsageHandler>, Option<&str>)>;
 #[cfg(any(test, feature = "test-hooks"))]
-pub type ExecutionTraceHook = Rc<dyn Fn(&ExecutionTraceRecord<'_>)>;
+pub type ExecutionTraceHook = Rc<dyn Fn(&TraceParams)>;
 #[cfg(any(test, feature = "test-hooks"))]
-pub type PhaseOutcomeHook = Rc<dyn Fn(&PhaseOutcomeCallParams<'_>)>;
+pub type PhaseOutcomeHook = Rc<dyn Fn(&OutcomeParams)>;
+
+/// `recordExecutionTrace`'s parameters.
+#[derive(Clone)]
+pub struct TraceParams {
+    pub chat_id: Option<String>,
+    pub identity_key: String,
+    pub assignment: SupervisorAssignment,
+    pub phase: ExecutionPhase,
+    pub source: Option<ExecutionTraceSource>,
+    pub task: TaskClassification,
+    pub reason: Option<String>,
+    pub task_run_id: Option<String>,
+}
+
+/// `recordPhaseOutcome`'s parameters.
+#[derive(Clone)]
+pub struct OutcomeParams {
+    pub chat_id: Option<String>,
+    pub identity_key: String,
+    pub assignment: SupervisorAssignment,
+    pub phase: ExecutionPhase,
+    pub status: PhaseOutcomeStatus,
+    pub task: TaskClassification,
+    pub source: Option<ExecutionTraceSource>,
+    pub reason: Option<JsString>,
+    pub telemetry: Option<PhaseOutcomeTelemetry>,
+    pub task_run_id: Option<String>,
+    pub awaits_owner: Option<bool>,
+}
 
 /// Waits for W7-ENG2 to be merged.
 fn not_wired(name: &str) -> ! {
@@ -68,23 +101,17 @@ impl Orchestrator {
         not_wired("recordProviderUsage")
     }
 
-    pub(crate) fn record_execution_trace(
-        &self,
-        record: &ExecutionTraceRecord<'_>,
-    ) -> Result<(), AppError> {
+    pub(crate) fn record_execution_trace(&self, params: &TraceParams) -> Result<(), AppError> {
         #[cfg(any(test, feature = "test-hooks"))]
         if let Some(hook) = self.test_hooks.record_execution_trace.clone() {
-            hook(record);
+            hook(params);
             return Ok(());
         }
-        let _ = record;
+        let _ = params;
         not_wired("recordExecutionTrace")
     }
 
-    pub(crate) fn record_phase_outcome(
-        &self,
-        params: &PhaseOutcomeCallParams<'_>,
-    ) -> Result<(), AppError> {
+    pub(crate) fn record_phase_outcome(&self, params: &OutcomeParams) -> Result<(), AppError> {
         #[cfg(any(test, feature = "test-hooks"))]
         if let Some(hook) = self.test_hooks.record_phase_outcome.clone() {
             hook(params);

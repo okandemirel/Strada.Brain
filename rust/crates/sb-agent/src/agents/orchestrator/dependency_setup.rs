@@ -4,7 +4,9 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use sb_contracts::agent_core::routing::routing_types::{PhaseOutcomeTelemetry, TaskClassification};
+use sb_contracts::agent_core::routing::routing_types::{
+    ExecutionPhase, ExecutionTraceSource, PhaseOutcomeTelemetry, TaskClassification,
+};
 use sb_contracts::agents::agent_state::{AgentPhase, AgentState};
 use sb_contracts::agents::providers::provider_core_interface::{TokenUsage, ToolCall, ToolResult};
 use sb_contracts::tasks::types::TaskProgressSignal;
@@ -40,6 +42,7 @@ use sb_values::common::setup_contract::{PostSetupBootstrap, PostSetupBootstrapCo
 use sb_verify::agents::autonomy::verifier_pipeline_unverifiable::ToolsRoot;
 
 use super::Orchestrator;
+use super::engine_bridge::{OutcomeParams, TraceParams};
 use crate::error::AgentError;
 
 /// Whether a reply agrees to an install prompt.
@@ -66,6 +69,16 @@ pub struct AskUserClarification {
     pub strategy: Option<SupervisorExecutionStrategy>,
     pub touched_files: Option<Vec<String>>,
     pub usage_handler: Option<UsageHandler>,
+}
+
+/// The pipeline names a phase and a source by their texts.
+fn execution_phase(text: &str) -> Result<ExecutionPhase, AppError> {
+    ExecutionPhase::parse(text).ok_or_else(|| AppError::new(format!("unknown phase {text}")))
+}
+
+fn trace_source(text: &str) -> Result<ExecutionTraceSource, AppError> {
+    ExecutionTraceSource::parse(text)
+        .ok_or_else(|| AppError::new(format!("unknown trace source {text}")))
 }
 
 struct Intervention {
@@ -160,7 +173,16 @@ impl InterventionDeps for Intervention {
     }
 
     fn record_execution_trace(&self, record: &ExecutionTraceRecord<'_>) -> Result<(), AppError> {
-        self.orchestrator.record_execution_trace(record)
+        self.orchestrator.record_execution_trace(&TraceParams {
+            chat_id: Some(record.chat_id.to_owned()),
+            identity_key: record.identity_key.to_owned(),
+            assignment: record.assignment.clone(),
+            phase: execution_phase(record.phase)?,
+            source: Some(trace_source(record.source)?),
+            task: record.task,
+            reason: None,
+            task_run_id: None,
+        })
     }
 
     fn record_auxiliary_usage(
@@ -175,7 +197,19 @@ impl InterventionDeps for Intervention {
     }
 
     fn record_phase_outcome(&self, params: &PhaseOutcomeCallParams<'_>) -> Result<(), AppError> {
-        self.orchestrator.record_phase_outcome(params)
+        self.orchestrator.record_phase_outcome(&OutcomeParams {
+            chat_id: Some(params.chat_id.to_owned()),
+            identity_key: params.identity_key.to_owned(),
+            assignment: params.assignment.clone(),
+            phase: execution_phase(params.phase)?,
+            status: params.status,
+            task: params.task,
+            source: Some(trace_source(params.source)?),
+            reason: Some(params.reason.clone()),
+            telemetry: params.telemetry.clone(),
+            task_run_id: None,
+            awaits_owner: None,
+        })
     }
 
     fn build_phase_outcome_telemetry(

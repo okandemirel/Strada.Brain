@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use sb_contracts::agent_core::routing::routing_types::PhaseOutcomeStatus;
+use sb_contracts::agent_core::routing::routing_types::{
+    ExecutionPhase, ExecutionTraceSource, PhaseOutcomeStatus,
+};
 use sb_contracts::agents::providers::provider_interface::{StreamOrChatMode, stream_or_chat_text};
 use sb_js::JsString;
 use sb_js::trim_units;
@@ -12,15 +14,15 @@ use sb_prompt::agents::orchestrator_text_utils::response_contract::{
 use sb_providers::agents::orchestrator_phase_telemetry::resolve_served_identity;
 use sb_rt::start;
 use sb_turn::agents::orchestrator_clarification::build_safe_visible_fallback_from_draft;
-use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
-    ExecutionTraceRecord, PhaseOutcomeCallParams, SynthesisParams,
-};
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::SynthesisParams;
 use sb_turn::agents::orchestrator_phase_telemetry::{
     PhaseTelemetryParams, build_phase_outcome_telemetry,
 };
+use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::SupervisorExecutionStrategy;
 use sb_values::agents::orchestrator_supervisor_routing::strip_internal_decision_markers;
 
 use super::Orchestrator;
+use super::engine_bridge::{OutcomeParams, TraceParams};
 use crate::error::AgentError;
 
 const SUPERVISOR_SYNTHESIS_SYSTEM_PROMPT: &str =
@@ -91,6 +93,13 @@ fn synthesis_request(
 }
 
 impl Orchestrator {
+    pub(crate) fn should_use_supervisor_synthesis(
+        &self,
+        strategy: &SupervisorExecutionStrategy,
+    ) -> bool {
+        self.provider_router.is_some() && strategy.uses_multiple_providers
+    }
+
     pub(crate) async fn synthesize_user_facing_response(
         self: Rc<Self>,
         params: SynthesisParams,
@@ -106,7 +115,7 @@ impl Orchestrator {
         if cleaned.is_empty() {
             return Ok(JsString::new());
         }
-        if !(self.provider_router.is_some() && params.strategy.uses_multiple_providers) {
+        if !self.should_use_supervisor_synthesis(&params.strategy) {
             return Ok(apply_visible_response_contract(&params.prompt, &cleaned)?);
         }
 
@@ -167,13 +176,15 @@ impl Orchestrator {
             synthesizer.model_id.as_deref(),
             response.served_by.as_ref(),
         );
-        self.record_execution_trace(&ExecutionTraceRecord {
-            chat_id: &params.chat_id,
-            identity_key: &params.identity_key,
-            assignment: &served,
-            phase: "synthesis",
-            source: "synthesis",
+        self.record_execution_trace(&TraceParams {
+            chat_id: Some(params.chat_id.clone()),
+            identity_key: params.identity_key.clone(),
+            assignment: served.clone(),
+            phase: ExecutionPhase::Synthesis,
+            source: Some(ExecutionTraceSource::Synthesis),
             task: params.strategy.task,
+            reason: None,
+            task_run_id: None,
         })?;
         self.record_provider_usage(
             &billed_provider,
@@ -233,16 +244,18 @@ impl Orchestrator {
             failure_reason,
             project_world_fingerprint: None,
         });
-        self.record_phase_outcome(&PhaseOutcomeCallParams {
-            chat_id: &params.chat_id,
-            identity_key: &params.identity_key,
-            assignment,
-            phase: "synthesis",
-            source: "synthesis",
+        self.record_phase_outcome(&OutcomeParams {
+            chat_id: Some(params.chat_id.clone()),
+            identity_key: params.identity_key.clone(),
+            assignment: assignment.clone(),
+            phase: ExecutionPhase::Synthesis,
             status,
             task: params.strategy.task,
-            reason: JsString::from(reason),
+            source: Some(ExecutionTraceSource::Synthesis),
+            reason: Some(JsString::from(reason)),
             telemetry,
+            task_run_id: None,
+            awaits_owner: None,
         })?;
         Ok(())
     }

@@ -15,6 +15,7 @@ use sb_config::config::config_types::types::strada::StradaDependencyConfig;
 use sb_config::config::config_types::types::tasks::{InteractionConfig, TaskConfig};
 use sb_config::config::strada_deps::StradaDepsStatus;
 use sb_contracts::agents::providers::provider_core_interface::ToolDefinition;
+use sb_contracts::agents::tools::tool_core_interface::ToolContext;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::channels::channel_core_interface::IChannelSender;
 use sb_contracts::channels::channel_interface::Channel;
@@ -24,6 +25,7 @@ use sb_contracts::goals::types::GoalTree;
 use sb_contracts::memory::manager::IMemoryManager;
 use sb_contracts::rag::traits::{IEmbeddingProvider, IRAGPipeline};
 use sb_contracts::skills::types::SkillEntry;
+use sb_contracts::tasks::types::GoalContext;
 use sb_contracts::traits::{CommandGate, ErrorLessons, MonitorSink, NodeSupervisor, TaskControl};
 use sb_goals::goals::goal_decomposer::GoalDecomposer;
 use sb_goals::goals::goal_storage::GoalStorage;
@@ -58,7 +60,9 @@ use sb_security::security::dm_policy::DMPolicy;
 use sb_security::security::rate_limiter::RateLimiter;
 use sb_security::security::user_authorized_paths::AuthorizedStore;
 use sb_session::agents::orchestrator_session_manager::{Session, SessionManager};
-use sb_turn::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
+    ToolExecutionMode, ToolExecutionOptions, UsageHandler,
+};
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::RoutingProviders;
 use sb_verify::agents::autonomy::interaction_policy::InteractionPolicyStateMachine;
 
@@ -91,6 +95,28 @@ pub use tool_view::{Offer, WorkerToolMetadata};
 pub trait OrchestratorChannel: IChannelSender + Channel {}
 
 impl<T: IChannelSender + Channel + ?Sized> OrchestratorChannel for T {}
+
+/// The personas a prompt can name in ordinary words, beside the profiles the soul has.
+pub(crate) const NATURAL_LANGUAGE_BUILTIN_PERSONAS: [&str; 4] =
+    ["default", "formal", "casual", "minimal"];
+
+/// What one call's gate chain reads from its batch.
+pub(crate) struct ToolCallGateContext {
+    pub chat_id: String,
+    pub mode: ToolExecutionMode,
+    pub options: ToolExecutionOptions,
+    pub tool_context: ToolContext,
+    pub soul_loader: Option<Rc<SoulLoader>>,
+    pub user_profile_store: Option<Rc<UserProfileStore>>,
+    pub goal_context: Option<GoalContext>,
+}
+
+/// The verdict of the review of a write a tool manages itself.
+#[derive(Clone, Debug)]
+pub(crate) struct SelfManagedWriteReview {
+    pub approved: bool,
+    pub reason: Option<String>,
+}
 
 /// Self-improvement tools pass the phase write gate: they have guards of their own.
 pub const SELF_IMPROVEMENT_TOOLS: [&str; 1] = ["create_skill"];
