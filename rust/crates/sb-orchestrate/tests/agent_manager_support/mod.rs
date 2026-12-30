@@ -249,7 +249,7 @@ pub struct Fx {
 }
 
 impl Fx {
-    fn new() -> Rc<Self> {
+    pub fn new() -> Rc<Self> {
         let dir = tempfile::TempDir::new().unwrap();
         let base = dir.path().to_string_lossy().into_owned();
         let storage = Rc::new(

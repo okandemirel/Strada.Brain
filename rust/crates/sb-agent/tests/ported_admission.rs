@@ -13,18 +13,22 @@ use std::rc::Rc;
 
 use common::*;
 use sb_agent::agents::orchestrator::{
-    Orchestrator, SupervisorAdmissionDecision, SupervisorAdmissionRequest,
+    ComplexityThreshold, Orchestrator, SupervisorAdmissionDecision, SupervisorAdmissionRequest,
 };
 use sb_contracts::AppError;
+use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
+use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
 use sb_contracts::agents::providers::billed_call::ServedUsage;
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, ProviderCapabilities, ProviderResponse, TokenUsage, ToolDefinition,
     UserContent,
 };
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
-use sb_contracts::agents::supervisor::supervisor_types::WorkspacePolicy;
+use sb_contracts::agents::supervisor::supervisor_types::{WorkerUsageEvent, WorkspacePolicy};
 use sb_contracts::channels::channel_messages_interface::{Attachment, AttachmentType};
-use sb_contracts::goals::types::GoalTree;
+use sb_contracts::goals::types::{
+    GoalBlockNode, GoalBlockOutput, GoalTree, build_goal_tree_from_block,
+};
 use sb_contracts::supervisor::supervisor_types::{SupervisorContext, SupervisorResult};
 use sb_contracts::tasks::types::TaskUsageEvent;
 use sb_contracts::traits::NodeSupervisor;
@@ -136,10 +140,7 @@ impl PickedProviders for Manager {
         }))
     }
     fn list_available(&self) -> Result<Vec<AvailableProvider>, AppError> {
-        Ok(vec![AvailableProvider {
-            name: "mock".to_owned(),
-            default_model: Some("default".to_owned()),
-        }])
+        self.list_execution_candidates("")
     }
 }
 
@@ -213,6 +214,7 @@ fn world(providers: Rc<dyn EngineProviderManager>, held: Option<Task<()>>) -> Wo
         asked: asked.clone(),
         held,
     }));
+    opts.supervisor_complexity_threshold = Some(ComplexityThreshold::Complex);
     // The grounding call is billed by the second half's engine; these cases do not look at it.
     opts.test_hooks.record_provider_usage = Some(Rc::new(|_, _, _, _| ()));
     World {
@@ -255,7 +257,8 @@ fn side_by_side(
 ) {
     run(async move {
         let gate: Task<()> = Task::pending();
-        let w = world(Rc::new(Providers(Scripted::silent())), Some(gate.clone()));
+        let provider = Scripted::silent();
+        let w = world(Rc::new(Providers(provider.clone())), Some(gate.clone()));
         let prompts = [format!("{title} A{PADDING}"), format!("{title} B{PADDING}")];
         let admit = |index: usize| {
             let mut req = request(&prompts[index], "shared-chat");
@@ -263,9 +266,13 @@ fn side_by_side(
             start(w.o.clone().evaluate_supervisor_admission(req))
         };
         let (first, second) = (admit(0), admit(1));
-        while w.asked.borrow().executed.len() < 2 {
+        for _ in 0..10_000 {
+            if w.asked.borrow().executed.len() == 2 {
+                break;
+            }
             sb_rt::yield_now().await;
         }
+        assert_eq!(w.asked.borrow().executed.len(), 2);
         gate.settle(());
         assert_eq!(
             output_of(first.await.unwrap()),
@@ -275,6 +282,7 @@ fn side_by_side(
             output_of(second.await.unwrap()),
             format!("{} done", prompts[1])
         );
+        assert!(provider.asked.borrow().is_empty());
     });
 }
 
@@ -383,7 +391,10 @@ fn builds_a_supervisor_planning_prompt_for_rich_input_without_leaking_it_into_th
         assert!(!asked.should[0].1);
         let (task, context) = &asked.executed[0];
         assert_eq!(task, prompt);
-        assert!(context.envelope.user_content.is_some());
+        assert!(matches!(
+            context.envelope.user_content,
+            Some(UserContent::Blocks(_))
+        ));
         assert!(context.envelope.attachments.is_some());
         assert!(planning_prompt(&asked).contains("Document attachment: trace.txt (text/plain)"));
         assert!(planning_prompt(&asked).contains("Grounded multimodal context:"));
@@ -412,14 +423,22 @@ fn re_decomposes_rich_input_goal_trees_instead_of_reusing_the_prebuilt_tree() {
             ),
             None,
         );
-        let tree = GoalTree {
-            root_id: "g0".to_owned(),
-            session_id: "thread-rich-tree".to_owned(),
-            task_description: JsString::from(SCREENSHOT),
-            nodes: [].into_iter().collect(),
-            created_at: 1.0,
-            plan_summary: None,
+        let block = GoalBlockOutput {
+            is_goal: true,
+            estimated_minutes: 4.0,
+            nodes: vec![GoalBlockNode {
+                id: JsString::from("s1"),
+                task: JsString::from("Inspect screenshot notes"),
+                depends_on: Vec::new(),
+            }],
         };
+        let tree = build_goal_tree_from_block(
+            &block,
+            "thread-rich-tree",
+            &JsString::from(SCREENSHOT),
+            Some(&JsString::from("text-only plan")),
+        )
+        .unwrap();
         let decision =
             w.o.clone()
                 .evaluate_supervisor_admission(SupervisorAdmissionRequest {
@@ -508,11 +527,51 @@ fn falls_back_to_the_direct_worker_path_when_rich_input_cannot_be_grounded_for_s
     });
 }
 
+/// The original's `{ id, workspaceId, release }`.
+struct Lease;
+
+#[async_trait::async_trait(?Send)]
+impl WorkspaceLease for Lease {
+    fn id(&self) -> String {
+        "lease-1".to_owned()
+    }
+    fn kind(&self) -> WorkspaceLeaseKind {
+        WorkspaceLeaseKind::TempCopy
+    }
+    fn source_root(&self) -> String {
+        "/tmp/lease-1".to_owned()
+    }
+    fn lease_root(&self) -> String {
+        "/tmp/lease-1".to_owned()
+    }
+    fn path(&self) -> String {
+        "/tmp/lease-1".to_owned()
+    }
+    fn label(&self) -> Option<String> {
+        None
+    }
+    fn worker_id(&self) -> Option<String> {
+        None
+    }
+    fn created_at(&self) -> f64 {
+        0.0
+    }
+    async fn commit(&self) -> Result<WorkspaceCommitResult, AppError> {
+        Err(AppError::new("the original's lease has no commit"))
+    }
+    async fn release(&self) -> Result<(), AppError> {
+        Ok(())
+    }
+}
+
 #[test]
 fn forwards_the_shared_worker_envelope_into_supervisor_execution() {
     run(async {
         let w = world(Rc::new(Providers(Scripted::silent())), None);
         let prompt = format!("Investigate the complex failure{PADDING}");
+        let lease: Rc<dyn WorkspaceLease> = Rc::new(Lease);
+        let recorded = Rc::new(RefCell::new(Vec::new()));
+        let recorder = recorded.clone();
         let decision =
             w.o.clone()
                 .evaluate_supervisor_admission(SupervisorAdmissionRequest {
@@ -520,7 +579,14 @@ fn forwards_the_shared_worker_envelope_into_supervisor_execution() {
                     user_id: Some("user-1".to_owned()),
                     task_run_id: Some("taskrun_123".to_owned()),
                     user_content: Some(UserContent::Text(JsString::from(prompt.as_str()))),
-                    on_usage: Some(Rc::new(|_| ())),
+                    on_usage: Some(Rc::new(move |usage: TaskUsageEvent| {
+                        recorder.borrow_mut().push((
+                            usage.provider,
+                            usage.input_tokens,
+                            usage.output_tokens,
+                        ));
+                    })),
+                    workspace_lease: Some(lease.clone()),
                     ..request(&prompt, "chat-supervisor-envelope")
                 })
                 .await
@@ -542,7 +608,18 @@ fn forwards_the_shared_worker_envelope_into_supervisor_execution() {
             &envelope.user_content,
             Some(UserContent::Text(text)) if text.to_string_lossy() == prompt
         ));
-        assert!(envelope.on_usage.is_some());
+        let forwarded = envelope.workspace_lease.as_ref().unwrap();
+        assert!(std::ptr::addr_eq(Rc::as_ptr(forwarded), Rc::as_ptr(&lease)));
+        // The envelope's recorder wraps the caller's: what it is told arrives there.
+        (envelope.on_usage.as_ref().unwrap())(WorkerUsageEvent {
+            provider: "worker".to_owned(),
+            model: None,
+            input_tokens: 7.0,
+            output_tokens: 9.0,
+            cache_creation_input_tokens: None,
+            cache_read_input_tokens: None,
+        });
+        assert_eq!(*recorded.borrow(), [("worker".to_owned(), 7.0, 9.0)]);
     });
 }
 
