@@ -1,5 +1,5 @@
 //! `croner` 10.0.1, as far as the daemon calls it: `new Cron(pattern, { timezone, paused: true })`,
-//! `match` and `nextRun`. No job is ever scheduled, so nothing that runs one is here.
+//! `match`, `nextRun` and `msToNext`. What runs a job is with the digest reporter.
 
 mod date;
 mod pattern;
@@ -68,6 +68,13 @@ impl Cron {
             return Ok(date.time(&self.zone)? == once.time(&self.zone)?);
         }
         date.matches(&self.pattern)
+    }
+
+    /// `msToNext()`: from now to the occurrence after now. Now is read through the wall clock of
+    /// the process, so in an hour that clock shows twice it is taken for the earlier one.
+    pub fn ms_to_next(&self, now: f64) -> Result<Option<f64>, CronError> {
+        let next = self.next_run(now)?;
+        Ok(next.map(|next| next - date::read_locally(now)))
     }
 
     /// `nextRun(from)`: the first occurrence after `from`.
