@@ -253,7 +253,12 @@ impl InterventionDeps for Intervention {
         &self,
         params: VisibilityReviewParams,
     ) -> LocalFuture<'static, Result<VisibilityReviewResult, AppError>> {
-        self.orchestrator.run_visibility_review(params)
+        Box::pin(
+            sb_engine::agent_core::engine::review::run_visibility_review(
+                Rc::new(super::EngineShell(self.orchestrator.clone())),
+                params,
+            ),
+        )
     }
 
     fn execute_tool_calls(

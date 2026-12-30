@@ -72,6 +72,7 @@ mod compaction;
 mod dependency_setup;
 mod engine_bridge;
 mod engine_shell;
+mod feedback;
 mod interactive_driver;
 mod multimodal;
 mod path_grants;
