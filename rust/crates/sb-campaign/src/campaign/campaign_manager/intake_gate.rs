@@ -37,12 +37,12 @@ js_regex!(CAPTURE, r"captur", "i");
 
 /// What `newCampaign` is seeded with.
 #[derive(Default)]
-struct Seed {
-    idea_text: Option<JsString>,
-    gdd_text: Option<JsString>,
-    gdd_path: Option<String>,
-    gdd_to_confirm: Option<bool>,
-    started_from: Option<StartedFrom>,
+pub(crate) struct Seed {
+    pub idea_text: Option<JsString>,
+    pub gdd_text: Option<JsString>,
+    pub gdd_path: Option<String>,
+    pub gdd_to_confirm: Option<bool>,
+    pub started_from: Option<StartedFrom>,
 }
 
 impl CampaignManager {
@@ -68,41 +68,6 @@ impl CampaignManager {
         if self.persist(&campaign, false)? {
             self.arm_approval_expiry(&campaign.with(|c| c.id.clone()))?;
         }
-        Ok(campaign)
-    }
-
-    /// Idea mode: draft the GDD first, then stop at the single approval gate.
-    pub fn start_from_idea(
-        &self,
-        ctx: &CampaignContext,
-        idea_text: &JsString,
-    ) -> Result<CampaignCell, Error> {
-        let seed = Seed {
-            idea_text: Some(idea_text.clone()),
-            started_from: Some(StartedFrom::Idea),
-            ..Seed::default()
-        };
-        let campaign = self.new_campaign(ctx, seed)?;
-        self.submit_draft(&campaign, None)?;
-        Ok(campaign)
-    }
-
-    /// GDD mode: the design document already exists, so there is NO approval gate. Returns the
-    /// campaign at once; the plan goes on by itself.
-    pub fn start_from_gdd(
-        &self,
-        ctx: &CampaignContext,
-        gdd_text: &JsString,
-        gdd_path: Option<&str>,
-    ) -> Result<CampaignCell, Error> {
-        let seed = Seed {
-            gdd_text: Some(gdd_text.clone()),
-            gdd_path: gdd_path.and_then(|path| self.keep_gdd_text(gdd_text, path)),
-            started_from: Some(StartedFrom::NamedDesign),
-            ..Seed::default()
-        };
-        let campaign = self.new_campaign(ctx, seed)?;
-        self.launch_detached(campaign.with(|c| c.id.clone()));
         Ok(campaign)
     }
 
@@ -318,7 +283,11 @@ impl CampaignManager {
         Ok(())
     }
 
-    fn new_campaign(&self, ctx: &CampaignContext, seed: Seed) -> Result<CampaignCell, Error> {
+    pub(crate) fn new_campaign(
+        &self,
+        ctx: &CampaignContext,
+        seed: Seed,
+    ) -> Result<CampaignCell, Error> {
         let now = date_now();
         let random = self.random.clone();
         let campaign = Campaign {
@@ -614,7 +583,8 @@ impl CampaignManager {
         // on a measured outage: planning has no attempt budget.
         let outage_wait_ms = all_providers_cooling_down_ms(&self.health);
         if outage_wait_ms > 0.0 {
-            let delay_ms = outage_wait_ms.max(60_000.0) + 60_000.0;
+            let delay_ms =
+                max2(Some(outage_wait_ms), Some(60_000.0)).unwrap_or_default() + 60_000.0;
             let due = date_now() + delay_ms;
             let id = campaign.with(|c| {
                 c.auto_revive_at = Some(due);
@@ -623,7 +593,8 @@ impl CampaignManager {
             self.persist(campaign, false)?;
             self.schedule_auto_revive(&id, delay_ms, Some(due));
             let due = campaign.with(|c| c.auto_revive_at).unwrap_or(due);
-            let clock = sb_js::date::to_locale_time_string(due, sb_js::date::system_zone().1);
+            let zone = sb_js::date::host_zone(self.env.get("TZ").map(String::as_str)).zone;
+            let clock = sb_js::date::to_locale_time_string(due, &zone);
             let line = joined(&[
                 "⏸️ Campaign paused by a provider outage before the milestone ladder could be planned.\nCause: ".into(),
                 self.outage_cause(&message),

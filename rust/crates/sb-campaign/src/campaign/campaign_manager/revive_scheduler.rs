@@ -10,6 +10,7 @@ use sb_providers::agents::providers::provider_outage::{
 use sb_rt::{Owned, date_now, set_timeout, start};
 use sb_tasks::tasks::auto_resume::strip_retry_machinery;
 
+use super::coverage::{max2, min2};
 use super::manager::{info, warn};
 use super::settle::time_box::strip_time_box_directives;
 use super::transition::{current_milestone, joined};
@@ -254,14 +255,13 @@ impl CampaignManager {
         &self,
         campaign: &CampaignCell,
         milestone_id: &str,
-        status: TaskStatus,
+        status: &str,
         cause: &JsString,
     ) -> Result<bool, Error> {
         let revives = campaign.with(|c| c.delivery.implementation_revives.unwrap_or(0.0)) + 1.0;
         if revives > MAX_IMPLEMENTATION_REVIVES {
             return Ok(false);
         }
-        let status = status.as_str();
         let stripped = strip_retry_machinery(cause);
         let delay_ms = self.implementation_revive_delay_ms;
         let (title, prompt) = campaign.with(|c| {
@@ -312,8 +312,7 @@ or a different implementation), and keep whatever already works.",
             .with(|c| c.last_error.clone())
             .unwrap_or_else(|| cause.clone());
         let minutes =
-            super::coverage::max2(Some(1.0), Some(sb_js::number::round(delay_ms / 60_000.0)))
-                .unwrap_or_default();
+            max2(Some(1.0), Some(sb_js::number::round(delay_ms / 60_000.0))).unwrap_or_default();
         let line = joined(&[
             "🔁 **".into(),
             title,
@@ -333,10 +332,14 @@ or a different implementation), and keep whatever already works.",
 
     /// The stable root of this task's lineage, or the task itself.
     pub(crate) fn lineage_root_of(&self, task_id: &str) -> String {
-        match self.task_manager.find_lineage_root_id(task_id) {
-            Ok(Some(root)) => root,
-            _ => task_id.to_owned(),
-        }
+        self.readable_lineage_root_of(task_id)
+            .unwrap_or_else(|| task_id.to_owned())
+    }
+
+    /// `rootOf`: [`Self::lineage_root_of`], but none for a lineage that cannot be read.
+    pub(crate) fn readable_lineage_root_of(&self, task_id: &str) -> Option<String> {
+        let root = self.task_manager.find_lineage_root_id(task_id).ok()?;
+        Some(root.unwrap_or_else(|| task_id.to_owned()))
     }
 
     /// Was this lineage stopped BY A PERSON? An unreadable lineage is not a stop order.
@@ -676,7 +679,7 @@ or a different implementation), and keep whatever already works.",
             }
         }
         // A finished campaign must stop writing to the project, on every boot.
-        let terminal = self.storage.list_recent_terminal(Some(50.0), true)?;
+        let terminal = self.storage.list_recent_terminal(Some(50.0), false)?;
         for campaign in terminal.into_iter().filter(|c| self.is_ours(c)).take(10) {
             let state = campaign.state;
             self.cancel_live_lineages(
@@ -717,11 +720,11 @@ or a different implementation), and keep whatever already works.",
             let stored = campaign.auto_revive_at.unwrap_or(0.0) - date_now();
             let registry = all_providers_cooling_down_ms(&self.health);
             let horizon = if registry > 0.0 {
-                stored.min(registry + 60_000.0)
+                min2(Some(stored), Some(registry + 60_000.0))
             } else {
-                stored.min(0.0)
+                min2(Some(stored), Some(0.0))
             };
-            let due_in_ms = horizon.max(120_000.0);
+            let due_in_ms = max2(horizon, Some(120_000.0)).unwrap_or_default();
             info(
                 "Re-arming campaign self-revival after restart",
                 [

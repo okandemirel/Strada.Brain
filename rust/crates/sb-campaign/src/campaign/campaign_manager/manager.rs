@@ -413,6 +413,8 @@ impl CampaignManager {
         }
         let running: Vec<Task<()>> = self.running_probes.borrow().values().cloned().collect();
         Ok(sb_rt::start(async move {
+            // `allSettled(…).then(…)` resolves after a turn even with nothing running.
+            sb_rt::yield_now().await;
             for probe in running {
                 probe.await;
             }

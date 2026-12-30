@@ -1,8 +1,8 @@
 //! The chat commands: intake, amendment, the approval gate, revive, cancel and waiver.
 
 use sb_acceptance::campaign::campaign_storage::Requester;
-use sb_acceptance::campaign::model::{CampaignState, MilestoneStatus};
-use sb_acceptance::campaign::scope_report::{WaiverRequest, apply_waiver, format_rows, row_ref};
+use sb_acceptance::campaign::model::{CampaignState, MilestoneStatus, StartedFrom};
+use sb_acceptance::campaign::scope_report::{WaiverRequest, apply_waiver, row_ref};
 use sb_contracts::AppError;
 use sb_contracts::channels::channel_messages_interface::IncomingMessage;
 use sb_contracts::tasks::types::TaskCommand;
@@ -20,6 +20,7 @@ use sb_security::channels::web::instance_access::{
 };
 
 use super::gdd_repository::{held_document_name, read_gdd_file, sha256_of};
+use super::intake_gate::Seed;
 use super::manager::{CommandCaller, info, warn};
 use super::report::capitalised;
 use super::stubs_cam5::NamedGdd;
@@ -84,6 +85,41 @@ struct Found {
 }
 
 impl CampaignManager {
+    /// Idea mode: draft the GDD first, then stop at the single approval gate.
+    pub fn start_from_idea(
+        &self,
+        ctx: &CampaignContext,
+        idea_text: &JsString,
+    ) -> Result<CampaignCell, Error> {
+        let seed = Seed {
+            idea_text: Some(idea_text.clone()),
+            started_from: Some(StartedFrom::Idea),
+            ..Seed::default()
+        };
+        let campaign = self.new_campaign(ctx, seed)?;
+        self.submit_draft(&campaign, None)?;
+        Ok(campaign)
+    }
+
+    /// GDD mode: the design document already exists, so there is NO approval gate. Returns the
+    /// campaign at once; the plan goes on by itself.
+    pub fn start_from_gdd(
+        &self,
+        ctx: &CampaignContext,
+        gdd_text: &JsString,
+        gdd_path: Option<&str>,
+    ) -> Result<CampaignCell, Error> {
+        let seed = Seed {
+            gdd_text: Some(gdd_text.clone()),
+            gdd_path: gdd_path.and_then(|path| self.keep_gdd_text(gdd_text, path)),
+            started_from: Some(StartedFrom::NamedDesign),
+            ..Seed::default()
+        };
+        let campaign = self.new_campaign(ctx, seed)?;
+        self.launch_detached(campaign.with(|c| c.id.clone()));
+        Ok(campaign)
+    }
+
     /// The newest GDD already in the repo, read.
     fn newest_gdd_in_docs(&self) -> Result<Option<Found>, Error> {
         let Some(path) = self.call_find_newest_gdd_path(None)? else {
@@ -954,23 +990,6 @@ nor from another design in its place — paste the design into the message, or s
             self.tell(&campaign, text).await;
         }
         Ok(true)
-    }
-
-    /// `/campaign rows [milestone]`: the GDD rows of the campaign `findForStatus` picks.
-    pub fn describe_rows(
-        &self,
-        chat_id: Option<&str>,
-        milestone_id: Option<&JsString>,
-    ) -> Result<Option<JsString>, Error> {
-        let Some(campaign) = self.find_for_status(chat_id)? else {
-            return Ok(None);
-        };
-        let milestone = milestone_id.filter(|m| !m.is_empty());
-        Ok(Some(format_rows(
-            &campaign.campaign,
-            milestone,
-            self.scope_gate_mode,
-        )?))
     }
 }
 

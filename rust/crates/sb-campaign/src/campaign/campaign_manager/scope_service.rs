@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use sb_acceptance::campaign::acceptance_files::acceptance_fixture_source;
+use sb_acceptance::campaign::scope_report::format_rows;
 use sb_acceptance::campaign::scope_types::{
     AcceptanceCheckRef, AcceptanceSource, ReasonClass, RequirementRow,
 };
@@ -74,6 +75,23 @@ pub(crate) struct AcceptanceSources {
 }
 
 impl CampaignManager {
+    /// `/campaign rows [milestone]`: the GDD rows of the campaign `findForStatus` picks.
+    pub fn describe_rows(
+        &self,
+        chat_id: Option<&str>,
+        milestone_id: Option<&JsString>,
+    ) -> Result<Option<JsString>, Error> {
+        let Some(campaign) = self.find_for_status(chat_id)? else {
+            return Ok(None);
+        };
+        let milestone = milestone_id.filter(|m| !m.is_empty());
+        Ok(Some(format_rows(
+            &campaign.campaign,
+            milestone,
+            self.scope_gate_mode,
+        )?))
+    }
+
     pub(crate) fn acceptance_sources_of(&self, campaign_id: &str) -> AcceptanceSources {
         match self.storage.list_acceptance(campaign_id, None) {
             Ok(stored) => AcceptanceSources {
