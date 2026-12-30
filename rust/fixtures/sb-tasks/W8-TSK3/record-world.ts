@@ -174,7 +174,7 @@ function makeProviders(setup: any) {
     getActiveInfo(key: string) {
       call("pm.getActiveInfo", key);
       fail(throws.getActiveInfo);
-      return setup.noActive ? undefined : { ...active };
+      return { ...active };
     },
     listExecutionCandidates(key: string) {
       call("pm.listExecutionCandidates", key);
