@@ -98,7 +98,47 @@ impl BackgroundExecutor {
             merge_failed(&task.id, &error);
         }
         lock.release();
-        self.index_merged(task, &root, head_before).await;
+        let Some(before) = head_before else {
+            return Ok(());
+        };
+        let listed = async {
+            let after = start(git_at_root(root.clone(), args(&["rev-parse", "HEAD"]))).await?;
+            let after = sb_js::trim(&after).to_owned();
+            if after == before {
+                return Ok::<_, Error>(Vec::new());
+            }
+            start(files_changed_between(root.clone(), before.clone(), after)).await
+        };
+        match listed.await {
+            Ok(merged) => {
+                start(index_changed_files(
+                    checkout_code_index(&root),
+                    root.clone(),
+                    merged,
+                    MILESTONE_INTEGRATION,
+                    INDEX_WAIT_MS,
+                ))
+                .await;
+            }
+            Err(error) => {
+                log::safe(
+                    Level::Warn,
+                    "Files merged from delivered branches could not be listed — the code index catches up at the next full index",
+                    &[
+                        ("task", task.id.as_str().into()),
+                        ("error", error.to_string().into()),
+                    ],
+                );
+                start(index_changed_files(
+                    checkout_code_index(&root),
+                    root.clone(),
+                    Vec::new(),
+                    MILESTONE_INTEGRATION,
+                    INDEX_WAIT_MS,
+                ))
+                .await;
+            }
+        }
         Ok(())
     }
 
@@ -218,55 +258,6 @@ impl BackgroundExecutor {
             }
         }
         Ok(())
-    }
-
-    async fn index_merged(&self, task: &Task, root: &str, head_before: Option<String>) {
-        let Some(before) = head_before else {
-            return;
-        };
-        let listed = async {
-            let after = start(git_at_root(root.to_owned(), args(&["rev-parse", "HEAD"]))).await?;
-            let after = sb_js::trim(&after).to_owned();
-            if after == before {
-                return Ok::<_, Error>(Vec::new());
-            }
-            start(files_changed_between(
-                root.to_owned(),
-                before.clone(),
-                after,
-            ))
-            .await
-        };
-        match listed.await {
-            Ok(merged) => {
-                start(index_changed_files(
-                    checkout_code_index(root),
-                    root.to_owned(),
-                    merged,
-                    MILESTONE_INTEGRATION,
-                    INDEX_WAIT_MS,
-                ))
-                .await;
-            }
-            Err(error) => {
-                log::safe(
-                    Level::Warn,
-                    "Files merged from delivered branches could not be listed — the code index catches up at the next full index",
-                    &[
-                        ("task", task.id.as_str().into()),
-                        ("error", error.to_string().into()),
-                    ],
-                );
-                start(index_changed_files(
-                    checkout_code_index(root),
-                    root.to_owned(),
-                    Vec::new(),
-                    MILESTONE_INTEGRATION,
-                    INDEX_WAIT_MS,
-                ))
-                .await;
-            }
-        }
     }
 }
 

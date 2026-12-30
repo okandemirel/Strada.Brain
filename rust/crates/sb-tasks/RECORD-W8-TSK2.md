@@ -11,7 +11,7 @@
 | scheduler.rs | 672 | the queue and its slots, the inactivity watchdog, timers, shutdown |
 | task_run.rs | 1436 | one run from admission to result, lease publication |
 | lease_publication.rs | 17 | the integration branches that exist before a run |
-| branch_integration.rs | 297 | post-delivery branch integration |
+| branch_integration.rs | 288 | post-delivery branch integration |
 | run_budget.rs | 193 | reservation, usage recording, the budget wall |
 | goal_projection.rs | 484 | progress, narrative, monitor, canvas and goal events |
 | supervision.rs | 253 | watchdog aborts, the lost-workspace and stuck-task reapers |
@@ -73,11 +73,25 @@ original's `await` of a settled value takes).
 | `release_lease` | task_run.rs | 3 |
 | `finish_run` | task_run.rs | 5 |
 | `snapshot_integration_baseline` | lease_publication.rs | 1 |
-| `integrate_milestone_branches` | branch_integration.rs | 5 |
+| `integrate_milestone_branches` | branch_integration.rs | 9 |
 | `collect_integrable` | branch_integration.rs | 2 |
 | `merge_ledger` | branch_integration.rs | 5 |
-| `index_merged` | branch_integration.rs | 5 |
 | `shutdown` | scheduler.rs | 2 |
+
+## Durable writes of a task run
+
+In the order the crash run sees them (27), for three tasks:
+
+- completes: insert `tasks`; status; insert `task_progress`; `updated_at`; `verification_json`;
+  delete `chat_task_use`; result and status; delete `task_checkpoints`.
+- builds a goal tree through the supervisor: insert `tasks`; status; `task_progress`;
+  `updated_at`; `goal_root_id`; `task_progress`; `updated_at`; upsert `goal_trees`; replace
+  `goal_nodes`; delete `chat_task_use`; result and status; delete `task_checkpoints`;
+  `goal_trees` status.
+- ends blocked: insert `tasks`; status; `task_progress`; `updated_at`; `verification_json`;
+  result and status.
+
+Killed before and after each, and recovered by either side: the same rows.
 
 ## Proof
 
@@ -107,3 +121,12 @@ original's `await` of a settled value takes).
 
 The git scenarios need `git` and use folders under `/tmp`, which they remove. They have run on
 Linux only; on macOS `/tmp` is a link and git answers with `/private/tmp`.
+
+## Checks, on the merged base
+
+`cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass. `cargo test` of the
+workspace (without debug info, for disk): 607 suites, 7419 passed, 8 ignored, one failure,
+`tree_change_index_tripwire`, which named `integrate_milestone_branches`. The index update is
+back inside that function; the tripwire and the `sb-tasks` suites passed again. Replay, fault
+injection and a new recording (identical) also passed with 50 busy processes.
+`src/tests/provider-key-literals.test.ts` passes. `src/` and `scripts/` are unchanged.
