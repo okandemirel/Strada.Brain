@@ -35,6 +35,7 @@ async-trait = "0.1"
 sb-daemon = { path = ".", features = ["test-hooks"] }
 sb-testkit = { path = "../sb-testkit" }
 sb-net.workspace = true
+sb-values.workspace = true
 sb-security.workspace = true
 sb-tasks = { path = "../sb-tasks" }
 sb-channels = { path = "../sb-channels" }

@@ -24,11 +24,13 @@ pub fn made_task(id: &str, title: &str, status: TaskStatus) -> Task {
 #[path = "../common/world.rs"]
 pub mod world;
 
+/// chatId, channelType, prompt, origin, workspacePolicy.
+pub type Submitted = (String, String, String, Option<String>, Option<String>);
+
 /// What a test's task manager was asked, and how it answers.
 #[derive(Default)]
 pub struct Tasks {
-    /// chatId, channelType, prompt, origin, workspacePolicy.
-    pub submits: RefCell<Vec<(String, String, String, Option<String>, Option<String>)>>,
+    pub submits: RefCell<Vec<Submitted>>,
     pub lists: RefCell<Vec<String>>,
     pub counts: RefCell<Vec<Vec<String>>>,
     pub known: RefCell<Vec<Task>>,
@@ -205,3 +207,5 @@ impl BudgetTrackerRef for Budget {
         })
     }
 }
+
+pub mod rig;
