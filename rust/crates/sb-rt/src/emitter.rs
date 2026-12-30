@@ -148,6 +148,23 @@ impl<E: Event, X> NodeEmitter<E, X> {
         }
         Ok(!listeners.is_empty())
     }
+
+    /// Every listener of `rawListeners(name)` in turn, what one throws handed to `failed` and the
+    /// next one called all the same. A `once` listener goes when it runs.
+    pub fn emit_each(&self, event: &E, mut failed: impl FnMut(X)) {
+        let name = event.name();
+        for listener in self.0.snapshot(name) {
+            if let Some(fired) = &listener.once {
+                if fired.replace(true) {
+                    continue;
+                }
+                self.0.remove(name, listener.id);
+            }
+            if let Err(error) = (listener.call)(event) {
+                failed(error);
+            }
+        }
+    }
 }
 
 /// What a bus listener did: finished, or returned a promise.
