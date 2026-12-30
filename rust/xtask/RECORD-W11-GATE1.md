@@ -40,7 +40,7 @@ new `.cargo/config.toml` at the root: `rust/.cargo/config.toml` is read only whe
 | install-git-hooks.mjs (71), git-hooks/ (41) | hooks.rs (80), git-hooks/ (50) |
 | run-vitest-batches.mjs (122), vitest-batch-policy.mjs (141) | test_batches.rs (143), batch_policy.rs (205) |
 
-Shared: support.rs (454), lib.rs, main.rs. Tests: about 2,900 lines; fixtures/xtask/W11-GATE1
+Shared: support.rs (469), lib.rs, main.rs. Tests: about 2,900 lines; fixtures/xtask/W11-GATE1
 (record.ts, cases.json, heldout.ts, heldout.json, ported-tests.txt).
 
 Changed outside the crate: `rust/Cargo.toml` (the member `xtask`), `rust/Cargo.lock`,
@@ -91,11 +91,28 @@ symlinked-path cases of retired scripts.
 
 ## Proof
 
+Linux, Node 26.15.0 (`npm ci` under it), git 2.51.0.
+
+- The original tests of the seven files: 79 of 79 pass (76 with git 2.43, see Running the tests).
+- `record.mjs record.ts cases.json`: 561 cases from the original (43 of them whole commands with output and
+  exit code). `record.mjs heldout.ts heldout.json`: 76 command worlds.
+- Both replayed equal by `cargo test -p xtask --test replay_test`.
+- Both recorded again with 50 busy loops on the three cores used (load 27 to 52): byte-identical files.
+  The Rust replay passed under the same load.
+- The real pre-push hook, run with real cargo in a throwaway clone: the checker built from the base
+  commit judged one commit, exit 0.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 of 3.
+- `cargo xtask test-integrity --base origin/feat/rust-next`: 0 weakened, 0 governed files changed.
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (whole workspace): pass.
+  A full run takes over an hour here and tens of GB of build output; it was run with
+  `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` to fit the disk.
+
 ## Check
 
 By a second session that did not write the port. Every original was read against its Rust file.
-record.ts was replayed with four other seeds (7, 99, 4242, 31337): equal. 78 command worlds of its
-own (heldout.ts, heldout.json) cover merges, orphans, renames, copies, links, spaced, quoted and
+record.ts was replayed with four other seeds (7, 99, 4242, 31337): equal. command worlds of its
+own (heldout.ts, heldout.json; 76 now, the two that set `GIT_DIR` for test-integrity and the gates were
+taken out with the change under Differences) cover merges, orphans, renames, copies, links, spaced, quoted and
 non-ASCII names, bytes that are not UTF-8, repeated, empty and last flags, odd JSON, missing files and
 programs, and other environments; they also keep the message of an error the original threw. Over 30 of
 them failed at first; all are equal now. The two pre-push hooks were run over the same six pushes:
