@@ -118,10 +118,15 @@ Differences that remain:
 
 ## Gates
 
-On Linux with Node 26.15.0, after merging `origin/feat/rust-next`:
+On Linux with Node 26.15.0, after the last merge of `origin/feat/rust-next`:
 
 - `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
-- `cargo test --no-fail-fast`, whole workspace: 6461 passed, 0 failed, 8 ignored.
+- `cargo test --no-fail-fast`, whole workspace: 13333 passed, 1 failed, 13 ignored. The one is
+  `records_consent_for_a_strada_mcp_the_operator_installed_through_the_wizard_cor_12` (sb-app,
+  another unit's): its port was already in use. Its test binary then passed 3 times of 3
+  (25 tests).
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
 - Under 50 busy loops on 4 cores: `deploy.json`, `system.json` and `edges.json` re-recorded from
   the original byte for byte, and `deploy_replay` passed (3 tests).
+
+- End: Wed Dec 30 07:28:40 UTC 2026
