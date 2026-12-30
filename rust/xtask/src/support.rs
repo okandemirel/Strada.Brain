@@ -369,7 +369,7 @@ pub fn command(program: &str, env: &Env) -> Command {
     command
 }
 
-/// The environment without `GIT_*`: an inherited `GIT_DIR` would have a check judge another history.
+/// The environment without `GIT_*`, for reading history.
 #[must_use]
 pub fn without_git(env: &Env) -> Env {
     env.iter()

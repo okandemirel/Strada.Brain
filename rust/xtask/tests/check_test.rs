@@ -106,7 +106,6 @@ fn an_empty_tmpdir_means_the_systems_own_and_not_the_current_folder() {
     );
 }
 
-/// Here the port differs: the originals of these two hand an inherited `GIT_DIR` on to git.
 #[test]
 fn a_check_that_reads_history_drops_git_variables() {
     let world = World::new();

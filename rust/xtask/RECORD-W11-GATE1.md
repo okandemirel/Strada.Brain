@@ -51,9 +51,9 @@ Not changed, so not yet switched over: `.github/workflows/ci.yml` and `package.j
 
 ## Differences
 
-- The git calls of `test-integrity` and of the gate runner drop `GIT_*`, as the brief asks of a check that
-  reads history. The originals hand them on there (only check-fix-guarded drops them), so with such a
-  variable set the verdicts can differ. Held by check_test; no recorded world sets one for these two.
+- Every history read of `test-integrity` and of the gate runner drops `GIT_*`, following the brief's platform
+  trap. This is a chosen difference from the originals; check_test holds it, and no recorded world sets such a
+  variable for these two.
 - An error the original does not catch ends with `Error: <message>` instead of Node's trace: the same
   message, without the error's class.
 - The `maxBuffer` limits of the child processes are not ported: a larger output is read whole.
@@ -112,7 +112,7 @@ Linux, Node 26.15.0 (`npm ci` under it), git 2.51.0.
 By a second session that did not write the port. Every original was read against its Rust file.
 record.ts was replayed with four other seeds (7, 99, 4242, 31337): equal. command worlds of its
 own (heldout.ts, heldout.json; 76 now, the two that set `GIT_DIR` for test-integrity and the gates were
-taken out with the change under Differences) cover merges, orphans, renames, copies, links, spaced, quoted and
+removed, see Differences) cover merges, orphans, renames, copies, links, spaced, quoted and
 non-ASCII names, bytes that are not UTF-8, repeated, empty and last flags, odd JSON, missing files and
 programs, and other environments; they also keep the message of an error the original threw. Over 30 of
 them failed at first; all are equal now. The two pre-push hooks were run over the same six pushes:
