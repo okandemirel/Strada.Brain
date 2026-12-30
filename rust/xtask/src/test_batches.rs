@@ -5,8 +5,8 @@ use std::path::Path;
 
 use sb_js::json;
 
-use crate::batch_policy::{Log, Outcome, failures_from_json_report, run_all_batches};
-use crate::support::{Ctx, Failure, Result, command, mkdtemp, read_text};
+use crate::batch_policy::{Outcome, failures_from_json_report, run_all_batches};
+use crate::support::{Ctx, Env, Failure, Result, command, mkdtemp, read_text};
 
 const TARGET_FILES_PER_BATCH: usize = 40;
 const BASE_ARGS: [&str; 2] = ["run", "--disableConsoleIntercept"];
@@ -76,12 +76,11 @@ fn signal_of(_: std::process::ExitStatus) -> Option<i32> {
 }
 
 /// One vitest run with the terminal's own streams.
-fn run_vitest(ctx: &Ctx<'_>, args: &[String]) -> std::result::Result<i32, String> {
-    let cli = ctx.root.join("node_modules/vitest/vitest.mjs");
-    let status = command("node", &ctx.env)
-        .arg(cli)
+fn run_vitest(root: &Path, env: &Env, args: &[String]) -> std::result::Result<i32, String> {
+    let status = command("node", env)
+        .arg(root.join("node_modules/vitest/vitest.mjs"))
         .args(args)
-        .current_dir(&ctx.root)
+        .current_dir(root)
         .status()
         .map_err(|e| format!("spawn node: {e}"))?;
     if let Some(signal) = signal_of(status) {
@@ -92,7 +91,8 @@ fn run_vitest(ctx: &Ctx<'_>, args: &[String]) -> std::result::Result<i32, String
 
 /// One batch, with vitest's JSON report written beside the normal output.
 fn run_batch(
-    ctx: &Ctx<'_>,
+    root: &Path,
+    env: &Env,
     batch: &[String],
     report_dir: &Path,
     number: usize,
@@ -103,17 +103,25 @@ fn run_batch(
     args.push("--reporter=json".to_owned());
     args.push(format!("--outputFile.json={}", report.display()));
     args.extend_from_slice(batch);
-    let exit_code = run_vitest(ctx, &args)?;
+    let exit_code = run_vitest(root, env, &args)?;
     let mut outcome = Outcome::from(exit_code);
     if exit_code != 0
         && let Some(parsed) = read_text(&report).ok().and_then(|t| json::parse(&t).ok())
     {
-        outcome.failures = failures_from_json_report(&parsed, |file| relative(&ctx.root, file));
+        outcome.failures = failures_from_json_report(&parsed, |file| relative(root, file));
     }
     Ok(outcome)
 }
 
 pub fn main(ctx: &mut Ctx<'_>, forwarded: &[String]) -> Result<i32> {
+    // The runner prints what it caught without a trace, and fails.
+    batches(ctx, forwarded).or_else(|e| {
+        ctx.error(&e.to_string());
+        Ok(1)
+    })
+}
+
+fn batches(ctx: &mut Ctx<'_>, forwarded: &[String]) -> Result<i32> {
     // The largest heap for a large suite, set here so that it works where `VAR=val cmd` does not.
     let options = ctx.var("NODE_OPTIONS");
     if !options
@@ -131,7 +139,7 @@ pub fn main(ctx: &mut Ctx<'_>, forwarded: &[String]) -> Result<i32> {
     if !forwarded.is_empty() {
         let mut args: Vec<String> = BASE_ARGS.iter().map(|s| (*s).to_owned()).collect();
         args.extend_from_slice(forwarded);
-        return run_vitest(ctx, &args).map_err(Failure);
+        return run_vitest(&ctx.root, &ctx.env, &args).map_err(Failure);
     }
     let root = ctx.root.clone();
     let mut files = collect_test_files(&root, &root.join("src"))?;
@@ -142,29 +150,16 @@ pub fn main(ctx: &mut Ctx<'_>, forwarded: &[String]) -> Result<i32> {
 
     // Every batch runs; a failure is reported at the end, not by stopping early.
     let report_dir = mkdtemp(&ctx.env, "strada-vitest-batches-")?;
+    let env = ctx.env.clone();
     let mut number = 0;
-    let shared: &Ctx<'_> = ctx;
     let code = run_all_batches(
         &batches,
         |batch| {
             number += 1;
-            run_batch(shared, batch, &report_dir, number)
+            run_batch(&root, &env, batch, &report_dir, number)
         },
-        &mut Terminal,
+        ctx,
     );
     let _ = std::fs::remove_dir_all(&report_dir);
     Ok(code)
-}
-
-/// The policy's lines, on the same terminal the children write to.
-struct Terminal;
-
-impl Log for Terminal {
-    fn log(&mut self, line: &str) {
-        println!("{line}");
-        let _ = std::io::Write::flush(&mut std::io::stdout());
-    }
-    fn error(&mut self, line: &str) {
-        eprintln!("{line}");
-    }
 }

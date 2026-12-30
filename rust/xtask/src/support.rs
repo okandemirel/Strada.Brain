@@ -100,19 +100,24 @@ pub fn run(args: &[String]) -> i32 {
         out: &mut out,
         err: &mut err,
     };
+    dispatch(&mut ctx, args)
+}
+
+/// Runs one command and gives its exit code.
+pub fn dispatch(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let Some((command, rest)) = args.split_first() else {
         ctx.error(USAGE);
         return 2;
     };
     let result = match command.as_str() {
-        "audit-gate" => crate::audit_gate::main(&mut ctx),
-        "check-publish-lock" => crate::publish_lock::main(&mut ctx),
-        "verify-installed-shrinkwrap" => crate::shrinkwrap::main(&mut ctx, rest),
-        "test-integrity" => crate::test_integrity::main(&mut ctx, rest),
-        "fix-guarded" => crate::fix_guarded::main(&mut ctx, rest),
-        "gates" => crate::gates::main(&mut ctx, rest),
-        "hooks-install" => crate::hooks::main(&mut ctx),
-        "test-batches" => crate::test_batches::main(&mut ctx, rest),
+        "audit-gate" => crate::audit_gate::main(ctx),
+        "check-publish-lock" => crate::publish_lock::main(ctx),
+        "verify-installed-shrinkwrap" => crate::shrinkwrap::main(ctx, rest),
+        "test-integrity" => crate::test_integrity::main(ctx, rest),
+        "fix-guarded" => crate::fix_guarded::main(ctx, rest),
+        "gates" => crate::gates::main(ctx, rest),
+        "hooks-install" => crate::hooks::main(ctx),
+        "test-batches" => crate::test_batches::main(ctx, rest),
         _ => {
             ctx.error(USAGE);
             return 2;
