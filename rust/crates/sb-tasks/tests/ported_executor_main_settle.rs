@@ -24,16 +24,14 @@ use sb_contracts::daemon::daemon_types::TaskOrigin;
 use sb_contracts::dashboard::workspace_bus::WorkspaceBus;
 use sb_contracts::dashboard::workspace_events::WorkspaceEvent;
 use sb_contracts::tasks::orchestrator_contract::{IOrchestrator, ProgressSink};
-use sb_contracts::tasks::types::{SupervisorMode, Task, TaskStatus, TaskWorkspacePolicy};
+use sb_contracts::tasks::types::{SupervisorMode, Task, TaskWorkspacePolicy};
 use sb_contracts::traits::MonitorSink;
 use sb_engine::agent_core::runner::agent_runner::TerminalStatus;
 use sb_js::JsString;
 use sb_kernel::agent_core::control::budget::create_budget;
 use sb_replay::TempDir;
 use sb_rt::{AbortController, AbortReason, AbortSignal};
-use sb_tasks::tasks::background_executor::{
-    BackgroundExecutor, ExecutorTasks, RunWallet, WorkerRunParams,
-};
+use sb_tasks::tasks::background_executor::{BackgroundExecutor, RunWallet, WorkerRunParams};
 use sb_verify::agents::autonomy::run_design_doc::{RunDesignDoc, current_run_design_doc};
 
 /// The worker the raw envelope calls go to.
