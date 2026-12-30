@@ -1993,6 +1993,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-agent"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "hashlink 0.12.3",
+ "sb-agent",
+ "sb-budget",
+ "sb-codeintel",
+ "sb-config",
+ "sb-contracts",
+ "sb-engine",
+ "sb-goals",
+ "sb-js",
+ "sb-kernel",
+ "sb-learning",
+ "sb-log",
+ "sb-memory",
+ "sb-net",
+ "sb-prompt",
+ "sb-providers",
+ "sb-records",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-security",
+ "sb-session",
+ "sb-sqlite",
+ "sb-turn",
+ "sb-values",
+ "sb-verify",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-app"
 version = "0.1.0"
 dependencies = [
@@ -2475,6 +2511,34 @@ dependencies = [
  "sha2",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "sb-orchestrate"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "sb-agent",
+ "sb-budget",
+ "sb-config",
+ "sb-contracts",
+ "sb-engine",
+ "sb-goals",
+ "sb-js",
+ "sb-kernel",
+ "sb-log",
+ "sb-net",
+ "sb-prompt",
+ "sb-providers",
+ "sb-records",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-sqlite",
+ "sb-testkit",
+ "sb-turn",
+ "sb-values",
 ]
 
 [[package]]
