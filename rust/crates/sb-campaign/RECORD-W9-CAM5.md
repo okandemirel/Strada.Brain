@@ -134,12 +134,13 @@ In the order of the original's `await`s; every other method of this part is sync
   again with no global or system git config, as it was recorded).
 - Independent check: 226 further scenarios of the checker's own on both sides, and a branch by
   branch read. No difference that could be repaired inside `sb-campaign`; the open ones are in the
-  list above. Nothing was changed by it.
-- Workspace, after the last merges of the bases: `cargo fmt --check` and
-  `cargo clippy --all-targets -- -D warnings` clean, `cargo test --no-fail-fast` 0 failures;
-  `provider-key-literals.test.ts` 3 passed. `sb-campaign` run again after the last test changes:
-  clippy clean, 36 library tests and the other test programs pass.
+  list above. Nothing was changed by it. It ran before the four differences were closed and
+  before part 3 was merged, so it covers neither.
+- Workspace, on the final tree with W9-CAM4 merged: `cargo fmt --check` and
+  `cargo clippy --all-targets -- -D warnings` clean; `cargo test --no-fail-fast` 15052 passed,
+  0 failed, 13 ignored; `provider-key-literals.test.ts` 3 passed.
 - `node scripts/ci/gates.mjs`: typecheck, repo map and test integrity pass. Two gates fail here
   without a file of this unit being involved (it changes nothing under `src/`, `scripts/`, `docs/`):
   `contract detectors` (3 cases of `fix-guarded.test.ts`) and `fix guarded` (fix commits inherited
   from the base). None of this unit's commits is a fix commit.
+- End: Wed Dec 30 22:05:02 UTC 2026

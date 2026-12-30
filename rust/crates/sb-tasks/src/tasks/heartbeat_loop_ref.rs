@@ -3,6 +3,8 @@
 
 use std::rc::Rc;
 
+use sb_contracts::AppError;
+
 /// What `getSecurityPolicy` of the daemon's loop gives back.
 pub trait AutonomousOverride {
     fn set_autonomous_override(&self, enabled: bool, expires_at: Option<f64>);
@@ -20,10 +22,10 @@ pub struct DaemonStatus {
 
 /// The daemon's heartbeat loop as the command handler sees it.
 pub trait HeartbeatLoopRef {
-    fn start(&self);
-    fn stop(&self);
+    fn start(&self) -> Result<(), AppError>;
+    fn stop(&self) -> Result<(), AppError>;
     fn is_running(&self) -> bool;
-    fn get_daemon_status(&self) -> DaemonStatus;
+    fn get_daemon_status(&self) -> Result<DaemonStatus, AppError>;
     fn get_security_policy(&self) -> Option<Rc<dyn AutonomousOverride>> {
         None
     }

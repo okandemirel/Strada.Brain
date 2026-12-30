@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Constructors the tests of higher crates need.
+test-hooks = []
+
 [dependencies]
 sb-budget = { path = "../sb-budget" }
 sb-config.workspace = true

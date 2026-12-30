@@ -239,6 +239,47 @@ pub fn read_scenarios(stored: &Value) -> Option<Vec<PlaythroughScenarioResult>> 
     Some(results)
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+impl MilestoneStatusSnapshot {
+    /// A milestone as a status source other than the campaign layer would give it.
+    #[must_use]
+    pub fn bare(
+        id: String,
+        title: JsString,
+        status: MilestoneStatus,
+        attempts: f64,
+        max_attempts: f64,
+    ) -> Self {
+        MilestoneStatusSnapshot {
+            id,
+            title,
+            status,
+            attempts,
+            max_attempts,
+            task_id: None,
+            started_at_ms: None,
+            time_box_escalations: 0.0,
+            compile_verdict: None,
+            placeholder_art_at_start: None,
+            structure_refused: false,
+            last_structure_finding: None,
+            result_excerpt: None,
+            playthrough: None,
+            build: None,
+            visual_acceptance: JsString::default(),
+            gdd_claims: None,
+            proofs_missing: None,
+            coverage_closed: None,
+            rows: None,
+            parked: None,
+            scope_verdict: None,
+            judgement_basis: None,
+            compile_verdict_document: None,
+            placeholder_art_document: None,
+        }
+    }
+}
+
 fn milestone_snapshot(
     campaign: &StoredCampaign,
     index: usize,
