@@ -171,18 +171,23 @@ impl EnginePort {
     }
 }
 
-/// `createAgentCorePort`.
-pub fn create_agent_core_port(deps: Rc<dyn PortDeps>) -> Result<AgentCorePort, AppError> {
+fn build_port(deps: Rc<dyn PortDeps>) -> Result<(AgentCorePort, Rc<EnginePort>), AppError> {
     let port = EnginePort::new(Rc::clone(&deps));
     let gateway = deps.create_gateway();
     let seed = build_policy_seed(&deps.budget_deps())?;
     let adapter = Rc::clone(&port.run_health_adapter);
-    Ok(AgentCorePort {
-        port,
+    let built = AgentCorePort {
+        port: port.clone(),
         gateway,
         seed,
         create_health_core: Box::new(move || Rc::clone(&adapter) as Rc<dyn HealthCore>),
-    })
+    };
+    Ok((built, port))
+}
+
+/// `createAgentCorePort`.
+pub fn create_agent_core_port(deps: Rc<dyn PortDeps>) -> Result<AgentCorePort, AppError> {
+    build_port(deps).map(|(built, _)| built)
 }
 
 /// A look at the run context of a port, for a test.
@@ -194,18 +199,8 @@ pub type RunContextProbe = Box<dyn Fn() -> Option<Rc<EngineRunContext>>>;
 pub fn create_observed_agent_core_port(
     deps: Rc<dyn PortDeps>,
 ) -> Result<(AgentCorePort, RunContextProbe), AppError> {
-    let port = EnginePort::new(Rc::clone(&deps));
-    let gateway = deps.create_gateway();
-    let seed = build_policy_seed(&deps.budget_deps())?;
-    let adapter = Rc::clone(&port.run_health_adapter);
-    let observed = Rc::clone(&port);
-    let built = AgentCorePort {
-        port,
-        gateway,
-        seed,
-        create_health_core: Box::new(move || Rc::clone(&adapter) as Rc<dyn HealthCore>),
-    };
-    Ok((built, Box::new(move || observed.debug_run_context())))
+    let (built, port) = build_port(deps)?;
+    Ok((built, Box::new(move || port.debug_run_context())))
 }
 
 fn thrown<T: 'static>(error: AppError) -> LocalFuture<'static, Result<T, AppError>> {
