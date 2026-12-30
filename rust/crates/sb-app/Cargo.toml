@@ -50,6 +50,7 @@ tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "sign
 sb-app = { path = ".", features = ["test-hooks"] }
 libc.workspace = true
 sb-replay.workspace = true
+sb-daemon = { path = "../sb-daemon" }
 
 [lints]
 workspace = true

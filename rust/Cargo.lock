@@ -2045,6 +2045,7 @@ dependencies = [
  "sb-channels",
  "sb-config",
  "sb-contracts",
+ "sb-daemon",
  "sb-door",
  "sb-extensions",
  "sb-instance",

@@ -1,12 +1,16 @@
 //! Plays one recorded case against the port: the same home, the same fake dashboard (as the
 //! scripted `fetch`), the same fake `git`, and the same seeded `learning.db`.
 
+// Two test binaries use this, each some of it.
+#![allow(dead_code)]
+
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::{Mutex, PoisonError};
 
 use sb_app::daemon::daemon_cli::{self, ClientWorld, Interrupt, JobWaitOptions};
 use sb_app::learning::ledger_cli;
@@ -211,6 +215,23 @@ fn answer(
     })
 }
 
+/// Ctrl-C once the job has been looked at `wanted` times.
+fn after_looks(controller: AbortController, wanted: usize, log: Rc<RefCell<Vec<Value>>>) {
+    drop(set_timeout(1.0, move || {
+        let looked = log
+            .borrow()
+            .iter()
+            .filter_map(Value::as_array)
+            .filter(|line| text(&line[0]).starts_with("GET "))
+            .count();
+        if looked >= wanted {
+            controller.abort(AbortReason::Aborted);
+        } else {
+            after_looks(controller, wanted, log);
+        }
+    }));
+}
+
 struct NoModules;
 
 impl ToolModuleImporter for NoModules {
@@ -310,6 +331,15 @@ fn normalized(result: &Value, timed: bool) -> String {
 /// The result of the case as the port gives it; the recorded one where they differ only in
 /// what [`normalized`] takes out.
 pub fn run(setup: &Value, expected: &Value) -> Value {
+    let result = observe(setup, |_| {});
+    compared(setup, expected, result)
+}
+
+/// Runs one case and says what it did; `inspect` sees the home before it goes.
+pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
+    // A command reads its configuration from the working directory, which the process has one of.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let repository = repository();
     let made = TempDir::new().unwrap();
     let home_path = fs::canonicalize(made.path())
@@ -419,9 +449,23 @@ pub fn run(setup: &Value, expected: &Value) -> Value {
             .and_then(Value::as_number)
             .map(|w| w as u16),
     };
+    let before: Vec<Vec<String>> = setup
+        .get("before")
+        .and_then(Value::as_array)
+        .unwrap_or_default()
+        .iter()
+        .map(|argv| {
+            let argv = argv.as_array().unwrap();
+            argv.iter().map(|a| home.fill(&text(a))).collect()
+        })
+        .collect();
     let log = Rc::new(RefCell::new(Vec::new()));
     let fetch = dashboard(routes, port, log.clone());
     let interrupted = flag(setup, "interrupt");
+    let looks = setup
+        .get("interruptAfterLooks")
+        .and_then(Value::as_number)
+        .map(|n| (n as usize, log.clone()));
     let registry = setup.get("registry").cloned();
     let group = argv.first().cloned().unwrap();
     let rest = argv[1..].to_vec();
@@ -442,13 +486,17 @@ pub fn run(setup: &Value, expected: &Value) -> Value {
                 "daemon" => {
                     let job_wait = JobWaitOptions {
                         poll_interval_ms: Some(if interrupted { 60_000.0 } else { 1.0 }),
-                        interrupt: interrupted.then(|| {
-                            Rc::new(|| {
+                        interrupt: (interrupted || looks.is_some()).then(|| {
+                            let looks = looks.clone();
+                            Rc::new(move || {
                                 let controller = AbortController::new();
                                 let signal = controller.signal().clone();
-                                drop(set_timeout(1.0, move || {
-                                    controller.abort(AbortReason::Aborted)
-                                }));
+                                match looks.clone() {
+                                    Some((wanted, log)) => after_looks(controller, wanted, log),
+                                    None => drop(set_timeout(1.0, move || {
+                                        controller.abort(AbortReason::Aborted)
+                                    })),
+                                }
                                 Interrupt {
                                     signal,
                                     dispose: Box::new(|| {}),
@@ -493,6 +541,11 @@ pub fn run(setup: &Value, expected: &Value) -> Value {
                         },
                         fetch: Rc::new(Catalogue(registry)),
                     };
+                    for argv in &before {
+                        let (mut out, mut err) = (Vec::new(), Vec::new());
+                        let mut unseen = Console::new(&mut out, &mut err);
+                        skill_cli::run(&argv[1..], widths, &mut unseen, &deps).await;
+                    }
                     skill_cli::run(&rest, widths, &mut console, &deps).await
                 }
                 other => panic!("no command {other}"),
@@ -529,8 +582,13 @@ pub fn run(setup: &Value, expected: &Value) -> Value {
             .collect();
         result.insert("shown", shown);
     }
-    let result = Value::Object(result);
-    let timed = argv.first().is_some_and(|c| c != "daemon");
+    inspect(&home_path);
+    Value::Object(result)
+}
+
+fn compared(setup: &Value, expected: &Value, result: Value) -> Value {
+    let argv = setup.get("argv").and_then(Value::as_array).unwrap();
+    let timed = argv.first().is_some_and(|c| text(c) != "daemon");
     if normalized(&result, timed) == normalized(expected, timed) {
         expected.clone()
     } else {
