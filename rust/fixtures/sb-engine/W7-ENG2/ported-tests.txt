@@ -1,0 +1,225 @@
+The cases of the `engine/*.test.ts` files of cluster 1. Source-inspecting tripwires read the Rust
+crates' `src` instead of `src/`. The two marked `left` read code that is not on the base: the
+delegation manager and the orchestrator (the Budget producers' evidence) and the callers of the
+funnels across the orchestrator. The background mapper case calls `Orchestrator.prototype` (W8).
+
+# src/agent-core/engine/accounting.run-budget.test.ts
+a model turn, a reviewer and a consensus reviewer are each debited once	ported_eng2::a_model_turn_a_reviewer_and_a_consensus_reviewer_are_each_debited_once
+a paid reviewer's cost comes out of the run's cost headroom, priced like the model that served it	ported_eng2::a_paid_reviewers_cost_comes_out_of_the_runs_cost_headroom
+outside a run nothing is debited and nothing throws	ported_eng2::outside_a_run_nothing_is_debited_and_nothing_throws
+a call recorded after an await debits its own run, and concurrent runs keep their own counts	ported_eng2::a_call_recorded_after_an_await_debits_its_own_run
+a delegated child's spend reaches its parent once, through the child Budget's parent link	ported_eng2::a_delegated_childs_spend_reaches_its_parent_once
+a reply with no usage debits nothing	ported_eng2::a_reply_with_no_usage_debits_nothing
+a run-billed call inside a run's scope is debited once, priced like the model that served it	ported_eng2::the_direct_call_ledger_debits_a_call_its_run_pays_for_and_only_that
+an ownerless call inside a run's scope debits no run, is not logged unscoped, and is booked to its source	ported_eng2::the_direct_call_ledger_debits_a_call_its_run_pays_for_and_only_that
+a run-billed call with no run's Budget in scope says so	ported_eng2::the_direct_call_ledger_debits_a_call_its_run_pays_for_and_only_that
+only the two funnels and the shared recorder they call write the metrics and rate-limiter token counters	ported_eng2::only_the_two_funnels_and_the_shared_recorder_write_the_token_counters
+the shared recorder is imported by accounting.ts alone and called once, by the funnel that debits first	ported_eng2::the_shared_recorder_is_imported_by_accounting_alone_and_called_once
+every place that creates a run Budget is pinned with the scope or parent link its spend arrives through	left: reads the Budget producers (delegation manager, orchestrator), not on the base
+a new caller fails until it names the scope its call is debited in	left: reads the funnel callers across the orchestrator, not on the base
+
+# src/agent-core/engine/auxiliary-usage.test.ts
+a -free reviewer costs nothing and does not trip the dollar budget	ported_eng2::a_free_reviewer_costs_nothing_and_does_not_trip_the_dollar_budget
+still bills a paid model	ported_eng2::still_bills_a_paid_model
+prices the cached share of the prompt as cached, like a model turn	ported_eng2::prices_the_cached_share_of_the_prompt_as_cached
+hands the sink the model and the cache split	ported_eng2::hands_the_sink_the_model_and_the_cache_split
+progress assessment bills the reviewer's model	ported_eng2::progress_assessment_bills_the_reviewers_model
+loop-recovery review bills the chain member that served, not the one assigned	sb-turn w7t2_intervention::loop_recovery_review_bills_the_chain_member_that_served
+
+# src/agent-core/engine/consensus-usage-sink.test.ts
+feeds the rate limiter and the metrics, and forwards to the task's onUsage	ported_eng2::the_consensus_sink_feeds_the_limiter_and_metrics_and_forwards
+an interactive run (no onUsage) still reaches the limiter and metrics	ported_eng2::an_interactive_run_still_reaches_the_limiter_and_metrics
+
+# src/agent-core/engine/render.final-response.test.ts
+passes the run's footer and attribution with the answer	ported_eng2::passes_the_runs_footer_and_attribution_with_the_answer
+sends the answer bare without a runResponse dep, and nothing for an empty answer	ported_eng2::sends_the_answer_bare_without_a_run_response_and_nothing_for_an_empty_one
+
+# src/agent-core/engine/render.run-ending-cause.test.ts
+a reflection that settled as failed already rendered its report: no provider notice	ported_eng2::a_reflection_that_settled_as_failed_gets_no_provider_notice
+a write the self-managed review refused already said why: no provider notice	ported_eng2::a_write_the_review_refused_gets_no_provider_notice
+the cost cap says it is the spending limit, in the user's language	ported_eng2::the_cost_cap_says_it_is_the_spending_limit_in_the_users_language
+a cancel the user or the daemon asked for is not blamed on the provider	ported_eng2::a_cancel_that_was_asked_for_is_not_blamed_on_the_provider
+a loop stop says the run got stuck, as the background path does	ported_eng2::a_loop_stop_says_the_run_got_stuck
+a background run stopped by the cost cap reports the spending limit too, and still as unfinished	left: calls Orchestrator.prototype (W8)
+a provider cause still says the provider failed	ported_eng2::a_provider_cause_still_says_the_provider_failed
+
+# src/agent-core/engine/synthesis-trace.test.ts
+projects the tool's result text into WorkerToolTrace.summary	ported_eng2::projects_the_tools_result_text_into_the_trace_summary
+carries the provider's real tool-call id onto the trace row	ported_eng2::carries_the_providers_tool_call_id_onto_the_trace_row
+
+# src/agent-core/engine/prepare-iteration.test.ts
+is absent while no failure has occurred	ported_eng2::health_awareness_is_absent_while_no_failure_has_occurred
+states the live count and rate, names the reflection-prompt signal, and never points at a message nothing injects	ported_eng2::health_awareness_states_the_count_and_rate
+sends the same system prompt and tools on consecutive EXECUTING steps, and moves what changed into the turn context	ported_eng2::consecutive_executing_steps_send_the_same_system_prompt_and_tools
+keeps the system prompt and the tool list across every phase change: only the turn context follows the phase	ported_eng2::the_system_prompt_and_tool_list_hold_across_every_phase_change
+says in the turn context of a phase that does not write that a write is refused, and nowhere else	ported_eng2::a_phase_that_does_not_write_says_that_a_write_is_refused
+
+# src/agent-core/runner/v2-agent-runner.integration.test.ts
+H2 (decompose idempotency): proactive goal decomposition runs at most once per run	ported_eng2_integration::h2_proactive_goal_decomposition_runs_at_most_once_per_run
+a policy-none run (real-tree repair) is set up with the conformance guard off	ported_eng2_integration::a_policy_none_run_is_set_up_with_the_conformance_guard_off
+after a repeated read-only streak the port offers only progress tools for ONE turn	ported_eng2_integration::after_a_repeated_read_only_streak_only_progress_tools_are_offered_for_one_turn
+a sub-goal worker (goalContext set) never re-decomposes its own task	ported_eng2_integration::a_sub_goal_worker_never_re_decomposes_its_own_task
+a policy-none run (real-tree repair) never plans itself into nodes — one agent	ported_eng2_integration::a_policy_none_run_never_plans_itself_into_nodes
+a sub-goal worker's run never settles a goal tree — the tree under its scope is the PARENT's	ported_eng2_integration::a_sub_goal_workers_run_never_settles_a_goal_tree
+a worker verdict-stop renders its terminal text in the user's PROFILE language, not the daemon default	ported_eng2_integration::a_worker_verdict_stop_renders_in_the_profile_language
+USERID (flip trio catch): the interactive tool turn threads the run's userId into executeOptions (v1 parity @ :6350)	ported_eng2_integration::userid_the_interactive_tool_turn_threads_the_runs_user_id
+USERID (worker parity): the worker tool turn does NOT thread userId (v1 background parity @ :4642)	ported_eng2_integration::userid_the_worker_tool_turn_does_not_thread_the_user_id
+HEALTH: the port's success path resets the backoff the ledger replays	ported_eng2_integration::health_the_ports_success_path_resets_the_backoff_the_ledger_replays
+G1: live mcp:strada → the bridge tool runs through guardExecute (ok path)	ported_eng2_integration::g1_a_live_bridge_tool_runs_through_guard_execute
+G3: down mcp:strada + an adapter that revives → recovers and the tool runs	ported_eng2_integration::g3_a_down_bridge_with_an_adapter_that_revives_recovers_and_the_tool_runs
+gap #5: the run identity is resolved via resolveIdentityKey — userId wins over chatId	ported_eng2_integration::gap5_the_run_identity_is_resolved_user_id_first
+gap #3: a worker run builds a FRESH session — the shared persistent session is untouched	ported_eng2_integration::gap3_a_worker_run_builds_a_fresh_session
+gap #6: the worker prologue runs personalization — instinct retrieval is invoked (v1 parity)	ported_eng2_integration::gap6_the_worker_prologue_runs_instinct_retrieval
+GAP1: v2 attributes the retrieved instincts — tool:result carries appliedInstinctIds, cleared after	ported_eng2_integration::gap1_tool_results_carry_the_runs_instinct_ids_cleared_after
+two concurrent runs on ONE chatId each keep their OWN retrieved instincts	ported_eng2_integration::two_concurrent_runs_on_one_chat_each_keep_their_own_instincts
+retires this run's red compile so a live worker's green one wins again	ported_eng2_integration::teardown_retires_the_runs_red_compile
+a delegated run (the request DelegationManager opens): the plan call's billed tokens reach its usage record, the rate limiter and the metrics	ported_eng2_integration::a_delegated_run_bills_the_plan_call
+the root run: the plan call's billed tokens reach its usage record, the rate limiter and the metrics	ported_eng2_integration::the_root_run_bills_the_plan_call
+
+# src/agent-core/runner/v2-agent-runner.text-consensus.test.ts
+never consults the second seat, however eager the consensus mode	ported_eng2_integration::a_text_only_end_turn_never_consults_the_second_seat
+has no consensus hook on the interactive end-turn context	ported_eng2_integration::the_interactive_end_turn_context_has_no_consensus_hook
+
+# src/agents/orchestrator-loop-shared.test.ts
+pushes assistant message, executes tools, and tracks results	ported_eng2_integration::pushes_the_assistant_message_executes_tools_and_tracks_results_with_the_options
+answers a refused call with its refusal, in the model's order, when the calls that ran throw	ported_eng2_integration::answers_a_refused_call_with_its_refusal_in_the_models_order_when_the_run_calls_throw
+
+# src/agent-core/engine/tool-turn.consensus-real-path.test.ts
+the classifier the run uses is the real one: nothing here wraps it	ported_eng2_tool_turn::consensus_classifier_is_the_real_one
+'always': each destructive tool turn is reviewed by the second seat, as the call it was	ported_eng2_tool_turn::consensus_always_reviews_each_destructive_turn
+'critical-only': a low-confidence destructive turn is reviewed	ported_eng2_tool_turn::consensus_critical_only_reviews_a_low_confidence_turn
+'always': a tool turn with no destructive call makes no reviewer call	ported_eng2_tool_turn::consensus_no_destructive_call_no_review
+'always': a turn whose destructive call is not its first is reviewed once, with every call	ported_eng2_tool_turn::consensus_later_destructive_call_reviewed_once_with_every_call
+the default ('auto') and 'disabled' make exactly the calls a run without consensus makes	ported_eng2_tool_turn::consensus_auto_and_disabled_change_no_calls
+
+# src/agent-core/engine/tool-turn.guidance-exposure.test.ts
+PROOF: the credit row is dated from the merge, not from the tool event or its processing	ported_eng2_tool_turn::guidance_credit_row_is_dated_from_the_merge
+GUARD: a deps object with no exposure seam still runs the turn and still credits the run	ported_eng2_tool_turn::guidance_no_exposure_seam_still_credits_the_run
+
+# src/agent-core/engine/tool-turn.memory-refresh-query.test.ts
+every tool turn asks memory about the request, not the tool-result turn	ported_eng2_tool_turn::memory_query_is_the_request_on_every_turn
+
+# src/agent-core/engine/tool-turn.pairing.test.ts
+tool results lead the answer; the consensus objection and reflection prompt follow in the same turn	ported_eng2_tool_turn::pairing_results_lead_then_objection_and_reflection
+
+# src/agent-core/engine/tool-turn.recall-not-user-message.test.ts
+the tool turn after a refresh reviews against the task, and the end-turn prompt holds no recall	ported_eng2_tool_turn::recall_is_neither_the_next_task_nor_the_end_turn_prompt
+a restored recall reads the same way	ported_eng2_tool_turn::recall_restored_reads_the_same_way
+
+# src/agent-core/engine/tool-turn.reflection-not-user-message.test.ts
+a worker: after a reflection-phase tool turn the read is the task its session opened on	ported_eng2_tool_turn::reflection_worker_read_is_the_opening_task
+a session with no user turn: the read is empty and the reviewers get the task description	ported_eng2_tool_turn::reflection_no_user_turn_falls_back_to_the_task_description
+an interactive session: after a reflection-phase tool turn the read is the person's words	ported_eng2_tool_turn::reflection_interactive_read_is_the_persons_words
+
+# src/agent-core/engine/tool-turn.request-text.test.ts
+on the turn after a tool turn, the reviewer is given the request, not the tool-result turn	ported_eng2_tool_turn::request_text_reaches_the_reviewer_on_the_next_turn
+
+# src/agent-core/engine/tool-turn.run-scope.test.ts
+passes the run's cancel signal and budget/clock scope into tool execution	ported_eng2_tool_turn::run_scope_reaches_tool_execution
+
+# src/agent-core/engine/tool-turn.plain-loop-monitor.test.ts
+is TRUE for a plain loop (no goalContext, not a joined worker)	ported_eng2_tool_turn::plain_loop_without_goal_context_or_parent
+is FALSE for a supervisor-node run (goalContext set)	ported_eng2_tool_turn::plain_loop_false_for_a_supervisor_node
+is FALSE for a re-scoped worker that joined a parent episode	ported_eng2_tool_turn::plain_loop_false_for_a_joined_worker
+does NOT depend on goalsDecomposed (it flips true in PLANNING for EVERY run — the old bug)	ported_eng2_tool_turn::plain_loop_ignores_goals_decomposed
+dedupes + joins tool names	ported_eng2_tool_turn::summary_dedupes_and_joins
+caps at 3 with a +N overflow	ported_eng2_tool_turn::summary_caps_at_three
+falls back to a label when there are no names	ported_eng2_tool_turn::summary_falls_back_without_names
+emits one plain-loop step per batch with batchIndex 0 and an aligned tool label	ported_eng2_tool_turn::emits_one_step_per_batch
+says when EVERY call in the batch failed, so a failed build is not a finished step (AG#16)	ported_eng2_tool_turn::says_when_every_call_failed
+advances batchIndex monotonically across batches (single id source)	ported_eng2_tool_turn::batch_index_advances
+threads the worker monitorScope through when present (rollup routing)	ported_eng2_tool_turn::threads_the_worker_monitor_scope
+emits NOTHING for a supervisor-node run (goalContext set) — never collides with the dispatcher node-id stream	ported_eng2_tool_turn::emits_nothing_for_a_supervisor_node
+STILL calls emitPlainLoopStep when goalsDecomposed=true (engine gate is decomposition-agnostic; MonitorLifecycle.stepBatch applies the authoritative no-op)	ported_eng2_tool_turn::still_emits_when_goals_decomposed
+emits NOTHING for a re-scoped worker that joined a parent episode	ported_eng2_tool_turn::emits_nothing_for_a_joined_worker
+adds the READ-ONLY STREAK gate after the turn's tool results when the tracker reports a stall	ported_eng2_tool_turn::streak_adds_the_gate_after_the_results
+the SECOND streak escalates: a ×2 gate and a write-only tool list for the next turn	ported_eng2_tool_turn::streak_second_one_restricts_the_tools
+a clean verification of the run's change restarts the stall level (AUT-21)	ported_eng2_tool_turn::streak_level_restarts_on_a_verified_change
+a clean check with no change since the last reset earns nothing	ported_eng2_tool_turn::streak_clean_check_with_no_change_earns_nothing
+adds nothing while the streak is short	ported_eng2_tool_turn::streak_short_adds_nothing
+the tool result reaches the tracker: identical polls raise the gate	ported_eng2_tool_turn::polling_identical_answers_raise_the_gate
+polls whose answer changes raise nothing	ported_eng2_tool_turn::polling_changing_answers_raise_nothing
+a refused write neither ends the read-only streak nor counts as a change	ported_eng2_tool_turn::refused_write_is_neither_progress_nor_a_change
+a write that ran still does both	ported_eng2_tool_turn::write_that_ran_does_both
+the progress line names the calls that ran, and a batch in which nothing ran reports none	ported_eng2_tool_turn::progress_line_names_the_calls_that_ran
+the consensus review is not consulted for a batch in which nothing ran; it is for one in which a call ran	ported_eng2_tool_turn::consensus_skips_a_batch_in_which_nothing_ran
+the session keeps every call the model made and answers each in its order, a refused one with its refusal	ported_eng2_tool_turn::session_answers_every_call_in_order
+a turn in which nothing ran takes no step and runs nothing	ported_eng2_tool_turn::turn_in_which_nothing_ran_takes_no_step
+a batch of nothing but refusals does not mark the step before it failed; a write that ran and failed does	ported_eng2_tool_turn::only_a_write_that_ran_and_failed_marks_the_step_failed
+
+# src/agent-core/engine/port.budget-notice.test.ts
+the run's Budget spend, auxiliary calls included, not the model turns' share of it	ported_eng2_port::the_budget_notice_reports_the_runs_budget_spend
+outside a run's Budget scope the counter the model turns fed is kept	ported_eng2_port::outside_a_budget_scope_the_model_turn_counter_is_kept
+
+# src/agent-core/engine/port.recall-restore.test.ts
+after the context-window trim	ported_eng2_port::a_recall_the_context_window_trim_dropped_is_put_back
+after compaction	ported_eng2_port::a_recall_compaction_dropped_is_put_back
+
+# src/agent-core/engine/port.terminal-outcome.test.ts
+an interactive run that ended 'blocked' with status completed is booked a failure	ported_eng2_port::a_run_that_did_not_finish_is_booked_a_failure
+an interactive run that ended 'self-managed-write-rejected' with status completed is booked a failure	ported_eng2_port::a_run_that_did_not_finish_is_booked_a_failure
+an interactive run that ended 'max-iterations' with status completed is booked a failure	ported_eng2_port::a_run_that_did_not_finish_is_booked_a_failure
+a run that ended 'done' with status completed is still booked a success	ported_eng2_port::a_run_that_finished_is_still_booked_a_success
+a run that ended 'end_turn' with status completed is still booked a success	ported_eng2_port::a_run_that_finished_is_still_booked_a_success
+a run that ended 'plan-review' with status completed is still booked a success	ported_eng2_port::a_run_that_finished_is_still_booked_a_success
+a run that ended 'undefined' with status completed is still booked a success	ported_eng2_port::a_run_that_finished_is_still_booked_a_success
+a run that ended 'some-future-reason' with status completed is still booked a success	ported_eng2_port::a_run_that_finished_is_still_booked_a_success
+
+# src/agent-core/engine/reflection.blocked-terminal.test.ts
+NOT DELIVERED (flow done, status blocked) → terminalStatus blocked in background	ported_eng2_port::not_delivered_is_a_blocked_terminal_in_background
+a question keeps saying it is one, and an unmet condition does not	ported_eng2_port::a_question_keeps_saying_it_is_one
+a loop-detected stop (flow blocked) → terminalStatus blocked in background	ported_eng2_port::a_loop_detected_stop_is_a_blocked_terminal_in_background
+a rejected self-managed write acknowledged with an empty done → terminalStatus blocked (Codex #1)	ported_eng2_port::a_rejected_write_acknowledged_with_done_is_a_blocked_terminal
+only an EXPLICIT readOnly:false makes a tool a writer for the rejection check (Codex 2026-09-17 #5)	ported_eng2_port::only_an_explicit_read_only_false_makes_a_tool_a_writer
+a failed settlement is still failed	ported_eng2_port::a_failed_settlement_is_still_failed
+a clean completion carries no terminal status (guard: correct work is still completed)	ported_eng2_port::a_clean_completion_carries_no_terminal_status
+an interactive turn that stopped on a block keeps the spine's default (the person read the notice)	ported_eng2_port::an_interactive_block_keeps_the_spines_default
+
+# src/agent-core/engine/reflection.goal-handoff-content.test.ts
+submits the person's content and builds the goal tree	ported_eng2_port::a_handoff_submits_the_persons_content_and_builds_the_goal_tree
+after a call that never answered: the person's turn follows its answer as written, and a goal tree	ported_eng2_port::a_handoff_after_an_unanswered_call_keeps_the_persons_turn
+the person's own image is still rich input: shared planning, their content, no goal tree	ported_eng2_port::the_persons_own_image_is_still_rich_input
+the sender of an interactive run	ported_eng2_port::an_interactive_runs_sender_may_be_asked
+the sender a background run already had, and nobody when it had none	ported_eng2_port::a_background_runs_sender_is_passed_on_and_nobody_when_it_had_none
+the handed-off task belongs to the current task's lineage, so a no holds for it	ported_eng2_port::a_handed_off_task_belongs_to_the_current_tasks_lineage
+a task handed off by a rerun of a task stays in its lineage	ported_eng2_port::a_task_handed_off_by_a_rerun_or_an_answer_stays_in_its_lineage
+a task handed off by a message answered on the spot stays in its lineage	ported_eng2_port::a_task_handed_off_by_a_rerun_or_an_answer_stays_in_its_lineage
+
+# src/agent-core/engine/reflection.question.test.ts
+says it asked (DONE)	ported_eng2_port::a_question_while_reflecting_says_it_asked
+says it asked (CONTINUE)	ported_eng2_port::a_question_while_reflecting_says_it_asked
+counts a plan put up for review, before and after the answer is written out	ported_eng2_port::a_plan_put_up_for_review_counts_as_a_question
+is not claimed for a run that reports it could not finish	ported_eng2_port::a_run_that_could_not_finish_does_not_claim_a_question
+
+# src/agent-core/engine/reflection.replan-request.test.ts
+the replan prompt is the last user-role turn, and the read passes over it	ported_eng2_port::an_interactive_replan_prompt_is_passed_over_by_the_read
+a background REPLAN pushes the same prompt, and the read passes over it too	ported_eng2_port::a_background_replan_prompt_is_passed_over_too
+'show me the plan first' re-presents the replanned plan for review, as v1 did	ported_eng2_port::a_replanned_plan_is_presented_for_review_again
+proactive decomposition in REPLANNING decomposes the person's request (port.ts decomposeGoalsIfPlanning)	ported_eng2_port::proactive_decomposition_in_replanning_reads_the_persons_request
+
+# src/agent-core/engine/reflection.unverified-notice.test.ts
+interactive end turn: the chat is sent the answer with the notice under it, and the notice is taken	ported_eng2_port::an_interactive_end_turn_sends_the_answer_with_the_notice
+background end turn: the answer the handler recorded gets the notice, in the transcript and the history	ported_eng2_port::a_background_end_turn_puts_the_notice_on_the_recorded_answer
+background end turn whose handler recorded nothing: the boundary records the answer with the notice	ported_eng2_port::a_background_end_turn_whose_handler_recorded_nothing_records_it_with_the_notice
+reflection DONE, interactive and background	ported_eng2_port::a_reflection_done_carries_the_notice_on_both_paths
+no notice recorded for the run: the answer is unchanged	ported_eng2_port::without_a_notice_for_the_run_the_answer_is_unchanged
+
+# src/agent-core/engine/reflection.workspace-lease.test.ts
+the background end-turn context carries the run's lease	ported_eng2_port::the_background_end_turn_carries_the_runs_lease
+the background reflection context carries the run's lease, on DONE and on CONTINUE	ported_eng2_port::the_background_reflection_carries_the_runs_lease
+a run without a lease still hands none on	ported_eng2_port::a_run_without_a_lease_hands_none_on
+the end-turn context carries the run's scope	ported_eng2_port::the_end_turn_carries_the_runs_scope
+the reflection context carries the run's scope, on DONE and on CONTINUE	ported_eng2_port::the_reflection_carries_the_runs_scope
+
+# src/agent-core/engine/shell-review-identity.test.ts
+an approval names the served seat and model	ported_eng2_port::an_approval_names_the_served_seat_and_model
+a rejection and the allowlist override of it name the served seat and model	ported_eng2_port::a_rejection_and_its_allowlist_override_name_the_served_seat_and_model
+a review nobody answered names the seat, never the chain	ported_eng2_port::a_review_nobody_answered_names_the_seat_never_the_chain
+
+# src/agent-core/engine/shell-review-task.test.ts
+uses the user's own message when there is one	ported_eng2_port::the_shell_reviewer_is_told_the_users_own_message
+falls back to the task description a worker was given	ported_eng2_port::the_shell_reviewer_falls_back_to_the_task_description
+is empty only when neither exists, which is the honest answer	ported_eng2_port::the_shell_reviewers_task_is_empty_only_when_neither_exists
+
+# src/agent-core/engine/setup-vault-budget.test.ts
+reads VAULT_CONTEXT_BUDGET_TOKENS, floors at 500, and defaults to 4 000	ported_eng2_port::the_vault_context_budget_is_configurable_floored_and_defaulted

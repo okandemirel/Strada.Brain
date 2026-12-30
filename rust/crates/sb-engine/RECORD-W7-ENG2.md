@@ -1,0 +1,145 @@
+# Port record W7-ENG2 (the engine)
+
+- Start: Sat Dec 26 22:31:40 UTC 2026
+
+## Cluster 1: accounting, synthesis, prepare-iteration, render
+
+Code: `src/agent_core/engine/{engine_deps,accounting,synthesis,prepare_iteration,render}.rs`. Each
+TS `extends` chain is a supertrait chain declared where the TS declares the interface
+(`RoutingContextSource` → `AccountingDeps`, `SynthesisDeps`, `PrepareIterationDeps`, `RenderDeps`).
+Recorder `rust/fixtures/sb-engine/W7-ENG2/pure.ts`; replay `tests/replay_eng2_pure.rs`
+(`SB_SEED` for the script, `SB_HELD_OUT_ENG2=<folder>` for the replay); test cases
+`tests/ported_eng2.rs`, rows in `ported-tests.txt`. One case is added to the tests of `sb-turn`
+(`tests/w7t2_intervention.rs`); no lower crate's product code changed.
+
+| Function | Awaits, in order |
+|---|---|
+| `emit_visible_boundary` | `sendVisibleAssistantMarkdown`, only for a non-empty text |
+| `port_render_interactive_budget_exceeded` | 1: the send of the notice |
+| every other function of the four modules | none (synchronous) |
+
+Not recorded, because the port's sinks answer nothing: a usage, auxiliary or consensus sink that
+throws, and a rate limiter that throws out of the consensus sink. The one sink whose failure the
+port carries, the ledger's run `onUsage`, is recorded throwing. `classifyAgentCoreFailure`'s
+`benign` has no reader (W7-09) and is not compared.
+
+## Files and lines
+
+Original: the eleven files of `src/agent-core/engine/` below, 4064 lines.
+
+| Original | Rust (`src/agent_core/engine/`) |
+|---|---|
+| `accounting.ts` | `accounting` |
+| `agent-engine.ts` | folded (W7-03): the functions are the methods |
+| `engine-deps.ts` | `engine_deps` and the deps trait chain below |
+| `port.ts` | `port`, `run`, `step_prep`, `decompose`, `final_text`, `terminal` |
+| `prepare-iteration.ts` | `prepare_iteration` |
+| `reflection.ts` | `reflection`, `dispatch/{context,reflection,end_turn,plan_phase,boundary}` |
+| `render.ts` | `render` |
+| `review.ts` | `review` |
+| `setup.ts` | `setup/{deps,personalization,provider_pin,prompt,run_context}`, `context_trim` |
+| `synthesis.ts` | `synthesis` |
+| `tool-turn.ts` | `tool_turn/{execute,loop_gate,review,history,recall,projection}` |
+
+`EngineDeps` is a supertrait chain, one trait per TS interface: `RoutingContextSource` →
+`AccountingDeps`, `SynthesisDeps`, `PrepareIterationDeps`, `RenderDeps`, `ReviewDeps` →
+`ReflectionDeps` → `SetupDeps` → `ToolTurnDeps` → `PortDeps`. `create_agent_core_port(deps)` is
+`new AgentEngine(deps).createPort()`.
+
+## Left out or folded
+
+- W7-16, the constants passed into the branches. Proof: `grep -n
+  "handleInteractiveReflectionContinue(\|handleBgReflectionContinue(" src/agent-core/engine/reflection.ts`
+  gives two calls, with `toolCalls: []` and `toolCallCount` 0. The interactive handler's final
+  "return continue" is kept.
+- W7-03, the `AgentEngine` facade (`agent-engine.ts` 75-234): every method forwards to one
+  function. `emitVisibleBoundary` as a method has no caller (`grep -rn "\.emitVisibleBoundary" src`).
+- W7-15, the intent acknowledgement race. The runner side is in RECORD-W7-ENG1.md: `intent_ack`
+  emits `intent.ack` and yields once; the `loop-yield` heartbeat is not emitted and the turn
+  numbers between `run.started` and the first port call differ. `run.ts` restarts its turn count
+  at the first call after the acknowledgement and does not compare bus events.
+- W7-13a, `isVerificationProgressTool` of `engine/review`. Proof: `grep -rnw
+  isVerificationProgressTool src scripts`: the callers use `orchestrator-shell-review`'s copy.
+
+Ported as they are (owner list): `toolTurnAffinity`, `projectWorldFingerprint`.
+
+## Lower crates (additive)
+
+- `sb-contracts`: `WorkerUsageEvent::model` (a run's own calls carry it to the run's `onUsage`).
+- `sb-turn`: `ToolExecutionOptions::goal_context` (the original passes `goalContext` to tools);
+  the test helper `common_w7t2::provider_of` and one test case.
+- In this crate, `BudgetManagerView::subscribe_config` (default: no subscription) and the
+  `test-hooks` feature, which gates `debug_run_context`.
+
+## Await points
+
+`start(f()).await` is `await f()`; `yield_now` is one microtask turn. Functions not listed await
+nothing in either.
+
+| Original | Original awaits, in order | Rust |
+|---|---|---|
+| `emitVisibleBoundary` | send | same |
+| `portRenderInteractiveBudgetExceeded` | send | same |
+| `runVisibilityReview` | `streamOrChatText` | `run_visibility_review`: same |
+| `reviewShellCommandWithProvider` | `streamOrChatText` | `review_shell_command_with_provider`: same |
+| `computeVaultContext` | `buildVaultProjectContext` | `compute_vault_context`: same |
+| `resolvePersonaContent` | `getProfileContent`, only with an active persona | same |
+| `loadRunPersonalization` | profile update; autonomous mode; embed; persona | `load_run_personalization`: same four, same conditions |
+| `setupAgentCoreRun` | pin; dynamic import; personalization; vault context; system prompt; instincts | `setup_agent_core_run`: `resolve_provider_pin`, the import is one `yield_now` there, then the same |
+| `portParseReflectionDecision` | `processReflectionPreamble` | same |
+| `settleVisibleBoundary` | the send | `settle_visible_boundary`: the send, or one turn and the settled answer |
+| `portDispatchReflection` | write rejection boundary; handler (DONE, CONTINUE); reactive decomposition; boundary | `port_dispatch_reflection`: same |
+| `portDispatchEndTurn` | write rejection boundary; end-turn handler; boundary (one of two) | `port_dispatch_end_turn`: same |
+| `portHandlePlanPhase` | proactive decomposition | `port_handle_plan_phase`: same |
+| `portExecuteToolTurn` | `executeAndTrackTools`; consensus; memory refresh | `port_execute_tool_turn`: same |
+| `createPort.setupRun` | `setupAgentCoreRun` | `run::setup_run`: same |
+| `createPort.withRunTaskContext` | none of its own (returns the scope's promise) | hands the deps' future on |
+| `createPort.saveRollingCheckpoint` | none (returns the promise) | hands it on |
+| `createPort.decomposeGoalsIfPlanning` | none (returns the decomposition's promise) | `decompose_goals_if_planning`: start, one `yield_now`, await |
+| `createPort.executeToolCalls` | none (`async` returning a promise) | start, one `yield_now`, await |
+| `createPort.persistTerminal` | `clearRunCheckpoint?.().catch`; `persistSessionToMemory` | `terminal::persist`: the call and one turn for `catch`, or one turn for `await undefined`; the persist |
+
+The task-context scope: `with_task_execution_context` is the `PortDeps` implementor's. It must
+behave as the orchestrator's `async` method and not settle at the call (the awaits that
+RECORD-W7-ENG1.md leaves to the implementor); the unit that implements `PortDeps` owes them.
+
+## Differences that remain
+
+- In the dispatch, a journal write that is still pending when a handler reads it costs one more
+  microtask turn than in the original.
+- `recordExecutionTrace` takes a phase text: an unknown one is an error here, "unknown execution
+  phase {phase}"; the original stores any text. No caller passes another.
+- A port method that is called before `setupRun` returns a failed future; the original throws at
+  the call.
+- `build_reflection_core_context` fails without an execution strategy; the original builds the
+  context. Setup always makes one. Making it optional changes a `sb-turn` type.
+- `touchedFiles` that is not a list of texts is not representable.
+- An unknown default language becomes English; the original passes the text on.
+- `is_not_text` does not throw on a null block; the consensus usage sink swallows a rate
+  limiter's error.
+- `PortDeps::random_uuid` is new: the original calls `randomUUID` itself.
+
+## Left open by earlier units
+
+- Settled: the W7-ENG1 integration cases marked `left (W7-ENG2)`, the text-consensus cases and
+  the two shared-loop cases (`tests/ported_eng2_integration.rs`).
+- Not settled: `tool.started` with an id that is no text (needs a changed, not added, type in
+  `sb-contracts`); `ReplayStorage` for `LearningStorage` (the unit that wires the phase router).
+
+## Proof
+
+Fixtures in `rust/fixtures/sb-engine/W7-ENG2/`, Node 26.15.0.
+
+- `pure.ts`: accounting, synthesis, prepare-iteration, render.
+- `dispatch.ts`: the reflection, end-turn and plan-phase dispatch.
+- `run.ts`: 300 whole runs of the real runner over the real port with a scripted model: every
+  stream request (hashes of prompt and messages, tool names), tool call, shell collaborator call,
+  log line and the final session, each with its microtask turn.
+- `ported-tests.txt`; `SB_HELD_OUT_ENG2=<folder>` replays further recordings.
+- `check.ts`, `review.ts`, `check-with-taught.ts`, `check-no-logger.ts`: the independent check's
+  worlds (setup and provider pin, shell and visibility review, instincts and personas, a process
+  with no logger), replayed by `tests/check_eng2.rs` and `tests/check_eng2_no_logger.rs`.
+- The committed `run.json` is `run.ts` with `SB_SEED=1`.
+- Not compared: unlimited epochs with auto-continue; exact turns across the provider pin's
+  dynamic import and in the persona and instinct runs (order and content only); the
+  error-learning hooks (read only).
