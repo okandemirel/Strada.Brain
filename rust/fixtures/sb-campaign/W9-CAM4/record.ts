@@ -5,7 +5,7 @@
 //   node rust/crates/sb-replay/node/record.mjs <this file> <fixture.json>
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import Database from "better-sqlite3";
@@ -66,6 +66,9 @@ function write(project: string, rel: string, content: string): void {
   utimesSync(at, T0 / 1000, T0 / 1000);
 }
 
+const listed = (dir: string): string[] =>
+  existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((e) => (e.isDirectory() ? listed(join(dir, e.name)) : [join(dir, e.name)])) : [];
+
 async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<unknown> {
   Math.random = random(7);
   ProviderHealthRegistry.resetInstance();
@@ -82,7 +85,7 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
     git(project, "commit", "-q", "--allow-empty", "-m", "baseline");
   }
   const log: unknown[] = [];
-  const script: any = { decisions: [], verdicts: [], builds: {}, runs: [], suite: {}, tasks: {}, prose: false, review: { reopened: [], added: [], disclosed: [], changed: 0 }, compile: {}, submitThrows: false };
+  const script: any = { completions: [], decisions: [], verdicts: [], builds: {}, runs: [], suite: {}, tasks: {}, prose: false, review: { reopened: [], added: [], disclosed: [], changed: 0 }, compile: {}, submitThrows: false };
   const storage = new CampaignStorage(join(root, "campaigns.db"));
   const side = new Database(join(root, "campaigns.db"));
   const taskManager: any = {
@@ -96,7 +99,15 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
   };
   let runs = 0;
   const options: any = {
-    storage, planner: {}, taskManager, projectRoot: project,
+    storage, taskManager, projectRoot: project,
+    planner: setup.planner === undefined ? {} : {
+      complete: async (_system: string, user: string) => {
+        log.push(["complete", createHash("sha256").update(user).digest("hex").slice(0, 12)]);
+        const answer = script.completions.shift() ?? setup.planner;
+        if (answer === "throw") throw new Error("model down");
+        return answer;
+      },
+    },
     messenger: async (_chat: string, markdown: string) => void log.push(["tell", markdown]),
     scopeGateMode: setup.gate ?? "on",
     receiptsExpected: setup.receipts,
@@ -197,6 +208,7 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
   const mask = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null).replaceAll(project, "<project>"));
   const held = storage.get("c1")!;
   const w = {
+    row: () => mask(row()),
     manager, project, script, log, mask, write: (rel: string, content: string) => write(project, rel, content),
     campaign: held,
     milestone: () => held.milestones[0]!,
@@ -327,6 +339,22 @@ async function step(w: any, op: string, args: any[]): Promise<unknown> {
       const split = manager.splitTimeBox(campaign, w.milestone(), args[0]);
       return split === undefined ? null : { kept: split.kept.map((r: any) => r.rid), moved: split.moved.map((r: any) => r.rid), into: split.into, stayed: split.stayed.map((r: any) => r.rid), stored: w.stored() };
     }
+    case "ledger": {
+      const method = args[0] as string;
+      const c = w.campaign;
+      const answer = method === "completeLedgerPassAfterSubmit" ? await manager[method](c.id) : await manager[method](c);
+      // The pass after a submit works on the stored row, not on the campaign in hand.
+      return { answer: answer ?? null, stored: method === "completeLedgerPassAfterSubmit" ? w.row() : w.stored() };
+    }
+    case "set": {
+      Object.assign(args[0] === "campaign" ? w.campaign : w.milestone(), args[1]);
+      return w.stored();
+    }
+    case "written":
+      return {
+        files: listed(join(project, "Assets/StradaAcceptance")).map((f) => [f.replaceAll(project, "<project>"), readFileSync(f, "utf8")]),
+        log: git(project, "log", "--name-status", "--format=%s"),
+      };
     case "review": {
       const gate = await manager.reviewAsGate(campaign, w.milestone());
       return { ...gate, stored: w.stored() };
@@ -591,5 +619,34 @@ for (const [name, decision, receipts] of [
 await scenario("receipt: a refused build receipt ships no artifact", { gdd: "A Windows game.", builder: true }, [
   ["script", { builds: { windows: built("StandaloneWindows64", "/p/Game.exe") }, decisions: [{ refusal: "KIND_MISMATCH", detail: "a compile receipt" }] }], ["build"],
 ]);
+
+// ---- the ledger ----
+const ledgerGdd = `${gdd}\n## 4. Night\n\n- N-01: Fog must roll in every third night.\n\n## 5. Harbour\n\nThe harbour bell rings twice whenever a ship comes close to the rocks.\n`;
+const reading: Setup = {
+  gdd: ledgerGdd,
+  ladder: [
+    { id: "m0", title: "Sprint 0", prompt: "Set up.", status: "green", attempts: 1, coveredSections: ["3. Loop"] },
+    { id: "m1", title: "Sprint 1", prompt: "Build the loop.", status: "running", attempts: 1, coveredSections: ["4. Night"] },
+  ],
+  campaign: { currentMilestone: 1 },
+};
+const ledger = (method: string) => ["ledger", method];
+const bell = "The harbour bell rings twice whenever a ship comes close to the rocks.";
+const quoted = JSON.stringify({ rows: [{ requirement: bell, quote: bell }] });
+await scenario("ledger: read from the approved text, then nothing to do", reading, [ledger("ensureLedgerRead"), ledger("awaitingPromptNote"), ledger("ensureLedgerRead"), ledger("readLedger")]);
+await scenario("ledger: a planner that cannot be asked leaves the pass alone", reading, [ledger("ensureLedger"), ledger("completeLedgerPassAfterSubmit")]);
+await scenario("ledger: the model pass runs once", { ...reading, planner: quoted }, [ledger("ensureLedger"), ledger("ensureLedger"), ledger("completeLedgerPassAfterSubmit")]);
+await scenario("ledger: every call of the pass fails, and it stays owed", { ...reading, planner: "throw" }, [ledger("ensureLedger"), ledger("completeLedgerPassAfterSubmit")]);
+await scenario("ledger: the pass after a submit tells what it added", { ...reading, planner: quoted }, [ledger("ensureLedgerRead"), ledger("completeLedgerPassAfterSubmit"), ledger("completeLedgerPassAfterSubmit")]);
+await scenario("ledger: shadow mode builds and does not start the gate", { ...reading, gate: "shadow" }, [ledger("ensureLedger")]);
+await scenario("ledger: off reads nothing", { ...reading, gate: "off" }, [ledger("ensureLedger"), ledger("ensureLedgerRead"), ledger("completeLedgerPassAfterSubmit"), ledger("readLedger")]);
+await scenario("ledger: no approved text, no rows", { ladder: reading.ladder }, [ledger("ensureLedger"), ledger("readLedger")]);
+await scenario("ledger: an unreadable ledger is not built over", reading, [["set", "campaign", { requirementsUnreadable: true }], ledger("ensureLedger"), ledger("readLedger")]);
+await scenario("ledger: an amended document is read again", reading, [
+  ledger("ensureLedgerRead"),
+  ["set", "campaign", { gddText: ledgerGdd.replace("90 seconds", "60 seconds").replace("- N-01", "- N-02: The bell must ring at dawn.\n- N-01"), gddSha256: "amended", gddRevision: 2 }],
+  ledger("ensureLedger"), ledger("awaitingPromptNote"),
+]);
+await scenario("files: the written checks are committed", two(), [["ensureAcceptance"], ["written"], ["ensureAcceptance"], ["written"]]);
 
 record.write();

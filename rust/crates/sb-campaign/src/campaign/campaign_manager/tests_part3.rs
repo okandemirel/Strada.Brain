@@ -3,6 +3,13 @@
 
 #![allow(clippy::unwrap_used)]
 
+use super::gdd_repository::sha256_of;
+use super::ledger_pass::LedgerRead;
+use super::planning::CampaignPlanning;
+use crate::campaign::campaign_planner::{
+    CoverageGaps, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
+};
+use sb_acceptance::campaign::types::PlannedLadder;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -491,6 +498,98 @@ impl Side {
     }
 }
 
+fn ledger_answer(outcome: LedgerOutcome) -> Value {
+    let mut out = Object::new();
+    out.insert("changed", Value::from(outcome.changed));
+    if let Some(note) = outcome.note {
+        out.insert("note", Value::from(note));
+    }
+    Value::Object(out)
+}
+
+/// `readLedger`'s answer as the original returns it.
+fn read_answer(read: &LedgerRead) -> Value {
+    let mut out = Object::new();
+    out.insert("changed", Value::from(read.changed));
+    if let Some((adopted, legacy)) = &read.built {
+        let legacy = legacy.iter().map(|id| id.as_str().into()).collect();
+        let built = [
+            ("adopted", Value::from(*adopted as f64)),
+            ("legacy", Value::Array(legacy)),
+        ];
+        out.insert("built", object(built));
+    }
+    Value::Object(out)
+}
+
+struct Planner {
+    answer: Option<String>,
+    script: Rc<Script>,
+}
+
+#[async_trait::async_trait(?Send)]
+impl CampaignPlanning for Planner {
+    async fn plan_milestones(
+        &self,
+        _gdd_text: &JsString,
+        _gdd_path: Option<&JsString>,
+        _style_note: Option<&JsString>,
+        _scope_gate: Option<ScopeGateMode>,
+    ) -> Result<PlannedLadder, Error> {
+        Err(Error::new("not scripted"))
+    }
+
+    fn has_complete(&self) -> bool {
+        self.answer.is_some()
+    }
+
+    async fn complete(&self, _system: &str, user: &JsString) -> Result<JsString, Error> {
+        let sent = sha256_of(user);
+        self.script.log(["complete".into(), sent[..12].into()]);
+        match self.answer.as_deref() {
+            Some("throw") | None => Err(Error::new("model down")),
+            Some(answer) => Ok(JsString::from(answer)),
+        }
+    }
+
+    async fn resolve_coverage_gaps(
+        &self,
+        _gdd_text: &JsString,
+        _requirements: &[JsString],
+        _milestones: &[CoverageMilestone],
+        _options: Option<&CoverageResolutionOptions>,
+    ) -> Result<CoverageGaps, Error> {
+        Err(Error::new("not scripted"))
+    }
+
+    async fn audit_coverage(
+        &self,
+        _gdd_text: &JsString,
+        _milestones: &[CoverageMilestone],
+        _options: &CoverageIdentityOptions,
+    ) -> Result<Vec<JsString>, Error> {
+        Err(Error::new("not scripted"))
+    }
+}
+
+/// Every file under `dir`, as `[path, content]`, in name order.
+fn listed(g: &Ground, dir: &std::path::Path, out: &mut Vec<Value>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut entries: Vec<_> = entries.map(|e| e.unwrap().path()).collect();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            listed(g, &path, out);
+        } else {
+            let content = std::fs::read_to_string(&path).unwrap();
+            let pair = [path.to_str().unwrap().into(), content.into()];
+            out.push(g.mask(&Value::Array(pair.into())));
+        }
+    }
+}
+
 struct Ground {
     _root: TempDir,
     project: String,
@@ -605,7 +704,10 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
     let state = Rc::new(std::cell::Cell::new(7_u32));
     let manager = CampaignManager::new(CampaignManagerOptions {
         storage: storage.clone(),
-        planner: Rc::new(Fake(world.clone())),
+        planner: Rc::new(Planner {
+            answer: get(setup, "planner").map(string),
+            script: script.clone(),
+        }),
         task_manager: Rc::new(Fake(world.clone())),
         messenger,
         project_root: project.clone(),
@@ -1096,6 +1198,70 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
                 ])
             }
         },
+        "ledger" => {
+            let answer = match string(&args[0]).as_str() {
+                "ensureLedger" => ledger_answer(m.ensure_ledger(cell).await?),
+                "ensureLedgerRead" => ledger_answer(m.ensure_ledger_read(cell)?),
+                "readLedger" => read_answer(&m.read_ledger(cell)?),
+                "awaitingPromptNote" => m
+                    .awaiting_prompt_note(cell)
+                    .map_or(Value::Null, Value::from),
+                "completeLedgerPassAfterSubmit" => {
+                    let id = cell.with(|c| c.id.clone());
+                    m.complete_ledger_pass_after_submit(&id).await?;
+                    Value::Null
+                }
+                other => panic!("unknown ledger method {other}"),
+            };
+            let stored = if string(&args[0]) == "completeLedgerPassAfterSubmit" {
+                g.row_now()
+            } else {
+                g.stored()
+            };
+            object([("answer", answer), ("stored", stored)])
+        }
+        "set" => {
+            cell.with(|c| {
+                for (key, value) in args[1].as_object().unwrap().iter() {
+                    match key.to_string_lossy().as_str() {
+                        "gddText" => c.gdd_text = Some(JsString::from(string(value))),
+                        "gddSha256" => c.gdd_sha256 = Some(string(value)),
+                        "gddRevision" => c.gdd_revision = value.as_number(),
+                        "requirementsUnreadable" => c.requirements_unreadable = value.as_bool(),
+                        other => panic!("unknown field {other}"),
+                    }
+                }
+            });
+            g.stored()
+        }
+        "ensureAcceptance" => {
+            let checks = m.ensure_acceptance(cell, "m1").await?;
+            let faults = checks
+                .faults
+                .iter()
+                .map(|(rid, f)| Value::Array(vec![rid.as_str().into(), format!("{f:?}").into()]));
+            let unbound = checks.unbound.iter().map(|(rid, why)| {
+                Value::Array(vec![rid.as_str().into(), Value::from(why.clone())])
+            });
+            object([
+                ("faults", Value::Array(faults.collect())),
+                ("unbound", Value::Array(unbound.collect())),
+                (
+                    "sources",
+                    g.mask(&Value::Array(g.side.all(
+                        "SELECT milestone_id, path, sha256, meta_json, written_at FROM campaign_acceptance ORDER BY path",
+                    ))),
+                ),
+                ("stored", g.stored()),
+            ])
+        }
+        "written" => {
+            let mut files = Vec::new();
+            let dir = format!("{}/Assets/StradaAcceptance", g.project);
+            listed(g, std::path::Path::new(&dir), &mut files);
+            let log = git(&g.project, &["log", "--name-status", "--format=%s"]).unwrap();
+            object([("files", Value::Array(files)), ("log", log.into())])
+        }
         "review" => {
             let gate = m.review_as_gate(cell, "m1").await?;
             let mut out = Object::new();
