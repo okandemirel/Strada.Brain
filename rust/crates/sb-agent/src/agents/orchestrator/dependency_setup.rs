@@ -332,8 +332,7 @@ impl Orchestrator {
         if let Some(hook) = self.test_hooks.ask_user_clarification.clone() {
             return Ok(hook());
         }
-        let empty = sb_js::json::Object::new();
-        let input = params.tool_call.input.as_object().unwrap_or(&empty);
+        let input = super::interactive_driver::fields_read(&params.tool_call.input, "question")?;
         let field = |name: &str| {
             self.normalize_interactive_text(input.get(name).unwrap_or(&Value::Undefined))
         };
