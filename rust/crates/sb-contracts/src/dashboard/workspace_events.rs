@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_rt::Event;
 
 use crate::goals::types::{GoalTree, ReviewStatus};
@@ -218,7 +218,8 @@ pub struct MonitorGateRequest {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MonitorGateResponse {
-    pub root_id: String,
+    /// The request body's `rootId` as it was sent, which may be any JSON value.
+    pub root_id: Value,
     pub node_id: String,
     pub action: GateAction,
     pub source: String,

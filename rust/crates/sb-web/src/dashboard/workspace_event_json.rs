@@ -101,7 +101,16 @@ fn viewport(v: &CanvasViewport) -> Value {
         .done()
 }
 
-/// The emitter's order: `id, type, position, props`.
+/// The supervisor's order: `type, id, props`.
+fn supervisor_shape(shape: &AgentDrawShape) -> Value {
+    literal()
+        .opt("type", owned(&shape.r#type))
+        .with("id", text(&shape.id))
+        .with("props", Value::Object(shape.props.clone()))
+        .done()
+}
+
+/// The goal board's order: `id, type, position, props`.
 fn draw_shape(shape: &AgentDrawShape) -> Value {
     literal()
         .with("id", text(&shape.id))
@@ -130,8 +139,6 @@ pub fn payload_value(event: &WorkspaceEvent) -> Value {
             .with("rootId", text(&p.root_id))
             .with("nodeId", text(&p.node_id))
             .with("status", text(&p.status))
-            .opt("output", p.output.as_ref().map(js))
-            .opt("error", p.error.as_ref().map(js))
             .opt("reviewStatus", owned(&p.review_status))
             .opt("agentId", owned(&p.agent_id))
             .opt("phase", p.phase.map(|phase| text(phase.as_str())))
@@ -145,9 +152,11 @@ pub fn payload_value(event: &WorkspaceEvent) -> Value {
                         .done()
                 }),
             )
-            .opt("elapsed", p.elapsed.map(number))
             .opt("startedAt", p.started_at.map(number))
             .opt("completedAt", p.completed_at.map(number))
+            .opt("elapsed", p.elapsed.map(number))
+            .opt("output", p.output.as_ref().map(js))
+            .opt("error", p.error.as_ref().map(js))
             .opt("conversationId", owned(&p.conversation_id))
             .done(),
         E::MonitorReviewResult(p) => literal()
@@ -185,7 +194,7 @@ pub fn payload_value(event: &WorkspaceEvent) -> Value {
             .done(),
         E::MonitorGateResponse(p) => literal()
             .with("nodeId", text(&p.node_id))
-            .with("rootId", text(&p.root_id))
+            .with("rootId", p.root_id.clone())
             .with("action", text(p.action.as_str()))
             .with("source", text(&p.source))
             .with("timestamp", number(p.timestamp))
@@ -404,32 +413,61 @@ pub fn payload_value(event: &WorkspaceEvent) -> Value {
                     .done(),
             )
             .done(),
-        E::ProgressNarrative(p) => literal()
-            .opt("nodeId", owned(&p.node_id))
-            .opt("conversationId", owned(&p.conversation_id))
-            .with("narrative", js(&p.narrative))
-            .with("lang", text(&p.lang))
-            .opt(
-                "milestone",
-                p.milestone.as_ref().map(|m| {
-                    literal()
-                        .with("current", number(m.current))
-                        .with("total", number(m.total))
-                        .with("label", js(&m.label))
-                        .done()
-                }),
-            )
-            .done(),
-        // The order of the one emitter.
-        E::CanvasAgentDraw(p) => literal()
-            .with("action", text(p.action.as_str()))
-            .opt("intent", p.intent.as_ref().map(js))
-            .opt("autoSwitch", p.auto_switch)
-            .opt("layout", p.layout.map(|layout| text(layout.as_str())))
-            .opt("viewport", p.viewport.as_ref().map(viewport))
-            .opt("conversationId", owned(&p.conversation_id))
-            .with("shapes", list(&p.shapes, draw_shape))
-            .done(),
+        E::ProgressNarrative(p) => {
+            // The background executor, which alone sends a milestone, names the conversation
+            // before the text; the supervisor names it last.
+            let (first, last) = match p.milestone {
+                Some(_) => (owned(&p.conversation_id), None),
+                None => (None, owned(&p.conversation_id)),
+            };
+            literal()
+                .opt("nodeId", owned(&p.node_id))
+                .opt("conversationId", first)
+                .with("narrative", js(&p.narrative))
+                .with("lang", text(&p.lang))
+                .opt(
+                    "milestone",
+                    p.milestone.as_ref().map(|m| {
+                        literal()
+                            .with("current", number(m.current))
+                            .with("total", number(m.total))
+                            .with("label", js(&m.label))
+                            .done()
+                    }),
+                )
+                .opt("conversationId", last)
+                .done()
+        }
+        E::CanvasAgentDraw(p) => {
+            // The supervisor's canvas and the goal board each have an order of their own.
+            let supervisor = p
+                .intent
+                .as_ref()
+                .is_some_and(|intent| intent.to_string_lossy().starts_with("supervisor:"));
+            let layout = p.layout.map(|layout| text(layout.as_str()));
+            let conversation = owned(&p.conversation_id);
+            let start = literal().with("action", text(p.action.as_str()));
+            let intent = p.intent.as_ref().map(js);
+            if supervisor {
+                start
+                    .opt("layout", layout)
+                    .opt("intent", intent)
+                    .opt("autoSwitch", p.auto_switch)
+                    .opt("viewport", p.viewport.as_ref().map(viewport))
+                    .with("shapes", list(&p.shapes, supervisor_shape))
+                    .opt("conversationId", conversation)
+                    .done()
+            } else {
+                start
+                    .opt("intent", intent)
+                    .opt("autoSwitch", p.auto_switch)
+                    .opt("layout", layout)
+                    .opt("viewport", p.viewport.as_ref().map(viewport))
+                    .opt("conversationId", conversation)
+                    .with("shapes", list(&p.shapes, draw_shape))
+                    .done()
+            }
+        }
         E::CanvasUserFeedback(p) => literal()
             .with("action", text(p.action.as_str()))
             .with("shapeIds", strings(&p.shape_ids))

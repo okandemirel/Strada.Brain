@@ -13,7 +13,7 @@ use sb_security::channels::web::instance_access::{
 };
 use sb_security::channels::web::instance_authorization::{
     IncomingHttpHeaders, InstanceIdentityState, InstanceIdentityStoreView, ViewerResolution,
-    instance_identity_state, verified_request_identity,
+    error_text, instance_identity_state, verified_request_identity,
 };
 
 /// Whether a board of this origin may be read.
@@ -56,8 +56,8 @@ pub fn monitor_read_scope(headers: Option<&IncomingHttpHeaders>) -> MonitorReadS
         Err(error) => {
             return MonitorReadScope::Unavailable {
                 why: format!(
-                    "the identity database could not be read: Error: {}",
-                    error.message
+                    "the identity database could not be read: {}",
+                    error_text(&error)
                 ),
             };
         }

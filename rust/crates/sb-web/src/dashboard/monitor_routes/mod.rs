@@ -175,12 +175,11 @@ fn task_id_of(segment: &str, res: &Response) -> Option<String> {
     id
 }
 
-/// The body's `rootId ?? ''`, which only a string can be on the event.
-fn gate_root_id(parsed: &Value) -> String {
+/// The body's `rootId ?? ''`.
+fn gate_root_id(parsed: &Value) -> Value {
     match parsed.get("rootId") {
-        None | Some(Value::Null | Value::Undefined) => String::new(),
-        Some(Value::String(root)) => root.to_string_lossy(),
-        Some(other) => json::stringify(other).unwrap_or_default(),
+        None | Some(Value::Null | Value::Undefined) => "".into(),
+        Some(root) => root.clone(),
     }
 }
 

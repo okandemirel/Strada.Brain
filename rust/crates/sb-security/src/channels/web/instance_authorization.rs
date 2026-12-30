@@ -40,7 +40,7 @@ fn thrown(error: DbError) -> AppError {
 }
 
 /// `String(error)`.
-fn error_text(error: &AppError) -> String {
+pub fn error_text(error: &AppError) -> String {
     match (error.name.as_str(), error.message.as_str()) {
         ("", message) => message.to_owned(),
         (name, "") => name.to_owned(),
