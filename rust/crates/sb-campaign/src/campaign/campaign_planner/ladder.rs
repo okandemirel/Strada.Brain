@@ -22,7 +22,7 @@ use sb_rt::{Task, start, yield_now};
 use sb_values::agents::leaked_reasoning::strip_leaked_reasoning;
 use sb_values::campaign::campaign_planner::{balanced_json_objects, structural_outline};
 
-use super::coverage::looks_like_json_echo;
+use super::gdd_coverage::looks_like_json_echo;
 use super::gdd_window::{GDD_FULL_CHARS, split_gdd_sections, window_gdd};
 use super::prompts::{BRIEF_SYSTEM, planner_system};
 use crate::Error;

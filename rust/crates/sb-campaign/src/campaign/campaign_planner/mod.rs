@@ -1,12 +1,12 @@
 //! `campaign/campaign-planner.ts`: one LLM pass that turns a GDD into the milestone ladder.
 //! Pure windowing and matching around an injected provider.
 
-mod coverage;
+mod gdd_coverage;
 mod gdd_window;
 mod ladder;
 mod prompts;
 
-pub use coverage::{
+pub use gdd_coverage::{
     COVERAGE_ASK_WINDOW, CoverageGaps, CoverageIdentityOptions, CoverageMilestone,
     CoverageResolutionOptions, EvidenceBearingMilestone, closing_fact, looks_like_json_echo,
     names_content, quotable_facts_of, quote_is_about, requirement_tokens, says_it_is_not_there,
