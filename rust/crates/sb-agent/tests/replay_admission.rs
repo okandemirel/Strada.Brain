@@ -31,6 +31,7 @@ use sb_contracts::supervisor::supervisor_types::{SupervisorContext, SupervisorRe
 use sb_contracts::tasks::types::TaskUsageEvent;
 use sb_contracts::traits::NodeSupervisor;
 use sb_contracts::types::index::ImageSource;
+use sb_engine::agent_core::engine::synthesis::EngineProviderManager;
 use sb_js::JsString;
 use sb_js::json::Value;
 use sb_kernel::agent_core::control::budget_scope::run_budget;
@@ -308,6 +309,8 @@ impl PickedProviders for Manager {
         }])
     }
 }
+
+impl EngineProviderManager for Manager {}
 
 impl RoutingProviders for Manager {
     fn get_provider(&self, _: &str) -> Result<Rc<dyn IAIProvider>, AppError> {

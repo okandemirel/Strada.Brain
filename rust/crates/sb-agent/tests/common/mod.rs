@@ -4,6 +4,7 @@
 
 pub mod vault;
 
+use sb_engine::agent_core::engine::synthesis::EngineProviderManager;
 use sb_memory::memory::unified::user_profile_store::AutonomousDefaultOptions;
 use sb_turn::agents::orchestrator_write_gate::ChatWriteHost;
 use std::cell::{Cell, RefCell};
@@ -254,6 +255,8 @@ impl PickedProviders for Providers {
     }
 }
 
+impl EngineProviderManager for Providers {}
+
 impl RoutingProviders for Providers {
     fn get_provider(&self, _: &str) -> Result<Rc<dyn IAIProvider>, AppError> {
         Ok(self.0.clone())
@@ -299,7 +302,7 @@ pub fn register_as_recorded(recorded: Rc<RefCell<Vec<Value>>>) -> TestHooks {
 }
 
 pub fn options(
-    providers: Rc<dyn RoutingProviders>,
+    providers: Rc<dyn EngineProviderManager>,
     tools: Vec<Rc<dyn ITool>>,
     sent: Rc<Sent>,
     project_path: &str,

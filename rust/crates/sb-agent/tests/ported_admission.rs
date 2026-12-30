@@ -26,6 +26,7 @@ use sb_contracts::goals::types::GoalTree;
 use sb_contracts::supervisor::supervisor_types::{SupervisorContext, SupervisorResult};
 use sb_contracts::traits::NodeSupervisor;
 use sb_contracts::types::index::ImageSource;
+use sb_engine::agent_core::engine::synthesis::EngineProviderManager;
 use sb_js::JsString;
 use sb_providers::agents::providers::selection::model_selector::{
     ActiveInfo, AvailableProvider, PickedProviders,
@@ -137,6 +138,8 @@ impl PickedProviders for Manager {
     }
 }
 
+impl EngineProviderManager for Manager {}
+
 impl RoutingProviders for Manager {
     fn get_provider(&self, _: &str) -> Result<Rc<dyn IAIProvider>, AppError> {
         match &self.preferred {
@@ -198,7 +201,7 @@ struct World {
     asked: Rc<RefCell<Asked>>,
 }
 
-fn world(providers: Rc<dyn RoutingProviders>, held: Option<Task<()>>) -> World {
+fn world(providers: Rc<dyn EngineProviderManager>, held: Option<Task<()>>) -> World {
     let asked = Rc::new(RefCell::new(Asked::default()));
     let mut opts = options(providers, Vec::new(), Rc::default(), "/tmp/test-project");
     opts.supervisor_brain = Some(Rc::new(Brain {

@@ -27,6 +27,7 @@ use sb_contracts::rag::traits::{IEmbeddingProvider, IRAGPipeline};
 use sb_contracts::skills::types::SkillEntry;
 use sb_contracts::tasks::types::GoalContext;
 use sb_contracts::traits::{CommandGate, ErrorLessons, MonitorSink, NodeSupervisor, TaskControl};
+use sb_engine::agent_core::engine::synthesis::EngineProviderManager;
 use sb_goals::goals::goal_decomposer::GoalDecomposer;
 use sb_goals::goals::goal_storage::GoalStorage;
 use sb_js::JsString;
@@ -63,13 +64,13 @@ use sb_session::agents::orchestrator_session_manager::{Session, SessionManager};
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
     ToolExecutionMode, ToolExecutionOptions, UsageHandler,
 };
-use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::RoutingProviders;
 use sb_verify::agents::autonomy::interaction_policy::InteractionPolicyStateMachine;
 
 pub mod ag2;
 mod base_prompt;
 mod dependency_setup;
 mod engine_bridge;
+mod engine_shell;
 mod multimodal;
 mod path_grants;
 mod recovery;
@@ -85,6 +86,7 @@ mod tool_view;
 pub use base_prompt::FrameworkKnowledge;
 pub use dependency_setup::AskUserClarification;
 pub use dependency_setup::is_install_consent;
+pub use engine_shell::EngineShell;
 pub use multimodal::{DEFAULT_IMAGE_PROMPT, build_user_content};
 pub use recovery::{CheckpointParams, Resubmission};
 pub use run_scope::TaskExecutionContext;
@@ -165,7 +167,7 @@ pub struct SharedInteractionPolicy(pub RefCell<InteractionPolicyStateMachine>);
 pub struct Orchestrator {
     pub(crate) vault_registry: Option<VaultRegistry>,
     pub(crate) vault_write_hook_budget_ms: f64,
-    pub(crate) provider_manager: Rc<dyn RoutingProviders>,
+    pub(crate) provider_manager: Rc<dyn EngineProviderManager>,
     /// The tools of the run, by name, in insertion order.
     pub(crate) tools: RefCell<LinkedHashMap<String, Rc<dyn ITool>>>,
     pub(crate) tool_schema_budget_logged: Cell<bool>,

@@ -42,8 +42,11 @@ use sb_values::common::setup_contract::{PostSetupBootstrap, PostSetupBootstrapCo
 use sb_verify::agents::autonomy::verifier_pipeline_unverifiable::ToolsRoot;
 
 use super::Orchestrator;
-use super::engine_bridge::{OutcomeParams, TraceParams};
+use super::engine_bridge::random_uuid;
 use crate::error::AgentError;
+use sb_engine::agent_core::engine::accounting::{
+    RecordExecutionTraceParams, RecordPhaseOutcomeParams,
+};
 
 /// Whether a reply agrees to an install prompt.
 pub fn is_install_consent(text: &JsString) -> Result<bool, AgentError> {
@@ -121,11 +124,7 @@ impl InterventionDeps for Intervention {
     fn system_prompt(&self) -> JsString {
         match &self.system_prompt {
             Some(live) => live(),
-            // The rebuild only fails where there is no logger; the built prompt stands.
-            None => self
-                .orchestrator
-                .system_prompt()
-                .unwrap_or_else(|_| self.orchestrator.base_system_prompt.borrow().clone()),
+            None => self.orchestrator.current_system_prompt(),
         }
     }
 
@@ -173,16 +172,17 @@ impl InterventionDeps for Intervention {
     }
 
     fn record_execution_trace(&self, record: &ExecutionTraceRecord<'_>) -> Result<(), AppError> {
-        self.orchestrator.record_execution_trace(&TraceParams {
-            chat_id: Some(record.chat_id.to_owned()),
-            identity_key: record.identity_key.to_owned(),
-            assignment: record.assignment.clone(),
-            phase: execution_phase(record.phase)?,
-            source: Some(trace_source(record.source)?),
-            task: record.task,
-            reason: None,
-            task_run_id: None,
-        })
+        self.orchestrator
+            .record_execution_trace(&RecordExecutionTraceParams {
+                chat_id: Some(record.chat_id.to_owned()),
+                identity_key: record.identity_key.to_owned(),
+                assignment: record.assignment.clone(),
+                phase: execution_phase(record.phase)?,
+                source: Some(trace_source(record.source)?),
+                task: record.task,
+                reason: None,
+                task_run_id: None,
+            })
     }
 
     fn record_auxiliary_usage(
@@ -197,19 +197,20 @@ impl InterventionDeps for Intervention {
     }
 
     fn record_phase_outcome(&self, params: &PhaseOutcomeCallParams<'_>) -> Result<(), AppError> {
-        self.orchestrator.record_phase_outcome(&OutcomeParams {
-            chat_id: Some(params.chat_id.to_owned()),
-            identity_key: params.identity_key.to_owned(),
-            assignment: params.assignment.clone(),
-            phase: execution_phase(params.phase)?,
-            status: params.status,
-            task: params.task,
-            source: Some(trace_source(params.source)?),
-            reason: Some(params.reason.clone()),
-            telemetry: params.telemetry.clone(),
-            task_run_id: None,
-            awaits_owner: None,
-        })
+        self.orchestrator
+            .record_phase_outcome(&RecordPhaseOutcomeParams {
+                chat_id: Some(params.chat_id.to_owned()),
+                identity_key: params.identity_key.to_owned(),
+                assignment: params.assignment.clone(),
+                phase: execution_phase(params.phase)?,
+                status: params.status,
+                task: params.task,
+                source: Some(trace_source(params.source)?),
+                reason: Some(params.reason.clone()),
+                telemetry: params.telemetry.clone(),
+                task_run_id: None,
+                awaits_owner: None,
+            })
     }
 
     fn build_phase_outcome_telemetry(
@@ -275,10 +276,7 @@ impl InterventionDeps for Intervention {
     }
 
     fn random_uuid(&self) -> String {
-        let mut bytes = [0u8; 16];
-        // The system's generator does not fail on a supported platform; `randomUUID` would throw.
-        getrandom::fill(&mut bytes).expect("the system random generator");
-        sb_js::uuid_v4(bytes)
+        random_uuid()
     }
 
     fn build_structured_progress_signal(

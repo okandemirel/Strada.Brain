@@ -22,8 +22,10 @@ use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::Supervi
 use sb_values::agents::orchestrator_supervisor_routing::strip_internal_decision_markers;
 
 use super::Orchestrator;
-use super::engine_bridge::{OutcomeParams, TraceParams};
 use crate::error::AgentError;
+use sb_engine::agent_core::engine::accounting::{
+    RecordExecutionTraceParams, RecordPhaseOutcomeParams,
+};
 
 const SUPERVISOR_SYNTHESIS_SYSTEM_PROMPT: &str =
     "You are a synthesis worker inside Strada Brain's orchestrator.
@@ -176,7 +178,7 @@ impl Orchestrator {
             synthesizer.model_id.as_deref(),
             response.served_by.as_ref(),
         );
-        self.record_execution_trace(&TraceParams {
+        self.record_execution_trace(&RecordExecutionTraceParams {
             chat_id: Some(params.chat_id.clone()),
             identity_key: params.identity_key.clone(),
             assignment: served.clone(),
@@ -244,7 +246,7 @@ impl Orchestrator {
             failure_reason,
             project_world_fingerprint: None,
         });
-        self.record_phase_outcome(&OutcomeParams {
+        self.record_phase_outcome(&RecordPhaseOutcomeParams {
             chat_id: Some(params.chat_id.clone()),
             identity_key: params.identity_key.clone(),
             assignment: assignment.clone(),

@@ -26,6 +26,7 @@ use sb_contracts::skills::types::SkillEntry;
 use sb_contracts::skills::types::SkillStatus;
 use sb_contracts::traits::{CommandGate, ErrorLessons, MonitorSink, NodeSupervisor, TaskControl};
 use sb_contracts::{AppError, LocalFuture};
+use sb_engine::agent_core::engine::synthesis::EngineProviderManager;
 use sb_goals::goals::goal_decomposer::GoalDecomposer;
 use sb_goals::goals::goal_storage::GoalStorage;
 use sb_js::JsString;
@@ -66,7 +67,6 @@ use sb_session::agents::orchestrator_session_manager::{
     InteractionPolicy, SessionManager, SessionManagerDeps,
 };
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
-use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::RoutingProviders;
 use sb_verify::agents::autonomy::interaction_policy::InteractionGateState;
 
 use super::OrchestratorChannel;
@@ -127,7 +127,7 @@ pub const MAX_LAST_ROUTING_ENTRIES: usize = 1000;
 
 /// What the constructor of the original takes.
 pub struct OrchestratorOptions {
-    pub provider_manager: Rc<dyn RoutingProviders>,
+    pub provider_manager: Rc<dyn EngineProviderManager>,
     pub tools: Vec<Rc<dyn ITool>>,
     pub channel: Rc<dyn OrchestratorChannel>,
     pub project_path: String,
@@ -210,7 +210,7 @@ pub struct OrchestratorOptions {
 impl OrchestratorOptions {
     /// The arguments the original requires; everything else absent.
     pub fn new(
-        provider_manager: Rc<dyn RoutingProviders>,
+        provider_manager: Rc<dyn EngineProviderManager>,
         tools: Vec<Rc<dyn ITool>>,
         channel: Rc<dyn OrchestratorChannel>,
         project_path: impl Into<String>,
@@ -486,7 +486,7 @@ impl Orchestrator {
         this.set_system_prompt(JsString::new());
         this.rebuild_base_system_prompt()?;
 
-        // The engine is wired here once agent-core/engine is in the build.
+        // `new AgentEngine(..)` is [`super::EngineShell`], made when a port is.
         Ok(Rc::new(this))
     }
 
@@ -598,8 +598,21 @@ impl Orchestrator {
         }
     }
 
+    /// The system prompt; the rebuild only fails where there is no logger, and the built one
+    /// stands then.
+    pub(crate) fn current_system_prompt(&self) -> JsString {
+        self.system_prompt()
+            .unwrap_or_else(|_| self.base_system_prompt.borrow().clone())
+    }
+
     pub fn get_context_builder_deps(self: &Rc<Self>) -> Result<ContextBuilderDeps, AgentError> {
-        let system_prompt = self.system_prompt()?;
+        Ok(self.context_builder_deps_with(self.system_prompt()?))
+    }
+
+    pub(crate) fn context_builder_deps_with(
+        self: &Rc<Self>,
+        system_prompt: JsString,
+    ) -> ContextBuilderDeps {
         let metadata = self
             .tool_metadata_by_name
             .borrow()
@@ -619,7 +632,7 @@ impl Orchestrator {
         let classify = self.clone();
         let context = self.clone();
         let tools = self.clone();
-        Ok(ContextBuilderDeps {
+        ContextBuilderDeps {
             memory_manager: self.memory_manager.clone(),
             rag_pipeline: self.rag_pipeline.clone(),
             task_execution_store: self.task_execution_store.clone().map(|s| s as Rc<_>),
@@ -666,7 +679,7 @@ impl Orchestrator {
                     .unwrap_or_default()
             })),
             skill_entries: self.get_skill_entries.as_ref().map(|get| get()),
-        })
+        }
     }
 
     /// The active sessions (`/api/sessions`): last activity and message count, per chat.

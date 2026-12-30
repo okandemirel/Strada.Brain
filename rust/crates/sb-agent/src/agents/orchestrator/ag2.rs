@@ -3,15 +3,26 @@
 
 use std::rc::Rc;
 
-use sb_contracts::agents::agent_state::AgentPhase;
+use sb_contracts::agent_core::routing::routing_types::TaskClassification;
+use sb_contracts::agents::agent_state::{AgentPhase, AgentState};
 use sb_contracts::agents::providers::provider_core_interface::{TokenUsage, ToolCall, ToolResult};
+use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::channels::channel_messages_interface::IncomingMessage;
+use sb_contracts::learning::error_signature::ErrorSignature;
+use sb_contracts::learning::feedback::response_attribution::RunResponse;
 use sb_contracts::tasks::types::TaskProgressSignal;
 use sb_contracts::{AppError, LocalFuture};
+use sb_engine::agent_core::engine::engine_deps::ToolExecutionMode;
+use sb_engine::agent_core::engine::port::TrajectoryCredit;
+use sb_engine::agent_core::engine::reflection::{ProactiveDecomposition, ReactiveDecomposition};
+use sb_engine::agent_core::runner::orchestrator_port::AgentRunSetupInput;
 use sb_goals::tasks::progress_signals::ProgressLanguage;
 use sb_js::JsString;
 use sb_js::json::Value;
+use sb_kernel::agent_core::model::model_gateway::ModelGateway;
+use sb_providers::agents::providers::selection::task_aware_provider::TaskAwareOptions;
+use sb_session::agents::orchestrator_session_manager::SessionRef;
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
     RuntimeArtifactEvaluation, ToolExecutionOptions, UsageHandler, VisibilityReviewParams,
     VisibilityReviewResult,
@@ -147,48 +158,105 @@ impl Orchestrator {
         not_ported("buildStructuredProgressSignal")
     }
 
-    // The second half's own callers only. Their arguments are that unit's to declare.
-    pub(crate) fn build_run_response(&self) {
+    pub(crate) fn build_run_response(
+        &self,
+        _chat_id: &str,
+    ) -> Result<Option<RunResponse>, AppError> {
         not_ported("buildRunResponse")
     }
 
-    pub(crate) fn settle_run_response(&self) {
+    pub(crate) fn settle_run_response(
+        &self,
+        _chat_id: &str,
+        _tool_exec_mode: ToolExecutionMode,
+    ) -> Result<(), AppError> {
         not_ported("settleRunResponse")
     }
 
-    pub(crate) fn record_in_run_trajectory_credit(&self) {
+    pub(crate) fn record_in_run_trajectory_credit(
+        &self,
+        _credit: TrajectoryCredit,
+    ) -> Result<(), AppError> {
         not_ported("recordInRunTrajectoryCredit")
     }
 
-    pub(crate) fn maybe_compact_session(&self) {
+    pub(crate) fn maybe_compact_session(
+        &self,
+        _session: &SessionRef,
+        _provider_name: &str,
+        _model_id: Option<&str>,
+        _system_prompt: &JsString,
+        _tool_chars: f64,
+    ) -> Result<(), AppError> {
         not_ported("maybeCompactSession")
     }
 
-    pub(crate) fn build_task_aware_provider(&self) {
+    pub(crate) fn build_task_aware_provider(
+        &self,
+        _primary_name: &str,
+        _task: &TaskClassification,
+        _phase: AgentPhase,
+        _options: TaskAwareOptions,
+    ) -> Result<Option<Rc<dyn IAIProvider>>, AppError> {
         not_ported("buildTaskAwareProvider")
     }
 
-    pub(crate) fn build_tool_batch_progress_signal(&self) {
+    pub(crate) fn build_tool_batch_progress_signal(
+        &self,
+        _prompt: &JsString,
+        _title: &JsString,
+        _tool_calls: &[ToolCall],
+        _language: ProgressLanguage,
+    ) -> Result<TaskProgressSignal, AppError> {
         not_ported("buildToolBatchProgressSignal")
     }
 
-    pub(crate) fn maybe_update_user_profile_from_prompt(&self) {
+    pub(crate) fn maybe_update_user_profile_from_prompt(
+        &self,
+        _chat_id: String,
+        _identity_key: String,
+        _query_text: JsString,
+        _user_id: Option<String>,
+        _channel_type: Option<String>,
+    ) -> LocalFuture<'static, Result<(), AppError>> {
         not_ported("maybeUpdateUserProfileFromPrompt")
     }
 
-    pub(crate) fn emit_tool_result(&self) {
+    pub(crate) fn emit_tool_result(
+        &self,
+        _chat_id: &str,
+        _call: &ToolCall,
+        _result: &ToolResult,
+        _error_signature: Option<&ErrorSignature>,
+    ) {
         not_ported("emitToolResult")
     }
 
-    pub(crate) fn run_proactive_goal_decomposition(&self) {
+    pub(crate) fn run_proactive_goal_decomposition(
+        self: &Rc<Self>,
+        _opts: ProactiveDecomposition,
+    ) -> LocalFuture<'static, Result<AgentState, AppError>> {
         not_ported("runProactiveGoalDecomposition")
     }
 
-    pub(crate) fn run_reactive_goal_decomposition(&self) {
+    pub(crate) fn run_reactive_goal_decomposition(
+        self: &Rc<Self>,
+        _opts: ReactiveDecomposition,
+    ) -> LocalFuture<'static, Result<(), AppError>> {
         not_ported("runReactiveGoalDecomposition")
     }
 
-    pub(crate) fn build_fresh_run_session(&self) {
+    pub(crate) fn build_fresh_run_session(
+        &self,
+        _request: &AgentRunSetupInput,
+        _query_text: &JsString,
+        _supports_vision: bool,
+    ) -> Result<SessionRef, AppError> {
         not_ported("buildFreshRunSession")
+    }
+
+    /// `new ModelGateway(this.silentStream)`.
+    pub(crate) fn create_gateway(self: &Rc<Self>) -> Rc<ModelGateway> {
+        not_ported("silentStream")
     }
 }
