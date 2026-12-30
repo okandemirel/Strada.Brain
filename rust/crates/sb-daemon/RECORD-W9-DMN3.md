@@ -40,9 +40,10 @@ The `taskId` fallback for a task without a title is not there: `Task.title` is n
 
 ## Changes outside this unit's files
 
-- `sb-contracts` `traits.rs`: `TaskControl` gained two provided methods, `list_tasks` (default:
-  empty) and `count_active_foreground_tasks` (default: `None`, a manager that has none).
-- `sb-tasks` `tasks/task_manager/traits.rs`: both implemented over `TaskManager`.
+- `sb-contracts` `traits.rs`: `TaskControl` gained three provided methods, `list_tasks` (default:
+  empty), `count_active_foreground_tasks` (default: `None`, a manager that has none) and
+  `submit_text` (default: `submit` with the text made well-formed).
+- `sb-tasks` `tasks/task_manager/traits.rs`: the three implemented over `TaskManager`.
 - `sb-daemon` `Cargo.toml`: depends on `sb-kernel`, `sb-learning`, `sb-verify` (was dev only);
   a `test-hooks` feature (gates `GitStateObserver::refresh_now`); dev-dependencies for the tests.
 - `sb-daemon` `tests/common/world.rs` (W9-DMN1): `task` is now `pub`.
@@ -54,7 +55,7 @@ The `taskId` fallback for a task without a title is not there: `Task.title` is n
 - What the original reaches as process globals is passed in: the provider health registry
   (`AgentCoreParts.health`), the git runner, the build state reader.
 - `MaterializingManager` is the part of `ProviderManager` the loop asks.
-- `TaskControl::submit` takes a `String`: a goal with a lone surrogate is made well-formed there.
+- A goal is submitted through `TaskControl::submit_text`, which keeps a lone surrogate.
 
 ## Await points
 
@@ -71,7 +72,8 @@ In the order of the original; a call that is `start(f()).await` is an `await f()
   original's dynamic `import()`, detached; each `record_outcome` is started, its failure logged
   by a detached reader.
 - `PriorityScorer::score_all`: the retriever, once per observation, in order.
-- git observer: `collect` starts `refresh` and does not wait; `refresh` awaits the git run.
+- git observer: `collect` starts `refresh` and does not wait; `refresh` awaits the git run. The
+  next refresh may start two microtasks after one ends (`.catch().finally()`).
   `refresh_now` (test-hooks) awaits `refresh`.
 - notifier: `notify_action` / `notify_observation` await `send`, which awaits `send_text`.
 - `ObservationEngine`, the other observers, the prompt and the parser are synchronous.
@@ -79,10 +81,14 @@ In the order of the original; a call that is `start(f()).await` is an `await f()
 ## Tests
 
 - `tests/agent_core_replay.rs`: the cases recorded from the original in
-  `rust/fixtures/sb-daemon/W9-DMN3/cases.json` (1111 cases: scripted ticks with the prompt's wire
+  `rust/fixtures/sb-daemon/W9-DMN3/cases.json` (1112 cases: scripted ticks with the prompt's wire
   bytes, log lines, submissions and messages; parser, git, growth, policy and prompt cases).
   `SB_AGENT_CORE_CASES` points it at another recording; `record.ts` takes `SB_SEED`.
+- `tests/agent_core_order_replay.rs`: the order of everything a tick does, against a chain of
+  microtasks beside it, recorded by `record-order.ts` in `order.json` (47 worlds: sends, replies,
+  the retriever and git held open, two ticks at once, the real router, selector and retriever).
+  `SB_AGENT_CORE_ORDER` points it at another recording; the script takes `SB_SEED` and `SB_DRAWN`.
 - `record.ts` is run directly (`node --import tsx`), not through `sb-replay/node/record.mjs`:
   its provider is the original's real client against a local sink that it listens on.
 - The original's cases by name: `rust/fixtures/sb-daemon/W9-DMN3/ported-tests.txt`.
-- The default git runner starts the real `git status`; no test runs it.
+- The default git runner is run once, on a repository made for the test.

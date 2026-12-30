@@ -319,7 +319,7 @@ impl Rig {
             .submits
             .borrow()
             .iter()
-            .map(|s| s.2.clone())
+            .map(|s| s.2.to_string_lossy())
             .collect()
     }
 

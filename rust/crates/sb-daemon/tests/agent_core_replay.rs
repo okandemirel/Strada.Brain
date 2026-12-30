@@ -9,7 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use agent_core_support::world::{flush, set_clock};
-use agent_core_support::{Budget, Chat, Tasks};
+use agent_core_support::{Budget, Chat, Tasks, mask};
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::daemon::daemon_events::{DaemonEvent, TriggerFiredEvent};
 use sb_contracts::tasks::types::TaskStatus;
@@ -375,43 +375,6 @@ fn logged(file: &str, from: &mut usize) -> Value {
             .then_some(Value::Object(entry))
     });
     Value::Array(lines.collect())
-}
-
-/// Every UUID in every string is `<id>`.
-fn mask(value: &Value) -> Value {
-    fn units(s: &JsString) -> JsString {
-        let s16 = s.units();
-        let hex = |u: u16| {
-            u8::try_from(u).is_ok_and(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        };
-        let uuid = |at: usize| {
-            s16.get(at..at + 36).is_some_and(|w| {
-                w.iter().enumerate().all(|(i, &u)| match i {
-                    8 | 13 | 18 | 23 => u == u16::from(b'-'),
-                    14 => u == u16::from(b'4'),
-                    _ => hex(u),
-                })
-            })
-        };
-        let mut out = Vec::new();
-        let mut at = 0;
-        while at < s16.len() {
-            if uuid(at) {
-                out.extend("<id>".encode_utf16());
-                at += 36;
-            } else {
-                out.push(s16[at]);
-                at += 1;
-            }
-        }
-        JsString::from_units(out)
-    }
-    match value {
-        Value::String(s) => Value::String(units(s)),
-        Value::Array(items) => Value::Array(items.iter().map(mask).collect()),
-        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), mask(v))).collect()),
-        other => other.clone(),
-    }
 }
 
 fn urgency(name: &str) -> AgentNotificationUrgency {

@@ -10,7 +10,7 @@ use sb_js::json::{Object, Value};
 use sb_js::jsre::{RegExp, replace_all, split};
 use sb_js::number::number_to_string;
 use sb_proc::utils::execFileNoThrow::exec_file_no_throw;
-use sb_rt::{date_now, start};
+use sb_rt::{date_now, start, yield_now};
 
 use crate::agent_core::observation_types::{
     AgentObservation, ObservationOptions, ObservationSource, Observer, create_observation,
@@ -353,8 +353,10 @@ impl Inner {
         let this = self.clone();
         let refreshing = start(refresh(this.clone()));
         start(async move {
-            // A failing git command is not fatal.
+            // A failing git command is not fatal. The `.finally()` runs one microtask after the
+            // `.catch()`.
             let _ = refreshing.await;
+            yield_now().await;
             this.refresh_in_flight.set(false);
         });
     }

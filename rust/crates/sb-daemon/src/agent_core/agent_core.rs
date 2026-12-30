@@ -678,10 +678,10 @@ impl Inner {
         policy: Option<&'static str>,
         instinct_ids: Vec<String>,
     ) -> Result<(), AppError> {
-        let task = self.parts.task_manager.submit(
+        let task = self.parts.task_manager.submit_text(
             AgentCore::AGENT_CHAT_ID.to_owned(),
             AgentCore::AGENT_CHANNEL_TYPE.to_owned(),
-            goal.to_string_lossy(),
+            goal.clone(),
             Some(submit_options(policy)),
         )?;
         // Every submitted task is followed up, with instincts or without.

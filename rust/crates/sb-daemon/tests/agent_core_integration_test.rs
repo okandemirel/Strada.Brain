@@ -57,15 +57,15 @@ fn retrieving(source: Rc<Source>, decision: &str, retriever: &Rc<Retriever>) -> 
     rig
 }
 
-fn submitted(rig: &Rig) -> (String, String, String, Option<String>, Option<String>) {
+fn submitted(rig: &Rig) -> (String, String, JsString, Option<String>, Option<String>) {
     rig.tasks.submits.borrow()[0].clone()
 }
 
-fn daemon_submit(goal: &str) -> (String, String, String, Option<String>, Option<String>) {
+fn daemon_submit(goal: &str) -> (String, String, JsString, Option<String>, Option<String>) {
     (
         "agent-core".to_owned(),
         "daemon".to_owned(),
-        goal.to_owned(),
+        goal.into(),
         Some("daemon".to_owned()),
         None,
     )

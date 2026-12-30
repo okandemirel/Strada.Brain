@@ -624,3 +624,27 @@ fn lets_the_observer_report_a_recovery_after_the_dead_failing_publisher_ages_out
         live.dispose();
     });
 }
+
+#[test]
+fn the_default_runner_asks_git_about_the_project() {
+    let dir = sb_replay::TempDir::new().unwrap();
+    let project = dir.join("");
+    let made = std::process::Command::new("git")
+        .args(["init", "-q", &project])
+        .status()
+        .unwrap();
+    assert!(made.success());
+    std::fs::write(dir.join("new file.cs"), "x").unwrap();
+    sb_rt::run(async move {
+        let observer = GitStateObserver::new(project, Some(0.0), None);
+        observer.refresh_now().await.unwrap();
+        let found = observer.collect().unwrap();
+        assert_eq!(found.len(), 1);
+        let summary = found[0].summary.to_string_lossy();
+        assert!(
+            summary.ends_with(": 1 — 1 untracked; top: . (1)"),
+            "{summary}"
+        );
+    })
+    .unwrap();
+}

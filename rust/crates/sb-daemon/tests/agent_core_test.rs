@@ -231,7 +231,11 @@ fn submits_goal_on_execute_decision() {
         rig.tick().await;
         let (chat, channel, goal, origin, policy) = rig.tasks.submits.borrow()[0].clone();
         assert_eq!(
-            (chat.as_str(), channel.as_str(), goal.as_str()),
+            (
+                chat.as_str(),
+                channel.as_str(),
+                goal.to_string_lossy().as_str()
+            ),
             ("agent-core", "daemon", "Fix the build error in src/foo.cs")
         );
         assert_eq!((origin.as_deref(), policy), (Some("daemon"), None));

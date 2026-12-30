@@ -13,11 +13,12 @@ use sb_contracts::tasks::types::{Task, TaskStatus};
 use sb_contracts::traits::{TaskControl, TaskControlSubmitOptions};
 use sb_daemon::agent_core::agent_core_types::{BudgetRefUsage, BudgetTrackerRef};
 use sb_js::JsString;
+use sb_js::json::Value;
 
 /// The task a double answers with.
-pub fn made_task(id: &str, title: &str, status: TaskStatus) -> Task {
+pub fn made_task(id: &str, title: impl Into<JsString>, status: TaskStatus) -> Task {
     let mut task = world::task(id.to_owned(), status, None);
-    task.title = JsString::from(title);
+    task.title = title.into();
     task
 }
 
@@ -25,7 +26,7 @@ pub fn made_task(id: &str, title: &str, status: TaskStatus) -> Task {
 pub mod world;
 
 /// chatId, channelType, prompt, origin, workspacePolicy.
-pub type Submitted = (String, String, String, Option<String>, Option<String>);
+pub type Submitted = (String, String, JsString, Option<String>, Option<String>);
 
 /// What a test's task manager was asked, and how it answers.
 #[derive(Default)]
@@ -60,6 +61,16 @@ impl TaskControl for Tasks {
         prompt: String,
         options: Option<TaskControlSubmitOptions>,
     ) -> Result<Task, AppError> {
+        self.submit_text(chat_id, channel_type, prompt.into(), options)
+    }
+
+    fn submit_text(
+        &self,
+        chat_id: String,
+        channel_type: String,
+        prompt: JsString,
+        options: Option<TaskControlSubmitOptions>,
+    ) -> Result<Task, AppError> {
         let options = options.unwrap();
         self.submits.borrow_mut().push((
             chat_id,
@@ -72,10 +83,10 @@ impl TaskControl for Tasks {
             return Err(AppError::new("the queue is closed"));
         }
         self.made.set(self.made.get() + 1);
-        let title = sb_js::slice16(&prompt, 0, Some(40)).into_owned();
+        let title = prompt.slice(0, Some(40));
         let task = made_task(
             &format!("task_{}", self.made.get()),
-            &title,
+            title,
             TaskStatus::Pending,
         );
         self.known.borrow_mut().push(task.clone());
@@ -205,6 +216,43 @@ impl BudgetTrackerRef for Budget {
             limit_usd: Some(10.0),
             pct: self.pct.get(),
         })
+    }
+}
+
+/// Every UUID in every string is `<id>`.
+pub fn mask(value: &Value) -> Value {
+    fn units(s: &JsString) -> JsString {
+        let s16 = s.units();
+        let hex = |u: u16| {
+            u8::try_from(u).is_ok_and(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        };
+        let uuid = |at: usize| {
+            s16.get(at..at + 36).is_some_and(|w| {
+                w.iter().enumerate().all(|(i, &u)| match i {
+                    8 | 13 | 18 | 23 => u == u16::from(b'-'),
+                    14 => u == u16::from(b'4'),
+                    _ => hex(u),
+                })
+            })
+        };
+        let mut out = Vec::new();
+        let mut at = 0;
+        while at < s16.len() {
+            if uuid(at) {
+                out.extend("<id>".encode_utf16());
+                at += 36;
+            } else {
+                out.push(s16[at]);
+                at += 1;
+            }
+        }
+        JsString::from_units(out)
+    }
+    match value {
+        Value::String(s) => Value::String(units(s)),
+        Value::Array(items) => Value::Array(items.iter().map(mask).collect()),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), mask(v))).collect()),
+        other => other.clone(),
     }
 }
 

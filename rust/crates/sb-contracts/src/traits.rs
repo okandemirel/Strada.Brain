@@ -76,6 +76,17 @@ pub trait TaskControl {
         prompt: String,
         options: Option<crate::traits::TaskControlSubmitOptions>,
     ) -> Result<crate::tasks::types::Task, crate::AppError>;
+    /// `submit` with a prompt that may hold a lone surrogate, as a cut leaves it. An implementer
+    /// that keeps JavaScript text overrides this; the others get it well-formed.
+    fn submit_text(
+        &self,
+        chat_id: String,
+        channel_type: String,
+        prompt: sb_js::JsString,
+        options: Option<crate::traits::TaskControlSubmitOptions>,
+    ) -> Result<crate::tasks::types::Task, crate::AppError> {
+        self.submit(chat_id, channel_type, prompt.to_string_lossy(), options)
+    }
     fn get_status(
         &self,
         task_id: String,

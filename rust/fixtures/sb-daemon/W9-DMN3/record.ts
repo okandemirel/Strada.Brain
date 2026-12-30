@@ -383,6 +383,15 @@ const worlds: Record<string, Json> = {
       { op: "stop" }, { op: "fire", name: "nightly" }, at(BASE + 18 * MIN), tick(),
     ],
   }),
+  "a goal, a message and a question cut in the middle of a pair": base({
+    steps: [
+      { op: "activity", chat: "c" },
+      push(obs("a", "A")), tick({ action: "execute", goal: `${"g".repeat(1999)}😀`, reasoning: "r" }),
+      push(obs("b", "B")), tick({ action: "batch", goal: `${"b".repeat(1999)}😀`, batchObservationIds: ["b"], reasoning: "r" }),
+      push(obs("d", "D")), tick({ action: "notify", message: `${"m".repeat(1999)}😀`, reasoning: "r" }),
+      push(obs("e", "E")), tick({ action: "escalate", question: `${"q".repeat(1999)}😀`, reasoning: "r" }),
+    ],
+  }),
   "the notifier": base({
     steps: [
       { op: "notify", kind: "action", text: "a", options: {} },

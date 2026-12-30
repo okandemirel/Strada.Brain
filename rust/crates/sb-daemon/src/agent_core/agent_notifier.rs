@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use sb_contracts::channels::channel_interface::IChannelAdapter;
 use sb_js::JsString;
-use sb_rt::date_now;
+use sb_rt::{date_now, start};
 
 use super::log;
 
@@ -94,7 +94,9 @@ impl AgentNotifier {
     async fn send(&self, what: &JsString, failed: &str) {
         let mut text = JsString::from("[Agent] ");
         text.push(what);
-        if self.channel.send_text(&self.chat_id, &text).await.is_err() {
+        let (channel, chat) = (self.channel.clone(), self.chat_id.clone());
+        let sent = start(async move { channel.send_text(&chat, &text).await }).await;
+        if sent.is_err() {
             log::debug(failed, []);
         }
     }

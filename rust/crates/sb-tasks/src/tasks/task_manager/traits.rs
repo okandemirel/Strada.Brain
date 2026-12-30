@@ -59,11 +59,21 @@ impl TaskControl for TaskManager {
         prompt: String,
         options: Option<TaskControlSubmitOptions>,
     ) -> Result<Task, AppError> {
+        self.submit_text(chat_id, channel_type, prompt.into(), options)
+    }
+
+    fn submit_text(
+        &self,
+        chat_id: String,
+        channel_type: String,
+        prompt: JsString,
+        options: Option<TaskControlSubmitOptions>,
+    ) -> Result<Task, AppError> {
         TaskManager::submit(
             self,
             &chat_id,
             &channel_type,
-            &prompt.as_str().into(),
+            &prompt,
             options.map(options_of).unwrap_or_default(),
         )
         .map_err(Error::into_app)
