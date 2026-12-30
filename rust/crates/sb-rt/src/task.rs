@@ -54,6 +54,11 @@ impl<T: Clone + 'static> Task<T> {
         }
     }
 
+    /// `a === b` of two promises.
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+
     pub fn peek(&self) -> Option<T> {
         self.0.borrow().value.clone()
     }

@@ -8,6 +8,7 @@ use sb_contracts::agents::providers::provider_core_interface::{
     MessageContent, TokenUsage, UserContent,
 };
 use sb_contracts::channels::channel_interface::Channel;
+use sb_contracts::channels::channel_messages_interface::IncomingMessage;
 use sb_contracts::tasks::command_handler::ChatCaller;
 use sb_contracts::tasks::types::{SYSTEM_RUN_CHANNELS, TaskCommand};
 use sb_contracts::traits::VaultDirectory;
@@ -25,14 +26,17 @@ use sb_js::{JsError, JsString, trim_units};
 use sb_prompt::agents::orchestrator_text_utils::directives::{
     DirectiveProfile, extract_natural_language_directive_updates,
 };
+use sb_prompt::agents::orchestrator_text_utils::identity::resolve_identity_key;
 use sb_retrieval::vault::write_hook::{ReindexingVault, WriteHook};
 use sb_rt::agent_core::control::clock::Clock;
-use sb_rt::{date_now, start, yield_now};
+use sb_rt::{Task, date_now, start, yield_now};
 use sb_security::security::dm_policy::AutonomousPreferences;
 use sb_session::agents::orchestrator_session_manager::{Session, SessionRef};
 use sb_session::agents::orchestrator_session_manager_task_turn::fresh_run_session;
 use sb_turn::agents::orchestrator_write_gate::{ChatWork, ChatWriteHost};
 
+use super::dependency_setup::setup_prompt_key;
+use super::run_scope::TaskExecutionContext;
 use super::tool_execution::log;
 use super::{
     DEFAULT_IMAGE_PROMPT, EngineShell, NATURAL_LANGUAGE_BUILTIN_PERSONAS, Orchestrator,
@@ -55,6 +59,16 @@ fn store<T, E: std::fmt::Display>(result: Result<T, E>) -> Result<T, AppError> {
 thread_local! {
     /// The chat work records of a run that was given none.
     static CHAT_WORK: OnceCell<ChatWork> = const { OnceCell::new() };
+}
+
+/// The turn, the lock it is tracked under, and its chat.
+type Queued = (Task<Result<(), AppError>>, Task<()>, String);
+
+/// `Promise.resolve()`.
+fn settled() -> Task<()> {
+    let task = Task::pending();
+    task.settle(());
+    task
 }
 
 fn default_chat_work() -> ChatWork {
@@ -187,6 +201,118 @@ impl Orchestrator {
         })
     }
 
+    /// Takes one message from a channel. Messages of a chat run one after the other; the setup
+    /// prompts are answered inside the same order.
+    pub fn handle_message(
+        self: &Rc<Self>,
+        msg: IncomingMessage,
+    ) -> LocalFuture<'static, Result<(), AppError>> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(hook) = self.test_hooks.handle_message.clone() {
+            return hook(msg);
+        }
+        match self.queue_message(msg) {
+            Ok((current, tracked, chat_id)) => {
+                let this = self.clone();
+                Box::pin(async move {
+                    let result = current.await;
+                    let locks = &this.session_manager.session_locks;
+                    let ours = locks
+                        .borrow()
+                        .get(&chat_id)
+                        .is_some_and(|held| held.ptr_eq(&tracked));
+                    if ours {
+                        locks.borrow_mut().remove(&chat_id);
+                    }
+                    result
+                })
+            }
+            Err(error) => Box::pin(std::future::ready(Err(error))),
+        }
+    }
+
+    /// The part of `handleMessage` before its first await: the turn chained on the chat's last.
+    fn queue_message(self: &Rc<Self>, msg: IncomingMessage) -> Result<Queued, AppError> {
+        // No path authorization is recorded here: the channel wiring records it for real
+        // messages, and the other callers pass a brief or a replay.
+        let chat_id = msg.chat_id.clone();
+        self.remember_routing(&chat_id, &msg);
+        let identity_key = resolve_identity_key(
+            &chat_id,
+            Some(&msg.user_id),
+            msg.conversation_id.as_deref(),
+            self.user_profile_store.as_deref().map(|s| s as _),
+            Some(msg.channel_type.as_str()),
+        )
+        .map_err(|e| AppError::new(e.to_string()))?;
+        let existing = self.get_task_execution_context();
+        let task_run_id = existing
+            .as_ref()
+            .and_then(|c| c.task_run_id.clone())
+            .unwrap_or_else(|| format!("taskrun_{}", super::engine_bridge::random_uuid()));
+        let context = TaskExecutionContext {
+            chat_id: chat_id.clone(),
+            conversation_id: msg.conversation_id.clone(),
+            user_id: Some(msg.user_id.clone()),
+            identity_key: Some(identity_key),
+            task_run_id: Some(task_run_id),
+            answering: Some(existing.is_none()),
+            delegated: None,
+        };
+
+        let previous = self
+            .session_manager
+            .session_locks
+            .borrow()
+            .get(&chat_id)
+            .cloned()
+            .unwrap_or_else(settled);
+        let this = self.clone();
+        let current: Task<Result<(), AppError>> = start(async move {
+            previous.await;
+            let run = this.clone();
+            this.with_task_execution_context(context, move || async move {
+                run.route_message(msg).await.map_err(AgentError::from)
+            })
+            .await
+            .map_err(AgentError::into_app_error)
+        });
+        let watched = current.clone();
+        let chat = chat_id.clone();
+        let tracked: Task<()> = start(async move {
+            if let Err(error) = watched.await
+                && let Ok(logger) = log()
+            {
+                let mut meta = sb_log::Meta::new();
+                meta.insert("chatId", chat.as_str());
+                meta.insert("error", error.message);
+                let _ = logger.error("Session lock error", Some(meta));
+            }
+        });
+        self.session_manager
+            .session_locks
+            .borrow_mut()
+            .replace(chat_id.clone(), tracked.clone());
+        Ok((current, tracked, chat_id))
+    }
+
+    async fn route_message(self: Rc<Self>, msg: IncomingMessage) -> Result<(), AppError> {
+        // Strada.Core is missing and the setup has not run.
+        let core_missing = self
+            .strada_deps
+            .borrow()
+            .as_ref()
+            .is_some_and(|d| !d.core_installed);
+        if !self.deps_setup_complete.get() && core_missing {
+            return start(self.handle_deps_setup(msg)).await;
+        }
+        let key = setup_prompt_key(&msg.chat_id, &msg.user_id);
+        if self.pending_modules_prompt.borrow().contains(&key) {
+            return start(self.handle_modules_prompt(msg)).await;
+        }
+        start(self.process_message(msg)).await
+    }
+
     /// Releases what this instance holds past its useful life. The task resolves once the session
     /// writes its runs started have landed.
     pub fn dispose(&self) -> sb_rt::Task<()> {
@@ -233,7 +359,7 @@ impl Orchestrator {
         let now = date_now();
         self.directive_verdicts
             .borrow_mut()
-            .retain(|_, verdict| !(now - verdict.1 > 60_000.0));
+            .retain(|_, verdict| now - verdict.1 <= 60_000.0);
         let trimmed = JsString::from_units(trim_units(prompt.units()).to_vec()).to_string_lossy();
         let key = [
             caller.chat_id.as_str(),

@@ -208,7 +208,7 @@ pub struct OrchestratorOptions {
     /// `ProviderHealthRegistry.getInstance()`.
     pub provider_health: ProviderHealthRegistry,
     #[cfg(any(test, feature = "test-hooks"))]
-    pub test_hooks: super::ag2::TestHooks,
+    pub test_hooks: super::test_hooks::TestHooks,
 }
 
 impl OrchestratorOptions {
@@ -296,7 +296,7 @@ impl OrchestratorOptions {
             capability_adapters: None,
             provider_health,
             #[cfg(any(test, feature = "test-hooks"))]
-            test_hooks: super::ag2::TestHooks::default(),
+            test_hooks: super::test_hooks::TestHooks::default(),
         }
     }
 }
@@ -339,12 +339,12 @@ impl Orchestrator {
             channel: opts.channel.clone(),
             interaction_policy: interaction_policy.clone(),
             active_goal_trees: active_goal_trees.clone(),
-            pending_resume_trees: pending_resume_trees.clone(),
+            pending_resume_trees,
             memory_manager: opts.memory_manager.clone(),
             session_summarizer: opts.session_summarizer.clone().map(|s| {
                 s as Rc<dyn sb_session::agents::orchestrator_session_manager::SessionSummarizer>
             }),
-            re_retrieval_config: opts.re_retrieval_config.clone(),
+            re_retrieval_config: opts.re_retrieval_config,
             embedding_provider: opts.embedding_provider.clone(),
             rag_pipeline: opts.rag_pipeline.clone(),
             instinct_retriever: opts
@@ -418,11 +418,9 @@ impl Orchestrator {
             current_session_instinct_ids: Rc::default(),
             run_warnings: RefCell::default(),
             goal_decomposer: opts.goal_decomposer,
-            re_retrieval_config: opts.re_retrieval_config,
             embedding_provider: opts.embedding_provider,
             goal_storage: RefCell::new(None),
             active_goal_trees,
-            pending_resume_trees,
             resume_offer_shown: RefCell::default(),
             task_manager: RefCell::new(None),
             workspace_bus: RefCell::new(None),
