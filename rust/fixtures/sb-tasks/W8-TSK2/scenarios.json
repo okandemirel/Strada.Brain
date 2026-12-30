@@ -1910,5 +1910,848 @@
 "ms": 1900000
 }
 ]
+},
+{
+"name": "cancel meets a direct run at 0",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"runs": {
+"[x]": [
+{
+"wait": 10
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 0,
+"still": true
+},
+{
+"op": "cancel",
+"t": 0,
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "cancel meets a direct run at 10",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"runs": {
+"[x]": [
+{
+"wait": 10
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 10,
+"still": true
+},
+{
+"op": "cancel",
+"t": 0,
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "cancel meets a direct run at 20",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"runs": {
+"[x]": [
+{
+"wait": 10
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 20,
+"still": true
+},
+{
+"op": "cancel",
+"t": 0,
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "reap meets a direct run at 0",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"runs": {
+"[x]": [
+{
+"wait": 10
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 0,
+"still": true
+},
+{
+"op": "vanish",
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "reap meets a direct run at 10",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"runs": {
+"[x]": [
+{
+"wait": 10
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 10,
+"still": true
+},
+{
+"op": "vanish",
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "reap meets a direct run at 20",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"runs": {
+"[x]": [
+{
+"wait": 10
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 20,
+"still": true
+},
+{
+"op": "vanish",
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "shutdown meets a direct run at 0",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"runs": {
+"[x]": [
+{
+"wait": 10
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 0,
+"still": true
+},
+{
+"op": "shutdown",
+"ms": 20000
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "shutdown meets a direct run at 10",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"runs": {
+"[x]": [
+{
+"wait": 10
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 10,
+"still": true
+},
+{
+"op": "shutdown",
+"ms": 20000
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "shutdown meets a direct run at 20",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"runs": {
+"[x]": [
+{
+"wait": 10
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 20,
+"still": true
+},
+{
+"op": "shutdown",
+"ms": 20000
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "cancel meets a supervisor run at 0",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"admission": {
+"[x]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "o",
+"wait": 10
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 0,
+"still": true
+},
+{
+"op": "cancel",
+"t": 0,
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "cancel meets a supervisor run at 10",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"admission": {
+"[x]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "o",
+"wait": 10
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 10,
+"still": true
+},
+{
+"op": "cancel",
+"t": 0,
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "cancel meets a supervisor run at 20",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"admission": {
+"[x]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "o",
+"wait": 10
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 20,
+"still": true
+},
+{
+"op": "cancel",
+"t": 0,
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "reap meets a supervisor run at 0",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"admission": {
+"[x]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "o",
+"wait": 10
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 0,
+"still": true
+},
+{
+"op": "vanish",
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "reap meets a supervisor run at 10",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"admission": {
+"[x]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "o",
+"wait": 10
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 10,
+"still": true
+},
+{
+"op": "vanish",
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "reap meets a supervisor run at 20",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"admission": {
+"[x]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "o",
+"wait": 10
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 20,
+"still": true
+},
+{
+"op": "vanish",
+"still": true
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "shutdown meets a supervisor run at 0",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"admission": {
+"[x]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "o",
+"wait": 10
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 0,
+"still": true
+},
+{
+"op": "shutdown",
+"ms": 20000
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "shutdown meets a supervisor run at 10",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"admission": {
+"[x]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "o",
+"wait": 10
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 10,
+"still": true
+},
+{
+"op": "shutdown",
+"ms": 20000
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
+},
+{
+"name": "shutdown meets a supervisor run at 20",
+"setup": {
+"leases": {
+"commits": [
+{
+"wait": 10
+}
+]
+},
+"wallet": {},
+"admission": {
+"[x]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "o",
+"wait": 10
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[x] work",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"still": true
+},
+{
+"op": "sleep",
+"ms": 20,
+"still": true
+},
+{
+"op": "shutdown",
+"ms": 20000
+},
+{
+"op": "advance",
+"ms": 30000
+}
+]
 }
 ]

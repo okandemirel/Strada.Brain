@@ -403,6 +403,14 @@ async function play(scenario: any): Promise<any> {
         case "providerUp": ProviderHealthRegistry.getInstance().recordSuccess(op.name); break;
         case "wallet": Object.assign(walletState, op.set); break;
         case "status": trace.push(["status", clean(manager.getStatus(ref(op.t))?.status)]); break;
+        // A stop that meets the run where the last operation left it.
+        case "yield": for (let i = 0; i < op.n; i++) await Promise.resolve(); break;
+        case "sleep": await advance(op.ms); break;
+        case "vanish":
+          rmSync(join(dir, "lease-0"), { recursive: true, force: true });
+          executor.reapLostWorkspaces();
+          executor.reapStuckTasks();
+          break;
         default: throw new Error(`unknown op ${op.op}`);
       }
     } catch (error: any) {
@@ -410,7 +418,10 @@ async function play(scenario: any): Promise<any> {
     }
     // Real subprocesses (git) finish in real time, before anything is read.
     if (op.io) await new Promise<void>((done) => void realTimeout(done, op.io));
-    await advance(1);
+    // `still`: the next operation meets the run where this one left it.
+    if (!op.still) await advance(1);
+    // The length of a text that names this machine's folder; the text itself is in the trace.
+    if (scenario.ops.some((o: any) => o.op === "vanish")) for (const line of logs) delete line.resultLength;
     steps.push({ op: op.op, trace, logs: logs.map(sortKeys) });
   }
 

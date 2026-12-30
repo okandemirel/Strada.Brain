@@ -122,6 +122,18 @@ scenario("restart re-arms what was blocked", [
     adv(90000), adv(45000), adv(45000), adv(1900000)],
     runs={"[f]": [fail, fail, {}]})
 
+# Cancel, reap and shutdown in the middle of a run, before and between its timed waits.
+def still(op): return {**op, "still": True}
+for path, setup in [
+    ("direct", dict(runs={"[x]": [{"wait": 10}]})),
+    ("supervisor", dict(admission={"[x]": [{"supervisor": {"success": True, "succeeded": 1, "output": "o", "wait": 10}}]})),
+]:
+    for stop, op in [("cancel", still({"op": "cancel", "t": 0})), ("reap", still({"op": "vanish"})),
+                     ("shutdown", {"op": "shutdown", "ms": 20000})]:
+        for at, ticks in [(0, 0), (10, 0), (20, 0)]:
+            scenario(f"{stop} meets a {path} run at {at}",
+                     [still(sub("[x] work", forceSharedPlanning=True)), still({"op": "sleep", "ms": at}), op, adv(30000)],
+                     leases={"commits": [{"wait": 10}]}, wallet={}, **setup)
 # One letter of the fake key goes escaped, so that no committed line looks like a key.
 text = json.dumps(S, ensure_ascii=False, indent=0).replace("sk-" + "ant-", "sk-" + "a\\u006et-")
 pathlib.Path(__file__).with_name("scenarios.json").write_text(text + "\n")

@@ -283,6 +283,13 @@ impl BackgroundExecutor {
         }
     }
 
+    /// One turn of the reaper, which the clock would call for.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn reap_now(&self) -> Result<(), AppError> {
+        self.reap_lost_workspaces()?;
+        self.reap_stuck_tasks()
+    }
+
     pub(super) fn manager(&self) -> Option<Rc<dyn ExecutorTasks>> {
         self.task_manager.borrow().clone()
     }

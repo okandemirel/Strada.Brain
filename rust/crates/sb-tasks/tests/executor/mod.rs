@@ -835,6 +835,27 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
                     status.map_or(Value::Null, |t| TaskStatus::as_str(t.status).into());
                 push(&trace, vec!["status".into(), status]);
             }
+            // The three below are not recorded: the fault-injection cases use them.
+            "yield" => {
+                for _ in 0..num(op, "n") as usize {
+                    sb_rt::yield_now().await;
+                }
+            }
+            "sleep" => match num(op, "ms") {
+                // No time passes, as in the recorder's `advance(0)`.
+                0.0 => {
+                    for _ in 0..8 {
+                        sb_rt::set_immediate().await;
+                    }
+                }
+                ms => advance(ms).await,
+            },
+            "vanish" => {
+                let _ = std::fs::remove_dir_all(format!("{dir}/lease-0"));
+                if let Err(e) = executor.reap_now() {
+                    threw(e.message.to_string());
+                }
+            }
             other => panic!("unknown op {other}"),
         }
         // Real subprocesses (git) finish in real time, before anything is read.
@@ -842,11 +863,29 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
             std::thread::sleep(std::time::Duration::from_millis(10));
             sb_rt::set_immediate().await;
         }
-        advance(1.0).await;
+        // `still`: the next operation meets the run where this one left it.
+        if !flag(op, "still") {
+            advance(1.0).await;
+        }
         if name != "submitMany" {
             logs.extend(new_logs(&log, &seen));
         } else {
             seen.set(std::fs::read(&log).map_or(0, |bytes| bytes.len()));
+        }
+        // The length of a text that names this machine's folder; the text itself is in the trace.
+        if arr(&scenario, "ops")
+            .iter()
+            .any(|o| text(o, "op").to_string() == "vanish")
+        {
+            for line in &mut logs {
+                if let Value::Object(object) = line {
+                    *object = object
+                        .iter()
+                        .filter(|(k, _)| k.to_string() != "resultLength")
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect();
+                }
+            }
         }
         let entry: Object = [
             ("op", Value::from(name.as_str())),
