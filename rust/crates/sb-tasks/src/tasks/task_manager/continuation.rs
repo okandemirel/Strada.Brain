@@ -324,7 +324,7 @@ impl TaskManager {
             .and_then(|cp| cp.as_object().get("touchedFiles"))
             .and_then(sb_js::json::Value::as_array)
             .unwrap_or_default();
-        Ok(files
+        files
             .iter()
             .take(max)
             .map(|file| match file.as_str() {
@@ -336,7 +336,7 @@ impl TaskManager {
                     Ok(text.as_str().into())
                 }
             })
-            .collect::<Result<_, Error>>()?)
+            .collect()
     }
 }
 

@@ -20,6 +20,9 @@ sb-providers = { path = "../sb-providers" }
 sb-records = { path = "../sb-records" }
 sb-verify = { path = "../sb-verify" }
 sb-goals = { path = "../sb-goals" }
+sb-learning = { path = "../sb-learning" }
+sb-memory = { path = "../sb-memory" }
+sb-turn = { path = "../sb-turn" }
 
 async-trait = "0.1"
 hashlink.workspace = true
