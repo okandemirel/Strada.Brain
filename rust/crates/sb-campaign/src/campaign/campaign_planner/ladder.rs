@@ -248,9 +248,15 @@ impl CampaignPlanner {
                 (system.clone(), user_message.clone(), scope.clone());
             start(async move { this.plan_in_stages(&system, &user_message, &scope).await })
         };
-        match staged.await {
-            Ok(staged) => {
-                let uncovered = uncovered_sections(&scope.headings, &claimed(&staged))?;
+        // What throws while the staged ladder is measured is caught with the staging itself.
+        let staged = match staged.await {
+            Ok(staged) => uncovered_sections(&scope.headings, &claimed(&staged))
+                .map(|uncovered| (staged, uncovered))
+                .map_err(Error::from),
+            Err(err) => Err(err),
+        };
+        match staged {
+            Ok((staged, uncovered)) => {
                 let mut meta = Meta::new();
                 meta.insert("milestones", Value::Number(staged.milestones.len() as f64));
                 meta.insert(
