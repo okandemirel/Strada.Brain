@@ -19,8 +19,10 @@ own forwards into the engine and `portOnEpochRollover`), `ag2.rs` (stubs and tes
 second half), `test_access.rs` (test builds only), `error.rs`. `AgentCorePortRunContext` is
 `sb-engine`'s `EngineRunContext`.
 
-Lower crates: one additive change, made by the check below: `SetupDeps::live_tool_read_only` in
-`sb-engine`, a default method that returns `None`. `rust/Cargo.lock` gains the new crate.
+Lower crates: two additive changes. `sb-engine`'s `SetupDeps` gains `live_tool_read_only`, a default
+method that returns `None` (made by the check below), and the allowlist of `sb-budget`'s billed-call
+tripwire test lists the two direct provider calls of this crate, as the original's lists those of
+`orchestrator.ts`. `rust/Cargo.lock` gains the new crate.
 
 ## Left out, proofs run again 2026-12-30
 
