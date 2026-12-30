@@ -1,6 +1,6 @@
 //! `tools/vault-search-lease.test.ts`: the case about the orchestrator's tool context.
 
-#![allow(clippy::unwrap_used, clippy::unimplemented)]
+#![allow(clippy::unwrap_used)]
 
 mod ag2_turns_support;
 

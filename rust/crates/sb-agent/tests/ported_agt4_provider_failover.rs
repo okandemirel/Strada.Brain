@@ -2,7 +2,7 @@
 //! the provider manager, the fallback chain, the Kimi and Qwen adapters, the retries, the v2
 //! worker run. Only `fetch` is faked.
 
-#![allow(clippy::unwrap_used, clippy::unimplemented, clippy::large_futures)]
+#![allow(clippy::unwrap_used, clippy::large_futures)]
 
 mod ag2_turns_support;
 
@@ -14,9 +14,9 @@ use sb_agent::agents::orchestrator::{
     EngineShell, Orchestrator, OrchestratorChannel, OrchestratorOptions,
 };
 use sb_contracts::agent_core::events::agent_event::ProgressInput;
-use sb_contracts::agent_core::runner::agent_runner::TerminalStatus;
 use sb_contracts::agents::agent_state::AgentState;
-use sb_engine::agent_core::runner::agent_runner::IOStrategy;
+use sb_contracts::agents::supervisor::supervisor_types::{WorkerRunMode, WorkerRunStatus};
+use sb_engine::agent_core::runner::agent_runner::{IOStrategy, to_worker_run_result};
 use sb_engine::agent_core::runner::runner_factory::select_agent_runner;
 use sb_js::JsString;
 use sb_js::json::{self, Value};
@@ -232,23 +232,23 @@ impl IOStrategy for Io {
 
 /// One background task run on the v2 route, as the BackgroundExecutor starts it, aborted after
 /// `limit_ms`. The result, and the time it took.
-async fn run_task(h: &Harness, chat: &str, limit_ms: f64) -> (TerminalStatus, String, f64) {
+async fn run_task(h: &Harness, chat: &str, limit_ms: f64) -> (WorkerRunStatus, String, f64) {
     let controller = Rc::new(AbortController::new());
     let timer = controller.clone();
     let limit = set_timeout(limit_ms, move || timer.abort(AbortReason::TimedOut));
     let started = sb_rt::date_now();
     let runner = select_agent_runner(&EngineShell(h.orch.clone()), RunnerMode::Worker).unwrap();
     let mut request = request("Run the provider fallback check and reply.", chat);
-    request.worker_mode =
-        Some(sb_contracts::agents::supervisor::supervisor_types::WorkerRunMode::Background);
+    request.worker_mode = Some(WorkerRunMode::Background);
     let result = runner
         .run(request, Rc::new(Io(controller.signal().clone())))
         .await
         .unwrap();
+    let result = to_worker_run_result(&result);
     limit.clear();
     (
         result.status,
-        result.final_text.to_string_lossy(),
+        result.visible_response.to_string_lossy(),
         sb_rt::date_now() - started,
     )
 }
@@ -271,7 +271,7 @@ fn a_soft_preference_for_a_provider_answering_503_is_served_by_the_healthy_sibli
             ProviderSelectionMode::StradaPreferenceBias
         );
         let (status, text, took) = run_task(&h, chat, 8_000.0).await;
-        assert_eq!(status, TerminalStatus::Completed);
+        assert_eq!(status, WorkerRunStatus::Completed);
         assert!(text.contains(ANSWER), "{text}");
         assert!(h.calls.kimi.get() > 0);
         assert!(h.calls.qwen.get() > 0);

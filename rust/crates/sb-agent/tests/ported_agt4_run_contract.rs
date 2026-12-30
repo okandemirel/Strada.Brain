@@ -1,7 +1,7 @@
 //! `orchestrator-conversation-contract.test.ts` and `goal-tree-settles.test.ts`: whole runs
 //! through the engine port, with the run's own session looked at behind it.
 
-#![allow(clippy::unwrap_used, clippy::unimplemented, clippy::large_futures)]
+#![allow(clippy::unwrap_used, clippy::large_futures)]
 
 mod ag2_turns_support;
 
