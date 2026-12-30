@@ -93,7 +93,7 @@ fn tokens_of(text: &JsString) -> f64 {
 }
 
 /// `coerceStringArray`.
-fn string_array(value: Option<&Value>) -> Option<Vec<JsString>> {
+pub fn string_array(value: Option<&Value>) -> Option<Vec<JsString>> {
     let Some(Value::Array(items)) = value else {
         return None;
     };

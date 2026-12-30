@@ -1,0 +1,302 @@
+# Unit W10-WEB2: every case of the original test files, ported (Rust test) or left (with the reason).
+# src/dashboard/monitor-lifecycle.test.ts
+returns an object with the expected methods	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::has_the_expected_methods
+emits a monitor:dag_init event with a single executing node	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::start_emits_one_executing_node
+emits an episode rootId matching the ep-<uuid> pattern with a req-<uuid> node id	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::ids_are_prefixed_uuids
+truncates messages longer than 200 characters and appends ellipsis	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_long_message_is_cut
+preserves messages exactly at the 200-character limit	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_message_at_the_limit_is_kept
+preserves short messages without truncation	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_short_message_is_kept
+continues the SAME episode for a follow-up request that arrives while the prior one is still in-progress	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_follow_up_joins_the_open_episode
+opens a NEW episode after the prior one went terminal (complete)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_new_episode_after_a_complete_one
+opens a NEW episode after the prior one went terminal (failed)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_new_episode_after_a_failed_one
+rolls over even on a same-tick re-entrant requestStart after requestEnd (terminal entry kept, not deleted)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::rolls_over_right_after_the_end
+emits monitor:task_update with status completed on success	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::end_settles_the_card_completed
+emits monitor:task_update with status failed when failed=true	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::end_settles_the_card_failed
+is a no-op when called without a prior requestStart	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::end_without_a_start_is_nothing
+is a no-op on the second call (already cleaned up)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_second_end_is_nothing
+emits monitor:dag_init with the converted goal tree payload	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::decomposed_emits_the_tree
+settles the superseded simple node to completed before emitting the tree	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::decomposed_settles_the_card_first
+emits the decomposed goal tree UNDER the episode root (not a sibling goalTree root)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::the_tree_is_under_the_episode_root
+emits a restructure UNDER the active episode root	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_restructure_is_under_the_episode_root
+settles the simple task on decomposition so requestEnd adds no card task_update	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::end_after_decomposition_adds_nothing
+works even without a prior requestStart (no simple node to settle)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::decomposed_without_a_start_emits_the_tree
+emits monitor:dag_restructure with the converted goal tree payload	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::restructured_emits_the_tree
+tracks lifecycles independently per scope	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::scopes_are_apart
+goalDecomposed on one scope does not affect another	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::decomposing_one_scope_leaves_the_other
+a worker presenting the parent monitorScope JOINs the parent episode (NO new episode)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_worker_joins_the_parent_episode
+multiple workers all roll up to the ONE parent episode (no spray)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::many_workers_share_one_episode
+joinEpisode is a no-op when NO parent episode is open (never mints a sibling)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::joining_without_a_parent_is_nothing
+joinEpisode does not mint nor roll the parent episode over (stays open while workers run)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::joining_leaves_the_parent_open
+the episode stays OPEN while a sub-task completes (joinEpisodeEnd does NOT mark terminal)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_finished_sub_task_leaves_the_episode_open
+the episode closes ONLY on the whole-goal root requestEnd; a NEW request then opens a NEW episode	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::only_the_root_end_closes_the_episode
+a decomposed sub-goal worker grows the PARENT board (goalDecomposed honors monitorScope)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_worker_tree_grows_the_parent_board
+absent monitorScope ⇒ byte-identical to the prior per-scope behavior	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::without_a_monitor_scope_the_request_scope_holds
+requestEnd settles the LATEST request's card within a continued episode	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::end_settles_the_latest_card
+settles BOTH cards when two concurrent same-scope requests overlap (no card lingers 'executing')	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::two_ends_settle_both_cards
+handles empty string user message	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::an_empty_message_is_kept
+requestEnd with failed=false behaves like default (completed)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::end_not_failed_is_completed
+keeps the conversation scope (chat-level grouping) stable across an episode rollover	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::the_conversation_scope_survives_a_rollover
+first batch supersedes the simple card then seeds a step-0 executing node	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::the_first_batch_seeds_step_zero
+ALIGNS dag_init node ids with the per-batch task_update node ids	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::step_ids_are_aligned
+marks a batch whose tools all FAILED as failed, not completed (Codex 2026-09-13 AG#16)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_failed_batch_is_marked_failed
+requestEnd settles the final in-flight step node (completed)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::end_completes_the_last_step
+requestEnd(failed) settles the final in-flight step node as failed	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_failed_end_fails_the_last_step
+is a no-op when no episode is open (never mints a sibling root)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_batch_without_an_episode_is_nothing
+is a no-op after the episode went terminal	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::a_batch_after_the_end_is_nothing
+is a NO-OP once the board is a decomposed goal tree (goalDecomposed re-rooted it) — AUTHORITATIVE suppression	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::no_steps_on_a_decomposed_board
+is a NO-OP once the board is a goal tree via a reactive re-plan (goalRestructured)	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::no_steps_on_a_replanned_board
+goal-tree suppression holds even if goalDecomposed arrives AFTER some plain-loop steps	sb-web/tests/w10_web2_monitor_lifecycle_test.rs::no_steps_once_decomposed_late
+# src/tests/unit/monitor-lifecycle.test.ts
+requestStart emits monitor:dag_init with a single node (status: executing, reviewStatus: none)	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::start_emits_one_card
+requestStart truncates messages longer than 200 chars	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::start_cuts_a_long_message
+goalDecomposed emits monitor:dag_init with the full goal tree payload	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::decomposed_emits_the_full_tree
+goalDecomposed settles the simple task then clears tracking so requestEnd is a no-op	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::decomposed_leaves_one_settle
+requestEnd emits monitor:task_update with status: completed when no decomposition happened	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::end_without_decomposition_completes_the_card
+requestEnd emits status: failed when failed=true	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::end_failed_fails_the_card
+requestEnd is a no-op after goalDecomposed was called	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::end_after_decomposed_emits_nothing
+requestEnd is a no-op if requestStart was never called	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::end_of_an_unstarted_scope_emits_nothing
+goalRestructured emits monitor:dag_restructure with the goal tree payload	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::restructured_emits_the_converted_tree
+multiple conversation scopes are tracked independently	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::conversation_scopes_are_apart
+continues the same episode for an in-progress follow-up, then opens a new episode after terminal	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::an_episode_continues_then_rolls_over
+keeps the conversationId (chat-scope) stable across an episode rollover so identity/memory is never fragmented	sb-web/tests/w10_web2_monitor_lifecycle_unit_test.rs::the_conversation_id_is_stable
+# src/tests/unit/monitor-bridge.test.ts
+broadcasts monitor:task_update events after start()	sb-web/tests/w10_web2_monitor_bridge_test.rs::broadcasts_task_updates_after_start
+stamps the emitting conversation scope as the frame origin	sb-web/tests/w10_web2_monitor_bridge_test.rs::stamps_the_conversation_as_origin
+carries the origin over to a rootId-only incremental of the same root	sb-web/tests/w10_web2_monitor_bridge_test.rs::an_incremental_carries_the_root_origin
+keeps two profiles' roots apart	sb-web/tests/w10_web2_monitor_bridge_test.rs::two_roots_are_apart
+stamps no origin on a frame that names neither a conversation nor a board	sb-web/tests/w10_web2_monitor_bridge_test.rs::no_origin_without_conversation_or_board
+withholds a conversation-scoped frame whose board was never declared	sb-web/tests/w10_web2_monitor_bridge_test.rs::withholds_an_undeclared_board
+keeps broadcasting the incrementals of a board declared with no scope	sb-web/tests/w10_web2_monitor_bridge_test.rs::an_unscoped_board_keeps_broadcasting
+attributes a nodeId-only frame to the board that declared the node	sb-web/tests/w10_web2_monitor_bridge_test.rs::attributes_a_node_only_frame
+keeps two profiles' nodeId-only narratives apart	sb-web/tests/w10_web2_monitor_bridge_test.rs::two_profiles_narratives_are_apart
+learns a node from a rootId-only frame whose root is already attributed	sb-web/tests/w10_web2_monitor_bridge_test.rs::learns_a_node_from_an_incremental
+withholds a narrative for a nodeId the bridge has never seen declared	sb-web/tests/w10_web2_monitor_bridge_test.rs::withholds_a_stranger_node
+keeps attribution for every node of a 201-node board	sb-web/tests/w10_web2_monitor_bridge_test.rs::a_201_node_board_is_kept_whole
+keeps every board of 40 live 60-node DAGs apart	sb-web/tests/w10_web2_monitor_bridge_test.rs::forty_boards_of_sixty_are_apart
+drops a whole least-recently-used board, never half of a live one	sb-web/tests/w10_web2_monitor_bridge_test.rs::evicts_a_whole_board
+a board larger than the node bound keeps its early nodes and fails closed on the rest	sb-web/tests/w10_web2_monitor_bridge_test.rs::an_oversized_board_keeps_its_early_nodes
+a board still in use is not the one eviction picks	sb-web/tests/w10_web2_monitor_bridge_test.rs::a_board_in_use_is_not_evicted
+broadcasts workspace:mode_suggest events	sb-web/tests/w10_web2_monitor_bridge_test.rs::broadcasts_mode_suggest
+broadcasts workspace:notification events	sb-web/tests/w10_web2_monitor_bridge_test.rs::broadcasts_notifications
+broadcasts monitor:dag_init events	sb-web/tests/w10_web2_monitor_bridge_test.rs::broadcasts_dag_init
+broadcasts monitor:gate_request events	sb-web/tests/w10_web2_monitor_bridge_test.rs::broadcasts_gate_requests
+stop() prevents further broadcasting	sb-web/tests/w10_web2_monitor_bridge_test.rs::stop_ends_broadcasting
+stop() is idempotent — calling twice does not throw	sb-web/tests/w10_web2_monitor_bridge_test.rs::stop_twice_is_fine
+broadcasts multiple events in sequence	sb-web/tests/w10_web2_monitor_bridge_test.rs::broadcasts_in_sequence
+forgets the node→origin pairings on monitor:clear too	left: monitor:clear is not sent and not forwarded (W10-30)
+forgets the root→origin pairings on monitor:clear	left: monitor:clear is not sent and not forwarded (W10-30)
+# src/tests/unit/monitor-routes.test.ts
+returns false for non-monitor routes	sb-web/tests/w10_web2_monitor_routes_test.rs::other_routes_are_not_handled
+GET /api/monitor/dag returns null when no goalStorage	sb-web/tests/w10_web2_monitor_routes_test.rs::dag_is_null_without_storage
+GET /api/monitor/dag returns null when no active trees	sb-web/tests/w10_web2_monitor_routes_test.rs::dag_is_null_without_active_trees
+GET /api/monitor/dag returns serialized DAG for active tree	sb-web/tests/w10_web2_monitor_routes_test.rs::dag_serializes_the_active_tree
+GET /api/monitor/dag falls back to standalone active tasks when no goal tree is active	sb-web/tests/w10_web2_monitor_routes_test.rs::dag_falls_back_to_standalone_tasks
+GET /api/monitor/tasks returns empty array when no goalStorage	sb-web/tests/w10_web2_monitor_routes_test.rs::tasks_are_empty_without_storage
+GET /api/monitor/tasks returns task list (excluding root node)	sb-web/tests/w10_web2_monitor_routes_test.rs::tasks_leave_out_the_root_node
+GET /api/monitor/tasks returns standalone task details when no goal tree is active	sb-web/tests/w10_web2_monitor_routes_test.rs::tasks_give_standalone_details
+GET /api/monitor/activity returns activity entries	sb-web/tests/w10_web2_monitor_routes_test.rs::activity_returns_the_entries
+GET /api/monitor/activity respects limit parameter	sb-web/tests/w10_web2_monitor_routes_test.rs::activity_respects_the_limit
+POST /api/monitor/task/:id/approve emits gate_response	sb-web/tests/w10_web2_monitor_routes_test.rs::approve_emits_a_gate_response
+POST /api/monitor/task/:id/skip emits gate_response with skip action	sb-web/tests/w10_web2_monitor_routes_test.rs::skip_emits_a_gate_response
+POST /api/monitor/task/:id/approve keeps a root id the socket cut inside a character	sb-web/tests/w10_web2_monitor_routes_test.rs::approve_keeps_a_root_id_cut_inside_a_character
+POST /api/monitor/task/:id/approve answers 503, not "approved", when nothing consumes gate_response (audited 2026-09-02)	sb-web/tests/w10_web2_monitor_routes_test.rs::approve_without_a_consumer_is_503
+POST /api/monitor/task/:id/skip answers 503 when nothing consumes gate_response (audited 2026-09-02)	sb-web/tests/w10_web2_monitor_routes_test.rs::skip_without_a_consumer_is_503
+POST /api/monitor/task/:id/approve returns 503 when no workspaceBus	sb-web/tests/w10_web2_monitor_routes_test.rs::approve_without_a_bus_is_503
+returns 404 for unknown /api/monitor/* path	sb-web/tests/w10_web2_monitor_routes_test.rs::an_unknown_monitor_path_is_404
+starts empty	sb-web/tests/w10_web2_monitor_routes_test.rs::an_activity_log_starts_empty
+pushes and retrieves entries	sb-web/tests/w10_web2_monitor_routes_test.rs::an_activity_log_keeps_what_is_pushed
+caps at 100 entries	sb-web/tests/w10_web2_monitor_routes_test.rs::an_activity_log_is_capped
+getRecent respects limit parameter	sb-web/tests/w10_web2_monitor_routes_test.rs::recent_entries_respect_the_limit
+# src/dashboard/monitor-routes.ownership.test.ts
+refuses a guest approving or skipping the owner's task, and emits nothing	sb-web/tests/w10_web2_monitor_routes_test.rs::a_guest_decides_nothing_on_the_owners_task
+lets the owner decide its own task's gate	sb-web/tests/w10_web2_monitor_routes_test.rs::the_owner_decides_its_own_task
+refuses an unattributed decision once the instance has an owner	sb-web/tests/w10_web2_monitor_routes_test.rs::an_unattributed_decision_is_refused
+treats a task whose owner cannot be established as the instance's: the owner decides, a guest does not	sb-web/tests/w10_web2_monitor_routes_test.rs::an_ownerless_task_is_the_instances
+answers 503 rather than guessing when the identity state cannot be read	sb-web/tests/w10_web2_monitor_routes_test.rs::an_unreadable_identity_store_is_503
+keeps an instance that has issued no identity working with no headers	sb-web/tests/w10_web2_monitor_routes_test.rs::an_instance_without_identities_needs_no_headers
+# src/channels/web/channel.test.ts (left by W10-WEB1)
+leaks nothing of a 201-node DAG to another profile, live or on replay	sb-web/tests/w10_web2_monitor_channel_test.rs::leaks_nothing_of_a_201_node_dag
+keeps one profile's task activity and goal suggestion from another profile, live or on replay	sb-web/tests/w10_web2_monitor_channel_test.rs::keeps_task_activity_and_goal_suggestion_private
+keeps one profile's supervisor run from another profile, live or on replay	left: it drives SupervisorBrain, which has no Rust port
+# src/agents/orchestrator.test.ts (left by W10-WEB1)
+keeps one portal identity's tool output, files and commands from another	left: it runs the Orchestrator with its engine harness, which sb-web's tests do not have
+# src/tasks/background-executor.test.ts (left by W10-WEB1)
+draws the board and its completion for the owner only	left: it runs BackgroundExecutor with its task-system harness, which sb-web's tests do not have
+draws a failed board for the owner only	left: it runs BackgroundExecutor with its task-system harness, which sb-web's tests do not have
+# src/agent-core/runner/v2-agent-runner.integration.test.ts (left by W7-ENG1)
+PLAIN run (no decomposition) EMITS a step DAG: dag_init + per-batch task_update with ALIGNED ids	left: it runs the agent runner with sb-engine's private test support; the lifecycle half is in w10_web2_monitor_lifecycle_test.rs
+DECOMPOSED run (goalDecomposed re-rooted the board) EMITS NO step nodes — stepBatch no-ops	left: it runs the agent runner with sb-engine's private test support; the lifecycle half is in w10_web2_monitor_lifecycle_test.rs
+SCOPE-KEY DIFFERENTIAL (conversationId !== chatId): a REAL decomposition suppresses step nodes end-to-end	left: it runs the agent runner with sb-engine's private test support; the lifecycle half is in w10_web2_monitor_lifecycle_test.rs
+# src/dashboard/server-vault-routes.test.ts
+returns false for non-vault URLs	w10_web2_vault_routes_test::returns_false_for_non_vault_urls
+returns 503 when the vault registry is not enabled	w10_web2_vault_routes_test::returns_503_when_the_vault_registry_is_not_enabled
+returns false for an unknown vault sub-route	w10_web2_vault_routes_test::returns_false_for_an_unknown_vault_sub_route
+lists vaults without leaking rootPath	w10_web2_vault_routes_test::lists_vaults_without_leaking_root_path
+returns 503 when no VaultFactory is installed	w10_web2_vault_routes_test::returns_503_when_no_vault_factory_is_installed
+rejects %s with 400	w10_web2_vault_routes_test::rejects_a_bad_body_with_400
+rejects a nonexistent absolute directory with 400	w10_web2_vault_routes_test::rejects_a_nonexistent_absolute_directory_with_400
+registers a vault with 201 then rejects a duplicate with 409	w10_web2_vault_routes_test::registers_a_vault_with_201_then_rejects_a_duplicate_with_409
+returns 404 for an unknown vault id	w10_web2_vault_routes_test::returns_404_for_an_unknown_vault_id
+unregisters and disposes the vault	w10_web2_vault_routes_test::unregisters_and_disposes_the_vault
+rejects %s with 400 invalid path	w10_web2_vault_routes_test::rejects_an_unsafe_file_path_with_400_invalid_path
+maps a readFile rejection to 400 invalid path	w10_web2_vault_routes_test::maps_a_read_file_rejection_to_400_invalid_path
+returns the file body on the happy path	w10_web2_vault_routes_test::returns_the_file_body_on_the_happy_path
+refuses the credential files GET /api/workspace/file refuses, through a real vault	w10_web2_vault_routes_test::refuses_the_credential_files_through_a_real_vault
+rejects a non-string text with 400	w10_web2_vault_routes_test::rejects_a_non_string_text_with_400
+surfaces a VaultQueryError as 400 with its message	w10_web2_vault_routes_test::surfaces_a_vault_query_error_as_400_with_its_message
+returns the query result on the happy path with default topK	w10_web2_vault_routes_test::returns_the_query_result_on_the_happy_path_with_default_top_k
+replaces the raw canvas error and drops unknown fields	w10_web2_vault_routes_test::replaces_the_raw_canvas_error (the typed result cannot hold an unknown member)
+passes a successful canvas through as { ok: true }	w10_web2_vault_routes_test::passes_a_successful_canvas_through_as_ok_true (the extra canvas member is the `error` the typed status can hold)
+omits canvas entirely when sync reports none	w10_web2_vault_routes_test::omits_canvas_entirely_when_sync_reports_none (the typed sync result always holds `failed`, as every vault of the original returns it: the answer is asserted with failed 0)
+passes the failed count through	w10_web2_vault_routes_test::passes_the_failed_count_through
+returns 0 hit rate for a zero denominator	w10_web2_vault_routes_test::returns_0_hit_rate_for_a_zero_denominator
+computes the hit rate percentage	w10_web2_vault_routes_test::computes_the_hit_rate_percentage
+rounds the hit rate to two decimals	w10_web2_vault_routes_test::rounds_the_hit_rate_to_two_decimals
+reflects the injected clock in the timestamp	w10_web2_vault_routes_test::reflects_the_injected_clock_in_the_timestamp
+backs GET /api/vaults/stats	w10_web2_vault_routes_test::backs_get_api_vaults_stats
+broadcasts vault:update messages for registered vaults	w10_web2_vault_routes_test::broadcasts_vault_update_messages_for_registered_vaults
+swallows broadcaster throws	w10_web2_vault_routes_test::swallows_broadcaster_throws
+attaches to vaults registered after wiring	w10_web2_vault_routes_test::attaches_to_vaults_registered_after_wiring
+detaches all listeners via the returned cleanup	w10_web2_vault_routes_test::detaches_all_listeners_via_the_returned_cleanup
+returns 429 once the per-source limit is exhausted	w10_web2_vault_routes_test::returns_429_once_the_per_source_limit_is_exhausted
+isolates limits per source address	w10_web2_vault_routes_test::isolates_limits_per_source_address (the other source address is set on the request by the test server)
+reports status indexing in stats while init is unresolved	w10_web2_vault_routes_test::reports_status_indexing_in_stats_while_init_is_unresolved
+reports status error with a redacted, capped message when init rejects	w10_web2_vault_routes_test::reports_status_error_with_a_redacted_capped_message_when_init_rejects
+reports status ready with no error field once init resolves	w10_web2_vault_routes_test::reports_status_ready_with_no_error_field_once_init_resolves
+back-compat: a directly registered vault has no status key in stats	w10_web2_vault_routes_test::back_compat_a_directly_registered_vault_has_no_status_key_in_stats
+unregister clears the init state so a reused id has no stale error	w10_web2_vault_routes_test::unregister_clears_the_init_state_so_a_reused_id_has_no_stale_error
+# src/dashboard/server-vault-routes.race.test.ts
+registers one vault and refuses the concurrent duplicate	w10_web2_vault_routes_test::registers_one_vault_and_refuses_the_concurrent_duplicate
+# tests/vault/handle-vault-routes.test.ts
+GET /api/vaults lists vaults with a name and without rootPath	w10_web2_vault_handle_test::get_api_vaults_lists_vaults_with_a_name_and_without_root_path
+GET /api/vaults returns the registered name when one exists	w10_web2_vault_handle_test::get_api_vaults_returns_the_registered_name_when_one_exists
+GET /api/vaults falls back to a path-free kind label per kind	w10_web2_vault_handle_test::get_api_vaults_falls_back_to_a_path_free_kind_label_per_kind
+GET /api/vaults/:id/tree returns the file list	w10_web2_vault_handle_test::get_tree_returns_the_file_list
+GET /api/vaults/:id/file returns the body	w10_web2_vault_handle_test::get_file_returns_the_body
+GET file truncates the body to maxChars when provided	w10_web2_vault_handle_test::get_file_truncates_the_body_to_max_chars_when_provided
+GET file returns the full body when maxChars is absent or invalid	w10_web2_vault_handle_test::get_file_returns_the_full_body_when_max_chars_is_absent_or_invalid
+GET file blocks path traversal (plain and URL-encoded) with 400	w10_web2_vault_handle_test::get_file_blocks_path_traversal_plain_and_url_encoded_with_400
+POST /api/vaults/:id/search returns hits	w10_web2_vault_handle_test::post_search_returns_hits
+POST /search rejects non-string text with 400	w10_web2_vault_handle_test::post_search_rejects_non_string_text_with_400
+POST /search caps topK at 100 and forwards documented filters	w10_web2_vault_handle_test::post_search_caps_top_k_at_100_and_forwards_documented_filters
+POST /api/vaults/:id/sync returns the change summary	w10_web2_vault_handle_test::post_sync_returns_the_change_summary
+returns 404 for an unknown vault id	w10_web2_vault_handle_test::returns_404_for_an_unknown_vault_id
+drops the registered name when the vault is unregistered	w10_web2_vault_handle_test::drops_the_registered_name_when_the_vault_is_unregistered
+# tests/vault/server-vault-routes.graph.test.ts
+GET /api/vaults/:id/canvas returns the canvas JSON	w10_web2_vault_graph_test::get_canvas_returns_the_canvas_json
+GET /api/vaults/:id/symbols/by-name returns matches	w10_web2_vault_graph_test::get_symbols_by_name_returns_matches
+GET /api/vaults/:id/symbols/:symbolId/callers returns edges	w10_web2_vault_graph_test::get_symbol_callers_returns_edges
+rejects missing q on symbols/by-name	w10_web2_vault_graph_test::rejects_missing_q_on_symbols_by_name
+GET /api/vaults/:id/notes/:path/backlinks returns wikilinks + callers	w10_web2_vault_graph_test::get_note_backlinks_returns_wikilinks_and_callers
+GET /api/vaults/:id/notes/:path/backlinks blocks unsafe paths	w10_web2_vault_graph_test::get_note_backlinks_blocks_unsafe_paths
+POST /api/vaults/:id/symbols/:symbolId/summarize returns AI summary	w10_web2_vault_graph_test::post_symbol_summarize_returns_ai_summary
+POST /api/vaults/:id/symbols/:symbolId/summarize returns 503 without LLM provider	w10_web2_vault_graph_test::post_symbol_summarize_returns_503_without_llm_provider
+# tests/vault/server-vault-routes.register.test.ts
+happy path: creates a vault when rootPath exists	w10_web2_vault_register_test::happy_path_creates_a_vault_when_root_path_exists
+rejects invalid (non-existent) path	w10_web2_vault_register_test::rejects_invalid_non_existent_path
+rejects relative path	w10_web2_vault_register_test::rejects_relative_path
+rejects invalid name	w10_web2_vault_register_test::rejects_invalid_name
+rejects duplicate registration	w10_web2_vault_register_test::rejects_duplicate_registration
+responds with 503 message when no factory is wired	w10_web2_vault_register_test::responds_with_503_message_when_no_factory_is_wired
+# tests/vault/server-vault-routes.stats.test.ts
+returns zeros and 0% hit rate when no reads have happened	w10_web2_vault_stats_test::returns_zeros_and_0_percent_hit_rate_when_no_reads_have_happened
+computes hitRatePct = 75 for 3 hits / 1 miss	w10_web2_vault_stats_test::computes_hit_rate_pct_75_for_3_hits_and_1_miss
+computes hitRatePct = 100 when there are only hits	w10_web2_vault_stats_test::computes_hit_rate_pct_100_when_there_are_only_hits
+computes hitRatePct = 0 when there are only misses	w10_web2_vault_stats_test::computes_hit_rate_pct_0_when_there_are_only_misses
+rounds hitRatePct to 2 decimal places	w10_web2_vault_stats_test::rounds_hit_rate_pct_to_2_decimal_places
+produces a valid ISO 8601 timestamp	w10_web2_vault_stats_test::produces_a_valid_iso_8601_timestamp
+matches the URL and returns 200 with snapshot JSON	w10_web2_vault_stats_test::matches_the_url_and_returns_200_with_snapshot_json
+returns 503 when vault subsystem is disabled	w10_web2_vault_stats_test::returns_503_when_vault_subsystem_is_disabled
+# src/dashboard/json-body.test.ts
+decodes characters cut across chunks, a four-byte one cut twice	sb-web/tests/w10_web2_ws_json_body_test.rs::decodes_characters_cut_across_chunks_a_four_byte_one_cut_twice
+answers 413 once and resolves null when the body passes the limit	sb-web/tests/w10_web2_ws_json_body_test.rs::answers_413_once_and_resolves_null_when_the_body_passes_the_limit
+answers 400 for a body that is not JSON, and reads an empty body as {}	sb-web/tests/w10_web2_ws_json_body_test.rs::answers_400_for_a_body_that_is_not_json_and_reads_an_empty_body_as_an_object
+answers and resolves when the request fails mid-body instead of hanging	sb-web/tests/w10_web2_ws_json_body_test.rs::answers_and_resolves_when_the_request_fails_mid_body_instead_of_hanging
+# src/dashboard/workspace-routes.test.ts
+refuses %s	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::refuses_secret_files_anywhere_in_the_tree
+still serves %s	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::still_serves_ordinary_files
+refuses a file whose symlink lands on a secret inside the project	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::refuses_a_file_whose_symlink_lands_on_a_secret_inside_the_project
+refuses a directory whose symlink lands on an excluded directory	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::refuses_a_directory_whose_symlink_lands_on_an_excluded_directory
+refuses a nested secret file	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::refuses_a_nested_secret_file
+still serves an ordinary project file	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::still_serves_an_ordinary_project_file
+refuses %s outside a project on C:	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::under_windows_path_rules_refuses_targets_outside_a_project_on_c
+still serves a file inside the project	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::under_windows_path_rules_still_serves_a_file_inside_the_project
+# src/tests/unit/workspace-routes.test.ts
+rejects paths containing ../	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_paths_containing_dot_dot_slash
+rejects paths containing ..\	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_paths_containing_dot_dot_backslash
+rejects paths with null bytes	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_paths_with_null_bytes
+rejects paths outside PROJECT_PATH	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_paths_outside_project_path
+rejects symlinks pointing outside PROJECT_PATH	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_symlinks_pointing_outside_project_path
+rejects denylist path: .env	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_the_denylisted_paths
+rejects denylist path: .env.local	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_the_denylisted_paths
+rejects denylist path: node_modules/	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_the_denylisted_paths
+rejects denylist path: .git/objects/	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_the_denylisted_paths
+rejects depth > 10	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_depth_over_10
+accepts valid paths within PROJECT_PATH	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::accepts_valid_paths_within_project_path
+accepts nested valid paths	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::accepts_nested_valid_paths
+normalizes path separators	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::normalizes_path_separators
+accepts root path (empty string as .)	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::accepts_root_path
+rejects encoded traversal like %2e%2e	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::rejects_encoded_traversal
+returns false for non-workspace routes	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::returns_false_for_non_workspace_routes
+returns 400 when projectRoot is empty/undefined	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::returns_400_when_project_root_is_empty
+GET /api/workspace/files returns directory listing	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::files_returns_a_directory_listing
+GET /api/workspace/files rejects missing path param	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::files_rejects_a_missing_path_parameter
+GET /api/workspace/files rejects traversal attack	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::files_rejects_a_traversal_attack
+GET /api/workspace/files rejects denied paths	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::files_rejects_denied_paths
+GET /api/workspace/file returns file content	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::file_returns_file_content
+GET /api/workspace/file rejects missing path param	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::file_rejects_a_missing_path_parameter
+GET /api/workspace/file rejects traversal attack	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::file_rejects_a_traversal_attack
+GET /api/workspace/file returns 404 for non-existent file	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::file_returns_404_for_a_non_existent_file
+GET /api/workspace/diff/:taskId returns 404 when not found	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::diff_address_returns_404
+returns 404 for unknown /api/workspace/* sub-path	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::returns_404_for_an_unknown_workspace_sub_path
+GET /api/workspace/file rejects symlinks escaping project root	sb-web/tests/w10_web2_ws_workspace_routes_test.rs::file_rejects_symlinks_escaping_the_project_root
+# src/dashboard/workspace-runtime-bridge.test.ts
+persists the output the event carries	sb-web/tests/w10_web2_ws_bridges_test.rs::persists_the_output_the_event_carries
+keeps the row's existing result when the event carries none	sb-web/tests/w10_web2_ws_bridges_test.rs::keeps_the_rows_existing_result_when_the_event_carries_none
+maps the episode id to the goal tree, applies the move and confirms it on the board	sb-web/tests/w10_web2_ws_bridges_test.rs::maps_the_episode_id_to_the_goal_tree_applies_the_move_and_confirms_it_on_the_board
+refuses a node that is not on that board's goal tree, and says so	sb-web/tests/w10_web2_ws_bridges_test.rs::refuses_a_node_that_is_not_on_that_boards_goal_tree_and_says_so
+# src/tests/unit/workspace-runtime-bridge.test.ts
+persists monitor task updates into goal storage	sb-web/tests/w10_web2_ws_bridges_test.rs::persists_monitor_task_updates_into_goal_storage
+persists failure reasons from monitor task updates into goal storage	sb-web/tests/w10_web2_ws_bridges_test.rs::persists_failure_reasons_from_monitor_task_updates_into_goal_storage
+routes retry and resume commands through TaskManager and emits notifications	sb-web/tests/w10_web2_ws_bridges_test.rs::routes_retry_and_resume_commands_through_task_manager_and_emits_notifications
+routes cancel commands through TaskManager and prefers task attempts when provided	sb-web/tests/w10_web2_ws_bridges_test.rs::routes_cancel_commands_through_task_manager_and_prefers_task_attempts_when_provided
+routes move_task through goalStorage and emits notification	sb-web/tests/w10_web2_ws_bridges_test.rs::routes_move_task_through_goal_storage_and_emits_notification
+# src/tests/unit/learning-workspace-bridge.test.ts
+tool:result on learning bus → monitor:agent_activity on workspace bus	sb-web/tests/w10_web2_ws_bridges_test.rs::tool_result_on_the_learning_bus_becomes_agent_activity
+tool:result with failed tool maps success=false to detail	sb-web/tests/w10_web2_ws_bridges_test.rs::a_failed_tool_result_maps_to_the_detail
+goal:status-changed on learning bus → monitor:task_update on workspace bus	sb-web/tests/w10_web2_ws_bridges_test.rs::goal_status_changed_becomes_a_task_update
+goal:started on daemon bus → workspace:mode_suggest with mode=monitor	sb-web/tests/w10_web2_ws_bridges_test.rs::goal_started_on_the_daemon_bus_suggests_the_monitor_mode
+goal:started names its conversation scope on the mode suggestion	sb-web/tests/w10_web2_ws_bridges_test.rs::goal_started_names_its_conversation_scope_on_the_mode_suggestion
+bridge.stop() removes all listeners — no events forwarded after stop	sb-web/tests/w10_web2_ws_bridges_test.rs::bridge_stop_removes_all_listeners
+bridge handles missing optional fields gracefully	sb-web/tests/w10_web2_ws_bridges_test.rs::bridge_handles_missing_optional_fields
+stop() is idempotent — calling twice does not throw	sb-web/tests/w10_web2_ws_bridges_test.rs::stop_is_idempotent
+# src/tests/unit/task-workspace-bridge.test.ts
+forwards task:created as monitor:agent_activity	sb-web/tests/w10_web2_ws_bridges_test.rs::forwards_task_created_as_agent_activity
+forwards task:completed as monitor:agent_activity	sb-web/tests/w10_web2_ws_bridges_test.rs::forwards_task_completed_as_agent_activity
+forwards task:failed as monitor:agent_activity	sb-web/tests/w10_web2_ws_bridges_test.rs::forwards_task_failed_as_agent_activity
+forwards task:blocked as monitor:agent_activity	sb-web/tests/w10_web2_ws_bridges_test.rs::forwards_task_blocked_as_agent_activity
+forwards task:cancelled as monitor:agent_activity	sb-web/tests/w10_web2_ws_bridges_test.rs::forwards_task_cancelled_as_agent_activity
+forwards task:progress as monitor:agent_activity	sb-web/tests/w10_web2_ws_bridges_test.rs::forwards_task_progress_as_agent_activity
+forwards task:progress with structured message	sb-web/tests/w10_web2_ws_bridges_test.rs::forwards_task_progress_with_a_structured_message
+stop() removes all listeners	sb-web/tests/w10_web2_ws_bridges_test.rs::task_bridge_stop_removes_all_listeners
+names the task owner's scope on every frame of a task it saw created	sb-web/tests/w10_web2_ws_bridges_test.rs::names_the_task_owners_scope_on_every_frame_of_a_task_it_saw_created
+asks the task manager for the scope of a task it did not see created (one recovered after a restart)	sb-web/tests/w10_web2_ws_bridges_test.rs::asks_the_task_manager_for_the_scope_of_a_task_it_did_not_see_created
+# src/dashboard/project-history-routes.test.ts
+declines URLs that are not the history surface	sb-web/tests/w10_web2_ws_history_test.rs::declines_urls_that_are_not_the_history_surface
+is read-only: any other method is 405	sb-web/tests/w10_web2_ws_history_test.rs::is_read_only_any_other_method_is_405
+404s a deeper path under the prefix	sb-web/tests/w10_web2_ws_history_test.rs::a_deeper_path_under_the_prefix_is_404
+answers 503 when the daemon storage is not there	sb-web/tests/w10_web2_ws_history_test.rs::answers_503_when_the_daemon_storage_is_not_there
+returns the caller's own events, newest first, and nobody else's	sb-web/tests/w10_web2_ws_history_test.rs::returns_the_callers_own_events_newest_first_and_nobody_elses
+accepts the portal's profileId as the viewer alias	sb-web/tests/w10_web2_ws_history_test.rs::accepts_the_portals_profile_id_as_the_viewer_alias
+filters by kind and project, and refuses an unknown kind	sb-web/tests/w10_web2_ws_history_test.rs::filters_by_kind_and_project_and_refuses_an_unknown_kind
+clamps the limit instead of trusting it	sb-web/tests/w10_web2_ws_history_test.rs::clamps_the_limit_instead_of_trusting_it
+refuses a viewer named in the query string, and leaks nothing	sb-web/tests/w10_web2_ws_history_test.rs::refuses_a_viewer_named_in_the_query_string_and_leaks_nothing
+refuses a GUEST naming the owner, even though the guest is verified	sb-web/tests/w10_web2_ws_history_test.rs::refuses_a_guest_naming_the_owner_even_though_the_guest_is_verified
+allows a viewer parameter that names the caller's OWN verified identity	sb-web/tests/w10_web2_ws_history_test.rs::allows_a_viewer_parameter_that_names_the_callers_own_verified_identity
+gives a caller that proves no identity the shared rows only — not a 500, not everything	sb-web/tests/w10_web2_ws_history_test.rs::gives_a_caller_that_proves_no_identity_the_shared_rows_only
+a claimed id whose token does not verify is nobody	sb-web/tests/w10_web2_ws_history_test.rs::a_claimed_id_whose_token_does_not_verify_is_nobody
+answers 503 when the identity state cannot be read at all (round 13 #14)	sb-web/tests/w10_web2_ws_history_test.rs::answers_503_when_the_identity_state_cannot_be_read_at_all
+returns the decision and the build by id for their owner	sb-web/tests/w10_web2_ws_history_test.rs::returns_the_decision_and_the_build_by_id_for_their_owner
+404s another identity's event, with the same answer as a missing one	sb-web/tests/w10_web2_ws_history_test.rs::another_identitys_event_is_404_with_the_same_answer_as_a_missing_one
+refuses a malformed id BEFORE touching storage	sb-web/tests/w10_web2_ws_history_test.rs::refuses_a_malformed_id_before_touching_storage
+reports a storage failure as a 500 instead of an empty answer	sb-web/tests/w10_web2_ws_history_test.rs::reports_a_storage_failure_as_a_500_instead_of_an_empty_answer
