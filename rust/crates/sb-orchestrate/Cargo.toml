@@ -42,6 +42,8 @@ sb-replay.workspace = true
 tempfile = "3"
 # The ported tests bill through the real process ledger and run the real admission.
 sb-net = { path = "../sb-net" }
+# The run-dependency cases read gates of the orchestrator that nothing public answers.
+sb-agent = { path = "../sb-agent", features = ["test-hooks"] }
 
 [lints]
 workspace = true
