@@ -19,7 +19,7 @@ use sb_js::json::Value;
 use sb_js::{JsString, js_join};
 use sb_rt::{date_now, start};
 
-use super::assign::assign_ladder;
+use super::assign::{assign_ladder, assign_milestone};
 use super::coverage::coverage_requirement_of;
 use super::gdd_repository::sha256_of;
 use super::manager::{info, warn};
@@ -293,7 +293,7 @@ impl CampaignManager {
     fn ledger_failed(&self, campaign: &CampaignCell, err: &Error, what: What) -> JsString {
         let error = err.message();
         let id = campaign.with(|c| c.id.clone());
-        let said = collapsed(&error).slice(0, Some(200));
+        let said = collapsed(&error.as_str().into()).slice(0, Some(200));
         let meta = [
             ("id", Value::from(id)),
             ("error", Value::from(error.as_str())),
@@ -395,23 +395,22 @@ impl CampaignManager {
             let adopted = built.adopted;
             let (id, legacy) = campaign.with(|c| {
                 c.requirements = Some(built.ledger);
-                let legacy = assign_ladder(c, &["requirementIds", "judgementBasis"], |c| {
+                assign_ladder(c, &["requirementIds"], |c| {
                     let campaign = &mut c.campaign;
                     if let Some(ledger) = &campaign.requirements {
                         sync_requirement_ids(&mut campaign.milestones, &ledger.rows);
                     }
-                    let mut legacy = Vec::new();
-                    for m in &mut campaign.milestones {
-                        if m.status == MilestoneStatus::Green
-                            && m.evidence.judgement_basis.is_none()
-                        {
-                            m.evidence.judgement_basis =
-                                Some(sb_acceptance::campaign::scope_types::JudgementBasis::Legacy);
-                            legacy.push(m.spec.id.clone());
-                        }
-                    }
-                    legacy
                 });
+                let greens = c.milestones.iter().filter(|m| {
+                    m.status == MilestoneStatus::Green && m.evidence.judgement_basis.is_none()
+                });
+                let legacy: Vec<String> = greens.map(|m| m.spec.id.clone()).collect();
+                for id in &legacy {
+                    assign_milestone(c, id, &["judgementBasis"], |m| {
+                        m.evidence.judgement_basis =
+                            Some(sb_acceptance::campaign::scope_types::JudgementBasis::Legacy);
+                    });
+                }
                 (c.id.clone(), legacy)
             });
             info(
@@ -586,21 +585,19 @@ impl CampaignManager {
 }
 
 /// `text.replace(/\s+/g, " ")`.
-pub(crate) fn collapsed(text: &str) -> JsString {
-    let mut out = String::new();
+pub(crate) fn collapsed(text: &JsString) -> JsString {
+    let mut out: Vec<u16> = Vec::new();
     let mut in_space = false;
-    for c in text.chars() {
-        if sb_js::is_js_space(c) {
-            if !in_space {
-                out.push(' ');
-            }
-            in_space = true;
-        } else {
-            out.push(c);
-            in_space = false;
+    for unit in text.units() {
+        let space = char::from_u32(u32::from(*unit)).is_some_and(sb_js::is_js_space);
+        if !space {
+            out.push(*unit);
+        } else if !in_space {
+            out.push(0x20);
         }
+        in_space = space;
     }
-    JsString::from(out.as_str())
+    JsString::from_units(out)
 }
 
 pub(crate) fn strings(items: &[String]) -> Value {

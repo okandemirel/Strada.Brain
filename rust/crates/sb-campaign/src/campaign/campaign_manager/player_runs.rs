@@ -34,7 +34,7 @@ use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_rt::{Task, date_now, start};
 
-use super::assign::{assign_ladder, assign_milestone};
+use super::assign::assign_milestone;
 use super::coverage::{max2, min2};
 use super::manager::{PlayerDispatch, RunPlayer, warn};
 use super::part3_calls::TicketBinding;
@@ -483,11 +483,18 @@ impl CampaignManager {
         };
         let beside = match campaign {
             Some(cell) => cell.with(|c| {
-                assign_ladder(c, &["projectBuildTarget"], |c| {
-                    let milestone = super::ledger_pass::index_of(c.current_milestone)
-                        .and_then(|at| c.milestones.get_mut(at));
-                    with_phone_build(project, milestone, context)
-                })
+                let Some(at) = super::ledger_pass::index_of(c.current_milestone) else {
+                    return with_phone_build(project, None, context);
+                };
+                c.freeze_milestone_order();
+                let beside = with_phone_build(project, c.milestones.get_mut(at), context);
+                // Many a build assigns nothing, and then no place is kept.
+                if let Some(m) = c.milestones.get(at)
+                    && m.evidence.project_build_target.is_some()
+                {
+                    c.order_milestone_keys(at, &["projectBuildTarget"]);
+                }
+                beside
             }),
             None => with_phone_build(project, None, context),
         };

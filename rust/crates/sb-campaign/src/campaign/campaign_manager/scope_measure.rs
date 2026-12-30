@@ -44,7 +44,7 @@ use sb_workspace::agents::multi::lease_code_index::{
     ACCEPTANCE_CHECKS, INDEX_WAIT_MS, checkout_code_index, index_changed_files,
 };
 
-use super::assign::{assign_ladder, assign_milestone};
+use super::assign::{assign_at, assign_milestone};
 use super::coverage::unscheduled_gaps;
 use super::ledger_pass::{collapsed, index_of, strings};
 use super::ledger_sync::{gap_key, restore_legacy_wordings};
@@ -83,7 +83,7 @@ fn joined(head: &str, tail: &JsString) -> JsString {
     out
 }
 
-fn trimmed(text: &JsString) -> JsString {
+pub(super) fn trimmed(text: &JsString) -> JsString {
     JsString::from_units(sb_js::trim_units(text.units()).to_vec())
 }
 
@@ -551,7 +551,6 @@ impl CampaignManager {
                 ..s.clone()
             })
             .collect();
-        let refused = ctx.compile.refused.clone().filter(|r| !r.is_empty());
         let input = GreenInput {
             milestone_id: milestone_id.to_owned(),
             mode: self.scope_gate_mode,
@@ -564,8 +563,7 @@ impl CampaignManager {
                     .refused
                     .clone()
                     .or_else(|| ctx.compile.detail.clone())
-                    .filter(|d| !d.is_empty())
-                    .or(refused),
+                    .filter(|d| !d.is_empty()),
             },
             tamper: ctx.tamper.clone(),
             own: own.clone(),
@@ -1332,7 +1330,7 @@ impl CampaignManager {
                     None => line.push_str(&row.rid),
                 }
                 line.push_str(": \"");
-                let said = trimmed(&collapsed(&row.text.to_string_lossy())).slice(0, Some(300));
+                let said = trimmed(&collapsed(&row.text)).slice(0, Some(300));
                 line.push(&said);
                 line.push_str("\"");
                 line
@@ -1358,8 +1356,10 @@ impl CampaignManager {
         next.spec.visual_gate_armed = milestone.spec.visual_gate_armed;
         let at = index_of(current).unwrap_or(0) + 1;
         campaign.with(|c| {
-            assign_ladder(
+            let at = at.min(c.milestones.len());
+            assign_at(
                 c,
+                at,
                 &[
                     "id",
                     "title",
@@ -1369,10 +1369,7 @@ impl CampaignManager {
                     "requirementIds",
                     "visualGateArmed",
                 ],
-                |c| {
-                    let at = at.min(c.milestones.len());
-                    c.milestones.insert(at, next);
-                },
+                |c| c.milestones.insert(at, next),
             );
             assign_milestone(c, milestone_id, &["requirementIds"], |m| {
                 let mut ids = m.spec.requirement_ids.clone().unwrap_or_default();

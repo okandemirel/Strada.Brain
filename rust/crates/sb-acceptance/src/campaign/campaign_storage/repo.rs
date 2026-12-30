@@ -484,31 +484,38 @@ impl StoredCampaign {
     /// frozen, or is in `assigned`, and now holds nothing keeps its place for the next value.
     /// It is not written while it holds nothing.
     pub fn order_milestone_keys(&mut self, index: usize, assigned: &[&str]) {
-        let frozen = self
-            .raw
-            .milestones
-            .as_ref()
-            .and_then(Value::as_array)
-            .and_then(|all| all.get(index))
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
+        self.order_keys(assigned, |at| at == index);
+    }
+
+    /// [`Self::order_milestone_keys`] for every milestone, each against the one frozen ladder.
+    pub fn order_ladder_keys(&mut self, assigned: &[&str]) {
+        self.order_keys(assigned, |_| true);
+    }
+
+    fn order_keys(&mut self, assigned: &[&str], chosen: impl Fn(usize) -> bool) {
         let mut ladder = milestones_value(self);
-        if let Value::Array(all) = &mut ladder
-            && let Some(Value::Object(now)) = all.get_mut(index)
-        {
-            let mut out = json::Object::new();
-            let held = frozen.iter().map(|(key, _)| key.clone());
-            let gained = now.iter().map(|(key, _)| key.clone());
-            let unordered = gained.filter(|k| !assigned.contains(&&*k.to_string_lossy()));
-            let assigned = assigned.iter().map(|key| JsString::from(*key));
-            for key in held.chain(unordered).chain(assigned) {
-                if !out.contains_key(key.clone()) {
-                    let value = now.get(key.clone()).cloned();
-                    out.insert(key, value.unwrap_or(Value::Undefined));
+        let frozen = self.raw.milestones.as_ref().and_then(Value::as_array);
+        if let Value::Array(all) = &mut ladder {
+            for (_, now) in all.iter_mut().enumerate().filter(|(at, _)| chosen(*at)) {
+                let Value::Object(now) = now else { continue };
+                // By id: a milestone put into the ladder moves the ones after it.
+                let before = frozen
+                    .and_then(|all| all.iter().find(|m| m.get("id") == now.get("id")))
+                    .and_then(Value::as_object);
+                let held = before.into_iter().flat_map(json::Object::iter);
+                let held = held.map(|(key, _)| key.clone());
+                let gained = now.iter().map(|(key, _)| key.clone());
+                let unordered = gained.filter(|k| !assigned.contains(&&*k.to_string_lossy()));
+                let assigned = assigned.iter().map(|key| JsString::from(*key));
+                let mut out = json::Object::new();
+                for key in held.chain(unordered).chain(assigned) {
+                    if !out.contains_key(key.clone()) {
+                        let value = now.get(key.clone()).cloned();
+                        out.insert(key, value.unwrap_or(Value::Undefined));
+                    }
                 }
+                *now = out;
             }
-            *now = out;
         }
         self.raw.milestones = Some(ladder);
     }
