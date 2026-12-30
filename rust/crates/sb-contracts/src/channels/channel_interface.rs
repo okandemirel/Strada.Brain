@@ -57,6 +57,12 @@ pub trait IChannelAdapter: IChannelCore + IChannelReceiver + IChannelSender + Ch
         None
     }
 
+    /// `channel.clients?.size`, which the dashboard reports; `None` for a channel that keeps
+    /// no `clients` map.
+    fn client_count(&self) -> Option<usize> {
+        None
+    }
+
     fn set_post_setup_bootstrap_handler(&self, handler: Option<PostSetupBootstrapHandler>) {
         let _ = handler;
     }
