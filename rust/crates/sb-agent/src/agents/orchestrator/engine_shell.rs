@@ -667,10 +667,9 @@ impl PortDeps for EngineShell {
         };
         let cleared = start(async move { store.clear(&JsString::from(task_id.as_str())).await });
         Some(Box::pin(async move {
-            let cleared = cleared.await;
             // The async arrow adopts the store's promise.
             yield_now().await;
-            yield_now().await;
+            let cleared = cleared.await;
             cleared.map_err(|e| AppError {
                 name: e.name().into(),
                 ..AppError::new(e.message())

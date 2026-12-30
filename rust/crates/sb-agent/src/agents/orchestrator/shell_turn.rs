@@ -36,6 +36,7 @@ use sb_session::agents::orchestrator_session_manager_task_turn::fresh_run_sessio
 use sb_turn::agents::orchestrator_write_gate::{ChatWork, ChatWriteHost};
 
 use super::dependency_setup::setup_prompt_key;
+use super::returned;
 use super::run_scope::TaskExecutionContext;
 use super::tool_execution::log;
 use super::{
@@ -277,15 +278,13 @@ impl Orchestrator {
         let current: Task<Result<(), AppError>> = start(async move {
             previous.await;
             let run = this.clone();
-            let turn = this
-                .with_task_execution_context(context, move || async move {
-                    run.route_message(msg).await.map_err(AgentError::from)
-                })
-                .await;
-            // The callback of `then` returns a promise too.
-            yield_now().await;
-            yield_now().await;
-            turn.map_err(AgentError::into_app_error)
+            // The callback of `then` returns a promise, as does the async arrow inside it.
+            let turn = this.with_task_execution_context(context, move || async move {
+                returned(run.route_message(msg))
+                    .await
+                    .map_err(AgentError::from)
+            });
+            returned(turn).await.map_err(AgentError::into_app_error)
         });
         let watched = current.clone();
         let chat = chat_id.clone();
@@ -306,16 +305,8 @@ impl Orchestrator {
         Ok((current, tracked, chat_id))
     }
 
-    /// `return this.x(msg)` in an async arrow: the promise is adopted two ticks after it
-    /// settles.
+    /// The setup prompt or the turn that answers a message.
     async fn route_message(self: Rc<Self>, msg: IncomingMessage) -> Result<(), AppError> {
-        let turn = self.dispatch_message(msg).await;
-        yield_now().await;
-        yield_now().await;
-        turn
-    }
-
-    async fn dispatch_message(self: Rc<Self>, msg: IncomingMessage) -> Result<(), AppError> {
         // Strada.Core is missing and the setup has not run.
         let core_missing = self
             .strada_deps
@@ -323,13 +314,13 @@ impl Orchestrator {
             .as_ref()
             .is_some_and(|d| !d.core_installed);
         if !self.deps_setup_complete.get() && core_missing {
-            return start(self.handle_deps_setup(msg)).await;
+            return self.handle_deps_setup(msg).await;
         }
         let key = setup_prompt_key(&msg.chat_id, &msg.user_id);
         if self.pending_modules_prompt.borrow().contains(&key) {
-            return start(self.handle_modules_prompt(msg)).await;
+            return self.handle_modules_prompt(msg).await;
         }
-        start(self.process_message(msg)).await
+        self.process_message(msg).await
     }
 
     /// Releases what this instance holds past its useful life. The task resolves once the session
@@ -507,11 +498,8 @@ impl Orchestrator {
             }
 
             if let Some(mode) = updates.autonomous_mode {
-                store(
-                    profiles
-                        .set_autonomous_mode(&profile_key, mode.enabled, mode.expires_at)
-                        .await,
-                )?;
+                let set = profiles.set_autonomous_mode(&profile_key, mode.enabled, mode.expires_at);
+                store(start(set).await)?;
                 this.dm_policy.init_from_profile(
                     &chat_id,
                     AutonomousPreferences {
@@ -570,10 +558,7 @@ impl Orchestrator {
             on_usage: opts.on_usage,
         };
         Box::pin(async move {
-            let decomposed = start(run_proactive_goal_decomposition(deps, options)).await;
-            // An async method that returns the helper's promise.
-            yield_now().await;
-            yield_now().await;
+            let decomposed = returned(run_proactive_goal_decomposition(deps, options)).await;
             decomposed.map_err(AgentError::into_app_error)
         })
     }
@@ -591,10 +576,7 @@ impl Orchestrator {
             on_usage: opts.on_usage,
         };
         Box::pin(async move {
-            let decomposed = start(run_reactive_goal_decomposition(deps, options)).await;
-            // An async method that returns the helper's promise.
-            yield_now().await;
-            yield_now().await;
+            let decomposed = returned(run_reactive_goal_decomposition(deps, options)).await;
             decomposed.map_err(AgentError::into_app_error)
         })
     }

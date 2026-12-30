@@ -20,7 +20,7 @@ use sb_contracts::skills::types::SkillStatus;
 use sb_contracts::traits::VaultDirectory;
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::{Object, Value};
-use sb_js::{JsError, JsString};
+use sb_js::{DepthGuard, JsError, JsString, template_string};
 use sb_kernel::agent_core::control::capability_bindings::{
     ToolCapabilityMeta, capability_for_tool,
 };
@@ -129,12 +129,9 @@ fn number_of(value: &Value) -> f64 {
         Value::String(s) => sb_js::number::to_number(&s.to_string_lossy()),
         Value::Bool(b) => f64::from(u8::from(*b)),
         Value::Null => 0.0,
-        Value::Array(items) => match items.as_slice() {
-            [] => 0.0,
-            [Value::Null | Value::Undefined] => 0.0,
-            [only] => number_of(only),
-            _ => f64::NAN,
-        },
+        // A list counts as its text does.
+        Value::Array(_) => template_string(value, &mut DepthGuard::new(1000))
+            .map_or(f64::NAN, |text| sb_js::number::to_number(&text)),
         _ => f64::NAN,
     }
 }
@@ -903,7 +900,7 @@ impl Orchestrator {
                 let tool_context = tool_context.clone();
                 let chat_id = chat_id.to_owned();
                 move || -> Task<Result<ToolExecutionResult, AppError>> {
-                    start(Self::invoke_tool(tool, name, input, tool_context, chat_id))
+                    Self::invoke_tool(tool, name, input, tool_context, chat_id)
                 }
             };
             let outcome = if let Some(registry) = &self.capability_registry {
@@ -1056,28 +1053,24 @@ impl Orchestrator {
     }
 
     /// The tool itself, under the one editor lock where the tool drives the editor.
-    async fn invoke_tool(
+    fn invoke_tool(
         tool: Rc<dyn ITool>,
         name: String,
         input: Object,
         context: ToolContext,
         chat_id: String,
-    ) -> Result<ToolExecutionResult, AppError> {
+    ) -> Task<Result<ToolExecutionResult, AppError>> {
         if !is_unity_editor_exclusive_tool(&name) {
-            return start(async move { tool.execute(input, context).await }).await;
+            return start(async move { tool.execute(input, context).await });
         }
         let waited = name.clone();
         start(with_unity_editor_lock(
             name,
-            move || {
-                let running = start(async move { tool.execute(input, context).await });
-                async move { running.await }
-            },
+            move || async move { tool.execute(input, context).await },
             Some(Box::new(move |wait| {
                 let _ = log_unity_editor_wait(&waited, &chat_id, &wait);
             })),
         ))
-        .await
     }
 
     fn archive_failure(
@@ -1142,5 +1135,37 @@ impl Orchestrator {
     /// `isChainDispatchTool(tool)`: the tool as a synthesized chain, when it is one.
     pub(super) fn chain_dispatch_tool(tool: &dyn ITool) -> Option<&CompositeTool> {
         tool.as_chain()?.as_any().downcast_ref::<CompositeTool>()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Value, number_of};
+
+    /// Each expected value is what `Number(..)` gives in Node.
+    #[test]
+    fn an_argument_counts_as_number_does() {
+        let cases = [
+            ("7", 7.0),
+            ("\" 7 \"", 7.0),
+            ("true", 1.0),
+            ("null", 0.0),
+            ("[]", 0.0),
+            ("[null]", 0.0),
+            ("[7]", 7.0),
+            ("[[\"7\"]]", 7.0),
+            ("[true]", f64::NAN),
+            ("[[false]]", f64::NAN),
+            ("[1,2]", f64::NAN),
+            ("{}", f64::NAN),
+        ];
+        for (text, expected) in cases {
+            let value: Value = sb_js::json::parse(text).unwrap();
+            assert_eq!(
+                number_of(&value).to_bits(),
+                f64::to_bits(expected),
+                "{text}"
+            );
+        }
     }
 }

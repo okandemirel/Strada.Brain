@@ -312,11 +312,9 @@ impl Orchestrator {
                         "chain cannot be reviewed: {reason}; run its steps as separate calls"
                     ))),
                     BatchParse::Ok { operations } => {
-                        sb_rt::start(
-                            self.clone()
-                                .review_batched_operations(chat_id, operations, mode, options),
-                        )
-                        .await
+                        self.clone()
+                            .review_batched_operations(chat_id, operations, mode, options)
+                            .await
                     }
                 };
             }
@@ -336,15 +334,16 @@ impl Orchestrator {
                         return Ok(refused("shell command looks destructive"));
                     }
                     let project_path = self.run_root(&options);
-                    sb_rt::start(self.clone().review_shell_command(
-                        chat_id,
-                        command,
-                        mode,
-                        options,
-                        project_path,
-                        fields.clone(),
-                    ))
-                    .await
+                    self.clone()
+                        .review_shell_command(
+                            chat_id,
+                            command,
+                            mode,
+                            options,
+                            project_path,
+                            fields.clone(),
+                        )
+                        .await
                 }
                 "file_rename" => {
                     let old_path = text("old_path");
@@ -392,11 +391,9 @@ impl Orchestrator {
                         Ok(refused(format!("batch cannot be reviewed: {reason}")))
                     }
                     BatchParse::Ok { operations } => {
-                        sb_rt::start(
-                            self.clone()
-                                .review_batched_operations(chat_id, operations, mode, options),
-                        )
-                        .await
+                        self.clone()
+                            .review_batched_operations(chat_id, operations, mode, options)
+                            .await
                     }
                 },
                 _ => Ok(APPROVED),
@@ -439,7 +436,7 @@ impl Orchestrator {
             source_project_path: Some(self.source_project_path.clone()),
         };
         let deps = Rc::new(super::EngineShell(self.clone()));
-        let review = sb_rt::start(review_shell_command_with_provider(
+        let review = super::returned(review_shell_command_with_provider(
             deps,
             chat_id,
             command,
@@ -447,11 +444,7 @@ impl Orchestrator {
             review_options,
             input,
         ))
-        .await;
-        // An async method that returns the engine's promise.
-        yield_now().await;
-        yield_now().await;
-        let review = review?;
+        .await?;
         Ok(SelfManagedWriteReview {
             approved: review.approved,
             reason: match &review.reason {
@@ -807,11 +800,9 @@ impl Orchestrator {
                 .map_err(|e| AppError::new(e.to_string()))
         });
         Box::pin(async move {
-            let replay = replay.await;
             // An async method that returns the helper's promise.
             yield_now().await;
-            yield_now().await;
-            replay
+            replay.await
         })
     }
 }

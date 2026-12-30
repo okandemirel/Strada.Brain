@@ -112,7 +112,7 @@ impl RenderTail {
         let next = start(async move {
             before.await;
             let sessions = orchestrator.session_manager.clone();
-            let sent = start(async move {
+            let sent = super::returned(async move {
                 let sent = if transient {
                     sessions
                         .send_visible_assistant_notice(&chat_id, &session, &text)
@@ -125,6 +125,8 @@ impl RenderTail {
                 sent.map_err(|e| (chat_id, e.to_string()))
             })
             .await;
+            // `then` settles before the `catch` behind it does.
+            yield_now().await;
             if let Err((chat_id, error)) = sent {
                 warn(
                     "v2 interactive resilience render failed",

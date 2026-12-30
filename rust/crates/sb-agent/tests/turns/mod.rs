@@ -4,6 +4,7 @@ use crate::common::*;
 use crate::memory::Memory;
 use sb_agent::agents::orchestrator::EngineShell;
 use sb_agent::agents::orchestrator::{Orchestrator, OrchestratorChannel, OrchestratorOptions};
+use sb_config::config::strada_deps::StradaDepsStatus;
 use sb_contracts::AppError;
 use sb_contracts::agent_core::events::agent_event::ProgressInput;
 use sb_contracts::agents::agent_state::AgentState;
@@ -43,6 +44,7 @@ use sb_records::metrics::metrics_storage::MetricsStorage;
 use sb_replay::TempDir;
 use sb_rt::{AbortController, AbortReason, AbortSignal, Thrown};
 use sb_rt::{BusListener, Emit, Event, Handled};
+use sb_security::security::rate_limiter::{RateLimitOptions, RateLimiter};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
@@ -64,8 +66,14 @@ struct Points {
     abort: Rc<AbortController>,
     calls: Rc<Cell<f64>>,
     cancel_at: Option<f64>,
+    /// The first message sent stays under way until this call.
+    hold_send_until: Option<f64>,
+    held: sb_rt::Task<()>,
+    since: Rc<RefCell<Option<Ticks>>>,
     trace: Trace,
 }
+
+type Ticks = Box<dyn Fn() -> Value>;
 
 impl Points {
     fn drain(&self) {
@@ -80,6 +88,10 @@ impl Points {
         if Some(self.calls.get()) == self.cancel_at {
             self.trace.borrow_mut().push(array(vec![s("cancel")]));
             self.abort.abort(AbortReason::Aborted);
+        }
+        if Some(self.calls.get()) == self.hold_send_until {
+            *self.since.borrow_mut() = Some(Box::new(ticker()));
+            self.held.settle(());
         }
     }
 }
@@ -359,8 +371,12 @@ impl ITool for Recorded {
 }
 
 struct Chat {
+    points: Points,
+    sends: Cell<usize>,
     trace: Trace,
-    confirm: Option<String>,
+    /// One answer to every question, or the answers in turn and then "No".
+    confirm: Option<Value>,
+    asked: Cell<usize>,
     cannot_confirm: bool,
 }
 
@@ -381,6 +397,19 @@ impl IChannelSender for Chat {
         self.trace
             .borrow_mut()
             .push(array(vec![s("markdown"), s(chat_id), js(markdown)]));
+        if self.points.hold_send_until.is_none() {
+            return Ok(());
+        }
+        match self.sends.replace(self.sends.get() + 1) {
+            0 => self.points.held.clone().await,
+            1 => {
+                let ticks = self.points.since.borrow().as_ref().map(|ticks| ticks());
+                self.trace
+                    .borrow_mut()
+                    .push(array(vec![s("ticks"), ticks.unwrap_or(Value::Null)]));
+            }
+            _ => {}
+        }
         Ok(())
     }
 }
@@ -394,7 +423,11 @@ impl IChannelInteractive for Chat {
             array(req.options.iter().map(js).collect()),
             req.details.as_ref().map_or(Value::Null, js),
         ]));
-        Ok(JsString::from(self.confirm.clone().unwrap().as_str()))
+        let answer = match self.confirm.as_ref().unwrap() {
+            Value::Array(answers) => answers.get(self.asked.replace(self.asked.get() + 1)),
+            answer => Some(answer),
+        };
+        Ok(answer.map_or_else(|| JsString::from("No"), |a| a.as_str().unwrap().clone()))
     }
 }
 
@@ -405,6 +438,19 @@ impl Channel for Chat {
     fn interactive(&self) -> Option<&dyn IChannelInteractive> {
         self.confirm.is_some().then_some(self)
     }
+}
+
+/// Counts microtasks from now on; it stops after 500, so that the loop goes on.
+pub fn ticker() -> impl Fn() -> Value + 'static {
+    let ticks = Rc::new(Cell::new(0.0));
+    let count = ticks.clone();
+    drop(sb_rt::start(async move {
+        while count.get() < 500.0 {
+            sb_rt::yield_now().await;
+            count.set(count.get() + 1.0);
+        }
+    }));
+    move || Value::from(ticks.get())
 }
 
 fn text_of(v: &Value, key: &str) -> String {
@@ -425,6 +471,9 @@ pub async fn turns(input: Value) -> Value {
         abort: Rc::new(AbortController::new()),
         calls: Rc::default(),
         cancel_at: input.get("cancelAt").and_then(Value::as_number),
+        hold_send_until: input.get("holdSendUntil").and_then(Value::as_number),
+        held: sb_rt::Task::pending(),
+        since: Rc::default(),
         trace: trace.clone(),
     };
     let model = Rc::new(Model {
@@ -454,8 +503,11 @@ pub async fn turns(input: Value) -> Value {
         })
         .collect();
     let channel: Rc<dyn OrchestratorChannel> = Rc::new(Chat {
+        points: points.clone(),
+        sends: Cell::default(),
         trace: trace.clone(),
-        confirm: text(&input, "confirm"),
+        confirm: input.get("confirm").cloned(),
+        asked: Cell::default(),
         cannot_confirm: truthy(&input, "cannotConfirm"),
     });
     let health = ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default());
@@ -476,6 +528,16 @@ pub async fn turns(input: Value) -> Value {
     if truthy(&input, "streaming") {
         options.stream_initial_timeout_ms = Some(400.0);
         options.stream_stall_timeout_ms = Some(400.0);
+    }
+    if truthy(&input, "depsMissing") {
+        options.strada_deps = Some(StradaDepsStatus::default());
+    }
+    if let Some(limit) = input.get("messagesPerMinute").and_then(Value::as_number) {
+        let limits = RateLimitOptions {
+            messages_per_minute: Some(limit),
+            ..RateLimitOptions::default()
+        };
+        options.rate_limiter = Some(Rc::new(RateLimiter::new(limits, None).unwrap()));
     }
     // The stores a turn leaves rows in.
     let db = sb_sqlite::Db::spawn().unwrap();
@@ -511,14 +573,24 @@ pub async fn turns(input: Value) -> Value {
     } else {
         messages
     };
+    // The question about the modules is open, as a finished install of the core leaves it.
+    if truthy(&input, "modulesAsked") {
+        orchestrator.ask_about_modules_for_tests(&text_of(&input, "chat"), "user-1");
+    }
+    // A message is its text, or its text with the chat and the person it comes from.
+    let with_ticks = truthy(&input, "ticks");
     let send = |i: usize, message: &Value| {
+        let chat = text(message, "chat").unwrap_or_else(|| text_of(&input, "chat"));
+        let user = text(message, "user").unwrap_or_else(|| "user-1".to_owned());
+        let said = message.get("text").unwrap_or(message);
+        let ticks = ticker();
         let handled = orchestrator.handle_message(IncomingMessage {
             channel_type: ChannelType::Cli,
-            chat_id: text_of(&input, "chat"),
+            chat_id: chat,
             conversation_id: None,
             monitor_scope: None,
-            user_id: "user-1".to_owned(),
-            text: message.as_str().unwrap().clone(),
+            user_id: user,
+            text: said.as_str().unwrap().clone(),
             attachments: None,
             reply_to: None,
             reply_token: None,
@@ -527,7 +599,8 @@ pub async fn turns(input: Value) -> Value {
         let (trace, points) = (trace.clone(), points.clone());
         let host = orchestrator.clone();
         sb_rt::start(async move {
-            let line = match handled.await {
+            let line = match sb_rt::start(handled).await {
+                Ok(()) if with_ticks => array(vec![s("handled"), Value::from(i as f64), ticks()]),
                 Ok(()) => array(vec![s("handled"), Value::from(i as f64)]),
                 Err(e) => array(vec![s("threw"), Value::from(i as f64), s(&e.message)]),
             };
@@ -793,7 +866,7 @@ async fn work(orchestrator: &Rc<Orchestrator>, input: &Value, points: &Points) {
 }
 
 /// Ids, instants and the run's folder differ from run to run (as the script masks them).
-fn mask(value: Value, project: &str) -> Value {
+pub fn mask(value: Value, project: &str) -> Value {
     let text = sb_js::json::stringify(&value)
         .unwrap()
         .replace(project, "<project>");
@@ -817,7 +890,7 @@ fn mask(value: Value, project: &str) -> Value {
     sb_js::json::parse(&text.to_string_lossy()).unwrap()
 }
 
-fn replace_all(text: &JsString, pattern: &str, with: &str) -> JsString {
+pub fn replace_all(text: &JsString, pattern: &str, with: &str) -> JsString {
     let units: Vec<u16> = pattern.encode_utf16().collect();
     let mut regex = sb_js::jsre::RegExp::new(&units, "g").unwrap();
     let source = text.units();
@@ -830,4 +903,42 @@ fn replace_all(text: &JsString, pattern: &str, with: &str) -> JsString {
     }
     out.extend_from_slice(&source[kept..]);
     JsString::from_units(out)
+}
+
+/// The provider's copy of a message has no harness marks; the port's messages never carry them.
+pub fn without_marks(mut expected: Value) -> Value {
+    let Some(trace) = expected.get("trace").and_then(Value::as_array) else {
+        return expected;
+    };
+    let trace = trace
+        .iter()
+        .map(|entry| {
+            // A hashed entry has four parts and was stripped as it was recorded.
+            let Some([kind, messages, tools, prompt]) = entry.as_array() else {
+                return entry.clone();
+            };
+            if !matches!(
+                kind.as_str().map(JsString::to_string_lossy).as_deref(),
+                Some("chat" | "stream")
+            ) {
+                return entry.clone();
+            }
+            let messages = messages.as_array().unwrap().iter().map(|message| {
+                let mut message = message.as_object().unwrap().clone();
+                message.remove("taskTurn");
+                message.remove("systemTurn");
+                Value::Object(message)
+            });
+            array(vec![
+                kind.clone(),
+                array(messages.collect()),
+                tools.clone(),
+                prompt.clone(),
+            ])
+        })
+        .collect();
+    if let Value::Object(object) = &mut expected {
+        object.insert("trace", array(trace));
+    }
+    expected
 }

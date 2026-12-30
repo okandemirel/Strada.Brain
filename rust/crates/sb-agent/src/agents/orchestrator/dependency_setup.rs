@@ -261,13 +261,7 @@ impl InterventionDeps for Intervention {
             Rc::new(super::EngineShell(self.orchestrator.clone())),
             params,
         );
-        Box::pin(async move {
-            let review = review.await;
-            // An async method that returns the engine's promise.
-            sb_rt::yield_now().await;
-            sb_rt::yield_now().await;
-            review
-        })
+        Box::pin(super::returned(review))
     }
 
     fn execute_tool_calls(

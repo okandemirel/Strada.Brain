@@ -82,3 +82,11 @@ the workspace events, the log lines at debug, what memory was given, the session
 asked, the trajectory and metric rows. Masked: ids, instants, the run's folder and what follows
 its length. A call's messages are kept as a hash in the long runs. A session file is not
 compared where two messages are sent together: the original's two writes race.
+
+`fixtures/sb-agent/W8-AG2/held.ts` is a second set, chosen apart from the first, replayed by
+`tests/replay_held.rs`: 93 cases over the same world (`world.ts`). `gates` drives
+`executeToolCalls` directly, `awaits` calls single methods, `turns` runs whole messages. Among
+the turns is a session large enough for a hard timeout to compact it. Most `gates` and all
+`awaits` cases record microtask counts. An async function that returns a promise settles one tick
+after that promise when it was still pending, two when it had settled: `returned` in
+`orchestrator/mod.rs`.
