@@ -17,19 +17,19 @@ use sb_js::{DepthGuard, ErrorKind, JsError, JsString, js_join};
 use sb_kernel::agent_core::routing::task_classifier::TaskClassifier;
 use sb_prompt::agents::orchestrator_text_utils::identity::resolve_identity_key;
 use sb_providers::agents::orchestrator_phase_telemetry::resolve_served_identity;
+use sb_providers::agents::providers::provider_behavioral_profiles::WorkloadType;
 use sb_providers::agents::providers::selection::model_chooser::ChoiceRole;
 use sb_providers::agents::providers::selection::model_selector::{
     PickedProviders, SubstitutionRequest, picked_provider,
 };
-use sb_providers::agents::providers::provider_behavioral_profiles::WorkloadType;
 use sb_rt::start;
 use sb_session::agents::message::{Message, content, member, property};
-use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
-    ToolExecutionMode, UsageHandler, VisibilityReviewParams, VisibilityReviewResult,
-};
 use sb_turn::agents::orchestrator_interaction_policy::{
     SHELL_REVIEW_SYSTEM_PROMPT, is_safe_shell_fallback, normalize_interactive_text,
     parse_shell_review_decision,
+};
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
+    ToolExecutionMode, UsageHandler, VisibilityReviewParams, VisibilityReviewResult,
 };
 use sb_turn::agents::orchestrator_phase_telemetry::{
     PhaseTelemetryParams, build_phase_outcome_telemetry,
@@ -218,8 +218,8 @@ pub fn summarize_messages_for_shell_review(
     for message in messages.iter().skip(from) {
         let text = extract_conversation_text(content(message))?;
         let mut whitespace = RegExp::from_str(r"\s+", "g").map_err(js_error)?;
-        let spaced = jsre::replace_all(text.units(), &mut whitespace, &[b' ' as u16])
-            .map_err(js_error)?;
+        let spaced =
+            jsre::replace_all(text.units(), &mut whitespace, &[b' ' as u16]).map_err(js_error)?;
         let text = JsString::from_units(sb_js::trim_units(&spaced).to_vec());
         if text.is_empty() {
             continue;
@@ -239,10 +239,7 @@ pub async fn run_visibility_review(
     let routing = deps.get_supervisor_routing_context();
     let mut task = params.strategy.task;
     task.r#type = TaskType::Analysis;
-    let described = format!(
-        "{}\n\nVisibility review.",
-        params.prompt.to_string_lossy()
-    );
+    let described = format!("{}\n\nVisibility review.", params.prompt.to_string_lossy());
     let reviewer = resolve_supervisor_assignment(
         &routing,
         &SupervisorAssignmentRequest {
@@ -428,22 +425,15 @@ pub async fn review_shell_command_with_provider(
     let identity_key = resolve_identity_key(&chat_id, options.user_id.as_deref(), None, None, None)
         .map_err(|e| AppError::new(e.to_string()))?;
     let mut provider: Rc<dyn IAIProvider> = deps.provider_manager().get_provider(&identity_key)?;
-    let task_prompt = normalize_interactive_text(
-        options
-            .task_prompt
-            .clone()
-            .map(Value::String)
-            .as_ref(),
-    )
-    .map_err(js_error)?;
-    let recent_context =
-        summarize_messages_for_shell_review(options.session_messages.as_deref())?;
-    let working_directory = match normalize_interactive_text(input.get("working_directory"))
-        .map_err(js_error)?
-    {
-        directory if directory.is_empty() => JsString::from("."),
-        directory => directory,
-    };
+    let task_prompt =
+        normalize_interactive_text(options.task_prompt.clone().map(Value::String).as_ref())
+            .map_err(js_error)?;
+    let recent_context = summarize_messages_for_shell_review(options.session_messages.as_deref())?;
+    let working_directory =
+        match normalize_interactive_text(input.get("working_directory")).map_err(js_error)? {
+            directory if directory.is_empty() => JsString::from("."),
+            directory => directory,
+        };
     let timeout_ms = number_of(&input, "timeout_ms", 30_000.0)?;
     // A chain's own name is no seat: the records name the active seat, and the member that
     // answered once there is a response.
@@ -459,13 +449,11 @@ pub async fn review_shell_command_with_provider(
         None,
         None,
     );
-    let task = deps.task_classifier().classify(
-        &if task_prompt.is_empty() {
-            command.clone()
-        } else {
-            task_prompt.to_string_lossy()
-        },
-    );
+    let task = deps.task_classifier().classify(&if task_prompt.is_empty() {
+        command.clone()
+    } else {
+        task_prompt.to_string_lossy()
+    });
     // A call of its own, and a role nothing measures: only a long, strong record replaces the
     // seat.
     let mut request = SubstitutionRequest::new(WorkloadType::Review, seat);
@@ -523,11 +511,13 @@ pub async fn review_shell_command_with_provider(
         message.push_str("\nWorking directory: ");
         message.push(&working_directory);
         message.push_str("\nTimeout ms: ");
-        message.push_str(&sb_js::number::number_to_string(if timeout_ms.is_finite() {
-            timeout_ms
-        } else {
-            30_000.0
-        }));
+        message.push_str(&sb_js::number::number_to_string(
+            if timeout_ms.is_finite() {
+                timeout_ms
+            } else {
+                30_000.0
+            },
+        ));
         message.push_str("\nRecent context:\n");
         if recent_context.is_empty() {
             message.push_str("(none)");

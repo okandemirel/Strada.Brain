@@ -35,3 +35,15 @@ pub(crate) fn session_error(error: sb_session::SessionError) -> sb_contracts::Ap
         other => sb_contracts::AppError::new(other.to_string()),
     }
 }
+
+/// What a handler threw, as the errors here carry it.
+pub(crate) fn intervention_error(
+    error: sb_turn::agents::orchestrator_intervention_pipeline::InterventionError,
+) -> sb_contracts::AppError {
+    use sb_turn::agents::orchestrator_intervention_pipeline::InterventionError as E;
+    match error {
+        E::App(error) => error,
+        E::Js(error) => js_error(error),
+        other => sb_contracts::AppError::new(other.to_string()),
+    }
+}
