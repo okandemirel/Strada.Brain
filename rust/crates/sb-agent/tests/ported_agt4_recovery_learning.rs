@@ -272,11 +272,19 @@ mod production_wiring {
     fn the_engine_setup_passes_them_into_the_bundle_it_is_about_to_run() {
         let setup = include_str!("../../sb-engine/src/agent_core/engine/setup/run_context.rs");
         assert!(setup.contains("let error_learning_hooks = deps.error_learning_hooks();"));
-        assert!(setup.contains("error_learning_hooks.map(|hooks| {"));
-        assert!(setup.contains("ErrorLearning {"));
-        assert!(setup.contains("session_id: Some(chat_id.clone()),"));
-        assert!(setup.contains("deps.get_task_execution_context()"));
-        assert!(setup.contains(".and_then(|c| c.task_run_id)"));
+        let (_, learning) = setup
+            .split_once("let error_learning = error_learning_hooks.map(|hooks| {")
+            .unwrap();
+        let (learning, after) = learning.split_once("\n    });").unwrap();
+        assert!(learning.contains("session_id: Some(chat_id.clone()),"));
+        assert!(learning.contains(
+            "resolve_task_run_id: Some(Rc::new(move || {\n                \
+             deps.get_task_execution_context()\n                    \
+             .and_then(|c| c.task_run_id)"
+        ));
+        let (_, bundle) = after.split_once("CreateAutonomyBundleParams {").unwrap();
+        let (bundle, _) = bundle.split_once("})").unwrap();
+        assert!(bundle.contains("error_learning,"));
     }
 
     #[test]

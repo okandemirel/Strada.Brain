@@ -227,12 +227,16 @@ mod provider_refusal {
         let (before, body) = COMPACTION
             .split_once("fn compact_session_after_hard_timeout(")
             .unwrap();
-        assert!(body.contains("record_context_ceiling("));
-        assert!(body.contains(".map_or(provider_name, |p| p.provider_name.as_str())"));
-        let (_, plan) = before
-            .split_once("let effective = effective_context_window(")
-            .unwrap();
-        assert!(plan.contains("declared.unwrap_or(DEFAULT_CONTEXT_WINDOW),"));
-        assert!(plan.contains("model: model_id,"));
+        let (body, _) = body.split_once("compact_for_retry(").unwrap();
+        assert!(body.contains(
+            "record_context_ceiling(\n                plan.as_ref()\n                    \
+             .map_or(provider_name, |p| p.provider_name.as_str()),\n                observed,"
+        ));
+        let (plan, _) = before.split_once("decide_compaction(").unwrap();
+        assert!(plan.contains(
+            "effective_context_window(\n            provider_name,\n            \
+             declared.unwrap_or(DEFAULT_CONTEXT_WINDOW),\n            CeilingScope {\n                \
+             model: model_id,"
+        ));
     }
 }
