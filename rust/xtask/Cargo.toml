@@ -1,0 +1,15 @@
+[package]
+name = "xtask"
+description = "The change gates as cargo commands (not shipped)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-js.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
