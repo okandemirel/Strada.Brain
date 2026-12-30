@@ -50,31 +50,52 @@ history arm in `server/router.rs`. W10-12: `VaultBroadcast` and the wiring funct
   `held-out.json`, replayed by `tests/w10_web3_held_out.rs`: the independent check. Fourteen
   servers with services registered; each step compares the answer, the calls the services got,
   what nobody caught, and the rows and files left behind.
-- `ported-tests.server.txt` and `ported-tests.routes.txt`: every original case ported, none
+- `ported-tests.txt`: every original case ported, none
   left. The two dashboard listener cases `sb-config/W2-CFG1` left are closed there.
 - Machine-dependent: nothing recorded. The recording is of a POSIX system.
 
 ## Await points
 
-`start(..)` is `await f()` of an async function. Every route answers from a detached task
-where the original uses `void` or `.then`.
+`start(..)` is `await f()` of an async function. A route answers from a detached task where the
+original uses `void` or `.then`.
 
-- `DashboardServer::start`: the two `next_tick`s of `listen`; `start(publish_operator_credential)`.
-- `publish_operator_credential`: `start(publish_operator_credential(file))`.
-- `withdraw_operator_credential`: the removal's task. `stop`: `start(withdraw)`, then the close.
-- Change review: listing and preview await `start(preview_record | preview_undo)`; decisions
-  await the body, then `apply_decisions`: `preview_record`, then either
-  `keep_changes_exclusive` and `preview_record`, or `apply_undo`, `preview_undo`, `realpath`.
-- Daemon routes: update check; webhook body.
-- Daemon control: command body, then the command (`stop_agent`, `start_agent`, `send_digest`,
-  `notify`, `undo`); consolidation preview; the job's `yield_now` and run.
-- MCP reconnect: the reconnect's promise.
-- Personality: body, `save_profile`, `delete_profile`, the autonomous mode read and write.
-- Provider: the model lists, the switch body and write, one `yield_now` before intelligence
-  and capabilities, model refresh, preset body, model scores.
-- Settings: body.
-- Skills: `set_skill_enabled`, `fetch_registry`, install body, `install_skill_from_repo`.
-- System: learning health (`yield_now`), deployment check (`check_readiness`).
+| Function or task | Awaits, in order |
+|---|---|
+| `DashboardServer::start` | `next_tick` twice (listen); `start(publish_operator_credential)` |
+| `publish_operator_credential` | `start(publish_operator_credential(file))` |
+| `withdraw_operator_credential` | the removal |
+| `DashboardServer::stop` | `start(withdraw_operator_credential)`; the close (`next_tick`s if it never listened) |
+| change review listing, preview | `start(preview_record)` or `start(preview_undo)` |
+| change review decisions | the body; `apply_decisions` |
+| `apply_decisions` | `preview_record`; then `keep_changes_exclusive`, `preview_record`, or `apply_undo`, `preview_undo`, `realpath` |
+| update check | `request_immediate_check` |
+| webhook | the body |
+| `read_command_body` | the body |
+| daemon command | `read_command_body`; the command |
+| `handle_daemon_changes` | `send_digest`, `notify` |
+| `handle_agent_changes` | `stop_agent` or `start_agent` |
+| `handle_memory_and_delegation_changes` | `run_cycle`, `undo` |
+| consolidation preview | the preview |
+| daemon job | `yield_now`; the job |
+| MCP reconnect | the reconnect |
+| personality body | the body; the handler's own future |
+| `create_profile` | `save_profile` |
+| profile delete | `delete_profile` |
+| autonomous mode | `resolve_autonomous_mode_with_default` |
+| `set_autonomous` | `start(set_autonomous_mode)` |
+| providers with models, provider models | the model list |
+| provider switch | the body; the write |
+| provider intelligence, capabilities | `yield_now` |
+| model refresh | the refresh |
+| routing preset | the body |
+| model scores | the live models, else `yield_now` |
+| settings body | the body |
+| skill config | `set_skill_enabled` |
+| skill registry | `fetch_registry` |
+| skill install, `install_named` | the body; the registry or `install_skill_from_repo` |
+| learning health | `yield_now` |
+| `run_deployment_check` | `check_readiness(true)` |
+| `daemon_cli` adapters `notify`, `send_digest`, `check_readiness` | the one call each wraps |
 
 ## Differences from the original that are known
 
