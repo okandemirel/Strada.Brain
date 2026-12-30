@@ -40,7 +40,7 @@ new `.cargo/config.toml` at the root: `rust/.cargo/config.toml` is read only whe
 | install-git-hooks.mjs (71), git-hooks/ (41) | hooks.rs (80), git-hooks/ (50) |
 | run-vitest-batches.mjs (122), vitest-batch-policy.mjs (141) | test_batches.rs (143), batch_policy.rs (205) |
 
-Shared: support.rs (469), lib.rs, main.rs. Tests: about 2,900 lines; fixtures/xtask/W11-GATE1
+Shared: support.rs (469), lib.rs, main.rs. Tests: about 3,000 lines; fixtures/xtask/W11-GATE1
 (record.ts, cases.json, heldout.ts, heldout.json, ported-tests.txt).
 
 Changed outside the crate: `rust/Cargo.toml` (the member `xtask`), `rust/Cargo.lock`,
@@ -103,9 +103,12 @@ Linux, Node 26.15.0 (`npm ci` under it), git 2.51.0.
   commit judged one commit, exit 0.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 of 3.
 - `cargo xtask test-integrity --base origin/feat/rust-next`: 0 weakened, 0 governed files changed.
-- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (whole workspace): pass.
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (whole workspace): pass
+  (15,259 passed, 0 failed, 13 ignored, on the tree with `feat/rust-next` merged in).
   A full run takes over an hour here and tens of GB of build output; it was run with
-  `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` to fit the disk.
+  `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` to fit the disk. Comment and record wording changed
+  after that run; `cargo fmt --check`, clippy and the tests of `xtask` were run again on the final tree.
+- `cargo test -p xtask`: 91 passed, the same with `GIT_DIR` set to a folder that is not there.
 
 ## Check
 
@@ -140,3 +143,5 @@ Not compared: Windows, and outputs beyond the originals' `maxBuffer`.
 
 Taken out as needed by nothing: `without_git`, the check that the project's directory exists, and the
 second table of signal names.
+
+- End: Wed Dec 30 23:57:54 UTC 2026
