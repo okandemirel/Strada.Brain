@@ -68,6 +68,7 @@ use sb_verify::agents::autonomy::interaction_policy::InteractionPolicyStateMachi
 
 pub mod ag2;
 mod base_prompt;
+mod compaction;
 mod dependency_setup;
 mod engine_bridge;
 mod engine_shell;
@@ -82,6 +83,7 @@ mod synthesis;
 mod test_access;
 mod tool_breaker;
 mod tool_view;
+mod turn_call;
 
 pub use base_prompt::FrameworkKnowledge;
 pub use dependency_setup::AskUserClarification;

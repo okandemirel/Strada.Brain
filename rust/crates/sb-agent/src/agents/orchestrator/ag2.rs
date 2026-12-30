@@ -20,7 +20,6 @@ use sb_engine::agent_core::runner::orchestrator_port::AgentRunSetupInput;
 use sb_goals::tasks::progress_signals::ProgressLanguage;
 use sb_js::JsString;
 use sb_js::json::Value;
-use sb_kernel::agent_core::model::model_gateway::ModelGateway;
 use sb_providers::agents::providers::selection::task_aware_provider::TaskAwareOptions;
 use sb_session::agents::orchestrator_session_manager::SessionRef;
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
@@ -182,17 +181,6 @@ impl Orchestrator {
         not_ported("recordInRunTrajectoryCredit")
     }
 
-    pub(crate) fn maybe_compact_session(
-        &self,
-        _session: &SessionRef,
-        _provider_name: &str,
-        _model_id: Option<&str>,
-        _system_prompt: &JsString,
-        _tool_chars: f64,
-    ) -> Result<(), AppError> {
-        not_ported("maybeCompactSession")
-    }
-
     pub(crate) fn build_task_aware_provider(
         &self,
         _primary_name: &str,
@@ -259,10 +247,5 @@ impl Orchestrator {
         _supports_vision: bool,
     ) -> Result<SessionRef, AppError> {
         not_ported("buildFreshRunSession")
-    }
-
-    /// `new ModelGateway(this.silentStream)`.
-    pub(crate) fn create_gateway(self: &Rc<Self>) -> Rc<ModelGateway> {
-        not_ported("silentStream")
     }
 }
