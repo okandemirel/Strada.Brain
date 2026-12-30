@@ -92,6 +92,9 @@ const SPRINT_KEYS: [&str; 8] = [
     "fromAudit",
 ];
 
+/// The keys a final proof takes up again with, assigned whether it had them or not.
+const REPROVEN_KEYS: [&str; 3] = ["attempts", "taskId", "deliveryVerificationBounced"];
+
 /// Keep the new sprints' stored keys in the order the original creates them.
 fn store_as_written(campaign: &mut StoredCampaign, new_ids: &[String]) {
     campaign.freeze_milestone_order();
@@ -320,8 +323,10 @@ impl CampaignManager {
             .rposition(|m| m.spec.id.starts_with("mfinal"));
         match last_final {
             Some(at) => {
+                campaign.freeze_milestone_order();
                 campaign.milestones.splice(at..at, sprints);
-                for m in &mut campaign.milestones {
+                let mut reproven = Vec::new();
+                for (at, m) in campaign.milestones.iter_mut().enumerate() {
                     if !m.spec.id.starts_with("mfinal") || m.status != MilestoneStatus::Green {
                         continue;
                     }
@@ -329,7 +334,9 @@ impl CampaignManager {
                     m.budgets.attempts = 0.0;
                     m.evidence.task_id = None;
                     m.budgets.delivery_verification_bounced = None;
+                    reproven.push(at);
                 }
+                campaign.order_keys_at(&reproven, &REPROVEN_KEYS);
             }
             None => campaign.milestones.extend(sprints),
         }
@@ -345,7 +352,7 @@ impl CampaignManager {
     /// proof sprint. `-1` when none.
     pub(crate) fn next_outstanding_milestone(
         &self,
-        campaign: &mut Campaign,
+        campaign: &mut StoredCampaign,
         exhausted_id: &str,
     ) -> f64 {
         let max = self.max_milestone_attempts;
@@ -383,11 +390,13 @@ impl CampaignManager {
         });
         match stale {
             Some(at) => {
+                campaign.freeze_milestone_order();
                 if let Some(proof) = campaign.milestones.get_mut(at) {
                     proof.budgets.attempts = 0.0;
                     proof.evidence.task_id = None;
                     proof.budgets.delivery_verification_bounced = None;
                 }
+                campaign.order_keys_at(&[at], &REPROVEN_KEYS);
                 at as f64
             }
             None => -1.0,

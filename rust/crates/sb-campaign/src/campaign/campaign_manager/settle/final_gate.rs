@@ -17,7 +17,7 @@ use sb_acceptance::campaign::scope_settle::ScopeDeliveryProofs;
 use sb_acceptance::campaign::types::PlayerBuildEvidence;
 use sb_js::JsString;
 use sb_js::json::Value;
-use sb_js::number::{number_to_string, round};
+use sb_js::number::number_to_string;
 use sb_rt::start;
 
 use super::super::delivery::Claims;
@@ -761,7 +761,6 @@ rejected: run the tools, change the code, and let the suite's own output be your
         );
         // The FIRST bounce is free; a repeat is charged.
         self.call_submit_current_milestone(campaign, Some(bounces_spent > 0.0))?;
-        let _ = round;
         Ok(())
     }
 }

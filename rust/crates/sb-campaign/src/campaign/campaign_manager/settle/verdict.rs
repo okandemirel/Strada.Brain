@@ -10,8 +10,8 @@ use sb_acceptance::campaign::visual_conformance::{
     visual_acceptance_not_run,
 };
 use sb_budget::campaign::campaign_billing::for_campaign;
+use sb_js::JsString;
 use sb_js::number::{number_to_string, round};
-use sb_js::{JsString, trim_units};
 use sb_rt::{date_now, start};
 
 use super::super::coverage::unscheduled_gaps;
@@ -27,7 +27,7 @@ use super::classify::{
 };
 use super::common::{head, milestone_of, set};
 use super::completion::Proven;
-use super::final_gate::{Proofs, errors_note, join, short, tree_moved};
+use super::final_gate::{Proofs, errors_note, join, tree_moved};
 use crate::Error;
 use crate::campaign::delivery_failure_kinds::STRUCTURED_SIGNATURE_PREFIX;
 use crate::units::{self, js, sl};
@@ -866,7 +866,6 @@ DO NOT AUDIT: counting what exists is not the task — binding it into the shipp
         let line = joined(&[report, proven.commit_note.clone()]);
         self.report_and_record(campaign, line).await?;
         self.delivery_evidence(campaign, milestone_id).await;
-        let _ = (short, trim_units);
         Ok(())
     }
 

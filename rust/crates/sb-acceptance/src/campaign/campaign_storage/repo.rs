@@ -492,6 +492,11 @@ impl StoredCampaign {
         self.order_keys(assigned, |at| at == index);
     }
 
+    /// [`Self::order_milestone_keys`] for several milestones, each against the one frozen ladder.
+    pub fn order_keys_at(&mut self, indexes: &[usize], assigned: &[&str]) {
+        self.order_keys(assigned, |at| indexes.contains(&at));
+    }
+
     /// [`Self::order_milestone_keys`] for every milestone, each against the one frozen ladder.
     pub fn order_ladder_keys(&mut self, assigned: &[&str]) {
         self.order_keys(assigned, |_| true);

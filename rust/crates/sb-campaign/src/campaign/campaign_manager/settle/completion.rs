@@ -12,7 +12,7 @@ use sb_js::number::number_to_string;
 use sb_js::{JsString, trim_units};
 use sb_rt::start;
 
-use super::super::manager::{info, warn};
+use super::super::manager::warn;
 use super::super::scope_gate::ScopeContext;
 use super::super::scope_measure::Applied;
 use super::super::scope_service::{CompileVerdict, ScopeChecks};
@@ -20,7 +20,6 @@ use super::super::transition::joined;
 use super::super::{CampaignCell, CampaignManager};
 use super::classify::{ScopeMeasurement, capability_gap_in};
 use super::common::{head, milestone_of, set, tail};
-use super::outcome::shown;
 use crate::Error;
 use crate::units::{js, sl};
 
@@ -563,7 +562,6 @@ impl CampaignManager {
         self.tell(campaign, line).await;
         // Defer out of the event handler.
         self.resubmit_soon(&campaign.with(|c| c.id.clone()));
-        let _ = (info::<0>, shown);
         Ok(())
     }
 }

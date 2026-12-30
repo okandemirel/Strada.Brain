@@ -699,7 +699,7 @@ impl CampaignManager {
                 },
             },
             date_now(),
-        );
+        )?;
         match failed {
             Some(error) => Err(error),
             None => Ok(held),

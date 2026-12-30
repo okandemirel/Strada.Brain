@@ -177,7 +177,7 @@ impl CampaignManager {
                 resubmit: &mut |_| resubmit = true,
             },
             date_now(),
-        );
+        )?;
         if milestone.budgets.budget_wait != before {
             let wait = milestone.budgets.budget_wait.clone();
             set(campaign, milestone_id, &["budgetWait"], |m| {

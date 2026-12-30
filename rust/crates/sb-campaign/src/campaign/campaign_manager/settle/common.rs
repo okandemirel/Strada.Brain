@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use sb_acceptance::campaign::model::CampaignMilestone;
+use sb_contracts::AppError;
 use sb_contracts::tasks::types::Task;
 use sb_js::JsString;
 
@@ -43,8 +44,8 @@ pub(super) fn tail(text: &JsString, n: usize) -> JsString {
 struct Lineage(Tasks);
 
 impl BudgetTasks for Lineage {
-    fn find_latest_lineage_task(&self, task_id: &str) -> Option<Task> {
-        self.0.find_latest_lineage_task(task_id).ok().flatten()
+    fn find_latest_lineage_task(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        self.0.find_latest_lineage_task(task_id)
     }
 }
 

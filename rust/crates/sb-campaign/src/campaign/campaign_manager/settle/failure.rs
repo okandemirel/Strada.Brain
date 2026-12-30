@@ -442,8 +442,7 @@ impl CampaignManager {
             return Ok(true);
         }
         // A PENDING FINAL PROOF SPRINT IS RUN, not stepped over.
-        let pending =
-            campaign.with(|c| self.next_outstanding_milestone(&mut c.campaign, milestone_id));
+        let pending = campaign.with(|c| self.next_outstanding_milestone(c, milestone_id));
         if pending >= 0.0 {
             self.run_pending_final(campaign, milestone_id, pending, &ending.output)
                 .await?;
