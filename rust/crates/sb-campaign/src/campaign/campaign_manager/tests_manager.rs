@@ -551,7 +551,7 @@ impl OtherParts for Fake {
         Ok(())
     }
 
-    fn build_delivery_report(
+    async fn build_delivery_report(
         &self,
         campaign: &CampaignCell,
         _negative_controls: bool,

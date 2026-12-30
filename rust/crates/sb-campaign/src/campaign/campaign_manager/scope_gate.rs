@@ -312,7 +312,7 @@ impl CampaignManager {
         };
         let no_work = passed(!commit_note.is_empty() || self.repo_changed_since(milestone));
         let art = passed(art_gate.is_none());
-        let pros_only = passed(!self.changed_only_prose(milestone));
+        let pros_only = passed(!self.call_changed_only_prose(milestone));
         Gates {
             visual_evidence,
             no_work,

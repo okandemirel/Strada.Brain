@@ -131,7 +131,7 @@ impl CampaignManager {
             let (run_id_out, content_out) = (ticket_run_id.clone(), content.clone());
             let decided = decision.clone();
             start(async move {
-                this.under_ticket(
+                this.call_under_ticket(
                     Some(&cell),
                     Some(&id),
                     TicketBinding {
@@ -231,7 +231,10 @@ impl CampaignManager {
             run_batch,
             revision: Rc::new(move || {
                 let this = this.clone();
-                Box::pin(async move { Ok(this.tree_for_closure().await.for_closure) })
+                Box::pin(async move {
+                    let tree = this.call_tree_for_closure().await;
+                    Ok(tree.map_err(Error::into_app)?.for_closure)
+                })
             }),
             restore: Rc::new(move |sources, mode| {
                 restore_writes
@@ -394,7 +397,7 @@ impl CampaignManager {
             .map(|m| m.run.revision.clone())
             .unwrap_or_default();
         if revision.is_empty() {
-            revision = self.tree_for_closure().await.for_closure;
+            revision = self.call_tree_for_closure().await?.for_closure;
         }
         let at_ms = date_now();
         let mut failures: HashMap<String, JsString> = HashMap::new();

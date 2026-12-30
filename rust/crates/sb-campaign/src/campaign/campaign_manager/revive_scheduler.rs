@@ -729,7 +729,7 @@ or a different implementation), and keep whatever already works.",
             if !reviewed {
                 self.call_gather_independent_review(&campaign).await?;
             }
-            let report = self.call_build_delivery_report(&campaign, true)?;
+            let report = self.call_build_delivery_report(&campaign, true).await?;
             if self.tell(&campaign, report).await {
                 campaign.with(|c| c.delivery.delivery_reported = Some(true));
                 self.persist(&campaign, false)?;
