@@ -74,6 +74,23 @@ impl super::Orchestrator {
         self.is_write_operation(tool_name)
     }
 
+    /// The `commandGate` field.
+    pub fn command_gate_for_tests(&self) -> Option<Rc<dyn sb_contracts::traits::CommandGate>> {
+        self.command_gate.borrow().clone()
+    }
+
+    /// `isParallelSafeToolCall` of a call with no input.
+    pub fn is_parallel_safe_for_tests(&self, tool_name: &str) -> bool {
+        self.is_parallel_safe_tool_call(
+            &sb_contracts::agents::providers::provider_core_interface::ToolCall {
+                id: "t1".into(),
+                name: tool_name.to_owned(),
+                input: sb_js::json::Value::Object(sb_js::json::Object::new()),
+                provider_metadata: None,
+            },
+        )
+    }
+
     pub fn phase_refuses_for_tests(
         &self,
         tool_name: &str,
