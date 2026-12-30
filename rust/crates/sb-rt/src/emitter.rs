@@ -202,6 +202,7 @@ struct BusState<E> {
     warned_at: RefCell<HashMap<&'static str, f64>>,
     report: Box<dyn Fn(ListenerError<'_>)>,
     now: Box<dyn Fn() -> f64>,
+    attached: RefCell<HashMap<std::any::TypeId, Rc<dyn std::any::Any>>>,
 }
 
 impl<E> BusState<E> {
@@ -255,7 +256,21 @@ impl<E: Event + 'static> Bus<E> {
             warned_at: RefCell::default(),
             report: Box::new(report),
             now: Box::new(now),
+            attached: RefCell::default(),
         }))
+    }
+
+    /// The `T` kept with this bus, made on first use: a `WeakMap<bus, T>`.
+    pub fn attached<T: Default + 'static>(&self) -> Rc<T> {
+        let made = self
+            .0
+            .attached
+            .borrow_mut()
+            .entry(std::any::TypeId::of::<T>())
+            .or_insert_with(|| Rc::new(T::default()))
+            .clone();
+        // The entry under `T`'s id is a `T`.
+        made.downcast().unwrap_or_default()
     }
 
     /// A listener that is on the event already stays once.
