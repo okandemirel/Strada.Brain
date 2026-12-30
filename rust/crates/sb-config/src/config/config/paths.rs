@@ -117,7 +117,7 @@ fn is_pipe_or_socket(_found: &fs::Metadata) -> bool {
 
 /// `realpathSync(p)`: each part of the path is asked in turn, so a failure names the part and
 /// the call that failed. `..` is taken from the real path walked so far.
-pub(crate) fn realpath_sync(p: &str, cwd: &str) -> Result<String, String> {
+pub fn realpath_sync(p: &str, cwd: &str) -> Result<String, String> {
     let mut full = if path::is_absolute(p) {
         p.to_owned()
     } else {

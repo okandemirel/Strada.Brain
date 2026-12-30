@@ -1,7 +1,9 @@
 pub mod dedup;
+pub mod deployment;
 pub mod error;
 pub mod heartbeat_loop;
 pub mod heartbeat_parser;
+pub mod propose_deployment;
 pub mod real_tree_guardian;
 pub mod reporting;
 pub mod resilience;

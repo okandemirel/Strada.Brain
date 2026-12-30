@@ -95,6 +95,8 @@ pub trait Child {
     fn destroy_output(&self) {}
     /// Nothing takes the output: only what a stream holds in advance is read before the exit.
     fn leave_output(&self) {}
+    /// Nothing takes `child.stderr`, as [`leave_output`](Child::leave_output) says of both.
+    fn leave_stderr(&self) {}
 }
 
 /// Which of the standard streams are pipes; the others are `/dev/null`.
