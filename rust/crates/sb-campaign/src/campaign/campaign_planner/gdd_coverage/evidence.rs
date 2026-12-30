@@ -11,8 +11,8 @@ use crate::units::{lossy, sl, units};
 
 pub use sb_values::campaign::campaign_planner::requirement_tokens;
 
-/// Words that are about the suite, not about any feature, before their stems are taken.
-const SUITE_WORDS: &[&str] = &[
+/// The stems of the words that are about the suite, not about any feature.
+const SUITE_STEMS: &[&str] = &[
     "tüm",
     "bütün",
     "her",
@@ -172,7 +172,7 @@ js_regex!(
 
 /// A word that reports on the suite rather than naming a feature.
 fn is_suite_predicate_word(stem: &str) -> Result<bool, JsError> {
-    if SUITE_WORDS.iter().any(|word| stem_word(word) == stem) {
+    if SUITE_STEMS.contains(&stem) {
         return Ok(true);
     }
     for root in SUITE_PREDICATE_ROOTS {

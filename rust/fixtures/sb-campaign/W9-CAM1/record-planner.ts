@@ -252,7 +252,7 @@ const facts = [...FACTS, "suite: testler geçti (unfiltered)", "suite: 3 tests p
 for (const [i, requirement] of REQS.entries()) {
   record.case(`about ${i}`, "about", { requirement, facts }, () => facts.map((f) => quoteIsAbout(requirement, f)));
 }
-const extras = ["suite: all tests pass: missing", "testler: eksik", "the whole suite: absent", "playmode tests passing: no milestone implemented it", "test coverage runs green"];
+const extras = ["suite: all tests pass: missing", "testler: eksik", "the whole suite: absent", "playmode tests passing: no milestone implemented it", "test coverage runs green", "all test cases pass", "every PlayMode case is green"];
 for (const [i, requirement] of extras.entries()) {
   record.case(`about extra ${i}`, "about", { requirement, facts }, () => facts.map((f) => quoteIsAbout(requirement, f)));
 }
