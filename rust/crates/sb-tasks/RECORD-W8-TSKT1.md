@@ -1,3 +1,83 @@
 # W8-TSKT1: port of background-executor.test.ts
 
 - Start: Wed Dec 30 22:09:38 UTC 2026
+
+# What this unit is
+
+The 127 cases of `src/tasks/background-executor.test.ts` (118 in the task's count; vitest runs
+127, with each `it.each` row as its own case), run against the Rust executor. 124 are ported and
+pass, 1 is written and waits for a repair, 2 are left.
+
+## Files
+
+| file | lines | cases |
+| --- | ---: | ---: |
+| tests/ported_executor_main_routing.rs | 1224 | 28 |
+| tests/ported_executor_main_results.rs | 1559 | 38 |
+| tests/ported_executor_main_recovery.rs | 1092 | 25 |
+| tests/ported_executor_main_git.rs | 387 | 8 |
+| tests/ported_executor_main_settle.rs | 1114 | 26 |
+| tests/bg/mod.rs (the shared mocks) | 668 | - |
+| fixtures/sb-tasks/W8-TSKT1/ported-tests.txt | 130 | the 127 |
+
+The task asks for no new recordings: the cases are the record.
+
+## Left
+
+`draws the board and its completion for the owner only` and `draws a failed board for the
+owner only` run the executor together with the monitor bridge and a `WebChannel`. Both are in
+`sb-web`, which this crate may not depend on. W10-WEB1, W10-WEB2 and W8-TSK2 left them too, so
+no unit has them yet.
+
+## Waiting for a W8-TSK2 repair
+
+`(c) a task's own estimate wins over the configured default, and an agent task reserves on the
+agent` is written and `#[ignore]`d: the executor does not read a task's `estimatedCostUsd`, and a
+`Task` has no field for it. W8-TSK2's session repairs that. The repair then gives the case's task
+`estimated_cost_usd` 1.5 and drops the `ignore`. No case fails for the other three repairs that
+session has open (a failed attach of the goal root, a failed cost record, the empty-string check
+after branch merges).
+
+## Changes to the product code
+
+One porting error this unit's cases show: `emitGoalNarrative` had no `nodeId`. `emit_narrative`
+takes it again; the product passes none. Test:
+`stamps_the_conversation_scope_the_board_was_emitted_under`.
+
+Test hooks only (`test_hooks.rs`, not in the product build): more `MethodStubs` fields and
+accessors for the private members the cases reach; `find_next_runnable_index` and
+`emit_narrative` are visible to the module.
+
+Lower crate, additive: `sb-rt` has a `test-hooks` feature with `pending_timer_count`
+(`vi.getTimerCount`). `sb-tasks` turns it on as a dev-dependency only.
+
+In W8-TSK2's test support, `executor_fakes` now records `touch`: without that, a case's "no
+`touch`" assertion could not fail.
+
+## Independent check
+
+An Opus checker compared all 127 cases with the original, broke the product 85 times (67 turned a
+ported case red; 4 of the rest are redundant guards, 14 break behaviour the original's cases do not
+test) and ran 60 scenarios of its own on both sides through the W8-TSK2 record and replay harness:
+all 60 equal, after four of its own inputs were corrected. It found no difference in the product.
+It repaired two cases that could not fail or never reached their gate, and tightened four checks.
+
+## Where a ported case stands in differently
+
+- `shouldDecompose` answering true: the real `GoalDecomposer` with a prompt long enough.
+- `decomposeProactive` not called: a counting provider behind the real decomposer sees no call.
+- `reason: "fallback"`: no such admission reason exists; `Unavailable` is used.
+- `integration never blocks the event loop with synchronous git` reads the Rust executor module
+  and the `sb-workspace` git sources.
+- The unfinished merge and rebase cases strip `GIT_*` from the test's own git calls only; a
+  Rust test cannot remove them from its own process.
+- `does not merge without the project write lock` waits out the real 15 s lock timeout.
+
+## macOS
+
+`ported_executor_main_git.rs` needs `git`, runs on the real clock and resolves the links of its
+temp folder. It has run on Linux only. No case depends on `process.platform`.
+
+## Await points
+
+No async function was added or changed.
