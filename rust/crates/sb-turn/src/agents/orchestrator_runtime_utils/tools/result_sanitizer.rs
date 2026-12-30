@@ -39,7 +39,8 @@ pub struct ResultNotes {
     pub archived_failure: Option<JsString>,
 }
 
-fn metadata_object(metadata: &ToolResultMetadata) -> Object {
+/// `result.metadata` as the object the original holds.
+pub fn metadata_object(metadata: &ToolResultMetadata) -> Object {
     let mut out = Object::new();
     if let Some(ms) = metadata.execution_time_ms {
         out.insert("executionTimeMs", Value::Number(ms));

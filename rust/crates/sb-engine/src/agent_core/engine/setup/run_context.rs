@@ -93,7 +93,7 @@ fn worker_usage(event: TaskUsageEvent) -> WorkerUsageEvent {
     }
 }
 
-fn progress_language(code: &str) -> ProgressLanguage {
+pub fn progress_language(code: &str) -> ProgressLanguage {
     match code {
         "tr" => ProgressLanguage::Tr,
         "ja" => ProgressLanguage::Ja,

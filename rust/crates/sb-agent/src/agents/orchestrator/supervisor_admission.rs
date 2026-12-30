@@ -634,12 +634,15 @@ impl Orchestrator {
     }
 
     pub(crate) fn get_supervisor_routing_context(&self) -> SupervisorRoutingContext {
+        let provider_router = self
+            .provider_router
+            .clone()
+            .map(|r| r as Rc<dyn ProviderRouting>);
+        #[cfg(any(test, feature = "test-hooks"))]
+        let provider_router = self.test_hooks.provider_routing.clone().or(provider_router);
         SupervisorRoutingContext {
             provider_manager: self.provider_manager.clone(),
-            provider_router: self
-                .provider_router
-                .clone()
-                .map(|r| r as Rc<dyn ProviderRouting>),
+            provider_router,
             model_intelligence: self.model_intelligence.clone(),
             metrics: self.metrics.clone().map(|m| m as Rc<dyn UsageMetrics>),
             rate_limiter: self

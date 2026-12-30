@@ -8,7 +8,7 @@ pub use collaborators::{
     AutonomyGate, ContextBuilderDeps, RuntimeArtifactMatcher, SoulContent, TaskExecutionContext,
     TaskExecutionReader, ToolContextMetadata, TrajectoryInsights,
 };
-pub use context::artifact_ledger::{ArtifactLedger, MatchedArtifactIds};
+pub use context::artifact_ledger::{ArtifactLedger, MatchedArtifactIds, match_key};
 pub use context::assembler::{
     SystemPrompt, SystemPromptParams, build_system_prompt_with_context, inject_soul_personality,
 };
