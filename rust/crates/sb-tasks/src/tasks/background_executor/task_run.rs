@@ -35,6 +35,7 @@ use sb_engine::agent_core::runner::agent_runner::{
 };
 use sb_goals::supervisor::supervisor_feedback::normalize_supervisor_progress_markdown;
 use sb_js::JsString;
+use sb_js::json::Value;
 use sb_log::logger::{Level, MetaValue};
 use sb_records::tasks::test_verdict::{
     SettledNode, SettledNodeStatus, TestEvidence, derive_test_verdict, run_integrity_of_nodes,
@@ -793,6 +794,8 @@ impl BackgroundExecutor {
         }
         self.inflight_workspace_paths.borrow_mut().remove(&task.id);
         self.finish_run(&entry, &mut state).await?;
+        // Read again: one that was set while the run was on still hears of its end.
+        let monitor = self.monitor_lifecycle.borrow().clone();
         if let Some(monitor) = &monitor {
             if is_root_run {
                 monitor.request_end(scope, Some(state.request_failed), None)?;
@@ -951,11 +954,12 @@ impl BackgroundExecutor {
                 ("skipped", result.skipped.into()),
                 (
                     "outcomes",
-                    MetaValue::from(
+                    MetaValue::Data(
                         outcomes
                             .iter()
-                            .map(JsString::to_string_lossy)
-                            .collect::<Vec<_>>(),
+                            .map(|o| o.clone().into())
+                            .collect::<Vec<Value>>()
+                            .into(),
                     ),
                 ),
             ],
@@ -1135,7 +1139,8 @@ impl BackgroundExecutor {
                     "reason",
                     worker
                         .and_then(|w| w.reason.as_ref())
-                        .map_or_else(|| "(none)".to_owned(), JsString::to_string_lossy)
+                        .cloned()
+                        .unwrap_or_else(|| "(none)".into())
                         .into(),
                 ),
                 ("outputLength", (result.output.len() as f64).into()),

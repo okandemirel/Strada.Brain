@@ -9,6 +9,7 @@ use sb_agent::agents::orchestrator::{
     SupervisorAdmissionDecision, SupervisorAdmissionReason, SupervisorAdmissionRequest,
 };
 use sb_budget::budget::budget_types::{BudgetSource, CostMetadata};
+use sb_budget::budget::unified_budget_manager::{BudgetEvent, BudgetEventBus};
 use sb_contracts::agent_core::events::agent_event::ProgressInput;
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
@@ -16,7 +17,7 @@ use sb_contracts::agents::providers::provider_core_interface::ToolResult;
 use sb_contracts::agents::supervisor::supervisor_types::{WorkerToolTrace, WorkerUsageEvent};
 use sb_contracts::goals::types::GoalTree;
 use sb_contracts::supervisor::supervisor_types::{
-    FileChange, FileChangeAction, NodeResult, NodeStatus, SupervisorResult,
+    FileChange, FileChangeAction, NodeResult, NodeStatus, SupervisorResult, VerificationReport,
 };
 use sb_contracts::tasks::orchestrator_contract::IOrchestrator;
 use sb_contracts::tasks::types::TaskUsageEvent;
@@ -25,14 +26,20 @@ use sb_contracts::{AppError, LocalFuture};
 use sb_engine::agent_core::runner::agent_runner::{
     AgentRunRequest, AgentRunResult, AgentRunner, IOStrategy, RunnerMode, TerminalStatus,
 };
+use sb_goals::supervisor::supervisor_feedback::{ActivationNarrative, SupervisorFeedbackLanguage};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
+use sb_kernel::agent_core::control::budget_scope::run_budget;
+use sb_rt::learning::run_provenance::run_provenance;
 use sb_rt::{Task, sleep, start};
 use sb_tasks::tasks::background_executor::{
     LeaseSource, RunWallet, RunnerSource, SupervisorAdmitter, admission_hook,
 };
+use sb_values::agents::autonomy::terminal_key::TerminalKey;
+use sb_verify::agents::autonomy::run_design_doc::current_run_design_doc;
 use sb_workspace::agents::multi::workspace_lease_manager::WorkspaceLeaseRequest;
 
+use super::inputs::{attachments_value, branch_off, content_value};
 use super::{Trace, clean, goal_tree, num_of, progress_update, push, strings_of};
 use crate::common::{arr, flag, num, opt, text};
 
@@ -46,19 +53,48 @@ pub struct Scene {
     pub start: f64,
 }
 
+/// The identity, the design document and the budget a run stands under.
+fn scopes() -> Vec<Value> {
+    let who = run_provenance().map_or(Value::Null, |p| {
+        let mut out = Object::new();
+        if let Some(id) = &p.run_id {
+            out.insert("runId", id.as_str());
+        }
+        if let Some(id) = &p.campaign_id {
+            out.insert("campaignId", id.as_str());
+        }
+        if let Some(alone) = p.unattended {
+            out.insert("unattended", alone);
+        }
+        clean(&Value::Object(out))
+    });
+    let doc = current_run_design_doc().map_or(Value::Null, |d| {
+        let mut out = Object::new();
+        if let Some(text) = &d.text {
+            out.insert("text", text.as_str());
+        }
+        if let Some(path) = &d.path {
+            out.insert("path", path.as_str());
+        }
+        clean(&Value::Object(out))
+    });
+    vec!["scopes".into(), who, doc, run_budget().is_some().into()]
+}
+
 impl Scene {
     fn under(&self, path: &str) -> Value {
         path.strip_prefix(&self.dir).unwrap_or(path).into()
     }
 
-    pub fn git(&self, args: &[&str]) {
-        super::git(self.root.as_deref().unwrap(), args);
-    }
-
-    fn branch(&self, name: &str) {
-        self.git(&["checkout", "-q", "-b", name]);
-        self.git(&["commit", "-q", "--allow-empty", "-m", name]);
-        self.git(&["checkout", "-q", "main"]);
+    /// The branch a script makes, off `from` or off main.
+    fn branch(&self, script: &Value) {
+        let Some(name) = opt(script, "branch").and_then(Value::as_str) else {
+            return;
+        };
+        let from = opt(script, "from").and_then(Value::as_str);
+        let from = from.map_or_else(|| "main".to_owned(), ToString::to_string);
+        let root = self.root.as_deref().unwrap();
+        branch_off(root, &name.to_string(), opt(script, "files"), &from);
     }
 }
 
@@ -163,14 +199,41 @@ impl AgentRunner for Runner {
         if let Some(retained) = request.workspace_lease_retained {
             said.insert("retained", retained);
         }
-        let mode = match self.mode {
-            RunnerMode::Worker => "worker",
-            _ => "other",
-        };
+        let texts = [
+            ("conversationId", &request.conversation_id),
+            ("userId", &request.user_id),
+            ("assignedProvider", &request.assigned_provider),
+            ("assignedModel", &request.assigned_model),
+            ("monitorScope", &request.monitor_scope),
+        ];
+        for (key, value) in texts {
+            if let Some(value) = value {
+                said.insert(key, value.as_str());
+            }
+        }
+        if let Some(attachments) = &request.attachments {
+            said.insert("attachments", attachments_value(attachments));
+        }
+        if let Some(Some(content)) = &request.user_content {
+            said.insert("userContent", content_value(content));
+        }
+        if let Some(goal) = &request.goal_context {
+            let mut context = Object::new();
+            context.insert("rootId", goal.root_id.as_str());
+            context.insert("nodeId", goal.node_id.as_str());
+            said.insert("goalContext", context);
+        }
         push(
             &scene.trace,
-            vec!["run".into(), mode.into(), clean(&Value::Object(said))],
+            vec![
+                "run".into(),
+                self.mode.as_str().into(),
+                clean(&Value::Object(said)),
+            ],
         );
+        if flag(&script, "scopes") {
+            push(&scene.trace, scopes());
+        }
 
         let signal = io.external_signal();
         let stopped: Task<bool> = Task::pending();
@@ -202,9 +265,7 @@ impl AgentRunner for Runner {
                 if num(&script, "wait") > 0.0 {
                     sleep(num(&script, "wait")).await;
                 }
-                if let Some(branch) = opt(&script, "branch").and_then(Value::as_str) {
-                    scene.branch(&branch.to_string());
-                }
+                scene.branch(&script);
                 if flag(&script, "hang") {
                     std::future::pending::<()>().await;
                 }
@@ -319,6 +380,18 @@ impl SupervisorAdmitter for Admitter {
         if let Some(lease) = &params.workspace_lease {
             said.insert("lease", scene.under(&lease.path()));
         }
+        if let Some(id) = &params.conversation_id {
+            said.insert("conversationId", id.as_str());
+        }
+        if let Some(id) = &params.user_id {
+            said.insert("userId", id.as_str());
+        }
+        if let Some(attachments) = &params.attachments {
+            said.insert("attachments", attachments_value(attachments));
+        }
+        if let Some(content) = &params.user_content {
+            said.insert("userContent", content_value(content));
+        }
         push(
             &scene.trace,
             vec!["admission".into(), clean(&Value::Object(said))],
@@ -346,10 +419,28 @@ impl SupervisorAdmitter for Admitter {
                 return Ok(SupervisorAdmissionDecision::DirectWorker(reason));
             }
             let spec = opt(&script, "supervisor").unwrap();
-            if let Some(tree) = opt(spec, "tree")
-                && let Some(decomposed) = &params.on_goal_decomposed
+            if let Some(markdown) = opt(spec, "activated").and_then(Value::as_str)
+                && let Some(activated) = &params.on_activated
             {
-                decomposed(goal_tree(tree, scene.start));
+                activated(ActivationNarrative {
+                    language: SupervisorFeedbackLanguage::En,
+                    narrative: JsString::default(),
+                    markdown: markdown.clone(),
+                })
+                .await?;
+            }
+            for key in ["tree", "secondTree"] {
+                if let Some(tree) = opt(spec, key)
+                    && let Some(decomposed) = &params.on_goal_decomposed
+                {
+                    decomposed(goal_tree(tree, scene.start));
+                }
+            }
+            for wait in arr(spec, "alive") {
+                sleep(wait.as_number().unwrap()).await;
+                if let Some(alive) = &params.on_liveness {
+                    alive();
+                }
             }
             for markdown in arr(spec, "updates") {
                 if let Some(report) = &params.report_update
@@ -376,9 +467,7 @@ impl SupervisorAdmitter for Admitter {
             if num(spec, "wait") > 0.0 {
                 sleep(num(spec, "wait")).await;
             }
-            if let Some(branch) = opt(spec, "branch").and_then(Value::as_str) {
-                scene.branch(&branch.to_string());
-            }
+            scene.branch(spec);
             let nodes: Vec<NodeResult> = arr(spec, "nodes").iter().map(node).collect();
             Ok(SupervisorAdmissionDecision::Supervisor(SupervisorResult {
                 success: flag(spec, "success"),
@@ -392,7 +481,15 @@ impl SupervisorAdmitter for Admitter {
                 total_cost: 0.0,
                 total_duration: 0.0,
                 node_results: nodes,
-                verification: None,
+                verification: opt(spec, "notVerified").map(|_| VerificationReport {
+                    candidates: 0.0,
+                    verified: 0.0,
+                    approved: 0.0,
+                    flagged: 0.0,
+                    rejected: 0.0,
+                    not_verified: num(spec, "notVerified"),
+                    same_provider: None,
+                }),
             }))
         })
     }
@@ -417,13 +514,39 @@ fn node(n: &Value) -> NodeResult {
                 action: FileChangeAction::parse(&text(a, "action").to_string()).unwrap(),
             })
             .collect(),
-        tool_results: Vec::<ToolResult>::new(),
+        tool_results: arr(n, "toolResults")
+            .iter()
+            .map(|t| ToolResult {
+                tool_call_id: "c".into(),
+                content: text(t, "content"),
+                is_error: opt(t, "isError").and_then(Value::as_bool),
+                metadata: opt(t, "toolName")
+                    .map(|name| [("toolName", name.clone())].into_iter().collect::<Object>()),
+            })
+            .collect(),
         provider: "mock".into(),
         model: or("model", "m1").to_string(),
         cost: 0.0,
         duration: 0.0,
-        terminal_key: None,
-        infrastructure_fault: None,
+        terminal_key: opt(n, "terminalKey").map(|key| {
+            let key = key.as_str().unwrap().to_string();
+            [
+                TerminalKey::Done,
+                TerminalKey::TaskStuck,
+                TerminalKey::MaxStepsReached,
+                TerminalKey::TokenBudgetExceeded,
+                TerminalKey::CutShort,
+                TerminalKey::Error,
+                TerminalKey::ProviderQuota,
+                TerminalKey::ProviderAbort,
+                TerminalKey::ProviderAskUser,
+                TerminalKey::Interrupted,
+            ]
+            .into_iter()
+            .find(|k| k.as_str() == key)
+            .unwrap()
+        }),
+        infrastructure_fault: flag(n, "infrastructureFault").then_some(true),
     }
 }
 
@@ -464,7 +587,7 @@ impl LeaseSource for Leases {
             said.insert("forceTempCopy", true);
         }
         if let Some(v) = &request.source_root {
-            said.insert("sourceRoot", scene.under(v));
+            said.insert("sourceRoot", v.as_str());
         }
         push(
             &scene.trace,
@@ -573,6 +696,7 @@ pub struct Wallet {
     pub can_spend: Cell<bool>,
     pub throws: Cell<bool>,
     pub reserve_throws: Cell<bool>,
+    pub estimate_throws: Cell<bool>,
     pub reservations: Cell<usize>,
 }
 
@@ -585,6 +709,7 @@ impl Wallet {
             can_spend: Cell::new(true),
             throws: Cell::new(false),
             reserve_throws: Cell::new(false),
+            estimate_throws: Cell::new(false),
             reservations: Cell::new(0),
         };
         wallet.assign(setup);
@@ -605,6 +730,9 @@ impl Wallet {
         }
         if let Some(v) = bool_of("throws") {
             self.throws.set(v);
+        }
+        if let Some(v) = bool_of("estimateThrows") {
+            self.estimate_throws.set(v);
         }
         if let Some(v) = bool_of("reserveThrows") {
             self.reserve_throws.set(v);
@@ -652,6 +780,9 @@ impl RunWallet for Wallet {
         Ok(())
     }
     fn get_task_reservation_usd(&self) -> Result<f64, AppError> {
+        if self.estimate_throws.get() {
+            return Err(AppError::new("estimate unreadable"));
+        }
         Ok(1.5)
     }
     fn is_global_exceeded(&self, ignore: Option<&str>) -> Result<bool, AppError> {
@@ -666,7 +797,7 @@ impl RunWallet for Wallet {
         estimate_usd: f64,
         source: BudgetSource,
         source_id: Option<&str>,
-    ) -> Option<Result<bool, AppError>> {
+    ) -> Result<bool, AppError> {
         self.call(
             "canSpend",
             vec![
@@ -675,7 +806,7 @@ impl RunWallet for Wallet {
                 or_null(source_id),
             ],
         );
-        Some(Ok(self.can_spend.get()))
+        Ok(self.can_spend.get())
     }
     fn record_cost(
         &self,
@@ -711,6 +842,21 @@ impl RunWallet for Wallet {
                 clean(&Value::Object(said)),
             ],
         );
+        Ok(())
+    }
+}
+
+/// The events of a real wallet, by name.
+pub struct BudgetBus(pub Rc<Scene>);
+
+impl BudgetEventBus for BudgetBus {
+    fn emit(&self, event: BudgetEvent) -> Result<(), AppError> {
+        let name = match event {
+            BudgetEvent::Exceeded(_) => "budget:exceeded",
+            BudgetEvent::Warning(_) => "budget:warning",
+            BudgetEvent::ConfigUpdated(_) => "budget:config_updated",
+        };
+        push(&self.0.trace, vec!["budget".into(), name.into()]);
         Ok(())
     }
 }

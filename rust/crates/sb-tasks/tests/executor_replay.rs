@@ -27,12 +27,16 @@ fn the_executor_does_what_the_original_does() {
         let log = log.clone();
         let trace = executor::Trace::default();
         let unhandled = trace.clone();
+        let uncaught = trace.clone();
         let hooks = Hooks {
             rejection: Box::new(move |_, thrown| {
                 let entry: Vec<Value> = vec!["unhandled".into(), thrown.0.as_str().into()];
                 unhandled.borrow_mut().push(entry.into());
             }),
-            ..Hooks::default()
+            uncaught: Box::new(move |thrown| {
+                let entry: Vec<Value> = vec!["uncaught".into(), thrown.0.as_str().into()];
+                uncaught.borrow_mut().push(entry.into());
+            }),
         };
         let out = sb_rt::run_with(hooks, executor::play(input, log, trace)).unwrap();
         Outcome::Ok(out)

@@ -5,6 +5,8 @@ use std::rc::Rc;
 
 use hashlink::LinkedHashSet;
 use sb_contracts::tasks::types::Task;
+use sb_js::JsString;
+use sb_js::json::Value;
 use sb_log::logger::{Level, MetaValue};
 use sb_proc::host::ErrorCode;
 use sb_rt::common::project_write_lock::{LockOptions, acquire_project_write_lock};
@@ -26,8 +28,18 @@ fn args(args: &[&str]) -> Vec<String> {
     args.iter().map(|a| (*a).to_owned()).collect()
 }
 
-fn head(text: &str, max: usize) -> String {
-    String::from_utf16_lossy(&text.encode_utf16().take(max).collect::<Vec<_>>())
+/// `text.slice(0, max)`.
+fn head(text: &str, max: usize) -> JsString {
+    JsString::from_units(text.encode_utf16().take(max).collect::<Vec<_>>())
+}
+
+/// The `status` of a failed git call, or its `code`: a git that was killed has `null`.
+fn status_of(code: &ErrorCode) -> MetaValue {
+    match code {
+        ErrorCode::Exit(code) => f64::from(*code).into(),
+        ErrorCode::Name(name) => name.clone().into(),
+        ErrorCode::Null => MetaValue::Data(Value::Null),
+    }
 }
 
 fn merge_failed(task_id: &str, error: &Error) {
@@ -162,22 +174,12 @@ impl BackgroundExecutor {
                 }) => false,
                 Err(error) => {
                     // Not "unmerged" but "could not tell": not merged blind.
-                    let status = match &error {
-                        Error::Git { code, .. } => Some(code.clone()),
-                        _ => None,
-                    };
                     let mut fields: Vec<(&str, MetaValue)> = vec![
                         ("branch", branch.as_str().into()),
                         ("task", task.id.as_str().into()),
                     ];
-                    match status {
-                        Some(ErrorCode::Exit(code)) => {
-                            fields.push(("status", f64::from(code).into()));
-                        }
-                        Some(ErrorCode::Name(name)) => {
-                            fields.push(("status", name.into()));
-                        }
-                        _ => {}
+                    if let Error::Git { code, .. } = &error {
+                        fields.push(("status", status_of(code)));
                     }
                     fields.push(("error", self::head(&error.to_string(), 200).into()));
                     log::safe(
@@ -219,7 +221,7 @@ impl BackgroundExecutor {
     }
 
     async fn index_merged(&self, task: &Task, root: &str, head_before: Option<String>) {
-        let Some(before) = head_before.filter(|head| !head.is_empty()) else {
+        let Some(before) = head_before else {
             return;
         };
         let listed = async {
@@ -265,5 +267,31 @@ impl BackgroundExecutor {
                 .await;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_git_that_was_killed_logs_a_null_status() {
+        let said = |code| match status_of(&code) {
+            MetaValue::Data(value) => value,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(said(ErrorCode::Null), Value::Null);
+        assert_eq!(said(ErrorCode::Exit(128)), Value::Number(128.0));
+        assert_eq!(
+            said(ErrorCode::Name("ENOENT".into())),
+            Value::from("ENOENT")
+        );
+    }
+
+    #[test]
+    fn an_error_is_cut_by_units() {
+        let cut = head(&format!("{}\u{1f6a2}", "a".repeat(199)), 200);
+        assert_eq!(cut.units().len(), 200);
+        assert_eq!(cut.units()[199], 0xd83d);
     }
 }

@@ -190,13 +190,16 @@ pub trait RunWallet {
     fn release(&self, reservation_id: &str) -> Result<(), AppError>;
     fn get_task_reservation_usd(&self) -> Result<f64, AppError>;
     fn is_global_exceeded(&self, ignore_reservation_id: Option<&str>) -> Result<bool, AppError>;
-    /// `None` is a wallet without `canSpend`.
+    /// `typeof manager.canSpend === "function"`.
+    fn answers_can_spend(&self) -> bool {
+        true
+    }
     fn can_spend(
         &self,
         estimate_usd: f64,
         source: BudgetSource,
         source_id: Option<&str>,
-    ) -> Option<Result<bool, AppError>>;
+    ) -> Result<bool, AppError>;
     fn record_cost(
         &self,
         cost_usd: f64,
@@ -241,19 +244,17 @@ impl RunWallet for UnifiedBudgetManager {
         estimate_usd: f64,
         source: BudgetSource,
         source_id: Option<&str>,
-    ) -> Option<Result<bool, AppError>> {
-        Some(
-            UnifiedBudgetManager::can_spend(
-                self,
-                estimate_usd,
-                source,
-                source_id,
-                BudgetGateOptions {
-                    ignore_reservation_id: None,
-                },
-            )
-            .map_err(|e| AppError::new(e.to_string())),
+    ) -> Result<bool, AppError> {
+        UnifiedBudgetManager::can_spend(
+            self,
+            estimate_usd,
+            source,
+            source_id,
+            BudgetGateOptions {
+                ignore_reservation_id: None,
+            },
         )
+        .map_err(|e| AppError::new(e.to_string()))
     }
     fn record_cost(
         &self,

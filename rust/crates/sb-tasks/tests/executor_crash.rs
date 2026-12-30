@@ -37,7 +37,6 @@ const LIST: &str = "SB_CRASH_LIST";
 const START: f64 = 3_823_574_400_000.0;
 
 fn set_clock(at: f64) {
-    sb_records::host::test_hooks::set_now(Some(at));
     let behind = at - sb_rt::date_now();
     assert!(behind >= 0.0, "the clock only goes forward");
     sb_rt::pass_virtual_time(behind as u64);
@@ -142,7 +141,6 @@ fn port_side() {
                     for _ in 0..16 {
                         sb_rt::set_immediate().await;
                     }
-                    sb_records::host::test_hooks::set_now(Some(sb_rt::date_now()));
                 }
                 other => panic!("an operation the port's side does not have: {other}"),
             }

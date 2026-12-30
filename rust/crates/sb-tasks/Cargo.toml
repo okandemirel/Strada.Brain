@@ -47,8 +47,6 @@ harness = false
 [dev-dependencies]
 # The crate's own tests reach the hooks.
 sb-tasks = { path = ".", features = ["test-hooks"] }
-# The crash run pins the clock of the stores.
-sb-records = { path = "../sb-records", features = ["test-hooks"] }
 # The tool-liveness cases run one tool through the orchestrator.
 sb-agent = { path = "../sb-agent", features = ["test-hooks"] }
 sb-replay.workspace = true

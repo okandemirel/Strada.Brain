@@ -142,19 +142,15 @@ impl BackgroundExecutor {
         if wallet.is_global_exceeded(None)? {
             return Ok(true);
         }
-        // `canSpend` is asked for before its argument is worked out.
-        let estimate = run_estimate_usd(wallet.as_ref());
-        match wallet.can_spend(
-            estimate.clone().unwrap_or_default(),
+        if !wallet.answers_can_spend() {
+            return Ok(false);
+        }
+        let can_spend = wallet.can_spend(
+            run_estimate_usd(wallet.as_ref())?,
             budget_source_of(task),
             task.agent_id.as_deref(),
-        ) {
-            None => Ok(false),
-            Some(answer) => {
-                estimate?;
-                Ok(!answer?)
-            }
-        }
+        )?;
+        Ok(!can_spend)
     }
 
     /// Release this run's reservation; the second call finds nothing.

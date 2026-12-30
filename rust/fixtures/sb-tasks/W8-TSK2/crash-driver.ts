@@ -2,6 +2,7 @@
 // task manager and stores, told what to do one JSON line at a time, with a runner that answers at
 // once and a fake clock.
 import { join, dirname } from "node:path";
+import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createInterface } from "node:readline";
 import { registerHooks } from "node:module";
@@ -17,7 +18,8 @@ registerHooks({
   },
 });
 
-let now = Date.UTC(2091, 2, 1, 8, 0, 0);
+const START = Date.UTC(2091, 2, 1, 8, 0, 0);
+let now = START;
 let seq = 0;
 const realImmediate = setImmediate;
 const timers = new Map<any, { due: number; cb: () => void; seq: number; every?: number }>();
@@ -73,7 +75,8 @@ const { GoalStorage } = await import("../../../../src/goals/goal-storage.js");
 
 let manager: any;
 function boot(root: string) {
-  createLogger("error", join(root, "log"));
+  // Outside the compared folders.
+  createLogger("error", join(tmpdir(), `w8-crash-${process.pid}.log`));
   const storage = new TaskStorage(join(root, "tasks.db"));
   storage.initialize();
   const goals = new GoalStorage(join(root, "goals.db"));
@@ -96,8 +99,8 @@ function boot(root: string) {
     evaluateSupervisorAdmission: async (params: any) => {
       if (!params.prompt.includes("[g]")) return { path: "direct_worker", reason: "low_complexity" };
       params.onGoalDecomposed?.({
-        rootId: "goal_r", sessionId: "session", taskDescription: "a goal", createdAt: now,
-        nodes: new Map([["n1", { id: "n1", task: "first", depth: 0, dependsOn: [], status: "pending", createdAt: now, updatedAt: now }]]),
+        rootId: "goal_r", sessionId: "session", taskDescription: "a goal", createdAt: START,
+        nodes: new Map([["n1", { id: "n1", task: "first", depth: 0, dependsOn: [], status: "pending", createdAt: START, updatedAt: START }]]),
       });
       return {
         path: "supervisor", reason: "eligible",

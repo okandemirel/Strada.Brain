@@ -585,7 +585,7 @@ impl BackgroundExecutor {
             ("taskId", MetaValue::from(task.id.as_str())),
             ("attempt", (decision.attempt + 1.0).into()),
             ("backoffMs", backoff_ms.into()),
-            ("reason", head(reason, 120).to_string_lossy().into()),
+            ("reason", head(reason, 120).into()),
         ];
         if cooldown_wait_ms > 0.0 {
             fields.push(("waitingOutProviderCooldownMs", cooldown_wait_ms.into()));

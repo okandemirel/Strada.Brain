@@ -1,21 +1,35 @@
 //! The Rust twin of `play` in `W8-TSK2/record-world.ts`.
 
+#[path = "../../../sb-budget/tests/common/daemon_storage.rs"]
+#[allow(dead_code)]
+mod daemon_storage;
 pub mod fakes;
+mod inputs;
+mod payloads;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use hashlink::LinkedHashMap;
+use sb_agent::agents::liveness_hub::notify_task_liveness;
+use sb_budget::budget::owner::BudgetProcessOptions;
+use sb_budget::budget::unified_budget_manager::UnifiedBudgetManager;
+use sb_budget::daemon::budget::budget_tracker::BudgetTracker;
+use sb_contracts::AppError;
+use sb_contracts::config::subsystem_config_types::DaemonBudgetConfig;
 use sb_contracts::daemon::daemon_events::DaemonEvent;
-use sb_contracts::daemon::daemon_types::TaskOrigin;
 use sb_contracts::dashboard::workspace_bus::WorkspaceBus;
 use sb_contracts::dashboard::workspace_events::WorkspaceEvent;
 use sb_contracts::goals::types::{GoalNode, GoalNodes, GoalStatus, GoalTree};
-use sb_contracts::tasks::orchestrator_contract::{IBackgroundExecutor, IOrchestrator};
-use sb_contracts::tasks::types::{
-    SupervisorMode, TaskCancelReason, TaskProgressKind, TaskProgressSignal, TaskProgressUpdate,
-    TaskStatus, TaskWorkspacePolicy,
+use sb_contracts::tasks::orchestrator_contract::{
+    IBackgroundExecutor, IOrchestrator, ProgressSink,
 };
+use sb_contracts::tasks::types::{
+    TaskCancelReason, TaskProgressKind, TaskProgressSignal, TaskProgressUpdate, TaskStatus,
+};
+use sb_goals::goals::decompose::decomposer::{DecomposerSettings, GoalDecomposer};
 use sb_goals::goals::goal_storage::GoalStorage;
+use sb_goals::tasks::checkpoint_replay::{ReplayStart, replay_by_hand};
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_providers::agents::providers::provider_health::{
@@ -23,13 +37,22 @@ use sb_providers::agents::providers::provider_health::{
 };
 use sb_records::tasks::task_storage::TaskStorage;
 use sb_replay::TempDir;
+use sb_rt::common::project_write_lock::{
+    LockOptions, ProjectWriteLockHandle, acquire_project_write_lock,
+};
+use sb_rt::{AbortController, AbortReason};
 use sb_sqlite::Db;
+use sb_tasks::tasks::background_executor::LeaseSource;
 use sb_tasks::tasks::background_executor::{BackgroundExecutor, BackgroundExecutorOptions};
-use sb_tasks::tasks::task_manager::{SubmitOptions, TaskEvent, TaskManager};
+use sb_tasks::tasks::task_manager::{TaskEvent, TaskManager};
 use sb_verify::agents::autonomy::run_design_doc::RunDesignDoc;
+use sb_workspace::agents::multi::workspace_lease_manager::WorkspaceLeaseRequest;
 
 use crate::common::{arr, flag, num, opt, text};
-use fakes::{Admitter, Leases, Monitor, Orchestrator, Runners, Scene, Scripts, Wallet};
+use daemon_storage::DaemonStorage;
+use fakes::{Admitter, Leases, Monitor, Runners, Scene, Scripts, Wallet};
+use inputs::{Faulty, Host, ProjectDir, Scoped, change_repo, envelope, options};
+use payloads::{daemon_payload, object, some, workspace_payload};
 
 pub type Trace = Rc<RefCell<Vec<Value>>>;
 
@@ -191,138 +214,6 @@ fn event_entry(name: &str, event: &TaskEvent) -> Vec<Value> {
     entry
 }
 
-/// An object of the fields that are there, keys sorted.
-fn object(fields: Vec<(&str, Option<Value>)>) -> Value {
-    let found: Object = fields
-        .into_iter()
-        .filter_map(|(k, v)| v.map(|v| (k, v)))
-        .collect();
-    sort_keys(&Value::Object(found))
-}
-
-fn some(value: impl Into<Value>) -> Option<Value> {
-    Some(value.into())
-}
-
-fn text_of(value: &Option<String>) -> Option<Value> {
-    value.as_deref().map(Into::into)
-}
-
-fn workspace_payload(event: &WorkspaceEvent) -> Value {
-    match event {
-        WorkspaceEvent::ProgressNarrative(p) => object(vec![
-            ("nodeId", text_of(&p.node_id)),
-            ("conversationId", text_of(&p.conversation_id)),
-            ("narrative", some(p.narrative.clone())),
-            ("lang", some(p.lang.as_str())),
-            (
-                "milestone",
-                p.milestone.as_ref().map(|m| {
-                    object(vec![
-                        ("current", some(m.current)),
-                        ("total", some(m.total)),
-                        ("label", some(m.label.clone())),
-                    ])
-                }),
-            ),
-        ]),
-        WorkspaceEvent::CanvasAgentDraw(d) => {
-            let shapes: Vec<Value> = d
-                .shapes
-                .iter()
-                .map(|s| {
-                    object(vec![
-                        ("type", text_of(&s.r#type)),
-                        ("id", some(s.id.as_str())),
-                        ("props", some(Value::Object(s.props.clone()))),
-                        (
-                            "position",
-                            s.position
-                                .as_ref()
-                                .map(|p| object(vec![("x", some(p.x)), ("y", some(p.y))])),
-                        ),
-                    ])
-                })
-                .collect();
-            object(vec![
-                ("action", some(d.action.as_str())),
-                ("shapes", some(shapes)),
-                ("layout", d.layout.map(|l| l.as_str().into())),
-                ("intent", d.intent.clone().map(Into::into)),
-                ("autoSwitch", d.auto_switch.map(Into::into)),
-                ("conversationId", text_of(&d.conversation_id)),
-            ])
-        }
-        WorkspaceEvent::MonitorDagInit(dag) => {
-            let nodes: Vec<Value> = dag
-                .nodes
-                .iter()
-                .map(|n| {
-                    let depends: Vec<Value> =
-                        n.depends_on.iter().map(|d| d.as_str().into()).collect();
-                    object(vec![
-                        ("id", some(n.id.as_str())),
-                        ("task", some(n.task.clone())),
-                        ("status", some(n.status.as_str())),
-                        ("reviewStatus", some(n.review_status.as_str())),
-                        ("depth", some(n.depth)),
-                        ("dependsOn", some(depends)),
-                    ])
-                })
-                .collect();
-            let edges: Vec<Value> = dag
-                .edges
-                .iter()
-                .map(|e| {
-                    object(vec![
-                        ("source", some(e.source.as_str())),
-                        ("target", some(e.target.as_str())),
-                    ])
-                })
-                .collect();
-            object(vec![
-                ("rootId", some(dag.root_id.as_str())),
-                ("nodes", some(nodes)),
-                ("edges", some(edges)),
-                ("conversationId", text_of(&dag.conversation_id)),
-            ])
-        }
-        _ => Value::Null,
-    }
-}
-
-fn daemon_payload(event: &DaemonEvent) -> Value {
-    match event {
-        DaemonEvent::GoalStarted(e) => object(vec![
-            ("rootId", some(e.root_id.as_str())),
-            ("taskDescription", some(e.task_description.clone())),
-            ("conversationId", text_of(&e.conversation_id)),
-            ("nodeCount", some(e.node_count)),
-            ("estimatedMinutes", e.estimated_minutes.map(Into::into)),
-            ("timestamp", some(e.timestamp)),
-        ]),
-        DaemonEvent::GoalComplete(e) => object(vec![
-            ("chatId", text_of(&e.chat_id)),
-            ("channelType", text_of(&e.channel_type)),
-            ("rootId", some(e.root_id.as_str())),
-            ("taskDescription", some(e.task_description.clone())),
-            ("durationMs", some(e.duration_ms)),
-            ("successCount", some(e.success_count)),
-            ("failureCount", some(e.failure_count)),
-            ("timestamp", some(e.timestamp)),
-        ]),
-        DaemonEvent::GoalFailed(e) => object(vec![
-            ("chatId", text_of(&e.chat_id)),
-            ("channelType", text_of(&e.channel_type)),
-            ("rootId", some(e.root_id.as_str())),
-            ("error", some(e.error.clone())),
-            ("failureCount", some(e.failure_count)),
-            ("timestamp", some(e.timestamp)),
-        ]),
-        _ => Value::Null,
-    }
-}
-
 /// How many lines the logger wrote behind this place.
 fn lines_after(path: &str, from: usize) -> f64 {
     let bytes = std::fs::read(path).unwrap_or_default();
@@ -375,8 +266,9 @@ fn rows(db: &Db, path: &str, sql: &'static str) -> Vec<Value> {
 }
 
 /// Task ids by first appearance, times counted from the start of the scenario, folders masked.
-fn normalize(value: Value, start: f64, dir: &str) -> Value {
+fn normalize(value: Value, start: f64, dir: &str, root: Option<&str>) -> Value {
     let text = json::stringify(&value).unwrap().replace(dir, "<dir>");
+    let text = root.map_or(text.clone(), |root| text.replace(root, "<root>"));
     let chars: Vec<char> = text.chars().collect();
     let mut ids: Vec<String> = Vec::new();
     let mut out = String::new();
@@ -421,35 +313,6 @@ fn normalize(value: Value, start: f64, dir: &str) -> Value {
     json::parse(out.as_str()).unwrap()
 }
 
-fn options(value: &Value, created: &[String], start: f64) -> SubmitOptions {
-    let said = |key: &str| {
-        opt(value, key)
-            .and_then(Value::as_str)
-            .map(ToString::to_string)
-    };
-    SubmitOptions {
-        origin: said("origin").and_then(|v| TaskOrigin::parse(&v)),
-        trigger_name: said("triggerName"),
-        workspace_policy: said("workspacePolicy").and_then(|v| TaskWorkspacePolicy::parse(&v)),
-        supervisor_mode: said("supervisorMode").and_then(|v| SupervisorMode::parse(&v)),
-        goal_tree: opt(value, "goalTree").map(|t| goal_tree(t, start)),
-        force_shared_planning: opt(value, "forceSharedPlanning").and_then(Value::as_bool),
-        user_content: None,
-        attachments: None,
-        orchestrator: None,
-        conversation_id: said("conversationId"),
-        user_id: said("userId"),
-        parent_id: opt(value, "parentId").map(|p| {
-            p.as_str()
-                .map(ToString::to_string)
-                .unwrap_or_else(|| created[p.as_number().unwrap() as usize].clone())
-        }),
-        goal_root_id: said("goalRootId"),
-        agent_id: said("agentId"),
-        campaign_id: said("campaignId"),
-    }
-}
-
 /// One process of the executor: rebuilt by the `restart` operation.
 struct Process {
     executor: BackgroundExecutor,
@@ -462,9 +325,12 @@ struct World {
     storage: Rc<TaskStorage>,
     goals: Option<Rc<GoalStorage>>,
     scripts: Rc<Scripts>,
-    orchestrator: Rc<Orchestrator>,
+    orchestrator: Rc<Host>,
     leases: Option<Rc<Leases>>,
     wallet: Option<Rc<Wallet>>,
+    real_wallet: Option<Rc<UnifiedBudgetManager>>,
+    daemon: Option<Rc<DaemonStorage>>,
+    monitor: Rc<Monitor>,
     health: RefCell<ProviderHealthRegistry>,
     created: Rc<RefCell<Vec<String>>>,
 }
@@ -496,6 +362,14 @@ impl World {
         options.stream_initial_timeout_ms = number("stream");
         options.project_path = self.scene.root.clone();
         options.goal_storage = self.goals.clone();
+        options.decomposer = flag(setup, "decomposer").then(|| {
+            GoalDecomposer::new(
+                None,
+                self.health.borrow().clone(),
+                Rc::default(),
+                DecomposerSettings::default(),
+            )
+        });
         options.daemon_event_bus = daemon;
         options.workspace_lease_manager = self.leases.clone().map(|l| l as _);
         options.runners = Some(Rc::new(Runners {
@@ -505,7 +379,12 @@ impl World {
         let executor = BackgroundExecutor::new(options);
         let manager = TaskManager::new(
             self.storage.clone(),
-            Rc::new(executor.clone()) as Rc<dyn IBackgroundExecutor>,
+            Rc::new(Scoped {
+                executor: executor.clone(),
+                monitor_scope: opt(setup, "monitorScope")
+                    .and_then(Value::as_str)
+                    .map(ToString::to_string),
+            }) as Rc<dyn IBackgroundExecutor>,
             self.goals.clone(),
         );
         for name in [
@@ -538,14 +417,29 @@ impl World {
                 Ok(())
             });
         }
-        executor.set_task_manager(manager.clone());
+        match opt(setup, "faults") {
+            Some(faults) => {
+                executor.set_task_manager(Rc::new(Faulty::new(manager.clone(), faults)));
+            }
+            None => executor.set_task_manager(manager.clone()),
+        }
+        if flag(setup, "tracker") {
+            let storage = self.daemon.clone().unwrap();
+            let config = DaemonBudgetConfig {
+                daily_budget_usd: Some(1.0),
+                warn_pct: 0.8,
+                limit_scope: None,
+            };
+            executor.set_daemon_budget_tracker(Rc::new(BudgetTracker::new(storage, config)));
+        }
+        if let Some(wallet) = &self.real_wallet {
+            executor.set_unified_budget_manager(wallet.clone());
+        }
         if let Some(wallet) = &self.wallet {
             executor.set_unified_budget_manager(wallet.clone());
         }
         if flag(setup, "monitor") {
-            executor.set_monitor_lifecycle(Rc::new(Monitor {
-                scene: self.scene.clone(),
-            }));
+            executor.set_monitor_lifecycle(self.monitor.clone());
         }
         if bus_on {
             let bus = WorkspaceBus::new(|_| {}, sb_rt::date_now);
@@ -568,6 +462,7 @@ impl World {
         }
         {
             let trace = trace.clone();
+            let throws = flag(setup, "listenerThrows");
             executor.set_workspace_committed_listener(Some(Rc::new(move |info| {
                 let said = object(vec![
                     ("taskId", some(info.task_id.as_str())),
@@ -575,11 +470,16 @@ impl World {
                     ("deleted", some(info.deleted as f64)),
                 ]);
                 push(&trace, vec!["committed".into(), said]);
+                if throws {
+                    return Err(AppError::new("listener broke"));
+                }
                 Ok(())
             })));
         }
-        if flag(setup, "hook") {
+        let says = |key: &str| text(setup, key) == "throws";
+        if opt(setup, "hook").is_some() {
             let trace = trace.clone();
+            let throws = says("hook");
             executor.set_dev_knowledge_completion_hook(Rc::new(move |note| {
                 let files: Vec<Value> = note
                     .touched_files
@@ -596,11 +496,18 @@ impl World {
                     ("errorCount", some(note.error_count)),
                 ]);
                 push(&trace, vec!["note".into(), said]);
+                if throws {
+                    return Err(AppError::new("hook broke"));
+                }
                 Ok(())
             }));
         }
-        if flag(setup, "campaignDoc") {
-            executor.set_campaign_design_docs(Rc::new(|_| {
+        if opt(setup, "campaignDoc").is_some() {
+            let throws = says("campaignDoc");
+            executor.set_campaign_design_docs(Rc::new(move |_| {
+                if throws {
+                    return Err(AppError::new("no such campaign"));
+                }
                 Ok(RunDesignDoc {
                     text: Some("doc".into()),
                     path: Some("docs/gdd.md".into()),
@@ -655,9 +562,9 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
         goals.initialize().unwrap();
         Rc::new(goals)
     });
-    let root = flag(&setup, "git").then(|| {
-        let root = temp.join("project");
-        std::fs::create_dir(&root).unwrap();
+    let project = flag(&setup, "git").then(ProjectDir::new);
+    let root = project.as_ref().map(|project| {
+        let root = project.0.clone();
         git(&root, &["init", "-q", "-b", "main"]);
         for (key, value) in [
             ("user.email", "a@example.invalid"),
@@ -675,7 +582,8 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
         root: root.clone(),
         start,
     });
-    let orchestrator = Rc::new(Orchestrator {
+    let orchestrator = Rc::new(Host {
+        tool_ran: RefCell::default(),
         admitter: opt(&setup, "admission").map(|_| {
             Rc::new(Admitter {
                 scene: scene.clone(),
@@ -691,6 +599,22 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
         })
     });
     let wallet = opt(&setup, "wallet").map(|w| Rc::new(Wallet::new(scene.clone(), w)));
+    let real = opt(&setup, "realWallet");
+    let daemon = (real.is_some() || flag(&setup, "tracker"))
+        .then(|| Rc::new(DaemonStorage::open(&temp.join("daemon.db"))));
+    let real_wallet = real.map(|env| {
+        let env = env.clone();
+        Rc::new(UnifiedBudgetManager::new(
+            daemon.clone().unwrap(),
+            Rc::new(fakes::BudgetBus(scene.clone())),
+            Some(Rc::new(move |name: &str| {
+                opt(&env, name)
+                    .and_then(Value::as_str)
+                    .map(ToString::to_string)
+            })),
+            BudgetProcessOptions::default(),
+        ))
+    });
     let new_health =
         || ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default());
     let world = World {
@@ -702,10 +626,18 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
         orchestrator,
         leases,
         wallet,
+        real_wallet,
+        daemon: daemon.clone(),
+        monitor: Rc::new(Monitor {
+            scene: scene.clone(),
+        }),
         health: RefCell::new(new_health()),
         created: Rc::default(),
     };
     let mut process = world.boot();
+    let mut envelopes: LinkedHashMap<String, AbortController> = LinkedHashMap::new();
+    let mut replay: Option<sb_rt::Task<Result<bool, AppError>>> = None;
+    let mut lock: Option<ProjectWriteLockHandle> = None;
 
     let mut steps: Vec<Value> = Vec::new();
     for op in arr(&scenario, "ops") {
@@ -850,8 +782,82 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
                 }
                 ms => advance(ms).await,
             },
+            "envelope" => {
+                let controller = AbortController::new();
+                let run = text(op, "run").to_string();
+                envelopes.insert(run.clone(), controller.clone());
+                let (op, dir, trace) = (op.clone(), dir.clone(), trace.clone());
+                let (host, leases) = (world.orchestrator.clone(), world.leases.clone());
+                let executor = executor.clone();
+                sb_rt::start(async move {
+                    let lease = if flag(&op, "callerLease") {
+                        let request = WorkspaceLeaseRequest {
+                            label: Some("caller".into()),
+                            worker_id: None,
+                            force_temp_copy: false,
+                            source_root: None,
+                        };
+                        Some(leases.unwrap().acquire_lease(request).await.unwrap())
+                    } else {
+                        None
+                    };
+                    let told = trace.clone();
+                    let on_progress: ProgressSink = Rc::new(move |update| {
+                        let said = update_value(&update);
+                        push(&told, vec!["envelopeProgress".into(), said]);
+                    });
+                    let signal = controller.signal().clone();
+                    let params = envelope(&op, signal, on_progress, lease, &dir);
+                    let entry = match executor.run_worker_envelope(host, params).await {
+                        Ok(done) => {
+                            let result = done.worker_result.unwrap();
+                            vec![
+                                "envelope".into(),
+                                run.as_str().into(),
+                                done.output.into(),
+                                result.status.as_str().into(),
+                                result.reason.map_or(Value::Null, Into::into),
+                            ]
+                        }
+                        Err(e) => {
+                            vec![
+                                "envelopeThrew".into(),
+                                run.as_str().into(),
+                                e.message.into(),
+                            ]
+                        }
+                    };
+                    push(&trace, entry);
+                });
+            }
+            "abortEnvelope" => envelopes[&text(op, "run").to_string()].abort(AbortReason::Aborted),
+            "tool" => {
+                let ran = world.orchestrator.tool_ran.borrow().clone();
+                ran.unwrap()();
+            }
+            "liveness" => notify_task_liveness(&text(op, "chat").to_string()),
+            "attachMonitor" => executor.set_monitor_lifecycle(world.monitor.clone()),
+            "replay" => {
+                let carried = sb_rt::Task::pending();
+                replay = Some(carried.clone());
+                let id = world.id(op, "t");
+                sb_rt::start(async move {
+                    let _ = replay_by_hand(manager, id, || async move {
+                        Ok(ReplayStart::Resumed { carried })
+                    })
+                    .await;
+                });
+            }
+            "replayed" => replay.take().unwrap().settle(Ok(flag(op, "carried"))),
+            "repo" => change_repo(root.as_deref().unwrap(), op),
+            "lock" => {
+                let root = root.as_deref().unwrap();
+                lock = Some(acquire_project_write_lock(root, LockOptions::default()).await);
+            }
+            "unlock" => lock.take().unwrap().release(),
             "vanish" => {
-                let _ = std::fs::remove_dir_all(format!("{dir}/lease-0"));
+                let lease = num(op, "lease");
+                let _ = std::fs::remove_dir_all(format!("{dir}/lease-{lease}"));
                 if let Err(e) = executor.reap_now() {
                     threw(e.message.to_string());
                 }
@@ -922,7 +928,7 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
         lines.sort();
         lines.into_iter().map(|s| s.as_str().into()).collect()
     };
-    let result: Object = [
+    let mut result: Object = [
         ("steps", Value::from(steps)),
         ("tasks", tasks.into()),
         ("progress", progress.into()),
@@ -938,5 +944,13 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
     ]
     .into_iter()
     .collect();
-    normalize(Value::Object(result), start, &dir)
+    if daemon.is_some() {
+        let path = temp.join("daemon.db");
+        let spent = "SELECT cost_usd, model, tokens_in, tokens_out, trigger_name, agent_id, source, task_id, campaign_id FROM budget_entries ORDER BY id";
+        result.insert("spent", rows(&db, &path, spent));
+        let reserved =
+            "SELECT source, source_id, estimate_usd, charged_usd FROM budget_reservations";
+        result.insert("reserved", rows(&db, &path, reserved));
+    }
+    normalize(Value::Object(result), start, &dir, root.as_deref())
 }

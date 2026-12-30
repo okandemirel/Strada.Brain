@@ -33,6 +33,7 @@ recordings reach that the product never calls.
 | item | what | proof |
 | --- | --- | --- |
 | W8-06 | `buildSubstepLabel`, `setPhase`, `setNodeProgress`, `emitSubstep`, `isConversationPaused`; options `aiProvider`, `channel`, `learningEventBus`, `workspaceBus` | the first grep finds only the declarations and the contract line `orchestrator-contract.ts:73`; no `.emitSubstep(`; the constructor reads none of the three options, and the one product construction (`stage-runtime.ts`) passes no `workspaceBus` |
+| - | the `updated` text of `buildGoalProgressSignal`, the `nodeId` of `emitGoalNarrative`, `seenChats` of the re-arm | every caller of the first two leaves the argument out, and the set is written but never read |
 | W8-10 | the local logger getter is the lower crate's, with its console fallback kept | `function getLoggerSafe` |
 | W8-13 | the inline admission parameter type is `SupervisorAdmissionRequest` | the two ranges name the same fields |
 | W8-17 | `hasRichInput` and its arm | the orchestrator always builds its `taskClassifier`; length alone still does not start the supervisor |
@@ -46,6 +47,11 @@ read: the Rust `Task` has no such field, and only `background-executor.test.ts` 
 - A failure of `recordCost` inside a usage sink: the original throws into the caller of
   `onUsage`; the Rust sink (`sb-engine`, `sb-agent`) returns nothing, so the port logs
   `A run's cost could not be recorded` and goes on.
+- A failure inside `onGoalDecomposed` (the goal root could not be attached to its task): the
+  original throws into `SupervisorBrain.execute`, which stops before any node runs and answers a
+  partial result, `Task execution failed: ...`. The Rust sink (`Rc<dyn Fn(GoalTree)>` in
+  `sb-contracts`) returns nothing, so the nodes run and then the run fails with that error.
+  Its type would have to change in three lower crates.
 
 ## Await points
 
@@ -74,9 +80,13 @@ original's `await` of a settled value takes).
 
 - `fixtures/sb-tasks/W8-TSK2/record-world.ts` drives the original executor behind its real task
   manager and stores; `tests/executor_replay.rs` plays the same operations on the port:
-  62 scenarios. The engine is replaced at the runner seam, so there is no provider sink (the
+  96 scenarios. The engine is replaced at the runner seam, so there is no provider sink (the
   executor makes no provider call of its own), and the wallet, leases, monitor and buses are
-  scripted and record every call. The `resultLength` log field is dropped in the scenarios that
+  scripted and record every call; one
+  scenario has the real wallet and daemon budget. Two timers due in the same millisecond fire
+  in the order they were set in the recorder and in the order of Node's timer lists in `sb-rt`,
+  so no scenario depends on such a pair. Nor does one restart with a run in flight:
+  the recorder drops every timer there, the port's side only the executor's own. The `resultLength` log field is dropped in the scenarios that
   remove a lease folder (it measures this machine's temp path; the text itself is compared).
 - `tests/executor_faults.rs`: cancel, reap and shutdown after each of 40 microtasks at three
   points of a direct and a supervisor run. Each run ends once; a reaped run emits `failed` and

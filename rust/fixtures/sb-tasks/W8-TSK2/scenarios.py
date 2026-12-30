@@ -110,7 +110,7 @@ scenario("direct worker with policy none takes no lease", [sub("[a] x", forceSha
 scenario("direct worker takes its own lease", [sub("[a] x"), adv(20)], runs={"[a]": [{}]}, admission={}, leases={"commits": [{"result": {"written": ["a"]}}]})
 scenario("envelope lease that loses work fails the run", [sub("[a] x", origin="user"), adv(20), adv(200000)],
     runs={"[a]": [{}]}, admission={}, leases={"commits": [{"commitThrows": "no space"}, {}]})
-scenario("sub goal joins the parent episode", [sub("[a] part", monitorScope="parent-scope"), adv(20)], runs={"[a]": [{}]}, monitor=True, campaignDoc=True)
+scenario("sub goal joins the parent episode", [sub("[a] part"), adv(20)], runs={"[a]": [{}]}, monitor=True, campaignDoc=True, monitorScope="parent-scope")
 scenario("delivered branches are merged", [{**sub("[g] ship it", forceSharedPlanning=True), "io": 3000}],
     git=True, admission={"[g]": [sup(success=True, output="built", branch="feature/x")]})
 scenario("shutdown stops running work", [sub("[h] hang", origin="user"), sub("[h] queued"), adv(5), {"op": "shutdown", "ms": 500}, {"op": "running"}],
@@ -134,6 +134,67 @@ for path, setup in [
             scenario(f"{stop} meets a {path} run at {at}",
                      [still(sub("[x] work", forceSharedPlanning=True)), still({"op": "sleep", "ms": at}), op, adv(30000)],
                      leases={"commits": [{"wait": 10}]}, wallet={}, **setup)
+# What a checker of the port added.
+def on(op, **kw): return {"op": op, **kw}
+MISSION = dict(origin="user", forceSharedPlanning=True)
+PICTURE = [{"type": "text", "text": "look"}, {"type": "image", "source": {"type": "url", "url": "https://example.invalid/a.png"}}]
+FILES = [{"type": "image", "name": "a.png", "data": "abc", "mimeType": "image/png", "size": 3}, {"type": "file", "name": "n.txt", "url": "https://example.invalid/n"}]
+LONG = "[a] please build a lighthouse with a spiral stair and a working lamp room"
+for how, scope in [("a run of its own", None), ("a joined run", "outer")]:
+    scenario(f"a monitor set while the task runs hears the end of {how}",
+             [sub("[a] go"), adv(5), on("attachMonitor"), adv(50)], monitor="late", runs={"[a]": [{"wait": 20}]}, **({"monitorScope": scope} if scope else {}))
+scenario("an estimate that cannot be read keeps the wallet closed", [sub("[b] x", origin="user"), adv(20),
+    on("wallet", set={"estimateThrows": True}), adv(3700000), on("wallet", set={"estimateThrows": False, "canSpend": False}), adv(3700000),
+    on("wallet", set={"canSpend": True}), adv(3700000)], wallet={"refuse": 1}, runs={"[b]": [{"wait": 1}]})
+for at in (119, 160, 200):
+    cut = "a" * at + "\U0001f6a2" + "b" * 50
+    scenario(f"texts cut inside a letter at {at}", [sub("[f] " + cut[4:], origin="user"), adv(20), sub("[t] " + cut[4:], "c2", origin="user"), adv(20),
+        sub("[q] " + cut[4:], "c3", origin="user"), adv(20), sub("[g] " + cut[4:], "c4", **MISSION), adv(20)],
+        runs={"[f]": [{"status": "failed", "reason": cut, "wait": 1}], "[t]": [{"throws": cut}], "[q]": [{"status": "blocked", "reason": "blocked:ask_user", "text": cut}]},
+        admission={"[g]": [sup(partial=True, failed=1, output=cut, wait=1, tree={"root": "goal_c", "task": cut, "nodes": [{"id": "n1", "task": cut}]},
+            nodes=[{"id": "n1", "status": "failed", "output": cut, "blockedReason": cut}])]}, hook=True, bus=True)
+for at in (0, 1):  # The cut falls inside a letter for one of the two.
+    ships = "x" * at + "\U0001f6a2" * 200
+    scenario(f"log lines cut inside a letter, {at}", [sub("[p] go"), adv(20), sub("[g] go", **MISSION), adv(20)],
+        runs={"[p]": [{"wait": 1}]}, leases={"commits": [{"commitThrows": ships}]},
+        admission={"[g]": [sup(partial=True, failed=1, output="o", wait=1, nodes=[{"id": "n1", "status": "failed", "output": ships, "blockedReason": ships}])]})
+scenario("pictures and files reach a direct run", [sub("[a] see", userContent=PICTURE, attachments=FILES, conversationId="conv", userId="u1", origin="user"), adv(20)],
+    runs={"[a]": [{"scopes": True}]}, leases={})
+scenario("pictures and files reach the planner first", [sub("[a] see", userContent=PICTURE, attachments=FILES, conversationId="conv", userId="u1", campaignId="k", **MISSION), adv(20)],
+    admission={}, runs={"[a]": [{"scopes": True}]}, leases={}, campaignDoc=True)
+scenario("a decomposable prompt asks for admission", [sub(LONG), adv(20), sub(LONG, supervisorMode="off"), adv(20), sub(LONG, agentId="x"), adv(20),
+    sub(LONG, origin="daemon"), adv(20), sub(LONG, orchestrator=True), adv(20), sub("[a] hi"), adv(20)], decomposer=True, runs={"[a]": [{}]}, admission={}, leases={})
+for method, calls in [("complete", 2), ("complete", 6), ("fail", 1), ("block", 1), ("updateStatus", 1), ("appendTaskNotice", 1), ("announceBlockedOnce", 1)]:
+    scenario(f"{method} throws {calls} times", [sub("[a] ok"), adv(20), sub("[f] bad", origin="user"), adv(20), sub("[t] plain", "c2"), adv(20), adv(400000)],
+        faults={method: [1] * calls}, monitor=True, runs={"[a]": [{"wait": 1}], "[f]": [{**fail, "wait": 2}, {"wait": 3}], "[t]": [{"throws": "no"}]})
+for method in ["retryTask", "listTasks", "findLatestLineageTask", "listRecoverableTasks"]:
+    scenario(f"{method} throws while missions recover", [sub("[f] bad", origin="user"), adv(20), on("restart"), adv(20)] + [adv(700000)] * 3,
+        faults={method: [1, 1, 0, 1]}, runs={"[f]": [{**fail, "wait": 1}, {**fail, "wait": 2}, {"wait": 3}]})
+scenario("a real wallet and the daemon's budget", [sub("[u] 1", origin="user"), sub("[u] 2", "c2", agentId="g", campaignId="k"), adv(20), sub("[u] 3", "c3", origin="user"),
+    sub("[u] 4", "c4", origin="daemon", triggerName="nightly"), adv(20), adv(3700000), adv(90000000)], tracker=True,
+    realWallet={"STRADA_BUDGET_TASK_RESERVATION_USD": "0.2", "STRADA_BUDGET_DAILY_USD": "0.5", "AGENT_DEFAULT_BUDGET_USD": "0.3"},
+    runs={"[u]": [{"wait": 5, "usage": [{"provider": "claude", "model": "claude-opus-4", "inputTokens": 20000, "outputTokens": 6000}]}]})
+scenario("a node's own lease", [on("envelope", run="r1", prompt="[a] node", sourceRoot=True, params={"conversationId": "cv", "userId": "u", "assignedProvider": "p",
+    "assignedModel": "m", "goalContext": {"rootId": "g", "nodeId": "n"}, "monitorScope": "s", "userContent": PICTURE, "attachments": FILES}), adv(9),
+    on("envelope", run="r2", prompt="[a] node", params={"workspacePolicy": "none"}), adv(9), on("envelope", run="r3", prompt="[a] node", callerLease=True), adv(9)],
+    runs={"[a]": [{"scopes": True}]}, leases={})
+for label, commit in [("with a note", {"result": {"written": ["a"], "conflicts": ["b"], "quarantined": 1, "conflictsQuarantinedUnder": "q"}}),
+                      ("lost", {"commitThrows": "L" * 280 + "\U0001f6a2" * 20}), ("of a missing workspace", {"missing": True})]:
+    scenario(f"a node's publication {label}", [on("envelope", run="r1", prompt="[a] node"), adv(20)], runs={"[a]": [{"text": "out"}]}, leases={"commits": [commit]})
+scenario("a node whose workspace vanishes is stopped", [on("envelope", run="r1", prompt="[h] node"), adv(20), on("vanish"), adv(20)],
+    runs={"[h]": [{"hang": True}]}, leases={})
+scenario("a node its caller cancels", [on("envelope", run="r1", prompt="[h] node"), adv(20), on("abortEnvelope", run="r1"), adv(20)], runs={"[h]": [{"hang": True}]}, leases={})
+scenario("a mission replayed by hand is left alone", [sub("[f] m", origin="user"), adv(20), on("replay", t=0), adv(400000), on("replayed", carried=True), adv(400000)],
+    runs={"[f]": [{**fail, "wait": 1}, {}]})
+scenario("tool calls re-arm the watchdog and chat activity touches the row", [sub("[h] hang", "c7"), adv(900), on("tool"), adv(900), on("liveness", chat="c7"), adv(300)],
+    inactivity=1000, runs={"[h]": [{"hang": True}]})
+SEED = {"commit": "seed", "files": {"a.txt": "one\n"}}
+shipped = lambda branch, files, **kw: {"[g]": [sup(success=True, output="built", branch=branch, files=files, **kw)]}
+scenario("a delivered branch that conflicts stays unmerged", [on("repo", steps=[SEED, {"commit": "move", "files": {"a.txt": "three\n"}}]),
+    {**sub("[g] ship", **MISSION), "io": 3000}], git=True, admission=shipped("feature/new", {"a.txt": "two\n"}, **{"from": "main~1"}))
+scenario("a branch is delivered while the tree is dirty", [on("repo", steps=[SEED, {"write": {"a.txt": "dirty\n"}}]), {**sub("[g] ship", **MISSION), "io": 3000}],
+    git=True, admission=shipped("feature/x", {"a.txt": "four\n"}))
+scenario("a branch with a person's name is not merged", [{**sub("[g] ship", **MISSION), "io": 3000}], git=True, admission=shipped("person/work", {"b.txt": "b\n"}))
 # One letter of the fake key goes escaped, so that no committed line looks like a key.
 text = json.dumps(S, ensure_ascii=False, indent=0).replace("sk-" + "ant-", "sk-" + "a\\u006et-")
 pathlib.Path(__file__).with_name("scenarios.json").write_text(text + "\n")

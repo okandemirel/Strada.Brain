@@ -1738,16 +1738,14 @@
 ]
 },
 "monitor": true,
-"campaignDoc": true
+"campaignDoc": true,
+"monitorScope": "parent-scope"
 },
 "ops": [
 {
 "op": "submit",
 "prompt": "[a] part",
-"chat": "c1",
-"options": {
-"monitorScope": "parent-scope"
-}
+"chat": "c1"
 },
 {
 "op": "advance",
@@ -2751,6 +2749,2059 @@
 {
 "op": "advance",
 "ms": 30000
+}
+]
+},
+{
+"name": "a monitor set while the task runs hears the end of a run of its own",
+"setup": {
+"monitor": "late",
+"runs": {
+"[a]": [
+{
+"wait": 20
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] go",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 5
+},
+{
+"op": "attachMonitor"
+},
+{
+"op": "advance",
+"ms": 50
+}
+]
+},
+{
+"name": "a monitor set while the task runs hears the end of a joined run",
+"setup": {
+"monitor": "late",
+"runs": {
+"[a]": [
+{
+"wait": 20
+}
+]
+},
+"monitorScope": "outer"
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] go",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 5
+},
+{
+"op": "attachMonitor"
+},
+{
+"op": "advance",
+"ms": 50
+}
+]
+},
+{
+"name": "an estimate that cannot be read keeps the wallet closed",
+"setup": {
+"wallet": {
+"refuse": 1
+},
+"runs": {
+"[b]": [
+{
+"wait": 1
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[b] x",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "wallet",
+"set": {
+"estimateThrows": true
+}
+},
+{
+"op": "advance",
+"ms": 3700000
+},
+{
+"op": "wallet",
+"set": {
+"estimateThrows": false,
+"canSpend": false
+}
+},
+{
+"op": "advance",
+"ms": 3700000
+},
+{
+"op": "wallet",
+"set": {
+"canSpend": true
+}
+},
+{
+"op": "advance",
+"ms": 3700000
+}
+]
+},
+{
+"name": "texts cut inside a letter at 119",
+"setup": {
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"wait": 1
+}
+],
+"[t]": [
+{
+"throws": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+],
+"[q]": [
+{
+"status": "blocked",
+"reason": "blocked:ask_user",
+"text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+]
+},
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"failed": 1,
+"output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"wait": 1,
+"tree": {
+"root": "goal_c",
+"task": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"nodes": [
+{
+"id": "n1",
+"task": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+]
+},
+"nodes": [
+{
+"id": "n1",
+"status": "failed",
+"output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"blockedReason": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+]
+}
+}
+]
+},
+"hook": true,
+"bus": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c2",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[q] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c3",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[g] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c4",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "texts cut inside a letter at 160",
+"setup": {
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"wait": 1
+}
+],
+"[t]": [
+{
+"throws": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+],
+"[q]": [
+{
+"status": "blocked",
+"reason": "blocked:ask_user",
+"text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+]
+},
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"failed": 1,
+"output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"wait": 1,
+"tree": {
+"root": "goal_c",
+"task": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"nodes": [
+{
+"id": "n1",
+"task": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+]
+},
+"nodes": [
+{
+"id": "n1",
+"status": "failed",
+"output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"blockedReason": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+]
+}
+}
+]
+},
+"hook": true,
+"bus": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c2",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[q] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c3",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[g] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c4",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "texts cut inside a letter at 200",
+"setup": {
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"wait": 1
+}
+],
+"[t]": [
+{
+"throws": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+],
+"[q]": [
+{
+"status": "blocked",
+"reason": "blocked:ask_user",
+"text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+]
+},
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"failed": 1,
+"output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"wait": 1,
+"tree": {
+"root": "goal_c",
+"task": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"nodes": [
+{
+"id": "n1",
+"task": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+]
+},
+"nodes": [
+{
+"id": "n1",
+"status": "failed",
+"output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"blockedReason": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+]
+}
+}
+]
+},
+"hook": true,
+"bus": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c2",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[q] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c3",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[g] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🚢bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"chat": "c4",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "log lines cut inside a letter, 0",
+"setup": {
+"runs": {
+"[p]": [
+{
+"wait": 1
+}
+]
+},
+"leases": {
+"commits": [
+{
+"commitThrows": "🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢"
+}
+]
+},
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"failed": 1,
+"output": "o",
+"wait": 1,
+"nodes": [
+{
+"id": "n1",
+"status": "failed",
+"output": "🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢",
+"blockedReason": "🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢"
+}
+]
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[p] go",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[g] go",
+"chat": "c1",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "log lines cut inside a letter, 1",
+"setup": {
+"runs": {
+"[p]": [
+{
+"wait": 1
+}
+]
+},
+"leases": {
+"commits": [
+{
+"commitThrows": "x🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢"
+}
+]
+},
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"failed": 1,
+"output": "o",
+"wait": 1,
+"nodes": [
+{
+"id": "n1",
+"status": "failed",
+"output": "x🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢",
+"blockedReason": "x🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢"
+}
+]
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[p] go",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[g] go",
+"chat": "c1",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "pictures and files reach a direct run",
+"setup": {
+"runs": {
+"[a]": [
+{
+"scopes": true
+}
+]
+},
+"leases": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] see",
+"chat": "c1",
+"options": {
+"userContent": [
+{
+"type": "text",
+"text": "look"
+},
+{
+"type": "image",
+"source": {
+"type": "url",
+"url": "https://example.invalid/a.png"
+}
+}
+],
+"attachments": [
+{
+"type": "image",
+"name": "a.png",
+"data": "abc",
+"mimeType": "image/png",
+"size": 3
+},
+{
+"type": "file",
+"name": "n.txt",
+"url": "https://example.invalid/n"
+}
+],
+"conversationId": "conv",
+"userId": "u1",
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "pictures and files reach the planner first",
+"setup": {
+"admission": {},
+"runs": {
+"[a]": [
+{
+"scopes": true
+}
+]
+},
+"leases": {},
+"campaignDoc": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] see",
+"chat": "c1",
+"options": {
+"userContent": [
+{
+"type": "text",
+"text": "look"
+},
+{
+"type": "image",
+"source": {
+"type": "url",
+"url": "https://example.invalid/a.png"
+}
+}
+],
+"attachments": [
+{
+"type": "image",
+"name": "a.png",
+"data": "abc",
+"mimeType": "image/png",
+"size": 3
+},
+{
+"type": "file",
+"name": "n.txt",
+"url": "https://example.invalid/n"
+}
+],
+"conversationId": "conv",
+"userId": "u1",
+"campaignId": "k",
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "a decomposable prompt asks for admission",
+"setup": {
+"decomposer": true,
+"runs": {
+"[a]": [
+{}
+]
+},
+"admission": {},
+"leases": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] please build a lighthouse with a spiral stair and a working lamp room",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[a] please build a lighthouse with a spiral stair and a working lamp room",
+"chat": "c1",
+"options": {
+"supervisorMode": "off"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[a] please build a lighthouse with a spiral stair and a working lamp room",
+"chat": "c1",
+"options": {
+"agentId": "x"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[a] please build a lighthouse with a spiral stair and a working lamp room",
+"chat": "c1",
+"options": {
+"origin": "daemon"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[a] please build a lighthouse with a spiral stair and a working lamp room",
+"chat": "c1",
+"options": {
+"orchestrator": true
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[a] hi",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "complete throws 2 times",
+"setup": {
+"faults": {
+"complete": [
+1,
+1
+]
+},
+"monitor": true,
+"runs": {
+"[a]": [
+{
+"wait": 1
+}
+],
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+],
+"[t]": [
+{
+"throws": "no"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] ok",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
+"name": "complete throws 6 times",
+"setup": {
+"faults": {
+"complete": [
+1,
+1,
+1,
+1,
+1,
+1
+]
+},
+"monitor": true,
+"runs": {
+"[a]": [
+{
+"wait": 1
+}
+],
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+],
+"[t]": [
+{
+"throws": "no"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] ok",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
+"name": "fail throws 1 times",
+"setup": {
+"faults": {
+"fail": [
+1
+]
+},
+"monitor": true,
+"runs": {
+"[a]": [
+{
+"wait": 1
+}
+],
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+],
+"[t]": [
+{
+"throws": "no"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] ok",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
+"name": "block throws 1 times",
+"setup": {
+"faults": {
+"block": [
+1
+]
+},
+"monitor": true,
+"runs": {
+"[a]": [
+{
+"wait": 1
+}
+],
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+],
+"[t]": [
+{
+"throws": "no"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] ok",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
+"name": "updateStatus throws 1 times",
+"setup": {
+"faults": {
+"updateStatus": [
+1
+]
+},
+"monitor": true,
+"runs": {
+"[a]": [
+{
+"wait": 1
+}
+],
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+],
+"[t]": [
+{
+"throws": "no"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] ok",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
+"name": "appendTaskNotice throws 1 times",
+"setup": {
+"faults": {
+"appendTaskNotice": [
+1
+]
+},
+"monitor": true,
+"runs": {
+"[a]": [
+{
+"wait": 1
+}
+],
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+],
+"[t]": [
+{
+"throws": "no"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] ok",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
+"name": "announceBlockedOnce throws 1 times",
+"setup": {
+"faults": {
+"announceBlockedOnce": [
+1
+]
+},
+"monitor": true,
+"runs": {
+"[a]": [
+{
+"wait": 1
+}
+],
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+],
+"[t]": [
+{
+"throws": "no"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] ok",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
+"name": "retryTask throws while missions recover",
+"setup": {
+"faults": {
+"retryTask": [
+1,
+1,
+0,
+1
+]
+},
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 1
+},
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "restart"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 700000
+},
+{
+"op": "advance",
+"ms": 700000
+},
+{
+"op": "advance",
+"ms": 700000
+}
+]
+},
+{
+"name": "listTasks throws while missions recover",
+"setup": {
+"faults": {
+"listTasks": [
+1,
+1,
+0,
+1
+]
+},
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 1
+},
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "restart"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 700000
+},
+{
+"op": "advance",
+"ms": 700000
+},
+{
+"op": "advance",
+"ms": 700000
+}
+]
+},
+{
+"name": "findLatestLineageTask throws while missions recover",
+"setup": {
+"faults": {
+"findLatestLineageTask": [
+1,
+1,
+0,
+1
+]
+},
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 1
+},
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "restart"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 700000
+},
+{
+"op": "advance",
+"ms": 700000
+},
+{
+"op": "advance",
+"ms": 700000
+}
+]
+},
+{
+"name": "listRecoverableTasks throws while missions recover",
+"setup": {
+"faults": {
+"listRecoverableTasks": [
+1,
+1,
+0,
+1
+]
+},
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 1
+},
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 2
+},
+{
+"wait": 3
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "restart"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 700000
+},
+{
+"op": "advance",
+"ms": 700000
+},
+{
+"op": "advance",
+"ms": 700000
+}
+]
+},
+{
+"name": "a real wallet and the daemon's budget",
+"setup": {
+"tracker": true,
+"realWallet": {
+"STRADA_BUDGET_TASK_RESERVATION_USD": "0.2",
+"STRADA_BUDGET_DAILY_USD": "0.5",
+"AGENT_DEFAULT_BUDGET_USD": "0.3"
+},
+"runs": {
+"[u]": [
+{
+"wait": 5,
+"usage": [
+{
+"provider": "claude",
+"model": "claude-opus-4",
+"inputTokens": 20000,
+"outputTokens": 6000
+}
+]
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[u] 1",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "submit",
+"prompt": "[u] 2",
+"chat": "c2",
+"options": {
+"agentId": "g",
+"campaignId": "k"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[u] 3",
+"chat": "c3",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "submit",
+"prompt": "[u] 4",
+"chat": "c4",
+"options": {
+"origin": "daemon",
+"triggerName": "nightly"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 3700000
+},
+{
+"op": "advance",
+"ms": 90000000
+}
+]
+},
+{
+"name": "a node's own lease",
+"setup": {
+"runs": {
+"[a]": [
+{
+"scopes": true
+}
+]
+},
+"leases": {}
+},
+"ops": [
+{
+"op": "envelope",
+"run": "r1",
+"prompt": "[a] node",
+"sourceRoot": true,
+"params": {
+"conversationId": "cv",
+"userId": "u",
+"assignedProvider": "p",
+"assignedModel": "m",
+"goalContext": {
+"rootId": "g",
+"nodeId": "n"
+},
+"monitorScope": "s",
+"userContent": [
+{
+"type": "text",
+"text": "look"
+},
+{
+"type": "image",
+"source": {
+"type": "url",
+"url": "https://example.invalid/a.png"
+}
+}
+],
+"attachments": [
+{
+"type": "image",
+"name": "a.png",
+"data": "abc",
+"mimeType": "image/png",
+"size": 3
+},
+{
+"type": "file",
+"name": "n.txt",
+"url": "https://example.invalid/n"
+}
+]
+}
+},
+{
+"op": "advance",
+"ms": 9
+},
+{
+"op": "envelope",
+"run": "r2",
+"prompt": "[a] node",
+"params": {
+"workspacePolicy": "none"
+}
+},
+{
+"op": "advance",
+"ms": 9
+},
+{
+"op": "envelope",
+"run": "r3",
+"prompt": "[a] node",
+"callerLease": true
+},
+{
+"op": "advance",
+"ms": 9
+}
+]
+},
+{
+"name": "a node's publication with a note",
+"setup": {
+"runs": {
+"[a]": [
+{
+"text": "out"
+}
+]
+},
+"leases": {
+"commits": [
+{
+"result": {
+"written": [
+"a"
+],
+"conflicts": [
+"b"
+],
+"quarantined": 1,
+"conflictsQuarantinedUnder": "q"
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "envelope",
+"run": "r1",
+"prompt": "[a] node"
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "a node's publication lost",
+"setup": {
+"runs": {
+"[a]": [
+{
+"text": "out"
+}
+]
+},
+"leases": {
+"commits": [
+{
+"commitThrows": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢🚢"
+}
+]
+}
+},
+"ops": [
+{
+"op": "envelope",
+"run": "r1",
+"prompt": "[a] node"
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "a node's publication of a missing workspace",
+"setup": {
+"runs": {
+"[a]": [
+{
+"text": "out"
+}
+]
+},
+"leases": {
+"commits": [
+{
+"missing": true
+}
+]
+}
+},
+"ops": [
+{
+"op": "envelope",
+"run": "r1",
+"prompt": "[a] node"
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "a node whose workspace vanishes is stopped",
+"setup": {
+"runs": {
+"[h]": [
+{
+"hang": true
+}
+]
+},
+"leases": {}
+},
+"ops": [
+{
+"op": "envelope",
+"run": "r1",
+"prompt": "[h] node"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "vanish"
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "a node its caller cancels",
+"setup": {
+"runs": {
+"[h]": [
+{
+"hang": true
+}
+]
+},
+"leases": {}
+},
+"ops": [
+{
+"op": "envelope",
+"run": "r1",
+"prompt": "[h] node"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "abortEnvelope",
+"run": "r1"
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "a mission replayed by hand is left alone",
+"setup": {
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 1
+},
+{}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] m",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "replay",
+"t": 0
+},
+{
+"op": "advance",
+"ms": 400000
+},
+{
+"op": "replayed",
+"carried": true
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
+"name": "tool calls re-arm the watchdog and chat activity touches the row",
+"setup": {
+"inactivity": 1000,
+"runs": {
+"[h]": [
+{
+"hang": true
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[h] hang",
+"chat": "c7"
+},
+{
+"op": "advance",
+"ms": 900
+},
+{
+"op": "tool"
+},
+{
+"op": "advance",
+"ms": 900
+},
+{
+"op": "liveness",
+"chat": "c7"
+},
+{
+"op": "advance",
+"ms": 300
+}
+]
+},
+{
+"name": "a delivered branch that conflicts stays unmerged",
+"setup": {
+"git": true,
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"output": "built",
+"branch": "feature/new",
+"files": {
+"a.txt": "two\n"
+},
+"from": "main~1"
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "repo",
+"steps": [
+{
+"commit": "seed",
+"files": {
+"a.txt": "one\n"
+}
+},
+{
+"commit": "move",
+"files": {
+"a.txt": "three\n"
+}
+}
+]
+},
+{
+"op": "submit",
+"prompt": "[g] ship",
+"chat": "c1",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+},
+"io": 3000
+}
+]
+},
+{
+"name": "a branch is delivered while the tree is dirty",
+"setup": {
+"git": true,
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"output": "built",
+"branch": "feature/x",
+"files": {
+"a.txt": "four\n"
+}
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "repo",
+"steps": [
+{
+"commit": "seed",
+"files": {
+"a.txt": "one\n"
+}
+},
+{
+"write": {
+"a.txt": "dirty\n"
+}
+}
+]
+},
+{
+"op": "submit",
+"prompt": "[g] ship",
+"chat": "c1",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+},
+"io": 3000
+}
+]
+},
+{
+"name": "a branch with a person's name is not merged",
+"setup": {
+"git": true,
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"output": "built",
+"branch": "person/work",
+"files": {
+"b.txt": "b\n"
+}
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] ship",
+"chat": "c1",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+},
+"io": 3000
 }
 ]
 }

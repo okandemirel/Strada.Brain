@@ -6,7 +6,7 @@
 //
 // The engine is replaced at the runner seam (`selectAgentRunner`): a scripted runner answers each
 // run. The clock is a fake, timers and intervals included.
-import { readFileSync, mkdtempSync, rmSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -33,6 +33,15 @@ const { BackgroundExecutor } = await import("../../../../src/tasks/background-ex
 const { GoalStorage } = await import("../../../../src/goals/goal-storage.js");
 const { GoalDecomposer } = await import("../../../../src/goals/goal-decomposer.js");
 const { ProviderHealthRegistry } = await import("../../../../src/agents/providers/provider-health.js");
+const { DaemonStorage } = await import("../../../../src/daemon/daemon-storage.js");
+const { BudgetTracker } = await import("../../../../src/daemon/budget/budget-tracker.js");
+const { UnifiedBudgetManager } = await import("../../../../src/budget/unified-budget-manager.js");
+const { notifyTaskLiveness } = await import("../../../../src/agents/liveness-hub.js");
+const { replayByHand } = await import("../../../../src/tasks/checkpoint-replay.js");
+const { acquireProjectWriteLock } = await import("../../../../src/common/project-write-lock.js");
+const { runProvenance } = await import("../../../../src/learning/run-provenance.js");
+const { currentRunDesignDoc } = await import("../../../../src/agents/autonomy/run-design-doc.js");
+const { runBudget } = await import("../../../../src/agent-core/control/budget-scope.js");
 
 // ---- clock ----
 const realImmediate = setImmediate;
@@ -72,7 +81,11 @@ async function advance(ms: number) {
       timer.due += timer.every;
       timer.seq = seq++;
     } else timers.delete(handle);
-    timer.cb();
+    try {
+      timer.cb();
+    } catch (error: any) {
+      trace.push(["uncaught", error.message]);
+    }
   }
   now = target;
   await drain();
@@ -112,6 +125,20 @@ const git = (cwd: string, ...args: string[]) =>
     stdio: ["ignore", "pipe", "pipe"],
   }).toString();
 
+/** Writes `files` and commits them (or nothing) under this message. */
+const commitFiles = (root: string, files: Record<string, string> | undefined, message: string) => {
+  for (const [name, text] of Object.entries(files ?? {})) writeFileSync(join(root, name), text);
+  if (files) git(root, "add", "--", ...Object.keys(files));
+  git(root, "commit", "-q", "--allow-empty", "-m", message);
+};
+const branchOff = (root: string, name: string, files?: Record<string, string>, from = "main") => {
+  git(root, "checkout", "-q", "-b", name, from);
+  commitFiles(root, files, name);
+  git(root, "checkout", "-q", "main");
+};
+const sizes = (attachments: any) =>
+  attachments?.map((a: any) => ({ ...a, ...(a.data ? { data: a.data.length } : {}) }));
+
 async function play(scenario: any): Promise<any> {
   const setup = scenario.setup ?? {};
   const dir = mkdtempSync(join(tmpdir(), "w8x-"));
@@ -128,8 +155,8 @@ async function play(scenario: any): Promise<any> {
 
   let root: string | undefined;
   if (setup.git) {
-    root = join(dir, "project");
-    mkdirSync(root);
+    // A folder of one length on every machine: a message is cut after it named the folder.
+    root = mkdtempSync("/tmp/w8g-");
     git(root, "init", "-q", "-b", "main");
     for (const [key, value] of [["user.email", "a@example.invalid"], ["user.name", "a"], ["commit.gpgsign", "false"]]) {
       git(root, "config", key!, value!);
@@ -156,7 +183,11 @@ async function play(scenario: any): Promise<any> {
         prompt: request.prompt, workerMode: request.workerMode, taskRunId: request.taskRunId, chatId: request.chatId,
         supervisorMode: request.supervisorMode, workspacePolicy: request.workspacePolicy,
         lease: under(request.workspaceLease?.path), retained: request.workspaceLeaseRetained,
+        conversationId: request.conversationId, userId: request.userId, attachments: sizes(request.attachments),
+        userContent: request.userContent, assignedProvider: request.assignedProvider,
+        assignedModel: request.assignedModel, goalContext: request.goalContext, monitorScope: request.monitorScope,
       })]);
+      if (script.scopes) trace.push(["scopes", clean(runProvenance()), clean(currentRunDesignDoc()), runBudget() !== undefined]);
       const signal: AbortSignal = io.externalSignal;
       const stopped = new Promise<never>((_, reject) => {
         const stop = () => reject(new Error("This operation was aborted"));
@@ -173,11 +204,7 @@ async function play(scenario: any): Promise<any> {
         }
         for (const usage of script.usage ?? []) request.onUsage?.(usage);
         if (script.wait) await later(script.wait);
-        if (script.branch) {
-          git(root!, "checkout", "-q", "-b", script.branch);
-          git(root!, "commit", "-q", "--allow-empty", "-m", script.branch);
-          git(root!, "checkout", "-q", "main");
-        }
+        if (script.branch) branchOff(root!, script.branch, script.files);
         if (script.hang) await new Promise<never>(() => {});
       })();
       if (script.ignoreAbort) await work;
@@ -203,9 +230,12 @@ async function play(scenario: any): Promise<any> {
     ])),
   });
 
+  let toolRan: () => void = () => {};
+  // A task's own orchestrator, which has no supervisor.
+  const plain: any = { __runner: runner };
   const orchestrator: any = {
     __runner: runner,
-    setLivenessCallback: () => {},
+    setLivenessCallback: (callback: () => void) => void (toolRan = callback),
   };
   if (setup.admission !== undefined) {
     orchestrator.evaluateSupervisorAdmission = async (params: any) => {
@@ -213,23 +243,32 @@ async function play(scenario: any): Promise<any> {
       trace.push(["admission", clean({
         prompt: params.prompt, chatId: params.chatId, taskRunId: params.taskRunId, goalTree: params.goalTree?.rootId,
         workspacePolicy: params.workspacePolicy, nodeWorkspaces: params.nodeWorkspaces,
-        lease: under(params.workspaceLease?.path),
+        lease: under(params.workspaceLease?.path), channelType: setup.wide ? params.channelType : undefined,
+        conversationId: params.conversationId, userId: params.userId, attachments: sizes(params.attachments),
+        userContent: params.userContent,
       })]);
       if (script.throws) throw new Error(script.throws);
       if (script.direct) return { path: "direct_worker", reason: script.direct };
       const s = script.supervisor;
+      if (s.activated) await params.onActivated?.({ markdown: s.activated });
       if (s.tree) params.onGoalDecomposed?.(tree(s.tree));
+      if (s.secondTree) params.onGoalDecomposed?.(tree(s.secondTree));
+      for (const at of s.alive ?? []) {
+        await later(at);
+        params.onLiveness?.();
+      }
       for (const markdown of s.updates ?? []) await params.reportUpdate?.(markdown);
       for (const usage of s.usage ?? []) params.onUsage?.(usage);
       if (s.wait) await later(s.wait);
-      if (s.branch) {
-        git(root!, "checkout", "-q", "-b", s.branch);
-        git(root!, "commit", "-q", "--allow-empty", "-m", s.branch);
-        git(root!, "checkout", "-q", "main");
-      }
+      if (s.branch) branchOff(root!, s.branch, s.files, s.from);
       const nodes = (s.nodes ?? []).map((n: any) => ({
         nodeId: n.id, status: n.status ?? "ok", output: n.output ?? "out", artifacts: n.artifacts ?? [],
-        toolResults: n.toolResults ?? [], provider: "mock", model: n.model ?? "m1", cost: 0, duration: 0,
+        toolResults: (n.toolResults ?? []).map((t: any) => ({
+          toolCallId: "c", content: t.content, isError: t.isError, metadata: t.toolName ? { toolName: t.toolName } : undefined,
+        })),
+        ...(n.terminalKey ? { terminalKey: n.terminalKey } : {}),
+        ...(n.infrastructureFault ? { infrastructureFault: true } : {}),
+        provider: "mock", model: n.model ?? "m1", cost: 0, duration: 0,
         ...(n.blockedReason ? { blockedReason: n.blockedReason } : {}),
       }));
       return {
@@ -238,6 +277,7 @@ async function play(scenario: any): Promise<any> {
           success: s.success ?? false, partial: s.partial ?? false, output: s.output ?? "",
           totalNodes: nodes.length, succeeded: s.succeeded ?? 0, failed: s.failed ?? 0, blocked: s.blocked ?? 0,
           skipped: s.skipped ?? 0, totalCost: 0, totalDuration: 0, nodeResults: nodes,
+          ...(s.notVerified === undefined ? {} : { verification: { notVerified: s.notVerified } }),
         },
       };
     };
@@ -276,7 +316,14 @@ async function play(scenario: any): Promise<any> {
 
   let reservations = 0;
   const walletState = { exceeded: false, refuse: 0, canSpend: true, ...(setup.wallet ?? {}) };
-  const wallet: any = setup.wallet && {
+  const daemon = setup.tracker || setup.realWallet ? new DaemonStorage(join(dir, "daemon.db")) : undefined;
+  daemon?.initialize();
+  daemon?.migrateAgentBudget();
+  daemon?.migrateBudgetSource();
+  const realWallet: any = setup.realWallet && new UnifiedBudgetManager(
+    daemon as any, { emit: (name: string) => void trace.push(["budget", name]) }, setup.realWallet,
+  );
+  const wallet: any = realWallet ?? (setup.wallet && {
     reserveIfAffordable: (estimate: number, source: string, sourceId?: string) => {
       trace.push(["reserve", estimate, source, sourceId ?? null]);
       if (walletState.reserveThrows) throw new Error("wallet unreadable");
@@ -287,7 +334,10 @@ async function play(scenario: any): Promise<any> {
       return `res${reservations++}`;
     },
     release: (id: string) => void trace.push(["releaseReservation", id]),
-    getTaskReservationUsd: () => 1.5,
+    getTaskReservationUsd: () => {
+      if (walletState.estimateThrows) throw new Error("estimate unreadable");
+      return 1.5;
+    },
     isGlobalExceeded: (options?: any) => {
       trace.push(["isGlobalExceeded", options?.ignoreReservationId ?? null]);
       if (walletState.throws) throw new Error("wallet unreadable");
@@ -299,7 +349,7 @@ async function play(scenario: any): Promise<any> {
     },
     recordCost: (cost: number, source: string, metadata: any) =>
       void trace.push(["recordCost", cost, source, clean(metadata)]),
-  };
+  });
 
   const monitor: any = setup.monitor && {
     ...Object.fromEntries(
@@ -330,6 +380,11 @@ async function play(scenario: any): Promise<any> {
       daemonEventBus: setup.bus ? bus : undefined,
       workspaceLeaseManager: leaseManager,
     });
+    // No submit option names a parent episode; the task that reaches the queue does.
+    if (setup.monitorScope !== undefined) {
+      const enqueue = executor.enqueue.bind(executor);
+      executor.enqueue = (task: any, ...rest: any[]) => enqueue({ ...task, monitorScope: setup.monitorScope }, ...rest);
+    }
     manager = new TaskManager(storage, executor, goals);
     for (const name of ["created", "progress", "completed", "failed", "blocked", "cancelled", "paused", "status"]) {
       manager.on(`task:${name}`, (...args: any[]) => {
@@ -339,17 +394,47 @@ async function play(scenario: any): Promise<any> {
         } else trace.push(["event", name, ...args.map(clean)]);
       });
     }
-    executor.setTaskManager(manager);
+    // The first calls of a method that a scenario makes throw, as its script says call by call.
+    const faults = new Map<string, number[]>(Object.entries(setup.faults ?? {}).map(([k, v]) => [k, [...(v as number[])]]));
+    executor.setTaskManager(setup.faults === undefined ? manager : new Proxy(manager, {
+      get: (target: any, name: any) => {
+        const found = target[name];
+        if (typeof found !== "function") return found;
+        return (...args: any[]) => {
+          if (faults.get(name)?.shift()) throw new Error(`${name} broke`);
+          return found.apply(target, args);
+        };
+      },
+    }));
+    if (setup.tracker) {
+      executor.setDaemonBudgetTracker(new BudgetTracker(daemon as any, { dailyBudgetUsd: 1, warnPct: 0.8 } as any));
+    }
     if (wallet) executor.setUnifiedBudgetManager(wallet);
-    if (monitor) executor.setMonitorLifecycle(monitor);
+    if (monitor && setup.monitor !== "late") executor.setMonitorLifecycle(monitor);
     if (setup.bus) executor.setWorkspaceBus(bus);
-    executor.setWorkspaceCommittedListener((info: any) => void trace.push(["committed", clean(info)]));
-    if (setup.hook) executor.setDevKnowledgeCompletionHook((note: any) => void trace.push(["note", clean(note)]));
-    if (setup.campaignDoc) executor.setCampaignDesignDocs(() => ({ text: "doc", path: "docs/gdd.md" }));
+    executor.setWorkspaceCommittedListener((info: any) => {
+      trace.push(["committed", clean(info)]);
+      if (setup.listenerThrows) throw new Error("listener broke");
+    });
+    if (setup.hook) {
+      executor.setDevKnowledgeCompletionHook((note: any) => {
+        trace.push(["note", clean(note)]);
+        if (setup.hook === "throws") throw new Error("hook broke");
+      });
+    }
+    if (setup.campaignDoc) {
+      executor.setCampaignDesignDocs(() => {
+        if (setup.campaignDoc === "throws") throw new Error("no such campaign");
+        return { text: "doc", path: "docs/gdd.md" };
+      });
+    }
   };
   boot();
   const ref = (n: any) => (typeof n === "string" ? n : (created[n] ?? "task_missing"));
 
+  const envelopes = new Map<string, AbortController>();
+  let endReplay: (carried: boolean) => void = () => {};
+  let lock: any;
   const steps: any[] = [];
   for (const op of scenario.ops) {
     trace = [];
@@ -361,6 +446,10 @@ async function play(scenario: any): Promise<any> {
           const options = { ...(op.options ?? {}) };
           if (options.parentId !== undefined) options.parentId = ref(options.parentId);
           if (options.goalTree) options.goalTree = tree(options.goalTree);
+          if (options.orchestrator) options.orchestrator = plain;
+          if (options.attachments) {
+            options.attachments = options.attachments.map((a: any) => ({ ...a, ...(a.data ? { data: Buffer.from(a.data) } : {}) }));
+          }
           manager.submit(op.chat ?? "c1", op.channel ?? "web", op.prompt, options);
           break;
         }
@@ -406,8 +495,43 @@ async function play(scenario: any): Promise<any> {
         // A stop that meets the run where the last operation left it.
         case "yield": for (let i = 0; i < op.n; i++) await Promise.resolve(); break;
         case "sleep": await advance(op.ms); break;
+        case "envelope": {
+          const controller = new AbortController();
+          envelopes.set(op.run, controller);
+          void (async () => {
+            const lease = op.callerLease ? await leaseManager.acquireLease({ label: "caller" }) : undefined;
+            const done = await executor.runWorkerEnvelope(orchestrator, {
+              mode: op.mode ?? "delegated", prompt: op.prompt, signal: controller.signal, chatId: "c1", taskRunId: op.run,
+              channelType: "web", onProgress: (update: any) => void trace.push(["envelopeProgress", clean(update)]),
+              ...(op.params ?? {}), ...(lease ? { workspaceLease: lease } : {}),
+              ...(op.sourceRoot ? { workspaceSourceRoot: dir } : {}),
+            });
+            trace.push(["envelope", op.run, done.output, done.workerResult.status, clean(done.workerResult.reason)]);
+          })().catch((error: any) => void trace.push(["envelopeThrew", op.run, error.message]));
+          break;
+        }
+        case "abortEnvelope": envelopes.get(op.run)!.abort(); break;
+        case "tool": toolRan(); break;
+        case "liveness": notifyTaskLiveness(op.chat); break;
+        case "attachMonitor": executor.setMonitorLifecycle(monitor); break;
+        case "replay":
+          void replayByHand(manager, ref(op.t), async () => ({
+            status: "resumed", carried: new Promise<boolean>((done) => (endReplay = done)),
+          }));
+          break;
+        case "replayed": endReplay(op.carried); break;
+        case "repo":
+          for (const step of op.steps) {
+            if (step.commit) commitFiles(root!, step.files, step.commit);
+            else if (step.branch) branchOff(root!, step.branch, step.files);
+            else if (step.git) git(root!, ...step.git);
+            else for (const [name, text] of Object.entries(step.write)) writeFileSync(join(root!, name), text as string);
+          }
+          break;
+        case "lock": lock = await acquireProjectWriteLock(root!, {}); break;
+        case "unlock": lock.release(); break;
         case "vanish":
-          rmSync(join(dir, "lease-0"), { recursive: true, force: true });
+          rmSync(join(dir, `lease-${op.lease ?? 0}`), { recursive: true, force: true });
           executor.reapLostWorkspaces();
           executor.reapStuckTasks();
           break;
@@ -438,19 +562,25 @@ async function play(scenario: any): Promise<any> {
     goals: goals ? rows("goals.db", "SELECT root_id, status FROM goal_trees ORDER BY rowid") : [],
     branches: root ? git(root, "log", "--all", "--format=%s", "--topo-order").split("\n").filter(Boolean).sort() : [],
     merged: root ? git(root, "log", "main", "--format=%s").split("\n").filter((s) => s && !s.startsWith("Merge")).sort() : [],
+    ...(daemon ? {
+      spent: rows("daemon.db", "SELECT cost_usd, model, tokens_in, tokens_out, trigger_name, agent_id, source, task_id, campaign_id FROM budget_entries ORDER BY id"),
+      reserved: rows("daemon.db", "SELECT source, source_id, estimate_usd, charged_usd FROM budget_reservations"),
+    } : {}),
   };
   timers.clear();
   storage.close();
   goals?.close();
+  daemon?.close();
   rmSync(dir, { recursive: true, force: true });
-  return normalize(result, start, dir);
+  if (root) rmSync(root, { recursive: true, force: true });
+  return normalize(result, start, dir, root);
 }
 
 /** Task ids by first appearance, times counted from the start, folders masked. */
-function normalize(value: any, start: number, dir: string): any {
+function normalize(value: any, start: number, dir: string, root = dir): any {
   const ids = new Map<string, string>();
   const text = JSON.stringify(value)
-    .split(dir).join("<dir>")
+    .split(dir).join("<dir>").split(root).join("<root>")
     .replace(/task_[0-9a-f]{8}/g, (id) => ids.get(id) ?? (ids.set(id, `T${ids.size}`), ids.get(id)!))
     .replace(/(?<![0-9.])1[5-9][0-9]{11}(?![0-9])/g, (n) =>
       Math.abs(Number(n) - start) < 1e11 ? `${Number(n) - start}` : n);

@@ -379,13 +379,11 @@ impl RunWallet for Wallet {
     fn is_global_exceeded(&self, _: Option<&str>) -> Result<bool, AppError> {
         (self.0)()
     }
-    fn can_spend(
-        &self,
-        _: f64,
-        _: BudgetSource,
-        _: Option<&str>,
-    ) -> Option<Result<bool, AppError>> {
-        None
+    fn answers_can_spend(&self) -> bool {
+        false
+    }
+    fn can_spend(&self, _: f64, _: BudgetSource, _: Option<&str>) -> Result<bool, AppError> {
+        Err(AppError::new("canSpend is not a function"))
     }
     fn record_cost(&self, _: f64, _: BudgetSource, _: &CostMetadata) -> Result<(), AppError> {
         Ok(())
