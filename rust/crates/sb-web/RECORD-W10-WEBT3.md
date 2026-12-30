@@ -13,7 +13,7 @@ recording of its own. No product code changed.
 | crates/sb-web/tests/w10_webt3_budget_write_test.rs | 129 | the config write that fails |
 | crates/sb-web/tests/w10_webt3_held_out.rs | 749 | replay of the held-out recording |
 | fixtures/sb-web/W10-WEBT3/held-out-cases.ts | 225 | the independent check's inputs |
-| fixtures/sb-web/W10-WEBT3/record-held-out.ts | 341 | records the original |
+| fixtures/sb-web/W10-WEBT3/record-held-out.ts | 343 | records the original |
 | fixtures/sb-web/W10-WEBT3/held-out.json | 1 | the recording: 21 servers, 1,016 steps |
 | fixtures/sb-web/W10-WEBT3/ported-tests.txt | 225 | every original case and the test that holds it |
 
@@ -40,3 +40,11 @@ No async function was added to the product.
 |---|---|
 | budget write case | the request |
 | held-out replay | server `start` and `stop`; a 1 ms poll while the client thread works; a 5 ms poll until the credential file is gone and the port is closed; the stop task |
+
+## Gates
+
+On Linux with Node 26.15.0: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
+the four test parts of `ci/shard.py` (4075, 3502, 3919 and 4069 passed, none failed) and
+`provider-key-literals` passed. The held-out recording, made again under load, is the committed one.
+Base: `feat/rust-next` at f9d40ec3, with W10-WEB3 from `claude/dashboard-server-rust-port-3ua5o3`
+at 41b38c1e. Not run on macOS.

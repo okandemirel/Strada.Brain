@@ -49,6 +49,8 @@ let calls: string[] = [];
 process.on("unhandledRejection", (error) => { calls.push(`unhandled ${(error as Error).message}`); });
 const root = realpathSync(mkdtempSync(join(tmpdir(), "sb-webt3-")));
 process.env["STRADA_HOME"] = join(root, "home");
+// The machine's own home folder is never looked into.
+process.env["HOME"] = join(root, "user");
 
 const src = "../../../../src";
 const load = async (path: string) => (await import(`${src}/${path}.js`)) as Record<string, any>;
