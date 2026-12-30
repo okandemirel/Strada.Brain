@@ -65,6 +65,11 @@ pub trait TaskControl {
     fn has_active_foreground_tasks(&self) -> Result<bool, crate::AppError> {
         Ok(false)
     }
+    /// `cancel(taskId)`: an implementer over a real manager overrides this.
+    fn cancel(&self, task_id: String) -> Result<(), crate::AppError> {
+        let _ = task_id;
+        Ok(())
+    }
     /// `on?.(event, listener)` for the events that carry a task id. Nothing where the manager
     /// is not an emitter.
     fn on(&self, _event: &'static str, _listener: TaskListener) {}

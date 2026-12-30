@@ -421,8 +421,8 @@ mod unix {
         child: RefCell<Option<tokio::process::Child>>,
         stdin: RefCell<Option<UnixStream>>,
         outputs: [Output; 2],
-        /// Set when nobody takes the outputs: how much of each was read all the same.
-        ahead: Cell<Option<[usize; 2]>>,
+        /// Set for an output nobody takes: how much of it was read all the same.
+        ahead: Cell<[Option<usize>; 2]>,
         exit: RefCell<Option<ExitStatus>>,
         has_output: bool,
         /// Who waits for the pipes and the exit.
@@ -471,7 +471,12 @@ mod unix {
         }
 
         fn leave_output(&self) {
-            self.ahead.set(Some([0; 2]));
+            self.ahead.set([Some(0); 2]);
+        }
+
+        fn leave_stderr(&self) {
+            let [stdout, _] = self.ahead.get();
+            self.ahead.set([stdout, Some(0)]);
         }
     }
 
@@ -486,10 +491,11 @@ mod unix {
                 while self.takes(is_stderr)
                     && let Poll::Ready(chunk) = read(output, cx, buffer)
                 {
-                    if let Some(mut ahead) = self.ahead.get() {
-                        ahead[usize::from(is_stderr)] += chunk.len();
-                        self.ahead.set(Some(ahead));
+                    let mut ahead = self.ahead.get();
+                    if let Some(read) = &mut ahead[usize::from(is_stderr)] {
+                        *read += chunk.len();
                     }
+                    self.ahead.set(ahead);
                     let ended = chunk.is_empty();
                     (self.listener)(match (is_stderr, ended) {
                         (false, false) => ChildEvent::Stdout(chunk),
@@ -507,7 +513,7 @@ mod unix {
             if let Poll::Ready(status) = self.reap(cx) {
                 *self.exit.borrow_mut() = Some(status.clone());
                 // Node lets the outputs flow then.
-                more |= self.ahead.take().is_some();
+                more |= self.ahead.take() != [None; 2];
                 (self.listener)(ChildEvent::Exit(status));
             }
             let open = self.outputs.iter().any(|output| output.borrow().is_some());
@@ -521,9 +527,7 @@ mod unix {
         }
 
         fn takes(&self, is_stderr: bool) -> bool {
-            self.ahead
-                .get()
-                .is_none_or(|ahead| ahead[usize::from(is_stderr)] < AHEAD)
+            self.ahead.get()[usize::from(is_stderr)].is_none_or(|ahead| ahead < AHEAD)
         }
 
         fn reap(&self, cx: &mut Context<'_>) -> Poll<ExitStatus> {

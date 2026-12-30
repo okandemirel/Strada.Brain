@@ -1,0 +1,113 @@
+# src/daemon/deployment/deployment-executor.realfs.test.ts
+counts as failed, keeps why the deploy failed, and records who approved it	deployment_executor_realfs_test::counts_as_failed_keeps_why_the_deploy_failed_and_records_who_approved_it
+keeps the deploy's error and adds the rollback's when the rollback fails too	deployment_executor_realfs_test::keeps_the_deploys_error_and_adds_the_rollbacks_when_the_rollback_fails_too
+is the deploy breaker's, not a constant CLOSED	deployment_executor_realfs_test::is_the_deploy_breakers_not_a_constant_closed
+with no deployment script configured, ends as failed, with the reason and the approver	deployment_executor_realfs_test::with_no_deployment_script_configured_ends_as_failed_with_the_reason_and_the_approver
+while another deploy runs, ends as failed and leaves the running deploy's row alone	deployment_executor_realfs_test::while_another_deploy_runs_ends_as_failed_and_leaves_the_running_deploys_row_alone
+ends as failed when the next runtime builds its executor, and counts as one	deployment_executor_realfs_test::ends_as_failed_when_the_next_runtime_builds_its_executor_and_counts_as_one
+an unrunnable post-verify script fails verification and rolls the live release back	deployment_executor_realfs_test::an_unrunnable_post_verify_script_fails_verification_and_rolls_the_live_release_back
+an unrunnable post-verify script with no rollback ends the row as post_verify_failed	deployment_executor_realfs_test::an_unrunnable_post_verify_script_with_no_rollback_ends_the_row_as_post_verify_failed
+an unrunnable deploy script ends the approved row as failed, with the reason	deployment_executor_realfs_test::an_unrunnable_deploy_script_ends_the_approved_row_as_failed_with_the_reason
+# src/daemon/deployment/deployment-executor.test.ts
+executes deployment script and returns success result	deployment_executor_test::executes_deployment_script_and_returns_success_result
+returns failure when script exits non-zero	deployment_executor_test::returns_failure_when_script_exits_non_zero
+returns failure when no script path configured	deployment_executor_test::returns_failure_when_no_script_path_configured
+prevents concurrent deployments	deployment_executor_test::prevents_concurrent_deployments
+runs post-verify script on success when configured	deployment_executor_test::runs_post_verify_script_on_success_when_configured
+returns post_verify_failed when post-verify script fails	deployment_executor_test::returns_post_verify_failed_when_post_verify_script_fails
+rolls back when the post-verify script fails	deployment_executor_test::rolls_back_when_the_post_verify_script_fails
+handles spawn error gracefully	deployment_executor_test::handles_spawn_error_gracefully
+caps stdout/stderr at 10KB	deployment_executor_test::caps_stdout_stderr_at_10kb
+sets deployment environment variables	deployment_executor_test::sets_deployment_environment_variables
+sends SIGTERM to active process	deployment_executor_test::sends_sigterm_to_active_process
+returns false when no deployment running	deployment_executor_test::returns_false_when_no_deployment_running
+creates a proposed entry and returns UUID	deployment_executor_test::creates_a_proposed_entry_and_returns_uuid
+returns deployment log entries	deployment_executor_test::returns_deployment_log_entries
+returns aggregate statistics	deployment_executor_test::returns_aggregate_statistics
+# src/daemon/deployment/readiness-checker.test.ts
+returns ready=true when test passes, git is clean, and branch matches	readiness_checker_test::returns_ready_true_when_test_passes_git_is_clean_and_branch_matches
+returns ready=false when test command fails	readiness_checker_test::returns_ready_false_when_test_command_fails
+returns ready=false when git has uncommitted changes	readiness_checker_test::returns_ready_false_when_git_has_uncommitted_changes
+returns ready=false when branch does not match target	readiness_checker_test::returns_ready_false_when_branch_does_not_match_target
+is not ready with no deployment script to run (DEPLOY_SCRIPT_PATH)	readiness_checker_test::is_not_ready_with_no_deployment_script_to_run
+returns ready=false when test is killed by signal (timeout)	readiness_checker_test::returns_ready_false_when_test_is_killed_by_signal
+returns cached result on second call without forceRefresh	readiness_checker_test::returns_cached_result_on_second_call_without_force_refresh
+re-runs check on forceRefresh	readiness_checker_test::re_runs_check_on_force_refresh
+skips git clean check when requireCleanGit is false	readiness_checker_test::skips_git_clean_check_when_require_clean_git_is_false
+handles spawn error gracefully	readiness_checker_test::handles_spawn_error_gracefully
+clears the SIGKILL backstop timer when the child errors (L12)	readiness_checker_test::clears_the_sigkill_backstop_timer_when_the_child_errors
+caps stderr accumulation on a chatty failing command (L13)	readiness_checker_test::caps_stderr_accumulation_on_a_chatty_failing_command	the count of decoded chunks is not observable (the cap is inside sb_proc, whose bounded_process tests hold it); the case judges the failure and the 200 characters logged
+tokenizes quoted test commands without invoking a shell	readiness_checker_test::tokenizes_quoted_test_commands_without_invoking_a_shell
+fails closed when the test command has unmatched quotes	readiness_checker_test::fails_closed_when_the_test_command_has_unmatched_quotes
+combines multiple failure reasons	readiness_checker_test::combines_multiple_failure_reasons
+clears cached result so next check re-runs	readiness_checker_test::clears_cached_result_so_next_check_re_runs
+returns resolved path for valid script within project root	readiness_checker_test::returns_resolved_path_for_valid_script_within_project_root
+throws on path traversal attempt	readiness_checker_test::throws_on_path_traversal_attempt
+throws on absolute path outside project root	readiness_checker_test::throws_on_absolute_path_outside_project_root
+throws when script is not executable	readiness_checker_test::throws_when_script_is_not_executable
+# src/daemon/deployment/validate-script-path.realfs.test.ts
+accepts a script inside the root however the root is spelled	validate_script_path_realfs_test::accepts_a_script_inside_the_root_however_the_root_is_spelled
+still refuses a script whose real path leaves the root	validate_script_path_realfs_test::still_refuses_a_script_whose_real_path_leaves_the_root
+# src/daemon/deployment/validate-script-path.test.ts
+accepts a relative path within the project	validate_script_path_test::accepts_a_relative_path_within_the_project
+accepts a deeply nested script path	validate_script_path_test::accepts_a_deeply_nested_script_path
+accepts a script at the project root level	validate_script_path_test::accepts_a_script_at_the_project_root_level
+verifies the file is executable via accessSync with X_OK	validate_script_path_test::verifies_the_file_is_executable_via_access_sync_with_x_ok
+returns fully resolved absolute path	validate_script_path_test::returns_fully_resolved_absolute_path
+normalizes redundant path segments that stay within project	validate_script_path_test::normalizes_redundant_path_segments_that_stay_within_project
+rejects simple parent traversal (../)	validate_script_path_test::rejects_simple_parent_traversal
+rejects deep parent traversal (../../..)	validate_script_path_test::rejects_deep_parent_traversal
+rejects traversal disguised within a valid-looking path	validate_script_path_test::rejects_traversal_disguised_within_a_valid_looking_path
+rejects traversal that lands exactly one level above root	validate_script_path_test::rejects_traversal_that_lands_exactly_one_level_above_root
+includes the offending path in the error message	validate_script_path_test::includes_the_offending_path_in_the_error_message
+throws when the script does not exist	validate_script_path_test::throws_when_the_script_does_not_exist
+throws when the script is not executable	validate_script_path_test::throws_when_the_script_is_not_executable
+includes the resolved path in the access error message	validate_script_path_test::includes_the_resolved_path_in_the_access_error_message
+rejects an empty string path (resolves to project root itself)	validate_script_path_test::rejects_an_empty_string_path
+handles path with null byte by relying on OS-level rejection	validate_script_path_test::handles_path_with_null_byte_by_relying_on_os_level_rejection
+accepts valid script even when project root has trailing separator	validate_script_path_test::accepts_valid_script_even_when_project_root_has_trailing_separator
+handles a dot path (current directory)	validate_script_path_test::handles_a_dot_path
+rejects absolute path outside project root	validate_script_path_test::rejects_absolute_path_outside_project_root
+accepts absolute path that happens to be inside project root	validate_script_path_test::accepts_absolute_path_that_happens_to_be_inside_project_root
+# src/daemon/triggers/deploy-approval-bridge.test.ts
+forwards deployment approval decisions to the deploy trigger	deploy_approval_bridge_test::forwards_deployment_approval_decisions_to_the_deploy_trigger
+ignores non-deployment approvals	deploy_approval_bridge_test::ignores_non_deployment_approvals
+warns and skips deployment approvals without a proposalId	deploy_approval_bridge_test::warns_and_skips_deployment_approvals_without_a_proposal_id
+ignores expired approval decisions	deploy_approval_bridge_test::ignores_expired_approval_decisions
+ignores events when getById returns null (approval not found)	deploy_approval_bridge_test::ignores_events_when_get_by_id_returns_null
+correctly forwards denied decisions	deploy_approval_bridge_test::correctly_forwards_denied_decisions
+ignores deployment tool with wrong trigger name	deploy_approval_bridge_test::ignores_deployment_tool_with_wrong_trigger_name
+logs error when onApprovalDecided rejects	deploy_approval_bridge_test::logs_error_when_on_approval_decided_rejects
+unsubscribe prevents future event handling	deploy_approval_bridge_test::unsubscribe_prevents_future_event_handling
+handles non-string proposalId (number) by warning	deploy_approval_bridge_test::handles_non_string_proposal_id_by_warning
+# src/daemon/triggers/deploy-trigger.test.ts
+has correct metadata	deploy_trigger_test::has_correct_metadata
+returns true when readiness is cached as ready and no blockers	deploy_trigger_test::returns_true_when_readiness_is_cached_as_ready_and_no_blockers
+returns false when circuit breaker is open	deploy_trigger_test::returns_false_when_circuit_breaker_is_open
+returns false when deployment is in progress	deploy_trigger_test::returns_false_when_deployment_is_in_progress
+returns false when proposal is pending	deploy_trigger_test::returns_false_when_proposal_is_pending
+returns false when in cooldown after rejection	deploy_trigger_test::returns_false_when_in_cooldown_after_rejection
+returns false when readiness is not ready	deploy_trigger_test::returns_false_when_readiness_is_not_ready
+returns false when no cached readiness exists	deploy_trigger_test::returns_false_when_no_cached_readiness_exists
+returns true after cooldown period expires	deploy_trigger_test::returns_true_after_cooldown_period_expires
+logs proposal and enqueues in approval queue, announced at DEPLOY_NOTIFICATION_URGENCY	deploy_trigger_test::logs_proposal_and_enqueues_in_approval_queue_announced_at_deploy_notification_urgency
+sets proposalPending flag	deploy_trigger_test::sets_proposal_pending_flag
+returns null (event-driven)	deploy_trigger_test::returns_null_event_driven
+returns active when no blockers	deploy_trigger_test::returns_active_when_no_blockers
+returns disabled when circuit breaker is open	deploy_trigger_test::returns_disabled_when_circuit_breaker_is_open
+returns paused when in cooldown	deploy_trigger_test::returns_paused_when_in_cooldown
+executes deployment on approval	deploy_trigger_test::executes_deployment_on_approval
+records success on circuit breaker after successful deploy	deploy_trigger_test::records_success_on_circuit_breaker_after_successful_deploy
+records failure on circuit breaker after failed deploy	deploy_trigger_test::records_failure_on_circuit_breaker_after_failed_deploy
+sets cooldown on denial	deploy_trigger_test::sets_cooldown_on_denial
+clears proposalPending on decision	deploy_trigger_test::clears_proposal_pending_on_decision
+does not re-propose on the next tick after a successful deploy	deploy_trigger_test::does_not_re_propose_on_the_next_tick_after_a_successful_deploy
+needs a fresh readiness check after a failed deploy	deploy_trigger_test::needs_a_fresh_readiness_check_after_a_failed_deploy
+invalidates readiness cache after deployment	deploy_trigger_test::invalidates_readiness_cache_after_deployment
+handles execution error gracefully	deploy_trigger_test::handles_execution_error_gracefully
+forces a readiness check and updates cache	deploy_trigger_test::forces_a_readiness_check_and_updates_cache
+caches not-ready result so shouldFire returns false	deploy_trigger_test::caches_not_ready_result_so_should_fire_returns_false
+toggles shouldFire based on readiness	deploy_trigger_test::toggles_should_fire_based_on_readiness
+clears the pending flag, cools down and waits for fresh readiness when the approval expired	deploy_trigger_test::clears_the_pending_flag_cools_down_and_waits_for_fresh_readiness_when_the_approval_expired
+defaults payload fields when cachedReadiness is null	deploy_trigger_test::defaults_payload_fields_when_cached_readiness_is_null
+does not invoke executor.execute on denial	deploy_trigger_test::does_not_invoke_executor_execute_on_denial
