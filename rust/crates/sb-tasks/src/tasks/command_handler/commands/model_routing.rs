@@ -21,13 +21,12 @@ use sb_providers::agents::providers::selection::roster_view::read_roster_view;
 use sb_providers::agents::providers::selection::routing_info::{
     RoutingInfo, SeatModels, routing_info_text,
 };
-use sb_rt::yield_now;
 
 use super::super::access::identity_key;
 use super::super::format::{cat, units};
 use super::super::ports::CommandProviders;
 use super::dispatch::{CommandHandler, lower, named};
-use crate::js::awaited;
+use crate::js::{awaited, loaded_import};
 
 /// `args[1] && args[2] ? \`${args[1]}/${args[2]}\` : args[1]`, when that is truthy.
 fn selection_of(args: &[String]) -> Option<String> {
@@ -221,8 +220,7 @@ impl CommandHandler {
                         .say(chat_id, "Could not determine current provider.")
                         .await;
                 }
-                // The `await import()` of the knowledge module.
-                yield_now().await;
+                loaded_import().await;
                 let sent = match intelligence_text(&*providers, &identity, &target) {
                     Ok(text) => self.markdown(chat_id, &text).await,
                     Err(error) => Err(error),

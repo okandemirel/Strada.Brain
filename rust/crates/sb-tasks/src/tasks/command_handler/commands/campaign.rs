@@ -10,14 +10,13 @@ use sb_contracts::AppError;
 use sb_contracts::tasks::command_handler::ChatCaller;
 use sb_contracts::tasks::types::TaskCommand;
 use sb_js::number::number_to_string;
-use sb_rt::yield_now;
 use sb_security::channels::web::instance_access::{CommandAuthorization, command_privilege};
 use sb_verify::agents::autonomy::built_as_specified::{AssessOptions, assess_built_as_specified};
 
 use super::super::format::join;
 use super::super::ports::DeliveryMeasurer;
 use super::dispatch::{CommandHandler, lower};
-use crate::js::awaited;
+use crate::js::{awaited, loaded_import};
 
 /// `/campaign` subcommands, English and Turkish. A waiver is an instance power in the privilege
 /// table too.
@@ -177,8 +176,7 @@ impl CommandHandler {
         let measure = match self.wired(|w| w.measurer.clone()) {
             Some(measure) => measure,
             None => {
-                // The `await import()` of the measurement module.
-                yield_now().await;
+                loaded_import().await;
                 default_measurer()
             }
         };

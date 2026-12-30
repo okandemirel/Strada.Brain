@@ -465,6 +465,7 @@ impl SeatModels for Providers {
 
     fn list_available(&self) -> Result<Vec<AvailableProvider>, AppError> {
         self.trace.call("pm.listAvailable", Vec::new());
+        fail(&self.setup, "listAvailable")?;
         Ok(items(&self.setup, "available")
             .iter()
             .map(|p| AvailableProvider {
@@ -489,6 +490,7 @@ impl CommandProviders for Providers {
     ) -> Result<Vec<ProviderExecutionCandidate>, AppError> {
         self.trace
             .call("pm.listExecutionCandidates", vec![identity_key.into()]);
+        fail(&self.setup, "listExecutionCandidates")?;
         Ok(items(&self.setup, "pool")
             .iter()
             .map(candidate_of)
@@ -497,6 +499,7 @@ impl CommandProviders for Providers {
 
     fn worker_providers(&self) -> Result<Vec<ProviderExecutionCandidate>, AppError> {
         self.trace.call("pm.listAvailable", Vec::new());
+        fail(&self.setup, "listAvailable")?;
         Ok(items(&self.setup, "available")
             .iter()
             .map(candidate_of)
@@ -571,6 +574,7 @@ impl CommandProviders for Providers {
     fn is_available(&self, provider_name: &str) -> Result<bool, AppError> {
         self.trace
             .call("pm.isAvailable", vec![provider_name.into()]);
+        fail(&self.setup, "isAvailable")?;
         Ok(strings(&self.setup, "isAvailable")
             .iter()
             .any(|n| n == provider_name))

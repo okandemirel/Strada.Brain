@@ -47,7 +47,7 @@ whether the vault can watch. The proof, run again on this branch:
   `tests/command_handler_replay.rs`, which also holds the table test over `TaskCommand::ALL`.
 - `held-scenarios.json` and `held.json` there: odd arguments, a service that throws at each call, and commands run at
   the same time, with the turns of the queue each takes. Every scenario of both starts at one fixed date.
-- The two `await import()` take one turn here; the original's number depends on the module loader and is not compared.
+- The two `await import()` name modules that are already loaded and take seven turns, on both sides.
 - Ported and closed cases: `rust/fixtures/sb-tasks/W8-TSK3/ported-tests.txt`.
 - No case depends on the platform.
 

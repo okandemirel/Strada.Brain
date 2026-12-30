@@ -122,6 +122,11 @@ fn header_lines(verb: &str, cp: &Checkpoint) -> Result<Vec<JsString>, AppError> 
                 .collect::<Result<_, AppError>>()?;
             join(&shown, ", ")
         }
+        Value::String(files) if !files.is_empty() => {
+            return Err(type_error(
+                "cp.touchedFiles.slice(...).map is not a function",
+            ));
+        }
         _ => "(none)".into(),
     };
     let budget = field(cp, "budgetState");

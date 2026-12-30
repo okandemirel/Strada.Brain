@@ -187,10 +187,12 @@ function makeProviders(setup: any) {
     },
     listExecutionCandidates(key: string) {
       call("pm.listExecutionCandidates", key);
+      fail(throws.listExecutionCandidates);
       return pool;
     },
     listAvailable() {
       call("pm.listAvailable");
+      fail(throws.listAvailable);
       return setup.available ?? [];
     },
     clearPreference(key: string) {
@@ -205,6 +207,7 @@ function makeProviders(setup: any) {
     },
     isAvailable(name: string) {
       call("pm.isAvailable", name);
+      fail(throws.isAvailable);
       return (setup.isAvailable ?? []).includes(name);
     },
   };
@@ -229,6 +232,7 @@ function makeRouter(setup: any) {
   const router: any = {
     getPreset() {
       call("router.getPreset");
+      fail(setup.throws?.getPreset);
       return preset;
     },
     setPreset(p: string) {
@@ -238,6 +242,7 @@ function makeRouter(setup: any) {
     },
     getRecentDecisions(n: number, key: string) {
       call("router.getRecentDecisions", n, key);
+      fail(setup.throws?.getRecentDecisions);
       return setup.decisions ?? [];
     },
   };
@@ -262,6 +267,7 @@ function makeSoul(setup: any) {
     },
     getProfiles() {
       call("soul.getProfiles");
+      fail(setup.throws?.getProfiles);
       return [...profiles];
     },
     isCustomProfile(name: string) {
@@ -317,6 +323,7 @@ function makeCheckpoints(setup: any) {
     },
     async clear(taskId: string) {
       call("cp.clear", taskId);
+      fail(setup.clearThrows);
       const at = rows.findIndex((r) => r.taskId === taskId);
       if (at >= 0) rows.splice(at, 1);
     },
@@ -398,6 +405,7 @@ function makeCampaign(setup: any, gate: { current?: any }) {
   const source: any = {
     describeStatus(chatId: string) {
       call("campaign.describeStatus", chatId);
+      fail(setup.throws?.describe);
       return setup.snapshot ?? undefined;
     },
     async reviveByCommand(chatId: string, userId: string) {
@@ -409,6 +417,7 @@ function makeCampaign(setup: any, gate: { current?: any }) {
   if (setup.cancel !== undefined) {
     source.cancelByCommand = async (chatId: string, userId: string) => {
       call("campaign.cancelByCommand", chatId, userId);
+      fail(setup.throws?.cancel);
       return setup.cancel;
     };
   }
@@ -428,12 +437,14 @@ function makeCampaign(setup: any, gate: { current?: any }) {
   if (setup.waive !== undefined) {
     source.waiveByCommand = async (chatId: string, userId: string, target: string, reason: string) => {
       call("campaign.waiveByCommand", chatId, userId, target, reason);
+      fail(setup.throws?.waive);
       return setup.waive;
     };
   }
   if (setup.rejudge !== undefined) {
     source.rejudgeByCommand = (chatId: string, id?: string) => {
       call("campaign.rejudgeByCommand", chatId, id);
+      fail(setup.throws?.rejudge);
       return setup.rejudge ?? undefined;
     };
   }

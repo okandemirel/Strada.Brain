@@ -201,7 +201,7 @@ impl Campaign {
     ) -> LocalFuture<'static, Result<bool, AppError>> {
         self.trace.call(method, args);
         let answer = flag(&self.setup, key).unwrap_or(false);
-        Box::pin(std::future::ready(Ok(answer)))
+        Box::pin(std::future::ready(self.fail(key).map(|()| answer)))
     }
 }
 
@@ -247,6 +247,7 @@ impl CampaignStatusSource for Campaign {
     fn describe_status(&self, chat_id: &str) -> Result<Option<CampaignStatusSnapshot>, AppError> {
         self.trace
             .call("campaign.describeStatus", vec![chat_id.into()]);
+        self.fail("describe")?;
         Ok(get(&self.setup, "snapshot").map(snapshot_of))
     }
 
@@ -255,15 +256,11 @@ impl CampaignStatusSource for Campaign {
         chat_id: String,
         user_id: String,
     ) -> LocalFuture<'static, Result<bool, AppError>> {
-        let answer = self.answer(
+        self.answer(
             "campaign.reviveByCommand",
             vec![chat_id.into(), user_id.into()],
             "revive",
-        );
-        match self.fail("revive") {
-            Err(error) => Box::pin(std::future::ready(Err(error))),
-            Ok(()) => answer,
-        }
+        )
     }
 
     fn cancel_by_command(
@@ -329,7 +326,7 @@ impl CampaignStatusSource for Campaign {
                 "campaign.rejudgeByCommand",
                 vec![chat_id.into(), optional(campaign_id)],
             );
-            Ok(js(&self.setup, "rejudge"))
+            self.fail("rejudge").map(|()| js(&self.setup, "rejudge"))
         })
     }
 }

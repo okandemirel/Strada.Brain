@@ -164,6 +164,7 @@ fn score_of(v: &Value) -> PhaseScore {
 impl ProviderRouterRef for Router {
     fn preset(&self) -> Result<String, AppError> {
         self.trace.call("router.getPreset", Vec::new());
+        fail(&self.setup, "getPreset")?;
         Ok(self.preset.borrow().clone())
     }
 
@@ -184,6 +185,7 @@ impl ProviderRouterRef for Router {
             "router.getRecentDecisions",
             vec![n.into(), identity_key.into()],
         );
+        fail(&self.setup, "getRecentDecisions")?;
         Ok(items(&self.setup, "decisions")
             .iter()
             .map(decision_of)
@@ -362,6 +364,7 @@ impl CommandPersonas for Soul {
 
     fn profiles(&self) -> Result<Vec<String>, AppError> {
         self.trace.call("soul.getProfiles", Vec::new());
+        fail(&self.setup, "getProfiles")?;
         Ok(self.profiles.borrow().clone())
     }
 
@@ -586,6 +589,9 @@ impl CheckpointStore for Checkpoints {
 
     fn clear(&self, task_id: &JsString) -> LocalFuture<'static, Result<(), AppError>> {
         self.trace.call("cp.clear", vec![task_id.clone().into()]);
+        if let Err(error) = raise(&self.setup, "clearThrows") {
+            return ready(Err(error));
+        }
         let mut rows = self.rows.borrow_mut();
         if let Some(at) = rows
             .iter()

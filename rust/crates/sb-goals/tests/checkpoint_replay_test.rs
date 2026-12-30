@@ -34,6 +34,8 @@ struct Manager {
     rows: RefCell<Vec<Task>>,
     listeners: RefCell<Vec<(&'static str, Rc<TaskEventListener>)>>,
     holds: ReplayHolds,
+    /// Why a read of a row throws.
+    unreadable: Cell<Option<&'static str>>,
 }
 
 impl Manager {
@@ -52,6 +54,10 @@ impl Manager {
     }
 
     fn emit(&self, event: &str, id: &str) {
+        self.heard(event, id).unwrap();
+    }
+
+    fn heard(&self, event: &str, id: &str) -> Result<(), AppError> {
         let heard: Vec<Rc<TaskEventListener>> = self
             .listeners
             .borrow()
@@ -60,8 +66,9 @@ impl Manager {
             .map(|(_, listener)| listener.clone())
             .collect();
         for listener in heard {
-            listener(id).unwrap();
+            listener(id)?;
         }
+        Ok(())
     }
 
     fn complete(&self, id: &str) {
@@ -94,7 +101,10 @@ impl ReplayTasks for Manager {
     }
 
     fn get_status(&self, id: &str) -> Result<Option<Task>, AppError> {
-        Ok(self.load(id))
+        match self.unreadable.get() {
+            Some(why) => Err(AppError::new(why)),
+            None => Ok(self.load(id)),
+        }
     }
 
     fn find_lineage_root_id(&self, id: &str) -> Result<Option<String>, AppError> {
@@ -589,6 +599,23 @@ fn keeps_the_rows_of_an_attempt_the_campaign_cancelled_only_to_resubmit() {
         rig.manager.cancel("task_1", TaskCancelReason::Superseded);
         settle().await;
         assert_eq!(left(&rig, &["task_1"]).await, ["task_1"]);
+    });
+}
+
+#[test]
+fn a_task_row_that_cannot_be_read_reaches_whoever_ends_the_task() {
+    run(async |rig| {
+        rig.task("task_1", TaskStatus::Executing);
+        rig.checkpoint("task_1").await;
+        watch(&rig);
+        rig.manager.unreadable.set(Some("disk I/O error"));
+        for (event, left_over) in [("task:cancelled", 1), ("task:completed", 0)] {
+            let error = rig.manager.heard(event, "task_1").unwrap_err();
+            assert_eq!(error.message, "disk I/O error");
+            settle().await;
+            // Completion clears the row before it reads the parent; a cancel reads the reason first.
+            assert_eq!(left(&rig, &["task_1"]).await.len(), left_over, "{event}");
+        }
     });
 }
 
