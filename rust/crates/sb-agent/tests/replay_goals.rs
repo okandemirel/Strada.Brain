@@ -40,6 +40,14 @@ use sb_turn::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
 
 type Trace = Rc<RefCell<Vec<Value>>>;
 
+/// The log ring is the process's: one test reads it at a time.
+static LOGS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn alone() -> std::sync::MutexGuard<'static, ()> {
+    LOGS.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 fn array(items: Vec<Value>) -> Value {
     Value::Array(items)
 }
@@ -132,7 +140,8 @@ fn dag(tree: &GoalTree) -> Value {
     )
 }
 
-struct Monitor(Trace);
+/// The trace, and whether handing on a tree fails.
+struct Monitor(Trace, bool);
 
 impl MonitorSink for Monitor {
     fn request_start(&self, _: String, _: String, _: Option<String>) -> Result<(), AppError> {
@@ -150,6 +159,9 @@ impl MonitorSink for Monitor {
         self.0
             .borrow_mut()
             .push(array(vec![s("decomposed"), s(&scope), dag(&tree)]));
+        if self.1 {
+            return Err(AppError::new("some transient internal hiccup"));
+        }
         Ok(())
     }
     fn goal_restructured(
@@ -375,8 +387,9 @@ async fn decomposition(op: String, input: Value, home: String) -> Value {
         goal_decomposer: decomposer,
         active_goal_trees: trees.clone(),
         session_manager,
-        monitor_lifecycle: (!truthy(&input, "noMonitor"))
-            .then(|| Rc::new(Monitor(trace.clone())) as Rc<dyn MonitorSink>),
+        monitor_lifecycle: (!truthy(&input, "noMonitor")).then(|| {
+            Rc::new(Monitor(trace.clone(), truthy(&input, "monitorThrows"))) as Rc<dyn MonitorSink>
+        }),
         event_emitter: Some(Rc::new(Events(trace.clone(), sb_rt::date_now()))),
         workspace_bus: None,
         goal_storage: Some(Rc::new(Storage {
@@ -494,6 +507,7 @@ impl sb_contracts::channels::channel_interface::Channel for Gone {}
 
 #[test]
 fn the_recorded_decompositions_replay_equal() {
+    let _alone = alone();
     let logs = sb_replay::TempDir::new().unwrap();
     sb_log::create_logger("debug", &format!("{}/goals.log", logs.path())).unwrap();
     let fixture =
@@ -511,4 +525,136 @@ fn the_recorded_decompositions_replay_equal() {
         )
     });
     assert!(report.failed == 0, "{report}");
+}
+
+// ── orchestrator-goal-decomposition.test.ts ─────────────────────────────────────────────────
+// Each test's name is the case's title, over the real decomposer.
+
+const LONG: &str = "Build a complex multi-step feature that requires decomposition into goals, with its tests and documentation";
+const OUTAGE: &str = "All providers failed: fetch failed";
+
+/// One run of `decomposition` over `spec`, a proactive one unless it says `reactive`.
+fn outcome(mut spec: Vec<(&'static str, Value)>) -> Value {
+    let _alone = alone();
+    let dir = sb_replay::TempDir::new().unwrap();
+    sb_log::create_logger("debug", &format!("{}/goals.log", dir.path())).unwrap();
+    let op = if spec.iter().any(|(k, _)| *k == "nodes") {
+        "reactive"
+    } else {
+        "proactive"
+    };
+    if op == "proactive" {
+        spec.push(("message", s(LONG)));
+    }
+    let home = dir.path().to_string();
+    sb_rt::run(async move {
+        sb_rt::use_virtual_time();
+        decomposition(op.to_owned(), obj(spec), home).await
+    })
+    .unwrap()
+}
+
+/// The calls of one kind the run made.
+fn calls(out: &Value, kind: &str) -> Vec<Value> {
+    list(out, "calls")
+        .iter()
+        .filter(|c| c.as_array().unwrap()[0] == s(kind))
+        .cloned()
+        .collect()
+}
+
+fn shown(value: &Value) -> String {
+    json::stringify(value).unwrap()
+}
+
+#[test]
+fn surfaces_a_notice_settles_the_monitor_as_failed_and_re_throws_on_a_provider_outage() {
+    let out = outcome(vec![("throws", s(OUTAGE))]);
+    assert!(shown(out.get("thrown").unwrap()).contains("GoalDecompositionProviderError"));
+    assert_eq!(list(&out, "sent").len(), 1);
+    assert!(shown(&list(&out, "sent")[0]).contains("provider"));
+    assert_eq!(
+        calls(&out, "end"),
+        vec![array(vec![s("end"), s("scope-1"), Value::from(true)])]
+    );
+}
+
+#[test]
+fn localizes_the_outage_notice_to_the_resolved_language() {
+    let out = outcome(vec![("throws", s(OUTAGE)), ("language", s("tr"))]);
+    assert!(shown(&list(&out, "sent")[0]).contains("sağlayıcı"));
+}
+
+#[test]
+fn still_re_throws_even_if_surfacing_the_notice_itself_fails() {
+    let out = outcome(vec![
+        ("throws", s(OUTAGE)),
+        ("sendNoticeFails", Value::from(true)),
+    ]);
+    assert!(shown(out.get("thrown").unwrap()).contains("GoalDecompositionProviderError"));
+    assert_eq!(calls(&out, "end").len(), 1);
+}
+
+#[test]
+fn does_not_surface_or_fail_on_a_transient_non_outage_decomposition_error() {
+    // The real decomposer answers its own errors with a one-node tree: the error that reaches
+    // the shell here is the monitor's.
+    let out = outcome(vec![
+        ("throws", s("some transient internal hiccup")),
+        ("monitorThrows", Value::from(true)),
+    ]);
+    assert_eq!(out.get("thrown"), Some(&Value::Null));
+    assert_eq!(out.get("returned"), Some(&Value::Null));
+    assert!(list(&out, "sent").is_empty());
+    assert!(calls(&out, "end").is_empty());
+}
+
+#[test]
+fn hands_the_runs_cancel_signal_to_the_decomposer_so_cancel_stops_its_retry_ladder() {
+    let out = outcome(vec![
+        ("throws", s(OUTAGE)),
+        ("retries", Value::from(true)),
+        ("signal", s("during")),
+    ]);
+    assert_eq!(calls(&out, "chat").len(), 1);
+}
+
+#[test]
+fn a_proactive_plans_reply_goes_to_record_provider_usage_with_the_runs_on_usage() {
+    let out = outcome(vec![
+        (
+            "reply",
+            s(r#"{"nodes":[{"id":"a","task":"Write the parser","dependsOn":[]}]}"#),
+        ),
+        ("usage", Value::from(true)),
+        ("onUsage", Value::from(true)),
+    ]);
+    let billed = calls(&out, "usage");
+    assert_eq!(billed.len(), 1);
+    assert_eq!(shown(&billed[0]), r#"["usage","mock",[11,7],null,true]"#);
+}
+
+#[test]
+fn a_reactive_re_plans_reply_goes_to_record_provider_usage_with_the_runs_on_usage() {
+    let node = |id: &str, status: &str, depth: f64, parent: Value| {
+        array(vec![s(id), s(status), Value::from(depth), parent])
+    };
+    let out = outcome(vec![
+        (
+            "reply",
+            s(r#"{"nodes":[{"id":"c","task":"Fix the parser","dependsOn":[]}]}"#),
+        ),
+        ("usage", Value::from(true)),
+        ("onUsage", Value::from(true)),
+        (
+            "nodes",
+            array(vec![
+                node("root", "pending", 0.0, Value::Null),
+                node("n1", "executing", 1.0, s("root")),
+            ]),
+        ),
+    ]);
+    let billed = calls(&out, "usage");
+    assert_eq!(billed.len(), 1);
+    assert_eq!(shown(&billed[0]), r#"["usage","mock",[11,7],null,true]"#);
 }

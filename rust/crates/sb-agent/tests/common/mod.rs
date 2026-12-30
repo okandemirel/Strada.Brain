@@ -2,6 +2,8 @@
 
 #![allow(clippy::unwrap_used, dead_code)]
 
+pub mod vault;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
