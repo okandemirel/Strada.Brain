@@ -7,7 +7,7 @@ use std::rc::Rc;
 use hashlink::LinkedHashMap;
 use sb_contracts::LocalFuture;
 use sb_js::json::{Object, Value};
-use sb_rt::{date_now, detach, start};
+use sb_rt::{detach, start};
 
 /// `DAEMON_JOB_KINDS`.
 pub const DAEMON_JOB_KINDS: [&str; 2] = ["memory:consolidate", "deploy:check"];
@@ -96,7 +96,7 @@ impl DaemonJobRegistry {
             jobs: Jobs::default(),
             max_jobs: options.max_jobs.unwrap_or(DEFAULT_MAX_JOBS).max(1.0),
             retain_ms: options.retain_ms.unwrap_or(DEFAULT_JOB_RETAIN_MS),
-            now: options.now.unwrap_or_else(|| Rc::new(date_now)),
+            now: options.now.unwrap_or_else(|| Rc::new(super::clock::now)),
         }
     }
 

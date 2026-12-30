@@ -421,6 +421,30 @@ fn no_decisions_an_unknown_one_and_a_duplicated_path_are_400() {
 }
 
 #[test]
+fn a_path_with_a_lone_surrogate_is_named_as_it_was_asked() {
+    run(async {
+        let p = project();
+        let id = p.publish_run().await;
+        let decisions = format!("{BASE}/{id}/decisions");
+        let ask = async |list: &str| {
+            let body = format!("{{\"decisions\":[{list}]}}");
+            p.routes.send("POST", &decisions, &[], &body).await.text
+        };
+        let keep = |path: &str| format!("{{\"path\":\"{path}\",\"decision\":\"keep\"}}");
+        let unknown = ask("{\"path\":\"\\ud800\",\"decision\":\"maybe\"}").await;
+        assert_eq!(unknown, "{\"error\":\"Unknown decision for \\ud800\"}");
+        let twice = ask(&[keep(".\\\\\\udc00"), keep("\\udc00")].join(",")).await;
+        assert_eq!(twice, "{\"error\":\"Two decisions for \\udc00\"}");
+        // Two different ones are two paths, neither of them in the review.
+        let absent = ask(&[keep("\\ud800"), keep("\\ud801")].join(",")).await;
+        assert!(
+            absent.contains("\"paths\":[\"\\ud800\",\"\\ud801\"]"),
+            "{absent}"
+        );
+    });
+}
+
+#[test]
 fn a_method_that_is_not_post_on_the_decisions_path_is_405() {
     run(async {
         let p = project();

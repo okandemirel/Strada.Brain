@@ -50,50 +50,6 @@ pub struct Machine {
     pub registry_fetch: Rc<dyn sb_extensions::skills::skill_registry_client::RegistryFetch>,
 }
 
-/// Readiness check result for the /ready endpoint.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ReadinessCheck {
-    /// "ok", "degraded" or "error".
-    pub status: String,
-    pub detail: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct ReadinessResponse {
-    /// "ready", "degraded" or "not_ready".
-    pub status: String,
-    pub memory: ReadinessCheck,
-    pub channel: ReadinessCheck,
-    pub uptime: f64,
-    pub timestamp: String,
-}
-
-impl ReadinessCheck {
-    fn to_value(&self) -> Value {
-        let mut out = Object::new();
-        out.insert("status", self.status.clone());
-        if let Some(detail) = &self.detail {
-            out.insert("detail", detail.clone());
-        }
-        Value::Object(out)
-    }
-}
-
-impl ReadinessResponse {
-    pub fn to_value(&self) -> Value {
-        let checks = object([
-            ("memory", self.memory.to_value()),
-            ("channel", self.channel.to_value()),
-            ("uptime", Value::Number(self.uptime)),
-        ]);
-        object([
-            ("status", self.status.clone().into()),
-            ("checks", checks),
-            ("timestamp", self.timestamp.clone().into()),
-        ])
-    }
-}
-
 /// `DashboardAgentManager`.
 pub trait DashboardAgentManager {
     fn get_all_agents(&self) -> Result<Vec<Value>, sb_contracts::AppError>;

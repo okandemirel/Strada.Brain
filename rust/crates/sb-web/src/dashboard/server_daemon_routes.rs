@@ -390,7 +390,11 @@ pub(crate) fn template(value: &Value) -> Result<JsString, AppError> {
         return Ok(text.clone());
     }
     let text = sb_js::template_string(value, &mut DepthGuard::new(3000));
-    text.map(JsString::from).map_err(failed)
+    text.map(JsString::from).map_err(|thrown| {
+        let mut error = AppError::new(thrown.message);
+        error.name = format!("{:?}", thrown.kind);
+        error
+    })
 }
 
 fn webhook(ex: &Exchange, ctx: &Rc<RouteContext>) {

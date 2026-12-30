@@ -11,14 +11,14 @@ Also new: `dashboard/json_views.rs` (the JSON shapes of lower-crate values) and
 |---|---|---|---|
 | daemon/daemon-cli.ts 64-107 | 44 | daemon/daemon_cli.rs | 206 |
 | dashboard/server.ts | 1281 | dashboard/server/ | 1371 |
-| dashboard/change-review-routes.ts | 550 | dashboard/change_review_routes.rs | 791 |
+| dashboard/change-review-routes.ts | 550 | dashboard/change_review_routes.rs | 818 |
 | dashboard/server-settings-routes.ts | 360 | dashboard/server_settings_routes.rs | 504 |
-| dashboard/server-skills-routes.ts | 153 | dashboard/server_skills_routes.rs | 333 |
+| dashboard/server-skills-routes.ts | 153 | dashboard/server_skills_routes.rs | 335 |
 | dashboard/server-mcp-routes.ts | 76 | dashboard/server_mcp_routes.rs | 144 |
 | dashboard/server-personality-routes.ts | 279 | dashboard/server_personality_routes.rs | 378 |
-| dashboard/server-provider-routes.ts | 436 | dashboard/server_provider_routes.rs | 769 |
+| dashboard/server-provider-routes.ts | 436 | dashboard/server_provider_routes.rs | 783 |
 | dashboard/server-system-routes.ts | 747 | dashboard/server_system_routes.rs + server_system_rest.rs | 982 |
-| dashboard/server-daemon-routes.ts | 345 | dashboard/server_daemon_routes.rs | 511 |
+| dashboard/server-daemon-routes.ts | 345 | dashboard/server_daemon_routes.rs | 515 |
 | dashboard/server-daemon-control-routes.ts | 441 | dashboard/server_daemon_control_routes.rs | 666 |
 | dashboard/daemon-jobs.ts | 143 | dashboard/daemon_jobs.rs | 182 |
 | dashboard/templates/dashboard.html | 110 | dashboard/templates/dashboard.rs + dashboard.html | 120 |
@@ -46,6 +46,10 @@ history arm in `server/router.rs`. W10-12: `VaultBroadcast` and the wiring funct
   every route asked by seven kinds of caller, header traps, falsy and oversized bodies, the
   shared-instance refusals, the redacted configuration and the rate limits under a set clock.
   It listens on loopback, so it does not run through `record.mjs`.
+- `fixtures/sb-web/W10-WEB3/record-held-out.ts` (cases in `held-out-cases.ts`) ->
+  `held-out.json`, replayed by `tests/w10_web3_held_out.rs`: the independent check. Fourteen
+  servers with services registered; each step compares the answer, the calls the services got,
+  what nobody caught, and the rows and files left behind.
 - `ported-tests.server.txt` and `ported-tests.routes.txt`: every original case ported, none
   left. The two dashboard listener cases `sb-config/W2-CFG1` left are closed there.
 - Machine-dependent: nothing recorded. The recording is of a POSIX system.
@@ -76,7 +80,7 @@ where the original uses `void` or `.then`.
 
 - Webhook: a `context` that is not an object is passed on as none; the trigger never reads it.
 - Provider switch: a `chatId`, `provider` or `model` that is not a string reaches
-  `setPreference` as `String(value)`.
+  `setPreference` as `String(value)`; a `chatId` that `String()` cannot convert gets no answer.
 - Webhook trigger: a non-string `action` is turned into text when it is queued.
 - Learning health: the answer for a failed module import is left out; a Rust module cannot
   fail to import.
@@ -91,6 +95,13 @@ where the original uses `void` or `.then`.
   holds either.
 - Budget push: a snapshot that cannot be read is sent as `null`; the original throws inside
   the WebSocket server.
+- `isHealthy` of a channel, the heartbeat's `isRunning`, the configuration snapshot and the
+  autonomy state cannot fail here.
+- A trigger or provider name or a chat id with a lone surrogate, in a body, reaches the
+  service with U+FFFD; the answer keeps what was asked.
+- `stopAgent` gets `force: false` where the original hands on `undefined`.
+- The live models handed to `getDynamicModelRankings` have no order; the router only looks a
+  provider up in them.
 - `read_json_body` is awaited directly, as the other dashboard routes of this crate do.
 
 ## Changes to files of other units

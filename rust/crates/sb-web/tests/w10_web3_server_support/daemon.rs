@@ -333,7 +333,7 @@ impl DeployLogger for Unused {
     }
 }
 
-fn config() -> DaemonConfig {
+pub fn config() -> DaemonConfig {
     DaemonConfig {
         heartbeat: DaemonHeartbeatConfig {
             interval_ms: 60_000.0,

@@ -14,7 +14,7 @@ thread_local! {
     static CLOCK: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
 }
 
-/// Sets the `Date.now()` of the routes that limit by time, on this thread.
+/// Sets the `Date.now()` of the dashboard's routes, on this thread.
 pub fn set_clock(now: Option<f64>) {
     CLOCK.set(now);
 }

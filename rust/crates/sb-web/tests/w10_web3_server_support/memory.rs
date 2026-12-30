@@ -10,11 +10,19 @@ use sb_contracts::memory::query::*;
 use sb_js::JsString;
 use sb_js::json::Object;
 
-pub struct Memory;
+/// The answers of the two questions the dashboard asks.
+pub trait Condition {
+    fn health(&self) -> Result<MemoryHealth, AppError>;
+    fn decay(&self) -> Option<Result<DecayStats, AppError>>;
+}
 
-#[async_trait::async_trait(?Send)]
-impl IMemoryManager for Memory {
-    fn get_health(&self) -> Result<MemoryHealth, AppError> {
+pub struct Memory<C = Sound>(pub C);
+
+/// A healthy memory that decays.
+pub struct Sound;
+
+impl Condition for Sound {
+    fn health(&self) -> Result<MemoryHealth, AppError> {
         Ok(MemoryHealth {
             healthy: true,
             issues: Vec::new(),
@@ -22,7 +30,7 @@ impl IMemoryManager for Memory {
             index_health: IndexHealth::Healthy,
         })
     }
-    fn get_decay_stats(&self) -> Option<Result<DecayStats, AppError>> {
+    fn decay(&self) -> Option<Result<DecayStats, AppError>> {
         let tier = |entries, avg_score, at_floor, lambda| DecayTierStats {
             entries,
             avg_score,
@@ -39,6 +47,16 @@ impl IMemoryManager for Memory {
             exempt_domains: vec!["instinct".to_owned(), "analysis-cache".to_owned()],
             total_exempt: 15.0,
         }))
+    }
+}
+
+#[async_trait::async_trait(?Send)]
+impl<C: Condition> IMemoryManager for Memory<C> {
+    fn get_health(&self) -> Result<MemoryHealth, AppError> {
+        self.0.health()
+    }
+    fn get_decay_stats(&self) -> Option<Result<DecayStats, AppError>> {
+        self.0.decay()
     }
     async fn initialize(&self) -> Result<MemoryResult<()>, AppError> {
         unimplemented!()

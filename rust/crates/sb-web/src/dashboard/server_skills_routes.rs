@@ -267,8 +267,10 @@ async fn install_named(res: &Response, machine: Machine, parsed: &Value) -> Resu
         return Ok(());
     }
 
+    // One `String()` cannot convert is no HTTPS URL either, which is all the installer says.
+    let url_text = |repo: &Value| template(repo).unwrap_or_default().to_string_lossy();
     let repo_url = match field("repo").filter(|repo| truthy(repo)) {
-        Some(repo) => template(repo)?.to_string_lossy(),
+        Some(repo) => url_text(repo),
         None => {
             let registry = sb_rt::start(fetch_registry(
                 machine.world.clone(),
@@ -295,7 +297,7 @@ async fn install_named(res: &Response, machine: Machine, parsed: &Value) -> Resu
             match entry {
                 Some(entry) => {
                     let repo = entry.as_object().and_then(|e| e.get("repo"));
-                    template(repo.unwrap_or(&Value::Undefined))?.to_string_lossy()
+                    url_text(repo.unwrap_or(&Value::Undefined))
                 }
                 None if INHERITED.contains(&name.as_str()) => "undefined".to_owned(),
                 None => {

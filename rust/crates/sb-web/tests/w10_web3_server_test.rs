@@ -29,7 +29,7 @@ use serde_json::{Value, json};
 use common::TempDir;
 use w10_web3_server_support::daemon::Daemon;
 use w10_web3_server_support::fakes::*;
-use w10_web3_server_support::memory::Memory;
+use w10_web3_server_support::memory::{Memory, Sound};
 use w10_web3_server_support::*;
 
 /// Runs a case on an instance with no web identity.
@@ -1442,7 +1442,7 @@ fn maintenance_returns_the_decay_stats_of_the_memory_manager() {
     case(async {
         let s = server();
         s.server.register_services(CoreServices {
-            memory_manager: Some(Rc::new(Memory)),
+            memory_manager: Some(Rc::new(Memory(Sound))),
             ..Default::default()
         });
         let port = s.listen().await;

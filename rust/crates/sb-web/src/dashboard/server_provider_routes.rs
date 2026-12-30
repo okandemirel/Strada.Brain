@@ -137,11 +137,11 @@ pub fn handle_provider_routes(
     } else if post && (url == "/api/models/refresh" || url == "/api/providers/models/refresh") {
         refresh(res, ctx)?;
     } else if get && at("/api/agent-activity") {
-        agent_activity(url, res, ctx)?;
+        agent_activity(url, ex, ctx)?;
     } else if post && url == "/api/routing/preset" {
         preset(ex, ctx);
     } else if get && at("/api/models/scores") {
-        scores(url, res, ctx)?;
+        scores(url, ex, ctx)?;
     } else {
         return Ok(false);
     }
@@ -258,12 +258,12 @@ fn active(url: &str, res: &Response, ctx: &RouteContext) {
 // Owner list W10-05, from here: provider switch, intelligence and capabilities
 // (server-provider-routes.ts lines 164-307). Removable with their three arms in the handler.
 
-/// `userId?.trim()` of a parsed body: only a string, or nothing, has it.
-fn trimmable(value: Option<&Value>) -> Result<Option<String>, Thrown> {
+/// `<name>?.trim()` of a parsed body: only a string, or nothing, has it.
+fn trimmable(name: &str, value: Option<&Value>) -> Result<Option<String>, Thrown> {
     match value {
         None | Some(Value::Null | Value::Undefined) => Ok(None),
         Some(Value::String(text)) => Ok(Some(text.to_string_lossy())),
-        Some(_) => Err(Thrown("userId?.trim is not a function".to_owned())),
+        Some(_) => Err(Thrown(format!("{name}?.trim is not a function"))),
     }
 }
 
@@ -326,14 +326,14 @@ fn switch(ex: &Exchange, ctx: &Rc<RouteContext>) {
         } else {
             "strada-preference-bias"
         };
-        let user_id = trimmable(field("userId"))?;
+        let user_id = trimmable("userId", field("userId"))?;
         let conversation_id = if user_id
             .as_deref()
             .is_some_and(|u| !sb_js::trim(u).is_empty())
         {
             None
         } else {
-            trimmable(field("conversationId"))?
+            trimmable("conversationId", field("conversationId"))?
         };
         let identity_key = resolve_dashboard_identity_key(
             &template(chat_id).map_err(thrown)?.to_string_lossy(),
@@ -580,8 +580,21 @@ fn artifact(a: RuntimeArtifact) -> Value {
     Value::Object(out)
 }
 
-fn agent_activity(url: &str, res: &Response, ctx: &RouteContext) -> Result<(), AppError> {
-    let query = search_params(url);
+/// `new URL(url, "http://<Host header>").searchParams`, which a host no URL can have fails.
+fn hosted_params(url: &str, ex: &Exchange) -> Result<sb_js::uri::SearchParams, AppError> {
+    let host = ex.req.header("host");
+    let base = format!("http://{}", host.as_deref().unwrap_or("127.0.0.1"));
+    if sb_js::whatwg_url::parse_url(url, Some(&base)).is_none() {
+        let mut error = AppError::new("Invalid URL");
+        error.name = "TypeError".to_owned();
+        return Err(error);
+    }
+    Ok(search_params(url))
+}
+
+fn agent_activity(url: &str, ex: &Exchange, ctx: &RouteContext) -> Result<(), AppError> {
+    let res = &ex.res;
+    let query = hosted_params(url, ex)?;
     let identity_key = resolve_dashboard_identity_key(
         query.get("chatId").unwrap_or("default"),
         query.get("userId"),
@@ -719,7 +732,8 @@ fn live_models(entries: &[Value]) -> Option<HashMap<String, Vec<String>>> {
     Some(live)
 }
 
-fn scores(url: &str, res: &Response, ctx: &Rc<RouteContext>) -> Result<(), AppError> {
+fn scores(url: &str, ex: &Exchange, ctx: &Rc<RouteContext>) -> Result<(), AppError> {
+    let res = &ex.res;
     let router = ctx.provider_router.clone();
     let Some(router) = router.filter(|r| r.has_dynamic_scores()) else {
         let mut body = Object::new();
@@ -730,7 +744,7 @@ fn scores(url: &str, res: &Response, ctx: &Rc<RouteContext>) -> Result<(), AppEr
         send_json(res, &Value::Object(body), 200);
         return Ok(());
     };
-    let requested = search_params(url).get("workload").map(str::to_owned);
+    let requested = hosted_params(url, ex)?.get("workload").map(str::to_owned);
     let all: Vec<&'static str> = WORKLOAD_TYPES.iter().map(|w| w.as_str()).collect();
     let workloads = requested
         .and_then(|wanted| all.iter().find(|w| **w == wanted).map(|w| vec![*w]))

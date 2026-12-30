@@ -9,7 +9,7 @@ use sb_js::{len16, trim};
 use sb_memory::memory::unified::user_profile_store::{
     AutonomousDefaultOptions, AutonomousModeStore, resolve_autonomous_mode_with_default,
 };
-use sb_rt::{Thrown, date_now, detach, start};
+use sb_rt::{Thrown, detach, start};
 
 use super::json_body::read_json_body;
 use super::route_segment::safe_decode_segment;
@@ -316,7 +316,7 @@ fn read_autonomous(
     let defaults = AutonomousDefaultOptions {
         enabled,
         hours,
-        now: None,
+        now: Some(super::clock::now()),
     };
     let res = res.clone();
     detach("autonomous mode", async move {
@@ -360,7 +360,7 @@ fn set_autonomous(ex: &Exchange, store: Rc<dyn DashboardUserProfileStore>, ident
         };
         let expires_at = hours
             .filter(|h| *h > 0.0)
-            .map(|h| date_now() + h * 3_600_000.0);
+            .map(|h| super::clock::now() + h * 3_600_000.0);
         let set = store.set_autonomous_mode(&identity_key, enabled, expires_at);
         match start(set).await {
             Ok(()) => {

@@ -10,7 +10,7 @@ use sb_contracts::daemon::reporting::notification_types::NotificationPayload;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_js::zod::{Schema, boolean, enumeration, number, strict_object, string};
-use sb_rt::{date_now, detach};
+use sb_rt::detach;
 
 use super::daemon_jobs::{DaemonJobStart, JobRun};
 use super::json_body::read_json_body;
@@ -510,7 +510,7 @@ fn handle_daemon_changes(url: &str, method: &str, ex: &Exchange, ctx: &Rc<RouteC
                         message: member(&body, "message"),
                         action_hint: None,
                         source_event: None,
-                        timestamp: date_now(),
+                        timestamp: super::clock::now(),
                         chat_id: None,
                         channel_type: None,
                     })

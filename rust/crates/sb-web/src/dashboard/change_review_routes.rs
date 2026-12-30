@@ -10,8 +10,8 @@ use std::future::ready;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
+use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_js::{JsString, cmp16};
 use sb_log::{Meta, get_logger_safe};
 use sb_records::tasks::chat_work_store::chat_work_store;
 use sb_rt::{date_now, detach, start};
@@ -118,6 +118,16 @@ pub fn normalize_review_path(path: &str) -> String {
     }
 }
 
+/// [`normalize_review_path`] of a path a request names, which may hold a lone surrogate.
+fn normalize_asked_path(path: &JsString) -> JsString {
+    let slash = |unit: &u16| if *unit == 0x5c { 0x2f } else { *unit };
+    let mut units: Vec<u16> = path.units().iter().map(slash).collect();
+    if units.starts_with(&[0x2e, 0x2f]) {
+        units.drain(..2);
+    }
+    JsString::from_units(units)
+}
+
 fn normalized(paths: &[String]) -> Value {
     Value::Array(
         paths
@@ -179,61 +189,70 @@ fn portable_preview(preview: &UndoPreview) -> Value {
     Value::Object(out)
 }
 
+/// `DecisionInput`.
+struct Asked {
+    path: JsString,
+    decision: Decision,
+}
+
 /// The decisions, validated, or the error to answer with.
-fn parse_decisions(body: &Value) -> Result<Vec<RecordedDecision>, String> {
+fn parse_decisions(body: &Value) -> Result<Vec<Asked>, JsString> {
     let raw = body.as_object().and_then(|o| o.get("decisions"));
     let Some(raw) = raw.and_then(Value::as_array).filter(|r| !r.is_empty()) else {
-        return Err("Missing decisions".to_owned());
+        return Err("Missing decisions".into());
     };
     if raw.len() > MAX_DECISIONS {
-        return Err(format!("Too many decisions (max {MAX_DECISIONS})"));
+        return Err(format!("Too many decisions (max {MAX_DECISIONS})").into());
     }
     let mut seen = HashSet::new();
     let mut decisions = Vec::new();
     for entry in raw {
         let member = |name: &str| entry.as_object().and_then(|o| o.get(name));
         let text = member("path").and_then(Value::as_str);
-        let path = text.map_or_else(String::new, |p| normalize_review_path(&p.to_string_lossy()));
+        let path = text.map_or_else(JsString::default, normalize_asked_path);
         let decision = member("decision")
             .and_then(Value::as_str)
             .map(JsString::to_string_lossy);
         if path.is_empty() {
-            return Err("Every decision needs a path".to_owned());
+            return Err("Every decision needs a path".into());
         }
         let decision = match decision.as_deref() {
             Some("keep") => Decision::Keep,
             Some("undo") => Decision::Undo,
-            _ => return Err(format!("Unknown decision for {path}")),
+            _ => return Err(about("Unknown decision for ", &path)),
         };
         if !seen.insert(path.clone()) {
-            return Err(format!("Two decisions for {path}"));
+            return Err(about("Two decisions for ", &path));
         }
-        decisions.push(RecordedDecision {
-            path,
-            decision,
-            raw: None,
-        });
+        decisions.push(Asked { path, decision });
     }
     Ok(decisions)
 }
 
+fn about(text: &str, path: &JsString) -> JsString {
+    let mut out = JsString::from(text);
+    out.push(path);
+    out
+}
+
 /// The same decisions, in a comparable order: a retry is a set, not a sequence.
-fn decision_key(decisions: &[RecordedDecision], on_blocked: &JsString) -> JsString {
-    let mut entries: Vec<JsString> = decisions
-        .iter()
-        .map(|d| JsString::from(format!("{}={}", d.path, d.decision.as_str())))
-        .collect();
-    entries.sort_by(cmp16_of);
+fn decision_key(
+    decisions: impl Iterator<Item = (JsString, Decision)>,
+    on_blocked: &JsString,
+) -> JsString {
+    let entry = |(mut path, decision): (JsString, Decision)| {
+        path.push_str("=");
+        path.push_str(decision.as_str());
+        path
+    };
+    let mut entries: Vec<JsString> = decisions.map(entry).collect();
+    entries.sort_by(|a, b| a.units().cmp(b.units()));
     let mut units = on_blocked.units().to_vec();
     for entry in entries {
         units.push(u16::from(b'\n'));
         units.extend_from_slice(entry.units());
     }
     JsString::from_units(units)
-}
-
-fn cmp16_of(a: &JsString, b: &JsString) -> std::cmp::Ordering {
-    cmp16(&a.to_string_lossy(), &b.to_string_lossy())
 }
 
 /// `body.onBlocked ?? "refuse"`, as a template prints it.
@@ -248,7 +267,7 @@ fn on_blocked_text(on_blocked: &Value) -> Result<JsString, AppError> {
 /// retry and is applied as usual.
 fn replayed_outcome(
     record: &ChangeReviewRecord,
-    decisions: &[RecordedDecision],
+    decisions: &[Asked],
     on_blocked: &Value,
 ) -> Result<Option<Value>, AppError> {
     let Some(previous) = read_decision_outcome(&record.project_root, &record.review_id) else {
@@ -263,10 +282,11 @@ fn replayed_outcome(
             .collect(),
         _ => return Ok(None),
     };
-    let asked = JsString::from(previous.on_blocked.map_or("refuse", OnBlocked::as_str));
-    if decision_key(&previous.decisions, &asked)
-        != decision_key(decisions, &on_blocked_text(on_blocked)?)
-    {
+    let before = JsString::from(previous.on_blocked.map_or("refuse", OnBlocked::as_str));
+    let recorded = previous.decisions.iter();
+    let recorded = recorded.map(|d| (d.path.as_str().into(), d.decision));
+    let asked = decisions.iter().map(|d| (d.path.clone(), d.decision));
+    if decision_key(recorded, &before) != decision_key(asked, &on_blocked_text(on_blocked)?) {
         return Ok(None);
     }
     let mut out = Object::new();
@@ -563,7 +583,7 @@ fn first_twenty(paths: &[String]) -> String {
 async fn apply_decisions(
     ctx: Rc<RouteContext>,
     record: ChangeReviewRecord,
-    decisions: Vec<RecordedDecision>,
+    asked: Vec<Asked>,
     on_blocked: Value,
     res: Response,
 ) -> Result<(), AppError> {
@@ -576,10 +596,11 @@ async fn apply_decisions(
         .iter()
         .map(|e| normalize_review_path(&e.path))
         .collect();
-    let unknown: Vec<String> = decisions
+    let known_path = |path: &JsString| known.iter().any(|k| *path == **k);
+    let unknown: Vec<Value> = asked
         .iter()
-        .filter(|d| !known.contains(&d.path))
-        .map(|d| d.path.clone())
+        .filter(|d| !known_path(&d.path))
+        .map(|d| d.path.clone().into())
         .collect();
     if !unknown.is_empty() {
         let body = object([
@@ -588,13 +609,19 @@ async fn apply_decisions(
                 "Decisions name paths that are not in this review".into(),
             ),
             ("reviewId", record.review_id.as_str().into()),
-            ("paths", strings(&unknown)),
+            ("paths", Value::Array(unknown)),
             ("review", portable_preview(&preview)),
         ]);
         json_response(res, 409, &body);
         return Ok(());
     }
 
+    let recorded = |d: &Asked| RecordedDecision {
+        path: d.path.to_string_lossy(),
+        decision: d.decision,
+        raw: None,
+    };
+    let decisions: Vec<RecordedDecision> = asked.iter().map(recorded).collect();
     let chosen = |wanted: Decision| -> Vec<String> {
         decisions
             .iter()

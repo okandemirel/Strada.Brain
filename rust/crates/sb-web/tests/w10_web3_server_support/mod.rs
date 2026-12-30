@@ -93,7 +93,7 @@ pub fn as_profile(profile: &str) -> Vec<(String, String)> {
 }
 
 /// No program runs in these tests.
-struct NoHost;
+pub struct NoHost;
 
 impl Host for NoHost {
     fn platform(&self) -> String {
@@ -121,7 +121,7 @@ impl Host for NoHost {
     }
 }
 
-struct NoFetch;
+pub struct NoFetch;
 
 impl RegistryFetch for NoFetch {
     fn fetch(&self, _: &str, _: f64) -> Task<Result<FetchResponse, String>> {

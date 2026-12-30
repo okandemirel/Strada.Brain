@@ -17,7 +17,7 @@ use sb_learning::learning::storage::learning_storage::{InstinctFilter, LearningS
 use sb_log::sanitize_secrets;
 use sb_records::dashboard::metrics::MemoryStats;
 use sb_records::learning::learning_metrics::LearningMetrics;
-use sb_rt::{date_now, detach};
+use sb_rt::detach;
 
 use super::json_views;
 use super::server_daemon_control_routes::{deployment_check_body, start_daemon_job, with_body};
@@ -626,7 +626,7 @@ fn delegations(ctx: &RouteContext) -> Result<Value, AppError> {
     let Some(log) = &ctx.delegation_log else {
         return Ok(disabled());
     };
-    let now = date_now();
+    let now = super::clock::now();
     let active = match &ctx.delegation_manager {
         Some(manager) => manager.get_active_delegations(None)?,
         None => Vec::new(),

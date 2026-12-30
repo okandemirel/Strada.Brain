@@ -16,7 +16,7 @@ use sb_records::metrics::metrics_types::{
     TaskType, VALID_COMPLETION_STATUSES, VALID_TASK_TYPES,
 };
 use sb_records::metrics::parse_duration::{DURATION_FORMAT_HINT, parse_duration_to_timestamp};
-use sb_rt::{date_now, process_uptime};
+use sb_rt::process_uptime;
 
 use super::json_views;
 use super::monitor_read_scope::{MonitorReadScope, monitor_read_scope};
@@ -253,9 +253,9 @@ pub(crate) fn handle_identity(url: &str, ex: &Exchange, ctx: &Rc<RouteContext>) 
                 ("cumulativeUptimeMs", uptime.into()),
                 (
                     "firstBootTs",
-                    (date_now() - process_uptime() * 1000.0).into(),
+                    (super::clock::now() - process_uptime() * 1000.0).into(),
                 ),
-                ("lastActivityTs", date_now().into()),
+                ("lastActivityTs", super::clock::now().into()),
             ])
         }
     };
