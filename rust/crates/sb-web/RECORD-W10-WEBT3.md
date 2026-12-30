@@ -1,3 +1,42 @@
 # Port record: W10-WEBT3, dashboard server, settings, personality and operator-token tests
 
 - Start: Wed Dec 30 22:11:39 UTC 2026
+
+W10-WEB3, merged into this branch at the start, had already ported every case of the five test
+files. This unit checked those tests against the originals, added what was missing and made a
+recording of its own. No product code changed.
+
+## Files
+
+| File | Lines | What |
+|---|---|---|
+| crates/sb-web/tests/w10_webt3_budget_write_test.rs | 129 | the config write that fails |
+| crates/sb-web/tests/w10_webt3_held_out.rs | 749 | replay of the held-out recording |
+| fixtures/sb-web/W10-WEBT3/held-out-cases.ts | 225 | the independent check's inputs |
+| fixtures/sb-web/W10-WEBT3/record-held-out.ts | 341 | records the original |
+| fixtures/sb-web/W10-WEBT3/held-out.json | 1 | the recording: 21 servers, 1,016 steps |
+| fixtures/sb-web/W10-WEBT3/ported-tests.txt | 225 | every original case and the test that holds it |
+
+## Original cases
+
+`mutation-coverage` 7 (51 as run), `server-personality-routes` 32, `server-settings-routes` 49
+(56 as run), `server.operator-token` 25, `server` 54. All ported, none left, no other unit's
+list had one of these as left.
+
+One case was weaker than its original: "maps an updateConfig failure to 400" failed the read of
+the config after an empty update. `w10_webt3_budget_write_test.rs` fails the update itself.
+The budget answer of "merges the snapshot with the config" is checked in part there and in
+whole by `W10-WEB3/held-out.json`.
+
+No new recording was needed for a case. The held-out recording is the independent check's; it
+listens on loopback, so it does not run through `record.mjs`. Its system error texts
+(`EADDRINUSE`, `ENOTDIR`, `EISDIR`) are recorded on Linux and not yet run on macOS.
+
+## Await points
+
+No async function was added to the product.
+
+| Test function or task | Awaits, in order |
+|---|---|
+| budget write case | the request |
+| held-out replay | server `start` and `stop`; a 1 ms poll while the client thread works; a 5 ms poll until the credential file is gone and the port is closed; the stop task |
