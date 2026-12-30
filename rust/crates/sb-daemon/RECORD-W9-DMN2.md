@@ -83,3 +83,4 @@ command tree, which is not on the base.
 
 The shipped-triggers test builds the triggers itself, since the original's loader is not ported;
 it knows cron triggers only and panics on another kind.
+- End: Wed Dec 30 06:22:28 UTC 2026
