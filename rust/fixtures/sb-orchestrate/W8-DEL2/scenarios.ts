@@ -4,7 +4,9 @@ const route = (chat: string, text: string, more: Record<string, unknown> = {}): 
 const held = (chat: string, text: string, more: Record<string, unknown> = {}): Step => ({ route: { chat, text, ...more }, nowait: true });
 const wait = (ms: number): Step => ({ advance: ms });
 const agents: Step = { agents: true };
-const usd = (orch: number, input: number, output: number): Step => ({ usage: { orch, provider: "claude", model: "claude-sonnet-5", input, output } });
+const usd = (orch: number, input: number, output: number): Step => ({ usage: { orch, provider: "claude", model: "invented-1", input, output } });
+
+const ticks = (step: Step): Step => ({ ...step, ticks: true });
 
 export const scenarios: Scenario[] = [
   {
@@ -170,6 +172,37 @@ export const scenarios: Scenario[] = [
   {
     name: "per-agent ledger rows",
     steps: [route("c1", "one"), usd(1, 100000, 1000), { usage: { orch: 1, provider: "openai", input: 5000, output: 100 } }, { spend: true }],
+  },
+  {
+    name: "a listener of the budget event raises the cap: the answer names the new one",
+    config: { defaultBudgetUsd: 0.02 },
+    steps: [route("c1", "one"), usd(1, 60000, 9000), { raiseCapWhenExceeded: 12.5 }, route("c1", "two"), agents, route("c1", "three")],
+  },
+  {
+    name: "how many ticks a call over live agents takes",
+    config: { defaultBudgetUsd: 0.02 },
+    steps: [
+      route("c1", "one"), route("c2", "two"), ticks(route("c1", "three")), ticks(route("c7", "moved", { conv: "c1" })),
+      { commands: true }, ticks(route("c2", "/tasks")), usd(1, 60000, 9000), ticks(route("c1", "over")),
+      ticks({ stop: 2 }), ticks(route("c2", "stopped")), ticks({ start: 2 }), ticks({ stop: 5 }), ticks({ start: 5 }),
+    ],
+  },
+  {
+    name: "how many ticks a submitted message takes, with a notice and without",
+    config: { submitter: "yes" },
+    steps: [
+      ticks({ shutdown: true }), { taskManager: { listAll: false } }, route("c1", "one"), ticks(route("c1", "two")),
+      { tasks: [{ chatId: "c1", channelType: "cli" }] }, ticks(route("c1", "queued")), ticks(route("c1", "cooling down")),
+      { hold: "submit" }, held("c1", "slow"), held("c1", "slower"), { release: "submit" }, { listThrows: true }, ticks(route("c1", "refused")),
+    ],
+  },
+  {
+    name: "how many ticks a buffered message takes, and a stop that drops it",
+    config: { submitter: "yes", burstWindowMs: 200, maxBurst: 2 },
+    steps: [
+      route("c1", "one"), wait(300), ticks(route("c1", "two")), ticks({ stop: 1 }), ticks({ start: 1 }),
+      ticks(route("c1", "three")), ticks(route("c1", "four")), route("c1", "five"), { sendFails: true }, ticks({ stop: 1 }),
+    ],
   },
   {
     name: "memory counts and the configured cap",

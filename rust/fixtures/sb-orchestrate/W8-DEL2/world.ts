@@ -65,9 +65,16 @@ async function settle() {
   for (let i = 0; unsettled > waiting.length && i < 60_000; i++) await new Promise((r) => realTimeout(r, 1));
   await advance(1);
 }
-const track = <T>(promise: Promise<T>) => {
+/** What a call came to is written in the tick it settles in, as the port's side does. */
+const track = <T>(promise: Promise<T>, counted: boolean, done: (value: T) => void, failed: (error: unknown) => void) => {
   unsettled += 1;
-  return promise.finally(() => { unsettled -= 1; });
+  let over = false;
+  const written = promise.then(
+    (value) => { over = true; unsettled -= 1; done(value); },
+    (error) => { over = true; unsettled -= 1; failed(error); },
+  );
+  if (counted) void (async () => { let n = 0; for (; !over && n < 1000; n++) await undefined; say(`ticks ${n}`); })();
+  return written;
 };
 
 const { createLogger, getLoggerSafe, getLogRingBuffer } = await import("../../../../src/utils/logger.js");
@@ -187,8 +194,12 @@ export async function run(scenario: Scenario, index: number, scratch: string) {
     },
     sendMarkdown: async () => {},
   };
+  let raiseCapTo: number | undefined;
   const eventBus = {
-    emit: (name: string, payload: Record<string, unknown>) => say(`event ${name} ${JSON.stringify({ ...payload, timestamp: (payload.timestamp as number) - at0 })}`),
+    emit: (name: string, payload: Record<string, unknown>) => {
+      say(`event ${name} ${JSON.stringify({ ...payload, timestamp: (payload.timestamp as number) - at0 })}`);
+      if (name === "agent:budget_exceeded" && raiseCapTo !== undefined) manager.setBudgetCap(payload.agentId as never, raiseCapTo);
+    },
   };
   const provider = (text: string[]) => {
     say(`embed ${text.length} ${JSON.stringify(text)}`);
@@ -223,7 +234,8 @@ export async function run(scenario: Scenario, index: number, scratch: string) {
     if (config.submitter === "yes") {
       manager.setBackgroundTaskSubmitter((msg, agent, orchestrator) => {
         say(`submit ${nameOf(orchestrator)} ${agent.id} ${agent.status} ${msg.chatId} attachments=${msg.attachments?.length ?? "-"} length=${msg.text.length} ${JSON.stringify(msg.text)}`);
-        return hold("submit");
+        const gate = hold("submit");
+        return gate && (async () => { await gate; })();
       });
     }
     return manager;
@@ -248,7 +260,7 @@ export async function run(scenario: Scenario, index: number, scratch: string) {
         text: r.text,
         ...(r.attachments ? { attachments: Array.from({ length: r.attachments }, (_, i) => ({ type: "file", name: `f${i}` })) } : {}),
         timestamp: new Date(now),
-      } as never)).then(
+      } as never), step.ticks === true,
         (value) => say(`${tag} -> ${JSON.stringify(value) ?? "undefined"}`),
         (error) => say(`${tag} !! ${(error as Error).message}`),
       );
@@ -263,17 +275,19 @@ export async function run(scenario: Scenario, index: number, scratch: string) {
       manager.evictIdleAgents();
       await settle();
     } else if (step.stop !== undefined) {
-      const p = track(manager.stopAgent(agentId(step.stop) as never, step.force)).then(
+      const p = track(manager.stopAgent(agentId(step.stop) as never, step.force), step.ticks === true,
         () => say(`stop agent#${step.stop} done`),
         (e) => say(`stop agent#${step.stop} !! ${(e as Error).message}`),
       );
       pending.push(p);
       await settle();
     } else if (step.start !== undefined) {
-      pending.push(track(manager.startAgent(agentId(step.start) as never)).then(() => say(`start agent#${step.start} done`), (e) => say(`start !! ${(e as Error).message}`)));
+      pending.push(track(manager.startAgent(agentId(step.start) as never), step.ticks === true, () => say(`start agent#${step.start} done`), (e) => say(`start !! ${(e as Error).message}`)));
       await settle();
     } else if (step.budgetCap) {
       manager.setBudgetCap(agentId(step.budgetCap[0]) as never, step.budgetCap[1]);
+    } else if (step.raiseCapWhenExceeded !== undefined) {
+      raiseCapTo = step.raiseCapWhenExceeded;
     } else if (step.usage) {
       const u = step.usage;
       usageOf(u.orch)({ provider: u.provider, model: u.model, inputTokens: u.input, outputTokens: u.output });
@@ -331,7 +345,7 @@ export async function run(scenario: Scenario, index: number, scratch: string) {
       }
     } else if (step.shutdown) {
       say("shutdown");
-      pending.push(track(manager.shutdown()).then(() => say("shutdown done"), (e) => say(`shutdown !! ${(e as Error).message}`)));
+      pending.push(track(manager.shutdown(), step.ticks === true, () => say("shutdown done"), (e) => say(`shutdown !! ${(e as Error).message}`)));
       await settle();
     } else if (step.restart) {
       await manager.shutdown();

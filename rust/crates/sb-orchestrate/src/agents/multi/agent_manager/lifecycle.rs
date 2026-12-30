@@ -341,8 +341,9 @@ impl AgentManager {
                     pct: usage.pct,
                 }));
             let used = to_fixed(usage.used_usd, 2).map_err(|e| AppError::new(e.to_string()))?;
-            let cap =
-                to_fixed(instance.budget_cap_usd, 2).map_err(|e| AppError::new(e.to_string()))?;
+            // Read after the event: a listener may have set another cap.
+            let cap = live.instance.borrow().budget_cap_usd;
+            let cap = to_fixed(cap, 2).map_err(|e| AppError::new(e.to_string()))?;
             return Ok(Some(JsString::from(
                 format!(
                     "Agent budget exceeded (${used} / ${cap}). Please increase the budget or wait for the rolling window to reset."

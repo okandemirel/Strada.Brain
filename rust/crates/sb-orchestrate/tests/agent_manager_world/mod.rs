@@ -97,6 +97,9 @@ pub struct World {
     send_fails: Cell<bool>,
     list_throws: Cell<bool>,
     tasks: RefCell<Vec<Value>>,
+    /// The cap a listener of `agent:budget_exceeded` sets, and the manager it sets it on.
+    raise_cap_to: Cell<Option<f64>>,
+    manager: RefCell<std::rc::Weak<AgentManager>>,
 }
 
 struct Built {
@@ -182,7 +185,6 @@ impl World {
                 let mut meta = line.meta.clone().unwrap_or_default();
                 meta.remove("dbPath");
                 meta.remove("stack");
-                meta.remove("service");
                 let written = json::stringify(&Value::Object(meta)).unwrap();
                 text = format!("{text} {}", self.masked(&written));
             }
@@ -246,17 +248,29 @@ impl World {
     /// Runs a call of the scenario, and writes what it came to when it has.
     fn track<T: Clone + 'static>(
         self: &Rc<Self>,
+        counted: bool,
         work: impl Future<Output = T> + 'static,
         done: impl FnOnce(&World, T) + 'static,
     ) {
         self.unsettled.set(self.unsettled.get() + 1);
         let call = start(work);
         let world = self.clone();
-        let _ = start(async move {
+        let written = start(async move {
             let result = call.await;
             world.unsettled.set(world.unsettled.get() - 1);
             done(&world, result);
         });
+        if counted {
+            let world = self.clone();
+            let _ = start(async move {
+                let mut n = 0;
+                while !written.is_settled() && n < 1000 {
+                    yield_now().await;
+                    n += 1;
+                }
+                world.say(&format!("ticks {n}"));
+            });
+        }
     }
 }
 
@@ -309,14 +323,13 @@ impl AgentOrchestrator for Stand {
             quoted(&msg.text)
         ));
         let gate = self.world.hold("handle");
-        let body = start(async move {
+        Box::pin(async move {
             match gate {
                 Some(gate) => gate.await,
                 None => yield_now().await,
             }
             Ok(())
-        });
-        Box::pin(async move { body.await })
+        })
     }
     fn cleanup_sessions(&self) -> Result<(), AppError> {
         self.say(".cleanupSessions");
@@ -432,6 +445,12 @@ impl sb_rt::Emit<LearningEvent> for Events {
         }
         let written = json::stringify(&Value::Object(payload)).unwrap();
         self.0.say(&format!("event {name} {written}"));
+        if extra.is_some()
+            && let Some(cap) = self.0.raise_cap_to.get()
+            && let Some(manager) = self.0.manager.borrow().upgrade()
+        {
+            manager.set_budget_cap(&lifecycle.agent_id, cap).unwrap();
+        }
     }
 }
 
@@ -730,6 +749,7 @@ fn make(
             Ok(stand as Rc<dyn AgentOrchestrator>)
         }),
     });
+    *world.manager.borrow_mut() = Rc::downgrade(&manager);
     if text_of(config, "submitter").as_deref() == Some("yes") {
         let said = world.clone();
         manager.set_background_task_submitter(Rc::new(move |msg, agent, orchestrator| {
@@ -869,6 +889,7 @@ pub async fn scenario(input: Value, scratch: String) -> Value {
                 timestamp: date_now(),
             };
             world.track(
+                flag(step, "ticks"),
                 manager.clone().route_message(msg),
                 move |world, result| match result {
                     Ok(None) => world.say(&format!("{tag} -> undefined")),
@@ -896,6 +917,7 @@ pub async fn scenario(input: Value, scratch: String) -> Value {
             let id = world.agent_id(k);
             let force = flag(step, "force");
             world.track(
+                flag(step, "ticks"),
                 manager.clone().stop_agent(id, force),
                 move |world, result| match result {
                     Ok(()) => world.say(&format!("stop agent#{k} done")),
@@ -906,6 +928,7 @@ pub async fn scenario(input: Value, scratch: String) -> Value {
         } else if let Some(k) = num_of(step, "start") {
             let id = world.agent_id(k);
             world.track(
+                flag(step, "ticks"),
                 manager.clone().start_agent(id),
                 move |world, result| match result {
                     Ok(()) => world.say(&format!("start agent#{k} done")),
@@ -919,6 +942,8 @@ pub async fn scenario(input: Value, scratch: String) -> Value {
             manager
                 .set_budget_cap(&id, cap[1].as_number().unwrap())
                 .unwrap();
+        } else if let Some(cap) = num_of(step, "raiseCapWhenExceeded") {
+            world.raise_cap_to.set(Some(cap));
         } else if let Some(usage) = field(step, "usage") {
             let n = num_of(usage, "orch").unwrap() as usize;
             let on_usage = world.orchestrators.borrow()[n - 1].on_usage.clone();
@@ -1056,10 +1081,15 @@ pub async fn scenario(input: Value, scratch: String) -> Value {
             }
         } else if flag(step, "shutdown") {
             world.say("shutdown");
-            world.track(manager.clone().shutdown(), |world, result| match result {
-                Ok(()) => world.say("shutdown done"),
-                Err(error) => world.say(&format!("shutdown !! {}", error.message)),
-            });
+            let counted = flag(step, "ticks");
+            world.track(
+                counted,
+                manager.clone().shutdown(),
+                |world, result| match result {
+                    Ok(()) => world.say("shutdown done"),
+                    Err(error) => world.say(&format!("shutdown !! {}", error.message)),
+                },
+            );
             world.settle().await;
         } else if let Some(restart) = field(step, "restart") {
             start(manager.clone().shutdown()).await.unwrap();
