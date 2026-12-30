@@ -91,3 +91,9 @@ An independent checker compared both sides on inputs of its own (1,661 requests 
 
 In `ported-tests.txt`: two `monitor:clear` cases (W10-30), and seven cases an earlier unit left for these files, which are still left (they need SupervisorBrain, or the engine, task or agent-runner harnesses): one of `channel.test.ts`, one of `orchestrator.test.ts`, two of `background-executor.test.ts`, three step-DAG cases of `v2-agent-runner.integration.test.ts`.
 
+## Gates
+
+On Linux with Node 26.15.0, from `rust/`: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` are clean. `cargo test --no-fail-fast`: 13669 passed, 1 failed, 13 ignored. The failure is `billed_call_tripwire_test::no_file_outside_the_allowlist_calls_a_provider_directly` over `sb-engine/src/agent_core/engine/review.rs`. This branch changes neither that file nor sb-budget; the test was not run on a checkout of the base alone. `npx vitest run src/tests/provider-key-literals.test.ts` passes. `feat/rust-next` at 47deafd7b is merged; it holds this unit as of 90fcfaa17, before the gate member and probe changes above.
+
+
+- End: Wed Dec 30 11:41:18 UTC 2026
