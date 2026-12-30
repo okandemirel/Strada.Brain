@@ -1,0 +1,1914 @@
+[
+{
+"name": "one run completes",
+"setup": {
+"runs": {
+"[a]": [
+{
+"text": "all done",
+"touched": [
+"a.cs"
+],
+"usage": [
+{
+"provider": "claude",
+"inputTokens": 1000,
+"outputTokens": 100
+}
+]
+}
+]
+},
+"wallet": {},
+"monitor": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] do it",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 50
+},
+{
+"op": "running"
+}
+]
+},
+{
+"name": "microtask order of a run",
+"setup": {
+"runs": {
+"[a]": [
+{}
+]
+},
+"admission": {},
+"monitor": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] go",
+"ticks": 40
+},
+{
+"op": "advance",
+"ms": 10
+}
+]
+},
+{
+"name": "full queue keeps order per conversation and defers daemon work",
+"setup": {
+"concurrency": 2,
+"runs": {
+"[w]": [
+{
+"wait": 11
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[w] first",
+"chat": "c1"
+},
+{
+"op": "submit",
+"prompt": "[w] second same chat",
+"chat": "c1"
+},
+{
+"op": "submit",
+"prompt": "[w] daemon",
+"chat": "c2",
+"options": {
+"origin": "daemon"
+}
+},
+{
+"op": "submit",
+"prompt": "[w] user",
+"chat": "c3",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "submit",
+"prompt": "[w] fourth",
+"chat": "c4"
+},
+{
+"op": "advance",
+"ms": 30
+},
+{
+"op": "advance",
+"ms": 30
+},
+{
+"op": "advance",
+"ms": 30
+},
+{
+"op": "advance",
+"ms": 30
+}
+]
+},
+{
+"name": "paused conversation waits",
+"setup": {
+"runs": {
+"[w]": [
+{
+"wait": 7
+}
+]
+}
+},
+"ops": [
+{
+"op": "pause",
+"key": "web:c1"
+},
+{
+"op": "submit",
+"prompt": "[w] held",
+"chat": "c1"
+},
+{
+"op": "submit",
+"prompt": "[w] free",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "resume",
+"key": "web:c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "running"
+}
+]
+},
+{
+"name": "the queue is full",
+"setup": {
+"concurrency": 1,
+"runs": {
+"[h]": [
+{
+"hang": true
+}
+]
+}
+},
+"ops": [
+{
+"op": "submitMany",
+"count": 103,
+"prompt": "[h] hang"
+},
+{
+"op": "running"
+}
+]
+},
+{
+"name": "watchdog stops a silent run",
+"setup": {
+"inactivity": 1000,
+"runs": {
+"[h]": [
+{
+"hang": true
+}
+]
+},
+"monitor": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[h] hang",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 1001
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "status",
+"t": 0
+}
+]
+},
+{
+"name": "progress and heartbeats re-arm the watchdog",
+"setup": {
+"inactivity": 1000,
+"runs": {
+"[p]": [
+{
+"progress": [
+{
+"at": 800,
+"update": {
+"kind": "heartbeat",
+"message": ""
+}
+},
+{
+"at": 1600,
+"update": "working"
+}
+],
+"hang": true
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[p] slow",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 900
+},
+{
+"op": "advance",
+"ms": 900
+},
+{
+"op": "advance",
+"ms": 900
+},
+{
+"op": "advance",
+"ms": 1300
+}
+]
+},
+{
+"name": "stream window raises the inactivity floor",
+"setup": {
+"inactivity": 1000,
+"stream": 1000,
+"runs": {
+"[h]": [
+{
+"hang": true
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[h] hang",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 1500
+},
+{
+"op": "advance",
+"ms": 600
+}
+]
+},
+{
+"name": "a user cancel stays silent",
+"setup": {
+"runs": {
+"[h]": [
+{
+"hang": true
+}
+]
+},
+"monitor": true,
+"wallet": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[h] hang",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 5
+},
+{
+"op": "cancel",
+"t": 0,
+"reason": "user"
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "reaper fails a stuck task and keeps it alive",
+"setup": {
+"inactivity": 100000000,
+"runs": {
+"[s]": [
+{
+"hang": true
+},
+{
+"text": "second try"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[s] stuck",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 3600000
+},
+{
+"op": "advance",
+"ms": 300000
+},
+{
+"op": "advance",
+"ms": 70000
+}
+]
+},
+{
+"name": "reaper settles a vanished lease",
+"setup": {
+"inactivity": 100000000,
+"runs": {
+"[v]": [
+{
+"hang": true
+},
+{}
+]
+},
+"admission": {},
+"leases": {
+"commits": [
+{
+"missing": true
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[v] [shared] lost",
+"chat": "c1",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 300000
+},
+{
+"op": "advance",
+"ms": 70000
+}
+]
+},
+{
+"name": "refused reservation waits for the budget",
+"setup": {
+"runs": {
+"[b]": [
+{}
+]
+},
+"wallet": {
+"refuse": 1
+},
+"monitor": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[b] costly",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 10
+},
+{
+"op": "advance",
+"ms": 3600000
+},
+{
+"op": "advance",
+"ms": 10
+}
+]
+},
+{
+"name": "exceeded budget parks the mission until the window drains",
+"setup": {
+"runs": {
+"[b]": [
+{
+"status": "failed",
+"reason": "boom"
+},
+{}
+]
+},
+"wallet": {}
+},
+"ops": [
+{
+"op": "wallet",
+"set": {
+"exceeded": true
+}
+},
+{
+"op": "submit",
+"prompt": "[b] walled",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 10
+},
+{
+"op": "advance",
+"ms": 3600000
+},
+{
+"op": "wallet",
+"set": {
+"exceeded": false
+}
+},
+{
+"op": "advance",
+"ms": 3600000
+},
+{
+"op": "advance",
+"ms": 10
+}
+]
+},
+{
+"name": "unreadable wallet refuses and counts as exceeded",
+"setup": {
+"runs": {
+"[b]": [
+{}
+]
+},
+"wallet": {
+"reserveThrows": true,
+"throws": true
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[b] x",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 10
+}
+]
+},
+{
+"name": "usage is booked against the agent",
+"setup": {
+"runs": {
+"[u]": [
+{
+"usage": [
+{
+"provider": "claude",
+"model": "claude-x",
+"inputTokens": 5000,
+"outputTokens": 900,
+"cacheReadInputTokens": 2000
+},
+{
+"provider": "ollama",
+"inputTokens": 1,
+"outputTokens": 1
+}
+]
+}
+]
+},
+"wallet": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[u] agent",
+"chat": "c1",
+"options": {
+"agentId": "ag",
+"campaignId": "camp",
+"triggerName": "n"
+}
+},
+{
+"op": "advance",
+"ms": 10
+}
+]
+},
+{
+"name": "failed mission retries with backoff until the cap",
+"setup": {
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] mission",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+},
+{
+"op": "advance",
+"ms": 1900000
+}
+]
+},
+{
+"name": "cooldown of every provider is waited out",
+"setup": {
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up"
+},
+{}
+]
+}
+},
+"ops": [
+{
+"op": "providerDown",
+"name": "claude",
+"how": "recordQuotaExhausted",
+"error": "quota exceeded"
+},
+{
+"op": "submit",
+"prompt": "[f] mission",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "advance",
+"ms": 900000
+},
+{
+"op": "advance",
+"ms": 900000
+},
+{
+"op": "providerUp",
+"name": "claude"
+},
+{
+"op": "advance",
+"ms": 900000
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "cancelled lineage is not woken",
+"setup": {
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up"
+},
+{}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] mission",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "cancel",
+"t": 0,
+"reason": "user"
+},
+{
+"op": "advance",
+"ms": 1900000
+}
+]
+},
+{
+"name": "thrown run keeps the mission alive",
+"setup": {
+"runs": {
+"[t]": [
+{
+"throws": "socket hang up sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"
+},
+{}
+]
+},
+"monitor": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[t] mission",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "thrown run of a plain task fails it",
+"setup": {
+"runs": {
+"[t]": [
+{
+"throws": "nope"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 10
+}
+]
+},
+{
+"name": "blocked on a question is announced once",
+"setup": {
+"runs": {
+"[q]": [
+{
+"status": "blocked",
+"reason": "blocked:ask_user",
+"text": "Which colour?"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[q] ask",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "blocked without a question continues",
+"setup": {
+"runs": {
+"[q]": [
+{
+"status": "blocked",
+"reason": "blocked",
+"text": "NOT DELIVERED"
+},
+{}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[q] block",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "blocked waiting on a person stays",
+"setup": {
+"runs": {
+"[q]": [
+{
+"status": "blocked",
+"reason": "needs your input"
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[q] block",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100000
+}
+]
+},
+{
+"name": "verdicts and notes",
+"setup": {
+"runs": {
+"[v]": [
+{
+"trace": [
+{
+"toolName": "unity_run_tests",
+"success": true,
+"summary": "Tests: 3 passed, 0 failed, 3 total",
+"timestamp": 0
+}
+],
+"touched": [
+"a",
+"b"
+]
+}
+],
+"[n]": [
+{
+"touched": [
+"a"
+],
+"model": "m"
+}
+],
+"[z]": [
+{}
+]
+},
+"hook": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[v] one",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 10
+},
+{
+"op": "submit",
+"prompt": "[n] two",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 10
+},
+{
+"op": "submit",
+"prompt": "[z] three",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 10
+}
+]
+},
+{
+"name": "supervisor success completes the goal after publication",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 2,
+"output": "built",
+"tree": {
+"root": "goal_r",
+"task": "Build the lighthouse",
+"nodes": [
+{
+"id": "n1",
+"task": "first step"
+},
+{
+"id": "n2",
+"task": "second step",
+"dependsOn": [
+"n1"
+],
+"status": "completed"
+}
+]
+},
+"updates": [
+"**Phase** one",
+"**Phase** one",
+"two"
+],
+"nodes": [
+{
+"id": "n1",
+"artifacts": [
+{
+"path": "a.cs",
+"action": "create"
+}
+]
+},
+{
+"id": "n2",
+"status": "failed"
+}
+],
+"usage": [
+{
+"provider": "claude",
+"inputTokens": 100,
+"outputTokens": 10
+}
+]
+}
+}
+]
+},
+"leases": {
+"commits": [
+{
+"result": {
+"written": [
+"a.cs"
+],
+"removed": [
+"b.cs"
+],
+"deleted": []
+}
+}
+]
+},
+"wallet": {},
+"monitor": true,
+"bus": true,
+"hook": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] build the lighthouse",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "publication note and conflicts",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"output": "built"
+}
+}
+]
+},
+"leases": {
+"commits": [
+{
+"result": {
+"written": [
+"a.cs"
+],
+"conflicts": [
+"b.cs"
+],
+"quarantined": 1,
+"conflictsQuarantinedUnder": "q"
+}
+}
+]
+},
+"monitor": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] x",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "publication threw",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "built",
+"tree": {
+"root": "goal_r",
+"task": "Build the lighthouse",
+"nodes": [
+{
+"id": "n1",
+"task": "first step"
+},
+{
+"id": "n2",
+"task": "second step",
+"dependsOn": [
+"n1"
+],
+"status": "completed"
+}
+]
+}
+}
+}
+]
+},
+"leases": {
+"commits": [
+{
+"commitThrows": "disk gone"
+}
+]
+},
+"monitor": true,
+"bus": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] x",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "publication failed files",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "built",
+"tree": {
+"root": "goal_r",
+"task": "Build the lighthouse",
+"nodes": [
+{
+"id": "n1",
+"task": "first step"
+},
+{
+"id": "n2",
+"task": "second step",
+"dependsOn": [
+"n1"
+],
+"status": "completed"
+}
+]
+}
+}
+}
+]
+},
+"leases": {
+"commits": [
+{
+"result": {
+"failed": [
+"a.cs"
+]
+}
+}
+]
+},
+"monitor": true,
+"bus": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] x",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "publication release fails",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"succeeded": 1,
+"output": "built",
+"tree": {
+"root": "goal_r",
+"task": "Build the lighthouse",
+"nodes": [
+{
+"id": "n1",
+"task": "first step"
+},
+{
+"id": "n2",
+"task": "second step",
+"dependsOn": [
+"n1"
+],
+"status": "completed"
+}
+]
+}
+}
+}
+]
+},
+"leases": {
+"commits": [
+{
+"releaseThrows": "busy"
+}
+]
+},
+"monitor": true,
+"bus": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] x",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "cancel while publishing records no completion",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"output": "built"
+}
+}
+]
+},
+"leases": {
+"commits": [
+{
+"wait": 50
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] x",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 5
+},
+{
+"op": "cancel",
+"t": 0,
+"reason": "user"
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "partial goal is resumed then replanned then left",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"succeeded": 0,
+"failed": 1,
+"blocked": 0,
+"output": "half",
+"tree": {
+"root": "goal_r",
+"task": "Build the lighthouse",
+"nodes": [
+{
+"id": "n1",
+"task": "first step"
+},
+{
+"id": "n2",
+"task": "second step",
+"dependsOn": [
+"n1"
+],
+"status": "completed"
+}
+]
+},
+"nodes": [
+{
+"id": "n1",
+"artifacts": [
+{
+"path": "a.cs",
+"action": "create"
+}
+]
+},
+{
+"id": "n2",
+"status": "failed"
+}
+],
+"wait": 13
+}
+}
+]
+},
+"bus": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 2000000
+},
+{
+"op": "advance",
+"ms": 2000000
+},
+{
+"op": "advance",
+"ms": 2000000
+},
+{
+"op": "advance",
+"ms": 2000000
+},
+{
+"op": "advance",
+"ms": 2000000
+},
+{
+"op": "advance",
+"ms": 2000000
+}
+]
+},
+{
+"name": "goal paused on a question",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"blocked": 1,
+"output": "need",
+"tree": {
+"root": "goal_r",
+"task": "Build the lighthouse",
+"nodes": [
+{
+"id": "n1",
+"task": "first step"
+},
+{
+"id": "n2",
+"task": "second step",
+"dependsOn": [
+"n1"
+],
+"status": "completed"
+}
+]
+},
+"nodes": [
+{
+"id": "n1",
+"status": "failed",
+"blockedReason": "blocked:ask_user which one?"
+}
+]
+}
+}
+]
+},
+"bus": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "goal deferred while every provider cools",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"output": "half",
+"tree": {
+"root": "goal_r",
+"task": "Build the lighthouse",
+"nodes": [
+{
+"id": "n1",
+"task": "first step"
+},
+{
+"id": "n2",
+"task": "second step",
+"dependsOn": [
+"n1"
+],
+"status": "completed"
+}
+]
+}
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "providerDown",
+"name": "claude",
+"how": "recordQuotaExhausted",
+"error": "quota"
+},
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "supervisor partial without a tree",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"output": ""
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "supervisor full failure of a plain task",
+"setup": {
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"output": "all broke",
+"failed": 1
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "admission throws",
+"setup": {
+"admission": {
+"[g]": [
+{
+"throws": "planner down"
+}
+]
+},
+"bus": true,
+"monitor": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"goalTree": {
+"root": "goal_r",
+"task": "Build the lighthouse",
+"nodes": [
+{
+"id": "n1",
+"task": "first step"
+},
+{
+"id": "n2",
+"task": "second step",
+"dependsOn": [
+"n1"
+],
+"status": "completed"
+}
+]
+}
+}
+},
+{
+"op": "advance",
+"ms": 100
+}
+]
+},
+{
+"name": "direct worker with policy none takes no lease",
+"setup": {
+"runs": {
+"[a]": [
+{}
+]
+},
+"admission": {},
+"leases": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] x",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true,
+"workspacePolicy": "none"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[a] y",
+"chat": "c1",
+"options": {
+"supervisorMode": "off"
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "direct worker takes its own lease",
+"setup": {
+"runs": {
+"[a]": [
+{}
+]
+},
+"admission": {},
+"leases": {
+"commits": [
+{
+"result": {
+"written": [
+"a"
+]
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] x",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "envelope lease that loses work fails the run",
+"setup": {
+"runs": {
+"[a]": [
+{}
+]
+},
+"admission": {},
+"leases": {
+"commits": [
+{
+"commitThrows": "no space"
+},
+{}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] x",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 200000
+}
+]
+},
+{
+"name": "sub goal joins the parent episode",
+"setup": {
+"runs": {
+"[a]": [
+{}
+]
+},
+"monitor": true,
+"campaignDoc": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] part",
+"chat": "c1",
+"options": {
+"monitorScope": "parent-scope"
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "delivered branches are merged",
+"setup": {
+"git": true,
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"output": "built",
+"branch": "feature/x"
+}
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[g] ship it",
+"chat": "c1",
+"options": {
+"forceSharedPlanning": true
+},
+"io": 3000
+}
+]
+},
+{
+"name": "shutdown stops running work",
+"setup": {
+"runs": {
+"[h]": [
+{
+"hang": true
+}
+]
+},
+"monitor": true,
+"leases": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[h] hang",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "submit",
+"prompt": "[h] queued",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 5
+},
+{
+"op": "shutdown",
+"ms": 500
+},
+{
+"op": "running"
+}
+]
+},
+{
+"name": "shutdown gives up on a run that ignores it",
+"setup": {
+"runs": {
+"[i]": [
+{
+"wait": 60000,
+"ignoreAbort": true
+}
+]
+},
+"leases": {}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[i] stubborn",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 5
+},
+{
+"op": "shutdown",
+"ms": 10500
+}
+]
+},
+{
+"name": "restart re-arms what was blocked",
+"setup": {
+"runs": {
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up"
+},
+{
+"status": "failed",
+"reason": "provider blew up"
+},
+{}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[f] mission one",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "submit",
+"prompt": "[f] mission two",
+"chat": "c2",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 10
+},
+{
+"op": "restart"
+},
+{
+"op": "advance",
+"ms": 90000
+},
+{
+"op": "advance",
+"ms": 45000
+},
+{
+"op": "advance",
+"ms": 45000
+},
+{
+"op": "advance",
+"ms": 1900000
+}
+]
+}
+]
