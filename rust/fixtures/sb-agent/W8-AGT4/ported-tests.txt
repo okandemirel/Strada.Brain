@@ -1,0 +1,228 @@
+Every case of the 28 test files of unit W8-AGT4 and its Rust counterpart (`it` title, then
+[crate] test binary::function; the crate is sb-agent where none is named). A row without `::` says
+why there is none. Rows ending in [unit] were ported or left by that earlier unit and are pointed
+at here, not ported again. An `it.each` has one row for the whole table.
+
+# src/agents/context/vault-usage-hint.test.ts
+states what is indexed, with counts the agent can check	sb-prompt ported_agt4_vault_usage_hint::states_what_is_indexed_with_counts_the_agent_can_check
+does not send the agent to a vault with nothing of this project in it	sb-prompt ported_agt4_vault_usage_hint::does_not_send_the_agent_to_a_vault_with_nothing_of_this_project_in_it
+omits the framework clause when no framework sources are indexed	sb-prompt ported_agt4_vault_usage_hint::omits_the_framework_clause_when_no_framework_sources_are_indexed
+says nothing when there is no vault at all	sb-prompt ported_agt4_vault_usage_hint::says_nothing_when_there_is_no_vault_at_all
+stays silent for a bare boolean caller	left: the Rust function takes counts or nothing, so no bare boolean can be passed (type-checked)
+warns that the agent's own in-task writes may be missing	sb-prompt ported_agt4_vault_usage_hint::warns_that_the_agents_own_in_task_writes_may_be_missing
+counts the project's own indexed files, not the registry's existence	ported_surfaces::counts_the_projects_own_indexed_files_not_the_registrys_existence [W8-AG1]
+warns the agent off when the project vault is empty	ported_surfaces::warns_the_agent_off_when_the_project_vault_is_empty [W8-AG1]
+says nothing when no vault owns the project path	ported_surfaces::says_nothing_when_no_vault_owns_the_project_path [W8-AG1]
+says the vault is still indexing, not that the project is unindexed	sb-prompt ported_agt4_vault_usage_hint::says_the_vault_is_still_indexing_not_that_the_project_is_unindexed
+moves from not registered, to indexing, to the real counts as the registry's init settles	replay_world::the_recorded_world_replays_equal [W8-AG1]
+
+# src/agents/dynamic-tool-write-policy.test.ts
+treats the measured offender as a write	sb-verify ported_agt4_write_tool::treats_the_measured_offender_as_a_write
+catches mutation verbs wherever they sit in the name	sb-verify ported_agt4_write_tool::catches_mutation_verbs_wherever_they_sit_in_the_name
+catches a writer whose name gives nothing away	sb-verify ported_agt4_write_tool::catches_a_writer_whose_name_gives_nothing_away
+leaves genuine read-only tools alone	sb-verify ported_agt4_write_tool::leaves_genuine_read_only_tools_alone
+does not call a payload alone a write	sb-verify ported_agt4_write_tool::does_not_call_a_payload_alone_a_write
+copes with a tool that declares no schema	sb-verify ported_agt4_write_tool::copes_with_a_tool_that_declares_no_schema
+calls a runtime-registered writer a write operation	ported_ag2_gates::dynamic_tool_write_policy::calls_a_runtime_registered_writer_a_write_operation [W8-AG2]
+believes a tool that declares itself read-only	ported_ag2_gates::dynamic_tool_write_policy::believes_a_tool_that_declares_itself_read_only [W8-AG2]
+still knows the built-in write tools	ported_ag2_gates::dynamic_tool_write_policy::still_knows_the_built_in_write_tools [W8-AG2]
+
+# src/agents/goal-tree-settles.test.ts
+settles the tree as completed when the run ends cleanly, so prune can reclaim it	ported_agt4_run_contract::goal_tree_settles::settles_the_tree_as_completed_when_the_run_ends_cleanly_so_prune_can_reclaim_it
+
+# src/agents/liveness-hub.test.ts
+relays activity to the subscriber for the same chatId	liveness_hub::relays_activity_to_the_subscriber_for_the_same_chat_id [W8-AG1]
+does not relay across chatIds	liveness_hub::does_not_relay_across_chat_ids [W8-AG1]
+throttles bursts to one notification per interval, then re-arms	liveness_hub::throttles_bursts_to_one_notification_per_interval_then_re_arms [W8-AG1]
+stops relaying after unsubscribe	liveness_hub::stops_relaying_after_unsubscribe [W8-AG1]
+a throwing listener does not break the notifier or other listeners	liveness_hub::a_throwing_listener_does_not_break_the_notifier_or_other_listeners [W8-AG1]
+throttle state resets when the last subscriber for a chat leaves	liveness_hub::throttle_state_resets_when_the_last_subscriber_for_a_chat_leaves [W8-AG1]
+ticks the chat's listeners and the extra hook at once and on every interval until the call settles	liveness_hub::a_heartbeat_ticks_at_once_and_on_every_interval_until_the_call_settles [W8-AG1]
+both decomposition call sites run under the heartbeat	sb-orchestrate ported_completed_plan_on_resume::both_decomposition_call_sites_run_under_the_heartbeat (source-text check, made on the Rust sources) [W8-SUP1]
+
+# src/agents/multi/delegation/delegation-authorization.test.ts
+hands the parent's paths to the delegate's own chat id	ported_agt4_pure::delegation_authorization::hands_the_parents_paths_to_the_delegates_own_chat_id
+authorizes nothing for a chat that was given nothing	ported_agt4_pure::delegation_authorization::authorizes_nothing_for_a_chat_that_was_given_nothing
+widens rather than replaces, so a second delegation cannot narrow the first	ported_agt4_pure::delegation_authorization::widens_rather_than_replaces
+does nothing when the parent held no authorization	ported_agt4_pure::delegation_authorization::does_nothing_when_the_parent_held_no_authorization
+does not duplicate a path handed down twice	ported_agt4_pure::delegation_authorization::does_not_duplicate_a_path_handed_down_twice
+lets a sub-agent see what the root was told	ported_agt4_pure::delegation_authorization::lets_a_sub_agent_see_what_the_root_was_told
+keeps chats apart even when the store is shared	ported_agt4_pure::delegation_authorization::keeps_chats_apart_even_when_the_store_is_shared
+an orchestrator given no store keeps its own	ported_agt4_pure::delegation_authorization::an_orchestrator_given_no_store_keeps_its_own
+
+# src/agents/multi/framework-prompt-propagation.test.ts
+provides projectPath, without which the module gate is inert	ported_surfaces::provides_project_path_without_which_the_module_gate_is_inert [W8-AG1]
+an orchestrator without a generator falls back to the static prompt	ported_surfaces::an_orchestrator_without_a_generator_falls_back_to_the_static_prompt [W8-AG1]
+setting a generator puts the live framework section into the prompt	ported_surfaces::setting_a_generator_puts_the_live_framework_section_into_the_prompt [W8-AG1]
+AgentManager passes its accessor through to the sub-agent orchestrator	sb-orchestrate ported_agent_manager::agent_manager_passes_its_accessor_through_to_the_sub_agent_orchestrator [W8-DEL2]
+tolerates an accessor that is not ready yet	ported_surfaces::an_orchestrator_without_a_generator_falls_back_to_the_static_prompt (an accessor with nothing to give leaves an orchestrator without a generator; its prompt is built without failing) [W8-AG1]
+
+# src/agents/orchestrator-admission.test.ts
+sends a long but only-moderate request to the direct worker	ported_surfaces::sends_a_long_but_only_moderate_request_to_the_direct_worker [W8-AG1]
+still admits a genuinely complex request	ported_surfaces::still_admits_a_genuinely_complex_request [W8-AG1]
+admits a complex request that happens to be short	left: the case stubs the classifier to call a short request complex; the real one judges by length [W8-AG1]
+honours a lowered threshold	ported_surfaces::honours_a_lowered_threshold [W8-AG1]
+falls back to the length heuristic when there is no classifier	left: W8-17, there is always a classification [W8-AG1]
+
+# src/agents/orchestrator-conversation-contract.test.ts
+%s: the answer is returned, never sent, and recorded once	ported_agt4_run_contract::conversation_contract::background_worker_and_node_runs_return_the_answer_never_send_it_and_record_it_once
+a background loop-recovery stop is still recorded (the handler appends nothing there)	ported_agt4_run_contract::conversation_contract::a_background_loop_recovery_stop_is_still_recorded
+interactive still renders the answer to the chat, once	ported_agt4_run_contract::conversation_contract::interactive_still_renders_the_answer_to_the_chat_once
+a gate that throws while running a tool still leaves a tool_result for the call (ORC-2)	ported_agt4_run_contract::conversation_contract::a_gate_that_throws_while_running_a_tool_still_leaves_a_tool_result_for_the_call
+the read-only-stall gate rides after the tool results, never between tool_use and tool_result (ORC-5)	ported_agt4_run_contract::conversation_contract::the_read_only_stall_gate_rides_after_the_tool_results
+a session poisoned by an earlier turn is repaired before the next provider call	ported_agt4_run_contract::conversation_contract::a_session_poisoned_by_an_earlier_turn_is_repaired_before_the_next_provider_call
+
+# src/agents/orchestrator-deps-setup.test.ts
+accepts a reply that starts with the answer word	ported_surfaces::accepts_a_reply_that_starts_with_the_answer_word [W8-AG1]
+does not read a word that merely contains it as consent	ported_surfaces::does_not_read_a_word_that_merely_contains_it_as_consent [W8-AG1]
+'yesterday' does not install	ported_ag2_turns_messages::yesterday_does_not_install [W8-AG2]
+a real yes from the person who was asked installs	ported_ag2_turns_messages::a_real_yes_from_the_person_who_was_asked_installs [W8-AG2]
+another member of the chat cannot answer the prompt someone else was shown	ported_ag2_turns_messages::another_member_of_the_chat_cannot_answer_the_prompt_someone_else_was_shown [W8-AG2]
+a message sent during the install waits for it instead of answering again	ported_ag2_turns_messages::a_message_sent_during_the_install_waits_for_it_instead_of_answering_again [W8-AG2]
+points at the framework vaults for sources outside the project, never at their folders	ported_surfaces::points_at_the_framework_vaults_for_sources_outside_the_project_never_at_their_folders [W8-AG1]
+
+# src/agents/orchestrator-dispose.test.ts
+constructing and disposing 50 orchestrators leaves the timer count at its baseline	ported_agt4_dispose::constructing_and_disposing_50_orchestrators_leaves_the_timer_count_at_its_baseline
+detaches the budget-config listener	ported_agt4_dispose::detaches_the_budget_config_listener (observed by the line the listener logs, in place of the spy)
+
+# src/agents/orchestrator-error-pattern-learning.test.ts
+a hostile diagnostic with an absolute path leaves none of its text in the pattern, instinct or prompt	ported_ag2_turns_learning::a_hostile_diagnostic_leaves_none_of_its_text_in_the_pattern_instinct_or_prompt [W8-AG2]
+keeps a valid code and the project-relative file	ported_ag2_turns_learning::keeps_a_valid_code_and_the_project_relative_file [W8-AG2]
+a successful tool result carries no error details	ported_ag2_turns_learning::a_successful_tool_result_carries_no_error_details [W8-AG2]
+
+# src/agents/orchestrator-goal-decomposition.test.ts
+surfaces a notice + settles the monitor as FAILED + re-throws on a provider outage	replay_goals::surfaces_a_notice_settles_the_monitor_as_failed_and_re_throws_on_a_provider_outage [W8-AG1]
+localizes the outage notice to the resolved language	replay_goals::localizes_the_outage_notice_to_the_resolved_language [W8-AG1]
+still re-throws even if surfacing the notice itself fails	replay_goals::still_re_throws_even_if_surfacing_the_notice_itself_fails [W8-AG1]
+does NOT surface or fail on a transient (non-outage) decomposition error	replay_goals::does_not_surface_or_fail_on_a_transient_non_outage_decomposition_error [W8-AG1]
+hands the run's cancel signal to the decomposer so /cancel stops its retry ladder	replay_goals::hands_the_runs_cancel_signal_to_the_decomposer_so_cancel_stops_its_retry_ladder [W8-AG1]
+a proactive plan's reply goes to recordProviderUsage with the run's onUsage	replay_goals::a_proactive_plans_reply_goes_to_record_provider_usage_with_the_runs_on_usage [W8-AG1]
+a reactive re-plan's reply goes to recordProviderUsage with the run's onUsage	replay_goals::a_reactive_re_plans_reply_goes_to_record_provider_usage_with_the_runs_on_usage [W8-AG1]
+
+# src/agents/orchestrator-hard-timeout-retry-prompt.test.ts
+run-clock path: the retry's system prompt carries the summary the compaction wrote	ported_ag2_turns_stream::run_clock_path_the_retrys_system_prompt_carries_the_summary [W8-AG2]
+watchdog path: the retry's system prompt carries the summary the compaction wrote	left: W8-01: the v1 stream watchdog arm (no run clock) is not ported [W8-AG2]
+run-clock path: what a memory refresh recalled into a turn the compaction drops reaches the retry (recall-ledger.ts)	ported_ag2_turns_stream::run_clock_path_what_a_refresh_recalled_into_a_dropped_turn_reaches_the_retry [W8-AG2]
+watchdog path: what a memory refresh recalled into a turn the compaction drops reaches the retry (recall-ledger.ts)	left: W8-01: the v1 stream watchdog arm (no run clock) is not ported [W8-AG2]
+
+# src/agents/orchestrator-integration.test.ts
+completes a simple task through PAOR cycle	ported_ag2_turns::completes_a_simple_task_through_paor_cycle [W8-AG2]
+handles task cancellation via AbortSignal	ported_ag2_turns::handles_task_cancellation_via_abort_signal [W8-AG2]
+emits progress signals during execution	ported_ag2_turns::emits_progress_signals_during_execution [W8-AG2]
+returns visible text on simple end_turn without tool calls	ported_ag2_turns::returns_visible_text_on_simple_end_turn_without_tool_calls [W8-AG2]
+persists visible transcript after each turn	ported_ag2_turns::persists_visible_transcript_after_each_turn [W8-AG2]
+a web user recalls their earlier connection's conversation; a thread the channel did not key to them stays its chat's	ported_ag2_turns::a_web_user_recalls_their_earlier_connections_conversation [W8-AG2]
+a channel message's background run stores a web user's conversation as theirs, and memory_search in their next connection's run recalls it while another user's does not	ported_ag2_turns::a_channel_messages_background_run_stores_a_web_users_conversation_as_theirs [W8-AG2]
+a disposed orchestrator has finished writing the session file of its last run	ported_ag2_turns::a_disposed_orchestrator_has_finished_writing_the_session_file_of_its_last_run [W8-AG2]
+carries agent state across turns within same session	ported_ag2_turns::carries_agent_state_across_turns_within_same_session [W8-AG2]
+accumulates visible messages correctly across handleMessage calls	ported_ag2_turns::accumulates_visible_messages_correctly_across_handle_message_calls [W8-AG2]
+interaction policy blocks background task when explicit plan review is required	ported_ag2_turns::interaction_policy_blocks_background_task_when_explicit_plan_review_is_required [W8-AG2]
+refreshes memory context after tool execution modifies files (interactive)	ported_ag2_turns::refreshes_memory_context_after_tool_execution_modifies_files_interactive [W8-AG2]
+refreshes memory context in background task loop	ported_ag2_turns::refreshes_memory_context_in_background_task_loop [W8-AG2]
+puts what a mid-run refresh recalled into the history, and leaves the system prompt as it was	ported_ag2_turns::puts_what_a_mid_run_refresh_recalled_into_the_history_and_leaves_the_system_prompt [W8-AG2]
+keeps a mid-run recall in every later call of a long run, through the message-cap trims, and never stores it as conversation	ported_ag2_turns::keeps_a_mid_run_recall_in_every_later_call_of_a_long_run_through_the_message_cap_trims [W8-AG2]
+does not trigger re-retrieval when config is disabled	ported_ag2_turns::does_not_trigger_re_retrieval_when_config_is_disabled [W8-AG2]
+
+# src/agents/orchestrator-intervention-warn.test.ts
+appends the learned warning to the tool result and logs the intervention	ported_ag2_turns_tools::appends_the_learned_warning_to_the_tool_result_and_logs_the_intervention [W8-AG2]
+filters and caps a learned warning's text like other learned text (LRN-20)	ported_ag2_turns_tools::filters_and_caps_a_learned_warnings_text_like_other_learned_text [W8-AG2]
+leaves the result untouched for a passive (trust 'new') instinct	ported_ag2_turns_tools::leaves_the_result_untouched_for_a_passive_instinct [W8-AG2]
+leaves the result untouched when nothing matched	ported_ag2_turns_tools::leaves_the_result_untouched_when_nothing_matched [W8-AG2]
+names the warned rule, and only when a warning fired	ported_ag2_turns_tools::names_the_warned_rule_and_only_when_a_warning_fired [W8-AG2]
+stays empty for a passive instinct, and filters and caps a planted rule name	ported_ag2_turns_tools::stays_empty_for_a_passive_instinct_and_filters_and_caps_a_planted_rule_name [W8-AG2]
+stages a background run's response under its run id and forgets the run's warnings	ported_ag2_turns_tools::stages_a_background_runs_response_under_its_run_id_and_forgets_the_runs_warnings [W8-AG2]
+
+# src/agents/orchestrator-loop-recovery-phase.test.ts
+the run's tool list holds the delegate tool in every phase	ported_ag2_turns_learning::the_runs_tool_list_holds_the_delegate_tool_in_every_phase [W8-AG2]
+delegates nothing: no refusal as a diagnosis, journal insight, worker-trace row or progress line	ported_ag2_turns_learning::delegates_nothing_while_reflecting [W8-AG2]
+while executing, the same list delegates as before and the diagnosis is the delegate's	ported_ag2_turns_learning::while_executing_the_same_list_delegates_and_the_diagnosis_is_the_delegates [W8-AG2]
+
+# src/agents/orchestrator-provider-failover.test.ts
+a SOFT preference for a provider answering 503 is served by the healthy sibling in the same turn	ported_agt4_provider_failover::a_soft_preference_for_a_provider_answering_503_is_served_by_the_healthy_sibling
+a HARD pin still stays on its provider: the sibling is never called	ported_agt4_provider_failover::a_hard_pin_still_stays_on_its_provider_the_sibling_is_never_called
+
+# src/agents/orchestrator-recovery-learning-wiring.test.ts
+records the exposure under the run's own scope, asked for at analysis time	ported_agt4_recovery_learning::records_the_exposure_under_the_runs_own_scope_asked_for_at_analysis_time
+a host with no hooks keeps an engine that analyses and does not learn	ported_agt4_recovery_learning::a_host_with_no_hooks_keeps_an_engine_that_analyses_and_does_not_learn
+with no run named, the exposure and its judgement still share one scope	ported_agt4_recovery_learning::with_no_run_named_the_exposure_and_its_judgement_still_share_one_scope
+bootstrap hands the orchestrator the pipeline and the error-learning hooks	left: reads src/core/bootstrap.ts as text; the boot code is not on this base
+the learning init RETURNS the hooks it built, instead of only an engine nothing runs	left: reads src/core/bootstrap.ts as text; the boot code is not on this base
+the engine setup passes them into the bundle it is about to run	ported_agt4_recovery_learning::production_wiring::the_engine_setup_passes_them_into_the_bundle_it_is_about_to_run (source-text check on sb-engine's run_context.rs)
+the orchestrator exposes the hooks to the engine	ported_agt4_recovery_learning::production_wiring::the_orchestrator_exposes_the_hooks_to_the_engine (source-text check)
+
+# src/agents/orchestrator-retry-ownership.test.ts
+another user's /retry is refused and the owner's task is untouched	ported_agt4_retry_ownership::resubmit_blocked_task::another_users_retry_is_refused_and_the_owners_task_is_untouched
+the owner's own /retry resubmits	ported_agt4_retry_ownership::resubmit_blocked_task::the_owners_own_retry_resubmits
+a task with no recorded owner stays retryable (legacy rows)	ported_agt4_retry_ownership::resubmit_blocked_task::a_task_with_no_recorded_owner_stays_retryable
+reruns in the task's conversation, not the connection's chat id	ported_agt4_retry_ownership::resubmit_blocked_task::reruns_in_the_tasks_conversation_not_the_connections_chat_id
+an ownerless task reruns as the caller, not as an empty user	ported_agt4_retry_ownership::resubmit_blocked_task::an_ownerless_task_reruns_as_the_caller_not_as_an_empty_user
+replays a shared-channel checkpoint as its owner, on its channel	ported_agt4_retry_ownership::continue_from_checkpoint::replays_a_shared_channel_checkpoint_as_its_owner_on_its_channel
+keeps a web owner's profile and conversation, not the connection's chat id	ported_agt4_retry_ownership::continue_from_checkpoint::keeps_a_web_owners_profile_and_conversation_not_the_connections_chat_id
+a checkpoint with no recorded owner resumes as the caller, not as the chat id	ported_agt4_retry_ownership::continue_from_checkpoint::a_checkpoint_with_no_recorded_owner_resumes_as_the_caller_not_as_the_chat_id
+the orchestrator's checkpoint writers record where the owner was talking	ported_agt4_retry_ownership::continue_from_checkpoint::the_orchestrators_checkpoint_writers_record_where_the_owner_was_talking
+
+# src/agents/orchestrator-streaming-flag.test.ts
+false: model turns call chat(), never chatStream(), and the reply is sent once, complete	ported_ag2_turns_stream::false_model_turns_call_chat_and_the_reply_is_sent_once [W8-AG2]
+default (unset) and true: model turns stream, as before	ported_ag2_turns_stream::default_and_true_model_turns_stream_as_before [W8-AG2]
+false: a cancelled call is rethrown as a cancel, not recorded as a provider failure	ported_ag2_turns_stream::false_a_cancelled_call_is_rethrown_as_a_cancel [W8-AG2]
+STREAMING_ENABLED=false: thirty answered 60 s calls leave the run under its silence ceiling	ported_ag2_turns_stream::streaming_off_thirty_answered_calls_leave_the_run_under_its_silence_ceiling [W8-AG2]
+a stream served without chunks (a non-streaming chain member) counts the same way	ported_ag2_turns_stream::a_stream_served_without_chunks_counts_the_same_way [W8-AG2]
+a call that brought no answer still books its whole wait	ported_ag2_turns_stream::a_call_that_brought_no_answer_still_books_its_whole_wait [W8-AG2]
+
+# src/agents/orchestrator-supervisor-run-budget.test.ts
+the plan's tokens and cost leave the run budget before the first node's slice is carved	sb-orchestrate ported_supervisor_run_budget::the_plans_tokens_and_cost_leave_the_run_budget_before_the_first_nodes_slice_is_carved (prompt lengthened in place of the classifier stub; the budget snapshot comes from a real manager over empty storage) [W8-SUP1]
+a plan on an unpriced provider counts its tokens and leaves the cost ceiling where it was	sb-orchestrate ported_supervisor_run_budget::a_plan_on_an_unpriced_provider_counts_its_tokens_and_leaves_the_cost_ceiling_where_it_was (prompt lengthened in place of the classifier stub; the budget snapshot comes from a real manager over empty storage) [W8-SUP1]
+the grounding call on an image is debited from the same run budget, before the nodes are carved	sb-orchestrate ported_supervisor_run_budget::the_grounding_call_on_an_image_is_debited_from_the_same_run_budget_before_the_nodes_are_carved (prompt lengthened in place of the classifier stub; the budget snapshot comes from a real manager over empty storage) [W8-SUP1]
+the capability triage a run bills through the direct-call ledger is debited before the nodes are carved	sb-orchestrate ported_supervisor_run_budget::the_capability_triage_a_run_bills_through_the_direct_call_ledger_is_debited_before_the_nodes_are_carved (prompt lengthened in place of the classifier stub; the budget snapshot comes from a real manager over empty storage) [W8-SUP1]
+admission inside another run's scope spends its own budget, not that run's	sb-orchestrate ported_supervisor_run_budget::admission_inside_another_runs_scope_spends_its_own_budget_not_that_runs (prompt lengthened in place of the classifier stub; the budget snapshot comes from a real manager over empty storage) [W8-SUP1]
+a declined admission keeps its grounding spend out of every run's Budget, the run it ran in included	sb-orchestrate ported_supervisor_run_budget::a_declined_admission_keeps_its_grounding_spend_out_of_every_runs_budget_the_run_it_ran_in_included (prompt lengthened in place of the classifier stub; the budget snapshot comes from a real manager over empty storage; the shouldExecute spy is a wrapper around the brain) [W8-SUP1]
+
+# src/agents/orchestrator-teaching-scope.test.ts
+keeps a guest's 'in this project' teaching user-scoped and theirs	ported_ag2_turns_messages::keeps_a_guests_in_this_project_teaching_user_scoped_and_theirs [W8-AG2]
+lets the instance owner teach a project rule	ported_ag2_turns_messages::lets_the_instance_owner_teach_a_project_rule [W8-AG2]
+
+# src/agents/orchestrator-turn-context.test.ts
+the RunClock stream sends it, keeps the prompt, and logs its size apart from prompt and history	ported_ag2_turns_stream::the_run_clock_stream_sends_the_context_and_logs_its_size [W8-AG2]
+the v1 stream sends it too	left: W8-01: the v1 stream (no run clock) is not ported [W8-AG2]
+STREAMING_ENABLED=false sends it through chat()	ported_ag2_turns_stream::streaming_off_sends_the_context_through_chat [W8-AG2]
+the non-streaming retry after a stream error sends it again	ported_ag2_turns_stream::the_non_streaming_retry_after_a_stream_error_sends_the_context_again [W8-AG2]
+a call without a context sends the history as it is stored	ported_ag2_turns_stream::a_call_without_a_context_sends_the_history_as_it_is_stored [W8-AG2]
+
+# src/agents/provider-refusal.test.ts
+treats a quota 403 that arrived before the run began as a refusal	ported_agt4_pure::provider_refusal::treats_a_quota_403_that_arrived_before_the_run_began_as_a_refusal
+treats an auth failure and a rate limit the same way	ported_agt4_pure::provider_refusal::treats_an_auth_failure_and_a_rate_limit_the_same_way
+does not treat a dropped stream as a refusal	ported_agt4_pure::provider_refusal::does_not_treat_a_dropped_stream_as_a_refusal
+does not mistake our own vocabulary for the provider's refusal	ported_agt4_pure::provider_refusal::does_not_mistake_our_own_vocabulary_for_the_providers_refusal
+actually consults this from the streaming path	ported_agt4_pure::provider_refusal::actually_consults_this_from_the_streaming_path (source-text check on turn_call.rs)
+says nothing about a missing error	ported_agt4_pure::provider_refusal::says_nothing_about_a_missing_error (the Rust predicate takes the message; a missing error is the empty one)
+both streaming-error branches compact the session before the non-streaming fallback	ported_agt4_pure::provider_refusal::the_streaming_error_branch_compacts_the_session_before_the_fallback (source-text check; one branch here, W8-01: the v1 watchdog arm is not ported)
+the hung turn's size becomes the provider's learned context ceiling (2026-09-10, #37)	ported_agt4_pure::provider_refusal::the_hung_turns_size_becomes_the_providers_learned_context_ceiling (source-text check on compaction.rs)
+
+# src/agents/tool-call-cancel.test.ts
+stops the batch after the call that was running, and answers every call	ported_ag2_gates_run::tool_call_cancel::stops_the_batch_after_the_call_that_was_running_and_answers_every_call [W8-AG2]
+starts none of a parallel group when the run is already cancelled	ported_ag2_gates_run::tool_call_cancel::starts_none_of_a_parallel_group_when_the_run_is_already_cancelled [W8-AG2]
+does not run a call whose run was cancelled while its gates were still deciding	ported_ag2_gates_run::tool_call_cancel::does_not_run_a_call_whose_run_was_cancelled_while_its_gates_were_still_deciding [W8-AG2]
+
+# src/agents/tool-circuit-breaker.test.ts
+keeps the tool when each failure is a different target	ported_surfaces::keeps_the_tool_when_each_failure_is_a_different_target [W8-AG1]
+stops the same call repeating	ported_surfaces::stops_the_same_call_repeating [W8-AG1]
+still disables a tool that fails on everything	ported_surfaces::still_disables_a_tool_that_fails_on_everything [W8-AG1]
+a success clears both counts	ported_surfaces::a_success_clears_both_counts [W8-AG1]
+keeps chats apart	ported_surfaces::keeps_chats_apart [W8-AG1]
+stays tripped inside the cooldown	ported_surfaces::stays_tripped_inside_the_cooldown [W8-AG1]
+admits one probe after the cooldown; a failing probe re-trips, a passing one clears	ported_surfaces::admits_one_probe_after_the_cooldown_a_failing_probe_re_trips_a_passing_one_clears [W8-AG1]
+reopens the tool-wide trip the same way	ported_surfaces::reopens_the_tool_wide_trip_the_same_way [W8-AG1]
+
+# src/agents/tool-offered-now.test.ts
+answers 'not offered' for a name nothing registered	ported_surfaces::answers_not_offered_for_a_name_nothing_registered [W8-AG1]
+answers 'offered' for a tool the run actually carries	ported_surfaces::answers_offered_for_a_tool_the_run_actually_carries [W8-AG1]
+reports a bridge-gated tool's own reason when one is recorded	ported_surfaces::reports_a_bridge_gated_tools_own_reason_when_one_is_recorded [W8-AG1]
+follows the registry's map when the bridge comes back	ported_surfaces::follows_the_registrys_map_when_the_bridge_comes_back [W8-AG1]
+EXECUTES the recovered tool, not only offers it (Codex 2026-09-13 AF#11)	ported_ag2_gates_run::tool_offered_now::executes_the_recovered_tool_not_only_offers_it [W8-AG2]
+keeps a tool the registry does not know at its own recorded availability	ported_surfaces::keeps_a_tool_the_registry_does_not_know_at_its_own_recorded_availability [W8-AG1]
+
+# src/agents/tools/vault-search-lease.test.ts
+resolves the project vault from the real root, not the lease path	sb-tools w6t2_vault_search_named_test::resolves_the_project_vault_from_the_real_root_not_the_lease_path [W6-TOOL2]
+behaves the same without a lease	sb-tools w6t2_vault_search_named_test::behaves_the_same_without_a_lease [W6-TOOL2]
+still falls back, and says so, when no vault owns the project	sb-tools w6t2_vault_search_named_test::still_falls_back_and_says_so_when_no_vault_owns_the_project [W6-TOOL2]
+puts sourceProjectPath in the tool context even under a lease	ported_agt4_tool_context::puts_source_project_path_in_the_tool_context_even_under_a_lease
