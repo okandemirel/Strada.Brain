@@ -23,13 +23,13 @@ runBackgroundTask stays monitor-silent when monitorScope equals its own scope (s
 omits ephemeral workspace paths from worker artifacts when the lease is released by the caller	ported_ag2_main::omits_ephemeral_workspace_paths_from_worker_artifacts
 pins delegated worker runs to the supervisor-assigned provider	ported_ag2_main::pins_delegated_worker_runs_to_the_supervisor_assigned_provider
 canonicalizes delegated worker provider labels before pinning execution	ported_ag2_main::canonicalizes_delegated_worker_provider_labels_before_pinning_execution
-lets concurrent complex background tasks use supervisor on different conversations	ported_admission::lets_concurrent_complex_background_tasks_use_supervisor_on_different_conversations
-lets concurrent complex background tasks use supervisor on different channels with the same conversation scope	ported_ag2_main::concurrent_supervisor_runs_on_different_channels_with_one_conversation_scope
-builds a supervisor planning prompt for rich input without leaking it into the visible task	ported_admission::builds_a_supervisor_planning_prompt_for_rich_input_without_leaking_it_into_the_visible_task
-re-decomposes rich-input goal trees instead of reusing the prebuilt tree	ported_admission::re_decomposes_rich_input_goal_trees_instead_of_reusing_the_prebuilt_tree
-uses the candidate default model when selecting a vision planning provider	ported_admission::uses_the_candidate_default_model_when_selecting_a_vision_planning_provider
-falls back to the direct worker path when rich input cannot be grounded for supervisor planning	ported_admission::falls_back_to_the_direct_worker_path_when_rich_input_cannot_be_grounded_for_supervisor_planning
-forwards the shared worker envelope into supervisor execution	ported_admission::forwards_the_shared_worker_envelope_into_supervisor_execution
+lets concurrent complex background tasks use supervisor on different conversations	ported_admission::lets_concurrent_complex_background_tasks_use_supervisor_on_different_conversations	the classifier the original stubs runs for real, with longer prompts
+lets concurrent complex background tasks use supervisor on different channels with the same conversation scope	ported_ag2_main::concurrent_supervisor_runs_on_different_channels_with_one_conversation_scope	the classifier the original stubs runs for real, with longer prompts
+builds a supervisor planning prompt for rich input without leaking it into the visible task	ported_admission::builds_a_supervisor_planning_prompt_for_rich_input_without_leaking_it_into_the_visible_task	the classifier the original stubs runs for real, with longer prompts
+re-decomposes rich-input goal trees instead of reusing the prebuilt tree	ported_admission::re_decomposes_rich_input_goal_trees_instead_of_reusing_the_prebuilt_tree	the classifier the original stubs runs for real, with longer prompts
+uses the candidate default model when selecting a vision planning provider	ported_admission::uses_the_candidate_default_model_when_selecting_a_vision_planning_provider	the classifier the original stubs runs for real, with longer prompts
+falls back to the direct worker path when rich input cannot be grounded for supervisor planning	ported_admission::falls_back_to_the_direct_worker_path_when_rich_input_cannot_be_grounded_for_supervisor_planning	the classifier the original stubs runs for real, with longer prompts
+forwards the shared worker envelope into supervisor execution	ported_admission::forwards_the_shared_worker_envelope_into_supervisor_execution	the classifier the original stubs runs for real, with longer prompts
 enforces the exact visible output contract even when a single worker adds extra text	ported_ag2_main_memory::enforces_the_exact_visible_output_contract_for_a_single_worker
 pins the active tool-turn provider after execution starts to preserve provider-specific tool context	ported_ag2_main_memory::pins_the_active_tool_turn_provider_after_execution_starts
 captures an interactive user's name and injects it into later prompts	ported_ag2_main_memory::captures_an_interactive_users_name_and_injects_it_into_later_prompts
@@ -40,11 +40,11 @@ does not inject first-time onboarding into background tasks	ported_ag2_main_memo
 keeps first-run onboarding non-blocking for technical requests	ported_ag2_main_memory::keeps_first_run_onboarding_non_blocking_for_technical_requests
 sends a visible post-setup welcome and still learns profile preferences from the next technical reply	ported_ag2_main_memory::sends_a_visible_post_setup_welcome_and_still_learns_preferences
 injects task execution memory separately from user profile memory	ported_ag2_main_memory::injects_task_execution_memory_separately_from_user_profile_memory
-injects project/world memory separately from task execution memory	ported_ag2_main_memory::injects_project_world_memory_separately_from_task_execution_memory
+injects project/world memory separately from task execution memory	ported_ag2_main_memory::injects_project_world_memory_separately_from_task_execution_memory	differs: the real section builder runs, so the "Cached Project Analysis" header is expected once, inside its section, where the original mocks the builder and expects none
 stores periodic session summaries under the stable profile identity	ported_ag2_main_memory::stores_periodic_session_summaries_under_the_stable_profile_identity
 injects execution replay memory from prior trajectories	ported_ag2_main_memory::injects_execution_replay_memory_from_prior_trajectories
 injects active runtime self-improvement artifacts but keeps shadow artifacts internal	ported_ag2_main_memory::injects_active_runtime_artifacts_but_keeps_shadow_artifacts_internal
-does not inject runtime artifacts that depend on tools hidden from the worker surface	ported_ag2_main_memory::does_not_inject_runtime_artifacts_that_depend_on_hidden_tools
+does not inject runtime artifacts that depend on tools hidden from the worker surface	ported_ag2_main_memory::does_not_inject_runtime_artifacts_that_depend_on_hidden_tools	differs: every prompt of the run is checked, the last included
 builds trajectory replay context from exact task replay context and project/world memory	ported_ag2_main_memory::builds_trajectory_replay_context_from_exact_task_replay_context
 does not fall back to coarse task execution memory when an exact task replay has no replay context	ported_ag2_main_memory::does_not_fall_back_to_coarse_memory_when_an_exact_replay_has_no_context
 falls back to chat-scoped summaries when a session mixes multiple participants	ported_ag2_main_memory::falls_back_to_chat_scoped_summaries_with_multiple_participants
@@ -58,7 +58,7 @@ draws no refusal for an everyday sentence that only names a persona or approval	
 never refuses a daemon run at setup and never reads its prompt into a profile	left: W8-TSK3, tasks/command-handler.ts is not ported; the orchestrator side runs now with a stand-in CommandGate in ported_ag2_main_flow::never_refuses_a_daemon_run_at_setup, the CommandHandler half waits
 never refuses a /goal run at setup and never reads its text into a profile	left: W8-TSK3, tasks/command-handler.ts is not ported; the orchestrator side runs now with a stand-in CommandGate in ported_ag2_main_flow::never_refuses_a_goal_run_at_setup, the CommandHandler half waits
 injects the AUTONOMOUS MODE directive into the system prompt for userId-keyed autonomous sessions	ported_ag2_main_flow::injects_the_autonomous_mode_directive
-hydrates configured autonomous defaults for new web and telegram-like identities	ported_ag2_main_flow::hydrates_configured_autonomous_defaults
+hydrates configured autonomous defaults for new web and telegram-like identities	ported_ag2_main_flow::hydrates_configured_autonomous_defaults	differs: user_id is a plain string, so the chat id stands in for "no user" (same policy key)
 executes tool calls and loops back to provider	ported_ag2_main_flow::executes_tool_calls_and_loops_back_to_provider
 requests confirmation for write operations	ported_ag2_main_flow::requests_confirmation_for_write_operations
 requires Strada authoritative-source review before completing framework code changes	ported_ag2_main_flow::requires_strada_authoritative_source_review
