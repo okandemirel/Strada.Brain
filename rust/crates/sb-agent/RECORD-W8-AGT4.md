@@ -61,3 +61,24 @@ None. The cases state their expected values themselves; nothing needed a fixture
 - The checker was stopped at its last step (waiting on a permission prompt to delete its own scratch
   files), before its written report. The one item without a trace, the `bootstrap.ts` rows, went to a
   second, read-only checker, which confirmed both.
+
+## Gates
+
+Linux, Node 26.15.0, on `6bf87ee84`: this branch with `feat/rust-next` at `f9d40ec36` merged.
+Only this record changed afterwards. `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+CARGO_PROFILE_TEST_DEBUG=0`; fake `claude`, `codex` and `gh` first on PATH.
+
+| command | result |
+|---|---|
+| `cargo fmt --check` | pass |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| `python3 ci/shard.py 0 4` | 3590 passed, 0 failed, 7 ignored |
+| `python3 ci/shard.py 1 4` | 4012 passed, 0 failed |
+| `python3 ci/shard.py 2 4` | 3526 passed, 0 failed, 4 ignored |
+| `python3 ci/shard.py 3 4` | 4088 passed, 0 failed, 2 ignored |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
+
+No test program had to be run again. macOS was not run here. `feat/rust-next` has moved since; it
+was not merged again.
+
+- End: Wed Dec 30 23:59:01 UTC 2026
