@@ -1,8 +1,12 @@
 //! Plays one recorded scenario of the chat command handler on the port.
 
+// Not every test file uses every part.
+#![allow(dead_code)]
+
 mod backends;
-mod services;
-mod values;
+pub mod run;
+pub mod services;
+pub mod values;
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -26,7 +30,7 @@ use sb_sqlite::Db;
 use sb_tasks::tasks::command_handler::{
     CampaignStatusSource, ChatChannelAccess, ChatInstanceAuthority, ChatInstanceStanding,
     ChatStandingSource, CommandHandler, CommandHandlerDeps, CommandHandlerOptions,
-    GuardianStatusSource, chat_instance_authority,
+    GuardianStatusSource, chat_channel_access_from_config, chat_instance_authority,
 };
 use sb_turn::agents::orchestrator_write_gate::ChatWork;
 use sb_verify::agents::autonomy::built_as_specified::{
@@ -47,6 +51,11 @@ pub struct Trace {
 }
 
 impl Trace {
+    /// Everything recorded so far.
+    pub fn events(&self) -> Vec<Value> {
+        self.events.borrow().clone()
+    }
+
     pub fn new(log: &str) -> Self {
         Trace {
             events: Rc::default(),
@@ -121,7 +130,32 @@ impl ChatStandingSource for Standing {
     }
 }
 
+/// The configuration the variables of `env` give, beside the least one needs.
+pub fn config_of(env: &Value) -> Rc<sb_config::config::config_types::Config> {
+    let mut vars = sb_log::runtime_paths::Env::from([
+        (
+            "ANTHROPIC_API_KEY".to_owned(),
+            concat!("sk-ant-", "test-key-123").to_owned(),
+        ),
+        (
+            "UNITY_PROJECT_PATH".to_owned(),
+            env!("CARGO_MANIFEST_DIR").to_owned(),
+        ),
+    ]);
+    for (key, value) in env.as_object().unwrap().iter() {
+        let value = value.as_str().unwrap().to_string_lossy();
+        vars.insert(key.to_string_lossy(), value);
+    }
+    sb_config::config::config::load_config(Some(&vars)).unwrap()
+}
+
 fn authority(world: &Value) -> Option<Rc<dyn ChatInstanceAuthority>> {
+    let source =
+        get(world, "source").map(|s| Rc::new(Standing(s.clone())) as Rc<dyn ChatStandingSource>);
+    if let Some(env) = get(world, "env") {
+        let map = chat_channel_access_from_config(&config_of(env));
+        return Some(chat_instance_authority(map, source));
+    }
     let channels = get(world, "channels")?.as_object().unwrap();
     let map: BTreeMap<String, ChatChannelAccess> = channels
         .iter()
@@ -563,6 +597,13 @@ pub async fn play(input: Value, trace: Trace) -> Value {
                 &[],
             )
             .unwrap();
+            if flag(row, "settled") == Some(true) {
+                chat.settle(
+                    &task,
+                    sb_records::tasks::chat_work_store::Outcome::Completed,
+                )
+                .unwrap();
+            }
         }
     }
     let gate: Rc<RefCell<Option<ChatCommandGate>>> = Rc::default();

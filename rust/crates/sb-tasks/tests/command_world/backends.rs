@@ -4,7 +4,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use sb_contracts::agent_core::routing::routing_types::{
-    ExecutionTrace, PhaseOutcome, PhaseScore, RoutingDecision, RoutingPreset, TaskClassification,
+    ExecutionPhase, ExecutionRole, ExecutionTrace, ExecutionTraceSource, PhaseOutcome,
+    PhaseOutcomeStatus, PhaseScore, RoutingDecision, RoutingPreset, TaskClassification,
     TaskComplexity, TaskCriticality, TaskType,
 };
 use sb_contracts::learning::types::{
@@ -77,11 +78,86 @@ impl Router {
         method: &str,
         n: f64,
         identity_key: &str,
+        read: fn(&Value) -> T,
     ) -> Option<Vec<T>> {
         has(&self.setup, field).then(|| {
             self.trace.call(method, vec![n.into(), identity_key.into()]);
-            Vec::new()
+            items(&self.setup, field).iter().map(read).collect()
         })
+    }
+}
+
+fn task_of_record(v: &Value) -> TaskClassification {
+    let task = get(v, "task").unwrap();
+    TaskClassification {
+        r#type: TaskType::parse(&string(task, "type")).unwrap(),
+        complexity: TaskComplexity::parse(&string(task, "complexity")).unwrap(),
+        criticality: TaskCriticality::parse(&string(task, "criticality")).unwrap(),
+    }
+}
+
+fn execution_of(v: &Value) -> ExecutionTrace {
+    ExecutionTrace {
+        provider: string(v, "provider"),
+        model: text(v, "model"),
+        model_unconfirmed: None,
+        role: ExecutionRole::parse(&string(v, "role")).unwrap(),
+        phase: ExecutionPhase::parse(&string(v, "phase")).unwrap(),
+        source: ExecutionTraceSource::parse(&string(v, "source")).unwrap(),
+        reason: string(v, "reason"),
+        task: task_of_record(v),
+        timestamp: num(v, "timestamp").unwrap(),
+        identity_key: None,
+        chat_id: None,
+        task_run_id: None,
+    }
+}
+
+fn outcome_of(v: &Value) -> PhaseOutcome {
+    PhaseOutcome {
+        provider: string(v, "provider"),
+        model: text(v, "model"),
+        model_unconfirmed: None,
+        role: ExecutionRole::parse(&string(v, "role")).unwrap(),
+        phase: ExecutionPhase::parse(&string(v, "phase")).unwrap(),
+        source: ExecutionTraceSource::parse(&string(v, "source")).unwrap(),
+        status: PhaseOutcomeStatus::parse(&string(v, "status")).unwrap(),
+        reason: js(v, "reason").unwrap(),
+        task: task_of_record(v),
+        timestamp: num(v, "timestamp").unwrap(),
+        identity_key: None,
+        chat_id: None,
+        task_run_id: None,
+        telemetry: None,
+        awaits_owner: None,
+    }
+}
+
+fn score_of(v: &Value) -> PhaseScore {
+    let n = |key: &str| num(v, key).unwrap_or(0.0);
+    PhaseScore {
+        provider: string(v, "provider"),
+        role: ExecutionRole::parse(&string(v, "role")).unwrap(),
+        phase: ExecutionPhase::parse(&string(v, "phase")).unwrap(),
+        sample_size: n("sampleSize"),
+        score: n("score"),
+        approved_count: n("approvedCount"),
+        continued_count: n("continuedCount"),
+        replanned_count: n("replannedCount"),
+        blocked_count: n("blockedCount"),
+        failed_count: n("failedCount"),
+        verifier_sample_size: n("verifierSampleSize"),
+        verifier_clean_rate: n("verifierCleanRate"),
+        verdict_sample_size: n("verdictSampleSize"),
+        verdict_score: n("verdictScore"),
+        rollback_rate: n("rollbackRate"),
+        avg_retry_count: n("avgRetryCount"),
+        avg_token_cost: n("avgTokenCost"),
+        repeated_failure_count: n("repeatedFailureCount"),
+        repeated_world_context_count: n("repeatedWorldContextCount"),
+        latest_timestamp: n("latestTimestamp"),
+        latest_reason: js(v, "latestReason").unwrap_or_default(),
+        identity_key: None,
     }
 }
 
@@ -119,7 +195,13 @@ impl ProviderRouterRef for Router {
         n: f64,
         identity_key: &str,
     ) -> Result<Option<Vec<ExecutionTrace>>, AppError> {
-        Ok(self.optional_read("traces", "router.getRecentExecutionTraces", n, identity_key))
+        Ok(self.optional_read(
+            "traces",
+            "router.getRecentExecutionTraces",
+            n,
+            identity_key,
+            execution_of,
+        ))
     }
 
     fn recent_phase_outcomes(
@@ -127,7 +209,13 @@ impl ProviderRouterRef for Router {
         n: f64,
         identity_key: &str,
     ) -> Result<Option<Vec<PhaseOutcome>>, AppError> {
-        Ok(self.optional_read("outcomes", "router.getRecentPhaseOutcomes", n, identity_key))
+        Ok(self.optional_read(
+            "outcomes",
+            "router.getRecentPhaseOutcomes",
+            n,
+            identity_key,
+            outcome_of,
+        ))
     }
 
     fn phase_scoreboard(
@@ -135,7 +223,13 @@ impl ProviderRouterRef for Router {
         n: f64,
         identity_key: &str,
     ) -> Result<Option<Vec<PhaseScore>>, AppError> {
-        Ok(self.optional_read("scores", "router.getPhaseScoreboard", n, identity_key))
+        Ok(self.optional_read(
+            "scores",
+            "router.getPhaseScoreboard",
+            n,
+            identity_key,
+            score_of,
+        ))
     }
 }
 
@@ -372,7 +466,7 @@ fn artifact_of(v: &Value) -> RuntimeArtifact {
         promoted_at: None,
         rejected_at: None,
         retired_at: None,
-        last_state_reason: None,
+        last_state_reason: js(v, "lastStateReason"),
         owner_scope: None,
         owner_user_id: None,
         source_evidence_at_close: None,

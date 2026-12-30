@@ -74,7 +74,7 @@ fn task_of(row: &Object) -> Task {
         user_id: owned("userId"),
         goal_root_id: None,
         agent_id: None,
-        campaign_id: None,
+        campaign_id: owned("campaignId"),
         title: js(&v, "title").unwrap_or_default(),
         status: TaskStatus::parse(&string(&v, "status")).unwrap(),
         prompt: js(&v, "prompt").unwrap_or_default(),
@@ -448,6 +448,10 @@ impl SeatModels for Providers {
     fn get_active_info(&self, identity_key: &str) -> Result<Option<ActiveInfo>, AppError> {
         self.trace
             .call("pm.getActiveInfo", vec![identity_key.into()]);
+        // A setup with no active provider stands for a manager without this method.
+        if self.active.borrow().is_empty() {
+            return Ok(None);
+        }
         let info = self.info();
         Ok(Some(ActiveInfo {
             provider_name: Some(info.provider_name),
