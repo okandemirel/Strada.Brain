@@ -123,10 +123,6 @@ pub trait PortDeps: ToolTurnDeps + PrepareIterationDeps {
     fn random_uuid(&self) -> String;
     /// The tool-call gate's phase rule.
     fn phase_refuses(&self, tool_name: &str, phase: AgentPhase) -> bool;
-    /// Bridges the run to budget config changes; without a manager there are none.
-    fn on_budget_config_changed(&self, _listener: BudgetListener) -> Result<Unsubscribe, AppError> {
-        Ok(Box::new(|| {}))
-    }
 }
 
 /// The port of one run. One run is one port and one health tracker.
@@ -168,7 +164,8 @@ impl EnginePort {
             .ok_or_else(|| AppError::new("AgentCorePort: setupRun must run before this method"))
     }
 
-    /// The run context this port closes over: none before `setup_run`.
+    /// The run context this port closes over: none before `setup_run`. A test's seam.
+    #[cfg(any(test, feature = "test-hooks"))]
     pub fn debug_run_context(&self) -> Option<Rc<EngineRunContext>> {
         self.cell.borrow().clone()
     }
@@ -408,6 +405,9 @@ impl LimitPort for EnginePort {
     }
 
     fn on_budget_config_changed(&self, listener: BudgetListener) -> Result<Unsubscribe, AppError> {
-        self.deps.on_budget_config_changed(listener)
+        match (self.deps.budget_deps().unified_budget_manager)() {
+            Some(manager) => manager.subscribe_config(listener),
+            None => Ok(Box::new(|| {})),
+        }
     }
 }

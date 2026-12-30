@@ -32,6 +32,15 @@ fn warn(message: &str, meta: Meta) -> Result<(), AppError> {
         .map_err(|e| AppError::new(e.message))
 }
 
+/// `String(error)`.
+fn string_of(error: &AppError) -> String {
+    if error.message.is_empty() {
+        error.name.clone()
+    } else {
+        format!("{}: {}", error.name, error.message)
+    }
+}
+
 /// The snapshot as the session holds it.
 fn snapshot_value(snapshot: &ExecutionJournalSnapshot) -> Value {
     let text = |t: &Option<JsString>| t.clone().map_or(Value::Undefined, Value::String);
@@ -86,7 +95,7 @@ async fn persist(
                 if let Err(error) = start(cleared).await {
                     let mut meta = Meta::new();
                     meta.insert("chatId", Value::from(c.chat_id.as_str()));
-                    meta.insert("error", Value::from(format!("Error: {error}").as_str()));
+                    meta.insert("error", Value::from(string_of(&error).as_str()));
                     warn("Checkpoint of a finished run could not be cleared", meta)?;
                 }
                 yield_now().await;

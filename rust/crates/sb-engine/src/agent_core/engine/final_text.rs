@@ -21,6 +21,23 @@ fn extract_assistant_text(content: &Value) -> Result<JsString, sb_js::JsError> {
     let Some(blocks) = content.as_array() else {
         return Ok(out);
     };
+    // Reading `type` of a nullish block throws.
+    if let Some(block) = blocks
+        .iter()
+        .find(|b| matches!(b, Value::Null | Value::Undefined))
+    {
+        return Err(sb_js::JsError {
+            kind: sb_js::ErrorKind::TypeError,
+            message: format!(
+                "Cannot read properties of {} (reading 'type')",
+                if matches!(block, Value::Null) {
+                    "null"
+                } else {
+                    "undefined"
+                }
+            ),
+        });
+    }
     for (i, block) in blocks.iter().filter(|b| is(b, "type", "text")).enumerate() {
         if i > 0 {
             out.push_str("\n");

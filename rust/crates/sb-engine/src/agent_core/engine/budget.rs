@@ -3,7 +3,9 @@
 
 use std::rc::Rc;
 
+use crate::agent_core::runner::orchestrator_port::{BudgetListener, Unsubscribe};
 use sb_budget::budget::budget_config_store::ConfigError;
+use sb_budget::budget::events::BudgetConfigListener;
 use sb_budget::budget::unified_budget_manager::{BudgetError, UnifiedBudgetManager};
 use sb_config::config::config_types::defaults::{
     DEFAULT_LLM_PROVIDER_FIRST_RESPONSE_TIMEOUT_MS, DEFAULT_TASK_INACTIVITY_TIMEOUT_MS,
@@ -48,6 +50,13 @@ pub trait BudgetManagerView {
     fn interactive_token_budget(&self) -> Result<Option<f64>, AppError> {
         Ok(None)
     }
+    /// `onConfigUpdated?.(listener)`: without it there is nothing to unsubscribe.
+    fn subscribe_config(
+        self: Rc<Self>,
+        _listener: BudgetListener,
+    ) -> Result<Unsubscribe, AppError> {
+        Ok(Box::new(|| {}))
+    }
     /// `getSnapshot?.()`.
     fn snapshot(&self) -> Result<Option<BudgetSnapshotLike>, AppError> {
         Ok(None)
@@ -63,6 +72,13 @@ fn thrown(error: BudgetError) -> AppError {
 }
 
 impl BudgetManagerView for UnifiedBudgetManager {
+    fn subscribe_config(self: Rc<Self>, listener: BudgetListener) -> Result<Unsubscribe, AppError> {
+        let wrapped: BudgetConfigListener = Rc::new(move |_| listener());
+        drop(self.on_config_updated(Rc::clone(&wrapped)));
+        // Subscribing a held listener adds nothing, and answers its way off.
+        Ok(Box::new(move || (self.on_config_updated(wrapped))()))
+    }
+
     fn interactive_token_budget(&self) -> Result<Option<f64>, AppError> {
         Ok(self.get_config().map_err(thrown)?.interactive_token_budget)
     }
