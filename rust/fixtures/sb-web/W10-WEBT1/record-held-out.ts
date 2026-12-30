@@ -1,6 +1,7 @@
-// The three scenarios of `record.ts` with other inputs, and a client that comes back to a
-// full board. `held-out.json` holds, per case, the
-// inputs and what the original answered; `tests/w10_webt1_held_out.rs` reads both. From the
+// The three scenarios of `record.ts` with other inputs, a client that comes back to a full
+// board, and the environment of a check. `held-out.json` holds, per case, the
+// inputs and what the original answered; `tests/w10_webt1_held_out.rs` and
+// `tests/w10_webt1_verify_env_test.rs` read both. From the
 // repository root:
 //
 //   env -i PATH="$PATH" HOME="$(mktemp -d)" TZ=UTC LANG=en_US.UTF-8 \
@@ -563,9 +564,29 @@ async function comesBack(input: typeof away) {
   return frames;
 }
 
+// ─── the environment of a check ──────────────────────────────────────────────
+
+/** All are set to the case's value; what is left of them is sorted. */
+const names = [
+  "PATH", "Path", "PATHEXT", "HOME", "HOMEBREW_PREFIX", "HOME_api_key", "home", "USER", "USERNAME", "USERCREDENTIALS", "user", "LANG", "LANGUAGE", "LC_ALL", "LC", "lc_all",
+  "TZ", "TZDIR", "TERM", "TERM_PROGRAM", "TERMINFO", "TERM_SESSION_ID", "NODE_ENV", "NODE_OPTIONS", "NODE", "NODE_AUTH_TOKEN", "NODE_AUTH_TOKENS", "NODE_TOKEN_FILE", "NODE_SECRET",
+  "NODE_SECRETS", "NODE_API_KEY_PATH", "NODE_DATABASE_URL", "npm_config_registry", "npm_config_Password", "npm_config_authToken", "npm_config__auth", "npm_config_x_Secret", "npm_token",
+  "npm_CredentialHelper", "NPM_CONFIG_LOGLEVEL", "npm", "SHELL", "OPENAI_BASE", "AWS_REGION", "DATABASE_URL", "GHP_X", "XOXB", "TMP", "EDITOR",
+  "NODE_PA\u00dfWORD", "NODE_PA\u017f\u017fWORD", "npm_credent\u0131al", "npm_\u017fecret", "npm_x_\u017fecret", "NODE_x_to\u212aen", "NODE_\u00c9TAT", "USER_\u0130D",
+];
+
+function environment(value: string) {
+  const channel = new WebChannel() as any;
+  for (const name of Object.keys(process.env)) delete process.env[name];
+  for (const name of names) process.env[name] = value;
+  return Object.keys(channel.buildVerifySpawnEnv()).sort();
+}
+
 const cases = { back: [{ input: away, original: await comesBack(away) }], supervisor: [] as unknown[], budget: [] as unknown[], proxy: await proxy() };
 for (const run of runs) cases.supervisor.push({ input: run, original: await supervisor(run) });
 for (const sentence of sentences) cases.budget.push({ input: sentence, original: await budget(sentence) });
+// Last, since it empties the environment.
+Object.assign(cases, { environment: ["", "v"].map((value) => ({ input: { value, names }, original: environment(value) })) });
 // One case a line.
 const lines = Object.entries(cases).map(([name, list]) => `${JSON.stringify(name)}: [\n${list.map((c) => JSON.stringify(c)).join(",\n")}\n]`);
 writeFileSync(out, `{\n${lines.join(",\n")}\n}\n`);

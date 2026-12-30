@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use sb_channels::channels::npm_check_command::{NpmCheckType, npm_check_invocation};
-use sb_js::{JsString, to_upper_case};
+use sb_js::JsString;
 use sb_log::secret_sanitizer::has_secrets;
 use sb_proc::host::{Child, ChildEnv, ChildEvent, ExitStatus, SpawnOptions, Stdio};
 use sb_rt::{TimerHandle, next_tick, set_timeout};
@@ -21,9 +21,9 @@ const ALLOWED_PREFIXES: [&str; 9] = [
 ];
 
 /// The names dropped whatever their prefix: `_API_KEY$`, `^OPENAI`, `PASSWORD` and the rest,
-/// none of them case-sensitive.
+/// in either case of the ASCII letters.
 fn is_blocked(name: &str) -> bool {
-    let name = to_upper_case(name);
+    let name = name.to_ascii_uppercase();
     let ends = ["_API_KEY", "_TOKEN", "_SECRET"];
     let starts = [
         "OPENAI",
