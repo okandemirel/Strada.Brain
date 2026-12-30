@@ -110,14 +110,14 @@ what the ledger's life must never do > a pass whose every call failed, and an am
 what the ledger's life must never do > the add-only pass asks about no text but the one the ledger was read from	left: drives the manager
 
 # src/campaign/campaign-manager-dispose.test.ts
-CampaignManager.dispose (COR-9) > detaches from task events and closes its store	left: drives the manager
-CampaignManager.dispose (COR-9) > closes the project databases it opened on first use, and does not reopen them	left: drives the manager
-CampaignManager.dispose (COR-9) > stops an artifact digest still reading a slow build, so dispose() resolves promptly with no digest taken	left: drives the manager
+CampaignManager.dispose (COR-9) > detaches from task events and closes its store	ported: tests_ported.rs
+CampaignManager.dispose (COR-9) > closes the project databases it opened on first use, and does not reopen them	left: needs the project stores the other parts open
+CampaignManager.dispose (COR-9) > stops an artifact digest still reading a slow build, so dispose() resolves promptly with no digest taken	left: needs the artifact digest of the delivery gate (W9-CAM3..5)
 
 # src/campaign/campaign-manager-scope-wiring.test.ts
-CampaignManager scope gate wiring > is off, with no writer and no runner, when nothing is passed	left: drives the manager
-CampaignManager scope gate wiring > reports the mode, the writer and the runner it was given	left: drives the manager
-CampaignManager scope gate wiring > an explicit null writer is no writer	left: drives the manager
+CampaignManager scope gate wiring > is off, with no writer and no runner, when nothing is passed	ported: tests_ported.rs
+CampaignManager scope gate wiring > reports the mode, the writer and the runner it was given	ported: tests_ported.rs
+CampaignManager scope gate wiring > an explicit null writer is no writer	ported: tests_ported.rs
 
 # src/campaign/campaign-manager.test.ts
 CampaignManager > GDD mode: plans the ladder and submits sprint 1 immediately (no approval gate)	left: drives the manager
