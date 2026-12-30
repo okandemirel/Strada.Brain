@@ -424,6 +424,7 @@ impl NodeSupervisor for Brain {
         if self.hands_on {
             (e.on_usage.as_ref().unwrap())(WorkerUsageEvent {
                 provider: "node-provider".to_owned(),
+                model: None,
                 input_tokens: 2.0,
                 output_tokens: 1.0,
                 cache_creation_input_tokens: None,

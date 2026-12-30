@@ -598,7 +598,7 @@ impl Orchestrator {
             Rc::new(move |usage: WorkerUsageEvent| {
                 sink(TaskUsageEvent {
                     provider: usage.provider,
-                    model: None,
+                    model: usage.model,
                     input_tokens: usage.input_tokens,
                     output_tokens: usage.output_tokens,
                     cache_creation_input_tokens: usage.cache_creation_input_tokens,
