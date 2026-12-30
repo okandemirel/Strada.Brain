@@ -109,6 +109,35 @@ fn capture_roots(project_root: &str) -> Vec<String> {
     .collect()
 }
 
+/// Every capture file under the roots, a device's screens left out: the one walk of
+/// `freshCaptureEvidence` and `countCaptureFiles`, at most 20,000 entries and the rest of
+/// the folder that passes it.
+fn each_capture_file(project_root: &str, mut found: impl FnMut(String)) -> Result<(), Error> {
+    let mut scanned = 0_usize;
+    let mut stack = capture_roots(project_root);
+    while scanned < 20_000 {
+        let Some(at) = stack.pop() else {
+            break;
+        };
+        let Ok(entries) = dir::read_dir_sorted(&at) else {
+            continue;
+        };
+        for entry in entries {
+            scanned += 1;
+            let full = join(&[&at, &entry.name]);
+            if entry.kind == dir::Kind::Directory {
+                // A device's screen is not a frame of the sprint's work.
+                if entry.name != DEVICE_CAPTURE_DIR {
+                    stack.push(full);
+                }
+            } else if CAPTURE_FILE.test(&units(&entry.name))? {
+                found(full);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// `assessBuiltAsSpecified`'s art direction: the section, or the whole document.
 fn art_direction(gdd_text: Option<&JsString>) -> Result<Option<JsString>, Error> {
     let look = match gdd_text.filter(|t| !t.is_empty()) {
@@ -125,34 +154,14 @@ impl CampaignManager {
         milestone: &CampaignMilestone,
     ) -> Result<bool, Error> {
         let since = self.call_sprint_start_ms(milestone)?;
-        let mut scanned = 0_usize;
         let mut fresh: Vec<(String, u64)> = Vec::new();
-        let mut stack = capture_roots(&self.project_root);
-        while scanned < 20_000 {
-            let Some(at) = stack.pop() else {
-                break;
-            };
-            let Ok(entries) = dir::read_dir_sorted(&at) else {
-                continue;
-            };
-            for entry in entries {
-                scanned += 1;
-                let full = join(&[&at, &entry.name]);
-                if entry.kind == dir::Kind::Directory {
-                    // A device's screen is not a frame of the sprint's work.
-                    if entry.name != DEVICE_CAPTURE_DIR {
-                        stack.push(full);
-                    }
-                } else if CAPTURE_FILE.test(&units(&entry.name))? {
-                    let Ok(meta) = fs::metadata(&full) else {
-                        continue;
-                    };
-                    if !written_before(mtime_ms(&meta), since) {
-                        fresh.push((full, meta.len()));
-                    }
-                }
+        each_capture_file(&self.project_root, |full| {
+            if let Ok(meta) = fs::metadata(&full)
+                && !written_before(mtime_ms(&meta), since)
+            {
+                fresh.push((full, meta.len()));
             }
-        }
+        })?;
         // A recent file is not yet evidence: tiny files are none, and several frames must
         // not all be the same bytes.
         fresh.retain(|(_, size)| *size > 1024);
@@ -178,24 +187,7 @@ impl CampaignManager {
     /// Total capture artifacts under the project's recording roots.
     pub(crate) fn count_capture_files(&self) -> Result<f64, Error> {
         let mut count = 0_u32;
-        let mut stack = capture_roots(&self.project_root);
-        let mut scanned = 0_usize;
-        while scanned < 20_000 {
-            let Some(at) = stack.pop() else {
-                break;
-            };
-            let Ok(entries) = dir::read_dir_sorted(&at) else {
-                continue;
-            };
-            for entry in entries {
-                scanned += 1;
-                if entry.kind == dir::Kind::Directory && entry.name != DEVICE_CAPTURE_DIR {
-                    stack.push(join(&[&at, &entry.name]));
-                } else if CAPTURE_FILE.test(&units(&entry.name))? {
-                    count += 1;
-                }
-            }
-        }
+        each_capture_file(&self.project_root, |_| count += 1)?;
         Ok(f64::from(count))
     }
 
