@@ -9,7 +9,7 @@ Ported: `src/campaign/campaign-manager.ts` lines 5877-8095 and 8177-8464 into
 
 | file (under `src/campaign/campaign_manager/`) | lines | what |
 |---|---|---|
-| `scope_gate.rs` | 932 | scope ledger rows, acceptance checks written, stored and committed, the time box |
+| `scope_gate.rs` | 923 | scope ledger rows, acceptance checks written, stored and committed, the time box |
 | `scope_measure.rs` | 1538 | acceptance batch, measuring, verdicts, repairs, parking, review as a gate |
 | `ledger_pass.rs` | 610 | reading, re-reading and completing the requirement ledger |
 | `player_runs.rs` | 1143 | built-player runs, coverage, builds, delivery evidence |
@@ -20,7 +20,7 @@ Ported: `src/campaign/campaign-manager.ts` lines 5877-8095 and 8177-8464 into
 | `evidence_gates.rs` | 100 | verdict against receipt, green after failure, refused proof |
 | `assign.rs` | 41 | key order of assigned milestone fields |
 | `stubs_cam4.rs` | 18 | `LedgerOutcome`, `projectRevision` |
-| `tests_part3.rs` | 2079 | replay and the direct tests |
+| `tests_part3.rs` | 2072 | replay and the direct tests |
 
 Fixtures: `rust/fixtures/sb-campaign/W9-CAM4/` (`harness.ts`; `record.ts` into `part3.json`, 100 cases;
 `record-held-out.ts` into `held-out.json`, 326 cases; `ported-tests.txt`).
@@ -36,6 +36,10 @@ Fixtures: `rust/fixtures/sb-campaign/W9-CAM4/` (`harness.ts`; `record.ts` into `
   the call in `commands.rs`); `scope_service.rs` `ScopeChecks.unbound` is an ordered list of
   `(String, JsString)`; `tests_manager.rs` `mulberry32` and `set_task` are `pub(super)`; `mod.rs` module lines.
 - `sb-campaign/Cargo.toml`: `sb-codeintel`, `sb-proc`, `sb-workspace`.
+- `sb-workspace/tests/tree_change_index_tripwire.rs`: `UNROUTED` gained
+  `repo.rs#commit_milestone_work`, with the original's reason: it stages and commits what is already in the
+  tree and changes no file in it. `commit_acceptance` takes the write lock inline and names the code-index
+  point as the original does.
 
 ## Left out, with the proof run again
 
@@ -93,6 +97,13 @@ is that of `sb-acceptance`'s codec (`RECORD-W6-ACC2.md`: a fixed field order can
 original's, which depends on the path). Their values are compared exactly.
 
 Cases the recorder cannot pin (file stamps, a FIFO, the lock) are direct tests in `tests_part3.rs`.
+
+Commands, all from `rust/` except the last, with Node 26.15.0 first on `PATH`:
+
+    cargo fmt --check
+    cargo clippy --all-targets -- -D warnings
+    cargo test --no-fail-fast        (CARGO_INCREMENTAL=0, debug info off: the disk is small)
+    npx vitest run src/tests/provider-key-literals.test.ts
 
 ## Independent check
 
