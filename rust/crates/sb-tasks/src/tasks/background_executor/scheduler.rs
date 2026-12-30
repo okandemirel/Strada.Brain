@@ -272,6 +272,17 @@ impl BackgroundExecutor {
         self.timers.borrow_mut().insert(id, timer);
     }
 
+    /// The process ends: its timers go with it.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn abandon_timers(&self) {
+        if let Some(reaper) = self.reaper.borrow_mut().take() {
+            reaper.clear();
+        }
+        for (_, timer) in self.timers.borrow_mut().drain() {
+            timer.clear();
+        }
+    }
+
     pub(super) fn manager(&self) -> Option<Rc<dyn ExecutorTasks>> {
         self.task_manager.borrow().clone()
     }

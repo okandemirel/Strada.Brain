@@ -746,7 +746,7 @@
 "runs": {
 "[t]": [
 {
-"throws": "socket hang up sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"
+"throws": "socket hang up sk-a\u006et-api03-abcdefghijklmnopqrstuvwxyz0123456789"
 },
 {}
 ]

@@ -147,13 +147,15 @@ async function play(scenario: any): Promise<any> {
     return undefined;
   };
 
+  const under = (path?: string) => (path?.startsWith(dir) ? path.slice(dir.length) : path);
+
   const runner = (mode: string) => ({
     run: async (request: any, io: any) => {
       const script = take(scripts, request.prompt) ?? {};
       trace.push(["run", mode, clean({
         prompt: request.prompt, workerMode: request.workerMode, taskRunId: request.taskRunId, chatId: request.chatId,
         supervisorMode: request.supervisorMode, workspacePolicy: request.workspacePolicy,
-        lease: request.workspaceLease?.path?.slice(dir.length), retained: request.workspaceLeaseRetained,
+        lease: under(request.workspaceLease?.path), retained: request.workspaceLeaseRetained,
       })]);
       const signal: AbortSignal = io.externalSignal;
       const stopped = new Promise<never>((_, reject) => {
@@ -211,7 +213,7 @@ async function play(scenario: any): Promise<any> {
       trace.push(["admission", clean({
         prompt: params.prompt, chatId: params.chatId, taskRunId: params.taskRunId, goalTree: params.goalTree?.rootId,
         workspacePolicy: params.workspacePolicy, nodeWorkspaces: params.nodeWorkspaces,
-        lease: params.workspaceLease?.path?.slice(dir.length),
+        lease: under(params.workspaceLease?.path),
       })]);
       if (script.throws) throw new Error(script.throws);
       if (script.direct) return { path: "direct_worker", reason: script.direct };
@@ -247,7 +249,8 @@ async function play(scenario: any): Promise<any> {
     acquireLease: async (request: any) => {
       const n = leases++;
       const script = (leaseSetup.commits ?? [])[n] ?? {};
-      const path = join(dir, `lease-${n}`);
+      // A missing workspace has a path of one length on every machine: a result quotes it.
+      const path = script.missing ? `/nonexistent-w8/lease-${n}` : join(dir, `lease-${n}`);
       if (!script.missing) mkdirSync(path);
       trace.push(["acquire", clean(request)]);
       if (script.acquireThrows) throw new Error(script.acquireThrows);
