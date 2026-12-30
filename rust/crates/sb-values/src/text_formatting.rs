@@ -214,3 +214,24 @@ pub fn format_user_mention(user_id: &str) -> String {
 pub fn format_channel_mention(channel_id: &str) -> String {
     format!("<#{channel_id}>")
 }
+
+/// The report's `clip(text, max)` (`campaign/scope-report.ts`,
+/// `supervisor/stopped-plan-summary.ts`): one line, trimmed, cut with an ellipsis.
+pub fn clip_flat(value: &JsString, max: usize) -> JsString {
+    let mut flat = Vec::with_capacity(value.len());
+    let mut in_space = false;
+    for &unit in trim_units(value.units()) {
+        let space = char::from_u32(u32::from(unit)).is_some_and(sb_js::is_js_space);
+        if !space {
+            flat.push(unit);
+        } else if !in_space {
+            flat.push(u16::from(b' '));
+        }
+        in_space = space;
+    }
+    if flat.len() > max {
+        flat.truncate(max.saturating_sub(1));
+        flat.push(0x2026);
+    }
+    JsString::from_units(flat)
+}

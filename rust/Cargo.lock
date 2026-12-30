@@ -2514,6 +2514,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-orchestrate"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "sb-agent",
+ "sb-budget",
+ "sb-config",
+ "sb-contracts",
+ "sb-engine",
+ "sb-goals",
+ "sb-js",
+ "sb-kernel",
+ "sb-log",
+ "sb-net",
+ "sb-prompt",
+ "sb-providers",
+ "sb-records",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-sqlite",
+ "sb-testkit",
+ "sb-turn",
+ "sb-values",
+]
+
+[[package]]
 name = "sb-proc"
 version = "0.1.0"
 dependencies = [
