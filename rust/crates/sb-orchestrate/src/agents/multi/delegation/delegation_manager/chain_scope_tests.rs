@@ -81,17 +81,22 @@ fn keys(names: &[&str]) -> Vec<(String, ProviderCredential)> {
 
 const THREE: [&str; 3] = ["opencode", "opencode2", "openai"];
 
-struct Given {
-    credentials: Vec<(String, ProviderCredential)>,
-    chain: &'static [&'static str],
-    exhaustive: bool,
-    tier_spec: &'static str,
-    preferences_db_path: Option<String>,
+pub(super) struct Given {
+    /// The network of the sub-agent's providers.
+    pub(super) http: Option<Rc<dyn sb_net::net::Fetch>>,
+    pub(super) types: Vec<DelegationTypeConfig>,
+    pub(super) credentials: Vec<(String, ProviderCredential)>,
+    pub(super) chain: &'static [&'static str],
+    pub(super) exhaustive: bool,
+    pub(super) tier_spec: &'static str,
+    pub(super) preferences_db_path: Option<String>,
 }
 
 impl Default for Given {
     fn default() -> Self {
         Given {
+            http: None,
+            types: Vec::new(),
             credentials: keys(&THREE),
             chain: &[],
             exhaustive: false,
@@ -101,15 +106,15 @@ impl Default for Given {
     }
 }
 
-struct Harness {
-    manager: Rc<DelegationManager>,
+pub(super) struct Harness {
+    pub(super) manager: Rc<DelegationManager>,
     db: sb_sqlite::Db,
     health: ProviderHealthRegistry,
     deps: ProviderDeps,
     _dir: tempfile::TempDir,
 }
 
-fn harness(given: Given) -> Harness {
+pub(super) fn harness(given: Given) -> Harness {
     let dir = tempfile::TempDir::new().unwrap();
     let scratch = dir.path().to_string_lossy().into_owned();
     let db = sb_sqlite::Db::spawn().unwrap();
@@ -132,10 +137,13 @@ fn harness(given: Given) -> Harness {
     .collect();
     let env = Env::default();
     let health = ProviderHealthRegistry::new(Default::default(), env.clone());
-    let deps = ProviderDeps {
+    let mut deps = ProviderDeps {
         env: env.clone(),
         ..ProviderDeps::default()
     };
+    if let Some(http) = given.http {
+        deps.http = http;
+    }
     let manager = DelegationManager::new(DelegationManagerOptions {
         authorized_paths_store: None,
         framework_prompt_generator: None,
@@ -144,7 +152,7 @@ fn harness(given: Given) -> Harness {
             max_depth: 2.0,
             max_concurrent_per_parent: 3.0,
             tiers: tiers.clone(),
-            types: Vec::new(),
+            types: given.types,
             verbosity: DelegationVerbosity::Quiet,
         },
         tier_router: Rc::new(TierRouter::new(&tiers, Some((db.clone(), handle))).unwrap()),
@@ -194,7 +202,7 @@ fn harness(given: Given) -> Harness {
 }
 
 /// The original's quiet logger: a real `ProviderManager` cannot build a provider without one.
-fn quiet_logger() {
+pub(super) fn quiet_logger() {
     static LOGGER: std::sync::Once = std::sync::Once::new();
     LOGGER.call_once(|| {
         if sb_log::logger::get_logger().is_err() {
