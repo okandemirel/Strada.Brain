@@ -23,6 +23,13 @@ sb-goals = { path = "../sb-goals" }
 sb-learning = { path = "../sb-learning" }
 sb-memory = { path = "../sb-memory" }
 sb-turn = { path = "../sb-turn" }
+sb-acceptance = { path = "../sb-acceptance" }
+sb-agent = { path = "../sb-agent" }
+sb-budget = { path = "../sb-budget" }
+sb-kernel = { path = "../sb-kernel" }
+sb-prompt = { path = "../sb-prompt" }
+sb-retrieval = { path = "../sb-retrieval" }
+sb-tools = { path = "../sb-tools" }
 
 async-trait = "0.1"
 hashlink.workspace = true
