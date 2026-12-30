@@ -129,7 +129,7 @@ impl FailureBudget {
 /// What `executeWithTimeout` threw.
 #[derive(Clone)]
 struct NodeError {
-    message: String,
+    message: JsString,
     /// The original's `NodeTimeoutError`.
     timed_out: bool,
 }
@@ -160,11 +160,11 @@ pub struct SupervisorDispatcher {
     abandoned: RefCell<Vec<Task<()>>>,
 }
 
-/// `setTimeout(resolve, ms)` as a promise.
-fn delay(ms: f64) -> Task<()> {
-    let done: Task<()> = Task::pending();
+/// `setTimeout(resolve, ms)` as a promise, settling with `value`.
+fn delay<T: Clone + 'static>(ms: f64, value: T) -> Task<T> {
+    let done: Task<T> = Task::pending();
     let settle = done.clone();
-    set_timeout(ms, move || settle.settle(()));
+    set_timeout(ms, move || settle.settle(value));
     done
 }
 
@@ -585,10 +585,7 @@ impl SupervisorDispatcher {
                     "Waiting for abandoned node runs to settle before returning the results",
                     Some(meta),
                 );
-                let settled: Task<()> = Task::pending();
-                let settle = settled.clone();
-                all(abandoned).react(move |_| settle.settle(()));
-                race(vec![settled, delay(grace)]).await;
+                race(vec![all(abandoned), delay(grace, Vec::new())]).await;
                 self.abandoned.borrow_mut().clear();
             }
 
@@ -754,11 +751,7 @@ impl SupervisorDispatcher {
                         JsString::from(CANCELLED_REASON),
                     );
                 }
-                let mut result = make_result(
-                    &node,
-                    NodeStatus::Failed,
-                    JsString::from(error.message.as_str()),
-                );
+                let mut result = make_result(&node, NodeStatus::Failed, error.message);
                 if error.timed_out {
                     result.terminal_key = Some(TerminalKey::CutShort);
                 } else {
@@ -825,7 +818,7 @@ impl SupervisorDispatcher {
         let timeout_ms = self.node_budget_ms();
         let label = head(&node.task, 80);
         let plain = |message: JsString| NodeError {
-            message: message.to_string_lossy(),
+            message,
             timed_out: false,
         };
 
@@ -860,7 +853,7 @@ impl SupervisorDispatcher {
                 timed_out.set(true);
                 controller.abort(AbortReason::Aborted);
                 let elapsed = date_now() - started_at;
-                timeout.settle(Err(js!(
+                timeout.settle(Err(thrown_error(&js!(
                     "Node time budget exhausted after ",
                     timeout_ms,
                     "ms (node=\"",
@@ -868,13 +861,16 @@ impl SupervisorDispatcher {
                     "\", elapsed=",
                     elapsed,
                     "ms, reason=per-node-timeout)"
-                )));
+                ))));
             })
         };
 
         let abort: Task<Outcome> = Task::pending();
         {
-            let (leg, message) = (abort.clone(), js!("Aborted (node=\"", &label, "\")"));
+            let (leg, message) = (
+                abort.clone(),
+                thrown_error(&js!("Aborted (node=\"", &label, "\")")),
+            );
             if controller.signal().aborted() {
                 leg.settle(Err(message));
             } else {
@@ -888,19 +884,9 @@ impl SupervisorDispatcher {
         let noticed = self.with_deadline_notice(&node, timeout_ms);
         // A question the node puts to a person spends none of this budget.
         let node_run = deadline.run(|| (self.execute_node)(noticed, controller.signal().clone()));
-        let node_leg: Task<Outcome> = Task::pending();
-        {
-            let leg = node_leg.clone();
-            node_run.react(move |outcome| {
-                leg.settle(
-                    outcome
-                        .clone()
-                        .map_err(|error| JsString::from(error.message.as_str())),
-                );
-            });
-        }
-
-        let outcome = race(vec![node_leg, timeout, abort]).await.value;
+        // The node's own promise is a leg of the race: one derived from it would settle a
+        // microtask later, and another node could launch in between.
+        let outcome = race(vec![node_run.clone(), timeout, abort]).await.value;
         let result = match outcome {
             Ok(result) => Ok(result),
             Err(thrown) => {
@@ -926,7 +912,7 @@ impl SupervisorDispatcher {
                 let base = if timed_out {
                     js!("Node time budget exhausted after ", timeout_ms, "ms")
                 } else {
-                    thrown
+                    JsString::from(thrown.message.as_str())
                 };
                 controller.abort(AbortReason::Aborted);
                 let message = js!(
@@ -945,10 +931,7 @@ impl SupervisorDispatcher {
                 } else {
                     None
                 };
-                kept.ok_or_else(|| NodeError {
-                    message: message.to_string_lossy(),
-                    timed_out,
-                })
+                kept.ok_or(NodeError { message, timed_out })
             }
         };
 
@@ -978,7 +961,7 @@ impl SupervisorDispatcher {
         node_run.react(move |outcome| settle.settle(outcome.as_ref().ok().cloned()));
         let expired: Task<Option<NodeResult>> = Task::pending();
         let expire = expired.clone();
-        delay(grace).react(move |()| expire.settle(None));
+        delay(grace, ()).react(move |()| expire.settle(None));
 
         let mut settled = race(vec![settled, expired]).await.value?;
         if settled.artifacts.is_empty() {
@@ -1019,8 +1002,13 @@ impl SupervisorDispatcher {
     }
 }
 
-/// What a leg of the node's race settles with: the thrown error's message on a rejection.
-type Outcome = Result<NodeResult, JsString>;
+/// What a leg of the node's race settles with. The message of the timeout and abort legs never
+/// reaches a result, so an `AppError` holds it.
+type Outcome = Result<NodeResult, AppError>;
+
+fn thrown_error(message: &JsString) -> AppError {
+    AppError::new(message.to_string_lossy())
+}
 
 fn make_result(node: &TaggedGoalNode, status: NodeStatus, output: JsString) -> NodeResult {
     NodeResult {
