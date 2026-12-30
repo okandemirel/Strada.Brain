@@ -1,0 +1,67 @@
+# src/dashboard/prometheus.test.ts
+should start and stop the server	w10_web4_ported::should_start_and_stop_the_server
+should expose metrics endpoint	w10_web4_ported::should_expose_metrics_endpoint
+should record message metrics	left: W10-15, the case drives recordMessage, a recorder nothing in the product calls, which is left out
+should record tool call metrics	left: W10-15, the case drives recordToolCall, a recorder nothing in the product calls, which is left out
+should record token usage	left: W10-15, the case drives recordTokens, a recorder nothing in the product calls, which is left out
+should record LLM latency	w10_web4_ported::should_record_llm_latency
+should record message duration	w10_web4_ported::should_record_message_duration
+should record request duration	w10_web4_ported::should_record_request_duration
+should update dynamic metrics	w10_web4_ported::should_update_dynamic_metrics
+should serve HTML info page on root endpoint	w10_web4_ported::should_serve_html_info_page_on_root_endpoint
+should return 404 for unknown endpoints	w10_web4_ported::should_return_404_for_unknown_endpoints
+exports messages recorded on the collector as status=received — the collector counts ingress, not outcome (audited 2026-09-02)	w10_web4_ported::exports_messages_recorded_on_the_collector_as_status_received
+exports token usage recorded on the collector	w10_web4_ported::exports_token_usage_recorded_on_the_collector
+exports tool calls and errors recorded on the collector	w10_web4_ported::exports_tool_calls_and_errors_recorded_on_the_collector
+splits the collector's call total into success and error series — failures are not counted as successes (audited 2026-09-02)	w10_web4_ported::splits_the_collectors_call_total_into_success_and_error_series
+advances counters by the delta — repeated scrapes do not double-count	w10_web4_ported::advances_counters_by_the_delta
+observes tool DURATIONS, which the collector used to discard	w10_web4_ported::observes_tool_durations
+keeps counting after more activity between scrapes	w10_web4_ported::keeps_counting_after_more_activity_between_scrapes
+should reset metrics when requested	left: W10-15, the case drives recordMessage and resetMetrics, a recorder nothing in the product calls, which is left out
+# src/dashboard/prometheus.request-guard.test.ts
+answers 500 when serializing the registry fails, and keeps serving	w10_web4_ported::answers_500_when_serializing_the_registry_fails_and_keeps_serving
+# src/dashboard/websocket-server.test.ts
+should start and stop the server	w10_web4_ported::ws_should_start_and_stop_the_server
+should accept WebSocket connections	w10_web4_ported::should_accept_websocket_connections
+should handle authentication when token is required	w10_web4_ported::should_handle_authentication_when_token_is_required
+should handle commands	w10_web4_ported::should_handle_commands
+should return error for unknown commands	left: skipped in the original (it.skip)
+should broadcast messages to all clients	w10_web4_ported::should_broadcast_messages_to_all_clients
+should handle ping/pong	w10_web4_ported::should_handle_ping_pong
+should serve HTML dashboard on HTTP endpoint	w10_web4_ported::should_serve_html_dashboard_on_http_endpoint
+should serve health check endpoint	w10_web4_ported::should_serve_health_check_endpoint
+should track read-only clients as authenticated when command auth is disabled	w10_web4_ported::should_track_read_only_clients_as_authenticated_when_command_auth_is_disabled
+runs read-only when no static token is configured	w10_web4_ported::runs_read_only_when_no_static_token_is_configured
+does not bootstrap a generated auth token into the embedded dashboard page	w10_web4_ported::does_not_bootstrap_a_generated_auth_token_into_the_embedded_dashboard_page
+does not embed configured auth tokens into the dashboard page	w10_web4_ported::does_not_embed_configured_auth_tokens_into_the_dashboard_page
+rejects connections with non-localhost Origin	w10_web4_ported::rejects_connections_with_non_localhost_origin
+allows connections from its own localhost Origin	w10_web4_ported::allows_connections_from_its_own_localhost_origin
+allows connections from its own 127.0.0.1 Origin	w10_web4_ported::allows_connections_from_its_own_127_0_0_1_origin
+allows connections without Origin header (non-browser)	w10_web4_ported::allows_connections_without_origin_header
+rejects malformed Origin header	w10_web4_ported::rejects_malformed_origin_header
+rejects a localhost Origin on another port (13F6)	w10_web4_ported::rejects_a_localhost_origin_on_another_port
+rejects a port-less localhost Origin (implicit port 80 is not ours) (13F6)	w10_web4_ported::rejects_a_port_less_localhost_origin
+rejects a 127.0.0.1 Origin on another port (13F6)	w10_web4_ported::rejects_a_127_0_0_1_origin_on_another_port
+allows custom allowed origins when configured	w10_web4_ported::allows_custom_allowed_origins_when_configured
+a custom allowed list does not open other loopback ports	w10_web4_ported::a_custom_allowed_list_does_not_open_other_loopback_ports
+blocks auth after 5 failed attempts	w10_web4_ported::blocks_auth_after_5_failed_attempts
+successful auth resets lockout counter	w10_web4_ported::successful_auth_resets_lockout_counter
+# src/dashboard/websocket-server.auth.test.ts
+does not embed a generated bootstrap token when command auth is not configured	w10_web4_ported::does_not_embed_a_generated_bootstrap_token_when_command_auth_is_not_configured
+does not embed configured auth tokens into the dashboard HTML	w10_web4_ported::does_not_embed_configured_auth_tokens_into_the_dashboard_html
+does not expose command handlers unless an explicit auth token is configured	w10_web4_ported::does_not_expose_command_handlers_unless_an_explicit_auth_token_is_configured
+treats empty auth tokens as unconfigured read-only mode	w10_web4_ported::treats_empty_auth_tokens_as_unconfigured_read_only_mode
+embeds registered command handlers when an explicit auth token is configured	w10_web4_ported::embeds_registered_command_handlers_when_an_explicit_auth_token_is_configured
+authenticates command mode only with the configured token	w10_web4_ported::authenticates_command_mode_only_with_the_configured_token
+rejects invalid tokens when command mode is configured	w10_web4_ported::rejects_invalid_tokens_when_command_mode_is_configured
+keeps command execution read-only when no explicit token is configured	w10_web4_ported::keeps_command_execution_read_only_when_no_explicit_token_is_configured
+broadcastAuthenticated excludes unauthenticated clients	w10_web4_ported::broadcast_authenticated_excludes_unauthenticated_clients
+# src/dashboard/websocket-server.origins.test.ts
+accepts a complete origin listed in the setting	w10_web4_ported::accepts_a_complete_origin_listed_in_the_setting
+matches the listed origin on scheme and port as well	w10_web4_ported::matches_the_listed_origin_on_scheme_and_port_as_well
+a bare localhost entry does not re-trust other loopback ports	w10_web4_ported::a_bare_localhost_entry_does_not_re_trust_other_loopback_ports
+still honours a bare non-loopback host (existing deployments)	w10_web4_ported::still_honours_a_bare_non_loopback_host
+splits the setting into origins, hosts and ignored loopback names	w10_web4_ported::splits_the_setting_into_origins_hosts_and_ignored_loopback_names
+# src/core/bind-host.test.ts (the two cases W2-CFG1 left for these files)
+the WebSocket dashboard binds the configured host	w10_web4_ported::the_websocket_dashboard_binds_the_configured_host
+the Prometheus exporter binds the configured host	w10_web4_ported::the_prometheus_exporter_binds_the_configured_host

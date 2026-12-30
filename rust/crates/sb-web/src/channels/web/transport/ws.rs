@@ -23,6 +23,11 @@ pub trait WsEvents {
     fn pong(&self);
     /// `'close'` and `'error'`.
     fn gone(&self);
+    /// `'error'` with its message, for a listener that tells it from `'close'`.
+    fn error(&self, message: &str) {
+        let _ = message;
+        self.gone();
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -87,6 +92,17 @@ pub fn handle_upgrade(
     max_payload: u64,
     verify_client: impl FnOnce(&Request) -> bool,
 ) -> Option<WsSocket> {
+    handle_upgrade_at(request, sock, max_payload, None, verify_client)
+}
+
+/// [`handle_upgrade`] for a server made with a `path`.
+pub fn handle_upgrade_at(
+    request: &Request,
+    sock: &Sock,
+    max_payload: u64,
+    path: Option<&str>,
+    verify_client: impl FnOnce(&Request) -> bool,
+) -> Option<WsSocket> {
     let refuse = |code: u16, message: &str| {
         abort_handshake(sock, code, Some(message), &[]);
         None
@@ -119,6 +135,12 @@ pub fn handle_upgrade(
             Some("Missing or invalid Sec-WebSocket-Version header"),
             &[("Sec-WebSocket-Version", "13, 8")],
         );
+        return None;
+    }
+    // `shouldHandle`: the target up to its query. `abortHandshake(socket, 400)`.
+    let pathname = request.url.split('?').next().unwrap_or_default();
+    if path.is_some_and(|path| pathname != path) {
+        abort_handshake(sock, 400, None, &[]);
         return None;
     }
     let protocol = match request.header("sec-websocket-protocol") {
@@ -179,10 +201,24 @@ enum Step {
     /// More bytes are needed.
     Wait,
     Continue,
-    /// A protocol error, with the close code.
-    Fail(u16),
+    /// A protocol error: the close code and the message of the error `ws` emits.
+    Fail(u16, String),
     /// The peer's close frame: its code, 1005 when it carries none, and reason.
     Conclude(u16, Vec<u8>),
+}
+
+const TOO_LARGE: &str = "Max payload size exceeded";
+
+fn fail(code: u16, message: &str) -> Step {
+    Step::Fail(code, message.to_owned())
+}
+
+fn invalid_frame(message: &str) -> Step {
+    fail(1002, &format!("Invalid WebSocket frame: {message}"))
+}
+
+fn invalid_utf8() -> Step {
+    fail(1007, "Invalid WebSocket frame: invalid UTF-8 sequence")
 }
 
 fn valid_status_code(code: u16) -> bool {
@@ -271,8 +307,11 @@ impl WsSocket {
         let (Some(&first), Some(&second)) = (buffer.first(), buffer.get(1)) else {
             return Step::Wait;
         };
-        if first & 0x30 != 0 || first & 0x40 != 0 {
-            return Step::Fail(1002);
+        if first & 0x30 != 0 {
+            return invalid_frame("RSV2 and RSV3 must be clear");
+        }
+        if first & 0x40 != 0 {
+            return invalid_frame("RSV1 must be clear");
         }
         let fin = first & 0x80 != 0;
         let mut opcode = first & 0x0f;
@@ -280,24 +319,27 @@ impl WsSocket {
         match opcode {
             0 => {
                 if message.fragmented == 0 {
-                    return Step::Fail(1002);
+                    return invalid_frame("invalid opcode 0");
                 }
                 opcode = message.fragmented;
             }
             1 | 2 => {
                 if message.fragmented != 0 {
-                    return Step::Fail(1002);
+                    return invalid_frame(&format!("invalid opcode {opcode}"));
                 }
             }
             8..=10 => {
-                if !fin || short > 125 || (opcode == 8 && short == 1) {
-                    return Step::Fail(1002);
+                if !fin {
+                    return invalid_frame("FIN must be set");
+                }
+                if short > 125 || (opcode == 8 && short == 1) {
+                    return invalid_frame(&format!("invalid payload length {short}"));
                 }
             }
-            _ => return Step::Fail(1002),
+            _ => return invalid_frame(&format!("invalid opcode {opcode}")),
         }
         if second & 0x80 == 0 {
-            return Step::Fail(1002);
+            return invalid_frame("MASK must be set");
         }
         let (length, header) = match short {
             126 => match buffer.get(2..4) {
@@ -308,7 +350,8 @@ impl WsSocket {
                 Some(bytes) => {
                     let length = u64::from_be_bytes(bytes);
                     if length >> 32 > (1 << 21) - 1 {
-                        return Step::Fail(1009);
+                        let text = "Unsupported WebSocket frame: payload length > 2^53 - 1";
+                        return fail(1009, text);
                     }
                     (length, 10)
                 }
@@ -317,7 +360,7 @@ impl WsSocket {
             short => (u64::from(short), 2),
         };
         if length > 0 && opcode < 8 && message.total.saturating_add(length) > self.0.max_payload {
-            return Step::Fail(1009);
+            return fail(1009, TOO_LARGE);
         }
         let Some(mask) = buffer
             .get(header..header + 4)
@@ -326,7 +369,7 @@ impl WsSocket {
             return Step::Wait;
         };
         let Ok(length) = usize::try_from(length) else {
-            return Step::Fail(1009);
+            return fail(1009, TOO_LARGE);
         };
         let end = header + 4 + length;
         if buffer.len() < end {
@@ -343,11 +386,11 @@ impl WsSocket {
                 };
                 let code = u16::from_be_bytes(code);
                 if !valid_status_code(code) {
-                    return Step::Fail(1002);
+                    return invalid_frame(&format!("invalid status code {code}"));
                 }
                 let reason = data.split_off(2);
                 if std::str::from_utf8(&reason).is_err() {
-                    return Step::Fail(1007);
+                    return invalid_utf8();
                 }
                 return Step::Conclude(code, reason);
             }
@@ -360,7 +403,7 @@ impl WsSocket {
             _ => {
                 message.fragments += 1;
                 if message.fragments > MAX_FRAGMENTS {
-                    return Step::Fail(1008);
+                    return fail(1008, "Too many message fragments");
                 }
                 if !fin && message.fragmented == 0 {
                     message.fragmented = opcode;
@@ -370,7 +413,7 @@ impl WsSocket {
                 if fin {
                     let done = std::mem::take(message);
                     if opcode == 1 && std::str::from_utf8(&done.data).is_err() {
-                        return Step::Fail(1007);
+                        return invalid_utf8();
                     }
                     events.message(done.data);
                 }
@@ -389,7 +432,7 @@ impl WsSocket {
             loop {
                 while listening {
                     let step = if message.waits_too_long() {
-                        Step::Fail(1008)
+                        fail(1008, "Too many buffered chunks")
                     } else {
                         ws.step(&mut buffer, &mut message, events.as_ref())
                     };
@@ -397,11 +440,11 @@ impl WsSocket {
                         Step::Wait => break,
                         // What is left came with the last read.
                         Step::Continue => message.chunks = usize::from(!buffer.is_empty()),
-                        Step::Fail(code) => {
+                        Step::Fail(code, text) => {
                             listening = false;
                             ws.0.errored.set(true);
                             ws.close(Some(code), b"");
-                            events.gone();
+                            events.error(&text);
                         }
                         Step::Conclude(code, reason) => {
                             listening = false;
