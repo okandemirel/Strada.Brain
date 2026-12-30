@@ -926,7 +926,8 @@ fn treats_empty_auth_tokens_as_unconfigured_read_only_mode() {
             r#"{"type":"command","payload":{"command":"clear_cache"}}"#,
         )
         .await;
-        wait_for(&client, "error", 1).await;
+        let refused = wait_for(&client, "error", 1).await;
+        assert!(refused.to_string().contains("DASHBOARD_AUTH_TOKEN"));
         assert_eq!(server.get_authenticated_client_count(), 1);
         server.stop().await;
     });

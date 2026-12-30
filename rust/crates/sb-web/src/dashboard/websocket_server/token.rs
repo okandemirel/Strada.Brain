@@ -9,8 +9,7 @@ use sb_js::{DepthGuard, JsString};
 #[derive(Debug)]
 pub(super) struct Threw;
 
-/// From this length on the buffer is taken not to be had, as Node's allocation fails; where
-/// that starts for Node is the machine's memory.
+/// From this length on the port takes the buffer not to be had, and the conversion throws.
 const MAX_LENGTH: f64 = 4_294_967_296.0;
 /// How deep `String(array)` goes before Node's stack is out, measured on this server.
 const JOIN_DEPTH: usize = 4_564;

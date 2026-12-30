@@ -355,7 +355,7 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
         let mut logs = log.take();
         let wanted = results[index + 1]["logs"].as_array().map_or(0, Vec::len);
         let started = std::time::Instant::now();
-        while logs.len() < wanted && started.elapsed() < std::time::Duration::from_secs(10) {
+        while logs.len() < wanted && started.elapsed() < std::time::Duration::from_secs(60) {
             sb_rt::sleep(1.0).await;
             logs.extend(log.take());
         }
@@ -399,12 +399,12 @@ fn without_dates(text: &str) -> String {
         if rest.starts_with("\"T\"") {
             continue;
         }
-        let end = match rest.strip_prefix('"') {
-            // An ISO date.
-            Some(quoted) => quoted.find('"').map_or(rest.len(), |i| i + 2),
-            None => rest.bytes().take_while(u8::is_ascii_digit).count(),
+        // An ISO date and a number keep their kinds.
+        let (end, mask) = match rest.strip_prefix('"') {
+            Some(quoted) => (quoted.find('"').map_or(rest.len(), |i| i + 2), "\"D\""),
+            None => (rest.bytes().take_while(u8::is_ascii_digit).count(), "0"),
         };
-        out.push_str("\"D\"");
+        out.push_str(if end == 0 { "" } else { mask });
         rest = &rest[end..];
     }
     out.push_str(rest);

@@ -157,3 +157,25 @@ fn the_process_series_are_the_originals_on_linux() {
     });
     assert_eq!(process_blocks(&port), process_blocks(original));
 }
+
+/// The order of the whole text, which the replay and the case above each see a part of.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_series_stand_in_the_originals_order_on_linux() {
+    let names = |text: &str| -> Vec<String> {
+        let types = text.lines().filter_map(|line| line.strip_prefix("# TYPE "));
+        types
+            .map(|rest| rest.split(' ').next().unwrap().to_owned())
+            .collect()
+    };
+    let fixture = support::fixture();
+    let results = fixture["exporters"][0]["results"].as_array().unwrap();
+    let mut original = names(results.iter().find_map(|r| r["text"].as_str()).unwrap());
+    original.retain(|name| !support::metrics_text::NODE.contains(&name.as_str()));
+    let (port, _) = run(async {
+        // The plugin count stands with the getter the recording's first run has.
+        let exporter = exporter(0.0);
+        exporter.get_metrics().await.unwrap()
+    });
+    assert_eq!(names(&port), original);
+}

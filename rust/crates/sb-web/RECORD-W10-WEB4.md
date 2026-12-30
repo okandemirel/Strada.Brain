@@ -22,6 +22,7 @@ The originals are 1386 lines; the port's Rust is 2176 lines. Tests are 2589 line
 - `channels/web/transport/http.rs`: `Server::listen_without_upgrade` and `Server::close_all_connections`.
 - `channels/web/transport/parser.rs`: `Parser::ignoring_upgrade`. A server with no upgrade listener reads an upgrade request as any other, then drops what is left of the same read, as Node 26.15.0 does.
 - `dashboard/mod.rs`: the module lines. `Cargo.toml`: `libc`.
+- `fixtures/sb-config/W2-CFG1/ported-tests.txt`: its two bind-host rows for these servers now point at this unit's tests.
 - `grafana-dashboard.json`: the `heap_used` and `heap_total` targets of "Memory Usage" and the panel "Node.js Event Loop Lag" are removed.
 
 ## Left out, with the proof run again
@@ -42,8 +43,8 @@ W10-04 `websocket_server/`. W10-12 `websocket_server/pushed_updates.rs`. W10-13 
 
 ## Known differences
 
-- A token object whose `length` is at least 2^32 is taken as a failed allocation. Node's limit there is the machine's memory. A `length` longer than the token is answered "Invalid token" without building the buffer.
-- An `Unknown command: …` answer to a message whose `id` nests about 5,600 arrays or more: V8 writes that text by recursion and runs out of stack, so the original sends nothing and the rejection is unhandled. The port sends the answer.
+- A token object whose `length` is at least 2^32 is taken to make the conversion throw. Where Node starts to throw there depends on the machine. A `length` longer than the token is answered "Invalid token" without building the buffer.
+- An `Unknown command: …` answer to a message whose `id` nests about 5,600 arrays or more: the original sends nothing, the port sends the answer.
 - `PrometheusMetrics::getMetrics` called and not awaited, with a tool call recorded in the same turn: the original's text can hold that observation, the port's holds what was there at the call. Nothing outside the exporter calls it.
 - `getMemoryStats` is the only thing that can fail a scrape; the original's case fails the registry instead.
 
