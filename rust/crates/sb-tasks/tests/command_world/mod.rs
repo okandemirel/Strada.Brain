@@ -1,5 +1,6 @@
 //! Plays one recorded scenario of the chat command handler on the port.
 
+mod backends;
 mod services;
 mod values;
 
@@ -33,6 +34,7 @@ use sb_verify::agents::autonomy::built_as_specified::{
 };
 use sb_verify::agents::write_judge::TrustKind;
 
+use backends::*;
 use services::*;
 use values::*;
 
