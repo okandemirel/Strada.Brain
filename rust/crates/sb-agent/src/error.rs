@@ -55,16 +55,6 @@ impl AgentError {
         self.to_string()
     }
 
-    /// `String(error)`.
-    pub fn to_js_string(&self) -> String {
-        let (name, message) = (self.name(), self.message());
-        match (name.is_empty(), message.is_empty()) {
-            (true, _) => message,
-            (false, true) => name,
-            (false, false) => format!("{name}: {message}"),
-        }
-    }
-
     /// The `AppError` a lower crate takes for it.
     pub fn into_app_error(self) -> AppError {
         match self {
