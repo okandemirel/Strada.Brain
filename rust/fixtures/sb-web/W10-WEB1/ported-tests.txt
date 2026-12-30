@@ -164,7 +164,7 @@ refuses instance control to a socket that never completed session_init	channel_s
 refuses a frame that acts before session_init even with no owner recorded yet	channel_shared_instance_test::refuses_a_frame_that_acts_before_session_init_even_with_no_owner_recorded_yet
 refuses /daemon stop typed before session_init, even with no owner recorded	channel_shared_instance_test::refuses_daemon_stop_typed_before_session_init_even_with_no_owner_recorded
 refuses a guest cancelling the owner's task through /goal cancel	channel_shared_instance_test::refuses_a_guest_cancelling_the_owners_task_through_goal_cancel
-refuses a guest's plain-language budget change that never reached the portal's gate as /token	left: it wires CommandHandler and MessageRouter (src/tasks), which are not ported
+refuses a guest's plain-language budget change that never reached the portal's gate as /token	left: it wires WebChannel to CommandHandler and MessageRouter, now ported in sb-tasks (W8-TSK3), and neither crate depends on the other; the handler's side is sb-tasks command_handler_owner_test::asks_the_portal_who_a_web_caller_is
 refuses an unattributed settings write once an owner is recorded, even with one identity	channel_shared_instance_test::refuses_an_unattributed_settings_write_once_an_owner_is_recorded_even_with_one_identity
 refuses a guest the privileged chat commands and lets the owner type them	channel_shared_instance_test::refuses_a_guest_the_privileged_chat_commands_and_lets_the_owner_type_them
 refuses a guest cancelling the owner's task by typing it	channel_shared_instance_test::refuses_a_guest_cancelling_the_owners_task_by_typing_it

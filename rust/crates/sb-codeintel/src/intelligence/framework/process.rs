@@ -12,7 +12,7 @@ const MAX_BUFFER: usize = 1024 * 1024;
 ///
 /// `pipe_errors` is a `stderr` of `"pipe"`: a failed command then says what it wrote there.
 /// Otherwise the stream is dropped. `env` is set over this process's environment.
-pub(crate) fn exec_file_sync(
+pub fn exec_file_sync(
     program: &str,
     args: &[&str],
     cwd: Option<&str>,

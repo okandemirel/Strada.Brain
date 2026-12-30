@@ -12,5 +12,5 @@ pub use format::{
 pub use snapshot::{
     BuildCampaignStatusOptions, CampaignStatusSnapshot, ClaimSummary, MilestoneStatusSnapshot,
     ParkedSummary, RequirementSummary, ScopeGateWiring, TaskStatusSnapshot, build_campaign_status,
-    describe_build, is_revivable, snapshot_task, summarize_claims,
+    describe_build, is_revivable, read_scenarios, snapshot_task, summarize_claims,
 };

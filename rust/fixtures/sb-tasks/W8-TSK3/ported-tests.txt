@@ -1,0 +1,130 @@
+Every case of the unit's test files (`it` title, then test binary::function). A row without `::` names why
+there is none. No case is platform-dependent.
+
+# src/tasks/command-handler.test.ts
+# "/cancel says WHO stopped the work" reads TypeScript source text; its row checks the call the Rust handler makes.
+sets a hard pin explicitly	command_handler_test::model_sets_a_hard_pin_explicitly
+removes a hard pin by converting it back into a routing bias	command_handler_test::model_removes_a_hard_pin_by_converting_it_back_into_a_routing_bias
+renders recent routing decisions together with runtime execution traces	command_handler_test::routing_renders_recent_routing_decisions_together_with_runtime_execution_traces
+reports an empty state when no routing or execution history exists	command_handler_test::routing_reports_an_empty_state_when_no_routing_or_execution_history_exists
+reports registered vault status	command_handler_test::vault_reports_registered_vault_status
+initializes and registers a vault from a path	command_handler_test::vault_initializes_and_registers_a_vault_from_a_path
+syncs all registered vaults when no vault id is supplied	command_handler_test::vault_syncs_all_registered_vaults_when_no_vault_id_is_supplied
+names the paths a sync failed to reindex	command_handler_test::vault_names_the_paths_a_sync_failed_to_reindex
+shows the trust earned under the sender's platform id	command_handler_test::autonomous_shows_the_trust_earned_under_the_senders_platform_id
+uses the configured default hours when none are provided	command_handler_stores_test::autonomous_uses_the_configured_default_hours_when_none_are_provided
+hydrates autonomous status from the configured defaults without overriding explicit off	command_handler_stores_test::autonomous_hydrates_status_from_the_configured_defaults_without_overriding_explicit_off
+sets a specific token budget	command_handler_test::token_sets_a_specific_token_budget
+sets unlimited token budget with -1	command_handler_test::token_sets_unlimited_token_budget_with_minus_one
+rejects budgets below the minimum threshold	command_handler_test::token_rejects_budgets_below_the_minimum_threshold
+rejects invalid token budget input	command_handler_test::token_rejects_invalid_token_budget_input
+shows usage and runs nothing when the command is empty	command_handler_test::run_shows_usage_and_runs_nothing_when_the_command_is_empty
+reports unavailable when no project path is configured	command_handler_test::run_reports_unavailable_when_no_project_path_is_configured
+requests confirmation and runs the command when approved	command_handler_test::run_requests_confirmation_and_runs_the_command_when_approved
+cancels without running when the user declines confirmation	command_handler_test::run_cancels_without_running_when_the_user_declines_confirmation
+declines on a non-interactive channel that cannot confirm	command_handler_test::run_declines_on_a_non_interactive_channel_that_cannot_confirm
+/campaign renders the campaign snapshot and the guardian verdict together	command_handler_test::campaign_renders_the_campaign_snapshot_and_the_guardian_verdict_together
+/campaign without a campaign layer or without a campaign says so instead of inventing one	command_handler_test::campaign_without_a_campaign_layer_or_without_a_campaign_says_so
+/campaign revive goes through the campaign's own revive path with the caller's identity, and reports when nothing is revivable	command_handler_test::campaign_revive_goes_through_the_campaigns_own_path_and_reports_when_nothing_is_revivable
+/campaign cancel reaches the campaign's cancel path with the caller's identity (CMP-2)	command_handler_test::campaign_cancel_reaches_the_campaigns_cancel_path_with_the_callers_identity
+/campaign rows and /campaign rejudge print what the campaign layer reads, in either language (W14)	command_handler_test::campaign_rows_and_rejudge_print_what_the_campaign_layer_reads_in_either_language
+/campaign waive passes the target, the whole reason and the caller to the campaign's owner check (W14)	command_handler_test::campaign_waive_passes_the_target_the_whole_reason_and_the_caller_to_the_owner_check
+/measure runs the delivery-gate measurement on the configured project and prints its counts	command_handler_test::measure_runs_the_delivery_gate_measurement_on_the_configured_project
+/measure without a project path or with a failing measurer reports the cause	command_handler_test::measure_without_a_project_path_or_with_a_failing_measurer_reports_the_cause
+/guardian renders the guardian snapshot alone	command_handler_test::guardian_renders_the_guardian_snapshot_alone
+/status with no active tasks points at the campaign when one exists	command_handler_test::status_with_no_active_tasks_points_at_the_campaign_when_one_exists
+/help lists the build commands	command_handler_test::help_lists_the_build_commands
+names the task's real status and the command that applies (measured 2026-09-10: a blocked mission answered 'may not be paused')	command_handler_test::resume_names_the_tasks_real_status_and_the_command_that_applies
+a paused task that still cannot resume says why	command_handler_test::resume_of_a_paused_task_that_still_cannot_resume_says_why
+an unknown id is said to be unknown	command_handler_test::resume_of_an_unknown_id_is_said_to_be_unknown
+marks the cancellation as a person's, so a campaign obeys it	command_handler_test::cancel_marks_the_cancellation_as_a_persons_so_a_campaign_obeys_it
+records the sender of /goal and /resume as the one to ask, and nobody for a campaign's task	command_handler_owner_test::records_the_sender_of_goal_and_resume_as_the_one_to_ask_and_nobody_for_a_campaigns_task
+keeps the sender to ask across /pause, which resumes by itself	command_handler_owner_test::keeps_the_sender_to_ask_across_pause_which_resumes_by_itself
+another chat's /cancel, /pause, /resume <id> is answered 'not found' and leaves the task alone	command_handler_owner_test::another_chats_cancel_pause_and_resume_are_answered_not_found_and_leave_the_task_alone
+another chat's /detail and /status <id> reveal nothing of the task	command_handler_owner_test::another_chats_detail_and_status_reveal_nothing_of_the_task
+in a shared room the requester, not the room, owns the task	command_handler_owner_test::in_a_shared_room_the_requester_not_the_room_owns_the_task
+the owner keeps every control over their own task, and a legacy row stays its chat's	command_handler_owner_test::the_owner_keeps_every_control_over_their_own_task_and_a_legacy_row_stays_its_chats
+on a shared chat channel nobody but the owner stops the daemon or touches its tasks	command_handler_owner_test::on_a_shared_chat_channel_nobody_but_the_owner_stops_the_daemon_or_touches_its_tasks
+a guest cannot waive a campaign's GDD rows, in either language; the single owner can (W14)	command_handler_owner_test::a_guest_cannot_waive_a_campaigns_gdd_rows_in_either_language_and_the_single_owner_can
+a single-user setup keeps its daemon control and its daemon tasks	command_handler_owner_test::a_single_user_setup_keeps_its_daemon_control_and_its_daemon_tasks
+the channels' standing comes from their own allowlists	command_handler_owner_test::the_channels_standing_comes_from_their_own_allowlists
+covers every privileged command the model names	command_handler_owner_test::covers_every_privileged_command_the_model_names
+refuses every owner-only form a guest types before it touches anything	command_handler_owner_test::refuses_every_owner_only_form_a_guest_types_before_it_touches_anything
+leaves the owner of a single-user roster every one of those powers	command_handler_owner_test::leaves_the_owner_of_a_single_user_roster_every_one_of_those_powers
+leaves the operator named for a shared roster every one of those powers, and nobody else	command_handler_owner_test::leaves_the_operator_named_for_a_shared_roster_every_one_of_those_powers_and_nobody_else
+names the operator on every roster channel, a role- or open-admitted one included	command_handler_owner_test::names_the_operator_on_every_roster_channel_a_role_or_open_admitted_one_included
+keeps a guest's reads and own-traffic forms open, and never hands it the owner's task	command_handler_owner_test::keeps_a_guests_reads_and_own_traffic_forms_open_and_never_hands_it_the_owners_task
+refuses a guest's plain-language budget change exactly like /token	command_handler_owner_test::refuses_a_guests_plain_language_budget_change_exactly_like_token
+gives the campaign layer's sentences the rule its commands answer to	command_handler_owner_test::gives_the_campaign_layers_sentences_the_rule_its_commands_answer_to
+keeps a refusal whose notice cannot be delivered, without throwing	command_handler_owner_test::keeps_a_refusal_whose_notice_cannot_be_delivered_without_throwing
+asks the portal who a web caller is, because the portal gates only typed commands	command_handler_owner_test::asks_the_portal_who_a_web_caller_is
+
+# src/agents/checkpoint-replay-outcome.test.ts
+by %s: blocked, checkpointed, and replayable again (/retry)	checkpoint_replay_outcome_test::a_hand_replay_that_dies_keeps_its_mission_by_retry
+by %s: blocked, checkpointed, and replayable again (a plain 'devam et')	checkpoint_replay_outcome_test::a_hand_replay_that_dies_keeps_its_mission_by_a_plain_devam_et
+by %s: the row is set aside and its timers are stale (/retry)	checkpoint_replay_outcome_test::a_hand_replay_that_completes_takes_the_mission_over_by_retry
+by %s: the row is set aside and its timers are stale (a plain 'devam et')	checkpoint_replay_outcome_test::a_hand_replay_that_completes_takes_the_mission_over_by_a_plain_devam_et
+a second /retry while it runs starts nothing	checkpoint_replay_outcome_test::a_second_retry_while_it_runs_starts_nothing
+
+# src/agents/multi/agent-manager-routing.test.ts
+a turn followed by /routing info lists the routing decision and the runtime execution	agent_manager_routing_test::a_turn_followed_by_routing_info_lists_the_routing_decision_and_the_runtime_execution
+
+# src/tasks/message-router.test.ts
+records one message per submitted batch on the collector	message_router_test::records_one_message_per_submitted_batch_on_the_collector
+two senders in one room inside the burst window are two requests (audit 12F4 / D61)	message_router_test::two_senders_in_one_room_inside_the_burst_window_are_two_requests
+counts a coalesced burst as ONE message	message_router_test::counts_a_coalesced_burst_as_one_message
+works without a metrics collector	message_router_test::works_without_a_metrics_collector
+sends startup notices once before the first task	message_router_test::sends_startup_notices_once_before_the_first_task
+still routes commands after sending startup notices	message_router_test::still_routes_commands_after_sending_startup_notices
+flushes a pending batch before handling a command	message_router_test::flushes_a_pending_batch_before_handling_a_command
+keeps different channel conversations isolated even when chat IDs match	message_router_test::keeps_different_channel_conversations_isolated_even_when_chat_ids_match
+acknowledges consecutive messages as one request	message_router_test::acknowledges_consecutive_messages_as_one_request
+acknowledges when a new message is queued behind an active task	message_router_test::acknowledges_when_a_new_message_is_queued_behind_an_active_task
+batches consecutive follow-ups into one queued task while a task is active	message_router_test::batches_consecutive_follow_ups_into_one_queued_task_while_a_task_is_active
+bounds queueNoticeCooldowns and clears it on dispose (leak regression)	tasks::message_router::bounds_test::bounds_queue_notice_cooldowns_and_clears_it_on_dispose
+
+# src/tasks/message-router.preroute.test.ts
+consumes a campaign revive so it never becomes a task	message_router_test::pre_route_consumes_a_campaign_revive_so_it_never_becomes_a_task
+routes slash commands through the router	message_router_test::pre_route_routes_slash_commands_through_the_router
+resumes a pending checkpoint on a recovery intent instead of letting it become a task	message_router_test::pre_route_resumes_a_pending_checkpoint_on_a_recovery_intent
+lets an ordinary message fall through	message_router_test::pre_route_lets_an_ordinary_message_fall_through
+never probes a message with an attachment: it is more than 'go on'	message_router_test::pre_route_never_probes_a_message_with_an_attachment
+%j cancels it and submits nothing ("iptal et görevi")	message_router_test::a_stop_request_cancels_it_and_submits_nothing_iptal_et_gorevi
+%j cancels it and submits nothing ("iptal et bunu")	message_router_test::a_stop_request_cancels_it_and_submits_nothing_iptal_et_bunu
+%j cancels it and submits nothing ("cancel it thanks")	message_router_test::a_stop_request_cancels_it_and_submits_nothing_cancel_it_thanks
+%j cancels it and submits nothing ("cancel it, thank you")	message_router_test::a_stop_request_cancels_it_and_submits_nothing_cancel_it_thank_you
+
+# Cases of other files that test the command handler
+# src/tasks/checkpoint-replay.test.ts: every case that goes through the handler, over the real one (W6-GOAL had a
+# stand-in; its open rows are closed there). The other cases are W6-GOAL's.
+/continue reports the running task instead	checkpoint_replay_handler_test::continue_reports_the_running_task_instead
+/retry reports the running task instead	checkpoint_replay_handler_test::retry_reports_the_running_task_instead
+a plain 'devam et' reports the running task instead	checkpoint_replay_handler_test::a_plain_devam_et_reports_the_running_task_instead
+a budget sentence reports the running task instead	checkpoint_replay_handler_test::a_budget_sentence_reports_the_running_task_instead
+the same for a step of a running supervised task	checkpoint_replay_handler_test::the_same_for_a_step_of_a_running_supervised_task
+the same when the retry of an older checkpoint is what is running	checkpoint_replay_handler_test::the_same_when_the_retry_of_an_older_checkpoint_is_what_is_running
+/retry without a checkpoint does not resubmit a task whose later attempt is running	checkpoint_replay_handler_test::retry_without_a_checkpoint_does_not_resubmit_a_task_whose_later_attempt_is_running
+still replays a blocked task, and an interactive run that has no task row	checkpoint_replay_handler_test::still_replays_a_blocked_task_and_an_interactive_run_that_has_no_task_row
+by /continue	checkpoint_replay_handler_test::a_blocked_task_is_set_aside_by_continue
+by /retry	checkpoint_replay_handler_test::a_blocked_task_is_set_aside_by_retry
+by a plain 'devam et'	checkpoint_replay_handler_test::a_blocked_task_is_set_aside_by_a_plain_devam_et
+by a budget sentence	checkpoint_replay_handler_test::a_blocked_task_is_set_aside_by_a_budget_sentence
+but stays blocked when the replay did not start	checkpoint_replay_handler_test::but_stays_blocked_when_the_replay_did_not_start
+leaves "Add a Continue button to the invoice page" for the task queue, with a checkpoint pending	checkpoint_replay_handler_test::leaves_add_a_continue_button_for_the_task_queue_with_a_checkpoint_pending
+leaves "do not continue" for the task queue, with a checkpoint pending	checkpoint_replay_handler_test::leaves_do_not_continue_for_the_task_queue_with_a_checkpoint_pending
+a completed task's row is dropped, by command and by a plain sentence	checkpoint_replay_handler_test::a_completed_tasks_row_is_dropped_by_command_and_by_a_plain_sentence
+a cancelled task's row is dropped, by command and by a plain sentence	checkpoint_replay_handler_test::a_cancelled_tasks_row_is_dropped_by_command_and_by_a_plain_sentence
+does not hide a newer blocked task from /retry	checkpoint_replay_handler_test::does_not_hide_a_newer_blocked_task_from_retry
+falls through to an older checkpoint that is still unfinished	checkpoint_replay_handler_test::falls_through_to_an_older_checkpoint_that_is_still_unfinished
+by the sentence alone, without touching the budget	checkpoint_replay_handler_test::a_budget_report_resumes_by_the_sentence_alone_without_touching_the_budget
+a blocked one	checkpoint_replay_handler_test::a_blocked_row_under_replay_is_described_as_being_replayed
+a failed one	checkpoint_replay_handler_test::a_failed_row_under_replay_is_described_as_being_replayed
+
+# src/agents/orchestrator.test.ts: the four cases with a real CommandHandler (left for this unit by W8-AGT1)
+asks the owner rule before a sentence turns autonomy on or switches the persona	owner_rule_orchestrator_test::asks_the_owner_rule_before_a_sentence_turns_autonomy_on_or_switches_the_persona
+draws no refusal for an everyday sentence that only names a persona or approval	owner_rule_orchestrator_test::draws_no_refusal_for_an_everyday_sentence_that_only_names_a_persona_or_approval
+never refuses a daemon run at setup and never reads its prompt into a profile	owner_rule_orchestrator_test::never_refuses_a_daemon_run_at_setup_and_never_reads_its_prompt_into_a_profile
+never refuses a /goal run at setup and never reads its text into a profile	owner_rule_orchestrator_test::never_refuses_a_goal_run_at_setup_and_never_reads_its_text_into_a_profile
+# src/channels/web (W10-WEB1) "refuses a guest's plain-language budget change that never reached the portal's gate
+# as /token": left, it needs WebChannel (sb-web, which this crate may not depend on). The handler's side of it is
+# command_handler_owner_test::asks_the_portal_who_a_web_caller_is.

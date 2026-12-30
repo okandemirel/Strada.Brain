@@ -1,7 +1,7 @@
 //! `intelligence/framework/`.
 
 pub(crate) mod framework_files;
-pub(crate) mod process;
+pub mod process;
 pub(crate) mod text;
 
 pub mod framework_drift;

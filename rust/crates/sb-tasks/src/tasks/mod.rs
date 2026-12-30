@@ -2,6 +2,7 @@ pub mod auto_resume;
 pub mod autonomous_command;
 pub mod block_announcement;
 pub mod budget_wait;
+pub mod command_handler;
 pub mod heartbeat_loop_ref;
 pub mod lineage_state;
 pub mod message_router;
