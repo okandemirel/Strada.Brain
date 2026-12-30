@@ -1284,6 +1284,16 @@ async fn advance_to(at: f64) {
     }
 }
 
+const FAKE_GIT: &str = "CAM4_FAKE_GIT";
+
+/// What the recording git was asked since the last call, when one stands first on `PATH`.
+fn asked() -> Option<Vec<String>> {
+    let file = PathBuf::from(std::env::var(FAKE_GIT).ok()?).join("argv");
+    let lines = std::fs::read_to_string(&file).ok()?;
+    std::fs::remove_file(file).unwrap();
+    Some(lines.lines().map(str::to_owned).collect())
+}
+
 async fn play(input: Value, pinned: bool) -> Value {
     // A git probe waits for its child under a timer, which a virtual clock would run out at once;
     // those cases read no date.
@@ -1313,11 +1323,25 @@ async fn play(input: Value, pinned: bool) -> Value {
     for entry in input.get("steps").and_then(Value::as_array).unwrap() {
         g.script.log.borrow_mut().clear();
         let entry = entry.as_array().unwrap();
-        let (out, error) = match step(&g, &world, &string(&entry[0]), &entry[1..]).await {
+        let op = string(&entry[0]);
+        asked();
+        let (out, error) = match step(&g, &world, &op, &entry[1..]).await {
             Ok(out) => (out, Value::Null),
             Err(error) => (Value::Null, error.message().into()),
         };
-        let log = Value::Array(g.script.log.borrow().clone());
+        let mut log = g.script.log.borrow().clone();
+        if op != "file"
+            && op != "git"
+            && let Some(mut lines) = asked()
+        {
+            // The probes run side by side; a commit's commands run one after another.
+            if op == "probes" {
+                lines.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+            }
+            let lines = lines.iter().map(|l| mask_shas(l).into()).collect();
+            log.push(Value::Array(vec!["argv".into(), Value::Array(lines)]));
+        }
+        let log = Value::Array(log);
         results.push(object([
             ("out", g.mask(&out)),
             ("error", error),
@@ -1371,7 +1395,15 @@ fn sorted(value: &Value) -> Value {
 
 fn run(case: &Case) -> Outcome {
     let input = case.input.clone();
-    let pinned = !case.name.starts_with("git:");
+    if let Ok(dir) = std::env::var(FAKE_GIT) {
+        let status = PathBuf::from(dir).join("status");
+        let _ = std::fs::remove_file(&status);
+        let setup = input.get("setup").unwrap();
+        if let Some(text) = get(setup, "fakeGit").map(string).filter(|t| !t.is_empty()) {
+            std::fs::write(status, text).unwrap();
+        }
+    }
+    let pinned = !case.name.starts_with("git:") && !case.name.starts_with("argv:");
     let out = sb_rt::run(play(input, pinned)).unwrap();
     // `CAM4_DUMP=<dir>` writes what this run gave, to compare by hand.
     if let Ok(dir) = std::env::var("CAM4_DUMP") {
@@ -1385,9 +1417,11 @@ fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-campaign/W9-CAM4/part3.json")
 }
 
-#[test]
-fn part_three_does_as_the_original() {
+/// The cases that need a `git` of their own on `PATH`, or the others.
+fn replay_cases(fake_git: bool) {
     let mut cases = sb_replay::load_here(&fixture_path()).unwrap();
+    cases.retain(|c| c.name.starts_with("argv:") == fake_git);
+    assert!(!cases.is_empty());
     for case in &mut cases {
         if let Outcome::Ok(value) = &case.expect {
             case.expect = Outcome::Ok(unordered_evidence(value));
@@ -1400,6 +1434,56 @@ fn part_three_does_as_the_original() {
         report.failed,
         report.total,
         report.first
+    );
+}
+
+#[test]
+fn part_three_does_as_the_original() {
+    replay_cases(false);
+}
+
+/// The argument lists, and `status` output in CRLF with Windows spelling. Runs itself again with a
+/// recording git first on `PATH`, which no thread of this process may change.
+#[cfg(unix)]
+#[test]
+fn git_is_asked_what_the_original_asks() {
+    use std::os::unix::fs::PermissionsExt as _;
+    if std::env::var(FAKE_GIT).is_ok() {
+        return replay_cases(true);
+    }
+    let dir = TempDir::new().unwrap();
+    let found = Command::new("sh")
+        .args(["-c", "command -v git"])
+        .output()
+        .unwrap();
+    let real = String::from_utf8(found.stdout).unwrap();
+    let script = format!(
+        r#"#!/bin/sh
+dir=$(dirname "$0")
+line=""
+for a in "$@"; do line="$line[$(printf '%s' "$a" | tr '\n' '~')]"; done
+printf '%s\n' "$line" >> "$dir/argv"
+case " $* " in *" status "*) if [ -f "$dir/status" ]; then cat "$dir/status"; exit 0; fi ;; esac
+exec "{}" "$@"
+"#,
+        real.trim()
+    );
+    let git = PathBuf::from(dir.path()).join("git");
+    std::fs::write(&git, script).unwrap();
+    std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", dir.path(), std::env::var("PATH").unwrap());
+    let name = "campaign::campaign_manager::tests_part3::git_is_asked_what_the_original_asks";
+    let ran = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name, "--nocapture"])
+        .env("PATH", path)
+        .env(FAKE_GIT, dir.path())
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&ran.stdout);
+    let complained = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.success() && said.contains("1 passed"),
+        "{said}\n{complained}"
     );
 }
 

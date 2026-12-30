@@ -5,7 +5,7 @@
 //   node rust/crates/sb-replay/node/record.mjs <this file> <fixture.json>
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync, existsSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync, existsSync, readdirSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import Database from "better-sqlite3";
@@ -84,6 +84,25 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
     git(project, "add", "-A");
     git(project, "commit", "-q", "--allow-empty", "-m", "baseline");
   }
+  // A git first on PATH that writes down what it was asked, and answers `status` with scripted text.
+  const fake = join(root, "fake");
+  const path = process.env.PATH!;
+  if (setup.fakeGit !== undefined) {
+    const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    write(fake, "git", `#!/bin/sh\ndir=$(dirname "$0")\nline=""\nfor a in "$@"; do line="$line[$(printf '%s' "$a" | tr '\\n' '~')]"; done\nprintf '%s\\n' "$line" >> "$dir/argv"\ncase " $* " in *" status "*) if [ -f "$dir/status" ]; then cat "$dir/status"; exit 0; fi ;; esac\nexec "${real}" "$@"\n`);
+    chmodSync(join(fake, "git"), 0o755);
+    if (setup.fakeGit !== "") write(fake, "status", setup.fakeGit);
+    process.env.PATH = `${fake}:${path}`;
+  }
+  const argv = (op: string): unknown[] => {
+    const file = join(fake, "argv");
+    if (!existsSync(file)) return [];
+    const lines = readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => l.replaceAll(project, "<project>").replace(/\b[0-9a-f]{40}\b/g, "<sha>"));
+    rmSync(file);
+    // The probes run side by side; a commit's commands run one after another.
+    if (op === "probes") lines.sort();
+    return [["argv", lines]];
+  };
   const log: unknown[] = [];
   const script: any = { completions: [], decisions: [], verdicts: [], builds: {}, runs: [], suite: {}, tasks: {}, prose: false, review: { reopened: [], added: [], disclosed: [], changed: 0 }, compile: {}, submitThrows: false };
   const storage = new CampaignStorage(join(root, "campaigns.db"));
@@ -209,6 +228,7 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
   const held = storage.get("c1")!;
   const w = {
     row: () => mask(row()),
+    argv,
     manager, project, script, log, mask, write: (rel: string, content: string) => write(project, rel, content),
     campaign: held,
     milestone: () => held.milestones[0]!,
@@ -224,6 +244,7 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
     const out = await body(w);
     return { row: mask(stored), out };
   } finally {
+    process.env.PATH = path;
     await manager.dispose();
     side.close();
     rmSync(root, { recursive: true, force: true });
@@ -236,6 +257,7 @@ async function scenario(name: string, setup: Setup, steps: unknown[][]): Promise
     const results: unknown[] = [];
     for (const [op, ...args] of steps as [string, ...any[]][]) {
       w.log.length = 0;
+      w.argv(op);
       let out: unknown = null;
       let error: string | null = null;
       try {
@@ -243,7 +265,8 @@ async function scenario(name: string, setup: Setup, steps: unknown[][]): Promise
       } catch (err) {
         error = (err as Error).message;
       }
-      results.push({ out: w.mask(out), error, log: w.mask(w.log) });
+      const asked = op === "file" || op === "git" ? [] : w.argv(op);
+      results.push({ out: w.mask(out), error, log: w.mask([...w.log, ...asked]) });
     }
     return results;
   });
@@ -648,5 +671,10 @@ await scenario("ledger: an amended document is read again", reading, [
   ledger("ensureLedger"), ledger("awaitingPromptNote"),
 ]);
 await scenario("files: the written checks are committed", two(), [["ensureAcceptance"], ["written"], ["ensureAcceptance"], ["written"]]);
+
+// ---- the argument lists git is asked with, and what it answers in CRLF and Windows spelling ----
+const tracked: Setup = { git: true, fakeGit: "", files: [["Assets/a.cs", "a"], [".gitignore", "Library/\n"]], milestone: { taskId: "t1" } };
+await scenario("argv: probes, a commit and what changed since", tracked, [["probes"], ["file", "Assets/b.cs", "b"], ["probes"], ["commit"], ["repoChanged"]]);
+await scenario("argv: a status in CRLF with Windows spelling", { ...tracked, fakeGit: " M Assets/a.cs\r\n?? notes and more.txt\r\n?? Library\\cache.bin\r\nR  old.cs -> Assets\\new.cs\r\n" }, [["probes"], ["file", "Assets/b.cs", "b"], ["commit"]]);
 
 record.write();
