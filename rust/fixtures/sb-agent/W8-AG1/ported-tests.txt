@@ -119,7 +119,7 @@ says the vault is still indexing, not that the project is unindexed	left: tests 
 moves from not registered, to indexing, to the real counts as the registry's init settles	replay_world::the_recorded_world_replays_equal
 
 # src/agents/multi/framework-prompt-propagation.test.ts
-provides projectPath, without which the module gate is inert	left: waits for the engine of W7-ENG2
+provides projectPath, without which the module gate is inert	ported_surfaces::provides_project_path_without_which_the_module_gate_is_inert
 an orchestrator without a generator falls back to the static prompt	ported_surfaces::an_orchestrator_without_a_generator_falls_back_to_the_static_prompt
 setting a generator puts the live framework section into the prompt	ported_surfaces::setting_a_generator_puts_the_live_framework_section_into_the_prompt
 AgentManager passes its accessor through to the sub-agent orchestrator	left: calls the same setter as the case above; AgentManager is not this unit's
@@ -137,7 +137,7 @@ believes a tool that declares itself read-only	left: addTool goes through regist
 still knows the built-in write tools	left: addTool goes through registerTool (W8-AG2)
 
 # src/agents/supervisor-planning-usage.test.ts
-bills the plan call's tokens once to the task's usage record, the rate limiter and the metrics	left: waits for the engine of W7-ENG2
+bills the plan call's tokens once to the task's usage record, the rate limiter and the metrics	ported_admission::bills_the_plan_calls_tokens_once_to_the_tasks_usage_record_the_rate_limiter_and_the_metrics (the shell's half: a stand-in brain reports the one planning call; SupervisorBrain and the decomposer's own call belong to their unit)
 
 # src/agents/goal-tree-discard.test.ts
 removes the tree from goal storage so it is not detected again	left: drives Orchestrator.handleMessage and its command handler (W8-AG2)

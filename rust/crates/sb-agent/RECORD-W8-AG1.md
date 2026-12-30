@@ -2,16 +2,6 @@
 
 - Start: Sat Dec 26 22:33:27 UTC 2026
 
-## State
-
-Waiting for W7-ENG2 on `origin/feat/rust-next`. Everything that does not call `AgentEngine` is ported
-and recorded. There is no End line yet.
-
-Still to port once the engine is there: `AgentCorePortRunContext`, `portOnEpochRollover`,
-`renderInteractiveResilienceEvent`, the real `recordProviderUsage` / `recordExecutionTrace` /
-`recordPhaseOutcome` / `recordAuxiliaryUsage` (`engine_bridge.rs` panics with "waits for the engine of
-W7-ENG2" outside tests) and the engine's construction in `Orchestrator::new`.
-
 ## Files
 
 `rust/crates/sb-agent/src` (new crate):
@@ -24,8 +14,10 @@ W7-ENG2" outside tests) and the engine's construction in `Orchestrator::new`.
 | `tool-call-cancel.ts` | `agents/tool_call_cancel.rs` |
 | `liveness-hub.ts` | `agents/liveness_hub.rs` |
 
-Also: `engine_bridge.rs` (calls into the engine), `ag2.rs` (stubs and test hooks for the second half),
-`test_access.rs` (test builds only), `error.rs`.
+Also: `engine_shell.rs` (what the constructor hands to `AgentEngine`), `engine_bridge.rs` (the class's
+own forwards into the engine and `portOnEpochRollover`), `ag2.rs` (stubs and test hooks for the
+second half), `test_access.rs` (test builds only), `error.rs`. `AgentCorePortRunContext` is
+`sb-engine`'s `EngineRunContext`.
 
 Lower crates: no source changes. `rust/Cargo.lock` gains the new crate.
 
@@ -64,11 +56,32 @@ none removed. A function not listed is a plain `fn`.
 | `evaluate_supervisor_admission` | grounding, the activation handler (or one yield for the absent one), `brain.execute`, the fallback announcement |
 | `synthesize_user_facing_response` / `synthesize` / `synthesize_with_provider` | the synthesis `chat` |
 | `hot_load_skill` | the loader |
+| `EngineShell::clear_run_checkpoint` | the store's clear, then the two turns an `async` arrow takes to adopt it |
+| `EngineShell::with_task_execution_context` | the run |
 
 ## Release points
 
 `releaseRunScopedState` runs where the original calls it: at the exit of the outermost
 `with_task_execution_context` of a run, not on drop.
+
+## The engine's dependencies
+
+`new AgentEngine({ .. })` (orchestrator.ts:1356-1484) is `EngineShell`: one trait method for each
+key, under the key's name in snake case. The class holds no port and no shell, so no `Rc` cycle.
+Keys that differ in form:
+
+| key | Rust |
+|---|---|
+| `runResponse`, `settleRunResponse` | `run_response`, `settle_run_response` |
+| `unifiedBudgetManager`, `taskConfig`, `maxIterations`, `streamInitialTimeoutMs`, `streamStallTimeoutMs` | `budget_deps` |
+| the eight `loop*` thresholds | `loop_thresholds` |
+| `consensusManager` | `consensus_manager`, `consensus_mode` |
+| `clearRunInstinctCredits`, `noteGuidanceShown`, `clearRunCheckpoint`, `emitPlainLoopStep` | written out in `engine_shell.rs`, as the closures of the constructor |
+| `createGateway` | `create_gateway`, a stub: `silentStream` is the second half's |
+
+The port also asks for `random_uuid`, `chat_work` (the original's `chatWorkStore()`, here the store
+of `chatWriteHost`) and the provider manager's `get_catalog_snapshot` (the options now take a
+`dyn EngineProviderManager`).
 
 ## For W8-AG2
 
@@ -76,12 +89,14 @@ none removed. A function not listed is a plain `fn`.
   half reads. Remove it.
 - `Orchestrator::new` panics on any tool until `registerTool` is there.
 - Replace every stub in `ag2.rs`: `registerTool`, `chatWriteHost`, `handleMessage`,
-  `normalizeInteractiveText`, `recordAuxiliaryUsage` (engine), `recordRuntimeArtifactEvaluation`,
-  `runVisibilityReview`, `executeToolCalls`, `phaseRefuses`, `buildStructuredProgressSignal`,
-  `buildRunResponse`, `settleRunResponse`, `recordInRunTrajectoryCredit`, `maybeCompactSession`,
+  `normalizeInteractiveText`, `recordAuxiliaryUsage` (one forward to
+  `accounting::record_auxiliary_usage`), `recordRuntimeArtifactEvaluation`, `runVisibilityReview`,
+  `executeToolCalls`, `phaseRefuses`, `buildStructuredProgressSignal`, `buildRunResponse`,
+  `settleRunResponse`, `recordInRunTrajectoryCredit`, `maybeCompactSession`,
   `buildTaskAwareProvider`, `buildToolBatchProgressSignal`, `maybeUpdateUserProfileFromPrompt`,
   `emitToolResult`, `runProactiveGoalDecomposition`, `runReactiveGoalDecomposition`,
-  `buildFreshRunSession`. Signatures marked `()` are placeholders.
+  `buildFreshRunSession`, and `create_gateway` over `silentStream`.
+- `createAgentCorePort` is `create_agent_core_port(Rc::new(EngineShell(self)))`.
 - `ToolExecutionOptions` is the struct of `sb-turn`. The original's `goalContext`, `projectPath` and
   `sourceProjectPath` of that interface are not all in it; `ToolCallGateContext` carries
   `goal_context`.
@@ -91,7 +106,7 @@ none removed. A function not listed is a plain `fn`.
 
 ## Where the Rust differs in form
 
-- `WorkerUsageEvent` of the contracts has no `model`: the supervisor's usage event drops it.
+- `renderInteractiveResilienceEvent` returns the engine's error where a message cannot be built.
 - `onPlanningUsage` with an undefined usage cannot be expressed.
 - A closed store is replayed with a store that was never initialised.
 - Active provider info without a provider name cannot be built with the Rust types.
@@ -99,10 +114,13 @@ none removed. A function not listed is a plain `fn`.
 ## Proof
 
 Recorded from the original with Node 26.15.0, fixtures in `rust/fixtures/sb-agent/W8-AG1/`: world 24,
-admission and synthesis 79, recovery 45, goals 24, scope and clarification 19, smaller members 36.
+admission and synthesis 79, recovery 45, goals 24, scope and clarification 19, smaller members 36,
+the wired engine 20 (no stand-in for any usage, trace or outcome record; the epoch rollover over
+continued or not, strategy or none, three loop-tracker states).
 The system prompt and the tool definition list are compared byte for byte. Tool registration in the
 replays comes from a stand-in that registers what the original recorded, until W8-AG2.
-Not recorded: admission with a unified budget manager that has headroom, and
+`renderInteractiveResilienceEvent` forwards to the engine's function, which `W7-ENG2` records.
+Not recorded: a whole run of the port (it needs `silentStream`), admission with a unified budget manager that has headroom, and
 `drainWorkspaceCodeEvents` (only W8-AG2's `emitToolResult` fills the queue).
 `ported-tests.txt` lists every original case.
 

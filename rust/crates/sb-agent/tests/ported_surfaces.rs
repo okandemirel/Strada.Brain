@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use common::vault::register;
 use common::*;
+use sb_agent::agents::orchestrator::EngineShell;
 use sb_agent::agents::orchestrator::{
     ComplexityThreshold, Orchestrator, SupervisorAdmissionDecision, SupervisorAdmissionRequest,
     TaskExecutionContext, WorkerToolMetadata, build_user_content, is_install_consent,
@@ -24,6 +25,7 @@ use sb_contracts::goals::types::GoalTree;
 use sb_contracts::supervisor::supervisor_types::{SupervisorContext, SupervisorResult};
 use sb_contracts::traits::NodeSupervisor;
 use sb_contracts::types::index::ImageSource;
+use sb_engine::agent_core::engine::setup::SetupDeps;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_replay::TempDir;
@@ -926,5 +928,17 @@ fn setting_a_generator_puts_the_live_framework_section_into_the_prompt() {
         o.set_framework_prompt_generator(Rc::new(Knowledge("MARKER-A")))
             .unwrap();
         assert!(prompt_of(&o).contains("MARKER-A"));
+    });
+}
+
+/// `framework-prompt-propagation.test.ts`: the engine is given the accessor, not nothing.
+#[test]
+fn provides_project_path_without_which_the_module_gate_is_inert() {
+    run(async {
+        let shell = EngineShell(prompt_over(None));
+        assert_eq!(
+            SetupDeps::project_path(&shell).as_deref(),
+            Some("/tmp/test-project")
+        );
     });
 }

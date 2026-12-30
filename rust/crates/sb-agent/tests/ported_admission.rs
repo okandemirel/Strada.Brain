@@ -16,14 +16,17 @@ use sb_agent::agents::orchestrator::{
     Orchestrator, SupervisorAdmissionDecision, SupervisorAdmissionRequest,
 };
 use sb_contracts::AppError;
+use sb_contracts::agents::providers::billed_call::ServedUsage;
 use sb_contracts::agents::providers::provider_core_interface::{
-    ConversationMessage, ProviderCapabilities, ProviderResponse, ToolDefinition, UserContent,
+    ConversationMessage, ProviderCapabilities, ProviderResponse, TokenUsage, ToolDefinition,
+    UserContent,
 };
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
 use sb_contracts::agents::supervisor::supervisor_types::WorkspacePolicy;
 use sb_contracts::channels::channel_messages_interface::{Attachment, AttachmentType};
 use sb_contracts::goals::types::GoalTree;
 use sb_contracts::supervisor::supervisor_types::{SupervisorContext, SupervisorResult};
+use sb_contracts::tasks::types::TaskUsageEvent;
 use sb_contracts::traits::NodeSupervisor;
 use sb_contracts::types::index::ImageSource;
 use sb_engine::agent_core::engine::synthesis::EngineProviderManager;
@@ -31,7 +34,9 @@ use sb_js::JsString;
 use sb_providers::agents::providers::selection::model_selector::{
     ActiveInfo, AvailableProvider, PickedProviders,
 };
+use sb_records::dashboard::metrics::MetricsCollector;
 use sb_rt::{Task, start};
+use sb_security::security::rate_limiter::{RateLimitOptions, RateLimiter};
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::RoutingProviders;
 
 /// What the supervisor was asked to do.
@@ -571,5 +576,71 @@ fn hands_workspace_policy_none_to_the_supervisor_context() {
             Some(WorkspacePolicy::None)
         );
         assert_eq!(asked.executed[1].1.envelope.workspace_policy, None);
+    });
+}
+
+/// Plans with one call of its own, as the brain's decomposer does, and reports what it spent.
+struct PlanningBrain;
+
+#[async_trait::async_trait(?Send)]
+impl NodeSupervisor for PlanningBrain {
+    fn should_execute(&self, _: String, _: Option<GoalTree>) -> Result<bool, AppError> {
+        Ok(true)
+    }
+    async fn execute(
+        &self,
+        _: String,
+        context: SupervisorContext,
+    ) -> Result<Option<SupervisorResult>, AppError> {
+        (context.on_planning_usage.unwrap())(ServedUsage {
+            provider: "planner".to_owned(),
+            model: None,
+            usage: TokenUsage {
+                input_tokens: 1800.0,
+                output_tokens: 600.0,
+                total_tokens: 2400.0,
+                cache_creation_input_tokens: None,
+                cache_read_input_tokens: None,
+                cache_read_field: None,
+            },
+        });
+        Ok(Some(done("imported")))
+    }
+}
+
+/// The shell's half of `supervisor-planning-usage.test.ts`; the brain stands in.
+#[test]
+fn bills_the_plan_calls_tokens_once_to_the_tasks_usage_record_the_rate_limiter_and_the_metrics() {
+    run(async {
+        let metrics = Rc::new(MetricsCollector::new());
+        let limiter = Rc::new(RateLimiter::new(RateLimitOptions::default(), None).unwrap());
+        let mut opts = options(
+            Rc::new(Providers(Scripted::silent())),
+            Vec::new(),
+            Rc::default(),
+            "/tmp/test-project",
+        );
+        opts.supervisor_brain = Some(Rc::new(PlanningBrain));
+        opts.metrics = Some(metrics.clone());
+        opts.rate_limiter = Some(limiter.clone());
+        let o = Orchestrator::new(opts).unwrap();
+        let billed = Rc::new(RefCell::new(Vec::new()));
+        let seen = billed.clone();
+        let mut req = request(
+            &format!("Import recipes from three file formats{PADDING}"),
+            "chat-1",
+        );
+        req.on_usage = Some(Rc::new(move |usage: TaskUsageEvent| {
+            seen.borrow_mut()
+                .push((usage.provider, usage.input_tokens, usage.output_tokens));
+        }));
+
+        let decision = o.evaluate_supervisor_admission(req).await.unwrap();
+
+        assert_eq!(output_of(decision), "imported");
+        assert_eq!(*billed.borrow(), [("planner".to_owned(), 1800.0, 600.0)]);
+        let totals = metrics.get_snapshot(None).total_tokens;
+        assert_eq!((totals.input, totals.output), (1800.0, 600.0));
+        assert_eq!(limiter.get_snapshot().tokens_today, 2400.0);
     });
 }
