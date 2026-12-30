@@ -2904,6 +2904,7 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "sb-sqlite",
+ "sb-testkit",
  "sb-tools",
  "sb-values",
  "sb-web",
