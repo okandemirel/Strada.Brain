@@ -147,6 +147,11 @@ impl AbortSignal {
         self.0.reason.borrow().clone()
     }
 
+    /// `===`: the same signal object.
+    pub fn ptr_eq(&self, other: &AbortSignal) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+
     /// `throwIfAborted`.
     pub fn check(&self) -> Result<(), AbortReason> {
         self.reason().map_or(Ok(()), Err)
