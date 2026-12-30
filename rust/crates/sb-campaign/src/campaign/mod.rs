@@ -6,6 +6,7 @@ mod campaign_caption_patterns;
 pub mod campaign_delivery_order;
 mod campaign_delivery_order_patterns;
 pub mod campaign_intake;
+pub mod campaign_manager;
 pub mod campaign_planner;
 pub mod delivery_failure_kinds;
 pub mod index;

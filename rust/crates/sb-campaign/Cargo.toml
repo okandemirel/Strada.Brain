@@ -7,6 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+test-hooks = []
+
 [dependencies]
 sb-acceptance = { path = "../sb-acceptance" }
 sb-budget = { path = "../sb-budget" }
@@ -15,16 +18,22 @@ sb-contracts.workspace = true
 sb-js.workspace = true
 sb-log.workspace = true
 sb-providers = { path = "../sb-providers" }
+sb-records = { path = "../sb-records" }
 sb-rt.workspace = true
+sb-security.workspace = true
+sb-sqlite.workspace = true
 sb-tasks = { path = "../sb-tasks" }
 sb-tools = { path = "../sb-tools" }
+sb-unity = { path = "../sb-unity" }
+sb-verify = { path = "../sb-verify" }
 sb-values.workspace = true
 
+async-trait = "0.1"
 sha2.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-async-trait = "0.1"
+sb-campaign = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 
 [lints]
