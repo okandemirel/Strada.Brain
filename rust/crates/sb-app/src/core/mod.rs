@@ -18,3 +18,6 @@ pub mod framework_store_handoff;
 pub mod runtime_unity_project;
 pub(crate) mod promise;
 pub mod bootstrap_stages;
+pub mod bootstrap_providers;
+pub(crate) mod app_error;
+pub mod bootstrap_channels;
