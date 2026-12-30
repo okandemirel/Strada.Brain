@@ -290,5 +290,14 @@ scenario("a stored compile verdict keeps its receipt", campaign("executing", mil
 scenario("the receipt of a failed player run", campaign("executing", milestones=[milestone(1, "Final", "running")]),
          [["ticket", "{\"runId\":\"run-1\",\"completed\":false,\"timedOut\":true}"], ["ticket", "not a receipt"], ["ticket", "   "], ["ticket", None]])
 
+# Part 3 answering for itself: the probes, the tree, the digest and the sessions, over a
+# repository that is clean, has uncommitted work, or does not exist.
+real = [["compile", 2], ["report", True], ["packages", None, "c1"], ["open"], ["remediate"], ["claims", 2]]
+for label, more in [("untracked files", {"git": git}), ("no repository", {})]:
+    scenario(f"part 3 answers for itself: {label}", done, real,
+             options={"compile": True, "history": True, "realParts": True}, **more)
+clean = git + [{"at": -40000, "message": "everything", "files": copy.deepcopy(TREE)}]
+scenario("part 3 answers for itself: a clean tree", done, real, options={"compile": True, "history": True, "realParts": True}, git=clean)
+
 pathlib.Path(__file__).with_name("scenarios.json").write_text(json.dumps(scenarios, ensure_ascii=False, indent=1) + "\n")
 print(len(scenarios), "scenarios")

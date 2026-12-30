@@ -1138,7 +1138,14 @@ fn masked(value: &Value, base: f64, project: &str, hashes: &[(String, String)]) 
 }
 
 async fn play(scenario: Value) -> Value {
-    sb_rt::use_virtual_time();
+    // A git probe waits for its child under a timer, which a virtual clock would run out at once.
+    let real = flag(
+        &get(&scenario, "options").cloned().unwrap_or_default(),
+        "realParts",
+    ) == Some(true);
+    if !real {
+        sb_rt::use_virtual_time();
+    }
     let base = sb_rt::date_now().floor();
     let dir = TempDir::new().unwrap();
     let root = std::fs::canonicalize(dir.path())
@@ -1208,7 +1215,10 @@ async fn play(scenario: Value) -> Value {
         base,
         manager: RefCell::default(),
     });
-    set_cam4_parts(Some(Rc::new(Fake(world.clone()))));
+    // `realParts`: part 3 answers for itself, over the scenario's own repository.
+    if flag(&options, "realParts") != Some(true) {
+        set_cam4_parts(Some(Rc::new(Fake(world.clone()))));
+    }
     let runs = Rc::new(Cell::new(0_u32));
     set_run_ids(Some(Box::new(move || {
         runs.set(runs.get() + 1);
@@ -1410,7 +1420,20 @@ async fn play(scenario: Value) -> Value {
         let hash = found.group(&whole, 1).unwrap_or_default();
         hashes.push((String::from_utf16_lossy(hash), "<document>".to_owned()));
     }
-    masked(&steps, base, &project, &hashes)
+    let out = masked(&steps, base, &project, &hashes);
+    if !real {
+        return out;
+    }
+    js_regex!(FINGERPRINT, "fp:[0-9a-f]{64}", "g");
+    js_regex!(OFFSET, "@-?\\d+(\\.\\d+)?", "g");
+    let text = sb_js::json::stringify(&out).unwrap();
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let without = OFFSET.sub_fn(&units, &mut |_, _| "@".encode_utf16().collect());
+    // The fingerprint of a tree with no git reads each file's ctime: the machine's own.
+    let without = FINGERPRINT.sub_fn(&without.unwrap(), &mut |_, _| {
+        "fp:<tree>".encode_utf16().collect()
+    });
+    sb_js::json::parse(&String::from_utf16_lossy(&without.unwrap())).unwrap()
 }
 
 /// A committed, clean tree at `revision`, for the cases of `tests_ported.rs`.
