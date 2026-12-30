@@ -83,6 +83,7 @@ mod tool_breaker;
 mod tool_view;
 
 pub use base_prompt::FrameworkKnowledge;
+pub use dependency_setup::AskUserClarification;
 pub use dependency_setup::is_install_consent;
 pub use multimodal::{DEFAULT_IMAGE_PROMPT, build_user_content};
 pub use recovery::{CheckpointParams, Resubmission};

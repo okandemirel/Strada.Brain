@@ -32,6 +32,7 @@ pub struct TestHooks {
     pub record_provider_usage: Option<super::engine_bridge::ProviderUsageHook>,
     pub record_execution_trace: Option<super::engine_bridge::ExecutionTraceHook>,
     pub record_phase_outcome: Option<super::engine_bridge::PhaseOutcomeHook>,
+    pub record_auxiliary_usage: Option<super::engine_bridge::ProviderUsageHook>,
 }
 
 #[cfg(any(test, feature = "test-hooks"))]
@@ -95,11 +96,17 @@ impl Orchestrator {
 
     pub(crate) fn record_auxiliary_usage(
         &self,
-        _provider_name: &str,
-        _usage: Option<&TokenUsage>,
-        _handler: Option<&UsageHandler>,
-        _model_id: Option<&str>,
+        provider_name: &str,
+        usage: Option<&TokenUsage>,
+        handler: Option<&UsageHandler>,
+        model_id: Option<&str>,
     ) -> Result<(), AppError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(hook) = self.test_hooks.record_auxiliary_usage.clone() {
+            hook(provider_name, usage, handler, model_id);
+            return Ok(());
+        }
+        let _ = (provider_name, usage, handler, model_id);
         not_ported("recordAuxiliaryUsage")
     }
 

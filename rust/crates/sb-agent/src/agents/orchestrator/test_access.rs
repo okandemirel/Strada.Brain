@@ -16,7 +16,10 @@ use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
     SupervisorAssignment, SupervisorExecutionStrategy,
 };
 
+use super::dependency_setup::AskUserClarification;
 use super::{CheckpointParams, Orchestrator, WorkerToolMetadata};
+use crate::error::AgentError;
+use sb_turn::agents::orchestrator_clarification::ClarificationIntervention;
 
 impl Orchestrator {
     /// What `registerTool` ends with, for a test that knows the metadata it arrives at.
@@ -60,6 +63,14 @@ impl Orchestrator {
     /// How many breaker scopes are held.
     pub fn breaker_scopes_for_tests(&self) -> usize {
         self.tool_consecutive_errors.borrow().len()
+    }
+
+    pub fn breaker_scope_names_for_tests(&self) -> Vec<String> {
+        self.tool_consecutive_errors
+            .borrow()
+            .keys()
+            .cloned()
+            .collect()
     }
 
     pub fn hold_supervisor_scope_for_tests(
@@ -151,5 +162,19 @@ impl Orchestrator {
 impl Orchestrator {
     pub fn session_manager_for_tests(&self) -> Rc<SessionManager> {
         self.session_manager.clone()
+    }
+}
+
+impl Orchestrator {
+    pub async fn clarify_for_tests(
+        self: Rc<Self>,
+        params: AskUserClarification,
+    ) -> Result<ClarificationIntervention, AgentError> {
+        self.resolve_ask_user_clarification_intervention(params)
+            .await
+    }
+
+    pub fn resolve_scope_for_tests(&self, chat_id: &str) -> (String, super::ScopeLabel) {
+        self.tool_breaker_scope(chat_id)
     }
 }
