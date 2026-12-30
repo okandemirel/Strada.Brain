@@ -8,52 +8,8 @@ mod turns;
 
 use std::path::Path;
 
-use sb_js::JsString;
-use sb_js::json::Value;
 use sb_replay::{Outcome, TempDir};
-use turns::turns;
-
-fn array(items: Vec<Value>) -> Value {
-    Value::Array(items)
-}
-
-/// The provider's copy of a message has no harness marks; the port's messages never carry them.
-fn without_marks(mut expected: Value) -> Value {
-    let Some(trace) = expected.get("trace").and_then(Value::as_array) else {
-        return expected;
-    };
-    let trace = trace
-        .iter()
-        .map(|entry| {
-            // A hashed entry has four parts and was stripped as it was recorded.
-            let Some([kind, messages, tools, prompt]) = entry.as_array() else {
-                return entry.clone();
-            };
-            if !matches!(
-                kind.as_str().map(JsString::to_string_lossy).as_deref(),
-                Some("chat" | "stream")
-            ) {
-                return entry.clone();
-            }
-            let messages = messages.as_array().unwrap().iter().map(|message| {
-                let mut message = message.as_object().unwrap().clone();
-                message.remove("taskTurn");
-                message.remove("systemTurn");
-                Value::Object(message)
-            });
-            array(vec![
-                kind.clone(),
-                array(messages.collect()),
-                tools.clone(),
-                prompt.clone(),
-            ])
-        })
-        .collect();
-    if let Value::Object(object) = &mut expected {
-        object.insert("trace", array(trace));
-    }
-    expected
-}
+use turns::{turns, without_marks};
 
 #[test]
 fn the_recorded_turns_replay_equal() {

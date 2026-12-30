@@ -257,12 +257,11 @@ impl InterventionDeps for Intervention {
         &self,
         params: VisibilityReviewParams,
     ) -> LocalFuture<'static, Result<VisibilityReviewResult, AppError>> {
-        Box::pin(
-            sb_engine::agent_core::engine::review::run_visibility_review(
-                Rc::new(super::EngineShell(self.orchestrator.clone())),
-                params,
-            ),
-        )
+        let review = sb_engine::agent_core::engine::review::run_visibility_review(
+            Rc::new(super::EngineShell(self.orchestrator.clone())),
+            params,
+        );
+        Box::pin(super::returned(review))
     }
 
     fn execute_tool_calls(
@@ -329,6 +328,10 @@ impl Orchestrator {
         self: Rc<Self>,
         params: AskUserClarification,
     ) -> Result<ClarificationIntervention, AgentError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(hook) = self.test_hooks.ask_user_clarification.clone() {
+            return Ok(hook());
+        }
         let empty = sb_js::json::Object::new();
         let input = params.tool_call.input.as_object().unwrap_or(&empty);
         let field = |name: &str| {

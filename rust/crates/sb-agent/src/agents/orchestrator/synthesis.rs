@@ -110,7 +110,10 @@ impl Orchestrator {
         &self,
         strategy: &SupervisorExecutionStrategy,
     ) -> bool {
-        self.provider_router.is_some() && strategy.uses_multiple_providers
+        let routed = self.provider_router.is_some();
+        #[cfg(any(test, feature = "test-hooks"))]
+        let routed = routed || self.test_hooks.provider_routing.is_some();
+        routed && strategy.uses_multiple_providers
     }
 
     pub(crate) async fn synthesize_user_facing_response(

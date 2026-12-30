@@ -46,6 +46,10 @@ hashlink.workspace = true
 # The crate's own tests reach the stand-ins.
 sb-agent = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+# The silent-stream cases read the run clock's silence accumulator.
+sb-kernel = { path = "../sb-kernel", features = ["test-hooks"] }
+# The loop-recovery cases put a tracker one gate from its cap.
+sb-verify = { path = "../sb-verify", features = ["test-hooks"] }
 tempfile = "3"
 
 [lints]

@@ -1,8 +1,6 @@
 //! `agents/orchestrator.ts`: the shell over sb-turn and sb-engine. This unit ports its first
 //! half, with the test hooks in [`test_hooks`].
 
-// Until W8-AG2 lands, much of this half has its only callers there.
-
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -120,6 +118,14 @@ pub(crate) struct ToolCallGateContext {
     pub options: ToolExecutionOptions,
     pub tool_context: ToolContext,
     pub goal_context: Option<GoalContext>,
+}
+
+/// `return work()` in an async function: a promise that has settled by then is adopted a tick
+/// later than one that is still pending.
+pub(crate) async fn returned<T: Clone + 'static>(work: impl Future<Output = T> + 'static) -> T {
+    let promise = sb_rt::start(work);
+    sb_rt::yield_now().await;
+    promise.await
 }
 
 /// The mode as the original writes it.
