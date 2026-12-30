@@ -449,6 +449,17 @@ impl DelegationManager {
     }
 }
 
+#[cfg(test)]
+impl DelegationManager {
+    /// The names in the candidate pool, for [`super::chain_scope_tests`].
+    pub(super) fn delegation_candidate_names(&self) -> Vec<String> {
+        self.build_delegation_candidates()
+            .into_iter()
+            .map(|c| c.name)
+            .collect()
+    }
+}
+
 fn infer_delegation_workload(type_name: &str, tier: ModelTier) -> ProviderWorkload {
     let name = normalized(type_name);
     for (part, workload) in [

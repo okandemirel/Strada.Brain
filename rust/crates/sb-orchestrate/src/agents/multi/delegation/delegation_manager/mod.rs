@@ -4,6 +4,8 @@
 
 mod admission;
 mod billing;
+#[cfg(test)]
+mod chain_scope_tests;
 mod delegation_run;
 mod escalation;
 mod lease_publication;
