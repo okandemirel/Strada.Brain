@@ -40,6 +40,31 @@ pub trait CommandGate {
         user_id: Option<String>,
         channel_type: Option<String>,
     ) -> Result<(), crate::AppError>;
+    /// `tryHandleImplicitRecovery`: true when the message was consumed. A provided method: a
+    /// command handler over a real checkpoint store overrides it.
+    async fn try_handle_implicit_recovery(
+        &self,
+        chat_id: String,
+        text: sb_js::JsString,
+        user_id: Option<String>,
+        channel_type: Option<String>,
+    ) -> Result<bool, crate::AppError> {
+        let _ = (chat_id, text, user_id, channel_type);
+        Ok(false)
+    }
+    /// `handle` with a "command" that is no command name: `constructor` or `__proto__`, which
+    /// the detector finds on the original's plain object. A command handler overrides it.
+    async fn handle_object_member(
+        &self,
+        chat_id: String,
+        member: &'static str,
+        args: Vec<String>,
+        user_id: Option<String>,
+        channel_type: Option<String>,
+    ) -> Result<(), crate::AppError> {
+        let _ = (chat_id, member, args, user_id, channel_type);
+        Ok(())
+    }
 }
 
 #[async_trait::async_trait(?Send)]
