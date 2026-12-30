@@ -27,7 +27,7 @@ export const scenarios: Scenario[] = [
   },
   {
     name: "a persisted agent after a restart, two messages at once",
-    steps: [route("c1", "one"), route("c2", "two"), { restart: true }, held("c1", "a"), held("c1", "b"), held("c2", "c", { channel: "cli" }), wait(1), route("c2", "moved", { conv: "c2" }), agents],
+    steps: [route("c1", "one"), route("c2", "two"), { restart: true }, held("c1", "a"), held("c1", "b"), wait(1), route("c2", "c", { channel: "cli" }), route("c2", "moved", { conv: "c2" }), agents],
   },
   {
     name: "budget exceeded, stopped, restarted and capped",
