@@ -114,6 +114,8 @@ mod unix {
         let requests = env["SB_REQUESTS"].clone();
         let code = sb_rt::run(async move {
             let mut deps = TerminalWizardDeps::process(env, format!("{install}/src/core"));
+            // The platform of the recording, whose browser program is `xdg-open`.
+            deps.wizard.platform = "linux".to_owned();
             deps.wizard.use_providers(Rc::new(Providers { requests }));
             match run_terminal_wizard(mode, &deps).await {
                 Ok(Some(wizard)) => {
@@ -151,7 +153,6 @@ mod unix {
         let git = "case \"$*\" in *\"submodule add\"*) for last; do :; done; mkdir -p \"$last/unity-package/com.strada.mcp\"; echo '{\"name\":\"strada-mcp\",\"version\":\"9.8.7\"}' > \"$last/package.json\"; echo '{\"name\":\"com.strada.mcp\",\"version\":\"9.8.7\"}' > \"$last/unity-package/com.strada.mcp/package.json\";; esac; exit \"${SB_GIT:-0}\"";
         write(&bin.join("npm"), &logged(&npm), 0o755);
         write(&bin.join("xdg-open"), &logged("exit 0"), 0o755);
-        write(&bin.join("open"), &logged("exit 0"), 0o755);
         write(&bin.join("git"), &logged(git), 0o755);
         for name in ["claude", "codex", "which"] {
             write(&bin.join(name), "#!/bin/sh\nexit 1\n", 0o755);
@@ -278,6 +279,9 @@ mod unix {
         for (path, content) in pairs(case, "files") {
             write(&dir.join(path), &fill(&content), 0o644);
         }
+        for (path, content) in pairs(case, "portal") {
+            write(&install.join("web-portal").join(path), &content, 0o644);
+        }
         if flag(case, "built") {
             let dist = install.join("web-portal/dist");
             write(
@@ -347,8 +351,15 @@ mod unix {
                         seen += at + wait.len();
                         match &send {
                             Some(line) => {
+                                let (line, end) = match line.strip_suffix("<END>") {
+                                    Some(last) => (fill(last), true),
+                                    None => (fill(line) + "\n", false),
+                                };
                                 if let Some(pipe) = stdin.as_mut() {
-                                    let _ = pipe.write_all(format!("{}\n", fill(line)).as_bytes());
+                                    let _ = pipe.write_all(line.as_bytes());
+                                }
+                                if end {
+                                    drop(stdin.take());
                                 }
                             }
                             None => drop(stdin.take()),
@@ -382,13 +393,12 @@ mod unix {
             .map_err(|why| format!("{name}: {why}\n{}\n{stderr}", printed()))?;
 
         let mask = |text: &str| {
-            mask_times(
-                &text
-                    .replace(&shown(&dir), "<DIR>")
-                    .replace(&shown(install), "<INSTALL>")
-                    .replace(&port.to_string(), "<PORT>")
-                    .replace(&(port + 1).to_string(), "<PORT+1>"),
-            )
+            // The times first: their digits can hold the port's.
+            mask_times(text)
+                .replace(&shown(&dir), "<DIR>")
+                .replace(&shown(install), "<INSTALL>")
+                .replace(&port.to_string(), "<PORT>")
+                .replace(&(port + 1).to_string(), "<PORT+1>")
         };
         let code = match status.and_then(|s| s.code()) {
             Some(code) if !flag(case, "kill") => code.to_string(),

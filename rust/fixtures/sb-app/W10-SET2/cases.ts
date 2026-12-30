@@ -5,6 +5,8 @@ export interface Case {
   env?: Record<string, string>;
   files?: Record<string, string>;
   built?: boolean;
+  /** Files under `web-portal` of the install. */
+  portal?: Record<string, string>;
   occupy?: boolean;
   kill?: boolean;
   steps: [string, string | null][];

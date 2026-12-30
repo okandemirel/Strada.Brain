@@ -1,7 +1,9 @@
 //! The answers of the terminal interview and what follows from them.
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 
+use sb_config::config::config::realpath_sync;
 use sb_config::config::config_types::types::providers::{AnthropicAuthMode, OpenAiAuthMode};
 use sb_js::{path, to_lower_case, trim};
 use sb_providers::agents::providers::provider_registry::ProviderCredential;
@@ -98,18 +100,20 @@ pub fn validate_unity_path(input_path: &str) -> ValidationResult {
     if !absolute {
         return ValidationResult::refused("Path must be absolute (e.g. /path/to/MyGame).");
     }
-    // `realpathSync` takes `..` and a trailing separator out of the text first.
+    // `realpathSync`: on Windows it takes `..` out of the text first, elsewhere out of the real
+    // path walked so far.
     let cwd = || String::from("/");
-    let normal = if cfg!(windows) {
-        path::win32::resolve(&[trimmed], cwd)
+    let real = if cfg!(windows) {
+        std::fs::canonicalize(path::win32::resolve(&[trimmed], cwd)).ok()
     } else {
-        path::resolve(&[trimmed], cwd)
+        realpath_sync(trimmed, "/").ok().map(PathBuf::from)
     };
-    let found = std::fs::canonicalize(normal).and_then(std::fs::metadata);
-    match found {
-        Err(_) => ValidationResult::refused(format!("Path does not exist: {trimmed}")),
-        Ok(entry) if !entry.is_dir() => ValidationResult::refused("Path must be a directory."),
-        Ok(_) => ValidationResult::ok(),
+    match real.map(std::fs::metadata) {
+        None | Some(Err(_)) => ValidationResult::refused(format!("Path does not exist: {trimmed}")),
+        Some(Ok(entry)) if !entry.is_dir() => {
+            ValidationResult::refused("Path must be a directory.")
+        }
+        Some(Ok(_)) => ValidationResult::ok(),
     }
 }
 
