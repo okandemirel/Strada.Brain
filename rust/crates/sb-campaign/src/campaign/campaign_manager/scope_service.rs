@@ -43,7 +43,7 @@ pub struct ScopeChecks {
     /// Rows with no check.
     pub faults: HashMap<String, ScopeFault>,
     /// Row id → what would make it observable, in the writer's words.
-    pub unbound: HashMap<String, JsString>,
+    pub unbound: Vec<(String, JsString)>,
 }
 
 /// The identity of a check file together with the harness it runs on.

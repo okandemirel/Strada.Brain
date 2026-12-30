@@ -15,8 +15,8 @@ fn strings(value: Option<&Value>) -> Option<Vec<&JsString>> {
     value?.as_array()?.iter().map(Value::as_str).collect()
 }
 
-fn lossy(list: Vec<&JsString>) -> Vec<String> {
-    list.iter().map(|s| s.to_string_lossy()).collect()
+fn owned(list: Vec<&JsString>) -> Vec<JsString> {
+    list.into_iter().cloned().collect()
 }
 
 pub fn parse_independent_review(raw: &JsString) -> Option<IndependentReview> {
@@ -27,13 +27,14 @@ pub fn parse_independent_review(raw: &JsString) -> Option<IndependentReview> {
         // What the review's findings did to the ledger (W13); a damaged record is dropped,
         // never half-read.
         Some(ReviewGate {
-            reopened: lossy(strings(g.get("reopened"))?),
-            added: lossy(strings(g.get("added"))?),
-            disclosed: strings(g.get("disclosed"))?.into_iter().cloned().collect(),
+            reopened: owned(strings(g.get("reopened"))?),
+            added: owned(strings(g.get("added"))?),
+            disclosed: owned(strings(g.get("disclosed"))?),
             mode: g
                 .get("mode")
                 .and_then(Value::as_str)
                 .and_then(|m| GateMode::parse(&m.to_string_lossy())),
+            mode_first: false,
         })
     });
     Some(IndependentReview {
