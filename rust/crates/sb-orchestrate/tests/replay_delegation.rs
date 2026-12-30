@@ -3,7 +3,7 @@
 //! and a scripted workspace lease.
 #![allow(clippy::unwrap_used)]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::rc::Rc;
@@ -114,7 +114,52 @@ impl BodyStream for Once {
     }
 }
 
+/// Cancels the caller or shuts the manager down from inside the seam named.
+#[derive(Default)]
+struct Inject {
+    at: Option<String>,
+    how: String,
+    fired: Cell<bool>,
+    controller: RefCell<Option<AbortController>>,
+    manager: RefCell<Option<Rc<DelegationManager>>>,
+    settle: Cell<Option<f64>>,
+    report: RefCell<Option<Task<Value>>>,
+}
+
+impl Inject {
+    fn fire(&self, point: &str) {
+        if self.fired.get() || self.at.as_deref() != Some(point) {
+            return;
+        }
+        self.fired.set(true);
+        if self.how == "cancel" {
+            let controller = self.controller.borrow().clone().unwrap();
+            controller.abort(AbortReason::Aborted);
+        } else {
+            let manager = self.manager.borrow().clone().unwrap();
+            *self.report.borrow_mut() = Some(shut_down(&manager, self.settle.get()));
+        }
+    }
+}
+
+fn shut_down(manager: &Rc<DelegationManager>, settle: Option<f64>) -> Task<Value> {
+    let done: Task<Value> = Task::pending();
+    let settled = done.clone();
+    start(manager.shutdown_and_report(settle)).react(move |report| {
+        let report = report.as_ref().unwrap();
+        settled.settle(obj(vec![
+            ("cancelled", Value::Number(report.cancelled as f64)),
+            (
+                "stillCommitting",
+                Value::Number(report.still_committing as f64),
+            ),
+        ]));
+    });
+    done
+}
+
 struct Sink {
+    inject: Rc<Inject>,
     answers: RefCell<VecDeque<Value>>,
     asked: Trace,
 }
@@ -138,6 +183,7 @@ impl Fetch for Sink {
             .iter()
             .map(|t| t.get("function").unwrap().get("name").unwrap().clone())
             .collect();
+        self.inject.fire("asked");
         self.asked.borrow_mut().push(obj(vec![
             ("url", s(url)),
             ("model", body.get("model").unwrap().clone()),
@@ -235,7 +281,7 @@ impl IToolBase for Tool {
 
 impl ITool for Tool {}
 
-struct Events(Trace);
+struct Events(Trace, Rc<Inject>);
 
 impl Emit<LearningEvent> for Events {
     fn emit(&self, event: &LearningEvent) {
@@ -281,11 +327,15 @@ impl Emit<LearningEvent> for Events {
             }
             _ => return,
         };
+        let name = text(&entry, "name").unwrap();
         self.0.borrow_mut().push(entry);
+        self.1.fire(name.trim_start_matches("delegation:"));
     }
 }
 
 struct Lease {
+    inject: Rc<Inject>,
+    commit_delay: Option<f64>,
     script: Value,
     path: String,
     root: String,
@@ -320,6 +370,13 @@ impl WorkspaceLease for Lease {
     }
     async fn commit(&self) -> Result<WorkspaceCommitResult, AppError> {
         self.calls.borrow_mut().push(obj(vec![("op", s("commit"))]));
+        self.inject.fire("commit");
+        if let Some(delay) = self.commit_delay {
+            let waited: Task<()> = Task::pending();
+            let done = waited.clone();
+            set_timeout(delay, move || done.settle(()));
+            waited.await;
+        }
         if let Some(message) = text(&self.script, "throws") {
             return Err(AppError::new(message));
         }
@@ -341,11 +398,14 @@ impl WorkspaceLease for Lease {
     }
     async fn release(&self) -> Result<(), AppError> {
         self.calls.borrow_mut().push(obj(vec![("op", s("release"))]));
+        self.inject.fire("release");
         Ok(())
     }
 }
 
 struct Leases {
+    inject: Rc<Inject>,
+    commit_delay: Option<f64>,
     script: Value,
     path: String,
     root: String,
@@ -362,7 +422,10 @@ impl LeaseSource for Leases {
             ("label", s(request.label.as_deref().unwrap_or_default())),
             ("forceTempCopy", Value::Bool(request.force_temp_copy)),
         ]));
+        self.inject.fire("acquire");
         let lease: Rc<dyn WorkspaceLease> = Rc::new(Lease {
+            inject: self.inject.clone(),
+            commit_delay: self.commit_delay,
             script: self.script.clone(),
             path: self.path.clone(),
             root: self.root.clone(),
@@ -467,6 +530,15 @@ async fn scenario(input: Value, scratch: String) -> Value {
         Some(_) => list(&input, "answers").iter().cloned().collect(),
         None => VecDeque::from([obj(vec![("text", s("Done."))])]),
     };
+    let inject = Rc::new(Inject {
+        at: input.get("inject").and_then(|i| text(i, "at")),
+        how: input
+            .get("inject")
+            .and_then(|i| text(i, "how"))
+            .unwrap_or_default(),
+        ..Inject::default()
+    });
+    inject.settle.set(num(&input, "settleMs"));
     let asked: Trace = Trace::default();
     let events: Trace = Trace::default();
     let lease_calls: Trace = Trace::default();
@@ -563,7 +635,7 @@ async fn scenario(input: Value, scratch: String) -> Value {
         },
         tier_router: Rc::new(router),
         delegation_log: log,
-        event_bus: Rc::new(Events(events.clone())),
+        event_bus: Rc::new(Events(events.clone(), inject.clone())),
         budget_tracker: tracker.clone(),
         project_path: scratch.clone(),
         read_only: false,
@@ -596,6 +668,8 @@ async fn scenario(input: Value, scratch: String) -> Value {
         chain_is_exhaustive: input.get("exhaustive") == Some(&Value::Bool(true)),
         workspace_lease_manager: input.get("lease").map(|script| {
             Rc::new(Leases {
+                inject: inject.clone(),
+                commit_delay: num(&input, "commitDelayMs"),
                 script: script.clone(),
                 path: lease_path.clone(),
                 root: scratch.clone(),
@@ -611,6 +685,7 @@ async fn scenario(input: Value, scratch: String) -> Value {
         env: env.clone(),
         provider_deps: ProviderDeps {
             http: Rc::new(Sink {
+                inject: inject.clone(),
                 answers: RefCell::new(answers),
                 asked: asked.clone(),
             }),
@@ -623,6 +698,8 @@ async fn scenario(input: Value, scratch: String) -> Value {
     });
 
     let controller = AbortController::new();
+    *inject.controller.borrow_mut() = Some(controller.clone());
+    *inject.manager.borrow_mut() = Some(manager.clone());
     if input.get("cancelBefore").is_some() {
         controller.abort(AbortReason::Aborted);
     }
@@ -689,10 +766,13 @@ async fn scenario(input: Value, scratch: String) -> Value {
     for call in calls {
         outcomes.push(call.await);
     }
-    let report = match stopping {
-        Some(()) => Some(shutdown.await),
-        None => None,
+    let injected = inject.report.borrow().clone();
+    let report = match (stopping, injected) {
+        (Some(()), _) => Some(shutdown.await),
+        (None, Some(report)) => Some(report.await),
+        (None, None) => None,
     };
+    *inject.manager.borrow_mut() = None;
 
     let mut log_rows = rows(
         &db,

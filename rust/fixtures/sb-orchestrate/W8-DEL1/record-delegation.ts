@@ -54,6 +54,7 @@ let answers: Answer[] = [];
 let asked: { url: string; model: string; tools: string[] }[] = [];
 globalThis.fetch = (async (url: string, init: { body?: string; signal?: AbortSignal }) => {
   const body = JSON.parse(init.body ?? "{}");
+  fire("asked");
   asked.push({
     url: String(url),
     model: body.model,
@@ -94,6 +95,7 @@ const tool = (name: string) => ({
   inputSchema: { type: "object", properties: {} },
   execute: async () => ({ content: "ok" }),
 });
+let fire: (point: string) => void = () => {};
 const PARENT_TOOLS = ["file_read", "file_write", "delegate_code_review", "swarm_dispatch", "grep_search"];
 
 type Commit = { written?: string[]; conflicts?: string[]; removed?: string[]; failed?: string[]; quarantined?: number; under?: string; throws?: string };
@@ -114,6 +116,9 @@ type Scenario = {
   shutdownAtMs?: number;
   settleMs?: number;
   history?: string[];
+  /** Cancels the caller or shuts the manager down from inside the seam named. */
+  inject?: { at: string; how: "cancel" | "shutdown" };
+  commitDelayMs?: number;
 };
 
 async function run(scenario: Scenario, index: number) {
@@ -137,16 +142,19 @@ async function run(scenario: Scenario, index: number) {
   const tiers = scenario.tiers ?? { local: "groq:model-local", cheap: "groq:model-cheap", standard: "groq:model-standard", premium: "groq:model-premium" };
   const tierRouter = new TierRouter(tiers as never, db);
   const events: unknown[] = [];
-  const eventBus = { emit: (name: string, payload: Record<string, unknown>) => events.push({ name, ...payload }), on: () => {}, off: () => {} };
+  const eventBus = { emit: (name: string, payload: Record<string, unknown>) => { events.push({ name, ...payload }); fire(name.slice("delegation:".length)); }, on: () => {}, off: () => {} };
   const leaseCalls: unknown[] = [];
   const workspaceLeaseManager = scenario.lease && {
     acquireLease: async (request: Record<string, unknown>) => {
       leaseCalls.push({ op: "acquire", label: request.label, forceTempCopy: request.forceTempCopy ?? false });
+      fire("acquire");
       const path = join(scratch, "lease");
       return {
         id: "lease", kind: "temp-copy", sourceRoot: scratch, leaseRoot: scratch, path, createdAt: T0,
         commit: async () => {
           leaseCalls.push({ op: "commit" });
+          fire("commit");
+          if (scenario.commitDelayMs) await new Promise((resolve) => setTimeout(resolve, scenario.commitDelayMs));
           const c = scenario.lease!;
           if (c.throws) throw new Error(c.throws);
           return {
@@ -155,7 +163,7 @@ async function run(scenario: Scenario, index: number) {
             ...(c.under ? { conflictsQuarantinedUnder: c.under } : {}),
           };
         },
-        release: async () => { leaseCalls.push({ op: "release" }); },
+        release: async () => { leaseCalls.push({ op: "release" }); fire("release"); },
       };
     },
     dispose: async () => { leaseCalls.push({ op: "dispose" }); },
@@ -197,6 +205,14 @@ async function run(scenario: Scenario, index: number) {
 
   const outcomes: unknown[] = [];
   let shutdown: unknown;
+  let injected: Promise<void> | undefined;
+  let fired = false;
+  fire = (point) => {
+    if (fired || scenario.inject?.at !== point) return;
+    fired = true;
+    if (scenario.inject.how === "cancel") controller.abort();
+    else injected = manager.shutdownAndReport(scenario.settleMs).then((r) => { shutdown = r; });
+  };
   await drive(async () => {
     if (scenario.cancelAtMs !== undefined) setTimeout(() => controller.abort(), scenario.cancelAtMs);
     const stopping = scenario.shutdownAtMs === undefined ? undefined : new Promise<void>((resolve) => {
@@ -220,7 +236,9 @@ async function run(scenario: Scenario, index: number) {
       }
     }));
     await stopping;
+    await injected;
   });
+  fire = () => {};
 
   const rows = db.prepare("SELECT parent_agent_id, sub_agent_id, type, model, tier, depth, status, duration_ms, cost_usd, result_summary, escalated_from, started_at, completed_at FROM delegation_log ORDER BY id").all() as Record<string, unknown>[];
   const budget = db.prepare("SELECT agent_id, cost_usd, model, tokens_in, tokens_out, source FROM budget_entries ORDER BY id").all();
@@ -266,6 +284,18 @@ const scenarios: Scenario[] = [
   { name: "one timeout raises the budget", calls: one, history: ["timeout"] },
   { name: "a tier outside a strict chain", calls: one, chain: ["ollama"], exhaustive: true },
 ];
+
+// Every seam a run awaits or calls out through, cancelled and shut down from inside it.
+const ran: Commit = { written: ["Assets/A.cs"] };
+for (const how of ["cancel", "shutdown"] as const) {
+  for (const at of ["started", "acquire", "asked", "commit", "completed", "release"]) {
+    scenarios.push({ name: `${how} at ${at}`, calls: one, lease: ran, inject: { at, how } });
+  }
+  for (const at of ["asked", "failed", "release"]) {
+    scenarios.push({ name: `${how} at ${at} of a failing run`, calls: one, lease: { written: [] }, answers: [{ status: 400 }], inject: { at, how } });
+  }
+}
+scenarios.push({ name: "shutdown past its deadline leaves the commit running", calls: one, lease: ran, commitDelayMs: 30_000, settleMs: 1000, inject: { at: "commit", how: "shutdown" } });
 
 const record = recorder("W8-DEL1 delegation");
 const only = process.env.DEL1_ONLY;
