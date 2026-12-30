@@ -142,7 +142,7 @@ async function run(scenario: Scenario, index: number) {
   const workspaceLeaseManager = scenario.lease && {
     acquireLease: async (request: Record<string, unknown>) => {
       leaseCalls.push({ op: "acquire", label: request.label, forceTempCopy: request.forceTempCopy ?? false });
-      const path = join(scratch, `lease-${index}`);
+      const path = join(scratch, "lease");
       return {
         id: "lease", kind: "temp-copy", sourceRoot: scratch, leaseRoot: scratch, path, createdAt: T0,
         commit: async () => {
