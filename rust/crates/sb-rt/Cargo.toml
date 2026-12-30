@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# What only the tests need; never in the product build.
+test-hooks = []
+
 [dependencies]
 getrandom.workspace = true
 hashlink.workspace = true

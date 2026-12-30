@@ -107,9 +107,21 @@ impl Timers {
             .any(|list| list.items.values().any(|(_, wait)| !wait.is_unref()))
     }
 
+    /// Armed timers and sleeps: `vi.getTimerCount()`.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub(crate) fn pending_count(&self) -> usize {
+        self.lists.values().map(|list| list.items.len()).sum()
+    }
+
     pub(crate) fn next_expiry(&self) -> Option<u64> {
         self.order.first().map(|&(expiry, ..)| expiry)
     }
+}
+
+/// For tests: the timers and sleeps armed on this thread.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn pending_timer_count() -> usize {
+    current().map_or(0, |exec| exec.timers.borrow().pending_count())
 }
 
 /// `new Promise(resolve => setTimeout(resolve, ms))`, armed by this call.

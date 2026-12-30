@@ -39,6 +39,8 @@ pub use owned::Owned;
 pub use race::{Won, race};
 pub use task::Task;
 pub use timers::{Sleep, TimerHandle, set_interval, set_timeout, sleep};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use timers::pending_timer_count;
 pub use wait::{next_tick, set_immediate, yield_now};
 
 pub mod agent_core;

@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use hashlink::LinkedHashSet;
 use sb_contracts::AppError;
 use sb_contracts::goals::types::GoalTree;
 use sb_contracts::tasks::orchestrator_contract::ProgressSink;
@@ -29,6 +30,8 @@ pub struct MethodStubs {
     /// Called instead of the integration.
     pub integrate_milestone_branches: Option<Rc<dyn Fn()>>,
     pub schedule_mission_keep_alive: Option<bool>,
+    /// `scheduleMissionKeepAlive` replaced: given the reason, answers what the method does.
+    pub mission_keep_alive: Option<Rc<dyn Fn(&JsString) -> bool>>,
 }
 
 #[derive(Default)]
@@ -115,6 +118,26 @@ impl BackgroundExecutor {
         .await
     }
 
+    /// `queue.push({ task, signal, onProgress })`: queued without the queue being run.
+    pub fn push_queued_for_tests(&self, task: Task, signal: AbortSignal, on_progress: ProgressSink) {
+        self.queue.borrow_mut().push(QueueEntry {
+            task,
+            signal,
+            on_progress,
+            external_signal: None,
+            on_settling: None,
+        });
+    }
+
+    /// `queue.splice(index, 1)`.
+    pub fn remove_queued_for_tests(&self, index: usize) {
+        self.queue.borrow_mut().remove(index);
+    }
+
+    pub fn find_next_runnable_index_for_tests(&self) -> Result<Option<usize>, AppError> {
+        self.find_next_runnable_index()
+    }
+
     pub fn mission_retries_for_tests(&self, key: &str) -> Option<f64> {
         self.mission.mission_retries.borrow().get(key).copied()
     }
@@ -151,12 +174,28 @@ impl BackgroundExecutor {
         self.inflight.borrow().values().next().cloned()
     }
 
-    /// `emitGoalNarrative(task, tree)`.
+    /// `emitGoalNarrative(task, tree, nodeId)`.
     pub fn emit_goal_narrative_for_tests(
         &self,
         task: &Task,
         tree: &GoalTree,
+        node_id: Option<&str>,
     ) -> Result<(), AppError> {
-        self.emit_narrative(task, tree)
+        self.emit_narrative(task, tree, node_id)
+    }
+
+    /// `integrateMilestoneBranches(task, baseline)`; what it throws, as text.
+    pub async fn integrate_milestone_branches_for_tests(
+        &self,
+        task: &Task,
+        baseline: Option<&LinkedHashSet<String>>,
+    ) -> Result<(), String> {
+        self.integrate_milestone_branches(task, baseline)
+            .await
+            .map_err(|e| e.to_string())
+    }
+
+    pub async fn snapshot_integration_baseline_for_tests(&self) -> Option<LinkedHashSet<String>> {
+        self.snapshot_integration_baseline().await
     }
 }
