@@ -41,6 +41,15 @@ use crate::daemon::daemon_cli::{DaemonContext, DaemonHeartbeat};
 use super::server_vault_routes::{VaultFactory, WsBroadcaster};
 use crate::channels::web::transport::http::{InvalidHeader, Request, Response};
 
+/// The machine as the module-level functions of the original reach it.
+#[derive(Clone)]
+pub struct Machine {
+    /// The environment, the programs and the database thread.
+    pub world: sb_extensions::skills::World,
+    /// The global `fetch` of the skill registry.
+    pub registry_fetch: Rc<dyn sb_extensions::skills::skill_registry_client::RegistryFetch>,
+}
+
 /// Readiness check result for the /ready endpoint.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReadinessCheck {
@@ -441,6 +450,10 @@ pub struct RouteContext {
 
     /// `process.env`, as `sb_app` builds it.
     pub env: Rc<sb_log::runtime_paths::Env>,
+
+    /// What the skill and change review modules reach the machine through. The server is
+    /// built with it; `None` only where a test leaves those routes out.
+    pub machine: Option<Machine>,
 }
 
 /// An object of a body, members in the order given.

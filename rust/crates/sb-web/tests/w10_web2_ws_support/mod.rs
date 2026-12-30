@@ -146,6 +146,7 @@ pub fn route_context() -> sb_web::dashboard::server_types::RouteContext {
         last_model_refresh_ms: Default::default(),
         last_update_check_ms: Default::default(),
         env: Default::default(),
+        machine: None,
         get_autonomous_defaults: Rc::new(|| (false, 0.0)),
     }
 }
