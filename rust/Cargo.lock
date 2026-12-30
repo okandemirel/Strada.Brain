@@ -2531,6 +2531,7 @@ dependencies = [
  "sb-goals",
  "sb-js",
  "sb-kernel",
+ "sb-learning",
  "sb-log",
  "sb-net",
  "sb-prompt",
@@ -2545,7 +2546,6 @@ dependencies = [
  "sb-turn",
  "sb-values",
  "sb-workspace",
- "thiserror",
 ]
 
 [[package]]

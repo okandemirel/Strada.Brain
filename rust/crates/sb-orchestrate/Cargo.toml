@@ -26,18 +26,18 @@ sb-workspace = { path = "../sb-workspace" }
 sb-engine = { path = "../sb-engine" }
 sb-codeintel = { path = "../sb-codeintel" }
 sb-tools = { path = "../sb-tools" }
+sb-turn = { path = "../sb-turn" }
+sb-security = { path = "../sb-security" }
+sb-learning = { path = "../sb-learning" }
 hashlink.workspace = true
-thiserror.workspace = true
 
 getrandom.workspace = true
 async-trait = "0.1"
 
 [dev-dependencies]
 sb-testkit = { path = "../sb-testkit" }
-sb-turn = { path = "../sb-turn" }
 sb-replay.workspace = true
 # The ported tests bill through the real process ledger and run the real admission.
-sb-security = { path = "../sb-security" }
 sb-net = { path = "../sb-net" }
 
 [lints]

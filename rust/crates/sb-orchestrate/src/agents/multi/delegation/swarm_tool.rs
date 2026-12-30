@@ -164,7 +164,7 @@ impl SwarmTool {
         let raw: &[Value] = input
             .get("tasks")
             .and_then(Value::as_array)
-            .map_or(&[], |list| &list[..]);
+            .map_or(&[], |list| list);
         let accepted: Vec<(JsString, Object)> = raw
             .iter()
             .filter_map(|entry| {

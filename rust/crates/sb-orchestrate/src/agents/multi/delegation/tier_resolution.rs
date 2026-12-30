@@ -76,6 +76,8 @@ fn price(m: &ModelInfo) -> f64 {
     blended_price(m.input_price_per_million, m.output_price_per_million)
 }
 
+// A price that is not a number stays selectable, as `>` answers in the original.
+#[allow(clippy::neg_cmp_op_on_partial_ord)]
 fn is_selectable(m: &ModelInfo) -> bool {
     !is_never_auto_selected(&m.id) && !(price(m) > MAX_AUTO_DERIVED_BLENDED_PRICE)
 }
@@ -120,7 +122,10 @@ fn without_date(id: &str) -> &str {
 /// `value.replace(/-(latest|preview)$/i, "")`.
 fn without_alias(id: &str) -> &str {
     for suffix in ["-latest", "-preview"] {
-        if let Some(at) = id.len().checked_sub(suffix.len())
+        // Byte offsets of an ASCII suffix, not a measure of the text.
+        #[allow(clippy::disallowed_methods)]
+        let cut = id.len().checked_sub(suffix.len());
+        if let Some(at) = cut
             && id
                 .get(at..)
                 .is_some_and(|tail| tail.eq_ignore_ascii_case(suffix))

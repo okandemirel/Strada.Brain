@@ -1,0 +1,21 @@
+//! `agents/multi/delegation/delegation-manager.ts`: the life of a sub-agent. Spawns an
+//! orchestrator on a tier-resolved provider, bounds concurrency, escalates, keeps the log and
+//! bills the parent.
+
+mod admission;
+mod billing;
+mod delegation_run;
+mod escalation;
+mod lease_publication;
+mod provider_resolver;
+mod sub_agent_providers;
+mod supervisor;
+
+pub use delegation_run::{
+    DELEGATION_ABORT_GRACE_MS, DelegateOrchestrator, LeaseSource, OrchestratorFactory,
+    orchestrator_factory,
+};
+pub use provider_resolver::ResolvedDelegationProviderConfig;
+pub use supervisor::{
+    AgentBudgetCap, DelegationManager, DelegationManagerOptions, FrameworkGetter, ShutdownReport,
+};

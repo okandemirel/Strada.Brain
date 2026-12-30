@@ -156,8 +156,8 @@ impl TierRouter {
                 continue;
             };
             let key = key.to_string_lossy();
-            let r#type =
-                sb_js::substring16(&key, OVERRIDE_KEY_PREFIX.len() as i64, None).into_owned();
+            let r#type = sb_js::substring16(&key, sb_js::len16(OVERRIDE_KEY_PREFIX) as i64, None)
+                .into_owned();
             overrides.replace(r#type, tier);
         }
         Ok(())
