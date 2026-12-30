@@ -30,28 +30,31 @@ use sb_records::identity::identity_state::IdentityState;
 use sb_retrieval::vault::embedding_adapter::{EmbeddingProvider, VectorHit, VectorStore};
 use sb_rt::{date_now, set_immediate, start};
 
-use crate::spy::Spy;
-use crate::tests::helpers::mock_provider::{ChatArgs, usage};
+use crate::spy::{Promised, Spy};
+use crate::tests::helpers::mock_provider::usage;
+
+/// The arguments of `sendMarkdown`.
+pub type MarkdownArgs = (String, JsString, Option<SendMarkdownOptions>);
 
 /// `createMockChannel`'s object.
 pub struct StubChannel {
     pub name: String,
-    pub connect: Spy<(), Result<(), AppError>>,
-    pub disconnect: Spy<(), Result<(), AppError>>,
+    pub connect: Spy<(), Promised<Result<(), AppError>>>,
+    pub disconnect: Spy<(), Promised<Result<(), AppError>>>,
     pub on_message: Spy<MessageHandler, ()>,
-    pub send_text: Spy<(String, JsString), Result<(), AppError>>,
-    pub send_markdown: Spy<(String, JsString), Result<(), AppError>>,
+    pub send_text: Spy<(String, JsString), Promised<Result<(), AppError>>>,
+    pub send_markdown: Spy<MarkdownArgs, Promised<Result<(), AppError>>>,
     pub is_healthy: Spy<(), bool>,
 }
 
 pub fn create_mock_channel() -> StubChannel {
     StubChannel {
         name: "mock".to_owned(),
-        connect: Spy::new(|_| Ok(())),
-        disconnect: Spy::new(|_| Ok(())),
+        connect: Spy::resolving(Ok(())),
+        disconnect: Spy::resolving(Ok(())),
         on_message: Spy::new(|_| ()),
-        send_text: Spy::new(|_| Ok(())),
-        send_markdown: Spy::new(|_| Ok(())),
+        send_text: Spy::resolving(Ok(())),
+        send_markdown: Spy::resolving(Ok(())),
         is_healthy: Spy::new(|()| true),
     }
 }
@@ -63,11 +66,11 @@ impl IChannelCore for StubChannel {
     }
 
     async fn connect(&self) -> Result<(), AppError> {
-        self.connect.call(())
+        self.connect.call(()).await
     }
 
     async fn disconnect(&self) -> Result<(), AppError> {
-        self.disconnect.call(())
+        self.disconnect.call(()).await
     }
 
     fn is_healthy(&self) -> bool {
@@ -84,17 +87,20 @@ impl IChannelReceiver for StubChannel {
 #[async_trait::async_trait(?Send)]
 impl IChannelSender for StubChannel {
     async fn send_text(&self, chat_id: &str, text: &JsString) -> Result<(), AppError> {
-        self.send_text.call((chat_id.to_owned(), text.clone()))
+        self.send_text
+            .call((chat_id.to_owned(), text.clone()))
+            .await
     }
 
     async fn send_markdown(
         &self,
         chat_id: &str,
         markdown: &JsString,
-        _options: Option<SendMarkdownOptions>,
+        options: Option<SendMarkdownOptions>,
     ) -> Result<(), AppError> {
         self.send_markdown
-            .call((chat_id.to_owned(), markdown.clone()))
+            .call((chat_id.to_owned(), markdown.clone(), options))
+            .await
     }
 }
 
@@ -102,11 +108,19 @@ impl Channel for StubChannel {}
 
 impl IChannelAdapter for StubChannel {}
 
+/// The arguments of a `chat` that is a spy itself, which sees the options too.
+pub type CallArgs = (
+    JsString,
+    Vec<ConversationMessage>,
+    Vec<ToolDefinition>,
+    Option<ProviderCallOptions>,
+);
+
 /// `createMockProvider`'s object. It has no `chatStream`.
 pub struct StubProvider {
     pub name: String,
     pub capabilities: ProviderCapabilities,
-    pub chat: Spy<ChatArgs, Result<ProviderResponse, AppError>>,
+    pub chat: Spy<CallArgs, Promised<Result<ProviderResponse, AppError>>>,
 }
 
 /// `Partial<ProviderResponse>`: `None` is an absent member.
@@ -139,7 +153,7 @@ pub fn create_mock_provider(response: ResponseOverrides) -> StubProvider {
             system_prompt: true,
             ..ProviderCapabilities::default()
         },
-        chat: Spy::new(move |_| Ok(answer.clone())),
+        chat: Spy::resolving(Ok(answer)),
     }
 }
 
@@ -158,9 +172,11 @@ impl IAIProvider for StubProvider {
         system_prompt: &JsString,
         messages: Vec<ConversationMessage>,
         tools: Vec<ToolDefinition>,
-        _options: Option<ProviderCallOptions>,
+        options: Option<ProviderCallOptions>,
     ) -> Result<ProviderResponse, AppError> {
-        self.chat.call((system_prompt.clone(), messages, tools))
+        self.chat
+            .call((system_prompt.clone(), messages, tools, options))
+            .await
     }
 }
 
@@ -169,7 +185,7 @@ pub struct StubTool {
     pub name: String,
     pub description: String,
     pub input_schema: Object,
-    pub execute: Spy<(Object, ToolContext), Result<ToolExecutionResult, AppError>>,
+    pub execute: Spy<(Object, ToolContext), Promised<Result<ToolExecutionResult, AppError>>>,
 }
 
 /// `Partial<ToolExecutionResult>`.
@@ -196,7 +212,7 @@ pub fn create_mock_tool(name: &str, result: ToolResultOverrides) -> StubTool {
         name: name.to_owned(),
         description: format!("Mock tool: {name}"),
         input_schema,
-        execute: Spy::new(move |_| Ok(answer.clone())),
+        execute: Spy::resolving(Ok(answer)),
     }
 }
 
@@ -219,7 +235,7 @@ impl IToolBase for StubTool {
         input: Object,
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
-        self.execute.call((input, context))
+        self.execute.call((input, context)).await
     }
 }
 
@@ -258,15 +274,25 @@ pub fn make_temp_dir(prefix: &str) -> io::Result<String> {
     }
 }
 
-/// `join(tmpdir(), prefix)`.
+/// `join(tmpdir(), prefix)`. An empty variable counts as absent.
 fn temp_prefix(prefix: &str) -> String {
-    sb_js::path::join(&[&std::env::temp_dir().to_string_lossy(), prefix])
+    let dir = ["TMPDIR", "TMP", "TEMP"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .find(|dir| !dir.is_empty())
+        .map_or_else(
+            || "/tmp".to_owned(),
+            |dir| dir.to_string_lossy().into_owned(),
+        );
+    sb_js::path::join(&[&dir, prefix])
 }
 
 /// `rm(dir, { recursive: true, force: true })`.
 fn remove(dir: &str) -> io::Result<()> {
     match std::fs::remove_dir_all(dir) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        // A test may have put a file in its place.
+        Err(error) if error.kind() == io::ErrorKind::NotADirectory => std::fs::remove_file(dir),
         done => done,
     }
 }
@@ -430,13 +456,13 @@ pub struct FakeVault {
     pub id: String,
     pub kind: VaultKind,
     pub root_path: String,
-    pub init: Spy<(), Result<(), AppError>>,
-    pub sync: Spy<(), Result<VaultSyncResult, AppError>>,
-    pub query: Spy<VaultQuery, Result<VaultQueryResult, AppError>>,
-    pub stats: Spy<(), Result<VaultStats, AppError>>,
-    pub dispose: Spy<(), Result<(), AppError>>,
+    pub init: Spy<(), Promised<Result<(), AppError>>>,
+    pub sync: Spy<(), Promised<Result<VaultSyncResult, AppError>>>,
+    pub query: Spy<VaultQuery, Promised<Result<VaultQueryResult, AppError>>>,
+    pub stats: Spy<(), Promised<Result<VaultStats, AppError>>>,
+    pub dispose: Spy<(), Promised<Result<(), AppError>>>,
     pub list_files: Spy<(), Result<Vec<VaultFile>, AppError>>,
-    pub read_file: Spy<String, Result<String, AppError>>,
+    pub read_file: Spy<String, Promised<Result<String, AppError>>>,
     pub on_update: Spy<UpdateListener, Result<Unsubscribe, AppError>>,
 }
 
@@ -445,34 +471,28 @@ pub fn create_fake_vault() -> FakeVault {
         id: "unity:abc12345".to_owned(),
         kind: VaultKind::UnityProject,
         root_path: "/tmp/fake-root".to_owned(),
-        init: Spy::new(|_| Ok(())),
-        sync: Spy::new(|_| {
-            Ok(VaultSyncResult {
-                changed: 0.0,
-                failed: 0.0,
-                duration_ms: 1.0,
-                canvas: None,
-            })
-        }),
-        query: Spy::new(|_| {
-            Ok(VaultQueryResult {
-                hits: Vec::new(),
-                budget_used: 0.0,
-                truncated: false,
-            })
-        }),
-        stats: Spy::new(|_| {
-            Ok(VaultStats {
-                file_count: 1.0,
-                symbol_count: 3.0,
-                chunk_count: 2.0,
-                last_indexed_at: Some(123.0),
-                db_bytes: 10.0,
-            })
-        }),
-        dispose: Spy::new(|_| Ok(())),
+        init: Spy::resolving(Ok(())),
+        sync: Spy::resolving(Ok(VaultSyncResult {
+            changed: 0.0,
+            failed: 0.0,
+            duration_ms: 1.0,
+            canvas: None,
+        })),
+        query: Spy::resolving(Ok(VaultQueryResult {
+            hits: Vec::new(),
+            budget_used: 0.0,
+            truncated: false,
+        })),
+        stats: Spy::resolving(Ok(VaultStats {
+            file_count: 1.0,
+            symbol_count: 3.0,
+            chunk_count: 2.0,
+            last_indexed_at: Some(123.0),
+            db_bytes: 10.0,
+        })),
+        dispose: Spy::resolving(Ok(())),
         list_files: Spy::new(|_| Ok(Vec::new())),
-        read_file: Spy::new(|_| Ok("body".to_owned())),
+        read_file: Spy::resolving(Ok("body".to_owned())),
         on_update: Spy::new(|_| {
             let unsubscribe: Unsubscribe = Rc::new(|| ());
             Ok(unsubscribe)
@@ -495,23 +515,23 @@ impl IVault for FakeVault {
     }
 
     async fn init(&self) -> Result<(), AppError> {
-        self.init.call(())
+        self.init.call(()).await
     }
 
     async fn sync(&self) -> Result<VaultSyncResult, AppError> {
-        self.sync.call(())
+        self.sync.call(()).await
     }
 
     async fn query(&self, q: VaultQuery) -> Result<VaultQueryResult, AppError> {
-        self.query.call(q)
+        self.query.call(q).await
     }
 
     async fn stats(&self) -> Result<VaultStats, AppError> {
-        self.stats.call(())
+        self.stats.call(()).await
     }
 
     async fn dispose(&self) -> Result<(), AppError> {
-        self.dispose.call(())
+        self.dispose.call(()).await
     }
 
     fn list_files(&self) -> Result<Vec<VaultFile>, AppError> {
@@ -519,7 +539,7 @@ impl IVault for FakeVault {
     }
 
     async fn read_file(&self, path: &str) -> Result<String, AppError> {
-        self.read_file.call(path.to_owned())
+        self.read_file.call(path.to_owned()).await
     }
 
     fn on_update(&self, listener: UpdateListener) -> Result<Unsubscribe, AppError> {

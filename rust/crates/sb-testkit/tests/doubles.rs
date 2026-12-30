@@ -10,14 +10,21 @@ use sb_budget::agents::providers::billed_call::{
 };
 use sb_budget::budget::budget_types::BudgetSource;
 use sb_contracts::AppError;
-use sb_contracts::agents::providers::provider_interface::{IAIProvider, supports_streaming};
+use sb_contracts::agents::providers::provider_core_interface::StopReason;
+use sb_contracts::agents::providers::provider_interface::{
+    IAIProvider, ProviderCallOptions, supports_streaming,
+};
 use sb_contracts::agents::tools::tool_interface::ITool;
-use sb_contracts::channels::channel_core_interface::{IChannelReceiver, MessageHandler};
+use sb_contracts::channels::channel_core_interface::{
+    IChannelReceiver, IChannelSender, MessageHandler, SendMarkdownOptions,
+};
 use sb_contracts::channels::channel_interface::IChannelAdapter;
 use sb_contracts::vault::vault_interface::IVault;
 use sb_js::json::Object;
+use sb_net::net::{Fetch, RequestInit};
 use sb_replay::TempDir;
 use sb_retrieval::vault::embedding_adapter::{EmbeddingProvider, VectorStore};
+use sb_security::security::browser_security::FetchBody;
 use sb_security::security::host_validation::reject_disallowed_host;
 use sb_testkit::dashboard::test_support::mock_http::{create_mock_res, response_json};
 use sb_testkit::spy::Spy;
@@ -37,8 +44,10 @@ use sb_testkit::tests::helpers::mock_channel::{
     MockChannelOverrides, create_mock_telegram_channel,
 };
 use sb_testkit::tests::helpers::mock_provider::{
-    MockProviderConfig, create_mock_provider as create_scripted, create_mock_tool_call,
+    MockAiProvider, MockProviderConfig, MockResponse, PartialResponse,
+    create_mock_provider as create_scripted, create_mock_tool_call,
 };
+use sb_testkit::tests::helpers::probe_endpoint::{FakeReply, fake_probe_endpoint};
 use sb_testkit::tests::helpers::usage_ledger_harness::{
     ScriptedReply, install_usage_ledger_harness, scripted_provider, usage,
 };
@@ -211,6 +220,229 @@ fn a_decoy_home_is_canonical_and_under_user_home() {
         home
     );
     assert_eq!(std::fs::read_dir(&home).unwrap().count(), 0);
+}
+
+fn capped(max_tokens: f64) -> Option<ProviderCallOptions> {
+    Some(ProviderCallOptions {
+        max_tokens: Some(max_tokens),
+        ..ProviderCallOptions::default()
+    })
+}
+
+#[test]
+fn a_chat_that_is_a_spy_sees_the_options_and_may_answer_late_or_never() {
+    sb_rt::run(async {
+        sb_rt::use_virtual_time();
+        let provider = Rc::new(create_mock_provider(ResponseOverrides::default()));
+        provider
+            .chat(&"s".into(), Vec::new(), Vec::new(), capped(7.0))
+            .await
+            .unwrap();
+        provider
+            .chat(&"s".into(), Vec::new(), Vec::new(), None)
+            .await
+            .unwrap();
+        let given: Vec<_> = provider
+            .chat
+            .calls()
+            .into_iter()
+            .map(|(_, _, _, options)| options.map(|o| o.max_tokens))
+            .collect();
+        assert_eq!(given, vec![Some(Some(7.0)), None]);
+
+        provider.chat.mock_implementation_once(|_| {
+            Box::pin(async {
+                sb_rt::sleep(80.0).await;
+                Err(AppError::new("late"))
+            })
+        });
+        let before = sb_rt::date_now();
+        let late = provider
+            .chat(&"s".into(), Vec::new(), Vec::new(), None)
+            .await;
+        assert_eq!(late.unwrap_err().message, "late");
+        assert!(sb_rt::date_now() - before >= 80.0);
+
+        provider
+            .chat
+            .mock_implementation(|_| Box::pin(std::future::pending()));
+        let hanging = provider.clone();
+        let answered = sb_rt::start(async move {
+            hanging
+                .chat(&"s".into(), Vec::new(), Vec::new(), None)
+                .await
+                .is_ok()
+        });
+        sb_rt::sleep(10_000.0).await;
+        assert!(!answered.is_settled());
+        assert_eq!(provider.chat.call_count(), 4);
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_scripted_provider_and_a_channel_record_the_options_they_were_given() {
+    sb_rt::run(async {
+        let reply = ScriptedReply::Reply {
+            text: "r".into(),
+            usage: None,
+        };
+        let chatting = scripted_provider("a", vec![reply.clone()], false);
+        chatting
+            .chat(&"s".into(), Vec::new(), Vec::new(), capped(3.0))
+            .await
+            .unwrap();
+        let options = chatting.chat.calls().remove(0).3;
+        assert_eq!(options.unwrap().max_tokens, Some(3.0));
+
+        let streaming: Rc<_> = Rc::new(scripted_provider("b", vec![reply], true));
+        let stream = supports_streaming(streaming.clone()).unwrap();
+        stream
+            .chat_stream(
+                &"s".into(),
+                Vec::new(),
+                Vec::new(),
+                Rc::new(|_| ()),
+                capped(4.0),
+            )
+            .await
+            .unwrap();
+        let options = streaming.chat_stream.as_ref().unwrap().calls().remove(0).4;
+        assert_eq!(options.unwrap().max_tokens, Some(4.0));
+
+        let channel = create_mock_channel();
+        let options = Some(SendMarkdownOptions::default());
+        channel
+            .send_markdown("c", &"m".into(), options.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            channel.send_markdown.calls(),
+            vec![("c".to_owned(), "m".into(), options)]
+        );
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_vault_and_a_scripted_channel_wait_for_what_their_spies_promise() {
+    sb_rt::run(async {
+        sb_rt::use_virtual_time();
+        let vault = create_fake_vault();
+        let gate = sb_rt::Task::<()>::pending();
+        let opened = gate.clone();
+        vault.init.mock_implementation(move |()| {
+            let gate = gate.clone();
+            Box::pin(async move {
+                gate.await;
+                Ok(())
+            })
+        });
+        let vault = Rc::new(vault);
+        let init = sb_rt::start({
+            let vault = vault.clone();
+            async move { vault.init().await.is_ok() }
+        });
+        sb_rt::sleep(50.0).await;
+        assert!(!init.is_settled());
+        opened.settle(());
+        assert!(init.await);
+
+        let channel = create_mock_telegram_channel(MockChannelOverrides::default());
+        channel.send_text_spy.mock_implementation(|_| {
+            Box::pin(async {
+                sb_rt::sleep(30.0).await;
+                Ok(())
+            })
+        });
+        let before = sb_rt::date_now();
+        channel.send_text("c", &"t".into()).await.unwrap();
+        assert!(sb_rt::date_now() - before >= 30.0);
+        assert_eq!(channel.sent_messages().len(), 1);
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_handler_that_clears_the_handlers_is_followed_by_the_ones_it_registers() {
+    sb_rt::run(async {
+        let provider = create_scripted(MockProviderConfig::default());
+        let own: std::rc::Weak<MockAiProvider> = Rc::downgrade(&provider);
+        provider.register_response_handler("a", move |_| {
+            let provider = own.upgrade().unwrap();
+            provider.clear();
+            provider.register_response_handler("b", |_| {
+                Ok(Some(PartialResponse::text("from b").over(MockResponse {
+                    text: "".into(),
+                    tool_calls: Vec::new(),
+                    stop_reason: StopReason::EndTurn,
+                    usage: usage(1.0, 1.0),
+                })))
+            });
+            Ok(None)
+        });
+        let answer = provider
+            .chat(&"s".into(), Vec::new(), Vec::new(), None)
+            .await
+            .unwrap();
+        assert_eq!(answer.text, "from b");
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_reprogrammed_response_writes_nothing() {
+    let res = create_mock_res();
+    res.write_head.mock_implementation(|_| ());
+    res.end.mock_implementation_once(|_| ());
+    let mut headers = Object::new();
+    headers.insert("a", "1");
+    res.write_head(500, Some(headers));
+    res.end(Some(&"x".into()));
+    assert_eq!((res.status_code(), res.headers().len()), (0, 0));
+    assert_eq!(res.body(), "");
+    assert_eq!((res.write_head.call_count(), res.end.call_count()), (1, 1));
+    res.end(Some(&"y".into()));
+    assert_eq!(res.body(), "y");
+}
+
+#[test]
+fn a_probe_status_is_read_as_an_unsigned_short() {
+    sb_rt::run(async {
+        for (status, read) in [
+            (65_936.0, Some(400.0)),
+            (400.9, Some(400.0)),
+            (599.5, Some(599.0)),
+            (f64::INFINITY, None),
+        ] {
+            let endpoint = fake_probe_endpoint(Some(Rc::new(move |_, _| {
+                Some(FakeReply {
+                    status: Some(status),
+                    ..FakeReply::default()
+                })
+            })));
+            let init = RequestInit {
+                method: None,
+                headers: Vec::new(),
+                body: Some(FetchBody::Text(r#"{"messages":[]}"#.to_owned())),
+                signal: None,
+                manual_redirect: false,
+            };
+            let answer = endpoint.fetch("https://endpoint.invalid", init).await;
+            assert_eq!(answer.ok().map(|r| r.status), read, "{status}");
+        }
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_file_in_the_place_of_a_temporary_directory_is_removed_too() {
+    let tracker = create_temp_dir_tracker(None);
+    let dir = tracker.make_dir(None).unwrap();
+    std::fs::remove_dir(&dir).unwrap();
+    std::fs::write(&dir, "x").unwrap();
+    tracker.cleanup().unwrap();
+    assert!(!std::path::Path::new(&dir).exists());
 }
 
 fn git(at: &str, args: &[&str]) {

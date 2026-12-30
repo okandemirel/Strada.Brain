@@ -4,10 +4,15 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 
+use sb_contracts::LocalFuture;
+
 thread_local! {
     /// `mock.invocationCallOrder` is counted over every spy of the test.
     static INVOCATIONS: Cell<u64> = const { Cell::new(0) };
 }
+
+/// What a spy of an async function returns. As a promise, it may settle late or never.
+pub type Promised<T> = LocalFuture<'static, T>;
 
 type Behaviour<A, R> = Rc<dyn Fn(&A) -> R>;
 
@@ -62,7 +67,7 @@ impl<A: Clone + 'static, R: 'static> Spy<A, R> {
         self.once.borrow_mut().push_back(Rc::new(behaviour));
     }
 
-    /// `mockReturnValue`, and `mockResolvedValue` or `mockRejectedValue` where `R` is a `Result`.
+    /// `mockReturnValue`.
     pub fn mock_return_value(&self, value: R)
     where
         R: Clone,
@@ -80,5 +85,25 @@ impl<A: Clone + 'static, R: 'static> Spy<A, R> {
     /// `mockClear()`: the recorded calls only.
     pub fn mock_clear(&self) {
         self.calls.borrow_mut().clear();
+    }
+}
+
+fn settled<A, T: Clone + 'static>(value: T) -> impl Fn(&A) -> Promised<T> + 'static {
+    move |_| Box::pin(std::future::ready(value.clone()))
+}
+
+impl<A: Clone + 'static, T: Clone + 'static> Spy<A, Promised<T>> {
+    /// `vi.fn().mockResolvedValue(value)`.
+    pub fn resolving(value: T) -> Self {
+        Self::new(settled(value))
+    }
+
+    /// `mockResolvedValue`, and `mockRejectedValue` where the value is an `Err`.
+    pub fn mock_resolved_value(&self, value: T) {
+        self.mock_implementation(settled(value));
+    }
+
+    pub fn mock_resolved_value_once(&self, value: T) {
+        self.mock_implementation_once(settled(value));
     }
 }

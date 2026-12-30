@@ -12,55 +12,63 @@ use sb_security::security::host_validation::HostRefusalResponse;
 use crate::error::TestkitError;
 use crate::spy::Spy;
 
-/// The mock `ServerResponse`: what `writeHead` and `end` left, and their calls.
-pub struct MockRes {
+/// What `writeHead` and `end` left.
+#[derive(Default)]
+struct Written {
     status_code: Cell<u16>,
     headers: RefCell<Object>,
     body: RefCell<JsString>,
+}
+
+/// The mock `ServerResponse`. The two spies do the writing: a reprogrammed one writes nothing.
+pub struct MockRes {
+    written: Rc<Written>,
     pub write_head: Spy<(u16, Option<Object>), ()>,
     pub end: Spy<Option<JsString>, ()>,
 }
 
 impl MockRes {
     pub fn status_code(&self) -> u16 {
-        self.status_code.get()
+        self.written.status_code.get()
     }
 
     pub fn headers(&self) -> Object {
-        self.headers.borrow().clone()
+        self.written.headers.borrow().clone()
     }
 
     pub fn body(&self) -> JsString {
-        self.body.borrow().clone()
+        self.written.body.borrow().clone()
     }
 
     pub fn write_head(&self, status: u16, headers: Option<Object>) {
-        self.write_head.call((status, headers.clone()));
-        self.status_code.set(status);
-        if let Some(headers) = headers {
-            let mut own = self.headers.borrow_mut();
-            for (name, value) in headers.iter() {
-                own.insert(name.clone(), value.clone());
-            }
-        }
+        self.write_head.call((status, headers));
     }
 
-    /// An empty text leaves the body as it was.
     pub fn end(&self, data: Option<&JsString>) {
         self.end.call(data.cloned());
-        if let Some(data) = data.filter(|data| !data.is_empty()) {
-            *self.body.borrow_mut() = data.clone();
-        }
     }
 }
 
 pub fn create_mock_res() -> Rc<MockRes> {
+    let written = Rc::<Written>::default();
+    let (head, body) = (written.clone(), written.clone());
     Rc::new(MockRes {
-        status_code: Cell::new(0),
-        headers: RefCell::default(),
-        body: RefCell::default(),
-        write_head: Spy::new(|_| ()),
-        end: Spy::new(|_| ()),
+        written,
+        write_head: Spy::new(move |(status, headers): &(u16, Option<Object>)| {
+            head.status_code.set(*status);
+            if let Some(headers) = headers {
+                let mut own = head.headers.borrow_mut();
+                for (name, value) in headers.iter() {
+                    own.insert(name.clone(), value.clone());
+                }
+            }
+        }),
+        // An empty text leaves the body as it was.
+        end: Spy::new(move |data: &Option<JsString>| {
+            if let Some(data) = data.as_ref().filter(|data| !data.is_empty()) {
+                body.body.borrow_mut().clone_from(data);
+            }
+        }),
     })
 }
 

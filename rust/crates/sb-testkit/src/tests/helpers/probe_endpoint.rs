@@ -197,6 +197,8 @@ impl FakeProbeEndpoint {
         let step = step_of(&body)?;
         let reply = (self.behave)(step, &body).unwrap_or_else(|| passing(step));
         if let Some(status) = reply.status.filter(|status| *status >= 400.0) {
+            // Web IDL's `unsigned short`: whole, and modulo 65536.
+            let status = status.trunc() % 65_536.0;
             if !(200.0..600.0).contains(&status) {
                 return Err(Thrown::named(
                     "RangeError",
@@ -205,7 +207,7 @@ impl FakeProbeEndpoint {
             }
             let message = reply.error.unwrap_or_else(|| "refused".into());
             let error = object([("error", object([("message", message.into())]))]);
-            return response(status.trunc(), "text/plain;charset=UTF-8", &error);
+            return response(status, "text/plain;charset=UTF-8", &error);
         }
         let tool_calls = match &reply.tool_arguments {
             None => None,

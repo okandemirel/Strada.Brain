@@ -534,14 +534,16 @@ async fn provider_script(input: Value) -> Value {
                 let once = flag(&step, "once") == Some(true);
                 if s(&step, "spy") == "chat" {
                     if once {
-                        provider.chat_spy.mock_return_value_once(Err(error));
+                        provider.chat_spy.mock_resolved_value_once(Err(error));
                     } else {
-                        provider.chat_spy.mock_return_value(Err(error));
+                        provider.chat_spy.mock_resolved_value(Err(error));
                     }
                 } else if once {
-                    provider.chat_stream_spy.mock_return_value_once(Err(error));
+                    provider
+                        .chat_stream_spy
+                        .mock_resolved_value_once(Err(error));
                 } else {
-                    provider.chat_stream_spy.mock_return_value(Err(error));
+                    provider.chat_stream_spy.mock_resolved_value(Err(error));
                 }
             }
             "toolFlow" => provider.simulate_tool_call_flow(
@@ -986,9 +988,9 @@ async fn channel_script(input: Value) -> Value {
                 macro_rules! reject {
                     ($spy:ident) => {
                         if once {
-                            channel.$spy.mock_return_value_once(error)
+                            channel.$spy.mock_resolved_value_once(error)
                         } else {
-                            channel.$spy.mock_return_value(error)
+                            channel.$spy.mock_resolved_value(error)
                         }
                     };
                 }

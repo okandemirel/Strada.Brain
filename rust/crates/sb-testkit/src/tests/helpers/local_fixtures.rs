@@ -27,7 +27,7 @@ fn main_checkout_root(repo: &str) -> Option<String> {
     let out = Command::new("git")
         .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
         .current_dir(repo)
-        .stdin(Stdio::piped())
+        .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
         .ok()

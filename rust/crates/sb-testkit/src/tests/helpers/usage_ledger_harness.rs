@@ -22,8 +22,8 @@ use sb_js::JsString;
 use sb_records::dashboard::metrics::MetricsCollector;
 use sb_security::security::rate_limiter::{RateLimitOptions, RateLimiter};
 
-use crate::spy::Spy;
-use crate::tests::helpers::mock_provider::{ChatArgs, ChatStreamArgs};
+use crate::spy::{Promised, Spy};
+use crate::test_helpers::CallArgs;
 
 #[derive(Clone, Debug)]
 pub struct BookedCost {
@@ -140,6 +140,15 @@ pub enum ScriptedReply {
     Error(AppError),
 }
 
+/// The arguments of a scripted `chatStream`.
+pub type StreamCallArgs = (
+    JsString,
+    Vec<ConversationMessage>,
+    Vec<ToolDefinition>,
+    StreamCallback,
+    Option<ProviderCallOptions>,
+);
+
 /// One call's system prompt and messages.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScriptedCall {
@@ -155,10 +164,14 @@ struct Script {
 }
 
 impl Script {
-    fn next(&self, args: &ChatArgs) -> Result<ProviderResponse, AppError> {
+    fn next(
+        &self,
+        system: &JsString,
+        messages: &[ConversationMessage],
+    ) -> Result<ProviderResponse, AppError> {
         self.calls.borrow_mut().push(ScriptedCall {
-            system: args.0.clone(),
-            messages: args.1.clone(),
+            system: system.clone(),
+            messages: messages.to_vec(),
         });
         let at = self.at.get();
         self.at.set(at + 1);
@@ -189,9 +202,9 @@ pub struct ScriptedProvider {
     pub name: String,
     pub capabilities: ProviderCapabilities,
     script: Rc<Script>,
-    pub chat: Spy<ChatArgs, Answer>,
+    pub chat: Spy<CallArgs, Promised<Answer>>,
     /// Present on a streaming provider only.
-    pub chat_stream: Option<Spy<ChatStreamArgs, Answer>>,
+    pub chat_stream: Option<Spy<StreamCallArgs, Promised<Answer>>>,
 }
 
 impl ScriptedProvider {
@@ -213,23 +226,25 @@ pub fn scripted_provider(
         calls: RefCell::default(),
     });
     let chatting = script.clone();
-    let chat = Spy::new(move |args: &ChatArgs| {
-        if streaming {
-            return Err(AppError::new(
+    let chat = Spy::new(move |(system, messages, _, _): &CallArgs| {
+        let answer = if streaming {
+            Err(AppError::new(
                 "chat() must not run when the provider streams",
-            ));
-        }
-        chatting.next(args)
+            ))
+        } else {
+            chatting.next(system, messages)
+        };
+        Box::pin(std::future::ready(answer)) as Promised<Answer>
     });
     let chat_stream = streaming.then(|| {
         let streamed = script.clone();
-        Spy::new(
-            move |(system, messages, tools, on_chunk): &ChatStreamArgs| {
-                let response = streamed.next(&(system.clone(), messages.clone(), tools.clone()))?;
+        Spy::new(move |(system, messages, _, on_chunk, _): &StreamCallArgs| {
+            let answer = streamed.next(system, messages);
+            if let Ok(response) = &answer {
                 on_chunk(response.text.clone());
-                Ok(response)
-            },
-        )
+            }
+            Box::pin(std::future::ready(answer)) as Promised<Answer>
+        })
     });
     ScriptedProvider {
         name: name.to_owned(),
@@ -263,9 +278,11 @@ impl IAIProvider for ScriptedProvider {
         system_prompt: &JsString,
         messages: Vec<ConversationMessage>,
         tools: Vec<ToolDefinition>,
-        _options: Option<ProviderCallOptions>,
+        options: Option<ProviderCallOptions>,
     ) -> Answer {
-        self.chat.call((system_prompt.clone(), messages, tools))
+        self.chat
+            .call((system_prompt.clone(), messages, tools, options))
+            .await
     }
 
     fn as_streaming(self: Rc<Self>) -> Option<Rc<dyn IStreamingProvider>> {
@@ -285,10 +302,14 @@ impl IStreamingProvider for ScriptedProvider {
         messages: Vec<ConversationMessage>,
         tools: Vec<ToolDefinition>,
         on_chunk: StreamCallback,
-        _options: Option<ProviderCallOptions>,
+        options: Option<ProviderCallOptions>,
     ) -> Answer {
         match &self.chat_stream {
-            Some(stream) => stream.call((system_prompt.clone(), messages, tools, on_chunk)),
+            Some(stream) => {
+                stream
+                    .call((system_prompt.clone(), messages, tools, on_chunk, options))
+                    .await
+            }
             None => Err(AppError::new("provider.chatStream is not a function")),
         }
     }

@@ -1,7 +1,7 @@
 //! `tests/helpers/mock-provider.ts`: a provider that answers from a script and keeps every
 //! interaction.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 
@@ -15,10 +15,10 @@ use sb_contracts::agents::providers::provider_interface::{
 };
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_rt::{date_now, sleep, yield_now};
+use sb_rt::{date_now, sleep, start};
 
 use crate::error::TestkitError;
-use crate::spy::Spy;
+use crate::spy::{Promised, Spy};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MockResponse {
@@ -135,9 +135,11 @@ pub struct MockAiProvider {
     default_response: RefCell<MockResponse>,
     /// In the order of the original's `Map`.
     response_handlers: RefCell<Vec<(String, ResponseHandler)>>,
+    /// How often the handlers were cleared.
+    clears: Cell<u32>,
     interactions: RefCell<Vec<ProviderInteraction>>,
-    pub chat_spy: Spy<ChatArgs, Result<(), AppError>>,
-    pub chat_stream_spy: Spy<ChatStreamArgs, Result<(), AppError>>,
+    pub chat_spy: Spy<ChatArgs, Promised<Result<(), AppError>>>,
+    pub chat_stream_spy: Spy<ChatStreamArgs, Promised<Result<(), AppError>>>,
 }
 
 impl MockAiProvider {
@@ -168,9 +170,10 @@ impl MockAiProvider {
                     .over(default_response),
             ),
             response_handlers: RefCell::default(),
+            clears: Cell::new(0),
             interactions: RefCell::default(),
-            chat_spy: Spy::new(|_| Ok(())),
-            chat_stream_spy: Spy::new(|_| Ok(())),
+            chat_spy: Spy::resolving(Ok(())),
+            chat_stream_spy: Spy::resolving(Ok(())),
         }
     }
 
@@ -317,6 +320,7 @@ impl MockAiProvider {
             let Some(handler) = handler else {
                 return Ok(None);
             };
+            let clears = self.clears.get();
             let found = handler(HandlerInput {
                 system_prompt: &input.0,
                 messages: &input.1,
@@ -325,7 +329,12 @@ impl MockAiProvider {
             if found.is_some() {
                 return Ok(found);
             }
-            at += 1;
+            // An iterator over a `Map` that was cleared starts over.
+            at = if self.clears.get() == clears {
+                at + 1
+            } else {
+                0
+            };
         }
     }
 
@@ -353,6 +362,7 @@ impl MockAiProvider {
         self.interactions.borrow_mut().clear();
         self.response_queue.borrow_mut().clear();
         self.response_handlers.borrow_mut().clear();
+        self.clears.set(self.clears.get() + 1);
     }
 
     pub fn get_tool_call_interactions(&self) -> Vec<ProviderInteraction> {
@@ -477,10 +487,7 @@ impl IAIProvider for MockAiProvider {
             None => self.next_response(),
         };
         self.record_interaction(&args, &response);
-        let spied = self.chat_spy.call(args);
-        // `await this.chatSpy(...)`.
-        yield_now().await;
-        spied?;
+        start(self.chat_spy.call(args)).await?;
         Ok(to_provider_response(response))
     }
 
@@ -514,11 +521,11 @@ impl IStreamingProvider for MockAiProvider {
             }
         }
         self.record_interaction(&args, &response);
-        let spied = self
-            .chat_stream_spy
-            .call((args.0, args.1, args.2, on_chunk));
-        yield_now().await;
-        spied?;
+        start(
+            self.chat_stream_spy
+                .call((args.0, args.1, args.2, on_chunk)),
+        )
+        .await?;
         Ok(to_provider_response(response))
     }
 }

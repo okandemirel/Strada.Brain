@@ -15,10 +15,10 @@ use sb_contracts::channels::channel_messages_interface::{
 };
 use sb_js::JsString;
 use sb_js::number::{fraction_digits_36, number_to_string};
-use sb_rt::{date_now, start, yield_now};
+use sb_rt::{date_now, start};
 
 use crate::error::TestkitError;
-use crate::spy::Spy;
+use crate::spy::{Promised, Spy};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MockChannelConfig {
@@ -62,8 +62,8 @@ pub struct CapturedStream {
 }
 
 /// What a sent message or a confirmation is given, and what a spy is told.
-type Sent = Spy<(String, JsString), Result<(), AppError>>;
-type StreamUpdate = Spy<(String, String, JsString), Result<(), AppError>>;
+type Sent = Spy<(String, JsString), Promised<Result<(), AppError>>>;
+type StreamUpdate = Spy<(String, String, JsString), Promised<Result<(), AppError>>>;
 
 /// `MockChannelAdapter`.
 pub struct MockChannelAdapter {
@@ -86,10 +86,10 @@ pub struct MockChannelAdapter {
     random: RefCell<Rc<dyn Fn() -> f64>>,
     pub send_text_spy: Sent,
     pub send_markdown_spy: Sent,
-    pub send_typing_indicator_spy: Spy<String, Result<(), AppError>>,
-    pub request_confirmation_spy: Spy<ConfirmationRequest, Result<(), AppError>>,
-    pub send_attachment_spy: Spy<(String, Attachment), Result<(), AppError>>,
-    pub start_streaming_spy: Spy<String, Result<(), AppError>>,
+    pub send_typing_indicator_spy: Spy<String, Promised<Result<(), AppError>>>,
+    pub request_confirmation_spy: Spy<ConfirmationRequest, Promised<Result<(), AppError>>>,
+    pub send_attachment_spy: Spy<(String, Attachment), Promised<Result<(), AppError>>>,
+    pub start_streaming_spy: Spy<String, Promised<Result<(), AppError>>>,
     pub update_streaming_spy: StreamUpdate,
     pub finalize_streaming_spy: StreamUpdate,
 }
@@ -125,14 +125,14 @@ impl MockChannelAdapter {
             attachments: RefCell::default(),
             streams: RefCell::default(),
             random: RefCell::new(Rc::new(math_random)),
-            send_text_spy: Spy::new(|_| Ok(())),
-            send_markdown_spy: Spy::new(|_| Ok(())),
-            send_typing_indicator_spy: Spy::new(|_| Ok(())),
-            request_confirmation_spy: Spy::new(|_| Ok(())),
-            send_attachment_spy: Spy::new(|_| Ok(())),
-            start_streaming_spy: Spy::new(|_| Ok(())),
-            update_streaming_spy: Spy::new(|_| Ok(())),
-            finalize_streaming_spy: Spy::new(|_| Ok(())),
+            send_text_spy: Spy::resolving(Ok(())),
+            send_markdown_spy: Spy::resolving(Ok(())),
+            send_typing_indicator_spy: Spy::resolving(Ok(())),
+            request_confirmation_spy: Spy::resolving(Ok(())),
+            send_attachment_spy: Spy::resolving(Ok(())),
+            start_streaming_spy: Spy::resolving(Ok(())),
+            update_streaming_spy: Spy::resolving(Ok(())),
+            finalize_streaming_spy: Spy::resolving(Ok(())),
         }
     }
 
@@ -325,9 +325,7 @@ impl IChannelSender for MockChannelAdapter {
             format: MessageFormat::Plain,
             timestamp: date_now(),
         });
-        let spied = self.send_text_spy.call((chat_id.to_owned(), text.clone()));
-        yield_now().await;
-        spied
+        start(self.send_text_spy.call((chat_id.to_owned(), text.clone()))).await
     }
 
     async fn send_markdown(
@@ -342,11 +340,11 @@ impl IChannelSender for MockChannelAdapter {
             format: MessageFormat::Markdown,
             timestamp: date_now(),
         });
-        let spied = self
-            .send_markdown_spy
-            .call((chat_id.to_owned(), markdown.clone()));
-        yield_now().await;
-        spied
+        start(
+            self.send_markdown_spy
+                .call((chat_id.to_owned(), markdown.clone())),
+        )
+        .await
     }
 }
 
@@ -354,20 +352,18 @@ impl IChannelSender for MockChannelAdapter {
 impl IChannelRichMessaging for MockChannelAdapter {
     async fn send_typing_indicator(&self, chat_id: &str) -> Result<(), AppError> {
         self.typing_indicators.borrow_mut().push(chat_id.to_owned());
-        let spied = self.send_typing_indicator_spy.call(chat_id.to_owned());
-        yield_now().await;
-        spied
+        start(self.send_typing_indicator_spy.call(chat_id.to_owned())).await
     }
 
     async fn send_attachment(&self, chat_id: &str, attachment: Attachment) -> Result<(), AppError> {
         self.attachments
             .borrow_mut()
             .push((chat_id.to_owned(), attachment.clone()));
-        let spied = self
-            .send_attachment_spy
-            .call((chat_id.to_owned(), attachment));
-        yield_now().await;
-        spied
+        start(
+            self.send_attachment_spy
+                .call((chat_id.to_owned(), attachment)),
+        )
+        .await
     }
 }
 
@@ -382,9 +378,7 @@ impl IChannelInteractive for MockChannelAdapter {
             details: req.details.clone(),
             response: response.clone(),
         });
-        let spied = self.request_confirmation_spy.call(req);
-        yield_now().await;
-        spied?;
+        start(self.request_confirmation_spy.call(req)).await?;
         Ok(response)
     }
 }
@@ -412,9 +406,7 @@ impl IChannelStreaming for MockChannelAdapter {
                 None => streams.push((stream_id.clone(), stream)),
             }
         }
-        let spied = self.start_streaming_spy.call(chat_id.to_owned());
-        yield_now().await;
-        spied?;
+        start(self.start_streaming_spy.call(chat_id.to_owned())).await?;
         Ok(Some(stream_id))
     }
 
@@ -427,13 +419,12 @@ impl IChannelStreaming for MockChannelAdapter {
         self.with_stream(stream_id, |stream| {
             stream.chunks.push(accumulated_text.clone());
         });
-        let spied = self.update_streaming_spy.call((
+        start(self.update_streaming_spy.call((
             chat_id.to_owned(),
             stream_id.to_owned(),
             accumulated_text.clone(),
-        ));
-        yield_now().await;
-        spied
+        )))
+        .await
     }
 
     async fn finalize_streaming_message(
@@ -446,13 +437,12 @@ impl IChannelStreaming for MockChannelAdapter {
             stream.chunks.push(final_text.clone());
             stream.finalized = true;
         });
-        let spied = self.finalize_streaming_spy.call((
+        start(self.finalize_streaming_spy.call((
             chat_id.to_owned(),
             stream_id.to_owned(),
             final_text.clone(),
-        ));
-        yield_now().await;
-        spied
+        )))
+        .await
     }
 }
 
