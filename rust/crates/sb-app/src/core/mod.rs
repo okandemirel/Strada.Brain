@@ -17,3 +17,4 @@ pub mod bootstrap_spend_counters;
 pub mod framework_store_handoff;
 pub mod runtime_unity_project;
 pub(crate) mod promise;
+pub mod bootstrap_stages;
