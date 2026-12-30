@@ -11,6 +11,7 @@ use sb_contracts::agents::supervisor::supervisor_types::{
 };
 use sb_js::JsString;
 use sb_providers::agents::providers::provider_manager::ProviderManager;
+use sb_providers::agents::providers::selection::task_aware_provider::TaskAwareSeats;
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::RoutingProviders;
 use sb_verify::agents::autonomy::completion_review::{
     CompletionReviewStageName, CompletionReviewStageStatus,
@@ -30,9 +31,22 @@ pub trait EngineProviderManager: RoutingProviders {
     fn get_catalog_snapshot(&self, _identity_key: &str) -> Result<Option<f64>, AppError> {
         Ok(None)
     }
+
+    /// What a worker turn asks of the manager; a manager with none of it by default.
+    fn task_aware_seats(&self) -> &dyn TaskAwareSeats {
+        &NoSeats
+    }
 }
 
+struct NoSeats;
+
+impl TaskAwareSeats for NoSeats {}
+
 impl EngineProviderManager for ProviderManager {
+    fn task_aware_seats(&self) -> &dyn TaskAwareSeats {
+        self
+    }
+
     fn get_catalog_snapshot(&self, identity_key: &str) -> Result<Option<f64>, AppError> {
         Ok(Some(
             ProviderManager::get_catalog_snapshot(self, Some(identity_key))?.assignment_version,

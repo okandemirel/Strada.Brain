@@ -192,6 +192,13 @@ impl Orchestrator {
 }
 
 impl Orchestrator {
+    /// The question about Strada.Modules is open for this person in this chat.
+    pub fn ask_about_modules_for_tests(&self, chat_id: &str, user_id: &str) {
+        self.pending_modules_prompt
+            .borrow_mut()
+            .insert(super::dependency_setup::setup_prompt_key(chat_id, user_id));
+    }
+
     pub fn session_manager_for_tests(&self) -> Rc<SessionManager> {
         self.session_manager.clone()
     }

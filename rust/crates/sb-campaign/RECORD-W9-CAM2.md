@@ -32,9 +32,9 @@ Campaign manager, part 1 of 4: `campaign-manager.ts` lines 1-3053 and 10928-1146
 | `stubs_cam4.rs` | 47 |
 | `stubs_cam5.rs` | 74 |
 | `tasks.rs` | 124 |
-| `tests_manager.rs` | 1254 |
+| `tests_manager.rs` | 1257 |
 | `tests_modules.rs` | 576 |
-| `tests_ported.rs` | 216 |
+| `tests_ported.rs` | 328 |
 | `transition.rs` | 256 |
 
 Fixtures: `rust/fixtures/sb-campaign/W9-CAM2/`.
@@ -51,7 +51,8 @@ Fixtures: `rust/fixtures/sb-campaign/W9-CAM2/`.
 - `ported-tests.txt`: every case of the original tests that import `campaign-manager.ts`.
 
 Times in `manager.json` are offsets from the start of the scenario, and clock faces are masked: the
-Rust clock is virtual and cannot be set.
+Rust clock is virtual and cannot be set. A timer is seen by when it fires, not by what it was armed
+with, and because clock faces are masked the time zone they are written in is not compared.
 
 ## What parts 3 to 5 replace
 
@@ -96,8 +97,10 @@ which is no task status.
 
 ## Left out
 
-`ScopeMeasurement.input` (line 630, W9-15). `grep -rn "\.input\b" src/campaign/campaign-manager.ts` shows one hit, at line 6571
-which reads a parameter of type `GreenInput`, not the field.
+`ScopeMeasurement.input` (line 630, W9-15). The interface is not exported, so only
+`campaign-manager.ts` can read the field; `grep -n "\.input\b"` there shows one hit, at line 6571,
+which reads a parameter of type `GreenInput`, and nothing destructures `input`. (`scope-report.ts`
+reads an `input` of its own stored record, another type.)
 
 ## One implementation (W9-16)
 

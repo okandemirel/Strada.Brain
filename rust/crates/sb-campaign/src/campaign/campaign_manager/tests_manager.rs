@@ -87,7 +87,7 @@ pub(super) struct World {
     next_task: Cell<usize>,
     on_tell: RefCell<Option<(String, String)>>,
     manager: RefCell<std::rc::Weak<CampaignManager>>,
-    listeners: RefCell<Vec<Listening>>,
+    pub(super) listeners: RefCell<Vec<Listening>>,
     next_listener: Cell<u64>,
 }
 
@@ -659,6 +659,13 @@ impl Run {
     }
 
     fn manager(&self) -> Rc<CampaignManager> {
+        self.manager_with(|_| {})
+    }
+
+    fn manager_with(
+        &self,
+        change: impl FnOnce(&mut CampaignManagerOptions),
+    ) -> Rc<CampaignManager> {
         let db_path = format!("{}/campaigns.db", self.root.path());
         let storage =
             CampaignStorage::new(self.db.clone(), &db_path, CampaignStorageOptions::default())
@@ -691,7 +698,7 @@ impl Run {
         let suite: AcceptanceSuiteRunner =
             Rc::new(|_, _, _| Box::pin(async { Ok(SuiteAnswer::default()) }));
         let style = StyleAnalysis::new(None, None);
-        let manager = CampaignManager::new(CampaignManagerOptions {
+        let mut options = CampaignManagerOptions {
             storage: Rc::new(storage),
             planner: Rc::new(Fake(self.world.clone())),
             task_manager: Rc::new(Fake(self.world.clone())),
@@ -717,7 +724,7 @@ impl Run {
             max_draft_attempts: number("maxDraftAttempts"),
             retry_adoption_grace_ms: None,
             completed_settle_delay_ms: None,
-            milestone_time_box_ms: None,
+            milestone_time_box_ms: number("milestoneTimeBoxMs"),
             project_lock_timeout_ms: None,
             style_analysis: get(&self.options, "style").map(|_| Rc::new(style)),
             acceptance_author: author,
@@ -728,7 +735,9 @@ impl Run {
                     .find(|m| m.as_str() == mode)
             }),
             max_requirement_rows: None,
-        });
+        };
+        change(&mut options);
+        let manager = CampaignManager::new(options);
         manager.set_other_parts(Rc::new(Fake(self.world.clone())));
         let world = self.world.clone();
         *manager.project_history.borrow_mut() = Some(Rc::new(move |input| {
