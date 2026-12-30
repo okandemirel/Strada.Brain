@@ -12,6 +12,7 @@ publish.workspace = true
 test-hooks = []
 
 [dependencies]
+hashlink.workspace = true
 sb-config.workspace = true
 sb-contracts.workspace = true
 sb-js.workspace = true
