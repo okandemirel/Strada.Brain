@@ -224,6 +224,7 @@ pub fn milestone(v: &Value) -> CampaignMilestone {
         ran: flag(at(c, "ran")),
         errors: opt(c, "errors", num),
         detail: opt(c, "detail", js),
+        receipt: opt(c, "receipt", js),
         refused: opt(c, "refused", js),
     });
     e.visual_evidence = opt(v, "visualEvidence", |s| {

@@ -74,6 +74,13 @@ pub(crate) async fn awaited<T>(promise: impl Future<Output = T>) -> T {
     value
 }
 
+/// `await import(...)` of a module that is already loaded: it comes seven ticks later.
+pub(crate) async fn loaded_import() {
+    for _ in 0..7 {
+        yield_now().await;
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) enum Level {
     Debug,

@@ -7,20 +7,31 @@
 // Parts 3 to 5 call what this part declares for them; until then nothing here does.
 #![allow(dead_code)]
 
+mod assign;
 pub mod commands;
 pub mod coverage;
+pub mod delivery;
+mod evidence_gates;
+mod fingerprint;
 pub mod gdd_repository;
+mod git_run;
 pub mod intake_gate;
+mod ledger_pass;
 pub mod ledger_sync;
 pub mod manager;
+mod part3_calls;
 mod parts;
 pub mod planning;
+mod player_runs;
 pub mod player_verification;
 pub mod project_repo;
 pub mod prompts;
+mod repo;
 pub mod report;
 pub mod retry_policy;
 pub mod revive_scheduler;
+mod scope_gate;
+mod scope_measure;
 pub mod scope_service;
 pub mod settle;
 mod stubs_cam3;
@@ -52,3 +63,5 @@ pub const CLAUSE_START: &str = "(?:^|(?<=[:.\\-\u{2014}]\\s))\\s*";
 mod tests_manager;
 #[cfg(test)]
 mod tests_modules;
+#[cfg(test)]
+mod tests_part3;
