@@ -112,6 +112,7 @@ impl Emit<LearningEvent> for Events {
 struct Vault {
     root: String,
     mtime_ms: f64,
+    size: f64,
 }
 
 #[async_trait::async_trait(?Send)]
@@ -145,7 +146,7 @@ impl IVault for Vault {
             path: "src/a.ts".to_owned(),
             blob_hash: String::new(),
             mtime_ms: self.mtime_ms,
-            size: SOURCE.len() as f64,
+            size: self.size,
             lang: VaultFileLang::Csharp,
             kind: VaultFileKind::Source,
             indexed_at: 0.0,
@@ -393,8 +394,8 @@ async fn replayed(case: &Case) -> Value {
             answered(&host, &trace, "read_both", input, &mode_name).await
         }
         _ => {
-            let modified = std::fs::metadata(format!("{project}/src/a.ts"))
-                .unwrap()
+            let metadata = std::fs::metadata(format!("{project}/src/a.ts")).unwrap();
+            let modified = metadata
                 .modified()
                 .unwrap()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -405,6 +406,7 @@ async fn replayed(case: &Case) -> Value {
                     Rc::new(Vault {
                         root: project.clone(),
                         mtime_ms: modified.as_secs_f64() * 1000.0,
+                        size: metadata.len() as f64,
                     }),
                     None,
                 )
