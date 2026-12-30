@@ -175,12 +175,19 @@ fn task_id_of(segment: &str, res: &Response) -> Option<String> {
     id
 }
 
-/// The body's `rootId ?? ''`.
-fn gate_root_id(parsed: &Value) -> Value {
-    match parsed.get("rootId") {
-        None | Some(Value::Null | Value::Undefined) => "".into(),
-        Some(root) => root.clone(),
-    }
+/// The body's `rootId ?? ''`: its text, and the value itself when the text
+/// does not carry it.
+fn gate_root_id(parsed: &Value) -> (String, Option<Value>) {
+    let sent = match parsed.get("rootId") {
+        None | Some(Value::Null | Value::Undefined) => return (String::new(), None),
+        Some(sent) => sent,
+    };
+    let text = match sent {
+        Value::String(root) => root.to_string_lossy(),
+        other => json::stringify(other).unwrap_or_default(),
+    };
+    let carried = Value::from(text.as_str()) == *sent;
+    (text, (!carried).then(|| sent.clone()))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -232,9 +239,11 @@ fn gate_decision(
             );
             return;
         }
+        let (root_id, root_id_sent) = gate_root_id(&parsed);
         bus.emit(&WorkspaceEvent::MonitorGateResponse(MonitorGateResponse {
             node_id: task_id.clone(),
-            root_id: gate_root_id(&parsed),
+            root_id,
+            root_id_sent,
             action,
             source: "dashboard".to_owned(),
             timestamp: sb_rt::date_now(),

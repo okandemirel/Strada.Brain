@@ -6,7 +6,7 @@ pub mod prompt;
 pub mod provider_pin;
 pub mod run_context;
 
-pub use deps::{LoopThresholds, SetupDeps, SetupProfileStore};
+pub use deps::{LoopThresholds, SessionInstinctIds, SetupDeps, SetupProfileStore, VaultList};
 pub use personalization::{Personalization, load_run_personalization, resolve_persona_content};
 pub use prompt::{compute_vault_context, vault_context_budget_tokens};
 pub use run_context::setup_agent_core_run;

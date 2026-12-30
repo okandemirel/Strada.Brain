@@ -25,6 +25,7 @@ sb-contracts.workspace = true
 sb-instance = { path = "../sb-instance" }
 sb-net.workspace = true
 sb-proc = { path = "../sb-proc" }
+sb-channels = { path = "../sb-channels" }
 sb-security.workspace = true
 sb-rt.workspace = true
 thiserror.workspace = true
@@ -52,4 +53,9 @@ workspace = true
 # The test binary is also the process the crash run kills.
 [[test]]
 name = "upd_crash"
+harness = false
+
+# A test binary that is also the wizard process it drives.
+[[test]]
+name = "w10_set2_replay"
 harness = false

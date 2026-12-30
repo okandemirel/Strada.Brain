@@ -81,10 +81,11 @@ fn journal_snapshot(held: &Value) -> Result<Option<ExecutionJournalSnapshot>, Ap
     }))
 }
 
-/// The run request's sink is typed for the worker's event: the same counts, without the model.
+/// The run request's sink, which the original only casts.
 fn worker_usage(event: TaskUsageEvent) -> WorkerUsageEvent {
     WorkerUsageEvent {
         provider: event.provider,
+        model: event.model,
         input_tokens: event.input_tokens,
         output_tokens: event.output_tokens,
         cache_creation_input_tokens: event.cache_creation_input_tokens,
@@ -309,6 +310,15 @@ pub async fn setup_agent_core_run(
     let real_tree = request.workspace_policy == Some(TaskWorkspacePolicy::None);
     let thresholds = deps.loop_thresholds();
     let metadata = Rc::clone(&context);
+    // The live registry: a writer the lists do not name still ends a read-only streak.
+    let tool_metadata = deps.live_tool_read_only().unwrap_or_else(|| {
+        Box::new(move |name| {
+            metadata
+                .tool_metadata_by_name
+                .get(name)
+                .and_then(|m| m.read_only)
+        })
+    });
     let bundle = create_autonomy_bundle(CreateAutonomyBundleParams {
         prompt: last_user_message.clone(),
         error_learning,
@@ -333,13 +343,7 @@ pub async fn setup_agent_core_run(
         loop_stale_analysis_threshold: thresholds.stale_analysis_threshold,
         loop_hard_cap_replan: thresholds.hard_cap_replan,
         loop_hard_cap_block: thresholds.hard_cap_block,
-        // The live registry: a writer the lists do not name still ends a read-only streak.
-        tool_metadata: Some(Box::new(move |name| {
-            metadata
-                .tool_metadata_by_name
-                .get(name)
-                .and_then(|m| m.read_only)
-        })),
+        tool_metadata: Some(tool_metadata),
     })?;
 
     // The refresher recalls for this person, this chat and this project.

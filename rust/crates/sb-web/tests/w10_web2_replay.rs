@@ -14,21 +14,25 @@ use std::rc::Rc;
 
 use common::TempDir;
 use common::web::http;
+use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::dashboard::workspace_bus::WorkspaceBus;
 use sb_contracts::dashboard::workspace_events::*;
 use sb_contracts::goals::types::{GoalNode, GoalStatus, GoalTree};
 use sb_contracts::vault::vault_interface::*;
 use sb_contracts::{AppError, LocalFuture};
+use sb_daemon::daemon::triggers::webhook_trigger::WebhookRateLimiter;
 use sb_goals::goals::goal_storage::GoalStorage;
 use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_records::daemon::daemon_storage::DaemonStorage;
 use sb_records::history::project_history::get_project_history_store;
+use sb_retrieval::vault::fts_query::VaultQueryError;
 use sb_retrieval::vault::vault_registry::VaultRegistry;
 use sb_security::channels::web::instance_authorization::{
     InstanceIdentityStoreView, set_instance_identity_store,
 };
 use sb_sqlite::Db;
+use sb_testkit::test_helpers::{ResponseOverrides, create_mock_provider};
 use sb_web::dashboard::canvas_routes::handle_canvas_route;
 use sb_web::dashboard::canvas_storage::{CanvasSave, CanvasStorage};
 use sb_web::dashboard::monitor_bridge::MonitorBridge;
@@ -84,6 +88,26 @@ struct FakeVault {
     id: String,
     kind: VaultKind,
     full: bool,
+    fault: Fault,
+}
+
+/// What the recorder's two failing vaults do.
+#[derive(Clone, Copy, PartialEq)]
+enum Fault {
+    None,
+    /// Every call fails.
+    Down,
+    /// A query is refused, and no symbol is found.
+    Refuses,
+}
+
+impl FakeVault {
+    fn up(&self) -> Result<(), AppError> {
+        match self.fault {
+            Fault::Down => Err(AppError::new("vault is down")),
+            _ => Ok(()),
+        }
+    }
 }
 
 fn symbol() -> VaultSymbol {
@@ -146,6 +170,7 @@ impl IVault for FakeVault {
         Ok(())
     }
     async fn sync(&self) -> Result<VaultSyncResult, AppError> {
+        self.up()?;
         Ok(VaultSyncResult {
             changed: 2.0,
             failed: 0.0,
@@ -157,6 +182,12 @@ impl IVault for FakeVault {
         })
     }
     async fn query(&self, q: VaultQuery) -> Result<VaultQueryResult, AppError> {
+        self.up()?;
+        if self.fault == Fault::Refuses {
+            let mut error = AppError::new("the query is not usable");
+            error.name = VaultQueryError::NAME.to_owned();
+            return Err(error);
+        }
         Ok(VaultQueryResult {
             hits: vec![VaultHit {
                 chunk: VaultChunk {
@@ -178,6 +209,7 @@ impl IVault for FakeVault {
         })
     }
     async fn stats(&self) -> Result<VaultStats, AppError> {
+        self.up()?;
         Ok(VaultStats {
             file_count: 1.0,
             symbol_count: 2.0,
@@ -201,6 +233,7 @@ impl IVault for FakeVault {
         }])
     }
     async fn read_file(&self, path: &str) -> Result<String, AppError> {
+        self.up()?;
         if path == "missing" {
             return Err(AppError::new("no"));
         }
@@ -213,23 +246,31 @@ impl IVault for FakeVault {
         &'a self,
         _: &'a str,
     ) -> Option<LocalFuture<'a, Result<Vec<VaultEdge>, AppError>>> {
-        self.full
-            .then(|| Box::pin(async { Ok(vec![edge()]) }) as LocalFuture<'a, _>)
+        (self.full || self.fault == Fault::Down)
+            .then(|| Box::pin(async { self.up().map(|()| vec![edge()]) }) as LocalFuture<'a, _>)
     }
     fn find_symbols_by_name<'a>(
         &'a self,
         _: &'a str,
         _: Option<f64>,
     ) -> Option<LocalFuture<'a, Result<Vec<VaultSymbol>, AppError>>> {
-        self.full
-            .then(|| Box::pin(async { Ok(vec![symbol()]) }) as LocalFuture<'a, _>)
+        (self.full || self.fault != Fault::None).then(|| {
+            Box::pin(async {
+                self.up()?;
+                Ok(match self.fault {
+                    Fault::Refuses => Vec::new(),
+                    _ => vec![symbol()],
+                })
+            }) as LocalFuture<'a, _>
+        })
     }
     fn list_backlinks<'a>(
         &'a self,
         _: &'a str,
     ) -> Option<LocalFuture<'a, Result<VaultBacklinks, AppError>>> {
-        self.full.then(|| {
+        (self.full || self.fault == Fault::Down).then(|| {
             Box::pin(async {
+                self.up()?;
                 Ok(VaultBacklinks {
                     wikilinks: vec![VaultWikilink {
                         from_note: "n.md".into(),
@@ -243,18 +284,22 @@ impl IVault for FakeVault {
         })
     }
     fn read_canvas(&self) -> Option<LocalFuture<'_, Result<Value, AppError>>> {
-        self.full.then(|| {
-            Box::pin(async { Ok(json::parse(r#"{"nodes":[{"id":"n"}],"edges":[]}"#).unwrap()) })
-                as LocalFuture<'_, _>
+        (self.full || self.fault == Fault::Down).then(|| {
+            Box::pin(async {
+                self.up()?;
+                Ok(json::parse(r#"{"nodes":[{"id":"n"}],"edges":[]}"#).unwrap())
+            }) as LocalFuture<'_, _>
         })
     }
     fn regenerate_canvas(&self) -> Option<LocalFuture<'_, Result<(), AppError>>> {
-        self.full
-            .then(|| Box::pin(async { Ok(()) }) as LocalFuture<'_, _>)
+        (self.full || self.fault == Fault::Down)
+            .then(|| Box::pin(async { self.up() }) as LocalFuture<'_, _>)
     }
 }
 
-struct Factory;
+struct Factory {
+    down: bool,
+}
 
 impl VaultFactory for Factory {
     fn create(
@@ -263,11 +308,16 @@ impl VaultFactory for Factory {
         _: String,
         _: &'static str,
     ) -> LocalFuture<'static, Result<Rc<dyn IVault>, AppError>> {
+        let down = self.down;
         Box::pin(async move {
+            if down {
+                return Err(AppError::new("no maker"));
+            }
             Ok(Rc::new(FakeVault {
                 id,
                 kind: VaultKind::Framework,
                 full: false,
+                fault: Fault::None,
             }) as Rc<dyn IVault>)
         })
     }
@@ -391,6 +441,7 @@ fn masked(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let digit = |at: usize| chars.get(at).is_some_and(char::is_ascii_digit);
     let mut out = String::new();
+    let mut ids: Vec<String> = Vec::new();
     let mut at = 0;
     let hex = |at: usize| chars.get(at).is_some_and(char::is_ascii_hexdigit);
     while at < chars.len() {
@@ -399,7 +450,12 @@ fn masked(text: &str) -> String {
             'h' => hex(at + i),
             p => chars.get(at + i) == Some(&p),
         }) {
-            out.push_str("<uuid>");
+            let id: String = chars[at..at + uuid.len()].iter().collect();
+            let number = ids.iter().position(|seen| *seen == id).unwrap_or_else(|| {
+                ids.push(id);
+                ids.len() - 1
+            });
+            out.push_str(&format!("<uuid {number}>"));
             at += uuid.len();
             continue;
         }
@@ -486,6 +542,20 @@ struct Stores {
     canvas: Rc<CanvasStorage>,
     daemon: Rc<DaemonStorage>,
     registry: VaultRegistry,
+    goals_down: Rc<GoalStorage>,
+    canvas_down: Rc<CanvasStorage>,
+    daemon_down: Rc<DaemonStorage>,
+}
+
+/// Takes the tables from under an open store, as the recorder does.
+fn drop_tables(file: &str, tables: &[&str]) {
+    let db = Db::spawn().unwrap();
+    let handle = db.open(file).unwrap();
+    let sql: String = std::iter::once("PRAGMA foreign_keys = OFF;".to_owned())
+        .chain(tables.iter().map(|t| format!("DROP TABLE {t};")))
+        .collect();
+    db.with(&handle, move |c| sb_sqlite::exec(c, &sql)).unwrap();
+    db.close(&handle).unwrap();
 }
 
 fn stores(root: &TempDir) -> Stores {
@@ -573,11 +643,43 @@ fn stores(root: &TempDir) -> Stores {
             id: id.into(),
             kind,
             full,
+            fault: Fault::None,
         };
         registry.register(Rc::new(vault), name).unwrap();
     }
+    for (id, fault) in [
+        ("generic:22222222", Fault::Down),
+        ("generic:33333333", Fault::Refuses),
+    ] {
+        let vault = FakeVault {
+            id: id.into(),
+            kind: VaultKind::Framework,
+            full: false,
+            fault,
+        };
+        registry.register(Rc::new(vault), None).unwrap();
+    }
+
+    let mut goals_down = GoalStorage::new(Db::spawn().unwrap(), root.join("goals-down.db"))
+        .with_strada_home(root.path());
+    goals_down.initialize().unwrap();
+    drop_tables(&root.join("goals-down.db"), &["goal_nodes", "goal_trees"]);
+    let db = Db::spawn().unwrap();
+    let handle = db.open(&root.join("canvas-down.db")).unwrap();
+    let canvas_down = CanvasStorage::new(db, handle).unwrap();
+    drop_tables(&root.join("canvas-down.db"), &["canvas_states"]);
+    let daemon_down = Rc::new(DaemonStorage::new(
+        Db::spawn().unwrap(),
+        root.join("daemon-down.db"),
+    ));
+    daemon_down.initialize().unwrap();
+    get_project_history_store(&daemon_down);
+    drop_tables(&root.join("daemon-down.db"), &["project_history"]);
 
     Stores {
+        goals_down: Rc::new(goals_down),
+        canvas_down: Rc::new(canvas_down),
+        daemon_down,
         project: project(root),
         goals: Rc::new(goals),
         tasks: Rc::new(Tasks),
@@ -636,6 +738,7 @@ fn the_route_probe_answers_as_the_original_does() {
         let without = Rc::new(RefCell::new(String::new()));
         let handled = Rc::new(Cell::new(None::<bool>));
         let events: Rc<RefCell<Vec<Value>>> = Rc::default();
+        let llm = Rc::new(Cell::new(false));
 
         let server = {
             let (stores, without, handled, events) = (
@@ -644,6 +747,7 @@ fn the_route_probe_answers_as_the_original_does() {
                 handled.clone(),
                 events.clone(),
             );
+            let llm = llm.clone();
             serve(Rc::new(move |exchange| {
                 let off = without.borrow().clone();
                 let kept = |name: &str| off != name;
@@ -662,9 +766,33 @@ fn the_route_probe_answers_as_the_original_does() {
                 }
                 let mut ctx: RouteContext = vault_support::context();
                 ctx.vault_registry = kept("registry").then(|| stores.registry.clone());
-                ctx.vault_factory =
-                    kept("factory").then(|| Rc::new(Factory) as Rc<dyn VaultFactory>);
-                ctx.daemon_storage = kept("daemon").then(|| stores.daemon.clone());
+                ctx.vault_factory = kept("factory").then(|| {
+                    let down = !kept("maker");
+                    Rc::new(Factory { down }) as Rc<dyn VaultFactory>
+                });
+                let stores_up = kept("stores");
+                ctx.daemon_storage = kept("daemon").then(|| match stores_up {
+                    true => stores.daemon.clone(),
+                    false => stores.daemon_down.clone(),
+                });
+                ctx.vault_search_rate_limiter =
+                    (!kept("limit")).then(|| Rc::new(WebhookRateLimiter::new(0.0, 60_000.0)));
+                ctx.llm_provider = llm.get().then(|| {
+                    Rc::new(create_mock_provider(ResponseOverrides {
+                        text: Some("a summary".into()),
+                        ..ResponseOverrides::default()
+                    })) as Rc<dyn IAIProvider>
+                });
+                let goals = if stores_up {
+                    &stores.goals
+                } else {
+                    &stores.goals_down
+                };
+                let canvas = if stores_up {
+                    &stores.canvas
+                } else {
+                    &stores.canvas_down
+                };
                 let url = exchange.req.url.clone();
                 let method = exchange.req.method.clone();
                 let taken = handle_vault_routes(&url, &method, &exchange, &ctx).unwrap()
@@ -672,7 +800,7 @@ fn the_route_probe_answers_as_the_original_does() {
                         &url,
                         &method,
                         &exchange,
-                        kept("goals").then_some(&stores.goals),
+                        kept("goals").then_some(goals),
                         kept("tasks").then_some(&stores.tasks),
                         kept("bus").then_some(&bus),
                         &stores.activity,
@@ -682,7 +810,7 @@ fn the_route_probe_answers_as_the_original_does() {
                         &url,
                         &method,
                         &exchange,
-                        kept("canvas").then_some(&stores.canvas),
+                        kept("canvas").then_some(canvas),
                     )
                     || handle_project_history_routes(&url, &method, &exchange, &ctx)
                     || handle_workspace_route(
@@ -709,6 +837,7 @@ fn the_route_probe_answers_as_the_original_does() {
                 broken: off == "identity",
             })));
             without.replace(off);
+            llm.set(text(row, "who").as_deref() == Some("llm"));
             handled.set(None);
             events.borrow_mut().clear();
             let who = match text(row, "who").as_deref() {
@@ -728,7 +857,9 @@ fn the_route_probe_answers_as_the_original_does() {
             };
             let body = match member(row, "bigBody") {
                 Some(Value::Number(length)) => "x".repeat(*length as usize),
-                _ => text(row, "body").unwrap_or_default(),
+                _ => text(row, "body")
+                    .unwrap_or_default()
+                    .replace("<root>", &root.path()),
             };
             let (method, url) = (text(row, "method").unwrap(), text(row, "url").unwrap());
             let answer = member(row, "answer").unwrap();
@@ -787,7 +918,16 @@ fn the_route_probe_answers_as_the_original_does() {
             check("status", reply.status.to_string(), status.to_string());
             let want_body = text(answer, "body").unwrap_or_default();
             let got_body = reply.text().replace(&stores.project, "<project>");
-            check("body", masked(&got_body), masked(&want_body));
+            // The id of a vault registered over HTTP is a hash of its folder.
+            let id_free = |body: String| match body.split_once(r#"{"id":"generic:"#) {
+                Some((_, rest)) if status == 201 => format!("<id>{}", &rest[8..]),
+                _ => body,
+            };
+            check(
+                "body",
+                id_free(masked(&got_body)),
+                id_free(masked(&want_body)),
+            );
             let Some(Value::Object(headers)) = member(answer, "headers") else {
                 failures.push(format!("{name}: no headers recorded"));
                 continue;
@@ -993,15 +1133,23 @@ fn the_monitor_bridge_forwards_what_the_original_forwards() {
             },
         ));
 
+        // Masked as one text, so that an id is the same id in every frame.
         let got: Vec<String> = frames
             .borrow()
             .iter()
-            .map(|frame| masked(&json::stringify(&json::parse(frame).unwrap()).unwrap()))
+            .map(|frame| json::stringify(&json::parse(frame).unwrap()).unwrap())
             .collect();
         let want: Vec<String> = list(&fixture, "frames")
             .iter()
-            .map(|frame| masked(&json::stringify(frame).unwrap()))
+            .map(|frame| json::stringify(frame).unwrap())
             .collect();
+        let lines = |frames: &[String]| -> Vec<String> {
+            masked(&frames.join("\n"))
+                .lines()
+                .map(str::to_owned)
+                .collect()
+        };
+        let (got, want) = (lines(&got), lines(&want));
         for (at, (got, want)) in got.iter().zip(&want).enumerate() {
             assert_eq!(got, want, "frame {at}");
         }

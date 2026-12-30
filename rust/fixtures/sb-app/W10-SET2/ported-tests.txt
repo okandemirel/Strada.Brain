@@ -1,0 +1,62 @@
+# W10-SET2. Every case of the 3 files, in the original's order: case<TAB>Rust test, or LEFT<TAB>reason.
+# Paths are under rust/crates/. Run on Linux only.
+
+# src/core/terminal-wizard.test.ts
+uses EMBEDDING_PROVIDER for Gemini and aligns dashboard port defaults	sb-app/tests/w10_set2_cases.rs::uses_embedding_provider_for_gemini_and_aligns_dashboard_port_defaults
+supports a dedicated embedding provider key independent from the response chain	sb-app/tests/w10_set2_cases.rs::supports_a_dedicated_embedding_provider_key_independent_from_the_response_chain
+supports OpenAI ChatGPT/Codex subscription mode without writing an OpenAI API key	sb-app/tests/w10_set2_cases.rs::supports_openai_chatgpt_codex_subscription_mode_without_writing_an_openai_api_key
+supports Claude subscription mode with a bearer auth token	sb-app/tests/w10_set2_cases.rs::supports_claude_subscription_mode_with_a_bearer_auth_token
+supports other response providers without falling back to Claude/Gemini-only logic	sb-app/tests/w10_set2_cases.rs::supports_other_response_providers_without_falling_back_to_claude_gemini_only_logic
+supports Ollama as a keyless local provider	sb-app/tests/w10_set2_cases.rs::supports_ollama_as_a_keyless_local_provider
+supports a multi-provider response chain with independent embedding credentials	sb-app/tests/w10_set2_cases.rs::supports_a_multi_provider_response_chain_with_independent_embedding_credentials
+returns the preferred port when it is free	sb-app/tests/w10_set2_cases.rs::returns_the_preferred_port_when_it_is_free
+falls forward when the preferred port is already in use	sb-app/tests/w10_set2_cases.rs::falls_forward_when_the_preferred_port_is_already_in_use
+falls back to a secondary port list when the preferred range is exhausted	sb-app/tests/w10_set2_cases.rs::falls_back_to_a_secondary_port_list_when_the_preferred_range_is_exhausted
+returns only providers that are not already in the response chain	sb-app/tests/w10_set2_cases.rs::returns_only_providers_that_are_not_already_in_the_response_chain
+rejects Node versions below the web portal minimum	LEFT	nodeSupportsWebPortalBuild is left out [W10-07]: the program exits below that version
+accepts supported Node LTS versions for the web portal	LEFT	nodeSupportsWebPortalBuild is left out [W10-07]: the program exits below that version
+detects nvm from the explicit environment override	LEFT	nvm lookup and upgrade strategy are left out [W10-07]: only the unreachable upgrade flow calls them
+falls back to ~/.nvm when available	LEFT	nvm lookup and upgrade strategy are left out [W10-07]: only the unreachable upgrade flow calls them
+prefers reusing an installed Node 22 version when nvm already has one	LEFT	nvm lookup and upgrade strategy are left out [W10-07]: only the unreachable upgrade flow calls them
+prefers nvm-windows before winget on Windows	LEFT	nvm lookup and upgrade strategy are left out [W10-07]: only the unreachable upgrade flow calls them
+uses STRADA_INSTALL_ROOT rather than the process working directory	sb-app/tests/w10_set2_cases.rs::uses_strada_install_root_rather_than_the_process_working_directory [the original reads it through the left-out script builder; here code_root itself. The recorded runs show npm started there]
+falls back to the module's own root when nothing is configured (guard)	sb-app/tests/w10_set2_cases.rs::falls_back_to_the_module_s_own_root_when_nothing_is_configured_guard [code_root itself, as above]
+relaunches Strada web setup through the launcher after upgrading node	LEFT	buildWebSetupUpgradeShellScript is left out [W10-07]
+waits for setup completion before returning the wizard	sb-app/tests/w10_set2_cases.rs::waits_for_setup_completion_before_returning_the_wizard
+reuses the same handoff flow when setup falls to another port	sb-app/tests/w10_set2_cases.rs::reuses_the_same_handoff_flow_when_setup_falls_to_another_port
+names what each channel must carry, and refuses a channel that carries none	sb-app/tests/w10_set2_cases.rs::names_what_each_channel_must_carry_and_refuses_a_channel_that_carries_none
+writes the channel's credentials it was given, and opencode's base URL	sb-app/tests/w10_set2_cases.rs::writes_the_channel_s_credentials_it_was_given_and_opencode_s_base_url
+writes values dotenv reads back unchanged: Windows paths, quotes, # (COR-1)	sb-app/tests/w10_set2_cases.rs::writes_values_dotenv_reads_back_unchanged_windows_paths_quotes_cor_1
+RAG follows the embedding candidate: off with a reason when nothing can embed	sb-app/tests/w10_set2_cases.rs::rag_follows_the_embedding_candidate_off_with_a_reason_when_nothing_can_embed
+a RAG-less chain says so in the file instead of leaving RAG on	sb-app/tests/w10_set2_cases.rs::a_rag_less_chain_says_so_in_the_file_instead_of_leaving_rag_on
+does not own STRADA_BUDGET_DAILY_USD, so an existing limit survives a re-run	sb-app/tests/w10_set2_cases.rs::does_not_own_strada_budget_daily_usd_so_an_existing_limit_survives_a_re_run
+keeps the opt-outs, limits, preset, model picks and port it never asked about	sb-app/tests/w10_set2_cases.rs::keeps_the_opt_outs_limits_preset_model_picks_and_port_it_never_asked_about
+every key it writes is one it owns or writes only when absent (guard)	sb-app/tests/w10_set2_cases.rs::every_key_it_writes_is_one_it_owns_or_writes_only_when_absent_guard
+drops an embedding model only when the embedding provider changes	sb-app/tests/w10_set2_cases.rs::drops_an_embedding_model_only_when_the_embedding_provider_changes
+writes the operator's answer, and nothing when the question was not asked	sb-app/tests/w10_set2_cases.rs::writes_the_operator_s_answer_and_nothing_when_the_question_was_not_asked
+asks only for an installed copy inside the project that is not already trusted	sb-app/tests/w10_set2_cases.rs::asks_only_for_an_installed_copy_inside_the_project_that_is_not_already_trusted
+
+# src/tests/integration/setup-wizard-cli.test.ts
+should generate valid .env and write it to disk	sb-app/tests/w10_set2_cases.rs::should_generate_valid_env_and_write_it_to_disk
+should generate config for non-default response providers	sb-app/tests/w10_set2_cases.rs::should_generate_config_for_non_default_response_providers
+should detect all provider types correctly	LEFT	detectProvider is left out [W10-27]: only tests call it
+should sanitize env values for injection prevention	sb-app/tests/w10_set2_cases.rs::should_sanitize_env_values_for_injection_prevention
+should validate unity path security constraints	sb-app/tests/w10_set2_cases.rs::should_validate_unity_path_security_constraints
+
+# src/tests/unit/terminal-wizard.test.ts
+should reject empty path	sb-app/tests/w10_set2_cases.rs::should_reject_empty_path
+should reject relative path	sb-app/tests/w10_set2_cases.rs::should_reject_relative_path
+should reject non-existent path	sb-app/tests/w10_set2_cases.rs::should_reject_non_existent_path
+should accept valid absolute path inside home directory	sb-app/tests/w10_set2_cases.rs::should_accept_valid_absolute_path_inside_home_directory
+should accept valid absolute path outside home directory	sb-app/tests/w10_set2_cases.rs::should_accept_valid_absolute_path_outside_home_directory
+should strip newlines and carriage returns	sb-app/tests/w10_set2_cases.rs::should_strip_newlines_and_carriage_returns
+should trim whitespace	sb-app/tests/w10_set2_cases.rs::should_trim_whitespace
+should generate valid .env content with required fields	sb-app/tests/w10_set2_cases.rs::should_generate_valid_env_content_with_required_fields
+should detect OpenAI key format	sb-app/tests/w10_set2_cases.rs::should_detect_openai_key_format
+should detect Gemini key format	sb-app/tests/w10_set2_cases.rs::should_detect_gemini_key_format
+should support additional response providers such as DeepSeek	sb-app/tests/w10_set2_cases.rs::should_support_additional_response_providers_such_as_deepseek
+should support keyless Ollama response workers	sb-app/tests/w10_set2_cases.rs::should_support_keyless_ollama_response_workers
+should detect Claude from sk-ant- prefix	LEFT	detectProvider is left out [W10-27]: only tests call it
+should detect OpenAI from sk-proj- prefix	LEFT	detectProvider is left out [W10-27]: only tests call it
+should detect Gemini from AIza prefix	LEFT	detectProvider is left out [W10-27]: only tests call it
+should default to claude for unknown format	LEFT	detectProvider is left out [W10-27]: only tests call it
