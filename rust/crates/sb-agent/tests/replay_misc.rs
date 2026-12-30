@@ -10,10 +10,7 @@ use std::rc::Rc;
 
 use common::*;
 use hashlink::LinkedHashMap;
-use sb_agent::agents::orchestrator::ag2::TestHooks;
-use sb_agent::agents::orchestrator::{
-    Orchestrator, SkillLoadVerdict, WorkerToolMetadata, build_user_content,
-};
+use sb_agent::agents::orchestrator::{Orchestrator, SkillLoadVerdict, build_user_content};
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::{MessageContent, UserContent};
 use sb_contracts::agents::tools::tool_interface::ITool;
@@ -113,17 +110,6 @@ fn content(input: Value) -> Value {
     }
 }
 
-/// `registerTool` of the second half, for a tool with no metadata of its own.
-fn registering() -> TestHooks {
-    TestHooks {
-        register_tool: Some(Rc::new(|o: &Orchestrator, tool, _| {
-            o.put_tool_for_tests(tool, WorkerToolMetadata::default());
-            Ok(())
-        })),
-        ..TestHooks::default()
-    }
-}
-
 async fn skill(input: Value) -> Value {
     let made: Rc<RefCell<LinkedHashMap<String, Rc<dyn ITool>>>> = Rc::default();
     let of = {
@@ -154,7 +140,6 @@ async fn skill(input: Value) -> Value {
         Rc::default(),
         "/project",
     );
-    opts.test_hooks = registering();
     let (seen, spec, tools) = (asked.clone(), input.clone(), of.clone());
     opts.on_skill_created = Some(Rc::new(move |path: String| {
         seen.borrow_mut().push(s(&path));

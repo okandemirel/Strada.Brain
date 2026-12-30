@@ -46,7 +46,8 @@ impl ArtifactLedger {
     }
 }
 
-fn match_key(task_run_id: Option<&str>, chat_id: Option<&str>) -> Option<String> {
+/// `getRuntimeArtifactMatchKey`: the run id, else the chat.
+pub fn match_key(task_run_id: Option<&str>, chat_id: Option<&str>) -> Option<String> {
     if let Some(run) = task_run_id.map(trim).filter(|r| !r.is_empty()) {
         return Some(run.to_owned());
     }

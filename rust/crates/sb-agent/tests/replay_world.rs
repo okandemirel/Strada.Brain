@@ -91,8 +91,8 @@ impl sb_agent::agents::orchestrator::FrameworkKnowledge for Framework {
     }
 }
 
-/// The orchestrator of a case, with the tools registered as the original registered them.
-fn make(input: &Value, registered: Recorded, live: Option<LiveMap>) -> Rc<Orchestrator> {
+/// The orchestrator of a case.
+fn make(input: &Value, live: Option<LiveMap>) -> Rc<Orchestrator> {
     let tools: Vec<_> = list(input, "tools").iter().map(Tool::of).collect();
     let mut opts = options(
         Rc::new(Providers(Scripted::silent())),
@@ -100,7 +100,6 @@ fn make(input: &Value, registered: Recorded, live: Option<LiveMap>) -> Rc<Orches
         Rc::default(),
         "/project",
     );
-    opts.test_hooks = register_as_recorded(registered);
     opts.read_only = truthy(input, "readOnly");
     opts.source_project_path = text(input, "sourceProjectPath");
     opts.strada_deps = input.get("deps").map(deps);
@@ -129,7 +128,6 @@ fn make(input: &Value, registered: Recorded, live: Option<LiveMap>) -> Rc<Orches
     Orchestrator::new(opts).unwrap()
 }
 
-type Recorded = Rc<RefCell<Vec<Value>>>;
 type LiveMap = Rc<RefCell<LinkedHashMap<String, WorkerToolMetadata>>>;
 
 /// `JSON.parse(JSON.stringify(metadata))`.
@@ -168,15 +166,6 @@ fn same_metadata(held: &Orchestrator, expected: &[Value]) -> Value {
             })
             .collect(),
     )
-}
-
-/// The entries of the tools the original holds: one it refused may still have seeded metadata.
-fn of_held(entries: &[Value], held: &[Value]) -> Vec<Value> {
-    entries
-        .iter()
-        .filter(|e| held.contains(&e.as_array().unwrap()[0]))
-        .cloned()
-        .collect()
 }
 
 fn state(o: &Orchestrator, names: &[String]) -> Value {
@@ -226,7 +215,7 @@ fn run(op: &str, input: &Value, expected: &Value) -> Value {
     match op {
         "prompt" => {
             mark();
-            let o = make(input, Recorded::default(), None);
+            let o = make(input, None);
             if let Some(framework) = input.get("framework") {
                 o.set_framework_prompt_generator(Rc::new(Framework(framework.clone())))
                     .unwrap();
@@ -256,9 +245,7 @@ fn run(op: &str, input: &Value, expected: &Value) -> Value {
         }
         "tools" => {
             mark();
-            let known: Recorded =
-                Rc::new(RefCell::new(of_held(registered, list(expected, "held"))));
-            let o = make(input, known.clone(), None);
+            let o = make(input, None);
             let mut names = tool_names(input);
             names.push("nothing_registered".to_owned());
             let after_construction = same_metadata(&o, registered);
@@ -266,11 +253,6 @@ fn run(op: &str, input: &Value, expected: &Value) -> Value {
             let first = state(&o, &names);
             let second = state(&o, &names);
             o.remove_tool("file_read");
-            // A tool added later is registered with what the original made of it.
-            known.replace(of_held(
-                list(expected, "later"),
-                list(expected, "heldLater"),
-            ));
             let added = |name: &str, description: Option<&str>| {
                 let description = description.map_or_else(
                     || format!("Does {name}. {}", "x".repeat(sb_js::len16(name) * 7)),
@@ -283,8 +265,13 @@ fn run(op: &str, input: &Value, expected: &Value) -> Value {
                     ("inputSchema", schema),
                 ]))
             };
-            o.add_tool(added("late_tool", None), None).unwrap();
-            o.add_tool(added("file_write", Some("again")), None)
+            let read_only = WorkerToolMetadata {
+                read_only: Some(true),
+                ..WorkerToolMetadata::default()
+            };
+            o.add_tool(added("late_tool", None), Some(read_only.clone()))
+                .unwrap();
+            o.add_tool(added("file_write", Some("again")), Some(read_only))
                 .unwrap();
             names.push("late_tool".to_owned());
             let after = state(&o, &names);
@@ -307,11 +294,7 @@ fn run(op: &str, input: &Value, expected: &Value) -> Value {
                     .map(|(name, m)| (name.to_string_lossy(), metadata_of(m)))
                     .collect(),
             ));
-            let o = make(
-                input,
-                Rc::new(RefCell::new(of_held(registered, list(expected, "held")))),
-                Some(live.clone()),
-            );
+            let o = make(input, Some(live.clone()));
             let held = same_metadata(&o, registered);
             let names = tool_names(input);
             let before = state(&o, &names);
