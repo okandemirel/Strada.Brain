@@ -7,7 +7,9 @@ use sb_channels::channels::cli::repl::{CliChannel, ProcessSignals, Terminal};
 use sb_channels::channels::discord::bot::{DiscordChannel, DiscordDeps, DiscordOptions};
 use sb_channels::channels::discord::commands::get_default_slash_commands;
 use sb_channels::channels::hub::hub_channel::{HubChannel, HubMember, OwnerStoreOption};
-use sb_channels::channels::slack::app::{SlackChannel, SlackConfig, SlackDeps, resolve_slack_http_port};
+use sb_channels::channels::slack::app::{
+    SlackChannel, SlackConfig, SlackDeps, resolve_slack_http_port,
+};
 use sb_channels::channels::telegram::channel::{TelegramChannel, TelegramDeps, TelegramRateLimit};
 use sb_config::config::config_types::Config;
 use sb_contracts::AppError;
@@ -187,7 +189,10 @@ pub struct DashboardHost {
 pub(crate) fn memory_stats_value(stats: &MemoryStats) -> Value {
     let mut out = Object::new();
     out.insert("totalEntries", stats.total_entries);
-    out.insert("entriesByType", Value::Object(stats.entries_by_type.clone()));
+    out.insert(
+        "entriesByType",
+        Value::Object(stats.entries_by_type.clone()),
+    );
     out.insert(
         "entriesByImportance",
         Value::Object(stats.entries_by_importance.clone()),
@@ -246,7 +251,9 @@ pub async fn initialize_dashboard(
     match sb_rt::start(async move { started.start().await.map_err(|e| e.to_string()) }).await {
         Ok(()) => Ok(Some(dashboard)),
         Err(error) => {
-            let meta: Meta = [("error", Value::from(error.as_str()))].into_iter().collect();
+            let meta: Meta = [("error", Value::from(error.as_str()))]
+                .into_iter()
+                .collect();
             let _ = logger.warn("Dashboard failed to start", Some(meta));
             Ok(None)
         }

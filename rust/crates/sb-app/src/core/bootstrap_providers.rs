@@ -49,7 +49,9 @@ use super::bootstrap_stages::bootstrap_stages_types::{
     BootstrapEmbeddingStatus, EmbeddingResolutionResult, EmbeddingState, ProviderInitResult,
     ServedModels,
 };
-use super::chain_readiness::{ChainReadinessState, ChainReadinessVerdict, evaluate_chain_readiness};
+use super::chain_readiness::{
+    ChainReadinessState, ChainReadinessVerdict, evaluate_chain_readiness,
+};
 use super::provider_config::{
     ProviderCredentialMap, collect_provider_credentials, has_configured_anthropic_subscription,
     has_configured_openai_subscription, has_usable_provider_config, normalize_provider_names,
@@ -65,8 +67,7 @@ pub struct EmbeddingSourceResult {
 }
 
 /// `resolveEmbeddingProvider(config)`; `Err` is what it throws.
-pub type EmbeddingSource =
-    Rc<dyn Fn(&Config) -> Result<Option<EmbeddingSourceResult>, String>>;
+pub type EmbeddingSource = Rc<dyn Fn(&Config) -> Result<Option<EmbeddingSourceResult>, String>>;
 
 /// The resolver the product uses.
 pub fn default_embedding_source(http: Rc<dyn Fetch>) -> EmbeddingSource {
@@ -230,7 +231,10 @@ async fn preflight(
 }
 
 fn model_override<'a>(list: Option<&'a [(String, String)]>, name: &str) -> Option<&'a str> {
-    list?.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+    list?
+        .iter()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.as_str())
 }
 
 pub async fn initialize_ai_provider(
@@ -252,7 +256,8 @@ pub async fn initialize_ai_provider(
         .unwrap_or_else(|| "http://localhost:11434".to_owned());
 
     // The configured overrides, then ollama's, which replaces one of the same name in place.
-    let mut base_urls: Vec<(String, String)> = config.provider_base_urls.clone().unwrap_or_default();
+    let mut base_urls: Vec<(String, String)> =
+        config.provider_base_urls.clone().unwrap_or_default();
     match base_urls.iter_mut().find(|(k, _)| k == "ollama") {
         Some(entry) => entry.1.clone_from(&ollama_base_url),
         None => base_urls.push(("ollama".to_owned(), ollama_base_url.clone())),
@@ -268,7 +273,10 @@ pub async fn initialize_ai_provider(
     let mut default_order: Vec<String>;
 
     let provider_chain = config.provider_chain.as_deref().filter(|c| !c.is_empty());
-    let anthropic_key = config.anthropic_api_key.as_deref().filter(|k| !k.is_empty());
+    let anthropic_key = config
+        .anthropic_api_key
+        .as_deref()
+        .filter(|k| !k.is_empty());
     let claude_subscription = has_configured_anthropic_subscription(config);
 
     if let Some(requested) = provider_chain {
@@ -402,7 +410,10 @@ pub async fn initialize_ai_provider(
         ));
         let _ = logger.info(
             "AI provider initialized",
-            Some(meta([("name", Value::from(default_provider.name()).into())])),
+            Some(meta([(
+                "name",
+                Value::from(default_provider.name()).into(),
+            )])),
         );
     } else {
         // 3) Auto-detect from the keys there are
@@ -547,7 +558,9 @@ pub async fn initialize_ai_provider(
 
     // Verify that Ollama is reachable before it is marked available for routing.
     let ollama_wanted = provider_chain.is_some_and(|c| {
-        normalize_provider_names(Some(c)).iter().any(|n| n == "ollama")
+        normalize_provider_names(Some(c))
+            .iter()
+            .any(|n| n == "ollama")
     }) || config.rag.provider == EmbeddingProvider::Ollama;
     let probed = match AbortSignal::timeout(3_000.0) {
         Ok(signal) => deps
@@ -572,7 +585,10 @@ pub async fn initialize_ai_provider(
             manager.set_ollama_verified(true);
             let _ = logger.info(
                 "Ollama verified as reachable",
-                Some(meta([("baseUrl", Value::from(ollama_base_url.as_str()).into())])),
+                Some(meta([(
+                    "baseUrl",
+                    Value::from(ollama_base_url.as_str()).into(),
+                )])),
             );
         }
         Some(response) if ollama_wanted => {
@@ -605,8 +621,11 @@ pub async fn initialize_ai_provider(
         load: Rc::new(move |is_due| {
             let manager = loader.clone();
             start(async move {
-                let seats: Vec<String> =
-                    manager.list_available().into_iter().map(|e| e.name).collect();
+                let seats: Vec<String> = manager
+                    .list_available()
+                    .into_iter()
+                    .map(|e| e.name)
+                    .collect();
                 let by_name = manager.clone();
                 Ok(load_served_lists(
                     &seats,
@@ -668,7 +687,10 @@ pub async fn initialize_ai_provider(
             Err(error) => {
                 let _ = logger.warn(
                     "Initial provider model catalog refresh failed",
-                    Some(meta([("error", Value::from(error.to_string().as_str()).into())])),
+                    Some(meta([(
+                        "error",
+                        Value::from(error.to_string().as_str()).into(),
+                    )])),
                 );
             }
         }
@@ -731,7 +753,11 @@ pub fn describe_embedding_consumers(config: &Config) -> Vec<String> {
     consumers
 }
 
-fn status(config: &Config, state: EmbeddingState, notice: Option<String>) -> BootstrapEmbeddingStatus {
+fn status(
+    config: &Config,
+    state: EmbeddingState,
+    notice: Option<String>,
+) -> BootstrapEmbeddingStatus {
     BootstrapEmbeddingStatus {
         state,
         rag_enabled: config.rag.enabled,
@@ -747,10 +773,7 @@ fn status(config: &Config, state: EmbeddingState, notice: Option<String>) -> Boo
     }
 }
 
-fn degraded(
-    config: &Config,
-    notice: String,
-) -> EmbeddingResolutionResult<CachedEmbeddingProvider> {
+fn degraded(config: &Config, notice: String) -> EmbeddingResolutionResult<CachedEmbeddingProvider> {
     EmbeddingResolutionResult {
         cached_provider: None,
         status: status(config, EmbeddingState::Degraded, Some(notice.clone())),

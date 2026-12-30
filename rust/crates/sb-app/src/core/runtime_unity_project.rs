@@ -62,10 +62,7 @@ fn normalize_project_path(project_path: &str, platform: &str) -> String {
 }
 
 pub fn parse_unity_project_path_from_command_line(command_line: &str) -> Option<String> {
-    let mut pattern: RegExp = jsre::fixed(
-        r"(?:^|\s)-projectpath\s+(.+?)(?=\s+-[A-Za-z]|$)",
-        "i",
-    );
+    let mut pattern: RegExp = jsre::fixed(r"(?:^|\s)-projectpath\s+(.+?)(?=\s+-[A-Za-z]|$)", "i");
     let input: Vec<u16> = command_line.encode_utf16().collect();
     let found = pattern.exec(&input)?;
     let group = found.group(&input, 1).filter(|g| !g.is_empty())?;
