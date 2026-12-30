@@ -5,7 +5,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
-use sb_contracts::agent_core::routing::routing_types::TaskClassification;
+use sb_contracts::agent_core::routing::routing_types::{
+    TaskClassification, TaskComplexity, TaskCriticality, TaskType,
+};
 use sb_contracts::agents::providers::provider_core_interface::ToolCall;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
@@ -20,6 +22,9 @@ use sb_turn::agents::orchestrator_loop_utils::{
     build_tool_result_content_blocks, record_step_results_and_check_reflection,
 };
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::consensus::resolve_consensus_review_assignment;
+use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
+    SupervisorAssignment, SupervisorExecutionStrategy,
+};
 use sb_turn::agents::orchestrator_tool_execution::{
     Conforming, Recovering, ToolTrackingParams, WorkerCollector, track_and_record_tool_results,
 };
@@ -136,6 +141,23 @@ fn cannot_read(key: &str) -> AppError {
     })
 }
 
+/// Fills the strategy's place where the run has none; its roles are never read.
+fn stand_in_strategy(assignment: &SupervisorAssignment) -> SupervisorExecutionStrategy {
+    SupervisorExecutionStrategy {
+        task: TaskClassification {
+            r#type: TaskType::Analysis,
+            complexity: TaskComplexity::Simple,
+            criticality: TaskCriticality::Low,
+        },
+        planner: assignment.clone(),
+        executor: assignment.clone(),
+        reviewer: assignment.clone(),
+        synthesizer: assignment.clone(),
+        uses_multiple_providers: false,
+        provider_pinned: false,
+    }
+}
+
 pub async fn port_execute_tool_turn(
     deps: Rc<dyn ToolTurnDeps>,
     params: ExecuteToolCallsParams,
@@ -182,6 +204,7 @@ pub async fn port_execute_tool_turn(
         workspace_lease: run_ctx.workspace_lease.clone(),
         signal: Some(run_scope.signal()),
         parent_run: Some(Rc::clone(&run_scope)),
+        goal_context: run_ctx.goal_context.clone(),
     };
     let assignment = assignment.ok_or_else(|| cannot_read("providerName"))?;
     let executor = Rc::clone(&deps);
@@ -215,13 +238,16 @@ pub async fn port_execute_tool_turn(
     )?);
 
     // A turn whose every call was refused did nothing to review.
-    if let (Some(manager), Some(estimator), Some(_), Some(strategy)) = (
+    if let (Some(manager), Some(estimator), Some(_)) = (
         deps.consensus_manager(),
         deps.confidence_estimator(),
         deps.provider_router(),
-        strategy,
     ) && !tool_calls.is_empty()
     {
+        // The strategy is read only at its reviewer: without one the calls are still
+        // classified, and the review fails there.
+        let no_strategy = strategy.is_none();
+        let strategy = strategy.unwrap_or_else(|| stand_in_strategy(&assignment));
         let accounting: Rc<dyn AccountingDeps> = deps.clone();
         let providers = deps.provider_manager();
         let resolver = Rc::clone(&deps);
@@ -253,6 +279,9 @@ pub async fn port_execute_tool_turn(
             log_label: Some("agent-core".to_owned()),
             on_usage: Some(consensus_usage_sink(accounting, run_ctx.on_usage.clone())),
             resolve_consensus_review_assignment: Box::new(move |reviewer, current, key| {
+                if no_strategy {
+                    return Err(cannot_read("reviewer"));
+                }
                 resolve_consensus_review_assignment(
                     &resolver.get_supervisor_routing_context(),
                     reviewer,

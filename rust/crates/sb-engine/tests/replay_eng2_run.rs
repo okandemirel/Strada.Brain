@@ -83,7 +83,6 @@ use sb_turn::agents::orchestrator_consensus::Consulting;
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
     InterventionDeps, SynthesisParams, ToolExecutionOptions,
 };
-use sb_turn::agents::orchestrator_intervention_pipeline::review::verifier::reset_visibility_review_unavailable;
 use sb_turn::agents::orchestrator_loop_shared::Estimating;
 use sb_turn::agents::orchestrator_supervisor_routing::accounting::{
     UsageMetrics, UsageRateLimiter,
@@ -1238,7 +1237,8 @@ async fn drive(spec: Value) -> Value {
         chat_work: Rc::new(|| Err(AppError::new("no chat work"))),
     });
     let core = create_agent_core_port(deps.clone()).unwrap();
-    let clock: Rc<dyn Clock> = Rc::new(FakeClock::new(1000.0));
+    let pinned = Rc::new(FakeClock::new(1000.0));
+    let clock: Rc<dyn Clock> = pinned.clone();
     let control_plane = create_control_plane(ControlPlaneDeps {
         clock: Rc::clone(&clock),
         seed: core.seed,
@@ -1299,9 +1299,18 @@ async fn drive(spec: Value) -> Value {
     let live = Rc::clone(&running);
     let counter = Rc::clone(&trace);
     let spinner = sb_rt::start(async move {
-        while live.get() && counter.ticks.get() < 4000 {
-            sb_rt::yield_now().await;
-            counter.ticks.set(counter.ticks.get() + 1);
+        // As the recorder: a run that waits out a backoff sleeps on the pinned clock.
+        while live.get() {
+            if counter.ticks.get() < 4000 {
+                sb_rt::yield_now().await;
+                counter.ticks.set(counter.ticks.get() + 1);
+            } else {
+                sb_rt::sleep(1.0).await;
+                if live.get() {
+                    pinned.advance(60_000.0);
+                    counter.ticks.set(0);
+                }
+            }
         }
     });
     let result = sb_rt::start(runner.run(request, io)).await;
@@ -1340,26 +1349,30 @@ fn whole_runs_replay() {
     if let Some(dir) = std::env::var_os("SB_HELD_OUT_ENG2") {
         paths.push(PathBuf::from(dir).join("run.json"));
     }
-    start_logger();
     for path in paths {
-        // The recorder's process counts these over all its cases.
-        reset_visibility_review_unavailable();
-        let report = assert_replay(&path, |case| {
-            reset_unverifiable_state();
-            reset_no_work_evidence_gates();
-            let spec = case.input.clone();
-            let out = sb_rt::run(async move {
-                sb_rt::use_virtual_time();
-                drive(spec).await
-            })
-            .unwrap();
-            if std::env::var_os("SB_DUMP").is_some_and(|n| n.to_str() == Some(case.name.as_str())) {
-                for line in out.as_array().unwrap() {
-                    println!("DUMP {}", line.as_str().unwrap().to_string_lossy());
-                }
-            }
-            Outcome::Ok(out)
-        });
-        println!("{}: {report}", path.display());
+        // A thread for each file: the process-wide counts and warn-once lists of the recorder's
+        // process start over with each recording.
+        std::thread::spawn(move || replay(&path)).join().unwrap();
     }
+}
+
+fn replay(path: &std::path::Path) {
+    start_logger();
+    let report = assert_replay(path, |case| {
+        reset_unverifiable_state();
+        reset_no_work_evidence_gates();
+        let spec = case.input.clone();
+        let out = sb_rt::run(async move {
+            sb_rt::use_virtual_time();
+            drive(spec).await
+        })
+        .unwrap();
+        if std::env::var_os("SB_DUMP").is_some_and(|n| n.to_str() == Some(case.name.as_str())) {
+            for line in out.as_array().unwrap() {
+                println!("DUMP {}", line.as_str().unwrap().to_string_lossy());
+            }
+        }
+        Outcome::Ok(out)
+    });
+    println!("{}: {report}", path.display());
 }

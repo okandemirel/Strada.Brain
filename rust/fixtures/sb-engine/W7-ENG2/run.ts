@@ -279,9 +279,13 @@ async function runWorld(world: any): Promise<string[]> {
     },
     (e) => { done = true; push(`threw ${e.message}`); },
   );
+  // A run that waits out a backoff sleeps on the pinned clock: it is moved on once the turns the
+  // count allows are used up and the run has still not ended. Real time bounds the wait.
+  const limit = process.hrtime.bigint() + 60_000_000_000n;
   while (!done) {
     await new Promise((resolve) => setImmediate(resolve));
-    if (++round > 2000) throw new Error("the run does not end");
+    if (!done && ticks >= 4000) { clock.advance(60_000); ticks = 0; queueMicrotask(spin); }
+    if (process.hrtime.bigint() > limit) throw new Error("the run does not end");
   }
   running = false;
   done = true;
