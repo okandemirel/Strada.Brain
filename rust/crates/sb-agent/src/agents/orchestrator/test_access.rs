@@ -5,13 +5,18 @@
 use std::rc::Rc;
 
 use sb_contracts::AppError;
+use sb_contracts::agents::providers::provider_core_interface::TokenUsage;
 use sb_contracts::agents::providers::provider_core_interface::ToolDefinition;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_engine::agent_core::engine::accounting::{
+    RecordExecutionTraceParams, RecordPhaseOutcomeParams,
+};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_session::agents::orchestrator_session_manager::SessionManager;
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::SynthesisParams;
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
     SupervisorAssignment, SupervisorExecutionStrategy,
 };
@@ -25,6 +30,30 @@ use sb_turn::agents::orchestrator_clarification::ClarificationIntervention;
 use sb_values::agents::resilience_messages::MessageKey;
 
 impl Orchestrator {
+    pub fn provider_usage_for_tests(
+        &self,
+        provider_name: &str,
+        usage: Option<&TokenUsage>,
+        on_usage: Option<&UsageHandler>,
+        model_id: Option<&str>,
+    ) -> Result<(), AppError> {
+        self.record_provider_usage(provider_name, usage, on_usage, model_id)
+    }
+
+    pub fn execution_trace_for_tests(
+        &self,
+        params: &RecordExecutionTraceParams,
+    ) -> Result<(), AppError> {
+        self.record_execution_trace(params)
+    }
+
+    pub fn phase_outcome_for_tests(
+        &self,
+        params: &RecordPhaseOutcomeParams,
+    ) -> Result<(), AppError> {
+        self.record_phase_outcome(params)
+    }
+
     /// What `registerTool` ends with, for a test that knows the metadata it arrives at.
     pub fn put_tool_for_tests(&self, tool: Rc<dyn ITool>, metadata: WorkerToolMetadata) {
         let definition = ToolDefinition {
