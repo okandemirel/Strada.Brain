@@ -1,5 +1,7 @@
 //! What the replay tests reach that the class keeps to itself. Test builds only.
 
+#![allow(clippy::unwrap_used)]
+
 use std::rc::Rc;
 
 use sb_contracts::AppError;
@@ -7,12 +9,13 @@ use sb_contracts::agents::providers::provider_core_interface::ToolDefinition;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::JsString;
+use sb_js::json::{Object, Value};
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::SynthesisParams;
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
     SupervisorAssignment, SupervisorExecutionStrategy,
 };
 
-use super::{Orchestrator, WorkerToolMetadata};
+use super::{CheckpointParams, Orchestrator, WorkerToolMetadata};
 
 impl Orchestrator {
     /// What `registerTool` ends with, for a test that knows the metadata it arrives at.
@@ -109,5 +112,37 @@ impl Orchestrator {
         params: SynthesisParams,
     ) -> Result<JsString, AppError> {
         self.synthesize_user_facing_response(params).await
+    }
+
+    pub async fn save_budget_exceeded_checkpoint_for_tests(
+        self: Rc<Self>,
+        params: CheckpointParams,
+        used: f64,
+        budget: f64,
+    ) -> Result<(), AppError> {
+        self.save_budget_exceeded_checkpoint(params, used, budget)
+            .await
+    }
+
+    pub async fn save_rolling_checkpoint_for_tests(
+        self: Rc<Self>,
+        params: CheckpointParams,
+    ) -> Result<(), AppError> {
+        self.save_rolling_checkpoint(params).await
+    }
+
+    /// What the post-setup bootstrap leaves on a chat's session.
+    pub fn get_sessions_for_tests(&self, chat_id: &str) -> Value {
+        let session = self.session_manager.get_or_create_session(chat_id).unwrap();
+        let session = session.borrow();
+        let flag = |v: Option<bool>| v.map_or(Value::Null, Value::from);
+        let any = |v: &Option<Value>| v.clone().unwrap_or(Value::Null);
+        let mut object = Object::new();
+        object.insert("delivered", flag(session.post_setup_bootstrap_delivered));
+        object.insert("profileKey", any(&session.profile_key));
+        object.insert("scope", any(&session.conversation_scope));
+        object.insert("mixed", flag(session.mixed_participants));
+        object.insert("messages", session.messages.len() as f64);
+        Value::Object(object)
     }
 }

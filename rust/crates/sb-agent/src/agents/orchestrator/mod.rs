@@ -85,6 +85,7 @@ mod tool_view;
 pub use base_prompt::FrameworkKnowledge;
 pub use dependency_setup::is_install_consent;
 pub use multimodal::{DEFAULT_IMAGE_PROMPT, build_user_content};
+pub use recovery::{CheckpointParams, Resubmission};
 pub use run_scope::TaskExecutionContext;
 pub use shell::{ComplexityThreshold, OrchestratorOptions, Routing, SkillLoadVerdict, SkillLoader};
 pub use supervisor_admission::{

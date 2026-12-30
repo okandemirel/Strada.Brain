@@ -43,6 +43,7 @@ hashlink.workspace = true
 sb-agent = { path = ".", features = ["test-hooks"] }
 async-trait = "0.1"
 sb-replay.workspace = true
+sb-sqlite.workspace = true
 tempfile = "3"
 
 [lints]
