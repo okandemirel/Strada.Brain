@@ -333,7 +333,17 @@ impl Emit<LearningEvent> for Events {
     }
 }
 
+/// A durable write of the lease: in a stored run, a change on disk between two crash points.
+fn durable(stored: bool, name: &str, effect: impl FnOnce()) {
+    sb_replay::crash::point(&format!("before lease {name}"));
+    if stored {
+        effect();
+    }
+    sb_replay::crash::point(&format!("after lease {name}"));
+}
+
 struct Lease {
+    stored: bool,
     inject: Rc<Inject>,
     commit_delay: Option<f64>,
     script: Value,
@@ -371,6 +381,9 @@ impl WorkspaceLease for Lease {
     async fn commit(&self) -> Result<WorkspaceCommitResult, AppError> {
         self.calls.borrow_mut().push(obj(vec![("op", s("commit"))]));
         self.inject.fire("commit");
+        durable(self.stored, "commit", || {
+            std::fs::write(format!("{}/published.txt", self.root), "published").unwrap();
+        });
         if let Some(delay) = self.commit_delay {
             let waited: Task<()> = Task::pending();
             let done = waited.clone();
@@ -399,11 +412,15 @@ impl WorkspaceLease for Lease {
     async fn release(&self) -> Result<(), AppError> {
         self.calls.borrow_mut().push(obj(vec![("op", s("release"))]));
         self.inject.fire("release");
+        durable(self.stored, "release", || {
+            let _ = std::fs::remove_dir_all(&self.path);
+        });
         Ok(())
     }
 }
 
 struct Leases {
+    stored: bool,
     inject: Rc<Inject>,
     commit_delay: Option<f64>,
     script: Value,
@@ -423,8 +440,12 @@ impl LeaseSource for Leases {
             ("forceTempCopy", Value::Bool(request.force_temp_copy)),
         ]));
         self.inject.fire("acquire");
+        durable(self.stored, "acquire", || {
+            std::fs::create_dir_all(&self.path).unwrap();
+        });
         let lease: Rc<dyn WorkspaceLease> = Rc::new(Lease {
             inject: self.inject.clone(),
+            stored: self.stored,
             commit_delay: self.commit_delay,
             script: self.script.clone(),
             path: self.path.clone(),
@@ -524,7 +545,9 @@ fn rows(db: &sb_sqlite::Db, handle: &sb_sqlite::Handle, sql: &'static str) -> Ve
         .collect()
 }
 
-async fn scenario(input: Value, scratch: String) -> Value {
+/// One scenario over the stores in `scratch`. `stored`: the folder outlives the run, the lease
+/// writes on disk and every time reads 0.
+pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
     let base = date_now();
     let answers: VecDeque<Value> = match input.get("answers") {
         Some(_) => list(&input, "answers").iter().cloned().collect(),
@@ -668,6 +691,7 @@ async fn scenario(input: Value, scratch: String) -> Value {
         chain_is_exhaustive: input.get("exhaustive") == Some(&Value::Bool(true)),
         workspace_lease_manager: input.get("lease").map(|script| {
             Rc::new(Leases {
+                stored,
                 inject: inject.clone(),
                 commit_delay: num(&input, "commitDelayMs"),
                 script: script.clone(),
@@ -791,6 +815,7 @@ async fn scenario(input: Value, scratch: String) -> Value {
     let mut events = Value::Array(events.borrow().clone());
     let mut log_rows = Value::Array(std::mem::take(&mut log_rows));
     // Times are counted from the start of the scenario.
+    let base = if stored { None } else { Some(base) };
     shift(&mut events, base);
     shift(&mut log_rows, base);
     let mut fields = vec![
@@ -819,13 +844,13 @@ async fn scenario(input: Value, scratch: String) -> Value {
     parse(&out.replace(&scratch, "<root>")).unwrap()
 }
 
-fn shift(value: &mut Value, base: f64) {
+fn shift(value: &mut Value, base: Option<f64>) {
     match value {
         Value::Array(items) => items.iter_mut().for_each(|v| shift(v, base)),
         Value::Object(object) => {
             for key in ["timestamp", "started_at", "completed_at"] {
                 if let Some(Value::Number(n)) = object.get(key) {
-                    let shifted = Value::Number(n - base);
+                    let shifted = Value::Number(base.map_or(0.0, |base| n - base));
                     object.insert(key, shifted);
                 }
             }
@@ -854,7 +879,7 @@ fn whole_delegations_answer_as_the_original_did() {
         let kept = out.clone();
         sb_rt::run(async move {
             sb_rt::use_virtual_time();
-            let value = scenario(input, scratch).await;
+            let value = scenario(input, scratch, false).await;
             *kept.borrow_mut() = value;
         })
         .unwrap();
