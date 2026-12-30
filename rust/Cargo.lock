@@ -2115,6 +2115,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-campaign"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sb-acceptance",
+ "sb-budget",
+ "sb-config",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-providers",
+ "sb-replay",
+ "sb-rt",
+ "sb-tasks",
+ "sb-tools",
+ "sb-values",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-channels"
 version = "0.1.0"
 dependencies = [
@@ -2766,6 +2787,31 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-replay",
+]
+
+[[package]]
+name = "sb-tasks"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "hashlink 0.12.3",
+ "sb-config",
+ "sb-contracts",
+ "sb-goals",
+ "sb-js",
+ "sb-learning",
+ "sb-log",
+ "sb-memory",
+ "sb-providers",
+ "sb-records",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-sqlite",
+ "sb-turn",
+ "sb-values",
+ "sb-verify",
+ "thiserror",
 ]
 
 [[package]]

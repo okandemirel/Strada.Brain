@@ -3,13 +3,18 @@
 
 Every crate is in exactly one part. Parts are evened out by the number of test programs, which is
 what building them costs. A test program that fails is run once more alone: some measure real time
-and fail beside others on a small machine. The part fails if any fails twice, or if nothing ran.
+and fail beside others on a small machine. The part fails if any fails twice, or if nothing ran,
+or at once when nothing is said for SILENCE seconds: a test program hangs.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
+import threading
+
+SILENCE = 20 * 60
 
 index, count = int(sys.argv[1]), int(sys.argv[2])
 meta = json.loads(
@@ -28,17 +33,30 @@ crates = [arg for name in sorted(parts[index]) for arg in ("-p", name)]
 print("part", index, "of", count, ":", *sorted(parts[index]), flush=True)
 
 
+def hangs():
+    """Names what still runs and ends the part; a process that cannot end would hold a normal exit."""
+    subprocess.run(["ps", "-Ao", "pid,ppid,stat,etime,command"])
+    print(f"error: HANGS, nothing said for {SILENCE} s; the programs that run are listed above", flush=True)
+    os._exit(1)
+
+
 def cargo_test(args):
     """Runs cargo test, passes its output on, and returns it with the exit code."""
     run = subprocess.Popen(
         ["cargo", "test", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL
     )
     said = []
+    alarm = threading.Timer(SILENCE, hangs)
+    alarm.start()
     for line in run.stdout:
+        alarm.cancel()
+        alarm = threading.Timer(SILENCE, hangs)
+        alarm.start()
         text = line.decode("utf-8", "replace")
         said.append(text)
         if not re.match(r"test .* \.\.\. (ok|ignored.*)$", text):
             sys.stdout.write(text[:2000])
+    alarm.cancel()
     return run.wait(), "".join(said)
 
 

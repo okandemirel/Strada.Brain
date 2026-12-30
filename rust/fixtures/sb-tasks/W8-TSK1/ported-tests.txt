@@ -1,0 +1,243 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# TaskControl (on/off and cancel through the trait) is task_manager::cancel_and_listeners_work_through_the_task_control_trait.
+# Stores are the real ones: a mock-call assertion of the original is read back from the rows.
+# Not observable here: the {withProgress:false} argument (checked by dropping the progress table) and how often pruneHistory ran.
+# src/tasks/auto-resume.test.ts
+retries the first block even when nothing succeeded	auto_resume::retries_the_first_block_even_when_nothing_succeeded
+carries on while rounds are still completing new nodes	auto_resume::carries_on_while_rounds_are_still_completing_new_nodes
+stops when a round completed nothing new	auto_resume::stops_when_a_round_completed_nothing_new
+stops when a round went backwards	auto_resume::stops_when_a_round_went_backwards
+stops at the hard cap however well it is going	auto_resume::stops_at_the_hard_cap_however_well_it_is_going
+always says why, in both directions	auto_resume::always_says_why_in_both_directions
+stops once replanning has also stopped producing anything	auto_resume::stops_once_replanning_has_also_stopped_producing_anything
+prefers replaying while progress is still being made	auto_resume::prefers_replaying_while_progress_is_still_being_made
+says which of the three it chose, and why, every time	auto_resume::says_which_of_the_three_it_chose_and_why_every_time
+is what the block branch actually does	left: reads the source of background-executor.ts, which is not ported on this branch
+hands the failure reasons to the replan, not just the fact of failure	left: reads the source of background-executor.ts, which is not ported on this branch
+does not spend a replay budget on a replan, or the other way round	left: reads the source of background-executor.ts, which is not ported on this branch
+keeps retrying with capped exponential backoff under the cap	auto_resume::keeps_retrying_with_capped_exponential_backoff_under_the_cap
+caps the backoff at ten minutes	auto_resume::caps_the_backoff_at_ten_minutes
+escalates to a visible report once retries are spent	auto_resume::escalates_to_a_visible_report_once_retries_are_spent
+stops immediately on budget — and says so honestly	auto_resume::stops_immediately_on_budget_and_says_so_honestly
+removes every sentence the keep-alive writes, and keeps the work's own words	auto_resume::removes_every_sentence_the_keep_alive_writes_and_keeps_the_works_own_words
+leaves a real report alone	auto_resume::leaves_a_real_report_alone
+is called by priorProgressSummary and the campaign's retry tail	left: reads the source of campaign-manager.ts, which is not ported on this branch; the task-manager.ts half is checked by auto_resume::prior_progress_summary_and_the_replay_prompt_strip_the_retry_machinery
+removes the scheduler's re-arm reason, and leaves nothing when that is all there was	auto_resume::removes_the_schedulers_re_arm_reason_and_leaves_nothing_when_that_is_all_there_was
+adds one sentence for a replay and one for a fresh plan, in the request's language	auto_resume::adds_one_sentence_for_a_replay_and_one_for_a_fresh_plan_in_the_requests_language
+adds nothing when the executor does not pick the goal back up itself	auto_resume::adds_nothing_when_the_executor_does_not_pick_the_goal_back_up_itself
+is removed by stripRetryMachinery, in every form, and the run's own words stay	auto_resume::is_removed_by_strip_retry_machinery_in_every_form_and_the_runs_own_words_stay
+is stripped from the replay prompt's checkpoint, which a replan quotes	auto_resume::is_stripped_from_the_replay_prompts_checkpoint_which_a_replan_quotes
+counts the tree's completed nodes so a second finished node is progress	left: reads the source of background-executor.ts, which is not ported on this branch; the rule it also asserts is checked by auto_resume::one_more_completed_node_is_progress_and_the_same_count_is_not
+# src/tasks/message-router.answer.test.ts
+continues that task with the request, the question and the answer	message_router_answer::continues_that_task_with_the_request_the_question_and_the_answer
+answers once: the message after it is a request of its own	message_router_answer::answers_once_the_message_after_it_is_a_request_of_its_own
+reaches the question when a follow-up was sent while the run was still working	message_router_answer::reaches_the_question_when_a_follow_up_was_sent_while_the_run_was_still_working
+reaches the question when a campaign sprint was submitted after it	message_router_answer::reaches_the_question_when_a_campaign_sprint_was_submitted_after_it
+answers the newest question, and does not then dig up an older one	message_router_answer::answers_the_newest_question_and_does_not_then_dig_up_an_older_one
+is not read into another person's message	message_router_answer::is_not_read_into
+is not read into a campaign's sprint	message_router_answer::is_not_read_into
+is not read into an ordinary block	message_router_answer::is_not_read_into
+# src/tasks/node-outcome-summary.test.ts
+names every node that did not succeed	node_outcome_summary::names_every_node_that_did_not_succeed
+carries the reason, not just the verdict	node_outcome_summary::carries_the_reason_not_just_the_verdict
+falls back to the node's own output when there is no blocked reason	node_outcome_summary::falls_back_to_the_nodes_own_output_when_there_is_no_blocked_reason
+calls a node that stopped to ask a question blocked, not failed	node_outcome_summary::calls_a_node_that_stopped_to_ask_a_question_blocked_not_failed
+says which provider produced the failure	node_outcome_summary::says_which_provider_produced_the_failure
+stays quiet when every node succeeded	node_outcome_summary::stays_quiet_when_every_node_succeeded
+does not let one enormous output flood the log	node_outcome_summary::does_not_let_one_enormous_output_flood_the_log
+is what the settling log actually reports	left: reads the source of background-executor.ts, which is not ported on this branch
+# src/tasks/orchestrator-intent-parser.test.ts
+detects direct Turkish retry phrase	orchestrator_intent_parser::detects_direct_turkish_retry_phrase
+detects direct English resume phrase	orchestrator_intent_parser::detects_direct_english_resume_phrase
+detects Turkish budget update with token count	orchestrator_intent_parser::detects_turkish_budget_update_with_token_count
+extracts budget from 'budget 500k' keyword+number	orchestrator_intent_parser::extracts_budget_from_budget_500k_keyword_number
+returns none for unrelated chit-chat	orchestrator_intent_parser::returns_none_for_unrelated_chit_chat
+requires pending checkpoint for weak Turkish 'devam'	orchestrator_intent_parser::requires_pending_checkpoint_for_weak_turkish_devam
+treats contextual budget keyword + budget_exceeded checkpoint as weak budget intent	orchestrator_intent_parser::treats_contextual_budget_keyword_budget_exceeded_checkpoint_as_weak_budget_intent
+budget-update outranks retry when both appear	orchestrator_intent_parser::budget_update_outranks_retry_when_both_appear
+diacritic-stripped match: 'butceyi arttirdim'	orchestrator_intent_parser::diacritic_stripped_match_butceyi_arttirdim
+empty string returns none	orchestrator_intent_parser::empty_string_returns_none
+leaves "Add a Continue button to the invoice page" alone	orchestrator_intent_parser::leaves_alone
+leaves "Add a Try Again button to the error screen" alone	orchestrator_intent_parser::leaves_alone
+leaves "The export dialog needs a resume option" alone	orchestrator_intent_parser::leaves_alone
+leaves "Do not continue" alone	orchestrator_intent_parser::leaves_alone
+leaves "devam etme" alone	orchestrator_intent_parser::leaves_alone
+leaves "don't retry it, start something else" alone	orchestrator_intent_parser::leaves_alone
+leaves "Rerun the import whenever the file changes" alone	orchestrator_intent_parser::leaves_alone
+leaves "Fiyat tablosuna 'devam et' düğmesi ekle" alone	orchestrator_intent_parser::leaves_alone
+leaves "Add a limit of 5k rows to the export" alone	orchestrator_intent_parser::leaves_alone
+leaves "Show the raised budget in the report header" alone	orchestrator_intent_parser::leaves_alone
+still acts on "continue"	orchestrator_intent_parser::still_acts_on
+still acts on "Please continue."	orchestrator_intent_parser::still_acts_on
+still acts on "resume the task"	orchestrator_intent_parser::still_acts_on
+still acts on "try again please"	orchestrator_intent_parser::still_acts_on
+still acts on "tekrar dene"	orchestrator_intent_parser::still_acts_on
+still acts on "Devam et lütfen!"	orchestrator_intent_parser::still_acts_on
+still acts on "kaldığın yerden devam et"	orchestrator_intent_parser::still_acts_on
+still acts on "DEVAM EDELİM"	orchestrator_intent_parser::still_acts_on
+still acts on "I've raised the budget, keep going"	orchestrator_intent_parser::still_acts_on
+still acts on "limiti yükselttim, devam et"	orchestrator_intent_parser::still_acts_on
+still acts on "budget 500k"	orchestrator_intent_parser::still_acts_on
+acts on "can you continue?"	orchestrator_intent_parser::acts_on
+acts on "could you try again?"	orchestrator_intent_parser::acts_on
+acts on "would you resume the task, thanks"	orchestrator_intent_parser::acts_on
+acts on "just continue"	orchestrator_intent_parser::acts_on
+acts on "continue right now"	orchestrator_intent_parser::acts_on
+acts on "go ahead and continue"	orchestrator_intent_parser::acts_on
+acts on "hemen devam et"	orchestrator_intent_parser::acts_on
+acts on "tekrar deneyin"	orchestrator_intent_parser::acts_on
+acts on "devam edin lütfen"	orchestrator_intent_parser::acts_on
+still leaves "you can't retry it" alone	orchestrator_intent_parser::still_leaves_alone
+still leaves "can you add a continue button" alone	orchestrator_intent_parser::still_leaves_alone
+still leaves "just don't continue" alone	orchestrator_intent_parser::still_leaves_alone
+after saying what was repaired: "I added credits, try again"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "I fixed the API key, try again"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "I topped up the balance, continue"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "I've renewed the subscription, retry it"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "fixed the connection, try again"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "we added more credits, keep going"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "I sorted out the quota, resume"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "I increased the limit, continue"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "I raised the budget, try again"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "anahtarı düzelttim tekrar dene"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "krediyi yükledim devam et"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "kotayı yeniledim tekrar dene"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "interneti düzelttim, kaldığın yerden devam et"	orchestrator_intent_parser::after_saying_what_was_repaired
+after saying what was repaired: "API anahtarını değiştirdim devam et"	orchestrator_intent_parser::after_saying_what_was_repaired
+after a budget report with no figure, in either spelling: "bütçeyi artırdım devam et"	orchestrator_intent_parser::after_a_budget_report_with_no_figure_in_either_spelling
+after a budget report with no figure, in either spelling: "bütçeyi arttırdım devam et"	orchestrator_intent_parser::after_a_budget_report_with_no_figure_in_either_spelling
+after a budget report with no figure, in either spelling: "limiti artırdım tekrar dene"	orchestrator_intent_parser::after_a_budget_report_with_no_figure_in_either_spelling
+after a budget report with no figure, in either spelling: "limiti arttırdım, devam edelim"	orchestrator_intent_parser::after_a_budget_report_with_no_figure_in_either_spelling
+after a budget report with no figure, in either spelling: "butceyi artirdim, devam"	orchestrator_intent_parser::after_a_budget_report_with_no_figure_in_either_spelling
+naming the work already under way: "continue with the task"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "continue working"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "continue the work"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "please continue working on it"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "continue from where you stopped"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "resume where you stopped"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "continue with that"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "carry on with the work"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "continue the job"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "resume from where it stopped"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "continue the previous task"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "göreve devam et"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "işe devam et"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "çalışmaya devam et"	orchestrator_intent_parser::naming_the_work_already_under_way
+naming the work already under way: "durduğun yerden devam et"	orchestrator_intent_parser::naming_the_work_already_under_way
+after an acknowledgement: "sure, continue"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "great, continue"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "alright, keep going"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "perfect, carry on"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "yeah try again"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "cool, resume"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "nice, continue please"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "go on, continue"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "let's continue"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "you can continue now"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "peki devam et"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "harika devam et"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "süper, devam edelim"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "güzel, tekrar dene"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "olur devam et"	orchestrator_intent_parser::after_an_acknowledgement
+after an acknowledgement: "devam et bakalım"	orchestrator_intent_parser::after_an_acknowledgement
+but a request of its own stays one: "I didn't fix the key, do not retry"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "I changed the key colour, continue the footer"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "I added a token counter, continue the sidebar"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "I fixed the login bug, try the signup flow again"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "continue working on the export feature"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "continue with the settings page"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "great, now add dark mode"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "sure, but first add a logout button"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "increase the limit and continue the report page"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "göreve yeni bir buton ekle"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "bütçe sayfasına devam et butonu ekle"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+but a request of its own stays one: "I added a credits screen, make it scroll"	orchestrator_intent_parser::but_a_request_of_its_own_stays_one
+a budget report that does not ask to go on resumes nothing	orchestrator_intent_parser::a_budget_report_that_does_not_ask_to_go_on_resumes_nothing
+# src/tasks/progress-reporter.test.ts
+opens the initial live status after the shorter phase-driven heartbeat window	progress_reporter::opens_the_initial_live_status_after_the_shorter_phase_driven_heartbeat_window
+clears heartbeat timers once the task completes	progress_reporter::clears_heartbeat_timers_once_the_task_completes
+clears heartbeat timers when the task is paused (L2)	progress_reporter::clears_heartbeat_timers_when_the_task_is_paused_l2
+updates a streaming status message in place and finalizes it on blocked	progress_reporter::updates_a_streaming_status_message_in_place_and_finalizes_it_on_blocked
+opens a live status early once meaningful progress arrives	progress_reporter::opens_a_live_status_early_once_meaningful_progress_arrives
+surfaces a kickoff summary shortly after execution starts	progress_reporter::surfaces_a_kickoff_summary_shortly_after_execution_starts
+disables heartbeats when interaction mode is standard	progress_reporter::disables_heartbeats_when_interaction_mode_is_standard
+dispose() removes taskManager listeners and clears pending heartbeat timers	progress_reporter::dispose_removes_task_manager_listeners_and_clears_pending_heartbeat_timers
+stop() is an alias for dispose()	progress_reporter::stop_is_an_alias_for_dispose
+appends the staged footer and sends the staged attribution	progress_reporter::appends_the_staged_footer_and_sends_the_staged_attribution
+still records an answer with nothing staged, so 'the last response' is never an older one	progress_reporter::still_records_an_answer_with_nothing_staged_so_the_last_response_is_never_an_older_one
+# src/tasks/provider-bench-notice.test.ts
+says which seat, why, for how long, and who carries on, in English	provider_bench_notice::says_which_seat_why_for_how_long_and_who_carries_on_in_english
+follows the task's language	provider_bench_notice::follows_the_tasks_language
+says plainly that no provider is left only when the caller knows none is	provider_bench_notice::says_plainly_that_no_provider_is_left_only_when_the_caller_knows_none_is
+says nothing about who carries on when the caller cannot tell	provider_bench_notice::says_nothing_about_who_carries_on_when_the_caller_cannot_tell
+records the note on every active task and tells each chat once	provider_bench_notice::records_the_note_on_every_active_task_and_tells_each_chat_once
+records the note but tells nobody on a daemon run: no person reads that chat	provider_bench_notice::records_the_note_but_tells_nobody_on_a_daemon_run_no_person_reads_that_chat
+still tells the chat when the record write throws, and never rejects when the send fails	provider_bench_notice::still_tells_the_chat_when_the_record_write_throws_and_never_rejects_when_the_send_fails
+# src/tasks/task-manager.continuation-agent-id.test.ts
+retryTask after a block	task_manager_continuation_agent_id::retry_task_after_a_block
+resumeTask after a pause	task_manager_continuation_agent_id::resume_task_after_a_pause
+retryGoalRoot / replanGoalRoot / resumeGoalRoot with a stored tree	task_manager_continuation_agent_id::retry_goal_root_replan_goal_root_resume_goal_root_with_a_stored_tree
+retryGoalRoot / resumeGoalRoot without a stored tree (replay fallbacks)	task_manager_continuation_agent_id::retry_goal_root_resume_goal_root_without_a_stored_tree_replay_fallbacks
+replanGoalRoot without a stored tree	task_manager_continuation_agent_id::replan_goal_root_without_a_stored_tree
+does not invent attribution: a task without an agentId continues without one	task_manager_continuation_agent_id::does_not_invent_attribution_a_task_without_an_agent_id_continues_without_one
+# src/tasks/task-manager.test.ts
+fails active tasks during shutdown cleanup	task_manager::fails_active_tasks_during_shutdown_cleanup
+aborts tracked controllers while failing active tasks on shutdown	task_manager::aborts_tracked_controllers_while_failing_active_tasks_on_shutdown
+does not overwrite terminal task status during shutdown races	task_manager::does_not_overwrite_terminal_task_status_during_shutdown_races
+strips provider reasoning artifacts before completing a task	task_manager::strips_provider_reasoning_artifacts_before_completing_a_task
+counts only foreground tasks when agent-core asks for active user work	task_manager::counts_only_foreground_tasks_when_agent_core_asks_for_active_user_work
+does not count parked tasks (paused / waiting_for_input) as active foreground work	task_manager::does_not_count_parked_tasks_paused_waiting_for_input_as_active_foreground_work
+counts foreground work without loading progress history, and prunes history at boot	task_manager::counts_foreground_work_without_loading_progress_history_and_prunes_history_at_boot
+prunes stale executing/paused goal trees at boot, keeping retained roots	task_manager::prunes_stale_executing_paused_goal_trees_at_boot_keeping_retained_roots
+stores the user-facing summary when structured progress is provided	task_manager::stores_the_user_facing_summary_when_structured_progress_is_provided
+a retry keeps serving the same campaign, so its spend is still attributed (round 11 #4)	task_manager::a_retry_keeps_serving_the_same_campaign_so_its_spend_is_still_attributed_round_11_4
+creates a new retry attempt for a failed standalone task	task_manager::creates_a_new_retry_attempt_for_a_failed_standalone_task
+does not let an enqueue overflow throw escape submit()	task_manager::does_not_let_an_enqueue_overflow_throw_escape_submit
+releases the conversation lock when cancelling a paused task	task_manager::releases_the_conversation_lock_when_cancelling_a_paused_task
+a deliberate cancel of a terminal row EMITS the stop, and an unmarked row can be upgraded (Codex 2026-09-11 L#1, L#6)	task_manager::a_deliberate_cancel_of_a_terminal_row_emits_the_stop_and_an_unmarked_row_can_be_upgraded_codex_2026_09_11_l_1_l_6
+a deliberate cancel WITHDRAWS a supersession, and leaves other terminal rows alone (Codex 2026-09-11 J#3)	task_manager::a_deliberate_cancel_withdraws_a_supersession_and_leaves_other_terminal_rows_alone_codex_2026_09_11_j_3
+creates a goal retry attempt that preserves completed checkpoints	task_manager::creates_a_goal_retry_attempt_that_preserves_completed_checkpoints
+marks user tasks blocked on startup recovery so they can be resumed	task_manager::marks_user_tasks_blocked_on_startup_recovery_so_they_can_be_resumed
+replays the nearest non-replay ancestor's prompt, not the stale lineage root's	task_manager::replays_the_nearest_non_replay_ancestors_prompt_not_the_stale_lineage_roots
+leaves a task submitted by this process alone — it is live, not interrupted	task_manager::leaves_a_task_submitted_by_this_process_alone_it_is_live_not_interrupted
+recovers a dead process's task stamped AHEAD of this boot's clock (tasks-supervisor#5)	task_manager::recovers_a_dead_processs_task_stamped_ahead_of_this_boots_clock_tasks_supervisor_5
+leaves a recovered user task paused, not failed (updateError must not clobber paused)	task_manager::leaves_a_recovered_user_task_paused_not_failed_update_error_must_not_clobber_paused
+a DAEMON task interrupted by a restart is failed with the system marker	task_manager::a_daemon_task_interrupted_by_a_restart_is_failed_with_the_system_marker
+a replay keeps the live orchestrator and workspace policy the task was submitted with	task_manager::a_replay_keeps_the_live_orchestrator_and_workspace_policy_the_task_was_submitted_with
+a replay keeps the rich-input fields the task was submitted with (attachments, userContent, forceSharedPlanning)	task_manager::a_replay_keeps_the_rich_input_fields_the_task_was_submitted_with_attachments_user_content_force_shared_planning
+a paused rich-input task keeps forceSharedPlanning across resume too	task_manager::a_paused_rich_input_task_keeps_force_shared_planning_across_resume_too
+resumes a paused goal root, and refuses one that is still running or done	task_manager::resumes_a_paused_goal_root_and_refuses_one_that_is_still_running_or_done
+delivers the terminal event to every subscriber	task_manager::delivers_the_terminal_event_to_every_subscriber
+stores and emits a long final answer whole, with secrets redacted (SEC-3)	task_manager::stores_and_emits_a_long_final_answer_whole_with_secrets_redacted_sec_3
+calls each listener with the emitter as `this` (Codex 2026-09-12 U#F12)	left: asserts the JavaScript `this` of a listener; a Rust listener is a closure and has none
+does the same for a failure	task_manager::does_the_same_for_a_failure
+does not overwrite a cancel, and does not complete twice	task_manager::does_not_overwrite_a_cancel_and_does_not_complete_twice
+crash, resume on boot 2, child completes: boot 3 submits nothing	task_manager::crash_resume_on_boot_2_child_completes_boot_3_submits_nothing
+heals a paused row an older version left behind after its continuation completed	task_manager::heals_a_paused_row_an_older_version_left_behind_after_its_continuation_completed
+/pause then resume leaves only the continuation active	task_manager::pause_then_resume_leaves_only_the_continuation_active
+a goal-backed resume retires the parent and keeps the continuation the goal root's latest task	task_manager::a_goal_backed_resume_retires_the_parent_and_keeps_the_continuation_the_goal_roots_latest_task
+leaves the parent resumable when the queue refused the continuation	task_manager::leaves_the_parent_resumable_when_the_queue_refused_the_continuation
+merges with the existing checkpoint instead of clobbering its touched files	task_manager::merges_with_the_existing_checkpoint_instead_of_clobbering_its_touched_files
+records the task's owner, channel and conversation for the resume	task_manager::records_the_tasks_owner_channel_and_conversation_for_the_resume
+# src/tasks/terminal-message.test.ts
+gives way to what the worker actually said	terminal_message::gives_way_to_what_the_worker_actually_said
+recognises tags of any depth	terminal_message::recognises_tags_of_any_depth
+is still used when there is nothing else — a tag beats silence	terminal_message::is_still_used_when_there_is_nothing_else_a_tag_beats_silence
+keeps precedence, because it is the one that explains the ending	terminal_message::keeps_precedence_because_it_is_the_one_that_explains_the_ending
+is not mistaken for a tag because it contains a colon	terminal_message::is_not_mistaken_for_a_tag_because_it_contains_a_colon
+falls back to the worker output when no reason was given	terminal_message::falls_back_to_the_worker_output_when_no_reason_was_given
+uses the fallback only when both are empty	terminal_message::uses_the_fallback_only_when_both_are_empty
+does not report whitespace as an answer	terminal_message::does_not_report_whitespace_as_an_answer
+# Listed as left in sb-records/W4-REC2/ported-tests.txt, closed here.
+# src/tasks/cancel-blocked.test.ts
+cancels a BLOCKED task so its continuations stop	cancel_blocked::cancels_a_blocked_task_so_its_continuations_stop
+still refuses a task that already finished	cancel_blocked::still_refuses_a_task_that_already_finished
+# Listed as left in sb-verify/W4-VER1/ported-tests.txt, closed here.
+# src/agents/write-judge.test.ts
+counts a yes when its task completes, and not before	write_judge_trust::counts_a_yes_when_its_task_completes_and_not_before
+does not count a yes given before a no in the same task	write_judge_trust::does_not_count_a_yes_given_before_a_no_in_the_same_task
+still reports what trust approved before a no of another task	write_judge_trust::still_reports_what_trust_approved_before_a_no_of_another_task
+starts again when a task that used the trust fails, or its change is undone	write_judge_trust::starts_again_when_a_task_that_used_the_trust_fails_or_its_change_is_undone
+opens a task database from before it, rows and all	write_judge_trust::opens_a_task_database_from_before_it_rows_and_all
+# Still left elsewhere: each builds a real CommandHandler, which is not ported on this branch (sb-web/W10-WEB1: the guest's budget change;
+# sb-goals/W6-GOAL: the checkpoint-replay.test.ts rows marked "cannot close until W8").
