@@ -50,7 +50,8 @@ use sb_records::dashboard::metrics::MetricsCollector;
 use sb_records::identity::crash_recovery::CrashRecoveryContext;
 use sb_records::identity::identity_state::IdentityState;
 use sb_records::metrics::metrics_recorder::MetricsRecorder;
-use sb_retrieval::vault::vault_registry::VaultRegistry;
+/// The type of `OrchestratorOptions::vault_registry`, for a crate that only passes it on.
+pub use sb_retrieval::vault::vault_registry::VaultRegistry;
 use sb_rt::agent_core::control::clock::Clock;
 use sb_rt::{Emit, Task};
 use sb_security::security::dm_policy::DMPolicy;
