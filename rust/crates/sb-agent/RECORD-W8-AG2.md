@@ -90,3 +90,43 @@ the turns is a session large enough for a hard timeout to compact it. Most `gate
 `awaits` cases record microtask counts. An async function that returns a promise settles one tick
 after that promise when it was still pending, two when it had settled: `returned` in
 `orchestrator/mod.rs`.
+
+## Await points
+
+Of each `async` method of the original in this unit's lines, in source order; the Rust awaits
+at the same places. A method listed as "none" returns another promise without awaiting it: the
+port gives it that promise's ticks (`returned`, or two `yield_now`s where the text says so in
+`orchestrator/mod.rs`). Methods not listed are not `async`.
+
+- `handleMessage`: `current`
+- `handleDepsSetup`: `sessionManager.sendVisibleAssistantText`, `installStradaDep`, `sessionManager.sendVisibleAssistantText` ×5
+- `handleModulesPrompt`: `sessionManager.sendVisibleAssistantText`, `installStradaDep`, `sessionManager.sendVisibleAssistantText` ×3
+- `processMessage`: `sessionManager.sendVisibleAssistantMarkdown` ×6, `sessionManager.sendVisibleAssistantText`, `resolveAutonomousModeWithDefault`, `maybeUpdateUserProfileFromPrompt`, `learningPipeline.teachExplicit`, `learningPipeline.recordCorrection`, `sessionManager.persistSessionToMemory`, `runner.run`, `renderTail`, `sessionManager.sendVisibleAssistantText`, `sessionManager.persistSessionToMemory`
+- `silentStreamFallback`: `provider.chat`, `silentStreamFallback`, `Promise.race`, `silentStreamFallback`, `Promise.race`, `silentStreamFallback`
+- `resolveInteractiveToolCall`: `channel.requestConfirmation`
+- `reviewBatchedOperations`: `reviewSelfManagedWriteOperation`
+- `runVisibilityReview`: none
+- `reviewShellCommandWithProvider`: none
+- `executeToolCalls`: `Promise.all`, `executeSingleToolCall`
+- `executeSingleToolCall`: `runToolCallGateChain`
+- `runToolCallGateChain`: `resolveInteractiveToolCall`, `resolveAskUserClarificationIntervention`, `validatePath`, `vaultFileRead`, `instinctRetriever.getMatchedInstincts`, `interventionEngine.logIntervention` ×2, `reviewSelfManagedWriteOperation`, `ruleOnChatWrite`, `guardExecute`, `invokeTool`, `ruling?.ran?`, `maybeFireVaultWriteHook`
+- `maybeUpdateUserProfileFromPrompt`: `directiveRefused` ×2, `userProfileStore.setAutonomousMode`
+- `directiveRefused`: `gate`
+- `buildTrajectoryReplayContext`: none
+- `runProactiveGoalDecomposition`: none
+- `runReactiveGoalDecomposition`: none
+- `maybeFireVaultWriteHook`: `import`, `vaultWriteHook.afterWrite`
+
+## Sizes
+
+| What | Lines |
+| --- | --- |
+| This unit's Rust sources (`shell_turn`, `turn_pipeline`, `interactive_driver`, `tool_execution`, `feedback`, `compaction`, `turn_call`, `run_scope`, `dependency_setup`, `synthesis`, `tool_view`, `test_hooks`; the last five partly the first half's) | 6,643 |
+| Replay harnesses | 1,739 |
+| Ported original cases and their support | 17,635 |
+| Recording scripts | 871 |
+
+## Original cases
+
+`fixtures/sb-agent/W8-AG2/ported-tests.txt` names every row the first half left for
+this unit (332 rows, 6 left), with the Rust test that carries it or the reason it is left.
