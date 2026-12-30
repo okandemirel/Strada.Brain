@@ -120,7 +120,8 @@ Killed before and after each, and recovered by either side: the same rows.
   task runs, and taken over by both. Needs `node` 26 on `PATH`.
 
 The git scenarios need `git` and use folders under `/tmp`, which they remove. They have run on
-Linux only; on macOS `/tmp` is a link and git answers with `/private/tmp`.
+Linux only. Because `/tmp` is a link on macOS, the replay was also run twice with each project
+folder a link to another place: it passed.
 
 ## Checks
 
@@ -138,3 +139,5 @@ An earlier run had one failure each in `tree_change_index_tripwire` (it named
 `integrate_milestone_branches`; the index update is back inside that function) and in `sb-app`
 `front_door` (`Text file busy` on starting a copied program; passed three times alone and in the
 last run).
+
+- End: Wed Dec 30 23:35:09 UTC 2026
