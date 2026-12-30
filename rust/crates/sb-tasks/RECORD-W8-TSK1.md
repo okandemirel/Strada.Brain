@@ -110,7 +110,11 @@ After merging `feat/rust-next`, in `rust/` on Linux with Node 26.15.0: `cargo fm
 (none of them of this crate). `provider-key-literals.test.ts` passes. The recordings came out the
 same when made again with 50 busy processes, and the crate's tests passed under that load.
 
-Tests added after that run are in this crate only; its `fmt`, `clippy` and `test` (140 passed) were run again.
+The three workspace gates were run again after the last tests were added and the base merged again:
+`cargo test` 14369 passed, 0 failed, 13 ignored; this crate 140 passed. The one base commit merged
+after that changes a test of `sb-app`, which was run alone (47 passed).
 
 Not run: macOS. Not ported: `tasks/command-handler.ts` and the cases `ported-tests.txt` lists as
 left.
+
+- End: Wed Dec 30 14:48:51 UTC 2026
