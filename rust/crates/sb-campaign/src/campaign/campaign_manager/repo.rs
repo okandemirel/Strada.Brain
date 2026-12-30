@@ -6,7 +6,7 @@
 use sb_acceptance::campaign::evidence_ledger::artifact_digest_async;
 use sb_acceptance::campaign::model::CampaignMilestone;
 use sb_acceptance::campaign::project_repository::{certainly_no_repository, git_above};
-use sb_js::{JsString, number::to_number, slice16, trim};
+use sb_js::{JsString, js_join, number::to_number, trim};
 use sb_proc::host::{ExecFileOptions, SystemHost, exec_file};
 use sb_rt::common::project_write_lock::{LockOptions, acquire_project_write_lock};
 use sb_rt::{Task, date_now, start, yield_now};
@@ -15,6 +15,7 @@ use super::assign::assign_milestone;
 use super::git_run::{GitCall, clip, git_sync};
 use super::manager::{info, warn};
 use super::project_repo::DIRTY_STATUS_ARGS;
+use super::scope_measure::trimmed;
 use super::{CampaignCell, CampaignManager};
 use crate::Error;
 
@@ -63,8 +64,9 @@ fn is_system_path(path: &str) -> bool {
     })
 }
 
-fn after_columns(line: &str) -> String {
-    slice16(line, 3, None).into_owned()
+/// `line.slice(3)`: a first line lost its leading space to the trim, so this can cut a character.
+fn after_columns(line: &str) -> JsString {
+    JsString::from(line).slice(3, None)
 }
 
 impl CampaignManager {
@@ -185,7 +187,7 @@ impl CampaignManager {
             let dirty = status
                 .split('\n')
                 .filter(|line| {
-                    let mut path = after_columns(line);
+                    let mut path = after_columns(line).to_string_lossy();
                     if path.starts_with('"') {
                         path.remove(0);
                     }
@@ -273,24 +275,23 @@ impl CampaignManager {
                 ],
             );
             // WHICH FILES, not just how many.
-            let named: Vec<String> = dirty
+            let named: Vec<JsString> = dirty
                 .split('\n')
-                .map(|line| trim(&after_columns(line)).to_owned())
+                .map(|line| trimmed(&after_columns(line)))
                 .filter(|path| !path.is_empty())
                 .take(12)
                 .collect();
-            let listed = if named.is_empty() {
-                ".".to_owned()
-            } else if file_count > named.len() {
-                format!(
-                    ": {}, and {} more.",
-                    named.join(", "),
-                    file_count - named.len()
-                )
-            } else {
-                format!(": {}.", named.join(", "))
-            };
-            Ok(format!(" Committed {file_count} file(s) as `{hash}`{listed}").into())
+            let mut note =
+                JsString::from(format!(" Committed {file_count} file(s) as `{hash}`").as_str());
+            if !named.is_empty() {
+                note.push_str(": ");
+                note.push(&js_join(&named, ", "));
+            }
+            if !named.is_empty() && file_count > named.len() {
+                note.push_str(&format!(", and {} more", file_count - named.len()));
+            }
+            note.push_str(".");
+            Ok(note)
         })();
         let note = done.unwrap_or_else(|message| {
             warn(
