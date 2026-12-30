@@ -9,6 +9,10 @@ import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { createMockProvider as scripted } from "../../../../src/tests/helpers/mock-provider.js";
 import { MockChannelAdapter, createMockDiscordChannel, createMockTelegramChannel } from "../../../../src/tests/helpers/mock-channel.js";
 import * as helpers from "../../../../src/test-helpers.js";
+import { billedChat, billedStreamOrChatText } from "../../../../src/agents/providers/billed-call.js";
+import { installUsageLedgerHarness, scriptedProvider, usage } from "../../../../src/tests/helpers/usage-ledger-harness.js";
+import { expectBilledAsCampaignWork, UNMEASURED_WARNING } from "../../../../src/tests/helpers/campaign-billing-assertions.js";
+import { createLogger } from "../../../../src/utils/logger.js";
 import { fakeKey } from "../../../../src/tests/helpers/fake-key.js";
 import { missingLocalFixture } from "../../../../src/tests/helpers/local-fixtures.js";
 import { isAtOrUnder, permissionDenied } from "../../../../src/tests/helpers/permission-faults.js";
@@ -18,6 +22,8 @@ import { createChunkedReq, createMockReq, createMockRes, createStreamReq, flushA
 import { supportsInteractivity, supportsRichMessaging, supportsStreaming } from "../../../../src/channels/channel.interface.js";
 
 const out = recorder("sb-testkit");
+// `billed-call.ts` warns through the process logger, which only has to exist here.
+createLogger("error", `${process.env.HOME}/record.log`);
 const T0 = 1_800_000_000_000;
 Date.now = () => T0;
 
@@ -255,6 +261,39 @@ async function helpersScript(input: Step): Promise<unknown> {
   return log;
 }
 
+async function ledgerScript(input: Step): Promise<unknown> {
+  log = [];
+  const harness = installUsageLedgerHarness();
+  const sink = harness.runSink();
+  const providers = (input.providers as Step[]).map((p) =>
+    scriptedProvider(p.name, (p.replies as Step[]).map((r) => (r.throw !== undefined ? new Error(r.throw) : { text: r.text, usage: r.usage === undefined ? undefined : usage(r.usage[0], r.usage[1]) })), { streaming: p.streaming }));
+  for (const [i, provider] of providers.entries()) say("provider", i, provider.name, provider.capabilities, typeof provider.chatStream);
+  for (const step of input.steps as Step[]) {
+    const provider = providers[step.provider ?? 0]!;
+    const billing = step.ownerless !== undefined ? { purpose: step.purpose, ownerless: step.ownerless } : { purpose: step.purpose, run: { onUsage: sink.onUsage } };
+    const messages = [{ role: "user" as const, content: "m" }];
+    switch (step.do) {
+      case "chat": await timed("chat", () => billedChat(provider, billing as never, "sys", messages, [])); break;
+      case "text": await timed("text", () => billedStreamOrChatText(provider, billing as never, "sys", "m")); break;
+      case "direct": await timed("direct", () => provider.chat("sys", messages, [])); break;
+      case "directStream": await timed("directStream", () => provider.chatStream!("sys", messages, [], (c: string) => say("chunk", c))); break;
+      case "expect":
+        try { expectBilledAsCampaignWork(harness, step.expected); say("expect", "holds"); } catch { say("expect", "fails"); }
+        break;
+      case "uninstall": harness.uninstall(); break;
+      default: throw new Error(`unknown step ${step.do}`);
+    }
+  }
+  say("booked", plain(harness.booked));
+  say("events", plain(sink.events));
+  say("counted", harness.counted());
+  say("calls", providers.map((p) => plain(p.calls)));
+  say("spies", providers.map((p) => [p.chat.mock.calls.length, p.chatStream?.mock.calls.length ?? null]));
+  say("warning", UNMEASURED_WARNING);
+  harness.uninstall();
+  return log;
+}
+
 async function probeScript(input: Step): Promise<unknown> {
   log = [];
   const replies = input.replies as Record<string, any>;
@@ -332,7 +371,7 @@ function pure(input: Step): unknown {
 }
 
 const runners: Record<string, (input: Step) => unknown> = {
-  provider: providerScript, channel: channelScript, helpers: helpersScript, probe: probeScript, http: httpScript, pure,
+  provider: providerScript, channel: channelScript, helpers: helpersScript, probe: probeScript, http: httpScript, ledger: ledgerScript, pure,
 };
 
 const { fixed, drawn } = await import("./scripts.js");

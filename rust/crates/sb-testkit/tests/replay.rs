@@ -2,9 +2,14 @@
 #![allow(clippy::unwrap_used)]
 
 use std::cell::{Cell, RefCell};
+use std::panic::AssertUnwindSafe;
 use std::path::Path;
 use std::rc::Rc;
 
+use sb_budget::agents::providers::billed_call::{
+    OwnerlessBilling, ProviderCallBilling, RunBilling, billed_chat, billed_stream_or_chat_text,
+};
+use sb_budget::budget::budget_types::BudgetSource;
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::{
     AssistantMessage, ConversationMessage, MessageContent, ProviderResponse, StopReason,
@@ -21,6 +26,7 @@ use sb_contracts::channels::channel_interface::Channel;
 use sb_contracts::channels::channel_messages_interface::{
     Attachment, AttachmentType, ChannelType, IncomingMessage,
 };
+use sb_contracts::tasks::types::TaskUsageEvent;
 use sb_contracts::vault::vault_interface::{IVault, VaultQuery};
 use sb_js::JsString;
 use sb_js::json::{Object, Value, parse_js};
@@ -35,10 +41,17 @@ use sb_testkit::test_helpers::{
     create_fake_vector_store, create_mock_channel, create_mock_tool, create_tool_context,
     make_goal_tree, make_identity_state,
 };
+use sb_testkit::tests::helpers::campaign_billing_assertions::{
+    BilledCall, UNMEASURED_WARNING, expect_billed_as_campaign_work,
+};
 use sb_testkit::tests::helpers::mock_channel::*;
 use sb_testkit::tests::helpers::mock_provider::{
     CapturedToolResult, MockAiProvider, MockProviderConfig, MockResponse, PartialResponse,
     create_mock_provider,
+};
+use sb_testkit::tests::helpers::usage_ledger_harness::{
+    BookedCost, ScriptedProvider, ScriptedReply, install_usage_ledger_harness, scripted_provider,
+    usage,
 };
 use sb_testkit::tests::helpers::{fake_key, local_fixtures, permission_faults, probe_endpoint};
 use sb_testkit::tests::integration::nunit_results::parse_test_run;
@@ -223,12 +236,12 @@ fn response_value(
 }
 
 fn reply_value(r: &ProviderResponse) -> Value {
-    response_value(
-        &r.text,
-        &r.tool_calls,
-        r.stop_reason,
-        r.usage.as_ref().unwrap(),
-    )
+    present(vec![
+        ("text", Some(r.text.clone().into())),
+        ("toolCalls", Some(list(r.tool_calls.iter().map(call_value)))),
+        ("stopReason", Some(r.stop_reason.as_str().into())),
+        ("usage", r.usage.as_ref().map(usage_value)),
+    ])
 }
 
 fn block_value(b: &MessageContent) -> Value {
@@ -298,11 +311,20 @@ async fn timed(
     label: &'static str,
     call: impl std::future::Future<Output = Result<Value, AppError>> + 'static,
 ) {
+    timed_call(log, label, async move { start(call).await }).await;
+}
+
+/// [`timed`] over what a call already returned: nothing lies between it and the waiter.
+async fn timed_call(
+    log: &Log,
+    label: &'static str,
+    returned: impl std::future::Future<Output = Result<Value, AppError>> + 'static,
+) {
     let done = Rc::new(Cell::new(false));
     let running = start({
         let (log, done) = (log.clone(), done.clone());
         async move {
-            match start(call).await {
+            match returned.await {
                 Ok(value) => say(&log, [label.into(), "ok".into(), value]),
                 Err(error) => say(&log, [label.into(), "threw".into(), failed(&error)]),
             }
@@ -323,8 +345,6 @@ async fn timed(
     running.await;
     ticker.await;
 }
-
-// ---- provider ----
 
 fn chunk_log(log: &Log, index: Option<usize>) -> Rc<dyn Fn(JsString)> {
     let log = log.clone();
@@ -1691,6 +1711,244 @@ fn pure(input: &Value) -> Value {
     }
 }
 
+// ---- the usage-ledger harness ----
+
+fn booked_value(row: &BookedCost) -> Value {
+    let m = &row.metadata;
+    let text = |v: &Option<String>| v.as_deref().map(Value::from);
+    obj([
+        ("amount", row.amount.into()),
+        ("source", row.source.as_str().into()),
+        (
+            "metadata",
+            present(vec![
+                ("model", text(&m.model)),
+                ("tokensIn", m.tokens_in.map(Value::from)),
+                ("tokensOut", m.tokens_out.map(Value::from)),
+                ("triggerName", text(&m.trigger_name)),
+                ("agentId", text(&m.agent_id)),
+                ("reservationId", text(&m.reservation_id)),
+                ("taskId", text(&m.task_id)),
+                ("campaignId", text(&m.campaign_id)),
+            ]),
+        ),
+    ])
+}
+
+fn event_value(e: &TaskUsageEvent) -> Value {
+    present(vec![
+        ("provider", Some(e.provider.as_str().into())),
+        ("model", e.model.as_deref().map(Value::from)),
+        ("inputTokens", Some(e.input_tokens.into())),
+        ("outputTokens", Some(e.output_tokens.into())),
+        (
+            "cacheCreationInputTokens",
+            e.cache_creation_input_tokens.map(Value::from),
+        ),
+        (
+            "cacheReadInputTokens",
+            e.cache_read_input_tokens.map(Value::from),
+        ),
+    ])
+}
+
+fn scripted_of(p: &Value) -> Rc<ScriptedProvider> {
+    let replies = array(p, "replies")
+        .iter()
+        .map(|r| match given(r, "throw") {
+            Some(message) => ScriptedReply::Error(AppError::new(message_text(&message))),
+            None => ScriptedReply::Reply {
+                text: js(r, "text"),
+                usage: given(r, "usage").map(|u| {
+                    let pair = u.as_array().unwrap_or_default();
+                    usage(to_number(&pair[0]), to_number(&pair[1]))
+                }),
+            },
+        })
+        .collect();
+    let streaming = flag(p, "streaming").unwrap_or(false);
+    Rc::new(scripted_provider(&s(p, "name"), replies, streaming))
+}
+
+fn message_text(value: &Value) -> String {
+    text(value).to_string_lossy()
+}
+
+async fn ledger_script(input: Value) -> Value {
+    // `billed_call` warns through the process logger, which only has to exist here.
+    let file = std::env::temp_dir().join(format!("sb-testkit-replay-{}.log", std::process::id()));
+    sb_log::logger::create_logger("error", &file.to_string_lossy()).unwrap();
+    let log: Log = Rc::default();
+    let harness = install_usage_ledger_harness().unwrap();
+    let sink = harness.run_sink();
+    let providers: Vec<_> = array(&input, "providers").iter().map(scripted_of).collect();
+    for (i, p) in providers.iter().enumerate() {
+        let c = &p.capabilities;
+        say(
+            &log,
+            [
+                "provider".into(),
+                (i as f64).into(),
+                p.name.as_str().into(),
+                obj([
+                    ("maxTokens", c.max_tokens.into()),
+                    ("streaming", c.streaming.into()),
+                    ("structuredStreaming", c.structured_streaming.into()),
+                    ("toolCalling", c.tool_calling.into()),
+                    ("vision", c.vision.into()),
+                    ("systemPrompt", c.system_prompt.into()),
+                ]),
+                if p.chat_stream.is_some() {
+                    "function".into()
+                } else {
+                    "undefined".into()
+                },
+            ],
+        );
+    }
+    for step in array(&input, "steps") {
+        let at = given(&step, "provider").map_or(0, |v| to_number(&v) as usize);
+        let provider = providers[at].clone();
+        let billing = || match given(&step, "ownerless") {
+            Some(source) => ProviderCallBilling::Ownerless(OwnerlessBilling {
+                purpose: s(&step, "purpose"),
+                ownerless: match message_text(&source).as_str() {
+                    "chat" => BudgetSource::Chat,
+                    "daemon" => BudgetSource::Daemon,
+                    "agent" => BudgetSource::Agent,
+                    other => panic!("unknown source {other}"),
+                },
+                campaign_id: None,
+                served: None,
+            }),
+            None => ProviderCallBilling::Run(RunBilling {
+                purpose: s(&step, "purpose"),
+                on_usage: Some(sink.on_usage.clone()),
+                served: None,
+            }),
+        };
+        let messages = vec![ConversationMessage::User(UserMessage {
+            content: UserContent::Text("m".into()),
+        })];
+        let system = JsString::from("sys");
+        match s(&step, "do").as_str() {
+            "chat" => {
+                let call = billed_chat(provider, billing(), system, messages, Vec::new(), None);
+                timed_call(
+                    &log,
+                    "chat",
+                    async move { call.await.map(|r| reply_value(&r)) },
+                )
+                .await;
+            }
+            "text" => {
+                let call =
+                    billed_stream_or_chat_text(provider, billing(), system, "m".into(), None, None);
+                timed_call(
+                    &log,
+                    "text",
+                    async move { call.await.map(|r| reply_value(&r)) },
+                )
+                .await;
+            }
+            "direct" => {
+                timed(&log, "direct", async move {
+                    provider
+                        .chat(&system, messages, Vec::new(), None)
+                        .await
+                        .map(|r| reply_value(&r))
+                })
+                .await;
+            }
+            "directStream" => {
+                let on_chunk = chunk_log(&log, None);
+                timed(&log, "directStream", async move {
+                    provider
+                        .chat_stream(&system, messages, Vec::new(), on_chunk, None)
+                        .await
+                        .map(|r| reply_value(&r))
+                })
+                .await;
+            }
+            "expect" => {
+                let expected = field(&step, "expected");
+                let calls: Vec<_> = array(&expected, "calls")
+                    .iter()
+                    .map(|c| BilledCall {
+                        input_tokens: to_number(&field(c, "inputTokens")),
+                        output_tokens: to_number(&field(c, "outputTokens")),
+                    })
+                    .collect();
+                let holds = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                    expect_billed_as_campaign_work(
+                        &harness,
+                        &s(&expected, "purpose"),
+                        &s(&expected, "provider"),
+                        &calls,
+                    );
+                }));
+                say(
+                    &log,
+                    [
+                        "expect".into(),
+                        if holds.is_ok() { "holds" } else { "fails" }.into(),
+                    ],
+                );
+            }
+            "uninstall" => harness.uninstall(),
+            other => panic!("unknown step {other}"),
+        }
+    }
+    say(
+        &log,
+        [
+            "booked".into(),
+            list(harness.booked().iter().map(booked_value)),
+        ],
+    );
+    say(
+        &log,
+        [
+            "events".into(),
+            list(sink.events.borrow().iter().map(event_value)),
+        ],
+    );
+    let counted = harness.counted();
+    say(
+        &log,
+        [
+            "counted".into(),
+            obj([
+                ("input", counted.input.into()),
+                ("output", counted.output.into()),
+                ("dailyTokens", counted.daily_tokens.into()),
+            ]),
+        ],
+    );
+    let calls = providers.iter().map(|p| {
+        list(p.calls().iter().map(|c| {
+            obj([
+                ("system", c.system.clone().into()),
+                ("messages", list(c.messages.iter().map(message_value))),
+            ])
+        }))
+    });
+    say(&log, ["calls".into(), list(calls)]);
+    let spies = providers.iter().map(|p| {
+        list([
+            (p.chat.calls().len() as f64).into(),
+            p.chat_stream
+                .as_ref()
+                .map_or(Value::Null, |c| (c.calls().len() as f64).into()),
+        ])
+    });
+    say(&log, ["spies".into(), list(spies)]);
+    say(&log, ["warning".into(), UNMEASURED_WARNING.into()]);
+    harness.uninstall();
+    let entries = log.borrow().clone();
+    Value::Array(entries)
+}
+
 fn run_case(case: &Case) -> Outcome {
     let input = case.input.clone();
     let op = case.op.clone();
@@ -1701,6 +1959,7 @@ fn run_case(case: &Case) -> Outcome {
             "helpers" => helpers_script(input).await,
             "probe" => probe_script(input).await,
             "http" => http_script(input).await,
+            "ledger" => ledger_script(input).await,
             _ => pure(&input),
         }
     })

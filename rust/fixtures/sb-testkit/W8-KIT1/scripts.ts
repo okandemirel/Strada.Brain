@@ -107,6 +107,29 @@ export const fixed: Script[] = [
     { do: "typing", chatId: "a" }, { do: "typing", chatId: "a" }, { do: "dump" },
   ]),
 
+  ["ledger: campaign calls are booked and counted", "ledger", {
+    providers: [{ name: "claude", replies: [{ text: "a", usage: [1000, 200] }, { text: "b", usage: [50, 7] }], streaming: false }],
+    steps: [
+      { do: "chat", purpose: "plan", ownerless: "chat" },
+      { do: "expect", expected: { purpose: "plan", provider: "claude", calls: [{ inputTokens: 1000, outputTokens: 200 }] } },
+      { do: "text", purpose: "plan", ownerless: "chat" },
+      { do: "expect", expected: { purpose: "plan", provider: "claude", calls: [{ inputTokens: 1000, outputTokens: 200 }, { inputTokens: 50, outputTokens: 7 }] } },
+      { do: "expect", expected: { purpose: "other", provider: "claude", calls: [{ inputTokens: 1000, outputTokens: 200 }, { inputTokens: 50, outputTokens: 7 }] } },
+      { do: "expect", expected: { purpose: "plan", provider: "claude", calls: [] } },
+    ],
+  }],
+  ["ledger: a run's calls, a streaming provider, throws and missing usage", "ledger", {
+    providers: [
+      { name: "openai", replies: [{ text: "s1", usage: [10, 2] }, { text: "s2" }, { throw: "down" }, { text: "s3", usage: [0, 0] }], streaming: true },
+      { name: "kimi", replies: [] as unknown[], streaming: false },
+    ],
+    steps: [
+      { do: "text", purpose: "run" }, { do: "text", purpose: "run" }, { do: "text", purpose: "run" }, { do: "text", purpose: "own", ownerless: "daemon" }, { do: "text", purpose: "own", ownerless: "agent" },
+      { do: "chat", purpose: "x", ownerless: "chat" }, { do: "direct" }, { do: "directStream" },
+      { do: "chat", provider: 1, purpose: "empty", ownerless: "chat" }, { do: "direct", provider: 1 },
+      { do: "uninstall" }, { do: "text", purpose: "after" },
+    ],
+  }],
   ["helpers: vector store", "helpers", { steps: [
     { do: "semantic" }, { do: "search", k: 3 }, { do: "add", payload: { a: 1 } }, { do: "add", payload: "two" }, { do: "add", payload: null }, { do: "add", payload: [4] },
     { do: "search", k: 2 }, { do: "search", k: -1 }, { do: "search", k: -9 }, { do: "search", k: 1.7 }, { do: "search", k: "NaN" }, { do: "search", k: 99 },
