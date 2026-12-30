@@ -249,12 +249,15 @@ impl LeaseSource for Leases {
 
 // ─── the manager under a case ───────────────────────────────────────────────
 
+/// The run hooks of one orchestrator's options, and its `conformance_framework_paths_only`.
+type Handed = Rc<RefCell<Vec<(SharedOrchestratorDeps, Option<bool>)>>>;
+
 struct Case {
     rig: Rig,
     model: Rc<Model>,
     lease: Rc<Lease>,
     /// The options' hooks as the one orchestrator built was handed them.
-    handed: Rc<RefCell<Vec<(SharedOrchestratorDeps, Option<bool>)>>>,
+    handed: Handed,
 }
 
 impl Case {

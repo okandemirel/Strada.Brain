@@ -379,6 +379,7 @@ pub struct Tool {
 }
 
 impl Tool {
+    #[allow(clippy::new_ret_no_self)] // as a tool, not as this
     pub fn new(
         name: &'static str,
         description: &'static str,
