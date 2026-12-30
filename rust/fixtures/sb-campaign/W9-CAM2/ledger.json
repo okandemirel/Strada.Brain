@@ -1,0 +1,203 @@
+{
+ "version": 1,
+ "gddSha256": "dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39",
+ "gddRevision": 1,
+ "extractedAtMs": 1700000000000,
+ "rows": [
+  {
+   "rid": "req-001-76ccbee369b6",
+   "encoded": "G-01: The keeper must light the lamp within 10 seconds of nightfall. ⟦rid:req-001-76ccbee369b6 lin:req-001-76ccbee369b6 gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧",
+   "label": "G-01",
+   "text": "G-01: The keeper must light the lamp within 10 seconds of nightfall.",
+   "section": "Loop",
+   "sectionPath": [
+    "Loop"
+   ],
+   "sectionNumber": "3",
+   "line": 5,
+   "span": {
+    "start": 28,
+    "end": 96
+   },
+   "kind": "rule",
+   "source": "extracted",
+   "bounds": {
+    "kind": "range",
+    "hi": 10,
+    "unit": "s"
+   },
+   "ownership": [
+    {
+     "milestoneId": "m1",
+     "reason": "covered-section",
+     "detail": "Loop",
+     "atMs": 1700000000000
+    }
+   ],
+   "status": "open",
+   "checks": [],
+   "gddSha256": "dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39",
+   "gddRevision": 1,
+   "owner": "m1"
+  },
+  {
+   "rid": "req-002-84b414a30920",
+   "encoded": "G-02: The lamp must burn for exactly 90 seconds per flask. ⟦rid:req-002-84b414a30920 lin:req-002-84b414a30920 gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧",
+   "label": "G-02",
+   "text": "G-02: The lamp must burn for exactly 90 seconds per flask.",
+   "section": "Loop",
+   "sectionPath": [
+    "Loop"
+   ],
+   "sectionNumber": "3",
+   "line": 6,
+   "span": {
+    "start": 99,
+    "end": 157
+   },
+   "kind": "rule",
+   "source": "extracted",
+   "bounds": {
+    "kind": "exact",
+    "value": 90,
+    "tolerance": 0.5,
+    "unit": "s"
+   },
+   "ownership": [
+    {
+     "milestoneId": "m1",
+     "reason": "covered-section",
+     "detail": "Loop",
+     "atMs": 1700000000000
+    }
+   ],
+   "status": "open",
+   "checks": [],
+   "gddSha256": "dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39",
+   "gddRevision": 1,
+   "owner": "m1"
+  },
+  {
+   "rid": "req-003-82c6df2ec822",
+   "encoded": "G-03: Three wrecks must end the run. ⟦rid:req-003-82c6df2ec822 lin:req-003-82c6df2ec822 gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧",
+   "label": "G-03",
+   "text": "G-03: Three wrecks must end the run.",
+   "section": "Loop",
+   "sectionPath": [
+    "Loop"
+   ],
+   "sectionNumber": "3",
+   "line": 7,
+   "span": {
+    "start": 160,
+    "end": 196
+   },
+   "kind": "rule",
+   "source": "extracted",
+   "ownership": [
+    {
+     "milestoneId": "m1",
+     "reason": "covered-section",
+     "detail": "Loop",
+     "atMs": 1700000000000
+    }
+   ],
+   "status": "open",
+   "checks": [],
+   "gddSha256": "dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39",
+   "gddRevision": 1,
+   "owner": "m1"
+  },
+  {
+   "rid": "req-004-f1c648a56c77",
+   "encoded": "G-04: The shop must sell 5 lamp oils at 20 coins each. ⟦rid:req-004-f1c648a56c77 lin:req-004-f1c648a56c77 gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧",
+   "label": "G-04",
+   "text": "G-04: The shop must sell 5 lamp oils at 20 coins each.",
+   "section": "Shop",
+   "sectionPath": [
+    "Shop"
+   ],
+   "sectionNumber": "7.4",
+   "line": 11,
+   "span": {
+    "start": 213,
+    "end": 267
+   },
+   "kind": "rule",
+   "source": "extracted",
+   "ownership": [
+    {
+     "milestoneId": "m2",
+     "reason": "covered-section",
+     "detail": "Shop",
+     "atMs": 1700000000000
+    }
+   ],
+   "status": "open",
+   "checks": [],
+   "gddSha256": "dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39",
+   "gddRevision": 1,
+   "owner": "m2"
+  },
+  {
+   "rid": "req-005-da1df3861fcf",
+   "encoded": "G-05: The keeper must never enter the water. ⟦rid:req-005-da1df3861fcf lin:req-005-da1df3861fcf gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧",
+   "label": "G-05",
+   "text": "G-05: The keeper must never enter the water.",
+   "section": "Shop",
+   "sectionPath": [
+    "Shop"
+   ],
+   "sectionNumber": "7.4",
+   "line": 12,
+   "span": {
+    "start": 270,
+    "end": 314
+   },
+   "kind": "rule",
+   "source": "extracted",
+   "ownership": [
+    {
+     "milestoneId": "m2",
+     "reason": "covered-section",
+     "detail": "Shop",
+     "atMs": 1700000000000
+    }
+   ],
+   "status": "open",
+   "checks": [],
+   "gddSha256": "dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39",
+   "gddRevision": 1,
+   "owner": "m2"
+  },
+  {
+   "rid": "req-006-f1648530e426",
+   "encoded": "G-06: The night should feel lonely and beautiful. ⟦rid:req-006-f1648530e426 lin:req-006-f1648530e426 gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧",
+   "label": "G-06",
+   "text": "G-06: The night should feel lonely and beautiful.",
+   "section": "Mood",
+   "sectionPath": [
+    "Mood"
+   ],
+   "sectionNumber": "9",
+   "line": 16,
+   "span": {
+    "start": 330,
+    "end": 379
+   },
+   "kind": "rule",
+   "source": "extracted",
+   "ownership": [],
+   "status": "open",
+   "checks": [],
+   "gddSha256": "dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39",
+   "gddRevision": 1
+  }
+ ],
+ "overflow": {
+  "count": 0,
+  "sections": []
+ },
+ "numberingGaps": [],
+ "llmAdded": 0
+}
