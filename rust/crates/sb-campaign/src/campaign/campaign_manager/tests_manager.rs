@@ -1192,10 +1192,8 @@ async fn play(scenario: Value, whole: bool) -> Value {
             ("rows", Value::Array(run.side.rows())),
         ]);
         let mut now = now;
-        if whole {
-            if let Value::Object(now) = &mut now {
-                now.insert("packages", Value::Array(run.side.packages()));
-            }
+        if whole && let Value::Object(now) = &mut now {
+            now.insert("packages", Value::Array(run.side.packages()));
         }
         steps.push(masked(&now, base, &run.root.path().to_string()));
     }
