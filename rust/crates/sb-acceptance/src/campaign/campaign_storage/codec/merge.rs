@@ -31,8 +31,8 @@ fn merge_object(raw: &Object, base: &Object, mine: &Object) -> Object {
             (was, now) if was == now => {
                 out.insert(key.clone(), stored.clone());
             }
-            // A new play-through or scope verdict is assigned whole, never written into: nothing of
-            // the old one stays.
+            // A new verdict is assigned whole, never written into: nothing of the old one stays,
+            // its key order included.
             (Some(_), Some(now)) if assigned_whole(key) => {
                 out.insert(key.clone(), now.clone());
             }
@@ -55,9 +55,14 @@ fn merge_object(raw: &Object, base: &Object, mine: &Object) -> Object {
 }
 
 fn assigned_whole(key: &JsString) -> bool {
-    ["playthroughVerdict", "playerPlaythrough", "scopeVerdict"]
-        .iter()
-        .any(|name| key.units().iter().copied().eq(name.encode_utf16()))
+    [
+        "playthroughVerdict",
+        "playerPlaythrough",
+        "scopeVerdict",
+        "compileVerdict",
+    ]
+    .iter()
+    .any(|name| key.units().iter().copied().eq(name.encode_utf16()))
 }
 
 fn identity(value: &Value) -> Option<&Value> {
