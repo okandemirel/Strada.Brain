@@ -108,7 +108,7 @@ fn run(case: &Case) -> Outcome {
                 .get("next")
                 .filter(|v| v.get("action").is_some())
                 .map(|n| GoalResumeNext {
-                    action: if text(n, "action") == JsString::from("replan") {
+                    action: if text(n, "action") == "replan" {
                         GoalResumeKind::Replan
                     } else {
                         GoalResumeKind::Resume
