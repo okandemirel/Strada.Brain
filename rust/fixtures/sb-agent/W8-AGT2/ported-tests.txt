@@ -28,17 +28,17 @@ includes capability manifest in system prompt sent to provider	ported_ag2_main_p
 includes exact-target execution priority when the user names a file target	ported_ag2_main_plans::includes_exact_target_execution_priority
 treats file_write as a write operation	ported_ag2_main_plans::treats_file_write_as_a_write_operation
 does not treat file_read as a write operation	ported_ag2_main_plans::does_not_treat_file_read_as_a_write_operation
-treats strada_create_system as a write operation	ported_ag2_main_plans::treats_strada_create_system_as_a_write_operation
+treats strada_create_system as a write operation	ported_ag2_main_plans::treats_strada_create_system_as_a_write_operation	no dmPolicyConfig is passed: the policy has no default level setting, which in the source only getSessionPrefs reads and no orchestrator call reaches
 should accept optional eventEmitter parameter	ported_ag2_main_events::accepts_an_optional_event_emitter
 should emit tool:result event for each tool call result	ported_ag2_main_events::emits_a_tool_result_event_for_each_result
-should include correct fields in event payload	ported_ag2_main_events::puts_the_fields_in_the_event_payload
+should include correct fields in event payload	ported_ag2_main_events::puts_the_fields_in_the_event_payload	the event is a struct, so the fields' values are checked in place of their presence
 should not throw when eventEmitter is not provided	ported_ag2_main_events::runs_without_an_event_emitter
 should emit code:file_open for file_write without reading the disk, then mode_suggest	ported_ag2_main_events::emits_file_open_for_a_write_then_mode_suggest
 should fall back to tool output for file_read when the file is unreadable	ported_ag2_main_events::falls_back_to_tool_output_for_an_unreadable_file
 keeps one portal identity's tool output, files and commands from another	ported_ag2_main_events::keeps_one_portal_identity_s_output_from_another	orchestrator half only, with two stand-in clients for the web channel and monitor bridge; left with W10-WEB1/W10-WEB2 for the channel and bridge half, sb-web not being a dependency of sb-agent
-should include appliedInstinctIds in tool:result events when instincts are matched	ported_ag2_main_events::includes_the_applied_instinct_ids_in_events
+should include appliedInstinctIds in tool:result events when instincts are matched	ported_ag2_main_events::includes_the_applied_instinct_ids_in_events	a real retriever over a store in place of the scripted answer; the stored instincts match the message
 should send empty array when no instincts are matched	ported_ag2_main_events::sends_an_empty_list_when_no_instincts_are_matched
-should capture appliedInstinctIds per-message (not shared across sessions)	ported_ag2_main_events::captures_the_applied_instinct_ids_per_message
+should capture appliedInstinctIds per-message (not shared across sessions)	ported_ag2_main_events::captures_the_applied_instinct_ids_per_message	a real retriever over a store in place of answers by call count: the two message texts differ, so that each matches its own instinct
 submits goal via taskManager when LLM response contains valid goal block	ported_ag2_main_events::submits_a_goal_block_to_the_task_manager
 continues normal PAOR when no goal block in response	ported_ag2_main_events::continues_the_loop_without_a_goal_block
 sends acknowledgment message before submitting goal	ported_ag2_main_events::acknowledges_before_submitting_a_goal

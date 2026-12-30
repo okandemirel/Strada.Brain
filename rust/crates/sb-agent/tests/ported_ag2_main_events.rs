@@ -20,7 +20,9 @@ use sb_contracts::dashboard::workspace_bus::WorkspaceBus;
 use sb_contracts::dashboard::workspace_events::WorkspaceEvent;
 use sb_contracts::learning::types::{Instinct, InstinctStats};
 use sb_contracts::tasks::types::{Task, TaskStatus};
-use sb_contracts::traits::{TaskControl, TaskControlSubmitOptions};
+use sb_contracts::traits::{
+    TaskControl, TaskControlSubmitOptions, TaskControlSubmitOptionsUserContent,
+};
 use sb_js::JsString;
 use sb_js::json::Value;
 use sb_learning::agents::instinct_retriever::{InstinctRetriever, InstinctRetrieverOptions};
@@ -778,7 +780,10 @@ fn submits_rich_input_goals_without_a_text_authored_tree() {
         assert_eq!(submitted_prompt, prompt);
         assert_eq!(options.force_shared_planning, Some(true));
         assert!(options.attachments.is_some());
-        assert!(options.user_content.is_some());
+        assert!(matches!(
+            options.user_content,
+            Some(TaskControlSubmitOptionsUserContent::Array(_))
+        ));
         assert!(options.goal_tree.is_none());
         assert_eq!(fx.provider.chat_count(), 1);
         let rendered: Vec<String> = fx

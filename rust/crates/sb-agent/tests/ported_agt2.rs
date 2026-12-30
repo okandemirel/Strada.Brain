@@ -16,9 +16,7 @@ use std::rc::Rc;
 
 use ag2_main_support::*;
 use sb_agent::agents::orchestrator::Orchestrator;
-use sb_contracts::agents::providers::provider_core_interface::{
-    ProviderResponse, StreamCallback, TokenUsage,
-};
+use sb_contracts::agents::providers::provider_core_interface::{ProviderResponse, StreamCallback};
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_kernel::agent_core::control::policy::{PolicySeed, RunMode, resolve_run_budget_policy};
 use sb_kernel::agent_core::control::run_clock::{RunClock, open_run_clock};
@@ -42,20 +40,17 @@ fn chunking(answer: ProviderResponse) -> Answer {
     })
 }
 
+fn complete() -> ProviderResponse {
+    response_using("stream complete", Vec::new(), 1.0, 1.0)
+}
+
 /// The answer of one `silentStream` call and how often `chat` was asked.
 async fn streamed(first_response_ms: f64, stall_ms: f64) -> (ProviderResponse, usize) {
     let fx = Fixture::new();
     let provider = Provider::named("streaming");
-    let mut complete = response("stream complete", Vec::new());
-    complete.usage = Some(TokenUsage {
-        input_tokens: 1.0,
-        output_tokens: 1.0,
-        total_tokens: 2.0,
-        ..TokenUsage::default()
-    });
     provider
         .always(says("fallback"))
-        .always_stream(chunking(complete));
+        .always_stream(chunking(complete()));
     let mut options = fx.options_with(Vec::new());
     options.streaming_enabled = Some(true);
     options.stream_initial_timeout_ms = Some(first_response_ms);
@@ -112,8 +107,7 @@ fn keeps_silent_streaming_alive_while_progress_continues() {
     run(|| async {
         // Each chunk re-arms the 50 ms stall window, so the 120 ms stream is not cut.
         let (answer, chats) = streamed(200.0, 50.0).await;
-        assert_eq!(answer.text, js("stream complete"));
-        assert_eq!(answer.usage.unwrap().total_tokens, 2.0);
+        assert_eq!(answer, complete());
         assert_eq!(chats, 0);
 
         // A stall window shorter than the gap between chunks cuts it.
