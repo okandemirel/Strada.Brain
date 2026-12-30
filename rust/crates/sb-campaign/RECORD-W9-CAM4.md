@@ -105,6 +105,12 @@ Commands, all from `rust/` except the last, with Node 26.15.0 first on `PATH`:
     cargo test --no-fail-fast        (CARGO_INCREMENTAL=0, debug info off: the disk is small)
     npx vitest run src/tests/provider-key-literals.test.ts
 
+All four passed on the branch with `origin/feat/rust-next` at `e53f43547` merged in: 15028 tests passed,
+0 failed, 13 ignored.
+
+Under a load of about 50 on 4 cores, both recordings came out byte for byte the same as the committed
+files, and `cargo test -p sb-campaign` passed.
+
 ## Independent check
 
 A second agent compared 326 held-out cases, log lines and git's argument lists included, and read both
