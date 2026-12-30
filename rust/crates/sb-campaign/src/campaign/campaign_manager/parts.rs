@@ -54,7 +54,7 @@ pub trait OtherParts {
     fn ledger_options(&self, campaign: &CampaignCell) -> Result<LedgerReadOptions, Error>;
     fn amend_approved_gdd(&self, campaign_id: &str) -> Result<Option<Amended>, Error>;
     async fn gather_independent_review(&self, campaign: &CampaignCell) -> Result<(), Error>;
-    fn build_delivery_report(
+    async fn build_delivery_report(
         &self,
         campaign: &CampaignCell,
         negative_controls: bool,
@@ -224,13 +224,14 @@ impl CampaignManager {
         })
     }
 
-    pub(crate) fn call_build_delivery_report(
+    pub(crate) async fn call_build_delivery_report(
         &self,
         campaign: &CampaignCell,
         negative_controls: bool,
     ) -> Result<JsString, Error> {
-        stand_in!(self, build_delivery_report(campaign, negative_controls));
+        stand_in_async!(self, build_delivery_report(campaign, negative_controls));
         self.build_delivery_report(campaign, negative_controls)
+            .await
     }
 
     pub(crate) fn call_find_newest_gdd_path(

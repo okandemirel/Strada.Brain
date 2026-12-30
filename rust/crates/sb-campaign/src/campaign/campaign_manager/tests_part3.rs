@@ -245,7 +245,7 @@ impl OtherParts for Script {
     async fn gather_independent_review(&self, _campaign: &CampaignCell) -> Result<(), Error> {
         panic!("not reached by these cases")
     }
-    fn build_delivery_report(
+    async fn build_delivery_report(
         &self,
         _campaign: &CampaignCell,
         _negative_controls: bool,
@@ -1050,7 +1050,7 @@ fn player(script: &Rc<Script>, project: &str) -> RunPlayer {
                 write(&project, rel, &body).map_err(AppError::new)?;
             }
             if let Some(thrown) = get(&run, "throws") {
-                return Err(AppError::new(string(thrown)));
+                return Err(AppError::new(string(thrown)).into());
             }
             Ok(text(&run, "receipt").map(|receipt| RunAnswer {
                 receipt: Some(receipt),
