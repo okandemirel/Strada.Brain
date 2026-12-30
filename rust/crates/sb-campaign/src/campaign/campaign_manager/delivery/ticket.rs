@@ -67,6 +67,12 @@ impl From<Error> for TicketFailure {
     }
 }
 
+impl From<sb_contracts::AppError> for TicketFailure {
+    fn from(error: sb_contracts::AppError) -> Self {
+        Error::from(error).into()
+    }
+}
+
 impl From<PlayerFailure> for TicketFailure {
     fn from(failure: PlayerFailure) -> Self {
         Self {

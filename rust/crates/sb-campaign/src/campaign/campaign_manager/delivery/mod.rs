@@ -2,6 +2,7 @@
 //! independent review, the delivery report and package, how-to-run, finding the design.
 
 pub(crate) mod cam4;
+pub(crate) use coverage::TreeForClosure;
 mod claims;
 mod coverage;
 mod gates;

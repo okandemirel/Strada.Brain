@@ -93,7 +93,7 @@ impl CampaignManager {
     /// The report of a campaign, from the evidence and not from stored booleans.
     /// `negative_controls`: run the gates against a deliberately broken copy of the tree; only
     /// on a report that ANNOUNCES a delivery.
-    pub(crate) fn build_delivery_report(
+    pub(crate) async fn build_delivery_report(
         &self,
         campaign: &CampaignCell,
         negative_controls: bool,
@@ -286,7 +286,7 @@ impl CampaignManager {
         }
         // THE DURABLE COPY. A chat message scrolls away.
         lines.push("".into());
-        lines.push(self.store_delivery_package(campaign, &how_to_run));
+        lines.push(self.store_delivery_package(campaign, &how_to_run).await);
         Ok(join_with(&lines, "\n"))
     }
 

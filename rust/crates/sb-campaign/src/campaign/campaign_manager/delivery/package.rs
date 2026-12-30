@@ -56,7 +56,7 @@ impl CampaignManager {
 
     /// Assemble this campaign's delivery package and keep it. Returns the report line that
     /// names it.
-    pub(crate) fn store_delivery_package(
+    pub(crate) async fn store_delivery_package(
         &self,
         campaign: &CampaignCell,
         how_to_run: &HowToRun,
@@ -70,7 +70,7 @@ impl CampaignManager {
             .into();
         };
         let snapshot = campaign.with(|c| c.campaign.clone());
-        match self.store_in(&store, &snapshot, how_to_run) {
+        match self.store_in(&store, &snapshot, how_to_run).await {
             Ok(line) => line,
             Err(error) => {
                 let why = error.message();
@@ -89,7 +89,7 @@ impl CampaignManager {
         }
     }
 
-    fn store_in(
+    async fn store_in(
         &self,
         store: &DeliveryPackageStore,
         campaign: &Campaign,
@@ -121,7 +121,7 @@ impl CampaignManager {
         )));
         let version = ProjectHistoryVersion {
             campaign_revision: Some(format!("pkg-r{revision}").into()),
-            commit_sha: Some(self.call_project_revision()?.into()),
+            commit_sha: Some(self.call_project_revision_async().await?.into()),
         };
         let mut completeness_payload = Object::new();
         for key in ["present", "of", "failed", "missing", "notMeasured"] {

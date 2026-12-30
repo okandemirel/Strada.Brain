@@ -675,10 +675,14 @@ fn report_for(look: Option<(bool, &str, AcceptanceOptions)>) -> String {
     held.gdd_text = None;
     held.state = CampaignState::Done;
     let held = CampaignCell::new(held.into());
-    manager
-        .build_delivery_report(&held, false)
-        .unwrap()
-        .to_string_lossy()
+    sb_rt::run(async move {
+        manager
+            .build_delivery_report(&held, false)
+            .await
+            .unwrap()
+            .to_string_lossy()
+    })
+    .unwrap()
 }
 
 #[test]

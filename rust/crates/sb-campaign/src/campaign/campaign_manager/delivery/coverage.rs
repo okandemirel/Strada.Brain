@@ -56,7 +56,7 @@ const CLOSURE_ASSIGNS: [&str; 3] = [
 
 /// The tree a closure may be bound to right now.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct TreeForClosure {
+pub struct TreeForClosure {
     pub revision: String,
     pub dirty: bool,
     pub tracked: bool,
@@ -396,11 +396,11 @@ impl CampaignManager {
 
     /// The tree a closure may be bound to right now, and the revision that binds it: empty
     /// when nothing does.
-    pub(crate) fn tree_for_closure(&self) -> Result<TreeForClosure, Error> {
-        let revision = self.call_project_revision()?;
-        let repo_state = self.call_project_repo_state()?;
+    pub(crate) async fn tree_for_closure(&self) -> Result<TreeForClosure, Error> {
+        let revision = self.call_project_revision_async().await?;
+        let repo_state = self.call_project_repo_state_async().await?;
         let tracked = repo_state != super::cam4::RepoState::None;
-        let dirty = tracked && self.call_project_is_dirty()?;
+        let dirty = tracked && self.call_project_is_dirty_async().await?;
         // An UNKNOWN repository state closes nothing.
         let unknown = repo_state == super::cam4::RepoState::Unknown;
         let for_closure = if dirty || unknown {
@@ -438,7 +438,7 @@ impl CampaignManager {
         let Some(ledger) = ledger else {
             return start_resolver(self, campaign, repair_ids).await;
         };
-        let tree = self.tree_for_closure()?;
+        let tree = self.tree_for_closure().await?;
         let revision = tree.for_closure.clone();
         let open_rows: Vec<JsString> = open_ledger_rows(&ledger, &revision)
             .iter()
@@ -545,7 +545,7 @@ impl CampaignManager {
         campaign: &CampaignCell,
         failed_repairs: &[String],
     ) -> Result<OpenRequirements, Error> {
-        let tree_before = self.tree_for_closure()?;
+        let tree_before = self.tree_for_closure().await?;
         let revision = tree_before.for_closure.clone();
         // EVERY COVERAGE SPRINT IS AN OBLIGATION, whatever created it and however it settled.
         let repairs: Vec<CampaignMilestone> = campaign.with(|c| {
@@ -742,9 +742,10 @@ impl CampaignManager {
         let same_revision = if tree_before.unknown || revision.is_empty() {
             false
         } else if tree_before.tracked {
-            self.call_project_revision()? == *revision && !self.call_project_is_dirty()?
+            self.call_project_revision_async().await? == *revision
+                && !self.call_project_is_dirty_async().await?
         } else {
-            self.call_project_repo_state()? == super::cam4::RepoState::None
+            self.call_project_repo_state_async().await? == super::cam4::RepoState::None
                 && self.call_project_fingerprint()? == *revision
         };
         for (key, ms) in &by_requirement {
@@ -787,7 +788,9 @@ impl CampaignManager {
                 Some(format!(
                     "the project's revision could not be read (an unborn or unreadable repository), so nothing could be judged against one: {count} requirement(s) stay open"
                 ))
-            } else if tree_before.tracked && (tree_before.dirty || self.call_project_is_dirty()?) {
+            } else if tree_before.tracked
+                && (tree_before.dirty || self.call_project_is_dirty_async().await?)
+            {
                 Some(format!(
                     "the project has uncommitted changes, so nothing could be judged against a revision of it: {count} requirement(s) stay open"
                 ))
@@ -980,7 +983,7 @@ impl CampaignManager {
         round: f64,
     ) -> Result<Option<Vec<CampaignMilestone>>, Error> {
         // THE TREE THIS AUDIT IS READING: empty, nothing carries.
-        let tree_revision = self.tree_for_closure()?.for_closure;
+        let tree_revision = self.tree_for_closure().await?.for_closure;
         let (id, ladder, options) = campaign.with(|c| {
             (
                 c.id.clone(),

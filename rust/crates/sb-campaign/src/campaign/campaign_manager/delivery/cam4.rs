@@ -1,22 +1,16 @@
-//! The calls this part makes into part 3 of the class (W9-CAM4), one `call_` each, and the
-//! stubs those methods are until that part lands. With `test-hooks` a test may stand in for
-//! them; a product build has the direct call only.
+//! The calls this part makes into part 3 of the class, one `call_` each. With `test-hooks` a
+//! test may stand in for them; a product build has the direct call only.
 
-use sb_acceptance::campaign::model::{Campaign, CampaignMilestone};
+#[cfg(any(test, feature = "test-hooks"))]
+use sb_acceptance::campaign::model::Campaign;
+use sb_acceptance::campaign::model::CampaignMilestone;
 use sb_acceptance::campaign::producer_evidence::EvidenceDecision;
 use sb_acceptance::campaign::requirement_ledger::LedgerAmendment;
 use sb_js::JsString;
 
+pub use super::super::repo::RepoState;
 use super::super::{CampaignCell, CampaignManager};
 use crate::Error;
-
-/// `"revision" | "none" | "unknown"`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RepoState {
-    Revision,
-    None,
-    Unknown,
-}
 
 /// What `readLedger` answers that this part reads.
 #[derive(Clone, Debug, Default)]
@@ -28,8 +22,6 @@ pub struct LedgerRead {
 #[cfg(any(test, feature = "test-hooks"))]
 #[async_trait::async_trait(?Send)]
 pub trait Cam4Parts {
-    fn project_is_dirty(&self) -> Result<bool, Error>;
-    fn project_repo_state(&self) -> Result<RepoState, Error>;
     fn project_fingerprint(&self) -> Result<String, Error>;
     async fn project_revision_async(&self) -> Result<String, Error>;
     async fn project_is_dirty_async(&self) -> Result<bool, Error>;
@@ -63,98 +55,13 @@ fn stand_in() -> Option<std::rc::Rc<dyn Cam4Parts>> {
     STAND_IN.with(|s| s.borrow().clone())
 }
 
-/// The stubs W9-CAM4 replaces.
 impl CampaignManager {
-    pub(crate) fn project_is_dirty(&self) -> Result<bool, Error> {
-        panic!("W9-CAM4: projectIsDirty is not ported yet")
-    }
-
-    pub(crate) fn project_repo_state(&self) -> Result<RepoState, Error> {
-        panic!("W9-CAM4: projectRepoState is not ported yet")
-    }
-
-    pub(crate) fn project_fingerprint(&self) -> Result<String, Error> {
-        panic!("W9-CAM4: projectFingerprint is not ported yet")
-    }
-
-    pub(crate) async fn project_revision_async(&self) -> Result<String, Error> {
-        panic!("W9-CAM4: projectRevisionAsync is not ported yet")
-    }
-
-    pub(crate) async fn project_is_dirty_async(&self) -> Result<bool, Error> {
-        panic!("W9-CAM4: projectIsDirtyAsync is not ported yet")
-    }
-
-    pub(crate) async fn project_repo_state_async(&self) -> Result<RepoState, Error> {
-        panic!("W9-CAM4: projectRepoStateAsync is not ported yet")
-    }
-
-    pub(crate) async fn digest_artifact(
-        &self,
-        _path: Option<&JsString>,
-    ) -> Result<Option<String>, Error> {
-        panic!("W9-CAM4: digestArtifact is not ported yet")
-    }
-
-    pub(crate) fn sprint_start_ms(&self, _milestone: &CampaignMilestone) -> Result<f64, Error> {
-        panic!("W9-CAM4: sprintStartMs is not ported yet")
-    }
-
-    pub(crate) fn verified_sessions_for(
-        &self,
-        _campaign: &Campaign,
-        _artifact_path: Option<&JsString>,
-    ) -> Result<Vec<f64>, Error> {
-        panic!("W9-CAM4: verifiedSessionsFor is not ported yet")
-    }
-
-    pub(crate) fn sessions_one_run_asks_for(&self, _campaign: &Campaign) -> Result<f64, Error> {
-        panic!("W9-CAM4: sessionsOneRunAsksFor is not ported yet")
-    }
-
-    pub(crate) fn refused_proof(
-        &self,
-        _decision: Option<&EvidenceDecision>,
-        _what: &str,
-    ) -> Option<JsString> {
-        panic!("W9-CAM4: refusedProof is not ported yet")
-    }
-
-    pub(crate) fn awaiting_prompt_note(
-        &self,
-        _campaign: &CampaignCell,
-    ) -> Result<Option<JsString>, Error> {
-        panic!("W9-CAM4: awaitingPromptNote is not ported yet")
-    }
-
-    pub(crate) fn read_ledger(&self, _campaign: &CampaignCell) -> Result<LedgerRead, Error> {
-        panic!("W9-CAM4: readLedger is not ported yet")
-    }
-}
-
-impl CampaignManager {
-    pub(crate) fn call_project_is_dirty(&self) -> Result<bool, Error> {
-        #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
-            return parts.project_is_dirty();
-        }
-        self.project_is_dirty()
-    }
-
-    pub(crate) fn call_project_repo_state(&self) -> Result<RepoState, Error> {
-        #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
-            return parts.project_repo_state();
-        }
-        self.project_repo_state()
-    }
-
     pub(crate) fn call_project_fingerprint(&self) -> Result<String, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
         if let Some(parts) = stand_in() {
             return parts.project_fingerprint();
         }
-        self.project_fingerprint()
+        Ok(self.project_fingerprint())
     }
 
     pub(crate) async fn call_project_revision_async(&self) -> Result<String, Error> {
@@ -162,7 +69,7 @@ impl CampaignManager {
         if let Some(parts) = stand_in() {
             return parts.project_revision_async().await;
         }
-        self.project_revision_async().await
+        Ok(self.project_revision_async().await)
     }
 
     pub(crate) async fn call_project_is_dirty_async(&self) -> Result<bool, Error> {
@@ -170,7 +77,7 @@ impl CampaignManager {
         if let Some(parts) = stand_in() {
             return parts.project_is_dirty_async().await;
         }
-        self.project_is_dirty_async().await
+        Ok(self.project_is_dirty_async().await)
     }
 
     pub(crate) async fn call_project_repo_state_async(&self) -> Result<RepoState, Error> {
@@ -178,7 +85,7 @@ impl CampaignManager {
         if let Some(parts) = stand_in() {
             return parts.project_repo_state_async().await;
         }
-        self.project_repo_state_async().await
+        Ok(self.project_repo_state_async().await)
     }
 
     pub(crate) async fn call_digest_artifact(
@@ -189,7 +96,8 @@ impl CampaignManager {
         if let Some(parts) = stand_in() {
             return parts.digest_artifact(path).await;
         }
-        self.digest_artifact(path).await
+        let path = path.map(JsString::to_string_lossy);
+        Ok(self.digest_artifact(path).await)
     }
 
     pub(crate) fn call_sprint_start_ms(&self, milestone: &CampaignMilestone) -> Result<f64, Error> {
@@ -197,27 +105,32 @@ impl CampaignManager {
         if let Some(parts) = stand_in() {
             return parts.sprint_start_ms(milestone);
         }
-        self.sprint_start_ms(milestone)
+        Ok(self.sprint_start_ms(milestone))
     }
 
     pub(crate) fn call_verified_sessions_for(
         &self,
-        campaign: &Campaign,
+        campaign: &CampaignCell,
         artifact_path: Option<&JsString>,
     ) -> Result<Vec<f64>, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
         if let Some(parts) = stand_in() {
-            return parts.verified_sessions_for(campaign, artifact_path);
+            return parts
+                .verified_sessions_for(&campaign.with(|c| c.campaign.clone()), artifact_path);
         }
-        self.verified_sessions_for(campaign, artifact_path)
+        let path = artifact_path.map(JsString::to_string_lossy);
+        Ok(self.verified_sessions_for(Some(campaign), path.as_deref()))
     }
 
-    pub(crate) fn call_sessions_one_run_asks_for(&self, campaign: &Campaign) -> Result<f64, Error> {
+    pub(crate) fn call_sessions_one_run_asks_for(
+        &self,
+        campaign: &CampaignCell,
+    ) -> Result<f64, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
         if let Some(parts) = stand_in() {
-            return parts.sessions_one_run_asks_for(campaign);
+            return parts.sessions_one_run_asks_for(&campaign.with(|c| c.campaign.clone()));
         }
-        self.sessions_one_run_asks_for(campaign)
+        self.sessions_one_run_asks_for(Some(campaign))
     }
 
     pub(crate) fn call_refused_proof(
@@ -240,7 +153,7 @@ impl CampaignManager {
         if let Some(parts) = stand_in() {
             return parts.awaiting_prompt_note(campaign);
         }
-        self.awaiting_prompt_note(campaign)
+        Ok(self.awaiting_prompt_note(campaign))
     }
 
     pub(crate) fn call_read_ledger(&self, campaign: &CampaignCell) -> Result<LedgerRead, Error> {
@@ -248,6 +161,9 @@ impl CampaignManager {
         if let Some(parts) = stand_in() {
             return parts.read_ledger(campaign);
         }
-        self.read_ledger(campaign)
+        let read = self.read_ledger(campaign)?;
+        Ok(LedgerRead {
+            amendment: read.amendment,
+        })
     }
 }

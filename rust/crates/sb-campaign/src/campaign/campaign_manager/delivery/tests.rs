@@ -174,12 +174,6 @@ struct Fake(Rc<World>);
 
 #[async_trait::async_trait(?Send)]
 impl Cam4Parts for Fake {
-    fn project_is_dirty(&self) -> Result<bool, Error> {
-        Ok(self.0.dirty())
-    }
-    fn project_repo_state(&self) -> Result<RepoState, Error> {
-        Ok(self.0.repo())
-    }
     fn project_fingerprint(&self) -> Result<String, Error> {
         Ok(plain(&self.0.parts, "fingerprint").unwrap_or_else(|| "fp".into()))
     }
@@ -231,7 +225,7 @@ impl Cam4Parts for Fake {
 
 #[async_trait::async_trait(?Send)]
 impl OtherParts for Fake {
-    fn project_revision(&self) -> Result<String, Error> {
+    async fn project_revision(&self) -> Result<String, Error> {
         self.0.revision()
     }
     fn submit_current_milestone(&self, _: &CampaignCell, _: Option<bool>) -> Result<(), Error> {
@@ -279,7 +273,7 @@ impl OtherParts for Fake {
     async fn gather_independent_review(&self, _: &CampaignCell) -> Result<(), Error> {
         unimplemented!()
     }
-    fn build_delivery_report(&self, _: &CampaignCell, _: bool) -> Result<JsString, Error> {
+    async fn build_delivery_report(&self, _: &CampaignCell, _: bool) -> Result<JsString, Error> {
         unimplemented!()
     }
     fn find_newest_gdd_path(&self, _: Option<f64>) -> Result<Option<String>, Error> {
@@ -768,7 +762,8 @@ impl Run {
         let snapshot = || self.held.with(|c| c.campaign.clone());
         Ok(match word(0).as_str() {
             "report" => manager
-                .build_delivery_report(&self.held, arg(1).as_bool() == Some(true))?
+                .build_delivery_report(&self.held, arg(1).as_bool() == Some(true))
+                .await?
                 .into(),
             "howTo" => {
                 let how = manager.write_how_to_run(&snapshot())?;
@@ -845,7 +840,7 @@ impl Run {
             "claims" => {
                 let m = self.milestone(&arg(1));
                 let out = manager.measure_gdd_claims(
-                    &snapshot(),
+                    &self.held,
                     m.evidence.playthrough_verdict.as_ref(),
                     m.evidence.player_playthrough.as_ref(),
                     m.evidence.build_verdict.as_ref(),

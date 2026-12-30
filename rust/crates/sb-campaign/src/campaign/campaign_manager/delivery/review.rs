@@ -66,7 +66,7 @@ impl CampaignManager {
         let has_ledger;
         let prompt = {
             let snapshot: Campaign = campaign.with(|c| c.campaign.clone());
-            let ledger = self.reviewed_ledger(&snapshot);
+            let ledger = self.scope_ledger(&snapshot);
             has_ledger = ledger.is_some();
             let structural = snapshot.milestones.iter().rev().find(|m| {
                 m.evidence
@@ -129,7 +129,7 @@ impl CampaignManager {
             } else {
                 GateMode::Shadow
             };
-            let current = campaign.with(|c| self.reviewed_ledger(&c.campaign).cloned());
+            let current = campaign.with(|c| self.scope_ledger(&c.campaign).cloned());
             match current {
                 None => {
                     outcome = review_gate_unchanged(vec![
