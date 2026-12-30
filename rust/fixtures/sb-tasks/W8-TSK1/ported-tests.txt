@@ -239,10 +239,10 @@ does not count a yes given before a no in the same task	write_judge_trust::does_
 still reports what trust approved before a no of another task	write_judge_trust::still_reports_what_trust_approved_before_a_no_of_another_task
 starts again when a task that used the trust fails, or its change is undone	write_judge_trust::starts_again_when_a_task_that_used_the_trust_fails_or_its_change_is_undone
 opens a task database from before it, rows and all	write_judge_trust::opens_a_task_database_from_before_it_rows_and_all
-# Still left elsewhere: each builds a real CommandHandler, which is not ported on this branch (sb-web/W10-WEB1: the guest's budget change;
-# sb-goals/W6-GOAL: the checkpoint-replay.test.ts rows marked "cannot close until W8").
+# Still left elsewhere: sb-web/W10-WEB1, the guest's budget change, which needs WebChannel. The checkpoint-replay.test.ts
+# rows of sb-goals/W6-GOAL were closed by W8-TSK3.
 # Listed as "cannot close until W8" in sb-goals/W6-GOAL: how the sentence is read is checked here; what the
-# command handler then does (resumes or not) is left until command-handler.ts is ported.
+# command handler then does (resumes or not) is checked by checkpoint_replay_handler_test (W8-TSK3).
 # src/tasks/checkpoint-replay.test.ts
 leaves "Add a Continue button to the invoice page" for the task queue, with a checkpoint pending	orchestrator_intent_parser::a_new_request_is_not_read_as_recovery (parser half)
 leaves "do not continue" for the task queue, with a checkpoint pending	orchestrator_intent_parser::a_new_request_is_not_read_as_recovery (parser half)

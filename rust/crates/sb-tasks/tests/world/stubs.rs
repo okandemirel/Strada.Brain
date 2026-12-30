@@ -491,18 +491,22 @@ impl AutonomousOverride for Policy {
 }
 
 impl HeartbeatLoopRef for Heartbeat {
-    fn start(&self) {}
-    fn stop(&self) {}
+    fn start(&self) -> Result<(), AppError> {
+        Ok(())
+    }
+    fn stop(&self) -> Result<(), AppError> {
+        Ok(())
+    }
     fn is_running(&self) -> bool {
         true
     }
-    fn get_daemon_status(&self) -> DaemonStatus {
-        DaemonStatus {
+    fn get_daemon_status(&self) -> Result<DaemonStatus, AppError> {
+        Ok(DaemonStatus {
             running: true,
             interval_ms: 0.0,
             trigger_count: 0.0,
             last_tick: None,
-        }
+        })
     }
     fn get_security_policy(&self) -> Option<Rc<dyn AutonomousOverride>> {
         Some(Rc::new(Policy(self.0.clone())))
