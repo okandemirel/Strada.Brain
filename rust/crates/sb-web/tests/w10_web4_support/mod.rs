@@ -14,8 +14,12 @@ use serde_json::Value;
 pub const CLOCK: f64 = 1_800_000_000_000.0;
 
 pub fn fixture() -> Value {
+    recording("cases.json")
+}
+
+pub fn recording(name: &str) -> Value {
     let root = env!("CARGO_MANIFEST_DIR");
-    let text = std::fs::read_to_string(format!("{root}/../../fixtures/sb-web/W10-WEB4/cases.json"));
+    let text = std::fs::read_to_string(format!("{root}/../../fixtures/sb-web/W10-WEB4/{name}"));
     serde_json::from_str(&text.unwrap()).unwrap()
 }
 
@@ -24,8 +28,21 @@ pub fn js(value: &Value) -> sb_js::json::Value {
     sb_js::json::parse(&value.to_string()).unwrap()
 }
 
-pub fn replay() {
-    let fixture = fixture();
+/// What is thrown where nobody catches it, among the logger's lines.
+fn hooks() -> sb_rt::Hooks {
+    sb_rt::Hooks {
+        rejection: Box::new(|_, thrown| {
+            log::note(&serde_json::json!([
+                "unhandledRejection",
+                thrown.0.to_string()
+            ]));
+        }),
+        ..Default::default()
+    }
+}
+
+pub fn replay(name: &str) {
+    let fixture = recording(name);
     let log = log::Log::new();
     let mut failures = Vec::new();
     // `SB_ONLY`: one run by its name.
@@ -38,7 +55,7 @@ pub fn replay() {
         .filter(|r| wanted(r))
     {
         let (run, log) = (run.clone(), log.clone());
-        sb_rt::run(async move { websocket::run(&run, &log).await })
+        sb_rt::run_with(hooks(), async move { websocket::run(&run, &log).await })
             .unwrap()
             .into_iter()
             .for_each(|f| failures.push(f));
@@ -50,7 +67,7 @@ pub fn replay() {
         .filter(|r| wanted(r))
     {
         let (run, log) = (run.clone(), log.clone());
-        sb_rt::run(async move { exporter::run(&run, &log).await })
+        sb_rt::run_with(hooks(), async move { exporter::run(&run, &log).await })
             .unwrap()
             .into_iter()
             .for_each(|f| failures.push(f));

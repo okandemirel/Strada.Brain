@@ -5,6 +5,7 @@ use std::io::{ErrorKind, Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::rc::Rc;
 
+use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
 
 /// Waits until `done`, letting the sockets and the server run.
@@ -78,6 +79,8 @@ pub struct State {
     pub ended: bool,
     pub pongs: usize,
     closes: bool,
+    /// Leaves a close frame unanswered.
+    pub mute: bool,
 }
 
 #[derive(Clone)]
@@ -156,6 +159,7 @@ impl Client {
                     None => return,
                 }
             };
+            let echo = echo.filter(|_| !self.state.borrow().mute);
             if let Some(payload) = echo {
                 self.write(&frame(0x88, &payload)).await;
             }
@@ -218,6 +222,80 @@ fn take(state: &mut State) -> Option<Option<Vec<u8>>> {
         }
     }
     Some(None)
+}
+
+/// A text, or its parts: a string, or one and how often.
+pub fn text_of(text: &Value) -> String {
+    let part = |part: &Value| match part.as_str() {
+        Some(text) => text.to_owned(),
+        None => {
+            let times = part[1].as_u64().unwrap() as usize;
+            part[0].as_str().unwrap().repeat(times)
+        }
+    };
+    match text.as_array() {
+        Some(parts) => parts.iter().map(part).collect(),
+        None => part(text),
+    }
+}
+
+/// The masked client frames of `[[first byte, text or { hex }], ...]`.
+pub fn frames(list: &Value) -> Vec<u8> {
+    let one = |f: &Value| {
+        let first = f[0].as_u64().unwrap() as u8;
+        match f[1].get("hex") {
+            Some(hex) => frame(first, &unhex(hex.as_str().unwrap())),
+            None => frame(first, text_of(&f[1]).as_bytes()),
+        }
+    };
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(one)
+        .collect()
+}
+
+pub fn unhex(text: &str) -> Vec<u8> {
+    (0..text.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+/// Several writes on one connection, a pause after each: what came back, and whether it ended.
+pub async fn talk(port: u16, parts: &Value) -> Value {
+    let socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    socket.set_nonblocking(true).unwrap();
+    let mut reader = tokio::net::TcpStream::from_std(socket.try_clone().unwrap()).unwrap();
+    let got: Rc<RefCell<(Vec<u8>, bool)>> = Rc::default();
+    let into = got.clone();
+    let reading = sb_rt::start(async move {
+        let mut chunk = [0_u8; 65_536];
+        while let Ok(n @ 1..) = reader.read(&mut chunk).await {
+            into.borrow_mut().0.extend_from_slice(&chunk[..n]);
+        }
+        into.borrow_mut().1 = true;
+    });
+    for part in parts.as_array().unwrap() {
+        let part = part.as_str().unwrap().replace("{port}", &port.to_string());
+        // A part that ends in `FIN` is the last the client sends.
+        let sent = part.strip_suffix("FIN").unwrap_or(&part);
+        let _ = (&socket).write_all(sent.as_bytes());
+        if sent != part {
+            let _ = socket.shutdown(Shutdown::Write);
+        }
+        sb_rt::sleep(80.0).await;
+    }
+    for _ in 0..25 {
+        if got.borrow().1 {
+            break;
+        }
+        sb_rt::sleep(10.0).await;
+    }
+    let (bytes, ended) = got.borrow().clone();
+    let _ = socket.shutdown(Shutdown::Both);
+    reading.await;
+    json!({ "text": mask_date(&String::from_utf8_lossy(&bytes)), "ended": ended })
 }
 
 /// One plain request on its own connection, read to the end of the connection.

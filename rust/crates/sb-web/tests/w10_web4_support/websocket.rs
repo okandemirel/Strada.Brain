@@ -14,7 +14,7 @@ use sb_web::dashboard::websocket_server::{
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use super::client::{Client, exchange, frame, until};
+use super::client::{Client, exchange, frame, frames, talk, text_of, unhex, until};
 use super::log::Log;
 use super::{CLOCK, differs, js};
 
@@ -41,13 +41,13 @@ fn handler(kind: &str) -> CommandHandler {
                 Ok(Some(sb_js::json::Value::Object(out)))
             }
             "undefined" => Ok(None),
-            "throw" => Err("boom \u{1F600}".to_owned()),
+            "throw" => return Err("boom \u{1F600}".to_owned()),
             "reject" => Err(String::new()),
-            _ => Err("a bare string".to_owned()),
+            _ => return Err("a bare string".to_owned()),
         };
         let task = sb_rt::Task::pending();
         task.settle(result);
-        task
+        Ok(task)
     })
 }
 
@@ -154,8 +154,8 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
         );
     }
     server.start().await.unwrap();
-    let port = server.test_port();
-    let fill = |text: &str| {
+    let mut port = server.test_port();
+    let fill = |text: &str, port: u16| {
         text.replace("{port}", &port.to_string())
             .replace("{port+1}", &(u32::from(port) + 1).to_string())
     };
@@ -180,6 +180,7 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
         let text = |key: &str| step[key].as_str().unwrap();
         if step.get("connect").is_some() {
             let client = Client::connect(port);
+            client.state.borrow_mut().mute = step["mute"] == true;
             clients.insert(text("connect").to_owned(), client.clone());
             let host = step["host"].as_str().unwrap_or("127.0.0.1:{port}");
             let mut headers = vec![
@@ -203,14 +204,15 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
             let path = step["path"].as_str().unwrap_or("/ws");
             let lines: String = headers
                 .iter()
-                .map(|(k, v)| format!("{k}: {}\r\n", fill(v)))
+                .map(|(k, v)| format!("{k}: {}\r\n", fill(v, port)))
                 .collect();
-            client
-                .write(format!("{method} {path} HTTP/1.1\r\n{lines}\r\n").as_bytes())
-                .await;
+            let mut bytes = format!("{method} {path} HTTP/1.1\r\n{lines}\r\n").into_bytes();
+            bytes.extend(frames(&step["early"]));
+            client.write(&bytes).await;
+            let expect = step["expect"].as_u64().unwrap_or(2) as usize;
             until("the handshake", || {
                 let s = client.state.borrow();
-                s.ended || s.got.len() >= if s.upgraded { 2 } else { 1 }
+                s.ended || s.got.len() >= if s.upgraded { expect } else { 1 }
             })
             .await;
             if !client.state.borrow().upgraded {
@@ -222,14 +224,8 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
         {
             let client = clients[text("c")].clone();
             let from = client.state.borrow().got.len();
-            let unhex = |s: &str| -> Vec<u8> {
-                (0..s.len())
-                    .step_by(2)
-                    .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-                    .collect()
-            };
-            let bytes = if let Some(send) = step["send"].as_str() {
-                frame(0x81, send.as_bytes())
+            let bytes = if let Some(send) = step.get("send") {
+                frame(0x81, text_of(send).as_bytes())
             } else if let Some(hex) = step["hex"].as_str() {
                 let first = step["first"].as_u64().unwrap_or(0x82) as u8;
                 frame(first, &unhex(hex))
@@ -243,6 +239,36 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
             })
             .await;
             barrier(&client).await;
+        } else if let Some(list) = step.get("frames") {
+            let client = clients[text("c")].clone();
+            let expect =
+                client.state.borrow().got.len() + step["expect"].as_u64().unwrap() as usize;
+            client.write(&frames(list)).await;
+            until(&format!("the frames of step {index}"), || {
+                client.state.borrow().got.len() >= expect
+            })
+            .await;
+            sb_rt::sleep(step["wait"].as_f64().unwrap_or(0.0)).await;
+            barrier(&client).await;
+        } else if let Some(parts) = step.get("talk") {
+            result.insert("talk".into(), talk(port, parts).await);
+        } else if step.get("stopping").is_some() {
+            let stopped = server.clone();
+            let stopping = sb_rt::start(async move { stopped.stop().await });
+            sb_rt::sleep(400.0).await;
+            result.insert("settled".into(), json!(stopping.is_settled()));
+            for client in clients.values() {
+                client.destroy();
+            }
+            stopping.await;
+        } else if step.get("restart").is_some() {
+            server.stop().await;
+            until("every client to end", || {
+                clients.values().all(|c| c.state.borrow().ended)
+            })
+            .await;
+            server.start().await.unwrap();
+            port = server.test_port();
         } else if step.get("http").is_some() {
             let response = exchange(port, text("http")).await;
             let body = &response[response.find("\r\n\r\n").map_or(0, |i| i + 4)..];

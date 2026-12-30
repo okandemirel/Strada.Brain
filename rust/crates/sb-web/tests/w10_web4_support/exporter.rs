@@ -8,7 +8,7 @@ use sb_web::dashboard::plugins_stats::GetPluginsStats;
 use sb_web::dashboard::prometheus::{PrometheusMetrics, PrometheusOptions};
 use serde_json::{Map, Value, json};
 
-use super::client::exchange;
+use super::client::{exchange, talk};
 use super::log::Log;
 use super::websocket::{collect, plugins};
 use super::{differs, metrics_text};
@@ -47,7 +47,7 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
     )
     .unwrap();
     exporter.start().await.unwrap();
-    let port = exporter.test_port().unwrap();
+    let mut port = exporter.test_port().unwrap();
     log.take();
 
     let mut failures = Vec::new();
@@ -82,6 +82,12 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
             };
         } else if let Some(request) = step["http"].as_str() {
             result.insert("response".into(), json!(exchange(port, request).await));
+        } else if let Some(parts) = step.get("talk") {
+            result.insert("talk".into(), talk(port, parts).await);
+        } else if step.get("restart").is_some() {
+            exporter.stop().await;
+            exporter.start().await.unwrap();
+            port = exporter.test_port().unwrap();
         } else if step.get("stop").is_some() {
             exporter.stop().await;
         }
@@ -100,6 +106,14 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
         }
         if let Some(text) = actual["response"].as_str() {
             actual["response"] = json!(metrics_text::response(text, metrics_text::port));
+        }
+        for talked in [&mut expected, &mut actual] {
+            let original = talked["talk"]["text"]
+                .as_str()
+                .map(|text| metrics_text::response(text, metrics_text::original));
+            if let Some(text) = original {
+                talked["talk"]["text"] = json!(text);
+            }
         }
         let at = format!("{name}, step {index}: {step}");
         if let Some(diff) = differs(&at, &expected, &actual) {

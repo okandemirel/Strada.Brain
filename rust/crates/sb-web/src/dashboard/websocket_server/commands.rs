@@ -10,8 +10,10 @@ use sb_rt::{Task, Thrown, detach};
 use super::{Client, WebSocketDashboardServer, js_string_of};
 
 /// `(command, data) => Promise<unknown> | unknown`. `data` and the result are `None` for
-/// `undefined`, and the error is the thrown value's message.
-pub type CommandHandler = Rc<dyn Fn(&str, Option<Value>) -> Task<Result<Option<Value>, String>>>;
+/// `undefined`, and an error is the thrown value's message: the outer one is thrown by the call
+/// itself, the inner one is the rejection.
+pub type CommandHandler =
+    Rc<dyn Fn(&str, Option<Value>) -> Result<Task<Result<Option<Value>, String>>, String>>;
 
 /// What a command is refused with where nobody may run one.
 pub(super) fn refusal(command_auth_enabled: bool) -> &'static str {
@@ -96,10 +98,7 @@ impl WebSocketDashboardServer {
                 handler.map(|handler| (name, handler))
             });
         let Some((command, handler)) = found else {
-            let Ok(name) = js_string_of(command) else {
-                let message = "Cannot convert object to primitive value";
-                return Err(Thrown(message.to_owned()));
-            };
+            let name = js_string_of(command).map_err(Thrown)?;
             let mut error = JsString::from("Unknown command: ");
             error.push(&name);
             self.send_error(client, error, id);
@@ -109,7 +108,10 @@ impl WebSocketDashboardServer {
         meta.insert("clientId", client.client_id.as_str());
         meta.insert("command", command.as_str());
         let _ = get_logger_safe().debug("Executing command", Some(meta));
-        let result = handler(&command, data).await;
+        let result = match handler(&command, data) {
+            Ok(answer) => answer.await,
+            Err(thrown) => Err(thrown),
+        };
         let mut answer = Object::new();
         answer.insert("command", command.as_str());
         match result {

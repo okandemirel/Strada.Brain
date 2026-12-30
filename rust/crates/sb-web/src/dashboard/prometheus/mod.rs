@@ -24,6 +24,7 @@ use self::plugins::PluginsLoaded;
 use self::process::{ProcessMetrics, resident_bytes};
 use self::registry::{CONTENT_TYPE, Histogram, Kind, Metric, NotANumber, Scalar};
 use self::timing::Timing;
+use super::listener::{Listener, Slot, close};
 use super::plugins_stats::GetPluginsStats;
 use super::reply::{answer, reject_host};
 use crate::channels::web::transport::http::{Exchange, Server};
@@ -77,7 +78,7 @@ struct Inner {
     allowed_hosts: Vec<String>,
     metrics: Rc<MetricsCollector>,
     get_memory_stats: GetMemoryStats,
-    server: RefCell<Option<Server>>,
+    server: Slot,
     registry: Vec<Metric>,
     process: ProcessMetrics,
     counters: Counters,
@@ -203,7 +204,7 @@ impl PrometheusMetrics {
             allowed_hosts,
             metrics: options.metrics,
             get_memory_stats: options.get_memory_stats,
-            server: RefCell::default(),
+            server: Slot::default(),
             registry,
             process,
             counters,
@@ -216,7 +217,7 @@ impl PrometheusMetrics {
     }
 
     pub async fn start(&self) -> Result<(), StartError> {
-        if self.0.server.borrow().is_some() {
+        if !self.0.server.is_closed() {
             return Ok(());
         }
         let port = self.0.port;
@@ -225,23 +226,17 @@ impl PrometheusMetrics {
             return Err(StartError::Port(port));
         }
         let exporter = self.clone();
-        let listening = Server::listen_without_upgrade(
-            port as u16,
-            &self.0.bind_host,
-            Rc::new(move |exchange| exporter.serve(exchange)),
-        );
-        let server = match listening {
-            Ok(server) => server,
-            Err(error) => {
-                next_tick().await;
-                return Err(StartError::Listen(error.0));
-            }
+        let bind = || {
+            Server::listen_without_upgrade(
+                port as u16,
+                &self.0.bind_host,
+                Rc::new(move |exchange| exporter.serve(exchange)),
+            )
         };
-        *self.0.server.borrow_mut() = Some(server);
-        next_tick().await;
-        if self.0.server.borrow().is_none() {
-            // Stopped before `listening`, which then never comes.
-            Task::<()>::pending().await;
+        if let Err(error) = self.0.server.listen(bind).await {
+            next_tick().await;
+            self.0.server.take();
+            return Err(StartError::Listen(error.0));
         }
         let _ = get_logger_safe().info(
             format!(
@@ -303,12 +298,10 @@ impl PrometheusMetrics {
     }
 
     pub async fn stop(&self) {
-        let Some(server) = self.0.server.borrow_mut().take() else {
-            return;
-        };
-        let closed = server.close();
-        server.close_all_connections();
-        closed.await;
+        match self.0.server.take() {
+            Listener::Closed => {}
+            listener => close(listener).await,
+        }
     }
 
     fn update_dynamic_metrics(&self) -> Result<(), ScrapeError> {
@@ -405,11 +398,11 @@ impl PrometheusMetrics {
     /// `server.address().address`, while listening.
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn test_address(&self) -> Option<std::net::IpAddr> {
-        self.0.server.borrow().as_ref().map(Server::address)
+        self.0.server.server().map(|server| server.address())
     }
 
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn test_port(&self) -> Option<u16> {
-        self.0.server.borrow().as_ref().map(Server::port)
+        self.0.server.server().map(|server| server.port())
     }
 }

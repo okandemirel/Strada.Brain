@@ -41,10 +41,7 @@ impl WebSocketDashboardServer {
     }
 
     pub fn test_address(&self) -> Option<std::net::IpAddr> {
-        match &*self.0.listener.borrow() {
-            super::Listener::Up(server) => Some(server.address()),
-            _ => None,
-        }
+        self.0.listener.server().map(|server| server.address())
     }
 
     pub fn test_port(&self) -> u16 {

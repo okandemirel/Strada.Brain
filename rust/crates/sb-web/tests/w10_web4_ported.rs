@@ -531,7 +531,7 @@ fn handler(answer: fn() -> Value, calls: Rc<RefCell<Vec<(String, String)>>>) -> 
         calls.borrow_mut().push((command.to_owned(), data));
         let task = sb_rt::Task::pending();
         task.settle(Ok(Some(answer())));
-        task
+        Ok(task)
     })
 }
 

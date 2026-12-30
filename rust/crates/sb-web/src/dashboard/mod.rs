@@ -6,6 +6,7 @@ pub mod canvas_storage;
 pub mod episode_goal_roots;
 pub mod json_body;
 pub mod learning_workspace_bridge;
+mod listener;
 pub mod monitor_bridge;
 pub mod monitor_lifecycle;
 pub mod monitor_read_scope;

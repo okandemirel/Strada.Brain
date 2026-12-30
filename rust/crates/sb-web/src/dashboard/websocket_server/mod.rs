@@ -19,7 +19,7 @@ use sb_js::trim;
 use sb_log::runtime_paths::Env;
 use sb_log::{Meta, get_logger_safe};
 use sb_records::dashboard::metrics::MetricsCollector;
-use sb_rt::{Task, Thrown, TimerHandle, date_now, next_tick, set_interval, uncaught, yield_now};
+use sb_rt::{Task, Thrown, TimerHandle, date_now, set_interval, uncaught, yield_now};
 use sb_security::security::auth_hardened::{BruteForceOptions, BruteForceProtection};
 use sb_security::security::host_validation::{
     HostCheckOptions, is_allowed_host_header, resolve_allowed_hosts,
@@ -29,8 +29,8 @@ use sb_security::security::origin_validation::{OriginCheckOptions, is_allowed_or
 pub use self::commands::CommandHandler;
 pub use self::origins::{SplitOrigins, split_allowed_origins};
 pub use self::pushed_updates::GetBudgetSnapshot;
-use self::token::buffer_from;
-pub(crate) use self::token::js_string_of;
+use self::token::{buffer_from, js_string_of};
+use super::listener::{Listener, Slot, close};
 use super::plugins_stats::GetPluginsStats;
 use super::reply::{answer, reject_host};
 use super::templates::ws_dashboard::WEBSOCKET_DASHBOARD_HTML;
@@ -83,15 +83,6 @@ struct Client {
     msg_timestamps: RefCell<Vec<f64>>,
 }
 
-#[derive(Default)]
-enum Listener {
-    #[default]
-    Closed,
-    /// `listen` failed: the server objects stay, and listen to nothing.
-    Stuck,
-    Up(Server),
-}
-
 struct Inner {
     port: f64,
     bind_host: String,
@@ -104,7 +95,7 @@ struct Inner {
     origin_trust: SplitOrigins,
     allowed_hosts: Vec<String>,
     brute_force: RefCell<BruteForceProtection>,
-    listener: RefCell<Listener>,
+    listener: Slot,
     clients: RefCell<LinkedHashMap<String, Rc<Client>>>,
     command_handlers: RefCell<LinkedHashMap<String, CommandHandler>>,
     intervals: RefCell<Vec<TimerHandle>>,
@@ -239,7 +230,7 @@ impl WebSocketDashboardServer {
             origin_trust: split,
             allowed_hosts,
             brute_force: RefCell::new(brute_force),
-            listener: RefCell::default(),
+            listener: Slot::default(),
             clients: RefCell::default(),
             command_handlers: RefCell::default(),
             intervals: RefCell::default(),
@@ -249,10 +240,8 @@ impl WebSocketDashboardServer {
 
     /// The bound port once listening, else the configured one.
     fn bound_port(&self) -> f64 {
-        match &*self.0.listener.borrow() {
-            Listener::Up(server) => f64::from(server.port()),
-            _ => self.0.port,
-        }
+        let server = self.0.listener.server();
+        server.map_or(self.0.port, |server| f64::from(server.port()))
     }
 
     /// Whether the request's Host names this deployment.
@@ -286,7 +275,7 @@ impl WebSocketDashboardServer {
     /// `ws` server emits the HTTP server's `error` where nobody listens, before the listener
     /// that would reject.
     pub async fn start(&self) -> Result<(), StartError> {
-        if !matches!(*self.0.listener.borrow(), Listener::Closed) {
+        if !self.0.listener.is_closed() {
             return Ok(());
         }
         let port = self.0.port;
@@ -295,25 +284,18 @@ impl WebSocketDashboardServer {
             return Err(StartError::Port(port));
         }
         let (http, upgraded) = (self.clone(), self.clone());
-        let listening = Server::listen(
-            port as u16,
-            &self.0.bind_host,
-            Rc::new(move |exchange| http.handle_http_request(exchange)),
-            Rc::new(move |request, sock, head, guard| {
-                upgraded.upgrade(request, &sock, head, guard);
-            }),
-        );
-        match listening {
-            Ok(server) => *self.0.listener.borrow_mut() = Listener::Up(server),
-            Err(error) => {
-                *self.0.listener.borrow_mut() = Listener::Stuck;
-                uncaught(Thrown(error.0));
-                Task::<()>::pending().await;
-            }
-        }
-        next_tick().await;
-        if matches!(*self.0.listener.borrow(), Listener::Closed) {
-            // Stopped before `listening`, which then never comes.
+        let bind = || {
+            Server::listen(
+                port as u16,
+                &self.0.bind_host,
+                Rc::new(move |exchange| http.handle_http_request(exchange)),
+                Rc::new(move |request, sock, head, guard| {
+                    upgraded.upgrade(request, &sock, head, guard);
+                }),
+            )
+        };
+        if let Err(error) = self.0.listener.listen(bind).await {
+            uncaught(Thrown(error.0));
             Task::<()>::pending().await;
         }
         let shown = sb_js::number::number_to_string(port);
@@ -345,13 +327,11 @@ impl WebSocketDashboardServer {
         for client in clients.values() {
             client.ws.terminate();
         }
-        if let Listener::Up(server) = listener {
-            let closed = server.close();
-            server.close_all_connections();
-            closed.await;
-        } else {
-            yield_now().await;
+        if !matches!(listener, Listener::Closed) {
+            close(listener).await;
         }
+        // `await Promise.all([closeWs, closeHttp])`.
+        yield_now().await;
     }
 
     /// `message` is `{ type, id?, payload? }`: to every open client.

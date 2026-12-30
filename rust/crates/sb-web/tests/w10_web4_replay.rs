@@ -11,5 +11,5 @@ mod support;
 
 #[test]
 fn the_runs_of_the_original_are_the_same_on_the_port() {
-    support::replay();
+    support::replay("cases.json");
 }

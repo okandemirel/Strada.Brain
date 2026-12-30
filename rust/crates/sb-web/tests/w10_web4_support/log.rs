@@ -41,6 +41,13 @@ impl Log {
     }
 }
 
+/// A line of the script's own, as it is.
+pub fn note(entry: &Value) {
+    let mut meta = sb_log::Meta::new();
+    meta.insert("call", entry.to_string().as_str());
+    let _ = sb_log::get_logger_safe().info("handler", Some(meta));
+}
+
 fn entry(line: &str) -> Value {
     let Value::Object(mut meta) = serde_json::from_str(line).unwrap() else {
         panic!("{line}");
