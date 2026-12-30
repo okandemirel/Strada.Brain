@@ -1,0 +1,925 @@
+# Original cases of the tests that import campaign-manager.ts, and what became of each.
+# "replayed" = the calls the case makes to exported helpers are recorded (capture.config.ts) and
+# answered by tests_modules.rs. "left" cases drive the manager through the methods parts 2 to 5
+# port (submit, settle, delivery gate, ledger), which are stubs here: for W9-CAM3..5 and W9-CAMT.
+
+# src/campaign/acceptance-code-index.test.ts
+the campaign's acceptance checks update the shared code index > a check the campaign commits is in the root run's code_search when commitAcceptance returns; a check the store no longer holds is dropped	left: drives the manager
+the campaign's acceptance checks update the shared code index > the gate's ephemeral checks, indexed while the run ran, are gone from the index when the measurement returns	left: drives the manager
+the campaign's acceptance checks update the shared code index > the gate's committed restore: a worker's edit of a check no longer answers once the measurement returns	left: drives the manager
+the campaign's acceptance checks update the shared code index > the restore before the envelope commit: a worker's edit of a committed check no longer answers once it returns	left: drives the manager
+
+# src/campaign/art-gap-vocabulary.test.ts
+isArtGap — findings that ARE about art > counts Glacier cliff textures are missing	replayed: isArtGap
+isArtGap — findings that ARE about art > counts The harbour tileset has no ice variants	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Cactus-crate walk animation absent	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Crate sprites for the heavy variant were never made	replayed: isArtGap
+isArtGap — findings that ARE about art > counts No art at all for the dockside crane	replayed: isArtGap
+isArtGap — findings that ARE about art > counts The sled mesh is a grey box	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Ice materials are the default white	replayed: isArtGap
+isArtGap — findings that ARE about art > counts The frost shader was never written	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Steam-vent vfx missing from the boiler room	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Snow particles never implemented	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Toolbar icons are placeholders	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Skipper portraits were never drawn	replayed: isArtGap
+isArtGap — findings that ARE about art > counts The score panel has no graphics	replayed: isArtGap
+isArtGap — findings that ARE about art > counts No illustrations for the between-round cards	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Tilemaps for the upper harbour are empty	replayed: isArtGap
+isArtGap — findings that ARE about art > counts The crew visuals were never started	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Promotional artwork is not in the repo	replayed: isArtGap
+isArtGap — findings that ARE about art > counts 3D models for the harbour cranes are missing, because an art word sits beside the shared noun	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Low-poly models for the crates were never made, because an art word sits beside the shared noun	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Character models have no rig, because an art word sits beside the shared noun	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Background plates for the three harbours are missing, because an art word sits beside the shared noun	replayed: isArtGap
+isArtGap — findings that ARE about art > counts Background images for the title card were never made, because an art word sits beside the shared noun	replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Background music loop absent	replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count The crate-landing sound effect is not wired	replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Save data model is not versioned	replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count The harbour state model has no migration	replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Audit artifact not archived	replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Artillery accuracy is not covered by a test	replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count The articulation of the crane arm is not simulated	replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Frost warning: the overnight alert is not covered	replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Harvest ledger: the season's weight tally is not covered	replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Two-player turn order is not covered by a test	replayed: isArtGap
+
+# src/campaign/acceptance-in-prompt.test.ts
+the ACCEPTANCE block in the submitted prompt > shows each owned row in the GDD's own words, with its test and its last result	left: drives the manager
+the ACCEPTANCE block in the submitted prompt > a text-only campaign's rows are quoted, never located in a file (review gdd-W10 P3)	left: drives the manager
+the ACCEPTANCE block in the submitted prompt > an unbound row names what the sprint has to expose	left: drives the manager
+the ACCEPTANCE block in the submitted prompt > two submits leave one block, and the stored milestone prompt carries none	left: drives the manager
+the ACCEPTANCE block in the submitted prompt > holds its size cap and names the rows past it by id	left: drives the manager
+the ACCEPTANCE block in the submitted prompt > no ledger, no block	left: drives the manager
+the ACCEPTANCE block in the submitted prompt > with the gate off, the sprint is submitted with exactly the prompt it had	left: drives the manager
+the planner's instructions > no longer claims the sprint is measured against its deliverables	left: drives the manager
+the planner's instructions > adds the acceptance checks to the verification bar only while the gate runs	left: drives the manager
+the planner's instructions > planMilestones plans with the mode it is given	left: drives the manager
+the planner's instructions > the campaign plans with its own gate mode	left: drives the manager
+
+# src/campaign/campaign-attached-design-gate.test.ts
+a document shared with no words, held for confirmation > is held as an unapproved request, and reviving it comes back to the gate	left: drives the manager
+two documents that could each be the design > are held at the gate, and the gate names the other one	left: drives the manager
+a document held at the gate, over a file of the same name > overwrites nothing before or after the answer, and approves the document sent	left: drives the manager
+
+# src/campaign/campaign-budget-wait.test.ts
+a campaign whose run the wallet stopped > holds the sprint, charging nothing, for as long as the executor keeps it parked	left: drives the manager
+a campaign whose run the wallet stopped > submits the sprint again, uncharged, when the parked run's re-check is gone	left: drives the manager
+a campaign whose run the wallet stopped > does not count the wait against the sprint's time box	left: drives the manager
+a campaign whose run the wallet stopped > holds the GDD draft the same way, with no revision round spent	left: drives the manager
+
+# src/campaign/campaign-cost-attribution.test.ts
+a campaign's cost includes its campaign-level calls > the style analysis and planning a real campaign start makes are booked to that campaign and counted by sumBudgetForCampaign	left: drives the manager
+
+# src/campaign/campaign-design-doc.test.ts
+CampaignManager.designDocOf > is the intake text for a campaign whose GDD never reached the project	left: drives the manager
+CampaignManager.designDocOf > is the document on disk for a campaign that has one	left: drives the manager
+CampaignManager.designDocOf > names no file when the file it names cannot be read and the intake text stands in	left: drives the manager
+CampaignManager.designDocOf > holds no text for a campaign that carries none, or one it does not know	left: drives the manager
+
+# src/campaign/campaign-fingerprint-coarse-clock.test.ts
+the project fingerprint on a filesystem whose clock ticks coarsely > a same-length rewrite inside one tick moves the fingerprint	left: drives the manager
+the project fingerprint on a filesystem whose clock ticks coarsely > an audit across a same-length rewrite inside one tick closes nothing	left: drives the manager
+the project fingerprint on a filesystem whose clock ticks coarsely > an audit across a same-length rewrite inside one tick closes nothing when it outlasts the settle window	left: drives the manager
+the project fingerprint on a filesystem whose clock ticks coarsely > an unchanged fresh tree still closes what the audit closed when the audit outlasts the settle window	left: drives the manager
+the project fingerprint on a filesystem whose clock ticks coarsely > a fresh tree's fingerprint holds once its stamps settle, unless its bytes moved first	left: drives the manager
+the project fingerprint on a filesystem whose clock ticks coarsely > a fresh FIFO is fingerprinted by its stamps and never opened	left: drives the manager
+the project fingerprint on a filesystem whose clock ticks coarsely > a tree that settled before the walk is fingerprinted by its stamps alone	left: drives the manager
+
+# src/campaign/campaign-ledger-lifecycle.test.ts
+the ledger is read at plan time from the approved text > shadow: every planned milestone gets its rows, unowned rows are queued, and the chat is told the counts	left: drives the manager
+the ledger is read at plan time from the approved text > off: nothing is read, no model call is made, and the announcement is today's	left: drives the manager
+an in-flight campaign gets its ledger once, at the next revive > on: built from gddText (never the edited disk copy), legacy greens kept, the queue's identities and repair budgets carried, counters reset once	left: drives the manager
+an in-flight campaign gets its ledger once, at the next revive > shadow: the ledger is built, and nothing a decision reads changes	left: drives the manager
+an in-flight campaign gets its ledger once, at the next revive > the revived sprint is submitted before the model is asked, so a restart during the add-only pass charges no attempt	left: drives the manager
+an in-flight campaign gets its ledger once, at the next revive > a restart during the add-only pass does not undo a person's revive of a campaign they had stopped	left: drives the manager
+an in-flight campaign gets its ledger once, at the next revive > a result recorded while the add-only pass runs is kept: the pass stays owed instead of saving over it	left: drives the manager
+an in-flight campaign gets its ledger once, at the next revive > a row the add-only pass gives the running sprint after its submit is not judged on that attempt; the next submit shows it	left: drives the manager
+an in-flight campaign gets its ledger once, at the next revive > an amendment read while the sprint runs: a cosmetic rewording stays judged, a changed ask and a new row wait for the next prompt	left: drives the manager
+an in-flight campaign gets its ledger once, at the next revive > the revived sprint is submitted before the chat is told, so a send that never returns leaves no saved revive without its task	left: drives the manager
+an in-flight campaign gets its ledger once, at the next revive > a revive the submit parks for an outage asks no model and never says the sprint runs after saying it paused	left: drives the manager
+an in-flight campaign gets its ledger once, at the next revive > off: the revive is today's — no ledger, no model call, no counter touched	left: drives the manager
+a GDD amendment reads the ledger again > a cosmetic rewording keeps its row's lineage, result and test; a changed number reopens the row and supersedes its test	left: drives the manager
+a GDD amendment reads the ledger again > a save from a copy read before the amendment does not put the old rows back	left: drives the manager
+a GDD amendment reads the ledger again > a save from a copy read before the ledger was built does not drop it; only a deliberate clear does	left: drives the manager
+a GDD amendment reads the ledger again > off: an amendment changes the approved document and nothing else	left: drives the manager
+what the ledger's life must never do > an unreadable stored ledger is not built over at a revive: its bytes stay, and no model is asked	left: drives the manager
+what the ledger's life must never do > a replanned ladder owns the stored rows again and lifts the old plan's exclusions	left: drives the manager
+what the ledger's life must never do > a ledger that could not be read or built is said in the chat, at the plan and at a revive	left: drives the manager
+what the ledger's life must never do > an add-only pass that fails after a revive's submit is named as what failed, and the revive it promises does run it	left: drives the manager
+what the ledger's life must never do > a pass whose every call failed, and an amendment, promise the model only at a revive	left: drives the manager
+what the ledger's life must never do > the add-only pass asks about no text but the one the ledger was read from	left: drives the manager
+
+# src/campaign/campaign-manager-dispose.test.ts
+CampaignManager.dispose (COR-9) > detaches from task events and closes its store	ported: tests_ported.rs
+CampaignManager.dispose (COR-9) > closes the project databases it opened on first use, and does not reopen them	left: needs the project stores the other parts open
+CampaignManager.dispose (COR-9) > stops an artifact digest still reading a slow build, so dispose() resolves promptly with no digest taken	left: needs the artifact digest of the delivery gate (W9-CAM3..5)
+
+# src/campaign/campaign-manager-scope-wiring.test.ts
+CampaignManager scope gate wiring > is off, with no writer and no runner, when nothing is passed	ported: tests_ported.rs
+CampaignManager scope gate wiring > reports the mode, the writer and the runner it was given	ported: tests_ported.rs
+CampaignManager scope gate wiring > an explicit null writer is no writer	ported: tests_ported.rs
+
+# src/campaign/campaign-manager.test.ts
+CampaignManager > GDD mode: plans the ladder and submits sprint 1 immediately (no approval gate)	left: drives the manager
+CampaignManager > walks the ladder: sprint completion auto-submits the next sprint	left: drives the manager
+CampaignManager > retries a failed milestone with the failure appended, then fails loudly	left: drives the manager
+CampaignManager > nudges a blocked sprint with the autonomous mandate instead of waiting on a person	left: drives the manager
+CampaignManager > idea mode: drafts the GDD, gates on approval, builds after 'evet'	left: drives the manager
+CampaignManager > re-drafts when a 'completed' draft never wrote the GDD file	left: drives the manager
+CampaignManager > resumeActive resubmits the in-flight milestone when the task died with the process	left: drives the manager
+CampaignManager > adopts the executor's own retry instead of resubmitting and burning an attempt	left: drives the manager
+CampaignManager > resumes a paused (startup-recovered) GDD draft instead of wedging forever	left: drives the manager
+CampaignManager > a paused SPRINT is resubmitted with the milestone's current prompt, not replayed from a stale root	left: drives the manager
+CampaignManager > revival cancels the old lineage's live tip before resubmitting	left: drives the manager
+CampaignManager > a retirement the campaign can come back from is a supersession, not a stop order (Codex 2026-09-11 F#6)	left: drives the manager
+CampaignManager > a third time-box overrun charges an attempt instead of running unbounded	left: drives the manager
+CampaignManager > a time box that outlives the attempt budget still gets the bounded recovery (Codex 2026-09-11 H#6)	left: drives the manager
+CampaignManager > cancels the abandoned lineage on EVERY resubmit, not only on revive	left: drives the manager
+CampaignManager > an EXECUTOR cancellation of an exhausted milestone still self-revives (Codex 2026-09-11 L#5)	left: drives the manager
+CampaignManager > a milestone that has not run yet is not 'legacy', and a shared preamble is not ownership (Codex 2026-09-12 P#11)	left: drives the manager
+CampaignManager > a task that QUOTES a legacy milestone's prompt is not that milestone (Codex 2026-09-12 Q#4)	left: drives the manager
+CampaignManager > a campaign persisted BEFORE ownership existed still retires its orphans (Codex 2026-09-11 O#11)	left: drives the manager
+CampaignManager > does NOT retire another mission that merely shares an opening (Codex 2026-09-11 L#4)	left: drives the manager
+CampaignManager > cancels an ABANDONED mission the campaign no longer points at (Codex 2026-09-11 L#4)	left: drives the manager
+CampaignManager > retires the lineage ROOT so future children inherit the cancel	left: drives the manager
+CampaignManager > cancels a delivered campaign's stragglers at boot, not only on delivery	left: drives the manager
+CampaignManager > names the structural problem while the test gate is still bouncing	left: drives the manager
+CampaignManager > a legacy 'ALSO, ALREADY MEASURED' paragraph is removed when the final sprint is resubmitted	left: drives the manager
+CampaignManager > the planner's BUILD HYGIENE bullet mid-list is replaced too, not kept beside nothing (Codex review 2026-09-08)	left: drives the manager
+CampaignManager > a bounce's stale DELIVERY REFUSED paragraph is dropped when the measurement is refreshed (Codex review 2026-09-08)	left: drives the manager
+CampaignManager > an older BUILD HYGIENE paragraph in the persisted prompt is replaced by the current wording	left: drives the manager
+CampaignManager > a hygiene line the planner wrote in ITS OWN CASE is replaced too (Codex 2026-09-12 U#F9)	left: drives the manager
+CampaignManager > refuses delivery on a FILTERED green — the whole suite must be seen	left: drives the manager
+CampaignManager > names the tests that were RED on the way in the delivery report	left: drives the manager
+CampaignManager > bounces the final sprint for a missing play-through even when the suite is green (measured 2026-09-10)	left: drives the manager
+CampaignManager > holds the GDD's own numbers against the play-through timing: a blown boot budget bounces, a met one is reported (2026-09-10)	left: drives the manager
+CampaignManager > does not announce a delivery the store refused (Codex 2026-09-12 AD#9)	left: drives the manager
+CampaignManager > builds the player itself at delivery: a failed build bounces, a built one is the report's artifact line (2026-09-10)	left: drives the manager
+CampaignManager > does not build while earlier proofs are missing, and says so instead of passing	left: drives the manager
+CampaignManager > the delivery report names the play-through and that the game does not start itself	left: drives the manager
+CampaignManager > a document that opens on a menu is not reported as broken for doing so (Codex 2026-09-12 V, Job 3.9)	left: drives the manager
+CampaignManager > refuses delivery while a GDD-scheduled element has no trace in code, and delivers once it does (spec-scope wired 2026-09-10)	left: drives the manager
+CampaignManager > refuses a silent delivery: the GDD asks for audio, clips exist, no shipped scene reaches one (2026-09-10)	left: drives the manager
+CampaignManager > hands the newest gameplay frame to the chat with the delivery report (portal file delivery 2026-09-10)	left: drives the manager
+CampaignManager > never hands over a frame an earlier run captured as this delivery's picture (audit campaign#7)	left: drives the manager
+CampaignManager > plays the built player at delivery: its frame rate answers the GDD, and a failed run bounces (2026-09-10)	left: drives the manager
+CampaignManager > a measurement that could NOT run is a missing proof at delivery, never a pass (Codex 2026-09-11 B#2)	left: drives the manager
+CampaignManager > a non-final sprint that does not compile is bounced, then fails — it does not advance the ladder (Codex 2026-09-11 B#14)	left: drives the manager
+CampaignManager > a verdict earned BEFORE a delivery bounce is stale for the attempt after it (Codex 2026-09-11 B#4)	left: drives the manager
+CampaignManager > the runtime dump that withdraws a structural refusal is THIS sprint's, and only from an ok play-through (Codex 2026-09-11 B#5)	left: drives the manager
+CampaignManager > records how the plan covers the GDD's sections and says what stayed unplanned (structural planner 2026-09-10)	left: drives the manager
+CampaignManager > the NUnit run record outranks the tool's prose: a red file bounces a 'green' sentence, an unfiltered file delivers a 'filtered' one (2026-09-10)	left: drives the manager
+CampaignManager > a record the reader calls RED for any reason stops the sprint (Codex 2026-09-12 V)	left: drives the manager
+CampaignManager > the final sprint's vision judgement is made for its campaign: its call is booked to that campaign (task #73)	left: drives the manager
+CampaignManager > a vision model's explicit NO bounces the final sprint once; a YES delivers with the match in the report (2026-09-10)	left: drives the manager
+CampaignManager > measures what the shipped scenes hold at EVERY sprint end, not only at delivery (2026-09-10)	left: drives the manager
+CampaignManager > delivers on an UNFILTERED green	left: drives the manager
+CampaignManager > the FINAL sprint is told which scene opens the game, and to disable scaffolding (Codex 2026-09-11 B#15)	left: drives the manager
+CampaignManager > the FINAL sprint carries the CURRENT structural measurement, not just a gate bounce	left: drives the manager
+CampaignManager > delivers an untidy delivered shape and discloses every enabled scene	left: drives the manager
+CampaignManager > a clean single-scene build discloses no scaffolding at all	left: drives the manager
+CampaignManager > refuses delivery when the build has no enabled scene at all	left: drives the manager
+CampaignManager > a build with NO scene a person can open is not delivered (Codex 2026-09-12 R#7)	left: drives the manager
+CampaignManager > writes HOW_TO_RUN.md from measured facts and links it from the report	left: drives the manager
+CampaignManager > stores a delivery package a LATER PROCESS reads — the chat message is no longer the only copy	left: drives the manager
+CampaignManager > never serves another campaign's package for the campaign the card is showing	left: drives the manager
+CampaignManager > HOW_TO_RUN.md says Unknown, with the reason, for what nothing measured	left: drives the manager
+CampaignManager > keeps refusing delivery while the final sprint has attempts left	left: drives the manager
+CampaignManager > refuses delivery when the FINAL sprint never ran its tests (one bounce)	left: drives the manager
+CampaignManager > tells the channel ONCE when the Unity link is dead, and the report carries it	left: drives the manager
+CampaignManager > refuses to deliver a tree that does not compile, and says so first	left: drives the manager
+CampaignManager > delivers on an unfiltered green once the project compiles	left: drives the manager
+CampaignManager > a sprint that FAILED still records the gap it reported (Codex 2026-09-12 T#3)	left: drives the manager
+CampaignManager > a capability gap is THIS run's, not a permanent mark (Codex 2026-09-12 T#2)	left: drives the manager
+CampaignManager > a capability gap its repair CLOSED is not scheduled again (Codex 2026-09-12 U#F1)	left: drives the manager
+CampaignManager > a capability requirement is repaired TWICE, then reported (Codex 2026-09-12 V#1)	left: drives the manager
+CampaignManager > a GREEN repair that still reports the gap closes nothing, and the budget still stops (Codex 2026-09-12 V#3)	left: drives the manager
+CampaignManager > the capability gap survives a long report (Codex 2026-09-12 S#10)	left: drives the manager
+CampaignManager > a sprint with no tool for part of its work blocks delivery (Codex 2026-09-12 R#1)	left: drives the manager
+CampaignManager > does NOT declare delivery once the structural refusal has outlasted its budget	left: drives the manager
+CampaignManager > refuses delivery when the shipped scenes render nothing and the art sits unbound	left: drives the manager
+CampaignManager > delivers a scene that places real prefabs, and the report says what it measured	left: drives the manager
+CampaignManager > discloses the GDD's own dimensionality against the shipped scenes, without refusing	left: drives the manager
+CampaignManager > says the shipped scenes were NOT structurally checked rather than passing silently	left: drives the manager
+CampaignManager > a milestone retry carries the previous attempt's progress without persisting it	left: drives the manager
+CampaignManager > strips retry-machinery noise from the failure tail and keeps only one tail	left: drives the manager
+CampaignManager > rejects a completion that left the repository untouched (one no-work bounce)	left: drives the manager
+CampaignManager > dispose() resolves once the git probes a settle left running in the project have exited, and none starts after it	left: drives the manager
+CampaignManager > time-box forces scope narrowing when a sprint spins past its budget	left: drives the manager
+CampaignManager > the time box does not supersede an attempt that finished while it warned (Codex 2026-09-13 AK#7)	left: drives the manager
+CampaignManager > the time-box binds the ADOPTION path too (a sprint cannot spin forever unadjudicated)	left: drives the manager
+CampaignManager > an outage-caused settle parks the campaign WITHOUT charging an attempt, and recovery resubmits	left: drives the manager
+CampaignManager > does not wait for a retry nobody promised when the chain is healthy	left: drives the manager
+CampaignManager > a graceful shutdown does not charge the milestone an attempt	left: drives the manager
+CampaignManager > a game defect that MENTIONS shutdown is charged like any other failure	left: drives the manager
+CampaignManager > a shutdown never ends a sprint, even at its last attempt	left: drives the manager
+CampaignManager > a BLOCKED outage settle also parks without charging an attempt	left: drives the manager
+CampaignManager > a dead retry promise stops the deferral loop (ghost keep-alive)	left: drives the manager
+CampaignManager > doubled settle emissions cannot consume the deferral and burn an attempt	left: drives the manager
+CampaignManager > a stop during a full provider outage arms self-revival and revives when the chain recovers	left: drives the manager
+CampaignManager > 'kampanya devam' revives a failed campaign with a fresh attempt budget	left: drives the manager
+CampaignManager > asks the command gate before a chat caller's sentence revives a campaign	left: drives the manager
+CampaignManager > commits the working tree when a milestone goes green	left: drives the manager
+CampaignManager > keeps Recordings/ and .strada out of the envelope, and untracks what an earlier envelope swept in	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: .strada/ ignored, no Recordings/	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: .strada/ ignored, Recordings/ not	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: both ignored	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: only Recordings/ ignored	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: Recordings/ ignored by a bracketed, anchored pattern	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: both ignored by anchored patterns without a slash	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: .strada/ ignored through .git/info/exclude, not .gitignore	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: their contents ignored, not the folders	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: nothing ignored	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: both ignored, the sprint wrote to neither	left: drives the manager
+CampaignManager > the envelope commit, whatever the project ignores > commits the sprint's work: both ignored after an earlier envelope tracked them	left: drives the manager
+CampaignManager > appends a coverage-remediation sprint when the audit finds GDD gaps	left: drives the manager
+CampaignManager > issues a TICKET for every producer dispatch and discloses its receipt (Codex 2026-09-12 AC Job 2)	left: drives the manager
+CampaignManager > JUDGES a receipt a producer actually stamped (Codex 2026-09-12 AC Job 2)	left: drives the manager
+CampaignManager > ADMITS a complete play-through receipt through the production path (Codex 2026-09-13 AH#6)	left: drives the manager
+CampaignManager > the play-through ticket names the sessions the run was asked for (Codex 2026-09-12 AC J1)	left: drives the manager
+CampaignManager > a play-through that FAILED still settles on the receipt that explains it (Codex 2026-09-13 AI#11)	left: drives the manager
+CampaignManager > a project with NO repository is not a dirty one (Codex 2026-09-13 AI#6)	left: drives the manager
+CampaignManager > the compile dispatch runs under a ticket, and EITHER producer may answer it (Codex 2026-09-13 AI)	left: drives the manager
+CampaignManager > a verdict that is not the file the producer wrote is NOT MEASURED (Codex 2026-09-13 AJ#12)	left: drives the manager
+CampaignManager > a receipt that measured ANOTHER file authenticates nothing (Codex 2026-09-13 AK#12)	left: drives the manager
+CampaignManager > admission is binding (plan 1.2, 1.3) > an ADMITTED receipt that names no verdict digest is a missing proof, not a pass	left: drives the manager
+CampaignManager > admission is binding (plan 1.2, 1.3) > a REFUSED receipt beside a green verdict is a missing proof, and a valid retry then delivers (plan 1.2)	left: drives the manager
+CampaignManager > admission is binding (plan 1.2, 1.3) > when this deployment's producers emit receipts, a producer that returns NONE is refused (Codex round 4 #1)	left: drives the manager
+CampaignManager > admission is binding (plan 1.2, 1.3) > a refused BUILD receipt ships no artifact, and a refused COMPILE receipt measured nothing (plan 1.2)	left: drives the manager
+CampaignManager > admission is binding (plan 1.2, 1.3) > the run id the producer stamps is the id it was GIVEN — the ticket's, one namespace	left: drives the manager
+CampaignManager > the final sprint is asked for the batch the producer will accept (Codex 2026-09-13 AK#3)	left: drives the manager
+CampaignManager > an audit that RAN discharges the unreadable-queue flag (Codex 2026-09-13 AF#2)	left: drives the manager
+CampaignManager > builds from the GDD the message NAMED, not the newest one (Codex 2026-09-12 AD#6)	left: drives the manager
+CampaignManager > records the door a gated design came through, so it is not read as a drafted idea later	left: drives the manager
+CampaignManager > a message naming a GDD that cannot be read gets told so, and no other design is built (audit 06.4)	left: drives the manager
+CampaignManager > a shared GDD whose text cannot be read gets told so, and the docs/ GDD is not built in its place (channel-attachments review)	left: drives the manager
+CampaignManager > asks the requirements it has NOT judged yet (Codex 2026-09-12 AD#16)	left: drives the manager
+CampaignManager > a LEGACY green repair with no coverageGap and no audit mark is still an obligation (Codex plan review #5)	left: drives the manager
+CampaignManager > 31 correct requirements without git are all judged in ONE pass, and a finished game delivers (plan 0-B.12)	left: drives the manager
+CampaignManager > a pass is bounded, and only what was actually asked is stamped (plan 0-B.12 guard)	left: drives the manager
+CampaignManager > 151 correct requirements without git close across passes: the tree's fingerprint binds the closures (Codex wave 0-A review 2026-09-17 #2)	left: drives the manager
+CampaignManager > the fingerprint sees a same-length rewrite, walks a symlink cycle once, and skips build folders only at the root (Codex round 3 #6-#9)	left: drives the manager
+CampaignManager > the catalogue is covered in one gate, per artifact (plan 1.10) > a 13-level game: the gate asks for session 13 itself, and the whole catalogue is covered	left: drives the manager
+CampaignManager > the catalogue is covered in one gate, per artifact (plan 1.10) > a red round feeds no coverage, and the claims see the WORST round's timing (round 5 #3, #4)	left: drives the manager
+CampaignManager > the catalogue is covered in one gate, per artifact (plan 1.10) > a secondary target walks its own catalogue and answers for its own coverage (round 5 #2)	left: drives the manager
+CampaignManager > the catalogue is covered in one gate, per artifact (plan 1.10) > guard: two targets keep their own coverage — the sessions one played are not the other's	left: drives the manager
+CampaignManager > the approved GDD has one version (plan 1.9 / audit 06.2 / D06) > intake fixes the hash; an edit on disk is a named drift until the amendment is acknowledged	left: drives the manager
+CampaignManager > the approved GDD has one version (plan 1.9 / audit 06.2 / D06) > approval freezes the document on disk at that moment; an intake path cannot leave the project; 'amend gdd' re-approves by hash (round 6 #3, #4, #5)	left: drives the manager
+CampaignManager > the approved GDD has one version (plan 1.9 / audit 06.2 / D06) > an amendment survives a stale save from planning, and a row with nothing to approve is not approved (round 7 #4, #7)	left: drives the manager
+CampaignManager > the approved GDD has one version (plan 1.9 / audit 06.2 / D06) > a row from before the hash takes the text it holds as approved (migration), and a text-only intake cannot drift	left: drives the manager
+CampaignManager > the approved GDD has one version (plan 1.9 / audit 06.2 / D06) > a shared GDD that could not be saved is never given another document's path, nor written outside the project (audit campaign#1)	left: drives the manager
+CampaignManager > the approved GDD has one version (plan 1.9 / audit 06.2 / D06) > a text-only campaign is judged and briefed from its own text (review campaign-artifacts) > the delivery's element schedule is the campaign's own, never the largest document in docs/ (P2)	left: drives the manager
+CampaignManager > the approved GDD has one version (plan 1.9 / audit 06.2 / D06) > a text-only campaign is judged and briefed from its own text (review campaign-artifacts) > a docs/GDD.md that holds another document is never adopted as the campaign's path (P3)	left: drives the manager
+CampaignManager > the approved GDD has one version (plan 1.9 / audit 06.2 / D06) > a text-only campaign is judged and briefed from its own text (review campaign-artifacts) > a named path whose write fails is not kept: the row is text-only (P3)	left: drives the manager
+CampaignManager > the approved GDD has one version (plan 1.9 / audit 06.2 / D06) > a text-only campaign is judged and briefed from its own text (review campaign-artifacts) > a gap sprint carries the GDD's own words instead of sending the worker to look for a file (P3)	left: drives the manager
+CampaignManager > the approved GDD has one version (plan 1.9 / audit 06.2 / D06) > a text-only campaign is judged and briefed from its own text (review campaign-artifacts) > the independent reviewer is handed the GDD's text, not '(unknown path) — read it' (P3)	left: drives the manager
+CampaignManager > a requirement is not its diagnostics (Codex 2026-09-12 AD#15)	replayed: requirementKey
+CampaignManager > never headlines a campaign that is not done as complete (Codex 2026-09-12 AD#10)	left: drives the manager
+CampaignManager > a GREEN repair does not erase the requirement it did not implement (Codex 2026-09-12 AD#2)	left: drives the manager
+CampaignManager > a QUEUED repair that went green without its requirement is still asked at closure (audit 06.1)	left: drives the manager
+CampaignManager > schedules one gap sprint per audit finding, art first, and moves past a spent one	left: drives the manager
+CampaignManager > asks its final proof sprint only for proofs a leased run can produce	left: drives the manager
+CampaignManager > a spent coverage-remediation sprint does not deliver by itself: a FINAL PROOF sprint runs the whole gate, and required work nothing closed is NOT delivered (Codex 2026-09-11 B#1, 2026-09-12 U)	left: drives the manager
+CampaignManager > …and delivers when the evidence audit finds the unclosed requirement delivered after all (Codex 2026-09-12 U)	left: drives the manager
+CampaignManager > a stored closure from ANOTHER revision is judged again (Codex 2026-09-12 V#4)	left: drives the manager
+CampaignManager > the partial-delivery path answers for the requirements nobody closed (Codex 2026-09-12 V#5)	left: drives the manager
+CampaignManager > two failed repairs for ONE requirement are asked about once (Codex 2026-09-12 W#2)	left: drives the manager
+CampaignManager > a sibling row's stale closure is withdrawn with its requirement (Codex 2026-09-12 X#5)	left: drives the manager
+CampaignManager > a tree EDITED during the audit closes nothing (Codex 2026-09-12 Y#3)	left: drives the manager
+CampaignManager > a requirement that differs only in CASE is its own requirement (Codex 2026-09-12 X#2)	left: drives the manager
+CampaignManager > an obsolete writer submits no work either (Codex 2026-09-12 Y#2)	left: drives the manager
+CampaignManager > a save from an EARLIER generation is refused (Codex 2026-09-12 X#1)	left: drives the manager
+CampaignManager > a stop recorded DURING the coverage audit is not lost, on either terminal path (Codex 2026-09-12 W#1)	left: drives the manager
+CampaignManager > bounces a remediation sprint once when the placeholder-art count did not drop, then accepts a drop	left: drives the manager
+CampaignManager > a game defect that merely SOUNDS like missing tooling still revives; only the campaign's own tooling wording stops the loop (Codex 2026-09-11 D#3, D#4)	replayed: hasUnmeasurableProof
+CampaignManager > the envelope does not commit without the project write lock (Codex 2026-09-12 S#4)	left: drives the manager
+CampaignManager > proofs that span two revisions are not a verdict (Codex 2026-09-12 R#16)	replayed: proofsSpanTwoRevisions
+CampaignManager > only a HOST incapability exempts the player run; a broken bundle still blocks (Codex 2026-09-11 D#2)	left: drives the manager
+CampaignManager > the player run is allowed what the document asks for (Codex 2026-09-12 T#8)	left: drives the manager
+CampaignManager > a verdict file that cannot be cleared stops the run rather than measuring the old one (Codex 2026-09-12 Y#5)	left: drives the manager
+CampaignManager > the GDD's numbers are held against EVERY target that ran (Codex 2026-09-12 Y#J4.3)	left: drives the manager
+CampaignManager > two targets cannot own ONE artifact (Codex 2026-09-12 Y#5)	left: drives the manager
+CampaignManager > a per-target result from a previous round does not survive a round without it (Codex 2026-09-12 Y#5)	left: drives the manager
+CampaignManager > a duration table is an allowance too (Codex 2026-09-12 W#9, AB Job 3.6)	left: drives the manager
+CampaignManager > a run that wrote a GREEN verdict and then failed is a missing proof, not a pass (audit 09.1)	left: drives the manager
+CampaignManager > a RED verdict after a reported failure does not feed the coverage, and a foreign-host failure keeps its classification (Codex 2026-09-17)	left: drives the manager
+CampaignManager > …and a SECONDARY target that wrote green and then failed is not ok either (Codex plan review #8)	left: drives the manager
+CampaignManager > every target the build produced is played, not just the first (Codex 2026-09-12 W#11)	left: drives the manager
+CampaignManager > a target this machine cannot RUN is pending, not waived (Codex 2026-09-12 R#13)	left: drives the manager
+CampaignManager > an audit that could not RUN is not an audit that passed (Codex 2026-09-12 R#11)	left: drives the manager
+CampaignManager > a proof this MACHINE cannot produce stops the campaign and asks a person, instead of reviving forever (Codex 2026-09-11 C#2)	left: drives the manager
+CampaignManager > at the final sprint the RECORD is the proof: green prose with no record does not deliver, and an unrelated stale file changes nothing (Codex 2026-09-11 D#13)	left: drives the manager
+CampaignManager > a delivery cannot claim the document was implemented when the document is gone (Codex 2026-09-11 H#5)	left: drives the manager
+CampaignManager > a queued GDD requirement blocks delivery and survives the final proof sprint (Codex 2026-09-11 I#4)	left: drives the manager
+CampaignManager > a still-queued requirement is a missing delivery proof (Codex 2026-09-11 I#4)	left: drives the manager
+CampaignManager > an UNREADABLE requirement queue is disclosed, never delivered over (Codex 2026-09-12 AD#18)	left: drives the manager
+CampaignManager > a two-platform GDD builds BOTH, and a build of another platform proves neither (Codex 2026-09-11 F#11, L#10, L#12)	left: drives the manager
+CampaignManager > retiring a campaign cancels EVERY live task of its lineage, not just the tip (Codex 2026-09-11 I#7)	left: drives the manager
+CampaignManager > a supersession event does not stop the replacement it made way for (Codex 2026-09-11 J#1)	left: drives the manager
+CampaignManager > a stop order in the MIDDLE of the lineage is found (Codex 2026-09-11 J#6)	left: drives the manager
+CampaignManager > the lineage walk looks at the milestone's OWN task first (Codex 2026-09-11 K#7)	left: drives the manager
+CampaignManager > a cancelled task under a LIVE child still stops the campaign (Codex 2026-09-11 J#2)	left: drives the manager
+CampaignManager > a cancel on an ADOPTED lineage's ancestor still reaches the campaign (Codex 2026-09-11 K#8)	left: drives the manager
+CampaignManager > the same shape with a SUPERSESSION keeps working (Codex 2026-09-11 J#2)	left: drives the manager
+CampaignManager > a sprint cancelled ON PURPOSE stops the campaign instead of continuing its work (Codex 2026-09-11 I#6)	left: drives the manager
+CampaignManager > an EXECUTOR cancellation is not a person's stop order (Codex 2026-09-11 K#6)	left: drives the manager
+CampaignManager > the campaign's OWN supersession is not a stop order (Codex 2026-09-11 I#6)	left: drives the manager
+CampaignManager > a revival after a deliberate stop starts a NEW lineage (Codex 2026-09-11 J#7)	left: drives the manager
+CampaignManager > a busy project postpones the appointment instead of losing it (Codex 2026-09-11 J#5)	left: drives the manager
+CampaignManager > an older revival timer cannot fire a newer appointment early (Codex 2026-09-11 H#3)	left: drives the manager
+CampaignManager > a cancel during the revival pause cancels the revival (Codex 2026-09-11 H#2)	left: drives the manager
+CampaignManager > a FAILED gap sprint does not count the requirement as covered, and identity is the whole text (Codex 2026-09-11 J#13)	left: drives the manager
+CampaignManager > a pending final proof sprint is RUN, not stepped over (Codex 2026-09-11 K#9)	left: drives the manager
+CampaignManager > a recorded stop blocks the next submission AND delivery (Codex 2026-09-12 P#12)	left: drives the manager
+CampaignManager > a stop queued against an OLD generation does not fail the revived campaign (Codex 2026-09-11 L#3)	left: drives the manager
+CampaignManager > a SIBLING's cancellation event reaches the campaign (Codex 2026-09-11 O#10)	left: drives the manager
+CampaignManager > a stop on a SIBLING retry stops the campaign too (Codex 2026-09-11 L#2)	left: drives the manager
+CampaignManager > outstanding SPRINTS come before the final proof, and an old final never rewinds the ladder (Codex 2026-09-11 L#14)	left: drives the manager
+CampaignManager > an EXHAUSTED final proof is not a delivery, and the final runs LAST (Codex 2026-09-11 O#3, O#4)	left: drives the manager
+CampaignManager > a final proof selected for a rerun is moved to the END of the ladder (Codex 2026-09-11 O#3)	left: drives the manager
+CampaignManager > work scheduled AFTER a green final invalidates its proof instead of riding on it (Codex 2026-09-11 L#13)	left: drives the manager
+CampaignManager > a gap sprint that ran after a green final does not deliver on that final's proof (Codex 2026-09-11 L#13)	left: drives the manager
+CampaignManager > an OLD green final sprint does not rewind the ladder or satisfy the proofs (Codex 2026-09-11 K#9, K#10)	left: drives the manager
+CampaignManager > a drained gap is inserted BEFORE the final proof sprint (Codex 2026-09-11 J#11)	left: drives the manager
+CampaignManager > a repeated audit entry gets ONE sprint (Codex 2026-09-11 I#5)	left: drives the manager
+CampaignManager > with NO player runner configured the game is not delivered (Codex 2026-09-11 H#8)	left: drives the manager
+CampaignManager > delivery rounds that keep ending with the SAME proofs missing stop, and progress starts the budget again (Codex 2026-09-11 H#1)	left: drives the manager
+CampaignManager > an ABSENT and a STALE play-through are the same unmet proof, and the budget charges for both (Codex 2026-09-11 L#8)	left: drives the manager
+CampaignManager > a play-through that could not drive the game says so in its identity (Codex 2026-09-11 L#7)	left: drives the manager
+CampaignManager > ALTERNATING defects cannot bounce for ever (Codex 2026-09-11 O#5)	left: drives the manager
+CampaignManager > an upgraded signature FORMAT is not progress (Codex 2026-09-11 L#9)	left: drives the manager
+CampaignManager > at the final sprint a record with no timestamp of its own is not proof (Codex 2026-09-11 G#4)	left: drives the manager
+CampaignManager > a STALE NUnit record cannot be laundered into fresh proof by the prose fallback (Codex 2026-09-11 C#10)	left: drives the manager
+CampaignManager > a CANCELLED coverage sprint does not start a final proof sprint (Codex 2026-09-11 C#1)	left: drives the manager
+CampaignManager > adopting an executor retry advances the freshness clock (Codex 2026-09-11 C#9)	left: drives the manager
+CampaignManager > …to when that retry STARTED, not to when it was noticed (Codex 2026-09-13 AK#6)	left: drives the manager
+CampaignManager > the art bounce does not fight a GDD that ASKED for flat art (Codex 2026-09-11 B#17)	left: drives the manager
+CampaignManager > a failed remediation attempt retries with the art directive when the placeholder count did not drop	left: drives the manager
+CampaignManager > real sprites added under new names satisfy the art gate — no directive on the retry	left: drives the manager
+CampaignManager > the delivery report carries the independent reviewer's verdict verbatim, or says it did not run	left: drives the manager
+CampaignManager > withholds the report when the campaign moves on WHILE the review is gathered (Codex 2026-09-13 AF#6)	left: drives the manager
+CampaignManager > a spent coverage-remediation sprint is NOT a delivery when the measured tree is refused	left: drives the manager
+CampaignManager > bounces a completion once when the sprint demanded a capture and none exists	left: drives the manager
+CampaignManager > a completion whose last test run was red is not green (mechanical test gate)	left: drives the manager
+CampaignManager > capture evidence demands meaningful, non-identical frames	left: drives the manager
+CampaignManager > reconcile judges outcomes INSIDE the per-campaign settle chain: a doubled settle cannot judge the final sprint twice	left: drives the manager
+CampaignManager > proofs still missing after the bounce budget: NOT DELIVERED, named, and the final sprint resumes by itself (non-waivable 2026-09-10)	left: drives the manager
+CampaignManager > a final sprint that never ran a test is NOT delivered (was: delivered with a caveat)	left: drives the manager
+CampaignManager > revival resets the bounce COUNTERS the gates read, not just the booleans	left: drives the manager
+CampaignManager > revival restores the delivery-verification gate along with the other evidence gates	left: drives the manager
+CampaignManager > a provider outage during PLANNING parks with self-revival and replans when the chain recovers	left: drives the manager
+CampaignManager > a transiently blocked GDD draft is ADOPTED from the executor's retry, not redrafted and charged	left: drives the manager
+CampaignManager > an outage-caused draft settle PARKS with self-revival instead of redrafting into the wall	left: drives the manager
+CampaignManager > draft deferral is time-bounded: a tip that keeps promising a retry cannot defer forever	left: drives the manager
+CampaignManager > a GDD draft that completed while the process was down is judged on restart, not redrafted	left: drives the manager
+CampaignManager > finds a GDD the draft wrote in a docs/ subfolder instead of redrafting	left: drives the manager
+CampaignManager > a draft that keeps completing without a discoverable GDD is bounded by the draft budget	left: drives the manager
+CampaignManager > a fresh attempt starts with a fresh deferral clock: a stale reconcileDeferredSince cannot charge its first reap	left: drives the manager
+CampaignManager > a double-tapped approval plans ONE ladder and starts ONE sprint	left: drives the manager
+CampaignManager > two concurrent REVISION replies draft once (Codex 2026-09-12 X)	left: drives the manager
+CampaignManager > re-sharing a revised GDD under the same filename rewrites docs/ so sprints build the new design	left: drives the manager
+CampaignManager > the failure tail is REPLACED across revives — exactly one tail, the latest	left: drives the manager
+CampaignManager > every gap the audit NAMED gets a sprint, past the round budget (Codex 2026-09-11 F#9)	left: drives the manager
+CampaignManager > a clean coverage verdict from a WINDOWED audit is caveated, not reported as audited clean	left: drives the manager
+CampaignManager > a green whose visual gate never ran SAYS so in the delivery report	left: drives the manager
+CampaignManager > a delivery report lost in the crash window is re-sent on the next boot, once	left: drives the manager
+CampaignManager > a boot that finds a FAILED tip past its time box escalates instead of silently resubmitting	left: drives the manager
+CampaignManager > a boot that finds a FAILED tip charges the attempt, and a spent budget stops the campaign	left: drives the manager
+CampaignManager > a boot during a provider outage parks the dead tip WITHOUT charging an attempt, and recovery resubmits	left: drives the manager
+CampaignManager > a restart while state='planning' resumes the persisted ladder instead of replanning	left: drives the manager
+CampaignManager > an idea-mode restart before the draft was submitted re-drafts, never plans from another game's GDD	left: drives the manager
+CampaignManager > a draft parked by an outage self-revives by re-drafting, not by planning from an unrelated GDD	left: drives the manager
+CampaignManager > resumeActive leaves a still-running task alone	left: drives the manager
+CampaignManager > defects the gate review found (2026-09-07) > a structural bounce followed by a tree that passes DELIVERS, and the headline follows the newest measurement	left: drives the manager
+CampaignManager > defects the gate review found (2026-09-07) > a terminal failure that merely MENTIONS a provider on a healthy chain stops — no self-revival	left: drives the manager
+CampaignManager > defects the gate review found (2026-09-07) > a tree that still does not compile after the delivery bounces is NOT delivered	left: drives the manager
+CampaignManager > defects the gate review found (2026-09-07) > the second delivery bounce carries the CURRENT reason, not the first one	left: drives the manager
+CampaignManager > defects the gate review found (2026-09-07) > an AUDIO remediation sprint is not judged by the sprite count	left: drives the manager
+CampaignManager > defects the gate review found (2026-09-07) > revival resets the art and prose one-shots and strips stale time-box directives	left: drives the manager
+CampaignManager > defects the gate review found (2026-09-07) > stripTimeBoxDirectives removes both the narrowing blocks and the exhausted line	replayed: stripTimeBoxDirectives
+CampaignManager > defects the gate review found (2026-09-07) > a shutdown-caused tip found at boot is resubmitted even when the time box is past its last narrowing	left: drives the manager
+CampaignManager > defects the gate review found (2026-09-07) > a campaign started while every provider is cooling parks before submitting anything	left: drives the manager
+CampaignManager > defects the gate review found (2026-09-07) > a partial delivery that stopped on a refusal is re-sent after a restart; a plain failure is not	left: drives the manager
+CampaignManager > an idea-mode draft is built only after approval (CMP-1) > a person's revival of a failed revision re-opens the gate instead of planning the rejected draft	left: drives the manager
+CampaignManager > an idea-mode draft is built only after approval (CMP-1) > a campaign cancelled for its revision budget revives at the gate with a fresh budget	left: drives the manager
+CampaignManager > an idea-mode draft is built only after approval (CMP-1) > an outage self-revival of a revision re-opens the gate instead of planning	left: drives the manager
+CampaignManager > an idea-mode draft is built only after approval (CMP-1) > planning refuses an idea-mode campaign nobody approved, and a boot resume goes back to the gate	left: drives the manager
+CampaignManager > an idea-mode draft is built only after approval (CMP-1) > 'amend gdd' cannot approve a draft that is still in revision	left: drives the manager
+CampaignManager > a recorded stop never wedges a campaign (CMP-2) > a stop recorded before a restart lands the campaign failed and revivable on boot	left: drives the manager
+CampaignManager > a recorded stop never wedges a campaign (CMP-2) > a person's cancel in the lineage is judged at boot even when no stop was stamped	left: drives the manager
+CampaignManager > a recorded stop never wedges a campaign (CMP-2) > the submission guard carries a recorded stop out instead of returning silently	left: drives the manager
+CampaignManager > a recorded stop never wedges a campaign (CMP-2) > 'kampanya iptal' cancels the requester's active campaign, frees the project, and can be revived	left: drives the manager
+CampaignManager > a recorded stop never wedges a campaign (CMP-2) > another person in the chat cannot cancel the campaign	left: drives the manager
+CampaignManager > only the campaign's owner answers its GDD gate, and only on purpose (CMP-4) > another person's approval in the same chat is not the gate's answer	left: drives the manager
+CampaignManager > only the campaign's owner answers its GDD gate, and only on purpose (CMP-4) > an unrelated message from the owner falls through instead of spending a revision round	left: drives the manager
+CampaignManager > only the campaign's owner answers its GDD gate, and only on purpose (CMP-4) > the owner's explicit revision redrafts with the note, and the owner's approval builds	left: drives the manager
+CampaignManager > only the campaign's owner answers its GDD gate, and only on purpose (CMP-4) > an unanswered gate expires into a cancelled campaign that frees the chat and revives onto the same draft	left: drives the manager
+CampaignManager > only the campaign's owner answers its GDD gate, and only on purpose (CMP-4) > a gate that was waiting when the process stopped still expires after a restart	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > 'kampanya iptal' stops a campaign parked for self-revival, and its appointment submits nothing (campaign#0)	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > '/campaign cancel' reaches a parked campaign too (campaign#0)	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > 'amend gdd' reaches the campaign the delivery gate parked for drift, from its owner only (campaign#2, campaign#5)	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > 'amend gdd' on a running campaign leaves the approved document unless its owner says it	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > only the campaign's owner revives it, in the chat or by command (campaign#5)	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > a person's stop of the GDD draft stops the campaign instead of starting a new paid draft (campaign#4)	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > a draft stopped before a restart is not redrafted at boot (campaign#4)	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > a stopped revision revives at the gate without carrying the stopped lineage into the new generation (campaign#4)	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > a person's stop of a sprint owes no delivery report after a restart (campaign#3)	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > a stop recorded before a restart is carried out at boot without a delivery report (campaign#3)	left: drives the manager
+CampaignManager > a person's control commands reach every campaign they own, and only theirs (campaign-control) > a plain stop whose notice landed is not re-sent at boot; one whose notice was lost still is (campaign#3)	left: drives the manager
+CampaignManager > a GDD is read only from inside the project (CMP-12) > a named path that leaves the project is refused, not read	left: drives the manager
+CampaignManager > a GDD is read only from inside the project (CMP-12) > a GDD link that points outside the project is not followed	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > builds the document named by its full path, not the repository's other GDD	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > builds the document named by the real spelling of its full path, not the repository's other GDD	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > builds the document named by its bare file name, kept in docs/, not the repository's other GDD	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > refuses a full path outside the project in so many words, and builds no other design	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > refuses a relative path that leaves the project in so many words, and builds no other design	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > refuses a path from the home directory in so many words, and builds no other design	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > finds a named folder under docs/ when the message left docs/ out	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > README.md'yi baştan sona oku is the user's task, not a build from that document	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Rewrite docs/save-notes.md from scratch is the user's task, not a build from that document	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Run the end-to-end tests in docs/e2e.md is the user's task, not a build from that document	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Read docs/notes.md end to end is the user's task, not a build from that document	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Baştan sona docs/notes.md dosyasını oku is the user's task, not a build from that document	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Implement docs/notes.md from scratch is the user's task, not a build from that document	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Rewrite README.md from scratch is the user's task, not a build from that document	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Rewrite loadGDD from scratch is the user's task, not a build from that document	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Build the game and fix my_gdd_parser.ts is the user's task, not a build from that document	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Rewrite this from scratch with Quillmoor_GDD.md attached is the user's task, not a build from it	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Read it end to end with notes.md attached is the user's task, not a build from it	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Read the GDD end to end is the user's task, not a build of the repository's GDD	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > GDD'yi baştan sona oku is the user's task, not a build of the repository's GDD	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Implement the GDD changes in the HUD is the user's task, not a build of the repository's GDD	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Don't build the game in docs/Quillmoor_GDD.md starts no build	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > How do I build the game in docs/Quillmoor_GDD.md? starts no build	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Bu oyunu yap: docs/Quillmoor_GDD.md mı? starts no build	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > Don't build the game in the GDD starts no build	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > holds the design named beside a style sheet the build is aimed at for confirmation, not the style sheet	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds a procedure the build follows at the gate, and plans from it only once the user approves	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > revives an expired gate back onto the same document, never into planning it unconfirmed	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > never rewrites the document it holds at the gate, whatever the reply asks	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds an attached design whose caption does not plainly ask for the build at the gate: Can we build the game from this?	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds an attached design whose caption does not plainly ask for the build at the gate: I tried to build the game from this GDD	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > calls the document it holds no draft when asked to amend it	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > answers a new build request while it is open with how to name another design	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > calls the document it holds no draft when the gate expires and is revived, and offers no revision	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > drafts nothing when the document it held is gone by the time the gate is revived	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds the design a question-form request names at the gate	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > drafts the idea a polite opening carries, at the gate	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds a design with a qualifier after its name at the gate	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds the newest GDD in docs/ at the gate for "the GDD" the build is not aimed at	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > offers the first of two designs and names the other	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > names five of the other documents offered, and counts the rest	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > refuses a document it cannot read, as a build that starts at once does, and holds nothing	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > starts nothing for a feature request whose document sits in a parenthesis	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > drafts the sentence at the gate when its document is the subject of its own predicate	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds the design a report with no other reading names at the gate	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > leaves a bug report or a feature request on the design to the agent: When I build the game in docs/Bramble_GDD.md, Unity crashes.	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > leaves a bug report or a feature request on the design to the agent: Unity crashes when I build the game from docs/Bramble_GDD.md	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > leaves a bug report or a feature request on the design to the agent: Build the game in docs/Bramble_GDD.md fails on Android	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > leaves a bug report or a feature request on the design to the agent: Make the game in docs/Bramble_GDD.md faster	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > leaves a bug report or a feature request on the design to the agent: Can you make the game in docs/Bramble_GDD.md faster?	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > leaves a bug report with the design attached to the agent	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds a document the message only calls the design at the gate: Polish the menu, the design is in docs/menu.md, then build the game for Android	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds a document the message only calls the design at the gate: Fix the HUD. The design is in docs/hud.md. Then build the game.	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > drafts the idea, not the newest GDD in docs/, when the message says its GDD is lost: I lost my GDD, build the game where a gardener plants one new bed each season and every harvest buys a bigger greenhouse	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > drafts the idea, not the newest GDD in docs/, when the message says its GDD is lost: My GDD was deleted, build the game where a gardener plants one new bed each season and every harvest buys a bigger greenhouse	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds the Turkish wish at the gate	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > builds at once from the Turkish "let's"	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > holds a document the build is made with at the gate	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a build not plainly aimed at its design waits at the approval gate > still builds at once from a design the build is plainly aimed at	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > starts nothing when the only design beside the style sheet is one the message turns away	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > builds nothing from a GDD the message calls the design and rules out	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > starts nothing for a build aimed at the build instructions	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > an idea that names its style sheet is drafted from the idea, at the approval gate	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > an idea beside a GDD the message says it does not have is drafted from the idea, not from docs/: I don't have a GDD, but build a game where the beekeeper moves her hives between meadows as the seasons turn	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > an idea beside a GDD the message says it does not have is drafted from the idea, not from docs/: The GDD doesn't exist yet; build a game where the beekeeper moves her hives between meadows as the seasons turn	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > an idea beside a GDD the message says it does not have is drafted from the idea, not from docs/: GDD henüz yazılmadı, şöyle bir oyun yap: arıcı kovanlarını mevsim döndükçe çayırdan çayıra taşır	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > Build the game in docs/Quillmoor_GDD builds docs/Quillmoor_GDD.md, the document with that name	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > Build the game in QuillmoorGDD builds docs/QuillmoorGDD.md, the document with that name	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > Quillmoor_GDD'deki oyunu yap builds docs/Quillmoor_GDD.md, the document with that name	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > Build the game in docs/Quillmoor_GDD builds docs/Quillmoor_GDD, the document with that name	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > names every document the name could be, and builds none of them	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > says a name with no document behind it could not be read	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > does not read a file with no extension as the design when it is not text	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > refuses a link in so many words	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > refuses a format no design is read from, even when the file is there	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > reads a named PowerPoint deck through the document extractor	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > Build this game: docs/Quillmoor_GDD (1).md builds docs/Quillmoor_GDD (1).md, not the original beside it or the repository's GDD	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > Bu oyunu yap: docs/Quill+Moor_GDD.md builds docs/Quill+Moor_GDD.md, not the original beside it or the repository's GDD	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > reads a named workbook through the document extractor	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a design named without a readable extension, or by a link > refuses a drive-letter path as outside the project	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > reads an unquoted name with spaces whole, and builds no shorter name in its place	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > says a named document that is not there could not be read, and builds no other design	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a named document in a rich format > is built from its text, kept as Markdown beside it; the PDF itself is not touched	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a named document in a rich format > held at the gate, is kept as its text and approved from it, never from the PDF's bytes	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a named document in a rich format > never replaces another document that already holds the same name	left: drives the manager
+CampaignManager > the design a message named by its path (intake-gdd-path) > a named document in a rich format > with no text to read is said so, and no other design is built	left: drives the manager
+CampaignManager > the gate presents the document the draft just wrote (CMP-5) > a fresh draft in a subfolder wins over an older docs/GDD.md with a closer name	left: drives the manager
+CampaignManager > the gate presents the document the draft just wrote (CMP-5) > the path the draft names wins, and a revision is told which file it revises	left: drives the manager
+CampaignManager > the gate presents the document the draft just wrote (CMP-5) > a revision written beside the old draft is the one presented	left: drives the manager
+CampaignManager > a compile a dirty tree cannot bind is NOT MEASURED, never 'does not compile' (CMP-6) > the verdict says NOT MEASURED and carries no refusal	left: drives the manager
+CampaignManager > a compile a dirty tree cannot bind is NOT MEASURED, never 'does not compile' (CMP-6) > a mid-ladder sprint whose milestone commit failed is not bounced as a compile failure	left: drives the manager
+CampaignManager > a campaign is only acted on by the manager of its own project (CMP-7) > boot resume and revival in project B never touch project A's campaign	left: drives the manager
+CampaignManager > a campaign is only acted on by the manager of its own project (CMP-7) > project A's active campaign on a shared chat does not block a campaign for project B	left: drives the manager
+CampaignManager > a campaign is only acted on by the manager of its own project (CMP-7) > the same project spelled differently is still the same project	left: drives the manager
+CampaignManager > the final sprint's suite proof is a run the campaign makes itself (CMP-8) > a record the worker wrote is not delivery proof when the campaign runs no suite of its own	left: drives the manager
+CampaignManager > the final sprint's suite proof is a run the campaign makes itself (CMP-8) > a record the campaign's run did not stamp with its ticket's run id is not delivery proof	left: drives the manager
+CampaignManager > the final sprint's suite proof is a run the campaign makes itself (CMP-8) > the campaign's own run, stamped with its ticket, delivers — and the worker's record is removed first	left: drives the manager
+CampaignManager > the final sprint's suite proof is a run the campaign makes itself (CMP-8) > an admitted receipt binds the record only when its counts are the record's	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > ran: the delivery names the target, the time it was watched and the screenshot	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a crash is a defect: it goes back into work with the lines, and a fixed build delivers	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a game that keeps crashing is not delivered: the rounds are bounded like the other gates	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > no emulator is a missing means: the campaign finishes and says it was not tried, why and how to	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a server without the tool is a missing means too	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > an app launched whose log nobody could read is neither a pass nor a defect	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > an Xcode export the install builds into is still the artifact that was proven	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a proven Android build is installed although the first platform named failed to build	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a Device-SDK export is tried as a simulator export of its own, and the delivered build stays	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > builds no second export when the delivery build already states the Simulator SDK	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a desktop design is untouched: nothing is installed and the report does not mention a device	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a desktop design that only mentions a phone is untouched too: "# GDD\n\nPlatform: Windows. There is no mobile version."	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a desktop design that only mentions a phone is untouched too: "# GDD\n\nShips on Windows. The hero answers ringing phones."	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > builds a phone player beside the project's own, installs it and delivers	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > asks for the simulator export straight away when no device is named	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > makes the ordinary iOS build when the owner named a device	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > falls back to the ordinary build when the simulator export states no SDK (an older Strada.Core)	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > tries the other phone platform when the Editor has no module for the first	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > delivers, saying which phone build was not made and how to get it, when neither module is there	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > delivers when the phone build could not run here at all, and says why	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > gives the worker the compiler's words when a build the document names fails	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > sends a phone build that fails for the game's own reasons back to work with its errors	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > does not install a phone build whose receipt is refused, and still delivers	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > does not take a phone build that produced another platform for one	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > is not delivered while the phone build keeps failing, and the report says it failed	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > still asks for the project's own target after a phone build switched the Editor	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > a phone build that was not tried on a device still delivers	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > adds no second build when the project's own build is already for a phone	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > any other design asks the builder exactly as before: "# GDD\n\nA tide-pool sorting game."	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > any other design asks the builder exactly as before: "# GDD\n\nA tide-pool sorting game for tablets. Ships on Android."	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > any other design asks the builder exactly as before: "# GDD\n\nShips on Windows. There is no mobile version."	left: drives the manager
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > any other design asks the builder exactly as before: "# GDD\n\nA tide-pool sorting game for the web browser. Not for tablets."	left: drives the manager
+
+# src/campaign/campaign-reconnect.test.ts
+a campaign whose owner reconnected under a new chat id > answers a cancel sent in words through route	left: drives the manager
+a campaign whose owner reconnected under a new chat id > answers a cancel sent in words through preRoute	left: drives the manager
+a campaign whose owner reconnected under a new chat id > is this chat's campaign before a slash command runs through route	left: drives the manager
+a campaign whose owner reconnected under a new chat id > is this chat's campaign before a slash command runs through preRoute	left: drives the manager
+a campaign whose owner reconnected under a new chat id > stays where it is for another person, or a message that names no conversation	left: drives the manager
+
+# src/campaign/campaign-repository-probes.test.ts
+repository probes on a project with no repository > answers every probe without starting git	left: drives the manager
+repository probes on a project with no repository > still asks git when GIT_DIR points it at a repository elsewhere	left: drives the manager
+repository probes on a project with no repository > still asks git, and reads the revision, once the project is a repository	left: drives the manager
+
+# src/campaign/campaign-revive-words.test.ts
+the revive command > kampanya devam ediyor mu? → not a command	left: drives the manager
+the revive command > kampanya devam etmesin → not a command	left: drives the manager
+the revive command > kampanya devam etme → not a command	left: drives the manager
+the revive command > kampanya devam et mi? → not a command	left: drives the manager
+the revive command > campaign retry count? → not a command	left: drives the manager
+the revive command > campaign continue or cancel, which is safer? → not a command	left: drives the manager
+the revive command > resume campaign tomorrow, not now → not a command	left: drives the manager
+the revive command > kampanya devam → the command	left: drives the manager
+the revive command > kampanya devam et → the command	left: drives the manager
+the revive command > kampanya devam et! → the command	left: drives the manager
+the revive command > kampanyayı devam ettir. → the command	left: drives the manager
+the revive command > kampanya devam etsin → the command	left: drives the manager
+the revive command > Kampanya devam edin, lütfen → the command	left: drives the manager
+the revive command > kampanya sürdür → the command	left: drives the manager
+the revive command > campaign resume → the command	left: drives the manager
+the revive command > Campaign retry. → the command	left: drives the manager
+the revive command > campaign continue please → the command	left: drives the manager
+the revive command >   resume campaign   → the command	left: drives the manager
+
+# src/campaign/campaign-scope-report.test.ts
+the delivery report names each milestone's GDD rows and how its verdict was reached (W14) > counts the rows, marks the park, names the basis, the writer, the shadow verdict and the disclosed rows	left: drives the manager
+the delivery report names each milestone's GDD rows and how its verdict was reached (W14) > with the gate off and no ledger the report gains no line	left: drives the manager
+the delivery report names each milestone's GDD rows and how its verdict was reached (W14) > an unreadable ledger is said to be unreadable, not reported as empty	left: drives the manager
+the status a person asks for (W14) > carries the row counts, the park and the gate's wiring; with nothing to say it adds nothing	left: drives the manager
+the status a person asks for (W14) > describeStatus reads the gate's wiring from the manager	left: drives the manager
+/campaign rows (W14) > summarises every milestone, and lists one milestone's rows with their tests and last results	left: drives the manager
+/campaign rows (W14) > says when there is no ledger instead of listing nothing	left: drives the manager
+/campaign waive is a person's decision, for the campaign's owner only (W14) > refuses anyone but the campaign's owner and changes nothing	left: drives the manager
+/campaign waive is a person's decision, for the campaign's owner only (W14) > refuses a waiver with no reason	left: drives the manager
+/campaign waive is a person's decision, for the campaign's owner only (W14) > the owner's waiver is recorded, disclosed, dequeued, and the row no longer blocks the judge	left: drives the manager
+/campaign waive is a person's decision, for the campaign's owner only (W14) > waives a whole GDD section by its number	left: drives the manager
+/campaign waive is a person's decision, for the campaign's owner only (W14) > names a target that matches nothing instead of waiving at random	left: drives the manager
+/campaign waive is a person's decision, for the campaign's owner only (W14) > a stale copy saved after the waiver does not undo it or requeue the row	left: drives the manager
+/campaign waive is a person's decision, for the campaign's owner only (W14) > a waived row is not among the rows the next acceptance file is written for	left: drives the manager
+/campaign rejudge replays the judge and changes nothing (W14) > on a campaign that went green on prose, none of the stored greens stands, and the record is untouched	left: drives the manager
+/campaign rejudge replays the judge and changes nothing (W14) > replays a stored verdict from its stored input and says whether the replay agrees	left: drives the manager
+/campaign rejudge replays the judge and changes nothing (W14) > a campaign id from another project is not judged	left: drives the manager
+rowsNamedBy > reads one label through the forms a person writes it in	left: drives the manager
+rowsNamedBy > does not take one label for another that differs only in a digit	left: drives the manager
+rowsNamedBy > names a row by its id before trying it as a label	left: drives the manager
+rowsNamedBy > names a section and every subsection under it, and nothing beside it	left: drives the manager
+rowsNamedBy > waives nothing for a target that names nothing, an empty one included	left: drives the manager
+
+# src/campaign/campaign-status-failed.test.ts
+a failed campaign > is the one described, over an older delivered one	ported: tests_ported.rs
+a failed campaign > is found when it is the only one, past many campaigns of other projects	ported: tests_ported.rs
+a failed campaign > is the one a waiver is aimed at	ported: tests_ported.rs
+a failed campaign > stays out of the list the boot sweep reads	ported: tests_ported.rs
+
+# src/campaign/campaign-unattended-question.test.ts
+a campaign sprint that asked a question > is told that nobody will answer (Paused on a question. This campaign sprint does not wait for a reply; a retried attempt is told to decide for itself.)	left: drives the manager
+a campaign sprint that asked a question > is told that nobody will answer (Paused on a question for you. Reply here with your answer and the work continues.)	left: drives the manager
+a campaign sprint that asked a question > an ordinary block is not (guard)	left: drives the manager
+
+# src/campaign/compile-gate.test.ts
+the delivery gate asks the compiler > a missing verifier is NOT a pass	left: drives the manager
+the delivery gate asks the compiler > a verifier that throws is NOT a pass either	left: drives the manager
+the delivery gate asks the compiler > carries the error count through when the compiler answers	left: drives the manager
+the delivery gate asks the compiler > a clean compile passes	left: drives the manager
+the delivery gate asks the compiler > does not let one project's verifier be asked about another root	left: drives the manager
+what the report says about the compiler > prints DOES NOT COMPILE with the count	left: drives the manager
+what the report says about the compiler > prints NOT measured rather than staying silent	left: drives the manager
+what the report says about the compiler > says so when it compiles	left: drives the manager
+
+# src/campaign/delivery-entry-point.test.ts
+delivery report entry point > names the scene the build opens, the richer one beside it, and the scaffolding (Codex 2026-09-11 C#26)	left: drives the manager
+delivery report entry point > says it could not measure, rather than guessing OR going silent	left: drives the manager
+
+# src/campaign/delivery-identity-wiring.test.ts
+the delivery gate reads the project's identity > refuses a handheld delivery whose project has no identity	left: drives the manager
+the delivery gate reads the project's identity > lets an identified project past, and says what it measured	left: drives the manager
+the delivery gate reads the project's identity > adds no line at all when the project has no settings file to read	left: drives the manager
+the delivery gate reads the project's identity > records the choice the document never made, with what measured it	left: drives the manager
+
+# src/campaign/find-for-status.test.ts
+CampaignManager.findForStatus / describeStatus > prefers the active campaign on the asking chat, then any active one on the project	ported: tests_ported.rs (the mocked storage lists are rows of a real database)
+CampaignManager.findForStatus / describeStatus > falls back to the newest terminal campaign of this project, ignoring other projects	ported: tests_ported.rs (the mocked storage lists are rows of a real database)
+CampaignManager.findForStatus / describeStatus > describeStatus carries the manager's own limits and resolves the milestone task	ported: tests_ported.rs (the mocked storage lists are rows of a real database)
+
+# src/campaign/gdd-discovery.test.ts
+which document is THE GDD > takes the design document, not the newest report about it	left: drives the manager
+which document is THE GDD > a report filed in a subfolder of the system's own output never outranks the design	left: drives the manager
+which document is THE GDD > scores a name by how far it is from being a GDD and nothing else	replayed: gddNameDistance
+which document is THE GDD > prefers a newer design document over an older one	left: drives the manager
+which document is THE GDD > falls back to a derivative when that is all there is	left: drives the manager
+
+# src/campaign/ledger-closure.test.ts
+a ledger row is closed only by its own check passing on this revision (W12) > a row that passed on the current revision closes with no resolver call	left: drives the manager
+a ledger row is closed only by its own check passing on this revision (W12) > a failing row stays open although a landed line satisfies the word match	left: drives the manager
+a ledger row is closed only by its own check passing on this revision (W12) > a pass on another revision, a superseded check or a weak one closes nothing	left: drives the manager
+a ledger row is closed only by its own check passing on this revision (W12) > holds every blocking row, not only those a coverage sprint carries; waived, excluded, aspiration and look-and-feel rows never block	left: drives the manager
+a ledger row is closed only by its own check passing on this revision (W12) > a coverage sprint that carries no row still goes to the resolver, and only that one	left: drives the manager
+a ledger row is closed only by its own check passing on this revision (W12) > binds a sprint to its row by the row's lineage, so an older wording of the row is judged by the ledger too	left: drives the manager
+a ledger row is closed only by its own check passing on this revision (W12) > on a tree with uncommitted changes no row closes, and the reason is given	left: drives the manager
+without an enforced ledger the resolver decides exactly as before (W12) > no ledger, gate on	left: drives the manager
+without an enforced ledger the resolver decides exactly as before (W12) > an unreadable ledger, gate on	left: drives the manager
+without an enforced ledger the resolver decides exactly as before (W12) > a ledger, gate off	left: drives the manager
+without an enforced ledger the resolver decides exactly as before (W12) > a ledger, gate in shadow	left: drives the manager
+without an enforced ledger the resolver decides exactly as before (W12) > a ledger, no gate wired	left: drives the manager
+a coverage sprint for a ledger row carries the row (W12) > records the row id and shows the row's words, its check and its last result	left: drives the manager
+a coverage sprint for a ledger row carries the row (W12) > a requirement that is not a ledger row gets the same sprint as before	left: drives the manager
+the repair budget is counted per row (W12) > a row two sprints carried has spent its budget, whatever requirement each sprint was named after	replayed: withRepairBudget
+
+# src/campaign/outage-settle.test.ts
+was it the provider layer that stopped the run > trusts the executor's own marker with no second opinion	replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > trusts the provider chain's own verdict too — even after the probe has since succeeded	replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > the Turkish executor's stop text is the same stop (Codex review 2026-09-08)	replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > still requires the registry to agree for free text	replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > a real sprint failure is not an outage	replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > the executor's inactivity stop is an outage when a provider failed recently — even if a probe passed since	replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > a failure DURING the attempt explains the attempt, even after the chain heals	replayed: isOutageCausedSettle
+who said it, and where > refuses a settlement that merely TALKS ABOUT the provider message	replayed: isOutageCausedSettle
+who said it, and where > still trusts the chain and the executor when they report it themselves	replayed: isOutageCausedSettle
+a supervised run's stopped summary > keeps the executor's outage marker	replayed: isOutageCausedSettle
+a supervised run's stopped summary > does not turn a node's chain verdict into a clause of its own	replayed: isOutageCausedSettle
+
+# src/campaign/prose-only.test.ts
+documents are not delivery > flags a sprint whose only commits are docs	left: drives the manager
+documents are not delivery > passes a sprint that touched code or a scene	left: drives the manager
+documents are not delivery > leaves an empty sprint to the no-work gate	left: drives the manager
+the delivery budget's signature is a set of KINDS (Codex 2026-09-11 I#1, I#2) > ignores the numbers inside a proof and names the refusals that carry none	replayed: proofSignature
+a requirement's identity, and what a title can prove (Codex 2026-09-12 X#2) > is identified by its own field or its own prompt line, never by a truncated title	replayed: coverageRequirementOf
+a repair closes what came before it, by the clock (Codex 2026-09-12 X#4) > reads the attempt times when both sides carry them, not the ladder position	replayed: capabilityGapWork, reconcileCapabilityGaps
+the repair budget applies to every scheduling path (Codex 2026-09-12 W#5) > counts a legacy row's requirement whatever its line endings are	replayed: repairsForRequirement, withRepairBudget
+the repair budget applies to every scheduling path (Codex 2026-09-12 W#5) > splits candidates into what may still be repaired and what may not	replayed: withRepairBudget
+three answers about a repository, not two (Codex 2026-09-12 AA#1) > tells a revision, a confirmed absence and an UNBORN repository apart	left: drives the manager
+a dirty tree is an unknown revision (Codex 2026-09-12 W#4) > is false on a clean checkout, true with uncommitted work, and true where git cannot answer	left: drives the manager
+a recorded closure and the revision it was read on (Codex 2026-09-12 V#4) > holds only for the revision it names	replayed: closureHolds
+how many repairs one requirement may have (Codex 2026-09-12 V#1) > counts the sprints for THAT requirement, whatever they are called	replayed: capabilityGapWork, repairsForRequirement
+a capability gap whose repair proved closure (Codex 2026-09-12 U#F1) > clears the mark the reporting sprint left, so the work is not scheduled again	replayed: capabilityGapWork, reconcileCapabilityGaps, unscheduledGaps
+a capability gap whose repair proved closure (Codex 2026-09-12 U#F1) > only a repair that came AFTER the report can close it (Codex 2026-09-12 W#6)	replayed: capabilityGapWork, reconcileCapabilityGaps
+a capability gap whose repair proved closure (Codex 2026-09-12 U#F1) > keeps the mark when the repair FAILED, or when another gap is what closed	replayed: capabilityGapWork, reconcileCapabilityGaps
+which GDD requirements still need a sprint (Codex 2026-09-11 J#12, J#13) > names each requirement once, by its whole text	replayed: unscheduledGaps
+which GDD requirements still need a sprint (Codex 2026-09-11 J#12, J#13) > a FRESH AUDIT reopens a requirement a finished sprint claimed, and a legacy row is still recognised (Codex 2026-09-11 K#1, K#2)	replayed: unscheduledGaps
+which GDD requirements still need a sprint (Codex 2026-09-11 J#12, J#13) > a sprint that FAILED covers nothing, and a green or open one covers its own requirement	replayed: unscheduledGaps
+attemptRunId (the open half of Codex F#10 / I#11) > is stable within an attempt and different across attempts	replayed: attemptRunId
+deliveryFailureKinds — identity from the gates, not their prose (Codex 2026-09-11 K#3, K#4, K#5) > names the gates that failed, and nothing a sentence can change	left: drives the manager
+deliveryFailureKinds — identity from the gates, not their prose (Codex 2026-09-11 K#3, K#4, K#5) > different play-through defects are DIFFERENT work (Codex 2026-09-11 L#7)	left: drives the manager
+a milestone's ownership ledger (Codex 2026-09-11 L#4, O#11) > keeps the earliest roots as well as the newest tasks	replayed: rememberOwnedTask
+
+# src/campaign/requirement-identity-closure.test.ts
+the content fingerprint — one table for the whole family > operator: DIFFERENT asks — Score < 10 ↔ Score > 10	left: drives the manager
+the content fingerprint — one table for the whole family > operator: DIFFERENT asks — Score >= 10 ↔ Score > 10	left: drives the manager
+the content fingerprint — one table for the whole family > sign: DIFFERENT asks — Set gravity = -10 ↔ Set gravity = 10	left: drives the manager
+the content fingerprint — one table for the whole family > sign: DIFFERENT asks — Set gravity = -10 ↔ Set gravity = +10	left: drives the manager
+the content fingerprint — one table for the whole family > sign: DIFFERENT asks — The score may go to -5 ↔ The score may go to 5	left: drives the manager
+the content fingerprint — one table for the whole family > sign at the start: DIFFERENT asks — -10 gravity is the floor ↔ 10 gravity is the floor	left: drives the manager
+the content fingerprint — one table for the whole family > approximation ~: DIFFERENT asks — ~60 fps in the built player ↔ 60 fps in the built player	left: drives the manager
+the content fingerprint — one table for the whole family > approximation ≈: DIFFERENT asks — ≈60 fps in the built player ↔ 60 fps in the built player	left: drives the manager
+the content fingerprint — one table for the whole family > digit after letters: DIFFERENT asks — Support WebGL1 ↔ Support WebGL2	left: drives the manager
+the content fingerprint — one table for the whole family > digit after letters: DIFFERENT asks — The Ch2 Gull must spawn ↔ The Ch4 Gull must spawn	left: drives the manager
+the content fingerprint — one table for the whole family > digit after letters: DIFFERENT asks — Use HDRP2 for the render pipeline ↔ Use HDRP for the render pipeline	left: drives the manager
+the content fingerprint — one table for the whole family > percentage: DIFFERENT asks — Drop rate: 5% ↔ Drop rate: 5	left: drives the manager
+the content fingerprint — one table for the whole family > percentage: DIFFERENT asks — Crit chance 25% ↔ Crit chance 20%	left: drives the manager
+the content fingerprint — one table for the whole family > multiplier: DIFFERENT asks — 2× damage on a critical hit ↔ 2 damage on a critical hit	left: drives the manager
+the content fingerprint — one table for the whole family > degree: DIFFERENT asks — Rotate the turret 90° per second ↔ Rotate the turret 90 per second	left: drives the manager
+the content fingerprint — one table for the whole family > currency: DIFFERENT asks — The starter pack costs $5 ↔ The starter pack costs 5	left: drives the manager
+the content fingerprint — one table for the whole family > postfix +: DIFFERENT asks — 60+ fps ↔ 60 fps	left: drives the manager
+the content fingerprint — one table for the whole family > unit: DIFFERENT asks — The boot takes 10s ↔ The boot takes 10ms	left: drives the manager
+the content fingerprint — one table for the whole family > range: DIFFERENT asks — Spawn 10-20 enemies ↔ Spawn 10-30 enemies	left: drives the manager
+the content fingerprint — one table for the whole family > figure: DIFFERENT asks — 12 levels ↔ 13 levels	left: drives the manager
+the content fingerprint — one table for the whole family > short subject: DIFFERENT asks — Enable AI ↔ Enable UI	left: drives the manager
+the content fingerprint — one table for the whole family > preposition: DIFFERENT asks — Save progress to disk ↔ Save progress disk	left: drives the manager
+the content fingerprint — one table for the whole family > negation: DIFFERENT asks — The boss is defeated ↔ The boss is not defeated	left: drives the manager
+the content fingerprint — one table for the whole family > added clause: DIFFERENT asks — Save progress across restarts ↔ Save progress across restarts and to the cloud	left: drives the manager
+the content fingerprint — one table for the whole family > fresh diagnosis: DIFFERENT asks — Shop: absent ↔ Shop: the UI shell exists but nothing sells	left: drives the manager
+the content fingerprint — one table for the whole family > markdown decoration: ONE ask — Save progress across restarts: absent ↔ - **Saving progress across restarts.**	left: drives the manager
+the content fingerprint — one table for the whole family > verdict suffix: ONE ask — Shop: absent ↔ shop	left: drives the manager
+the content fingerprint — one table for the whole family > copula and modal: ONE ask — The shop must be implemented ↔ The shop is implemented	left: drives the manager
+the content fingerprint — one table for the whole family > run tail: ONE ask — Boss fight: absent, attempt 2 ↔ Boss fight: absent	left: drives the manager
+the content fingerprint — one table for the whole family > case and spacing: ONE ask — Score < 10 ↔ score  <  10.	left: drives the manager
+the content fingerprint — one table for the whole family > decoration on a short subject: ONE ask — - **Enable AI** ↔ Enable AI: absent	left: drives the manager
+the content fingerprint — one table for the whole family > run tail on a figure: ONE ask — The game runs at 60 fps ↔ the game runs at 60 fps, attempt 3	left: drives the manager
+the content fingerprint — one table for the whole family > redundant plus: ONE ask — Set gravity = +10 ↔ Set gravity = 10	left: drives the manager
+the content fingerprint — one table for the whole family > joining hyphen: ONE ask — Auto-save every level ↔ Auto save every level	left: drives the manager
+the content fingerprint — one table for the whole family > joining hyphen: ONE ask — The level-10 boss must be defeatable ↔ The level 10 boss must be defeatable	left: drives the manager
+the content fingerprint — one table for the whole family > strikethrough: ONE ask — ~~Shop~~ ↔ Shop	left: drives the manager
+the content fingerprint — one table for the whole family > list marker: ONE ask — - 10 levels ↔ 10 levels	left: drives the manager
+the content fingerprint — one table for the whole family > numbered list marker: ONE ask — 1. 10 levels ↔ 10 levels	left: drives the manager
+the content fingerprint — one table for the whole family > camelCase: ONE ask — SaveSystem must persist ↔ Save System must persist	left: drives the manager
+the content fingerprint — one table for the whole family > thousands separator: ONE ask — 6,400 shells ↔ 6.400 shells	left: drives the manager
+the content fingerprint — one table for the whole family > inflection: ONE ask — The game restarts ↔ The game restart	left: drives the manager
+the content fingerprint — one table for the whole family > every row is a pair of distinct wordings (the table cannot pass by accident)	left: drives the manager
+#27/#10/#17 a changed ask never inherits the proof of another > a proven requirement's evidence is never inherited by a different short-token ask	left: drives the manager
+#27/#10/#17 a changed ask never inherits the proof of another > …and an operator flip REOPENS the requirement instead of inheriting its proof	left: drives the manager
+#27/#10/#17 a changed ask never inherits the proof of another > …and a version digit does the same: WebGL1's proof is not WebGL2's	left: drives the manager; its helper calls are replayed (requirementKey)
+#28 lineage is history; the current version is the identity for closure > a reopened requirement does not share its closed predecessor's key	replayed: requirementKey
+#28 lineage is history; the current version is the identity for closure > a COSMETIC rewording still shares the key, so the repair budget survives it	left: drives the manager; its helper calls are replayed (requirementKey)
+#28 lineage is history; the current version is the identity for closure > the resolver is asked for the campaign: its calls are booked to that campaign (task #73)	left: drives the manager
+#28 lineage is history; the current version is the identity for closure > closure asks about the wording the document asks for NOW, and closes only that one	left: drives the manager
+#28 lineage is history; the current version is the identity for closure > asks with the NEWEST wording when one requirement has several sprints	left: drives the manager
+#28 lineage is history; the current version is the identity for closure > tells the resolver WHICH tree it is judging, so carried evidence can be held against it	left: drives the manager
+#28 lineage is history; the current version is the identity for closure > an unchanged requirement closed on this tree is never re-asked (the opposite direction)	left: drives the manager
+#29 a mid-flight upgrade does not double-schedule a legacy gap > the audit's re-listing of a running legacy gap is not a second sprint	left: drives the manager
+#29 a mid-flight upgrade does not double-schedule a legacy gap > the QUEUE is held to the same rule as the milestones, in the same pass	replayed: requirementKey, restoreLegacyWordings
+#31 inherited evidence cannot outlive its tree > a historical commit note does not close it on a tree it was not measured on	left: drives the manager
+#31 inherited evidence cannot outlive its tree > carriage with no tree bound to it closes nothing	left: drives the manager
+#31 inherited evidence cannot outlive its tree > closes on the SAME tree, so a cosmetic rewording never re-proves what stands	left: drives the manager
+#31 inherited evidence cannot outlive its tree > …and never when the measured line that proved it has left the record	left: drives the manager
+#31 inherited evidence cannot outlive its tree > the audit only carries evidence from a closure that holds on the tree it audits	left: drives the manager
+#10 signs and quantities decide what carries > a proven requirement whose sign flipped is REOPENED, never carried	left: drives the manager; its helper calls are replayed (requirementKey)
+#10 signs and quantities decide what carries > …while a cosmetic rewording of the SAME signed ask still inherits its closure	left: drives the manager
+#9 a prompt-only legacy requirement is not re-minted > the audit's re-listing of it is not a second sprint	left: drives the manager
+#9 a prompt-only legacy requirement is not re-minted > a row whose requirement is only its TRUNCATED TITLE is never spoken for	replayed: restoreLegacyWordings
+#17 a versioned name is not its fragment (the evidence half) > a WebGL1 commit does not close a WebGL2 requirement	left: drives the manager
+#17 a versioned name is not its fragment (the evidence half) > …and the WebGL2 commit still does (the opposite direction)	left: drives the manager
+#17 a versioned name is not its fragment (the evidence half) > a requirement that names no version is judged exactly as before	left: drives the manager
+
+# src/campaign/requirement-identity-wiring.test.ts
+a requirement's identity reaches the campaign > keys scheduling and the repair budget on the id, not the wording	replayed: requirementKey
+a requirement's identity reaches the campaign > never shows the id to a worker or a person	left: drives the manager
+a requirement's identity reaches the campaign > a legacy plain requirement is shown and stored exactly as it was	left: drives the manager
+a requirement's identity reaches the campaign > keys on the lineage AND this wording's content, deterministically (guard)	replayed: requirementKey
+
+# src/campaign/review-gate.test.ts
+the independent review as a gate (W13) > a weak check reopens its row and a verbatim quote adds a queued row, and both hold delivery as open GDD rows	left: drives the manager
+the independent review as a gate (W13) > a paraphrase, an unknown row id and a verdict are disclosed only: nothing is reopened, added or closed	left: drives the manager
+the independent review as a gate (W13) > a reviewer that throws or times out blocks nothing and is disclosed	left: drives the manager
+the independent review as a gate (W13) > with no reviewer configured it blocks nothing	left: drives the manager
+the independent review as a gate (W13) > shadow records what the findings would do in the ledger; the delivery decision stays the resolver's	left: drives the manager
+the independent review as a gate (W13) > off mode is today's advice: no rows in the prompt, no findings read, the ledger untouched	left: drives the manager
+the independent review as a gate (W13) > a review that answers after the campaign moved on: the outcome is what the store holds > a waiver saved while the reviewer ran is honoured: the row stays waived, its test stays, and it is not called reopened	left: drives the manager
+the independent review as a gate (W13) > a review that answers after the campaign moved on: the outcome is what the store holds > an amendment saved while the reviewer ran keeps its re-read rows, and the findings land on them	left: drives the manager
+the independent review as a gate (W13) > a review that answers after the campaign moved on: the outcome is what the store holds > a revive saved while the reviewer ran refuses this copy's save: the outcome changes nothing and says so	left: drives the manager
+the independent review as a gate (W13) > storage > the gate's record survives a reload beside the verbatim opinion	left: drives the manager
+
+# src/campaign/scope-settle-manager.test.ts
+a milestone is green only by the judge (scope gate on, W09) > a typed task_stuck with failing owned rows: a free bounce, a charged bounce, then parked with its rows queued and the next sprint submitted	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > stuck, but every owned row passed checks written by a different model: green, with the scope-proven caveat	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > the same rows written by a worker's own model do not prove scope: a stuck run is not green	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a milestone that owns no rows: green on done and passing gates (vacuous); a spent gate is not green	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a vacuous milestone whose no-work bounce was spent is not green: the second completion no longer stands either way	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a red record naming only acceptance tests is the gate's to judge; a mixed list fails the sprint as before	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > an unfiltered run's red line names no test, as production derives it: this attempt's fresh record, red only on acceptance checks, leaves the sprint to the gate	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > no prose verdict, and the producer's record red only on acceptance checks (exit 2, 'Failed(Child)'): the sprint is the gate's to judge	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a red line that states no counts is not the record's run: an acceptance-only record from earlier in the attempt does not waive 'the game threw'	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a record red only on acceptance names fails the sprint as before when it is red for another reason too, or is another run	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > an outage key takes the existing outage path with the attempt uncharged	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a lost publication is the machinery's, not the sprint's: one uncharged resubmit, then the budget applies	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > the uncharged resubmit is spent only when a resubmit follows: a lost publication at the attempt limit leaves it for the next budget	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > W01's rule on a completed run: an outage under the machinery's own error takes the outage path	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > W01's rule on a completed run: an error the worker's own run raised is red, not an uncharged resubmit	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a tampered check is red, and the stored bytes are put back	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a worker file outside the folder that answers for a check is named as the worker's, not as a restored system file	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a check fault calls the writer without charging; past its budget the milestone parks and the row is a check fault	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a row the writer cannot observe gets one uncharged round naming what to expose, and is red after it	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a campaign from before the gate gets its rows at its next settle, and the chat is told what was read	left: drives the manager
+a milestone is green only by the judge (scope gate on, W09) > a regression stays a regression after the run that found it, also on a row a parked milestone owns	left: drives the manager
+the system repairs its own checks, never charged (W09) > a check bound to something the game does not register is written again and measured again in the same settle	left: drives the manager
+the system repairs its own checks, never charged (W09) > a worker's dispute of a failing check goes to its writer, and the revised check is what decides	left: drives the manager
+the system repairs its own checks, never charged (W09) > a file the system rewrote that no longer compiles is the system's fault: never charged, and its good siblings are not rebound	left: drives the manager
+the system repairs its own checks, never charged (W09) > the other direction: bytes that compiled and that the worker's change broke are rebound, and the rebound check decides	left: drives the manager
+the final milestone (scope gate on, W09) > results are bound to the revision the gate's closure reads, and no system commit lands between the run and the gate	left: drives the manager
+the final milestone (scope gate on, W09) > a check the system repairs at the final milestone is its own commit, and the gate does not read it as the tree moving under its proofs	left: drives the manager
+the final milestone (scope gate on, W09) > …while a publication that lands in the same window is still the tree moving under the proofs	left: drives the manager
+the final milestone (scope gate on, W09) > a project without git binds results to its content fingerprint — the revision closure reads there — so passing rows close	left: drives the manager
+the final milestone (scope gate on, W09) > a park at the last milestone falls through to the delivery gate, which names the failing rows	left: drives the manager
+partial delivery (scope gate on, W09) > a parked milestone counts as settled: a spent coverage sprint leads to the final proof sprint, not a stop	left: drives the manager
+a check the independent review called weak (scope gate on, W09 + W13) > holds delivery naming the row, is asked once a round, and the next settle replaces the check once — its writer told why — and delivers	left: drives the manager
+a check the independent review called weak (scope gate on, W09 + W13) > a weak check on a row an earlier milestone owns is queued for a coverage sprint	left: drives the manager
+a check the independent review called weak (scope gate on, W09 + W13) > the settle writes the replacement with the reviewer's reason, and a retired test leaves its file even when no replacement is written yet	left: drives the manager
+shadow records and decides nothing (W09) > the same settles make the same decisions as off, with a verdict recorded and the checks taken back out of the project	left: drives the manager
+off is today's path (W09) > off calls no writer and no runner, writes no verdict, and settles a stuck completion as before	left: drives the manager
+the time box (scope gate on, W09) > splits the open rows: half stay, in GDD order, the rest move to a split sprint, and the directive names the kept rows	left: drives the manager
+the time box (scope gate on, W09) > a third overrun parks a milestone that owns rows instead of stopping the campaign, and the ladder moves on	left: drives the manager
+the time box (scope gate on, W09) > never splits the last planned milestone into one after it: its rows stay, half of them first	left: drives the manager
+the final milestone's missing proofs (W09) > the check-fault wording revives twice and then asks a person	ported: tests_ported.rs
+the campaign's own calls are made for their campaign (task #73) > the writer's write and repair calls and the planner's ledger and coverage calls run in the campaign's billing scope	left: drives the manager
+
+# src/campaign/scope-settle.test.ts
+failsOnlyOnAcceptance > is true only for a complete list of acceptance names under the cap	left: drives the manager
+a red verdict that fails only on acceptance checks (the verdicts production derives) > the whole-suite line names nothing: the attempt's record of the same run decides	left: drives the manager
+a red verdict that fails only on acceptance checks (the verdicts production derives) > a red line with no counts is tied to no record, so no record of an acceptance-only run waives it	left: drives the manager
+a red verdict that fails only on acceptance checks (the verdicts production derives) > a line that names its tests decides by them; a name of any other test fails the sprint whatever the record says	left: drives the manager
+a red verdict that fails only on acceptance checks (the verdicts production derives) > a line that names only acceptance tests and leaves some out: the record names the rest	left: drives the manager
+a red verdict that fails only on acceptance checks (the verdicts production derives) > recordFailsOnlyOnAcceptance: every failure named, each an acceptance test, and nothing else red	left: drives the manager
+how the run ended > an error the node bridge threw is the machinery's; one of the worker's own, or a red key beside it, is not	left: drives the manager
+how the run ended > a lost publication counts as the machinery's (the executor's own stamp)	left: drives the manager
+how the run ended > an outage is the worst key only when no red key is there	left: drives the manager
+how the run ended > workerIntegrity applies W01's rule: the machinery's errors give way to what sits beside them, and the count is made explicit	left: drives the manager
+writerFaultClass (W06's causes) > an outage of the writer is unmeasurable; every other cause is a check fault; neither is red	left: drives the manager
+parseWorkerLines > reads disputes from the end of the report, one per target	left: drives the manager
+parseWorkerLines > ignores a dispute buried before the last fifty lines	left: drives the manager
+timeBoxSplit > keeps ⌈n/2⌉ of the rows that do not pass, in GDD order; passing rows stay out of it	left: drives the manager
+nextScopeAction > red: a free bounce, a charged one, then park	left: drives the manager
+nextScopeAction > a check fault that survived its repair parks; an outage takes the outage path	left: drives the manager
+nextScopeAction > unmeasurable: an unbound row's round is free and does not spend the resubmit; a machine reason resubmits once, then parks	left: drives the manager
+nextScopeAction > green advances	left: drives the manager
+scopeBounceText > names each failing row, its test and what the check said, and how to dispute; one block per prompt	left: drives the manager
+the final milestone's missing proofs > names the failing rows, the check faults and a refused run, in words the delivery budget can classify	left: drives the manager
+the final milestone's missing proofs > a green final milestone holds nothing back but the check faults left elsewhere	left: drives the manager
+tamper is worded for who has to act (W05-3 / W09) > a restored system file and a worker's file outside the folder are two findings with two instructions	left: drives the manager
+tamper is worded for who has to act (W05-3 / W09) > only a worker's file: no sentence claims anything was restored	left: drives the manager
+
+# src/campaign/structure-in-prompt.test.ts
+the final sprint is told what the tree renders, on every submit > puts the measured refusal into the prompt	left: drives the manager
+the final sprint is told what the tree renders, on every submit > sends the final sprint to the sections of its own GDD file	left: drives the manager
+the final sprint is told what the tree renders, on every submit > never sends a text-only campaign's final sprint to look for a GDD file (review gdd-W10 P2)	left: drives the manager
+the final sprint is told what the tree renders, on every submit > replaces the previous block instead of stacking a stale one	left: drives the manager
+the final sprint is told what the tree renders, on every submit > keeps a tail appended after the block, and re-measures around it	left: drives the manager
+the final sprint is told what the tree renders, on every submit > says it trimmed a long measurement instead of capping it silently	left: drives the manager
+the final sprint is told what the tree renders, on every submit > keeps the art and audio inventory ahead of the trim	left: drives the manager
+the final sprint is told what the tree renders, on every submit > keeps whole lines when it trims a multi-line measurement	left: drives the manager
+the final sprint is told what the tree renders, on every submit > leaves the prompt alone when the project cannot be measured	left: drives the manager
+
+# src/campaign/visual-acceptance.test.ts
+the verdict > a look the model accepted is ACCEPTED, with the frame and provider it was judged from	left: drives the manager
+the verdict > a MISMATCH is REFUSED — never downgraded to 'not measured' (the mismatch IS the measurement)	left: drives the manager
+the verdict > a refusal that outlived its bounce is marked unresolved, and the report says the refusal STANDS	left: drives the manager
+the verdict > no vision provider is NOT MEASURED with a machine-readable reason, never a pass	left: drives the manager
+the verdict > an answer with no MATCH line is not a verdict, and the model's sentence is kept verbatim	left: drives the manager
+the verdict > the truncated frame walk is disclosed on the verdict	left: drives the manager
+the verdict > a mismatch the vision provider ACTUALLY reported survives the whole path (reason tokens do not swallow it)	left: drives the manager
+the caveat > an accepted look adds nothing; every other state names itself	left: drives the manager
+the caveat > a refusal the sprint was sent back to fix is not a delivery caveat yet	left: drives the manager
+the delivery report block > says NOT MEASURED when no milestone ever judged the look	left: drives the manager
+the delivery report block > renders the NEWEST verdict, not the first one	left: drives the manager
+the delivery report block > a row written before the verdict existed keeps its disclosure and says the verdict was not recorded	left: drives the manager
+the status snapshot > carries the visual verdict for every milestone — 'not measured' included	left: drives the manager
+the delivery report the user reads > a delivery nobody looked at SAYS SO — silence used to read as a pass (6.12)	left: drives the manager
+the delivery report the user reads > a REFUSED look that outlived its bounce is delivered with the refusal in the report, not as 'not measured'	left: drives the manager
+the delivery report the user reads > an accepted look neither hides nor caveats itself	left: drives the manager
+
+# src/history/project-history-campaign.test.ts
+the GDD approval gate records a decision > records who approved what, bound to the GDD revision, and shows it to nobody else	left: drives the manager
+the GDD approval gate records a decision > records the approval once, however many times the gate is re-entered	left: drives the manager
+terminal milestones reach the durable history > records a green and a failed milestone with the commit each landed as, and not a pending one	left: drives the manager
+terminal milestones reach the durable history > records a milestone outcome once, not once per save	left: drives the manager
+terminal milestones reach the durable history > records the campaign's own terminal state	left: drives the manager
+a stored delivery package reaches the durable history > records the delivery with its campaign revision and its completeness, owned by the campaign's user	left: drives the manager
+a stored delivery package reaches the durable history > gives every stored package revision its own delivery event, each naming its revision	left: drives the manager
+a stored delivery package reaches the durable history > still delivers when the history recorder throws	left: drives the manager
+a stored delivery package reaches the durable history > records nothing when no recorder is wired	left: drives the manager
+
+# src/core/bootstrap-stages/stage-runtime-scope-wiring.test.ts
+production construction wires the scope gate > passes CAMPAIGN_SCOPE_GATE's mode, the writer, the acceptance run and the row cap	left: drives the manager
+production construction wires the scope gate > the gate reads the mode it was configured with, on as well as shadow	left: drives the manager
+production construction wires the scope gate > the writer is W06's AcceptanceAuthor over the daemon's own provider manager, streaming as configured	left: drives the manager
+production construction wires the scope gate > the campaign streams only when the daemon does: STREAMING_ENABLED=false reaches the writer, the planner and the style analysis	left: drives the manager
+production construction wires the scope gate > the acceptance run is W08's filtered unity_playmode_verify call through the daemon's tool registry	left: drives the manager
+production construction wires the scope gate > no tool registry means no acceptance runner: not admitted, never a pass	left: drives the manager
+production construction wires the scope gate > the stored checks and verdicts live in the campaign store under the memory directory (W03)	left: drives the manager
+production construction wires the scope gate > off mode: the parts are built but nothing is called — no provider is listed, no tool runs	left: drives the manager
+production construction wires the scope gate > a config with no campaign section keeps the campaign layer, with the gate off, and says so	left: drives the manager
+production construction wires the scope gate > a config with the campaign section raises no missing-section warning	left: drives the manager
+
+# Left by earlier units for campaign-manager.ts
+W6-ACC2 (findForStatus / describeStatus, 3 cases)	ported above (find-for-status)
+W6-ACC4 (a failed campaign, 3 cases)	ported above (campaign-status-failed)
+W6-ACC3 and W6-ACC4 (UNMEASURABLE_PROOF_RE)	ported above (scope-settle-manager); the names-the-failing-rows patterns are replayed in modules.json text cases
+W6-ACC1 (requirementKey with openRequirements / buildCoverageRemediation / gapSprint), W6-ACC2 (measureDeliveryStructure), W6-ACC4 (41 manager cases), W6-ACC5 (3 report cases), W8-TSK1 (retry tail source read)	left: ask methods of parts 3 to 5 or read their source

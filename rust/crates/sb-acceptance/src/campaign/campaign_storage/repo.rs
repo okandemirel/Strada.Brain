@@ -463,3 +463,46 @@ fn active_states() -> (String, Vec<Value>) {
         .collect();
     (placeholders, states)
 }
+
+impl StoredCampaign {
+    /// The original writes a milestone's keys in the order they were first assigned. Call this
+    /// before assigning keys it may not have yet, and [`Self::order_milestone_keys`] after.
+    pub fn freeze_milestone_order(&mut self) {
+        self.raw.milestones = Some(milestones_value(self));
+    }
+
+    /// Put the keys the milestone at `index` gained since the freeze in the order of `assigned`.
+    ///
+    /// An assignment of `undefined` leaves the key where it is, or adds it: a key that was
+    /// frozen, or is in `assigned`, and now holds nothing keeps its place for the next value.
+    /// It is not written while it holds nothing.
+    pub fn order_milestone_keys(&mut self, index: usize, assigned: &[&str]) {
+        let frozen = self
+            .raw
+            .milestones
+            .as_ref()
+            .and_then(Value::as_array)
+            .and_then(|all| all.get(index))
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let mut ladder = milestones_value(self);
+        if let Value::Array(all) = &mut ladder
+            && let Some(Value::Object(now)) = all.get_mut(index)
+        {
+            let mut out = json::Object::new();
+            let held = frozen.iter().map(|(key, _)| key.clone());
+            let gained = now.iter().map(|(key, _)| key.clone());
+            let unordered = gained.filter(|k| !assigned.contains(&&*k.to_string_lossy()));
+            let assigned = assigned.iter().map(|key| JsString::from(*key));
+            for key in held.chain(unordered).chain(assigned) {
+                if !out.contains_key(key.clone()) {
+                    let value = now.get(key.clone()).cloned();
+                    out.insert(key, value.unwrap_or(Value::Undefined));
+                }
+            }
+            *now = out;
+        }
+        self.raw.milestones = Some(ladder);
+    }
+}
