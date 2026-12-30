@@ -294,8 +294,6 @@ fn a_restart_resumes_with_the_rows_left_and_never_redoes_finished_ones() {
         let (id, _) = live_memory(&manager1);
         let first = boot1.first.borrow().clone().unwrap();
         first.await;
-        // The batch lands, and the pass pauses.
-        sleep(1.0).await;
         start(manager1.clone().shutdown()).await.unwrap();
         assert_eq!(boot1.sizes(), [16]);
         assert!(
