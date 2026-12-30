@@ -20,6 +20,8 @@
 | `multi/agent-registry.ts` (177) | `multi/agent_registry.rs` |
 | `providers/selection/delegation-model-choice.ts` (86) | `providers/selection/delegation_model_choice.rs` |
 
+The originals are 3554 lines; the Rust files of this unit, without their test modules, about 5100.
+
 `SharedOrchestratorDeps` of `multi/agent-manager.ts` is a plain struct in
 `multi/shared_orchestrator_deps.rs`. The manager itself takes the agent's budget cap as a closure.
 
@@ -53,6 +55,10 @@ Each proof was run again on this branch.
   passes the text through.
 - The usage sink of a sub-agent run drops an error of `recordCost`; in the original it would
   throw inside the sink.
+- A lone surrogate in a type's `systemPrompt` is lost in the tool's description, and one inside an
+  array argument is lost by `sb_js::template_string`.
+- Tier derivation and the provider resolver sort with `sort_by`, which could order NaN prices
+  otherwise than the original.
 
 ## Changes to lower crates (additive)
 
@@ -108,3 +114,11 @@ the table it leaves out). The provider preference database is compared whole.
   `SB_HELD_OUT_DEL1_PARTS` name such a file to the tests.
 - `agents.json`: the registry's rows and the tools' definitions; `tests/replay_agents.rs`.
 - `ported-tests.txt`: every original case.
+
+The crash run and the recorders need Node 26 on `PATH`. A refusal by a provider after a jump of
+virtual time cannot be replayed (`sb-log` reads the machine's clock), so no recording draws a
+delegation history together with a refusal.
+
+`delegation-manager.test.ts` was not among the files to match by name. Only its concurrency slot
+cases are ported (`delegation_manager/slot_tests.rs`); the behaviour of the manager is pinned by
+the recordings.
