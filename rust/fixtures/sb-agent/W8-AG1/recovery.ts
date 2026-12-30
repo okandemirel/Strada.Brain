@@ -21,7 +21,6 @@ const rows = (path: string) => {
   db.close();
   return out;
 };
-const settle = () => new Promise((r) => setTimeout(r, 20));
 
 const who = { userId: "u-1", channelType: "web", conversationId: "conv-1" };
 const WRITES: Array<[string, any]> = [
@@ -76,6 +75,8 @@ const RESUMES: Array<[string, any]> = [
   ["handle fails, newer saved", { saved: [cp()], handle: "throw and save" }],
   ["twice at once", { saved: [cp()], twice: true }],
   ["send fails", { saved: [cp()], sendFails: true }],
+  ["unlimited budget", { saved: [cp()], budget: -1 }],
+  ["half a thousand", { saved: [cp()], budget: 1500 }],
 ];
 
 for (const [name, input] of RESUMES) {
@@ -91,6 +92,7 @@ for (const [name, input] of RESUMES) {
     const o = build({ channel: ch });
     if (!input.noStore) o.setTaskCheckpointStore(store);
     if (input.routing) o.rememberRouting("chat-1", input.routing);
+    if (input.budget !== undefined) o.setUnifiedBudgetManager({ getConfig: () => ({ interactiveTokenBudget: input.budget }), onConfigUpdated: () => () => {} });
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     o.handleMessage = async (m: any) => {
@@ -107,7 +109,6 @@ for (const [name, input] of RESUMES) {
     const second = input.twice ? await o.continueFromCheckpoint("chat-1", options) : undefined;
     release();
     const carried = first.status === "resumed" ? await first.carried : null;
-    await settle();
     const third = input.twice ? await o.continueFromCheckpoint("chat-1", options) : undefined;
     if (third?.status === "resumed") await third.carried;
     const left = rows(path);
@@ -130,6 +131,7 @@ const RETRIES: Array<[string, any]> = [
   ["blank prompt", { task: task({ prompt: "   " }) }],
   ["no prompt", { task: task({ prompt: undefined }) }],
   ["fail throws", { task: task(), failThrows: "row locked" }],
+  ["handle rejects", { task: task(), handleRejects: true }],
 ];
 for (const [name, input] of RETRIES) {
   await rec.caseAsync(`retry ${name}`, "retry", input, async () => {
@@ -141,12 +143,18 @@ for (const [name, input] of RETRIES) {
         fail: (id: string, reason: string) => { calls.push(["fail", id, reason]); if (input.failThrows) throw new Error(input.failThrows); },
       });
     }
+    let ran!: () => void;
+    const done = new Promise<void>((r) => (ran = r));
     o.handleMessage = async (m: any) => {
       const { timestamp, ...rest } = m;
       calls.push(["handle", rest]);
+      if (input.handleRejects) throw new Error("the run broke");
+      ran();
     };
+    // The run is not awaited: what it throws reaches the process.
+    if (input.handleRejects) process.once("unhandledRejection", (error: any) => { calls.push(["unhandled", error.message]); ran(); });
     const result = await o.resubmitBlockedTask("task-1", input.userId ? { userId: input.userId } : undefined);
-    await settle();
+    if (result.status === "submitted") await done;
     return { result: { status: result.status, reason: result.reason ?? null }, calls };
   });
 }

@@ -191,7 +191,8 @@ impl MonitorSink for Monitor {
     }
 }
 
-struct Events(Trace);
+/// The trace, and when the run's clock stopped.
+struct Events(Trace, f64);
 
 impl Emit<LearningEvent> for Events {
     fn emit(&self, event: &LearningEvent) {
@@ -206,8 +207,11 @@ impl Emit<LearningEvent> for Events {
                 ("nodeId", s(&e.node_id)),
                 ("status", s(e.status.as_str())),
                 ("depth", Value::from(e.depth)),
-                // The script's clock stands still.
-                ("timestamp", Value::from(1_800_000_000_000.0)),
+                // The script's clock stands still at its own moment.
+                (
+                    "timestamp",
+                    Value::from(1_800_000_000_000.0 + (e.timestamp - self.1)),
+                ),
             ]),
         ]));
     }
@@ -355,7 +359,7 @@ async fn decomposition(op: String, input: Value, home: String) -> Value {
         session_manager,
         monitor_lifecycle: (!truthy(&input, "noMonitor"))
             .then(|| Rc::new(Monitor(trace.clone())) as Rc<dyn MonitorSink>),
-        event_emitter: Some(Rc::new(Events(trace.clone()))),
+        event_emitter: Some(Rc::new(Events(trace.clone(), sb_rt::date_now()))),
         workspace_bus: None,
         goal_storage: Some(Rc::new(Storage {
             spec: input.clone(),
@@ -476,7 +480,13 @@ fn the_recorded_decompositions_replay_equal() {
     let report = sb_replay::replay(&cases, |case| {
         let (op, input) = (case.op.clone(), case.input.clone());
         let home = logs.path().to_string();
-        Outcome::Ok(sb_rt::run(decomposition(op, input, home)).unwrap())
+        Outcome::Ok(
+            sb_rt::run(async move {
+                sb_rt::use_virtual_time();
+                decomposition(op, input, home).await
+            })
+            .unwrap(),
+        )
     });
     assert!(report.failed == 0, "{report}");
 }

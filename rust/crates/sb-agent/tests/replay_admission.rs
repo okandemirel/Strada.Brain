@@ -702,6 +702,13 @@ async fn synthesis(input: Value) -> Value {
             entries.push(("source", s(source.as_str())));
         }
         entries.push(("task", task_value(p.task)));
+        // Absent in every case so far: what appears here must fail the replay.
+        if let Some(reason) = &p.reason {
+            entries.push(("reason", s(reason)));
+        }
+        if let Some(id) = &p.task_run_id {
+            entries.push(("taskRunId", s(id)));
+        }
         calls
             .borrow_mut()
             .push(array(vec![s("trace"), obj(entries)]));
@@ -726,6 +733,12 @@ async fn synthesis(input: Value) -> Value {
             "telemetry",
             p.telemetry.as_ref().map_or_else(undefined, telemetry_value),
         ));
+        if let Some(id) = &p.task_run_id {
+            entries.push(("taskRunId", s(id)));
+        }
+        if let Some(awaits) = p.awaits_owner {
+            entries.push(("awaitsOwner", Value::from(awaits)));
+        }
         calls
             .borrow_mut()
             .push(array(vec![s("outcome"), obj(entries)]));

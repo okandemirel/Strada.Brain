@@ -16,7 +16,7 @@ use sb_prompt::agents::orchestrator_text_utils::identity::{
     IdentityLinkResolver, resolve_identity_key,
 };
 use sb_records::checkpoint_store::{Checkpoint, CheckpointStage};
-use sb_rt::{date_now, start, yield_now};
+use sb_rt::{date_now, detach, start, yield_now};
 use sb_turn::agents::orchestrator_runtime_utils::reflection::decision::{
     QuotaHealthView, is_quota_stop,
 };
@@ -171,9 +171,12 @@ impl Orchestrator {
             timestamp: date_now(),
         };
         let this = self.clone();
-        drop(in_chat_lineage(task_id, move || {
-            this.handle_message(message)
-        }));
+        let run = in_chat_lineage(task_id, move || this.handle_message(message));
+        // `void`: a run that fails is an unhandled rejection.
+        detach("resubmitBlockedTask", async move {
+            run.await
+                .map_err(|error| sb_rt::Thrown(error.message.to_string()))
+        });
         Ok(Resubmission::Submitted)
     }
 

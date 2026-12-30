@@ -12,6 +12,12 @@ use common::*;
 use sb_agent::agents::orchestrator::{
     CheckpointParams, Orchestrator, Resubmission, is_install_consent,
 };
+use sb_budget::budget::budget_config_store::BudgetConfigStorage;
+use sb_budget::budget::events::{BudgetEvent, BudgetEventBus};
+use sb_budget::budget::ledger::{BudgetEntry, BudgetStorage, DailyHistoryRow, StorageCapabilities};
+use sb_budget::budget::owner::{BudgetProcessOptions, OwnerRow};
+use sb_budget::budget::reservations::ReservationRow;
+use sb_budget::budget::unified_budget_manager::UnifiedBudgetManager;
 use sb_contracts::AppError;
 use sb_contracts::channels::channel_messages_interface::{ChannelType, IncomingMessage};
 use sb_contracts::tasks::types::{Task, TaskStatus};
@@ -22,6 +28,7 @@ use sb_js::json::{Object, Value};
 use sb_memory::memory::unified::user_profile_store::UserProfileStore;
 use sb_records::checkpoint_store::{Checkpoint, TaskCheckpointStore};
 use sb_replay::{Outcome, TempDir};
+use sb_rt::{Hooks, Task as Waiting, use_virtual_time};
 use sb_security::security::dm_policy::DMPolicy;
 use sb_sqlite::Db;
 use sb_values::common::setup_contract::{
@@ -79,17 +86,21 @@ const NOW: f64 = 1_800_000_000_000.0;
 /// The timestamps the script itself writes into its rows.
 const WRITTEN: [f64; 2] = [1_799_000_000_000.0, 1_799_100_000_000.0];
 
-/// A row with the time of this run put back to the script's: the runtime has no fixed clock.
+/// A row with the time of this run put back to the script's. The run's clock stands still from
+/// its start, so a stamp is that moment exactly; the run's own save is 5 ms after it.
 fn pinned_row(mut row: Object) -> Value {
     let stamped = row.get("timestamp").and_then(Value::as_number).unwrap();
     if !WRITTEN.contains(&stamped) {
         let payload = row.get("payload").and_then(Value::as_str).cloned().unwrap();
         let payload = payload.to_string_lossy();
-        let pinned = if payload.contains("saved by the run") {
-            NOW + 5.0
+        let after = stamped - sb_rt::date_now();
+        let own = if payload.contains("saved by the run") {
+            5.0
         } else {
-            NOW
+            0.0
         };
+        assert_eq!(after, own, "when the row was stamped");
+        let pinned = NOW + after;
         let payload = payload.replace(
             &format!("\"timestamp\":{stamped}"),
             &format!("\"timestamp\":{pinned}"),
@@ -98,11 +109,6 @@ fn pinned_row(mut row: Object) -> Value {
         row.insert("payload", s(&payload));
     }
     Value::Object(row)
-}
-
-/// Waits until the clock of the runtime has moved on, as the script's short sleep does.
-async fn settle() {
-    sb_rt::sleep(20.0).await;
 }
 
 fn warnings(prefixes: &[&str]) -> Value {
@@ -268,6 +274,9 @@ async fn resume(input: Value) -> Value {
             },
         );
     }
+    if let Some(budget) = input.get("budget").and_then(Value::as_number) {
+        o.set_unified_budget_manager(budget_of(budget));
+    }
     mark();
     let task_id = text(&input, "taskId");
     let user_id = text(&input, "userId");
@@ -284,7 +293,6 @@ async fn resume(input: Value) -> Value {
     gate.set(true);
     let first_value = replay_value(&first);
     let carried = carried_of(first).await;
-    settle().await;
     let third = if truthy(&input, "twice") {
         let third = run().await;
         let value = replay_value(&third);
@@ -308,8 +316,7 @@ async fn resume(input: Value) -> Value {
     ])
 }
 
-async fn retry(input: Value) -> Value {
-    let trace = Trace::default();
+async fn retry(input: Value, trace: Trace, done: Waiting<()>) -> Value {
     let mut opts = options(
         Rc::new(Providers(Scripted::silent())),
         Vec::new(),
@@ -317,11 +324,18 @@ async fn retry(input: Value) -> Value {
         "/project",
     );
     let calls = trace.clone();
+    let (ran, rejects) = (done.clone(), truthy(&input, "handleRejects"));
     opts.test_hooks.handle_message = Some(Rc::new(move |message| {
         calls
             .borrow_mut()
             .push(array(vec![s("handle"), message_value(&message)]));
-        Box::pin(std::future::ready(Ok(())))
+        let out = if rejects {
+            Err(AppError::new("the run broke"))
+        } else {
+            ran.settle(());
+            Ok(())
+        };
+        Box::pin(std::future::ready(out))
     }));
     let o = Orchestrator::new(opts).unwrap();
     if !truthy(&input, "noManager") {
@@ -331,10 +345,13 @@ async fn retry(input: Value) -> Value {
         }));
     }
     let user = text(&input, "userId");
+    let waited = done.clone();
     let result = o.resubmit_blocked_task("task-1", user.as_deref());
-    settle().await;
     let (status, reason) = match result {
-        Resubmission::Submitted => ("submitted", Value::Null),
+        Resubmission::Submitted => {
+            waited.await;
+            ("submitted", Value::Null)
+        }
         Resubmission::NotFound { reason } => ("not_found", s(&reason)),
         Resubmission::Error { reason } => ("error", s(&reason)),
     };
@@ -392,11 +409,9 @@ async fn bootstrap(input: Value) -> Value {
             .and_then(|p| p.get(key).cloned())
             .unwrap_or(Value::Null)
     };
-    // The expiry is counted from the time of the run; the script's stands still.
+    // The expiry is counted from the time of the run, which stands still.
     let expires = match preference("autonomousExpiresAt") {
-        Value::Number(at) => {
-            Value::from(NOW + ((at - sb_rt::date_now()) / 1000.0).round() * 1000.0)
-        }
+        Value::Number(at) => Value::from(NOW + (at - sb_rt::date_now())),
         other => other,
     };
     let sent = sent.0.borrow().clone();
@@ -441,12 +456,24 @@ fn the_recorded_recoveries_replay_equal() {
     let cases = sb_replay::load(&fixture).unwrap();
     let report = sb_replay::replay(&cases, |case| {
         let (op, input) = (case.op.clone(), case.input.clone());
+        let unhandled = Trace::default();
+        let done: Waiting<()> = Waiting::pending();
+        let (seen, ran) = (unhandled.clone(), done.clone());
+        let hooks = Hooks {
+            rejection: Box::new(move |_, thrown| {
+                seen.borrow_mut()
+                    .push(array(vec![s("unhandled"), s(&thrown.0)]));
+                ran.settle(());
+            }),
+            ..Hooks::default()
+        };
         Outcome::Ok(
-            sb_rt::run(async move {
+            sb_rt::run_with(hooks, async move {
+                use_virtual_time();
                 match op.as_str() {
                     "writers" => writers(input).await,
                     "resume" => resume(input).await,
-                    "retry" => retry(input).await,
+                    "retry" => retry(input, unhandled, done).await,
                     "bootstrap" => bootstrap(input).await,
                     "consent" => array(
                         list(&input, "texts")
@@ -556,4 +583,92 @@ impl TaskControl for Tasks {
             None => Ok(()),
         }
     }
+}
+
+/// A budget manager whose stored configuration sets the interactive budget and nothing else.
+struct Configured(f64);
+
+impl BudgetConfigStorage for Configured {
+    fn set_budget_config(&self, _: &str, _: &str) -> Result<(), AppError> {
+        unreachable!()
+    }
+    fn get_all_budget_config(&self) -> Result<Object, AppError> {
+        Ok([("interactiveTokenBudget", s(&self.0.to_string()))]
+            .into_iter()
+            .collect())
+    }
+}
+
+impl BudgetStorage for Configured {
+    fn capabilities(&self) -> StorageCapabilities {
+        StorageCapabilities::default()
+    }
+    fn budget_transaction(
+        &self,
+        work: &mut dyn FnMut() -> Result<(), AppError>,
+    ) -> Result<(), AppError> {
+        work()
+    }
+    fn sum_budget_since(&self, _: f64) -> Result<f64, AppError> {
+        unreachable!()
+    }
+    fn sum_budget_by_source(&self, _: f64) -> Result<Object, AppError> {
+        unreachable!()
+    }
+    fn insert_budget_entry(&self, _: BudgetEntry) -> Result<(), AppError> {
+        unreachable!()
+    }
+    fn insert_budget_entry_with_source(&self, _: BudgetEntry) -> Result<(), AppError> {
+        unreachable!()
+    }
+    fn sum_budget_for_source(&self, _: &str, _: f64) -> Result<f64, AppError> {
+        unreachable!()
+    }
+    fn sum_budget_since_for_agent(&self, _: f64, _: &str) -> Result<f64, AppError> {
+        unreachable!()
+    }
+    fn get_daily_history(&self, _: f64) -> Result<Vec<DailyHistoryRow>, AppError> {
+        unreachable!()
+    }
+    fn upsert_budget_reservation(&self, _: ReservationRow) -> Result<(), AppError> {
+        unreachable!()
+    }
+    fn charge_budget_reservation(&self, _: &str, _: f64, _: f64) -> Result<(), AppError> {
+        unreachable!()
+    }
+    fn delete_budget_reservation(&self, _: &str) -> Result<(), AppError> {
+        unreachable!()
+    }
+    fn reconcile_budget_reservation(&self, _: &str, _: f64) -> Result<bool, AppError> {
+        unreachable!()
+    }
+    fn list_budget_reservations(&self) -> Result<Vec<ReservationRow>, AppError> {
+        unreachable!()
+    }
+    fn touch_budget_owner(&self, _: f64, _: &str, _: f64, _: &str) -> Result<(), AppError> {
+        unreachable!()
+    }
+    fn list_budget_owners(&self) -> Result<Vec<OwnerRow>, AppError> {
+        unreachable!()
+    }
+    fn prune_budget_owners(&self, _: f64) -> Result<(), AppError> {
+        unreachable!()
+    }
+}
+
+struct Quiet;
+
+impl BudgetEventBus for Quiet {
+    fn emit(&self, _: BudgetEvent) -> Result<(), AppError> {
+        Ok(())
+    }
+}
+
+fn budget_of(budget: f64) -> Rc<UnifiedBudgetManager> {
+    Rc::new(UnifiedBudgetManager::new(
+        Rc::new(Configured(budget)),
+        Rc::new(Quiet),
+        Some(Rc::new(|_: &str| None)),
+        BudgetProcessOptions::default(),
+    ))
 }
