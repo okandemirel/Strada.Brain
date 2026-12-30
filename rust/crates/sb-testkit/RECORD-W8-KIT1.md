@@ -1,5 +1,7 @@
 # sb-testkit port record, W8-KIT1
 
+- Start: Sat Dec 26 22:33:13 UTC 2026
+
 The test doubles later units stand on. Nothing here ships in the product.
 
 ## Files
@@ -122,4 +124,13 @@ The one failure is not in this unit's files:
 `sb-engine/src/agent_core/engine/review.rs`. That file came with the merge of the unfinished W7-ENG2
 branch and is left as it was there.
 
+The gates ran with `origin/feat/rust-next` at `3a1c7dc0` and the engine branch merged at
+`da3e0032`, without debug info or incremental builds (disk allowance). The engine branch has moved
+on since and is not merged further; `review.rs` and the tripwire test are the same there as here.
+
+`sb-replay/node/escape-keys.ts` does not load under plain `node`; run through `tsx` on both
+recordings it changes nothing.
+
 Not run: macOS, and `scripts/` gates beyond the ones above.
+
+- End: Wed Dec 30 08:50:42 UTC 2026
