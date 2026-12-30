@@ -87,7 +87,9 @@ fn arm(tasks: &Rc<dyn BudgetTasks>, id: &str, stale_at: f64, now: f64) -> Option
             });
         let (_, pending) = armed.get_mut(at)?;
         let until = pending.iter_mut().find(|(known, _)| known == id);
-        if until.as_ref().map_or(0.0, |(_, until)| *until) > now {
+        // A re-check armed for no number stays pending.
+        let due = until.as_ref().map_or(0.0, |(_, until)| *until) <= now;
+        if !due {
             return None;
         }
         let wait_ms = stale_at - now + 60_000.0;

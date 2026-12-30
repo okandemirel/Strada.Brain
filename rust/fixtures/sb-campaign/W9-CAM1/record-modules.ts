@@ -185,4 +185,40 @@ for (let i = 0; i < 60; i++) {
     }
   });
 }
+// The copies that are taken already, and one with another text.
+for (const [i, [texts, text]] of ([
+  [["one"], "two"], [["one", "two"], "two"], [["one", "two"], "three"], [["one", "two", "three"], "one"], [["one", null, "two"], "two"],
+] as Array<[Array<string | null>, string]>).entries()) {
+  const taken = texts.map((held, k) => ({ name: k === 0 ? "Lantern.md" : `Lantern-${k + 1}.md`, text: held ?? "", dir: held === null }));
+  record.case(`copy ${i}`, "path", { base: "Lantern", taken, text }, () => {
+    const root = mkdtempSync(join(tmpdir(), "w9cam1-"));
+    try {
+      mkdirSync(join(root, "docs"));
+      for (const f of taken) {
+        if (f.dir) mkdirSync(join(root, "docs", f.name));
+        else writeFileSync(join(root, "docs", f.name), f.text, "utf8");
+      }
+      return unusedDocsPath(root, "Lantern", text);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+// A parked row whose time is no number: one re-check, and no second one.
+{
+  const steps = [0, 1].map((k) => ({
+    now: T0 + k, status: "blocked", output: BUDGET_WAIT_MARKER, taskId: "task_a", parked: { id: "task_a", updatedAt: NaN }, startedAtMs: T0, withMilestone: false,
+  }));
+  record.case("budget without a time", "budget", { steps }, () => {
+    const tasks = { findLatestLineageTask: () => steps[0]!.parked as any };
+    return steps.map((s) => {
+      const did: unknown[] = [];
+      const held = holdForBudget({
+        tasks, taskId: s.taskId, status: s.status as never, output: s.output,
+        recheck: (ms) => did.push(["recheck", ms]), resubmit: (t) => did.push(["resubmit", t.id]),
+      }, s.now);
+      return { held, did, wait: null, worked: workedMs({ startedAtMs: T0 } as never, s.now + 5000) };
+    });
+  });
+}
 record.write(process.argv[2]!);

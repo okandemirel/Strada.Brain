@@ -973,5 +973,11 @@
 {"name":"path 56","op":"path","in":{"base":"a.b.c.txt","taken":[{"name":"a.b.c.txt","text":"😀\n","dir":false}],"text":"😀\n"},"ok":"docs/a.b.c.txt.md"},
 {"name":"path 57","op":"path","in":{"base":".hidden","taken":[{"name":".hidden","text":"# Other\n","dir":false},{"name":" (1).hidden","text":"é","dir":true}],"text":"# Other\n"},"ok":"docs/.hidden.md"},
 {"name":"path 58","op":"path","in":{"base":"GDD.md","taken":[{"name":"GDD.md","text":"# Other\n","dir":false},{"name":"GDD (1).md","text":"","dir":false}],"text":"é"},"ok":"docs/GDD.md.md"},
-{"name":"path 59","op":"path","in":{"base":".hidden","taken":[],"text":"# Other\n"},"ok":"docs/.hidden.md"}
+{"name":"path 59","op":"path","in":{"base":".hidden","taken":[],"text":"# Other\n"},"ok":"docs/.hidden.md"},
+{"name":"copy 0","op":"path","in":{"base":"Lantern","taken":[{"name":"Lantern.md","text":"one","dir":false}],"text":"two"},"ok":"docs/Lantern-2.md"},
+{"name":"copy 1","op":"path","in":{"base":"Lantern","taken":[{"name":"Lantern.md","text":"one","dir":false},{"name":"Lantern-2.md","text":"two","dir":false}],"text":"two"},"ok":"docs/Lantern-2.md"},
+{"name":"copy 2","op":"path","in":{"base":"Lantern","taken":[{"name":"Lantern.md","text":"one","dir":false},{"name":"Lantern-2.md","text":"two","dir":false}],"text":"three"},"ok":"docs/Lantern-3.md"},
+{"name":"copy 3","op":"path","in":{"base":"Lantern","taken":[{"name":"Lantern.md","text":"one","dir":false},{"name":"Lantern-2.md","text":"two","dir":false},{"name":"Lantern-3.md","text":"three","dir":false}],"text":"one"},"ok":"docs/Lantern.md"},
+{"name":"copy 4","op":"path","in":{"base":"Lantern","taken":[{"name":"Lantern.md","text":"one","dir":false},{"name":"Lantern-2.md","text":"","dir":true},{"name":"Lantern-3.md","text":"two","dir":false}],"text":"two"},"ok":"docs/Lantern-3.md"},
+{"name":"budget without a time","op":"budget","in":{"steps":[{"now":1800000000000,"status":"blocked","output":"(the budget window re-opens on its own)","taskId":"task_a","parked":{"id":"task_a","updatedAt":{"$js":"NaN"}},"startedAtMs":1800000000000,"withMilestone":false},{"now":1800000000001,"status":"blocked","output":"(the budget window re-opens on its own)","taskId":"task_a","parked":{"id":"task_a","updatedAt":{"$js":"NaN"}},"startedAtMs":1800000000000,"withMilestone":false}]},"ok":[{"held":true,"did":[["recheck",{"$js":"NaN"}]],"wait":null,"worked":5000},{"held":true,"did":[],"wait":null,"worked":5001}]}
 ]}

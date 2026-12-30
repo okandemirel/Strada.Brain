@@ -5,7 +5,7 @@
 | Original (src/campaign) | lines | Port (rust/crates/sb-campaign/src/campaign) | lines |
 | --- | ---: | --- | ---: |
 | campaign-intake.ts | 1199 | campaign_intake/{lexicon, scanner, clause_index, document_names, request, aim, design_select, mod}.rs | 1753 |
-| campaign-planner.ts | 1410 | campaign_planner/{prompts, gdd_window, ladder, mod}.rs, coverage/{audit, evidence, mod}.rs | 1755 |
+| campaign-planner.ts | 1410 | campaign_planner/{prompts, gdd_window, ladder, mod}.rs, gdd_coverage/{audit, evidence, mod}.rs | 1755 |
 | campaign-attached-design.ts | 213 | campaign_attached_design.rs, _patterns.rs | 393 |
 | campaign-budget-wait.ts | 70 | campaign_budget_wait.rs | 142 |
 | campaign-caption.ts | 53 | campaign_caption.rs, _patterns.rs | 162 |
@@ -82,8 +82,8 @@ caption, delivery order, budget wait and the rest await nothing.
 | Recorder | Fixture | Cases | What |
 | --- | --- | ---: | --- |
 | record-intake.ts | intake.json | 4855 | intents, probes, captions, names of invented messages (English, Turkish) |
-| record-planner.ts | planner.json | 328 | prompts sent and plans parsed, broken replies, briefs, audit, resolve, predicates |
-| record-modules.ts | modules.json | 975 | phone build, ticketed build, budget wait, failure kinds, docs path |
+| record-planner.ts | planner.json | 330 | prompts sent and plans parsed, broken replies, briefs, audit, resolve, predicates |
+| record-modules.ts | modules.json | 981 | phone build, ticketed build, budget wait, failure kinds, docs path |
 | capture.config.ts + capture.setup.ts | tests-*.json | | what the original's own tests asked and were answered |
 
 phone-build.test.ts and the billing assertions of campaign-planner-usage.test.ts are written as

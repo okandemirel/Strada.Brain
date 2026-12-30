@@ -27,7 +27,7 @@ use sb_contracts::AppError;
 use sb_contracts::tasks::types::{Task, TaskStatus};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
+use sb_replay::{Case, Outcome, TempDir, assert_replay, object, to_number};
 use sb_rt::{Task as Running, start};
 
 fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
@@ -409,8 +409,12 @@ fn budget(input: &Value) -> Value {
     let mut kept = milestone();
     let steps = items(input, "steps").unwrap();
     let out = steps.iter().map(|step| {
-        *parked.0.borrow_mut() =
-            get(step, "parked").map(|p| (plain(p, "id").unwrap(), num(p, "updatedAt").unwrap()));
+        *parked.0.borrow_mut() = get(step, "parked").map(|p| {
+            (
+                plain(p, "id").unwrap(),
+                to_number(get(p, "updatedAt").unwrap()),
+            )
+        });
         kept.evidence.started_at_ms = num(step, "startedAtMs");
         let now = num(step, "now").unwrap();
         let did: RefCell<Vec<Value>> = RefCell::default();
