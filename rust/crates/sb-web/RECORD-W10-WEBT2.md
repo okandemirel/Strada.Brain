@@ -33,3 +33,39 @@ mocked storage outcomes through the database: a dropped table, a `BEFORE INSERT`
 which `RETURNING` does not see.
 
 No platform-dependent case.
+
+## Check
+
+Two parts of the text above are of the port alone: the check did add product code and a recording.
+
+- Recording: `fixtures/sb-web/W10-WEBT2/record-held-out.ts` with the inputs of
+  `held-out-cases.ts` drives the original handlers behind a real node:http server (Node 26.15.0,
+  no network, clock and ids pinned) into `held-out.json`: 5422 canvas and 736 change review
+  requests and 15 tables a store is opened over. `tests/w10_webt2_held_out.rs` replays them and
+  compares the whole answer (status, headers, bytes), the rows or files left and the log lines.
+  A second recording beside 40 busy processes was byte for byte the same, and the replay passed
+  there. Five other seeds with 1500 random requests each passed too (not committed).
+- Ported tests: all 182 cases read against the originals; none is weakened, skipped or missing.
+- "returns 413 for oversized request body": checked with the original handler on a listening
+  node:http server and real sockets, with the body in one write, 100 bytes over, with a late last
+  byte, chunked and never finished. Each connection closed with 0 bytes and no row was written; a
+  body of exactly the limit was answered 200. The port's assertion is the original's behaviour.
+- Repaired, each seen failing in the replay before the repair:
+  1. A store opened over a table that the original's prepared statements refuse
+     (`canvas_storage.rs`, `initialize`).
+  2. A blob or a number that is no JSON in `shapes`, `connections` or `viewport` was not exported
+     as the text the original parses (`canvas_routes/listing.rs`).
+  3. A row whose primary key is a blob could not be saved (`canvas_storage.rs`, `by_id`).
+  4. A `user_id` that is not text let the request through; the original throws, so the server
+     answers its 500 and the project listing its own (`canvas_routes/mod.rs`, `listing.rs`).
+  5. A NULL version after an unconditional save was a 409 where the original answers 200 with
+     `"version":null` (`canvas_storage.rs`, `written_version`).
+  6. A repeated decision for a recorded path with a lone surrogate was compared by its replaced
+     text (`change_review_routes.rs`, `replayed_outcome`).
+- Not repaired, log lines only, their steps marked `unlogged` in the inputs (the answers are
+  still compared): the listing's refusal line for a session id that is not text, and the logged
+  error for a recorded review id with a lone surrogate, which sb-workspace holds as a Rust string.
+- Not repaired and not recorded, from reading only: a change path with a lone surrogate in a
+  hand-written `review.json` is shown with U+FFFD, since sb-workspace's `ReviewedChange.path` is a
+  Rust string too. A path a run records never holds one.
+- No Rust code in the three modules is without a use.
