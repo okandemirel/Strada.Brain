@@ -69,6 +69,22 @@ pub struct PlayerDispatch {
     pub target: Option<String>,
 }
 
+/// What a player run threw, with the receipt it sent with its failure (`ProducerFailure`).
+#[derive(Clone, Debug)]
+pub struct PlayerFailure {
+    pub error: AppError,
+    pub receipt: Option<JsString>,
+}
+
+impl From<AppError> for PlayerFailure {
+    fn from(error: AppError) -> Self {
+        Self {
+            error,
+            receipt: None,
+        }
+    }
+}
+
 /// `runPlayer(projectRoot, artifactPath, spec?, dispatch?)`.
 pub type RunPlayer = Rc<
     dyn Fn(
@@ -76,7 +92,7 @@ pub type RunPlayer = Rc<
         JsString,
         Option<PlayerRunSpec>,
         Option<PlayerDispatch>,
-    ) -> LocalFuture<'static, Result<Option<RunAnswer>, AppError>>,
+    ) -> LocalFuture<'static, Result<Option<RunAnswer>, PlayerFailure>>,
 >;
 /// `attach(chatId, attachment)`.
 pub type Attach = Rc<dyn Fn(String, Attachment) -> LocalFuture<'static, Result<(), AppError>>>;
