@@ -1,13 +1,17 @@
 //! The tool turn: run and track the batch, mark the loop tracker, consult on a critical step,
 //! record the steps, push the answers, refresh memory and report.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
-use sb_contracts::agent_core::routing::routing_types::TaskClassification;
+use sb_contracts::agent_core::routing::routing_types::{
+    TaskClassification, TaskComplexity, TaskCriticality, TaskType,
+};
 use sb_contracts::agents::providers::provider_core_interface::ToolCall;
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
+use sb_log::{Meta, get_logger_safe};
 use sb_rt::start;
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::ToolExecutionOptions;
 use sb_turn::agents::orchestrator_loop_shared::{
@@ -18,6 +22,9 @@ use sb_turn::agents::orchestrator_loop_utils::{
     build_tool_result_content_blocks, record_step_results_and_check_reflection,
 };
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::consensus::resolve_consensus_review_assignment;
+use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
+    SupervisorAssignment, SupervisorExecutionStrategy,
+};
 use sb_turn::agents::orchestrator_tool_execution::{
     Conforming, Recovering, ToolTrackingParams, WorkerCollector, track_and_record_tool_results,
 };
@@ -134,6 +141,23 @@ fn cannot_read(key: &str) -> AppError {
     })
 }
 
+/// Fills the strategy's place where the run has none; its roles are never read.
+fn stand_in_strategy(assignment: &SupervisorAssignment) -> SupervisorExecutionStrategy {
+    SupervisorExecutionStrategy {
+        task: TaskClassification {
+            r#type: TaskType::Analysis,
+            complexity: TaskComplexity::Simple,
+            criticality: TaskCriticality::Low,
+        },
+        planner: assignment.clone(),
+        executor: assignment.clone(),
+        reviewer: assignment.clone(),
+        synthesizer: assignment.clone(),
+        uses_multiple_providers: false,
+        provider_pinned: false,
+    }
+}
+
 pub async fn port_execute_tool_turn(
     deps: Rc<dyn ToolTurnDeps>,
     params: ExecuteToolCallsParams,
@@ -180,6 +204,7 @@ pub async fn port_execute_tool_turn(
         workspace_lease: run_ctx.workspace_lease.clone(),
         signal: Some(run_scope.signal()),
         parent_run: Some(Rc::clone(&run_scope)),
+        goal_context: run_ctx.goal_context.clone(),
     };
     let assignment = assignment.ok_or_else(|| cannot_read("providerName"))?;
     let executor = Rc::clone(&deps);
@@ -219,12 +244,20 @@ pub async fn port_execute_tool_turn(
         deps.provider_router(),
     ) && !tool_calls.is_empty()
     {
-        let strategy = strategy.ok_or_else(|| cannot_read("reviewer"))?;
+        // The strategy is read only at its reviewer: without one the calls are still
+        // classified, and the review fails there.
+        let no_strategy = strategy.is_none();
+        let strategy = strategy.unwrap_or_else(|| stand_in_strategy(&assignment));
         let accounting: Rc<dyn AccountingDeps> = deps.clone();
         let providers = deps.provider_manager();
         let resolver = Rc::clone(&deps);
         let tracer = Rc::clone(&deps);
         let recorder = Rc::clone(&deps);
+        // What a record threw ends the review there: nothing more is recorded and no
+        // verdict is acted on.
+        let thrown: Rc<RefCell<Option<AppError>>> = Rc::default();
+        let trace_thrown = Rc::clone(&thrown);
+        let outcome_thrown = Rc::clone(&thrown);
         let capabilities = run_ctx.last_provider_capabilities.borrow().clone();
         let verdict = start(run_consensus_if_available(ConsensusContext {
             consensus_manager: Some(manager),
@@ -246,6 +279,9 @@ pub async fn port_execute_tool_turn(
             log_label: Some("agent-core".to_owned()),
             on_usage: Some(consensus_usage_sink(accounting, run_ctx.on_usage.clone())),
             resolve_consensus_review_assignment: Box::new(move |reviewer, current, key| {
+                if no_strategy {
+                    return Err(cannot_read("reviewer"));
+                }
                 resolve_consensus_review_assignment(
                     &resolver.get_supervisor_routing_context(),
                     reviewer,
@@ -253,9 +289,8 @@ pub async fn port_execute_tool_turn(
                     key,
                 )
             }),
-            // A consensus record that fails to be written does not stop the review.
             record_execution_trace: Rc::new(move |call| {
-                let _ = record_execution_trace(
+                let written = record_execution_trace(
                     tracer.as_ref(),
                     &RecordExecutionTraceParams {
                         chat_id: call.chat_id.map(str::to_owned),
@@ -268,9 +303,15 @@ pub async fn port_execute_tool_turn(
                         task_run_id: None,
                     },
                 );
+                if let Err(error) = written {
+                    trace_thrown.borrow_mut().get_or_insert(error);
+                }
             }),
             record_phase_outcome: Rc::new(move |call| {
-                let _ = record_phase_outcome(
+                if outcome_thrown.borrow().is_some() {
+                    return;
+                }
+                let written = record_phase_outcome(
                     recorder.as_ref(),
                     &RecordPhaseOutcomeParams {
                         chat_id: call.chat_id.map(str::to_owned),
@@ -286,13 +327,22 @@ pub async fn port_execute_tool_turn(
                         awaits_owner: None,
                     },
                 );
+                if let Err(error) = written {
+                    outcome_thrown.borrow_mut().get_or_insert(error);
+                }
             }),
         }))
         .await;
         // The `.catch` on the review is one turn more than its value.
         sb_rt::yield_now().await;
+        let failed = thrown.borrow_mut().take();
+        if let Some(error) = &failed {
+            let mut meta = Meta::new();
+            meta.insert("error", Value::from(error.message.as_str()));
+            let _ = get_logger_safe().warn("Consensus verification failed", Some(meta));
+        }
         // The tools already ran, so the objection is put in front of the next iteration.
-        if let Some(verdict) = verdict.filter(|v| !v.agreed) {
+        if let Some(verdict) = verdict.filter(|v| !v.agreed && failed.is_none()) {
             let mut note = JsString::from(
                 "[CONSENSUS REVIEWER OBJECTION] A second model reviewed the last critical step and disagreed: ",
             );

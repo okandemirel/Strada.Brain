@@ -671,6 +671,7 @@ impl SetupPort for Port {
                 if let Some(on_usage) = &i.on_usage {
                     on_usage(WorkerUsageEvent {
                         provider: "aux".into(),
+                        model: None,
                         input_tokens: 1.0,
                         output_tokens: 2.0,
                         cache_creation_input_tokens: None,

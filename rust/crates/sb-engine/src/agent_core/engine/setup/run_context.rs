@@ -81,10 +81,11 @@ fn journal_snapshot(held: &Value) -> Result<Option<ExecutionJournalSnapshot>, Ap
     }))
 }
 
-/// The run request's sink is typed for the worker's event: the same counts, without the model.
+/// The run request's sink, which the original only casts.
 fn worker_usage(event: TaskUsageEvent) -> WorkerUsageEvent {
     WorkerUsageEvent {
         provider: event.provider,
+        model: event.model,
         input_tokens: event.input_tokens,
         output_tokens: event.output_tokens,
         cache_creation_input_tokens: event.cache_creation_input_tokens,
