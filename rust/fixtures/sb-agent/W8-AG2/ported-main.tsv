@@ -1,0 +1,148 @@
+# src/agents/orchestrator.test.ts
+sends text response for a simple message	ported_ag2_main::sends_text_response_for_a_simple_message
+keeps control-plane tools out of worker tool pools	ported_ag2_main::keeps_control_plane_tools_out_of_worker_tool_pools
+filters bridge-required MCP tools from worker tool pools	ported_ag2_main::filters_bridge_required_mcp_tools_from_worker_tool_pools
+refreshes dynamic tool metadata when a tool is removed and re-added	ported_ag2_main::refreshes_dynamic_tool_metadata_when_a_tool_is_removed_and_re_added
+derives dynamic worker-tool metadata from enhanced tools added after construction	ported_ag2_main::derives_dynamic_worker_tool_metadata_from_enhanced_tools_added_after_construction
+persists only the visible transcript to conversation memory	ported_ag2_main::persists_only_the_visible_transcript_to_conversation_memory
+builds provider intelligence from the identity-scoped preference instead of the raw chat id	ported_ag2_main::builds_provider_intelligence_from_the_identity_scoped_preference
+keeps the selected provider as executor while routing plan and synthesis through orchestrator-assigned workers	ported_ag2_main::keeps_the_selected_provider_as_executor_while_routing_plan_and_synthesis
+injects an exact response contract into orchestrated worker prompts for literal-output requests	ported_ag2_main::injects_an_exact_response_contract_into_orchestrated_worker_prompts
+rolls a re-scoped worker run UP to the parent goal episode (joinEpisode, not a new conversation)	ported_ag2_main::rolls_a_re_scoped_worker_run_up_to_the_parent_goal_episode
+runBackgroundTask JOINs the parent episode when monitorScope differs from the worker's own scope (non-dormant consumer)	ported_ag2_main::background_run_joins_the_parent_episode_when_monitor_scope_differs
+runBackgroundTask stays monitor-silent when monitorScope equals its own scope (supervisor node shares the parent scope; the DAG represents it)	ported_ag2_main::background_run_stays_monitor_silent_when_monitor_scope_is_its_own
+omits ephemeral workspace paths from worker artifacts when the lease is released by the caller	ported_ag2_main::omits_ephemeral_workspace_paths_from_worker_artifacts
+pins delegated worker runs to the supervisor-assigned provider	ported_ag2_main::pins_delegated_worker_runs_to_the_supervisor_assigned_provider
+canonicalizes delegated worker provider labels before pinning execution	ported_ag2_main::canonicalizes_delegated_worker_provider_labels_before_pinning_execution
+lets concurrent complex background tasks use supervisor on different channels with the same conversation scope	ported_ag2_main::concurrent_supervisor_runs_on_different_channels_with_one_conversation_scope
+enforces the exact visible output contract even when a single worker adds extra text	ported_ag2_main_memory::enforces_the_exact_visible_output_contract_for_a_single_worker
+pins the active tool-turn provider after execution starts to preserve provider-specific tool context	ported_ag2_main_memory::pins_the_active_tool_turn_provider_after_execution_starts
+captures an interactive user's name and injects it into later prompts	ported_ag2_main_memory::captures_an_interactive_users_name_and_injects_it_into_later_prompts
+persists assistant identity and response preferences from natural language instructions	ported_ag2_main_memory::persists_assistant_identity_and_response_preferences
+lets the user change assistant persona and personality mid-conversation via natural language	ported_ag2_main_memory::lets_the_user_change_assistant_persona_and_personality
+reuses a stable user identity for background tasks even when the chat session changes	ported_ag2_main_memory::reuses_a_stable_user_identity_for_background_tasks
+does not inject first-time onboarding into background tasks	ported_ag2_main_memory::does_not_inject_first_time_onboarding_into_background_tasks
+keeps first-run onboarding non-blocking for technical requests	ported_ag2_main_memory::keeps_first_run_onboarding_non_blocking_for_technical_requests
+sends a visible post-setup welcome and still learns profile preferences from the next technical reply	ported_ag2_main_memory::sends_a_visible_post_setup_welcome_and_still_learns_preferences
+injects task execution memory separately from user profile memory	ported_ag2_main_memory::injects_task_execution_memory_separately_from_user_profile_memory
+injects project/world memory separately from task execution memory	ported_ag2_main_memory::injects_project_world_memory_separately_from_task_execution_memory
+stores periodic session summaries under the stable profile identity	ported_ag2_main_memory::stores_periodic_session_summaries_under_the_stable_profile_identity
+injects execution replay memory from prior trajectories	ported_ag2_main_memory::injects_execution_replay_memory_from_prior_trajectories
+injects active runtime self-improvement artifacts but keeps shadow artifacts internal	ported_ag2_main_memory::injects_active_runtime_artifacts_but_keeps_shadow_artifacts_internal
+does not inject runtime artifacts that depend on tools hidden from the worker surface	ported_ag2_main_memory::does_not_inject_runtime_artifacts_that_depend_on_hidden_tools
+builds trajectory replay context from exact task replay context and project/world memory	ported_ag2_main_memory::builds_trajectory_replay_context_from_exact_task_replay_context
+does not fall back to coarse task execution memory when an exact task replay has no replay context	ported_ag2_main_memory::does_not_fall_back_to_coarse_memory_when_an_exact_replay_has_no_context
+falls back to chat-scoped summaries when a session mixes multiple participants	ported_ag2_main_memory::falls_back_to_chat_scoped_summaries_with_multiple_participants
+does not surface interrupted goal trees to unrelated conversations	ported_ag2_main_memory::does_not_surface_interrupted_goal_trees_to_unrelated_conversations
+resumes interrupted goal trees for the matching stable conversation identity	ported_ag2_main_memory::resumes_interrupted_goal_trees_for_the_matching_identity
+records the triggering message once when showing a resume prompt and continuing normally	ported_ag2_main_memory::records_the_triggering_message_once_with_a_resume_prompt
+does not mistake response-format instructions for the user's display name	ported_ag2_main_memory::does_not_mistake_response_format_instructions_for_a_display_name
+enables autonomous mode from natural language and skips write confirmation in the same turn	ported_ag2_main_flow::enables_autonomous_mode_from_natural_language
+asks the owner rule before a sentence turns autonomy on or switches the persona	ported_ag2_main_flow::asks_the_owner_rule_before_a_sentence_turns_autonomy_on
+draws no refusal for an everyday sentence that only names a persona or approval	ported_ag2_main_flow::draws_no_refusal_for_an_everyday_sentence
+never refuses a daemon run at setup and never reads its prompt into a profile	ported_ag2_main_flow::never_refuses_a_daemon_run_at_setup
+never refuses a /goal run at setup and never reads its text into a profile	ported_ag2_main_flow::never_refuses_a_goal_run_at_setup
+injects the AUTONOMOUS MODE directive into the system prompt for userId-keyed autonomous sessions	ported_ag2_main_flow::injects_the_autonomous_mode_directive
+hydrates configured autonomous defaults for new web and telegram-like identities	ported_ag2_main_flow::hydrates_configured_autonomous_defaults
+executes tool calls and loops back to provider	ported_ag2_main_flow::executes_tool_calls_and_loops_back_to_provider
+requests confirmation for write operations	ported_ag2_main_flow::requests_confirmation_for_write_operations
+requires Strada authoritative-source review before completing framework code changes	ported_ag2_main_flow::requires_strada_authoritative_source_review
+blocks completion until Strada reviews recent log errors and a clean follow-up verification passes	ported_ag2_main_flow::blocks_completion_until_recent_log_errors_are_reviewed
+continues autonomously when a draft asks the user what to do next without a blocker	ported_ag2_main_flow::continues_autonomously_when_a_draft_asks_what_to_do_next
+keeps partial-closure runtime hypotheses internal until the real issue is verified	ported_ag2_main_flow::keeps_partial_closure_hypotheses_internal_until_verified
+keeps interactive intake-style ask_user tool calls internal when Strada can still inspect locally	ported_ag2_main_flow::keeps_intake_style_ask_user_calls_internal
+keeps local technical-choice ask_user tool calls internal under hard-blockers-only escalation	ported_ag2_main_flow::keeps_technical_choice_ask_user_calls_internal
+keeps plain-text internal execution plans off the user surface and continues internally	ported_ag2_main_flow::keeps_plain_text_execution_plans_off_the_user_surface
+keeps internal tool-directed operational checklists off the user surface and continues with the tools	ported_ag2_main_flow::keeps_tool_directed_checklists_off_the_user_surface
+keeps show_plan internal even in interactive mode	ported_ag2_main_flow::keeps_show_plan_internal_even_in_interactive_mode
+waits for approval when the user explicitly asked to review a plan first	ported_ag2_main_plans::waits_for_approval_when_a_plan_review_was_asked_for
+blocks write-capable actions after a plan is rejected	ported_ag2_main_plans::blocks_write_capable_actions_after_a_plan_is_rejected
+cancels write operation when user denies confirmation	ported_ag2_main_plans::cancels_a_write_when_the_user_denies_it
+filters blocked tools from the model and returns a read-only stub for blocked calls	ported_ag2_main_plans::filters_blocked_tools_and_stubs_blocked_calls
+withholds and refuses a tool whose metadata is not read-only even when its name is on no list	ported_ag2_main_plans::withholds_a_writer_whose_name_is_on_no_list
+self-reviews and auto-approves strong plans in autonomous mode	ported_ag2_main_plans::self_reviews_and_approves_strong_plans
+fails closed for explicit plan-review requests in background mode	ported_ag2_main_plans::fails_closed_for_plan_review_requests_in_the_background
+wraps raw background planning drafts in plan-review framing when the user explicitly asked for a plan first	ported_ag2_main_plans::wraps_raw_planning_drafts_in_plan_review_framing
+rejects weak plans in autonomous mode and asks the agent to revise them	ported_ag2_main_plans::rejects_weak_plans_and_asks_for_a_revision
+resolves confirmation-like ask_user calls during background execution without waiting	ported_ag2_main_plans::resolves_confirmation_like_questions_in_the_background
+keeps partial-closure runtime hypotheses internal during background execution	ported_ag2_main_plans::keeps_partial_closure_hypotheses_internal_in_the_background
+auto-approves safe write operations during background execution without waiting	ported_ag2_main_plans::approves_safe_writes_in_the_background_without_waiting
+approves bounded verification shell chains via fallback review when the reviewer is inconclusive	ported_ag2_main_plans::approves_bounded_verification_chains_when_the_reviewer_is_inconclusive
+rejects shell commands that the orchestrator review marks as unrelated	ported_ag2_main_plans::rejects_shell_commands_the_review_marks_unrelated
+refuses a destructive act chained after an allowlisted command, whatever the reviewer says	ported_ag2_main_plans::refuses_a_destructive_act_chained_after_an_allowed_command
+leaves `git checkout <a file only the lease has>` to the reviewer	ported_ag2_main_plans::leaves_a_checkout_of_a_lease_only_file_to_the_reviewer
+leaves the checkout to the reviewer when the working_directory makes it name the file	ported_ag2_main_plans::leaves_the_checkout_to_the_reviewer_under_a_working_directory
+pre-approves Unity batchmode against the lease, by its own path or the source path	ported_ag2_main_plans::pre_approves_unity_batchmode_against_the_lease
+returns error result for unknown tool	ported_ag2_main_plans::returns_an_error_result_for_an_unknown_tool
+returns error result when tool execution throws	ported_ag2_main_plans::returns_an_error_result_when_a_tool_throws
+gives the model a thrown tool error as itself, not as an AI-provider diagnosis	ported_ag2_main_plans::gives_the_model_a_thrown_tool_error_as_itself
+cleanupSessions removes expired sessions	ported_ag2_main_plans::cleanup_sessions_removes_expired_sessions
+includes capability manifest in system prompt sent to provider	ported_ag2_main_plans::includes_the_capability_manifest_in_the_system_prompt
+includes exact-target execution priority when the user names a file target	ported_ag2_main_plans::includes_exact_target_execution_priority
+treats file_write as a write operation	ported_ag2_main_plans::treats_file_write_as_a_write_operation
+does not treat file_read as a write operation	ported_ag2_main_plans::does_not_treat_file_read_as_a_write_operation
+treats strada_create_system as a write operation	ported_ag2_main_plans::treats_strada_create_system_as_a_write_operation
+should accept optional eventEmitter parameter	ported_ag2_main_events::accepts_an_optional_event_emitter
+should emit tool:result event for each tool call result	ported_ag2_main_events::emits_a_tool_result_event_for_each_result
+should include correct fields in event payload	ported_ag2_main_events::puts_the_fields_in_the_event_payload
+should not throw when eventEmitter is not provided	ported_ag2_main_events::runs_without_an_event_emitter
+should emit code:file_open for file_write without reading the disk, then mode_suggest	ported_ag2_main_events::emits_file_open_for_a_write_then_mode_suggest
+should fall back to tool output for file_read when the file is unreadable	ported_ag2_main_events::falls_back_to_tool_output_for_an_unreadable_file
+keeps one portal identity's tool output, files and commands from another	ported_ag2_main_events::keeps_one_portal_identity_s_output_from_another	mechanism differs: the web channel and monitor bridge are replaced by two stand-in clients subscribed to the workspace bus, each keeping the frames whose conversation_id stamp is its own
+should include appliedInstinctIds in tool:result events when instincts are matched	ported_ag2_main_events::includes_the_applied_instinct_ids_in_events
+should send empty array when no instincts are matched	ported_ag2_main_events::sends_an_empty_list_when_no_instincts_are_matched
+should capture appliedInstinctIds per-message (not shared across sessions)	ported_ag2_main_events::captures_the_applied_instinct_ids_per_message
+submits goal via taskManager when LLM response contains valid goal block	ported_ag2_main_events::submits_a_goal_block_to_the_task_manager
+continues normal PAOR when no goal block in response	ported_ag2_main_events::continues_the_loop_without_a_goal_block
+sends acknowledgment message before submitting goal	ported_ag2_main_events::acknowledges_before_submitting_a_goal
+returns immediately after goal submission (short-circuit)	ported_ag2_main_events::returns_after_submitting_a_goal
+submits rich-input goal blocks to background without trusting a text-authored goal tree	ported_ag2_main_events::submits_rich_input_goals_without_a_text_authored_tree
+injects planning prompt on first call	ported_ag2_main_paor::injects_planning_prompt_on_first_call
+transitions to reflecting after tool errors	ported_ag2_main_paor::transitions_to_reflecting_after_tool_errors
+does not allow reflection to finish while failures remain unverified	ported_ag2_main_paor::does_not_allow_reflection_to_finish_while_failures_remain_unverified
+allows terminal failure reports to reach the user when the task remains unresolved	ported_ag2_main_paor::allows_terminal_failure_reports_to_reach_the_user_when_the_task_remains_unresolved
+surfaces terminal failure reports directly from reflection when no decision marker is present	ported_ag2_main_paor::surfaces_terminal_failure_reports_directly_from_reflection
+keeps working when the reflection text still says the agent will analyze further	ported_ag2_main_paor::keeps_working_when_the_reflection_text_still_says_the_agent_will_analyze_further
+should call startTask when processMessage begins	ported_ag2_main_paor::starts_a_task_metric_when_processing_begins	the recorder is concrete: what startTask/endTask were given is read from the TaskMetric it writes
+should call endTask with correct agentPhase on completion	ported_ag2_main_paor::ends_the_task_metric_with_the_phase_of_completion	the recorder is concrete: what startTask/endTask were given is read from the TaskMetric it writes; agentPhase complete with hitMaxIterations false is completion_status success
+should not throw when metricsRecorder is not provided	ported_ag2_main_paor::does_not_fail_without_a_metrics_recorder
+should call endTask in finally block on unexpected error	ported_ag2_main_paor::ends_the_task_metric_after_an_unexpected_error	the recorder is concrete: what startTask/endTask were given is read from the TaskMetric it writes; iterations is paor_iterations
+keeps silent streaming alive while progress continues	left: W8-01: the progress reset is createStreamingProgressTimeout's; under the run clock the call's hard ceiling is the initial timeout, so a 120 ms stream cannot outlive 50 ms limits (the hung-stream guarantee is ported: see the fallback and run-clock rows)
+falls back when the stream never starts	ported_ag2_main_credit::falls_back_when_the_stream_never_starts	the original has no run clock here (its watchdog is not ported, W8-01): the call runs under a run clock
+surfaces error to agent when both stream and fallback chat fail	ported_ag2_main_credit::surfaces_the_error_when_both_stream_and_fallback_fail	the original has no run clock here (its watchdog is not ported, W8-01): the call runs under a run clock
+run-clock path: a stream that ignores its signal still ends at the call's ceiling (measured 2026-09-08: 629 s and 1 024 s turns past a 600 s ceiling)	ported_ag2_main_credit::a_stream_that_ignores_its_signal_ends_at_the_calls_ceiling
+rethrows without fallback or failure message when the external signal is aborted	ported_ag2_main_credit::an_external_abort_is_rethrown_without_a_fallback	the original has no run clock here (its watchdog is not ported, W8-01): the call runs under a run clock
+re-retrieval triggers after N iterations in interactive loop	ported_ag2_main_paor::re_retrieves_after_n_iterations_in_the_interactive_loop
+re-retrieval triggers in background task loop	ported_ag2_main_paor::re_retrieves_in_the_background_task_loop
+re-retrieval failure does not break loop	ported_ag2_main_paor::a_failed_re_retrieval_does_not_break_the_loop
+instinct retrieval added to background task	ported_ag2_main_paor::a_background_task_retrieves_instincts	a real retriever in place of the spy: its instinct reaching the model shows it was asked
+topic shift triggers early re-retrieval	ported_ag2_main_paor::a_topic_shift_triggers_an_early_re_retrieval
+content deduplication prevents duplicate injection	ported_ag2_main_paor::content_deduplication_prevents_duplicate_injection
+full PAOR cycle: plan -> tool call -> observe -> reflect -> done	ported_ag2_main_paor::a_full_paor_cycle_plans_calls_observes_reflects_and_ends
+tool failure mid-loop recovery: error -> retry -> success -> done	ported_ag2_main_paor::a_tool_failure_mid_loop_is_recovered_from
+interactive iteration budget is configurable and still stops with a follow-up prompt	ported_ag2_main_paor::the_interactive_iteration_budget_is_configurable_and_stops_with_a_follow_up
+background iteration budget rolls into a new epoch by default	ported_ag2_main_paor::the_background_iteration_budget_rolls_into_a_new_epoch	the recorder is concrete: what startTask/endTask were given is read from the TaskMetric it writes; agentPhase complete without terminatedByIterationBudget is completion_status success
+background iteration budget can stop with an honest checkpoint message when auto-continue is disabled	ported_ag2_main_paor::a_spent_budget_without_auto_continue_stops_honestly	the recorder is concrete: what startTask/endTask were given is read from the TaskMetric it writes; iterations is paor_iterations
+background task auto-continues on max_tokens truncation instead of terminating	ported_ag2_main_paor::a_background_task_continues_after_max_tokens
+interactive loop auto-continues on max_tokens truncation instead of terminating	ported_ag2_main_paor::the_interactive_loop_continues_after_max_tokens
+P1 reflection override prevents premature DONE when steps have failures	ported_ag2_main_paor::a_premature_done_after_a_failed_step_is_overridden
+streaming error handling: chatStream throws gracefully handled	ported_ag2_main_paor::a_throwing_chat_stream_is_handled
+background loop aborts after sustained provider failures via IterationHealthTracker	ported_ag2_main_paor::the_background_loop_stops_after_sustained_provider_failures
+provider failure counter resets when a real response comes through	ported_ag2_main_paor::a_real_response_resets_the_provider_failure_counter
+silentStream records failure in ProviderHealthRegistry when both stream and fallback fail	ported_ag2_main_credit::a_double_failure_is_recorded_in_the_health_registry	the original has no run clock here (its watchdog is not ported, W8-01): the call runs under a run clock
+background loop emits provider_ask_user message at failure threshold	ported_ag2_main_paor::the_background_loop_asks_about_the_provider_at_the_threshold
+silentStream records success in ProviderHealthRegistry when streaming succeeds	ported_ag2_main_credit::a_streamed_answer_is_recorded_as_a_success	the original has no run clock here (its watchdog is not ported, W8-01): the call runs under a run clock
+silentStream records FAILURE (not success) for an empty 200 streaming response (audit #9)	ported_ag2_main_credit::an_empty_streamed_answer_is_recorded_as_a_failure	the original has no run clock here (its watchdog is not ported, W8-01): the call runs under a run clock
+injects rich health context into session messages on provider failure	ported_ag2_main_paor::the_run_goes_on_past_the_first_provider_failure
+flag-ON: credits the DISJOINT set ONCE, in-run, under the RUN'S taskRunId, with a POPULATED set (the masked-bug regression)	ported_ag2_main_credit::credits_the_disjoint_set_once_under_the_runs_task_run_id
+ORDER is load-bearing: clearing the set BEFORE the recorder (the prior bug) yields ZERO credit	ported_ag2_main_credit::clearing_the_set_before_the_recorder_yields_no_credit
+flag-OFF records the run's steps and credits nothing	ported_ag2_main_credit::without_the_flag_the_steps_are_recorded_and_nothing_credited
+a clean run that took a step is stored as a success, and replay offers it as one	ported_ag2_main_credit::a_clean_run_is_stored_as_a_success_and_replayed_as_one
+with the pipeline as bootstrap builds it, a repeated tool sequence becomes a chain candidate	ported_ag2_main_credit::a_repeated_tool_sequence_becomes_a_chain_candidate
+a run the user cancelled leaves no step row, so replay has no failure to warn about	ported_ag2_main_credit::a_cancelled_run_leaves_no_step_row
+a learning write that throws does not skip the rest of the run's teardown	ported_ag2_main_credit::a_learning_write_that_fails_does_not_skip_the_teardown	the pipeline is concrete: its storage is closed under the write; two observation hooks stand for the two spies
+a run that failed after a step is stored as a failure through the port	ported_ag2_main_credit::a_run_that_failed_after_a_step_is_stored_as_a_failure
+an interactive run that spent its iteration budget is stored as a failure, not a success	ported_ag2_main_credit::a_spent_interactive_budget_is_stored_as_a_failure
+a run that took no step leaves no row of its own	ported_ag2_main_credit::a_run_that_took_no_step_leaves_no_row
+success-only: a FAILED terminal credits nothing even with a populated disjoint set	ported_ag2_main_credit::a_failed_terminal_credits_nothing
+hands workspacePolicy "none" to the supervisor context	ported_ag2_main_paor::hands_workspace_policy_none_to_the_supervisor_context	the real classifier decides complexity, so the prompts are longer; no forceEligibility member (removed in the source too)

@@ -491,6 +491,10 @@ impl SetupDeps for EngineShell {
         success: Option<bool>,
         task_run_id: Option<&str>,
     ) -> Result<(), AppError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(hook) = &self.0.test_hooks.clear_run_instinct_credits {
+            hook(chat_id, success, task_run_id);
+        }
         let Some(pipeline) = &self.0.learning_pipeline else {
             return Ok(());
         };

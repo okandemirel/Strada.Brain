@@ -887,6 +887,10 @@ impl Orchestrator {
             replay_context: None,
             read_from: Object::new(),
         };
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(hook) = &self.test_hooks.record_trajectory {
+            hook();
+        }
         pipeline
             .record_trajectory(TrajectoryRecord {
                 session_id: credit.session_id,

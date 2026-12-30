@@ -289,6 +289,16 @@ impl Orchestrator {
         mode: ToolExecutionMode,
         options: ToolExecutionOptions,
     ) -> LocalFuture<'static, Result<SelfManagedWriteReview, AppError>> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(hook) = self.test_hooks.review_self_managed_write.clone() {
+            hook();
+            return Box::pin(async {
+                Ok(SelfManagedWriteReview {
+                    approved: true,
+                    reason: None,
+                })
+            });
+        }
         Box::pin(async move {
             let empty = Object::new();
             let fields = input.as_object().unwrap_or(&empty);
@@ -437,7 +447,11 @@ impl Orchestrator {
             review_options,
             input,
         ))
-        .await?;
+        .await;
+        // An async method that returns the engine's promise.
+        yield_now().await;
+        yield_now().await;
+        let review = review?;
         Ok(SelfManagedWriteReview {
             approved: review.approved,
             reason: match &review.reason {
