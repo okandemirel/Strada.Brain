@@ -21,6 +21,7 @@ pub mod route_segment;
 pub mod server_daemon_control_routes;
 pub mod server_daemon_routes;
 pub mod server_mcp_routes;
+pub mod server_personality_routes;
 pub mod server_provider_routes;
 pub mod server_settings_routes;
 pub mod server_skills_routes;
