@@ -463,3 +463,50 @@ fn active_states() -> (String, Vec<Value>) {
         .collect();
     (placeholders, states)
 }
+
+impl StoredCampaign {
+    /// The original writes a milestone's keys in the order they were first assigned. Call this
+    /// before assigning keys it may not have yet, and [`Self::order_milestone_keys`] after.
+    pub fn freeze_milestone_order(&mut self) {
+        self.raw.milestones = Some(milestones_value(self));
+    }
+
+    /// Put the keys the milestone at `index` gained since the freeze in the order of `assigned`.
+    pub fn order_milestone_keys(&mut self, index: usize, assigned: &[&str]) {
+        let mut ladder = milestones_value(self);
+        let Value::Array(all) = &mut ladder else {
+            return;
+        };
+        let held: Vec<String> = match self
+            .raw
+            .milestones
+            .as_ref()
+            .and_then(Value::as_array)
+            .and_then(|frozen| frozen.get(index))
+        {
+            Some(Value::Object(frozen)) => {
+                frozen.iter().map(|(k, _)| k.to_string_lossy()).collect()
+            }
+            _ => Vec::new(),
+        };
+        if let Some(Value::Object(now)) = all.get_mut(index) {
+            let new: Vec<&str> = assigned
+                .iter()
+                .copied()
+                .filter(|k| !held.iter().any(|h| h == k))
+                .collect();
+            let mut out: json::Object = now
+                .iter()
+                .filter(|(k, _)| !new.iter().any(|n| *n == k.to_string_lossy()))
+                .map(|(k, v)| (k.to_string_lossy(), v.clone()))
+                .collect();
+            for key in new {
+                if let Some(value) = now.get(key) {
+                    out.insert(key, value.clone());
+                }
+            }
+            *now = out;
+        }
+        self.raw.milestones = Some(ladder);
+    }
+}

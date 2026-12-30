@@ -50,3 +50,5 @@ pub const CLAUSE_START: &str = "(?:^|(?<=[:.\\-\u{2014}]\\s))\\s*";
 
 #[cfg(test)]
 mod tests_modules;
+#[cfg(test)]
+mod tests_manager;

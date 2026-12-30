@@ -73,6 +73,19 @@ pub fn is_outage_caused_settle(
     Ok(PROVIDER_WORDS.test(output)? && cooling_ms > 0.0)
 }
 
+/// The keys a revival assigns, in the original's order.
+const REVIVE_ASSIGNS: [&str; 9] = [
+    "visualEvidenceBounced",
+    "noWorkBounced",
+    "deliveryVerificationBounced",
+    "artBounced",
+    "prosOnlyBounced",
+    "structureRefused",
+    "deliveryVerificationBounces",
+    "sceneHygieneBounces",
+    "timeBoxEscalations",
+];
+
 fn superseded(recoverable: bool) -> Option<TaskCancelReason> {
     recoverable.then_some(TaskCancelReason::Superseded)
 }
@@ -407,6 +420,8 @@ or a different implementation), and keep whatever already works.",
         }
         let title = campaign.with(|c| {
             let mut title = JsString::new();
+            let at = c.milestones.iter().position(|m| m.spec.id == milestone_id);
+            c.freeze_milestone_order();
             if let Some(m) = c.milestones.iter_mut().find(|m| m.spec.id == milestone_id) {
                 m.budgets.attempts = 0.0;
                 m.status = MilestoneStatus::Pending;
@@ -425,6 +440,9 @@ or a different implementation), and keep whatever already works.",
                 m.evidence.attempt_started_at_ms = None;
                 m.budgets.time_box_escalations = Some(0.0);
                 title = m.spec.title.clone();
+            }
+            if let Some(at) = at {
+                c.order_milestone_keys(at, &REVIVE_ASSIGNS);
             }
             c.state = CampaignState::Executing;
             c.last_error = None;
