@@ -128,15 +128,9 @@ fn shared(owner: Option<&str>) -> Harness {
 }
 
 impl Harness {
-    /// Runs `/retry` and waits for the detached message to reach `handleMessage`.
-    async fn retry(&self, user: &str) -> Resubmission {
-        let outcome = self.orch.resubmit_blocked_task("task-1", Some(user));
-        if matches!(outcome, Resubmission::Submitted) {
-            while self.handled.borrow().is_empty() {
-                sb_rt::yield_now().await;
-            }
-        }
-        outcome
+    /// `/retry`. The message has reached `handleMessage` when it answers.
+    fn retry(&self, user: &str) -> Resubmission {
+        self.orch.resubmit_blocked_task("task-1", Some(user))
     }
 
     fn only(&self) -> IncomingMessage {
@@ -153,7 +147,7 @@ mod resubmit_blocked_task {
     fn another_users_retry_is_refused_and_the_owners_task_is_untouched() {
         run(async {
             let h = shared(Some("user-A"));
-            let result = h.retry("user-B").await;
+            let result = h.retry("user-B");
             assert!(
                 matches!(result, Resubmission::Error { ref reason } if reason == "user_mismatch")
             );
@@ -166,7 +160,7 @@ mod resubmit_blocked_task {
     fn the_owners_own_retry_resubmits() {
         run(async {
             let h = shared(Some("user-A"));
-            assert!(matches!(h.retry("user-A").await, Resubmission::Submitted));
+            assert!(matches!(h.retry("user-A"), Resubmission::Submitted));
             assert_eq!(h.tasks.failed.borrow().len(), 1);
             let message = h.only();
             assert_eq!(message.user_id, "user-A");
@@ -178,7 +172,7 @@ mod resubmit_blocked_task {
     fn a_task_with_no_recorded_owner_stays_retryable() {
         run(async {
             let h = shared(None);
-            assert!(matches!(h.retry("user-B").await, Resubmission::Submitted));
+            assert!(matches!(h.retry("user-B"), Resubmission::Submitted));
         });
     }
 
@@ -186,7 +180,7 @@ mod resubmit_blocked_task {
     fn reruns_in_the_tasks_conversation_not_the_connections_chat_id() {
         run(async {
             let h = harness(Some("profile-7"), "conn-5b1d", "web", Some("profile-7"));
-            h.retry("profile-7").await;
+            h.retry("profile-7");
             let message = h.only();
             assert_eq!(message.channel_type, ChannelType::Web);
             assert_eq!(message.chat_id, "conn-5b1d");
@@ -199,7 +193,7 @@ mod resubmit_blocked_task {
     fn an_ownerless_task_reruns_as_the_caller_not_as_an_empty_user() {
         run(async {
             let h = shared(None);
-            h.retry("user-B").await;
+            h.retry("user-B");
             assert_eq!(h.only().user_id, "user-B");
         });
     }
@@ -262,8 +256,9 @@ mod continue_from_checkpoint {
         let ReplayStart::Resumed { carried } = start else {
             panic!("not resumed");
         };
+        let message = r.h.only();
         let _ = carried.await;
-        r.h.only()
+        message
     }
 
     #[test]
