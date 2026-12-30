@@ -22,6 +22,7 @@ use sb_providers::agents::providers::selection::model_verdicts::VerdictRecord;
 use sb_providers::agents::providers::selection::roster_view::{RosterCandidate, RosterView};
 use sb_records::identity::identity_state::IdentityState;
 use sb_records::metrics::metrics_types::{LifecycleData, MetricsAggregation};
+use sb_values::common::capability_contract::BootReport;
 
 use super::server_types::object;
 
@@ -552,5 +553,47 @@ pub fn official_snapshot(s: &ProviderOfficialSnapshot) -> Value {
         ("sourceUrls", texts(&s.source_urls)),
         ("signals", Value::Array(signals.collect())),
         ("featureTags", texts(&s.feature_tags)),
+    ])
+}
+
+// --- boot report ---
+
+pub fn boot_report(report: &BootReport) -> Value {
+    let stages = report.stages.iter().map(|stage| {
+        let mut out = Object::new();
+        out.insert("id", stage.id.as_str());
+        out.insert("label", stage.label.clone());
+        out.insert("status", stage.status.as_str());
+        out.insert("detail", stage.detail.clone());
+        put(&mut out, "notices", stage.notices.as_deref().map(texts));
+        Value::Object(out)
+    });
+    let capabilities = report.capabilities.iter().map(|c| {
+        object([
+            ("id", c.id.clone().into()),
+            ("name", c.name.clone().into()),
+            ("area", c.area.clone().into()),
+            ("tier", c.tier.as_str().into()),
+            ("status", c.status.as_str().into()),
+            ("truth", c.truth.as_str().into()),
+            ("detail", c.detail.clone().into()),
+            ("defaultSurface", Value::Bool(c.default_surface)),
+        ])
+    });
+    let golden = &report.golden_path;
+    object([
+        ("generatedAt", report.generated_at.clone().into()),
+        ("channelType", report.channel_type.clone().into()),
+        ("stages", Value::Array(stages.collect())),
+        ("capabilities", Value::Array(capabilities.collect())),
+        (
+            "goldenPath",
+            object([
+                ("channels", texts(&golden.channels)),
+                ("recommendedPreset", golden.recommended_preset.into()),
+                ("protectedWorkflows", texts(&golden.protected_workflows)),
+            ]),
+        ),
+        ("startupNotices", texts(&report.startup_notices)),
     ])
 }
