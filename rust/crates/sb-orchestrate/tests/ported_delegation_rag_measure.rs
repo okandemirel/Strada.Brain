@@ -638,7 +638,9 @@ impl Orchard {
             rag_searches: searches.get(),
             first_system_chars: first
                 .split_once("re-retrieval:rag:start")
-                .map_or(0, |(_, rest)| rest.encode_utf16().count() + 1),
+                .map_or(0, |(_, rest)| {
+                    sb_js::len16("re-retrieval:rag:start") + rest.encode_utf16().count()
+                }),
             tools_used: used.borrow().clone(),
         }
     }

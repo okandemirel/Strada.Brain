@@ -37,6 +37,7 @@ use sb_security::security::rate_limiter::{RateLimitOptions, RateLimiter};
 const INSTINCT_ID: &str = "inst-anemometer-calibration";
 const INSIGHT: &str =
     "Calibrate an anemometer against the reference mast before trusting its reading.";
+const OTHER_INSIGHT: &str = "Post every invoice adjustment before closing the quarter.";
 const TASK: &str = "Check the north anemometer reading";
 const PROJECT: &str = "weather-station";
 
@@ -378,6 +379,15 @@ fn asks_the_shared_instinct_retriever_for_the_delegated_task_and_puts_its_insigh
  {
     run(async || {
         let case = Case::new();
+        // What another task asks for: a retrieval for the delegated one leaves it out.
+        seed(
+            &case.learning,
+            "inst-invoice",
+            InstinctType::UserTeaching,
+            "Reconcile the quarterly invoice ledger",
+            OTHER_INSIGHT,
+            None,
+        );
         let manager = case.rig.manager(case.setup(case.shared()));
 
         delegate(&manager, TASK).await.unwrap();
@@ -388,5 +398,6 @@ fn asks_the_shared_instinct_retriever_for_the_delegated_task_and_puts_its_insigh
             systems.iter().all(|prompt| prompt.contains(INSIGHT)),
             "every delegate call carries the learned insight"
         );
+        assert!(systems.iter().all(|prompt| !prompt.contains(OTHER_INSIGHT)));
     });
 }

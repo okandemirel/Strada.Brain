@@ -24,7 +24,9 @@ use sb_contracts::learning::types::InstinctType;
 use sb_contracts::memory::entry::*;
 use sb_contracts::memory::manager::*;
 use sb_contracts::memory::query::*;
-use sb_contracts::memory::unified::unified_memory_interface::default_memory_config;
+use sb_contracts::memory::unified::unified_memory_interface::{
+    QuantizationType, default_memory_config,
+};
 use sb_contracts::rag::traits::{IEmbeddingProvider, IRAGPipeline, IndexProjectOptions};
 use sb_contracts::rag::types::*;
 use sb_contracts::supervisor::supervisor_types::{SupervisorContext, SupervisorResult};
@@ -224,6 +226,22 @@ async fn root_memory(case: &Case) -> Rc<AgentDbAdapter> {
     let mut config = default_memory_config();
     config.db_path = case.rig.path("memory");
     config.dimensions = 8.0;
+    config.max_entries_per_tier.working = 50.0;
+    config.max_entries_per_tier.ephemeral = 50.0;
+    config.max_entries_per_tier.persistent = 50.0;
+    config.hnsw_params.ef_construction = 50.0;
+    config.hnsw_params.m = 8.0;
+    config.hnsw_params.ef_search = 32.0;
+    config.quantization_type = QuantizationType::None;
+    config.cache_size = 10.0;
+    config.enable_auto_tiering = false;
+    config.ephemeral_ttl_ms = 60_000.0;
+    config.embedding_provider = Some(Rc::new(|text: JsString| {
+        Box::pin(async move {
+            let len = text.to_string_lossy().encode_utf16().count();
+            Ok((0..8).map(|i| ((len + i) % 7) as f64 / 7.0).collect())
+        })
+    }));
     std::fs::create_dir_all(&config.db_path).unwrap();
     let memory = AgentDbMemory::new(config, case.rig.db.clone());
     memory.initialize().await.unwrap();
@@ -429,6 +447,16 @@ fn memory_manager_recall_finds_nothing_of_the_users_and_every_run_files_the_brie
         let case = Case::new();
         let base = case.base().await;
         let adapter = root_memory(&case).await;
+        // The conversation is there to be recalled, by a caller no user scope excludes.
+        let unscoped = RetrievalOptions {
+            base: BaseRetrievalOptions::default(),
+            mode: RetrievalMode::Text(TextMode {
+                query: TASK.into(),
+                use_tf_idf: None,
+            }),
+        };
+        let found = adapter.retrieve(unscoped).await.unwrap().unwrap();
+        assert!(!found.is_empty(), "nothing is recallable at all");
         let watched = Rc::new(Watched {
             inner: adapter.clone(),
             retrieves: Cell::default(),
@@ -845,7 +873,8 @@ fn supervisor_brain_a_delegated_run_never_asks_it() {
         let brain: Rc<Brain> = Rc::default();
         let held = brain.clone();
         let mut extra = Extra::shared(|s| {
-            s.supervisor_complexity_threshold = Some(ComplexityThreshold::Moderate);
+            // The original's "simple" is no threshold of the type: it reads as "complex".
+            s.supervisor_complexity_threshold = Some(ComplexityThreshold::Complex);
         });
         extra.options = Some(Rc::new(move |o| o.supervisor_brain = Some(held.clone())));
         let with = case.delegate(extra, TASK).await;
