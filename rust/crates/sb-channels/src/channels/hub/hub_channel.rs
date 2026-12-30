@@ -643,6 +643,10 @@ impl IChannelStreaming for HubChannel {
 }
 
 impl Channel for HubChannel {
+    fn can_request_confirmation(&self, chat_id: &str) -> Option<bool> {
+        Some(HubChannel::can_request_confirmation(self, chat_id))
+    }
+
     fn streaming(&self) -> Option<&dyn IChannelStreaming> {
         Some(self)
     }

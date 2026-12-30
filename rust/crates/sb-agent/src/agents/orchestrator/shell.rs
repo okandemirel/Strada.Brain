@@ -197,6 +197,9 @@ pub struct OrchestratorOptions {
     pub get_skill_entries: Option<Rc<dyn Fn() -> Vec<SkillEntry>>>,
     pub max_iterations: Option<f64>,
     pub vault_registry: Option<VaultRegistry>,
+    /// `process.env`; empty when unset.
+    pub env: Option<Rc<sb_log::runtime_paths::Env>>,
+    pub chat_work: Option<sb_turn::agents::orchestrator_write_gate::ChatWork>,
     pub vault_write_hook_budget_ms: Option<f64>,
     pub agent_core_clock: Option<Rc<dyn Clock>>,
     pub capability_registry: Option<Rc<CapabilityRegistry>>,
@@ -204,7 +207,7 @@ pub struct OrchestratorOptions {
     /// `ProviderHealthRegistry.getInstance()`.
     pub provider_health: ProviderHealthRegistry,
     #[cfg(any(test, feature = "test-hooks"))]
-    pub test_hooks: super::ag2::TestHooks,
+    pub test_hooks: super::test_hooks::TestHooks,
 }
 
 impl OrchestratorOptions {
@@ -283,13 +286,15 @@ impl OrchestratorOptions {
             get_skill_entries: None,
             max_iterations: None,
             vault_registry: None,
+            env: None,
+            chat_work: None,
             vault_write_hook_budget_ms: None,
             agent_core_clock: None,
             capability_registry: None,
             capability_adapters: None,
             provider_health,
             #[cfg(any(test, feature = "test-hooks"))]
-            test_hooks: super::ag2::TestHooks::default(),
+            test_hooks: super::test_hooks::TestHooks::default(),
         }
     }
 }
@@ -332,12 +337,12 @@ impl Orchestrator {
             channel: opts.channel.clone(),
             interaction_policy: interaction_policy.clone(),
             active_goal_trees: active_goal_trees.clone(),
-            pending_resume_trees: pending_resume_trees.clone(),
+            pending_resume_trees,
             memory_manager: opts.memory_manager.clone(),
             session_summarizer: opts.session_summarizer.clone().map(|s| {
                 s as Rc<dyn sb_session::agents::orchestrator_session_manager::SessionSummarizer>
             }),
-            re_retrieval_config: opts.re_retrieval_config.clone(),
+            re_retrieval_config: opts.re_retrieval_config,
             embedding_provider: opts.embedding_provider.clone(),
             rag_pipeline: opts.rag_pipeline.clone(),
             instinct_retriever: opts
@@ -353,6 +358,9 @@ impl Orchestrator {
 
         let this = Self {
             vault_registry: opts.vault_registry,
+            env: opts.env.unwrap_or_default(),
+            chat_work: opts.chat_work,
+            vault_write_hook: RefCell::new(None),
             vault_write_hook_budget_ms: opts.vault_write_hook_budget_ms.unwrap_or(200.0),
             provider_manager: opts.provider_manager,
             tools: RefCell::default(),
@@ -407,11 +415,9 @@ impl Orchestrator {
             current_session_instinct_ids: Rc::default(),
             run_warnings: RefCell::default(),
             goal_decomposer: opts.goal_decomposer,
-            re_retrieval_config: opts.re_retrieval_config,
             embedding_provider: opts.embedding_provider,
             goal_storage: RefCell::new(None),
             active_goal_trees,
-            pending_resume_trees,
             resume_offer_shown: RefCell::default(),
             task_manager: RefCell::new(None),
             workspace_bus: RefCell::new(None),

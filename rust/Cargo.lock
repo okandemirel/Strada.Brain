@@ -2021,9 +2021,11 @@ dependencies = [
  "sb-security",
  "sb-session",
  "sb-sqlite",
+ "sb-tools",
  "sb-turn",
  "sb-values",
  "sb-verify",
+ "sb-workspace",
  "tempfile",
  "thiserror",
 ]

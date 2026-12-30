@@ -22,6 +22,11 @@ pub trait Channel {
     fn rich_messaging(&self) -> Option<&dyn IChannelRichMessaging> {
         None
     }
+    /// `canRequestConfirmation?(chatId)`: `None` when the channel has no such method.
+    fn can_request_confirmation(&self, _chat_id: &str) -> Option<bool> {
+        None
+    }
+
     fn interactive(&self) -> Option<&dyn IChannelInteractive> {
         None
     }

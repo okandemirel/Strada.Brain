@@ -4,11 +4,15 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use sb_config::config::strada_deps::{
+    DepsHost, FrameworkKind, StradaDependencyOverrides, check_strada_deps, install_strada_dep,
+};
 use sb_contracts::agent_core::routing::routing_types::{
     ExecutionPhase, ExecutionTraceSource, PhaseOutcomeTelemetry, TaskClassification,
 };
 use sb_contracts::agents::agent_state::{AgentPhase, AgentState};
 use sb_contracts::agents::providers::provider_core_interface::{TokenUsage, ToolCall, ToolResult};
+use sb_contracts::channels::channel_messages_interface::IncomingMessage;
 use sb_contracts::tasks::types::TaskProgressSignal;
 use sb_contracts::{AppError, LocalFuture};
 use sb_goals::tasks::progress_signals::ProgressLanguage;
@@ -18,7 +22,7 @@ use sb_js::jsre::RegExp;
 use sb_log::LogEntry;
 use sb_rt::{date_now, start};
 use sb_security::security::dm_policy::AutonomousPreferences;
-use sb_session::agents::orchestrator_session_manager::format_plan_review_message;
+use sb_session::agents::orchestrator_session_manager::{SessionRef, format_plan_review_message};
 use sb_turn::agents::orchestrator_clarification::{
     ClarificationContext, ClarificationIntervention, resolve_ask_user_clarification_intervention,
 };
@@ -253,7 +257,11 @@ impl InterventionDeps for Intervention {
         &self,
         params: VisibilityReviewParams,
     ) -> LocalFuture<'static, Result<VisibilityReviewResult, AppError>> {
-        self.orchestrator.run_visibility_review(params)
+        let review = sb_engine::agent_core::engine::review::run_visibility_review(
+            Rc::new(super::EngineShell(self.orchestrator.clone())),
+            params,
+        );
+        Box::pin(super::returned(review))
     }
 
     fn execute_tool_calls(
@@ -320,6 +328,10 @@ impl Orchestrator {
         self: Rc<Self>,
         params: AskUserClarification,
     ) -> Result<ClarificationIntervention, AgentError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(hook) = self.test_hooks.ask_user_clarification.clone() {
+            return Ok(hook());
+        }
         let empty = sb_js::json::Object::new();
         let input = params.tool_call.input.as_object().unwrap_or(&empty);
         let field = |name: &str| {
@@ -473,4 +485,184 @@ impl Orchestrator {
         );
         Ok(())
     }
+}
+
+fn session_error<E: std::fmt::Display>(error: E) -> AppError {
+    AppError::new(error.to_string())
+}
+
+impl Orchestrator {
+    /// The flow when Strada.Core is missing: the first message is answered with the offer to
+    /// install it, the next is the answer.
+    pub(super) async fn handle_deps_setup(
+        self: Rc<Self>,
+        msg: IncomingMessage,
+    ) -> Result<(), AppError> {
+        let chat_id = msg.chat_id.clone();
+        let text = JsString::from(sb_js::to_lower_case(&msg.text.to_string_lossy()).as_str());
+        let session = self
+            .session_manager
+            .get_or_create_session(&chat_id)
+            .map_err(session_error)?;
+        self.session_manager
+            .append_visible_user_message(&session, Value::String(msg.text.clone()));
+
+        let key = setup_prompt_key(&chat_id, &msg.user_id);
+        if !self.pending_deps_prompt.borrow().contains(&key) {
+            // The first message: the install prompt.
+            self.pending_deps_prompt.borrow_mut().insert(key);
+            let prompt = format!(
+                "⚠️ Strada.Core projenizde bulunamadı.\n\n\
+                 Proje: {}\n\
+                 Arama yapılan konumlar: Packages/strada.core, Packages/com.strada.core, Packages/Strada.Core\n\n\
+                 Git submodule olarak kurmamı ister misiniz? (evet/hayır)",
+                self.project_path
+            );
+            return self.say(&chat_id, &session, prompt).await;
+        }
+        if !is_install_consent(&text).map_err(AgentError::into_app_error)? {
+            self.deps_setup_complete.set(true);
+            return self
+                .say(
+                    &chat_id,
+                    &session,
+                    "Anlaşıldı. Strada.Core olmadan sınırlı destek sunabilirim.".to_owned(),
+                )
+                .await;
+        }
+        self.say(&chat_id, &session, "Strada.Core kuruluyor...".to_owned())
+            .await?;
+        match self.install_dependency(FrameworkKind::Core).await? {
+            Ok(()) => {
+                self.deps_setup_complete.set(true);
+                self.say(
+                    &chat_id,
+                    &session,
+                    "Strada.Core kuruldu! Artık kullanabilirsiniz.".to_owned(),
+                )
+                .await?;
+                let modules = self
+                    .strada_deps
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|d| d.modules_installed);
+                if !modules {
+                    self.pending_modules_prompt.borrow_mut().insert(key);
+                    return self
+                        .say(
+                            &chat_id,
+                            &session,
+                            "Strada.Modules da kurulu değil. Kurmamı ister misiniz? (evet/hayır)"
+                                .to_owned(),
+                        )
+                        .await;
+                }
+            }
+            Err(error) => {
+                let failed = with_tail("Kurulum başarısız: ", &error);
+                self.say_text(&chat_id, &session, failed).await?;
+                self.deps_setup_complete.set(true);
+            }
+        }
+        Ok(())
+    }
+
+    /// The optional Strada.Modules prompt after the core was installed.
+    pub(super) async fn handle_modules_prompt(
+        self: Rc<Self>,
+        msg: IncomingMessage,
+    ) -> Result<(), AppError> {
+        let chat_id = msg.chat_id.clone();
+        let text = JsString::from(sb_js::to_lower_case(&msg.text.to_string_lossy()).as_str());
+        let session = self
+            .session_manager
+            .get_or_create_session(&chat_id)
+            .map_err(session_error)?;
+        self.session_manager
+            .append_visible_user_message(&session, Value::String(msg.text.clone()));
+        self.pending_modules_prompt
+            .borrow_mut()
+            .remove(&setup_prompt_key(&chat_id, &msg.user_id));
+
+        if !is_install_consent(&text).map_err(AgentError::into_app_error)? {
+            return self
+                .say(
+                    &chat_id,
+                    &session,
+                    "Anlaşıldı. Strada.Modules olmadan devam ediyoruz.".to_owned(),
+                )
+                .await;
+        }
+        self.say(&chat_id, &session, "Strada.Modules kuruluyor...".to_owned())
+            .await?;
+        match self.install_dependency(FrameworkKind::Modules).await? {
+            Ok(()) => {
+                self.say(&chat_id, &session, "Strada.Modules kuruldu!".to_owned())
+                    .await
+            }
+            Err(error) => {
+                let failed = with_tail("Modules kurulumu başarısız: ", &error);
+                self.say_text(&chat_id, &session, failed).await
+            }
+        }
+    }
+
+    /// Installs a package and, when that worked, reads the dependencies and the prompt again.
+    /// The inner error is the installer's text; the outer one is thrown.
+    async fn install_dependency(
+        self: &Rc<Self>,
+        package: FrameworkKind,
+    ) -> Result<Result<(), JsString>, AppError> {
+        let host = Rc::new(DepsHost::process((*self.env).clone()));
+        let config = self
+            .strada_config
+            .as_ref()
+            .map(StradaDependencyOverrides::from);
+        let install = install_strada_dep(
+            host.clone(),
+            self.project_path.clone(),
+            package,
+            config.clone(),
+        );
+        if let Err(error) = start(async move { install.await.map(|_| ()) }).await {
+            return Ok(Err(error));
+        }
+        let status = check_strada_deps(&host, &self.project_path, config.as_ref(), None);
+        *self.strada_deps.borrow_mut() = Some(status);
+        self.rebuild_base_system_prompt()
+            .map_err(AgentError::into_app_error)?;
+        Ok(Ok(()))
+    }
+
+    async fn say(
+        self: &Rc<Self>,
+        chat_id: &str,
+        session: &SessionRef,
+        text: String,
+    ) -> Result<(), AppError> {
+        self.say_text(chat_id, session, JsString::from(text)).await
+    }
+
+    async fn say_text(
+        self: &Rc<Self>,
+        chat_id: &str,
+        session: &SessionRef,
+        text: JsString,
+    ) -> Result<(), AppError> {
+        let sessions = self.session_manager.clone();
+        let (chat_id, session) = (chat_id.to_owned(), session.clone());
+        start(async move {
+            sessions
+                .send_visible_assistant_text(&chat_id, &session, &text)
+                .await
+                .map_err(session_error)
+        })
+        .await
+    }
+}
+
+fn with_tail(head: &str, tail: &JsString) -> JsString {
+    let mut units: Vec<u16> = head.encode_utf16().collect();
+    units.extend_from_slice(tail.units());
+    JsString::from_units(units)
 }
