@@ -22,6 +22,19 @@ pub fn seed(
     action: &str,
     scope: Option<(&str, &str, Option<&str>)>,
 ) {
+    seed_from_boot(storage, id, kind, trigger, action, scope, None);
+}
+
+/// [`seed`], for an instinct first learned in the boot given.
+pub fn seed_from_boot(
+    storage: &LearningStorage,
+    id: &str,
+    kind: InstinctType,
+    trigger: &str,
+    action: &str,
+    scope: Option<(&str, &str, Option<&str>)>,
+    origin_boot_count: Option<f64>,
+) {
     let at = now();
     let instinct = Instinct {
         id: id.to_owned(),
@@ -53,7 +66,7 @@ pub fn seed(
         cooling_started_at: None,
         cooling_failures: None,
         origin_session_id: None,
-        origin_boot_count: None,
+        origin_boot_count,
         cross_session_hit_count: None,
         migrated_at: None,
         factor_recency: None,
