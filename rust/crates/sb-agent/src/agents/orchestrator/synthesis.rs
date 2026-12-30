@@ -23,9 +23,20 @@ use sb_values::agents::orchestrator_supervisor_routing::strip_internal_decision_
 
 use super::Orchestrator;
 use crate::error::AgentError;
+use sb_contracts::AppError;
+use sb_contracts::agent_core::routing::routing_types::TaskClassification;
+use sb_contracts::agents::agent_state::AgentPhase;
+use sb_contracts::agents::providers::provider_core_interface::TokenUsage;
+use sb_contracts::agents::providers::provider_interface::IAIProvider;
+use sb_engine::agent_core::engine::accounting::record_auxiliary_usage;
 use sb_engine::agent_core::engine::accounting::{
     RecordExecutionTraceParams, RecordPhaseOutcomeParams,
 };
+use sb_kernel::agent_core::routing::provider_router::{ProviderRouter, ResolveOptions};
+use sb_providers::agents::providers::selection::task_aware_provider::{
+    TaskAwareOptions, TaskAwareRouter, task_aware_provider,
+};
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
 
 const SUPERVISOR_SYNTHESIS_SYSTEM_PROMPT: &str =
     "You are a synthesis worker inside Strada Brain's orchestrator.
@@ -260,5 +271,69 @@ impl Orchestrator {
             awaits_owner: None,
         })?;
         Ok(())
+    }
+}
+
+/// The router as the worker-turn provider asks it.
+struct RankedRouter<'a>(&'a ProviderRouter);
+
+impl TaskAwareRouter for RankedRouter<'_> {
+    fn resolve_ranked(
+        &self,
+        task: &TaskClassification,
+        phase: Option<&str>,
+        identity_key: Option<&str>,
+    ) -> Result<Vec<String>, AppError> {
+        self.0.resolve_ranked(
+            *task,
+            phase,
+            &ResolveOptions {
+                identity_key,
+                task_description: None,
+                project_world_fingerprint: None,
+            },
+        )
+    }
+}
+
+impl Orchestrator {
+    pub(crate) fn record_auxiliary_usage(
+        &self,
+        provider_name: &str,
+        usage: Option<&TokenUsage>,
+        handler: Option<&UsageHandler>,
+        model_id: Option<&str>,
+    ) -> Result<(), AppError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(hook) = self.test_hooks.record_auxiliary_usage.clone() {
+            hook(provider_name, usage, handler, model_id);
+            return Ok(());
+        }
+        record_auxiliary_usage(
+            self,
+            provider_name,
+            usage,
+            handler.map(|h| h.as_ref()),
+            model_id,
+        )
+    }
+
+    /// The provider a worker turn is sent to.
+    pub(crate) fn build_task_aware_provider(
+        &self,
+        primary_name: &str,
+        task: &TaskClassification,
+        phase: AgentPhase,
+        options: TaskAwareOptions,
+    ) -> Result<Option<Rc<dyn IAIProvider>>, AppError> {
+        let router = self.provider_router.as_deref().map(RankedRouter);
+        task_aware_provider(
+            self.provider_manager.task_aware_seats(),
+            router.as_ref().map(|r| r as &dyn TaskAwareRouter),
+            primary_name,
+            Some(task),
+            Some(phase.as_str()),
+            Some(&options),
+        )
     }
 }

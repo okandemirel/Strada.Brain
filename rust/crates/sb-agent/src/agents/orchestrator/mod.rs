@@ -68,20 +68,26 @@ use sb_verify::agents::autonomy::interaction_policy::InteractionPolicyStateMachi
 
 pub mod ag2;
 mod base_prompt;
+mod compaction;
 mod dependency_setup;
 mod engine_bridge;
 mod engine_shell;
+mod feedback;
+mod interactive_driver;
 mod multimodal;
 mod path_grants;
 mod recovery;
 mod run_scope;
 mod shell;
+mod shell_turn;
 mod supervisor_admission;
 mod synthesis;
 #[cfg(any(test, feature = "test-hooks"))]
 mod test_access;
 mod tool_breaker;
+mod tool_execution;
 mod tool_view;
+mod turn_call;
 
 pub use base_prompt::FrameworkKnowledge;
 pub use dependency_setup::AskUserClarification;
@@ -112,9 +118,16 @@ pub(crate) struct ToolCallGateContext {
     pub mode: ToolExecutionMode,
     pub options: ToolExecutionOptions,
     pub tool_context: ToolContext,
-    pub soul_loader: Option<Rc<SoulLoader>>,
-    pub user_profile_store: Option<Rc<UserProfileStore>>,
     pub goal_context: Option<GoalContext>,
+}
+
+/// The mode as the original writes it.
+pub(crate) fn mode_name(mode: ToolExecutionMode) -> &'static str {
+    match mode {
+        ToolExecutionMode::Interactive => "interactive",
+        ToolExecutionMode::Background => "background",
+        ToolExecutionMode::Delegated => "delegated",
+    }
 }
 
 /// The verdict of the review of a write a tool manages itself.
@@ -165,6 +178,14 @@ pub struct SharedInteractionPolicy(pub RefCell<InteractionPolicyStateMachine>);
 
 /// The fields of the class; the second half fills and reads some of them.
 pub struct Orchestrator {
+    /// The environment values, `.env` laid over the process environment.
+    pub(crate) env: Rc<sb_log::runtime_paths::Env>,
+    /// The records of chat work a judged write is kept in; the run's own store when unset.
+    pub(crate) chat_work: Option<sb_turn::agents::orchestrator_write_gate::ChatWork>,
+    /// `channel.canRequestConfirmation?`.
+    pub(crate) can_request_confirmation:
+        Option<sb_turn::agents::orchestrator_write_gate::CanAskChat>,
+    pub(crate) vault_write_hook: RefCell<Option<Rc<sb_retrieval::vault::write_hook::WriteHook>>>,
     pub(crate) vault_registry: Option<VaultRegistry>,
     pub(crate) vault_write_hook_budget_ms: f64,
     pub(crate) provider_manager: Rc<dyn EngineProviderManager>,

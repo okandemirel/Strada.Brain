@@ -31,9 +31,13 @@ sb-retrieval = { path = "../sb-retrieval" }
 sb-rt.workspace = true
 sb-security = { path = "../sb-security" }
 sb-session = { path = "../sb-session" }
+sb-sqlite.workspace = true
+sb-tools = { path = "../sb-tools" }
 sb-turn = { path = "../sb-turn" }
 sb-values = { path = "../sb-values" }
 sb-verify = { path = "../sb-verify" }
+sb-workspace = { path = "../sb-workspace" }
+async-trait = "0.1"
 thiserror.workspace = true
 getrandom.workspace = true
 hashlink.workspace = true
@@ -41,9 +45,7 @@ hashlink.workspace = true
 [dev-dependencies]
 # The crate's own tests reach the stand-ins.
 sb-agent = { path = ".", features = ["test-hooks"] }
-async-trait = "0.1"
 sb-replay.workspace = true
-sb-sqlite.workspace = true
 tempfile = "3"
 
 [lints]
