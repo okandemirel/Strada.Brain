@@ -2546,6 +2546,7 @@ dependencies = [
  "sb-turn",
  "sb-values",
  "sb-workspace",
+ "thiserror",
 ]
 
 [[package]]

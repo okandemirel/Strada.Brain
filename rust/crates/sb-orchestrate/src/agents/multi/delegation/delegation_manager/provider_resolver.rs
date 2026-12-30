@@ -20,6 +20,7 @@ use sb_providers::agents::providers::provider_registry::{
 };
 
 use super::supervisor::DelegationManager;
+use crate::agents::multi::delegation::delegation_error::DelegationError;
 use crate::agents::multi::delegation::tier_router::TierRouter;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,7 +68,7 @@ impl DelegationManager {
             .iter()
             .find(|t| t.name == r#type)
             .cloned()
-            .ok_or_else(|| AppError::new(format!("Unknown delegation type: \"{}\"", r#type)))
+            .ok_or_else(|| DelegationError::UnknownType(r#type.to_owned()).into())
     }
 
     fn credential(&self, name: &str) -> Option<&ProviderCredential> {
@@ -119,10 +120,11 @@ impl DelegationManager {
             if let Some(dynamic) = self.resolve_dynamic_provider_config(tier, type_config)? {
                 return Ok(dynamic);
             }
-            return Err(AppError::new(format!(
-                "Delegation tier \"{}\" names provider \"{name}\", which is outside the configured PROVIDER_CHAIN, and no provider in the chain can serve it",
-                tier.as_str()
-            )));
+            return Err(DelegationError::OutsideChain {
+                tier: tier.as_str(),
+                provider: name,
+            }
+            .into());
         }
 
         let named = |manager: &Self, name: String| {
@@ -141,10 +143,7 @@ impl DelegationManager {
             return Ok(dynamic);
         }
         if name.is_empty() || name == "auto" {
-            return Err(AppError::new(format!(
-                "Could not resolve delegation provider for tier \"{}\"",
-                tier.as_str()
-            )));
+            return Err(DelegationError::UnresolvedTier(tier.as_str()).into());
         }
         named(self, name)
     }
@@ -318,9 +317,7 @@ impl DelegationManager {
         if let Some(preset) = provider_preset(name).filter(|p| !p.default_model.is_empty()) {
             return Ok(preset.default_model.to_owned());
         }
-        Err(AppError::new(format!(
-            "No model configured for delegation provider \"{name}\". Add it to config.delegation.tiers (e.g. \"{name}:<model-id>\") or to PROVIDER_PRESETS."
-        )))
+        Err(DelegationError::NoModel(name.to_owned()).into())
     }
 
     fn is_verified_local_provider(&self, name: &str) -> bool {

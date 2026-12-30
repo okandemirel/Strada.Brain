@@ -1,6 +1,7 @@
 pub mod capture_channel;
 pub mod delegation_brief;
 pub mod delegation_budget;
+pub mod delegation_error;
 pub mod delegation_log;
 pub mod delegation_manager;
 pub mod delegation_tool;

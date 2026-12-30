@@ -4,6 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use crate::agents::multi::delegation::delegation_error::DelegationError;
 use sb_contracts::AppError;
 use sb_contracts::agents::multi::delegation::delegation_types::DelegationCommit;
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
@@ -34,7 +35,7 @@ impl Publication {
         if self.attempted.replace(true) {
             return;
         }
-        match lease.commit().await {
+        match start(async move { lease.commit().await }).await {
             Ok(outcome) => {
                 if !outcome.written.is_empty()
                     || !outcome.conflicts.is_empty()
@@ -86,10 +87,13 @@ impl Publication {
             let kept = lease.as_ref().map_or_else(String::new, |lease| {
                 format!(" (its workspace is kept at {})", lease.path())
             });
-            return Ok(Some(AppError::new(format!(
-                "Delegated workspace commit failed — the sub-agent's work was not published{kept}: {}",
-                error.message
-            ))));
+            return Ok(Some(
+                DelegationError::CommitFailed {
+                    kept,
+                    reason: error.message.clone(),
+                }
+                .into(),
+            ));
         }
         let outcome = self.outcome.borrow().clone();
         let Some(outcome) = outcome else {
@@ -125,9 +129,13 @@ impl Publication {
                     format!(" (its conflicting versions are kept under {under})")
                 }),
         };
-        Ok(Some(AppError::new(format!(
-            "Delegated workspace commit failed — it did not publish the sub-agent's work{kept_at}: {loss}"
-        ))))
+        Ok(Some(
+            DelegationError::NothingPublished {
+                kept: kept_at,
+                loss,
+            }
+            .into(),
+        ))
     }
 
     pub(super) fn summary(&self) -> Option<DelegationCommit> {

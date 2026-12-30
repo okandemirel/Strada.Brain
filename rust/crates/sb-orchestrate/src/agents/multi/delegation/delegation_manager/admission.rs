@@ -18,6 +18,7 @@ use super::supervisor::DelegationManager;
 use crate::agents::multi::delegation::delegation_budget::{
     DelegationOutcomeLike, resolve_delegation_budget,
 };
+use crate::agents::multi::delegation::delegation_error::DelegationError;
 
 /// What admission hands the run: the slot it holds and the reservation the caller releases.
 pub(super) struct Permit {
@@ -42,10 +43,7 @@ impl DelegationManager {
             .as_ref()
             .is_some_and(sb_rt::AbortSignal::aborted)
         {
-            return Err(AppError::new(format!(
-                "Delegation {} not started: the calling run was cancelled",
-                request.r#type
-            )));
+            return Err(DelegationError::CallingRunCancelled(request.r#type.clone()).into());
         }
         let recent: Vec<DelegationOutcomeLike> = self
             .opts
@@ -65,7 +63,7 @@ impl DelegationManager {
             meta.insert("type", request.r#type.clone());
             meta.insert("consecutiveTimeouts", budget.consecutive_timeouts as f64);
             let _ = get_logger_safe().warn("Delegation refused by its own history", Some(meta));
-            return Err(AppError::new(refusal));
+            return Err(DelegationError::Refused(refusal).into());
         }
         if budget.timeout_ms != configured.timeout_ms {
             let mut meta = Meta::new();
@@ -96,10 +94,7 @@ impl DelegationManager {
             #[allow(clippy::neg_cmp_op_on_partial_ord)]
             let exhausted = !(slice.cost_usd > 0.0) || !(slice.output_tokens > 0.0);
             if exhausted {
-                return Err(AppError::new(format!(
-                    "Delegation {} not started: the calling run's budget is exhausted",
-                    request.r#type
-                )));
+                return Err(DelegationError::RunBudgetExhausted(request.r#type.clone()).into());
             }
             run_budget = Some(create_budget(
                 slice.output_tokens,
@@ -120,22 +115,22 @@ impl DelegationManager {
         if let Some(cap) = cap {
             if tracker.is_agent_exceeded(parent, cap)? {
                 let usage = tracker.get_agent_usage(parent, Some(cap))?;
-                return Err(AppError::new(format!(
-                    "Parent agent budget exceeded (${} / ${}) — delegation rejected before spawn.",
-                    dollars(usage.used_usd),
-                    dollars(cap)
-                )));
+                return Err(DelegationError::AgentBudgetExceeded {
+                    used: dollars(usage.used_usd),
+                    cap: dollars(cap),
+                }
+                .into());
             }
             // Refused on what is already committed, so that the siblings of a fan-out see
             // each other's reservations.
             let commitment = tracker.get_agent_commitment(parent, Some(cap))?;
             if commitment.reserved_usd > 0.0 && commitment.committed_usd >= cap {
-                return Err(AppError::new(format!(
-                    "Parent agent budget committed (${} spent + ${} reserved by delegations already in flight / ${} cap) — delegation rejected before spawn.",
-                    dollars(commitment.used_usd),
-                    dollars(commitment.reserved_usd),
-                    dollars(cap)
-                )));
+                return Err(DelegationError::AgentBudgetCommitted {
+                    used: dollars(commitment.used_usd),
+                    reserved: dollars(commitment.reserved_usd),
+                    cap: dollars(cap),
+                }
+                .into());
             }
             reservation_id = Some(tracker.reserve(
                 parent,
@@ -182,9 +177,7 @@ impl DelegationManager {
             .suggest_recovery_wait_ms(now, Some(&names))
             .is_none()
         {
-            return Err(AppError::new(
-                "All providers are in cooldown — delegation skipped to prevent thundering herd",
-            ));
+            return Err(DelegationError::AllProvidersCoolingDown.into());
         }
         Ok(())
     }
@@ -195,10 +188,11 @@ impl DelegationManager {
         let current = counts.get(parent_agent_id).copied().unwrap_or(0.0);
         let limit = self.opts.config.max_concurrent_per_parent;
         if current >= limit {
-            return Err(AppError::new(format!(
-                "Max concurrent delegations ({}) exceeded for parent {parent_agent_id}",
-                number_to_string(limit)
-            )));
+            return Err(DelegationError::TooManyConcurrent {
+                limit: number_to_string(limit),
+                parent: parent_agent_id.to_owned(),
+            }
+            .into());
         }
         counts.insert(parent_agent_id.to_owned(), current + 1.0);
         Ok(())

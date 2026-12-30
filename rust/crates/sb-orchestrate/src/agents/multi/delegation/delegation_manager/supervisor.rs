@@ -234,7 +234,7 @@ impl DelegationManager {
             }
 
             match &manager.opts.workspace_lease_manager {
-                Some(leases) => leases.dispose().await,
+                Some(leases) => start(leases.dispose()).await,
                 None => yield_now().await,
             }
             Ok(ShutdownReport {

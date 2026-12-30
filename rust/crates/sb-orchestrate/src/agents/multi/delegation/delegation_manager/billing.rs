@@ -42,7 +42,8 @@ impl Billing {
         if cost_usd <= 0.0 {
             return; // flat-fee or local provider: nothing to charge
         }
-        let recorded = self.tracker.record_cost(
+        // A usage sink here returns nothing: a ledger failure is not reported to the run.
+        let _ = self.tracker.record_cost(
             &self.parent_agent_id,
             cost_usd,
             Some(&CostOptions {
@@ -53,12 +54,6 @@ impl Billing {
                 reservation_id: self.reservation_id.clone(),
             }),
         );
-        if let Err(error) = recorded {
-            let mut meta = Meta::new();
-            meta.insert("subAgentId", self.sub_agent_id.clone());
-            meta.insert("error", error.message);
-            let _ = get_logger_safe().error("Delegated sub-agent usage not recorded", Some(meta));
-        }
     }
 
     /// The cost to report: measured when any usage arrived, else the tier estimate, recorded

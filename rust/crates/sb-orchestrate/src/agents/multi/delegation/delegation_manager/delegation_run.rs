@@ -23,7 +23,9 @@ use sb_contracts::channels::channel_messages_interface::{ChannelType, IncomingMe
 use sb_contracts::core::event_bus::LearningEvent;
 use sb_contracts::tasks::types::TaskUsageEvent;
 use sb_contracts::{AppError, LocalFuture};
-use sb_engine::agent_core::runner::agent_runner::{AgentRunner, to_worker_run_result};
+use sb_engine::agent_core::runner::agent_runner::{
+    AgentRunResult, AgentRunner, to_worker_run_result,
+};
 use sb_engine::agent_core::runner::runner_factory::select_agent_runner;
 use sb_js::JsString;
 use sb_js::number::number_to_string;
@@ -44,6 +46,7 @@ use super::sub_agent_providers::SubAgentProviders;
 use super::supervisor::DelegationManager;
 use crate::agents::multi::delegation::capture_channel::CaptureChannel;
 use crate::agents::multi::delegation::delegation_brief::delegation_brief;
+use crate::agents::multi::delegation::delegation_error::DelegationError;
 use crate::agents::multi::delegation::delegation_log::{DelegationCompletion, DelegationStart};
 use crate::agents::providers::selection::delegation_model_choice::{
     DelegationChoiceRequest, RunModel, delegation_model_choice,
@@ -62,7 +65,7 @@ pub trait DelegateOrchestrator {
     ) -> Result<(), AppError>;
     /// `selectAgentRunner(orchestrator.createAgentCorePort(), mode)`.
     fn select_runner(&self, mode: RunnerMode) -> Result<Rc<dyn AgentRunner>, AppError>;
-    fn dispose(&self) -> LocalFuture<'static, ()>;
+    fn dispose(&self) -> Task<()>;
 }
 
 impl DelegateOrchestrator for Rc<Orchestrator> {
@@ -82,9 +85,8 @@ impl DelegateOrchestrator for Rc<Orchestrator> {
     fn select_runner(&self, mode: RunnerMode) -> Result<Rc<dyn AgentRunner>, AppError> {
         select_agent_runner(&EngineShell(self.clone()), mode)
     }
-    fn dispose(&self) -> LocalFuture<'static, ()> {
-        let settled = Orchestrator::dispose(self);
-        Box::pin(async move { settled.await })
+    fn dispose(&self) -> Task<()> {
+        Orchestrator::dispose(self)
     }
 }
 
@@ -180,14 +182,19 @@ impl Run {
 
     fn cancelled_or_timed_out(&self) -> AppError {
         let kind = &self.request.r#type;
-        AppError::new(if self.active.cancelled.get() {
-            format!("Delegation {kind} cancelled with its calling run")
+        if self.active.cancelled.get() {
+            DelegationError::Cancelled(kind.clone()).into()
         } else {
-            format!(
-                "Delegation {kind} timed out after {}ms",
-                number_to_string(self.attempt.type_config.timeout_ms)
-            )
-        })
+            self.timed_out()
+        }
+    }
+
+    fn timed_out(&self) -> AppError {
+        DelegationError::TimedOut {
+            kind: self.request.r#type.clone(),
+            ms: number_to_string(self.attempt.type_config.timeout_ms),
+        }
+        .into()
     }
 }
 
@@ -231,17 +238,13 @@ fn engine_manager(
     providers.clone()
 }
 
-/// The caller's own checkout: its `projectPath` when that differs from the real root. Written
+/// The caller's own checkout: its `projectPath` when that differs from the configured one. Written
 /// and real paths are compared, so a symlinked root does not read as another tree.
 fn caller_work_tree(
     project_path: &str,
     context: &sb_contracts::agents::tools::tool_core_interface::ToolContext,
 ) -> Option<String> {
     let tree = context.project_path.as_str();
-    let root = context
-        .source_project_path
-        .as_deref()
-        .unwrap_or(project_path);
     let resolve = |path: &str| {
         sb_js::path::resolve(&[path], || {
             std::env::current_dir()
@@ -249,16 +252,22 @@ fn caller_work_tree(
                 .unwrap_or_default()
         })
     };
-    if tree.is_empty() || root.is_empty() || resolve(tree) == resolve(root) {
+    if tree.is_empty() {
+        return None;
+    }
+    let caller = resolve(tree);
+    if caller == resolve(project_path) {
         return None;
     }
     // A path the file system cannot resolve keeps the lexical verdict.
-    if let (Ok(a), Ok(b)) = (std::fs::canonicalize(tree), std::fs::canonicalize(root))
-        && a == b
+    if let (Ok(a), Ok(b)) = (
+        std::fs::canonicalize(&caller),
+        std::fs::canonicalize(project_path),
+    ) && a == b
     {
         return None;
     }
-    Some(tree.to_owned())
+    Some(caller)
 }
 
 impl DelegationManager {
@@ -579,7 +588,7 @@ impl DelegationManager {
                 lease_request.source_root = Some(tree.clone());
                 lease_request.force_temp_copy = true;
             }
-            let lease = leases.acquire_lease(lease_request).await?;
+            let lease = start(leases.acquire_lease(lease_request)).await?;
             *run.publication.lease.borrow_mut() = Some(lease);
         }
         // An abort during the lease leaves the runner unstarted.
@@ -605,23 +614,19 @@ impl DelegationManager {
             timestamp: date_now(),
         };
 
-        let abort_error = format!(
-            "Aborted: delegation({}, sub={}, timeoutMs={}) (This operation was aborted)",
-            request.r#type,
-            run.sub_agent_id,
-            number_to_string(attempt.type_config.timeout_ms)
-        );
+        let abort_error = DelegationError::Aborted {
+            kind: request.r#type.clone(),
+            sub: run.sub_agent_id.clone(),
+            ms: number_to_string(attempt.type_config.timeout_ms),
+        }
+        .to_string();
         let worker = self
             .run_sub_agent(run, deadline, &orchestrator, message, abort_error)
             .await?;
 
         // The runner surfaces an abort as a failed result, not a rejection.
         if run.abort.signal().aborted() {
-            return Err(AppError::new(format!(
-                "Delegation {} timed out after {}ms",
-                request.r#type,
-                number_to_string(attempt.type_config.timeout_ms)
-            )));
+            return Err(run.timed_out());
         }
         if worker.status == WorkerRunStatus::Failed {
             let reason = match &worker.reason {
@@ -629,7 +634,7 @@ impl DelegationManager {
                 None if !worker.final_summary.is_empty() => worker.final_summary.to_string_lossy(),
                 None => "Delegated worker did not complete".to_owned(),
             };
-            return Err(AppError::new(reason));
+            return Err(DelegationError::WorkerFailed(reason).into());
         }
 
         // Publish before the delegation is recorded completed: the row and the result must
@@ -710,35 +715,25 @@ impl DelegationManager {
         let io: Rc<dyn IOStrategy> = Rc::new(SilentIo(signal.clone()));
 
         let run_task = deadline.run(|| start(runner.run(run_request, io)));
-        let outcome = {
-            let finished: Task<Option<Result<WorkerRunResult, AppError>>> = Task::pending();
-            let done = finished.clone();
-            run_task.react(move |result| {
-                done.settle(Some(match result {
-                    Ok(r) => Ok(to_worker_run_result(r)),
-                    Err(error) => Err(error.clone()),
-                }));
-            });
-            // `waitForAbort`: listens from here on, rejects at once if already aborted.
-            let aborted: Task<Option<Result<WorkerRunResult, AppError>>> = Task::pending();
-            let reject = {
-                let aborted = aborted.clone();
-                let error = abort_error.clone();
-                move || aborted.settle(Some(Err(AppError::new(error.clone()))))
-            };
-            if signal.aborted() {
-                reject();
-            } else {
-                signal.add_listener(move |_| {
-                    reject();
-                    Ok(())
-                });
-            }
-            race(vec![finished, aborted]).await.value
+        // `waitForAbort`: listens from here on, rejects at once if already aborted. The run's
+        // own task is raced, so that a run which resolves in the turn of the abort still wins.
+        let aborted: Task<Result<AgentRunResult, AppError>> = Task::pending();
+        let reject = {
+            let aborted = aborted.clone();
+            let error = abort_error.clone();
+            move || aborted.settle(Err(AppError::new(error.clone())))
         };
-        match outcome {
-            Some(Ok(worker)) => Ok(worker),
-            other => {
+        if signal.aborted() {
+            reject();
+        } else {
+            signal.add_listener(move |_| {
+                reject();
+                Ok(())
+            });
+        }
+        match race(vec![run_task.clone(), aborted]).await.value {
+            Ok(result) => Ok(to_worker_run_result(&result)),
+            Err(error) => {
                 if signal.aborted() {
                     let settled: Task<()> = Task::pending();
                     let done = settled.clone();
@@ -748,10 +743,7 @@ impl DelegationManager {
                     set_timeout(DELEGATION_ABORT_GRACE_MS, move || expire.settle(()));
                     race(vec![settled, grace]).await;
                 }
-                Err(match other {
-                    Some(Err(error)) => error,
-                    _ => AppError::new(abort_error),
-                })
+                Err(error)
             }
         }
     }
