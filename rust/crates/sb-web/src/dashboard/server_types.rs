@@ -209,6 +209,10 @@ pub trait DashboardProviderRouter {
     ) -> Option<Result<Vec<Value>, sb_contracts::AppError>> {
         None
     }
+    /// Whether the router has both `getDynamicModelRankings` and `getDynamicProfileSnapshots`.
+    fn has_dynamic_scores(&self) -> bool {
+        false
+    }
     fn get_dynamic_model_rankings(
         &self,
         _workload: &str,
