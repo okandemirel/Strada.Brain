@@ -293,6 +293,13 @@ pub trait DashboardTaskManager {
         &self,
         excluded_chat_ids: Option<&[String]>,
     ) -> Result<f64, sb_contracts::AppError>;
+    /// `listRecoverableTasks?.(limit)`: nothing where the manager has no such method.
+    fn list_recoverable_tasks(
+        &self,
+        _limit: f64,
+    ) -> Result<Vec<sb_contracts::tasks::types::Task>, sb_contracts::AppError> {
+        Ok(Vec::new())
+    }
 }
 
 /// `DashboardUserProfileStore`. `get_profile` is that of [`AutonomousModeStore`].

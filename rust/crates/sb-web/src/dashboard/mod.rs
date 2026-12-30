@@ -19,6 +19,7 @@ pub mod project_history_routes;
 pub mod prometheus;
 mod reply;
 pub mod route_segment;
+pub mod server;
 pub mod server_daemon_control_routes;
 pub mod server_daemon_routes;
 pub mod server_mcp_routes;
