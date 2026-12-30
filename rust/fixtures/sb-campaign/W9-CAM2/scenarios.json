@@ -5582,6 +5582,224 @@
   ]
  },
  {
+  "name": "restart adopts an end over a ladder that records no ownership",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "cancelled",
+     "cancelReason": "superseded"
+    }
+   ],
+   [
+    "task",
+    "a",
+    {
+     "parentId": "t1",
+     "status": "failed"
+    }
+   ],
+   [
+    "task",
+    "b",
+    {
+     "parentId": "t1",
+     "status": "blocked"
+    }
+   ],
+   [
+    "task",
+    "c",
+    {
+     "parentId": "b",
+     "status": "executing"
+    }
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_remove(milestones_json, '$[0].taskIds', '$[0].attemptStartedAtMs') WHERE id='{id1}'"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya iptal"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "kampanya devam"
+   ]
+  ]
+ },
+ {
+  "name": "restart adopts an end, and the save brings rows",
+  "options": {},
+  "steps": [
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1 — core loop",
+       "prompt": "Build the loop. Capture a frame.",
+       "coveredSections": [
+        "Loop",
+        "Controls"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2 — ending",
+       "prompt": "Build the ending.",
+       "coveredSections": [],
+       "deliverables": []
+      }
+     ],
+     "excluded": [
+      "multiplayer"
+     ],
+     "uncoveredSections": [
+      "Audio"
+     ],
+     "totalSections": 3,
+     "minMilestones": 2,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "set",
+    "named",
+    {
+     "docs/GDD.md": {
+      "text": "# Lighthouse — Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n",
+      "path": "docs/GDD.md",
+      "source": "docs/GDD.md"
+     }
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "cancelled",
+     "cancelReason": "superseded"
+    }
+   ],
+   [
+    "task",
+    "a",
+    {
+     "parentId": "t1",
+     "status": "failed"
+    }
+   ],
+   [
+    "task",
+    "b",
+    {
+     "parentId": "t1",
+     "status": "blocked"
+    }
+   ],
+   [
+    "task",
+    "c",
+    {
+     "parentId": "b",
+     "status": "executing"
+    }
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_remove(milestones_json, '$[0].taskIds', '$[0].attemptStartedAtMs') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET requirements_json='{\"version\":1,\"gddSha256\":\"dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39\",\"gddRevision\":1,\"extractedAtMs\":1700000000000,\"rows\":[{\"rid\":\"req-001-76ccbee369b6\",\"encoded\":\"G-01: The keeper must light the lamp within 10 seconds of nightfall. ⟦rid:req-001-76ccbee369b6 lin:req-001-76ccbee369b6 gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧\",\"label\":\"G-01\",\"text\":\"G-01: The keeper must light the lamp within 10 seconds of nightfall.\",\"section\":\"Loop\",\"sectionPath\":[\"Loop\"],\"sectionNumber\":\"3\",\"line\":5,\"span\":{\"start\":28,\"end\":96},\"kind\":\"rule\",\"source\":\"extracted\",\"bounds\":{\"kind\":\"range\",\"hi\":10,\"unit\":\"s\"},\"ownership\":[{\"milestoneId\":\"m1\",\"reason\":\"covered-section\",\"detail\":\"Loop\",\"atMs\":1700000000000}],\"status\":\"passing\",\"checks\":[{\"kind\":\"test\",\"testName\":\"Accept.T0\",\"path\":\"Assets/Acceptance/T.cs\",\"bodySha\":\"b0\"}],\"gddSha256\":\"dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39\",\"gddRevision\":1,\"owner\":\"m1\",\"last\":{\"revision\":\"abc123\",\"atMs\":1700000000500,\"outcome\":\"pass\",\"detail\":\"pass: said the run\"}},{\"rid\":\"req-002-84b414a30920\",\"encoded\":\"G-02: The lamp must burn for exactly 90 seconds per flask. ⟦rid:req-002-84b414a30920 lin:req-002-84b414a30920 gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧\",\"label\":\"G-02\",\"text\":\"G-02: The lamp must burn for exactly 90 seconds per flask.\",\"section\":\"Loop\",\"sectionPath\":[\"Loop\"],\"sectionNumber\":\"3\",\"line\":6,\"span\":{\"start\":99,\"end\":157},\"kind\":\"rule\",\"source\":\"extracted\",\"bounds\":{\"kind\":\"exact\",\"value\":90,\"tolerance\":0.5,\"unit\":\"s\"},\"ownership\":[{\"milestoneId\":\"m1\",\"reason\":\"covered-section\",\"detail\":\"Loop\",\"atMs\":1700000000000}],\"status\":\"open\",\"checks\":[],\"gddSha256\":\"dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39\",\"gddRevision\":1,\"owner\":\"m1\"},{\"rid\":\"req-003-82c6df2ec822\",\"encoded\":\"G-03: Three wrecks must end the run. ⟦rid:req-003-82c6df2ec822 lin:req-003-82c6df2ec822 gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧\",\"label\":\"G-03\",\"text\":\"G-03: Three wrecks must end the run.\",\"section\":\"Loop\",\"sectionPath\":[\"Loop\"],\"sectionNumber\":\"3\",\"line\":7,\"span\":{\"start\":160,\"end\":196},\"kind\":\"rule\",\"source\":\"extracted\",\"ownership\":[{\"milestoneId\":\"m1\",\"reason\":\"covered-section\",\"detail\":\"Loop\",\"atMs\":1700000000000}],\"status\":\"open\",\"checks\":[],\"gddSha256\":\"dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39\",\"gddRevision\":1,\"owner\":\"m1\"},{\"rid\":\"req-004-f1c648a56c77\",\"encoded\":\"G-04: The shop must sell 5 lamp oils at 20 coins each. ⟦rid:req-004-f1c648a56c77 lin:req-004-f1c648a56c77 gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧\",\"label\":\"G-04\",\"text\":\"G-04: The shop must sell 5 lamp oils at 20 coins each.\",\"section\":\"Shop\",\"sectionPath\":[\"Shop\"],\"sectionNumber\":\"7.4\",\"line\":11,\"span\":{\"start\":213,\"end\":267},\"kind\":\"rule\",\"source\":\"extracted\",\"ownership\":[{\"milestoneId\":\"m2\",\"reason\":\"covered-section\",\"detail\":\"Shop\",\"atMs\":1700000000000}],\"status\":\"open\",\"checks\":[],\"gddSha256\":\"dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39\",\"gddRevision\":1,\"owner\":\"m2\"},{\"rid\":\"req-005-da1df3861fcf\",\"encoded\":\"G-05: The keeper must never enter the water. ⟦rid:req-005-da1df3861fcf lin:req-005-da1df3861fcf gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧\",\"label\":\"G-05\",\"text\":\"G-05: The keeper must never enter the water.\",\"section\":\"Shop\",\"sectionPath\":[\"Shop\"],\"sectionNumber\":\"7.4\",\"line\":12,\"span\":{\"start\":270,\"end\":314},\"kind\":\"rule\",\"source\":\"extracted\",\"ownership\":[{\"milestoneId\":\"m2\",\"reason\":\"covered-section\",\"detail\":\"Shop\",\"atMs\":1700000000000}],\"status\":\"open\",\"checks\":[],\"gddSha256\":\"dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39\",\"gddRevision\":1,\"owner\":\"m2\"},{\"rid\":\"req-006-f1648530e426\",\"encoded\":\"G-06: The night should feel lonely and beautiful. ⟦rid:req-006-f1648530e426 lin:req-006-f1648530e426 gdd:dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39@1⟧\",\"label\":\"G-06\",\"text\":\"G-06: The night should feel lonely and beautiful.\",\"section\":\"Mood\",\"sectionPath\":[\"Mood\"],\"sectionNumber\":\"9\",\"line\":16,\"span\":{\"start\":330,\"end\":379},\"kind\":\"rule\",\"source\":\"extracted\",\"ownership\":[],\"status\":\"open\",\"checks\":[],\"gddSha256\":\"dc62b6d0892b4ab9e6ef62129af075bf220ad6def4c60719c4152c4500918a39\",\"gddRevision\":1}],\"overflow\":{\"count\":0,\"sections\":[]},\"numberingGaps\":[],\"llmAdded\":0}' WHERE id='{id1}'"
+   ],
+   [
+    "restart"
+   ]
+  ]
+ },
+ {
   "name": "restart: the lineage was stopped by a person above its end",
   "options": {},
   "steps": [

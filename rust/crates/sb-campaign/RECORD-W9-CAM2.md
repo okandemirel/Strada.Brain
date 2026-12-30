@@ -39,10 +39,10 @@ Campaign manager, part 1 of 4: `campaign-manager.ts` lines 1-3053 and 10928-1146
 
 Fixtures: `rust/fixtures/sb-campaign/W9-CAM2/`.
 
-- `record-manager.ts`, `make-scenarios.py`, `scenarios.json`, `manager.json`: 110 scenarios of the
+- `record-manager.ts`, `make-scenarios.py`, `scenarios.json`, `manager.json`: 112 scenarios of the
   original manager with a real database, fake task system, planner and messenger, and the methods
   of the other parts replaced; replayed by `tests_manager.rs`.
-- `ledger.json`: a requirement ledger the original's `buildLedger` read from a small document, put into
+- `make-ledger.ts`, `ledger.json`: a requirement ledger the original's `buildLedger` read from a small document, put into
   the scenarios that judge or waive rows.
 - `record-modules.ts`, `modules.json`: 1474 calls of the string, ladder, ledger-row and document helpers, the last on real files and links (`probe.ts`
   exports private names from a copy under `rust/target/`); replayed by `tests_modules.rs`.

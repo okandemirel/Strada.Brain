@@ -142,6 +142,9 @@ for gone in ["getStatus", "findLatestLineageTask", "findLineageRootId", "lineage
         say("campaign cancel"), ["dispose"]])
 family = [["task", "t1", {"status": "cancelled", "cancelReason": "superseded"}], ["task", "a", {"parentId": "t1", "status": "failed"}], ["task", "b", {"parentId": "t1", "status": "blocked"}], ["task", "c", {"parentId": "b", "status": "executing"}]]
 scenario("restart adopts the lineage's live end", built + family + [["restart"], stop_words, go_words, ["restart"]])
+bare = column("milestones_json=json_remove(milestones_json, '$[0].taskIds', '$[0].attemptStartedAtMs')")
+scenario("restart adopts an end over a ladder that records no ownership", built + family + [bare, ["restart"], stop_words, go_words])
+scenario("restart adopts an end, and the save brings rows", built + family + [column("milestones_json=json_remove(milestones_json, '$[0].taskIds', '$[0].attemptStartedAtMs')"), ledger(test(0, "pass")), ["restart"]])
 scenario("restart: the lineage was stopped by a person above its end", built + family + [["task", "b", {"status": "cancelled", "cancelReason": "user"}], ["restart"], go_words])
 scenario("restart: the lineage was stopped beside its end", built + family + [["task", "t1", {"deliberate": True}], ["restart"], ["restart"]])
 scenario("restart: a cancelled end nobody meant", built + family + [["task", "c", {"status": "cancelled", "cancelReason": "superseded"}], ["restart"]])
