@@ -4,12 +4,16 @@
 //! shared handle, read and written inside `with`, never held across an await. A milestone is
 //! named across calls by its id, because the ladder is reordered and rebuilt under a holder.
 
+// Parts 3 to 5 call what this part declares for them; until then nothing here does.
+#![allow(dead_code)]
+
 pub mod commands;
 pub mod coverage;
 pub mod gdd_repository;
 pub mod intake_gate;
 pub mod ledger_sync;
 pub mod manager;
+mod parts;
 pub mod planning;
 pub mod player_verification;
 pub mod project_repo;
@@ -26,6 +30,8 @@ pub mod tasks;
 pub mod transition;
 
 pub use manager::{CampaignManager, CampaignManagerOptions};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use parts::{OtherParts, SettleWork};
 
 use sb_acceptance::campaign::campaign_storage::StoredCampaign;
 use sb_contracts::{AppError, LocalFuture};

@@ -4,8 +4,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::{Rc, Weak};
 
-use sb_acceptance::campaign::campaign_storage::CampaignStorage;
-use sb_acceptance::campaign::delivery_package::DeliveryPackageStore;
+use sb_acceptance::campaign::campaign_status::{
+    BuildCampaignStatusOptions, CampaignStatusSnapshot, ScopeGateWiring, build_campaign_status,
+};
+use sb_acceptance::campaign::campaign_storage::{CampaignStorage, StorageError, StoredCampaign};
+use sb_acceptance::campaign::delivery_package::{DeliveryError, DeliveryPackageStore};
 use sb_acceptance::campaign::device_run::DeviceInstaller;
 use sb_acceptance::campaign::evidence_ledger::EvidenceLedger;
 use sb_acceptance::campaign::scope_types::{
@@ -15,21 +18,26 @@ use sb_acceptance::campaign::types::PlayerBuildEvidence;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::channels::channel_messages_interface::Attachment;
 use sb_contracts::core::bootstrap_stages::stage_runtime::PlayerRunSpec;
-use sb_contracts::tasks::types::TaskCommand;
+use sb_contracts::tasks::types::{TaskCommand, TaskStatus};
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
+use sb_js::json::Value;
+use sb_log::logger::{Meta, get_logger_safe};
 use sb_log::runtime_paths::Env;
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
 use sb_providers::agents::review::codex_second_opinion::SecondOpinion;
 use sb_records::history::project_history_recorder::ProjectHistoryRecorder;
-use sb_rt::{AbortController, Task};
+use sb_rt::{AbortController, AbortReason, Task};
 use sb_sqlite::Db;
 use sb_unity::agents::style::style_analysis::StyleAnalysis;
 
-use super::CampaignMessenger;
 use super::planning::CampaignPlanning;
+use super::project_repo::same_project_root;
 use super::scope_service::CompileVerdict;
+use super::tasks::SETTLE_EVENTS;
 use super::tasks::Tasks;
+use super::{CampaignCell, CampaignMessenger};
+use crate::Error;
 
 /// `verifyCompile(projectRoot, evidenceRunId?)`.
 pub type VerifyCompile =
@@ -157,6 +165,8 @@ pub struct FingerprintEntry {
 pub type Lazy<T> = RefCell<Option<Option<Rc<T>>>>;
 
 pub struct CampaignManager {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub(crate) other_parts: RefCell<Option<Rc<dyn super::parts::OtherParts>>>,
     pub(crate) this: Weak<CampaignManager>,
     pub(crate) command_gate: RefCell<Option<CampaignCommandGate>>,
     pub(crate) storage: Rc<CampaignStorage>,
@@ -266,6 +276,8 @@ impl CampaignManager {
             package_store_note: RefCell::new(None),
             campaign_spend: RefCell::new(None),
             project_history: RefCell::new(None),
+            #[cfg(any(test, feature = "test-hooks"))]
+            other_parts: RefCell::new(None),
         })
     }
 
@@ -284,3 +296,272 @@ pub const RETRY_ADOPTION_GRACE_MS: f64 = 90_000.0;
 
 /// How long an unanswered GDD approval gate holds the chat and the project slot.
 pub const APPROVAL_GATE_TIMEOUT_MS: f64 = 72.0 * 60.0 * 60_000.0;
+
+fn meta<const N: usize>(entries: [(&str, Value); N]) -> Meta {
+    let mut meta = Meta::new();
+    for (key, value) in entries {
+        meta.insert(key, value);
+    }
+    meta
+}
+
+/// `getLoggerSafe().warn(message, meta)`; a logger that cannot write is not the campaign's.
+pub(crate) fn warn<const N: usize>(message: &str, entries: [(&str, Value); N]) {
+    let _ = get_logger_safe().warn(message, Some(meta(entries)));
+}
+
+/// `getLoggerSafe().info(message, meta)`.
+pub(crate) fn info<const N: usize>(message: &str, entries: [(&str, Value); N]) {
+    let _ = get_logger_safe().info(message, Some(meta(entries)));
+}
+
+impl CampaignManager {
+    /// Whether a stored campaign is THIS project's: one database can hold another project's.
+    pub(crate) fn is_ours(&self, campaign: &StoredCampaign) -> bool {
+        same_project_root(&campaign.project_root, &self.project_root)
+    }
+
+    pub(crate) fn has_active_here(&self) -> Result<bool, Error> {
+        Ok(self.storage.list_active()?.iter().any(|c| self.is_ours(c)))
+    }
+
+    pub(crate) fn find_active_for_chat(
+        &self,
+        chat_id: &str,
+    ) -> Result<Option<StoredCampaign>, Error> {
+        let ours = |c: &StoredCampaign| self.is_ours(c);
+        Ok(self.storage.find_active_for_chat(chat_id, Some(&ours))?)
+    }
+
+    pub(crate) fn has_active_for_chat(&self, chat_id: &str) -> Result<bool, Error> {
+        Ok(self.find_active_for_chat(chat_id)?.is_some())
+    }
+
+    pub(crate) fn find_awaiting_approval(
+        &self,
+        chat_id: &str,
+    ) -> Result<Option<StoredCampaign>, Error> {
+        let ours = |c: &StoredCampaign| self.is_ours(c);
+        Ok(self.storage.find_awaiting_approval(chat_id, Some(&ours))?)
+    }
+
+    pub(crate) fn find_latest_revivable(
+        &self,
+        chat_id: &str,
+    ) -> Result<Option<StoredCampaign>, Error> {
+        let ours = |c: &StoredCampaign| self.is_ours(c);
+        Ok(self.storage.find_latest_revivable(chat_id, Some(&ours))?)
+    }
+
+    pub(crate) fn find_parked_for_chat(
+        &self,
+        chat_id: &str,
+    ) -> Result<Option<StoredCampaign>, Error> {
+        let ours = |c: &StoredCampaign| self.is_ours(c);
+        Ok(self.storage.find_parked_for_chat(chat_id, Some(&ours))?)
+    }
+
+    /// What the scope gate runs with: a dependency never passed is visible as absent.
+    pub fn scope_gate_wiring(&self) -> ScopeGateWiring {
+        ScopeGateWiring {
+            mode: self.scope_gate_mode,
+            writer: self.acceptance_author.as_ref().map(|a| a.describe()),
+            runner: self.run_acceptance_suite.is_some(),
+        }
+    }
+
+    /// Subscribe to task lifecycle events. Idempotent.
+    pub fn attach_events(&self) {
+        if self.events_attached.get() || self.disposed.get() {
+            return;
+        }
+        self.events_attached.set(true);
+        for (event, status) in SETTLE_EVENTS {
+            let manager = self.this.clone();
+            let listener = Box::new(move |task_id: &str, output: &JsString| {
+                let Some(this) = manager.upgrade() else {
+                    return Ok(());
+                };
+                let output = if status == TaskStatus::Cancelled {
+                    "cancelled".into()
+                } else {
+                    output.clone()
+                };
+                let settled = this.call_handle_task_settled(task_id.to_owned(), status, output);
+                sb_rt::detach("handleTaskSettled", async move {
+                    settled.await.map_err(|e| sb_rt::Thrown(e.message()))
+                });
+                Ok(())
+            });
+            let id = self.task_manager.on(event, listener);
+            self.task_event_listeners.borrow_mut().push((event, id));
+        }
+    }
+
+    /// Shutdown: stop reacting to task events, then close the campaign stores. The task ends
+    /// once the probes a settle chain left running in the project have exited.
+    pub fn dispose(&self) -> Result<Task<()>, Error> {
+        if !self.disposed.replace(true) {
+            self.stop_reads.abort(AbortReason::Aborted);
+            let listeners = std::mem::take(&mut *self.task_event_listeners.borrow_mut());
+            for (event, id) in listeners {
+                self.task_manager.off(event, id);
+            }
+            self.events_attached.set(false);
+            self.close_project_stores()?;
+            self.storage.close()?;
+        }
+        let running: Vec<Task<()>> = self.running_probes.borrow().values().cloned().collect();
+        Ok(sb_rt::start(async move {
+            for probe in running {
+                probe.await;
+            }
+        }))
+    }
+
+    /// Start a probe `dispose` waits for; once disposed, none starts.
+    pub(crate) fn probe<T, F>(&self, start: F) -> Result<Task<T>, Error>
+    where
+        T: Clone + 'static,
+        F: std::future::Future<Output = T> + 'static,
+    {
+        if self.disposed.get() {
+            return Err(Error::new("the campaign manager is disposed"));
+        }
+        let running = sb_rt::start(start);
+        let id = self.next_probe.get();
+        self.next_probe.set(id + 1);
+        let (this, watched) = (self.rc(), running.clone());
+        let settled = sb_rt::start(async move {
+            watched.await;
+            this.running_probes.borrow_mut().remove(&id);
+        });
+        if !settled.is_settled() {
+            self.running_probes.borrow_mut().insert(id, settled);
+        }
+        Ok(running)
+    }
+
+    /// Close the per-project databases this manager opened on first use. Both are left
+    /// `null`, so nothing reopens them after shutdown.
+    fn close_project_stores(&self) -> Result<(), Error> {
+        if let Some(Some(store)) = self.delivery_packages.borrow().as_ref() {
+            store.close().map_err(|e| match e {
+                DeliveryError::Js(js) => Error::Js(js),
+                DeliveryError::Db(db) => Error::from(StorageError::Db(db)),
+            })?;
+        }
+        *self.delivery_packages.borrow_mut() = Some(None);
+        if let Some(Some(ledger)) = self.evidence_ledger.borrow().as_ref() {
+            ledger
+                .close()
+                .map_err(|e| Error::from(StorageError::Db(e)))?;
+        }
+        *self.evidence_ledger.borrow_mut() = Some(None);
+        Ok(())
+    }
+
+    /// The campaign a status surface should describe: the active one on this chat, else any
+    /// active one on this project, else the most recent terminal one.
+    pub fn find_for_status(&self, chat_id: Option<&str>) -> Result<Option<StoredCampaign>, Error> {
+        let mut active = self.storage.list_active()?;
+        active.retain(|c| self.is_ours(c));
+        if let Some(chat_id) = chat_id.filter(|c| !c.is_empty())
+            && let Some(at) = active.iter().position(|c| c.chat_id == chat_id)
+        {
+            return Ok(Some(active.swap_remove(at)));
+        }
+        if !active.is_empty() {
+            return Ok(newest(active));
+        }
+        // A failed one too; -1: no limit.
+        let mut terminal = self.storage.list_recent_terminal(Some(-1.0), true)?;
+        terminal.retain(|c| self.is_ours(c));
+        Ok(newest(terminal))
+    }
+
+    /// Measured status of the campaign `find_for_status` picks.
+    pub fn describe_status(
+        &self,
+        chat_id: Option<&str>,
+    ) -> Result<Option<CampaignStatusSnapshot>, Error> {
+        let Some(campaign) = self.find_for_status(chat_id)? else {
+            return Ok(None);
+        };
+        let thrown = RefCell::new(None);
+        let get_task = |task_id: &str| {
+            self.task_manager.get_status(task_id).unwrap_or_else(|e| {
+                thrown.borrow_mut().get_or_insert(e);
+                None
+            })
+        };
+        let list_tasks = |chat: &str| {
+            self.task_manager
+                .list_tasks(chat, 20.0)
+                .unwrap_or_else(|e| {
+                    thrown.borrow_mut().get_or_insert(e);
+                    Vec::new()
+                })
+        };
+        let snapshot = build_campaign_status(
+            &campaign,
+            &BuildCampaignStatusOptions {
+                max_milestone_attempts: self.max_milestone_attempts,
+                milestone_time_box_ms: self.milestone_time_box_ms,
+                get_task: &get_task,
+                list_tasks: &list_tasks,
+                scope_gate: Some(self.scope_gate_wiring()),
+            },
+        );
+        match thrown.into_inner() {
+            Some(error) => Err(error.into()),
+            None => Ok(Some(snapshot)),
+        }
+    }
+
+    /// Installed by the command handler when it is given this campaign layer.
+    pub fn set_command_gate(&self, gate: Option<CampaignCommandGate>) {
+        *self.command_gate.borrow_mut() = gate;
+    }
+
+    /// Whether the message actually reached the channel. Started at the call.
+    pub(crate) fn tell(&self, campaign: &CampaignCell, markdown: JsString) -> Task<bool> {
+        let (chat_id, id) = campaign.with(|c| (c.chat_id.clone(), c.id.clone()));
+        self.deliver(chat_id, Some(id), markdown)
+    }
+
+    /// `tell` for a chat that has no campaign to name.
+    pub(crate) fn tell_chat(&self, chat_id: &str, markdown: JsString) -> Task<bool> {
+        self.deliver(chat_id.to_owned(), None, markdown)
+    }
+
+    fn deliver(&self, chat_id: String, id: Option<String>, markdown: JsString) -> Task<bool> {
+        let messenger = self.messenger.clone();
+        sb_rt::start(async move {
+            match sb_rt::start(messenger(chat_id, markdown)).await {
+                Ok(()) => true,
+                Err(error) => {
+                    warn(
+                        "Campaign message delivery failed",
+                        [
+                            ("id", id.map_or(Value::Undefined, Into::into)),
+                            ("error", error.message.into()),
+                        ],
+                    );
+                    false
+                }
+            }
+        })
+    }
+}
+
+/// The first of the latest `updated_at`.
+fn newest(campaigns: Vec<StoredCampaign>) -> Option<StoredCampaign> {
+    campaigns.into_iter().reduce(|newest, c| {
+        if c.updated_at > newest.updated_at {
+            c
+        } else {
+            newest
+        }
+    })
+}

@@ -65,6 +65,10 @@ impl CampaignManager {
     }
 
     pub(crate) fn record_campaign_history(&self, _campaign: &CampaignCell) -> Result<(), Error> {
+        // A manager with no recorder writes no history.
+        if self.project_history.borrow().is_none() {
+            return Ok(());
+        }
         panic!("W9-CAM5: recordCampaignHistory is not ported yet")
     }
 }
