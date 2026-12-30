@@ -614,10 +614,11 @@ fn narrows(value: &Value, depth: &mut DepthGuard) -> Result<bool, JsError> {
                 }
             }
             Value::Array(items) if items.is_empty() => continue,
-            Value::Object(object) => {
-                if object.iter().next().is_none() || !depth.enter(|depth| narrows(&v, depth))?? {
-                    continue;
-                }
+            Value::Object(object)
+                if object.iter().next().is_none()
+                    || !depth.enter(|depth| narrows(&v, depth))?? =>
+            {
+                continue;
             }
             _ => {}
         }

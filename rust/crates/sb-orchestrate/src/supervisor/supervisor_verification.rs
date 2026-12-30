@@ -34,13 +34,16 @@ use crate::supervisor::node_scope::supervisor_node_run_id;
 use crate::supervisor::result_aggregator::is_report_only_rejection;
 use crate::supervisor::text::{head, join, js, trimmed};
 
+/// An execution candidate's name and model.
+pub type Candidate = (String, Option<String>);
+
 /// What the verifier asks of the provider manager.
 pub trait VerifierProviders: PickedProviders {
     /// `None`: the manager has no `listExecutionCandidates`.
     fn list_execution_candidates(
         &self,
         identity_key: Option<&str>,
-    ) -> Option<Result<Vec<(String, Option<String>)>, AppError>>;
+    ) -> Option<Result<Vec<Candidate>, AppError>>;
     fn get_provider_by_name(
         &self,
         name: &str,
@@ -60,7 +63,7 @@ impl VerifierProviders for ProviderManager {
     fn list_execution_candidates(
         &self,
         identity_key: Option<&str>,
-    ) -> Option<Result<Vec<(String, Option<String>)>, AppError>> {
+    ) -> Option<Result<Vec<Candidate>, AppError>> {
         Some(
             ProviderManager::list_execution_candidates(self, identity_key).map(|all| {
                 all.into_iter()

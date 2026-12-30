@@ -22,9 +22,9 @@ sb-agent = { path = "../sb-agent" }
 
 getrandom.workspace = true
 thiserror.workspace = true
+async-trait = "0.1"
 
 [dev-dependencies]
-async-trait = "0.1"
 sb-replay.workspace = true
 
 [lints]
