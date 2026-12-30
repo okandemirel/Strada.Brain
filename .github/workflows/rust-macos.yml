@@ -7,9 +7,6 @@ on:
     branches:
       # The candidate: feat/rust-next is copied here when the run before it has ended.
       - feat/rust-macos
-    paths:
-      - "rust/**"
-      - ".github/workflows/rust-macos.yml"
   workflow_dispatch:
 
 permissions:
