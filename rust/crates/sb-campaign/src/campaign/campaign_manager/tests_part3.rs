@@ -10,13 +10,14 @@ use crate::campaign::campaign_planner::{
     CoverageGaps, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
 };
 use sb_acceptance::campaign::types::PlannedLadder;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 
 use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
+use sb_acceptance::campaign::device_run::{DeviceInstaller, InstallAnswer, MobilePlatform};
 use sb_acceptance::campaign::producer_evidence::{
     EvidenceDecision, EvidenceRefusal, RequestedSessions, parse_producer_evidence,
 };
@@ -24,13 +25,14 @@ use sb_acceptance::campaign::requirement_ledger::LedgerReadOptions;
 use sb_acceptance::campaign::review_findings::ReviewGateOutcome;
 use sb_acceptance::campaign::scope_settle::ScopeDeliveryProofs;
 use sb_acceptance::campaign::scope_types::{
-    AcceptanceAuthorLike, AcceptanceCheckBody, AcceptanceCompileError, AcceptanceSource,
-    AcceptanceSuiteRunner, AcceptanceWriteContext, AcceptanceWriteResult, AcceptanceWriter,
+    AcceptanceAuthorLike, AcceptanceCheckBody, AcceptanceCheckRef, AcceptanceCompileError,
+    AcceptanceSource, AcceptanceSuiteRunner, AcceptanceUnbound, AcceptanceWriteContext,
+    AcceptanceWriteFault, AcceptanceWriteFaultCause, AcceptanceWriteResult, AcceptanceWriter,
     GateOutcome, Gates, Judgement, RequirementRow, SuiteAnswer, WriterIndependence,
 };
 use sb_acceptance::campaign::types::PlayerBuildEvidence;
 use sb_config::config::scope_gate_mode::ScopeGateMode;
-use sb_contracts::tasks::test_verdict::TaskTestVerdict;
+use sb_contracts::tasks::test_verdict::{TaskRunIntegrity, TaskTestVerdict};
 use sb_contracts::tasks::types::TaskStatus;
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
@@ -43,7 +45,9 @@ use sb_replay::{Case, Outcome, TempDir, object};
 use sb_sqlite::{Db, Handle};
 
 use super::fingerprint::HASHED;
-use super::manager::{BuildPlayer, CampaignManager, CampaignManagerOptions, RunAnswer, RunPlayer};
+use super::manager::{
+    Attach, BuildPlayer, CampaignManager, CampaignManagerOptions, RunAnswer, RunPlayer,
+};
 use super::part3_calls::{Part3Others, TicketBinding, TreeForClosure, set_part3_others};
 use super::parts::{OtherParts, SettleWork};
 use super::repo::RepoState;
@@ -104,6 +108,14 @@ struct Script {
     tickets: RefCell<usize>,
     decisions: RefCell<VecDeque<Value>>,
     flaked: RefCell<usize>,
+    /// What the check writer answers, call by call.
+    author: RefCell<VecDeque<Value>>,
+    completions: RefCell<VecDeque<Value>>,
+    tamper: RefCell<Vec<String>>,
+    /// Run in the store while the model is asked.
+    during: RefCell<Option<String>>,
+    /// The case keeps what is logged, and what the writer is given.
+    logs: Cell<bool>,
 }
 
 impl Script {
@@ -117,6 +129,15 @@ impl Script {
                 "builds" => *self.builds.borrow_mut() = value.clone(),
                 "runs" => {
                     *self.runs.borrow_mut() = value.as_array().unwrap().iter().cloned().collect();
+                }
+                "during" => *self.during.borrow_mut() = Some(string(value)),
+                "tamper" => *self.tamper.borrow_mut() = strings(value),
+                "author" => {
+                    *self.author.borrow_mut() = value.as_array().unwrap().iter().cloned().collect();
+                }
+                "completions" => {
+                    *self.completions.borrow_mut() =
+                        value.as_array().unwrap().iter().cloned().collect();
                 }
                 "decisions" => {
                     *self.decisions.borrow_mut() =
@@ -338,30 +359,95 @@ fn decision_of(value: &Value) -> EvidenceDecision {
 struct Author(Rc<Script>);
 
 impl Author {
-    fn answer(rows: &[RequirementRow]) -> Result<AcceptanceWriteResult, AppError> {
+    fn answer(&self, rows: &[RequirementRow]) -> Result<AcceptanceWriteResult, AppError> {
+        let next = self.0.author.borrow_mut().pop_front();
+        let plan = next.unwrap_or_else(|| Value::Object(Object::new()));
+        if let Some(thrown) = plan.get("throws").and_then(Value::as_str) {
+            return Err(AppError::new(thrown.to_string_lossy()));
+        }
+        let named = |what: &str, row: &RequirementRow| {
+            let label = row.label.clone().unwrap_or_default().to_string_lossy();
+            get(&plan, what).and_then(|m| m.get(&label)).cloned()
+        };
         let body = |row: &RequirementRow| {
             let label = row.label.clone().unwrap_or_default().to_string_lossy();
+            let part = |key: &str| get(&plan, "check").and_then(|c| text(c, key));
             AcceptanceCheckBody {
                 rid: row.rid.clone(),
-                setup: None,
-                act: None,
-                observe: Some(format!("Probe.Value(\"{label}\")").as_str().into()),
-                body: Some(
-                    format!("Assert.IsTrue(Probe.Flag(\"{label}\"));")
-                        .as_str()
-                        .into(),
-                ),
+                setup: part("setup"),
+                act: part("act"),
+                observe: part("observe")
+                    .or_else(|| Some(format!("Probe.Value(\"{label}\")").as_str().into())),
+                body: part("body").or_else(|| {
+                    Some(
+                        format!("Assert.IsTrue(Probe.Flag(\"{label}\"));")
+                            .as_str()
+                            .into(),
+                    )
+                }),
             }
         };
+        let left = |row: &&RequirementRow| {
+            ["unbound", "faulted", "dropped"]
+                .iter()
+                .all(|what| named(what, row).is_none())
+        };
         Ok(AcceptanceWriteResult {
-            checks: rows.iter().map(body).collect(),
-            writer: Some(AcceptanceWriter {
+            checks: rows.iter().filter(left).map(body).collect(),
+            unbound: rows
+                .iter()
+                .filter_map(|row| {
+                    Some(AcceptanceUnbound {
+                        rid: row.rid.clone(),
+                        missing_observable: named("unbound", row)?.as_str()?.clone(),
+                    })
+                })
+                .collect(),
+            faulted: rows
+                .iter()
+                .filter_map(|row| {
+                    let fault = named("faulted", row)?;
+                    let fault = fault.as_array()?;
+                    let problems = fault[1].as_array()?.iter();
+                    Some(AcceptanceWriteFault {
+                        rid: row.rid.clone(),
+                        cause: AcceptanceWriteFaultCause::parse(&string(&fault[0]))?,
+                        problems: problems.filter_map(Value::as_str).cloned().collect(),
+                    })
+                })
+                .collect(),
+            writer: (!flag(&plan, "nobody")).then(|| AcceptanceWriter {
                 provider: "p".into(),
-                model: "writer-1".into(),
+                model: text(&plan, "model").map_or("writer-1".into(), |m| m.to_string_lossy()),
                 independence: WriterIndependence::DifferentModel,
             }),
+            disclosure: text(&plan, "disclosure"),
             ..AcceptanceWriteResult::default()
         })
+    }
+
+    /// The models, the surface and the harness a call was given.
+    fn given(&self, ctx: &AcceptanceWriteContext) {
+        if !self.0.logs.get() {
+            return;
+        }
+        let models = ctx.worker_models.iter().map(|m| m.as_str().into());
+        self.0.log([
+            "context".into(),
+            ctx.milestone_id.as_str().into(),
+            Value::Array(models.collect()),
+            ctx.surface_digest.clone().into(),
+            (ctx.harness_doc.len() as f64).into(),
+            or_null(ctx.rows.as_ref().map(|r| r.len() as f64)),
+        ]);
+    }
+
+    /// What only the cases that keep the log write down.
+    fn kept(&self, mut entry: Vec<Value>, more: Vec<Value>) {
+        if self.0.logs.get() {
+            entry.extend(more);
+        }
+        self.0.log.borrow_mut().push(Value::Array(entry));
     }
 
     fn said<const N: usize>(&self, what: &str, rest: [Value; N]) {
@@ -376,21 +462,23 @@ impl AcceptanceAuthorLike for Author {
     async fn write(
         &self,
         rows: &[RequirementRow],
-        _ctx: &AcceptanceWriteContext,
+        ctx: &AcceptanceWriteContext,
     ) -> Result<AcceptanceWriteResult, AppError> {
+        self.given(ctx);
         let labels = rows
             .iter()
             .map(|r| r.label.clone().unwrap_or_default().into())
             .collect();
         self.said("write", [Value::Array(labels)]);
-        Self::answer(rows)
+        self.answer(rows)
     }
     async fn regenerate(
         &self,
         row: &RequirementRow,
         problems: &[JsString],
-        _ctx: &AcceptanceWriteContext,
+        ctx: &AcceptanceWriteContext,
     ) -> Result<AcceptanceWriteResult, AppError> {
+        self.given(ctx);
         let problems = problems.iter().map(|p| p.clone().into()).collect();
         self.said(
             "regenerate",
@@ -399,7 +487,7 @@ impl AcceptanceAuthorLike for Author {
                 Value::Array(problems),
             ],
         );
-        Self::answer(std::slice::from_ref(row))
+        self.answer(std::slice::from_ref(row))
     }
     async fn repair_compile(
         &self,
@@ -407,38 +495,47 @@ impl AcceptanceAuthorLike for Author {
         errors: &[AcceptanceCompileError],
         ctx: &AcceptanceWriteContext,
     ) -> Result<AcceptanceWriteResult, AppError> {
+        self.given(ctx);
         self.said(
             "repairCompile",
             [file.path.as_str().into(), (errors.len() as f64).into()],
         );
-        Self::answer(ctx.rows.as_deref().unwrap_or_default())
+        self.answer(ctx.rows.as_deref().unwrap_or_default())
     }
     async fn rebind(
         &self,
         row: &RequirementRow,
-        _body: &JsString,
+        body: &JsString,
         _surface: &JsString,
-        _ctx: &AcceptanceWriteContext,
+        ctx: &AcceptanceWriteContext,
     ) -> Result<AcceptanceWriteResult, AppError> {
-        self.said("rebind", [row.label.clone().unwrap_or_default().into()]);
-        Self::answer(std::slice::from_ref(row))
+        self.given(ctx);
+        let label = row.label.clone().unwrap_or_default().into();
+        self.kept(
+            vec!["author".into(), "rebind".into(), label],
+            vec![body.clone().into()],
+        );
+        self.answer(std::slice::from_ref(row))
     }
     async fn revise(
         &self,
         row: &RequirementRow,
-        _body: &JsString,
+        body: &JsString,
         reason: &JsString,
-        _failure_message: &JsString,
-        _ctx: &AcceptanceWriteContext,
+        failure_message: &JsString,
+        ctx: &AcceptanceWriteContext,
     ) -> Result<AcceptanceWriteResult, AppError> {
-        self.said(
-            "revise",
-            [
+        self.given(ctx);
+        self.kept(
+            vec![
+                "author".into(),
+                "revise".into(),
                 row.label.clone().unwrap_or_default().into(),
                 reason.clone().into(),
             ],
+            vec![body.clone().into(), failure_message.clone().into()],
         );
-        Self::answer(std::slice::from_ref(row))
+        self.answer(std::slice::from_ref(row))
     }
     fn describe(&self) -> String {
         "writer-1".into()
@@ -469,6 +566,7 @@ fn git(project: &str, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8(out.stdout).unwrap())
 }
 
+#[derive(Clone)]
 struct Side {
     db: Db,
     handle: Handle,
@@ -482,6 +580,13 @@ impl Side {
             .into_iter()
             .map(Value::Object)
             .collect()
+    }
+
+    fn exec(&self, sql: &str) {
+        let sql = sql.to_owned();
+        self.db
+            .with(&self.handle, move |c| sb_sqlite::exec(c, &sql))
+            .unwrap();
     }
 
     fn insert(&self, row: &Object) {
@@ -523,6 +628,7 @@ fn read_answer(read: &LedgerRead) -> Value {
 }
 
 struct Planner {
+    side: Side,
     answer: Option<String>,
     script: Rc<Script>,
 }
@@ -545,8 +651,15 @@ impl CampaignPlanning for Planner {
 
     async fn complete(&self, _system: &str, user: &JsString) -> Result<JsString, Error> {
         let sent = sha256_of(user);
-        self.script.log(["complete".into(), sent[..12].into()]);
-        match self.answer.as_deref() {
+        self.script
+            .log(["complete".into(), sent.get(..12).unwrap().into()]);
+        let during = self.script.during.borrow().clone();
+        if let Some(sql) = during {
+            self.side.exec(&sql);
+        }
+        let scripted = self.script.completions.borrow_mut().pop_front();
+        let scripted = scripted.as_ref().map(string);
+        match scripted.as_deref().or(self.answer.as_deref()) {
             Some("throw") | None => Err(Error::new("model down")),
             Some(answer) => Ok(JsString::from(answer)),
         }
@@ -613,13 +726,100 @@ impl Ground {
 
     fn row_now(&self) -> Value {
         let rows = self.side.all("SELECT * FROM campaigns WHERE id = 'c1'");
-        self.mask(rows.first().unwrap())
+        rows.first().map_or(Value::Null, |row| self.mask(row))
     }
 
     /// The stored row, after the campaign in hand is saved over it.
     fn stored(&self) -> Value {
         self.manager.persist(&self.cell, false).unwrap();
         self.row_now()
+    }
+
+    /// The commit's note: the message in it is cut after 120 characters, the project's own path
+    /// among them.
+    fn note(&self, note: &JsString) -> Value {
+        let mut said = note.clone();
+        if let Some(entry) = sb_log::get_log_ring_buffer().last()
+            && self.script.logs.get()
+            && let Some(Value::String(error)) = entry.meta.as_ref().and_then(|m| m.get("error"))
+        {
+            let cut = error.slice(0, Some(120));
+            let whole = said.to_string_lossy();
+            let cut = format!("({})", cut.to_string_lossy());
+            if whole.contains(&cut) {
+                said = whole.replace(&cut, "(<error>)").into();
+            }
+        }
+        // As JSON text: half a character stays what it is.
+        let text = sb_js::json::stringify(&Value::from(said)).unwrap();
+        sb_js::json::parse(&mask_shas(&text)).unwrap()
+    }
+
+    /// "<rid 1>" and "<test 2>" are the id of the second row and the check of the third.
+    fn with_ids(&self, value: &Value) -> Value {
+        let mut text = sb_js::json::stringify(value).unwrap().to_string();
+        let rows = self
+            .cell
+            .with(|c| c.requirements.as_ref().map(|l| l.rows.clone()));
+        for (at, row) in rows.iter().flatten().enumerate() {
+            text = text.replace(&format!("<rid {at}>"), &row.rid);
+            let test = match row.checks.first() {
+                Some(AcceptanceCheckRef::Test { test_name, .. }) => test_name.as_str(),
+                _ => "none",
+            };
+            text = text.replace(&format!("<test {at}>"), test);
+        }
+        sb_js::json::parse(&text).unwrap()
+    }
+
+    /// The stored campaign taken in hand again.
+    fn reload(&self) {
+        let now = self.storage.get("c1").unwrap().unwrap();
+        self.cell.with(|c| *c = now);
+    }
+
+    /// Fields put on a stored row of the ledger, or on a stored milestone; null takes one off.
+    fn edit(&self, column: &str, at: usize, patch: &Value) {
+        self.stored();
+        let ledger = column == "requirements_json";
+        let rows = self.side.all("SELECT * FROM campaigns");
+        let text = rows[0].get(column).unwrap().as_str().unwrap().clone();
+        let mut held = sb_js::json::parse(&text.to_string_lossy()).unwrap();
+        let all = match &mut held {
+            Value::Object(o) if ledger => o.get_mut("rows").unwrap(),
+            other => other,
+        };
+        let Value::Array(all) = all else {
+            panic!("no list in {column}")
+        };
+        let Value::Object(row) = &mut all[at] else {
+            panic!("no row {at}")
+        };
+        for (key, value) in patch.as_object().unwrap().iter() {
+            if key.to_string_lossy() == "weak" {
+                let Some(Value::Array(checks)) = row.get_mut("checks") else {
+                    panic!("no checks")
+                };
+                let Some(Value::Object(check)) = checks.last_mut() else {
+                    panic!("no check")
+                };
+                check.insert("supersededAtMs", Value::from(T0));
+                check.insert("weak", value.clone());
+            } else if matches!(value, Value::Null) {
+                row.remove(key.clone());
+            } else {
+                row.insert(key.clone(), value.clone());
+            }
+        }
+        let text = sb_js::json::stringify(&held).unwrap();
+        let sql = format!("UPDATE campaigns SET {column} = ?");
+        self.side
+            .db
+            .with(&self.side.handle, move |c| {
+                sb_sqlite::run(c, &sql, &[Value::from(&*text)])
+            })
+            .unwrap();
+        self.reload();
     }
 
     /// A build verdict as the store reads one.
@@ -675,6 +875,7 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
         }
     }
     let script = Rc::new(Script {
+        logs: Cell::new(flag(setup, "logs")),
         suite: RefCell::new(Value::Object(Object::new())),
         ..Script::default()
     });
@@ -705,6 +906,7 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
     let manager = CampaignManager::new(CampaignManagerOptions {
         storage: storage.clone(),
         planner: Rc::new(Planner {
+            side: side.clone(),
             answer: get(setup, "planner").map(string),
             script: script.clone(),
         }),
@@ -724,8 +926,8 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
         run_playmode_suite: None,
         delivery_resume_delay_ms: None,
         run_player: flag(setup, "player").then(|| player(&script, &project)),
-        device_installer: None,
-        attach: None,
+        device_installer: flag(setup, "installer").then(|| Rc::new(Installer) as _),
+        attach: get(setup, "attach").map(|answer| attach(&script, string(answer))),
         independent_reviewer: None,
         max_milestone_attempts: None,
         max_draft_attempts: None,
@@ -742,7 +944,7 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
         scope_gate_mode: [ScopeGateMode::Off, ScopeGateMode::Shadow, ScopeGateMode::On]
             .into_iter()
             .find(|m| m.as_str() == gate),
-        max_requirement_rows: None,
+        max_requirement_rows: get(setup, "maxRows").and_then(Value::as_number),
     });
     manager.set_other_parts(script.clone());
     set_part3_others(Some(script.clone()));
@@ -757,6 +959,47 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
         row,
         cell,
     }
+}
+
+/// Installs nothing.
+struct Installer;
+
+impl DeviceInstaller for Installer {
+    fn names_a_device(&self) -> bool {
+        false
+    }
+    fn install(
+        &self,
+        _project_root: &str,
+        _artifact_path: &JsString,
+        _platform: MobilePlatform,
+        _evidence_run_id: &str,
+    ) -> sb_rt::Task<Result<InstallAnswer, AppError>> {
+        panic!("a build installs nothing")
+    }
+}
+
+fn attach(script: &Rc<Script>, answer: String) -> Attach {
+    let script = script.clone();
+    Rc::new(move |chat, file| {
+        let mut sent = Object::new();
+        sent.insert("type", Value::from("image"));
+        sent.insert("name", Value::from(file.name));
+        sent.insert("url", or_null(file.url));
+        sent.insert("mimeType", or_null(file.mime_type));
+        if let Some(size) = file.size {
+            sent.insert("size", Value::from(size));
+        }
+        script.log(["attach".into(), chat.into(), Value::Object(sent)]);
+        let answer = answer.clone();
+        Box::pin(async move {
+            if answer == "ok" {
+                Ok(())
+            } else {
+                Err(AppError::new(answer))
+            }
+        })
+    })
 }
 
 fn builder(script: &Rc<Script>) -> BuildPlayer {
@@ -879,8 +1122,13 @@ fn suite(script: &Rc<Script>, project: &str) -> AcceptanceSuiteRunner {
                 write(&project, "Recordings/tests/playmode-last.json", &body)
                     .map_err(AppError::new)?;
             }
-            let message = get(&answer, "message")
-                .map_or_else(|| "Expected: 10\n    But was: 12".to_owned(), string);
+            let message = |name: &str| {
+                let tail = name.rsplit('.').next().unwrap_or_default();
+                let key: String = tail.chars().take(4).collect();
+                let one = get(&answer, "messages").and_then(|m| get(m, &key));
+                one.or_else(|| get(&answer, "message"))
+                    .map_or_else(|| "Expected: 10\n    But was: 12".to_owned(), string)
+            };
             let content = get(&answer, "content").map_or_else(
                 || {
                     if failed.is_empty() {
@@ -888,12 +1136,18 @@ fn suite(script: &Rc<Script>, project: &str) -> AcceptanceSuiteRunner {
                     }
                     let listed: Vec<String> = failed
                         .iter()
-                        .map(|n| format!("  {n}\n    {message}"))
+                        .map(|n| format!("  {n}\n    {}", message(n)))
                         .collect();
                     format!("Failed:\n{}\n", listed.join("\n"))
                 },
                 string,
             );
+            if let Some(detail) = text(&answer, "detail") {
+                return Ok(SuiteAnswer {
+                    detail: Some(detail),
+                    ..SuiteAnswer::default()
+                });
+            }
             Ok(SuiteAnswer {
                 content: Some(content.as_str().into()),
                 ..SuiteAnswer::default()
@@ -977,6 +1231,45 @@ fn gates_of(value: &Value) -> Gates {
     }
 }
 
+fn gates_value(gates: Gates) -> Value {
+    let mut out = Object::new();
+    for (key, gate) in [
+        ("visualEvidence", gates.visual_evidence),
+        ("noWork", gates.no_work),
+        ("art", gates.art),
+        ("prosOnly", gates.pros_only),
+    ] {
+        if let Some(gate) = gate {
+            out.insert(key, Value::from(gate.as_str()));
+        }
+    }
+    Value::Object(out)
+}
+
+fn integrity_value(integrity: &TaskRunIntegrity) -> Value {
+    let run = &integrity.run;
+    let list = |all: Vec<&str>| Value::Array(all.into_iter().map(Value::from).collect());
+    let mut out = Object::new();
+    let keys = run.terminal_keys.iter().map(|k| k.as_str()).collect();
+    out.insert("terminalKeys", list(keys));
+    out.insert("worst", Value::from(run.worst.as_str()));
+    out.insert("source", Value::from(run.source.as_str()));
+    out.insert(
+        "workerModels",
+        list(run.worker_models.iter().map(String::as_str).collect()),
+    );
+    for (key, count) in [
+        ("nodes", run.nodes),
+        ("unverifiedNodes", run.unverified_nodes),
+        ("infrastructureErrors", integrity.infrastructure_errors),
+    ] {
+        if let Some(count) = count {
+            out.insert(key, Value::from(count));
+        }
+    }
+    Value::Object(out)
+}
+
 fn proofs_value(proofs: ScopeDeliveryProofs) -> Value {
     let listed = proofs.proofs.into_iter().map(Value::from).collect();
     object([
@@ -1010,9 +1303,100 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
             Value::Null
         }
         "script" => {
-            g.script.set(&arg(0), world);
+            let mut what = arg(0);
+            if get(&what, "review").is_some() {
+                what = g.with_ids(&what);
+            }
+            g.script.set(&what, world);
             Value::Null
         }
+        "clock" => {
+            advance_to(T0 + arg(0).as_number().unwrap()).await;
+            Value::Null
+        }
+        "stamp" => {
+            let at = std::fs::File::options()
+                .write(true)
+                .open(inside(&string(&arg(0))))
+                .unwrap();
+            let ms = sb_rt::date_now() + arg(1).as_number().unwrap();
+            at.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms as u64))
+                .unwrap();
+            Value::Null
+        }
+        "hook" => {
+            use std::os::unix::fs::PermissionsExt as _;
+            write(&g.project, &string(&arg(0)), &string(&arg(1))).map_err(AppError::new)?;
+            let mode = std::fs::Permissions::from_mode(0o755);
+            std::fs::set_permissions(inside(&string(&arg(0))), mode).unwrap();
+            Value::Null
+        }
+        "gitAt" => {
+            let all: Vec<String> = args[1..].iter().map(string).collect();
+            let all: Vec<&str> = all.iter().map(String::as_str).collect();
+            git(&inside(&string(&arg(0))), &all).unwrap();
+            Value::Null
+        }
+        "sql" => {
+            g.stored();
+            g.side.exec(&string(&arg(0)));
+            g.reload();
+            Value::Null
+        }
+        "edit" => {
+            g.edit(
+                &string(&arg(0)),
+                arg(1).as_number().unwrap() as usize,
+                &arg(2),
+            );
+            Value::Null
+        }
+        "attach" => {
+            m.attach_delivery_evidence(cell, "m1").await;
+            Value::Null
+        }
+        "past" => {
+            let of = |name: &str| {
+                git(&g.project, &["rev-parse", name])
+                    .unwrap()
+                    .trim()
+                    .to_owned()
+            };
+            let since = match string(&arg(0)).as_str() {
+                "" => String::new(),
+                name => of(name),
+            };
+            let past = m.past_acceptance_commits(&since).await;
+            if past == since {
+                "since".into()
+            } else if past == of("HEAD") {
+                "now".into()
+            } else {
+                past.into()
+            }
+        }
+        "gates" => {
+            let milestone = cell.with(|c| c.milestones[0].clone());
+            let note = arg(0).as_str().unwrap().clone();
+            let art = arg(1).as_str().cloned();
+            gates_value(m.completion_gate_outcomes(&milestone, &note, art.as_ref()))
+        }
+        "machinery" => {
+            let milestone = cell.with(|c| c.milestones[0].clone());
+            let models = m.milestone_worker_models(&milestone);
+            Value::Array(vec![
+                m.ended_on_machinery(&milestone, arg(0).as_str().unwrap())
+                    .into(),
+                Value::Array(models.iter().map(|m| m.as_str().into()).collect()),
+                m.tip_integrity(&milestone)
+                    .map_or(Value::Null, |i| integrity_value(&i)),
+            ])
+        }
+        "sprintStart" => {
+            let milestone = cell.with(|c| c.milestones[0].clone());
+            m.sprint_start_ms(&milestone).into()
+        }
+        "proofs" => proofs_value(m.scope_delivery_proofs_of(cell, None)),
         "git" => {
             let all: Vec<String> = args.iter().map(string).collect();
             git(
@@ -1114,7 +1498,7 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
                     .map_or(0, Vec::len)
             });
             object([
-                ("note", mask_shas(&note.to_string_lossy()).into()),
+                ("note", g.note(&note)),
                 ("commits", (commits as f64).into()),
                 ("log", or_null(log)),
                 ("status", or_null(status)),
@@ -1125,8 +1509,10 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
             m.repo_changed_since(&milestone).into()
         }
         "scope" => {
-            let (compile, gates, output) = (arg(0), arg(1), arg(2));
-            let checks = m.ensure_acceptance(cell, "m1").await?;
+            let (compile, gates, output) = (arg(0), arg(1), g.with_ids(&arg(2)));
+            let named = arg(3).as_str().map(JsString::to_string_lossy);
+            let judged = named.clone().unwrap_or_else(|| "m1".into());
+            let checks = m.ensure_acceptance(cell, &judged).await?;
             let ctx = ScopeContext {
                 gates: gates_of(&gates),
                 compile: CompileVerdict {
@@ -1137,12 +1523,12 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
                     refused: text(&compile, "refused"),
                     receipt: None,
                 },
-                tamper: Vec::new(),
+                tamper: g.script.tamper.borrow().clone(),
                 checks: Some(checks),
                 output: output.as_str().unwrap().clone(),
                 repaired: false,
             };
-            let measured = m.measure_scope(cell, "m1", ctx).await?;
+            let measured = m.measure_scope(cell, &judged, ctx).await?;
             let applied = if m.scope_gate_mode.as_str() == "on" {
                 let (id, last) = cell.with(|c| {
                     let at = c.current_milestone as usize;
@@ -1151,6 +1537,7 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
                         at + 1 >= c.milestones.len(),
                     )
                 });
+                let id = named.unwrap_or(id);
                 let output = output.as_str().unwrap().clone();
                 match m
                     .apply_scope_verdict(cell, &id, &measured, last, &output)
@@ -1239,12 +1626,19 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
             let faults = checks
                 .faults
                 .iter()
-                .map(|(rid, f)| Value::Array(vec![rid.as_str().into(), format!("{f:?}").into()]));
+                .map(|(rid, f)| {
+                    let fault = object([
+                        ("reasonClass", f.reason_class.as_str().into()),
+                        ("detail", f.detail.clone().into()),
+                    ]);
+                    (rid.clone(), Value::Array(vec![rid.as_str().into(), fault]))
+                })
+                .collect::<std::collections::BTreeMap<_, _>>();
             let unbound = checks.unbound.iter().map(|(rid, why)| {
                 Value::Array(vec![rid.as_str().into(), Value::from(why.clone())])
             });
             object([
-                ("faults", Value::Array(faults.collect())),
+                ("faults", Value::Array(faults.into_values().collect())),
                 ("unbound", Value::Array(unbound.collect())),
                 (
                     "sources",
@@ -1322,6 +1716,7 @@ async fn play(input: Value, pinned: bool) -> Value {
     let mut results = Vec::new();
     for entry in input.get("steps").and_then(Value::as_array).unwrap() {
         g.script.log.borrow_mut().clear();
+        let logged = sb_log::get_log_ring_buffer().len();
         let entry = entry.as_array().unwrap();
         let op = string(&entry[0]);
         asked();
@@ -1332,6 +1727,7 @@ async fn play(input: Value, pinned: bool) -> Value {
         let mut log = g.script.log.borrow().clone();
         if op != "file"
             && op != "git"
+            && op != "gitAt"
             && let Some(mut lines) = asked()
         {
             // The probes run side by side; a commit's commands run one after another.
@@ -1342,11 +1738,23 @@ async fn play(input: Value, pinned: bool) -> Value {
             log.push(Value::Array(vec!["argv".into(), Value::Array(lines)]));
         }
         let log = Value::Array(log);
-        results.push(object([
-            ("out", g.mask(&out)),
-            ("error", error),
-            ("log", g.mask(&log)),
-        ]));
+        let mut result = Object::new();
+        result.insert("out", g.mask(&out));
+        result.insert("error", error);
+        result.insert("log", g.mask(&log));
+        if g.script.logs.get() {
+            let lines = sb_log::get_log_ring_buffer().split_off(logged);
+            let lines = lines.into_iter().map(|line| {
+                let mut meta = line.meta;
+                if let Some(meta) = meta.as_mut().filter(|m| m.contains_key("hash")) {
+                    meta.insert("hash", "<sha>");
+                }
+                let meta = meta.map_or(Value::Null, Value::Object);
+                Value::Array(vec![line.level.name().into(), line.message.into(), meta])
+            });
+            result.insert("logged", g.mask(&Value::Array(lines.collect())));
+        }
+        results.push(Value::Object(result));
     }
     BUILDS.with(|b| *b.borrow_mut() = None);
     set_part3_others(None);
@@ -1368,6 +1776,9 @@ fn unordered_evidence(value: &Value) -> Value {
                         "milestones_json" => {
                             let text = v.as_str().unwrap().to_string_lossy();
                             let ladder = sb_js::json::parse(&text).unwrap();
+                            // So nothing but that order goes uncompared: the text is written as
+                            // JSON.stringify writes what it holds.
+                            assert_eq!(*sb_js::json::stringify(&ladder).unwrap(), *text);
                             unordered_evidence(&ladder)
                         }
                         _ => unordered_evidence(v),
@@ -1421,6 +1832,10 @@ fn fixture_path() -> PathBuf {
 fn replay_cases(fake_git: bool) {
     let mut cases = sb_replay::load_here(&fixture_path()).unwrap();
     cases.retain(|c| c.name.starts_with("argv:") == fake_git);
+    compare(cases);
+}
+
+fn compare(mut cases: Vec<Case>) {
     assert!(!cases.is_empty());
     for case in &mut cases {
         if let Outcome::Ok(value) = &case.expect {
@@ -1447,10 +1862,28 @@ fn part_three_does_as_the_original() {
 #[cfg(unix)]
 #[test]
 fn git_is_asked_what_the_original_asks() {
-    use std::os::unix::fs::PermissionsExt as _;
     if std::env::var(FAKE_GIT).is_ok() {
         return replay_cases(true);
     }
+    run_again_with_a_recording_git("git_is_asked_what_the_original_asks");
+}
+
+/// The checker's own cases (record-held-out.ts). They compare the log lines too, and a process has
+/// one logger, so they run in a process of their own with the recording git.
+#[cfg(unix)]
+#[test]
+fn held_out_cases_do_as_the_original() {
+    let Ok(dir) = std::env::var(FAKE_GIT) else {
+        return run_again_with_a_recording_git("held_out_cases_do_as_the_original");
+    };
+    let log = format!("{dir}/held-out.log");
+    sb_log::logger::create_logger_with_console("info", &log, Box::new(std::io::sink())).unwrap();
+    compare(sb_replay::load_here(&fixture_path().with_file_name("held-out.json")).unwrap());
+}
+
+#[cfg(unix)]
+fn run_again_with_a_recording_git(name: &str) {
+    use std::os::unix::fs::PermissionsExt as _;
     let dir = TempDir::new().unwrap();
     let found = Command::new("sh")
         .args(["-c", "command -v git"])
@@ -1472,9 +1905,9 @@ exec "{}" "$@"
     std::fs::write(&git, script).unwrap();
     std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
     let path = format!("{}:{}", dir.path(), std::env::var("PATH").unwrap());
-    let name = "campaign::campaign_manager::tests_part3::git_is_asked_what_the_original_asks";
+    let name = format!("campaign::campaign_manager::tests_part3::{name}");
     let ran = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", name, "--nocapture"])
+        .args(["--exact", &name, "--nocapture"])
         .env("PATH", path)
         .env(FAKE_GIT, dir.path())
         .output()
