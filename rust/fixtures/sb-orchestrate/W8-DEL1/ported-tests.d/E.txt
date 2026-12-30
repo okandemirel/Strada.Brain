@@ -1,0 +1,1 @@
+src/agent-core/engine/accounting.run-budget.test.ts > tripwire: no run Budget is created where the calls it pays for cannot reach it > every place that creates a run Budget is pinned with the scope or parent link its spend arrives through — ported (left by W7-ENG2): ported_run_budget_producers.rs, on the Rust sources
