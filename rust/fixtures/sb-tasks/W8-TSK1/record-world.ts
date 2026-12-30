@@ -1,10 +1,12 @@
-// Plays the scenarios of `scenarios.json` (or of the file SB_SCENARIOS names, through a copy next
-// to this script) on the original task front, and records per operation what it did: events,
+// Plays the scenarios of `scenarios.json` (the one in the folder the fixture is written to, else the
+// one next to this script) on the original task front, and records per operation what it did: events,
 // calls on the executor, channel and command handler, return values, log lines, and at the end the
 // database rows. `sb-tasks/tests/replay_world.rs` plays the same operations on the port.
 //
 // The clock is a fake: `advance` moves it and runs the timers that fall due, and every operation is
-// followed by one millisecond.
+// followed by one millisecond. An operation with `ticks` runs beside a chain of that many microtasks,
+// each recorded with the number of log lines so far, so that the recording shows on which microtask
+// everything else happened.
 import { readFileSync, mkdtempSync, rmSync, copyFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -98,6 +100,15 @@ function summary(task: any): any {
   return out;
 }
 
+let trace: any[] = [];
+process.on("unhandledRejection", (reason) => void trace.push(["unhandled", String(reason)]));
+const ticker = async (ticks: number) => {
+  for (let i = 1; i <= ticks; i++) {
+    await Promise.resolve();
+    trace.push(["tick", i, logs.length]);
+  }
+};
+
 async function play(scenario: any): Promise<any> {
   const setup = scenario.setup ?? {};
   const dir = mkdtempSync(join(tmpdir(), "w8-"));
@@ -105,7 +116,7 @@ async function play(scenario: any): Promise<any> {
   const start = now;
   timers.clear();
   chatWorkStore().resetTrust("ann");
-  let trace: any[] = [];
+  trace = [];
   logs = [];
   const tasksPath = join(dir, "tasks.db");
   if (setup.database) {
@@ -131,20 +142,66 @@ async function play(scenario: any): Promise<any> {
   const signals = new Map<string, AbortSignal>();
   let enqueueThrows = 0;
   let manager: TaskManager;
+  let router: MessageRouter | undefined;
+  let reporter: ProgressReporter | undefined;
+  // What a listener or a stub does by itself, `times` times, when `on` comes by.
+  const reactions = (setup.react ?? []).map((r: any) => ({ times: 1, ...r }));
+  const react = (on: string, about?: string) => {
+    for (const reaction of reactions) {
+      if (reaction.on !== on || reaction.times <= 0) continue;
+      reaction.times--;
+      const id: any = about ?? known()[0] ?? "task_missing";
+      trace.push(["react", reaction.do]);
+      switch (reaction.do) {
+        case "cancel": manager.cancel(id); break;
+        case "stop": manager.cancel(id, { reason: "user" }); break;
+        case "pause": manager.pauseTask(id); break;
+        case "resume": manager.resumeTask(id); break;
+        case "retry": manager.retryTask(id); break;
+        case "complete": manager.complete(id, "reacted"); break;
+        case "fail": manager.fail(id, "reacted"); break;
+        case "block": manager.block(id, "reacted"); break;
+        case "notice": manager.appendTaskNotice(id, "reacted"); break;
+        case "progress": manager.addProgress(id, "reacted"); break;
+        case "executing": manager.updateStatus(id, "executing" as any); break;
+        case "setAside": manager.setAsideBlocked(id); break;
+        case "submit": manager.submit("c1", "web", "reacted"); break;
+        case "shutdown": manager.failActiveTasksOnShutdown(); break;
+        case "disposeRouter": router!.dispose(); break;
+        case "disposeReporter": reporter!.dispose(); break;
+        default: throw new Error(`unknown reaction ${reaction.do}`);
+      }
+    }
+  };
+  const executorThrows = new Set<string>(setup.executorThrows ?? []);
   const executor = {
     enqueue(task: any, signal: AbortSignal, onProgress: (m: any) => void) {
       trace.push(["enqueue", summary(task)]);
       sinks.set(task.id, onProgress);
       signals.set(task.id, signal);
-      signal.addEventListener("abort", () => trace.push(["abort", task.id]));
+      signal.addEventListener("abort", () => {
+        trace.push(["abort", task.id]);
+        try {
+          react("abort", task.id);
+        } catch (error: any) {
+          trace.push(["reaction threw", error.message]);
+        }
+      });
+      react("enqueue", task.id);
       if (enqueueThrows > 0) {
         enqueueThrows--;
         manager.fail(task.id, "Task queue is full");
         throw new Error("Task queue is full");
       }
     },
-    pauseConversation: (key: string) => void trace.push(["pauseConversation", key]),
-    resumeConversation: (key: string) => void trace.push(["resumeConversation", key]),
+    pauseConversation: (key: string) => {
+      trace.push(["pauseConversation", key]);
+      if (executorThrows.has("pause")) throw new Error("no pause");
+    },
+    resumeConversation: (key: string) => {
+      trace.push(["resumeConversation", key]);
+      if (executorThrows.has("resume")) throw new Error("no resume");
+    },
     isConversationPaused: () => false,
   };
 
@@ -153,6 +210,7 @@ async function play(scenario: any): Promise<any> {
       manager.on(`task:${name}`, (...args: any[]) => {
         if (name === "created") created.push(args[0].id);
         trace.push(["event", name, ...(name === "created" ? [summary(args[0])] : args.map(clean))]);
+        react(name, name === "created" ? args[0].id : args[0]);
       });
     }
     for (const name of setup.throwingListeners ?? []) {
@@ -175,8 +233,13 @@ async function play(scenario: any): Promise<any> {
 
   const channelSetup = setup.channel ?? {};
   const failing = new Set<string>(channelSetup.fail ?? []);
+  /** How long a call on the channel takes: microtasks, then milliseconds. */
+  const pace = { ticks: 0, ms: 0, ...channelSetup.pace };
   const call = async (method: string, ...args: any[]) => {
     trace.push([method, ...args.map(clean)]);
+    react(method);
+    for (let i = 0; i < pace.ticks; i++) await Promise.resolve();
+    if (pace.ms > 0) await new Promise<void>((done) => void setTimeout(done, pace.ms));
     if (failing.has(method)) throw new Error(`${method} failed`);
   };
   const channel: any = {
@@ -203,18 +266,24 @@ async function play(scenario: any): Promise<any> {
   const command = { handled: false, throws: false, handleThrows: false };
   const commandHandler: any = {
     handle: async (chatId: string, name: string, args: string[], userId?: string, channelType?: string) => {
-      trace.push(["command", chatId, name, args, clean(userId), clean(channelType)]);
+      const member = typeof name === "function" ? "constructor" : typeof name === "object" ? "__proto__" : name;
+      trace.push(["command", chatId, member, args, clean(userId), clean(channelType)]);
+      react("command");
       if (command.handleThrows) throw new Error("command failed");
     },
     tryHandleImplicitRecovery: async (chatId: string, text: string, userId?: string, channelType?: string) => {
       trace.push(["recovery probe", chatId, text, clean(userId), clean(channelType)]);
+      react("probe");
       if (command.throws) throw new Error("probe failed");
       return command.handled;
     },
   };
-  const campaign = { handled: false, throws: false };
+  const campaign = { handled: false, throws: false, followThrows: false };
   const campaignManager: any = {
-    followRequester: (msg: any) => void trace.push(["followRequester", msg.chatId]),
+    followRequester: (msg: any) => {
+      trace.push(["followRequester", msg.chatId]);
+      if (campaign.followThrows) throw new Error("follow failed");
+    },
     tryHandleIncoming: async (msg: any) => {
       trace.push(["campaign intake", msg.text]);
       if (campaign.throws) throw new Error("intake failed");
@@ -223,8 +292,6 @@ async function play(scenario: any): Promise<any> {
   };
   let recorded = 0;
   const counted: any = { recordMessage: () => void recorded++ };
-  let router: MessageRouter | undefined;
-  let reporter: ProgressReporter | undefined;
   if (setup.router) {
     router = new MessageRouter(manager!, commandHandler, setup.router.noChannel ? undefined : channel, setup.router.notices, {
       burstWindowMs: setup.router.burstWindowMs ?? 100,
@@ -280,11 +347,35 @@ async function play(scenario: any): Promise<any> {
     ),
   });
 
+  /** The operations that are one async call, not awaited. */
+  const begin = (op: any): Promise<any> => {
+    switch (op.op) {
+      case "say": {
+        const msg: any = {
+          channelType: op.channel ?? "web", chatId: op.chat ?? "c1", userId: op.user ?? "ann", text: op.text,
+          timestamp: new Date(0),
+          ...(op.conversation !== undefined ? { conversationId: op.conversation } : {}),
+          ...(op.attachments ? { attachments: op.attachments.map((name: string) => ({ type: "file", name })) } : {}),
+        };
+        return op.pre ? router!.preRoute(msg) : router!.route(msg);
+      }
+      case "autonomous":
+        return runAutonomousCommand({
+          channel, dmPolicy: op.noStore ? undefined : dmPolicy, userProfileStore: op.noStore ? undefined : profiles,
+          identityKey: "identity", defaultEnabled: op.defaultEnabled ?? false, defaultHours: op.defaultHours ?? 24,
+          heartbeatLoop: op.noHeartbeat ? undefined : heartbeat,
+        }, op.chat ?? "c1", op.args, op.user);
+      case "bench": return announceCredentialBench(channel, manager!, op.event);
+      default: throw new Error(`unknown op ${op.op}`);
+    }
+  };
+
   const steps: any[] = [];
   for (const op of scenario.ops) {
     trace = [];
     logs = [];
     const m = manager!;
+    if (op.ticks) void ticker(op.ticks);
     let ret: any;
     let has = true;
     try {
@@ -377,15 +468,28 @@ async function play(scenario: any): Promise<any> {
           ret = row ? lineageCancelled(m, row as any, (id: string) => m.findLatestLineageTask(id as any) as any) : null;
           break;
         }
-        case "say": {
-          const msg: any = {
-            channelType: op.channel ?? "web", chatId: op.chat ?? "c1", userId: op.user ?? "ann", text: op.text,
-            timestamp: new Date(0),
-            ...(op.conversation ? { conversationId: op.conversation } : {}),
-            ...(op.attachments ? { attachments: op.attachments.map((name: string) => ({ type: "file", name })) } : {}),
-          };
-          if (op.pre) ret = await router!.preRoute(msg);
-          else { await router!.route(msg); has = false; }
+        case "say": ret = await begin(op); has = op.pre === true; break;
+        case "together":
+          op.ops.forEach((inner: any, i: number) => {
+            begin(inner).then(
+              (value) => void trace.push(["settled", i, clean(value)]),
+              (error) => void trace.push(["rejected", i, error.message]),
+            );
+          });
+          has = false;
+          break;
+        case "pace": Object.assign(pace, op.set); has = false; break;
+        case "drop": router = undefined; has = false; break;
+        case "closeTasks": storage.close(); has = false; break;
+        case "sql": {
+          const sql = op.sql.replace(/\$(\d)/g, (_: string, n: string) => ref(Number(n)));
+          if (op.db === "profiles") profileDb.exec(sql);
+          else {
+            const db = new Database(join(dir, `${op.db ?? "tasks"}.db`));
+            db.exec(sql);
+            db.close();
+          }
+          has = false;
           break;
         }
         case "command": Object.assign(command, op.set); has = false; break;
@@ -395,14 +499,7 @@ async function play(scenario: any): Promise<any> {
         case "dispose": if (op.what === "router") router!.dispose(); else reporter!.dispose(); has = false; break;
         case "trust": chatWorkStore().use(ref(op.t ?? 0), op.project, "ann", op.kind, true, []); has = false; break;
         case "autonomous":
-          await runAutonomousCommand({
-            channel, dmPolicy: op.noStore ? undefined : dmPolicy, userProfileStore: op.noStore ? undefined : profiles,
-            identityKey: "identity", defaultEnabled: op.defaultEnabled ?? false, defaultHours: op.defaultHours ?? 24,
-            heartbeatLoop: op.noHeartbeat ? undefined : heartbeat,
-          }, op.chat ?? "c1", op.args, op.user);
-          has = false;
-          break;
-        case "bench": await announceCredentialBench(channel, m, op.event); has = false; break;
+        case "bench": await begin(op); has = false; break;
         default: throw new Error(`unknown op ${op.op}`);
       }
     } catch (error: any) {
@@ -410,6 +507,7 @@ async function play(scenario: any): Promise<any> {
       trace.push(["threw", error.message]);
     }
     if (has) trace.push(["ret", clean(ret)]);
+    else if (op.ticks) trace.push(["done"]);
     await advance(1);
     if (recorded > 0) trace.push(["recorded", recorded]);
     recorded = 0;
@@ -418,7 +516,7 @@ async function play(scenario: any): Promise<any> {
 
   const rows = (path: string, sql: string) => {
     const db = new Database(path);
-    try { return db.prepare(sql).all(); } finally { db.close(); }
+    try { return db.prepare(sql).all(); } catch { return []; } finally { db.close(); }
   };
   const result: any = {
     steps,
@@ -447,7 +545,8 @@ function normalize(value: any, start: number): any {
   return JSON.parse(text);
 }
 
-const scenarioFile = join(here, "scenarios.json");
+const heldOut = join(outDir, "scenarios.json");
+const scenarioFile = existsSync(heldOut) ? heldOut : join(here, "scenarios.json");
 if (existsSync(scenarioFile)) {
   const r = recorder("W8-TSK1");
   for (const scenario of JSON.parse(readFileSync(scenarioFile, "utf8"))) {

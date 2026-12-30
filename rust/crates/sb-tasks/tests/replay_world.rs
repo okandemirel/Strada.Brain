@@ -10,7 +10,9 @@ mod common;
 mod world;
 
 use common::fixture;
+use sb_js::json::Value;
 use sb_replay::{Case, Outcome, assert_replay};
+use sb_rt::Hooks;
 
 #[test]
 fn the_task_front_does_what_the_original_does() {
@@ -20,7 +22,16 @@ fn the_task_front_does_what_the_original_does() {
     assert_replay(&fixture("world.json"), |case: &Case| {
         let input = case.input.clone();
         let log = log.clone();
-        let out = sb_rt::run(async move { world::play(input, log).await }).unwrap();
+        let trace = world::Trace::default();
+        let unhandled = trace.clone();
+        let hooks = Hooks {
+            rejection: Box::new(move |_, thrown| {
+                let entry: Vec<Value> = vec!["unhandled".into(), thrown.0.as_str().into()];
+                unhandled.borrow_mut().push(entry.into());
+            }),
+            ..Hooks::default()
+        };
+        let out = sb_rt::run_with(hooks, world::play(input, log, trace)).unwrap();
         Outcome::Ok(out)
     });
 }

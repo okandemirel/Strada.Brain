@@ -1,9 +1,12 @@
-//! The string, regex and log operations the modules share.
+//! The string, regex, log and await operations the modules share.
+
+use std::future::Future;
 
 use sb_js::JsString;
 use sb_js::jsre::{self, RegExp};
 use sb_log::get_logger_safe;
 use sb_log::logger::{Meta, MetaValue};
+use sb_rt::yield_now;
 
 pub(crate) fn test(source: &str, flags: &str, text: &[u16]) -> bool {
     RegExp::from_str(source, flags).is_ok_and(|mut re| re.test(text))
@@ -61,6 +64,14 @@ pub(crate) fn cat(parts: &[&[u16]]) -> JsString {
 
 pub(crate) fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
+}
+
+/// `await promise`, for a call that borrows what it works on: it goes on one tick after the
+/// promise settles.
+pub(crate) async fn awaited<T>(promise: impl Future<Output = T>) -> T {
+    let value = promise.await;
+    yield_now().await;
+    value
 }
 
 #[derive(Clone, Copy)]

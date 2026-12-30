@@ -14,15 +14,19 @@ use sb_contracts::channels::channel_core_interface::{
 use sb_contracts::channels::channel_interface::{Channel, IChannelAdapter};
 use sb_contracts::channels::channel_messages_interface::{Attachment, IncomingMessage};
 use sb_contracts::tasks::orchestrator_contract::{IBackgroundExecutor, ProgressSink};
-use sb_contracts::tasks::types::{Task, TaskCommand};
+use sb_contracts::tasks::types::{
+    Task, TaskCancelReason, TaskCommand, TaskProgressUpdate, TaskStatus,
+};
 use sb_contracts::traits::{CampaignControl, CommandGate};
 use sb_js::JsString;
 use sb_js::json::Value;
 use sb_rt::AbortSignal;
 use sb_tasks::tasks::heartbeat_loop_ref::{AutonomousOverride, DaemonStatus, HeartbeatLoopRef};
-use sb_tasks::tasks::task_manager::TaskManager;
+use sb_tasks::tasks::message_router::MessageRouter;
+use sb_tasks::tasks::progress_reporter::ProgressReporter;
+use sb_tasks::tasks::task_manager::{SubmitOptions, TaskManager};
 
-use crate::common::strings;
+use crate::common::{arr, opt, strings, text};
 use crate::world::summary;
 
 /// The calls of the operation under way.
@@ -36,9 +40,95 @@ fn nullable(value: Option<String>) -> Value {
     value.map_or(Value::Null, |v| v.as_str().into())
 }
 
+/// What a listener or a stub does by itself when `on` comes by, as often as it has turns left.
+struct Reaction {
+    on: String,
+    act: String,
+    times: Cell<f64>,
+}
+
+#[derive(Default)]
+pub struct Reactions {
+    trace: Trace,
+    all: Vec<Reaction>,
+    pub created: Rc<RefCell<Vec<String>>>,
+    pub manager: RefCell<Weak<TaskManager>>,
+    pub router: RefCell<Weak<MessageRouter>>,
+    pub reporter: RefCell<Weak<ProgressReporter>>,
+}
+
+impl Reactions {
+    pub fn new(trace: Trace, setup: &Value) -> Self {
+        let all = arr(setup, "react")
+            .iter()
+            .map(|r| Reaction {
+                on: text(r, "on").to_string(),
+                act: text(r, "do").to_string(),
+                times: Cell::new(opt(r, "times").and_then(Value::as_number).unwrap_or(1.0)),
+            })
+            .collect();
+        Reactions {
+            trace,
+            all,
+            ..Reactions::default()
+        }
+    }
+
+    pub fn to(&self, on: &str, about: Option<&str>) -> Result<(), AppError> {
+        for reaction in &self.all {
+            if reaction.on != on || reaction.times.get() <= 0.0 {
+                continue;
+            }
+            reaction.times.set(reaction.times.get() - 1.0);
+            let first = self.created.borrow().first().cloned();
+            let id = about
+                .map(str::to_owned)
+                .or(first)
+                .unwrap_or_else(|| "task_missing".to_owned());
+            push(
+                &self.trace,
+                vec!["react".into(), reaction.act.as_str().into()],
+            );
+            let manager = self.manager.borrow().upgrade().unwrap();
+            let line = JsString::from("reacted");
+            let done = match reaction.act.as_str() {
+                "cancel" => manager.cancel(&id, None).map(drop),
+                "stop" => manager.cancel(&id, Some(TaskCancelReason::User)).map(drop),
+                "pause" => manager.pause_task(&id).map(drop),
+                "resume" => manager.resume_task(&id).map(drop),
+                "retry" => manager.retry_task(&id).map(drop),
+                "complete" => manager.complete(&id, &line),
+                "fail" => manager.fail(&id, &line),
+                "block" => manager.block(&id, &line),
+                "notice" => manager.append_task_notice(&id, &line),
+                "progress" => manager.add_progress(&id, &TaskProgressUpdate::Text(line)),
+                "executing" => manager.update_status(&id, TaskStatus::Executing),
+                "setAside" => manager.set_aside_blocked(&id),
+                "submit" => manager
+                    .submit("c1", "web", &line, SubmitOptions::default())
+                    .map(drop),
+                "shutdown" => manager.fail_active_tasks_on_shutdown(None),
+                "disposeRouter" => {
+                    self.router.borrow().upgrade().unwrap().dispose();
+                    Ok(())
+                }
+                "disposeReporter" => {
+                    self.reporter.borrow().upgrade().unwrap().dispose();
+                    Ok(())
+                }
+                other => panic!("unknown reaction {other}"),
+            };
+            done.map_err(sb_tasks::Error::into_app)?;
+        }
+        Ok(())
+    }
+}
+
 pub struct Executor {
     pub trace: Trace,
-    pub manager: RefCell<Weak<TaskManager>>,
+    pub reactions: Rc<Reactions>,
+    /// "pause" and "resume" throw.
+    pub failing: HashSet<String>,
     pub sinks: RefCell<HashMap<String, ProgressSink>>,
     pub throws: Cell<u32>,
 }
@@ -54,13 +144,21 @@ impl IBackgroundExecutor for Executor {
         self.sinks.borrow_mut().insert(task.id.clone(), on_progress);
         let trace = self.trace.clone();
         let id = task.id.clone();
+        let reactions = self.reactions.clone();
         signal.add_listener(move |_| {
             push(&trace, vec!["abort".into(), id.as_str().into()]);
+            if let Err(error) = reactions.to("abort", Some(&id)) {
+                push(
+                    &trace,
+                    vec!["reaction threw".into(), error.message.as_str().into()],
+                );
+            }
             Ok(())
         });
+        self.reactions.to("enqueue", Some(&task.id))?;
         if self.throws.get() > 0 {
             self.throws.set(self.throws.get() - 1);
-            let manager = self.manager.borrow().upgrade().unwrap();
+            let manager = self.reactions.manager.borrow().upgrade().unwrap();
             manager
                 .fail(&task.id, &"Task queue is full".into())
                 .unwrap();
@@ -71,11 +169,17 @@ impl IBackgroundExecutor for Executor {
 
     fn pause_conversation(&self, key: &str) -> Result<(), AppError> {
         push(&self.trace, vec!["pauseConversation".into(), key.into()]);
+        if self.failing.contains("pause") {
+            return Err(AppError::new("no pause"));
+        }
         Ok(())
     }
 
     fn resume_conversation(&self, key: &str) -> Result<(), AppError> {
         push(&self.trace, vec!["resumeConversation".into(), key.into()]);
+        if self.failing.contains("resume") {
+            return Err(AppError::new("no resume"));
+        }
         Ok(())
     }
 
@@ -86,6 +190,10 @@ impl IBackgroundExecutor for Executor {
 
 pub struct Stub {
     pub trace: Trace,
+    pub reactions: Rc<Reactions>,
+    /// How long a call takes: microtasks, then milliseconds.
+    pub ticks: Cell<f64>,
+    pub ms: Cell<f64>,
     pub system: bool,
     pub rich: bool,
     pub stream: bool,
@@ -95,10 +203,17 @@ pub struct Stub {
 }
 
 impl Stub {
-    fn call(&self, method: &str, args: Vec<Value>) -> Result<(), AppError> {
+    async fn call(&self, method: &str, args: Vec<Value>) -> Result<(), AppError> {
         let mut entry = vec![Value::from(method)];
         entry.extend(args);
         push(&self.trace, entry);
+        self.reactions.to(method, None)?;
+        for _ in 0..self.ticks.get() as u32 {
+            sb_rt::yield_now().await;
+        }
+        if self.ms.get() > 0.0 {
+            sb_rt::sleep(self.ms.get()).await;
+        }
         if self.failing.borrow().contains(method) {
             return Err(AppError::new(format!("{method} failed")));
         }
@@ -148,6 +263,7 @@ impl IChannelReceiver for Stub {
 impl IChannelSender for Stub {
     async fn send_text(&self, chat_id: &str, text: &JsString) -> Result<(), AppError> {
         self.call("sendText", vec![chat_id.into(), text.clone().into()])
+            .await
     }
 
     async fn send_markdown(
@@ -158,7 +274,7 @@ impl IChannelSender for Stub {
     ) -> Result<(), AppError> {
         let mut args: Vec<Value> = vec![chat_id.into(), markdown.clone().into()];
         args.extend(options.map(markdown_options));
-        self.call("sendMarkdown", args)
+        self.call("sendMarkdown", args).await
     }
 
     fn send_system_message<'a>(
@@ -167,11 +283,8 @@ impl IChannelSender for Stub {
         text: &'a JsString,
     ) -> Option<LocalFuture<'a, Result<(), AppError>>> {
         self.system.then(|| {
-            let sent = self.call(
-                "sendSystemMessage",
-                vec![chat_id.into(), text.clone().into()],
-            );
-            Box::pin(std::future::ready(sent)) as LocalFuture<'a, Result<(), AppError>>
+            let args = vec![chat_id.into(), text.clone().into()];
+            Box::pin(self.call("sendSystemMessage", args)) as LocalFuture<'a, Result<(), AppError>>
         })
     }
 }
@@ -190,17 +303,20 @@ impl IChannelAdapter for Stub {}
 #[async_trait::async_trait(?Send)]
 impl IChannelRichMessaging for Stub {
     async fn send_typing_indicator(&self, chat_id: &str) -> Result<(), AppError> {
-        self.call("typing", vec![chat_id.into()])
+        self.call("typing", vec![chat_id.into()]).await
     }
     async fn send_attachment(&self, _: &str, _: Attachment) -> Result<(), AppError> {
-        self.call("attachment", Vec::new())
+        self.call("attachment", Vec::new()).await
     }
 }
 
 #[async_trait::async_trait(?Send)]
 impl IChannelStreaming for Stub {
     async fn start_streaming_message(&self, chat_id: &str) -> Result<Option<String>, AppError> {
-        self.call("startStream", vec![chat_id.into()])?;
+        let call = self.call("startStream", vec![chat_id.into()]).await;
+        // The twin awaits the call inside an async function of its own.
+        sb_rt::yield_now().await;
+        call?;
         if self.no_stream_id {
             return Ok(None);
         }
@@ -218,6 +334,7 @@ impl IChannelStreaming for Stub {
             "updateStream",
             vec![chat_id.into(), stream_id.into(), text.clone().into()],
         )
+        .await
     }
 
     async fn finalize_streaming_message(
@@ -230,12 +347,14 @@ impl IChannelStreaming for Stub {
             "finalizeStream",
             vec![chat_id.into(), stream_id.into(), text.clone().into()],
         )
+        .await
     }
 }
 
 #[derive(Default)]
 pub struct Handler {
     pub trace: Trace,
+    pub reactions: Rc<Reactions>,
     pub handled: Cell<bool>,
     pub throws: Cell<bool>,
     pub handle_throws: Cell<bool>,
@@ -262,6 +381,7 @@ impl Handler {
                 nullable(channel_type),
             ],
         );
+        self.reactions.to("command", None)?;
         if self.handle_throws.get() {
             return Err(AppError::new("command failed"));
         }
@@ -320,6 +440,7 @@ impl CommandGate for Handler {
                 nullable(channel_type),
             ],
         );
+        self.reactions.to("probe", None)?;
         if self.throws.get() {
             return Err(AppError::new("probe failed"));
         }
@@ -332,6 +453,7 @@ pub struct Campaign {
     pub trace: Trace,
     pub handled: Cell<bool>,
     pub throws: Cell<bool>,
+    pub follow_throws: Cell<bool>,
 }
 
 #[async_trait::async_trait(?Send)]
@@ -341,6 +463,9 @@ impl CampaignControl for Campaign {
             &self.trace,
             vec!["followRequester".into(), msg.chat_id.as_str().into()],
         );
+        if self.follow_throws.get() {
+            return Err(AppError::new("follow failed"));
+        }
         Ok(())
     }
 

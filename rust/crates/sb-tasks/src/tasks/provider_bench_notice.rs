@@ -13,7 +13,7 @@ use sb_values::supervisor::supervisor_feedback::{
 };
 
 use crate::error_text;
-use crate::js::{Level, log};
+use crate::js::{Level, awaited, log};
 
 const HOUR_MS: f64 = 60.0 * 60.0 * 1000.0;
 const MINUTE_MS: f64 = 60.0 * 1000.0;
@@ -112,7 +112,13 @@ pub async fn announce_credential_bench(
             continue;
         }
         told.insert(task.chat_id.clone());
-        if let Err(error) = send_channel_notice(channel, &task.chat_id, &notice.sentence).await {
+        if let Err(error) = awaited(send_channel_notice(
+            channel,
+            &task.chat_id,
+            &notice.sentence,
+        ))
+        .await
+        {
             log(
                 Level::Warn,
                 "Provider bench notice was not delivered",

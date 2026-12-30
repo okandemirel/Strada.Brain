@@ -17,6 +17,7 @@ use sb_verify::agents::write_judge::{TRUST_LARGE_AFTER, TRUST_SMALL_AFTER, Trust
 
 use super::heartbeat_loop_ref::HeartbeatLoopRef;
 use crate::Error;
+use crate::js::awaited;
 
 pub struct AutonomousCommandDeps {
     pub channel: Rc<dyn IChannelSender>,
@@ -105,7 +106,7 @@ fn trust_reply(
 }
 
 async fn say(deps: &AutonomousCommandDeps, chat_id: &str, text: &str) -> Result<(), AppError> {
-    deps.channel.send_text(chat_id, &text.into()).await
+    awaited(deps.channel.send_text(chat_id, &text.into())).await
 }
 
 /// Runs the command; see `channels/web/instance-access.ts` for who may run which of these.

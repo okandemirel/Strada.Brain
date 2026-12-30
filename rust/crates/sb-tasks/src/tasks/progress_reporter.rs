@@ -22,7 +22,7 @@ use sb_learning::learning::feedback::response_attribution::{
 use sb_rt::{Thrown, TimerHandle, date_now, detach, set_timeout, start};
 use sb_values::utils::error_messages::classify_task_error_message;
 
-use crate::js::{Level, log};
+use crate::js::{Level, awaited, log};
 use crate::tasks::task_manager::{TaskEvent, TaskManager};
 
 /// Where a background run leaves its final response's attribution and warning footer for the
@@ -485,7 +485,7 @@ impl ProgressReporter {
         }
 
         // Non-streaming progress summary: a transient status notice, not the answer.
-        if let Err(error) = send_channel_notice(&*self.channel, &chat_id, &summary).await {
+        if let Err(error) = awaited(send_channel_notice(&*self.channel, &chat_id, &summary)).await {
             log(
                 Level::Debug,
                 "Failed to send progress status update",
@@ -509,16 +509,14 @@ impl ProgressReporter {
         let sent = async {
             let mut stream_id = state.borrow().stream_id.clone().filter(|id| !id.is_empty());
             if stream_id.is_none() {
-                let started = streaming.start_streaming_message(&chat_id).await?;
+                let started = awaited(streaming.start_streaming_message(&chat_id)).await?;
                 state.borrow_mut().stream_id.clone_from(&started);
                 stream_id = started.filter(|id| !id.is_empty());
             }
             let Some(stream_id) = stream_id else {
-                return send_channel_notice(&*self.channel, &chat_id, &summary).await;
+                return awaited(send_channel_notice(&*self.channel, &chat_id, &summary)).await;
             };
-            streaming
-                .update_streaming_message(&chat_id, &stream_id, &summary)
-                .await
+            awaited(streaming.update_streaming_message(&chat_id, &stream_id, &summary)).await
         }
         .await;
         if let Err(error) = sent {
@@ -530,7 +528,7 @@ impl ProgressReporter {
                     ("error", failure(&error).into()),
                 ],
             );
-            let _ = send_channel_notice(&*self.channel, &chat_id, &summary).await;
+            let _ = awaited(send_channel_notice(&*self.channel, &chat_id, &summary)).await;
         }
     }
 

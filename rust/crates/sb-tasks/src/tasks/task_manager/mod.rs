@@ -10,7 +10,7 @@ mod replay_prompt;
 mod submission;
 mod traits;
 
-pub use events::{TaskEvent, TaskEventListener};
+pub use events::TaskEvent;
 pub use lifecycle::TaskManager;
 pub use replay_prompt::is_replay_prompt;
 pub use submission::SubmitOptions;
