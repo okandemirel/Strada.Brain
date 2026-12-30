@@ -137,3 +137,4 @@ It also removed a compile-detail fallback that could never apply.
   output were scripted on Linux).
 - macOS: the tests have run on Linux only.
 - The stubs of W9-CAM3 and W9-CAM5 that this unit calls; whoever merges second removes duplicate stubs.
+- End: Wed Dec 30 21:05:13 UTC 2026
