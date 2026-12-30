@@ -1085,16 +1085,17 @@ impl CampaignManager {
                         count_attempt: true
                     }
                 );
-                self.submit_current_milestone(campaign, Some(count))?;
+                self.call_submit_current_milestone(campaign, Some(count))?;
                 Ok(Applied::Settled)
             }
             ScopeAction::Outage => {
-                let (this, cell) = (self.rc(), campaign.clone());
-                let (id, output) = (milestone_id.to_owned(), output.clone());
-                start(async move {
-                    this.on_milestone_outcome(&cell, &id, TaskStatus::Failed, output, true)
-                        .await
-                })
+                self.call_on_milestone_outcome(
+                    campaign,
+                    milestone_id.to_owned(),
+                    TaskStatus::Failed,
+                    output.clone(),
+                    true,
+                )
                 .await?;
                 Ok(Applied::Settled)
             }
