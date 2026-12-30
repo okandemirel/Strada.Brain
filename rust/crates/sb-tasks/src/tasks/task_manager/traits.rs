@@ -15,6 +15,7 @@ use sb_js::JsString;
 use super::lifecycle::TaskManager;
 use super::submission::SubmitOptions;
 use crate::Error;
+use crate::js::{Level, log};
 use crate::tasks::lineage_state::{Row, RowReader};
 use crate::tasks::provider_bench_notice::BenchTasks;
 
@@ -121,15 +122,33 @@ impl ReplayTasks for TaskManager {
         &self.replay_holds
     }
 
-    fn get_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+    fn get_status(&self, task_id: &str) -> Option<Task> {
+        read("get_status", TaskManager::get_status(self, task_id))
+    }
+
+    fn find_lineage_root_id(&self, task_id: &str) -> Option<String> {
+        read(
+            "find_lineage_root_id",
+            TaskManager::find_lineage_root_id(self, task_id),
+        )
+    }
+
+    fn find_latest_lineage_task(&self, root_id: &str) -> Option<Task> {
+        read(
+            "find_latest_lineage_task",
+            TaskManager::find_latest_lineage_task(self, root_id),
+        )
+    }
+
+    fn try_get_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
         TaskManager::get_status(self, task_id).map_err(Error::into_app)
     }
 
-    fn find_lineage_root_id(&self, task_id: &str) -> Result<Option<String>, AppError> {
+    fn try_find_lineage_root_id(&self, task_id: &str) -> Result<Option<String>, AppError> {
         TaskManager::find_lineage_root_id(self, task_id).map_err(Error::into_app)
     }
 
-    fn find_latest_lineage_task(&self, root_id: &str) -> Result<Option<Task>, AppError> {
+    fn try_find_latest_lineage_task(&self, root_id: &str) -> Result<Option<Task>, AppError> {
         TaskManager::find_latest_lineage_task(self, root_id).map_err(Error::into_app)
     }
 
@@ -138,8 +157,27 @@ impl ReplayTasks for TaskManager {
     }
 }
 
+/// The reads of the trait cannot throw.
+fn read<T>(name: &str, result: Result<Option<T>, Error>) -> Option<T> {
+    result.unwrap_or_else(|error| {
+        log(
+            Level::Debug,
+            "A task read failed",
+            [("read", name.into()), ("error", error.message().into())],
+        );
+        None
+    })
+}
+
 impl TaskEvents for TaskManager {
-    fn on(&self, event: &'static str, listener: Box<TaskEventListener>) {
+    fn on(&self, event: &'static str, listener: Box<dyn Fn(&str)>) {
+        TaskManager::on(self, event, move |e| {
+            listener(e.task_id());
+            Ok(())
+        });
+    }
+
+    fn try_on(&self, event: &'static str, listener: Box<TaskEventListener>) {
         TaskManager::on(self, event, move |e| listener(e.task_id()));
     }
 }

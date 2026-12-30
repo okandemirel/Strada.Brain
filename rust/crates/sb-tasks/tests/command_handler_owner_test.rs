@@ -12,8 +12,10 @@ use command_world::run::{Run, has_all, json, run, step_in};
 use sb_contracts::tasks::command_handler::ChatCaller;
 use sb_contracts::tasks::types::TaskCommand;
 use sb_security::channels::web::instance_access::{CommandAuthorization, command_privilege};
+use sb_security::channels::web::instance_access::{InstanceFacts, InstanceRole};
 use sb_tasks::tasks::command_handler::{
-    ChatInstanceAuthority, chat_channel_access_from_config, chat_instance_authority,
+    ChatInstanceAuthority, ChatInstanceStanding, ChatStandingSource,
+    chat_channel_access_from_config, chat_instance_authority,
 };
 
 // ---- chat task and daemon commands act only for their owner ----
@@ -237,6 +239,14 @@ fn the_channels_standing_comes_from_their_own_allowlists() {
     assert_eq!(of("slack", "U1").0, "owner");
     // A role opens Discord to people nobody listed: shared, no owner.
     assert_eq!(of("discord", "d1"), ("guest".to_owned(), true));
+    let discord = authority
+        .standing_of(&ChatCaller {
+            chat_id: "c".to_owned(),
+            user_id: Some("d1".to_owned()),
+            channel_type: Some("discord".to_owned()),
+        })
+        .unwrap();
+    assert_eq!(discord.facts.owner_profile_id, None);
     assert!(of("teams", "t1").1);
     // The portal gates typed commands itself; the local CLI is the operator.
     assert_eq!(of("web", "p").0, "owner");
@@ -569,6 +579,28 @@ fn keeps_a_refusal_whose_notice_cannot_be_delivered_without_throwing() {
     assert!(r.events("threw").is_empty());
 }
 
+/// The portal's identities: it answers for web callers only.
+struct Portal(&'static str);
+
+impl ChatStandingSource for Portal {
+    fn instance_standing_of(&self, caller: &ChatCaller) -> Option<ChatInstanceStanding> {
+        if caller.channel_type.as_deref() != Some("web") {
+            return None;
+        }
+        Some(ChatInstanceStanding {
+            facts: InstanceFacts {
+                shared: true,
+                owner_profile_id: Some(self.0.to_owned()),
+            },
+            role: if caller.user_id.as_deref() == Some(self.0) {
+                InstanceRole::Owner
+            } else {
+                InstanceRole::Guest
+            },
+        })
+    }
+}
+
 /// The portal gates only typed commands, so it is asked who a web caller is.
 #[test]
 fn asks_the_portal_who_a_web_caller_is() {
@@ -597,7 +629,14 @@ fn asks_the_portal_who_a_web_caller_is() {
     );
     assert!(!owner.calls("budget.updateConfig").is_empty());
 
-    let gated = authority_of("{}");
+    let config = config_of(&sb_js::json::parse("{}").unwrap());
+    let authority = chat_instance_authority(
+        chat_channel_access_from_config(&config),
+        Some(Rc::new(Portal("owner-profile"))),
+    );
+    let role = |channel, user| role_and_shared(&authority, channel, user).0;
+    assert_eq!(role("web", "guest-profile"), "guest");
+    assert_eq!(role("web", "owner-profile"), "owner");
     // A gated channel the source does not answer for is the local operator.
-    assert_eq!(role_and_shared(&gated, "cli", "cli-user").0, "owner");
+    assert_eq!(role("cli", "cli-user"), "owner");
 }

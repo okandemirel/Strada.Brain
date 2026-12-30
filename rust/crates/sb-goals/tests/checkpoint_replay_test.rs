@@ -15,7 +15,7 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 use sb_contracts::tasks::types::{Task, TaskCancelReason, TaskStatus};
 use sb_goals::tasks::checkpoint_replay::{
-    CheckpointStore, ReplayHolds, ReplayStart, ReplayTasks, TaskEventListener, TaskEvents,
+    CheckpointStore, ReplayHolds, ReplayStart, ReplayTasks, TaskEvents,
     forget_finished_checkpoints, replay_by_hand, replayable_checkpoint, restore_failed_replay,
     running_attempt, still_running_notice,
 };
@@ -28,14 +28,14 @@ use sb_sqlite::Db;
 const CHAT: &str = "chat-1";
 const PROMPT: &str = "Build the invoice page";
 
+type Listener = Rc<dyn Fn(&str)>;
+
 /// The rows of `tasks.db`, in memory.
 #[derive(Default)]
 struct Manager {
     rows: RefCell<Vec<Task>>,
-    listeners: RefCell<Vec<(&'static str, Rc<TaskEventListener>)>>,
+    listeners: RefCell<Vec<(&'static str, Listener)>>,
     holds: ReplayHolds,
-    /// Why a read of a row throws.
-    unreadable: Cell<Option<&'static str>>,
 }
 
 impl Manager {
@@ -54,11 +54,7 @@ impl Manager {
     }
 
     fn emit(&self, event: &str, id: &str) {
-        self.heard(event, id).unwrap();
-    }
-
-    fn heard(&self, event: &str, id: &str) -> Result<(), AppError> {
-        let heard: Vec<Rc<TaskEventListener>> = self
+        let heard: Vec<Listener> = self
             .listeners
             .borrow()
             .iter()
@@ -66,9 +62,8 @@ impl Manager {
             .map(|(_, listener)| listener.clone())
             .collect();
         for listener in heard {
-            listener(id)?;
+            listener(id);
         }
-        Ok(())
     }
 
     fn complete(&self, id: &str) {
@@ -100,30 +95,25 @@ impl ReplayTasks for Manager {
         &self.holds
     }
 
-    fn get_status(&self, id: &str) -> Result<Option<Task>, AppError> {
-        match self.unreadable.get() {
-            Some(why) => Err(AppError::new(why)),
-            None => Ok(self.load(id)),
-        }
+    fn get_status(&self, id: &str) -> Option<Task> {
+        self.load(id)
     }
 
-    fn find_lineage_root_id(&self, id: &str) -> Result<Option<String>, AppError> {
-        let Some(mut current) = self.load(id) else {
-            return Ok(None);
-        };
+    fn find_lineage_root_id(&self, id: &str) -> Option<String> {
+        let mut current = self.load(id)?;
         while let Some(parent) = current.parent_id.as_deref().and_then(|p| self.load(p)) {
             current = parent;
         }
-        Ok(Some(current.id))
+        Some(current.id)
     }
 
-    fn find_latest_lineage_task(&self, root_id: &str) -> Result<Option<Task>, AppError> {
+    fn find_latest_lineage_task(&self, root_id: &str) -> Option<Task> {
         let rows = self.rows.borrow().clone();
-        let root_of = |id: &str| self.find_lineage_root_id(id).unwrap();
-        Ok(rows
-            .into_iter()
-            .filter(|t| t.id != root_id && root_of(&t.id).as_deref() == Some(root_id))
-            .max_by(|a, b| a.created_at.total_cmp(&b.created_at)))
+        rows.into_iter()
+            .filter(|t| {
+                t.id != root_id && self.find_lineage_root_id(&t.id).as_deref() == Some(root_id)
+            })
+            .max_by(|a, b| a.created_at.total_cmp(&b.created_at))
     }
 
     fn set_aside_blocked(&self, id: &str) -> Result<(), AppError> {
@@ -137,7 +127,7 @@ impl ReplayTasks for Manager {
 }
 
 impl TaskEvents for Manager {
-    fn on(&self, event: &'static str, listener: Box<TaskEventListener>) {
+    fn on(&self, event: &'static str, listener: Box<dyn Fn(&str)>) {
         self.listeners.borrow_mut().push((event, listener.into()));
     }
 }
@@ -272,7 +262,7 @@ impl Rig {
     }
 
     fn refused_while_running(&self, run_id: &str) -> bool {
-        let running = running_attempt(&*self.manager, run_id).unwrap();
+        let running = running_attempt(&*self.manager, run_id);
         if let Some(task) = &running {
             self.say(still_running_notice(&task.id, task.status));
         }
@@ -599,23 +589,6 @@ fn keeps_the_rows_of_an_attempt_the_campaign_cancelled_only_to_resubmit() {
         rig.manager.cancel("task_1", TaskCancelReason::Superseded);
         settle().await;
         assert_eq!(left(&rig, &["task_1"]).await, ["task_1"]);
-    });
-}
-
-#[test]
-fn a_task_row_that_cannot_be_read_reaches_whoever_ends_the_task() {
-    run(async |rig| {
-        rig.task("task_1", TaskStatus::Executing);
-        rig.checkpoint("task_1").await;
-        watch(&rig);
-        rig.manager.unreadable.set(Some("disk I/O error"));
-        for (event, left_over) in [("task:cancelled", 1), ("task:completed", 0)] {
-            let error = rig.manager.heard(event, "task_1").unwrap_err();
-            assert_eq!(error.message, "disk I/O error");
-            settle().await;
-            // Completion clears the row before it reads the parent; a cancel reads the reason first.
-            assert_eq!(left(&rig, &["task_1"]).await.len(), left_over, "{event}");
-        }
     });
 }
 

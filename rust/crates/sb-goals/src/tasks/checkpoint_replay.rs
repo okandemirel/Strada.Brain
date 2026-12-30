@@ -26,16 +26,29 @@ pub struct ReplayHolds(RefCell<HashMap<TaskId, u32>>);
 pub trait ReplayTasks {
     fn replay_holds(&self) -> &ReplayHolds;
 
-    fn get_status(&self, _task_id: &str) -> Result<Option<Task>, AppError> {
-        Ok(None)
+    fn get_status(&self, _task_id: &str) -> Option<Task> {
+        None
     }
 
-    fn find_lineage_root_id(&self, _task_id: &str) -> Result<Option<TaskId>, AppError> {
-        Ok(None)
+    fn find_lineage_root_id(&self, _task_id: &str) -> Option<TaskId> {
+        None
     }
 
-    fn find_latest_lineage_task(&self, _root_id: &str) -> Result<Option<Task>, AppError> {
-        Ok(None)
+    fn find_latest_lineage_task(&self, _root_id: &str) -> Option<Task> {
+        None
+    }
+
+    /// [`Self::get_status`] for a manager whose reads can fail.
+    fn try_get_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        Ok(self.get_status(task_id))
+    }
+
+    fn try_find_lineage_root_id(&self, task_id: &str) -> Result<Option<TaskId>, AppError> {
+        Ok(self.find_lineage_root_id(task_id))
+    }
+
+    fn try_find_latest_lineage_task(&self, root_id: &str) -> Result<Option<Task>, AppError> {
+        Ok(self.find_latest_lineage_task(root_id))
     }
 
     fn set_aside_blocked(&self, _task_id: &str) -> Result<(), AppError> {
@@ -48,7 +61,17 @@ pub type TaskEventListener = dyn Fn(&str) -> Result<(), AppError>;
 
 /// A task manager that says when a task finishes.
 pub trait TaskEvents: ReplayTasks {
-    fn on(&self, event: &'static str, listener: Box<TaskEventListener>);
+    fn on(&self, event: &'static str, listener: Box<dyn Fn(&str)>);
+
+    /// [`Self::on`] for an emitter that hears what a listener throws.
+    fn try_on(&self, event: &'static str, listener: Box<TaskEventListener>) {
+        self.on(
+            event,
+            Box::new(move |task_id| {
+                let _ = listener(task_id);
+            }),
+        );
+    }
 }
 
 /// The checkpoint store as a replay calls it. Every method does its work at the call.
@@ -98,16 +121,23 @@ impl CheckpointStore for TaskCheckpointStore {
 }
 
 /// The newest attempt of the task a run id belongs to; `None` for a run no task row backs.
-pub fn latest_attempt(tasks: &dyn ReplayTasks, run_id: &str) -> Result<Option<Task>, AppError> {
+pub fn latest_attempt(tasks: &dyn ReplayTasks, run_id: &str) -> Option<Task> {
+    try_latest_attempt(tasks, run_id).unwrap_or_default()
+}
+
+/// [`latest_attempt`], saying which read failed.
+pub fn try_latest_attempt(tasks: &dyn ReplayTasks, run_id: &str) -> Result<Option<Task>, AppError> {
     // A supervised step checkpoints as `<taskId>:<nodeId>`.
     let owner = run_id.split(':').next().unwrap_or_default();
-    let Some(row) = tasks.get_status(owner)? else {
+    let Some(row) = tasks.try_get_status(owner)? else {
         return Ok(None);
     };
     let root = tasks
-        .find_lineage_root_id(owner)?
+        .try_find_lineage_root_id(owner)?
         .unwrap_or_else(|| owner.to_owned());
-    Ok(Some(tasks.find_latest_lineage_task(&root)?.unwrap_or(row)))
+    Ok(Some(
+        tasks.try_find_latest_lineage_task(&root)?.unwrap_or(row),
+    ))
 }
 
 fn task_id_of(cp: &Checkpoint) -> JsString {
@@ -129,7 +159,7 @@ pub async fn replayable_checkpoint(
             return Ok(None);
         };
         let task_id = task_id_of(&cp);
-        let status = latest_attempt(&*tasks, &task_id.to_string_lossy())?.map(|t| t.status);
+        let status = try_latest_attempt(&*tasks, &task_id.to_string_lossy())?.map(|t| t.status);
         if !matches!(status, Some(TaskStatus::Completed | TaskStatus::Cancelled)) {
             return Ok(Some(cp));
         }
@@ -173,7 +203,7 @@ pub fn forget_finished_checkpoints(tasks: &Rc<dyn TaskEvents>, store: Rc<dyn Che
                 Ok::<(), Thrown>(())
             });
             let row = match weak.upgrade() {
-                Some(tasks) => tasks.get_status(&current)?,
+                Some(tasks) => tasks.try_get_status(&current)?,
                 None => None,
             };
             id = row.and_then(|task| task.parent_id);
@@ -181,16 +211,16 @@ pub fn forget_finished_checkpoints(tasks: &Rc<dyn TaskEvents>, store: Rc<dyn Che
         Ok(())
     });
     let completed = forget.clone();
-    tasks.on(
+    tasks.try_on(
         "task:completed",
         Box::new(move |task_id| completed(task_id)),
     );
     let weak = Rc::downgrade(tasks);
-    tasks.on(
+    tasks.try_on(
         "task:cancelled",
         Box::new(move |task_id| {
             let row = match weak.upgrade() {
-                Some(tasks) => tasks.get_status(task_id)?,
+                Some(tasks) => tasks.try_get_status(task_id)?,
                 None => None,
             };
             if row.and_then(|task| task.cancel_reason) == Some(TaskCancelReason::Superseded) {
@@ -263,7 +293,7 @@ pub async fn replay_by_hand<F>(
 where
     F: Future<Output = Result<ReplayStart, AppError>> + 'static,
 {
-    let latest = latest_attempt(&*tasks, &run_id)?.map(|t| t.id);
+    let latest = try_latest_attempt(&*tasks, &run_id)?.map(|t| t.id);
     if let Some(id) = &latest {
         hold(&*tasks, id);
     }
@@ -357,8 +387,16 @@ where
 
 /// The attempt that is running (or parked to run, or being replayed by hand) right now, which a
 /// replay would duplicate.
-pub fn running_attempt(tasks: &dyn ReplayTasks, run_id: &str) -> Result<Option<Task>, AppError> {
-    Ok(latest_attempt(tasks, run_id)?.filter(|latest| {
+pub fn running_attempt(tasks: &dyn ReplayTasks, run_id: &str) -> Option<Task> {
+    try_running_attempt(tasks, run_id).unwrap_or_default()
+}
+
+/// [`running_attempt`], saying which read failed.
+pub fn try_running_attempt(
+    tasks: &dyn ReplayTasks,
+    run_id: &str,
+) -> Result<Option<Task>, AppError> {
+    Ok(try_latest_attempt(tasks, run_id)?.filter(|latest| {
         ACTIVE_STATUSES.contains(&latest.status) || replay_in_flight(tasks, &latest.id)
     }))
 }

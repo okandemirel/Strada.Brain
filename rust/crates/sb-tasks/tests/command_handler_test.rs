@@ -99,10 +99,10 @@ fn routing_reports_an_empty_state_when_no_routing_or_execution_history_exists() 
 #[test]
 fn vault_reports_registered_vault_status() {
     let r = run(
-        r#"{"vaults":{"list":[{"id":"unity:abc"}]}}"#,
+        r#"{"vaults":{"list":[{"id":"unity:abc","stats":{"fileCount":4,"chunkCount":9,"dbBytes":2048}}]}}"#,
         &step("vault", &["status"], "user-1"),
     );
-    has_all(&r.markdowns()[0], &["unity:abc: 1 files, 2 chunks"]);
+    has_all(&r.markdowns()[0], &["unity:abc: 4 files, 9 chunks"]);
 }
 
 #[test]

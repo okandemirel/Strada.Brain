@@ -388,7 +388,7 @@ impl CommandHandler {
         run_id: &str,
     ) -> Result<bool, AppError> {
         let running =
-            sb_goals::tasks::checkpoint_replay::running_attempt(&*self.task_manager, run_id)?;
+            sb_goals::tasks::checkpoint_replay::try_running_attempt(&*self.task_manager, run_id)?;
         let Some(running) = running else {
             return Ok(false);
         };

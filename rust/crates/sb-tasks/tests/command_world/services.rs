@@ -172,20 +172,20 @@ impl ReplayTasks for Tasks {
         &self.holds
     }
 
-    fn get_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+    fn try_get_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
         self.trace.call("tm.getStatus", vec![task_id.into()]);
         fail(&self.setup, "getStatus")?;
         Ok(self.find(task_id))
     }
 
-    fn find_lineage_root_id(&self, task_id: &str) -> Result<Option<String>, AppError> {
+    fn try_find_lineage_root_id(&self, task_id: &str) -> Result<Option<String>, AppError> {
         self.trace
             .call("tm.findLineageRootId", vec![task_id.into()]);
         fail(&self.setup, "findLineageRootId")?;
         Ok(self.mapped("roots", task_id))
     }
 
-    fn find_latest_lineage_task(&self, root_id: &str) -> Result<Option<Task>, AppError> {
+    fn try_find_latest_lineage_task(&self, root_id: &str) -> Result<Option<Task>, AppError> {
         self.trace
             .call("tm.findLatestLineageTask", vec![root_id.into()]);
         fail(&self.setup, "findLatestLineageTask")?;
@@ -203,7 +203,7 @@ impl ReplayTasks for Tasks {
 
 impl CommandTasks for Tasks {
     fn task_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
-        ReplayTasks::get_status(self, task_id)
+        ReplayTasks::try_get_status(self, task_id)
     }
 
     fn list_tasks(&self, chat_id: &str, limit: Option<f64>) -> Result<Vec<Task>, AppError> {

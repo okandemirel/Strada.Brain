@@ -16,6 +16,7 @@ use sb_contracts::channels::channel_messages_interface::{
     Attachment, ChannelType, IncomingMessage,
 };
 use sb_contracts::tasks::command_handler::ChatCaller;
+use sb_contracts::tasks::types::TaskCancelReason;
 use sb_contracts::tasks::types::{Task, TaskCommand, TaskStatus};
 use sb_contracts::traits::{CampaignControl, CommandGate};
 use sb_js::JsString;
@@ -619,10 +620,9 @@ fn stops(text: &'static str) {
         });
         let router = world.router(handler, &[], None);
         routed(&router, &[said_by_u(text, "c")]).await;
-        assert_eq!(
-            world.tasks.get_status(&live.id).unwrap().unwrap().status,
-            TaskStatus::Cancelled
-        );
+        let stopped = world.tasks.get_status(&live.id).unwrap().unwrap();
+        assert_eq!(stopped.status, TaskStatus::Cancelled);
+        assert_eq!(stopped.cancel_reason, Some(TaskCancelReason::User));
         assert_eq!(world.executor.aborts.get(), 1);
         assert!(world.prompts().is_empty());
     });

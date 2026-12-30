@@ -20,6 +20,8 @@
 | `budget_parse.rs`, `format.rs` | token budgets, task texts |
 | `ports.rs` | the slices of lower services the handler calls, so a test can stand in |
 
+Lines of each Rust file: `mod.rs` 21, `access.rs` 407, `commands/mod.rs` 11, `commands/dispatch.rs` 319, `commands/tasks.rs` 574, `commands/model_routing.rs` 504, `commands/autonomy.rs` 112, `commands/persona.rs` 144, `commands/vault_shell.rs` 178, `commands/campaign.rs` 207, `recovery.rs` 453, `budget_parse.rs` 58, `format.rs` 134, `ports.rs` 490; 3,612 together.
+
 `ChatCaller` and `ChatCommandGate` are sb-contracts' own; `CommandHandler` implements its `CommandGate`.
 The fixed paragraph of `/agent` (W8-11, on the owner list) is in a marked block of its own.
 
@@ -38,9 +40,12 @@ whether the vault can watch. The proof, run again on this branch:
   and on `sb-agent` with `test-hooks`, whose test support `owner_rule_orchestrator_test` includes by path;
   `tasks/message_router.rs` gained a `#[cfg(test)]` module line for the one case that reads the router's
   cooldown map.
-- `sb-goals` and `sb-tasks`: the reads of `ReplayTasks` and the listeners of `TaskEvents` return a `Result`, and
-  so do `start`, `stop` and `get_daemon_status` of `HeartbeatLoopRef`: what throws there reaches the command, as in
-  the original.
+- `sb-goals` (additive): `ReplayTasks::try_get_status`, `try_find_lineage_root_id`,
+  `try_find_latest_lineage_task`, `TaskEvents::try_on`, `try_latest_attempt` and `try_running_attempt`. Their
+  defaults call the methods that were there; the crate's own replay functions use the new ones, so that what
+  throws there reaches the command, as in the original. `TaskManager` overrides them.
+- `sb-tasks`, not additive: `start`, `stop` and `get_daemon_status` of `HeartbeatLoopRef` return a `Result`, for
+  the same reason.
 
 ## Proof
 
@@ -50,6 +55,7 @@ whether the vault can watch. The proof, run again on this branch:
   the same time, with the turns of the queue each takes. Every scenario of both starts at one fixed date.
 - The two `await import()` name modules that are already loaded and take seven turns, on both sides.
 - Ported and closed cases: `rust/fixtures/sb-tasks/W8-TSK3/ported-tests.txt`.
+- `held.json` runs a real `sh` for `/run`, with builtins only (`echo`, `true`, `exit`).
 - No case depends on the platform.
 
 ## Await points
@@ -90,3 +96,8 @@ keeps each as a `.await` (or a `yield_now` where the original awaits something t
 - `handleCampaign` (12): handleMeasure, sendText, campaignStatusSource.cancelByCommand, campaignStatusSource.reviveByCommand, sendText x3, campaignStatusSource.waiveByCommand, sendText, sendMarkdown, sendText, sendMarkdown
 - `handleMeasure` (4): sendText, import, sendText, sendMarkdown
 - `handleGuardian` (2): sendText, sendMarkdown
+
+The port's helpers carry these awaits: `dispatch` and `handle_command` those of `handle`; `run_shell` the
+`tool.execute` of `handleRun`; `init_vault` those of `handleVaultInit` from `createAndRegister` on;
+`find_checkpoint`, `resubmit_blocked` and `replay` those of `replayLastCheckpoint`; `implicit_recovery` those of
+`tryHandleImplicitRecovery`; `say`, `say_js`, `markdown` and `markdown_js` the sends.
