@@ -11,16 +11,17 @@ parts remains: `stubs_cam3.rs` is deleted.
 | file (under `src/campaign/campaign_manager/`) | lines | what |
 |---|---|---|
 | `settle/reconcile.rs` | 971 | the task listener's work, the settle chain, draft and milestone reconciliation |
-| `settle/verdict.rs` | 934 | what the delivery proofs decide, the report, the ending |
-| `settle/final_gate.rs` | 781 | the last sprint's proofs |
-| `settle/failure.rs` | 766 | a sprint that did not finish |
-| `settle/completion.rs` | 679 | a sprint that reported completion |
+| `settle/verdict.rs` | 933 | what the delivery proofs decide, the report, the ending |
+| `settle/final_gate.rs` | 780 | the last sprint's proofs |
+| `settle/failure.rs` | 765 | a sprint that did not finish |
+| `settle/completion.rs` | 677 | a sprint that reported completion |
 | `settle/submit.rs` | 418 | submitting the current milestone |
 | `settle/time_box.rs` | 367 | the time box |
 | `settle/outcome.rs` | 332 | the entry of the milestone outcome |
 | `settle/classify.rs` | 153 | how an outcome is read |
-| `settle/common.rs`, `settle/mod.rs` | 75 | shared helpers, module lines |
-| `tests_settle.rs` | 170 | replay of the recorded settles |
+| `settle/common.rs`, `settle/mod.rs` | 76 | shared helpers, module lines |
+| `tests_settle.rs` | 166 | replay of the recorded settles |
+| `tests_held_out.rs` | 405 | replay of the checker's cases |
 
 Fixtures: `rust/fixtures/sb-campaign/W9-CAM3/` (`make-settle-scenarios.py` writes
 `settle-scenarios.json`; `record-settle.ts` records the original into `settle.json`; `ported-tests.txt`).
@@ -29,6 +30,28 @@ The recording runs the whole manager with only the outside world faked.
 The crash matrix is part of `settle.json` (cases `killed after N writes: ...`): SQLite triggers refuse
 every write of the campaign row after the Nth, the triggers are dropped, and a new manager takes up
 the same stores. Original and port run the same steps and must show the same rows after each one.
+
+## Independent check
+
+A checker that did not write the port recorded 324 scenarios of its own (`make-held-out.py`,
+`record-held-out.ts`, `held-out.json`) and read the port against the original. It repaired eight
+differences in the key order of the stored milestones and one failed lineage read that was taken for
+"no task" while a budget wait was set up; each repair has a case that fails without it. It corrected
+one expected literal in `sb-acceptance/tests/codec_w6.rs` to the original's key order.
+
+Not reached by any recorded case (compared by reading only): a queued stop outdated by a newer
+generation, the ledger note told at settle, a look check that throws, a parked last sprint, a delivery
+refused because the generation moved during the save, the catch arms around `getStatus` and the test
+record, many `??` fallbacks, and the timing around the real asynchronous git calls (the replays run
+git in step with their clock).
+
+For `compileVerdict` and a device run's `note` the codec picks the key's place from the wording of the
+stored text. A hand-edited milestone without `attempts` is read differently (the type requires it).
+`timeBoxSplitFrom` and `acceptanceFile` are not written ([W6-22]); the held-out recorder drops
+`timeBoxSplitFrom`.
+
+Not run on a Mac. Recording with the platform set to darwin, and through a linked temporary folder,
+gave the same output.
 
 ## Changes outside this unit's files
 
