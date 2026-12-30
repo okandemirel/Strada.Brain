@@ -81,7 +81,12 @@ fn uses_embedding_provider_for_gemini_and_aligns_dashboard_port_defaults() {
 fn supports_a_dedicated_embedding_provider_key_independent_from_the_response_chain() {
     let text = content(&WizardAnswers {
         embedding_api_key: Some("AIza-gemini-key".to_owned()),
-        ..keyed("openai", concat!("sk-proj-", "openai-key"), Some("gemini"), "web")
+        ..keyed(
+            "openai",
+            concat!("sk-proj-", "openai-key"),
+            Some("gemini"),
+            "web",
+        )
     });
     holds(
         &text,
@@ -627,7 +632,12 @@ fn drops_an_embedding_model_only_when_the_embedding_provider_changes() {
 
 #[test]
 fn writes_the_operator_s_answer_and_nothing_when_the_question_was_not_asked() {
-    let base = keyed("openai", concat!("sk-proj-", "openai-key"), Some("openai"), "web");
+    let base = keyed(
+        "openai",
+        concat!("sk-proj-", "openai-key"),
+        Some("openai"),
+        "web",
+    );
     for allow in [true, false] {
         let text = content(&WizardAnswers {
             strada_mcp_allow_project_local: Some(allow),
