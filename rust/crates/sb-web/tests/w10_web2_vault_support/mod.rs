@@ -3,7 +3,7 @@
 
 #![allow(dead_code, clippy::unwrap_used, clippy::disallowed_methods)]
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_contracts::vault::vault_interface::IVault;
@@ -13,15 +13,12 @@ use sb_retrieval::vault::vault_registry::VaultRegistry;
 use sb_testkit::test_helpers::{FakeVault, create_fake_vault};
 use sb_web::channels::web::transport::http::{Exchange, Request, Server};
 use sb_web::dashboard::monitor_routes::reads::MonitorActivityLog;
-use sb_web::dashboard::server_types::{DaemonJobRegistry, RouteContext};
+use sb_web::dashboard::server_types::RouteContext;
 use sb_web::dashboard::server_vault_routes::{VaultFactory, handle_vault_routes};
 use sb_web::dashboard::test_hooks::serve;
 use serde_json::Value;
 
 use crate::common::web::http;
-
-struct NoJobs;
-impl DaemonJobRegistry for NoJobs {}
 
 /// A context with nothing but what every server has.
 pub fn context() -> RouteContext {
@@ -53,7 +50,7 @@ pub fn context() -> RouteContext {
         boot_report: None,
         auto_updater: None,
         daemon_cli_context: None,
-        daemon_jobs: Rc::new(NoJobs),
+        daemon_jobs: Rc::new(sb_web::dashboard::daemon_jobs::DaemonJobRegistry::default()),
         chain_resilience_config: None,
         agent_manager: None,
         agent_budget_tracker: None,
@@ -82,8 +79,8 @@ pub fn context() -> RouteContext {
         vault_factory: None,
         unified_budget_manager: None,
         ws_server: None,
-        last_model_refresh_ms: Cell::new(0.0),
-        last_update_check_ms: Cell::new(0.0),
+        last_model_refresh_ms: Default::default(),
+        last_update_check_ms: Default::default(),
         get_autonomous_defaults: Rc::new(|| (false, 0.0)),
     }
 }

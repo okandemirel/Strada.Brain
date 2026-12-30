@@ -4,4 +4,5 @@
 #![cfg(unix)]
 
 pub mod channels;
+pub mod daemon;
 pub mod dashboard;

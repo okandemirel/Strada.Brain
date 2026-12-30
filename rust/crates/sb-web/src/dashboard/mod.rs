@@ -3,8 +3,10 @@
 
 pub mod canvas_routes;
 pub mod canvas_storage;
+pub mod daemon_jobs;
 pub mod episode_goal_roots;
 pub mod json_body;
+pub mod json_views;
 pub mod learning_workspace_bridge;
 mod listener;
 pub mod monitor_bridge;

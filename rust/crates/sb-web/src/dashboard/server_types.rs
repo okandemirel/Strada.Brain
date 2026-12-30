@@ -9,12 +9,13 @@ use std::rc::Rc;
 use sb_budget::budget::unified_budget_manager::UnifiedBudgetManager;
 use sb_config::config::strada_deps::StradaDepsStatus;
 use sb_contracts::LocalFuture;
+use sb_contracts::agents::providers::provider_core_interface::ProviderCapabilities;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
+use sb_contracts::agents::providers::provider_types::ProviderDescriptor;
 use sb_contracts::channels::channel_interface::IChannelAdapter;
 use sb_contracts::config::subsystem_config_types::ChainResilienceConfig;
 use sb_contracts::memory::manager::IMemoryManager;
 use sb_contracts::traits::UpdateControl;
-use sb_daemon::daemon::heartbeat_loop::HeartbeatLoop;
 use sb_daemon::daemon::security::approval_queue::ApprovalQueue;
 use sb_daemon::daemon::trigger_registry::TriggerRegistry;
 use sb_daemon::daemon::triggers::webhook_trigger::{WebhookRateLimiter, WebhookTrigger};
@@ -22,6 +23,7 @@ use sb_goals::goals::goal_storage::GoalStorage;
 use sb_js::json::{self, Object, Value};
 use sb_learning::learning::runtime_artifact_manager::RuntimeArtifactManager;
 use sb_learning::learning::storage::learning_storage::LearningStorage;
+use sb_memory::memory::unified::user_profile_store::AutonomousModeStore;
 use sb_records::daemon::daemon_storage::DaemonStorage;
 use sb_records::dashboard::metrics::MetricsCollector;
 use sb_records::identity::identity_state::IdentityStateManager;
@@ -32,7 +34,9 @@ use sb_security::security::rate_limiter::RateLimiter;
 use sb_values::common::capability_contract::BootReport;
 
 use super::canvas_storage::CanvasStorage;
+use super::daemon_jobs::DaemonJobRegistry;
 use super::monitor_routes::MonitorActivityLog;
+use crate::daemon::daemon_cli::{DaemonContext, DaemonHeartbeat};
 // `WsBroadcaster` is owner list W10-12.
 use super::server_vault_routes::{VaultFactory, WsBroadcaster};
 use crate::channels::web::transport::http::{InvalidHeader, Request, Response};
@@ -118,13 +122,8 @@ pub trait DashboardDeploymentExecutor {
     fn get_stats(&self) -> Result<Value, sb_contracts::AppError>;
 }
 
-/// `DashboardReadinessChecker`.
-pub trait DashboardReadinessChecker {
-    fn check_readiness(
-        &self,
-        force: Option<bool>,
-    ) -> LocalFuture<'static, Result<Value, sb_contracts::AppError>>;
-}
+/// `DashboardReadinessChecker`: the daemon context's readiness checker is the same object.
+pub use crate::daemon::daemon_cli::DaemonReadiness as DashboardReadinessChecker;
 
 /// `DashboardSkillManager`.
 pub trait DashboardSkillManager {
@@ -239,14 +238,16 @@ pub trait DashboardProviderManager {
     ) -> Option<LocalFuture<'static, Result<Vec<Value>, sb_contracts::AppError>>> {
         None
     }
-    fn describe_available(&self) -> Option<Result<Vec<Value>, sb_contracts::AppError>> {
+    fn describe_available(
+        &self,
+    ) -> Option<Result<Vec<ProviderDescriptor>, sb_contracts::AppError>> {
         None
     }
     fn get_provider_capabilities(
         &self,
         _name: &str,
         _model: Option<&str>,
-    ) -> Option<Result<Option<Value>, sb_contracts::AppError>> {
+    ) -> Option<Result<Option<ProviderCapabilities>, sb_contracts::AppError>> {
         None
     }
     fn refresh_catalog(
@@ -281,11 +282,9 @@ pub trait DashboardTaskManager {
     ) -> Result<f64, sb_contracts::AppError>;
 }
 
-/// `DashboardUserProfileStore`. A method that answers `None` is one the store does not have.
-pub trait DashboardUserProfileStore {
-    fn get_profile(&self, _chat_id: &str) -> Option<Result<Option<Value>, sb_contracts::AppError>> {
-        None
-    }
+/// `DashboardUserProfileStore`. `get_profile` is that of [`AutonomousModeStore`].
+pub trait DashboardUserProfileStore: AutonomousModeStore {
+    /// `None`: the store has no `setActivePersona`.
     fn set_active_persona(
         &self,
         _chat_id: &str,
@@ -293,26 +292,12 @@ pub trait DashboardUserProfileStore {
     ) -> Option<Result<(), sb_contracts::AppError>> {
         None
     }
-    fn set_autonomous_mode(
-        &self,
-        chat_id: String,
-        enabled: bool,
-        expires_at: Option<f64>,
-    ) -> LocalFuture<'static, Result<(), sb_contracts::AppError>>;
-    fn is_autonomous_mode(
-        &self,
-        chat_id: String,
-    ) -> LocalFuture<'static, Result<Value, sb_contracts::AppError>>;
 }
 
 /// `DashboardEmbeddingStatusProvider`.
 pub trait DashboardEmbeddingStatusProvider {
     fn get_status(&self) -> Result<Value, sb_contracts::AppError>;
 }
-
-/// The long daemon operations the dashboard runs as jobs (`daemon-jobs.ts`), which the routes
-/// of this unit only carry.
-pub trait DaemonJobRegistry {}
 
 /// Profile names that cannot be created or deleted via the API.
 pub const SYSTEM_PROFILES: [&str; 4] = ["default", "casual", "formal", "minimal"];
@@ -374,7 +359,7 @@ pub struct RouteContext {
     pub get_memory_stats: Rc<dyn Fn() -> Option<(f64, bool)>>,
 
     // Daemon context
-    pub daemon_heartbeat_loop: Option<HeartbeatLoop>,
+    pub daemon_heartbeat_loop: Option<Rc<dyn DaemonHeartbeat>>,
     pub daemon_registry: Option<Rc<TriggerRegistry>>,
     pub daemon_approval_queue: Option<Rc<ApprovalQueue>>,
     /// In insertion order.
@@ -394,10 +379,9 @@ pub struct RouteContext {
     pub startup_notices: Vec<String>,
     pub boot_report: Option<BootReport>,
     pub auto_updater: Option<Rc<dyn UpdateControl>>,
-    /// What the in-process `strada daemon …` commands act on (`daemon-cli.ts`, not ported
-    /// yet). No route of this unit reads it.
-    pub daemon_cli_context: Option<Rc<dyn std::any::Any>>,
-    pub daemon_jobs: Rc<dyn DaemonJobRegistry>,
+    /// What the in-process `strada daemon …` commands act on.
+    pub daemon_cli_context: Option<Rc<DaemonContext>>,
+    pub daemon_jobs: Rc<DaemonJobRegistry>,
 
     pub chain_resilience_config: Option<ChainResilienceConfig>,
 
@@ -445,9 +429,9 @@ pub struct RouteContext {
     /// Owner list W10-12 (server-types.ts lines 52, 516): the vault and budget updates.
     pub ws_server: Option<Rc<dyn WsBroadcaster>>,
 
-    // Rate limiting state
-    pub last_model_refresh_ms: std::cell::Cell<f64>,
-    pub last_update_check_ms: std::cell::Cell<f64>,
+    // Rate limiting state, the server's own
+    pub last_model_refresh_ms: Rc<std::cell::Cell<f64>>,
+    pub last_update_check_ms: Rc<std::cell::Cell<f64>>,
 
     pub get_autonomous_defaults: Rc<dyn Fn() -> (bool, f64)>,
 }

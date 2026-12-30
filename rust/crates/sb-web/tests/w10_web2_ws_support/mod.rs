@@ -84,9 +84,6 @@ pub fn under(seen: &Rc<RefCell<Vec<(&'static str, Value)>>>, name: &str) -> Vec<
         .collect()
 }
 
-struct NoJobs;
-impl sb_web::dashboard::server_types::DaemonJobRegistry for NoJobs {}
-
 /// A `RouteContext` with nothing wired.
 pub fn route_context() -> sb_web::dashboard::server_types::RouteContext {
     sb_web::dashboard::server_types::RouteContext {
@@ -117,7 +114,7 @@ pub fn route_context() -> sb_web::dashboard::server_types::RouteContext {
         boot_report: None,
         auto_updater: None,
         daemon_cli_context: None,
-        daemon_jobs: Rc::new(NoJobs),
+        daemon_jobs: Rc::new(sb_web::dashboard::daemon_jobs::DaemonJobRegistry::default()),
         chain_resilience_config: None,
         agent_manager: None,
         agent_budget_tracker: None,

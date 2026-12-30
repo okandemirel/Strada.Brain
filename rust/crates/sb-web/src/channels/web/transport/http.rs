@@ -252,6 +252,8 @@ struct Writer {
     ended: Cell<bool>,
     destroyed: Cell<bool>,
     finished: Task<()>,
+    /// What `setHeader` holds until `writeHead`.
+    preset: RefCell<Vec<(String, String)>>,
 }
 
 /// `ServerResponse`. Clones are the same response.
@@ -267,6 +269,12 @@ impl Response {
     /// `res.headersSent`.
     pub fn headers_sent(&self) -> bool {
         self.0.headers_sent.get()
+    }
+
+    /// `res.setHeader(name, value)` before the head is written.
+    pub fn set_header(&self, name: &str, value: &str) {
+        let mut preset = self.0.preset.borrow_mut();
+        put_header(&mut preset, name, value);
     }
 
     /// `res.writeHead(status, headers)`: the bytes leave with the first of the body.
@@ -286,9 +294,17 @@ impl Response {
                 return Err(InvalidHeader(name.clone()));
             }
         }
+        let mut merged = self.0.preset.borrow().clone();
+        if merged.is_empty() {
+            merged = headers.to_vec();
+        } else {
+            for (name, value) in headers {
+                put_header(&mut merged, name, value);
+            }
+        }
         *self.0.head.borrow_mut() = Some(Head {
             status,
-            headers: headers.to_vec(),
+            headers: merged,
         });
         self.0.headers_sent.set(true);
         Ok(())
@@ -422,6 +438,18 @@ impl Response {
 
     pub fn is_destroyed(&self) -> bool {
         self.0.sock.is_destroyed()
+    }
+}
+
+/// Replaces the header of this name, whatever its case, where it stands; else appends it.
+fn put_header(headers: &mut Vec<(String, String)>, name: &str, value: &str) {
+    let new = (name.to_owned(), value.to_owned());
+    match headers
+        .iter_mut()
+        .find(|(own, _)| own.eq_ignore_ascii_case(name))
+    {
+        Some(own) => *own = new,
+        None => headers.push(new),
     }
 }
 
@@ -733,6 +761,7 @@ impl Connection {
                 || chunks.is_some_and(|te| names_word(&te, b"chunked")),
             is_head: request.method == "HEAD",
             keep_alive: Cell::new(keep_alive),
+            preset: RefCell::default(),
             waiting: RefCell::new(Some(Vec::new())),
             assigned: Task::pending(),
             head: RefCell::default(),
