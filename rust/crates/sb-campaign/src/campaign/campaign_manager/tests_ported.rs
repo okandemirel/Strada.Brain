@@ -196,3 +196,20 @@ fn the_check_fault_wording_revives_twice_and_then_asks_a_person() {
     ));
     assert!(!unmeasurable("2 GDD row(s) not passing on abcdef12: EF-1"));
 }
+
+#[test]
+fn a_failed_campaign_stays_out_of_the_list_the_boot_sweep_reads() {
+    sb_rt::run(async {
+        let fixture = Fixture::new(&[]);
+        fixture.save("stopped", "chat", "failed", 200.0, None);
+        let manager = fixture.run.manager();
+        assert!(
+            manager
+                .storage
+                .list_recent_terminal(Some(50.0), false)
+                .unwrap()
+                .is_empty()
+        );
+    })
+    .unwrap();
+}
