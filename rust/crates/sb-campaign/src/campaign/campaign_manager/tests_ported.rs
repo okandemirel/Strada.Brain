@@ -6,6 +6,10 @@
 
 use super::*;
 use crate::campaign::campaign_manager::player_verification::unmeasurable_proof;
+use sb_acceptance::campaign::scope_types::{
+    AcceptanceAuthorLike, AcceptanceCompileError, AcceptanceSource, AcceptanceWriteContext,
+    AcceptanceWriteResult, RequirementRow, SuiteAnswer,
+};
 
 /// A manager on a fresh project, and a way to put rows under it.
 struct Fixture {
@@ -89,27 +93,25 @@ fn falls_back_to_the_newest_terminal_campaign_of_this_project_ignoring_other_pro
 #[test]
 fn describe_status_carries_the_manager_s_own_limits_and_resolves_the_milestone_task() {
     sb_rt::run(async {
-        let fixture = Fixture::new(&[]);
+        let limits = [
+            ("maxMilestoneAttempts", 2.0),
+            ("milestoneTimeBoxMs", 1000.0),
+        ];
+        let fixture = Fixture::new(&limits);
         fixture.save("live", "chat", "executing", 1.0, None);
-        let task = fixture.run.world.new_task("task_1", "chat");
+        let mut task = fixture.run.world.new_task("task_1", "chat");
+        task.status = TaskStatus::Executing;
         fixture.run.world.tasks.borrow_mut().push(task);
         let manager = fixture.run.manager();
         let snapshot = manager.describe_status(Some("chat")).unwrap().unwrap();
         assert_eq!(snapshot.id, "live");
-        // The limits the manager runs with when none are configured.
-        assert_eq!(
-            snapshot.milestone_time_box_ms,
-            manager.milestone_time_box_ms
-        );
+        assert_eq!(snapshot.milestone_time_box_ms, 1000.0);
         assert_eq!(snapshot.milestones.len(), 1);
-        assert_eq!(
-            snapshot.milestones[0].max_attempts,
-            manager.max_milestone_attempts
-        );
-        assert_eq!(
-            snapshot.current_task.map(|t| t.id),
-            Some("task_1".to_owned())
-        );
+        assert_eq!(snapshot.milestones[0].id, "m1");
+        assert_eq!(snapshot.milestones[0].max_attempts, 2.0);
+        let task = snapshot.current_task.unwrap();
+        assert_eq!(task.id, "task_1");
+        assert_eq!(task.status, "executing");
         let empty = Fixture::new(&[]);
         assert!(
             empty
@@ -211,6 +213,116 @@ fn a_failed_campaign_stays_out_of_the_list_the_boot_sweep_reads() {
                 .unwrap()
                 .is_empty()
         );
+    })
+    .unwrap();
+}
+
+struct Writer;
+
+#[async_trait::async_trait(?Send)]
+impl AcceptanceAuthorLike for Writer {
+    async fn write(
+        &self,
+        _rows: &[RequirementRow],
+        _ctx: &AcceptanceWriteContext,
+    ) -> Result<AcceptanceWriteResult, AppError> {
+        unreachable!()
+    }
+    async fn regenerate(
+        &self,
+        _row: &RequirementRow,
+        _problems: &[JsString],
+        _ctx: &AcceptanceWriteContext,
+    ) -> Result<AcceptanceWriteResult, AppError> {
+        unreachable!()
+    }
+    async fn repair_compile(
+        &self,
+        _file: &AcceptanceSource,
+        _errors: &[AcceptanceCompileError],
+        _ctx: &AcceptanceWriteContext,
+    ) -> Result<AcceptanceWriteResult, AppError> {
+        unreachable!()
+    }
+    async fn rebind(
+        &self,
+        _row: &RequirementRow,
+        _body: &JsString,
+        _surface: &JsString,
+        _ctx: &AcceptanceWriteContext,
+    ) -> Result<AcceptanceWriteResult, AppError> {
+        unreachable!()
+    }
+    async fn revise(
+        &self,
+        _row: &RequirementRow,
+        _body: &JsString,
+        _reason: &JsString,
+        _failure_message: &JsString,
+        _ctx: &AcceptanceWriteContext,
+    ) -> Result<AcceptanceWriteResult, AppError> {
+        unreachable!()
+    }
+    fn describe(&self) -> String {
+        "writer-provider:writer-model (configured)".to_owned()
+    }
+}
+
+/// `campaign-manager-scope-wiring.test.ts`: (mode, writer, runner) of each of its three managers.
+#[test]
+fn the_scope_gate_reports_what_it_was_given() {
+    sb_rt::run(async {
+        let wiring = |manager: &CampaignManager| {
+            let w = manager.scope_gate_wiring();
+            (w.mode.as_str(), w.writer, w.runner)
+        };
+        let fixture = Fixture::new(&[]);
+        assert_eq!(wiring(&fixture.run.manager()), ("off", None, false));
+        let given = fixture.run.manager_with(|options| {
+            options.scope_gate_mode = Some(ScopeGateMode::Shadow);
+            options.acceptance_author = Some(Rc::new(Writer));
+            options.run_acceptance_suite = Some(Rc::new(|_, _, _| {
+                Box::pin(async {
+                    Ok(SuiteAnswer {
+                        receipt: Some("r".into()),
+                        detail: None,
+                        content: None,
+                    })
+                })
+            }));
+        });
+        assert_eq!(
+            wiring(&given),
+            (
+                "shadow",
+                Some("writer-provider:writer-model (configured)".to_owned()),
+                true
+            )
+        );
+        let no_writer = fixture.run.manager_with(|options| {
+            options.scope_gate_mode = Some(ScopeGateMode::On);
+        });
+        assert_eq!(wiring(&no_writer), ("on", None, false));
+    })
+    .unwrap();
+}
+
+/// `campaign-manager-dispose.test.ts`, "detaches from task events and closes its store".
+#[test]
+fn dispose_detaches_from_task_events_and_closes_its_store() {
+    sb_rt::run(async {
+        let fixture = Fixture::new(&[]);
+        let manager = fixture.run.manager();
+        let listening = || fixture.run.world.listeners.borrow().len();
+        manager.attach_events();
+        assert_eq!(listening(), 4);
+        manager.dispose().unwrap().await;
+        assert_eq!(listening(), 0);
+        assert!(!manager.storage.is_open());
+        // Idempotent, and a late attach does not resubscribe a disposed manager.
+        manager.dispose().unwrap().await;
+        manager.attach_events();
+        assert_eq!(listening(), 0);
     })
     .unwrap();
 }
