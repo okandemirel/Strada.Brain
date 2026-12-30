@@ -1,5 +1,7 @@
 # W9-CAM1 port record: intake, planner, attached design and the small campaign modules
 
+- Start: Wed Dec 30 10:45:21 UTC 2026
+
 ## Files and line counts
 
 | Original (src/campaign) | lines | Port (rust/crates/sb-campaign/src/campaign) | lines |
@@ -24,7 +26,7 @@ the original's constants (`.source` and `.flags` as Node has them).
 `extractJsonObject`, `balancedJsonObjects`, `splitGddSections`, `windowGdd`, `requirementTokens`
 are sb-values'; the campaign types, requirement identities, GDD scope, platform and device run are
 sb-acceptance's; billing is sb-budget's; `BUDGET_WAIT_MARKER` is sb-tasks' (W8-TSK1's branch was
-merged here before it reached feat/rust-next).
+merged here before it reached feat/rust-next, which has since been merged too).
 
 Changed in a lower crate (additive): sb-values/campaign/campaign_planner.rs exports `stems_of` and
 `REQUIREMENT_STOPWORDS`, and gains `structural_outline`, which shares its line filter with
@@ -88,3 +90,25 @@ caption, delivery order, budget wait and the rest await nothing.
 
 phone-build.test.ts and the billing assertions of campaign-planner-usage.test.ts are written as
 Rust tests (tests/phone_build.rs, tests/planner_usage.rs).
+
+The phone build takes `process.platform` from its caller (`PhoneBuildContext.host`), and the
+recorder pins it, so both sides say the same on every system. All recordings were made and
+replayed on Linux; none was run on macOS.
+
+## Independent check
+
+A checker who had not written the port compared the ten files function by function and ran
+held-out inputs of its own on both sides (about 9,500 intake and caption cases and 9,100 planner
+cases a run, six runs each; about 1,100 module cases, four runs). Repaired: the coverage module
+sat in a directory `.gitignore` names, so it was in no commit (now `gdd_coverage/`); suite words
+were stemmed twice; a budget wait whose parked row has no number for a time armed a second
+re-check. A throw while the staged ladder is measured now keeps the planning error, as the
+original does; no input reaches it, so it has no test. Attachment names holding lone surrogates
+cannot be held by the lower crate's `String`. Log lines are not replayed.
+
+## Gates
+
+On Linux, Node 26.15.0, after the last merge of feat/rust-next: `cargo fmt --check`,
+`cargo clippy --all-targets -- -D warnings` and `cargo test` (14231 passed, 0 failed) pass for the
+workspace, and provider-key-literals.test.ts passes. After the last repair to the phone build the
+`sb-campaign` gates were run again. The recordings came out the same when made under load.
