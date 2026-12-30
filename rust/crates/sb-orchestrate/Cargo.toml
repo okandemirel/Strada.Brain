@@ -38,6 +38,7 @@ async-trait = "0.1"
 [dev-dependencies]
 sb-testkit = { path = "../sb-testkit" }
 sb-replay.workspace = true
+tempfile = "3"
 # The ported tests bill through the real process ledger and run the real admission.
 sb-net = { path = "../sb-net" }
 
