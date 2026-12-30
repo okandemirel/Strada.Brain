@@ -9,3 +9,5 @@ here=$(mktemp -d)
 trap 'rm -rf "$here"' EXIT
 env -i PATH="$PATH" HOME="$here" TZ=UTC LANG=en_US.UTF-8 SB_REPLAY_OUT="$(realpath "$2")" \
   ${SB_SEED+SB_SEED="$SB_SEED"} ${SB_CASES+SB_CASES="$SB_CASES"} node --import tsx "$1"
+# Invented keys are written so that the key-literal check passes.
+node --import tsx rust/crates/sb-replay/node/escape-keys.ts "$2"

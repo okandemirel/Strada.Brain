@@ -8,14 +8,14 @@
 |---|---|
 | `mod.rs` | 167 |
 | `prompt.rs` | 61 |
-| `system.rs` | 203 |
+| `system.rs` | 216 |
 | `web_launch.rs` | 313 |
 | `catalog.rs` | 215 |
 | `answers.rs` | 350 |
 | `env_render.rs` | 203 |
 | `interview.rs` | 758 |
 
-Tests: `tests/w10_set2_cases.rs` (829), `w10_set2_heldout.rs` (249), `w10_set2_replay.rs` (560).
+Tests: `tests/w10_set2_cases.rs` (879), `w10_set2_heldout.rs` (249), `w10_set2_replay.rs` (560).
 
 Kept for `setup --web`: `mod.rs` (method choice, web branch), `web_launch.rs`, `prompt.rs`,
 `system.rs`.
@@ -80,7 +80,6 @@ returns.
   typed then may not reach `npm`.
 - A name of `Object.prototype` handed straight to an exported lookup is an unknown name here. No
   setup run reaches it: every answer is checked against a list first.
-- A detached browser gets its own process group, not its own session.
 - `ensure_web_setup_assets_ready` passes the wizard's environment to `npm`.
 
 ## Proof
@@ -107,11 +106,14 @@ A real terminal (line editing, Ctrl+C, Ctrl+D) and a real browser on both; on Wi
 
 ## Gates
 
-On Linux with Node 26.15.0, after merging `origin/feat/rust-next` (W10-WEB2):
+On Linux with Node 26.15.0, after merging `origin/feat/rust-next` (`47deafd7b`, W10-WEB2):
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: pass.
 - `cargo test --no-fail-fast`, whole workspace: 13719 passed, 1 failed, 13 ignored (none in this
   unit). The failure is `sb-budget`'s `no_file_outside_the_allowlist_calls_a_provider_directly`,
-  which names `sb-engine/src/agent_core/engine/review.rs` lines 273 and 529. Both files are the
-  base branch's, untouched here.
+  which names `sb-engine/src/agent_core/engine/review.rs` lines 273 and 529. It fails the same
+  way on a clean checkout of `47deafd7b`; neither file is this unit's.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: pass.
+- The workspace run came before the last changes, which are in `sb-app` only; no other crate
+  depends on it (`cargo tree -i sb-app`). After them: fmt, clippy of `sb-app`, `cargo test -p
+  sb-app` (391 passed, 0 failed) and the key-literal test pass.

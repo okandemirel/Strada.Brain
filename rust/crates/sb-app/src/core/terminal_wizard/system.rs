@@ -45,7 +45,7 @@ impl Commands for SystemCommands {
         shell: bool,
     ) -> Option<i32> {
         let mut command = if shell {
-            shell_command(program, args)
+            shell_command(program, args, env)
         } else {
             let mut command = Command::new(program);
             command.args(args);
@@ -80,18 +80,24 @@ impl Commands for SystemCommands {
     }
 }
 
+/// The shell of `shell: true` on Windows. Names are case-insensitive there.
+pub fn comspec(env: &Env) -> &str {
+    env.iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("comspec"))
+        .map_or("cmd.exe", |(_, value)| value.as_str())
+}
+
 /// What `spawnSync` with `shell: true` starts.
 #[cfg(windows)]
-fn shell_command(program: &str, args: &[&str]) -> Command {
+fn shell_command(program: &str, args: &[&str], env: &Env) -> Command {
     use std::os::windows::process::CommandExt;
-    let comspec = std::env::var_os("ComSpec").unwrap_or_else(|| "cmd.exe".into());
-    let mut command = Command::new(comspec);
+    let mut command = Command::new(comspec(env));
     command.raw_arg(format!("/d /s /c \"{program} {}\"", args.join(" ")));
     command
 }
 
 #[cfg(not(windows))]
-fn shell_command(program: &str, args: &[&str]) -> Command {
+fn shell_command(program: &str, args: &[&str], _env: &Env) -> Command {
     let mut command = Command::new("/bin/sh");
     command
         .arg("-c")
@@ -127,7 +133,14 @@ fn detach(command: &mut Command) {
 #[cfg(unix)]
 fn detach(command: &mut Command) {
     use std::os::unix::process::CommandExt;
-    command.process_group(0);
+    // SAFETY: `setsid` is async-signal-safe and touches no memory.
+    #[allow(unsafe_code)]
+    unsafe {
+        command.pre_exec(|| {
+            libc::setsid();
+            Ok(())
+        });
+    }
 }
 
 /// The process's terminal. `readline` closes on Ctrl+C when it both reads from and writes to a

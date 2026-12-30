@@ -35,7 +35,7 @@ pub use catalog::{
     get_channel_credential_fields, get_opencode_base_url, terminal_wizard_owned_env_keys_for,
 };
 pub use env_render::{McpDeps, generate_env_content, project_local_mcp_awaiting_trust};
-pub use system::{Commands, SystemCommands, SystemTerminal};
+pub use system::{Commands, SystemCommands, SystemTerminal, comspec};
 pub use web_launch::{
     LaunchError, LaunchWebSetupWizardOptions, PortError, WebWizard, code_root,
     find_available_setup_wizard_port, get_browser_command, launch_web_setup_wizard,

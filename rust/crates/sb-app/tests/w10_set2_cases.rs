@@ -8,13 +8,13 @@ use std::rc::Rc;
 
 use sb_app::core::setup_wizard::{ListenError, SETUP_DEFAULT_ENV_KEYS};
 use sb_app::core::terminal_wizard::{
-    LaunchWebSetupWizardOptions, McpDeps, PortError, ProviderAuthMode, RagInput,
-    TERMINAL_WIZARD_DEFAULT_ENV_KEYS, TERMINAL_WIZARD_OWNED_ENV_KEYS, TerminalWizardDeps,
-    WebWizard, WizardAnswers, code_root, find_available_setup_wizard_port, generate_env_content,
-    get_channel_credential_fields, get_remaining_response_provider_choices,
-    has_auto_embedding_candidate, launch_web_setup_wizard, project_local_mcp_awaiting_trust,
-    resolve_rag_setup, sanitize_env_value, terminal_wizard_owned_env_keys_for,
-    validate_channel_credentials, validate_unity_path,
+    Commands, LaunchWebSetupWizardOptions, McpDeps, PortError, ProviderAuthMode, RagInput,
+    SystemCommands, TERMINAL_WIZARD_DEFAULT_ENV_KEYS, TERMINAL_WIZARD_OWNED_ENV_KEYS,
+    TerminalWizardDeps, WebWizard, WizardAnswers, code_root, comspec,
+    find_available_setup_wizard_port, generate_env_content, get_channel_credential_fields,
+    get_remaining_response_provider_choices, has_auto_embedding_candidate, launch_web_setup_wizard,
+    project_local_mcp_awaiting_trust, resolve_rag_setup, sanitize_env_value,
+    terminal_wizard_owned_env_keys_for, validate_channel_credentials, validate_unity_path,
 };
 use sb_channels::channels::cli::repl::{Readline, ReadlineEvents, Terminal};
 use sb_config::config::strada_deps::DepsHost;
@@ -92,6 +92,7 @@ fn supports_a_dedicated_embedding_provider_key_independent_from_the_response_cha
         &text,
         &[
             concat!("OPENAI_API_KEY='sk-proj-", "openai-key'"),
+            "PROVIDER_CHAIN=openai",
             "GEMINI_API_KEY='AIza-gemini-key'",
             "EMBEDDING_PROVIDER=gemini",
         ],
@@ -102,11 +103,18 @@ fn supports_a_dedicated_embedding_provider_key_independent_from_the_response_cha
 fn supports_openai_chatgpt_codex_subscription_mode_without_writing_an_openai_api_key() {
     let text = content(&WizardAnswers {
         openai_auth_mode: Some(ProviderAuthMode::ChatgptSubscription),
-        embedding_provider: Some("auto".to_owned()),
+        embedding_provider: Some("openai".to_owned()),
+        embedding_api_key: Some(concat!("sk-proj-", "openai-embed-key").to_owned()),
         ..answers("openai", "web")
     });
-    holds(&text, &["OPENAI_AUTH_MODE=chatgpt-subscription"]);
-    assert!(!text.contains("OPENAI_API_KEY"));
+    holds(
+        &text,
+        &[
+            "OPENAI_AUTH_MODE=chatgpt-subscription",
+            "PROVIDER_CHAIN=openai",
+            concat!("OPENAI_API_KEY='sk-proj-", "openai-embed-key'"),
+        ],
+    );
 }
 
 #[test]
@@ -116,7 +124,8 @@ fn supports_claude_subscription_mode_with_a_bearer_auth_token() {
             "claude".to_owned(),
             ProviderAuthMode::ClaudeSubscription,
         )]),
-        provider_credentials: map(&[("claude", "tok-invented-bearer-1234")]),
+        provider_chain: Some(strings(&["claude"])),
+        provider_credentials: map(&[("claude", "claude-subscription-token-123456")]),
         embedding_provider: Some("auto".to_owned()),
         ..answers("claude", "web")
     });
@@ -124,7 +133,8 @@ fn supports_claude_subscription_mode_with_a_bearer_auth_token() {
         &text,
         &[
             "ANTHROPIC_AUTH_MODE=claude-subscription",
-            "ANTHROPIC_AUTH_TOKEN='tok-invented-bearer-1234'",
+            "ANTHROPIC_AUTH_TOKEN='claude-subscription-token-123456'",
+            "PROVIDER_CHAIN=claude",
         ],
     );
     assert!(!text.contains("ANTHROPIC_API_KEY"));
@@ -346,17 +356,20 @@ fn waits_for_setup_completion_before_returning_the_wizard() {
         let l = launch(4100.0, &wizard);
         let settled = Rc::new(Cell::new(false));
         let (flag, options) = (settled.clone(), l.options);
+        let made = wizard.listened.clone();
         let launching = start(async move {
             let result = launch_web_setup_wizard(options).await;
             flag.set(true);
-            result.map(|_| ()).map_err(|e| e.to_string())
+            result
+                .map(|back| Rc::ptr_eq(&back.listened, &made))
+                .map_err(|e| e.to_string())
         });
         for _ in 0..20 {
             yield_now().await;
         }
         assert!(!settled.get());
         wizard.completion.settle(());
-        assert_eq!(launching.await, Ok(()));
+        assert_eq!(launching.await, Ok(true));
         assert_eq!((wizard.listened.get(), wizard.waited.get()), (1, 1));
         for urls in [&l.waited_for, &l.opened] {
             assert!(urls.borrow()[0].contains("http://127.0.0.1:4100/?strada-setup=1&t="));
@@ -371,7 +384,8 @@ fn reuses_the_same_handoff_flow_when_setup_falls_to_another_port() {
         let wizard = FakeWizard::new();
         wizard.completion.settle(());
         let l = launch(4102.0, &wizard);
-        assert!(launch_web_setup_wizard(l.options).await.is_ok());
+        let back = launch_web_setup_wizard(l.options).await.ok().unwrap();
+        assert!(Rc::ptr_eq(&back.listened, &wizard.listened));
         assert_eq!(*l.created.borrow(), [4102.0]);
         assert!(l.waited_for.borrow()[0].contains("http://127.0.0.1:4102/?strada-setup=1&t="));
         let printed = l.console.0.borrow().join("\n");
@@ -826,4 +840,40 @@ fn should_support_keyless_ollama_response_workers() {
     });
     holds(&text, &["PROVIDER_CHAIN=ollama"]);
     assert!(!text.contains("OLLAMA_API_KEY"));
+}
+
+/// `detached` of Node is `setsid`: the browser is in a session of its own.
+#[cfg(unix)]
+#[test]
+fn a_detached_program_leads_a_session_of_its_own() {
+    let dir = TempDir::new().unwrap();
+    let file = format!("{}/pid", dir.path());
+    let script = format!("echo $$ > '{file}.new' && mv '{file}.new' '{file}' && sleep 30");
+    let env = Env::from([("PATH".to_owned(), "/usr/bin:/bin".to_owned())]);
+    SystemCommands
+        .spawn_detached("/bin/sh", &["-c".to_owned(), script], &env, false)
+        .unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let pid: libc::pid_t = loop {
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            break text.trim_ascii().parse().unwrap();
+        }
+        assert!(std::time::Instant::now() < deadline, "no program");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    // SAFETY: asks for the session of a process, then ends that process group.
+    #[allow(unsafe_code)]
+    let session = unsafe {
+        let session = libc::getsid(pid);
+        libc::kill(-pid, libc::SIGKILL);
+        session
+    };
+    assert_eq!(session, pid);
+}
+
+#[test]
+fn the_shell_of_windows_is_the_comspec_of_the_wizard_s_environment() {
+    let env = Env::from([("ComSpec".to_owned(), "C:\\other\\cmd.exe".to_owned())]);
+    assert_eq!(comspec(&env), "C:\\other\\cmd.exe");
+    assert_eq!(comspec(&Env::new()), "cmd.exe");
 }
