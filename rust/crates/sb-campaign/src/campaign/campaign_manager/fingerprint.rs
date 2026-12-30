@@ -87,8 +87,10 @@ impl Walk<'_> {
                     self.incomplete = true;
                     return;
                 };
-                self.hash
-                    .update(format!("{rel}/{entry}:link:{}\n", target.to_string_lossy()));
+                feed(
+                    &mut self.hash,
+                    format!("{rel}/{entry}:link:{}\n", target.to_string_lossy()),
+                );
             }
             let Ok(st) = fs::metadata(&child) else {
                 self.incomplete = true;
@@ -127,8 +129,10 @@ impl Walk<'_> {
             .filter(|k| k.size == size && k.mtime_ns == mtime_ns && k.ctime_ns == ctime_ns);
         // Only a regular file has bytes to read: opening a FIFO blocks until a writer comes.
         if (settled && read.is_none()) || !st.is_file() {
-            self.hash
-                .update(format!("{key}:{size}:{mtime_ns}:{ctime_ns}\n"));
+            feed(
+                &mut self.hash,
+                format!("{key}:{size}:{mtime_ns}:{ctime_ns}\n"),
+            );
             return;
         }
         let known = read
@@ -144,9 +148,10 @@ impl Walk<'_> {
                 }
             },
         };
-        self.hash.update(format!(
-            "{key}:{size}:{mtime_ns}:{ctime_ns}:bytes={digest}\n"
-        ));
+        feed(
+            &mut self.hash,
+            format!("{key}:{size}:{mtime_ns}:{ctime_ns}:bytes={digest}\n"),
+        );
         self.remembered.insert(
             key,
             FingerprintEntry {
@@ -172,6 +177,21 @@ impl Walk<'_> {
         }
         Some(hex(&bytes.finalize()))
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The strings the walks hashed, kept for the tests: the stamps in them are the machine's.
+    pub(super) static HASHED: std::cell::RefCell<Vec<String>> = const {
+        std::cell::RefCell::new(Vec::new())
+    };
+}
+
+/// `hash.update(line)`.
+fn feed(hash: &mut Sha256, line: String) {
+    #[cfg(test)]
+    HASHED.with(|lines| lines.borrow_mut().push(line.clone()));
+    hash.update(line);
 }
 
 /// `readdirSync(at).sort()`.

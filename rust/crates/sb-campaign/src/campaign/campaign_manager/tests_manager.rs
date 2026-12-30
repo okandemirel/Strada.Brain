@@ -873,7 +873,7 @@ fn mask_text(text: &str, base: f64) -> String {
 }
 
 /// The recorder's `random`.
-fn mulberry32(state: &Cell<u32>) -> f64 {
+pub(super) fn mulberry32(state: &Cell<u32>) -> f64 {
     state.set(state.get().wrapping_add(0x6d2b_79f5));
     let s = state.get();
     let mut t = (s ^ (s >> 15)).wrapping_mul(s | 1);
@@ -1196,7 +1196,7 @@ fn save_held(
     }))
 }
 
-fn set_task(world: &World, id: &str, patch: &Value) {
+pub(super) fn set_task(world: &World, id: &str, patch: &Value) {
     if world.task(id).is_none() {
         let task = world.new_task(id, "c1");
         world.tasks.borrow_mut().push(task);
