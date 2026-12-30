@@ -36,6 +36,23 @@ tests compare frame for frame, text for text, and status and body with `cases.js
 listens on loopback, so it is not run through `record.mjs`, which refuses listening. Nothing
 in it depends on the platform.
 
+## Independent check
+
+`fixtures/sb-web/W10-WEBT1/record-held-out.ts` records the original on inputs the porter did
+not choose, `held-out.json` holds inputs and answers, and `tests/w10_webt1_held_out.rs` runs
+the port on them: 6 supervisor runs, 21 budget sentences, 73 requests, and a client that comes
+back to a full board after a text and a stream it missed. No difference was found, so no
+product code changed.
+
+Masked in both: numbers under a time's name, the milliseconds after `elapsed=`, and the random
+stream and message ids of the returning client. Of the HTTP headers, `date`, `connection`,
+`keep-alive`, `transfer-encoding` and `content-length` are not compared.
+
+18 single changes to the channel's code were tried against the web tests. Three were noticed by
+no test (which frame leaves a full board, board before missed messages, a whole stream text
+after a failed send); the returning client's test fails on each. One still is noticed by none:
+the blocked names in the environment of a verify check.
+
 ## Left out, with the proof
 
 - `canvas:save`: slim entry W10-11, applied by W10-WEB1.
@@ -52,3 +69,5 @@ Only test code has `async` functions.
   a third `connect_profile`, `disconnect`.
 - `proxy_dashboard`: `Portal::start` (`connect`, `listen`), `Portal::stop` (`disconnect`,
   `stop`), `mutation` (`http`), and each test (start, request, stop).
+- `held_out`: the same as the three above, plus the returning client's `send_text`,
+  `start_streaming_message`, `update_streaming_message` and `handshake`.
