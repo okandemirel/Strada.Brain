@@ -4,6 +4,8 @@
 
 pub mod vault;
 
+use sb_memory::memory::unified::user_profile_store::AutonomousDefaultOptions;
+use sb_turn::agents::orchestrator_write_gate::ChatWriteHost;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -319,4 +321,31 @@ pub fn plain() -> Rc<Orchestrator> {
         "/project",
     );
     Orchestrator::new(options).unwrap()
+}
+
+/// Gives the options the write host `withTaskExecutionContext` asks the second half for.
+pub fn with_write_host(opts: &mut OrchestratorOptions) {
+    let db = sb_sqlite::Db::spawn().unwrap();
+    let channel = opts.channel.clone();
+    opts.test_hooks.chat_write_host = Some(Rc::new(move |_| {
+        let db = db.clone();
+        ChatWriteHost {
+            channel: channel.clone(),
+            can_request_confirmation: None,
+            dm_policy: Rc::new(sb_security::security::dm_policy::DMPolicy::new()),
+            profiles: None,
+            autonomous_default: AutonomousDefaultOptions {
+                enabled: false,
+                hours: 24.0,
+                now: None,
+            },
+            require_confirmation: false,
+            source_project_path: "/project".to_owned(),
+            chat_work: Rc::new(move || {
+                sb_records::tasks::chat_work_store::chat_work_store(&db)
+                    .map_err(|e| AppError::new(e.to_string()))
+            }),
+            random_uuid: Rc::new(|| "uuid".to_owned()),
+        }
+    }));
 }

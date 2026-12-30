@@ -21,10 +21,8 @@ use sb_contracts::agents::providers::provider_core_interface::{
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_memory::memory::unified::user_profile_store::AutonomousDefaultOptions;
 use sb_replay::{Outcome, TempDir};
 use sb_turn::agents::orchestrator_interaction_policy::normalize_interactive_text;
-use sb_turn::agents::orchestrator_write_gate::ChatWriteHost;
 
 type Trace = Rc<RefCell<Vec<Value>>>;
 
@@ -38,35 +36,13 @@ fn or_null(value: Option<String>) -> Value {
 
 /// The orchestrator with the write host `withTaskExecutionContext` asks the second half for.
 fn scoped() -> Rc<Orchestrator> {
-    let db = sb_sqlite::Db::spawn().unwrap();
     let mut opts = options(
         Rc::new(Providers(Scripted::silent())),
         Vec::new(),
         Rc::default(),
         "/project",
     );
-    let channel = opts.channel.clone();
-    opts.test_hooks.chat_write_host = Some(Rc::new(move |_| {
-        let db = db.clone();
-        ChatWriteHost {
-            channel: channel.clone(),
-            can_request_confirmation: None,
-            dm_policy: Rc::new(sb_security::security::dm_policy::DMPolicy::new()),
-            profiles: None,
-            autonomous_default: AutonomousDefaultOptions {
-                enabled: false,
-                hours: 24.0,
-                now: None,
-            },
-            require_confirmation: false,
-            source_project_path: "/project".to_owned(),
-            chat_work: Rc::new(move || {
-                sb_records::tasks::chat_work_store::chat_work_store(&db)
-                    .map_err(|e| AppError::new(e.to_string()))
-            }),
-            random_uuid: Rc::new(|| "uuid".to_owned()),
-        }
-    }));
+    with_write_host(&mut opts);
     Orchestrator::new(opts).unwrap()
 }
 
