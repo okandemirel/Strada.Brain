@@ -137,7 +137,13 @@ fn run(case: &Case) -> Outcome {
         runs += 1;
         format!("run-{runs}")
     })));
-    let out = sb_rt::run(play(scenario, true)).unwrap();
+    // A write refused inside an event listener is a rejection nobody awaits: the kill, which
+    // the recorder swallows too.
+    let hooks = sb_rt::Hooks {
+        rejection: Box::new(|_, _| {}),
+        ..sb_rt::Hooks::default()
+    };
+    let out = sb_rt::run_with(hooks, play(scenario, true)).unwrap();
     set_run_ids(None);
     let dir = "/tmp/claude-0/s/171441646493/scratchpad/actual";
     std::fs::create_dir_all(dir).unwrap();

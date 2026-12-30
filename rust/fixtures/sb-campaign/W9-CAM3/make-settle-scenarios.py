@@ -120,5 +120,33 @@ scenario("draft with a retry promised", idea() + [["task", "t1", {"status": "fai
 for status in ["completed", "failed", "cancelled", "paused"]:
     scenario(f"restart with the draft's task {status}", idea() + [written, ["task", "t1", {"status": status, "result": "I wrote docs/GDD.md.", "error": "it broke"}], ["restart"], ["advance", 100_000]])
 
+# ── The kill at each durable write of a settle, then one restart ────────────────
+# After the Nth write of the campaign row every later one is refused, as if the process died
+# there; the triggers go and a new manager takes up the same stores.
+def killed(writes):
+    return [sql("CREATE TABLE crash(n INTEGER)"), sql(f"INSERT INTO crash VALUES({writes})"),
+            sql("CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"),
+            sql("CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END")]
+
+
+revived = [sql("DROP TRIGGER die"), sql("DROP TRIGGER counted"), ["restart"], ["advance", 100_000], ["advance", 100_000]]
+
+
+def matrix(name, before, settle, writes, **options):
+    for n in range(writes):
+        scenario(f"killed after {n} writes: {name}", before + killed(n) + settle + revived, **options)
+
+
+matrix("a green sprint", start(), done("t1"), 6)
+matrix("a failed sprint", start(), end("t1", "failed", "broke"), 4)
+matrix("a failed sprint on its last attempt", start() + end("t1", "failed", "broke"), end("t2", "failed", "broke"), 4)
+matrix("a sprint a person cancelled", start(), end("t1", "cancelled", "", cancelReason="user", deliberate=True), 3)
+matrix("a sprint in an outage", start() + [["quota", "claude"]], end("t1", "failed", "429 quota exhausted"), 4)
+matrix("a blocked sprint", start(), end("t1", "blocked", "which?"), 4)
+matrix("the last sprint with every proof", start(ONE) + proofs + played(0) + done("t1") + played(1) + done("t2"), played(2) + done("t3"), 14, **ALL)
+matrix("the last gap sprint", last_gap(), end("t1", "failed", "no"), 6)
+matrix("a finished draft", idea() + [written], done("t1", "I wrote docs/GDD.md."), 4)
+matrix("a failed draft", idea(), end("t1", "failed", "broke"), 4)
+
 pathlib.Path(__file__).with_name("settle-scenarios.json").write_text(json.dumps(scenarios, indent=1) + "\n")
 print(len(scenarios))

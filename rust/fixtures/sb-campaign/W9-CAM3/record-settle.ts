@@ -49,6 +49,8 @@ const advance = async (ms: number) => {
   now = target;
 };
 
+// A write refused inside an event listener is a rejection nobody awaits: the kill, not an error.
+process.on("unhandledRejection", () => {});
 const scenarios = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "settle-scenarios.json"), "utf8"));
 const record = recorder("sb-campaign/W9-CAM3 (settle)");
 

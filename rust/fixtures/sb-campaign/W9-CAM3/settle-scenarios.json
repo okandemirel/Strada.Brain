@@ -6520,5 +6520,7150 @@
     100000
    ]
   ]
+ },
+ {
+  "name": "killed after 0 writes: a green sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(0)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 1 writes: a green sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(1)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 2 writes: a green sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(2)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 3 writes: a green sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(3)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 4 writes: a green sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(4)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 5 writes: a green sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(5)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 0 writes: a failed sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(0)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 1 writes: a failed sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(1)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 2 writes: a failed sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(2)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 3 writes: a failed sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(3)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 0 writes: a failed sprint on its last attempt",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(0)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t2",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 1 writes: a failed sprint on its last attempt",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(1)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t2",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 2 writes: a failed sprint on its last attempt",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(2)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t2",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 3 writes: a failed sprint on its last attempt",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(3)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t2",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 0 writes: a sprint a person cancelled",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(0)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "cancelled",
+     "cancelReason": "user",
+     "deliberate": true
+    }
+   ],
+   [
+    "emit",
+    "task:cancelled",
+    "t1",
+    ""
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 1 writes: a sprint a person cancelled",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(1)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "cancelled",
+     "cancelReason": "user",
+     "deliberate": true
+    }
+   ],
+   [
+    "emit",
+    "task:cancelled",
+    "t1",
+    ""
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 2 writes: a sprint a person cancelled",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(2)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "cancelled",
+     "cancelReason": "user",
+     "deliberate": true
+    }
+   ],
+   [
+    "emit",
+    "task:cancelled",
+    "t1",
+    ""
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 0 writes: a sprint in an outage",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "quota",
+    "claude"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(0)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "429 quota exhausted"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 1 writes: a sprint in an outage",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "quota",
+    "claude"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(1)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "429 quota exhausted"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 2 writes: a sprint in an outage",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "quota",
+    "claude"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(2)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "429 quota exhausted"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 3 writes: a sprint in an outage",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "quota",
+    "claude"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(3)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "429 quota exhausted"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 0 writes: a blocked sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(0)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "blocked"
+    }
+   ],
+   [
+    "emit",
+    "task:blocked",
+    "t1",
+    "which?"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 1 writes: a blocked sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(1)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "blocked"
+    }
+   ],
+   [
+    "emit",
+    "task:blocked",
+    "t1",
+    "which?"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 2 writes: a blocked sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(2)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "blocked"
+    }
+   ],
+   [
+    "emit",
+    "task:blocked",
+    "t1",
+    "which?"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 3 writes: a blocked sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(3)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "blocked"
+    }
+   ],
+   [
+    "emit",
+    "task:blocked",
+    "t1",
+    "which?"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 0 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(0)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 1 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(1)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 2 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(2)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 3 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(3)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 4 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(4)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 5 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(5)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 6 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(6)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 7 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(7)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 8 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(8)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 9 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(9)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 10 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(10)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 11 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(11)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 12 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(12)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 13 writes: the last sprint with every proof",
+  "options": {
+   "compile": true,
+   "builder": true,
+   "playmode": true,
+   "player": true
+  },
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the whole game.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "set",
+    "playmode",
+    {
+     "record": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "unfiltered": true
+     }
+    }
+   ],
+   [
+    "set",
+    "build",
+    {
+     "ran": true,
+     "ok": true,
+     "target": "StandaloneOSX",
+     "artifactPath": "Builds/game.bin",
+     "sizeBytes": 12
+    }
+   ],
+   [
+    "set",
+    "player",
+    {
+     "verdict": {
+      "ok": true,
+      "reasons": [],
+      "scene": "Main",
+      "session": 1,
+      "outcome": "Won",
+      "autoStarted": false,
+      "actions": 12,
+      "frames": {
+       "count": 30,
+       "flat": 0,
+       "maxMotionShare": 0.4
+      },
+      "sessionCount": 1
+     }
+    }
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t2",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t2",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(13)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "advance",
+    1000
+   ],
+   [
+    "file",
+    "Recordings/playthrough/playthrough-verdict.json",
+    "{\"ok\": true, \"reasons\": [], \"scene\": \"Main\", \"session\": 1, \"outcome\": \"Won\", \"autoStarted\": false, \"actions\": 12, \"frames\": {\"count\": 30, \"flat\": 0, \"maxMotionShare\": 0.4}, \"sessionCount\": 1}"
+   ],
+   [
+    "task",
+    "t3",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t3",
+    "Sprint finished."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 0 writes: the last gap sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(json_set(milestones_json,'$[0].id','m1'),'$[1].id','mcov1-1') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[0].status','green') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET current_milestone=1 WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[1].taskId','t1','$[1].taskIds',json('[\"t1\"]'),'$[1].status','running','$[1].attempts',2) WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(0)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "no"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 1 writes: the last gap sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(json_set(milestones_json,'$[0].id','m1'),'$[1].id','mcov1-1') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[0].status','green') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET current_milestone=1 WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[1].taskId','t1','$[1].taskIds',json('[\"t1\"]'),'$[1].status','running','$[1].attempts',2) WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(1)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "no"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 2 writes: the last gap sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(json_set(milestones_json,'$[0].id','m1'),'$[1].id','mcov1-1') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[0].status','green') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET current_milestone=1 WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[1].taskId','t1','$[1].taskIds',json('[\"t1\"]'),'$[1].status','running','$[1].attempts',2) WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(2)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "no"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 3 writes: the last gap sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(json_set(milestones_json,'$[0].id','m1'),'$[1].id','mcov1-1') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[0].status','green') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET current_milestone=1 WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[1].taskId','t1','$[1].taskIds',json('[\"t1\"]'),'$[1].status','running','$[1].attempts',2) WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(3)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "no"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 4 writes: the last gap sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(json_set(milestones_json,'$[0].id','m1'),'$[1].id','mcov1-1') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[0].status','green') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET current_milestone=1 WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[1].taskId','t1','$[1].taskIds',json('[\"t1\"]'),'$[1].status','running','$[1].attempts',2) WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(4)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "no"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 5 writes: the last gap sprint",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build the game from the GDD at docs/GDD.md"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(json_set(milestones_json,'$[0].id','m1'),'$[1].id','mcov1-1') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[0].status','green') WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET current_milestone=1 WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "UPDATE campaigns SET milestones_json=json_set(milestones_json,'$[1].taskId','t1','$[1].taskIds',json('[\"t1\"]'),'$[1].status','running','$[1].attempts',2) WHERE id='{id1}'"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(5)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "no"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 0 writes: a finished draft",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(0)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "I wrote docs/GDD.md."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 1 writes: a finished draft",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(1)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "I wrote docs/GDD.md."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 2 writes: a finished draft",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(2)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "I wrote docs/GDD.md."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 3 writes: a finished draft",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "file",
+    "docs/GDD.md",
+    "# Lighthouse \u2014 Game Design Document\n\n## Loop\nThe keeper lights the lamp before the ships arrive, every night, and trims the wick.\n\n## Controls\nMouse and keyboard. Click to light, hold to trim. Escape opens the pause menu.\n\n## Win\nThree nights without a wreck.\n"
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(3)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "completed"
+    }
+   ],
+   [
+    "emit",
+    "task:completed",
+    "t1",
+    "I wrote docs/GDD.md."
+   ],
+   [
+    "advance",
+    6000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 0 writes: a failed draft",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(0)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 1 writes: a failed draft",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(1)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 2 writes: a failed draft",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(2)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
+ },
+ {
+  "name": "killed after 3 writes: a failed draft",
+  "options": {},
+  "steps": [
+   [
+    "attach"
+   ],
+   [
+    "set",
+    "ladder",
+    {
+     "milestones": [
+      {
+       "title": "Sprint 1",
+       "prompt": "Build the loop.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      },
+      {
+       "title": "Sprint 2",
+       "prompt": "Build the ending.",
+       "coveredSections": [
+        "Loop"
+       ],
+       "deliverables": [
+        "a scene"
+       ]
+      }
+     ],
+     "excluded": [],
+     "uncoveredSections": [],
+     "totalSections": 3,
+     "minMilestones": 1,
+     "maxMilestones": 4
+    }
+   ],
+   [
+    "msg",
+    "c1",
+    "u1",
+    "Build this game from scratch: a roguelike deck-builder about time-traveling chefs, with daily runs and a lighthouse."
+   ],
+   [
+    "sql",
+    "CREATE TABLE crash(n INTEGER)"
+   ],
+   [
+    "sql",
+    "INSERT INTO crash VALUES(3)"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"
+   ],
+   [
+    "sql",
+    "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"
+   ],
+   [
+    "task",
+    "t1",
+    {
+     "status": "failed"
+    }
+   ],
+   [
+    "emit",
+    "task:failed",
+    "t1",
+    "broke"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "sql",
+    "DROP TRIGGER die"
+   ],
+   [
+    "sql",
+    "DROP TRIGGER counted"
+   ],
+   [
+    "restart"
+   ],
+   [
+    "advance",
+    100000
+   ],
+   [
+    "advance",
+    100000
+   ]
+  ]
  }
 ]
