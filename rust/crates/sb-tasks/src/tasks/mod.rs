@@ -1,5 +1,6 @@
 pub mod auto_resume;
 pub mod autonomous_command;
+pub mod background_executor;
 pub mod block_announcement;
 pub mod budget_wait;
 pub mod heartbeat_loop_ref;
