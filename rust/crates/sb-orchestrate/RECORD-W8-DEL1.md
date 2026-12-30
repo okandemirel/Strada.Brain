@@ -82,7 +82,7 @@ An `await f()` of the original is `start(f()).await`. Everything not listed is s
 | `release_or_keep` | `lease.release` and one turn, or one turn |
 | `shutdown_and_report` | the race of every run's end and the deadline; `leases.dispose` (or one turn) |
 | `shutdown` | `shutdown_and_report` |
-| `DelegationTool::execute` | `delegate` |
+| `DelegationTool::execute` | `delegate_given` |
 | `SwarmTool::execute` | every runner, or the first that fails (`all_runners`); a runner awaits `delegate` per member |
 
 ## Durable writes of one delegation, in order
@@ -102,8 +102,9 @@ the table it leaves out). The provider preference database is compared whole.
 ## Evidence
 
 - `fixtures/sb-orchestrate/W8-DEL1/delegation.json`: whole delegations of the original
-  (`record-delegation.ts`, `world.ts`), among them a cancel and a shutdown from inside every seam a
-  run awaits or calls out through; replayed by `tests/replay_delegation.rs`.
+  (`record-delegation.ts`, `world.ts`), among them a cancel and a shutdown from inside the
+  `started`, lease `acquire`, provider request, `commit`, `completed`, `failed` and lease `release`
+  seams (not from inside the orchestrator's `dispose` or the grace wait after an abort); replayed by `tests/replay_delegation.rs`.
 - `providers.json`: whole delegations over drawn deployments (`record-delegation-providers.ts`):
   credentials, configured and local providers, chain, prices, health, tier specs and overrides,
   model selection on and off, the caller's tree, a run's budget; and the delegation and swarm
@@ -122,3 +123,16 @@ delegation history together with a refusal.
 `delegation-manager.test.ts` was not among the files to match by name. Only its concurrency slot
 cases are ported (`delegation_manager/slot_tests.rs`); the behaviour of the manager is pinned by
 the recordings.
+
+## Base
+
+The orchestrator's `createAgentCorePort`, `handleMessage` and `dispose` were first taken from a
+merge of `origin/claude/orchestrator-shell-port-2-17ybxx` (W8-AG2). W8-AG2 is on `feat/rust-next`
+since `523b165af`, which is merged here.
+
+## Cases other units left
+
+`accounting.run-budget.test.ts` (left by W7-ENG2) is closed here. Left where they are: the
+`W8-AG1` cases that drive a whole turn belong to the orchestrator (W8-AG2), and the two
+recovery-delegate cases of `W7-TURN2` (lines 20 and 21) are cases of the intervention pipeline,
+whose remaining assertions need the metrics rows of a later unit.
