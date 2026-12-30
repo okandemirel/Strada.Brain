@@ -11,26 +11,26 @@ the small task modules. `tasks/command-handler.ts` is not ported: the router rea
 | Original (`src/tasks/`) | lines | Rust (`src/tasks/`) | lines |
 |---|---|---|---|
 | auto-resume.ts | 227 | auto_resume.rs | 261 |
-| autonomous-command.ts | 149 | autonomous_command.rs | 246 |
+| autonomous-command.ts | 149 | autonomous_command.rs | 247 |
 | block-announcement.ts | 54 | block_announcement.rs | 88 |
 | budget-wait.ts | 7 | budget_wait.rs | 6 |
 | index.ts | 40 | only module lines (`lib.rs`, `mod.rs`) | 25 |
 | lineage-state.ts | 47 | lineage_state.rs | 105 |
-| message-router.ts | 454 | message_router.rs | 617 |
+| message-router.ts | 454 | message_router.rs | 620 |
 | mission-wake.ts | 30 | mission_wake.rs | 39 |
 | node-outcome-summary.ts | 42 | node_outcome_summary.rs | 55 |
 | orchestrator-intent-parser.ts | 334 | orchestrator_intent_parser.rs | 337 |
 | pending-question.ts | 80 | pending_question.rs | 121 |
 | prior-progress.ts | 12 | prior_progress.rs | 36 |
-| progress-reporter.ts | 428 | progress_reporter.rs, progress_reporter/narrative.rs | 606 |
-| provider-bench-notice.ts | 83 | provider_bench_notice.rs | 127 |
+| progress-reporter.ts | 428 | progress_reporter.rs, progress_reporter/narrative.rs | 604 |
+| provider-bench-notice.ts | 83 | provider_bench_notice.rs | 133 |
 | recovery-phrasing.ts | 80 | recovery_phrasing.rs | 195 |
 | replan-context.ts | 19 | replan_context.rs | 37 |
-| task-manager.ts | 1100 | task_manager/{mod, lifecycle, events, submission, continuation, replay_prompt, recovery, queries, traits}.rs | 1757 |
+| task-manager.ts | 1100 | task_manager/{mod, lifecycle, events, submission, continuation, replay_prompt, recovery, queries, traits}.rs | 1756 |
 | terminal-message.ts | 69 | terminal_message.rs | 62 |
 
 Also `heartbeat_loop_ref.rs` (30): `HeartbeatLoopRef`, declared in the original's
-`command-handler.ts`; the unit that ports that file uses this one. `error.rs`, `js.rs`, `lib.rs`: 163.
+`command-handler.ts`; the unit that ports that file uses this one. `error.rs`, `js.rs`, `lib.rs`: 174.
 
 The owner-list item W8-18 (skipping the heartbeat after a narrative; nothing connects it) is in
 `progress_reporter/narrative.rs`, plus the `last_narrative_at` field and its one use in
@@ -64,7 +64,8 @@ Nothing of the 18 files.
 ## Await points
 
 Every other function is synchronous, as in the original. `void f()` is `detach`, or a `start`
-whose task is dropped.
+whose task is dropped. A call on a port is awaited through `js::awaited`, which adds the tick
+`await` takes after a settled promise.
 
 - `runAutonomousCommand`: the one `sendText` of each branch; `resolveAutonomousModeWithDefault`
   (status); `setAutonomousMode` before the reply (on, off).
@@ -85,9 +86,11 @@ whose task is dropped.
 
 ## Proof
 
-- `tests/replay_pure.rs`: 1670 cases from `record-pure.ts` (`SB_SEED` draws others).
+- `tests/replay_pure.rs`: 2239 cases from `record-pure.ts` (`SB_SEED` draws others).
 - `tests/replay_world.rs`: the scenarios of `scenarios.json`, recorded by `record-world.ts`; per
-  operation the events, calls, return values and log lines, at the end the database rows. A
+  operation the events, calls, return values and log lines, at the end the database rows; an
+  operation with `ticks` also records on which microtask each of them happened. A
   checker adds scenarios to that file and records again.
+- `tests/task_control.rs`: the manager behind `TaskControl`.
 - Start-up recovery on a recorded database: `recovery-input.db`, written by the original classes,
   in the scenario "recovery on a recorded database".

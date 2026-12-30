@@ -16,12 +16,12 @@ use sb_goals::tasks::message_bursting::{build_batched_prompt, build_burst_or_que
 use sb_js::JsString;
 use sb_log::logger::{Meta, MetaValue};
 use sb_records::dashboard::metrics::MetricsCollector;
-use sb_rt::{Thrown, TimerHandle, date_now, detach, set_timeout, start};
+use sb_rt::{Thrown, TimerHandle, date_now, detach, set_timeout, start, yield_now};
 use sb_turn::agents::orchestrator_write_gate::{ChatWork, note_waiting_person};
 
 use super::pending_question::{Continuation, ReplyFrom, continuation_for};
 use super::task_manager::{SubmitOptions, TaskManager};
-use crate::js::{Level, log, log_meta, trimmed};
+use crate::js::{Level, awaited, log, log_meta, trimmed};
 use crate::{Error, error_text};
 
 const QUEUE_NOTICE_COOLDOWN_MS: f64 = 15_000.0;
@@ -188,7 +188,10 @@ impl MessageRouter {
             }
         }
         // The multi-agent handler runs only this front, so "devam et" is probed here too.
-        Ok(start(self.try_implicit_recovery(msg)).await)
+        // Returned, not awaited: this promise adopts the probe's, which takes a tick of its own.
+        let probe = start(self.try_implicit_recovery(msg));
+        yield_now().await;
+        Ok(probe.await)
     }
 
     /// Route an incoming message. This bypasses the session lock for commands, so /status works
@@ -340,9 +343,8 @@ impl MessageRouter {
             _ => return,
         };
 
-        if let Err(error) = channel
-            .send_markdown(&chat_id, &notice.as_str().into(), None)
-            .await
+        if let Err(error) =
+            awaited(channel.send_markdown(&chat_id, &notice.as_str().into(), None)).await
         {
             warn_chat(
                 "Failed to send startup capability notice",
@@ -398,7 +400,8 @@ impl MessageRouter {
     }
 
     fn schedule_flush(&self, batch_key: String) {
-        let this = self.this.clone();
+        // The timer holds the router: a buffered message is submitted whoever let the router go.
+        let router = self.this.upgrade();
         let mut batches = self.pending_task_batches.borrow_mut();
         let Some(batch) = batches.get_mut(&batch_key) else {
             return;
@@ -407,7 +410,7 @@ impl MessageRouter {
             timer.clear();
         }
         batch.timer = Some(set_timeout(self.options.burst_window_ms, move || {
-            if let Some(router) = this.upgrade() {
+            if let Some(router) = router {
                 router.flush_later(batch_key);
             }
         }));
@@ -587,7 +590,7 @@ impl MessageRouter {
         };
 
         // Queue and burst notices are status, not an answer.
-        if let Err(error) = send_channel_notice(&*channel, &batch.chat_id, &notice).await {
+        if let Err(error) = awaited(send_channel_notice(&*channel, &batch.chat_id, &notice)).await {
             warn_chat(
                 "Failed to send queue/burst notice",
                 &batch.chat_id,

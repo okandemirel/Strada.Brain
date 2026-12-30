@@ -73,11 +73,8 @@ impl Event for TaskEvent {
     }
 }
 
-/// A listener of the manager's events; an `Err` is what it threw.
-pub type TaskEventListener = dyn Fn(&TaskEvent) -> Result<(), AppError>;
-
 impl TaskManager {
-    /// `on(event, listener)`; the id is what `off` takes.
+    /// `on(event, listener)`; the id is what `off` takes, and an `Err` is what the listener threw.
     pub fn on(
         &self,
         event: &'static str,

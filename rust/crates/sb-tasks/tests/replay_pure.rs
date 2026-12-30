@@ -6,18 +6,32 @@
 
 mod common;
 
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
 use common::{arr, fixture, flag, num, obj, opt, strings, text};
+use sb_contracts::AppError;
+use sb_contracts::goals::types::{GoalNode, GoalNodes, GoalStatus, GoalTree};
 use sb_contracts::supervisor::supervisor_types::{NodeResult, NodeStatus};
 use sb_js::JsString;
 use sb_js::json::Value;
+use sb_js::jsre::RegExp;
 use sb_providers::agents::providers::provider_health::CredentialBenchEvent;
 use sb_replay::{Case, Outcome, assert_replay, number, object};
+use sb_tasks::Error;
 use sb_tasks::tasks::auto_resume::*;
+use sb_tasks::tasks::block_announcement::{AnnouncementKind, BlockAnnouncementHold};
+use sb_tasks::tasks::lineage_state::{Row, RowReader, lineage_cancelled};
+use sb_tasks::tasks::mission_wake::stale_wake_reason;
 use sb_tasks::tasks::node_outcome_summary::summarise_node_outcomes;
 use sb_tasks::tasks::orchestrator_intent_parser::{IntentParseContext, parse_recovery_intent};
+use sb_tasks::tasks::pending_question::{
+    QUESTION_CODE_RE, awaits_answer, question_notice_for, stopped_on_question, unattended_note,
+};
 use sb_tasks::tasks::prior_progress::format_prior_progress;
 use sb_tasks::tasks::provider_bench_notice::build_provider_bench_notice;
 use sb_tasks::tasks::recovery_phrasing::{is_bare_recovery_message, reports_repair};
+use sb_tasks::tasks::replan_context::completed_work_lines;
 use sb_tasks::tasks::task_manager::is_replay_prompt;
 use sb_tasks::tasks::terminal_message::{tagged_terminal_message, terminal_message};
 
@@ -179,8 +193,182 @@ fn run(case: &Case) -> Outcome {
             ])
         }
         "replay" => is_replay_prompt(&text(i, "prompt")).into(),
+        "question" => {
+            let said = |key: &str| opt(i, key).and_then(Value::as_str).cloned();
+            let (campaign, reason) = (
+                said("campaignId").map(|v| v.to_string()),
+                said("reason").map(|v| v.to_string()),
+            );
+            let result = said("result");
+            let mut code = RegExp::from_str(QUESTION_CODE_RE, "i").unwrap();
+            Value::from(vec![
+                Value::from(question_notice_for(campaign.as_deref(), flag(i, "gate"))),
+                awaits_answer(reason.as_deref()).into(),
+                stopped_on_question(result.as_ref()).into(),
+                unattended_note(result.as_ref()).into(),
+                code.test(text(i, "line").units()).into(),
+            ])
+        }
+        "completed" => {
+            let tree = opt(i, "nodes").map(|_| goal_tree(i));
+            strings(&completed_work_lines(tree.as_ref()))
+        }
+        "hold" => hold(i),
+        "lineage" => lineage(i),
+        "promised" => promised(i),
         other => panic!("unknown op {other}"),
     })
+}
+
+fn goal_tree(i: &Value) -> GoalTree {
+    let mut nodes = GoalNodes::default();
+    for n in arr(i, "nodes") {
+        let id = text(n, "id").to_string();
+        nodes.set(
+            id.as_str().into(),
+            GoalNode {
+                id: id.as_str().into(),
+                parent_id: None,
+                task: text(n, "task"),
+                depends_on: Vec::new(),
+                depth: 0.0,
+                status: GoalStatus::parse(&text(n, "status").to_string()).unwrap(),
+                result: opt(n, "result").and_then(Value::as_str).cloned(),
+                error: None,
+                created_at: 0.0,
+                updated_at: 0.0,
+                started_at: None,
+                completed_at: None,
+                retry_count: None,
+                redecomposition_count: None,
+                review_status: None,
+                review_iterations: None,
+            },
+        );
+    }
+    GoalTree {
+        root_id: text(i, "root").to_string().as_str().into(),
+        session_id: String::new(),
+        task_description: JsString::new(),
+        nodes,
+        created_at: 0.0,
+        plan_summary: None,
+    }
+}
+
+fn hold(i: &Value) -> Value {
+    type Said = Rc<RefCell<Vec<String>>>;
+    fn play(hold: &BlockAnnouncementHold, steps: &[Value], mut at: usize, said: &Said) -> usize {
+        while at < steps.len() {
+            let step = &steps[at];
+            let (id, line) = (text(step, "id").to_string(), text(step, "text"));
+            let kind = text(step, "do").to_string();
+            let done = match kind.as_str() {
+                "close" => return at,
+                "open" | "openThrows" => hold.once(&id, || {
+                    at = play(hold, steps, at + 1, said);
+                    if kind == "openThrows" {
+                        return Err(Error::Thrown(AppError::new(format!("inside {line}"))));
+                    }
+                    Ok(())
+                }),
+                "notice" => hold.announce(&id, &line, AnnouncementKind::Notice),
+                _ => hold.announce(&id, &line, AnnouncementKind::Block),
+            };
+            if let Err(error) = done {
+                said.borrow_mut().push(format!("threw {}", error.message()));
+            }
+            at += 1;
+        }
+        at
+    }
+    let said = Said::default();
+    let heard = said.clone();
+    let sent = Cell::new(0.0);
+    let fail_at = num(i, "failAt");
+    let announcements = BlockAnnouncementHold::new(move |id, line| {
+        heard.borrow_mut().push(format!("{id} {line}"));
+        if sent.replace(sent.get() + 1.0) == fail_at {
+            return Err(Error::Thrown(AppError::new(format!("emit {line}"))));
+        }
+        Ok(())
+    });
+    play(&announcements, arr(i, "steps"), 0, &said);
+    let said: Vec<Value> = said.borrow().iter().map(|s| s.as_str().into()).collect();
+    said.into()
+}
+
+struct Rows(Vec<Row>);
+
+impl RowReader for Rows {
+    fn row(&self, task_id: &str) -> Result<Option<Row>, AppError> {
+        if task_id == "bad" {
+            return Err(AppError::new("unreadable"));
+        }
+        Ok(self.0.iter().find(|row| row.id == task_id).cloned())
+    }
+}
+
+fn row(value: &Value) -> Row {
+    let said = |key: &str| opt(value, key).and_then(Value::as_str).cloned();
+    let plain = |key: &str| said(key).map(|v| v.to_string());
+    Row {
+        id: text(value, "id").to_string(),
+        status: plain("status"),
+        parent_id: plain("parentId"),
+        cancel_reason: plain("cancelReason"),
+        result: said("result"),
+        error: said("error"),
+    }
+}
+
+fn lineage(i: &Value) -> Value {
+    let rows = Rows(arr(i, "rows").iter().map(row).collect());
+    let manager = flag(i, "manager").then_some(&rows as &dyn RowReader);
+    let task = row(opt(i, "task").unwrap());
+    let tip = opt(i, "tip").map(row);
+    let cancelled = lineage_cancelled(manager, &task, || {
+        if flag(i, "tipThrows") {
+            return Err(AppError::new("no tip"));
+        }
+        Ok(tip.clone())
+    });
+    let stale = stale_wake_reason(manager, &task.id, tip.as_ref());
+    Value::from(vec![
+        Value::from(cancelled),
+        stale.map_or(Value::Null, |s| s.as_str().into()),
+    ])
+}
+
+fn promised(i: &Value) -> Value {
+    let said: RefCell<Vec<Value>> = RefCell::default();
+    let failing = text(i, "failing").to_string();
+    let failed = |name: &str| {
+        if failing == name {
+            Err(AppError::new("x"))
+        } else {
+            Ok(())
+        }
+    };
+    let started = submit_promised_resume(
+        || match text(i, "submit").to_string().as_str() {
+            "task" => Ok(Some(())),
+            "null" => Ok(None),
+            _ => Err(AppError::new("no slot")),
+        },
+        |notice| {
+            said.borrow_mut().push(notice.into());
+            failed("explain")
+        },
+        |error| {
+            let line = format!("report {}", error.message);
+            said.borrow_mut().push(line.as_str().into());
+            failed("report")
+        },
+    );
+    let mut out = vec![Value::from(started)];
+    out.extend(said.into_inner());
+    out.into()
 }
 
 #[test]

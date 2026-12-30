@@ -46,7 +46,8 @@ use sb_turn::agents::orchestrator_write_gate::ChatWork;
 use sb_verify::agents::write_judge::TrustKind;
 
 use crate::common::{arr, fixture, flag, num, obj, opt, strings, text};
-use stubs::{Campaign, Executor, Handler, Heartbeat, Stub, Trace, push};
+pub use stubs::Trace;
+use stubs::{Campaign, Executor, Handler, Heartbeat, Reactions, Stub, push};
 
 fn said(value: &Value, key: &str) -> Option<String> {
     opt(value, key)
@@ -304,6 +305,7 @@ struct World {
     goals: Option<Rc<GoalStorage>>,
     checkpoints: Rc<TaskCheckpointStore>,
     executor: Rc<Executor>,
+    reactions: Rc<Reactions>,
     created: Rc<RefCell<Vec<String>>>,
     setup: Value,
 }
@@ -315,7 +317,7 @@ impl World {
             self.executor.clone(),
             self.goals.clone(),
         );
-        *self.executor.manager.borrow_mut() = Rc::downgrade(&manager);
+        *self.reactions.manager.borrow_mut() = Rc::downgrade(&manager);
         self.listen(&manager);
         if opt(&self.setup, "checkpoints").and_then(Value::as_bool) != Some(false) {
             manager.set_checkpoint_store(self.checkpoints.clone());
@@ -337,12 +339,13 @@ impl World {
         for (name, event) in EVENTS {
             let trace = self.trace.clone();
             let created = self.created.clone();
+            let reactions = self.reactions.clone();
             manager.on(event, move |e| {
                 if let TaskEvent::Created(task) = e {
                     created.borrow_mut().push(task.id.clone());
                 }
                 push(&trace, event_entry(name, e));
-                Ok(())
+                reactions.to(name, Some(e.task_id()))
             });
         }
         let wanted = |key: &str| {
@@ -406,7 +409,7 @@ fn rows(db: &Db, path: &str, sql: &'static str) -> Vec<Value> {
     let handle = db.open(path).unwrap();
     let found = db
         .with(&handle, move |c| sb_sqlite::all(c, sql, &[]))
-        .unwrap();
+        .unwrap_or_default();
     db.close(&handle).unwrap();
     found.into_iter().map(Value::Object).collect()
 }
@@ -479,6 +482,12 @@ fn sort_keys(value: &Value) -> Value {
     }
 }
 
+/// How many lines the logger wrote behind this place.
+fn lines_after(path: &str, from: usize) -> f64 {
+    let bytes = std::fs::read(path).unwrap_or_default();
+    bytes[from..].iter().filter(|byte| **byte == b'\n').count() as f64
+}
+
 /// The lines the logger wrote since the last call, without their time.
 fn new_logs(path: &str, seen: &Cell<usize>) -> Value {
     let all = std::fs::read(path).unwrap_or_default();
@@ -509,7 +518,113 @@ fn outcome(result: Result<Option<Value>, String>, trace: &Trace) {
     }
 }
 
-pub async fn play(scenario: Value, log: String) -> Value {
+/// Moves the clock and lets everything that is due by then run, as its twin does.
+async fn advance(ms: f64) {
+    sb_rt::sleep(ms).await;
+    for _ in 0..8 {
+        sb_rt::set_immediate().await;
+    }
+}
+
+/// What the operations that are one async call need.
+#[derive(Clone)]
+struct Calls {
+    router: Option<Rc<MessageRouter>>,
+    channel: Rc<Stub>,
+    dm_policy: Rc<DMPolicy>,
+    profiles: Rc<UserProfileStore>,
+    heartbeat: Rc<Heartbeat>,
+    chat_work: ChatWork,
+}
+
+impl Calls {
+    /// The operations that are one async call, not started yet.
+    fn begin(
+        &self,
+        op: &Value,
+        manager: Rc<TaskManager>,
+    ) -> sb_contracts::LocalFuture<'static, Result<Option<Value>, String>> {
+        match str_of(op, "op").as_str() {
+            "say" => {
+                let msg = IncomingMessage {
+                    channel_type: ChannelType::from(
+                        said(op, "channel").unwrap_or_else(|| "web".into()).as_str(),
+                    ),
+                    chat_id: said(op, "chat").unwrap_or_else(|| "c1".into()),
+                    conversation_id: said(op, "conversation"),
+                    monitor_scope: None,
+                    user_id: said(op, "user").unwrap_or_else(|| "ann".into()),
+                    text: text(op, "text"),
+                    attachments: attachments(op),
+                    reply_to: None,
+                    reply_token: None,
+                    timestamp: 0.0,
+                };
+                let router = self.router.clone().unwrap();
+                let pre = flag(op, "pre");
+                Box::pin(async move {
+                    if pre {
+                        router
+                            .pre_route(msg)
+                            .await
+                            .map(|v| Some(v.into()))
+                            .map_err(|e| e.message)
+                    } else {
+                        router
+                            .route(msg)
+                            .await
+                            .map(|()| None)
+                            .map_err(|e| e.message)
+                    }
+                })
+            }
+            "autonomous" => {
+                let with_store = !flag(op, "noStore");
+                let deps = Rc::new(AutonomousCommandDeps {
+                    channel: self.channel.clone(),
+                    dm_policy: with_store.then(|| self.dm_policy.clone()),
+                    user_profile_store: with_store.then(|| self.profiles.clone() as _),
+                    identity_key: "identity".to_owned(),
+                    default_enabled: flag(op, "defaultEnabled"),
+                    default_hours: opt(op, "defaultHours")
+                        .and_then(Value::as_number)
+                        .unwrap_or(24.0),
+                    heartbeat_loop: (!flag(op, "noHeartbeat")).then(|| self.heartbeat.clone() as _),
+                    chat_work: self.chat_work.clone(),
+                });
+                let chat = said(op, "chat").unwrap_or_else(|| "c1".into());
+                let (args, user) = (names(op, "args"), said(op, "user"));
+                Box::pin(async move {
+                    run_autonomous_command(deps, chat, args, user)
+                        .await
+                        .map(|()| None)
+                        .map_err(|e| e.message)
+                })
+            }
+            "bench" => {
+                let e = opt(op, "event").unwrap();
+                let event = CredentialBenchEvent {
+                    provider: str_of(e, "provider"),
+                    reason: text(e, "reason"),
+                    benched_for_ms: num(e, "benchedForMs"),
+                    continuing_on: e
+                        .get("continuingOn")
+                        .map(|v| v.as_str().map(ToString::to_string)),
+                };
+                let channel = self.channel.clone();
+                Box::pin(async move {
+                    announce_credential_bench(&*channel, &*manager, &event)
+                        .await
+                        .map(|()| None)
+                        .map_err(|e| e.message)
+                })
+            }
+            other => panic!("unknown op {other}"),
+        }
+    }
+}
+
+pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
     sb_rt::use_virtual_time();
     let setup = opt(&scenario, "setup")
         .cloned()
@@ -526,7 +641,6 @@ pub async fn play(scenario: Value, log: String) -> Value {
         Rc::new(move || chat_work_store(&db).map_err(|e| AppError::new(e.to_string())))
     };
     let seen = Cell::new(std::fs::read(&log).map_or(0, |bytes| bytes.len()));
-    let trace = Trace::default();
 
     let tasks_path = path("tasks.db");
     if let Some(recorded) = said(&setup, "database") {
@@ -556,9 +670,11 @@ pub async fn play(scenario: Value, log: String) -> Value {
         store.initialize().unwrap();
         Rc::new(store)
     };
+    let reactions = Rc::new(Reactions::new(trace.clone(), &setup));
     let executor = Rc::new(Executor {
         trace: trace.clone(),
-        manager: RefCell::default(),
+        reactions: reactions.clone(),
+        failing: names(&setup, "executorThrows").into_iter().collect(),
         sinks: RefCell::default(),
         throws: Cell::new(0),
     });
@@ -568,14 +684,19 @@ pub async fn play(scenario: Value, log: String) -> Value {
         goals: goals.clone(),
         checkpoints: checkpoints.clone(),
         executor: executor.clone(),
-        created: Rc::default(),
+        created: reactions.created.clone(),
+        reactions: reactions.clone(),
         setup: setup.clone(),
     };
     let mut manager = world.manager();
 
     let channel_setup = opt(&setup, "channel").cloned().unwrap_or(Value::Null);
+    let pace = opt(&channel_setup, "pace").cloned().unwrap_or(Value::Null);
     let channel = Rc::new(Stub {
         trace: trace.clone(),
+        reactions: reactions.clone(),
+        ticks: Cell::new(num(&pace, "ticks")),
+        ms: Cell::new(num(&pace, "ms")),
         system: flag(&channel_setup, "system"),
         rich: flag(&channel_setup, "rich"),
         stream: flag(&channel_setup, "stream"),
@@ -585,6 +706,7 @@ pub async fn play(scenario: Value, log: String) -> Value {
     });
     let handler = Rc::new(Handler {
         trace: trace.clone(),
+        reactions: reactions.clone(),
         ..Handler::default()
     });
     let campaign = Rc::new(Campaign {
@@ -592,7 +714,7 @@ pub async fn play(scenario: Value, log: String) -> Value {
         ..Campaign::default()
     });
     let metrics = Rc::new(MetricsCollector::new());
-    let router = opt(&setup, "router").map(|r| {
+    let mut router = opt(&setup, "router").map(|r| {
         let router = MessageRouter::new(
             manager.clone(),
             handler.clone(),
@@ -644,12 +766,22 @@ pub async fn play(scenario: Value, log: String) -> Value {
         )
     });
 
-    let profiles = {
-        let handle = db.open(":memory:").unwrap();
-        Rc::new(UserProfileStore::new(db.clone(), handle).unwrap())
+    if let Some(router) = &router {
+        *reactions.router.borrow_mut() = Rc::downgrade(router);
+    }
+    if let Some(reporter) = &reporter {
+        *reactions.reporter.borrow_mut() = Rc::downgrade(reporter);
+    }
+
+    let profile_db = db.open(":memory:").unwrap();
+    let mut calls = Calls {
+        router: router.clone(),
+        channel: channel.clone(),
+        dm_policy: Rc::new(DMPolicy::new()),
+        profiles: Rc::new(UserProfileStore::new(db.clone(), profile_db.clone()).unwrap()),
+        heartbeat: Rc::new(Heartbeat(trace.clone())),
+        chat_work,
     };
-    let dm_policy = Rc::new(DMPolicy::new());
-    let heartbeat = Rc::new(Heartbeat(trace.clone()));
 
     let mut steps: Vec<Value> = Vec::new();
     let mut counted = 0.0;
@@ -660,6 +792,20 @@ pub async fn play(scenario: Value, log: String) -> Value {
         let reason = said(op, "reason").and_then(|r| TaskCancelReason::parse(&r));
         let failed = |e: sb_tasks::Error| e.message();
         let t = || world.id(op, "t");
+        let ticks = num(op, "ticks");
+        if ticks > 0.0 {
+            let (trace, log, from) = (trace.clone(), log.clone(), seen.get());
+            sb_rt::start(async move {
+                for i in 1..=ticks as u32 {
+                    sb_rt::yield_now().await;
+                    let lines = lines_after(&log, from);
+                    push(
+                        &trace,
+                        vec!["tick".into(), number(f64::from(i)), number(lines)],
+                    );
+                }
+            });
+        }
         let result: Result<Option<Value>, String> = match name.as_str() {
             "submit" => {
                 let o = opt(op, "options").cloned().unwrap_or(Value::Null);
@@ -817,7 +963,7 @@ pub async fn play(scenario: Value, log: String) -> Value {
                     "m",
                     texts(op, "touchedFiles"),
                 );
-                checkpoints.save(&checkpoint).await.unwrap();
+                sb_rt::start(checkpoints.save(&checkpoint)).await.unwrap();
                 Ok(None)
             }
             "age" => {
@@ -946,33 +1092,62 @@ pub async fn play(scenario: Value, log: String) -> Value {
                     .into()
                 })))
             }
-            "say" => {
-                let msg = IncomingMessage {
-                    channel_type: ChannelType::from(
-                        said(op, "channel").unwrap_or_else(|| "web".into()).as_str(),
-                    ),
-                    chat_id: said(op, "chat").unwrap_or_else(|| "c1".into()),
-                    conversation_id: said(op, "conversation"),
-                    monitor_scope: None,
-                    user_id: said(op, "user").unwrap_or_else(|| "ann".into()),
-                    text: text(op, "text"),
-                    attachments: attachments(op),
-                    reply_to: None,
-                    reply_token: None,
-                    timestamp: 0.0,
-                };
-                let router = router.clone().unwrap();
-                if flag(op, "pre") {
-                    sb_rt::start(router.pre_route(msg))
-                        .await
-                        .map(|v| Some(v.into()))
-                        .map_err(|e| e.message)
-                } else {
-                    sb_rt::start(router.route(msg))
-                        .await
-                        .map(|()| None)
-                        .map_err(|e| e.message)
+            "say" | "autonomous" | "bench" => sb_rt::start(calls.begin(op, m)).await,
+            "together" => {
+                for (i, inner) in arr(op, "ops").iter().enumerate() {
+                    let (work, trace) = (calls.begin(inner, m.clone()), trace.clone());
+                    sb_rt::start(async move {
+                        let (how, what) = match sb_rt::start(work).await {
+                            Ok(value) => ("settled", value.unwrap_or(Value::Null)),
+                            Err(message) => ("rejected", message.as_str().into()),
+                        };
+                        push(&trace, vec![how.into(), number(i as f64), what]);
+                    });
                 }
+                Ok(None)
+            }
+            "pace" => {
+                let set = opt(op, "set").unwrap();
+                for (key, cell) in [("ticks", &channel.ticks), ("ms", &channel.ms)] {
+                    if let Some(v) = opt(set, key).and_then(Value::as_number) {
+                        cell.set(v);
+                    }
+                }
+                Ok(None)
+            }
+            "drop" => {
+                router = None;
+                calls.router = None;
+                Ok(None)
+            }
+            "closeTasks" => {
+                storage.close().unwrap();
+                Ok(None)
+            }
+            "sql" => {
+                let mut sql = str_of(op, "sql");
+                for n in 0..10 {
+                    let mark = format!("${n}");
+                    if sql.contains(&mark) {
+                        let id = world
+                            .created
+                            .borrow()
+                            .get(n)
+                            .cloned()
+                            .unwrap_or_else(|| "task_missing".to_owned());
+                        sql = sql.replace(&mark, &id);
+                    }
+                }
+                match said(op, "db").as_deref() {
+                    Some("profiles") => db
+                        .with(&profile_db, move |c| sb_sqlite::exec(c, &sql))
+                        .unwrap(),
+                    other => {
+                        let file = format!("{}.db", other.unwrap_or("tasks"));
+                        execute(&db, &path(&file), sql);
+                    }
+                }
+                Ok(None)
             }
             "command" => {
                 let set = opt(op, "set").unwrap();
@@ -989,7 +1164,11 @@ pub async fn play(scenario: Value, log: String) -> Value {
             }
             "campaign" => {
                 let set = opt(op, "set").unwrap();
-                for (key, cell) in [("handled", &campaign.handled), ("throws", &campaign.throws)] {
+                for (key, cell) in [
+                    ("handled", &campaign.handled),
+                    ("throws", &campaign.throws),
+                    ("followThrows", &campaign.follow_throws),
+                ] {
                     if let Some(v) = opt(set, key).and_then(Value::as_bool) {
                         cell.set(v);
                     }
@@ -1001,7 +1180,7 @@ pub async fn play(scenario: Value, log: String) -> Value {
                 Ok(None)
             }
             "advance" => {
-                sb_rt::sleep(num(op, "ms")).await;
+                advance(num(op, "ms")).await;
                 Ok(None)
             }
             "dispose" => {
@@ -1018,53 +1197,14 @@ pub async fn play(scenario: Value, log: String) -> Value {
                     .unwrap();
                 Ok(None)
             }
-            "autonomous" => {
-                let with_store = !flag(op, "noStore");
-                let deps = Rc::new(AutonomousCommandDeps {
-                    channel: channel.clone(),
-                    dm_policy: with_store.then(|| dm_policy.clone()),
-                    user_profile_store: with_store.then(|| profiles.clone() as _),
-                    identity_key: "identity".to_owned(),
-                    default_enabled: flag(op, "defaultEnabled"),
-                    default_hours: opt(op, "defaultHours")
-                        .and_then(Value::as_number)
-                        .unwrap_or(24.0),
-                    heartbeat_loop: (!flag(op, "noHeartbeat")).then(|| heartbeat.clone() as _),
-                    chat_work: chat_work.clone(),
-                });
-                sb_rt::start(run_autonomous_command(
-                    deps,
-                    said(op, "chat").unwrap_or_else(|| "c1".into()),
-                    names(op, "args"),
-                    said(op, "user"),
-                ))
-                .await
-                .map(|()| None)
-                .map_err(|e| e.message)
-            }
-            "bench" => {
-                let e = opt(op, "event").unwrap();
-                let event = CredentialBenchEvent {
-                    provider: str_of(e, "provider"),
-                    reason: text(e, "reason"),
-                    benched_for_ms: num(e, "benchedForMs"),
-                    continuing_on: e
-                        .get("continuingOn")
-                        .map(|v| v.as_str().map(ToString::to_string)),
-                };
-                let (channel, m) = (channel.clone(), m.clone());
-                sb_rt::start(async move {
-                    announce_credential_bench(&*channel, &*m, &event)
-                        .await
-                        .map_err(|e| e.message)
-                })
-                .await
-                .map(|()| None)
-            }
             other => panic!("unknown op {other}"),
         };
+        let quiet = !matches!(result, Ok(Some(_)));
         outcome(result, &trace);
-        sb_rt::sleep(1.0).await;
+        if quiet && ticks > 0.0 {
+            push(&trace, vec!["done".into()]);
+        }
+        advance(1.0).await;
         let total = metrics.get_snapshot(None).total_messages;
         if total > counted {
             push(&trace, vec!["recorded".into(), number(total - counted)]);
@@ -1111,6 +1251,7 @@ pub async fn play(scenario: Value, log: String) -> Value {
     if let Some(reporter) = &reporter {
         reporter.dispose();
     }
+    storage.close().unwrap();
     normalize(
         obj(vec![
             ("steps", steps.into()),

@@ -115,10 +115,12 @@ impl TaskManager {
             .borrow_mut()
             .insert(task.id.clone(), controller.clone());
 
-        let manager = self.this.clone();
+        // Held by the run, as the source's closure holds it: a run that outlives the last handle
+        // of the manager still records its progress.
+        let manager = self.this.upgrade();
         let task_id = task.id.clone();
         let on_progress: ProgressSink = Rc::new(move |message| {
-            if let Some(manager) = manager.upgrade() {
+            if let Some(manager) = &manager {
                 // The sink of the contract returns nothing, so a throw ends here.
                 let _ = manager.add_progress(&task_id, &message);
             }
