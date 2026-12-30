@@ -46,3 +46,6 @@ pub(crate) fn mtime_ms(meta: &std::fs::Metadata) -> f64 {
         .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
         .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
 }
+
+#[cfg(test)]
+mod tests;
