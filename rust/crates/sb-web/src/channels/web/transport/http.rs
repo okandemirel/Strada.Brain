@@ -512,6 +512,25 @@ impl Server {
         on_request: OnRequest,
         on_upgrade: OnUpgrade,
     ) -> Result<Self, ListenError> {
+        Self::listen_with(port, host, on_request, on_upgrade, false)
+    }
+
+    /// A server with no `upgrade` listener, which answers an upgrade request as any other.
+    pub fn listen_without_upgrade(
+        port: u16,
+        host: &str,
+        on_request: OnRequest,
+    ) -> Result<Self, ListenError> {
+        Self::listen_with(port, host, on_request, Rc::new(|_, _, _, _| {}), true)
+    }
+
+    fn listen_with(
+        port: u16,
+        host: &str,
+        on_request: OnRequest,
+        on_upgrade: OnUpgrade,
+        ignores_upgrade: bool,
+    ) -> Result<Self, ListenError> {
         let bare = host
             .strip_prefix('[')
             .and_then(|h| h.strip_suffix(']'))
@@ -588,7 +607,8 @@ impl Server {
                     .connections
                     .borrow_mut()
                     .push(Rc::downgrade(&connection));
-                drop(start(connection.run(guard, on_upgrade.clone())));
+                let parser = Parser::ignoring_upgrade(ignores_upgrade);
+                drop(start(connection.run(parser, guard, on_upgrade.clone())));
             }
         }));
         Ok(Self(state))
@@ -603,6 +623,13 @@ impl Server {
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn address(&self) -> std::net::IpAddr {
         self.0.address
+    }
+
+    /// `server.closeAllConnections()`: whatever they are doing.
+    pub fn close_all_connections(&self) {
+        for connection in self.0.connections() {
+            connection.sock.destroy();
+        }
     }
 
     /// `server.close()`: no more connections, idle ones end; settled when all are gone.
@@ -834,8 +861,12 @@ impl Connection {
         last.is_some_and(|body| body.0.buffered.get() >= HIGH_WATER_MARK)
     }
 
-    async fn run(self: Rc<Self>, guard: ConnectionGuard, on_upgrade: OnUpgrade) {
-        let mut parser = Parser::default();
+    async fn run(
+        self: Rc<Self>,
+        mut parser: Parser,
+        guard: ConnectionGuard,
+        on_upgrade: OnUpgrade,
+    ) {
         loop {
             while self.is_full() {
                 let drained = self.drained.notified();

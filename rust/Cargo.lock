@@ -2588,6 +2588,7 @@ name = "sb-prompt"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "hashlink 0.12.3",
  "sb-config",
  "sb-contracts",
  "sb-js",
@@ -3005,6 +3006,7 @@ dependencies = [
  "getrandom 0.3.4",
  "hashlink 0.12.3",
  "icu_normalizer",
+ "libc",
  "rusqlite",
  "sb-budget",
  "sb-channels",

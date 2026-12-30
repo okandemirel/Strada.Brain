@@ -57,7 +57,8 @@ Nothing of the 18 files.
 - `setMaxListeners(20)` (only a warning) and "listeners are called with the emitter as `this`"
   have nothing to port.
 - `ITaskManager` of `orchestrator_contract` is not implemented for `TaskManager`: only a test uses
-  it on this base.
+  it on this base. The orphan rule leaves that impl to this crate; a unit that needs a
+  `TaskManager` behind that trait adds it here or wraps the manager.
 - The router and the autonomous command take `chatWorkStore()` as a closure (`ChatWork`) given at
   construction.
 
@@ -92,6 +93,10 @@ whose task is dropped. A call on a port is awaited through `js::awaited`, which 
   operation with `ticks` also records on which microtask each of them happened. A
   checker adds scenarios to that file and records again.
 - `tests/task_control.rs`: the manager behind `TaskControl`.
+- A limit of the recorder: its fake clock runs timers due at the same millisecond in the order
+  they were set, where Node goes by timer list. No committed scenario depends on the difference.
+- One await has no test that can see it: the last one of the progress reporter's failure
+  fallback, after which nothing runs.
 - Start-up recovery on a recorded database: `recovery-input.db`, written by the original classes,
   in the scenario "recovery on a recorded database".
 
@@ -105,5 +110,11 @@ After merging `feat/rust-next`, in `rust/` on Linux with Node 26.15.0: `cargo fm
 (none of them of this crate). `provider-key-literals.test.ts` passes. The recordings came out the
 same when made again with 50 busy processes, and the crate's tests passed under that load.
 
+The three workspace gates were run again after the last tests were added and the base merged again:
+`cargo test` 14369 passed, 0 failed, 13 ignored; this crate 140 passed. The one base commit merged
+after that changes a test of `sb-app`, which was run alone (47 passed).
+
 Not run: macOS. Not ported: `tasks/command-handler.ts` and the cases `ported-tests.txt` lists as
 left.
+
+- End: Wed Dec 30 14:48:51 UTC 2026
