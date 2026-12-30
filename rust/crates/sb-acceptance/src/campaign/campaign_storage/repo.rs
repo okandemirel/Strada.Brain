@@ -170,6 +170,13 @@ fn ledger_value(campaign: &StoredCampaign) -> Option<Value> {
     })
 }
 
+impl StoredCampaign {
+    /// `JSON.stringify(campaign.requirements)`, as a save writes it.
+    pub fn requirements_json(&self) -> Result<Option<Value>, StorageError> {
+        ledger_value(self).map(|v| stringify(&v)).transpose()
+    }
+}
+
 impl CampaignStorage {
     pub fn save(&self, campaign: &StoredCampaign) -> Result<(), StorageError> {
         // A ledger this process could not read is kept as stored, not overwritten with NULL; a

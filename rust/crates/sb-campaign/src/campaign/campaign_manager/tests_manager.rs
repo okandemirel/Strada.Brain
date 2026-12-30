@@ -452,7 +452,7 @@ impl OtherParts for Fake {
         Ok(())
     }
 
-    fn project_revision(&self) -> Result<String, Error> {
+    async fn project_revision(&self) -> Result<String, Error> {
         Ok("abc123".to_owned())
     }
 

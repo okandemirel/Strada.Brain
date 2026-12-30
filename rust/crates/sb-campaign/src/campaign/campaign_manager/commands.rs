@@ -608,7 +608,7 @@ nor from another design in its place — paste the design into the message, or s
         });
         self.persist(campaign, false)?;
         // THE ONE HUMAN GATE OF A WHOLE CAMPAIGN, recorded as a decision.
-        let commit = self.call_project_revision()?;
+        let commit = self.call_project_revision().await?;
         let input = campaign.with(|c| decision_record(c, commit));
         safe_record_project_history(self.project_history.borrow().as_ref(), &input)?;
         self.tell(
