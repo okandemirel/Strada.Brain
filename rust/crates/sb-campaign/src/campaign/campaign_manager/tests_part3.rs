@@ -10,6 +10,9 @@ use std::process::Command;
 use std::rc::Rc;
 
 use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
+use sb_acceptance::campaign::producer_evidence::{
+    EvidenceDecision, EvidenceRefusal, RequestedSessions, parse_producer_evidence,
+};
 use sb_acceptance::campaign::requirement_ledger::LedgerReadOptions;
 use sb_acceptance::campaign::review_findings::ReviewGateOutcome;
 use sb_acceptance::campaign::scope_settle::ScopeDeliveryProofs;
@@ -90,6 +93,7 @@ struct Script {
     review: RefCell<Value>,
     prose: RefCell<bool>,
     tickets: RefCell<usize>,
+    decisions: RefCell<VecDeque<Value>>,
     flaked: RefCell<usize>,
 }
 
@@ -104,6 +108,10 @@ impl Script {
                 "builds" => *self.builds.borrow_mut() = value.clone(),
                 "runs" => {
                     *self.runs.borrow_mut() = value.as_array().unwrap().iter().cloned().collect();
+                }
+                "decisions" => {
+                    *self.decisions.borrow_mut() =
+                        value.as_array().unwrap().iter().cloned().collect();
                 }
                 "suite" => *self.suite.borrow_mut() = value.clone(),
                 "review" => *self.review.borrow_mut() = value.clone(),
@@ -252,16 +260,11 @@ impl Part3Others for Script {
         &self,
         _milestone_id: Option<&str>,
         binding: &TicketBinding,
-    ) -> (
-        String,
-        Option<sb_acceptance::campaign::producer_evidence::EvidenceDecision>,
-    ) {
+    ) -> (String, Option<EvidenceDecision>) {
         let sessions = match &binding.requested_sessions {
             None => Value::Null,
-            Some(sb_acceptance::campaign::producer_evidence::RequestedSessions::All) => {
-                "all".into()
-            }
-            Some(sb_acceptance::campaign::producer_evidence::RequestedSessions::List(all)) => {
+            Some(RequestedSessions::All) => "all".into(),
+            Some(RequestedSessions::List(all)) => {
                 Value::Array(all.iter().map(|n| (*n).into()).collect())
             }
         };
@@ -274,7 +277,12 @@ impl Part3Others for Script {
             sessions,
         ]);
         *self.tickets.borrow_mut() += 1;
-        (format!("run-{}", self.tickets.borrow()), None)
+        let decision = self
+            .decisions
+            .borrow_mut()
+            .pop_front()
+            .map(|d| decision_of(&d));
+        (format!("run-{}", self.tickets.borrow()), decision)
     }
 
     async fn gather_independent_review(
@@ -294,6 +302,19 @@ impl Part3Others for Script {
                 .and_then(Value::as_number)
                 .unwrap_or(0.0) as usize,
         })
+    }
+}
+
+fn decision_of(value: &Value) -> EvidenceDecision {
+    match get(value, "receipt").and_then(Value::as_str) {
+        Some(receipt) => EvidenceDecision::Admitted {
+            record_sha256: String::new(),
+            record: Box::new(parse_producer_evidence(Some(receipt)).unwrap()),
+        },
+        None => EvidenceDecision::Refused {
+            refusal: EvidenceRefusal::parse(&string(get(value, "refusal").unwrap())).unwrap(),
+            detail: text(value, "detail").unwrap(),
+        },
     }
 }
 
@@ -599,7 +620,7 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
         retry_adoption_grace_ms: None,
         completed_settle_delay_ms: None,
         milestone_time_box_ms: None,
-        project_lock_timeout_ms: None,
+        project_lock_timeout_ms: Some(50.0),
         style_analysis: None,
         acceptance_author: flag(setup, "author").then(|| Rc::new(Author(script.clone())) as _),
         run_acceptance_suite: flag(setup, "runner").then(|| suite(&script, &project)),
@@ -773,6 +794,7 @@ fn spec_value(spec: &sb_contracts::core::bootstrap_stages::stage_runtime::Player
             out.insert(key, value);
         }
     };
+    put("outcomeRequired", spec.outcome_required.map(Value::from));
     put("deadlineSeconds", spec.deadline_seconds.map(Value::from));
     put(
         "bootDeadlineSeconds",
@@ -780,7 +802,6 @@ fn spec_value(spec: &sb_contracts::core::bootstrap_stages::stage_runtime::Player
     );
     put("maxActions", spec.max_actions.map(Value::from));
     put("sessions", spec.sessions.clone().map(Value::from));
-    put("outcomeRequired", spec.outcome_required.map(Value::from));
     put("trimmed", spec.trimmed.clone().map(Value::from));
     put("unfit", spec.unfit.clone().map(Value::from));
     Value::Object(out)
@@ -1076,16 +1097,20 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
     })
 }
 
+async fn advance_to(at: f64) {
+    let mut ahead = at - sb_rt::date_now();
+    while ahead > 0.0 {
+        sb_rt::sleep(ahead.min(2_147_483_647.0)).await;
+        ahead = at - sb_rt::date_now();
+    }
+}
+
 async fn play(input: Value, pinned: bool) -> Value {
     // A git probe waits for its child under a timer, which a virtual clock would run out at once;
     // those cases read no date.
     if pinned {
         sb_rt::use_virtual_time();
-        let mut ahead = T0 - sb_rt::date_now();
-        while ahead > 0.0 {
-            sb_rt::sleep(ahead.min(2_147_483_647.0)).await;
-            ahead = T0 - sb_rt::date_now();
-        }
+        advance_to(T0).await;
     }
     let world: Rc<World> = Rc::default();
     let g = ground(&input, world.clone());
@@ -1136,7 +1161,7 @@ fn unordered_evidence(value: &Value) -> Value {
                 .map(|(k, v)| {
                     let key = k.to_string_lossy();
                     let v = match key.as_str() {
-                        "buildVerdict" | "playerPlaythrough" => sorted(v),
+                        "buildVerdict" | "playerPlaythrough" | "playerRunsByTarget" => sorted(v),
                         "milestones_json" => {
                             let text = v.as_str().unwrap().to_string_lossy();
                             let ladder = sb_js::json::parse(&text).unwrap();
@@ -1154,6 +1179,7 @@ fn unordered_evidence(value: &Value) -> Value {
 
 fn sorted(value: &Value) -> Value {
     match value {
+        Value::Array(all) => Value::Array(all.iter().map(sorted).collect()),
         Value::Object(held) => {
             let mut keys: Vec<(JsString, &Value)> =
                 held.iter().map(|(k, v)| (k.clone(), v)).collect();
@@ -1176,11 +1202,13 @@ fn run(case: &Case) -> Outcome {
     Outcome::Ok(unordered_evidence(&out))
 }
 
+fn fixture_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-campaign/W9-CAM4/part3.json")
+}
+
 #[test]
 fn part_three_does_as_the_original() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-campaign/W9-CAM4/part3.json");
-    let mut cases = sb_replay::load_here(&path).unwrap();
+    let mut cases = sb_replay::load_here(&fixture_path()).unwrap();
     for case in &mut cases {
         if let Outcome::Ok(value) = &case.expect {
             case.expect = Outcome::Ok(unordered_evidence(value));
@@ -1194,4 +1222,140 @@ fn part_three_does_as_the_original() {
         report.total,
         report.first
     );
+}
+
+/// A project with these files and a manager over it, the campaign row a recorded one.
+fn bare(files: &[[&str; 2]]) -> (Ground, Rc<World>) {
+    let cases = sb_replay::load_here(&fixture_path()).unwrap();
+    let recorded = cases
+        .iter()
+        .find(|c| c.name == "git: no repository")
+        .unwrap();
+    let listed = files
+        .iter()
+        .map(|f| Value::Array(vec![f[0].into(), f[1].into()]))
+        .collect();
+    let input = object([
+        ("setup", object([("files", Value::Array(listed))])),
+        ("row", recorded.input.get("row").unwrap().clone()),
+    ]);
+    let world: Rc<World> = Rc::default();
+    (ground(&input, world.clone()), world)
+}
+
+async fn close(g: Ground) {
+    set_part3_others(None);
+    g.manager.dispose().unwrap().await;
+}
+
+/// `campaign-manager.test.ts:4606`: a same-length rewrite moves the fingerprint, a symlink cycle
+/// is walked once, build folders are skipped at the root only.
+#[test]
+fn the_fingerprint_sees_content_and_walks_a_cycle_once() {
+    sb_rt::run(async {
+        let (g, _world) = bare(&[
+            ["Assets/Game.cs", "class Game { int x = 1; }"],
+            ["Assets/Library/Util.cs", "class Util {}"],
+            ["Library/cache.bin", "cache"],
+        ]);
+        let put = |rel: &str, content: &str| {
+            std::fs::write(format!("{}/{rel}", g.project), content).unwrap();
+        };
+        let fingerprint = || g.manager.project_fingerprint();
+        let first = fingerprint();
+        assert!(
+            first.starts_with("fp:") && sb_js::len16(&first) == 67,
+            "{first}"
+        );
+        assert_eq!(fingerprint(), first);
+        put("Library/cache.bin", "CACHE");
+        assert_eq!(fingerprint(), first);
+        put("Assets/Library/Util.cs", "class Util { }");
+        let changed = fingerprint();
+        assert_ne!(changed, first);
+        // The mtime is put back: the bytes and the ctime still tell.
+        let game = format!("{}/Assets/Game.cs", g.project);
+        let before = std::fs::metadata(&game).unwrap().modified().unwrap();
+        put("Assets/Game.cs", "class Game { int x = 2; }");
+        let file = std::fs::File::options().write(true).open(&game).unwrap();
+        file.set_modified(before).unwrap();
+        assert_ne!(fingerprint(), changed);
+        for link in ["a", "b"] {
+            std::os::unix::fs::symlink(&g.project, format!("{}/Assets/{link}", g.project)).unwrap();
+        }
+        let looped = fingerprint();
+        assert!(looped.starts_with("fp:"), "{looped}");
+        assert_eq!(fingerprint(), looped);
+        close(g).await;
+    })
+    .unwrap();
+}
+
+/// `campaign-fingerprint-coarse-clock.test.ts:183` and `:195`: a FIFO is fingerprinted by its
+/// stamps and never opened, and a tree that settled before the walk has no file read.
+#[test]
+fn a_fifo_is_not_opened_and_a_settled_tree_is_not_read() {
+    sb_rt::run(async {
+        let (g, _world) = bare(&[["Assets/Game.cs", "class Game { int x = 1; }"]]);
+        sb_rt::use_virtual_time();
+        // The files are stamped T0: an hour past it.
+        advance_to(T0 + 3_600_000.0).await;
+        HASHED.with(|h| h.borrow_mut().clear());
+        let settled = g.manager.project_fingerprint();
+        assert!(settled.starts_with("fp:"), "{settled}");
+        assert_eq!(g.manager.project_fingerprint(), settled);
+        let read = HASHED.with(|h| h.borrow().iter().any(|l| l.contains(":bytes=")));
+        assert!(!read, "a settled file was read");
+        let made = Command::new("mkfifo")
+            .arg(format!("{}/Assets/pipe", g.project))
+            .status()
+            .unwrap();
+        assert!(made.success());
+        // Opening it would block until a writer came.
+        assert!(g.manager.project_fingerprint().starts_with("fp:"));
+        close(g).await;
+    })
+    .unwrap();
+}
+
+/// `campaign-manager.test.ts:6001`: no commit without the project write lock.
+#[test]
+fn a_held_write_lock_commits_nothing() {
+    sb_rt::run(async {
+        let (g, _world) = bare(&[["work.cs", "the sprint's work"]]);
+        for args in [
+            &["init", "-q"][..],
+            &[
+                "-c",
+                "user.email=a@b",
+                "-c",
+                "user.name=t",
+                "commit",
+                "-qm",
+                "first",
+                "--allow-empty",
+            ],
+        ] {
+            git(&g.project, args).unwrap();
+        }
+        let held = sb_rt::common::project_write_lock::acquire_project_write_lock(
+            &g.project,
+            Default::default(),
+        )
+        .await;
+        assert!(held.acquired);
+        let note = g
+            .manager
+            .commit_milestone_work(&g.cell, "m1")
+            .await
+            .unwrap();
+        assert!(note.to_string_lossy().contains("SKIPPED"), "{note:?}");
+        let status = git(&g.project, &["status", "--porcelain"]).unwrap();
+        assert!(status.contains("work.cs"), "{status}");
+        let log = git(&g.project, &["log", "--oneline"]).unwrap();
+        assert_eq!(log.trim().lines().count(), 1, "{log}");
+        close(g).await;
+        held.release();
+    })
+    .unwrap();
 }

@@ -31,6 +31,7 @@ syncBuiltinESMExports();
 const { CampaignManager } = await import("../../../../src/campaign/campaign-manager.js");
 const { CampaignStorage } = await import("../../../../src/campaign/campaign-storage.js");
 const { buildLedger } = await import("../../../../src/campaign/requirement-ledger.js");
+const { artifactDigest } = await import("../../../../src/campaign/evidence-ledger.js");
 const { ProviderHealthRegistry } = await import("../../../../src/agents/providers/provider-health.js");
 
 const T0 = 1_800_000_000_000;
@@ -81,7 +82,7 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
     git(project, "commit", "-q", "--allow-empty", "-m", "baseline");
   }
   const log: unknown[] = [];
-  const script: any = { verdicts: [], builds: {}, runs: [], suite: {}, tasks: {}, prose: false, review: { reopened: [], added: [], disclosed: [], changed: 0 }, compile: {}, submitThrows: false };
+  const script: any = { decisions: [], verdicts: [], builds: {}, runs: [], suite: {}, tasks: {}, prose: false, review: { reopened: [], added: [], disclosed: [], changed: 0 }, compile: {}, submitThrows: false };
   const storage = new CampaignStorage(join(root, "campaigns.db"));
   const side = new Database(join(root, "campaigns.db"));
   const taskManager: any = {
@@ -160,15 +161,20 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
   manager.changedOnlyProse = () => script.prose;
   manager.gatherIndependentReview = async () => structuredClone(script.review);
   let tickets = 0;
-  manager.underTicket = async (campaign: unknown, _m: unknown, binding: any, run: any) => {
+  manager.underTicket = async (campaign: unknown, _m: unknown, binding: any, run: any, onDecision?: (d: unknown) => void) => {
     if (!campaign) return (await run("")).value;
     log.push(["ticket", binding.kind, binding.medium, binding.target ?? null, binding.artifactPath?.replaceAll(project, "<project>") ?? null, binding.requestedSessions ?? null]);
-    return (await run(`run-${++tickets}`)).value;
+    const done = await run(`run-${++tickets}`);
+    const decision = script.decisions.shift();
+    if (decision) onDecision?.(decision.receipt === undefined ? { admitted: false, ...decision } : { admitted: true, record: JSON.parse(decision.receipt) });
+    return done.value;
   };
-  const milestone = { id: "m1", title: "Sprint 1 — loop", prompt: "Build the loop.", status: "running", attempts: 1, ...setup.milestone };
+  const own = JSON.parse(JSON.stringify(setup.milestone ?? {}).replaceAll("<project>", project));
+  const milestone = { id: "m1", title: "Sprint 1 — loop", prompt: "Build the loop.", status: "running", attempts: 1, ...own };
   const campaign: any = {
     id: "c1", chatId: "chat", channelType: "cli", userId: "u", projectRoot: project, draftAttempts: 0, state: "executing", currentMilestone: 0,
-    createdAt: T0, updatedAt: T0, milestones: setup.ladder ?? [milestone], ...(setup.gdd === undefined ? {} : { gddText: setup.gdd }), ...setup.campaign,
+    createdAt: T0, updatedAt: T0, milestones: setup.ladder ?? [milestone], ...(setup.gdd === undefined ? {} : { gddText: setup.gdd }),
+    ...JSON.parse(JSON.stringify(setup.campaign ?? {}).replaceAll("<digest of Builds/a.app>", artifactDigest(join(project, "Builds/a.app")) ?? "")),
   };
   if (setup.ledger) {
     const sha = createHash("sha256").update(setup.gdd!).digest("hex");
@@ -451,6 +457,130 @@ await scenario("scope: a review reopens and adds", two(), [
   ["review"],
   ["script", { review: { reopened: ["req-nobody"], added: ["req-more"], disclosed: [], changed: 2 } }],
   ["review"],
+]);
+
+// ---- the original's own tests of this part, their worlds recorded ----
+const range = (first: number, last: number) => Array.from({ length: last - first + 1 }, (_u, i) => first + i);
+const rounds = (indices: number[], fps = 60, over: object = {}, catalogue = 13) => ({
+  verdict: {
+    ok: true, reasons: [], measuredAt: new Date(T0).toISOString(),
+    record: {
+      medium: "player", scene: "Entry", session: indices[0], autoStarted: false, actions: 12, outcome: "Won", reachedOutcome: true, sessionCount: catalogue,
+      sessions: indices.map((index) => ({ index, requestedIndex: index, identityVerified: true, identitySource: "start-acceptance", outcome: "Won", reachedOutcome: true, actions: 12, seconds: 9 })),
+    },
+    frames: { count: 5, flat: 0, maxMotionShare: 0.3 },
+    perf: { medium: "player", bootSeconds: 1.1, playSeconds: 10, playFrames: 600, avgFps: fps, worstFrameMs: fps === 10 ? 200 : 40 },
+    ...over,
+  },
+});
+const thirteen: Setup = { gdd: "# GDD\n\nThe game ships 13 levels. You win a level by clearing it.", player: true, files: [["Builds/a.app", "artifact A"], ["Builds/b.app", "artifact B"]] };
+const one = { ran: true, ok: true, target: "StandaloneOSX", artifactPath: "Builds/a.app" };
+const both = { ...one, artifacts: [{ target: "StandaloneOSX", artifactPath: "Builds/a.app" }, { target: "StandaloneLinux64", artifactPath: "Builds/b.app" }] };
+
+await scenario("test: a 13-level game asks for session 13 itself, then measures again (campaign-manager.test.ts:4675)", thirteen, [
+  ["script", { runs: [rounds([1]), rounds(range(2, 13)), rounds(range(1, 12))] }], ["playerRun", one], ["playerRun", one],
+]);
+await scenario("test: a red round feeds no coverage, the worst timing is kept (campaign-manager.test.ts:4713)", thirteen, [
+  ["script", { runs: [rounds([1], 10, { ok: false }), rounds([1], 10), rounds(range(2, 13)), rounds(range(1, 12))] }],
+  ["playerRun", one], ["playerRun", one], ["playerRun", one],
+]);
+await scenario("test: a secondary target walks its own catalogue (campaign-manager.test.ts:4763)", thirteen, [
+  ["script", { runs: [rounds([1]), rounds(range(2, 13)), rounds([1]), rounds(range(2, 13))] }], ["playerRun", both],
+]);
+await scenario("test: two targets keep their own coverage (campaign-manager.test.ts:4799)", thirteen, [
+  ["script", { runs: [rounds([1]), rounds(range(2, 13)), rounds([1, 2, 3]), rounds([1, 2, 3])] }], ["playerRun", both],
+]);
+await scenario("test: a red verdict after a failure is not remembered, a foreign artifact is this host's limit (campaign-manager.test.ts:6508)", { gdd: "# GDD", player: true, files: [["Builds/Game2.x86_64", "binary2"], ["Builds/Game.apk", "apk-bytes"]] }, [
+  ["script", { runs: [{ ...rounds([1], 60, { ok: false }, 1), throws: "the player adapter timed out after 30000ms" }] }],
+  ["playerRun", { ran: true, ok: true, target: "StandaloneLinux64", artifactPath: "Builds/Game2.x86_64" }],
+  ["script", { runs: [{ ...rounds([1], 60, {}, 1), throws: "Game.apk is not a player this machine can run — nothing was played" }] }],
+  ["playerRun", { ran: true, ok: true, target: "Android", artifactPath: "Builds/Game.apk" }],
+]);
+await scenario("test: a secondary target that wrote green and then failed is not ok (campaign-manager.test.ts:6551)", thirteen, [
+  ["script", { runs: [rounds(range(1, 1), 60, {}, 1), { ...rounds([1], 60, {}, 1), throws: "transport closed before the run acknowledged" }] }], ["playerRun", both],
+]);
+
+await scenario("test: the player run is allowed what the document asks for (campaign-manager.test.ts:6071)", { gdd: "# GDD\n\nThe game ships 3 levels. A round lasts 60-90 seconds. It loads in under 4 seconds. Up to 40 taps per session." }, [["spec"]]);
+for (const [name, gdd, catalogue] of [
+  ["a win condition", "# GDD\n\nWin condition: harvest every tree. A round lasts 60-90 seconds.", undefined],
+  ["long rounds, unknown catalogue", "# G\nThe game ships 517 levels. Each round lasts 260 seconds.", undefined],
+  ["long rounds, four levels", "# G\nThe game ships 4 levels. Each round lasts 260 seconds.", 4],
+  ["a catalogue of three", "# GDD\n\nThe game ships 3 levels.", 3],
+  ["a catalogue of 517", "# GDD\n\nThe game ships 3 levels.", 517],
+  ["a catalogue of none", "# GDD\n\nThe game ships 3 levels.", 0],
+] as const) {
+  await scenario(`test: run spec, ${name} (campaign-manager.test.ts:6071)`, { gdd, ...(catalogue === undefined ? {} : { milestone: { playthroughVerdict: { found: true, ok: true, sessionCount: catalogue } } }) }, [["spec"]]);
+}
+for (const [name, indices] of [["none", undefined], ["the first twelve", range(1, 12)], ["one and three", [1, 3]]] as const) {
+  await scenario(`test: the next unplayed sessions, ${name} played (campaign-manager.test.ts:6071)`, {
+    gdd: "# GDD\n\nThe game ships 3 levels.", files: [["Builds/a.app", "artifact A"]],
+    milestone: { playerPlaythrough: { found: true, ok: true, sessionCount: 13 }, buildVerdict: { ran: true, ok: true, artifactPath: "<project>/Builds/a.app" } },
+    ...(indices === undefined ? {} : { campaign: { verifiedSessions: { artifact: "<digest of Builds/a.app>", indices } } }),
+  }, [["spec"], ["spec", "Builds/a.app"]]);
+}
+
+const ships = "Ships on Steam for Windows and later on iOS.";
+await scenario("test: a throwing builder keeps the platforms asked (campaign-manager.test.ts:7030)", { gdd: ships, builder: true }, [["script", { builds: { windows: { throws: "SDK missing" }, ios: { throws: "SDK missing" } } }], ["build"]]);
+await scenario("test: no builder names the platforms asked (campaign-manager.test.ts:7030)", { gdd: ships }, [["build"]]);
+await scenario("test: a builder that honours the ask, two platforms and three (campaign-manager.test.ts:7030)", { gdd: ships, builder: true }, [
+  ["script", { builds: { windows: built("windows", "/p/Game.windows"), ios: built("ios", "/p/Game.ios"), android: built("android", "/p/Game.android") } }], ["build"],
+]);
+await scenario("test: three platforms are three builds (campaign-manager.test.ts:7030)", { gdd: "Ships on Windows, on Android, and on iOS.", builder: true }, [
+  ["script", { builds: { windows: built("windows", "/p/Game.windows"), ios: built("ios", "/p/Game.ios"), android: built("android", "/p/Game.android") } }], ["build"],
+]);
+
+const layouts: [string, { ignore: string; infoExclude?: string; strada: boolean; recordings: boolean; trackedBefore?: boolean }][] = [
+  [".strada/ ignored, no Recordings/", { ignore: ".strada/\n", strada: true, recordings: false }],
+  [".strada/ ignored, Recordings/ not", { ignore: ".strada/\n", strada: true, recordings: true }],
+  ["both ignored", { ignore: ".strada/\nRecordings/\n", strada: true, recordings: true }],
+  ["only Recordings/ ignored", { ignore: "Recordings/\n", strada: true, recordings: true }],
+  ["a bracketed, anchored pattern", { ignore: "/[Rr]ecordings/\n", strada: true, recordings: true }],
+  ["anchored patterns without a slash", { ignore: "/.strada\n/Recordings\n", strada: true, recordings: true }],
+  ["ignored through .git/info/exclude", { ignore: "", infoExclude: ".strada/\n", strada: true, recordings: true }],
+  ["their contents ignored", { ignore: ".strada/*\nRecordings/**\n", strada: true, recordings: true }],
+  ["nothing ignored", { ignore: "", strada: true, recordings: true }],
+  ["both ignored, neither written", { ignore: ".strada/\nRecordings/\n", strada: false, recordings: false }],
+  ["both ignored after an earlier commit tracked them", { ignore: ".strada/\nRecordings/\n", strada: true, recordings: true, trackedBefore: true }],
+];
+for (const [name, layout] of layouts) {
+  await scenario(`git: test: the envelope commit, ${name} (campaign-manager.test.ts:3349)`, { git: true }, [
+    ...(layout.infoExclude === undefined ? [] : [["file", ".git/info/exclude", layout.infoExclude]]),
+    ...(layout.trackedBefore ? [["file", ".strada/ledger.json", "{\"v\":1}"], ["file", "Recordings/old-run/frame_0.png", "x"], ["git", "add", "-A"], ["git", "commit", "-q", "-m", "swept in"]] : []),
+    ["file", ".gitignore", layout.ignore], ["git", "add", "-A"], ["git", "commit", "-q", "--allow-empty", "-m", "seed"],
+    ["file", "SprintWork.cs", "class SprintWork {}"],
+    ...(layout.strada ? [["file", ".strada/ledger.json", "{\"v\":2}"]] : []),
+    ...(layout.recordings ? [["file", "Recordings/this-run/frame_0.png", "y"]] : []),
+    ["commit"],
+    ["git", "ls-files", "--error-unmatch", "SprintWork.cs"],
+  ]);
+}
+await scenario("git: test: an unborn repository (prose-only.test.ts:204)", {}, [["git", "init", "-q"], ["probes"], ["file", "a.txt", "a"], ["probes"]]);
+await scenario("git: test: probes once the project is a repository (campaign-repository-probes.test.ts:101)", { files: [["a.txt", "a"]] }, [
+  ["probes"], ["git", "init", "-q"], ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "first", "--allow-empty"], ["probes"],
+]);
+
+// ---- what a refused or unbound receipt does to a run and a build ----
+const receipted: Setup = { gdd: "# GDD", player: true, receipts: true, files: [["Builds/a.app", "artifact A"]] };
+const receipt = (payload?: object) => JSON.stringify({
+  schemaVersion: 1, runId: "run-1", kind: "playthrough", medium: "player", revision: "rev1", execution: { completed: true, exitCode: 0, timedOut: false },
+  ...(payload === undefined ? {} : { payload }),
+});
+const green = rounds([1], 60, {}, 1);
+const bytes = createHash("sha256").update(JSON.stringify(green.verdict)).digest("hex");
+const at = "Recordings/player-playthrough/playthrough-verdict.json";
+for (const [name, decision, receipts] of [
+  ["no receipt where one is emitted", { refusal: "EVIDENCE_MISSING", detail: "no receipt" }, true],
+  ["no receipt where none is", { refusal: "EVIDENCE_MISSING", detail: "no receipt" }, false],
+  ["a refused receipt", { refusal: "KIND_MISMATCH", detail: "a compile receipt" }, false],
+  ["admitted, no digest", { receipt: receipt() }, true],
+  ["admitted, another file", { receipt: receipt({ verdictPath: "Recordings/decoy.json", verdictSha256: bytes }) }, true],
+  ["admitted, other bytes", { receipt: receipt({ verdictPath: at, verdictSha256: "0".repeat(64) }) }, true],
+  ["admitted, these bytes", { receipt: receipt({ verdictPath: `./${at}`, verdictSha256: bytes }) }, true],
+] as const) {
+  await scenario(`receipt: ${name}`, { ...receipted, receipts }, [["script", { runs: [green], decisions: [decision] }], ["playerRun", one]]);
+}
+await scenario("receipt: a refused build receipt ships no artifact", { gdd: "A Windows game.", builder: true }, [
+  ["script", { builds: { windows: built("StandaloneWindows64", "/p/Game.exe") }, decisions: [{ refusal: "KIND_MISMATCH", detail: "a compile receipt" }] }], ["build"],
 ]);
 
 record.write();
