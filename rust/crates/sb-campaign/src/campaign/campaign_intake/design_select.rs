@@ -13,9 +13,7 @@ use super::lexicon::{
     INLINE_DESIGN_MARKER_RES, MIN_IDEA_LENGTH, NAMED_TOGETHER_RE, SAYS_WHAT_IT_HOLDS_RE,
 };
 use super::request::{Request, turned_away_in, whole_game_request_in};
-use super::scanner::{
-    NamedDocument, Reading, Text, document_text_of, prose_of, without_documents,
-};
+use super::scanner::{NamedDocument, Reading, Text, document_text_of, prose_of, without_documents};
 use crate::re::Rx;
 use crate::units::{rest, sl};
 
@@ -38,7 +36,10 @@ pub(crate) enum Among {
 
 /// `docs` are the offered ones by position in `named`; `design` is one of them.
 fn offered(named: &[NamedDocument], docs: &[usize], design: usize, now: bool) -> Among {
-    let path = named.get(design).map(|d| d.path.clone()).unwrap_or_default();
+    let path = named
+        .get(design)
+        .map(|d| d.path.clone())
+        .unwrap_or_default();
     Among::Design(Design {
         path,
         now,

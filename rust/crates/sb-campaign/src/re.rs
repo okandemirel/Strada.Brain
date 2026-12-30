@@ -40,7 +40,7 @@ fn with<T>(
 ) -> Result<T, JsError> {
     key.with_borrow_mut(|re| {
         re.set_last_index(0);
-        call(re).map_err(JsError::from)
+        call(re)
     })
 }
 

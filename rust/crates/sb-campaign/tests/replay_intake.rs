@@ -27,7 +27,11 @@ fn units(value: &Value, key: &str) -> Vec<u16> {
 }
 
 fn text_of(value: &Value, key: &str) -> String {
-    value.get(key).and_then(Value::as_str).unwrap().to_string_lossy()
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap()
+        .to_string_lossy()
 }
 
 fn js(text: &[u16]) -> Value {
@@ -52,30 +56,33 @@ fn decode_base64(text: &str) -> Vec<u8> {
 }
 
 fn message(input: &Value) -> IncomingMessage {
-    let attachments = input.get("attachments").and_then(Value::as_array).map(|all| {
-        all.iter()
-            .map(|a| Attachment {
-                r#type: match text_of(a, "type").as_str() {
-                    "document" => AttachmentType::Document,
-                    "file" => AttachmentType::File,
-                    _ => AttachmentType::Image,
-                },
-                name: text_of(a, "name"),
-                url: None,
-                data: match (a.get("data"), a.get("b64")) {
-                    (Some(data), _) => {
-                        Some(data.as_str().unwrap().to_string_lossy().into_bytes())
-                    }
-                    (None, Some(b64)) => {
-                        Some(decode_base64(&b64.as_str().unwrap().to_string_lossy()))
-                    }
-                    (None, None) => None,
-                },
-                mime_type: None,
-                size: None,
-            })
-            .collect()
-    });
+    let attachments = input
+        .get("attachments")
+        .and_then(Value::as_array)
+        .map(|all| {
+            all.iter()
+                .map(|a| Attachment {
+                    r#type: match text_of(a, "type").as_str() {
+                        "document" => AttachmentType::Document,
+                        "file" => AttachmentType::File,
+                        _ => AttachmentType::Image,
+                    },
+                    name: text_of(a, "name"),
+                    url: None,
+                    data: match (a.get("data"), a.get("b64")) {
+                        (Some(data), _) => {
+                            Some(data.as_str().unwrap().to_string_lossy().into_bytes())
+                        }
+                        (None, Some(b64)) => {
+                            Some(decode_base64(&b64.as_str().unwrap().to_string_lossy()))
+                        }
+                        (None, None) => None,
+                    },
+                    mime_type: None,
+                    size: None,
+                })
+                .collect()
+        });
     IncomingMessage {
         channel_type: ChannelType::Cli,
         chat_id: "c".into(),

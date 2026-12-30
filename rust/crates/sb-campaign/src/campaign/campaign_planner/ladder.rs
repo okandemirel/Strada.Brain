@@ -14,7 +14,7 @@ use sb_contracts::agents::providers::provider_interface::{
     IAIProvider, ProviderCallOptions, StreamOrChatMode,
 };
 use sb_js::json::{Object, Value, parse_js};
-use sb_js::{JsError, JsString, len16, trim_end, trim_units};
+use sb_js::{JsError, JsString, len16, trim_units};
 use sb_log::{Meta, get_logger_safe};
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
 use sb_providers::agents::providers::provider_outage::all_providers_cooling_down_ms;
@@ -187,9 +187,8 @@ impl CampaignPlanner {
         }
         user_message.push_str("\n\n");
         if let Some(note) = style_note.filter(|n| !n.is_empty()) {
-            user_message.push_str(
-                "Derived style profile (stored at style.json — generators read it): ",
-            );
+            user_message
+                .push_str("Derived style profile (stored at style.json — generators read it): ");
             user_message.push(note);
             user_message.push_str("\n\n");
         }
@@ -255,8 +254,8 @@ impl CampaignPlanner {
                 return Ok(planned(staged, uncovered, &scope));
             }
             Err(err) => {
-                let _ = get_logger_safe()
-                    .warn("Staged planning failed too", Some(error_meta(&err)));
+                let _ =
+                    get_logger_safe().warn("Staged planning failed too", Some(error_meta(&err)));
             }
         }
         // Both rounds failed, or the first did and the chain is cooling: there is an error.
@@ -285,9 +284,8 @@ impl CampaignPlanner {
                 Some(meta),
             );
             let mut again = user_message.clone();
-            again.push_str(
-                "\n\nYour previous ladder claimed no milestone for these GDD sections: ",
-            );
+            again
+                .push_str("\n\nYour previous ladder claimed no milestone for these GDD sections: ");
             again.push(&quoted_list(&uncovered));
             again.push_str(". Return the ladder again with every one of them covered by some milestone's coveredSections (add or extend milestones), or listed in \"excluded\" with the GDD's own reason.");
             let second: Result<(), Error> = async {
@@ -499,9 +497,7 @@ impl CampaignPlanner {
                         Some(meta),
                     );
                     let mut outline = chunk.heading.clone();
-                    outline.push_str(
-                        "\n[brief could not be made — structural outline follows]\n",
-                    );
+                    outline.push_str("\n[brief could not be made — structural outline follows]\n");
                     outline.push(&structural_outline(&chunk.text, None));
                     briefs.push(outline);
                 }
@@ -563,8 +559,8 @@ impl CampaignPlanner {
             let mut meta = Meta::new();
             meta.insert("reply", text.slice(0, Some(400)));
             meta.insert("reasoningOnly", Value::Bool(stripped.reasoning_only));
-            let _ = get_logger_safe()
-                .warn("Campaign planner reply carried no JSON object", Some(meta));
+            let _ =
+                get_logger_safe().warn("Campaign planner reply carried no JSON object", Some(meta));
             return Err(Error::new(if stripped.reasoning_only {
                 "campaign planner spent its whole reply thinking out loud and never reached the JSON"
             } else {
@@ -584,9 +580,10 @@ impl CampaignPlanner {
         if let Some(issues) = last_issues {
             let mut meta = Meta::new();
             meta.insert("issues", issues);
-            let _ = get_logger_safe()
-                .warn("Campaign planner output failed validation", Some(meta));
-            return Err(Error::new("campaign planner output failed schema validation"));
+            let _ = get_logger_safe().warn("Campaign planner output failed validation", Some(meta));
+            return Err(Error::new(
+                "campaign planner output failed schema validation",
+            ));
         }
         Err(Error::new("campaign planner returned malformed JSON"))
     }
@@ -606,14 +603,12 @@ impl CampaignPlanner {
     }
 }
 
+/// `trimEnd()`: the trim of the text behind one letter, less that letter.
 fn trim_end_units(text: &[u16]) -> Vec<u16> {
-    let lossy = String::from_utf16_lossy(text);
-    let dropped = lossy.len() - trim_end(&lossy).len();
-    // Every JavaScript space is one unit: count them from the end.
-    let spaces = lossy
-        .get(lossy.len() - dropped..)
-        .map_or(0, |tail| tail.chars().count());
-    sl(text, 0, text.len() - spaces).to_vec()
+    let mut held = units("x");
+    held.extend_from_slice(text);
+    let kept = trim_units(&held).len() - 1;
+    sl(text, 0, kept).to_vec()
 }
 
 /// Titles and sections out of a step-one reply, however it was wrapped.
@@ -634,10 +629,12 @@ fn read_staged_titles(text: &JsString) -> Result<Vec<Titled>, JsError> {
         let titles: Vec<Titled> = rows
             .iter()
             .map(|r| Titled {
-                title: r.get("title").and_then(Value::as_str).map_or_else(
-                    JsString::new,
-                    |t| js(sl(trim_units(t.units()), 0, 200).to_vec()),
-                ),
+                title: r
+                    .get("title")
+                    .and_then(Value::as_str)
+                    .map_or_else(JsString::new, |t| {
+                        js(sl(trim_units(t.units()), 0, 200).to_vec())
+                    }),
                 covered_sections: r
                     .get("coveredSections")
                     .and_then(Value::as_array)

@@ -4,10 +4,10 @@ use sb_js::{JsError, to_locale_lower_case_tr};
 
 use super::lexicon::{
     BUILD_INSTRUCTION_WORDS, DESIGN_WORDS, DOCUMENT_NAME_EXTENSION_RE, DOCUMENT_PATH_RE,
-    DOCUMENT_WORDS, FILE_EXTENSION_RE, FILE_TOKEN_RE, GAME_WORDS, GDD_ACRONYM_RE,
-    GDD_ENDS_NAME_RE, GDD_REFERENCES_RES, GDD_SPELLED_RE, LEADS_INTO_NAME_RE, LINK_RE,
-    NAME_TOKEN_RE, NAME_WORD_BEFORE_RE, NOT_A_DESIGN_WORDS, QUOTED_DOCUMENT_PATH_RE,
-    SENTENCE_PUNCTUATION, SENTENCE_WORDS, SPLIT_PATH_HEAD_RE, TOPIC_SUFFIX_RE,
+    DOCUMENT_WORDS, FILE_EXTENSION_RE, FILE_TOKEN_RE, GAME_WORDS, GDD_ACRONYM_RE, GDD_ENDS_NAME_RE,
+    GDD_REFERENCES_RES, GDD_SPELLED_RE, LEADS_INTO_NAME_RE, LINK_RE, NAME_TOKEN_RE,
+    NAME_WORD_BEFORE_RE, NOT_A_DESIGN_WORDS, QUOTED_DOCUMENT_PATH_RE, SENTENCE_PUNCTUATION,
+    SENTENCE_WORDS, SPLIT_PATH_HEAD_RE, TOPIC_SUFFIX_RE,
 };
 use super::request::turned_away_in;
 use super::scanner::{
@@ -53,9 +53,9 @@ pub(crate) fn without_code_files(text: &[u16]) -> Result<Vec<u16>, JsError> {
             cut -= 1;
         }
         let name = sl(token, 0, cut);
-        let is_code = FILE_EXTENSION_RE.test(name).and_then(|has| {
-            Ok(has && !DOCUMENT_NAME_EXTENSION_RE.test(name)?)
-        });
+        let is_code = FILE_EXTENSION_RE
+            .test(name)
+            .and_then(|has| Ok(has && !DOCUMENT_NAME_EXTENSION_RE.test(name)?));
         match is_code {
             Ok(true) => {
                 let mut blanked = vec![u16::from(b' '); name.len()];
@@ -136,7 +136,8 @@ pub fn document_words(path: &[u16]) -> Result<Vec<Vec<u16>>, JsError> {
 }
 
 fn in_set(word: &[u16], set: &[&str]) -> bool {
-    set.iter().any(|item| item.encode_utf16().eq(word.iter().copied()))
+    set.iter()
+        .any(|item| item.encode_utf16().eq(word.iter().copied()))
 }
 
 pub(crate) fn is_build_instructions(path: &[u16]) -> Result<bool, JsError> {
@@ -190,8 +191,8 @@ fn titled_name_start(text: &[u16], at: usize, end: usize) -> Result<usize, JsErr
         }
         start = start.saturating_sub(word.len() + 1);
     }
-    let topic = test_before(&SENTENCE_OPENING_RE, text, start)?
-        && TOPIC_SUFFIX_RE.test(rest(text, end))?;
+    let topic =
+        test_before(&SENTENCE_OPENING_RE, text, start)? && TOPIC_SUFFIX_RE.test(rest(text, end))?;
     if start < at && (test_before(&LEADS_INTO_NAME_RE, text, start)? || topic) {
         return Ok(start);
     }
@@ -289,10 +290,7 @@ pub fn name_says_design(path: &[u16]) -> Result<bool, JsError> {
     let Some(at) = words.iter().position(|word| in_set(word, DESIGN_WORDS)) else {
         return Ok(false);
     };
-    Ok(words
-        .iter()
-        .take(at)
-        .all(|word| in_set(word, GAME_WORDS))
+    Ok(words.iter().take(at).all(|word| in_set(word, GAME_WORDS))
         && words
             .iter()
             .skip(at + 1)

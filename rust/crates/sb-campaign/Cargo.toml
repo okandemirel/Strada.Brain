@@ -16,6 +16,7 @@ sb-js.workspace = true
 sb-log.workspace = true
 sb-providers = { path = "../sb-providers" }
 sb-rt.workspace = true
+sb-tasks = { path = "../sb-tasks" }
 sb-tools = { path = "../sb-tools" }
 sb-values.workspace = true
 

@@ -6,7 +6,7 @@ use sb_js::{JsError, JsString, trim_units};
 
 use super::aim::aim_at_the_gdd;
 use super::clause_index::{clause_start, sentence_before, sentence_start};
-use super::design_select::{Design, Among, design_among, inline_design_in};
+use super::design_select::{Among, Design, design_among, inline_design_in};
 use super::document_names::{named_documents_in, speaks_of_the_gdd_in};
 use super::lexicon::{
     A_NEW_GAME_RE, ASKS_ABOUT_RE, BEFORE_WINDOW, BESIDE_A_COLON_RE, BUILD_INTENTS_RE,
@@ -17,8 +17,7 @@ use super::lexicon::{
     TURNS_AWAY_AFTER_RE, TURNS_AWAY_BEFORE_RE, TURNS_DOWN_RE, WHOLE_GAME_BUILDS_RE,
 };
 use super::scanner::{
-    Reading, Text, count_below, document_text_of, prose_of, without_documents,
-    without_markup,
+    Reading, Text, count_below, document_text_of, prose_of, without_documents, without_markup,
 };
 use crate::Error;
 use crate::campaign::campaign_attached_design::{attached_design_intent, unread_document_in};
@@ -352,8 +351,7 @@ pub(crate) fn turned_away_in(
     }
     Ok(
         reading.matches_inside(prose, &TURNS_AWAY_AFTER_RE, end, clause_end)?
-            || (the_gdd
-                && reading.matches_inside(prose, &NOT_THERE_AFTER_RE, end, clause_end)?),
+            || (the_gdd && reading.matches_inside(prose, &NOT_THERE_AFTER_RE, end, clause_end)?),
     )
 }
 

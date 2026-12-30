@@ -98,7 +98,10 @@ pub(crate) fn aim_at(
         return Ok(None);
     };
     let mut called = false;
-    for re in GDD_NAMES_NEXT_RES.into_iter().chain([&DESIGN_NAMES_NEXT_RE]) {
+    for re in GDD_NAMES_NEXT_RES
+        .into_iter()
+        .chain([&DESIGN_NAMES_NEXT_RE])
+    {
         if test_before(re, text, doc.at)? {
             called = true;
             break;

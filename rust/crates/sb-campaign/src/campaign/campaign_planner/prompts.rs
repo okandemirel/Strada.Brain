@@ -15,13 +15,25 @@ use sb_values::campaign::scope_types::ACCEPTANCE_DIR;
 pub fn planner_system(scope: &GddScope, gdd_saved: bool, scope_gate: ScopeGateMode) -> String {
     let mut asks: Vec<&str> = Vec::new();
     for (asked, text) in [
-        (scope.asks.ui, "UI/screen flow (every screen the GDD names, wired from the first screen into play and on to the result)"),
-        (scope.asks.audio, "audio (music and SFX bound to AudioSources in the shipped scenes)"),
+        (
+            scope.asks.ui,
+            "UI/screen flow (every screen the GDD names, wired from the first screen into play and on to the result)",
+        ),
+        (
+            scope.asks.audio,
+            "audio (music and SFX bound to AudioSources in the shipped scenes)",
+        ),
         (scope.asks.onboarding, "onboarding/tutorial (FTUE)"),
         (scope.asks.save, "save/persistence"),
         (scope.asks.settings, "settings/options"),
-        (scope.asks.performance, "performance targets (the GDD's fps/boot numbers, measured in the built player)"),
-        (scope.asks.build, "the platform build (a runnable artifact for the GDD's platform)"),
+        (
+            scope.asks.performance,
+            "performance targets (the GDD's fps/boot numbers, measured in the built player)",
+        ),
+        (
+            scope.asks.build,
+            "the platform build (a runnable artifact for the GDD's platform)",
+        ),
     ] {
         if asked {
             asks.push(text);
@@ -50,7 +62,9 @@ pub fn planner_system(scope: &GddScope, gdd_saved: bool, scope_gate: ScopeGateMo
     let acceptance_bar = if scope_gate == ScopeGateMode::Off {
         String::new()
     } else {
-        format!("the campaign's acceptance checks for this milestone's GDD rows pass ({ACCEPTANCE_DIR}, system-owned), ")
+        format!(
+            "the campaign's acceptance checks for this milestone's GDD rows pass ({ACCEPTANCE_DIR}, system-owned), "
+        )
     };
     let min = number_to_string(scope.min_milestones);
     let max = number_to_string(scope.max_milestones);

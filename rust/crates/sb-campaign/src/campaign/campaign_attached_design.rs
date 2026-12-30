@@ -22,7 +22,11 @@ use crate::Error;
 use crate::re::{Rx, js_regex};
 use crate::units::{index_of, js, lower, sl, units};
 
-js_regex!(EXTRACTABLE_RE, r"\.(docx|odt|rtf|pdf|md|markdown|txt)$", "i");
+js_regex!(
+    EXTRACTABLE_RE,
+    r"\.(docx|odt|rtf|pdf|md|markdown|txt)$",
+    "i"
+);
 js_regex!(FORGET_NOT_RE, r"unutma\p{L}*", "gu");
 js_regex!(JOINS_RE, r"[\p{L}\p{N}_]", "u");
 js_regex!(EXTENSION_RE, r"\.[^.]+$", "");
@@ -123,9 +127,7 @@ fn turned_away_by_name(text: &[u16], name: &str) -> Result<bool, JsError> {
         .then(|| stem.clone())
         .into_iter()
         .chain(words.iter().cloned())
-        .filter(|word| {
-            word.len() > 2 && !GENERIC_NAME_WORDS.iter().any(|g| units(g) == *word)
-        })
+        .filter(|word| word.len() > 2 && !GENERIC_NAME_WORDS.iter().any(|g| units(g) == *word))
         .collect();
     for call in &itself {
         for at in word_starts(&caption, call)? {
@@ -313,10 +315,7 @@ fn caption_intent(
         return Ok(Some(built(true)));
     }
     // What is left beside a design is unclear, so it is asked about.
-    Ok(
-        (is_design && !asks_for_work && !SAYS_SOMETHING_ELSE_RE.test(&said)?)
-            .then(|| built(true)),
-    )
+    Ok((is_design && !asks_for_work && !SAYS_SOMETHING_ELSE_RE.test(&said)?).then(|| built(true)))
 }
 
 /// The first document the message carried bytes for, and why no design came out of it.
