@@ -366,7 +366,7 @@ fn event_value(event: &Event, t0: f64) -> (&'static str, Value) {
                 .put("totalNodes", n(e.total_nodes))
                 .put("succeeded", n(e.succeeded))
                 .put("failed", n(e.failed))
-                .put("blocked", n(e.blocked))
+                .put("blocked", n(e.blocked.unwrap()))
                 .put("skipped", n(e.skipped))
                 .put("cost", n(e.cost))
                 .put("duration", n(e.duration))

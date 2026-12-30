@@ -737,7 +737,7 @@ impl SupervisorBrain {
                 total_nodes: result.total_nodes,
                 succeeded: result.succeeded,
                 failed: result.failed,
-                blocked: 0.0,
+                blocked: Some(0.0),
                 skipped: result.skipped,
                 cost: result.total_cost,
                 duration: result.total_duration,

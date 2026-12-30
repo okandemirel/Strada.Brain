@@ -13,7 +13,14 @@ test-hooks = []
 [dependencies]
 sb-channels = { path = "../sb-channels" }
 sb-config.workspace = true
+sb-budget = { path = "../sb-budget" }
 sb-contracts.workspace = true
+sb-daemon = { path = "../sb-daemon" }
+sb-learning = { path = "../sb-learning" }
+sb-nodehost = { path = "../sb-nodehost" }
+sb-records = { path = "../sb-records" }
+sb-retrieval = { path = "../sb-retrieval" }
+sb-tools = { path = "../sb-tools" }
 sb-goals = { path = "../sb-goals" }
 sb-js.workspace = true
 sb-log.workspace = true
@@ -36,6 +43,7 @@ tokio = { workspace = true, features = ["io-util", "net", "sync"] }
 
 [dev-dependencies]
 sb-web = { path = ".", features = ["test-hooks"] }
+sb-testkit = { path = "../sb-testkit" }
 sb-replay.workspace = true
 sb-security = { workspace = true, features = ["test-hooks"] }
 serde_json.workspace = true

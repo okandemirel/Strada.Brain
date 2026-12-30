@@ -16,8 +16,8 @@ fn update(status: &str) -> MonitorTaskUpdate {
         elapsed: None,
         started_at: None,
         completed_at: None,
-        conversation_id: None,
         output: None,
+        conversation_id: None,
     }
 }
 
