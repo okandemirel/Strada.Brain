@@ -47,3 +47,6 @@ pub type CampaignCell = sb_rt::Owned<StoredCampaign>;
 /// A CLAUSE START: the beginning of a line, or just after a colon, dash or sentence end. Never
 /// after a quote: that is prose ABOUT the message.
 pub const CLAUSE_START: &str = "(?:^|(?<=[:.\\-\u{2014}]\\s))\\s*";
+
+#[cfg(test)]
+mod tests_modules;
