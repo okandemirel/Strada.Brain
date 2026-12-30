@@ -76,6 +76,10 @@ use crate::agents::liveness_hub::notify_task_liveness;
 use crate::agents::tool_call_cancel::cancelled_tool_result;
 use crate::error::AgentError;
 
+/// `onSkillCreated` as the tool context carries it.
+type HotLoadHook =
+    Rc<dyn Fn(String) -> LocalFuture<'static, Result<Option<SkillHotLoadVerdict>, AppError>>>;
+
 fn js<T>(result: Result<T, JsError>) -> Result<T, AppError> {
     result.map_err(|e| AppError::new(e.to_string()))
 }
@@ -227,12 +231,7 @@ impl Orchestrator {
                     .map(|tool| tool as Rc<dyn IToolBase>)
             })),
             on_skill_created: skills.map(|this| {
-                let hook: Rc<
-                    dyn Fn(
-                        String,
-                    )
-                        -> LocalFuture<'static, Result<Option<SkillHotLoadVerdict>, AppError>>,
-                > = Rc::new(move |path: String| {
+                let hook: HotLoadHook = Rc::new(move |path: String| {
                     let this = this.clone();
                     Box::pin(async move {
                         let verdict = agent(start(this.hot_load_skill(path)).await)?;
@@ -387,9 +386,7 @@ impl Orchestrator {
                 meta.insert("chatId", context.chat_id.as_str());
                 meta.insert("tool", name.as_str());
                 meta.insert("error", error.message.as_str());
-                js(log()?
-                    .error("Tool call gate failed", Some(meta))
-                    .map_err(Into::into))?;
+                js(log()?.error("Tool call gate failed", Some(meta)))?;
                 let mut content = JsString::from("Tool execution failed: ");
                 content.push(&js(describe_tool_error(Thrown::Error(&JsString::from(
                     error.message.as_str(),
@@ -431,9 +428,7 @@ impl Orchestrator {
             meta.insert("tool", call.name.as_str());
             meta.insert("phase", phase.as_str());
             meta.insert("at", "gate");
-            js(log()?
-                .info("Phase write refused", Some(meta))
-                .map_err(Into::into))?;
+            js(log()?.info("Phase write refused", Some(meta)))?;
             return Ok(phase_write_refusal_result(&call.id, phase));
         }
 
@@ -500,12 +495,10 @@ impl Orchestrator {
                 let mut meta = Meta::new();
                 meta.insert("chatId", chat_id);
                 meta.insert("blockCount", block_count);
-                js(log()?
-                    .info(
-                        "Clarification loop breaker: letting ask_user through after repeated blocks",
-                        Some(meta),
-                    )
-                    .map_err(Into::into))?;
+                js(log()?.info(
+                    "Clarification loop breaker: letting ask_user through after repeated blocks",
+                    Some(meta),
+                ))?;
             }
             // Reset when ask_user goes through.
             self.ask_user_block_counts
@@ -602,7 +595,7 @@ impl Orchestrator {
                                 .filter(|v| !matches!(v, Value::Undefined))
                                 .map(|v| {
                                     sb_js::number::js_min(
-                                        FILE_LIMITS.max_lines as f64,
+                                        FILE_LIMITS.max_lines,
                                         sb_js::number::js_max(1.0, number_of(v)),
                                     )
                                 }),
@@ -707,9 +700,7 @@ impl Orchestrator {
                 .map(|b| b.as_str().to_owned())
                 .collect::<Vec<String>>(),
         );
-        js(log()?
-            .debug("Resolved tool execution policy", Some(meta))
-            .map_err(Into::into))?;
+        js(log()?.debug("Resolved tool execution policy", Some(meta)))?;
         if policy.mode.as_str() == "blocked" {
             if policy
                 .hard_blockers
@@ -812,9 +803,7 @@ impl Orchestrator {
             if let Err(error) = scan {
                 let mut meta = Meta::new();
                 meta.insert("error", error.message.as_str());
-                js(log()?
-                    .debug("Intervention evaluation skipped", Some(meta))
-                    .map_err(Into::into))?;
+                js(log()?.debug("Intervention evaluation skipped", Some(meta)))?;
             }
         }
 
@@ -822,9 +811,7 @@ impl Orchestrator {
         meta.insert("chatId", chat_id);
         meta.insert("tool", active.name.as_str());
         meta.insert("input", active.input.clone());
-        js(log()?
-            .debug("Executing tool", Some(meta))
-            .map_err(Into::into))?;
+        js(log()?.debug("Executing tool", Some(meta)))?;
 
         // Gate: review of the write, then the judge of a chat request's writes.
         let mut ruling = None;
@@ -977,7 +964,7 @@ impl Orchestrator {
                 TOOL_RESULT_LOG_PREVIEW
             };
             meta.insert("resultPreview", preview(&outcome.content, max));
-            js(log()?.info("Tool executed", Some(meta)).map_err(Into::into))?;
+            js(log()?.info("Tool executed", Some(meta)))?;
             match ruling.as_ref().and_then(|r| r.ran.clone()) {
                 Some(ran) => start(ran(!is_error)).await?,
                 None => yield_now().await,
@@ -1047,9 +1034,7 @@ impl Orchestrator {
                 meta.insert("chatId", chat_id);
                 meta.insert("tool", active.name.as_str());
                 meta.insert("error", error.message.as_str());
-                js(log()?
-                    .error("Tool execution error", Some(meta))
-                    .map_err(Into::into))?;
+                js(log()?.error("Tool execution error", Some(meta)))?;
                 emit_substep(SubstepStatus::Skipped);
                 self.track_tool_error(&breaker_key, &active.name, true, breaker_target.as_ref());
                 // A thrown error is a failure too: the whole message is kept on disk.

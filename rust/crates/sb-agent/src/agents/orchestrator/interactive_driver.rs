@@ -1,6 +1,14 @@
 //! The interactive driver: which calls are resolved without the person, the execution policy of a
 //! call, the review of a write the run manages itself, and the progress signals of a tool batch.
 
+use sb_contracts::agent_core::routing::routing_types::{ExecutionTrace, PhaseOutcome};
+use sb_contracts::learning::types::TrajectoryReplayContext;
+use sb_kernel::agent_core::routing::provider_router::ProviderRouter;
+use sb_prompt::PromptError;
+use sb_prompt::agents::orchestrator_trajectory_replay::{
+    ExecutionRecords, TrajectoryReplayDeps, TrajectoryReplayParams, build_trajectory_replay_context,
+};
+use sb_rt::{start, yield_now};
 use std::rc::Rc;
 
 use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolResult};
@@ -729,5 +737,67 @@ impl Orchestrator {
             "iu",
             &command,
         )
+    }
+}
+
+/// The router's recent records, as the replay reads them.
+struct RouterRecords(Rc<ProviderRouter>);
+
+impl ExecutionRecords for RouterRecords {
+    fn get_recent_execution_traces(
+        &self,
+        limit: f64,
+        identity_key: &str,
+    ) -> Option<Result<Vec<ExecutionTrace>, PromptError>> {
+        Some(Ok(self
+            .0
+            .get_recent_execution_traces(limit, Some(identity_key))))
+    }
+
+    fn get_recent_phase_outcomes(
+        &self,
+        limit: f64,
+        identity_key: &str,
+    ) -> Option<Result<Vec<PhaseOutcome>, PromptError>> {
+        Some(Ok(self
+            .0
+            .get_recent_phase_outcomes(limit, Some(identity_key))))
+    }
+}
+
+impl Orchestrator {
+    /// The learning context a trajectory is replayed with.
+    pub fn build_trajectory_replay_context(
+        self: &Rc<Self>,
+        params: TrajectoryReplayParams,
+    ) -> LocalFuture<'static, Result<TrajectoryReplayContext, AppError>> {
+        let resolver = self.clone();
+        let deps = Rc::new(TrajectoryReplayDeps {
+            trajectory_replay_retriever: self.trajectory_replay_retriever.clone().map(|r| r as _),
+            task_execution_store: self.task_execution_store.clone().map(|s| s as _),
+            user_profile_store: self.user_profile_store.clone().map(|s| s as _),
+            memory_manager: self.memory_manager.clone(),
+            // The project's world, as for the trajectory it replays, not a delegate's lease.
+            project_path: self.source_project_path.clone(),
+            provider_router: self
+                .provider_router
+                .clone()
+                .map(|r| Rc::new(RouterRecords(r)) as Rc<dyn ExecutionRecords>),
+            resolve_task_run_id: Box::new(move |chat_id, task_run_id| {
+                resolver.resolve_task_run_id(chat_id, task_run_id)
+            }),
+        });
+        let replay = start(async move {
+            build_trajectory_replay_context(deps, params)
+                .await
+                .map_err(|e| AppError::new(e.to_string()))
+        });
+        Box::pin(async move {
+            let replay = replay.await;
+            // An async method that returns the helper's promise.
+            yield_now().await;
+            yield_now().await;
+            replay
+        })
     }
 }

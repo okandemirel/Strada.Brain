@@ -1,8 +1,7 @@
 //! `agents/orchestrator.ts`: the shell over sb-turn and sb-engine. This unit ports its first
-//! half; what the second half owns is in [`ag2`].
+//! half, with the test hooks in [`test_hooks`].
 
 // Until W8-AG2 lands, much of this half has its only callers there.
-#![allow(dead_code)]
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -10,7 +9,6 @@ use std::rc::Rc;
 
 use hashlink::LinkedHashMap;
 use sb_codeintel::agents::dotnet_project_presence::DotnetProjectPresence;
-use sb_config::config::config_types::types::memory::ReRetrievalConfig;
 use sb_config::config::config_types::types::strada::StradaDependencyConfig;
 use sb_config::config::config_types::types::tasks::{InteractionConfig, TaskConfig};
 use sb_config::config::strada_deps::StradaDepsStatus;
@@ -67,7 +65,6 @@ use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
 };
 use sb_verify::agents::autonomy::interaction_policy::InteractionPolicyStateMachine;
 
-pub mod ag2;
 mod base_prompt;
 mod compaction;
 mod dependency_setup;
@@ -85,10 +82,13 @@ mod supervisor_admission;
 mod synthesis;
 #[cfg(any(test, feature = "test-hooks"))]
 mod test_access;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_hooks;
 mod tool_breaker;
 mod tool_execution;
 mod tool_view;
 mod turn_call;
+mod turn_pipeline;
 
 pub use base_prompt::FrameworkKnowledge;
 pub use dependency_setup::AskUserClarification;
@@ -183,9 +183,6 @@ pub struct Orchestrator {
     pub(crate) env: Rc<sb_log::runtime_paths::Env>,
     /// The records of chat work a judged write is kept in; the run's own store when unset.
     pub(crate) chat_work: Option<sb_turn::agents::orchestrator_write_gate::ChatWork>,
-    /// `channel.canRequestConfirmation?`.
-    pub(crate) can_request_confirmation:
-        Option<sb_turn::agents::orchestrator_write_gate::CanAskChat>,
     pub(crate) vault_write_hook: RefCell<Option<Rc<sb_retrieval::vault::write_hook::WriteHook>>>,
     pub(crate) vault_registry: Option<VaultRegistry>,
     pub(crate) vault_write_hook_budget_ms: f64,
@@ -243,11 +240,9 @@ pub struct Orchestrator {
     /// The warn-tier rules that fired in each run.
     pub(crate) run_warnings: RefCell<LinkedHashMap<String, Vec<RunWarning>>>,
     pub(crate) goal_decomposer: Option<Rc<GoalDecomposer>>,
-    pub(crate) re_retrieval_config: Option<ReRetrievalConfig>,
     pub(crate) embedding_provider: Option<Rc<dyn IEmbeddingProvider>>,
     pub(crate) goal_storage: RefCell<Option<Rc<GoalStorage>>>,
     pub(crate) active_goal_trees: Rc<RefCell<LinkedHashMap<String, GoalTree>>>,
-    pub(crate) pending_resume_trees: Rc<RefCell<LinkedHashMap<String, Vec<GoalTree>>>>,
     pub(crate) resume_offer_shown: RefCell<HashSet<String>>,
     pub(crate) task_manager: RefCell<Option<Rc<dyn TaskControl>>>,
     pub(crate) workspace_bus: RefCell<Option<WorkspaceBus>>,
@@ -314,7 +309,7 @@ pub struct Orchestrator {
     pub(crate) provider_health:
         sb_providers::agents::providers::provider_health::ProviderHealthRegistry,
     #[cfg(any(test, feature = "test-hooks"))]
-    pub(crate) test_hooks: ag2::TestHooks,
+    pub(crate) test_hooks: test_hooks::TestHooks,
 }
 
 /// The call a session's next provider turn was planned for.
