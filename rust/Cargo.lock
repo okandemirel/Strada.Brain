@@ -2560,6 +2560,7 @@ dependencies = [
  "sb-kernel",
  "sb-learning",
  "sb-log",
+ "sb-memory",
  "sb-net",
  "sb-prompt",
  "sb-providers",
