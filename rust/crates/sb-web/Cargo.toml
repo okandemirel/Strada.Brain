@@ -13,6 +13,12 @@ test-hooks = []
 [dependencies]
 sb-channels = { path = "../sb-channels" }
 sb-config.workspace = true
+sb-extensions = { path = "../sb-extensions" }
+sb-instance = { path = "../sb-instance" }
+sb-memory = { path = "../sb-memory" }
+sb-orchestrate = { path = "../sb-orchestrate" }
+sb-providers = { path = "../sb-providers" }
+sb-workspace = { path = "../sb-workspace" }
 sb-budget = { path = "../sb-budget" }
 sb-contracts.workspace = true
 sb-daemon = { path = "../sb-daemon" }
@@ -39,6 +45,7 @@ libc.workspace = true
 rusqlite.workspace = true
 sha1.workspace = true
 sha2.workspace = true
+base64 = "0.22"
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "sync"] }
 
@@ -48,6 +55,8 @@ sb-testkit = { path = "../sb-testkit" }
 sb-replay.workspace = true
 sb-security = { workspace = true, features = ["test-hooks"] }
 serde_json.workspace = true
+# `TrustKind`, which the change-review route test seeds the chat-work ledger with.
+sb-verify = { path = "../sb-verify" }
 
 [lints]
 workspace = true
