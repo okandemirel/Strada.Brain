@@ -24,19 +24,20 @@ lacks an assertion, so nothing was added. `fixtures/sb-web/W10-WEBT2/ported-test
   `destroy` does nothing. On a socket the request is destroyed first, so the port asserts that
   no answer arrives and no row is written, as W10-WEB2 does for the body reader.
 - No recording of its own for the ported cases: W10-WEB2 and W10-WEB3 recorded these routes.
+  The check's held-out recording is under "Check".
 
 ## Product code and await points
 
-No product code was added or changed, so there are no new async functions. The tests reach the
-mocked storage outcomes through the database: a dropped table, a `BEFORE INSERT` or
+Porting the cases needed no product change. The check found porting errors and repaired them in
+`canvas_storage.rs`, `canvas_routes/`, `change_review_routes.rs` and `server/` (see "Check");
+no lower crate changed. No async function was added and no await was added or removed. The tests
+reach the mocked storage outcomes through the database: a dropped table, a `BEFORE INSERT` or
 `BEFORE DELETE` trigger, and for "the version of its own write" an `AFTER UPDATE` trigger,
 which `RETURNING` does not see.
 
 No platform-dependent case.
 
 ## Check
-
-Two parts of the text above are of the port alone: the check did add product code and a recording.
 
 - Recording: `fixtures/sb-web/W10-WEBT2/record-held-out.ts` with the inputs of
   `held-out-cases.ts` drives the original handlers behind a real node:http server (Node 26.15.0,
