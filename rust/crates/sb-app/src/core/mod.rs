@@ -11,6 +11,7 @@ pub mod bootstrap_stages;
 pub mod chain_readiness;
 pub mod channel_activity_registry;
 pub(crate) mod crash;
+pub mod file_watch_backend;
 pub mod framework_store_handoff;
 pub mod launcher;
 pub mod model_selection_boot;
