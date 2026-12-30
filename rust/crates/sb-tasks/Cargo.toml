@@ -36,6 +36,7 @@ hashlink.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-agent = { path = "../sb-agent", features = ["test-hooks"] }
 sb-orchestrate = { path = "../sb-orchestrate" }
 sb-engine = { path = "../sb-engine" }
 sb-acceptance = { path = "../sb-acceptance", features = ["test-hooks"] }

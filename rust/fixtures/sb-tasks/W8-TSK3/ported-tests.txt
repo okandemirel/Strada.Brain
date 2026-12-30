@@ -120,9 +120,11 @@ by the sentence alone, without touching the budget	checkpoint_replay_handler_tes
 a blocked one	checkpoint_replay_handler_test::a_blocked_row_under_replay_is_described_as_being_replayed
 a failed one	checkpoint_replay_handler_test::a_failed_row_under_replay_is_described_as_being_replayed
 
-# src/agents/orchestrator.test.ts: its four `new CommandHandler` cases were run by W8-AG2 (sb-agent, which cannot
-# depend on this crate) with a stand-in gate; the rule the gate stands for is this unit's and is held by
-# command_handler_owner_test and the recording.
+# src/agents/orchestrator.test.ts: the four cases with a real CommandHandler (left for this unit by W8-AGT1)
+asks the owner rule before a sentence turns autonomy on or switches the persona	owner_rule_orchestrator_test::asks_the_owner_rule_before_a_sentence_turns_autonomy_on_or_switches_the_persona
+draws no refusal for an everyday sentence that only names a persona or approval	owner_rule_orchestrator_test::draws_no_refusal_for_an_everyday_sentence_that_only_names_a_persona_or_approval
+never refuses a daemon run at setup and never reads its prompt into a profile	owner_rule_orchestrator_test::never_refuses_a_daemon_run_at_setup_and_never_reads_its_prompt_into_a_profile
+never refuses a /goal run at setup and never reads its text into a profile	owner_rule_orchestrator_test::never_refuses_a_goal_run_at_setup_and_never_reads_its_text_into_a_profile
 # src/channels/web (W10-WEB1) "refuses a guest's plain-language budget change that never reached the portal's gate
 # as /token": left, it needs WebChannel (sb-web, which this crate may not depend on). The handler's side of it is
 # command_handler_owner_test::asks_the_portal_who_a_web_caller_is.
