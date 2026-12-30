@@ -210,6 +210,8 @@ pub struct Parser {
     extensions_read: usize,
     extension_span: usize,
     upgrade: bool,
+    /// The server has no `upgrade` listener, so `shouldUpgradeCallback` says no.
+    ignores_upgrade: bool,
 }
 
 const WORDS: [(&[u8], Token); 3] = [
@@ -269,11 +271,20 @@ impl Default for Parser {
             extensions_read: 0,
             extension_span: 0,
             upgrade: false,
+            ignores_upgrade: false,
         }
     }
 }
 
 impl Parser {
+    /// For a server without an `upgrade` listener: an upgrade request is read as any other.
+    pub fn ignoring_upgrade(ignores_upgrade: bool) -> Self {
+        Self {
+            ignores_upgrade,
+            ..Self::default()
+        }
+    }
+
     /// Reads `bytes`. `Some` is how many of them were taken when the rest is in the protocol
     /// the request asked for.
     pub fn execute(&mut self, bytes: &[u8], sink: &mut dyn Sink) -> Result<Option<usize>, Refused> {
@@ -775,7 +786,8 @@ impl Parser {
         self.head_read = 0;
         self.pairs = 0;
         let connect = self.method_name() == "CONNECT";
-        self.upgrade = connect || (self.flags.upgrade && self.flags.connection_upgrade);
+        let asked = self.flags.upgrade && self.flags.connection_upgrade;
+        self.upgrade = connect || (!self.ignores_upgrade && asked);
         sink.head(Head {
             method: self.method_name().to_owned(),
             url: latin1(&self.url),
