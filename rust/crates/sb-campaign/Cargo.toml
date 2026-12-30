@@ -14,6 +14,7 @@ test-hooks = []
 sb-acceptance = { path = "../sb-acceptance" }
 sb-budget = { path = "../sb-budget" }
 sb-codeintel = { path = "../sb-codeintel" }
+sb-orchestrate = { path = "../sb-orchestrate" }
 sb-proc = { path = "../sb-proc" }
 sb-workspace = { path = "../sb-workspace" }
 sb-config.workspace = true

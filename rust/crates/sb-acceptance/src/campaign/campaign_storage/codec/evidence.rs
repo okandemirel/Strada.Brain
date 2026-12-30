@@ -58,6 +58,8 @@ pub(super) fn decode_playthrough(value: &Value) -> PlaythroughEvidence {
             worst_frame_ms: number(p, "worstFrameMs"),
         }),
         measured_at: js(value, "measuredAt"),
+        unrunnable_here: js(value, "unrunnableHere"),
+        missing_runner: js(value, "missingRunner"),
     }
 }
 
@@ -154,6 +156,8 @@ pub(super) fn encode_playthrough(e: &PlaythroughEvidence) -> Value {
             }),
         )
         .opt("measuredAt", e.measured_at.clone())
+        .opt("unrunnableHere", e.unrunnable_here.clone())
+        .opt("missingRunner", e.missing_runner.clone())
         .opt("allowanceNote", e.allowance_note.as_deref())
         .done()
 }
