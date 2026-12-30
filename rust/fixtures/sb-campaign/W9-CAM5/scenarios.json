@@ -6736,5 +6736,856 @@
     "at": -38000
    }
   }
+ },
+ {
+  "name": "part 3 answers for itself: untracked files",
+  "campaign": {
+   "id": "camp-pebble",
+   "chatId": "c1",
+   "channelType": "telegram",
+   "userId": "u1",
+   "projectRoot": "<root>",
+   "state": "done",
+   "gddPath": "docs/GDD.md",
+   "gddText": "# Pebble Hop\nCore Mechanic: hop between floating pebbles and land before they sink.\nThe game has 6 levels. Each level lasts at least 30 seconds.\nIt must hold 60 fps and boot in under 4 seconds. It ships on Android and iOS.\nThe game opens on the Main Menu screen.\nEvery hop plays a splash sound. Pebbles wobble with an animation.\n\n| Unlock | Element |\n|---|---|\n| Level 1 | Mossy Pebble |\n| Level 3 | Spinning Pebble |\n",
+   "draftAttempts": 0,
+   "milestones": [
+    {
+     "id": "m1",
+     "title": "Pebbles float",
+     "prompt": "Build sprint 1.",
+     "status": "green",
+     "attempts": 1,
+     "startedAtMs": "@-90000"
+    },
+    {
+     "id": "m2",
+     "title": "Hop and sink",
+     "prompt": "Build sprint 2.",
+     "status": "green",
+     "attempts": 2,
+     "startedAtMs": "@-90000",
+     "noWorkBounced": true,
+     "visualEvidenceBounced": true,
+     "timeBoxEscalations": 1,
+     "playthroughVerdict": {
+      "found": true,
+      "ok": true,
+      "scene": "Main",
+      "session": 1,
+      "outcome": "won",
+      "autoStarted": false,
+      "actions": 14,
+      "frames": {
+       "count": 120,
+       "flat": 2,
+       "maxMotionShare": 0.3149
+      },
+      "sessionCount": 6,
+      "sessions": [
+       {
+        "index": 1,
+        "outcome": "won",
+        "actions": 14,
+        "identitySource": "active-session"
+       },
+       {
+        "index": 2,
+        "outcome": "lost",
+        "actions": 9,
+        "identitySource": "start-acceptance"
+       }
+      ],
+      "perf": {
+       "medium": "editor-playmode-batch",
+       "bootSeconds": 2.25,
+       "avgFps": 61.55,
+       "playFrames": 600,
+       "worstFrameMs": 33.5
+      }
+     },
+     "commits": [
+      "0123456789abcdef0123456789abcdef01234567"
+     ],
+     "taskId": "t2"
+    },
+    {
+     "id": "m3",
+     "title": "Final delivery",
+     "prompt": "Build sprint 3.",
+     "status": "green",
+     "attempts": 1,
+     "startedAtMs": "@-90000",
+     "testVerdict": "PlayMode 12/12 passed",
+     "testVerdictUnfiltered": true,
+     "commitNote": "  committed 1 file",
+     "compileVerdict": {
+      "ok": true,
+      "ran": true
+     },
+     "buildVerdict": {
+      "ran": true,
+      "ok": true,
+      "target": "android",
+      "requestedTarget": "android",
+      "artifactPath": "<root>/Builds/pebble.apk",
+      "sizeBytes": 23456789,
+      "durationMs": 91500
+     },
+     "playthroughVerdict": {
+      "found": true,
+      "ok": true,
+      "scene": "Main",
+      "session": 1,
+      "outcome": "won",
+      "autoStarted": false,
+      "actions": 14,
+      "frames": {
+       "count": 120,
+       "flat": 2,
+       "maxMotionShare": 0.3149
+      },
+      "sessionCount": 6,
+      "sessions": [
+       {
+        "index": 1,
+        "outcome": "won",
+        "actions": 14,
+        "identitySource": "active-session"
+       },
+       {
+        "index": 2,
+        "outcome": "lost",
+        "actions": 9,
+        "identitySource": "start-acceptance"
+       }
+      ],
+      "perf": {
+       "medium": "editor-playmode-batch",
+       "bootSeconds": 2.25,
+       "avgFps": 61.55,
+       "playFrames": 600,
+       "worstFrameMs": 33.5
+      }
+     },
+     "playerPlaythrough": {
+      "found": true,
+      "ok": false,
+      "scene": "Main",
+      "session": 1,
+      "outcome": "won",
+      "autoStarted": false,
+      "actions": 14,
+      "frames": {
+       "count": 120,
+       "flat": 2,
+       "maxMotionShare": 0.3149
+      },
+      "sessionCount": 6,
+      "sessions": [
+       {
+        "index": 1,
+        "outcome": "won",
+        "actions": 14,
+        "identitySource": "active-session"
+       },
+       {
+        "index": 2,
+        "outcome": "lost",
+        "actions": 9,
+        "identitySource": "start-acceptance"
+       }
+      ],
+      "perf": {
+       "medium": "editor-playmode-batch",
+       "bootSeconds": 2.25,
+       "avgFps": 61.55,
+       "playFrames": 600,
+       "worstFrameMs": 33.5
+      },
+      "reasons": [
+       "froze on the second pebble"
+      ]
+     },
+     "gddClaims": [
+      "GDD fps ≥ 60: MET — 61.6 measured",
+      "GDD level count = 6: NOT MET — 2 played"
+     ],
+     "visualEvidence": "observed",
+     "structureFindings": [
+      "Project art: 4 sprites, 1 placeholder",
+      "Project audio: 0 clips",
+      "The entry scene has 8 objects"
+     ]
+    }
+   ],
+   "currentMilestone": 2,
+   "createdAt": "@-600000",
+   "updatedAt": "@-1000",
+   "independentReview": {
+    "ok": true,
+    "model": "m-1",
+    "text": "Solid. One weak check.",
+    "ms": 4200,
+    "gate": {
+     "mode": "on",
+     "reopened": [
+      "r1"
+     ],
+     "added": [],
+     "disclosed": [
+      "one finding named no row"
+     ]
+    }
+   }
+  },
+  "steps": [
+   [
+    "compile",
+    2
+   ],
+   [
+    "report",
+    true
+   ],
+   [
+    "packages",
+    null,
+    "c1"
+   ],
+   [
+    "open"
+   ],
+   [
+    "remediate"
+   ],
+   [
+    "claims",
+    2
+   ]
+  ],
+  "files": {
+   "docs/GDD.md": "# Pebble Hop\nCore Mechanic: hop between floating pebbles and land before they sink.\nThe game has 6 levels. Each level lasts at least 30 seconds.\nIt must hold 60 fps and boot in under 4 seconds. It ships on Android and iOS.\nThe game opens on the Main Menu screen.\nEvery hop plays a splash sound. Pebbles wobble with an animation.\n\n| Unlock | Element |\n|---|---|\n| Level 1 | Mossy Pebble |\n| Level 3 | Spinning Pebble |\n",
+   "ProjectSettings/EditorBuildSettings.asset": "%YAML 1.1\n--- !u!1045 &1\nEditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Scenes/Main.unity\n    guid: 0\n  - enabled: 1\n    path: Assets/Scenes/SmokeTest.unity\n    guid: 0\n  - enabled: 1\n    path: Assets/Scenes/Credits.unity\n    guid: 0\n",
+   "ProjectSettings/ProjectVersion.txt": "m_EditorVersion: 6000.0.30f1\n",
+   "ProjectSettings/ProjectSettings.asset": "PlayerSettings:\n  companyName: DefaultCompany\n  productName: project\n  applicationIdentifier: {}\n  defaultScreenOrientation: 4\n",
+   "Assets/Scenes/Main.unity": "%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: Obj1\n--- !u!1 &2\nGameObject:\n  m_Name: Obj2\n--- !u!1 &3\nGameObject:\n  m_Name: Obj3\n--- !u!1 &4\nGameObject:\n  m_Name: Obj4\n--- !u!1 &5\nGameObject:\n  m_Name: Obj5\n--- !u!1 &6\nGameObject:\n  m_Name: Obj6\n--- !u!1 &7\nGameObject:\n  m_Name: Obj7\n--- !u!1 &8\nGameObject:\n  m_Name: Obj8\n",
+   "Assets/Scenes/SmokeTest.unity": "%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: Probe\n",
+   "Assets/Scripts/Pebble.cs": "using UnityEngine;\npublic class MossyPebble : MonoBehaviour {}\n",
+   "Recordings/a.png": {
+    "fill": "a",
+    "size": 2000,
+    "at": -40000
+   },
+   "Recordings/b.png": {
+    "fill": "b",
+    "size": 2100,
+    "at": -39000
+   },
+   "Recordings/device-install/c.png": {
+    "fill": "c",
+    "size": 2000,
+    "at": -38000
+   },
+   "Recordings/tiny.jpg": {
+    "fill": "t",
+    "size": 10,
+    "at": -38000
+   }
+  },
+  "options": {
+   "compile": true,
+   "history": true,
+   "realParts": true
+  },
+  "git": [
+   {
+    "at": -80000,
+    "message": "add the pebble",
+    "files": {
+     "Assets/Scripts/Sink.cs": "class Sink {}\n"
+    }
+   },
+   {
+    "at": -50000,
+    "message": "notes",
+    "files": {
+     "docs/notes.md": "notes\n"
+    }
+   }
+  ]
+ },
+ {
+  "name": "part 3 answers for itself: no repository",
+  "campaign": {
+   "id": "camp-pebble",
+   "chatId": "c1",
+   "channelType": "telegram",
+   "userId": "u1",
+   "projectRoot": "<root>",
+   "state": "done",
+   "gddPath": "docs/GDD.md",
+   "gddText": "# Pebble Hop\nCore Mechanic: hop between floating pebbles and land before they sink.\nThe game has 6 levels. Each level lasts at least 30 seconds.\nIt must hold 60 fps and boot in under 4 seconds. It ships on Android and iOS.\nThe game opens on the Main Menu screen.\nEvery hop plays a splash sound. Pebbles wobble with an animation.\n\n| Unlock | Element |\n|---|---|\n| Level 1 | Mossy Pebble |\n| Level 3 | Spinning Pebble |\n",
+   "draftAttempts": 0,
+   "milestones": [
+    {
+     "id": "m1",
+     "title": "Pebbles float",
+     "prompt": "Build sprint 1.",
+     "status": "green",
+     "attempts": 1,
+     "startedAtMs": "@-90000"
+    },
+    {
+     "id": "m2",
+     "title": "Hop and sink",
+     "prompt": "Build sprint 2.",
+     "status": "green",
+     "attempts": 2,
+     "startedAtMs": "@-90000",
+     "noWorkBounced": true,
+     "visualEvidenceBounced": true,
+     "timeBoxEscalations": 1,
+     "playthroughVerdict": {
+      "found": true,
+      "ok": true,
+      "scene": "Main",
+      "session": 1,
+      "outcome": "won",
+      "autoStarted": false,
+      "actions": 14,
+      "frames": {
+       "count": 120,
+       "flat": 2,
+       "maxMotionShare": 0.3149
+      },
+      "sessionCount": 6,
+      "sessions": [
+       {
+        "index": 1,
+        "outcome": "won",
+        "actions": 14,
+        "identitySource": "active-session"
+       },
+       {
+        "index": 2,
+        "outcome": "lost",
+        "actions": 9,
+        "identitySource": "start-acceptance"
+       }
+      ],
+      "perf": {
+       "medium": "editor-playmode-batch",
+       "bootSeconds": 2.25,
+       "avgFps": 61.55,
+       "playFrames": 600,
+       "worstFrameMs": 33.5
+      }
+     },
+     "commits": [
+      "0123456789abcdef0123456789abcdef01234567"
+     ],
+     "taskId": "t2"
+    },
+    {
+     "id": "m3",
+     "title": "Final delivery",
+     "prompt": "Build sprint 3.",
+     "status": "green",
+     "attempts": 1,
+     "startedAtMs": "@-90000",
+     "testVerdict": "PlayMode 12/12 passed",
+     "testVerdictUnfiltered": true,
+     "commitNote": "  committed 1 file",
+     "compileVerdict": {
+      "ok": true,
+      "ran": true
+     },
+     "buildVerdict": {
+      "ran": true,
+      "ok": true,
+      "target": "android",
+      "requestedTarget": "android",
+      "artifactPath": "<root>/Builds/pebble.apk",
+      "sizeBytes": 23456789,
+      "durationMs": 91500
+     },
+     "playthroughVerdict": {
+      "found": true,
+      "ok": true,
+      "scene": "Main",
+      "session": 1,
+      "outcome": "won",
+      "autoStarted": false,
+      "actions": 14,
+      "frames": {
+       "count": 120,
+       "flat": 2,
+       "maxMotionShare": 0.3149
+      },
+      "sessionCount": 6,
+      "sessions": [
+       {
+        "index": 1,
+        "outcome": "won",
+        "actions": 14,
+        "identitySource": "active-session"
+       },
+       {
+        "index": 2,
+        "outcome": "lost",
+        "actions": 9,
+        "identitySource": "start-acceptance"
+       }
+      ],
+      "perf": {
+       "medium": "editor-playmode-batch",
+       "bootSeconds": 2.25,
+       "avgFps": 61.55,
+       "playFrames": 600,
+       "worstFrameMs": 33.5
+      }
+     },
+     "playerPlaythrough": {
+      "found": true,
+      "ok": false,
+      "scene": "Main",
+      "session": 1,
+      "outcome": "won",
+      "autoStarted": false,
+      "actions": 14,
+      "frames": {
+       "count": 120,
+       "flat": 2,
+       "maxMotionShare": 0.3149
+      },
+      "sessionCount": 6,
+      "sessions": [
+       {
+        "index": 1,
+        "outcome": "won",
+        "actions": 14,
+        "identitySource": "active-session"
+       },
+       {
+        "index": 2,
+        "outcome": "lost",
+        "actions": 9,
+        "identitySource": "start-acceptance"
+       }
+      ],
+      "perf": {
+       "medium": "editor-playmode-batch",
+       "bootSeconds": 2.25,
+       "avgFps": 61.55,
+       "playFrames": 600,
+       "worstFrameMs": 33.5
+      },
+      "reasons": [
+       "froze on the second pebble"
+      ]
+     },
+     "gddClaims": [
+      "GDD fps ≥ 60: MET — 61.6 measured",
+      "GDD level count = 6: NOT MET — 2 played"
+     ],
+     "visualEvidence": "observed",
+     "structureFindings": [
+      "Project art: 4 sprites, 1 placeholder",
+      "Project audio: 0 clips",
+      "The entry scene has 8 objects"
+     ]
+    }
+   ],
+   "currentMilestone": 2,
+   "createdAt": "@-600000",
+   "updatedAt": "@-1000",
+   "independentReview": {
+    "ok": true,
+    "model": "m-1",
+    "text": "Solid. One weak check.",
+    "ms": 4200,
+    "gate": {
+     "mode": "on",
+     "reopened": [
+      "r1"
+     ],
+     "added": [],
+     "disclosed": [
+      "one finding named no row"
+     ]
+    }
+   }
+  },
+  "steps": [
+   [
+    "compile",
+    2
+   ],
+   [
+    "report",
+    true
+   ],
+   [
+    "packages",
+    null,
+    "c1"
+   ],
+   [
+    "open"
+   ],
+   [
+    "remediate"
+   ],
+   [
+    "claims",
+    2
+   ]
+  ],
+  "files": {
+   "docs/GDD.md": "# Pebble Hop\nCore Mechanic: hop between floating pebbles and land before they sink.\nThe game has 6 levels. Each level lasts at least 30 seconds.\nIt must hold 60 fps and boot in under 4 seconds. It ships on Android and iOS.\nThe game opens on the Main Menu screen.\nEvery hop plays a splash sound. Pebbles wobble with an animation.\n\n| Unlock | Element |\n|---|---|\n| Level 1 | Mossy Pebble |\n| Level 3 | Spinning Pebble |\n",
+   "ProjectSettings/EditorBuildSettings.asset": "%YAML 1.1\n--- !u!1045 &1\nEditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Scenes/Main.unity\n    guid: 0\n  - enabled: 1\n    path: Assets/Scenes/SmokeTest.unity\n    guid: 0\n  - enabled: 1\n    path: Assets/Scenes/Credits.unity\n    guid: 0\n",
+   "ProjectSettings/ProjectVersion.txt": "m_EditorVersion: 6000.0.30f1\n",
+   "ProjectSettings/ProjectSettings.asset": "PlayerSettings:\n  companyName: DefaultCompany\n  productName: project\n  applicationIdentifier: {}\n  defaultScreenOrientation: 4\n",
+   "Assets/Scenes/Main.unity": "%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: Obj1\n--- !u!1 &2\nGameObject:\n  m_Name: Obj2\n--- !u!1 &3\nGameObject:\n  m_Name: Obj3\n--- !u!1 &4\nGameObject:\n  m_Name: Obj4\n--- !u!1 &5\nGameObject:\n  m_Name: Obj5\n--- !u!1 &6\nGameObject:\n  m_Name: Obj6\n--- !u!1 &7\nGameObject:\n  m_Name: Obj7\n--- !u!1 &8\nGameObject:\n  m_Name: Obj8\n",
+   "Assets/Scenes/SmokeTest.unity": "%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: Probe\n",
+   "Assets/Scripts/Pebble.cs": "using UnityEngine;\npublic class MossyPebble : MonoBehaviour {}\n",
+   "Recordings/a.png": {
+    "fill": "a",
+    "size": 2000,
+    "at": -40000
+   },
+   "Recordings/b.png": {
+    "fill": "b",
+    "size": 2100,
+    "at": -39000
+   },
+   "Recordings/device-install/c.png": {
+    "fill": "c",
+    "size": 2000,
+    "at": -38000
+   },
+   "Recordings/tiny.jpg": {
+    "fill": "t",
+    "size": 10,
+    "at": -38000
+   }
+  },
+  "options": {
+   "compile": true,
+   "history": true,
+   "realParts": true
+  }
+ },
+ {
+  "name": "part 3 answers for itself: a clean tree",
+  "campaign": {
+   "id": "camp-pebble",
+   "chatId": "c1",
+   "channelType": "telegram",
+   "userId": "u1",
+   "projectRoot": "<root>",
+   "state": "done",
+   "gddPath": "docs/GDD.md",
+   "gddText": "# Pebble Hop\nCore Mechanic: hop between floating pebbles and land before they sink.\nThe game has 6 levels. Each level lasts at least 30 seconds.\nIt must hold 60 fps and boot in under 4 seconds. It ships on Android and iOS.\nThe game opens on the Main Menu screen.\nEvery hop plays a splash sound. Pebbles wobble with an animation.\n\n| Unlock | Element |\n|---|---|\n| Level 1 | Mossy Pebble |\n| Level 3 | Spinning Pebble |\n",
+   "draftAttempts": 0,
+   "milestones": [
+    {
+     "id": "m1",
+     "title": "Pebbles float",
+     "prompt": "Build sprint 1.",
+     "status": "green",
+     "attempts": 1,
+     "startedAtMs": "@-90000"
+    },
+    {
+     "id": "m2",
+     "title": "Hop and sink",
+     "prompt": "Build sprint 2.",
+     "status": "green",
+     "attempts": 2,
+     "startedAtMs": "@-90000",
+     "noWorkBounced": true,
+     "visualEvidenceBounced": true,
+     "timeBoxEscalations": 1,
+     "playthroughVerdict": {
+      "found": true,
+      "ok": true,
+      "scene": "Main",
+      "session": 1,
+      "outcome": "won",
+      "autoStarted": false,
+      "actions": 14,
+      "frames": {
+       "count": 120,
+       "flat": 2,
+       "maxMotionShare": 0.3149
+      },
+      "sessionCount": 6,
+      "sessions": [
+       {
+        "index": 1,
+        "outcome": "won",
+        "actions": 14,
+        "identitySource": "active-session"
+       },
+       {
+        "index": 2,
+        "outcome": "lost",
+        "actions": 9,
+        "identitySource": "start-acceptance"
+       }
+      ],
+      "perf": {
+       "medium": "editor-playmode-batch",
+       "bootSeconds": 2.25,
+       "avgFps": 61.55,
+       "playFrames": 600,
+       "worstFrameMs": 33.5
+      }
+     },
+     "commits": [
+      "0123456789abcdef0123456789abcdef01234567"
+     ],
+     "taskId": "t2"
+    },
+    {
+     "id": "m3",
+     "title": "Final delivery",
+     "prompt": "Build sprint 3.",
+     "status": "green",
+     "attempts": 1,
+     "startedAtMs": "@-90000",
+     "testVerdict": "PlayMode 12/12 passed",
+     "testVerdictUnfiltered": true,
+     "commitNote": "  committed 1 file",
+     "compileVerdict": {
+      "ok": true,
+      "ran": true
+     },
+     "buildVerdict": {
+      "ran": true,
+      "ok": true,
+      "target": "android",
+      "requestedTarget": "android",
+      "artifactPath": "<root>/Builds/pebble.apk",
+      "sizeBytes": 23456789,
+      "durationMs": 91500
+     },
+     "playthroughVerdict": {
+      "found": true,
+      "ok": true,
+      "scene": "Main",
+      "session": 1,
+      "outcome": "won",
+      "autoStarted": false,
+      "actions": 14,
+      "frames": {
+       "count": 120,
+       "flat": 2,
+       "maxMotionShare": 0.3149
+      },
+      "sessionCount": 6,
+      "sessions": [
+       {
+        "index": 1,
+        "outcome": "won",
+        "actions": 14,
+        "identitySource": "active-session"
+       },
+       {
+        "index": 2,
+        "outcome": "lost",
+        "actions": 9,
+        "identitySource": "start-acceptance"
+       }
+      ],
+      "perf": {
+       "medium": "editor-playmode-batch",
+       "bootSeconds": 2.25,
+       "avgFps": 61.55,
+       "playFrames": 600,
+       "worstFrameMs": 33.5
+      }
+     },
+     "playerPlaythrough": {
+      "found": true,
+      "ok": false,
+      "scene": "Main",
+      "session": 1,
+      "outcome": "won",
+      "autoStarted": false,
+      "actions": 14,
+      "frames": {
+       "count": 120,
+       "flat": 2,
+       "maxMotionShare": 0.3149
+      },
+      "sessionCount": 6,
+      "sessions": [
+       {
+        "index": 1,
+        "outcome": "won",
+        "actions": 14,
+        "identitySource": "active-session"
+       },
+       {
+        "index": 2,
+        "outcome": "lost",
+        "actions": 9,
+        "identitySource": "start-acceptance"
+       }
+      ],
+      "perf": {
+       "medium": "editor-playmode-batch",
+       "bootSeconds": 2.25,
+       "avgFps": 61.55,
+       "playFrames": 600,
+       "worstFrameMs": 33.5
+      },
+      "reasons": [
+       "froze on the second pebble"
+      ]
+     },
+     "gddClaims": [
+      "GDD fps ≥ 60: MET — 61.6 measured",
+      "GDD level count = 6: NOT MET — 2 played"
+     ],
+     "visualEvidence": "observed",
+     "structureFindings": [
+      "Project art: 4 sprites, 1 placeholder",
+      "Project audio: 0 clips",
+      "The entry scene has 8 objects"
+     ]
+    }
+   ],
+   "currentMilestone": 2,
+   "createdAt": "@-600000",
+   "updatedAt": "@-1000",
+   "independentReview": {
+    "ok": true,
+    "model": "m-1",
+    "text": "Solid. One weak check.",
+    "ms": 4200,
+    "gate": {
+     "mode": "on",
+     "reopened": [
+      "r1"
+     ],
+     "added": [],
+     "disclosed": [
+      "one finding named no row"
+     ]
+    }
+   }
+  },
+  "steps": [
+   [
+    "compile",
+    2
+   ],
+   [
+    "report",
+    true
+   ],
+   [
+    "packages",
+    null,
+    "c1"
+   ],
+   [
+    "open"
+   ],
+   [
+    "remediate"
+   ],
+   [
+    "claims",
+    2
+   ]
+  ],
+  "files": {
+   "docs/GDD.md": "# Pebble Hop\nCore Mechanic: hop between floating pebbles and land before they sink.\nThe game has 6 levels. Each level lasts at least 30 seconds.\nIt must hold 60 fps and boot in under 4 seconds. It ships on Android and iOS.\nThe game opens on the Main Menu screen.\nEvery hop plays a splash sound. Pebbles wobble with an animation.\n\n| Unlock | Element |\n|---|---|\n| Level 1 | Mossy Pebble |\n| Level 3 | Spinning Pebble |\n",
+   "ProjectSettings/EditorBuildSettings.asset": "%YAML 1.1\n--- !u!1045 &1\nEditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Scenes/Main.unity\n    guid: 0\n  - enabled: 1\n    path: Assets/Scenes/SmokeTest.unity\n    guid: 0\n  - enabled: 1\n    path: Assets/Scenes/Credits.unity\n    guid: 0\n",
+   "ProjectSettings/ProjectVersion.txt": "m_EditorVersion: 6000.0.30f1\n",
+   "ProjectSettings/ProjectSettings.asset": "PlayerSettings:\n  companyName: DefaultCompany\n  productName: project\n  applicationIdentifier: {}\n  defaultScreenOrientation: 4\n",
+   "Assets/Scenes/Main.unity": "%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: Obj1\n--- !u!1 &2\nGameObject:\n  m_Name: Obj2\n--- !u!1 &3\nGameObject:\n  m_Name: Obj3\n--- !u!1 &4\nGameObject:\n  m_Name: Obj4\n--- !u!1 &5\nGameObject:\n  m_Name: Obj5\n--- !u!1 &6\nGameObject:\n  m_Name: Obj6\n--- !u!1 &7\nGameObject:\n  m_Name: Obj7\n--- !u!1 &8\nGameObject:\n  m_Name: Obj8\n",
+   "Assets/Scenes/SmokeTest.unity": "%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: Probe\n",
+   "Assets/Scripts/Pebble.cs": "using UnityEngine;\npublic class MossyPebble : MonoBehaviour {}\n",
+   "Recordings/a.png": {
+    "fill": "a",
+    "size": 2000,
+    "at": -40000
+   },
+   "Recordings/b.png": {
+    "fill": "b",
+    "size": 2100,
+    "at": -39000
+   },
+   "Recordings/device-install/c.png": {
+    "fill": "c",
+    "size": 2000,
+    "at": -38000
+   },
+   "Recordings/tiny.jpg": {
+    "fill": "t",
+    "size": 10,
+    "at": -38000
+   }
+  },
+  "options": {
+   "compile": true,
+   "history": true,
+   "realParts": true
+  },
+  "git": [
+   {
+    "at": -80000,
+    "message": "add the pebble",
+    "files": {
+     "Assets/Scripts/Sink.cs": "class Sink {}\n"
+    }
+   },
+   {
+    "at": -50000,
+    "message": "notes",
+    "files": {
+     "docs/notes.md": "notes\n"
+    }
+   },
+   {
+    "at": -40000,
+    "message": "everything",
+    "files": {
+     "docs/GDD.md": "# Pebble Hop\nCore Mechanic: hop between floating pebbles and land before they sink.\nThe game has 6 levels. Each level lasts at least 30 seconds.\nIt must hold 60 fps and boot in under 4 seconds. It ships on Android and iOS.\nThe game opens on the Main Menu screen.\nEvery hop plays a splash sound. Pebbles wobble with an animation.\n\n| Unlock | Element |\n|---|---|\n| Level 1 | Mossy Pebble |\n| Level 3 | Spinning Pebble |\n",
+     "ProjectSettings/EditorBuildSettings.asset": "%YAML 1.1\n--- !u!1045 &1\nEditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Scenes/Main.unity\n    guid: 0\n  - enabled: 1\n    path: Assets/Scenes/SmokeTest.unity\n    guid: 0\n  - enabled: 1\n    path: Assets/Scenes/Credits.unity\n    guid: 0\n",
+     "ProjectSettings/ProjectVersion.txt": "m_EditorVersion: 6000.0.30f1\n",
+     "ProjectSettings/ProjectSettings.asset": "PlayerSettings:\n  companyName: DefaultCompany\n  productName: project\n  applicationIdentifier: {}\n  defaultScreenOrientation: 4\n",
+     "Assets/Scenes/Main.unity": "%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: Obj1\n--- !u!1 &2\nGameObject:\n  m_Name: Obj2\n--- !u!1 &3\nGameObject:\n  m_Name: Obj3\n--- !u!1 &4\nGameObject:\n  m_Name: Obj4\n--- !u!1 &5\nGameObject:\n  m_Name: Obj5\n--- !u!1 &6\nGameObject:\n  m_Name: Obj6\n--- !u!1 &7\nGameObject:\n  m_Name: Obj7\n--- !u!1 &8\nGameObject:\n  m_Name: Obj8\n",
+     "Assets/Scenes/SmokeTest.unity": "%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: Probe\n",
+     "Assets/Scripts/Pebble.cs": "using UnityEngine;\npublic class MossyPebble : MonoBehaviour {}\n",
+     "Recordings/a.png": {
+      "fill": "a",
+      "size": 2000,
+      "at": -40000
+     },
+     "Recordings/b.png": {
+      "fill": "b",
+      "size": 2100,
+      "at": -39000
+     },
+     "Recordings/device-install/c.png": {
+      "fill": "c",
+      "size": 2000,
+      "at": -38000
+     },
+     "Recordings/tiny.jpg": {
+      "fill": "t",
+      "size": 10,
+      "at": -38000
+     }
+    }
+   }
+  ]
  }
 ]

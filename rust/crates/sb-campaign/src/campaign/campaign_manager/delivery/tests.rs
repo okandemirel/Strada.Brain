@@ -32,6 +32,7 @@ use sb_tasks::tasks::task_manager::SubmitOptions;
 
 use super::super::manager::PlayerFailure;
 use super::super::manager::{CampaignSpend, RunAnswer};
+use super::super::part3_calls;
 use super::super::parts::{OtherParts, SettleWork};
 use super::super::planning::CampaignPlanning;
 use super::super::scope_service::CompileVerdict;
@@ -40,16 +41,13 @@ use super::super::stubs_cam5::{Amended, NamedGdd};
 use super::super::tasks::{CampaignTasks, SettleListener};
 use super::super::{CampaignCell, CampaignManager, CampaignManagerOptions};
 use super::history::HowToRun;
-use super::ticket::TicketBinding;
 use super::{Cam4Parts, LedgerRead, RepoState, set_cam4_parts, set_run_ids};
 use crate::Error;
 use crate::campaign::campaign_planner::{
     CoverageGaps, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
 };
 use crate::re::{Rx, js_regex};
-use sb_acceptance::campaign::producer_evidence::{
-    AskedMedium, EvidenceKind, EvidenceMedium, RequestedSessions,
-};
+use sb_acceptance::campaign::producer_evidence::{EvidenceKind, EvidenceMedium, RequestedSessions};
 
 fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value
@@ -914,24 +912,29 @@ impl Run {
                     Box::pin(async move { Err(failure) })
                 });
                 let id = self.milestone(&Value::Null).spec.id;
-                let mut binding = TicketBinding::new(
-                    EvidenceKind::Playthrough,
-                    AskedMedium::One(EvidenceMedium::Player),
-                );
-                binding.requested_sessions = Some(RequestedSessions::List(vec![1.0]));
+                // Through part 3's own entry, so its binding and its work are what is converted.
+                let binding = part3_calls::TicketBinding {
+                    kind: EvidenceKind::Playthrough,
+                    medium: EvidenceMedium::Player,
+                    target: None,
+                    artifact_path: None,
+                    requested_sessions: Some(RequestedSessions::List(vec![1.0])),
+                };
                 let decided = Rc::new(RefCell::new(None));
                 let seen = decided.clone();
                 let root = self.project.clone();
                 let ran = manager
-                    .under_ticket(
+                    .call_under_ticket(
                         Some(&self.held),
                         Some(&id),
                         binding,
-                        move |_| async move {
-                            player(root, JsString::new(), None, None).await?;
-                            Ok(((), None))
-                        },
-                        move |d| *seen.borrow_mut() = Some(d.clone()),
+                        Box::new(move |_| {
+                            Box::pin(async move {
+                                player(root, JsString::new(), None, None).await?;
+                                Ok(((), None))
+                            })
+                        }),
+                        Box::new(move |d| *seen.borrow_mut() = Some(d)),
                     )
                     .await;
                 let decision = decided.borrow_mut().take();
@@ -1138,7 +1141,14 @@ fn masked(value: &Value, base: f64, project: &str, hashes: &[(String, String)]) 
 }
 
 async fn play(scenario: Value) -> Value {
-    sb_rt::use_virtual_time();
+    // A git probe waits for its child under a timer, which a virtual clock would run out at once.
+    let real = flag(
+        &get(&scenario, "options").cloned().unwrap_or_default(),
+        "realParts",
+    ) == Some(true);
+    if !real {
+        sb_rt::use_virtual_time();
+    }
     let base = sb_rt::date_now().floor();
     let dir = TempDir::new().unwrap();
     let root = std::fs::canonicalize(dir.path())
@@ -1208,7 +1218,10 @@ async fn play(scenario: Value) -> Value {
         base,
         manager: RefCell::default(),
     });
-    set_cam4_parts(Some(Rc::new(Fake(world.clone()))));
+    // `realParts`: part 3 answers for itself, over the scenario's own repository.
+    if flag(&options, "realParts") != Some(true) {
+        set_cam4_parts(Some(Rc::new(Fake(world.clone()))));
+    }
     let runs = Rc::new(Cell::new(0_u32));
     set_run_ids(Some(Box::new(move || {
         runs.set(runs.get() + 1);
@@ -1410,7 +1423,20 @@ async fn play(scenario: Value) -> Value {
         let hash = found.group(&whole, 1).unwrap_or_default();
         hashes.push((String::from_utf16_lossy(hash), "<document>".to_owned()));
     }
-    masked(&steps, base, &project, &hashes)
+    let out = masked(&steps, base, &project, &hashes);
+    if !real {
+        return out;
+    }
+    js_regex!(FINGERPRINT, "fp:[0-9a-f]{64}", "g");
+    js_regex!(OFFSET, "@-?\\d+(\\.\\d+)?", "g");
+    let text = sb_js::json::stringify(&out).unwrap();
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let without = OFFSET.sub_fn(&units, &mut |_, _| "@".encode_utf16().collect());
+    // The fingerprint of a tree with no git reads each file's ctime: the machine's own.
+    let without = FINGERPRINT.sub_fn(&without.unwrap(), &mut |_, _| {
+        "fp:<tree>".encode_utf16().collect()
+    });
+    sb_js::json::parse(&String::from_utf16_lossy(&without.unwrap())).unwrap()
 }
 
 /// A committed, clean tree at `revision`, for the cases of `tests_ported.rs`.
@@ -1494,6 +1520,24 @@ fn run(case: &Case) -> Outcome {
 
 #[test]
 fn part_four_does_as_the_original() {
+    // Part 3's git probes inherit this process's environment, and the recording was made with no
+    // global or system git config: run once more in a child that has neither.
+    if std::env::var("GIT_CONFIG_GLOBAL").as_deref() != Ok("/dev/null") {
+        let name = "campaign::campaign_manager::delivery::tests::part_four_does_as_the_original";
+        let ran = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name, "--nocapture"])
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&ran.stdout);
+        assert!(
+            ran.status.success() && said.contains("1 passed"),
+            "{said}{}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        return;
+    }
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-campaign/W9-CAM5/part4.json");
     assert_replay(&path, run);

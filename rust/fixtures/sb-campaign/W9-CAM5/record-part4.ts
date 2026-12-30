@@ -143,20 +143,23 @@ async function play(scenario: any, input: any): Promise<unknown[]> {
   });
   const parts = options.parts ?? {};
   const part = (name: string, fallback: any) => parts[name] ?? fallback;
-  manager.projectIsDirty = () => part("dirty", false);
-  manager.projectRepoState = () => part("repo", "revision");
-  manager.projectFingerprint = () => part("fingerprint", "fp");
-  manager.projectRevision = () => answer("revision", part("revisionText", "abc123"));
-  manager.projectRevisionAsync = async () => answer("revision", part("revisionText", "abc123"));
-  manager.projectIsDirtyAsync = async () => part("dirty", false);
-  manager.projectRepoStateAsync = async () => part("repo", "revision");
-  manager.digestArtifact = async (path?: string) => (path === undefined ? undefined : "d1");
-  manager.sprintStartMs = (m: any) => m.startedAtMs ?? 0;
-  manager.verifiedSessionsFor = () => part("verified", []);
-  manager.sessionsOneRunAsksFor = () => part("asks", 3);
-  manager.refusedProof = (d: any, what: string) => (d?.admitted === false && parts.refuses ? `the ${what} proof was refused: ${d.refusal}` : undefined);
-  manager.awaitingPromptNote = () => part("note", undefined);
-  manager.readLedger = () => ({});
+  // `realParts`: part 3 answers for itself, over the scenario's own repository.
+  if (!options.realParts) {
+    manager.projectIsDirty = () => part("dirty", false);
+    manager.projectRepoState = () => part("repo", "revision");
+    manager.projectFingerprint = () => part("fingerprint", "fp");
+    manager.projectRevision = () => answer("revision", part("revisionText", "abc123"));
+    manager.projectRevisionAsync = async () => answer("revision", part("revisionText", "abc123"));
+    manager.projectIsDirtyAsync = async () => part("dirty", false);
+    manager.projectRepoStateAsync = async () => part("repo", "revision");
+    manager.digestArtifact = async (path?: string) => (path === undefined ? undefined : "d1");
+    manager.sprintStartMs = (m: any) => m.startedAtMs ?? 0;
+    manager.verifiedSessionsFor = () => part("verified", []);
+    manager.sessionsOneRunAsksFor = () => part("asks", 3);
+    manager.refusedProof = (d: any, what: string) => (d?.admitted === false && parts.refuses ? `the ${what} proof was refused: ${d.refusal}` : undefined);
+    manager.awaitingPromptNote = () => part("note", undefined);
+    manager.readLedger = () => ({});
+  }
   if (options.history) manager.setProjectHistoryRecorder((i: any) => log.push(["history", i.kind, i.summary, i.owner?.userId ?? null, i.version ?? null, i.payload ?? null, i.dedupeKey ?? null]));
   if (options.spend) manager.setCampaignSpendReader(() => options.spend);
 
@@ -287,7 +290,9 @@ async function play(scenario: any, input: any): Promise<unknown[]> {
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, masked(x)]));
     return v;
   };
-  const out = masked(JSON.parse(JSON.stringify(steps), ordered));
+  let out = masked(JSON.parse(JSON.stringify(steps), ordered));
+  // Real git runs on the real clock on the other side, so no time offset is compared there.
+  if (options.realParts) out = JSON.parse(JSON.stringify(out).replace(/@-?\d+(\.\d+)?/g, "@").replace(/fp:[0-9a-f]{64}/g, "fp:<tree>"));
   // Times in the stored rows as "@N@", which the replay turns back into its own times.
   const stored = (row: any) =>
     Object.fromEntries(
