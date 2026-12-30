@@ -1,0 +1,13 @@
+# Cases of the original tests for this unit's files: ported (linux and macOS alike) or left.
+
+# src/tests/helpers/fake-key.test.ts
+joins its parts and adds, trims or encodes nothing	sb-testkit/tests/ported.rs::joins_its_parts_and_adds_trims_or_encodes_nothing
+gives every converted test the bytes of the constant it replaced	sb-testkit/tests/ported.rs::gives_every_converted_test_the_bytes_of_the_constant_it_replaced
+
+# src/tests/integration/nunit-results.test.ts
+reads the counts off the top-level element	sb-testkit/tests/ported.rs::reads_the_counts_off_the_top_level_element
+calls a mostly-failing run failed	sb-testkit/tests/ported.rs::calls_a_mostly_failing_run_failed
+does not read a count off a test case	sb-testkit/tests/ported.rs::does_not_read_a_count_off_a_test_case
+reports nothing for a results file that was never written	sb-testkit/tests/ported.rs::reports_nothing_for_a_results_file_that_was_never_written
+reports nothing when the run died before writing the element	sb-testkit/tests/ported.rs::reports_nothing_when_the_run_died_before_writing_the_element
+treats an unparseable count as zero rather than NaN	sb-testkit/tests/ported.rs::treats_an_unparseable_count_as_zero_rather_than_nan

@@ -152,6 +152,8 @@ struct Deps {
     plan_reviews: RefCell<Vec<(String, String, String, String)>>,
     /// The phases in which the gate was asked about `delegate_code_review`.
     gate_phases: RefCell<Vec<AgentPhase>>,
+    /// `recordAuxiliaryUsage`: the provider and the model billed.
+    billed: RefCell<Vec<(String, Option<String>)>>,
 }
 
 fn answering(content: &'static str) -> Execute {
@@ -178,6 +180,7 @@ fn deps_with(execute: Execute) -> Deps {
         visibility_calls: Cell::new(0),
         plan_reviews: RefCell::default(),
         gate_phases: RefCell::default(),
+        billed: RefCell::default(),
     }
 }
 
@@ -272,11 +275,14 @@ impl InterventionDeps for Deps {
 
     fn record_auxiliary_usage(
         &self,
-        _provider_name: &str,
+        provider_name: &str,
         _usage: Option<&TokenUsage>,
         _handler: Option<&UsageHandler>,
-        _model_id: Option<&str>,
+        model_id: Option<&str>,
     ) -> Result<(), AppError> {
+        self.billed
+            .borrow_mut()
+            .push((provider_name.to_owned(), model_id.map(str::to_owned)));
         Ok(())
     }
 
@@ -1023,5 +1029,81 @@ fn cancelling_the_run_aborts_the_recovery_delegate_it_is_waiting_on() {
         let phases = deps.gate_phases.borrow();
         assert!(!phases.is_empty());
         assert!(phases.iter().all(|p| *p == AgentPhase::Executing));
+    });
+}
+
+/// A reviewer behind a chain: another member answers than the one assigned.
+struct Chain;
+
+#[async_trait::async_trait(?Send)]
+impl IAIProvider for Chain {
+    fn name(&self) -> String {
+        "opencode".to_owned()
+    }
+
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities::default()
+    }
+
+    async fn chat(
+        &self,
+        _system_prompt: &JsString,
+        _messages: Vec<ConversationMessage>,
+        _tools: Vec<ToolDefinition>,
+        _options: Option<ProviderCallOptions>,
+    ) -> Result<ProviderResponse, AppError> {
+        Ok(ProviderResponse {
+            text: "{}".into(),
+            tool_calls: Vec::new(),
+            stop_reason: StopReason::EndTurn,
+            usage: None,
+            served_by: Some(ProviderServedBy {
+                provider: "claude".to_owned(),
+                model: Some("claude-sonnet-5".to_owned()),
+            }),
+            meta: None,
+            auxiliary_usage: None,
+        })
+    }
+}
+
+/// `auxiliary-usage.test.ts`: the loop-recovery case of "the auxiliary callers say which model
+/// answered".
+#[test]
+fn loop_recovery_review_bills_the_chain_member_that_served() {
+    run(async {
+        let deps = make_deps();
+        let mut strategy = strategy_of(&reviewer_with(Ok("{}")));
+        strategy.reviewer.provider = Rc::new(Chain);
+        strategy.reviewer.provider_name = "opencode".to_owned();
+        strategy.reviewer.model_id = Some("grok-code-free".to_owned());
+        resolve_loop_recovery_review(
+            LoopRecoveryReviewParams {
+                chat_id: "c".to_owned(),
+                identity_key: "i".to_owned(),
+                brief: sb_verify::agents::autonomy::loop_recovery_review::LoopRecoveryBrief {
+                    fingerprint: "loop".into(),
+                    latest_reason: None,
+                    verifier_summary: None,
+                    required_actions: Vec::new(),
+                    recent_tool_summaries: Vec::new(),
+                    touched_files: Vec::new(),
+                    recent_user_facing_progress: Vec::new(),
+                    recovery_episode: 1.0,
+                    available_delegations: Vec::new(),
+                },
+                strategy,
+                usage_handler: None,
+                daemon_mode: false,
+                max_recovery_episodes: None,
+            },
+            Rc::clone(&deps) as Rc<dyn InterventionDeps>,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            *deps.billed.borrow(),
+            [("claude".to_owned(), Some("claude-sonnet-5".to_owned()))]
+        );
     });
 }

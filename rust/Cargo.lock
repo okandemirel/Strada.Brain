@@ -2227,18 +2227,26 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "getrandom 0.3.4",
+ "hashlink 0.12.3",
  "sb-budget",
  "sb-config",
  "sb-contracts",
  "sb-goals",
  "sb-js",
  "sb-kernel",
+ "sb-learning",
  "sb-log",
+ "sb-memory",
+ "sb-prompt",
  "sb-providers",
+ "sb-records",
  "sb-replay",
  "sb-rt",
+ "sb-security",
  "sb-session",
+ "sb-sqlite",
  "sb-turn",
+ "sb-values",
  "sb-verify",
  "tempfile",
  "thiserror",
@@ -2691,6 +2699,29 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-replay",
+]
+
+[[package]]
+name = "sb-testkit"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "libc",
+ "sb-budget",
+ "sb-contracts",
+ "sb-engine",
+ "sb-js",
+ "sb-log",
+ "sb-net",
+ "sb-records",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-security",
+ "sb-values",
+ "sha2",
+ "thiserror",
 ]
 
 [[package]]
