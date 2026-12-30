@@ -48,8 +48,12 @@ pub(super) fn fakes(options: &mut CampaignManagerOptions, world: &Rc<World>, ask
         options.build_player = Some(Rc::new(move |_root, target, run_id| {
             let (world, project) = (world.clone(), project.clone());
             Box::pin(async move {
+                let asked_for = target.clone().unwrap_or_else(|| "none".to_owned());
                 world.log(["build".into(), or_null(target), or_null(run_id)]);
-                let said = world.scripted("build");
+                let said = world.scripted("build").map(|said| {
+                    let own = get(&said, "byTarget").and_then(|all| get(all, &asked_for));
+                    own.cloned().unwrap_or(said)
+                });
                 let Some(said) = said else {
                     return Ok(PlayerBuildEvidence {
                         ran: false,
@@ -108,12 +112,17 @@ pub(super) fn fakes(options: &mut CampaignManagerOptions, world: &Rc<World>, ask
         options.run_player = Some(Rc::new(move |_root, artifact, _spec, dispatch| {
             let (world, project) = (world.clone(), project.clone());
             Box::pin(async move {
+                let artifact = artifact.to_string_lossy();
+                let name = artifact.rsplit('/').next().unwrap_or_default().to_owned();
                 world.log([
                     "play".into(),
-                    artifact.into(),
+                    artifact.as_str().into(),
                     or_null(dispatch.map(|d| d.run_id)),
                 ]);
+                held_out::moved(&world, "play");
                 let said = world.scripted("player").unwrap_or(Value::Null);
+                let own = get(&said, "byArtifact").and_then(|all| get(all, &name));
+                let said = own.cloned().unwrap_or(said);
                 if let Some(thrown) = get(&said, "throws") {
                     return Err(AppError::new(string(thrown)).into());
                 }
@@ -129,9 +138,8 @@ pub(super) fn fakes(options: &mut CampaignManagerOptions, world: &Rc<World>, ask
     }
 }
 
-fn run(case: &Case) -> Outcome {
+pub(super) fn run(case: &Case) -> Outcome {
     let scenario = case.input.clone();
-    let name = plain(&scenario, "name").unwrap();
     let mut runs = 0;
     set_run_ids(Some(Box::new(move || {
         runs += 1;
@@ -143,15 +151,10 @@ fn run(case: &Case) -> Outcome {
         rejection: Box::new(|_, _| {}),
         ..sb_rt::Hooks::default()
     };
+    crate::campaign::campaign_manager::repo::GIT_ON_THE_SPOT.set(true);
     let out = sb_rt::run_with(hooks, play(scenario, true)).unwrap();
+    crate::campaign::campaign_manager::repo::GIT_ON_THE_SPOT.set(false);
     set_run_ids(None);
-    let dir = "/tmp/claude-0/s/171441646493/scratchpad/actual";
-    std::fs::create_dir_all(dir).unwrap();
-    std::fs::write(
-        format!("{dir}/{name}.json"),
-        sb_js::json::stringify(&out).unwrap(),
-    )
-    .unwrap();
     Outcome::Ok(out)
 }
 
