@@ -9,7 +9,7 @@ use sb_contracts::traits::{
     TaskControl, TaskControlSubmitOptions, TaskControlSubmitOptionsSupervisorMode,
     TaskControlSubmitOptionsUserContent, TaskListener,
 };
-use sb_goals::tasks::checkpoint_replay::{ReplayHolds, ReplayTasks, TaskEvents};
+use sb_goals::tasks::checkpoint_replay::{ReplayHolds, ReplayTasks, TaskEventListener, TaskEvents};
 use sb_js::JsString;
 
 use super::lifecycle::TaskManager;
@@ -140,6 +140,18 @@ impl ReplayTasks for TaskManager {
         )
     }
 
+    fn try_get_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        TaskManager::get_status(self, task_id).map_err(Error::into_app)
+    }
+
+    fn try_find_lineage_root_id(&self, task_id: &str) -> Result<Option<String>, AppError> {
+        TaskManager::find_lineage_root_id(self, task_id).map_err(Error::into_app)
+    }
+
+    fn try_find_latest_lineage_task(&self, root_id: &str) -> Result<Option<Task>, AppError> {
+        TaskManager::find_latest_lineage_task(self, root_id).map_err(Error::into_app)
+    }
+
     fn set_aside_blocked(&self, task_id: &str) -> Result<(), AppError> {
         TaskManager::set_aside_blocked(self, task_id).map_err(Error::into_app)
     }
@@ -163,6 +175,10 @@ impl TaskEvents for TaskManager {
             listener(e.task_id());
             Ok(())
         });
+    }
+
+    fn try_on(&self, event: &'static str, listener: Box<TaskEventListener>) {
+        TaskManager::on(self, event, move |e| listener(e.task_id()));
     }
 }
 

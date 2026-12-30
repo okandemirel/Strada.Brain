@@ -618,3 +618,7 @@ fn is_command(detection: &Detection) -> bool {
         Detection::Classified(ClassificationResult::TaskRequest(_))
     )
 }
+
+#[cfg(test)]
+#[path = "message_router_bounds_test.rs"]
+mod bounds_test;
