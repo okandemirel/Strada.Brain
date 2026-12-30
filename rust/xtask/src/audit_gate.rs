@@ -6,8 +6,8 @@ use std::process::Stdio;
 use sb_js::json::{self, Value};
 
 use crate::support::{
-    Ctx, Failure, Result, command, entries, iterate, join, matches, npm_tool, present, property,
-    re, read_text, string_of, utc_date,
+    Ctx, Failure, Result, command, command_failure, entries, iterate, join, matches, npm_tool,
+    present, property, re, read_json, spawn_failure, string_of, utc_date,
 };
 
 fn rank(severity: &str) -> f64 {
@@ -200,20 +200,18 @@ fn covers(e: &Value, node: &Value) -> bool {
 /// `npm audit --json` in the current directory: npm exits non-zero whenever it finds anything,
 /// and the report is still on stdout.
 fn npm_audit(ctx: &Ctx<'_>) -> std::result::Result<String, String> {
-    let output = command(&npm_tool("npm"), &ctx.env)
-        .args(["audit", "--json"])
+    let (npm, args) = (npm_tool("npm"), ["audit", "--json"]);
+    let output = command(&npm, &ctx.env)
+        .args(args)
         .current_dir(&ctx.cwd)
         .stdin(Stdio::null())
         .output()
-        .map_err(|_| "spawnSync npm ENOENT".to_owned())?;
+        .map_err(|e| spawn_failure(&e, "spawnSync", &npm))?;
     let raw = String::from_utf8_lossy(&output.stdout).into_owned();
     if output.status.success() || !raw.is_empty() {
         Ok(raw)
     } else {
-        Err(format!(
-            "Command failed: npm audit --json\n{}",
-            String::from_utf8_lossy(&output.stderr)
-        ))
+        Err(command_failure(&npm, &args, &output.stderr))
     }
 }
 
@@ -230,7 +228,7 @@ pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
         ".".clone_into(&mut project);
     }
     let file = ctx.root.join("scripts/ci/audit-exceptions.json");
-    let exceptions = json::parse(&read_text(&file)?).map_err(|e| Failure(e.to_string()))?;
+    let exceptions = read_json(&file)?;
     let problems = validate_exceptions(&exceptions);
     if !problems.is_empty() {
         ctx.error(&format!(
@@ -248,7 +246,7 @@ pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
             return Ok(1);
         }
     };
-    let report = json::parse(&raw).map_err(|e| Failure(e.to_string()))?;
+    let report = json::parse(&raw).map_err(|e| Failure(e.message))?;
     let today = utc_date(std::time::SystemTime::now());
     let list = exceptions.as_array().unwrap_or_default();
     let verdict = judge_audit(&report, list, &project, &today, "high")?;

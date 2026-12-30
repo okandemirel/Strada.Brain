@@ -6,21 +6,23 @@ use std::path::Path;
 use sb_js::json;
 
 use crate::batch_policy::{Outcome, failures_from_json_report, run_all_batches};
-use crate::support::{Ctx, Env, Failure, Result, command, mkdtemp, read_text};
+use crate::support::{
+    Ctx, Env, Failure, Result, command, fs_failure, mkdtemp, read_text, signal_name, spawn_failure,
+};
 
 const TARGET_FILES_PER_BATCH: usize = 40;
 const BASE_ARGS: [&str; 2] = ["run", "--disableConsoleIntercept"];
 
-fn relative(root: &Path, file: &str) -> String {
-    let root = root.to_string_lossy().into_owned();
-    sb_js::path::relative(&root, file, || root.clone())
+fn relative(root: &Path, file: &str, cwd: &Path) -> String {
+    sb_js::path::relative(&root.to_string_lossy(), file, || {
+        cwd.to_string_lossy().into_owned()
+    })
 }
 
 /// The `.test.ts` files under `dir`, relative to the root. A symbolic link is neither file nor
 /// directory, as a `Dirent` says.
 pub fn collect_test_files(root: &Path, dir: &Path) -> Result<Vec<String>> {
-    let entries =
-        std::fs::read_dir(dir).map_err(|e| Failure(format!("{e}, scandir '{}'", dir.display())))?;
+    let entries = std::fs::read_dir(dir).map_err(|e| fs_failure(&e, "scandir", dir))?;
     let mut files = Vec::new();
     for entry in entries {
         let entry = entry?;
@@ -29,7 +31,7 @@ pub fn collect_test_files(root: &Path, dir: &Path) -> Result<Vec<String>> {
         if kind.is_dir() {
             files.extend(collect_test_files(root, &path)?);
         } else if kind.is_file() && entry.file_name().to_string_lossy().ends_with(".test.ts") {
-            files.push(relative(root, &path.to_string_lossy()));
+            files.push(relative(root, &path.to_string_lossy(), root));
         }
     }
     Ok(files)
@@ -48,33 +50,6 @@ pub fn partition_files(files: &[String]) -> Vec<Vec<String>> {
     batches
 }
 
-fn signal_name(signal: i32) -> String {
-    match signal {
-        1 => "SIGHUP".to_owned(),
-        2 => "SIGINT".to_owned(),
-        3 => "SIGQUIT".to_owned(),
-        4 => "SIGILL".to_owned(),
-        6 => "SIGABRT".to_owned(),
-        8 => "SIGFPE".to_owned(),
-        9 => "SIGKILL".to_owned(),
-        11 => "SIGSEGV".to_owned(),
-        13 => "SIGPIPE".to_owned(),
-        14 => "SIGALRM".to_owned(),
-        15 => "SIGTERM".to_owned(),
-        other => other.to_string(),
-    }
-}
-
-#[cfg(unix)]
-fn signal_of(status: std::process::ExitStatus) -> Option<i32> {
-    std::os::unix::process::ExitStatusExt::signal(&status)
-}
-
-#[cfg(not(unix))]
-fn signal_of(_: std::process::ExitStatus) -> Option<i32> {
-    None
-}
-
 /// One vitest run with the terminal's own streams.
 fn run_vitest(root: &Path, env: &Env, args: &[String]) -> std::result::Result<i32, String> {
     let status = command("node", env)
@@ -82,9 +57,9 @@ fn run_vitest(root: &Path, env: &Env, args: &[String]) -> std::result::Result<i3
         .args(args)
         .current_dir(root)
         .status()
-        .map_err(|e| format!("spawn node: {e}"))?;
-    if let Some(signal) = signal_of(status) {
-        return Err(format!("vitest exited via signal {}", signal_name(signal)));
+        .map_err(|e| spawn_failure(&e, "spawn", "node"))?;
+    if let Some(signal) = signal_name(status) {
+        return Err(format!("vitest exited via signal {signal}"));
     }
     Ok(status.code().unwrap_or(1))
 }
@@ -92,23 +67,26 @@ fn run_vitest(root: &Path, env: &Env, args: &[String]) -> std::result::Result<i3
 /// One batch, with vitest's JSON report written beside the normal output.
 fn run_batch(
     root: &Path,
+    cwd: &Path,
     env: &Env,
     batch: &[String],
-    report_dir: &Path,
+    report_dir: &str,
     number: usize,
 ) -> std::result::Result<Outcome, String> {
-    let report = report_dir.join(format!("batch-{number}.json"));
+    let report = sb_js::path::join(&[report_dir, &format!("batch-{number}.json")]);
     let mut args: Vec<String> = BASE_ARGS.iter().map(|s| (*s).to_owned()).collect();
     args.push("--reporter=default".to_owned());
     args.push("--reporter=json".to_owned());
-    args.push(format!("--outputFile.json={}", report.display()));
+    args.push(format!("--outputFile.json={report}"));
     args.extend_from_slice(batch);
     let exit_code = run_vitest(root, env, &args)?;
     let mut outcome = Outcome::from(exit_code);
     if exit_code != 0
-        && let Some(parsed) = read_text(&report).ok().and_then(|t| json::parse(&t).ok())
+        && let Some(parsed) = read_text(&cwd.join(&report))
+            .ok()
+            .and_then(|t| json::parse(&t).ok())
     {
-        outcome.failures = failures_from_json_report(&parsed, |file| relative(root, file));
+        outcome.failures = failures_from_json_report(&parsed, |file| relative(root, file, cwd));
     }
     Ok(outcome)
 }
@@ -141,7 +119,7 @@ fn batches(ctx: &mut Ctx<'_>, forwarded: &[String]) -> Result<i32> {
         args.extend_from_slice(forwarded);
         return run_vitest(&ctx.root, &ctx.env, &args).map_err(Failure);
     }
-    let root = ctx.root.clone();
+    let (root, cwd) = (ctx.root.clone(), ctx.cwd.clone());
     let mut files = collect_test_files(&root, &root.join("src"))?;
     // tests/ may not exist.
     files.extend(collect_test_files(&root, &root.join("tests")).unwrap_or_default());
@@ -149,17 +127,17 @@ fn batches(ctx: &mut Ctx<'_>, forwarded: &[String]) -> Result<i32> {
     let batches = partition_files(&files);
 
     // Every batch runs; a failure is reported at the end, not by stopping early.
-    let report_dir = mkdtemp(&ctx.env, "strada-vitest-batches-")?;
+    let report_dir = mkdtemp(&cwd, &ctx.env, "strada-vitest-batches-")?;
     let env = ctx.env.clone();
     let mut number = 0;
     let code = run_all_batches(
         &batches,
         |batch| {
             number += 1;
-            run_batch(&root, &env, batch, &report_dir, number)
+            run_batch(&root, &cwd, &env, batch, &report_dir, number)
         },
         ctx,
     );
-    let _ = std::fs::remove_dir_all(&report_dir);
+    let _ = std::fs::remove_dir_all(cwd.join(&report_dir));
     Ok(code)
 }

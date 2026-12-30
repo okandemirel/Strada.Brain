@@ -1,6 +1,7 @@
 //! `scripts/ci/dist-build.mjs`: the "build dist/" gate. A few tests run the compiled output; this
 //! builds it when one of them will run and dist/ is missing or stale.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Instant, UNIX_EPOCH};
@@ -8,7 +9,9 @@ use std::time::{Instant, UNIX_EPOCH};
 use sb_js::json::{self, Value};
 
 use crate::fix_guarded::rounded_seconds;
-use crate::support::{Ctx, Env, Failure, Result, command, matches, re, read_text};
+use crate::support::{
+    Ctx, Env, Result, command, matches, re, read_text, signal_name, spawn_failure,
+};
 
 pub const NAME: &str = "build dist/";
 
@@ -22,12 +25,15 @@ fn to_posix(root: &Path, file: &Path) -> String {
         .replace(std::path::MAIN_SEPARATOR, "/")
 }
 
-/// Every file under `dir`, dot entries, node_modules and links left out.
+/// Every file under `dir`, dot entries, node_modules and links left out, in the order of the names
+/// that `readdirSync` gives.
 fn walk(dir: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
-    for entry in entries.flatten() {
+    let mut entries: Vec<_> = entries.flatten().collect();
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    for entry in entries {
         let name = entry.file_name();
         let name = name.to_string_lossy();
         if name.starts_with('.') || name == "node_modules" {
@@ -86,7 +92,7 @@ pub struct Freshness {
 fn mtime_ms(file: &Path) -> std::io::Result<f64> {
     let time = std::fs::metadata(file)?.modified()?;
     Ok(match time.duration_since(UNIX_EPOCH) {
-        Ok(d) => d.as_secs_f64() * 1000.0,
+        Ok(d) => d.as_secs() as f64 * 1000.0 + f64::from(d.subsec_nanos()) / 1e6,
         Err(e) => -e.duration().as_secs_f64() * 1000.0,
     })
 }
@@ -132,10 +138,12 @@ pub fn dist_freshness(root: &Path) -> Result<Freshness> {
     })
 }
 
-/// Vitest's own `related` choice, asked of vitest. The last line of output holds the answer.
+/// Vitest's own `related` choice, asked of vitest. The last line of output holds the answer, with
+/// what vitest changed in its process's environment.
 const RELATED: &str = r##"
 import path from "node:path";
 const { root, changed, candidates } = JSON.parse(process.argv[1]);
+const before = { ...process.env };
 let answer;
 try {
   const { createVitest } = await import("vitest/node");
@@ -149,13 +157,17 @@ try {
 } catch (error) {
   answer = { error: error instanceof Error ? error.message : String(error) };
 }
+answer.env = [...new Set([...Object.keys(before), ...Object.keys(process.env)])]
+  .filter((name) => before[name] !== process.env[name])
+  .map((name) => [name, process.env[name] ?? null]);
 process.stdout.write(`\n${JSON.stringify(answer)}\n`, () => process.exit(0));
 "##;
 
-/// Which of `candidates` vitest's `related` selects for the `changed` files.
+/// Which of `candidates` vitest's `related` selects for the `changed` files. The original asked in
+/// its own process: what vitest prints is shown, and what it sets stays set in `env`.
 pub fn vitest_related(
     root: &Path,
-    env: &Env,
+    env: &mut Env,
     changed: &[String],
     candidates: &[String],
 ) -> std::result::Result<Vec<String>, String> {
@@ -183,16 +195,28 @@ pub fn vitest_related(
         .args(["--input-type=module", "-e", RELATED, "--", &ask])
         .current_dir(root)
         .stdin(Stdio::null())
+        .stderr(Stdio::inherit())
         .output()
-        .map_err(|e| format!("spawn node: {e}"))?;
+        .map_err(|e| spawn_failure(&e, "spawn", "node"))?;
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let answer = stdout
-        .lines()
-        .rev()
-        .find(|l| !l.is_empty())
-        .and_then(|l| json::parse(l).ok())
-        .ok_or_else(|| String::from_utf8_lossy(&output.stderr).into_owned())?;
+    let (printed, answer) = stdout
+        .trim_end_matches('\n')
+        .rsplit_once('\n')
+        .ok_or("vitest gave no answer")?;
+    let _ = std::io::stdout().write_all(printed.as_bytes());
+    let answer = json::parse(answer).map_err(|e| e.to_string())?;
     let text = |v: &Value| v.as_str().map(sb_js::JsString::to_string_lossy);
+    let set = answer.get("env").and_then(Value::as_array);
+    for change in set.unwrap_or_default() {
+        if let Some([name, value]) = change.as_array()
+            && let Some(name) = text(name)
+        {
+            match text(value) {
+                Some(value) => env.insert(name.into(), value.into()),
+                None => env.remove(&std::ffi::OsString::from(name)),
+            };
+        }
+    }
     if let Some(error) = answer.get("error").and_then(text) {
         return Err(error);
     }
@@ -222,11 +246,11 @@ pub fn build(ctx: &mut Ctx<'_>, root: &Path, npm: &str) -> bool {
             output.push_str(&String::from_utf8_lossy(&r.stderr));
             let cause = (!r.status.success()).then(|| match r.status.code() {
                 Some(code) => format!("exit {code}"),
-                None => format!("exit {}", signal_text(r.status)),
+                None => format!("exit {}", signal_name(r.status).unwrap_or_default()),
             });
             (output, cause)
         }
-        Err(e) => (String::new(), Some(format!("spawnSync {npm}: {e}"))),
+        Err(e) => (String::new(), Some(spawn_failure(&e, "spawnSync", npm))),
     };
     if let Some(cause) = cause {
         let _ = ctx.out.write_all(output.as_bytes());
@@ -246,23 +270,6 @@ pub fn build(ctx: &mut Ctx<'_>, root: &Path, npm: &str) -> bool {
     true
 }
 
-#[cfg(unix)]
-fn signal_text(status: std::process::ExitStatus) -> String {
-    match std::os::unix::process::ExitStatusExt::signal(&status) {
-        Some(9) => "SIGKILL".to_owned(),
-        Some(15) => "SIGTERM".to_owned(),
-        Some(2) => "SIGINT".to_owned(),
-        Some(6) => "SIGABRT".to_owned(),
-        Some(11) => "SIGSEGV".to_owned(),
-        other => other.map_or_else(|| "null".to_owned(), |n| n.to_string()),
-    }
-}
-
-#[cfg(not(unix))]
-fn signal_text(_: std::process::ExitStatus) -> String {
-    "null".to_owned()
-}
-
 #[derive(Debug, PartialEq, Eq)]
 pub enum Gate {
     Skip(String),
@@ -280,9 +287,6 @@ pub fn dist_build_gate(
     changed_src: &[String],
     related: &mut Related<'_>,
 ) -> Result<Gate> {
-    if !root.is_dir() {
-        return Err(Failure(format!("no such directory: {}", root.display())));
-    }
     let readers = tests_that_read_build(root)?;
     let mut selected: Vec<String> = readers
         .iter()

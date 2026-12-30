@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use crate::dist_build::{self, Gate as DistGate, dist_build_gate, vitest_related};
 use crate::fix_guarded::rounded_seconds;
-use crate::support::{Ctx, Env, Result, arg_value, command, matches, npm_tool, re, without_git};
+use crate::support::{Ctx, Env, Result, arg_value, command, matches, npm_tool, re};
 
 /// The contracts' detectors: docs/contracts/README.md lists what each one holds.
 pub const DETECTORS: [&str; 16] = [
@@ -137,7 +137,7 @@ pub fn gates(base: &str, changed_src: &[String], dist: DistGate, xtask: &str) ->
 
 /// `git(args)` of the gates: the trimmed output, or "" when it fails.
 fn git(cwd: &Path, env: &Env, args: &[&str]) -> String {
-    command("git", &without_git(env))
+    command("git", env)
         .args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())
@@ -202,13 +202,12 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
         Some(v) => v.unwrap_or("undefined"),
     };
     let cwd = ctx.cwd.clone();
-    let env = ctx.env.clone();
-    let changed = changed_src(&cwd, &env, base);
+    let changed = changed_src(&cwd, &ctx.env, base);
     let dist = dist_build_gate(
         &cwd,
         &DETECTORS,
         &changed,
-        &mut |root, changed, candidates| vitest_related(root, &env, changed, candidates),
+        &mut |root, changed, candidates| vitest_related(root, &mut ctx.env, changed, candidates),
     )?;
     let xtask = std::env::current_exe()?.to_string_lossy().into_owned();
     let mut results = Vec::new();
@@ -222,7 +221,7 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
         let ok = match &gate.action {
             Action::Build => dist_build::build(ctx, &cwd, &npm_tool("npm")),
             Action::Command(words) => words.split_first().is_some_and(|(program, rest)| {
-                command(program, &env)
+                command(program, &ctx.env)
                     .args(rest)
                     .current_dir(&cwd)
                     .status()

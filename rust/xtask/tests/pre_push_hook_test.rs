@@ -45,11 +45,12 @@ fn push(world: &World, local: &str, remote: &str) -> Said {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    writeln!(
+    // A hook that lets the push through at once may be gone before it is told what is pushed.
+    let told = writeln!(
         child.stdin.take().unwrap(),
         "refs/heads/x {local} refs/heads/x {remote}"
-    )
-    .unwrap();
+    );
+    assert!(told.is_ok() || child.wait().unwrap().success());
     let run = child.wait_with_output().unwrap();
     Said {
         status: run.status.code().unwrap(),

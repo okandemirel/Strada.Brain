@@ -3,13 +3,14 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_js::jsre::{self, RegExp};
+use sb_log::node_fs;
 
 /// A failure the original would have thrown: the command ends with exit 1 and this text.
 #[derive(Debug, thiserror::Error)]
@@ -18,8 +19,76 @@ pub struct Failure(pub String);
 
 impl From<std::io::Error> for Failure {
     fn from(e: std::io::Error) -> Self {
-        Failure(e.to_string())
+        Failure(node_fs::reason(&e))
     }
+}
+
+/// Node's error of a file call: `ENOENT: no such file or directory, open '/x'`.
+pub fn fs_failure(e: &std::io::Error, call: &str, path: &Path) -> Failure {
+    Failure(format!(
+        "{}, {call} '{}'",
+        node_fs::reason(e),
+        path.display()
+    ))
+}
+
+/// Node's error of a program that could not be started: `spawnSync git ENOENT`.
+pub fn spawn_failure(e: &std::io::Error, call: &str, program: &str) -> String {
+    let reason = node_fs::reason(e);
+    let code = reason.split(':').next().unwrap_or_default();
+    format!("{call} {program} {code}")
+}
+
+/// The message of a program that ended otherwise than with 0, as `execFileSync` throws it.
+pub fn command_failure(program: &str, args: &[&str], stderr: &[u8]) -> String {
+    let mut message = format!("Command failed: {program} {}", args.join(" "));
+    if !stderr.is_empty() {
+        message.push('\n');
+        message.push_str(&String::from_utf8_lossy(stderr));
+    }
+    message
+}
+
+/// The name of the signal a program ended with.
+#[cfg(unix)]
+#[must_use]
+pub fn signal_name(status: std::process::ExitStatus) -> Option<String> {
+    const NAMES: [(i32, &str); 21] = [
+        (libc::SIGHUP, "SIGHUP"),
+        (libc::SIGINT, "SIGINT"),
+        (libc::SIGQUIT, "SIGQUIT"),
+        (libc::SIGILL, "SIGILL"),
+        (libc::SIGTRAP, "SIGTRAP"),
+        (libc::SIGABRT, "SIGABRT"),
+        (libc::SIGBUS, "SIGBUS"),
+        (libc::SIGFPE, "SIGFPE"),
+        (libc::SIGKILL, "SIGKILL"),
+        (libc::SIGUSR1, "SIGUSR1"),
+        (libc::SIGSEGV, "SIGSEGV"),
+        (libc::SIGUSR2, "SIGUSR2"),
+        (libc::SIGPIPE, "SIGPIPE"),
+        (libc::SIGALRM, "SIGALRM"),
+        (libc::SIGTERM, "SIGTERM"),
+        (libc::SIGXCPU, "SIGXCPU"),
+        (libc::SIGXFSZ, "SIGXFSZ"),
+        (libc::SIGVTALRM, "SIGVTALRM"),
+        (libc::SIGPROF, "SIGPROF"),
+        (libc::SIGSYS, "SIGSYS"),
+        (libc::SIGIO, "SIGIO"),
+    ];
+    let signal = std::os::unix::process::ExitStatusExt::signal(&status)?;
+    Some(
+        NAMES
+            .iter()
+            .find(|(n, _)| *n == signal)
+            .map_or_else(|| signal.to_string(), |(_, name)| (*name).to_owned()),
+    )
+}
+
+#[cfg(not(unix))]
+#[must_use]
+pub fn signal_name(_: std::process::ExitStatus) -> Option<String> {
+    None
 }
 
 pub type Result<T> = std::result::Result<T, Failure>;
@@ -230,10 +299,16 @@ pub fn iterate(value: &Value) -> Result<Vec<Value>> {
                 Err(e) => Value::String(JsString::from_units(vec![e.unpaired_surrogate()])),
             })
             .collect()),
-        other => Err(Failure(format!(
-            "{} is not iterable",
-            string_of(Some(other))
-        ))),
+        other => {
+            let shown = match other {
+                Value::Number(_) => format!("number {}", string_of(Some(other))),
+                Value::Bool(_) => format!("boolean {}", string_of(Some(other))),
+                _ => "object".to_owned(),
+            };
+            Err(Failure(format!(
+                "{shown} is not iterable (cannot read property Symbol(Symbol.iterator))"
+            )))
+        }
     }
 }
 
@@ -253,21 +328,27 @@ pub fn entries(value: &Value) -> Vec<(String, Value)> {
             .map(|(k, v)| (k.to_string_lossy(), v.clone()))
             .collect(),
         Value::Array(a) => indexed(a.clone()),
-        Value::String(_) => indexed(iterate(value).unwrap_or_default()),
+        Value::String(s) => indexed(
+            s.units()
+                .iter()
+                .map(|u| Value::String(JsString::from_units(vec![*u])))
+                .collect(),
+        ),
         _ => Vec::new(),
     }
 }
 
 /// A file read as `readFileSync(file, "utf8")` reads it.
 pub fn read_text(file: &Path) -> Result<String> {
-    match std::fs::read(file) {
-        Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
-        Err(e) => Err(Failure(format!("{e}, open '{}'", file.display()))),
-    }
+    let mut open = std::fs::File::open(file).map_err(|e| fs_failure(&e, "open", file))?;
+    let mut bytes = Vec::new();
+    open.read_to_end(&mut bytes)
+        .map_err(|e| Failure(format!("{}, read", node_fs::reason(&e))))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 pub fn read_json(file: &Path) -> Result<Value> {
-    json::parse(&read_text(file)?).map_err(|e| Failure(e.to_string()))
+    json::parse(&read_text(file)?).map_err(|e| Failure(e.message))
 }
 
 /// `npm` and `npx` are `.cmd` files on Windows.
@@ -288,31 +369,18 @@ pub fn command(program: &str, env: &Env) -> Command {
     command
 }
 
-/// The environment without `GIT_*`: a hook's `GIT_DIR` would aim git at another repository.
-#[must_use]
-pub fn without_git(env: &Env) -> Env {
-    env.iter()
-        .filter(|(k, _)| !k.to_string_lossy().starts_with("GIT_"))
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect()
-}
-
 /// `execFileSync("git", args)`: stdout, or the error it throws.
 pub fn git(cwd: &Path, env: &Env, args: &[&str]) -> Result<String> {
-    let output = command("git", &without_git(env))
+    let output = command("git", env)
         .args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| Failure(format!("spawnSync git: {e}")))?;
+        .map_err(|e| Failure(spawn_failure(&e, "spawnSync", "git")))?;
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     } else {
-        Err(Failure(format!(
-            "Command failed: git {}\n{}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr)
-        )))
+        Err(Failure(command_failure("git", args, &output.stderr)))
     }
 }
 
@@ -339,21 +407,47 @@ pub fn utc_date(now: std::time::SystemTime) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
-/// A fresh directory under `os.tmpdir()`, as `mkdtempSync` makes one.
-pub fn mkdtemp(env: &Env, prefix: &str) -> Result<PathBuf> {
-    let base = env
-        .get(&OsString::from("TMPDIR"))
-        .filter(|v| !v.is_empty())
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+/// `os.tmpdir()`.
+fn tmpdir(env: &Env) -> String {
+    let dir = ["TMPDIR", "TMP", "TEMP"]
+        .iter()
+        .filter_map(|name| env.get(&OsString::from(name)))
+        .find(|value| !value.is_empty())
+        .map_or_else(
+            || std::env::temp_dir().to_string_lossy().into_owned(),
+            |value| value.to_string_lossy().into_owned(),
+        );
+    match dir.strip_suffix('/') {
+        Some(shorter) if !shorter.is_empty() => shorter.to_owned(),
+        _ => dir,
+    }
+}
+
+#[cfg(unix)]
+fn create_private(dir: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new().mode(0o700).create(dir)
+}
+
+#[cfg(not(unix))]
+fn create_private(dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir(dir)
+}
+
+/// A fresh directory of the user's own, as `mkdtempSync(join(tmpdir(), prefix))` makes one. A
+/// relative TMPDIR stays relative, to `cwd`.
+pub fn mkdtemp(cwd: &Path, env: &Env, prefix: &str) -> Result<String> {
+    let base = tmpdir(env);
     let mut n = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.subsec_nanos());
     for _ in 0..1000 {
-        let dir = base.join(format!("{prefix}{:x}{n:x}", std::process::id()));
-        match std::fs::create_dir(&dir) {
+        let name = format!("{prefix}{:x}{n:x}", std::process::id());
+        let dir = sb_js::path::join(&[&base, &name]);
+        match create_private(&cwd.join(&dir)) {
             Ok(()) => return Ok(dir),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n = n.wrapping_add(1),
-            Err(e) => return Err(Failure(format!("{e}, mkdtemp '{}'", dir.display()))),
+            Err(e) => return Err(fs_failure(&e, "mkdtemp", Path::new(&dir))),
         }
     }
     Err(Failure("mkdtemp: no free name".to_owned()))

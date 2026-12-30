@@ -4274,7 +4274,9 @@ dependencies = [
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "sb-js",
+ "sb-log",
  "sb-replay",
  "thiserror",
 ]

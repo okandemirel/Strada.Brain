@@ -233,6 +233,21 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
                     tracked.push(part(1));
                 }
             }
+            "bytes" => {
+                let bytes: Vec<u8> = list(&parts[2])
+                    .iter()
+                    .map(|b| b.as_number().unwrap() as u8)
+                    .collect();
+                world.write(&part(1), "");
+                std::fs::write(world.path(&part(1)), bytes).unwrap();
+                tracked.push(part(1));
+            }
+            #[cfg(unix)]
+            "link" => {
+                std::os::unix::fs::symlink(part(2), world.path(&part(1))).unwrap();
+                tracked.push(part(1));
+            }
+            "dir" => std::fs::create_dir_all(world.path(&part(1))).unwrap(),
             "exec" => world.executable(&part(1), &part(2)),
             "mtime" => world.touch(&part(1), parts[2].as_number().unwrap() as u64),
             "remove" => {
@@ -270,22 +285,23 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
                 let dir = part(3);
                 // The gate runner starts other programs on its own streams, and itself.
                 let said = if args[0] == "gates" {
-                    world.binary(&args)
+                    world.binary_with(&args, &extra)
                 } else {
                     world.run_in(&dir, &args, &extra)
                 };
-                let crashed = expected
-                    .get(seen.len())
-                    .is_some_and(|e| matches!(get(e, "stderr"), Value::Null));
+                let kept = expected.get(seen.len()).map(|e| get(e, "stderr"));
+                let stderr = world.mask(&said.stderr);
                 seen.push(object(vec![
                     ("status", Value::Number(f64::from(said.status))),
                     ("stdout", string(&world.mask(&said.stdout))),
                     (
                         "stderr",
-                        if crashed {
-                            Value::Null
-                        } else {
-                            string(&world.mask(&said.stderr))
+                        match kept {
+                            Some(Value::Null) => Value::Null,
+                            Some(Value::Object(_)) => {
+                                object(vec![("threw", string(&thrown(&stderr)))])
+                            }
+                            _ => string(&stderr),
                         },
                     ),
                     ("calls", string(&world.mask(&world.calls()))),
@@ -294,6 +310,13 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
         }
     }
     Value::Array(seen)
+}
+
+/// The messages of the errors that ended a command and the programs it started.
+fn thrown(stderr: &str) -> String {
+    let messages = stderr.strip_suffix('\n').unwrap_or(stderr);
+    assert!(messages.starts_with("Error: "), "{messages}");
+    messages.replace("Error: ", "")
 }
 
 trait PipeRead {
@@ -508,5 +531,11 @@ fn the_port_says_what_the_original_said() {
         || common::repository().join("rust/fixtures/xtask/W11-GATE1/cases.json"),
         PathBuf::from,
     );
+    assert_replay(&fixture, run);
+}
+
+#[test]
+fn the_port_says_what_the_original_said_to_the_checks_own_inputs() {
+    let fixture = common::repository().join("rust/fixtures/xtask/W11-GATE1/heldout.json");
     assert_replay(&fixture, run);
 }

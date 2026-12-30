@@ -191,7 +191,13 @@ impl World {
 
     /// The built program, started in the repository.
     pub fn binary(&self, args: &[&str]) -> Said {
-        binary(&self.root, &self.env, args)
+        self.binary_with(args, &[])
+    }
+
+    pub fn binary_with(&self, args: &[&str], extra: &[(&str, &str)]) -> Said {
+        let mut env = self.env.clone();
+        env.extend(extra.iter().map(|(k, v)| ((*k).into(), (*v).into())));
+        binary(&self.root, &env, args)
     }
 
     /// What the fakes on PATH noted, and forgets it.
@@ -209,6 +215,13 @@ impl World {
             .replace(&text(&self.base.join("tmp")), "<tmp>")
             .replace(&text(&self.root), "<root>")
             .replace(&text(&self.base), "<base>");
+        let mut fresh = xtask::support::re(r"(strada-vitest-batches-)\w+", "g");
+        let said = sb_js::jsre::replace(
+            &xtask::support::units(&said),
+            &mut fresh,
+            &xtask::support::units("$1<fresh>"),
+        );
+        let said = xtask::support::text(&said);
         let mut seconds = xtask::support::re(r"\b\d+s\b", "g");
         let said = sb_js::jsre::replace(
             &xtask::support::units(&said),

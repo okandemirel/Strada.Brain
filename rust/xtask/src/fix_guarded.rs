@@ -4,10 +4,11 @@
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::support::{
-    Ctx, Env, Failure, Result, arg_value, command, git, matches, mkdtemp, re, try_git,
+    Ctx, Env, Failure, Result, arg_value, command, fs_failure, matches, mkdtemp, re, spawn_failure,
 };
 pub use crate::test_integrity::trailer_block;
 use crate::test_integrity::{is_test_path, trailer};
@@ -80,11 +81,16 @@ const TRANSPILE: &str = r#"
 const ts = (await import("typescript")).default;
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
-const out = ts.transpileModule(Buffer.concat(chunks).toString("utf8"), {
-  fileName: process.argv[1],
-  compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, removeComments: true, jsx: ts.JsxEmit.Preserve },
-}).outputText;
-process.stdout.write(out.replace(/^export \{\};$/gm, "").trim());
+try {
+  const out = ts.transpileModule(Buffer.concat(chunks).toString("utf8"), {
+    fileName: process.argv[1],
+    compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, removeComments: true, jsx: ts.JsxEmit.Preserve },
+  }).outputText;
+  process.stdout.write(out.replace(/^export \{\};$/gm, "").trim());
+} catch (error) {
+  process.stderr.write(error.message);
+  process.exitCode = 1;
+}
 "#;
 
 /// The JavaScript a source text compiles to, without comments. `root` holds the node_modules that
@@ -103,7 +109,7 @@ pub fn emitted_code(root: &Path, env: &Env, text: Option<&str>, file: &str) -> R
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| Failure(format!("spawn node: {e}")))?;
+        .map_err(|e| Failure(spawn_failure(&e, "spawn", "node")))?;
     let stdin = child.stdin.take();
     let input = text.as_bytes().to_vec();
     let writer = std::thread::spawn(move || {
@@ -114,10 +120,9 @@ pub fn emitted_code(root: &Path, env: &Env, text: Option<&str>, file: &str) -> R
     let output = child.wait_with_output()?;
     let _ = writer.join();
     if !output.status.success() {
-        return Err(Failure(format!(
-            "typescript could not be asked about {file}: {}",
-            String::from_utf8_lossy(&output.stderr)
-        )));
+        return Err(Failure(
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        ));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
@@ -247,6 +252,14 @@ pub fn child_env(env: &Env) -> Env {
         .collect()
 }
 
+fn git(cwd: &Path, env: &Env, args: &[&str]) -> Result<String> {
+    crate::support::git(cwd, &child_env(env), args)
+}
+
+fn try_git(cwd: &Path, env: &Env, args: &[&str]) -> Option<String> {
+    git(cwd, env, args).ok()
+}
+
 #[derive(Debug)]
 pub struct RunResult {
     pub ok: bool,
@@ -254,24 +267,40 @@ pub struct RunResult {
 }
 
 /// Longest one vitest run may take.
-const VITEST_TIMEOUT: Duration = Duration::from_secs(600);
+pub const VITEST_TIMEOUT: Duration = Duration::from_secs(600);
 
-fn drain(stream: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
+/// What a stream has said so far; `closed` once it ended.
+#[derive(Default)]
+struct Heard {
+    bytes: Vec<u8>,
+    closed: bool,
+}
+
+fn listen(stream: Option<impl Read + Send + 'static>) -> Arc<Mutex<Heard>> {
+    let heard = Arc::new(Mutex::new(Heard::default()));
+    let into = Arc::clone(&heard);
     std::thread::spawn(move || {
-        let mut bytes = Vec::new();
+        let mut chunk = [0; 8192];
         if let Some(mut stream) = stream {
-            let _ = stream.read_to_end(&mut bytes);
+            while let Ok(n @ 1..) = stream.read(&mut chunk) {
+                let mut heard = into.lock().unwrap_or_else(PoisonError::into_inner);
+                heard.bytes.extend(chunk.iter().take(n));
+            }
         }
-        bytes
-    })
+        into.lock().unwrap_or_else(PoisonError::into_inner).closed = true;
+    });
+    heard
 }
 
 #[cfg(unix)]
 fn terminate(child: &mut std::process::Child) {
-    // What the original's timeout sends.
-    let _ = std::process::Command::new("kill")
-        .arg(child.id().to_string())
-        .status();
+    if let Ok(pid) = i32::try_from(child.id()) {
+        // SAFETY: kill(2) takes plain integers; the child is not waited for yet, so the pid is its own.
+        #[allow(unsafe_code)]
+        unsafe {
+            libc::kill(pid, libc::SIGTERM)
+        };
+    }
 }
 
 #[cfg(not(unix))]
@@ -281,7 +310,13 @@ fn terminate(child: &mut std::process::Child) {
 
 /// One vitest run of `tests` in `dir`: ok when every test passed.
 #[must_use]
-pub fn run_vitest(env: &Env, dir: &Path, tests: &[String], node_modules: &Path) -> RunResult {
+pub fn run_vitest(
+    env: &Env,
+    dir: &Path,
+    tests: &[String],
+    node_modules: &Path,
+    timeout: Duration,
+) -> RunResult {
     let spawned = command("node", &child_env(env))
         .arg(node_modules.join("vitest").join("vitest.mjs"))
         .arg("run")
@@ -296,33 +331,44 @@ pub fn run_vitest(env: &Env, dir: &Path, tests: &[String], node_modules: &Path) 
         Err(e) => {
             return RunResult {
                 ok: false,
-                output: format!("spawnSync node: {e}"),
+                output: spawn_failure(&e, "spawnSync", "node"),
             };
         }
     };
-    let out = drain(child.stdout.take());
-    let err = drain(child.stderr.take());
+    let heard = [listen(child.stdout.take()), listen(child.stderr.take())];
     let started = Instant::now();
+    // The run ends when the program did and both streams are closed. At the timeout the program is
+    // told to end, and what its own children still hold open is not waited for.
     let mut timed_out = false;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) => {
-                if !timed_out && started.elapsed() > VITEST_TIMEOUT {
-                    timed_out = true;
-                    terminate(&mut child);
-                }
-                std::thread::sleep(Duration::from_millis(20));
+    let mut ended = None;
+    while ended.is_none() || !timed_out && !heard.iter().all(closed) {
+        if ended.is_none() {
+            match child.try_wait() {
+                Ok(status) => ended = status,
+                Err(_) => break,
             }
-            Err(_) => break None,
         }
-    };
-    let mut output = out.join().unwrap_or_default();
-    output.extend(err.join().unwrap_or_default());
-    RunResult {
-        ok: !timed_out && status.is_some_and(|s| s.success()),
-        output: String::from_utf8_lossy(&output).into_owned(),
+        if !timed_out && started.elapsed() > timeout {
+            timed_out = true;
+            if ended.is_none() {
+                terminate(&mut child);
+            }
+        }
+        std::thread::sleep(Duration::from_millis(10));
     }
+    RunResult {
+        ok: ended.is_some_and(|s| s.success()),
+        output: heard.iter().map(said).collect(),
+    }
+}
+
+fn closed(stream: &Arc<Mutex<Heard>>) -> bool {
+    stream.lock().unwrap_or_else(PoisonError::into_inner).closed
+}
+
+fn said(stream: &Arc<Mutex<Heard>>) -> String {
+    let heard = stream.lock().unwrap_or_else(PoisonError::into_inner);
+    String::from_utf8_lossy(&heard.bytes).into_owned()
 }
 
 #[derive(Debug)]
@@ -395,9 +441,7 @@ pub fn read_commit(root: &Path, repo: &Path, env: &Env, sha: &str) -> Result<Com
 /// Removes a file, not a directory, and not one that is absent.
 fn remove_file(path: &Path) -> Result<()> {
     match std::fs::remove_file(path) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            Err(Failure(format!("{e}, rm '{}'", path.display())))
-        }
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(fs_failure(&e, "rm", path)),
         _ => Ok(()),
     }
 }
@@ -414,7 +458,7 @@ fn revert_file(env: &Env, dir: &Path, parent: &str, source: &Source) -> Result<(
         if let Some(up) = target.parent() {
             std::fs::create_dir_all(up)?;
         }
-        std::fs::write(target, before)?;
+        std::fs::write(&target, before).map_err(|e| fs_failure(&e, "open", &target))?;
     }
     if source.added || source.old_path != source.path {
         remove_file(&dir.join(&source.path))?;
@@ -504,7 +548,9 @@ impl Judge<'_> {
             log(&format!("    {file}: {why}, not reverted"));
         }
         let started = Instant::now();
-        let dir = mkdtemp(self.env, "fix-guarded-")?;
+        let dir = self
+            .repo
+            .join(mkdtemp(self.repo, self.env, "fix-guarded-")?);
         let result = self.revert_runs(sha, parent, &dir, &tests, &sources, run, log);
         let dir_text = dir.to_string_lossy();
         let _ = try_git(
@@ -535,7 +581,11 @@ impl Judge<'_> {
             env,
             &["worktree", "add", "--detach", "--quiet", &dir_text, sha],
         )?;
-        link_directory(&self.node_modules, &dir.join("node_modules"))?;
+        let link = dir.join("node_modules");
+        link_directory(&self.node_modules, &link).map_err(|e| {
+            let call = format!("symlink '{}' ->", self.node_modules.display());
+            fs_failure(&e, &call, &link)
+        })?;
         let mut findings = Vec::new();
         let baseline = run(dir, tests, &self.node_modules);
         if !baseline.ok {
@@ -683,7 +733,9 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
         ctx.log(&format!("  {} {subject}", sb_js::slice16(sha, 0, Some(8))));
         let verdict = judge.judge(
             sha,
-            &mut |dir, tests, node_modules| run_vitest(&env, dir, tests, node_modules),
+            &mut |dir, tests, node_modules| {
+                run_vitest(&env, dir, tests, node_modules, VITEST_TIMEOUT)
+            },
             &mut |line| ctx.log(line),
         )?;
         seconds += verdict.seconds;

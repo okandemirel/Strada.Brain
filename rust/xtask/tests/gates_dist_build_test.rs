@@ -292,7 +292,7 @@ fn selects_the_reader_that_imports_a_changed_module_and_leaves_the_one_that_does
     ];
     let got = vitest_related(
         &common::repository(),
-        &repository_env(),
+        &mut repository_env(),
         &["src/agents/providers/provider-registry.ts".to_owned()],
         &candidates,
     );
@@ -303,7 +303,7 @@ fn selects_the_reader_that_imports_a_changed_module_and_leaves_the_one_that_does
 fn selects_nothing_from_no_candidates_to_vitest_an_empty_filter_means_every_test_file() {
     let got = vitest_related(
         &common::repository(),
-        &repository_env(),
+        &mut repository_env(),
         &["src/agents/providers/provider-registry.ts".to_owned()],
         &[],
     );

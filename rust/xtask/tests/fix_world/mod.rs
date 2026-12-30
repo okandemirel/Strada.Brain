@@ -2,7 +2,7 @@
 
 #![allow(dead_code, clippy::unwrap_used)]
 
-use xtask::fix_guarded::{Judge, Verdict, run_vitest};
+use xtask::fix_guarded::{Judge, VITEST_TIMEOUT, Verdict, run_vitest};
 
 use crate::common::{self, Said, World};
 
@@ -217,7 +217,7 @@ pub fn judge(f: &Fixture, sha: &str) -> Verdict {
     }
     .judge(
         sha,
-        &mut |dir, tests, modules| run_vitest(&env, dir, tests, modules),
+        &mut |dir, tests, modules| run_vitest(&env, dir, tests, modules, VITEST_TIMEOUT),
         &mut |_| {},
     )
     .unwrap()
