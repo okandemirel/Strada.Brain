@@ -29,6 +29,8 @@ sb-values = { path = "../sb-values" }
 getrandom.workspace = true
 thiserror.workspace = true
 
+hashlink.workspace = true
+
 [dev-dependencies]
 async-trait = "0.1"
 # The clock's silence counter, which only tests read.

@@ -552,6 +552,13 @@ async fn drive(spec: Value, project: String) -> Value {
             ));
             self.1
         }
+        fn init_from_profile(
+            &self,
+            _chat_id: &str,
+            _preferences: sb_security::security::dm_policy::AutonomousPreferences,
+            _user_id: Option<&str>,
+        ) {
+        }
     }
     let task = TaskClassification {
         r#type: TaskType::CodeGeneration,

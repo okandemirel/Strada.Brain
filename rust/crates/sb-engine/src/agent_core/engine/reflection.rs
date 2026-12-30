@@ -10,6 +10,7 @@ use sb_contracts::{AppError, LocalFuture};
 use sb_goals::tasks::progress_signals::ProgressLanguage;
 use sb_js::JsString;
 use sb_rt::AbortSignal;
+use sb_security::security::dm_policy::AutonomousPreferences;
 use sb_security::security::dm_policy::DMPolicy;
 use sb_session::agents::orchestrator_session_manager::SessionRef;
 use sb_turn::agents::orchestrator_clarification::ClarificationContext;
@@ -39,11 +40,27 @@ pub struct TaskContextView {
 /// What the plan-review gate asks of the DM policy.
 pub trait AutonomyCheck {
     fn is_autonomous_active(&self, chat_id: &str, user_id: Option<&str>) -> bool;
+    /// The autonomous mode the run's prologue restores from the profile.
+    fn init_from_profile(
+        &self,
+        chat_id: &str,
+        preferences: AutonomousPreferences,
+        user_id: Option<&str>,
+    );
 }
 
 impl AutonomyCheck for DMPolicy {
     fn is_autonomous_active(&self, chat_id: &str, user_id: Option<&str>) -> bool {
         DMPolicy::is_autonomous_active(self, chat_id, user_id)
+    }
+
+    fn init_from_profile(
+        &self,
+        chat_id: &str,
+        preferences: AutonomousPreferences,
+        user_id: Option<&str>,
+    ) {
+        DMPolicy::init_from_profile(self, chat_id, preferences, user_id);
     }
 }
 
