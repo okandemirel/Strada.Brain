@@ -150,6 +150,18 @@ pub struct PhoneBuildContext {
     pub installer: Option<Rc<dyn DeviceInstaller>>,
     pub build: PlatformBuild,
     pub ticketed: TicketedPlatformBuild,
+    /// Node's `process.platform` ([`process_platform`]); it orders the phone platforms.
+    pub host: &'static str,
+}
+
+/// `process.platform` of this machine.
+#[must_use]
+pub fn process_platform() -> &'static str {
+    match std::env::consts::OS {
+        "macos" => "darwin",
+        "windows" => "win32",
+        other => other,
+    }
 }
 
 #[derive(Clone)]
@@ -244,12 +256,7 @@ async fn make_beside(
     installer: Rc<dyn DeviceInstaller>,
 ) -> Result<PlayerBuildEvidence, Error> {
     let mut missing: Vec<JsString> = Vec::new();
-    let host = match std::env::consts::OS {
-        "macos" => "darwin",
-        "windows" => "win32",
-        other => other,
-    };
-    let candidates = phone_candidates(context.gdd_text.as_ref(), host)?;
+    let candidates = phone_candidates(context.gdd_text.as_ref(), context.host)?;
     let record = |platform, outcome, why, simulator_sdk, missing: &[JsString]| PhoneBuildRecord {
         platform,
         outcome,

@@ -258,6 +258,8 @@ async fn phone(input: Value) -> Value {
     let context = PhoneBuildContext {
         gdd_text: text(&input, "gdd"),
         project_root: "/p".to_owned(),
+        // The recorder pins `process.platform`.
+        host: "linux",
         installer,
         build: Rc::new(|target: MobilePlatform, run_id: String| {
             start(async move { Ok(scripted_build(format!("{} {run_id}", target.as_str()))) })

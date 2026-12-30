@@ -18,6 +18,8 @@ const int = (n: number) => Math.floor(rand() * n);
 const pick = <T>(list: readonly T[]): T => list[int(list.length)]!;
 const chance = (p: number) => rand() < p;
 pin({ now: 1_800_000_000_000, seed: 5 });
+// The order of the phone platforms follows the machine: pinned, so every machine records the same.
+Object.defineProperty(process, "platform", { value: "linux" });
 
 const GDDS = [
   undefined, "", "A game for phones.", "Mobile puzzle game, touch controls.", "Runs on Android phones and tablets.", "iOS and Android release.",

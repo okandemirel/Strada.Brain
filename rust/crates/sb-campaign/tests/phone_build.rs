@@ -78,6 +78,7 @@ fn context(installer: Option<Rc<dyn DeviceInstaller>>) -> PhoneBuildContext {
         installer,
         build: Rc::new(|_, _| panic!("not to be built")),
         ticketed: Rc::new(|_, _| panic!("not to be asked")),
+        host: "linux",
     }
 }
 
