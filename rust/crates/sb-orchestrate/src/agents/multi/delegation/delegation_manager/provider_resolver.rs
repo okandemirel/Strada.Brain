@@ -206,8 +206,6 @@ impl DelegationManager {
         } else {
             chain
         };
-        #[cfg(test)]
-        self.built_with.borrow_mut().push((order.clone(), strict));
         ProviderManager::new(
             ProviderManagerOptions {
                 default_provider: provider,

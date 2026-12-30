@@ -2,9 +2,9 @@
 //! delegated run. The real manager, orchestrator, runner and file tools; the model is scripted and
 //! metered, with the original's token caps.
 //!
-//! One stand-in: the retrieval crate is no dependency of this one, so the indexed pipeline is
-//! [`Index`], over the original's word-count embedder. The original's live mode
-//! (`RAG_LIVE_MEASURE`) is a measurement against a real provider and is not ported.
+//! The pipeline is the real one, over a real file store and the original's word-count embedder.
+//! The original's live mode (`RAG_LIVE_MEASURE`) is a measurement against a real provider and is
+//! not ported.
 #![allow(clippy::unwrap_used)]
 
 mod delt1_runs;
@@ -18,13 +18,14 @@ use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult,
 };
 use sb_contracts::agents::tools::tool_interface::ITool;
-use sb_contracts::rag::traits::{IRAGPipeline, IndexProjectOptions};
+use sb_contracts::rag::traits::{IEmbeddingProvider, IRAGPipeline, IndexProjectOptions};
 use sb_contracts::rag::types::{
-    BaseChunk, ChunkBody, ChunkKind, CodeFields, ContextBudget, IndexingStats, SearchOptions,
-    SearchResult,
+    ContextBudget, EmbeddingBatch, EmbeddingUsage, IndexingStats, SearchOptions, SearchResult,
 };
 use sb_js::JsString;
 use sb_js::json::Object;
+use sb_retrieval::rag::rag_pipeline::{CodeStore, RAGPipeline, RAGPipelineConfig};
+use sb_retrieval::rag::vector_store::FileVectorStore;
 use sb_tools::agents::tools::code_search::CodeSearchTool;
 use sb_tools::agents::tools::file_read::FileReadTool;
 use sb_tools::agents::tools::search::{GlobSearchTool, GrepSearchTool, ListDirectoryTool};
@@ -240,130 +241,42 @@ fn names(answer: &str, expected: &str) -> bool {
 
 // ─── the indexed pipeline ────────────────────────────────────────────────────
 
+const VOCAB: [&str; 13] = [
+    "hive", "plot", "nectar", "honey", "jar", "press", "render", "frost", "pollen", "bloom",
+    "yield", "wax", "season",
+];
+
 /// Gate-mode embedder: one dimension per domain word, so a task's question lands on its file.
-fn embed(text: &str) -> Vec<f64> {
-    let lower = sb_js::to_lower_case(text);
-    [
-        "hive", "plot", "nectar", "honey", "jar", "press", "render", "frost", "pollen", "bloom",
-        "yield", "wax", "season",
-    ]
-    .iter()
-    .map(|word| lower.matches(word).count() as f64)
-    .chain([0.1])
-    .collect()
-}
-
-fn cosine(a: &[f64], b: &[f64]) -> f64 {
-    let dot = |x: &[f64], y: &[f64]| x.iter().zip(y).map(|(p, q)| p * q).sum::<f64>();
-    dot(a, b) / (dot(a, a).sqrt() * dot(b, b).sqrt())
-}
-
-/// One class chunk per file.
-struct Index(Vec<(String, String, String)>);
+struct VocabEmbedder;
 
 #[async_trait::async_trait(?Send)]
-impl IRAGPipeline for Index {
-    async fn initialize(&self) -> Result<(), AppError> {
-        Ok(())
+impl IEmbeddingProvider for VocabEmbedder {
+    fn name(&self) -> String {
+        "vocab".to_owned()
     }
-    async fn shutdown(&self) -> Result<(), AppError> {
-        Ok(())
+    fn dimensions(&self) -> f64 {
+        VOCAB.len() as f64 + 1.0
     }
-    async fn index_file(&self, _: &str, _: &str) -> Result<f64, AppError> {
-        Ok(0.0)
-    }
-    async fn remove_file(&self, _: &str) -> Result<(), AppError> {
-        Ok(())
-    }
-    async fn index_project(
-        &self,
-        _: &str,
-        _: Option<IndexProjectOptions>,
-    ) -> Result<IndexingStats, AppError> {
-        self.get_stats()
-    }
-    async fn search(
-        &self,
-        query: &JsString,
-        options: Option<SearchOptions>,
-    ) -> Result<Vec<SearchResult>, AppError> {
-        let options = options.unwrap_or_default();
-        let query = embed(&query.to_string_lossy());
-        let mut found: Vec<SearchResult> = self
-            .0
+    async fn embed(&self, texts: Vec<JsString>) -> Result<EmbeddingBatch, AppError> {
+        let embeddings = texts
             .iter()
-            .map(|(path, symbol, content)| {
-                let score = cosine(&query, &embed(content));
-                SearchResult {
-                    chunk: sb_contracts::rag::types::Chunk {
-                        base: BaseChunk {
-                            id: path.clone(),
-                            content: JsString::from(content.as_str()),
-                            content_hash: symbol.clone(),
-                            file_content_hash: None,
-                            file_path: path.clone(),
-                            indexed_at: 0.0,
-                            embedding: None,
-                            read_from: Object::new(),
-                        },
-                        body: ChunkBody::Code(CodeFields {
-                            kind: ChunkKind::from("class"),
-                            start_line: 1.0,
-                            end_line: content.lines().count() as f64,
-                            symbol: Some(JsString::from(symbol.as_str())),
-                            parent_symbol: None,
-                            namespace: None,
-                            language: "csharp".to_owned(),
-                            access_modifier: None,
-                            type_parameters: None,
-                        }),
-                    },
-                    vector_score: score,
-                    rerank_score: None,
-                    final_score: score,
-                    matched_keywords: None,
-                    match_explanation: None,
-                }
-            })
-            .filter(|r| r.final_score >= options.min_score.unwrap_or(0.0))
-            .collect();
-        found.sort_by(|a, b| b.final_score.total_cmp(&a.final_score));
-        found.truncate(options.top_k.map_or(usize::MAX, |k| k as usize));
-        Ok(found)
-    }
-    /// The heading of the original's formatter, over the paths it is handed.
-    fn format_context(
-        &self,
-        results: &[SearchResult],
-        _: Option<&ContextBudget>,
-    ) -> Result<JsString, AppError> {
-        let sections: Vec<String> = results
-            .iter()
-            .map(|r| {
-                let ChunkBody::Code(code) = &r.chunk.body else {
-                    return String::new();
-                };
-                format!(
-                    "### class · {} ({}:{}-{}) [score: {:.3}]\n```csharp\n{}\n```",
-                    code.symbol.as_ref().unwrap().to_string_lossy(),
-                    r.chunk.base.file_path,
-                    code.start_line,
-                    code.end_line,
-                    r.final_score,
-                    r.chunk.base.content.to_string_lossy()
-                )
+            .map(|text| {
+                let lower = sb_js::to_lower_case(&text.to_string_lossy());
+                VOCAB
+                    .iter()
+                    .map(|word| lower.matches(word).count() as f64)
+                    .chain([0.1])
+                    .collect()
             })
             .collect();
-        Ok(JsString::from(sections.join("\n\n").as_str()))
-    }
-    fn get_stats(&self) -> Result<IndexingStats, AppError> {
-        Ok(IndexingStats {
-            total_files: self.0.len() as f64,
-            total_chunks: self.0.len() as f64,
-            indexed_at: 0.0,
-            duration_ms: 0.0,
-            changed_files: 0.0,
-            errors: Vec::new(),
+        Ok(EmbeddingBatch {
+            embeddings,
+            usage: EmbeddingUsage {
+                prompt_tokens: None,
+                total_tokens: 0.0,
+            },
+            model: None,
+            dimensions: None,
         })
     }
 }
@@ -377,7 +290,7 @@ fn run(test: impl AsyncFnOnce() + 'static) {
 }
 
 /// The pipeline with its searches counted: only what context injection is handed.
-struct Counted(Rc<Index>, Rc<Cell<usize>>);
+struct Counted(Rc<RAGPipeline>, Rc<Cell<usize>>);
 
 #[async_trait::async_trait(?Send)]
 impl IRAGPipeline for Counted {
@@ -507,12 +420,12 @@ struct Meter {
 /// The project on disk and its index.
 struct Orchard {
     rig: Rig,
-    index: Rc<Index>,
+    index: Rc<RAGPipeline>,
     meter: Rc<Meter>,
 }
 
 impl Orchard {
-    fn new() -> Self {
+    async fn new() -> Self {
         let rig = Rig::new("orchard");
         let project = rig.path("orchard");
         let files: Vec<(String, String)> = PLANTED
@@ -520,17 +433,27 @@ impl Orchard {
             .map(|(rel, body)| ((*rel).to_owned(), (*body).to_owned()))
             .chain(filler_files())
             .collect();
-        let mut chunks = Vec::new();
         for (rel, body) in files {
             let path = std::path::Path::new(&project).join(&rel);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, &body).unwrap();
-            let symbol = path.file_stem().unwrap().to_string_lossy().into_owned();
-            chunks.push((path.to_string_lossy().into_owned(), symbol, body));
         }
+        let store = FileVectorStore::new(&rig.path("vectors"), VocabEmbedder.dimensions());
+        let index = RAGPipeline::new(
+            Rc::new(VocabEmbedder),
+            CodeStore::File(store),
+            RAGPipelineConfig {
+                use_hnsw: Some(false),
+                // `RAG_CONTEXT_MAX_TOKENS`' default.
+                context_max_tokens: Some(4000.0),
+                ..RAGPipelineConfig::default()
+            },
+        );
+        index.initialize().await.unwrap();
+        index.index_project(&project, None).await.unwrap();
         Orchard {
             rig,
-            index: Rc::new(Index(chunks)),
+            index: Rc::new(index),
             meter: Rc::default(),
         }
     }
@@ -649,7 +572,7 @@ impl Orchard {
 #[test]
 fn the_tools_arm_finds_the_fact_with_its_tools_no_code_context_is_in_its_prompt() {
     run(async || {
-        let orchard = Orchard::new();
+        let orchard = Orchard::new().await;
         let task = TASKS[0];
         let row = orchard
             .run_arm(Arm::Tools, task, script_for(task), RUN_INPUT_CAP)
@@ -665,7 +588,7 @@ fn the_tools_arm_finds_the_fact_with_its_tools_no_code_context_is_in_its_prompt(
 #[test]
 fn the_rag_arm_searches_once_and_the_retrieved_code_rides_on_the_worker_call() {
     run(async || {
-        let orchard = Orchard::new();
+        let orchard = Orchard::new().await;
         let task = TASKS[0];
         let row = orchard
             .run_arm(Arm::Rag, task, script_for(task), RUN_INPUT_CAP)
@@ -680,7 +603,7 @@ fn the_rag_arm_searches_once_and_the_retrieved_code_rides_on_the_worker_call() {
 #[test]
 fn a_run_that_reaches_the_token_cap_is_stopped_and_reported_as_cap_not_as_an_answer() {
     run(async || {
-        let orchard = Orchard::new();
+        let orchard = Orchard::new().await;
         // A model that never stops searching.
         let listing: Behaviour =
             Rc::new(|_, _| Say::Tool("list_directory", r#"{"path":"."}"#.to_owned()));
@@ -694,7 +617,7 @@ fn a_run_that_reaches_the_token_cap_is_stopped_and_reported_as_cap_not_as_an_ans
 #[test]
 fn a_refused_provider_a_429_is_reported_as_provider_never_as_a_wrong_answer() {
     run(async || {
-        let orchard = Orchard::new();
+        let orchard = Orchard::new().await;
         let refused: Behaviour = Rc::new(|_, _| Say::Fail("Free usage limit reached"));
         let row = orchard
             .run_arm(Arm::Tools, TASKS[2], refused, RUN_INPUT_CAP)
@@ -708,7 +631,7 @@ fn a_refused_provider_a_429_is_reported_as_provider_never_as_a_wrong_answer() {
 #[test]
 fn every_task_in_both_arms_within_the_caps() {
     run(async || {
-        let orchard = Orchard::new();
+        let orchard = Orchard::new().await;
         let mut matrix = Vec::new();
         for task in TASKS {
             for arm in [Arm::Tools, Arm::Rag] {

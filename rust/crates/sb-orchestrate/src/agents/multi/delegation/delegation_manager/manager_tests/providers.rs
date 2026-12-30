@@ -2,6 +2,7 @@
 //! original reads the arguments of a mocked `createProvider`, the provider that was built asks
 //! the network once and the request shows its endpoint and model.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_contracts::agents::multi::delegation::delegation_types::ModelTier;
@@ -32,30 +33,54 @@ fn a_tier_without_an_explicit_model_uses_the_deployments_configured_model_not_th
     });
 }
 
-async fn built_with(exhaustive: bool) -> (Vec<String>, bool) {
+/// What a delegation's own provider manager answers while its run is open: the head of its chain,
+/// whom it routes to, and the chain it falls back along from `primary`.
+async fn built_with(exhaustive: bool, primary: &'static str) -> (String, Vec<String>, String) {
     let w = world();
     let manager = w.manager(|o| {
         o.provider_chain = vec!["claude".to_owned(), "deepseek".to_owned()];
         o.chain_is_exhaustive = exhaustive;
+        o.provider_credentials = Some(credentials(&["deepseek", "claude", "openai"]));
     });
+    let seen = Rc::new(RefCell::new(None));
+    let kept = seen.clone();
+    w.run_with(script(move |call| {
+        let built = &call.options.provider_manager;
+        let active = built.get_active_info("chat-1").unwrap().unwrap();
+        let routable = built.list_routable().unwrap().unwrap();
+        let from = built
+            .get_provider_by_name(primary, Some("invented-model"))
+            .unwrap()
+            .unwrap();
+        *kept.borrow_mut() = Some((
+            active.provider_name.unwrap(),
+            routable.into_iter().map(|p| p.name).collect(),
+            from.name(),
+        ));
+        async { Ok(completed("done")) }
+    }));
     manager.delegate(review()).await.unwrap();
-    manager.built_with.borrow().last().unwrap().clone()
+    seen.take().unwrap()
 }
 
 #[test]
 fn is_built_on_the_operators_strict_chain_headed_by_the_tiers_provider() {
     run(async || {
-        assert_eq!(
-            built_with(true).await,
-            (vec!["deepseek".to_owned(), "claude".to_owned()], true)
-        );
+        let (head, routable, from) = built_with(true, "claude").await;
+        assert_eq!(head, "deepseek");
+        assert_eq!(routable, ["claude", "deepseek"]);
+        assert_eq!(from, "chain(claude→DeepSeek)");
     });
 }
 
 #[test]
 fn is_built_exactly_as_before_when_the_chain_is_not_strict() {
     run(async || {
-        assert_eq!(built_with(false).await, (Vec::new(), false));
+        let (head, routable, from) = built_with(false, "openai").await;
+        assert_eq!(head, "deepseek");
+        assert_eq!(routable, ["claude", "openai", "deepseek"]);
+        // No operator's order: nothing stands behind the provider asked for.
+        assert_eq!(from, "chain(OpenAI)");
     });
 }
 

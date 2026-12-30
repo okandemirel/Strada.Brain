@@ -45,6 +45,8 @@ sb-net = { path = "../sb-net" }
 # The run-dependency cases read gates of the orchestrator that nothing public answers.
 sb-agent = { path = "../sb-agent", features = ["test-hooks"] }
 sb-security = { path = "../sb-security", features = ["test-hooks"] }
+# The measured retrieval cases run over the real pipeline.
+sb-retrieval = { path = "../sb-retrieval" }
 
 [lints]
 workspace = true

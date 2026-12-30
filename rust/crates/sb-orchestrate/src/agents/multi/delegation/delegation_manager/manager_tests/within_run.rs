@@ -336,6 +336,8 @@ fn two_concurrent_swarm_members_against_1_of_headroom_spend_about_1_together_not
         swarm.execute(input, context).await.unwrap();
 
         // At most one turn over the run's headroom, and all of it on the run's books.
+        assert_eq!(w.runs.get(), 2);
+        assert!(spent.get() > 0.0);
         assert!(spent.get() <= 1.0 + 0.6, "{}", spent.get());
         close(parent_budget.remaining_cost_usd(), 1.0 - spent.get());
     });

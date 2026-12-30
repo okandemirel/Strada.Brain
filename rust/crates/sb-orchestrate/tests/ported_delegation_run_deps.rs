@@ -76,17 +76,23 @@ const SESSION: &str = "delegation-sub";
 
 // ─── the stood-in run ───────────────────────────────────────────────────────
 
-type During = Rc<dyn Fn(Rc<Orchestrator>) -> LocalFuture<'static, ()>>;
+/// Handed the orchestrator and the options of a tool step over the run's own lease.
+type During = Rc<dyn Fn(Rc<Orchestrator>, ToolExecutionOptions) -> LocalFuture<'static, ()>>;
 
 struct Runner(Rc<Orchestrator>, During);
 
 impl AgentRunner for Runner {
     fn run(
         &self,
-        _: AgentRunRequest,
+        request: AgentRunRequest,
         _: Rc<dyn IOStrategy>,
     ) -> LocalFuture<'static, Result<AgentRunResult, AppError>> {
-        let during = (self.1)(self.0.clone());
+        let step = ToolExecutionOptions {
+            mode: Some(ToolExecutionMode::Delegated),
+            workspace_lease: request.workspace_lease,
+            ..ToolExecutionOptions::default()
+        };
+        let during = (self.1)(self.0.clone(), step);
         Box::pin(async move {
             during.await;
             Ok(AgentRunResult {
@@ -354,29 +360,20 @@ impl Case {
         &self,
         shared: SharedOrchestratorDeps,
         vaults: Option<VaultRegistry>,
-        during: impl Fn(Rc<Orchestrator>) -> LocalFuture<'static, ()> + 'static,
+        during: impl Fn(Rc<Orchestrator>, ToolExecutionOptions) -> LocalFuture<'static, ()> + 'static,
     ) {
         let ran = Rc::new(Cell::new(false));
         let seen = ran.clone();
         let manager = self.manager(
             shared,
             vaults,
-            Rc::new(move |orchestrator| {
+            Rc::new(move |orchestrator, step| {
                 seen.set(true);
-                during(orchestrator)
+                during(orchestrator, step)
             }),
         );
         self.delegate(&manager).await;
         assert!(ran.get(), "the delegate never ran");
-    }
-
-    /// The options of a tool step of the leased delegate.
-    fn leased_step(&self) -> ToolExecutionOptions {
-        ToolExecutionOptions {
-            mode: Some(ToolExecutionMode::Delegated),
-            workspace_lease: Some(self.lease.clone()),
-            ..ToolExecutionOptions::default()
-        }
     }
 }
 
@@ -384,7 +381,6 @@ impl Case {
 fn shared_deps() -> SharedOrchestratorDeps {
     let mut task_config = DEFAULT_TASK_CONFIG.clone();
     task_config.background_epoch_max_iterations = 6.0;
-    task_config.background_auto_continue = false;
     task_config.interactive_token_budget = 50_000.0;
     let mut shared = delt1_runs::hooks_off();
     shared.task_config = Some(task_config);
@@ -423,14 +419,14 @@ fn classifies_a_registry_declared_unity_writer_as_a_write_that_runs_serially_and
  {
     run(async || {
         let case = Case::new();
-        case.delegated(shared_deps(), None, |orchestrator| {
+        case.delegated(shared_deps(), None, |orchestrator, _| {
             for name in ["unity_open_scene", "unity_set_transform"] {
                 assert!(orchestrator.is_write_operation_for_tests(name), "{name}");
                 assert!(!orchestrator.is_parallel_safe_for_tests(name), "{name}");
             }
             let closed = orchestrator.tool_offered_now("unity_open_scene");
             assert!(!closed.offered);
-            assert!(closed.reason.unwrap().contains("Unity bridge disconnected"));
+            assert_eq!(closed.reason.as_deref(), Some("Unity bridge disconnected"));
             assert!(orchestrator.tool_offered_now("unity_set_transform").offered);
             nothing()
         })
@@ -442,7 +438,7 @@ fn classifies_a_registry_declared_unity_writer_as_a_write_that_runs_serially_and
 fn bounds_the_delegated_run_by_the_operators_task_limits() {
     run(async || {
         let case = Case::new();
-        case.delegated(shared_deps(), None, |orchestrator| {
+        case.delegated(shared_deps(), None, |orchestrator, _| {
             let (_, output_token_cap, epoch_limit) = seed_of(&orchestrator);
             assert_eq!(output_token_cap, 50_000.0);
             assert_eq!(epoch_limit, 6.0);
@@ -486,7 +482,7 @@ fn bounds_the_delegated_run_by_the_live_usd_headroom() {
         let manager = case.manager(
             shared_deps(),
             None,
-            Rc::new(move |orchestrator| {
+            Rc::new(move |orchestrator, _| {
                 seen.set(seed_of(&orchestrator).0);
                 nothing()
             }),
@@ -571,7 +567,7 @@ fn hands_the_run_the_learning_intervention_trajectory_and_consensus_hooks_the_ro
         shared.confidence_estimator = Some(Rc::new(ConfidenceEstimator::new()));
         shared.model_intelligence = Some(Rc::new(Models));
         let wanted = shared.clone();
-        case.delegated(shared, None, |_| nothing()).await;
+        case.delegated(shared, None, |_, _| nothing()).await;
 
         let handed = case.handed.borrow();
         let (held, framework_paths_only) = &handed[0];
@@ -604,6 +600,7 @@ fn hands_the_run_the_learning_intervention_trajectory_and_consensus_hooks_the_ro
 
 struct Vault {
     id: &'static str,
+    kind: VaultKind,
     root: String,
     asked: Rc<RefCell<Vec<&'static str>>>,
 }
@@ -614,7 +611,7 @@ impl IVault for Vault {
         self.id.to_owned()
     }
     fn kind(&self) -> VaultKind {
-        VaultKind::UnityProject
+        self.kind
     }
     fn root_path(&self) -> String {
         self.root.clone()
@@ -670,19 +667,20 @@ fn resolves_the_projects_vault_from_a_leased_delegate_for_its_tools_and_its_prom
         let case = Case::new();
         let asked: Rc<RefCell<Vec<&'static str>>> = Rc::default();
         let registry = VaultRegistry::new();
-        for (id, dir) in [("project", PROJECT), ("self", "strada-brain")] {
+        for (id, kind, dir) in [
+            ("unity:project", VaultKind::UnityProject, PROJECT),
+            ("self:strada-brain", VaultKind::Self_, "strada-brain"),
+        ] {
             let root = std::fs::canonicalize(case.rig.path(dir)).unwrap();
             let vault: Rc<dyn IVault> = Rc::new(Vault {
                 id,
+                kind,
                 root: root.to_string_lossy().into_owned(),
                 asked: asked.clone(),
             });
             registry.register(vault, None).unwrap();
         }
-        let step = case.leased_step();
-        let step = Rc::new(RefCell::new(Some(step)));
-        case.delegated(shared_deps(), Some(registry), move |orchestrator| {
-            let step = step.borrow_mut().take().unwrap();
+        case.delegated(shared_deps(), Some(registry), |orchestrator, step| {
             Box::pin(async move {
                 let mut input = Object::new();
                 input.insert("query", "Anemometer");
@@ -712,7 +710,7 @@ fn resolves_the_projects_vault_from_a_leased_delegate_for_its_tools_and_its_prom
         .await;
         let asked = asked.borrow();
         assert!(!asked.is_empty());
-        assert!(asked.iter().all(|id| *id == "project"), "{asked:?}");
+        assert!(asked.iter().all(|id| *id == "unity:project"), "{asked:?}");
     });
 }
 
@@ -720,15 +718,15 @@ fn resolves_the_projects_vault_from_a_leased_delegate_for_its_tools_and_its_prom
 fn reviews_a_leased_delegates_shell_command_with_the_real_root_shell_exec_redirects_from() {
     run(async || {
         let case = Case::new();
-        let step = case.leased_step();
         let project = case.rig.path(PROJECT);
         let other = case.rig.path("strada-brain");
-        let steps = Rc::new(RefCell::new(Some((step.clone(), step))));
-        case.delegated(shared_deps(), None, move |orchestrator| {
-            let (first, second) = steps.borrow_mut().take().unwrap();
+        let leased = case.lease.path.clone();
+        case.delegated(shared_deps(), None, move |orchestrator, step| {
+            // The run was given the lease itself, not only its path as the project.
+            assert_eq!(step.workspace_lease.as_ref().unwrap().path(), leased);
             let commands = [
-                (format!("dotnet build {project}/Project.sln"), first),
-                (format!("dotnet build {other}/Project.sln"), second),
+                (format!("dotnet build {project}/Project.sln"), step.clone()),
+                (format!("dotnet build {other}/Project.sln"), step),
             ];
             Box::pin(async move {
                 // The reviewer refuses both. Only a command rooted in the project the lease was
@@ -767,7 +765,7 @@ fn records_a_leased_delegates_trajectory_under_the_project_not_the_lease() {
             )
             .unwrap(),
         ));
-        case.delegated(shared, None, |orchestrator| {
+        case.delegated(shared, None, |orchestrator, _| {
             orchestrator
                 .record_in_run_trajectory_credit_for_tests(TrajectoryCredit {
                     chat_id: SESSION.to_owned(),
@@ -815,7 +813,7 @@ fn builds_a_leased_delegates_replay_context_on_the_projects_world_not_the_leases
         let case = Case::new();
         let project = case.rig.path(PROJECT);
         let lease = case.lease.path.clone();
-        case.delegated(shared_deps(), None, move |orchestrator| {
+        case.delegated(shared_deps(), None, move |orchestrator, _| {
             let (project, lease) = (project.clone(), lease.clone());
             Box::pin(async move {
                 let context = orchestrator

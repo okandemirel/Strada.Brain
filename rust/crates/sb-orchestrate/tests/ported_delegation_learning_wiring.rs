@@ -300,7 +300,7 @@ fn records_the_delegated_runs_task_metric_as_a_subtask_of_the_run_that_delegated
             &manager,
             &DelegationParent::Id("parent-001".to_owned()),
             0.0,
-            3.0,
+            2.0,
         )
         .into_iter()
         .map(|tool| tool as Rc<dyn ITool>)
