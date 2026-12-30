@@ -433,7 +433,7 @@ impl SupervisorAdmitter for Admitter {
                 if let Some(tree) = opt(spec, key)
                     && let Some(decomposed) = &params.on_goal_decomposed
                 {
-                    decomposed(goal_tree(tree, scene.start));
+                    decomposed(goal_tree(tree, scene.start))?;
                 }
             }
             for wait in arr(spec, "alive") {
