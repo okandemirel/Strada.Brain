@@ -1,0 +1,911 @@
+{
+ "node": "26.15.0",
+ "cases": [
+  {
+   "name": "the last answer has no newline",
+   "steps": [
+    [
+     "  Choose [1/2] (default: 1): ",
+     "2<END>"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n? Setup method:\n  1) Web Browser (recommended)\n  2) Terminal\n     Tip: next time you can jump straight in with `./strada setup --web`.\n  Choose [1/2] (default: 1): \n\nSetup cancelled.\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "the path has no newline",
+   "mode": "terminal",
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": ""
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game<END>"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n\nSetup cancelled.\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "a comma alone is an empty chain",
+   "mode": "terminal",
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": ""
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game"
+    ],
+    [
+     "Install Strada.MCP now? [Y/n]: ",
+     "n"
+    ],
+    [
+     "[default: claude]: ",
+     ","
+    ],
+    [
+     "? Embedding provider (",
+     ""
+    ],
+    [
+     "? Default channel (",
+     ""
+    ],
+    [
+     "? Language (",
+     ""
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n  Strada dependency summary:\n    Core: missing\n    Modules: missing\n    MCP: missing (recommended)\n    Warning: reduced Strada framework awareness until Strada.Core is available.\n    Why MCP is recommended: Strada.MCP is not installed. Installing it unlocks the live Unity runtime surface inside Strada.Brain.\n    Unlocks: Live Unity console reading and error analysis; Unity editor command execution and menu actions; Scene, prefab, GameObject, and component operations; Project, player, quality, build settings, and editor preferences control; Unity Package Manager operations across registry, git, local, and supported asset imports; Multi-platform Unity builds for Android, iOS, WebGL, and standalone targets\n    Detection: Brain will auto-detect a sibling ../Strada.MCP checkout or honor STRADA_MCP_PATH when provided.\n    Install flow: Install Strada.MCP as a git submodule, wire com.strada.mcp into Packages/manifest.json, and bootstrap the checkout with npm install. A copy inside the project is loaded into Brain only with STRADA_MCP_ALLOW_PROJECT_LOCAL=true.\n\n  Strada.Brain can install Strada.MCP for this project as a git submodule.\n  It will add the checkout to your Unity project, wire `com.strada.mcp` into Packages/manifest.json, and run `npm install` inside the checkout so Brain can load the MCP runtime.\n\n  Install Strada.MCP now? [Y/n]: ? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]: ? Embedding provider (auto/gemini/openai/mistral/together/fireworks/qwen/ollama) [default: auto]: ? Default channel (web/telegram/discord/slack/cli) [default: web]: ? Language (en/tr/ja/ko/zh/de/es/fr) [default: en]: \n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Configuration Summary\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Unity project:   <DIR>/Game\n  Provider chain:  \n  Embedding:       auto\n  Channel:         web\n  Language:        en\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n⚙ Probing the provider chain…\n\n❌ No provider in the chain answered: \nNothing was written — fix the credentials and run setup again.\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "other line ends, a path with dots, units of an answer",
+   "mode": "terminal",
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": ""
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/none/../Game"
+    ],
+    [
+     "? Unity project path: ",
+     " <DIR>/Game/Assets/..//\r"
+    ],
+    [
+     "Install Strada.MCP now? [Y/n]: ",
+     "n y"
+    ],
+    [
+     "[default: claude]: ",
+     "KİMİ"
+    ],
+    [
+     "[default: claude]: ",
+     " Groq﻿, MISTRAL\r"
+    ],
+    [
+     "? Groq API key: ",
+     "sk-groq-invented-000 lost"
+    ],
+    [
+     "? Mistral API key: ",
+     "a b\tc \"d\""
+    ],
+    [
+     "? Embedding provider (",
+     "Qwen"
+    ],
+    [
+     "? Qwen embedding API key: ",
+     "🦉🦉🦉"
+    ],
+    [
+     "? Qwen embedding API key: ",
+     "🦉🦉🦉🦉"
+    ],
+    [
+     "? Default channel (",
+     "slack"
+    ],
+    [
+     "(xoxb-...): ",
+     "a\\nb $HOME # `c`"
+    ],
+    [
+     "(socket mode)): ",
+     "it's \"both\""
+    ],
+    [
+     "? Language (",
+     "FR"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path:   Please try again.\n? Unity project path: \n  Strada dependency summary:\n    Core: missing\n    Modules: missing\n    MCP: missing (recommended)\n    Warning: reduced Strada framework awareness until Strada.Core is available.\n    Why MCP is recommended: Strada.MCP is not installed. Installing it unlocks the live Unity runtime surface inside Strada.Brain.\n    Unlocks: Live Unity console reading and error analysis; Unity editor command execution and menu actions; Scene, prefab, GameObject, and component operations; Project, player, quality, build settings, and editor preferences control; Unity Package Manager operations across registry, git, local, and supported asset imports; Multi-platform Unity builds for Android, iOS, WebGL, and standalone targets\n    Detection: Brain will auto-detect a sibling ../Strada.MCP checkout or honor STRADA_MCP_PATH when provided.\n    Install flow: Install Strada.MCP as a git submodule, wire com.strada.mcp into Packages/manifest.json, and bootstrap the checkout with npm install. A copy inside the project is loaded into Brain only with STRADA_MCP_ALLOW_PROJECT_LOCAL=true.\n\n  Strada.Brain can install Strada.MCP for this project as a git submodule.\n  It will add the checkout to your Unity project, wire `com.strada.mcp` into Packages/manifest.json, and run `npm install` inside the checkout so Brain can load the MCP runtime.\n\n  Install Strada.MCP now? [Y/n]: ? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]:   Please try again.\n? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]:   Response provider chain: groq -> mistral\n? Groq API key: ? Mistral API key: ? Embedding provider (auto/gemini/openai/mistral/together/fireworks/qwen/ollama) [default: mistral]: ? Qwen embedding API key:   Please try again.\n? Qwen embedding API key: ? Default channel (web/telegram/discord/slack/cli) [default: web]: ? Slack bot token (xoxb-...): ? Slack app token (xapp-... (socket mode)): ? Language (en/tr/ja/ko/zh/de/es/fr) [default: en]: \n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Configuration Summary\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Unity project:   <DIR>/Game/Assets/..//\n  Provider chain:  groq -> mistral\n  Embedding:       qwen\n  Channel:         slack\n  Language:        fr\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n⚙ Probing the provider chain…\n⚠ null\n\n✅ .env created!\n   Effective PROVIDER_CHAIN: groq,mistral\n   Effective budget: unlimited\n   Source checkout next steps:\n   1) Run `./strada doctor` from this repo root.\n   2) If you want the bare `strada` command everywhere, run `./strada install-command` once.\n   3) Then use either `strada doctor` / `strada start` or keep using `./strada ...`.\n\n",
+    "stderr": "  ✗ Path does not exist: <DIR>/none/../Game\n  ✗ Unsupported provider \"ki̇mi̇\". Supported providers: claude, openai, deepseek, kimi, qwen, gemini, groq, mistral, together, fireworks, minimax, opencode, ollama.\n  ✗ API key seems too short.\n",
+    "code": 0,
+    "dotenv": "# Strada Brain Configuration\n# Generated by strada setup on <TS>\n\nUNITY_PROJECT_PATH='<DIR>/Game/Assets/..//'\n\nGROQ_API_KEY='sk-groq-invented-000'\nMISTRAL_API_KEY='a b\tc \"d\"'\nPROVIDER_CHAIN=groq,mistral\nQWEN_API_KEY='🦉🦉🦉🦉'\nEMBEDDING_PROVIDER=qwen\n\nDEFAULT_CHANNEL=slack\nSLACK_BOT_TOKEN='a\\nb $HOME # `c`'\nSLACK_APP_TOKEN=`it's \"both\"`\nLANGUAGE_PREFERENCE=fr\n\nSTREAMING_ENABLED=true\nREQUIRE_EDIT_CONFIRMATION=true\nDASHBOARD_ENABLED=true\nMULTI_AGENT_ENABLED=true\nTASK_DELEGATION_ENABLED=true\nLOG_LEVEL=info\nWEB_CHANNEL_PORT=3000\nDASHBOARD_PORT=3100\n\n\n",
+    "commands": "",
+    "requests": "GET https://api.groq.com/openai/v1/models\nGET https://api.mistral.ai/v1/models\n",
+    "files": [
+     ".env"
+    ]
+   }
+  },
+  {
+   "name": "every provider added one by one",
+   "mode": "terminal",
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": ""
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game"
+    ],
+    [
+     "Install Strada.MCP now? [Y/n]: ",
+     "n"
+    ],
+    [
+     "[default: claude]: ",
+     "claude"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "openai"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "deepseek"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "kimi"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "qwen"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "gemini"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "groq"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "mistral"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "together"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "fireworks"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "minimax"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "opencode"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "y"
+    ],
+    [
+     "? Additional response provider (",
+     "ollama"
+    ],
+    [
+     "(api-key/claude-subscription) [default: api-key]: ",
+     "API-KEY"
+    ],
+    [
+     "? Claude API key: ",
+     "s\u006b-refused-invented-000"
+    ],
+    [
+     "(api-key/chatgpt-subscription) [default: api-key]: ",
+     "api-key"
+    ],
+    [
+     "? OpenAI API key: ",
+     "s\u006b-refused-invented-000"
+    ],
+    [
+     "? DeepSeek API key: ",
+     "s\u006b-deepseek-invented-000"
+    ],
+    [
+     "? Kimi API key: ",
+     "sk-kimi-invented-000"
+    ],
+    [
+     "? Qwen API key: ",
+     "sk-qwen-invented-000"
+    ],
+    [
+     "? Gemini API key: ",
+     "sk-gemini-invented-000"
+    ],
+    [
+     "? Groq API key: ",
+     "s\u006b-refused-invented-000"
+    ],
+    [
+     "? Mistral API key: ",
+     "s\u006b-mistral-invented-000"
+    ],
+    [
+     "? Together API key: ",
+     "s\u006b-together-invented-000"
+    ],
+    [
+     "? Fireworks API key: ",
+     "s\u006b-fireworks-invented-000"
+    ],
+    [
+     "? MiniMax API key: ",
+     "s\u006b-minimax-invented-000"
+    ],
+    [
+     "? OpenCode API key: ",
+     "s\u006b-opencode-invented-000"
+    ],
+    [
+     "? Embedding provider (",
+     ""
+    ],
+    [
+     "? Default channel (",
+     ""
+    ],
+    [
+     "? Language (",
+     ""
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n  Strada dependency summary:\n    Core: missing\n    Modules: missing\n    MCP: missing (recommended)\n    Warning: reduced Strada framework awareness until Strada.Core is available.\n    Why MCP is recommended: Strada.MCP is not installed. Installing it unlocks the live Unity runtime surface inside Strada.Brain.\n    Unlocks: Live Unity console reading and error analysis; Unity editor command execution and menu actions; Scene, prefab, GameObject, and component operations; Project, player, quality, build settings, and editor preferences control; Unity Package Manager operations across registry, git, local, and supported asset imports; Multi-platform Unity builds for Android, iOS, WebGL, and standalone targets\n    Detection: Brain will auto-detect a sibling ../Strada.MCP checkout or honor STRADA_MCP_PATH when provided.\n    Install flow: Install Strada.MCP as a git submodule, wire com.strada.mcp into Packages/manifest.json, and bootstrap the checkout with npm install. A copy inside the project is loaded into Brain only with STRADA_MCP_ALLOW_PROJECT_LOCAL=true.\n\n  Strada.Brain can install Strada.MCP for this project as a git submodule.\n  It will add the checkout to your Unity project, wire `com.strada.mcp` into Packages/manifest.json, and run `npm install` inside the checkout so Brain can load the MCP runtime.\n\n  Install Strada.MCP now? [Y/n]: ? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]: ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (gemini/groq/mistral/together/fireworks/minimax/opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (groq/mistral/together/fireworks/minimax/opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (mistral/together/fireworks/minimax/opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (together/fireworks/minimax/opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (fireworks/minimax/opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (minimax/opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (opencode/ollama) : ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Additional response provider (ollama) :   Response provider chain: claude -> openai -> deepseek -> kimi -> qwen -> gemini -> groq -> mistral -> together -> fireworks -> minimax -> opencode -> ollama\n? Claude auth mode for claude (api-key/claude-subscription) [default: api-key]: ? Claude API key: ? OpenAI auth mode for openai (api-key/chatgpt-subscription) [default: api-key]: ? OpenAI API key: ? DeepSeek API key: ? Kimi API key: ? Qwen API key: ? Gemini API key: ? Groq API key: ? Mistral API key: ? Together API key: ? Fireworks API key: ? MiniMax API key: ? OpenCode API key:   Ollama selected in the response chain. No API key is required for the local response worker.\n? Embedding provider (auto/gemini/openai/mistral/together/fireworks/qwen/ollama) [default: openai]: ? Default channel (web/telegram/discord/slack/cli) [default: web]: ? Language (en/tr/ja/ko/zh/de/es/fr) [default: en]: \n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Configuration Summary\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Unity project:   <DIR>/Game\n  Provider chain:  claude -> openai -> deepseek -> kimi -> qwen -> gemini -> groq -> mistral -> together -> fireworks -> minimax -> opencode -> ollama\n  Embedding:       openai\n  Channel:         web\n  Language:        en\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n⚙ Probing the provider chain…\n⚠ Primary AI provider \"claude\" failed preflight; running on \"deepseek\" instead. claude: claude health check failed. Verify the API key or Claude auth token and network access. OpenAI: OpenAI health check failed. Verify the configured API key or subscription session. Groq: Groq health check failed. Verify the credential and network access.\n\n✅ .env created!\n   Effective PROVIDER_CHAIN: claude,openai,deepseek,kimi,qwen,gemini,groq,mistral,together,fireworks,minimax,opencode,ollama\n   Effective budget: unlimited\n   Source checkout next steps:\n   1) Run `./strada doctor` from this repo root.\n   2) If you want the bare `strada` command everywhere, run `./strada install-command` once.\n   3) Then use either `strada doctor` / `strada start` or keep using `./strada ...`.\n\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": "# Strada Brain Configuration\n# Generated by strada setup on <TS>\n\nUNITY_PROJECT_PATH='<DIR>/Game'\n\nANTHROPIC_AUTH_MODE=api-key\nANTHROPIC_API_KEY='s\u006b-refused-invented-000'\nOPENAI_AUTH_MODE=api-key\nOPENAI_API_KEY='s\u006b-refused-invented-000'\nDEEPSEEK_API_KEY='s\u006b-deepseek-invented-000'\nKIMI_API_KEY='sk-kimi-invented-000'\nQWEN_API_KEY='sk-qwen-invented-000'\nGEMINI_API_KEY='sk-gemini-invented-000'\nGROQ_API_KEY='s\u006b-refused-invented-000'\nMISTRAL_API_KEY='s\u006b-mistral-invented-000'\nTOGETHER_API_KEY='s\u006b-together-invented-000'\nFIREWORKS_API_KEY='s\u006b-fireworks-invented-000'\nMINIMAX_API_KEY='s\u006b-minimax-invented-000'\nOPENCODE_API_KEY='s\u006b-opencode-invented-000'\nOPENCODE_BASE_URL=https://opencode.ai/zen/v1\nPROVIDER_CHAIN=claude,openai,deepseek,kimi,qwen,gemini,groq,mistral,together,fireworks,minimax,opencode,ollama\nEMBEDDING_PROVIDER=openai\n\nDEFAULT_CHANNEL=web\nLANGUAGE_PREFERENCE=en\n\nSTREAMING_ENABLED=true\nREQUIRE_EDIT_CONFIRMATION=true\nDASHBOARD_ENABLED=true\nMULTI_AGENT_ENABLED=true\nTASK_DELEGATION_ENABLED=true\nLOG_LEVEL=info\nWEB_CHANNEL_PORT=3000\nDASHBOARD_PORT=3100\n\n\n",
+    "commands": "",
+    "requests": "GET https://api.anthropic.com/v1/models?limit=1\nGET https://api.openai.com/v1/models\nGET https://api.deepseek.com/v1/models\nGET https://api.kimi.com/coding/v1/models\nGET https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models\nGET https://generativelanguage.googleapis.com/v1beta/openai/models\nGET https://api.groq.com/openai/v1/models\nGET https://api.mistral.ai/v1/models\nGET https://api.together.xyz/v1/models\nGET https://api.fireworks.ai/inference/v1/models\nPOST https://api.minimax.io/v1/chat/completions\nGET https://opencode.ai/zen/v1/models\nGET http://localhost:11434/api/tags\n",
+    "files": [
+     ".env"
+    ]
+   }
+  },
+  {
+   "name": "openai subscription alone, never signed in",
+   "mode": "terminal",
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": ""
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game"
+    ],
+    [
+     "Install Strada.MCP now? [Y/n]: ",
+     "n"
+    ],
+    [
+     "[default: claude]: ",
+     "openai"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     ""
+    ],
+    [
+     "(api-key/chatgpt-subscription) [default: api-key]: ",
+     "ChatGPT-Subscription"
+    ],
+    [
+     "? Embedding provider (",
+     ""
+    ],
+    [
+     "? OpenAI embedding API key: ",
+     "sk-embed-invented-000"
+    ],
+    [
+     "? Default channel (",
+     ""
+    ],
+    [
+     "? Language (",
+     ""
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n  Strada dependency summary:\n    Core: missing\n    Modules: missing\n    MCP: missing (recommended)\n    Warning: reduced Strada framework awareness until Strada.Core is available.\n    Why MCP is recommended: Strada.MCP is not installed. Installing it unlocks the live Unity runtime surface inside Strada.Brain.\n    Unlocks: Live Unity console reading and error analysis; Unity editor command execution and menu actions; Scene, prefab, GameObject, and component operations; Project, player, quality, build settings, and editor preferences control; Unity Package Manager operations across registry, git, local, and supported asset imports; Multi-platform Unity builds for Android, iOS, WebGL, and standalone targets\n    Detection: Brain will auto-detect a sibling ../Strada.MCP checkout or honor STRADA_MCP_PATH when provided.\n    Install flow: Install Strada.MCP as a git submodule, wire com.strada.mcp into Packages/manifest.json, and bootstrap the checkout with npm install. A copy inside the project is loaded into Brain only with STRADA_MCP_ALLOW_PROJECT_LOCAL=true.\n\n  Strada.Brain can install Strada.MCP for this project as a git submodule.\n  It will add the checkout to your Unity project, wire `com.strada.mcp` into Packages/manifest.json, and run `npm install` inside the checkout so Brain can load the MCP runtime.\n\n  Install Strada.MCP now? [Y/n]: ? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]: ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? OpenAI auth mode for openai (api-key/chatgpt-subscription) [default: api-key]:   Using local Codex/ChatGPT subscription auth from ~/.codex/auth.json\n  Note: this covers OpenAI conversation turns only, not OpenAI embeddings or API quota.\n? Embedding provider (auto/gemini/openai/mistral/together/fireworks/qwen/ollama) [default: openai]:   OpenAI embeddings still require an OpenAI API key when conversation uses subscription auth.\n? OpenAI embedding API key: ? Default channel (web/telegram/discord/slack/cli) [default: web]: ? Language (en/tr/ja/ko/zh/de/es/fr) [default: en]: \n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Configuration Summary\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Unity project:   <DIR>/Game\n  Provider chain:  openai\n  Embedding:       openai\n  Channel:         web\n  Language:        en\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n⚙ Probing the provider chain…\n\n❌ No provider in the chain answered: OpenAI: ChatGPT/Codex subscription auth file was not found at <DIR>/home/.codex/auth.json. Sign in again on this machine or switch OpenAI to API-key mode.\nNothing was written — fix the credentials and run setup again.\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "claude subscription refused",
+   "mode": "terminal",
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": ""
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game"
+    ],
+    [
+     "Install Strada.MCP now? [Y/n]: ",
+     "n"
+    ],
+    [
+     "[default: claude]: ",
+     "claude"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     "yep"
+    ],
+    [
+     "(api-key/claude-subscription) [default: api-key]: ",
+     "claude-subscription"
+    ],
+    [
+     "? Claude auth token: ",
+     "refused-invented-0"
+    ],
+    [
+     "? Embedding provider (",
+     "ollama"
+    ],
+    [
+     "? Default channel (",
+     ""
+    ],
+    [
+     "? Language (",
+     ""
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n  Strada dependency summary:\n    Core: missing\n    Modules: missing\n    MCP: missing (recommended)\n    Warning: reduced Strada framework awareness until Strada.Core is available.\n    Why MCP is recommended: Strada.MCP is not installed. Installing it unlocks the live Unity runtime surface inside Strada.Brain.\n    Unlocks: Live Unity console reading and error analysis; Unity editor command execution and menu actions; Scene, prefab, GameObject, and component operations; Project, player, quality, build settings, and editor preferences control; Unity Package Manager operations across registry, git, local, and supported asset imports; Multi-platform Unity builds for Android, iOS, WebGL, and standalone targets\n    Detection: Brain will auto-detect a sibling ../Strada.MCP checkout or honor STRADA_MCP_PATH when provided.\n    Install flow: Install Strada.MCP as a git submodule, wire com.strada.mcp into Packages/manifest.json, and bootstrap the checkout with npm install. A copy inside the project is loaded into Brain only with STRADA_MCP_ALLOW_PROJECT_LOCAL=true.\n\n  Strada.Brain can install Strada.MCP for this project as a git submodule.\n  It will add the checkout to your Unity project, wire `com.strada.mcp` into Packages/manifest.json, and run `npm install` inside the checkout so Brain can load the MCP runtime.\n\n  Install Strada.MCP now? [Y/n]: ? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]: ? Add another response provider for fallback / multi-agent orchestration? [y/N]: ? Claude auth mode for claude (api-key/claude-subscription) [default: api-key]:   Claude subscription mode needs a bearer token generated by the local Claude CLI.\n  Run `claude auth login --claudeai` and then `claude setup-token`, then paste the generated token here.\n  Warning: Anthropic documents claude.ai subscription auth as restricted outside Claude Code and Claude.ai. Use at your own risk.\n? Claude auth token: ? Embedding provider (auto/gemini/openai/mistral/together/fireworks/qwen/ollama) [default: auto]: ? Default channel (web/telegram/discord/slack/cli) [default: web]: ? Language (en/tr/ja/ko/zh/de/es/fr) [default: en]: \n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Configuration Summary\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Unity project:   <DIR>/Game\n  Provider chain:  claude\n  Embedding:       ollama\n  Channel:         web\n  Language:        en\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n⚙ Probing the provider chain…\n\n❌ No provider in the chain answered: Claude: Claude health check failed. Verify the API key or Claude auth token and network access.\nNothing was written — fix the credentials and run setup again.\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "claude subscription over a file of another channel, rag stays off",
+   "mode": "terminal",
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": "",
+    "home/.strada/.env": "﻿# mine\r\nexport RAG_ENABLED = 'false'\r\nEMBEDDING_MODEL=\"kept # one\"\r\nTELEGRAM_BOT_TOKEN=1:gone\r\nMINE=1\r\nMINE=2\r\nANTHROPIC_API_KEY=gone\r\nLOG_LEVEL=debug\r\nSTRADA_BUDGET_DAILY_USD=2.5\r\n"
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game"
+    ],
+    [
+     "Install Strada.MCP now? [Y/n]: ",
+     "n"
+    ],
+    [
+     "[default: claude]: ",
+     "claude,kimi"
+    ],
+    [
+     "(api-key/claude-subscription) [default: api-key]: ",
+     "claude-subscription"
+    ],
+    [
+     "? Claude auth token: ",
+     "tok-invented-0123456789"
+    ],
+    [
+     "? Kimi API key: ",
+     "sk-kimi-invented-000"
+    ],
+    [
+     "? Embedding provider (",
+     "auto"
+    ],
+    [
+     "? Default channel (",
+     ""
+    ],
+    [
+     "? Language (",
+     ""
+    ],
+    [
+     "Update it? Keys you added by hand are kept. [y/N]: ",
+     "Y"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n  Strada dependency summary:\n    Core: missing\n    Modules: missing\n    MCP: missing (recommended)\n    Warning: reduced Strada framework awareness until Strada.Core is available.\n    Why MCP is recommended: Strada.MCP is not installed. Installing it unlocks the live Unity runtime surface inside Strada.Brain.\n    Unlocks: Live Unity console reading and error analysis; Unity editor command execution and menu actions; Scene, prefab, GameObject, and component operations; Project, player, quality, build settings, and editor preferences control; Unity Package Manager operations across registry, git, local, and supported asset imports; Multi-platform Unity builds for Android, iOS, WebGL, and standalone targets\n    Detection: Brain will auto-detect a sibling ../Strada.MCP checkout or honor STRADA_MCP_PATH when provided.\n    Install flow: Install Strada.MCP as a git submodule, wire com.strada.mcp into Packages/manifest.json, and bootstrap the checkout with npm install. A copy inside the project is loaded into Brain only with STRADA_MCP_ALLOW_PROJECT_LOCAL=true.\n\n  Strada.Brain can install Strada.MCP for this project as a git submodule.\n  It will add the checkout to your Unity project, wire `com.strada.mcp` into Packages/manifest.json, and run `npm install` inside the checkout so Brain can load the MCP runtime.\n\n  Install Strada.MCP now? [Y/n]: ? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]:   Response provider chain: claude -> kimi\n? Claude auth mode for claude (api-key/claude-subscription) [default: api-key]:   Claude subscription mode needs a bearer token generated by the local Claude CLI.\n  Run `claude auth login --claudeai` and then `claude setup-token`, then paste the generated token here.\n  Warning: Anthropic documents claude.ai subscription auth as restricted outside Claude Code and Claude.ai. Use at your own risk.\n? Claude auth token: ? Kimi API key: ? Embedding provider (auto/gemini/openai/mistral/together/fireworks/qwen/ollama) [default: auto]: ? Default channel (web/telegram/discord/slack/cli) [default: web]: ? Language (en/tr/ja/ko/zh/de/es/fr) [default: en]: \n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Configuration Summary\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Unity project:   <DIR>/Game\n  Provider chain:  claude -> kimi\n  Embedding:       auto\n  Channel:         web\n  Language:        en\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n⚙ Probing the provider chain…\n⚠ Primary AI provider \"claude\" failed preflight; running on \"kimi\" instead. Claude: Claude health check failed. Verify the API key or Claude auth token and network access.\n\n⚠ .env already exists. Update it? Keys you added by hand are kept. [y/N]: \n✅ .env updated!\n   Kept 5 existing key(s): EMBEDDING_MODEL, MINE, MINE, LOG_LEVEL, STRADA_BUDGET_DAILY_USD\n   Effective PROVIDER_CHAIN: claude,kimi\n   Effective budget: $2.50\n   Source checkout next steps:\n   1) Run `./strada doctor` from this repo root.\n   2) If you want the bare `strada` command everywhere, run `./strada install-command` once.\n   3) Then use either `strada doctor` / `strada start` or keep using `./strada ...`.\n\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": "﻿# mine\nRAG_ENABLED=false\nEMBEDDING_MODEL=\"kept # one\"\nMINE=1\nMINE=2\nLOG_LEVEL=debug\nSTRADA_BUDGET_DAILY_USD=2.5\n\n# Added by Strada.Brain Setup Wizard\nUNITY_PROJECT_PATH='<DIR>/Game'\nANTHROPIC_AUTH_MODE=claude-subscription\nANTHROPIC_AUTH_TOKEN='tok-invented-0123456789'\nKIMI_API_KEY='sk-kimi-invented-000'\nPROVIDER_CHAIN=claude,kimi\nDEFAULT_CHANNEL=web\nLANGUAGE_PREFERENCE=en\nSTREAMING_ENABLED=true\nREQUIRE_EDIT_CONFIRMATION=true\nDASHBOARD_ENABLED=true\nMULTI_AGENT_ENABLED=true\nTASK_DELEGATION_ENABLED=true\nWEB_CHANNEL_PORT=3000\nDASHBOARD_PORT=3100\n",
+    "commands": "",
+    "requests": "GET https://api.kimi.com/coding/v1/models\n",
+    "files": [
+     ".env"
+    ]
+   }
+  },
+  {
+   "name": "an empty file is updated",
+   "mode": "terminal",
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": "",
+    "home/.strada/.env": ""
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game"
+    ],
+    [
+     "Install Strada.MCP now? [Y/n]: ",
+     "n"
+    ],
+    [
+     "[default: claude]: ",
+     "ollama,ollama"
+    ],
+    [
+     "[default: claude]: ",
+     "ollama,"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     ""
+    ],
+    [
+     "? Embedding provider (",
+     ""
+    ],
+    [
+     "? Default channel (",
+     ""
+    ],
+    [
+     "? Language (",
+     ""
+    ],
+    [
+     "Update it? Keys you added by hand are kept. [y/N]: ",
+     "y"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n  Strada dependency summary:\n    Core: missing\n    Modules: missing\n    MCP: missing (recommended)\n    Warning: reduced Strada framework awareness until Strada.Core is available.\n    Why MCP is recommended: Strada.MCP is not installed. Installing it unlocks the live Unity runtime surface inside Strada.Brain.\n    Unlocks: Live Unity console reading and error analysis; Unity editor command execution and menu actions; Scene, prefab, GameObject, and component operations; Project, player, quality, build settings, and editor preferences control; Unity Package Manager operations across registry, git, local, and supported asset imports; Multi-platform Unity builds for Android, iOS, WebGL, and standalone targets\n    Detection: Brain will auto-detect a sibling ../Strada.MCP checkout or honor STRADA_MCP_PATH when provided.\n    Install flow: Install Strada.MCP as a git submodule, wire com.strada.mcp into Packages/manifest.json, and bootstrap the checkout with npm install. A copy inside the project is loaded into Brain only with STRADA_MCP_ALLOW_PROJECT_LOCAL=true.\n\n  Strada.Brain can install Strada.MCP for this project as a git submodule.\n  It will add the checkout to your Unity project, wire `com.strada.mcp` into Packages/manifest.json, and run `npm install` inside the checkout so Brain can load the MCP runtime.\n\n  Install Strada.MCP now? [Y/n]: ? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]:   Please try again.\n? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]: ? Add another response provider for fallback / multi-agent orchestration? [y/N]:   Ollama selected in the response chain. No API key is required for the local response worker.\n? Embedding provider (auto/gemini/openai/mistral/together/fireworks/qwen/ollama) [default: ollama]: ? Default channel (web/telegram/discord/slack/cli) [default: web]: ? Language (en/tr/ja/ko/zh/de/es/fr) [default: en]: \n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Configuration Summary\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Unity project:   <DIR>/Game\n  Provider chain:  ollama\n  Embedding:       ollama\n  Channel:         web\n  Language:        en\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n⚙ Probing the provider chain…\n⚠ null\n\n⚠ .env already exists. Update it? Keys you added by hand are kept. [y/N]: \n✅ .env created!\n   Effective PROVIDER_CHAIN: ollama\n   Effective budget: unlimited\n   Source checkout next steps:\n   1) Run `./strada doctor` from this repo root.\n   2) If you want the bare `strada` command everywhere, run `./strada install-command` once.\n   3) Then use either `strada doctor` / `strada start` or keep using `./strada ...`.\n\n",
+    "stderr": "  ✗ Duplicate providers in chain.\n",
+    "code": 0,
+    "dotenv": "# Strada Brain Configuration\n# Generated by strada setup on <TS>\n\nUNITY_PROJECT_PATH='<DIR>/Game'\n\nPROVIDER_CHAIN=ollama\nEMBEDDING_PROVIDER=ollama\n\nDEFAULT_CHANNEL=web\nLANGUAGE_PREFERENCE=en\n\nSTREAMING_ENABLED=true\nREQUIRE_EDIT_CONFIRMATION=true\nDASHBOARD_ENABLED=true\nMULTI_AGENT_ENABLED=true\nTASK_DELEGATION_ENABLED=true\nLOG_LEVEL=info\nWEB_CHANNEL_PORT=3000\nDASHBOARD_PORT=3100\n\n\n",
+    "commands": "",
+    "requests": "GET http://localhost:11434/api/tags\n",
+    "files": [
+     ".env"
+    ]
+   }
+  },
+  {
+   "name": "three blank tokens",
+   "mode": "terminal",
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": ""
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game"
+    ],
+    [
+     "Install Strada.MCP now? [Y/n]: ",
+     "n"
+    ],
+    [
+     "[default: claude]: ",
+     "ollama"
+    ],
+    [
+     "multi-agent orchestration? [y/N]: ",
+     ""
+    ],
+    [
+     "? Embedding provider (",
+     ""
+    ],
+    [
+     "? Default channel (",
+     "discord"
+    ],
+    [
+     "Reset Token): ",
+     ""
+    ],
+    [
+     "Reset Token): ",
+     " "
+    ],
+    [
+     "Reset Token): ",
+     "\t"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n  Strada dependency summary:\n    Core: missing\n    Modules: missing\n    MCP: missing (recommended)\n    Warning: reduced Strada framework awareness until Strada.Core is available.\n    Why MCP is recommended: Strada.MCP is not installed. Installing it unlocks the live Unity runtime surface inside Strada.Brain.\n    Unlocks: Live Unity console reading and error analysis; Unity editor command execution and menu actions; Scene, prefab, GameObject, and component operations; Project, player, quality, build settings, and editor preferences control; Unity Package Manager operations across registry, git, local, and supported asset imports; Multi-platform Unity builds for Android, iOS, WebGL, and standalone targets\n    Detection: Brain will auto-detect a sibling ../Strada.MCP checkout or honor STRADA_MCP_PATH when provided.\n    Install flow: Install Strada.MCP as a git submodule, wire com.strada.mcp into Packages/manifest.json, and bootstrap the checkout with npm install. A copy inside the project is loaded into Brain only with STRADA_MCP_ALLOW_PROJECT_LOCAL=true.\n\n  Strada.Brain can install Strada.MCP for this project as a git submodule.\n  It will add the checkout to your Unity project, wire `com.strada.mcp` into Packages/manifest.json, and run `npm install` inside the checkout so Brain can load the MCP runtime.\n\n  Install Strada.MCP now? [Y/n]: ? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]: ? Add another response provider for fallback / multi-agent orchestration? [y/N]:   Ollama selected in the response chain. No API key is required for the local response worker.\n? Embedding provider (auto/gemini/openai/mistral/together/fireworks/qwen/ollama) [default: ollama]: ? Default channel (web/telegram/discord/slack/cli) [default: web]: ? Discord bot token (Discord developer portal -> Bot -> Reset Token):   Please try again.\n? Discord bot token (Discord developer portal -> Bot -> Reset Token):   Please try again.\n? Discord bot token (Discord developer portal -> Bot -> Reset Token): ",
+    "stderr": "  ✗ Discord bot token is required for the discord channel.\n  ✗ Discord bot token is required for the discord channel.\n  ✗ Discord bot token is required for the discord channel.\n\nToo many invalid attempts. Please try again.\n",
+    "code": 1,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "strada mcp installed into assets from another address, trusted beforehand",
+   "mode": "terminal",
+   "env": {
+    "STRADA_MCP_REPO_URL": "https://example.invalid/mcp.git",
+    "STRADA_MCP_ALLOW_PROJECT_LOCAL": " On ",
+    "STRADA_MCP_PATH": ""
+   },
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": "",
+    "Game/.git/HEAD": "ref: refs/heads/main\n"
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game/"
+    ],
+    [
+     "Install Strada.MCP now? [Y/n]: ",
+     "no"
+    ],
+    [
+     "(default: packages): ",
+     " ASSETS "
+    ],
+    [
+     "[default: claude]: ",
+     null
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n  Strada dependency summary:\n    Core: missing\n    Modules: missing\n    MCP: missing (recommended)\n    Warning: reduced Strada framework awareness until Strada.Core is available.\n    Why MCP is recommended: Strada.MCP is not installed. Installing it unlocks the live Unity runtime surface inside Strada.Brain.\n    Unlocks: Live Unity console reading and error analysis; Unity editor command execution and menu actions; Scene, prefab, GameObject, and component operations; Project, player, quality, build settings, and editor preferences control; Unity Package Manager operations across registry, git, local, and supported asset imports; Multi-platform Unity builds for Android, iOS, WebGL, and standalone targets\n    Detection: Brain will auto-detect a sibling ../Strada.MCP checkout or honor STRADA_MCP_PATH when provided.\n    Install flow: Install Strada.MCP as a git submodule, wire com.strada.mcp into Packages/manifest.json, and bootstrap the checkout with npm install. A copy inside the project is loaded into Brain only with STRADA_MCP_ALLOW_PROJECT_LOCAL=true.\n\n  Strada.Brain can install Strada.MCP for this project as a git submodule.\n  It will add the checkout to your Unity project, wire `com.strada.mcp` into Packages/manifest.json, and run `npm install` inside the checkout so Brain can load the MCP runtime.\n\n  Install Strada.MCP now? [Y/n]:   Install location [packages/assets] (default: packages): \n  Installing Strada.MCP into Assets...\n  Strada.MCP installed.\n    Submodule: <DIR>/Game/Assets/Strada.MCP\n    Unity package: file:../Assets/Strada.MCP/unity-package/com.strada.mcp\n    Runtime bootstrap: npm install completed in the submodule checkout.\n\n? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]: \n\nSetup cancelled.\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": null,
+    "commands": "git rev-parse --show-toplevel [cwd <DIR>/Game]\ngit submodule add https://example.invalid/mcp.git Assets/Strada.MCP [cwd <DIR>/Game]\nnpm install --no-fund --no-audit [cwd <DIR>/Game/Assets/Strada.MCP]\n",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "versions that are no text",
+   "mode": "terminal",
+   "env": {
+    "STRADA_MCP_PATH": "<DIR>/mcp"
+   },
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{\"com.strada.core\":\"file:Submodules/Strada.Core\",\"com.strada.modules\":\"file:Submodules/Strada.Modules\"}}\n",
+    "Game/Assets/.keep": "",
+    "Game/Packages/Submodules/Strada.Core/package.json": "{\"name\":\"com.strada.core\",\"version\":1.50}",
+    "Game/Packages/Submodules/Strada.Modules/package.json": "{\"name\":\"com.strada.modules\",\"version\":[1,null,{\"a\":2}]}",
+    "mcp/package.json": "{\"name\":\"strada-mcp\",\"version\":null}"
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game"
+    ],
+    [
+     "[default: claude]: ",
+     null
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n  Strada dependency summary:\n    Core: installed (v1.5)\n    Modules: installed (v1,,[object Object])\n    MCP: installed (vunknown)\n    MCP detection: STRADA_MCP_PATH is set and resolves to <DIR>/mcp.\n\n? Response providers — comma-separated for multi-provider chain (claude/openai/deepseek/kimi/qwen/gemini/groq/mistral/together/fireworks/minimax/opencode/ollama)\n  [default: claude]: \n\nSetup cancelled.\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "input ends at the trust question",
+   "mode": "terminal",
+   "env": {
+    "STRADA_MCP_ALLOW_PROJECT_LOCAL": "enabled"
+   },
+   "files": {
+    "Game/Packages/manifest.json": "{\"dependencies\":{}}\n",
+    "Game/Assets/.keep": "",
+    "Game/Packages/Submodules/Strada.MCP/package.json": "{\"name\":\"strada-mcp\",\"version\":\"\"}"
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "<DIR>/Game"
+    ],
+    [
+     "load its Unity tools? [Y/n]: ",
+     "n<END>"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path: \n  Strada dependency summary:\n    Core: missing\n    Modules: missing\n    MCP: installed (v)\n    Warning: reduced Strada framework awareness until Strada.Core is available.\n    MCP detection: Strada.MCP was auto-detected at <DIR>/Game/Packages/Submodules/Strada.MCP.\n\n  Strada.MCP at <DIR>/Game/Packages/Submodules/Strada.MCP is inside this Unity project.\n  Brain loads it into its own process, where your API keys live, and the agent's file tools can edit it.\n  Trust this copy and load its Unity tools? [Y/n]: \n\nSetup cancelled.\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "portal installed but not built, build fails",
+   "mode": "web",
+   "env": {
+    "SB_NPM_BUILD": "3"
+   },
+   "portal": {
+    "node_modules/.keep": "",
+    "dist/index.html": "x",
+    "dist/assets/app.js.map": ""
+   },
+   "steps": [
+    [
+     "Continue with terminal setup instead? [Y/n]: ",
+     "n"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Preparing web setup assets...\n  Unable to prepare the web setup bundle right now.\n  Continue with terminal setup instead? [Y/n]: \n  Fix the build issue and rerun `./strada setup --web`.\n\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": null,
+    "commands": "npm --prefix web-portal run build [cwd <INSTALL>]\n",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "no npm on the path",
+   "env": {
+    "PATH": "<DIR>/none"
+   },
+   "steps": [
+    [
+     "  Choose [1/2] (default: 1): ",
+     "3"
+    ],
+    [
+     "Continue with terminal setup instead? [Y/n]: ",
+     null
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n? Setup method:\n  1) Web Browser (recommended)\n  2) Terminal\n     Tip: next time you can jump straight in with `./strada setup --web`.\n  Choose [1/2] (default: 1): \n  Installing web setup dependencies...\n  Unable to prepare the web setup bundle right now.\n  Continue with terminal setup instead? [Y/n]: \n\nSetup cancelled.\n",
+    "stderr": "",
+    "code": 0,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "a portal of styles alone, no browser to open",
+   "env": {
+    "PATH": "<DIR>/none"
+   },
+   "portal": {
+    "dist/index.html": "<html><head></head><body></body></html>\n",
+    "dist/assets/site.css": ""
+   },
+   "kill": true,
+   "steps": [
+    [
+     "  Choose [1/2] (default: 1): ",
+     "web"
+    ],
+    [
+     "  Please open: ",
+     "ignored"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n? Setup method:\n  1) Web Browser (recommended)\n  2) Terminal\n     Tip: next time you can jump straight in with `./strada setup --web`.\n  Choose [1/2] (default: 1): Setup wizard running at http://127.0.0.1:<PORT>\n\n🌐 Opening setup at http://127.0.0.1:<PORT>/?strada-setup=1&t=<T>...\n   (Open this URL in your browser if it didn't open automatically)\n\n\n  Could not open browser automatically.\n  Please open: http://127.0.0.1:<PORT>/?strada-setup=1&t=<T>\n\n",
+    "stderr": "",
+    "code": null,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "three paths that are no folder",
+   "mode": "terminal",
+   "files": {
+    "file.txt": "x"
+   },
+   "steps": [
+    [
+     "? Unity project path: ",
+     "/none/.."
+    ],
+    [
+     "? Unity project path: ",
+     "<DIR>/file.txt/"
+    ],
+    [
+     "? Unity project path: ",
+     "~/Game"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n\n  Terminal setup supports every built-in response provider.\n  You can still switch workers later from Strada's dashboard or routing commands.\n\n? Unity project path:   Please try again.\n? Unity project path:   Please try again.\n? Unity project path: ",
+    "stderr": "  ✗ Path does not exist: /none/..\n  ✗ Path must be a directory.\n  ✗ Path must be absolute (e.g. /path/to/MyGame).\n\nToo many invalid attempts. Please try again.\n",
+    "code": 1,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "web port below zero",
+   "mode": "web",
+   "built": true,
+   "env": {
+    "SETUP_WIZARD_PORT": " -1.5"
+   },
+   "steps": [],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n",
+    "stderr": "<threw> options.port should be >= 0 and < 65536. Received type number (-1).\n",
+    "code": 2,
+    "dotenv": null,
+    "commands": "",
+    "requests": "",
+    "files": []
+   }
+  },
+  {
+   "name": "web port zero",
+   "mode": "web",
+   "built": true,
+   "env": {
+    "SETUP_WIZARD_PORT": "0x1F90"
+   },
+   "kill": true,
+   "steps": [
+    [
+     "didn't open automatically)",
+     "ignored"
+    ],
+    [
+     "<commands>",
+     "xdg-open"
+    ]
+   ],
+   "result": {
+    "stdout": "\n🦉 Strada Brain Setup\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nSetup wizard running at http://127.0.0.1:0\n\n🌐 Opening setup at http://127.0.0.1:0/?strada-setup=1&t=<T>...\n   (Open this URL in your browser if it didn't open automatically)\n\n",
+    "stderr": "",
+    "code": null,
+    "dotenv": null,
+    "commands": "xdg-open http://127.0.0.1:0/?strada-setup=1&t=<T> [cwd <DIR>/home]\n",
+    "requests": "",
+    "files": []
+   }
+  }
+ ]
+}
