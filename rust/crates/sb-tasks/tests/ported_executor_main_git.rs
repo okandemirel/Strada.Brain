@@ -359,16 +359,21 @@ fn a_successful_supervisor_run_integrates_the_branch_it_created_and_leaves_the_p
 
 #[test]
 fn integration_never_blocks_the_event_loop_with_synchronous_git() {
-    // The executor's part of the integration and the git calls it goes through: every git
-    // is started with `exec_file`, never waited for in place.
-    let sources = [
-        include_str!("../src/tasks/background_executor/branch_integration.rs"),
-        include_str!("../src/tasks/background_executor/lease_publication.rs"),
-        include_str!("../src/tasks/background_executor/task_run.rs"),
-        include_str!("../src/tasks/background_executor/scheduler.rs"),
-        include_str!("../../sb-workspace/src/tasks/background_executor_git.rs"),
-    ];
-    for source in sources {
+    // The whole executor and the git calls it goes through: every git is started with
+    // `exec_file`, never waited for in place.
+    let git = include_str!("../../sb-workspace/src/tasks/background_executor_git.rs");
+    let module = concat!(env!("CARGO_MANIFEST_DIR"), "/src/tasks/background_executor");
+    let mut sources: Vec<String> = std::fs::read_dir(module)
+        .unwrap()
+        .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap())
+        .collect();
+    assert!(
+        sources
+            .iter()
+            .any(|s| s.contains("merge_delivered_branch("))
+    );
+    sources.push(git.to_owned());
+    for source in &sources {
         for synchronous in [
             "std::process",
             "Command::new",
@@ -378,5 +383,5 @@ fn integration_never_blocks_the_event_loop_with_synchronous_git() {
             assert!(!source.contains(synchronous), "{synchronous}");
         }
     }
-    assert!(sources[4].contains("exec_file("));
+    assert!(git.contains("exec_file("));
 }

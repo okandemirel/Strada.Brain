@@ -168,13 +168,15 @@ fn a_direct_worker_for_a_policy_none_task_never_acquires_a_lease_and_the_admissi
             .resolve(direct(SupervisorAdmissionReason::Unavailable));
         let lease = Lease::new("lease-1", "/nonexistent-w8/unused");
         let leases = Leases::of(&lease);
+        let prompt = "The REAL project tree does not compile. Fix it directly on this tree; it is long enough to decompose.";
         let task = task_with(|t| {
             t.workspace_policy = Some(TaskWorkspacePolicy::None);
-            t.prompt = js(
-                "The REAL project tree does not compile. Fix it directly on this tree; it is long enough to decompose.",
-            );
+            t.prompt = js(prompt);
         });
         let mut options = mocks.options();
+        let planner = bg::Planner::new();
+        planner.wants(prompt);
+        options.decomposer = Some(planner.decomposer.clone());
         options.workspace_lease_manager = Some(leases.clone());
         let manager = bg::manager();
         let executor = bg::executor_with(options, &manager);
@@ -992,11 +994,11 @@ fn leaves_a_node_its_supervisor_cancelled_to_the_supervisor_even_when_the_reaper
 fn leaves_no_timer_behind_after_shutdown() {
     virtual_run(async {
         let mocks = Mocks::new();
-        let before = sb_rt::pending_timer_count();
+        assert_eq!(sb_rt::pending_timer_count(), 0);
         let executor = mocks.executor(&bg::manager());
-        assert!(sb_rt::pending_timer_count() > before);
+        assert!(sb_rt::pending_timer_count() > 0);
         executor.shutdown().await.unwrap();
-        assert_eq!(sb_rt::pending_timer_count(), before);
+        assert_eq!(sb_rt::pending_timer_count(), 0);
     });
 }
 

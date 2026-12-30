@@ -316,6 +316,9 @@ fn re_arm_keeps_one_keep_alive_per_mission_prompt_across_duplicate_lineages() {
         // Exactly ONE mission re-armed (the newer lineage), so exactly one block.
         assert_eq!(manager.ids("block"), ["task_newer"]);
         assert!(manager.texts("block")[0].contains("Auto-retry"));
+        // A second mission would follow 45 s after the first; none does.
+        advance(46_000.0).await;
+        assert_eq!(manager.ids("block"), ["task_newer"]);
     });
 }
 

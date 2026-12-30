@@ -1,7 +1,6 @@
 //! `src/tasks/background-executor.test.ts`, "BackgroundExecutor - Pre-decomposed Tree Path".
 //! `aiProvider` and `channel` are passed `undefined` there and the port has neither option.
-//! The mock goal storage is never asserted on, so there is none. `decomposeProactive` is not
-//! asked of the port: the executor has no call of it (see `never_decomposes`).
+//! The mock goal storage is never asserted on, so there is none.
 
 #![allow(clippy::unwrap_used)]
 
@@ -27,7 +26,6 @@ use sb_contracts::tasks::orchestrator_contract::ProgressSink;
 use sb_contracts::tasks::types::{SupervisorMode, Task, TaskStatus};
 use sb_contracts::traits::MonitorSink;
 use sb_contracts::types::index::ImageSource;
-use sb_goals::goals::decompose::decomposer::{DecomposerSettings, GoalDecomposer};
 use sb_js::JsString;
 use sb_js::json::Value;
 use sb_rt::{AbortController, Bus, BusListener, Handled};
@@ -190,30 +188,6 @@ fn build(options: BackgroundExecutorOptions, manager: &Rc<Fake>) -> BackgroundEx
     bg::executor_with(options, manager)
 }
 
-/// The decomposer whose `shouldDecompose` says yes to a prompt of 60 units or more.
-fn decomposer() -> Rc<GoalDecomposer> {
-    GoalDecomposer::new(
-        None,
-        executor_fakes::health(),
-        Rc::default(),
-        DecomposerSettings::default(),
-    )
-}
-
-const LONG_PROMPT: &str =
-    "Do something complex, at a length that the decomposer would want to take apart";
-
-/// `expect(decomposeProactive).not.toHaveBeenCalled()`.
-fn never_decomposes() {
-    for source in [
-        include_str!("../src/tasks/background_executor/task_run.rs"),
-        include_str!("../src/tasks/background_executor/goal_projection.rs"),
-        include_str!("../src/tasks/background_executor/scheduler.rs"),
-    ] {
-        assert!(!source.contains("decompose_proactive"));
-    }
-}
-
 fn image(name: &str, data: &str) -> Vec<Attachment> {
     let bytes = data.as_bytes().to_vec();
     vec![Attachment {
@@ -326,7 +300,10 @@ fn routes_pre_decomposed_goaltree_through_supervisor_when_available() {
         let tree = bg::goal_tree();
         let mocks = supervised_run("supervisor task done", 2.0);
         let manager = bg::manager();
-        let executor = build(options(&mocks, &events()), &manager);
+        let planner = bg::Planner::new();
+        let mut options = options(&mocks, &events());
+        options.decomposer = Some(planner.decomposer.clone());
+        let executor = build(options, &manager);
         let _ = bg::enqueue(&executor, planned(&tree));
 
         completed_with(&manager, "supervisor task done").await;
@@ -334,7 +311,7 @@ fn routes_pre_decomposed_goaltree_through_supervisor_when_available() {
         let asked = mocks.admit.call(0);
         assert_eq!(asked.prompt, bg::js("Do something complex"));
         assert_eq!(asked.goal_tree.as_ref(), Some(&tree));
-        never_decomposes();
+        planner.never_decomposed().await;
     });
 }
 
@@ -409,7 +386,10 @@ fn routes_top_level_complex_tasks_through_supervisor_even_without_a_prebuilt_goa
             "Audit the architecture, split the work across providers, and reconcile the findings";
         let mocks = supervised_run("supervisor handled complex task", 3.0);
         let manager = bg::manager();
-        let executor = build(options(&mocks, &events()), &manager);
+        let planner = bg::Planner::new();
+        let mut options = options(&mocks, &events());
+        options.decomposer = Some(planner.decomposer.clone());
+        let executor = build(options, &manager);
         let _ = bg::enqueue(&executor, bg::task_with(|t| t.prompt = bg::js(prompt)));
 
         completed_with(&manager, "supervisor handled complex task").await;
@@ -418,7 +398,7 @@ fn routes_top_level_complex_tasks_through_supervisor_even_without_a_prebuilt_goa
         assert!(asked.goal_tree.is_none());
         assert_eq!(asked.task_run_id.as_deref(), Some("task_test123"));
         assert_eq!(mocks.runner.count(), 0);
-        never_decomposes();
+        planner.never_decomposed().await;
     });
 }
 
@@ -623,12 +603,14 @@ fn supervisormode_off_runs_as_one_agent_no_admission_call_no_task_lease_even_for
         let lease = bg::Lease::new("lease", "/tmp/lease");
         let leases = bg::Leases::of(&lease);
         let mut options = mocks.options();
-        options.decomposer = Some(decomposer());
+        let planner = bg::Planner::new();
+        planner.wants(bg::LONG_PROMPT);
+        options.decomposer = Some(planner.decomposer.clone());
         options.workspace_lease_manager = Some(leases.clone());
         let manager = bg::manager();
         let executor = build(options, &manager);
         let task = bg::task_with(|t| {
-            t.prompt = bg::js(LONG_PROMPT);
+            t.prompt = bg::js(bg::LONG_PROMPT);
             t.supervisor_mode = Some(SupervisorMode::Off);
         });
         let _ = bg::enqueue(&executor, task);
@@ -649,16 +631,21 @@ fn routes_to_direct_worker_when_task_has_no_goaltree_even_if_shoulddecompose_ret
     virtual_run(async {
         let mocks = bg::Mocks::new();
         let mut options = mocks.options();
-        options.decomposer = Some(decomposer());
+        let planner = bg::Planner::new();
+        planner.wants(bg::LONG_PROMPT);
+        options.decomposer = Some(planner.decomposer.clone());
         let manager = bg::manager();
         let executor = build(options, &manager);
-        let _ = bg::enqueue(&executor, bg::task_with(|t| t.prompt = bg::js(LONG_PROMPT)));
+        let _ = bg::enqueue(
+            &executor,
+            bg::task_with(|t| t.prompt = bg::js(bg::LONG_PROMPT)),
+        );
         bg::wait_for("complete", || manager.count("complete") > 0).await;
 
         none_of(&manager, &["fail"]);
         // Supervisor admission is still evaluated.
         assert!(mocks.admit.count() > 0);
-        never_decomposes();
+        planner.never_decomposed().await;
         assert!(mocks.runner.count() > 0);
     });
 }
@@ -703,7 +690,10 @@ fn re_enters_shared_planning_for_rich_input_tasks_that_were_goal_planned_without
         let attachments = image("layout.png", "png-data");
         let mocks = supervised_run("supervisor handled grounded rich task", 1.0);
         let manager = bg::manager();
-        let executor = build(options(&mocks, &events()), &manager);
+        let planner = bg::Planner::new();
+        let mut options = options(&mocks, &events());
+        options.decomposer = Some(planner.decomposer.clone());
+        let executor = build(options, &manager);
         let task = bg::task_with(|t| {
             t.prompt = bg::js(prompt);
             t.force_shared_planning = Some(true);
@@ -718,7 +708,7 @@ fn re_enters_shared_planning_for_rich_input_tasks_that_were_goal_planned_without
         assert_eq!(asked.attachments, Some(attachments));
         assert_eq!(asked.task_run_id.as_deref(), Some("task_test123"));
         assert_eq!(mocks.runner.count(), 0);
-        never_decomposes();
+        planner.never_decomposed().await;
     });
 }
 
@@ -742,7 +732,10 @@ fn preserves_queued_multimodal_usercontent_when_rich_input_has_no_attachment_mir
             .admit
             .resolve(bg::direct(SupervisorAdmissionReason::MultimodalPassthrough));
         let manager = bg::manager();
-        let executor = build(options(&mocks, &events()), &manager);
+        let planner = bg::Planner::new();
+        let mut options = options(&mocks, &events());
+        options.decomposer = Some(planner.decomposer.clone());
+        let executor = build(options, &manager);
         let task = bg::task_with(|t| {
             t.prompt = bg::js(prompt);
             t.force_shared_planning = Some(true);
@@ -758,7 +751,7 @@ fn preserves_queued_multimodal_usercontent_when_rich_input_has_no_attachment_mir
         assert_eq!(run.prompt(), prompt);
         assert_eq!(run.request.user_content, Some(Some(content)));
         assert_eq!(run.request.supervisor_mode, Some(SupervisorMode::Off));
-        never_decomposes();
+        planner.never_decomposed().await;
     });
 }
 
@@ -768,7 +761,10 @@ fn falls_back_to_direct_worker_when_supervisor_declines_a_pre_decomposed_goaltre
         let tree = bg::goal_tree();
         let mocks = bg::Mocks::new();
         let manager = bg::manager();
-        let executor = build(options(&mocks, &events()), &manager);
+        let planner = bg::Planner::new();
+        let mut options = options(&mocks, &events());
+        options.decomposer = Some(planner.decomposer.clone());
+        let executor = build(options, &manager);
         let _ = bg::enqueue(&executor, planned(&tree));
 
         completed_with(&manager, "task done").await;
@@ -776,7 +772,7 @@ fn falls_back_to_direct_worker_when_supervisor_declines_a_pre_decomposed_goaltre
         let asked = mocks.admit.call(0);
         assert_eq!(asked.prompt, bg::js("Do something complex"));
         assert_eq!(asked.goal_tree.as_ref(), Some(&tree));
-        never_decomposes();
+        planner.never_decomposed().await;
         // With direct_goal_execution removed, the task goes through direct_worker.
         assert!(mocks.runner.count() > 0);
     });
@@ -874,14 +870,19 @@ fn routes_queued_decomposable_tasks_through_supervisor_before_calling_the_decomp
     virtual_run(async {
         let mocks = supervised_run("supervisor handled decomposable task", 2.0);
         let mut options = options(&mocks, &events());
-        options.decomposer = Some(decomposer());
+        let planner = bg::Planner::new();
+        planner.wants(bg::LONG_PROMPT);
+        options.decomposer = Some(planner.decomposer.clone());
         let manager = bg::manager();
         let executor = build(options, &manager);
-        let _ = bg::enqueue(&executor, bg::task_with(|t| t.prompt = bg::js(LONG_PROMPT)));
+        let _ = bg::enqueue(
+            &executor,
+            bg::task_with(|t| t.prompt = bg::js(bg::LONG_PROMPT)),
+        );
 
         completed_with(&manager, "supervisor handled decomposable task").await;
-        assert_eq!(mocks.admit.call(0).prompt, bg::js(LONG_PROMPT));
-        never_decomposes();
+        assert_eq!(mocks.admit.call(0).prompt, bg::js(bg::LONG_PROMPT));
+        planner.never_decomposed().await;
         assert_eq!(mocks.runner.count(), 0);
     });
 }

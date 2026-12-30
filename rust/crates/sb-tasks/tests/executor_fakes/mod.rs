@@ -283,6 +283,10 @@ impl ExecutorTasks for Fake {
         self.write(id, TaskStatus::Blocked, Some(reason));
         Ok(())
     }
+    fn touch(&self, id: &str) -> Result<(), AppError> {
+        self.record("touch", id, String::new());
+        Ok(())
+    }
     fn append_task_notice(&self, id: &str, notice: &JsString) -> Result<(), AppError> {
         self.record("append_task_notice", id, notice.to_string_lossy());
         match self.handlers().append_task_notice {

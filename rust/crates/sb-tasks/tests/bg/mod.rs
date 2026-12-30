@@ -16,6 +16,10 @@ use sb_agent::agents::orchestrator::{
 };
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
+use sb_contracts::agents::providers::provider_core_interface::{
+    ConversationMessage, ProviderCapabilities, ProviderResponse, ToolDefinition,
+};
+use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
 use sb_contracts::goals::types::{GoalNode, GoalNodes, GoalStatus, GoalTree};
 use sb_contracts::supervisor::supervisor_types::SupervisorResult;
 use sb_contracts::tasks::orchestrator_contract::{IOrchestrator, ProgressSink};
@@ -23,6 +27,9 @@ use sb_contracts::tasks::types::{Task, TaskStatus};
 use sb_contracts::{AppError, LocalFuture};
 use sb_engine::agent_core::runner::agent_runner::{
     AgentRunRequest, AgentRunResult, AgentRunner, IOStrategy, RunnerMode, TerminalStatus,
+};
+use sb_goals::goals::decompose::decomposer::{
+    DecomposeOptions, DecomposerSettings, GoalDecomposer,
 };
 use sb_js::JsString;
 use sb_js::json::Value;
@@ -163,6 +170,73 @@ pub fn direct(reason: SupervisorAdmissionReason) -> SupervisorAdmissionDecision 
     SupervisorAdmissionDecision::DirectWorker(reason)
 }
 
+// ─── The decomposer ─────────────────────────────────────────────────────────
+
+/// A prompt the decomposer would take apart: `shouldDecompose` answers yes.
+pub const LONG_PROMPT: &str =
+    "Do something complex, at a length that the decomposer would want to take apart";
+
+/// `createMockDecomposer()`: the real decomposer, on a provider that counts its calls and
+/// answers none. A plan it is asked for is a call.
+pub struct Planner {
+    pub decomposer: Rc<GoalDecomposer>,
+    asked: Rc<Cell<usize>>,
+}
+
+struct Counting(Rc<Cell<usize>>);
+
+#[async_trait::async_trait(?Send)]
+impl IAIProvider for Counting {
+    fn name(&self) -> String {
+        "mock".into()
+    }
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities::default()
+    }
+    async fn chat(
+        &self,
+        _: &JsString,
+        _: Vec<ConversationMessage>,
+        _: Vec<ToolDefinition>,
+        _: Option<ProviderCallOptions>,
+    ) -> Result<ProviderResponse, AppError> {
+        self.0.set(self.0.get() + 1);
+        Err(AppError::new("no plan"))
+    }
+}
+
+impl Planner {
+    pub fn new() -> Self {
+        let asked = Rc::new(Cell::new(0));
+        Self {
+            decomposer: GoalDecomposer::new(
+                Some(Rc::new(Counting(asked.clone()))),
+                health(),
+                Rc::default(),
+                DecomposerSettings::default(),
+            ),
+            asked,
+        }
+    }
+
+    /// `shouldDecompose.mockReturnValue(true)`, for this prompt.
+    pub fn wants(&self, prompt: &str) {
+        assert!(self.decomposer.should_decompose(&js(prompt)));
+    }
+
+    /// `expect(decomposeProactive).not.toHaveBeenCalled()`; a plan asked for here is counted,
+    /// so the count can tell.
+    pub async fn never_decomposed(&self) {
+        assert_eq!(self.asked.get(), 0, "the decomposer was asked for a plan");
+        let _ = self
+            .decomposer
+            .clone()
+            .decompose_proactive("s".into(), js(LONG_PROMPT), DecomposeOptions::default())
+            .await;
+        assert!(self.asked.get() > 0);
+    }
+}
+
 // ─── The faked runner ───────────────────────────────────────────────────────
 
 /// The `baseResult` of the `vi.mock`, completed with this text.
@@ -198,7 +272,6 @@ pub fn completed(text: &str) -> AgentRunResult {
 pub struct Run {
     pub request: Rc<AgentRunRequest>,
     pub io: Rc<dyn IOStrategy>,
-    pub mode: RunnerMode,
 }
 
 impl Run {
@@ -243,11 +316,6 @@ impl Runner {
         self.answer_with(move |_| std::future::ready(Err(AppError::new(message.clone()))));
     }
 
-    /// Never answers.
-    pub fn hang(&self) {
-        self.answer_with(|_| std::future::pending::<Answer>());
-    }
-
     pub fn count(&self) -> usize {
         self.calls.borrow().len()
     }
@@ -257,10 +325,7 @@ impl Runner {
     }
 }
 
-struct Selected {
-    runner: Rc<Runner>,
-    mode: RunnerMode,
-}
+struct Selected(Rc<Runner>);
 
 pub struct Runners(pub Rc<Runner>);
 
@@ -268,12 +333,9 @@ impl RunnerSource for Runners {
     fn select(
         &self,
         _: &Rc<dyn IOrchestrator>,
-        mode: RunnerMode,
+        _: RunnerMode,
     ) -> Result<Rc<dyn AgentRunner>, AppError> {
-        Ok(Rc::new(Selected {
-            runner: self.0.clone(),
-            mode,
-        }))
+        Ok(Rc::new(Selected(self.0.clone())))
     }
 }
 
@@ -286,10 +348,9 @@ impl AgentRunner for Selected {
         let run = Run {
             request: Rc::new(request),
             io,
-            mode: self.mode,
         };
-        self.runner.calls.borrow_mut().push(run.clone());
-        match self.runner.answer.borrow().clone() {
+        self.0.calls.borrow_mut().push(run.clone());
+        match self.0.answer.borrow().clone() {
             Some(answer) => answer(run),
             None => Box::pin(std::future::ready(Ok(completed("task done")))),
         }
@@ -580,7 +641,6 @@ impl WorkspaceLease for Lease {
 pub struct Leases {
     pub lease: Rc<Lease>,
     pub requests: RefCell<Vec<WorkspaceLeaseRequest>>,
-    pub disposed: Cell<usize>,
 }
 
 impl Leases {
@@ -588,7 +648,6 @@ impl Leases {
         Rc::new(Self {
             lease: lease.clone(),
             requests: RefCell::default(),
-            disposed: Cell::new(0),
         })
     }
 }
@@ -604,7 +663,6 @@ impl LeaseSource for Leases {
     }
 
     fn dispose(&self) -> LocalFuture<'static, Result<(), AppError>> {
-        self.disposed.set(self.disposed.get() + 1);
         Box::pin(std::future::ready(Ok(())))
     }
 }
