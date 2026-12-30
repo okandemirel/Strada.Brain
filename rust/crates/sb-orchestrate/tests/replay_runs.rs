@@ -16,8 +16,7 @@ use sb_contracts::config::subsystem_config_types::{
 use sb_contracts::dashboard::workspace_events::WorkspaceEvent as Event;
 use sb_contracts::goals::types::{GoalNode, GoalNodes, GoalStatus, GoalTree};
 use sb_contracts::supervisor::supervisor_types::{
-    FileChange, FileChangeAction, NodeResult, NodeStatus, SupervisorContext,
-    SupervisorResult,
+    FileChange, FileChangeAction, NodeResult, NodeStatus, SupervisorContext, SupervisorResult,
 };
 use sb_contracts::traits::NodeSupervisor;
 use sb_goals::goals::decompose::decomposer::DecomposeOptions;
@@ -548,7 +547,12 @@ async fn execute(
     );
     push(
         &trace,
-        sb_js::js_concat(&[&JsString::from(head.as_str()), &seen, &JsString::from(" notice="), &notice]),
+        sb_js::js_concat(&[
+            &JsString::from(head.as_str()),
+            &seen,
+            &JsString::from(" notice="),
+            &notice,
+        ]),
     );
     if truthy(&script, "forever") {
         never().await;
@@ -618,7 +622,10 @@ impl SupervisorDecomposer for Decomposer {
         _: DecomposeOptions,
     ) -> Task<Result<GoalTree, AppError>> {
         start(async move {
-            push(&self.trace, sb_js::js_concat(&[&JsString::from("decompose "), &task]));
+            push(
+                &self.trace,
+                sb_js::js_concat(&[&JsString::from("decompose "), &task]),
+            );
             sleep(3.0).await;
             Ok(tree_of(&self.scenario, self.t0))
         })
@@ -642,7 +649,10 @@ impl NodeStatusStore for Store {
         let head = format!("store {node_id} {status} ");
         push(
             &self.0,
-            sb_js::js_concat(&[&JsString::from(head.as_str()), &JsString::from(canonical(&shown).as_str())]),
+            sb_js::js_concat(&[
+                &JsString::from(head.as_str()),
+                &JsString::from(canonical(&shown).as_str()),
+            ]),
         );
         Ok(())
     }
@@ -733,12 +743,7 @@ fn config(scenario: &Value) -> SupervisorConfig {
     }
 }
 
-async fn run_dispatch(
-    scenario: Rc<Value>,
-    trace: Trace,
-    t0: f64,
-    controller: AbortController,
-) {
+async fn run_dispatch(scenario: Rc<Value>, trace: Trace, t0: f64, controller: AbortController) {
     let config = config(&scenario);
     let providers = descriptors(&scenario);
     let root = plain(scenario.get("tree").unwrap(), "rootId").unwrap();
@@ -770,14 +775,7 @@ async fn run_dispatch(
     let liveness = trace.clone();
     let dispatcher = Rc::new(SupervisorDispatcher::new(DispatcherOptions {
         execute_node: Rc::new(move |node, signal| {
-            start(execute(
-                script.clone(),
-                log.clone(),
-                t0,
-                node,
-                None,
-                signal,
-            ))
+            start(execute(script.clone(), log.clone(), t0, node, None, signal))
         }),
         config: DispatcherConfig {
             max_parallel_nodes: config.max_parallel_nodes,
@@ -837,12 +835,10 @@ async fn run_brain(scenario: Rc<Value>, trace: Trace, t0: f64, controller: Abort
                         Some("reject") => Verdict::Reject,
                         _ => Verdict::Skipped,
                     },
-                    issues: script.get("issues").and_then(Value::as_array).map(|issues| {
-                        issues
-                            .iter()
-                            .map(|i| i.as_str().unwrap().clone())
-                            .collect()
-                    }),
+                    issues: script
+                        .get("issues")
+                        .and_then(Value::as_array)
+                        .map(|issues| issues.iter().map(|i| i.as_str().unwrap().clone()).collect()),
                     verifier_provider: "reviewer".into(),
                     independent: None,
                     unanswered: None,
@@ -917,7 +913,10 @@ async fn run_brain(scenario: Rc<Value>, trace: Trace, t0: f64, controller: Abort
     if truthy(&scenario, "report") {
         let log = trace.clone();
         context.report_update = Some(Rc::new(move |markdown: JsString| {
-            push(&log, sb_js::js_concat(&[&JsString::from("report "), &markdown]));
+            push(
+                &log,
+                sb_js::js_concat(&[&JsString::from("report "), &markdown]),
+            );
             Some(Box::pin(async { Ok(()) }) as _)
         }));
     }

@@ -34,6 +34,7 @@ sb-replay.workspace = true
 sb-engine = { path = "../sb-engine" }
 sb-records = { path = "../sb-records" }
 sb-security = { path = "../sb-security" }
+sb-net = { path = "../sb-net" }
 
 [lints]
 workspace = true

@@ -97,7 +97,11 @@ impl Semaphore {
         }
         let turn: Task<()> = Task::pending();
         self.queue.borrow_mut().push_back(turn.clone());
-        start(async move { turn.await })
+        // `async acquire()` returns a new promise here, which it adopts: two ticks before the
+        // one of the caller's `await`. A tick less lets a waiter launch before the failure of
+        // a node that finished with the releasing one is counted.
+        let adopted = start(async move { turn.await });
+        start(async move { adopted.await })
     }
 
     fn release(&self) {

@@ -43,7 +43,9 @@ fn text(value: &Value, key: &str) -> Option<JsString> {
 }
 
 fn plain(value: &Value, key: &str) -> String {
-    text(value, key).map(|t| t.to_string_lossy()).unwrap_or_default()
+    text(value, key)
+        .map(|t| t.to_string_lossy())
+        .unwrap_or_default()
 }
 
 fn list<'a>(value: &'a Value, key: &str) -> &'a [Value] {
@@ -297,7 +299,7 @@ fn run_case(case: &Case) -> Outcome {
         let health = ProviderHealthRegistry::new(Default::default(), Default::default());
         for name in names(&input, "dead") {
             for _ in 0..2 {
-                health.record_failure(&name, "quota exhausted: 429 insufficient balance".into());
+                health.record_failure(&name, "quota exhausted: 429 insufficient balance");
             }
         }
         let manager = Rc::new(Manager {

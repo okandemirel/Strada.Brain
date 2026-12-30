@@ -2527,6 +2527,7 @@ dependencies = [
  "sb-js",
  "sb-kernel",
  "sb-log",
+ "sb-net",
  "sb-prompt",
  "sb-providers",
  "sb-records",
