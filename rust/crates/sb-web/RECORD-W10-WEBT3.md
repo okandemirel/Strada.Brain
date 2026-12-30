@@ -49,7 +49,11 @@ No async function was added to the product.
 ## Gates
 
 On Linux with Node 26.15.0: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
-the four test parts of `ci/shard.py` (4075, 3502, 3919 and 4069 passed, none failed) and
+the four test parts of `ci/shard.py` (4075, 3502, 3919 and 4070 passed, none failed) and
 `provider-key-literals` passed. The held-out recording, made again under load, is the committed one.
 Base: `feat/rust-next` at f9d40ec3, with W10-WEB3 from `claude/dashboard-server-rust-port-3ua5o3`
 at 41b38c1e. Not run on macOS.
+`feat/rust-next` moved while the tests ran; it merges into this branch without a conflict and was
+not tested with it.
+
+- End: Wed Dec 30 23:59:37 UTC 2026
