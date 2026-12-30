@@ -340,7 +340,7 @@ fn run(op: &str, input: &Value, expected: &Value) -> Value {
             ));
             let added = |name: &str, description: Option<&str>| {
                 let description = description.map_or_else(
-                    || format!("Does {name}. {}", "x".repeat(name.len() * 7)),
+                    || format!("Does {name}. {}", "x".repeat(sb_js::len16(name) * 7)),
                     str::to_owned,
                 );
                 let schema = list(input, "tools")[0].get("inputSchema").cloned().unwrap();
@@ -382,7 +382,7 @@ fn run(op: &str, input: &Value, expected: &Value) -> Value {
             let held = same_metadata(&o, registered);
             let names = tool_names(input);
             let before = state(&o, &names);
-            let mut set = |name: &str, read_only, available, reason: Option<&str>| {
+            let set = |name: &str, read_only, available, reason: Option<&str>| {
                 live.borrow_mut().replace(
                     name.to_owned(),
                     WorkerToolMetadata {
