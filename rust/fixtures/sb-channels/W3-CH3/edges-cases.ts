@@ -79,10 +79,11 @@ socket("envelopes", {
 socket("acks", {
   steps: [start, ...["", "t", {}, { a: { b: [null] } }, null, 5, [1, 2], false, undefined].flatMap((response, i) => [envelope({ envelope_id: i || null }), { ack: i, response }]), envelope({ envelope_id: undefined }), { ack: 9 }],
 });
-socket("an ack after the server asks to reconnect", { steps: [start, envelope(), { hold: true }, send({ type: "disconnect" }), { ack: 0 }, { release: true }] });
+// Short waits: the close must fall well inside the first second, which is what is recorded of it.
+socket("an ack after the server asks to reconnect", { steps: [{ ...start, wait: 300 }, { ...envelope(), wait: 60 }, { hold: true, wait: 30 }, { ...send({ type: "disconnect" }), wait: 60 }, { ack: 0, wait: 60 }, { release: true, wait: 150 }] });
 socket("an ack while there is no connection", { steps: [start, envelope(), { drop: true }, { ack: 0 }] });
 socket("an ack on the next connection", { steps: [start, envelope(), { drop: true, wait: 5400 }, { ack: 0 }] });
-// Short waits: the close must fall well inside the first second, which is what is recorded of it.
+// Short waits here too.
 socket("an ack after the end", { steps: [start, { ...envelope(), wait: 60 }, { ...envelope(), wait: 60 }, { hold: true, wait: 30 }, { stop: true, wait: 60 }, { ack: 0, wait: 60 }, { release: true, wait: 60 }, { ack: 1, wait: 60 }] });
 socket("stopped before hello", { connections: [{ quiet: true }], steps: [start, { stop: true }] });
 socket("stopped between two connections before hello", { connections: [{ drop: true }], steps: [start, { stop: true, wait: 6000 }] });

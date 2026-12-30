@@ -1,7 +1,7 @@
 Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
 # TaskControl (on/off and cancel through the trait) is task_manager::cancel_and_listeners_work_through_the_task_control_trait.
 # Stores are the real ones: a mock-call assertion of the original is read back from the rows.
-# Not observable here: the {withProgress:false} argument (checked by dropping the progress table) and how often pruneHistory ran.
+# {withProgress:false} is checked by dropping the progress table: any read of progress would fail.
 # src/tasks/auto-resume.test.ts
 retries the first block even when nothing succeeded	auto_resume::retries_the_first_block_even_when_nothing_succeeded
 carries on while rounds are still completing new nodes	auto_resume::carries_on_while_rounds_are_still_completing_new_nodes
@@ -187,7 +187,7 @@ does not overwrite terminal task status during shutdown races	task_manager::does
 strips provider reasoning artifacts before completing a task	task_manager::strips_provider_reasoning_artifacts_before_completing_a_task
 counts only foreground tasks when agent-core asks for active user work	task_manager::counts_only_foreground_tasks_when_agent_core_asks_for_active_user_work
 does not count parked tasks (paused / waiting_for_input) as active foreground work	task_manager::does_not_count_parked_tasks_paused_waiting_for_input_as_active_foreground_work
-counts foreground work without loading progress history, and prunes history at boot	task_manager::counts_foreground_work_without_loading_progress_history_and_prunes_history_at_boot
+counts foreground work without loading progress history, and prunes history at boot	task_manager_prune::counts_foreground_work_without_loading_progress_history_and_prunes_history_at_boot
 prunes stale executing/paused goal trees at boot, keeping retained roots	task_manager::prunes_stale_executing_paused_goal_trees_at_boot_keeping_retained_roots
 stores the user-facing summary when structured progress is provided	task_manager::stores_the_user_facing_summary_when_structured_progress_is_provided
 a retry keeps serving the same campaign, so its spend is still attributed (round 11 #4)	task_manager::a_retry_keeps_serving_the_same_campaign_so_its_spend_is_still_attributed_round_11_4
@@ -241,3 +241,9 @@ starts again when a task that used the trust fails, or its change is undone	writ
 opens a task database from before it, rows and all	write_judge_trust::opens_a_task_database_from_before_it_rows_and_all
 # Still left elsewhere: each builds a real CommandHandler, which is not ported on this branch (sb-web/W10-WEB1: the guest's budget change;
 # sb-goals/W6-GOAL: the checkpoint-replay.test.ts rows marked "cannot close until W8").
+# Listed as "cannot close until W8" in sb-goals/W6-GOAL: how the sentence is read is checked here; what the
+# command handler then does (resumes or not) is left until command-handler.ts is ported.
+# src/tasks/checkpoint-replay.test.ts
+leaves "Add a Continue button to the invoice page" for the task queue, with a checkpoint pending	orchestrator_intent_parser::a_new_request_is_not_read_as_recovery (parser half)
+leaves "do not continue" for the task queue, with a checkpoint pending	orchestrator_intent_parser::a_new_request_is_not_read_as_recovery (parser half)
+by the sentence alone, without touching the budget	orchestrator_intent_parser::a_budget_report_with_no_figure_is_read_as_a_resume_without_a_budget (parser half)

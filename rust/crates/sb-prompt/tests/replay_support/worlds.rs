@@ -2,6 +2,8 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+
+use hashlink::LinkedHashMap;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
@@ -552,7 +554,7 @@ pub fn prompt(input: &Value) -> Result<Value, PromptError> {
             );
         }
     }
-    let goals = Rc::new(RefCell::new(HashMap::new()));
+    let goals = Rc::new(RefCell::new(LinkedHashMap::new()));
     if present("goals") {
         goals
             .borrow_mut()
@@ -913,7 +915,7 @@ pub fn bare_deps() -> cb::ContextBuilderDeps {
         task_execution_store: None,
         soul_loader: None,
         dm_policy: None,
-        active_goal_trees: Rc::new(RefCell::new(HashMap::new())),
+        active_goal_trees: Rc::default(),
         project_path: "/projects/game".to_owned(),
         default_language: "en".to_owned(),
         system_prompt: "base".into(),
