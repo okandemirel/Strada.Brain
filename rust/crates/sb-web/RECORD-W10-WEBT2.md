@@ -70,3 +70,18 @@ No platform-dependent case.
   hand-written `review.json` is shown with U+FFFD, since sb-workspace's `ReviewedChange.path` is a
   Rust string too. A path a run records never holds one.
 - No Rust code in the three modules is without a use.
+
+## Gates
+
+Tested base: `feat/rust-next` at f9d40ec36, with `claude/dashboard-server-rust-port-3ua5o3` at
+41b38c1e (W10-WEB3) merged in; the tree at 9270f13fe. `feat/rust-next` moved to 215fbcb19 while
+the tests ran; it was not merged. A trial merge has no conflict, and in sb-web its W10-WEB3 adds
+only lines to that unit's record.
+
+Linux, Node 26.15.0:
+
+- `cargo fmt --check`: clean.
+- `cargo clippy --all-targets -- -D warnings`, whole workspace: clean.
+- `python3 ci/shard.py 0..3 4`: 4246, 3633, 3611 and 4222 tests passed at first; no program run
+  again, none failed.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
