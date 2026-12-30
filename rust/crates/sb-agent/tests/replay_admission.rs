@@ -22,15 +22,18 @@ use sb_contracts::agents::providers::provider_core_interface::{
     TokenUsage, ToolDefinition, UserContent,
 };
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
+use sb_contracts::agents::supervisor::supervisor_types::WorkerUsageEvent;
 use sb_contracts::channels::channel_core_interface::{IChannelSender, SendMarkdownOptions};
 use sb_contracts::channels::channel_interface::Channel;
 use sb_contracts::channels::channel_messages_interface::{Attachment, AttachmentType};
 use sb_contracts::goals::types::{GoalNode, GoalStatus, GoalTree};
 use sb_contracts::supervisor::supervisor_types::{SupervisorContext, SupervisorResult};
+use sb_contracts::tasks::types::TaskUsageEvent;
 use sb_contracts::traits::NodeSupervisor;
 use sb_contracts::types::index::ImageSource;
 use sb_js::JsString;
 use sb_js::json::Value;
+use sb_kernel::agent_core::control::budget_scope::run_budget;
 use sb_kernel::agent_core::routing::provider_router::{
     AvailableProvider as RouterProvider, ProviderManagerRef, ProviderRouter, ProviderRouterOptions,
 };
@@ -39,6 +42,7 @@ use sb_providers::agents::providers::selection::model_selector::{
 };
 use sb_replay::Outcome;
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::SynthesisParams;
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
     RoutingProviders, SupervisorAssignment,
 };
@@ -140,7 +144,7 @@ fn parse_content(v: &Value) -> MessageContent {
         "tool_use" => MessageContent::ToolUse {
             id: v.get("id").cloned().unwrap(),
             name: text(v, "name").unwrap(),
-            input: v.get("input").cloned().unwrap(),
+            input: v.get("input").cloned().unwrap_or(Value::Undefined),
         },
         "tool_result" => MessageContent::ToolResult {
             tool_use_id: v.get("tool_use_id").cloned().unwrap(),
@@ -358,6 +362,7 @@ impl ProviderManagerRef for Manager {
 struct Brain {
     spec: Value,
     usage: bool,
+    hands_on: bool,
     trace: Trace,
 }
 
@@ -407,8 +412,24 @@ impl NodeSupervisor for Brain {
                     "goalTree",
                     count(context.goal_tree.as_ref().map(|t| t.nodes.len())),
                 ),
+                (
+                    "budget",
+                    context.run_budget.as_ref().map_or(Value::Null, |held| {
+                        let scoped = run_budget().is_some_and(|open| Rc::ptr_eq(&open, held));
+                        s(if scoped { "scoped" } else { "unscoped" })
+                    }),
+                ),
             ]),
         ]));
+        if self.hands_on {
+            (e.on_usage.as_ref().unwrap())(WorkerUsageEvent {
+                provider: "node-provider".to_owned(),
+                input_tokens: 2.0,
+                output_tokens: 1.0,
+                cache_creation_input_tokens: None,
+                cache_read_input_tokens: None,
+            });
+        }
         if self.usage {
             let sink = context.on_planning_usage.as_ref().unwrap();
             sink(ServedUsage {
@@ -524,21 +545,39 @@ async fn admission(input: Value) -> Value {
                 .cloned()
                 .unwrap_or_else(|| obj(Vec::new())),
             usage: truthy(&input, "usage"),
+            hands_on: truthy(&input, "onUsage"),
             trace: trace.clone(),
         }));
     }
     if text(&input, "threshold").as_deref() == Some("moderate") {
         opts.supervisor_complexity_threshold = Some(ComplexityThreshold::Moderate);
     }
+    let heard = trace.clone();
+    let on_usage: Option<UsageHandler> = truthy(&input, "onUsage").then(|| {
+        Rc::new(move |e: TaskUsageEvent| {
+            heard.borrow_mut().push(array(vec![
+                s("onUsage"),
+                s(&e.provider),
+                Value::from(e.input_tokens),
+                Value::from(e.output_tokens),
+            ]));
+        }) as UsageHandler
+    });
     let usage = trace.clone();
-    opts.test_hooks.record_provider_usage = Some(Rc::new(move |provider, spent, _, model| {
-        usage.borrow_mut().push(array(vec![
-            s("usage"),
-            s(provider),
-            usage_value(spent),
-            opt(model),
-        ]));
-    }));
+    let given = on_usage.clone();
+    opts.test_hooks.record_provider_usage =
+        Some(Rc::new(move |provider, spent, handler, model| {
+            let passed = handler
+                .zip(given.as_ref())
+                .is_some_and(|(a, b)| Rc::ptr_eq(a, b));
+            usage.borrow_mut().push(array(vec![
+                s("usage"),
+                s(provider),
+                usage_value(spent),
+                opt(model),
+                Value::from(passed),
+            ]));
+        }));
     let o = Orchestrator::new(opts).unwrap();
 
     let params = input.get("params").unwrap();
@@ -562,6 +601,7 @@ async fn admission(input: Value) -> Value {
             .get("attachments")
             .and_then(Value::as_array)
             .map(|a| a.iter().map(parse_attachment).collect()),
+        on_usage,
         ..SupervisorAdmissionRequest::default()
     };
     if truthy(&input, "aborted") {

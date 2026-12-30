@@ -1,5 +1,6 @@
 // Supervisor admission with every decision and reason, the role prompt and the synthesis.
 import { pin, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { runBudget } from "../../../../src/agent-core/control/budget-scope.js";
 import { ProviderRouter } from "../../../../src/agent-core/routing/provider-router.js";
 import { build, capabilities, channel, logs, providers } from "./common.js";
 
@@ -77,6 +78,9 @@ add("vision throws", { provider: { vision: true, throws: "vision down" }, params
 add("vision usage", { provider: { vision: true, reply: "ok", usage: { inputTokens: 10, outputTokens: 4 }, servedBy: { provider: "backup", model: "m-2" } }, params: { userContent: [image] } });
 add("vision candidate", { provider: { vision: false }, candidates: [{ name: "blind", vision: false }, { name: "seer", vision: true }], seer: "- seen", params: { userContent: [image] } });
 add("vision candidate without provider vision", { provider: { vision: false }, candidates: [{ name: "seer", vision: true }], seerBlind: true, params: { userContent: [image] } });
+add("usage handed on", { usage: true, onUsage: true });
+add("vision usage handed on", { onUsage: true, provider: { vision: true, reply: "ok", usage: { inputTokens: 10, outputTokens: 4 } }, params: { userContent: [image] } });
+add("tool use without input", { params: { userContent: [{ type: "tool_use", id: "t1", name: "grep" }] } });
 add("supervisor result", { brain: { result: { success: true, output: "done all", partial: false } } });
 
 function revive(v: any): any {
@@ -123,7 +127,9 @@ for (const { name, input } of rows) {
           conversationId: context.conversationId ?? null, taskRunId: context.taskRunId ?? null,
           attachments: context.attachments?.length ?? null, userContent: context.userContent ?? null,
           planningPrompt: context.planningPrompt, goalTree: context.goalTree?.nodes.size ?? null,
+          budget: context.runBudget ? (runBudget() === context.runBudget ? "scoped" : "unscoped") : null,
         }]);
+        if (input.onUsage) context.onUsage({ provider: "node-provider", inputTokens: 2, outputTokens: 1 });
         if (input.usage) {
           context.onPlanningUsage?.({ provider: "planner-provider", model: "planner-model", usage: { inputTokens: 7, outputTokens: 3 } });
         }
@@ -142,10 +148,12 @@ for (const { name, input } of rows) {
       ...(brain ? { supervisorBrain: brain } : {}),
       ...(input.threshold ? { supervisorComplexityThreshold: input.threshold } : {}),
     });
-    o.recordProviderUsage = (p: string, u: unknown, _h: unknown, m: unknown) => calls.push(["usage", p, u ?? null, m ?? null]);
+    const onUsage = input.onUsage ? (e: any) => calls.push(["onUsage", e.provider, e.inputTokens, e.outputTokens]) : undefined;
+    o.recordProviderUsage = (p: string, u: unknown, h: unknown, m: unknown) => calls.push(["usage", p, u ?? null, m ?? null, h !== undefined && h === onUsage]);
     const params: any = revive(input.params);
     const p = { ...params, goalTree: asTree(params.goalTree) };
     if (input.aborted) p.signal = controller.signal;
+    if (onUsage) p.onUsage = onUsage;
     if (input.report) p.reportUpdate = async (note: string) => { calls.push(["report", note]); if (input.report === "fail") throw new Error("no monitor"); };
     if (input.activation) p.onActivated = async (narrative: unknown) => { calls.push(["activated", narrative]); if (input.activation === "throw") throw new Error("ui"); };
     if (input.busy) o.activeSupervisorScopes.add(o.resolveSupervisorScope(p.chatId, p.channelType, p.conversationId));
