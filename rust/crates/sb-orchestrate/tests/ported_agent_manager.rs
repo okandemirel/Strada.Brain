@@ -6,7 +6,7 @@
 mod agent_manager_support;
 
 use std::cell::RefCell;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use agent_manager_support::{Fx, Tasks, memory_of, route, run, submitted, takes_entries};
 use sb_agent::agents::orchestrator::FrameworkKnowledge;
@@ -15,6 +15,7 @@ use sb_budget::budget::budget_config_store::{BudgetConfigUpdate, SubLimitsUpdate
 use sb_codeintel::intelligence::framework::framework_prompt_generator::Trim;
 use sb_contracts::agents::multi::agent_types::{AgentInstance, AgentStatus, resolve_agent_key};
 use sb_contracts::channels::channel_messages_interface::ChannelType;
+use sb_contracts::core::event_bus::LearningEvent;
 use sb_contracts::memory::memory_interface::IMemoryManager;
 use sb_contracts::tasks::types::TaskUsageEvent;
 use sb_contracts::traits::MonitorSink;
@@ -688,6 +689,51 @@ fn emits_agent_evicted_for_each_evicted_idle_agent() {
         manager.evict_idle_agents();
         assert_eq!(fx.seen.count("agent:evicted"), 2);
     });
+}
+
+/// A listener that sweeps again while the first agent is closing leaves the outer sweep with a
+/// key that is gone.
+#[test]
+fn a_sweep_that_reaches_an_agent_already_removed_is_an_unhandled_rejection() {
+    struct SweepsAgain(RefCell<Weak<AgentManager>>);
+    impl sb_rt::Emit<LearningEvent> for SweepsAgain {
+        fn emit(&self, event: &LearningEvent) {
+            if matches!(event, LearningEvent::AgentEvicted(_))
+                && let Some(manager) = self.0.borrow().upgrade()
+            {
+                manager.evict_idle_agents();
+            }
+        }
+    }
+
+    let rejected = Rc::new(RefCell::new(Vec::new()));
+    let seen = rejected.clone();
+    let hooks = sb_rt::Hooks {
+        rejection: Box::new(move |_, thrown| seen.borrow_mut().push(thrown.0.clone())),
+        ..sb_rt::Hooks::default()
+    };
+    sb_rt::run_with(hooks, async {
+        sb_rt::use_virtual_time();
+        let fx = Fx::new();
+        let listener = Rc::new(SweepsAgain(RefCell::default()));
+        let mut options = fx.options();
+        options.config.idle_timeout_ms = 10_000.0;
+        options.event_bus = listener.clone();
+        let manager = AgentManager::new(options);
+        *listener.0.borrow_mut() = Rc::downgrade(&manager);
+        say(&fx, &manager, "chat-1").await;
+        say(&fx, &manager, "chat-2").await;
+        sleep(10_500.0).await;
+        manager.evict_idle_agents();
+        sleep(1.0).await;
+        assert_eq!(manager.get_active_count(), 0);
+        start(manager.shutdown()).await.unwrap();
+    })
+    .unwrap();
+    assert_eq!(
+        *rejected.borrow(),
+        ["Cannot read properties of undefined (reading 'orchestrator')"]
+    );
 }
 
 #[test]
