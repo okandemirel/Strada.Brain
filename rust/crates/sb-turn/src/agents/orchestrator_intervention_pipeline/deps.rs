@@ -8,7 +8,7 @@ use sb_contracts::agent_core::routing::routing_types::{
 use sb_contracts::agents::agent_state::{AgentPhase, AgentState};
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLease;
 use sb_contracts::agents::providers::provider_core_interface::{TokenUsage, ToolCall, ToolResult};
-use sb_contracts::tasks::types::{TaskProgressSignal, TaskUsageEvent};
+use sb_contracts::tasks::types::{GoalContext, TaskProgressSignal, TaskUsageEvent};
 use sb_contracts::traits::ParentRun;
 use sb_contracts::{AppError, LocalFuture};
 use sb_goals::tasks::progress_signals::ProgressLanguage;
@@ -54,6 +54,8 @@ pub struct ToolExecutionOptions {
     pub workspace_lease: Option<std::rc::Rc<dyn WorkspaceLease>>,
     pub signal: Option<AbortSignal>,
     pub parent_run: Option<Rc<dyn ParentRun>>,
+    /// Supervisor-tree linkage for delegated child tasks.
+    pub goal_context: Option<GoalContext>,
 }
 
 pub struct ExecutionTraceRecord<'a> {

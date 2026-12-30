@@ -44,3 +44,7 @@ tempfile = "3"
 
 [lints]
 workspace = true
+
+[features]
+# Seams only tests use. No product build enables it.
+test-hooks = []

@@ -65,11 +65,14 @@ pub async fn resolve_provider_pin(
             let mut meta = Meta::new();
             meta.insert("assignedProvider", sb_js::json::Value::from(name));
             meta.insert("chatId", sb_js::json::Value::from(chat_id.as_str()));
-            super::warn(
+            // One `try` holds the warning and the drop: a warning that throws keeps the pin.
+            let warned = super::warn(
                 "Provider pin dropped: pinned provider is in cooldown — using the fallback chain",
                 meta,
-            )?;
-            provider = None;
+            );
+            if warned.is_ok() {
+                provider = None;
+            }
         }
     }
     if let Some(assigned) = assigned_name.filter(|a| !a.is_empty())
