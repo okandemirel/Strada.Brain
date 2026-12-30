@@ -31,7 +31,7 @@ pub enum Error {
 
 impl Error {
     /// The `name` of the error the original throws.
-    pub(crate) fn name(&self) -> String {
+    pub fn name(&self) -> String {
         match self {
             Error::Command(error) => error.name.clone(),
             Error::Js(error) => format!("{:?}", error.kind),
