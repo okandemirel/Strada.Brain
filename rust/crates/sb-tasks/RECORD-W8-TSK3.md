@@ -101,3 +101,5 @@ The port's helpers carry these awaits: `dispatch` and `handle_command` those of 
 `tool.execute` of `handleRun`; `init_vault` those of `handleVaultInit` from `createAndRegister` on;
 `find_checkpoint`, `resubmit_blocked` and `replay` those of `replayLastCheckpoint`; `implicit_recovery` those of
 `tryHandleImplicitRecovery`; `say`, `say_js`, `markdown` and `markdown_js` the sends.
+
+- End: Wed Dec 30 22:03:42 UTC 2026
