@@ -1,0 +1,113 @@
+//! What the replay tests reach that the class keeps to itself. Test builds only.
+
+use std::rc::Rc;
+
+use sb_contracts::AppError;
+use sb_contracts::agents::providers::provider_core_interface::ToolDefinition;
+use sb_contracts::agents::providers::provider_interface::IAIProvider;
+use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_js::JsString;
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::SynthesisParams;
+use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
+    SupervisorAssignment, SupervisorExecutionStrategy,
+};
+
+use super::{Orchestrator, WorkerToolMetadata};
+
+impl Orchestrator {
+    /// What `registerTool` ends with, for a test that knows the metadata it arrives at.
+    pub fn put_tool_for_tests(&self, tool: Rc<dyn ITool>, metadata: WorkerToolMetadata) {
+        let definition = ToolDefinition {
+            name: tool.name(),
+            description: tool.description(),
+            input_schema: tool.input_schema(),
+        };
+        self.tools
+            .borrow_mut()
+            .replace(definition.name.clone(), tool);
+        self.tool_metadata_by_name
+            .borrow_mut()
+            .replace(definition.name.clone(), metadata);
+        let mut definitions = self.tool_definitions.borrow_mut();
+        match definitions.iter_mut().find(|d| d.name == definition.name) {
+            Some(held) => *held = definition,
+            None => definitions.push(definition),
+        }
+    }
+
+    /// The names of the tool definitions, in order.
+    pub fn held_tools_for_tests(&self) -> Vec<String> {
+        self.tool_definitions
+            .borrow()
+            .iter()
+            .map(|d| d.name.clone())
+            .collect()
+    }
+
+    /// The names and metadata held, in order.
+    pub fn tool_metadata_for_tests(&self) -> Vec<(String, WorkerToolMetadata)> {
+        self.tool_metadata_by_name
+            .borrow()
+            .iter()
+            .map(|(name, metadata)| (name.clone(), metadata.clone()))
+            .collect()
+    }
+
+    /// How many breaker scopes are held.
+    pub fn breaker_scopes_for_tests(&self) -> usize {
+        self.tool_consecutive_errors.borrow().len()
+    }
+
+    pub fn hold_supervisor_scope_for_tests(
+        &self,
+        chat_id: &str,
+        channel_type: Option<&str>,
+        conversation_id: Option<&str>,
+    ) -> Result<(), crate::error::AgentError> {
+        let scope =
+            super::supervisor_admission::supervisor_scope(chat_id, channel_type, conversation_id)?;
+        self.active_supervisor_scopes.borrow_mut().insert(scope);
+        Ok(())
+    }
+
+    /// The scopes a supervisor run holds now.
+    pub fn supervisor_scope_names_for_tests(&self) -> Vec<String> {
+        self.active_supervisor_scopes
+            .borrow()
+            .iter()
+            .cloned()
+            .collect()
+    }
+
+    pub fn fixed_strategy_for_tests(
+        &self,
+        prompt: &str,
+        identity_key: &str,
+        provider_name: &str,
+        model_id: Option<&str>,
+        provider: Rc<dyn IAIProvider>,
+    ) -> Result<SupervisorExecutionStrategy, AppError> {
+        self.build_fixed_supervisor_execution_strategy(
+            prompt,
+            identity_key,
+            provider_name,
+            model_id,
+            provider,
+        )
+    }
+
+    pub fn role_prompt_for_tests(
+        &self,
+        strategy: &SupervisorExecutionStrategy,
+        assignment: &SupervisorAssignment,
+    ) -> Result<JsString, AppError> {
+        self.build_supervisor_role_prompt(strategy, assignment)
+    }
+
+    pub async fn synthesize_for_tests(
+        self: Rc<Self>,
+        params: SynthesisParams,
+    ) -> Result<JsString, AppError> {
+        self.synthesize_user_facing_response(params).await
+    }
+}

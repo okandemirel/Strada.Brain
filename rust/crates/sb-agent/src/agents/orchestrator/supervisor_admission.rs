@@ -331,6 +331,18 @@ impl Drop for BusyScope<'_> {
     }
 }
 
+/// `resolveSupervisorScope`: one supervisor run per conversation at a time.
+pub(super) fn supervisor_scope(
+    chat_id: &str,
+    channel_type: Option<&str>,
+    conversation_id: Option<&str>,
+) -> Result<String, AgentError> {
+    Ok(stringify(&Value::Array(vec![
+        Value::from(channel_type.map_or("", sb_js::trim)),
+        Value::from(resolve_conversation_scope(chat_id, conversation_id).as_str()),
+    ]))?)
+}
+
 const GROUNDING_SYSTEM_PROMPT: &str = "You are preparing internal planning context for a task orchestrator. \
 Summarize only grounded facts from the user's multimodal input. \
 Include visible UI states, errors, labels, filenames, and constraints that matter for task decomposition. \
@@ -496,13 +508,11 @@ impl Orchestrator {
             return Ok(DirectWorker(Reason::NotDecomposable));
         }
 
-        let scope = stringify(&Value::Array(vec![
-            Value::from(params.channel_type.as_deref().map_or("", sb_js::trim)),
-            Value::from(
-                resolve_conversation_scope(&params.chat_id, params.conversation_id.as_deref())
-                    .as_str(),
-            ),
-        ]))?;
+        let scope = supervisor_scope(
+            &params.chat_id,
+            params.channel_type.as_deref(),
+            params.conversation_id.as_deref(),
+        )?;
         if self.active_supervisor_scopes.borrow().contains(&scope) {
             return Ok(DirectWorker(Reason::Busy));
         }

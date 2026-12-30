@@ -4,9 +4,7 @@
 use std::rc::Rc;
 
 use sb_contracts::agents::agent_state::AgentPhase;
-use sb_contracts::agents::providers::provider_core_interface::{
-    TokenUsage, ToolCall, ToolDefinition, ToolResult,
-};
+use sb_contracts::agents::providers::provider_core_interface::{TokenUsage, ToolCall, ToolResult};
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::channels::channel_messages_interface::IncomingMessage;
 use sb_contracts::tasks::types::TaskProgressSignal;
@@ -50,47 +48,6 @@ pub type NormalizeTextHook = Rc<dyn Fn(&Value) -> JsString>;
 
 fn not_ported(name: &str) -> ! {
     panic!("W8-AG2: Orchestrator.{name} is not ported yet")
-}
-
-#[cfg(any(test, feature = "test-hooks"))]
-impl Orchestrator {
-    /// What `registerTool` ends with, for a test that knows the metadata it arrives at.
-    pub fn put_tool_for_tests(&self, tool: Rc<dyn ITool>, metadata: WorkerToolMetadata) {
-        let definition = ToolDefinition {
-            name: tool.name(),
-            description: tool.description(),
-            input_schema: tool.input_schema(),
-        };
-        self.tools
-            .borrow_mut()
-            .replace(definition.name.clone(), tool);
-        self.tool_metadata_by_name
-            .borrow_mut()
-            .replace(definition.name.clone(), metadata);
-        let mut definitions = self.tool_definitions.borrow_mut();
-        match definitions.iter_mut().find(|d| d.name == definition.name) {
-            Some(held) => *held = definition,
-            None => definitions.push(definition),
-        }
-    }
-
-    /// The names of the tool definitions, in order.
-    pub fn held_tools_for_tests(&self) -> Vec<String> {
-        self.tool_definitions
-            .borrow()
-            .iter()
-            .map(|d| d.name.clone())
-            .collect()
-    }
-
-    /// The names and metadata held, in order.
-    pub fn tool_metadata_for_tests(&self) -> Vec<(String, WorkerToolMetadata)> {
-        self.tool_metadata_by_name
-            .borrow()
-            .iter()
-            .map(|(name, metadata)| (name.clone(), metadata.clone()))
-            .collect()
-    }
 }
 
 impl Orchestrator {
@@ -226,13 +183,5 @@ impl Orchestrator {
 
     pub(crate) fn build_fresh_run_session(&self) {
         not_ported("buildFreshRunSession")
-    }
-}
-
-#[cfg(any(test, feature = "test-hooks"))]
-impl Orchestrator {
-    /// How many breaker scopes are held.
-    pub fn breaker_scopes_for_tests(&self) -> usize {
-        self.tool_consecutive_errors.borrow().len()
     }
 }

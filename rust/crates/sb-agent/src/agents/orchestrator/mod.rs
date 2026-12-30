@@ -77,6 +77,8 @@ mod run_scope;
 mod shell;
 mod supervisor_admission;
 mod synthesis;
+#[cfg(any(test, feature = "test-hooks"))]
+mod test_access;
 mod tool_breaker;
 mod tool_view;
 
