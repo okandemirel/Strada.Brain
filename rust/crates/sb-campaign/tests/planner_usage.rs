@@ -6,6 +6,9 @@
 #[allow(dead_code)]
 #[path = "../../sb-budget/tests/common/ledger.rs"]
 mod ledger;
+#[allow(dead_code)]
+#[path = "../../sb-budget/tests/common/logs.rs"]
+mod logs;
 
 use std::future::Future;
 use std::rc::Rc;
@@ -175,6 +178,7 @@ fn two_planner_methods_on_one_planner_bill_every_call_between_them() {
 
 #[test]
 fn a_reply_with_no_usage_books_nothing_and_counts_nothing() {
+    logs::init();
     run(async {
         let harness = Harness::install();
         let mut bare = answer("A plain answer.", 0.0, 0.0);
@@ -187,6 +191,10 @@ fn a_reply_with_no_usage_books_nothing_and_counts_nothing() {
         assert_eq!(text, "A plain answer.");
         assert_eq!(provider.chats.borrow().len(), 1);
         assert!(harness.booked.borrow().is_empty());
+        // By message alone: only this test's reply carries no usage.
+        let warned = logs::metas("Provider call usage not measured — nothing billed for this call");
+        assert_eq!(warned.len(), 1);
+        assert_eq!(logs::text(&warned[0], "purpose").as_deref(), Some(PURPOSE));
         let counted = harness.counted();
         assert_eq!(
             (counted.input, counted.output, counted.daily_tokens),

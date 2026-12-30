@@ -13,6 +13,9 @@ export default defineConfig({
       "src/campaign/coverage-audit-retry.test.ts",
       // The case W3-CH2 left for intake.
       "src/channels/discord/bot.attachments.test.ts",
+      // The case W3-CH3 left for intake.
+      "src/channels/slack/__tests__/app.attachments.test.ts",
+      "src/channels/teams/channel.attachments.test.ts",
       // Cases W6-ACC1 left for the planner.
       "src/campaign/requirement-identity.test.ts", "src/campaign/requirement-identity-closure.test.ts",
     ],

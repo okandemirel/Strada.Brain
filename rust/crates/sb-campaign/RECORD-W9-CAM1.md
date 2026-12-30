@@ -6,19 +6,18 @@
 
 | Original (src/campaign) | lines | Port (rust/crates/sb-campaign/src/campaign) | lines |
 | --- | ---: | --- | ---: |
-| campaign-intake.ts | 1199 | campaign_intake/{lexicon, scanner, clause_index, document_names, request, aim, design_select, mod}.rs | 1753 |
-| campaign-planner.ts | 1410 | campaign_planner/{prompts, gdd_window, ladder, mod}.rs, gdd_coverage/{audit, evidence, mod}.rs | 1755 |
+| campaign-intake.ts | 1199 | campaign_intake/{lexicon, scanner, clause_index, document_names, request, aim, design_select, mod}.rs | 1748 |
+| campaign-planner.ts | 1410 | campaign_planner/{prompts, gdd_window, ladder, mod}.rs, gdd_coverage/{audit, evidence, mod}.rs | 1781 |
 | campaign-attached-design.ts | 213 | campaign_attached_design.rs, _patterns.rs | 393 |
-| campaign-budget-wait.ts | 70 | campaign_budget_wait.rs | 142 |
+| campaign-budget-wait.ts | 70 | campaign_budget_wait.rs | 144 |
 | campaign-caption.ts | 53 | campaign_caption.rs, _patterns.rs | 162 |
 | campaign-delivery-order.ts | 96 | campaign_delivery_order.rs, _patterns.rs | 145 |
 | delivery-failure-kinds.ts | 55 | delivery_failure_kinds.rs | 74 |
 | index.ts | 8 | index.rs | 6 |
-| phone-build.ts | 204 | phone_build.rs | 585 |
+| phone-build.ts | 204 | phone_build.rs | 599 |
 | supplied-gdd-path.ts | 22 | supplied_gdd_path.rs | 30 |
 
-Beside them: lib.rs, error.rs, re.rs, units.rs (200 lines). The line counts of the split modules
-are as of the first complete build. The lexicon and the `_patterns.rs` files were generated from
+Beside them: mod.rs, lib.rs, error.rs, re.rs, units.rs; 5301 lines in src in all. The lexicon and the `_patterns.rs` files were generated from
 the original's constants (`.source` and `.flags` as Node has them).
 
 ## Use of earlier units
@@ -26,7 +25,8 @@ the original's constants (`.source` and `.flags` as Node has them).
 `extractJsonObject`, `balancedJsonObjects`, `splitGddSections`, `windowGdd`, `requirementTokens`
 are sb-values'; the campaign types, requirement identities, GDD scope, platform and device run are
 sb-acceptance's; billing is sb-budget's; `BUDGET_WAIT_MARKER` is sb-tasks' (W8-TSK1's branch was
-merged here before it reached feat/rust-next, which has since been merged too).
+merged here at 60aa33571; it has not reached feat/rust-next, so this branch carries it. That branch's
+later commits are not merged here).
 
 Changed in a lower crate (additive): sb-values/campaign/campaign_planner.rs exports `stems_of` and
 `REQUIREMENT_STOPWORDS`, and gains `structural_outline`, which shares its line filter with
@@ -57,7 +57,9 @@ Changed in a lower crate (additive): sb-values/campaign/campaign_planner.rs expo
   rows or sides. `grep -rn "input_sha256\|inputSha256" src scripts` finds campaign-storage.ts only:
   it writes the hash and checks a row's own `input_json` against it. No order is carried.
 - Cases left for these files: W6-ACC1's 17 planner cases and W3-CH2's shared-PDF case are run
-  (ported-tests.txt). The CampaignManager cases of W6-ACC1, ACC4 and ACC5 wait for the manager.
+  (ported-tests.txt), and so is W3-CH3's Slack case. The ported-tests.txt files and the W6-ACC4 and
+  ACC5 records were searched for the exported names of these files; the cases that remain drive or
+  ask CampaignManager.
 
 ## Await points
 
@@ -78,6 +80,10 @@ Each `await` of an async function of the original starts the call at once (`star
 `with_phone_build` is not an `async fn`: what it writes to the milestone is written before the
 future is first polled, and the future does not borrow the milestone. Intake, attached design,
 caption, delivery order, budget wait and the rest await nothing.
+
+For the manager's unit: the one pending re-check of a parked task is kept by the `Rc` of
+`BudgetHold.tasks`, as the original keeps it by the object. Passing a new `Rc` each time re-arms on
+every settle.
 
 ## Recorded and replayed (rust/fixtures/sb-campaign/W9-CAM1)
 

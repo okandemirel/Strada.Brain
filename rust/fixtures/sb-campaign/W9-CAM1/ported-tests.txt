@@ -2,7 +2,8 @@ Every case of the unit's ten test files and its Rust counterpart (title, then te
 The nine replayed files were run under `capture.config.ts`, which records what each case asked the
 module and what it was answered; `file.json` after a row is the recording that holds the case's calls
 under its title. A replay compares the whole answer (and, for the planner, what was sent to the
-provider), not only what the original asserted. An `it.each` row appears under its expanded title.
+provider), not only what the original asserted. The exception is an audit asked without `identity: true`,
+which the port does not offer [W9-15]: its row says it is compared on the requirements' text. An `it.each` row appears under its expanded title.
 
 
 # src/campaign/campaign-intake.test.ts
@@ -838,14 +839,14 @@ campaign planning bills the campaign's spend > a ladder call books its tokens on
 campaign planning bills the campaign's spend > with STREAMING_ENABLED=false the chat() path bills the same way	planner_usage::with_streaming_enabled_false_the_chat_path_bills_the_same_way
 campaign planning bills the campaign's spend > briefing a long document bills one row per section call, whatever each reply cost	planner_usage::briefing_a_long_document_bills_one_row_per_section_call
 campaign planning bills the campaign's spend > two planner methods on one planner bill every call between them (complete, then the briefs)	planner_usage::two_planner_methods_on_one_planner_bill_every_call_between_them
-campaign planning bills the campaign's spend > a reply with no usage books nothing, counts nothing, and says it was not measured	planner_usage::a_reply_with_no_usage_books_nothing_and_counts_nothing; the logger's warning is billed_call's, asserted in sb-budget
+campaign planning bills the campaign's spend > a reply with no usage books nothing, counts nothing, and says it was not measured	planner_usage::a_reply_with_no_usage_books_nothing_and_counts_nothing
 
 # src/campaign/coverage-audit-retry.test.ts
-coverage audit malformed JSON > asks once more when the first reply is not usable JSON	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
-coverage audit malformed JSON > shows the audit what each sprint MEASURED, not its title (Codex 2026-09-12 R#15)	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
-coverage audit malformed JSON > gives up after the second malformed reply	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
-coverage audit malformed JSON > reads the verdict past a leaked reasoning block on the first try	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
-the audit's full list survives (Codex 2026-09-12 W#10) > keeps the thirty-first requirement the audit named	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
+coverage audit malformed JSON > asks once more when the first reply is not usable JSON	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json); compared on the requirements' text [W9-15]
+coverage audit malformed JSON > shows the audit what each sprint MEASURED, not its title (Codex 2026-09-12 R#15)	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json); compared on the requirements' text [W9-15]
+coverage audit malformed JSON > gives up after the second malformed reply	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json); compared on the requirements' text [W9-15]
+coverage audit malformed JSON > reads the verdict past a leaked reasoning block on the first try	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json); compared on the requirements' text [W9-15]
+the audit's full list survives (Codex 2026-09-12 W#10) > keeps the thirty-first requirement the audit named	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json); compared on the requirements' text [W9-15]
 re-judging the requirements no sprint closed > closes a requirement the evidence shows, and asks about exactly the named ones	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
 re-judging the requirements no sprint closed > a measured line closes only a requirement it is ABOUT: a suite total is not a save system (plan 0-B.3, AK#14)	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
 re-judging the requirements no sprint closed > a 'delivered' with nothing to point at, or no verdict at all, stays OPEN	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
@@ -856,7 +857,7 @@ re-judging the requirements no sprint closed > throws when the reply is unusable
 re-judging the requirements no sprint closed > asks nothing when there is nothing to re-judge	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
 closure needs evidence that names content > refuses a closure quoting a note that names only a count and a hash	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
 closure needs evidence that names content > …and admits one whose note names the files it landed	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
-closure needs evidence that names content > with STREAMING_ENABLED=false the planner calls chat(), never chatStream()	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
+closure needs evidence that names content > with STREAMING_ENABLED=false the planner calls chat(), never chatStream()	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json); compared on the requirements' text [W9-15]
 closure needs evidence that names content > namesContent reads paths, files and type names — not counts and hashes	replay_planner::the_original_planner_tests (tests-coverage-audit-retry.json)
 
 # src/campaign/phone-build.test.ts
@@ -874,7 +875,7 @@ a measurement of ABSENCE is not evidence of presence	replay_planner::the_origina
 …and the POSITIVE form of the same measurement still closes it	replay_planner::the_original_planner_tests (tests-requirement-identity.json, tests-requirement-identity-closure.json)
 closingFact names the measured line that closes a requirement, and nothing else	replay_planner::the_original_planner_tests (tests-requirement-identity.json, tests-requirement-identity-closure.json)
 reads a requirement through its identity tail — the id is not part of the ask	replay_planner::the_original_planner_tests (tests-requirement-identity.json, tests-requirement-identity-closure.json)
-leaves the requirement text alone unless the caller asks for identities	replay_planner::the_original_planner_tests (tests-requirement-identity.json, tests-requirement-identity-closure.json)
+leaves the requirement text alone unless the caller asks for identities	left: it asserts that an audit which did not ask for identities gets none, the behaviour left out [W9-15]
 stamps a stable id and the audited document's sha when asked	replay_planner::the_original_planner_tests (tests-requirement-identity.json, tests-requirement-identity-closure.json)
 reconciles against the identities the campaign already persisted	replay_planner::the_original_planner_tests (tests-requirement-identity.json, tests-requirement-identity-closure.json)
 shows the model the requirement, not its id tail, and returns the encoded string	replay_planner::the_original_planner_tests (tests-requirement-identity.json, tests-requirement-identity-closure.json)
@@ -889,6 +890,11 @@ a requirement that names no version is judged exactly as before	replay_planner::
 
 ## W3-CH2: src/channels/discord/bot.attachments.test.ts
 a shared PDF GDD reaches intake with its bytes, so the campaign builds THAT document	replay_intake::the_original_intake_tests (tests-bot.attachments.json); the adapter's half is sb-channels'
+
+## W3-CH3: src/channels/slack/__tests__/app.attachments.test.ts
+a plain-text GDD arrives with its bytes and is the document the campaign builds	replay_intake::the_original_intake_tests (tests-app.attachments.json); the adapter's half is sb-channels'
+
+The Teams adapter's two cases that call intake are replayed too (tests-channel.attachments.json).
 
 ## Still waiting
 The cases W6-ACC1 lists for campaign-manager.ts wait for the CampaignManager units (W9-CAM2 on, W9-CAMT):

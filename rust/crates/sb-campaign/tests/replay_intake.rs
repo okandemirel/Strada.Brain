@@ -247,6 +247,8 @@ fn the_original_intake_tests() {
         "tests-attached-design.json",
         "tests-attached-design-many.json",
         "tests-bot.attachments.json",
+        "tests-app.attachments.json",
+        "tests-channel.attachments.json",
     ] {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../fixtures/sb-campaign/W9-CAM1")
