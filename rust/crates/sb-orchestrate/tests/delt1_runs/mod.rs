@@ -751,3 +751,8 @@ pub async fn background_run(
         .unwrap();
     orchestrator.dispose().await;
 }
+
+/// The budget crate's own store of the ledger.
+#[path = "../../../sb-budget/tests/common/daemon_storage.rs"]
+#[allow(dead_code, unused_imports, clippy::unwrap_used, clippy::expect_used)]
+pub mod budget_store;
