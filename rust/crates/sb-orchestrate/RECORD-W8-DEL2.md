@@ -8,15 +8,15 @@ Under `src/agents/multi/agent_manager/`:
 
 | File | Lines | Holds |
 |---|---|---|
-| `lifecycle.rs` | 621 | the options, the live agent, the setters, routing, stop, start, shutdown, the cap |
+| `lifecycle.rs` | 622 | the options, the live agent, the setters, routing, stop, start, shutdown, the cap |
 | `factory.rs` | 376 | finding or making an agent, its memory and orchestrator, the usage ledger |
 | `burst.rs` | 285 | batching of background messages and the notices |
-| `memory_maintenance.rs` | 137 | the paced re-embed and the memory count |
+| `memory_maintenance.rs` | 143 | the paced re-embed and the memory count |
 | `types.rs` | 130 | errors, the orchestrator and registry seams, the memory config |
 | `eviction.rs` | 128 | idle eviction, eviction to make room, the memory cap |
 | `live_pool.rs` | 57 | queries over the live agents |
 | `mod.rs` | 22 | the module |
-| `embedding_tests.rs` | 354 | the four memory-embedding cases |
+| `embedding_tests.rs` | 380 | the four memory-embedding cases |
 
 `SharedOrchestratorDeps` stays in `multi/shared_orchestrator_deps.rs` (W8-DEL1).
 
@@ -26,7 +26,7 @@ product).
 
 Tests and fixtures: `tests/replay_agent_manager.rs` with `tests/agent_manager_world/` (1,145),
 `tests/ported_agent_manager.rs` and `_run_deps.rs` with `tests/agent_manager_support/` (about
-2,200), `fixtures/sb-orchestrate/W8-DEL2/` (25 recorded scenarios and the case list).
+2,200), `fixtures/sb-orchestrate/W8-DEL2/` (29 recorded scenarios and the case list).
 
 Outside this unit's own files, all additive:
 
@@ -52,6 +52,9 @@ memory's own `reEmbedHashEntries`. The pass therefore runs at 16 rows and 250 ms
 - `routeMessage` answers `Some(text)` for a refusal and `None` otherwise: the orchestrator's
   `handleMessage` answers nothing.
 
+- A lone surrogate in the arguments of a prefix command becomes U+FFFD: `detect_command` and
+  `CommandGate::handle` hold the arguments as `String`.
+
 ## Await points
 
 | Function | Awaits, in order |
@@ -66,7 +69,10 @@ memory's own `reEmbedHashEntries`. The pass therefore runs at 16 rows and 250 ms
 | `evict_agent` | the session writes of `dispose`; the memory's `shutdown` |
 | `flush_background_batch` | the submitter; `send_burst_or_queue_notice` |
 | `send_burst_or_queue_notice` | `send_text` |
-| the queued re-embed | the pass before it; `re_embed_hash_entries` |
+| the queued re-embed | the pass before it; one tick (`.then` adopts the pass); the pass, which awaits `re_embed_hash_entries`; one tick (`.catch`) |
+
+The scenarios with `ticks` count the ticks from a call to its end on both sides, for the calls
+over live agents: no file is opened or closed there.
 
 ## Checks
 
