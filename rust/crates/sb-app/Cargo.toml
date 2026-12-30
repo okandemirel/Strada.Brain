@@ -54,3 +54,8 @@ workspace = true
 [[test]]
 name = "upd_crash"
 harness = false
+
+# A test binary that is also the wizard process it drives.
+[[test]]
+name = "w10_set2_replay"
+harness = false

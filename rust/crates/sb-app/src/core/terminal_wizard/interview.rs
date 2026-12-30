@@ -533,9 +533,10 @@ async fn check_and_write(
         rl.close();
         return Ok(());
     }
-    if let Some(warning) = &readiness.warning {
-        deps.log(&format!("\u{26A0} {warning}"));
-    }
+    deps.log(&format!(
+        "\u{26A0} {}",
+        readiness.warning.as_deref().unwrap_or("null")
+    ));
 
     let env_path = resolve_dotenv_path(&RuntimePathOptions {
         module_dir: Some(deps.wizard.module_dir.clone()),
