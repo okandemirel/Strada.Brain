@@ -1346,6 +1346,71 @@ async fn play(scenario: Value) -> Value {
     masked(&steps, base, &project, &hashes)
 }
 
+/// A committed, clean tree at `revision`, for the cases of `tests_ported.rs`.
+pub(super) fn fixed_tree(manager: &Rc<CampaignManager>, revision: &str) {
+    let world = Rc::new(World {
+        log: RefCell::default(),
+        answers: RefCell::default(),
+        parts: object([("revisionText", revision.into())]),
+        base: 0.0,
+        manager: RefCell::new(Rc::downgrade(manager)),
+    });
+    set_cam4_parts(Some(Rc::new(Fake(world.clone()))));
+    manager.set_other_parts(Rc::new(Fake(world)));
+}
+
+/// A manager over `project` with no optional collaborator, for the cases of
+/// `tests_ported.rs`.
+pub(super) fn bare_manager(
+    dir: &str,
+    project: &str,
+    planner: Rc<dyn CampaignPlanning>,
+) -> Rc<CampaignManager> {
+    let db = Db::spawn().unwrap();
+    let storage = Rc::new(
+        CampaignStorage::new(
+            db.clone(),
+            &format!("{dir}/campaigns.db"),
+            CampaignStorageOptions::default(),
+        )
+        .unwrap(),
+    );
+    CampaignManager::new(CampaignManagerOptions {
+        storage,
+        planner,
+        implementation_revive_delay_ms: None,
+        vision_provider: None,
+        task_manager: Rc::new(Tasks { tasks: Vec::new() }),
+        messenger: Rc::new(|_, _| Box::pin(async { Ok(()) })),
+        project_root: project.to_owned(),
+        verify_compile: None,
+        receipts_expected: None,
+        build_player: None,
+        run_playmode_suite: None,
+        delivery_resume_delay_ms: None,
+        run_player: None,
+        device_installer: None,
+        attach: None,
+        independent_reviewer: None,
+        max_milestone_attempts: None,
+        max_draft_attempts: None,
+        approval_timeout_ms: None,
+        retry_adoption_grace_ms: None,
+        completed_settle_delay_ms: None,
+        milestone_time_box_ms: None,
+        project_lock_timeout_ms: None,
+        style_analysis: None,
+        acceptance_author: None,
+        run_acceptance_suite: None,
+        scope_gate_mode: None,
+        max_requirement_rows: None,
+        health: ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default()),
+        env: Default::default(),
+        db,
+        random: Rc::new(|| 0.5),
+    })
+}
+
 fn run(case: &Case) -> Outcome {
     let scenario = case.input.clone();
     let out = sb_rt::run(play(scenario)).unwrap();

@@ -49,3 +49,5 @@ pub(crate) fn mtime_ms(meta: &std::fs::Metadata) -> f64 {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_ported;
