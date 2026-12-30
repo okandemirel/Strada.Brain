@@ -298,19 +298,12 @@ fn offered(files: &[&str]) -> Vec<String> {
         ]))
     })
     .collect();
-    let mut opts = options(
+    let opts = options(
         Rc::new(Providers(Scripted::silent())),
         tools,
         Rc::default(),
         &project.path(),
     );
-    opts.test_hooks.register_tool = Some(Rc::new(|o: &Orchestrator, tool, _| {
-        o.put_tool_for_tests(
-            tool,
-            metadata_of(&obj(vec![("readOnly", Value::from(true))])),
-        );
-        Ok(())
-    }));
     Orchestrator::new(opts)
         .unwrap()
         .build_worker_tool_definitions()
