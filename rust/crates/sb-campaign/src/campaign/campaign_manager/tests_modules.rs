@@ -6,26 +6,32 @@ use std::path::PathBuf;
 
 use sb_acceptance::campaign::campaign_storage::codec;
 use sb_acceptance::campaign::model::{CampaignMilestone, MilestoneSpec, MilestoneStatus};
+use sb_acceptance::campaign::scope_types::{
+    AcceptanceSource, AcceptanceWriter, RequirementRow, WriterIndependence,
+};
 use sb_js::JsString;
 use sb_js::json::Value;
-use sb_replay::{Case, Outcome, assert_replay, object};
+use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
 
 use super::commands::{AMEND_GDD_RE, APPROVE_RE, CANCEL_RE, REVISE_RE, REVIVE_RE};
 use super::coverage::{
     coverage_gap_items, coverage_gap_of, coverage_requirement_of, is_art_gap, unscheduled_gaps,
 };
 use super::gdd_repository::{
-    drafted_gdd_paths, gdd_name_distance, held_document_name, is_gdd_name,
+    Located, drafted_gdd_paths, gdd_name_distance, held_document_name, is_gdd_name, keep_gdd_text,
+    locate_named_gdd, path_is_inside_project, quote_gdd_for, read_gdd_file,
 };
 use super::ledger_sync::{
-    closure_holds, gap_key, reconcile_capability_gaps, requirement_key, restore_legacy_wordings,
+    closure_holds, gap_key, open_ledger_rows, reconcile_capability_gaps, requirement_key,
+    restore_legacy_wordings, rows_carried_by,
 };
 use super::player_verification::{not_a_player_here, unmeasurable_proof, unrunnable_here};
-use super::project_repo::{attempt_run_id, normalize_rel};
+use super::project_repo::{attempt_run_id, normalize_rel, same_project_root};
 use super::prompts::gdd_draft_prompt;
 use super::report::capitalised;
 use super::retry_policy::{capability_gap_work, repairs_for_requirement, with_repair_budget};
 use super::revive_scheduler::is_outage_caused_settle;
+use super::scope_service::{check_bytes_sha, current_test_ref};
 use super::settle::classify::{
     capability_gap_in, has_unmeasurable_proof, playthrough_failure_tag, proof_signature,
     proofs_span_two_revisions,
@@ -81,6 +87,12 @@ fn milestone(v: &Value) -> CampaignMilestone {
             prompt: must(v, "prompt"),
             coverage_gap: text(v, "coverageGap"),
             from_audit: get(v, "fromAudit").and_then(Value::as_bool),
+            requirement_ids: get(v, "requirementIds").map(|_| {
+                list(v, "requirementIds")
+                    .iter()
+                    .map(JsString::to_string_lossy)
+                    .collect()
+            }),
             ..MilestoneSpec::default()
         },
         status: match must(v, "status").to_string_lossy().as_str() {
@@ -95,6 +107,7 @@ fn milestone(v: &Value) -> CampaignMilestone {
     m.budgets.attempts = num(v, "attempts").unwrap_or(0.0);
     m.evidence.attempt_started_at_ms = num(v, "attemptStartedAtMs");
     m.evidence.started_at_ms = num(v, "startedAtMs");
+    m.evidence.capability_gap = text(v, "capabilityGap");
     m
 }
 
@@ -186,7 +199,7 @@ fn ladder_case(input: &Value) -> Value {
         .map(|m| {
             Value::Array(vec![
                 m.status.as_str().into(),
-                or_null(m.spec.coverage_gap.clone()),
+                or_null(m.evidence.capability_gap.clone()),
             ])
         })
         .collect();
@@ -213,6 +226,123 @@ fn ladder_case(input: &Value) -> Value {
             ]),
         ),
     ])
+}
+
+fn rows_case(input: &Value) -> Value {
+    let ledger = codec::decode_ledger(get(input, "ledger").unwrap());
+    let places = |found: Vec<&RequirementRow>| {
+        Value::Array(
+            found
+                .into_iter()
+                .map(|row| {
+                    let at = ledger.rows.iter().position(|r| std::ptr::eq(r, row));
+                    (at.unwrap() as f64).into()
+                })
+                .collect(),
+        )
+    };
+    let ids: Option<Vec<String>> = get(input, "ids").map(|_| {
+        let ids = list(input, "ids");
+        ids.iter().map(JsString::to_string_lossy).collect()
+    });
+    let carried = rows_carried_by(&ledger, ids.as_deref(), text(input, "gap").as_ref()).unwrap();
+    let open = open_ledger_rows(&ledger, &must(input, "revision").to_string_lossy());
+    let current = ledger.rows.iter().map(|row| {
+        let found = current_test_ref(row);
+        let at = row
+            .checks
+            .iter()
+            .position(|c| found.is_some_and(|f| std::ptr::eq(c, f)));
+        Value::from(at.map_or(-1.0, |at| at as f64))
+    });
+    object([
+        ("carried", places(carried)),
+        ("open", places(open)),
+        ("current", Value::Array(current.collect())),
+    ])
+}
+
+/// The folder the recorder lays out, and what each document helper says of one name in it.
+fn disk_case(input: &Value) -> Value {
+    let root = TempDir::new().unwrap();
+    let root = root.path().to_string();
+    let fill = |s: &str| s.replace("<root>", &root);
+    for entry in get(input, "disk").and_then(Value::as_array).unwrap() {
+        let part = |i: usize| {
+            let part = entry.as_array().unwrap().get(i).and_then(Value::as_str);
+            part.map(JsString::to_string_lossy).unwrap_or_default()
+        };
+        let (kind, path, what) = (part(0), format!("{root}/{}", part(1)), part(2));
+        let parent = std::path::Path::new(&path).parent().unwrap();
+        std::fs::create_dir_all(parent).unwrap();
+        match kind.as_str() {
+            "dir" => std::fs::create_dir_all(&path).unwrap(),
+            "file" => std::fs::write(&path, what).unwrap(),
+            "bytes" => {
+                let digits: Vec<u32> = what.chars().filter_map(|c| c.to_digit(16)).collect();
+                let bytes: Vec<u8> = digits
+                    .chunks(2)
+                    .map(|pair| (pair[0] * 16 + pair[1]) as u8)
+                    .collect();
+                std::fs::write(&path, bytes).unwrap();
+            }
+            _ => std::os::unix::fs::symlink(fill(&what), &path).unwrap(),
+        }
+    }
+    let name = must(input, "name").to_string_lossy();
+    let named = fill(&name);
+    let at = format!("{root}/{}", must(input, "project").to_string_lossy());
+    let env = [("HOME".to_owned(), format!("{root}/home"))]
+        .into_iter()
+        .collect();
+    let located = match locate_named_gdd(&env, &at, &named).unwrap() {
+        Located::Path(path) => object([("path", path.into())]),
+        Located::Outside => object([("outside", true.into())]),
+        Located::Link => object([("link", true.into())]),
+        Located::Missing => object([("missing", true.into())]),
+        Located::Several(all) => object([(
+            "several",
+            Value::Array(all.into_iter().map(Value::from).collect()),
+        )]),
+    };
+    let after = |path: String| {
+        let bytes = std::fs::read(path).ok();
+        or_null(bytes.map(|b| String::from_utf8_lossy(&b).into_owned().into()))
+    };
+    let keep = |text: &str| or_null(keep_gdd_text(&at, &text.into(), &named).map(JsString::from));
+    let out = object([
+        ("inside", path_is_inside_project(&at, &named).into()),
+        ("read", or_null(read_gdd_file(&at, &named))),
+        ("located", located),
+        (
+            "same",
+            Value::Array(vec![
+                same_project_root(&at, &format!("{root}/project")).into(),
+                same_project_root(&at, &named).into(),
+            ]),
+        ),
+        ("distance", gdd_name_distance(&name).unwrap().into()),
+        (
+            "kept",
+            Value::Array(vec![keep("\u{feff}# Lamp"), keep("new 😀 text")]),
+        ),
+        ("after", after(sb_js::path::join(&[&at, &named]))),
+        (
+            "victims",
+            Value::Array(
+                [
+                    "outside/victim.md",
+                    "outside/new.md",
+                    "project/design/Later.md",
+                ]
+                .iter()
+                .map(|p| after(format!("{root}/{p}")))
+                .collect(),
+            ),
+        ),
+    ]);
+    let text = sb_js::json::stringify(&out).unwrap().to_string();
+    sb_js::json::parse(&text.replace(&root, "<root>")).unwrap()
 }
 
 fn run(case: &Case) -> Outcome {
@@ -254,6 +384,29 @@ fn run(case: &Case) -> Outcome {
             ),
         ]),
         "ladder" => ladder_case(input),
+        "quote" => quote_gdd_for(
+            &must(input, "gdd"),
+            &must(input, "topic"),
+            num(input, "budget").map(|n| n as usize),
+        )
+        .unwrap()
+        .into(),
+        "disk" => disk_case(input),
+        "rows" => rows_case(input),
+        "checkSha" => check_bytes_sha(&AcceptanceSource {
+            milestone_id: "m1".to_owned(),
+            path: "Assets/T.cs".to_owned(),
+            source: JsString::new(),
+            writer: AcceptanceWriter {
+                provider: String::new(),
+                model: String::new(),
+                independence: WriterIndependence::DifferentModel,
+            },
+            revisions: 0.0,
+            tests: Vec::new(),
+            sha256: must(input, "sha256").to_string_lossy(),
+        })
+        .into(),
         "closure" => closure_holds(
             get(input, "closed").and_then(Value::as_bool),
             text(input, "at").map(|t| t.to_string_lossy()).as_deref(),
@@ -412,4 +565,12 @@ fn the_helpers_answer_the_original_tests_calls() {
             Outcome::Ok(call_case(&case.op, args))
         });
     }
+}
+
+/// `homedir()` with no `HOME` is the account's own folder, which is outside any project here.
+#[test]
+fn a_home_path_without_home_in_the_environment_is_still_absolute() {
+    let project = TempDir::new().unwrap();
+    let found = locate_named_gdd(&Default::default(), &project.path(), "~/No_Such_GDD.md");
+    assert_eq!(found.unwrap(), Located::Outside);
 }
