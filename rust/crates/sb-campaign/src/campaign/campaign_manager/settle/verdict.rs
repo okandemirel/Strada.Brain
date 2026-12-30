@@ -113,10 +113,8 @@ impl CampaignManager {
                 .starts_with(&units::units("coverage audit could not run"))
         }) {
             let why = js(sl(note.units(), 29, 200.min(note.units().len())).to_vec());
-            proofs.missing.push(joined(&[
-                "the GDD coverage audit did not run: ".into(),
-                why,
-            ]));
+            let proof = joined(&["the GDD coverage audit did not run: ".into(), why]);
+            add_proof(campaign, milestone_id, &mut proofs, proof);
         }
         let ids: Vec<String> =
             campaign.with(|c| c.milestones.iter().map(|m| m.spec.id.clone()).collect());
@@ -487,11 +485,11 @@ DO NOT AUDIT: counting what exists is not the task — binding it into the shipp
         let mut unclosed = capability_spent;
         unclosed.extend(outstanding.open.iter().cloned());
         if let Some(failed) = outstanding.audit_failed {
-            proofs.missing.push(failed);
+            add_proof(campaign, milestone_id, &mut proofs, failed);
         }
         if !unclosed.is_empty() {
             let named = requirement_texts(&unclosed[..unclosed.len().min(2)])?;
-            proofs.missing.push(head(
+            let proof = head(
                 &joined(&[
                     format!(
                         "{} GDD requirement(s) no sprint closed: ",
@@ -501,16 +499,16 @@ DO NOT AUDIT: counting what exists is not the task — binding it into the shipp
                     join(&named, "; "),
                 ]),
                 220,
-            ));
+            );
+            add_proof(campaign, milestone_id, &mut proofs, proof);
         }
         // …AND AGAIN, AFTER EVERYTHING.
         let revision_at_gate = self.start_revision().await?;
         if proofs_span_two_revisions(&proven.revision_before, &revision_at_gate)
             && !proofs.tree_moved_mid_gate
         {
-            proofs
-                .missing
-                .push(tree_moved(&proven.revision_before, &revision_at_gate));
+            let proof = tree_moved(&proven.revision_before, &revision_at_gate);
+            add_proof(campaign, milestone_id, &mut proofs, proof);
         }
         let Some(milestone) = milestone_of(campaign, milestone_id) else {
             return Ok(());
@@ -531,7 +529,7 @@ DO NOT AUDIT: counting what exists is not the task — binding it into the shipp
             let review = start(async move { this.review_as_gate(&cell, &mid).await }).await?;
             review_reopened = review.changed;
             if let Some(proof) = review.proof {
-                proofs.missing.push(proof);
+                add_proof(campaign, milestone_id, &mut proofs, proof);
             }
         }
         if structure_refused
@@ -921,4 +919,16 @@ fn strings(items: &[JsString]) -> sb_js::json::Value {
             .map(|g| sb_js::json::Value::from(head(g, 80)))
             .collect(),
     )
+}
+
+/// The original stores the list of missing proofs by reference and goes on adding to it: what
+/// is added later reaches the milestone's stored copy too.
+fn add_proof(campaign: &CampaignCell, milestone_id: &str, proofs: &mut Proofs, proof: JsString) {
+    proofs.missing.push(proof);
+    let held = proofs.missing.clone();
+    set(campaign, milestone_id, &["deliveryProofsMissing"], |m| {
+        if m.evidence.delivery_proofs_missing.is_some() {
+            m.evidence.delivery_proofs_missing = Some(held);
+        }
+    });
 }

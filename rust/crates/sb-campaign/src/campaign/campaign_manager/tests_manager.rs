@@ -233,8 +233,12 @@ impl CampaignTasks for Fake {
         Ok(task.map(|t| t.id))
     }
 
-    fn is_in_lineage(&self, _root_id: &str, _task_id: &str) -> Result<bool, AppError> {
-        Ok(false)
+    fn is_in_lineage(&self, root_id: &str, task_id: &str) -> Result<bool, AppError> {
+        let mut task = self.0.task(task_id);
+        while let Some(at) = task.as_ref().filter(|t| t.id != root_id) {
+            task = at.parent_id.as_deref().and_then(|id| self.0.task(id));
+        }
+        Ok(task.is_some())
     }
 
     fn lineage_has_deliberate_stop(&self, task_id: &str) -> Result<bool, AppError> {
@@ -631,6 +635,22 @@ impl Side {
             .collect()
     }
 
+    /// The stored delivery packages; none before the table is made with the first one.
+    fn packages(&self) -> Vec<Value> {
+        self.db
+            .with(&self.handle, |c| {
+                sb_sqlite::all(
+                    c,
+                    "SELECT campaign_id, revision, task_id, campaign_state, document_json FROM delivery_packages ORDER BY rowid",
+                    &[],
+                )
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .map(Value::Object)
+            .collect()
+    }
+
     fn fill(&self, sql: &str) -> String {
         let mut out = sql.to_owned();
         for (i, row) in self.rows().iter().enumerate() {
@@ -651,6 +671,7 @@ struct Run {
     health: ProviderHealthRegistry,
     /// One sequence for the whole scenario, as the recorder has one.
     random: Rc<Cell<u32>>,
+    whole: bool,
 }
 
 impl Run {
@@ -736,9 +757,14 @@ impl Run {
             }),
             max_requirement_rows: None,
         };
+        if self.whole {
+            settle::fakes(&mut options, &self.world, &self.options);
+        }
         change(&mut options);
         let manager = CampaignManager::new(options);
-        manager.set_other_parts(Rc::new(Fake(self.world.clone())));
+        if !self.whole {
+            manager.set_other_parts(Rc::new(Fake(self.world.clone())));
+        }
         let world = self.world.clone();
         *manager.project_history.borrow_mut() = Some(Rc::new(move |input| {
             world.log([
@@ -839,7 +865,15 @@ fn masked(value: &Value, base: f64, root: &str) -> Value {
         Value::Array(all) => Value::Array(all.iter().map(|v| masked(v, base, root)).collect()),
         Value::Object(all) => Value::Object(
             all.iter()
-                .map(|(k, v)| (k.to_string_lossy(), masked(v, base, root)))
+                .map(|(k, v)| {
+                    let key = k.to_string_lossy();
+                    let v = if key == "documentSha256" {
+                        "<sha>".into()
+                    } else {
+                        masked(v, base, root)
+                    };
+                    (key, v)
+                })
                 .collect(),
         ),
         other => other.clone(),
@@ -848,10 +882,12 @@ fn masked(value: &Value, base: f64, root: &str) -> Value {
 
 js_regex!(CLOCK, r"\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?", "g");
 js_regex!(ISO, r"\d{4}-\d\d-\d\dT[\d:.]+Z", "g");
+js_regex!(DELIVERY, r"(:delivery:\d+:)[0-9a-f]{64}", "g");
 js_regex!(DAY, r", \d{4}-\d\d-\d\d\)", "g");
 
 fn mask_text(text: &str, base: f64) -> String {
     let units: Vec<u16> = text.encode_utf16().collect();
+    let units = DELIVERY.sub(&units, "$1<sha>").unwrap();
     let units = CLOCK.sub(&units, "<clock>").unwrap();
     let units = ISO.sub(&units, "<iso>").unwrap();
     let out = String::from_utf16_lossy(&DAY.sub(&units, ", <day>)").unwrap());
@@ -890,6 +926,15 @@ pub(super) fn mulberry32(state: &Cell<u32>) -> f64 {
     f64::from(t ^ (t >> 14)) / 4_294_967_296.0
 }
 
+/// A file of the project, stamped with the scenario's clock.
+fn write_at(path: &std::path::Path, body: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, body).unwrap();
+    let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(sb_rt::date_now() as u64);
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(at).unwrap();
+}
+
 fn decode_base64(text: &str) -> Vec<u8> {
     let (mut out, mut bits, mut held) = (Vec::new(), 0_u32, 0_u32);
     for c in text.bytes().filter(|c| *c != b'=') {
@@ -910,7 +955,8 @@ fn decode_base64(text: &str) -> Vec<u8> {
     out
 }
 
-async fn play(scenario: Value) -> Value {
+/// `whole`: no part of the manager is stood in for (the W9-CAM3 recording).
+async fn play(scenario: Value, whole: bool) -> Value {
     sb_rt::use_virtual_time();
     let base = sb_rt::date_now();
     let root = TempDir::new().unwrap();
@@ -929,6 +975,7 @@ async fn play(scenario: Value) -> Value {
         },
         db,
         root,
+        whole,
         options: get(&scenario, "options").cloned().unwrap_or(Value::Null),
     };
     let world = run.world.clone();
@@ -968,8 +1015,7 @@ async fn play(scenario: Value) -> Value {
                 let path = std::path::Path::new(&run.root.path())
                     .join("project")
                     .join(word(1));
-                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                std::fs::write(path, word(2)).unwrap();
+                write_at(&path, &word(2));
                 Ok(Value::Null)
             }
             "remove" => {
@@ -1000,6 +1046,17 @@ async fn play(scenario: Value) -> Value {
             }
             "task" => {
                 set_task(&world, &word(1), &arg(2));
+                if whole {
+                    // The recorder stamps each change of a task.
+                    if let Some(task) = world
+                        .tasks
+                        .borrow_mut()
+                        .iter_mut()
+                        .find(|t| t.id == word(1))
+                    {
+                        task.updated_at = sb_rt::date_now();
+                    }
+                }
                 Ok(Value::Null)
             }
             "advance" => {
@@ -1124,12 +1181,22 @@ async fn play(scenario: Value) -> Value {
             other => panic!("unknown step {other}"),
         };
         let result = result.unwrap_or_else(|e| object([("thrown", e.message().into())]));
-        sb_rt::idle().await;
+        if whole {
+            sb_rt::sleep(2.0).await;
+        } else {
+            sb_rt::idle().await;
+        }
         let now = object([
             ("result", result),
             ("log", Value::Array(world.log.borrow().clone())),
             ("rows", Value::Array(run.side.rows())),
         ]);
+        let mut now = now;
+        if whole {
+            if let Value::Object(now) = &mut now {
+                now.insert("packages", Value::Array(run.side.packages()));
+            }
+        }
         steps.push(masked(&now, base, &run.root.path().to_string()));
     }
     Value::Array(steps)
@@ -1228,6 +1295,22 @@ pub(super) fn set_task(world: &World, id: &str, patch: &Value) {
             _ => TaskStatus::Pending,
         };
     }
+    if let Some(said) = get(patch, "verification") {
+        task.verification = Some(sb_contracts::tasks::test_verdict::TaskTestVerdict {
+            tests_green: get(said, "testsGreen").and_then(Value::as_bool),
+            detail: text(said, "detail").unwrap_or_default(),
+            unfiltered: get(said, "unfiltered").and_then(Value::as_bool),
+            failed_tests: get(said, "failedTests").map(|_| {
+                list(said, "failedTests")
+                    .iter()
+                    .map(JsString::to_string_lossy)
+                    .collect()
+            }),
+            failed_tests_omitted: None,
+            asset_sourcing_blind: text(said, "assetSourcingBlind"),
+            run_integrity: None,
+        });
+    }
     if let Some(prompt) = text(patch, "prompt") {
         task.prompt = prompt;
     }
@@ -1243,7 +1326,7 @@ pub(super) fn set_task(world: &World, id: &str, patch: &Value) {
 
 fn run(case: &Case) -> Outcome {
     let scenario = case.input.clone();
-    Outcome::Ok(sb_rt::run(play(scenario)).unwrap())
+    Outcome::Ok(sb_rt::run(play(scenario, false)).unwrap())
 }
 
 #[test]
@@ -1252,6 +1335,9 @@ fn the_manager_does_as_the_original() {
         .join("../../fixtures/sb-campaign/W9-CAM2/manager.json");
     assert_replay(&path, run);
 }
+
+#[path = "tests_settle.rs"]
+mod settle;
 
 #[path = "tests_ported.rs"]
 mod ported;

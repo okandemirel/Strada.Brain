@@ -26,6 +26,7 @@ impl Fixture {
         );
         let handle = db.open(&db_path).unwrap();
         let run = Run {
+            whole: false,
             world: Rc::default(),
             random: Rc::new(Cell::new(7)),
             side: Side {
