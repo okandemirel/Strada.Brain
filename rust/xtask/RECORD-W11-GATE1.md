@@ -141,7 +141,7 @@ Repaired, each held by heldout.json unless a test is named:
 
 Not compared: Windows, and outputs beyond the originals' `maxBuffer`.
 
-Taken out as needed by nothing: `without_git`, the check that the project's directory exists, and the
-second table of signal names.
+Taken out as needed by nothing: the check that the project's directory exists, and the second table of
+signal names.
 
-- End: Wed Dec 30 23:57:54 UTC 2026
+- End: Wed Dec 30 23:58:01 UTC 2026
