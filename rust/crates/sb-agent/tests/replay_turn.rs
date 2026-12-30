@@ -4,14 +4,17 @@
 
 mod common;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::Path;
 use std::rc::Rc;
 
 use common::*;
+use sb_agent::agents::orchestrator::EngineShell;
 use sb_agent::agents::orchestrator::{Orchestrator, OrchestratorChannel, OrchestratorOptions};
 use sb_contracts::AppError;
+use sb_contracts::agent_core::events::agent_event::ProgressInput;
+use sb_contracts::agents::agent_state::AgentState;
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, MessageContent, ProviderCapabilities, ProviderResponse, StopReason,
     TokenUsage, ToolCall, ToolDefinition, UserContent,
@@ -26,12 +29,16 @@ use sb_contracts::channels::channel_core_interface::{
 };
 use sb_contracts::channels::channel_interface::Channel;
 use sb_contracts::channels::channel_messages_interface::{ChannelType, IncomingMessage};
+use sb_engine::agent_core::runner::agent_runner::IOStrategy;
+use sb_engine::agent_core::runner::runner_factory::select_agent_runner;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
+use sb_kernel::agent_core::runner::agent_runner::{AgentRunRequest, RunnerMode};
 use sb_providers::agents::providers::provider_health::{
     PartialHealthConfig, ProviderHealthRegistry,
 };
 use sb_replay::{Outcome, TempDir};
+use sb_rt::{AbortController, AbortReason, AbortSignal, Thrown};
 
 mod memory;
 use memory::Memory;
@@ -46,7 +53,29 @@ fn js(text: &JsString) -> Value {
     Value::String(text.clone())
 }
 
+/// A cancel arrives as the k-th call into a collaborator starts.
+#[derive(Clone)]
+struct Points {
+    abort: Rc<AbortController>,
+    calls: Rc<Cell<f64>>,
+    cancel_at: Option<f64>,
+    trace: Trace,
+}
+
+impl Points {
+    fn point(&self) {
+        self.calls.set(self.calls.get() + 1.0);
+        if Some(self.calls.get()) == self.cancel_at {
+            self.trace.borrow_mut().push(array(vec![s("cancel")]));
+            self.abort.abort(AbortReason::Aborted);
+        }
+    }
+}
+
 struct Model {
+    points: Points,
+    /// The project of a background run, whose messages are kept as a hash.
+    compact: Option<String>,
     replies: RefCell<VecDeque<Value>>,
     trace: Trace,
 }
@@ -111,6 +140,17 @@ fn message(message: &ConversationMessage) -> Value {
     }
 }
 
+/// FNV-1a over the UTF-16 units of the masked JSON.
+fn fnv(value: &Value, project: &str) -> f64 {
+    let text = sb_js::json::stringify(value)
+        .unwrap()
+        .replace(project, "<project>");
+    let hash = text.encode_utf16().fold(0x811c_9dc5_u32, |h, unit| {
+        (h ^ u32::from(unit)).wrapping_mul(0x0100_0193)
+    });
+    f64::from(hash)
+}
+
 #[async_trait::async_trait(?Send)]
 impl IAIProvider for Model {
     fn name(&self) -> String {
@@ -126,11 +166,19 @@ impl IAIProvider for Model {
         tools: Vec<ToolDefinition>,
         _options: Option<ProviderCallOptions>,
     ) -> Result<ProviderResponse, AppError> {
-        self.trace.borrow_mut().push(array(vec![
-            s("chat"),
-            array(messages.iter().map(message).collect()),
-            strings(tools.into_iter().map(|tool| tool.name)),
-        ]));
+        self.points.point();
+        let sent = array(messages.iter().map(message).collect());
+        let names = strings(tools.into_iter().map(|tool| tool.name));
+        let line = match &self.compact {
+            Some(project) => vec![
+                s("chat"),
+                Value::from(messages.len() as f64),
+                Value::from(fnv(&sent, project)),
+                names,
+            ],
+            None => vec![s("chat"), sent, names],
+        };
+        self.trace.borrow_mut().push(array(line));
         let reply = self.replies.borrow_mut().pop_front();
         let reply = reply.unwrap_or_else(|| obj(vec![("text", s("**DONE** nothing left."))]));
         if let Some(message) = text(&reply, "throws") {
@@ -163,6 +211,7 @@ impl IAIProvider for Model {
 }
 
 struct Recorded {
+    points: Points,
     name: String,
     content: String,
     is_error: bool,
@@ -188,6 +237,7 @@ impl IToolBase for Recorded {
         input: Object,
         _context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
+        self.points.point();
         self.trace
             .borrow_mut()
             .push(array(vec![s("tool"), s(&self.name), Value::Object(input)]));
@@ -258,7 +308,15 @@ async fn turns(input: Value) -> Value {
         std::fs::write(format!("{}/{name}", project.path()), text).unwrap();
     }
     let trace: Trace = Trace::default();
+    let points = Points {
+        abort: Rc::new(AbortController::new()),
+        calls: Rc::default(),
+        cancel_at: input.get("cancelAt").and_then(Value::as_number),
+        trace: trace.clone(),
+    };
     let model = Rc::new(Model {
+        points: points.clone(),
+        compact: truthy(&input, "worker").then(|| project.path().to_owned()),
         replies: RefCell::new(list(&input, "replies").iter().cloned().collect()),
         trace: trace.clone(),
     });
@@ -266,6 +324,7 @@ async fn turns(input: Value) -> Value {
         .iter()
         .map(|tool| {
             Rc::new(Recorded {
+                points: points.clone(),
                 name: text(tool, "name").unwrap(),
                 content: text(tool, "content")
                     .unwrap_or_else(|| format!("{} done", text(tool, "name").unwrap())),
@@ -293,7 +352,14 @@ async fn turns(input: Value) -> Value {
     options.require_confirmation = truthy(&input, "requireConfirmation");
     options.streaming_enabled = Some(false);
     let orchestrator = Orchestrator::new(options).unwrap();
-    for (i, text) in list(&input, "messages").iter().enumerate() {
+    let messages = list(&input, "messages");
+    let chats = if truthy(&input, "worker") {
+        work(&orchestrator, &input, &trace, points.abort.signal().clone()).await;
+        &[]
+    } else {
+        messages
+    };
+    for (i, text) in chats.iter().enumerate() {
         let handled = orchestrator
             .handle_message(IncomingMessage {
                 channel_type: ChannelType::Cli,
@@ -348,6 +414,70 @@ async fn turns(input: Value) -> Value {
     )
 }
 
+struct Io {
+    signal: AbortSignal,
+}
+
+impl IOStrategy for Io {
+    fn mode(&self) -> RunnerMode {
+        RunnerMode::Worker
+    }
+    fn on_event(&self, _: ProgressInput) -> Result<(), Thrown> {
+        Ok(())
+    }
+    fn deliver_final(&self, _: &JsString, _: &AgentState) -> Result<(), Thrown> {
+        Ok(())
+    }
+    fn external_signal(&self) -> AbortSignal {
+        self.signal.clone()
+    }
+}
+
+/// A background run through the runner, as a task's executor starts one.
+async fn work(orchestrator: &Rc<Orchestrator>, input: &Value, trace: &Trace, signal: AbortSignal) {
+    let runner =
+        select_agent_runner(&EngineShell(orchestrator.clone()), RunnerMode::Worker).unwrap();
+    let request = AgentRunRequest {
+        prompt: list(input, "messages")[0].as_str().unwrap().clone(),
+        chat_id: text_of(input, "chat"),
+        channel_type: "cli".to_owned(),
+        conversation_id: None,
+        user_id: Some("user-1".to_owned()),
+        instinct_owner: None,
+        task_run_id: Some("run-1".to_owned()),
+        attachments: None,
+        user_content: None,
+        assigned_provider: None,
+        assigned_model: None,
+        parent_metric_id: None,
+        workspace_lease: None,
+        workspace_lease_retained: None,
+        workspace_policy: None,
+        supervisor_mode: None,
+        goal_context: None,
+        monitor_scope: None,
+        worker_mode: None,
+        on_usage: None,
+        interactive_session: None,
+        max_epochs: None,
+        parent_clock_view: None,
+        child_budget: None,
+    };
+    let io = Rc::new(Io { signal });
+    let line = match runner.run(request, io).await {
+        Ok(r) => array(vec![
+            s("result"),
+            s(r.status.as_str()),
+            js(&r.final_text),
+            r.reason.as_deref().map_or(Value::Null, s),
+            strings(r.touched_files),
+            strings(r.tool_trace.into_iter().map(|t| t.tool_name)),
+        ]),
+        Err(e) => array(vec![s("threw"), s(&e.message)]),
+    };
+    trace.borrow_mut().push(line);
+}
+
 /// Ids, instants and the run's folder differ from run to run (as the script masks them).
 fn mask(value: Value, project: &str) -> Value {
     let text = sb_js::json::stringify(&value)
@@ -391,6 +521,7 @@ fn without_marks(mut expected: Value) -> Value {
     let trace = trace
         .iter()
         .map(|entry| {
+            // A hashed entry has four parts and was stripped as it was recorded.
             let Some([kind, messages, tools]) = entry.as_array() else {
                 return entry.clone();
             };

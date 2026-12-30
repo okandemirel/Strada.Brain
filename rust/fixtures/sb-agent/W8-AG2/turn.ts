@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { pin, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { createLogger } from "../../../../src/utils/logger.js";
 import { Orchestrator } from "../../../../src/agents/orchestrator.js";
+import { selectAgentRunner } from "../../../../src/agent-core/runner/runner-factory.js";
 import { ProviderHealthRegistry } from "../../../../src/agents/providers/provider-health.js";
 
 createLogger("error", join(tmpdir(), "ag2-turn.log"));
@@ -38,11 +39,22 @@ async function turns(input: any) {
   const trace: unknown[] = [];
   for (const file of input.files ?? []) writeFileSync(join(project, file), `class ${file} {}\n`);
   const replies: any[] = [...input.replies];
+  // A cancel arrives as the k-th call into a collaborator starts.
+  const abort = new AbortController();
+  let calls = 0;
+  const point = () => { if (++calls === input.cancelAt) { trace.push(["cancel"]); abort.abort(); } };
   const provider = {
     name: "mock",
     capabilities: capabilities(),
     chat: async (system: string, messages: any[], tools: any[]) => {
-      trace.push(["chat", JSON.parse(JSON.stringify(messages)), tools.map((t) => t.name)]);
+      point();
+      const sent = JSON.parse(JSON.stringify(messages));
+      const names = tools.map((t) => t.name);
+      // A background run makes a hundred calls and more: their messages are kept as a hash.
+      if (input.worker) {
+        for (const message of sent) { delete message.taskTurn; delete message.systemTurn; }
+        trace.push(["chat", sent.length, fnv(JSON.stringify(sent).split(project).join("<project>")), names]);
+      } else trace.push(["chat", sent, names]);
       const reply = replies.shift() ?? { text: "**DONE** nothing left." };
       if (reply.throws) throw new Error(reply.throws);
       const toolCalls = reply.calls ?? [];
@@ -54,6 +66,7 @@ async function turns(input: any) {
     description: `the ${t.name} tool`,
     inputSchema: { type: "object", properties: {} },
     execute: async (args: unknown) => {
+      point();
       trace.push(["tool", t.name, args]);
       return { content: t.content ?? `${t.name} done`, isError: !!t.isError };
     },
@@ -93,7 +106,8 @@ async function turns(input: any) {
     requireConfirmation: !!input.requireConfirmation,
     streamingEnabled: false,
   } as never);
-  for (const [i, text] of input.messages.entries()) {
+  if (input.worker) await work(orchestrator, input, trace, abort.signal);
+  else for (const [i, text] of input.messages.entries()) {
     try {
       await orchestrator.handleMessage({ channelType: "cli", chatId: input.chat, userId: "user-1", text, timestamp: new Date() });
       trace.push(["handled", i]);
@@ -112,6 +126,20 @@ async function turns(input: any) {
   const result = mask({ trace, stored, files }, project);
   rmSync(project, { recursive: true, force: true });
   return result;
+}
+
+/** A background run through the runner, as a task's executor starts one. */
+async function work(orchestrator: any, input: any, trace: unknown[], signal: AbortSignal) {
+  const runner = selectAgentRunner(orchestrator, "worker");
+  try {
+    const r = await runner.run(
+      { prompt: input.messages[0], chatId: input.chat, channelType: "cli", userId: "user-1", taskRunId: "run-1" } as never,
+      { mode: "worker", onEvent: () => {}, externalSignal: signal, deliverFinal: () => {} } as never,
+    );
+    trace.push(["result", r.status, r.finalText, r.reason ?? null, r.touchedFiles, r.toolTrace.map((t: any) => t.toolName)]);
+  } catch (error) {
+    trace.push(["threw", String((error as Error).message)]);
+  }
 }
 
 const call = (id: string, name: string, input: object = {}) => ({ id, name, input });
@@ -219,6 +247,18 @@ const scenarios: Array<[string, any]> = [
 ];
 
 // A chat of its own per case: the log ring is the process's, and the verifier reads it by chat.
+const job = {
+  worker: true,
+  messages: ["Add a tower to the game"],
+  replies: [
+    look,
+    { text: "Writing.", calls: [call("w1", "file_write", { path: "Tower.cs", content: "class Tower {}" })] },
+    { text: "**DONE** added." },
+  ],
+};
+scenarios.push(["a background run", job]);
+for (let k = 1; k <= 8; k++) scenarios.push([`a background run cancelled at call ${k}`, { ...job, cancelAt: k }]);
+
 for (const [i, [name, world]] of scenarios.entries()) {
   const input = { chat: `chat-${i + 1}`, tools: TOOLS, ...world };
   await rec.caseAsync(name, "turns", input, () => turns(input));
