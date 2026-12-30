@@ -35,7 +35,8 @@ use sb_providers::agents::providers::provider_health::{
     PartialHealthConfig, ProviderHealthRegistry,
 };
 use sb_replay::Outcome;
-use sb_rt::Emit;
+use sb_rt::{AbortController, AbortReason, Emit};
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
 
 type Trace = Rc<RefCell<Vec<Value>>>;
 
@@ -48,6 +49,7 @@ fn undefined() -> Value {
 }
 
 struct Planner {
+    controller: AbortController,
     spec: Value,
     trace: Trace,
 }
@@ -85,6 +87,9 @@ impl IAIProvider for Planner {
             Value::from(system_prompt.len() as f64),
             array(messages),
         ]));
+        if text(&self.spec, "signal").as_deref() == Some("during") {
+            self.controller.abort(AbortReason::Aborted);
+        }
         if let Some(message) = text(&self.spec, "throws") {
             return Err(AppError::new(message));
         }
@@ -335,7 +340,16 @@ async fn decomposition(op: String, input: Value, home: String) -> Value {
             .borrow_mut()
             .insert("scope-1".to_owned(), tree_of(nodes));
     }
+    let controller = AbortController::new();
+    if text(&input, "signal").as_deref() == Some("before") {
+        controller.abort(AbortReason::Aborted);
+    }
+    let signal = input.get("signal").map(|_| controller.signal().clone());
+    let on_usage: Option<UsageHandler> =
+        truthy(&input, "onUsage").then(|| Rc::new(|_| ()) as UsageHandler);
+    let given = on_usage.clone();
     let provider = Rc::new(Planner {
+        controller,
         spec: input.clone(),
         trace: trace.clone(),
     });
@@ -347,7 +361,11 @@ async fn decomposition(op: String, input: Value, home: String) -> Value {
             Rc::new(Env::from([("STRADA_HOME".to_owned(), home.clone())])),
             DecomposerSettings {
                 max_depth: 3.0,
-                outage_backoff_ms: vec![0.0],
+                outage_backoff_ms: if truthy(&input, "retries") {
+                    vec![0.0, 1.0, 1.0]
+                } else {
+                    vec![0.0]
+                },
                 streaming_enabled: Some(false),
             },
         )
@@ -365,7 +383,10 @@ async fn decomposition(op: String, input: Value, home: String) -> Value {
             spec: input.clone(),
             trace: trace.clone(),
         })),
-        record_provider_usage: Rc::new(move |provider, spent, _, model| {
+        record_provider_usage: Rc::new(move |provider, spent, handler, model| {
+            let passed = handler
+                .zip(given.as_ref())
+                .is_some_and(|(a, b)| Rc::ptr_eq(&a, b));
             usage.borrow_mut().push(array(vec![
                 s("usage"),
                 s(provider),
@@ -376,6 +397,7 @@ async fn decomposition(op: String, input: Value, home: String) -> Value {
                     ])
                 }),
                 model.map_or(Value::Null, s),
+                Value::from(passed),
             ]));
         }),
     };
@@ -398,8 +420,8 @@ async fn decomposition(op: String, input: Value, home: String) -> Value {
                 session,
                 agent_state: state,
                 language: text(&input, "language"),
-                signal: None,
-                on_usage: None,
+                signal,
+                on_usage,
             },
         )
         .await;
@@ -415,7 +437,7 @@ async fn decomposition(op: String, input: Value, home: String) -> Value {
                 chat_id: "chat-1".to_owned(),
                 session,
                 response_text: JsString::from("the test failed"),
-                on_usage: None,
+                on_usage,
             },
         )
         .await

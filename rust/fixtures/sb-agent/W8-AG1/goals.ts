@@ -37,6 +37,10 @@ interface Input {
   language?: string;
   nodes?: Array<[string, string, number, string | null]>;
   usage?: boolean;
+  onUsage?: boolean;
+  /** A signal is passed: already aborted, aborted by the first call, or never. */
+  signal?: "before" | "during" | "never";
+  retries?: boolean;
 }
 
 const CASES: Array<[string, Input]> = [
@@ -51,6 +55,12 @@ const CASES: Array<[string, Input]> = [
   ["outage", { op: "proactive", message: LONG, throws: "All providers failed: fetch failed" }],
   ["outage in turkish", { op: "proactive", message: LONG, throws: "All providers failed: fetch failed", language: "tr" }],
   ["outage, notice fails", { op: "proactive", message: LONG, throws: "All providers failed: fetch failed", sendNoticeFails: true }],
+  ["billed to the run", { op: "proactive", message: LONG, reply: PLAN, usage: true, onUsage: true }],
+  ["reactive billed to the run", { op: "reactive", reply: RECOVERY, usage: true, onUsage: true, nodes: [["r", "pending", 0, null], ["y", "executing", 1, "r"]] }],
+  ["signal never aborted", { op: "proactive", message: LONG, reply: PLAN, signal: "never" }],
+  ["outage retried", { op: "proactive", message: LONG, throws: "All providers failed: fetch failed", retries: true }],
+  ["cancelled before", { op: "proactive", message: LONG, throws: "All providers failed: fetch failed", retries: true, signal: "before" }],
+  ["cancelled during", { op: "proactive", message: LONG, throws: "All providers failed: fetch failed", retries: true, signal: "during" }],
   ["reactive no tree", { op: "reactive", reply: RECOVERY }],
   ["reactive nothing executing", { op: "reactive", reply: RECOVERY, nodes: [["r", "completed", 0, null]] }],
   ["reactive restructure", { op: "reactive", reply: RECOVERY, usage: true, nodes: [["r", "pending", 0, null], ["x", "completed", 1, "r"], ["y", "executing", 1, "r"]] }],
@@ -63,12 +73,17 @@ const CASES: Array<[string, Input]> = [
 for (const [name, input] of CASES) {
   await rec.caseAsync(name, input.op, input, async () => {
     const calls: any[] = [];
+    const controller = new AbortController();
+    if (input.signal === "before") controller.abort();
+    const signal = input.signal ? controller.signal : undefined;
+    const onUsage = input.onUsage ? () => {} : undefined;
     const sent: unknown[] = [];
     const provider = {
       name: "mock",
       capabilities: capabilities(),
       chat: async (system: string, messages: unknown[]) => {
         calls.push(["chat", system.length, messages]);
+        if (input.signal === "during") controller.abort();
         if (input.throws) throw new Error(input.throws);
         return { text: input.reply ?? "", toolCalls: [], stopReason: "end_turn", usage: input.usage ? { inputTokens: 11, outputTokens: 7, totalTokens: 18 } : undefined };
       },
@@ -81,7 +96,7 @@ for (const [name, input] of CASES) {
     if (input.nodes) trees.set("scope-1", tree(input.nodes.map((n) => node(...n))));
     const dag = (t: any) => [...t.nodes.values()].map((n: any) => [n.id, n.task, n.status, n.depth, n.parentId ?? null, n.dependsOn]);
     const deps: any = {
-      goalDecomposer: input.noDecomposer ? null : new GoalDecomposer(provider as never, 3, [0], { streamingEnabled: false }),
+      goalDecomposer: input.noDecomposer ? null : new GoalDecomposer(provider as never, 3, input.retries ? [0, 1, 1] : [0], { streamingEnabled: false }),
       activeGoalTrees: trees,
       sessionManager: o.sessionManager,
       monitorLifecycle: input.noMonitor ? undefined : {
@@ -92,7 +107,7 @@ for (const [name, input] of CASES) {
       eventEmitter: { emit: (event: string, payload: any) => calls.push(["emit", event, payload]) },
       workspaceBus: null,
       goalStorage: { upsertTree: (t: any, status: string) => { calls.push(["upsert", status, t.nodes.size]); if (input.storageThrows) throw new Error("disk full"); } },
-      recordProviderUsage: (p: string, u: any, _h: unknown, m: unknown) => calls.push(["usage", p, u ? [u.inputTokens, u.outputTokens] : null, m ?? null]),
+      recordProviderUsage: (p: string, u: any, h: unknown, m: unknown) => calls.push(["usage", p, u ? [u.inputTokens, u.outputTokens] : null, m ?? null, h === onUsage && h !== undefined]),
     };
     logs();
     let returned: unknown = null;
@@ -101,11 +116,11 @@ for (const [name, input] of CASES) {
       if (input.op === "proactive") {
         const state: any = await runProactiveGoalDecomposition(deps, {
           conversationScope: "scope-1", userMessage: input.message!, chatId: "chat-1", session,
-          agentState: { plan: input.plan ?? null } as never, language: input.language,
+          agentState: { plan: input.plan ?? null } as never, language: input.language, signal, onUsage,
         });
         returned = state.plan ?? null;
       } else {
-        await runReactiveGoalDecomposition(deps, { conversationScope: "scope-1", chatId: "chat-1", session, responseText: "the test failed" });
+        await runReactiveGoalDecomposition(deps, { conversationScope: "scope-1", chatId: "chat-1", session, responseText: "the test failed", onUsage });
       }
     } catch (error: any) {
       thrown = [error.name, error.message];
