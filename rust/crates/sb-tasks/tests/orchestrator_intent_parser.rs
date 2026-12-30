@@ -295,3 +295,30 @@ fn but_a_request_of_its_own_stays_one() {
 fn a_budget_report_that_does_not_ask_to_go_on_resumes_nothing() {
     assert_eq!(in_either_stage("bütçeyi artırdım"), [false, false]);
 }
+
+// The rows of `src/tasks/checkpoint-replay.test.ts` that judge only how a sentence is read. The
+// handler acts at 0.8 with a checkpoint pending; its own half waits for the command handler.
+fn read_with_the_pending_checkpoint(message: &str) -> RecoveryIntent {
+    parse(message, true, Some("provider_failed"))
+}
+
+#[test]
+fn a_new_request_is_not_read_as_recovery() {
+    for message in [
+        "Add a Continue button to the invoice page",
+        "do not continue",
+    ] {
+        let intent = read_with_the_pending_checkpoint(message);
+        assert!(
+            kind(&intent) == "none" || intent.confidence < 0.8,
+            "{message}"
+        );
+    }
+}
+
+#[test]
+fn a_budget_report_with_no_figure_is_read_as_a_resume_without_a_budget() {
+    let intent = read_with_the_pending_checkpoint("bütçeyi artırdım devam et");
+    assert!(kind(&intent) != "none" && intent.confidence >= 0.8);
+    assert!(kind(&intent) != "update_budget" || intent.token_k.is_none());
+}

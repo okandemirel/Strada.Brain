@@ -644,13 +644,7 @@ impl Orchestrator {
             task_execution_store: self.task_execution_store.clone().map(|s| s as Rc<_>),
             soul_loader: self.soul_loader.clone().map(|s| s as Rc<_>),
             dm_policy: Some(self.dm_policy.clone()),
-            active_goal_trees: Rc::new(RefCell::new(
-                self.active_goal_trees
-                    .borrow()
-                    .iter()
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect(),
-            )),
+            active_goal_trees: self.active_goal_trees.clone(),
             project_path: self.project_path.clone(),
             default_language: self.default_language.clone(),
             system_prompt,

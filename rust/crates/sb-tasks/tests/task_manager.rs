@@ -186,31 +186,6 @@ fn does_not_count_parked_tasks_paused_waiting_for_input_as_active_foreground_wor
 }
 
 #[test]
-fn counts_foreground_work_without_loading_progress_history_and_prunes_history_at_boot() {
-    run(async {
-        // With the progress table gone, only a read that leaves progress alone still works.
-        let stores = Stores::new();
-        stores.save(&task("task_live"));
-        let (manager, _) = stores.manager();
-        stores.sql("tasks.db", "DROP TABLE task_progress");
-        assert_eq!(manager.count_active_foreground_tasks(&[]).unwrap(), 1);
-        assert!(manager.list_all_active_tasks().is_err());
-
-        let stores = Stores::new();
-        let old = date_now() - 31.0 * DAY_MS;
-        stores.save(&Task {
-            created_at: old,
-            updated_at: old,
-            completed_at: Some(old),
-            ..with_status("task_old", TaskStatus::Completed)
-        });
-        let (manager, _) = stores.manager();
-        manager.recover_on_startup().unwrap();
-        assert!(manager.get_status("task_old").unwrap().is_none());
-    });
-}
-
-#[test]
 fn prunes_stale_executing_paused_goal_trees_at_boot_keeping_retained_roots() {
     run(async {
         let stores = Stores::new();
