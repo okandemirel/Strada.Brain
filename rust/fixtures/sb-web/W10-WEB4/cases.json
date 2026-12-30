@@ -5360,7 +5360,8 @@
     {
      "got": {
       "a": [
-       "close::"
+       "close::",
+       "eof"
       ],
       "b": [
        "text:{\"type\":\"ping\",\"timestamp\":\"T\"}"
@@ -5375,27 +5376,14 @@
        "warn",
        "Client heartbeat timeout",
        {
-        "clientId": "client_0c3c2bcf-90e8-4925-8a20-46f4997e5acc"
+        "clientId": "client_b907e0e0-2148-4b8c-8f07-619a8e15aa98"
        }
-      ]
-     ]
-    },
-    {
-     "got": {
-      "a": [
-       "eof"
-      ]
-     },
-     "counts": [
-      1,
-      1
-     ],
-     "logs": [
+      ],
       [
        "info",
        "WebSocket client disconnected",
        {
-        "clientId": "client_0c3c2bcf-90e8-4925-8a20-46f4997e5acc"
+        "clientId": "client_b907e0e0-2148-4b8c-8f07-619a8e15aa98"
        }
       ]
      ]
@@ -5409,18 +5397,6 @@
      "logs": []
     },
     {
-     "got": {
-      "b": [
-       "text:{\"type\":\"ping\",\"timestamp\":\"T\"}"
-      ]
-     },
-     "counts": [
-      1,
-      1
-     ],
-     "logs": []
-    },
-    {
      "got": {},
      "counts": [
       1,
@@ -5451,7 +5427,28 @@
     {
      "got": {
       "b": [
-       "close::"
+       "text:{\"type\":\"ping\",\"timestamp\":\"T\"}"
+      ]
+     },
+     "counts": [
+      1,
+      1
+     ],
+     "logs": []
+    },
+    {
+     "got": {},
+     "counts": [
+      1,
+      1
+     ],
+     "logs": []
+    },
+    {
+     "got": {
+      "b": [
+       "close::",
+       "eof"
       ]
      },
      "counts": [
@@ -5463,7 +5460,14 @@
        "warn",
        "Client heartbeat timeout",
        {
-        "clientId": "client_42ce249e-c73c-4715-ab20-89c059b094ee"
+        "clientId": "client_a8faee86-9030-4b98-a12e-51d89cdd1e97"
+       }
+      ],
+      [
+       "info",
+       "WebSocket client disconnected",
+       {
+        "clientId": "client_a8faee86-9030-4b98-a12e-51d89cdd1e97"
        }
       ]
      ]
