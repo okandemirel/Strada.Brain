@@ -132,6 +132,12 @@ impl DashboardServer {
         })))
     }
 
+    /// The address the server is bound to, while it listens.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_bound_address(&self) -> Option<std::net::IpAddr> {
+        self.0.slot.server().map(|server| server.address())
+    }
+
     /// The bound port while listening, else the configured one.
     pub fn port(&self) -> u16 {
         self.bound_port()

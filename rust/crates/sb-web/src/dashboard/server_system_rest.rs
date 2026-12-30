@@ -8,7 +8,9 @@ use sb_contracts::AppError;
 use sb_contracts::goals::types::GoalTree;
 use sb_goals::goals::goal_progress::calculate_progress;
 use sb_js::json::{Object, Value};
-use sb_learning::learning::storage::learning_storage::{InstinctFilter, LearningStorage};
+use sb_learning::learning::storage::learning_storage::{
+    InstinctFilter, LearningStorage, WeeklyCounter,
+};
 use sb_records::metrics::metrics_types::{
     CompletionStatus, LifecycleData, LifecycleStatusCounts, LifecycleWeeklyTrend, MetricsFilter,
     TaskType, VALID_COMPLETION_STATUSES, VALID_TASK_TYPES,
@@ -181,9 +183,17 @@ fn lifecycle_data(storage: &LearningStorage) -> Option<LifecycleData> {
         cooling: count(&|_, cooling| cooling),
     };
 
-    // `aggregateWeeklyCounters`: one entry per week, the latest first.
+    let weeks = aggregate_weekly_counters(&storage.get_weekly_counters(Some(1.0)).ok()?);
+    Some(LifecycleData {
+        status_counts,
+        weekly_trends: weeks,
+    })
+}
+
+/// `aggregateWeeklyCounters`: one entry per week, the latest first.
+fn aggregate_weekly_counters(counters: &[WeeklyCounter]) -> Vec<LifecycleWeeklyTrend> {
     let mut weeks: Vec<LifecycleWeeklyTrend> = Vec::new();
-    for counter in storage.get_weekly_counters(Some(1.0)).ok()? {
+    for counter in counters {
         let at = weeks
             .iter()
             .position(|w| w.week_start == counter.week_start)
@@ -204,10 +214,24 @@ fn lifecycle_data(storage: &LearningStorage) -> Option<LifecycleData> {
         }
     }
     sb_js::sort_by(&mut weeks, |a, b| b.week_start - a.week_start);
-    Some(LifecycleData {
-        status_counts,
-        weekly_trends: weeks,
-    })
+    weeks
+}
+
+/// The two pure helpers the original exports, for the tests.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod hooks {
+    use super::{
+        LearningStorage, LifecycleData, LifecycleWeeklyTrend, WeeklyCounter,
+        aggregate_weekly_counters, lifecycle_data,
+    };
+
+    pub fn get_lifecycle_data(storage: Option<&LearningStorage>) -> Option<LifecycleData> {
+        storage.and_then(lifecycle_data)
+    }
+
+    pub fn weekly_trends(counters: &[WeeklyCounter]) -> Vec<LifecycleWeeklyTrend> {
+        aggregate_weekly_counters(counters)
+    }
 }
 
 /// `GET /api/identity`.

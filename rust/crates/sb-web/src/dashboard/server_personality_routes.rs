@@ -15,6 +15,7 @@ use super::json_body::read_json_body;
 use super::route_segment::safe_decode_segment;
 use super::server_daemon_control_routes::COMMAND_BODY_MAX_BYTES;
 use super::server_daemon_routes::truthy;
+use super::server_provider_routes::query_identity;
 use super::server_types::{
     DASHBOARD_IDENTITY_MAX_LENGTH, DashboardSoulLoader, DashboardUserProfileStore, RouteContext,
     SYSTEM_PROFILES, is_dashboard_identity_part_too_long, is_profile_name, object,
@@ -295,22 +296,9 @@ fn autonomous(url: &str, post: bool, ex: &Exchange, ctx: &Rc<RouteContext>) {
         send_json_error(res, 501, "User profile store not available");
         return;
     };
-    let params = search_params(url);
-    let user_id = params.get("userId").map(str::to_owned);
-    let conversation_id = params.get("conversationId").map(str::to_owned);
-    let Some(chat_id) = params.get("chatId").filter(|c| !c.is_empty()) else {
-        send_json_error(res, 400, "Missing required query parameter: chatId");
+    let Some(identity_key) = query_identity(url, res) else {
         return;
     };
-    if len16(chat_id) > DASHBOARD_IDENTITY_MAX_LENGTH
-        || is_dashboard_identity_part_too_long(user_id.as_deref())
-        || is_dashboard_identity_part_too_long(conversation_id.as_deref())
-    {
-        too_long(res);
-        return;
-    }
-    let identity_key =
-        resolve_dashboard_identity_key(chat_id, user_id.as_deref(), conversation_id.as_deref());
     if post {
         set_autonomous(ex, store, identity_key);
     } else {

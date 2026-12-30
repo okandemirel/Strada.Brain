@@ -164,4 +164,10 @@ impl DashboardServer {
         send_json(&ex.res, &body, 403);
         false
     }
+
+    /// The same-origin gate alone, for a server that never listened.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_require_trusted_dashboard_mutation(&self, ex: &Exchange) -> bool {
+        self.require_trusted_dashboard_mutation(ex)
+    }
 }

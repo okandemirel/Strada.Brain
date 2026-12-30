@@ -205,26 +205,38 @@ fn models(url: &str, res: &Response, ctx: &RouteContext) {
     }
 }
 
-fn active(url: &str, res: &Response, ctx: &RouteContext) {
-    let Some(manager) = &ctx.provider_manager else {
-        no_manager(res);
-        return;
-    };
+/// The identity the query names, or `None` once the caller has been answered. The one reading
+/// of `chatId`, `userId` and `conversationId` from a query.
+pub(crate) fn query_identity(url: &str, res: &Response) -> Option<String> {
     let params = search_params(url);
     let user_id = params.get("userId");
     let conversation_id = params.get("conversationId");
     let Some(chat_id) = params.get("chatId").filter(|c| !c.is_empty()) else {
         send_json_error(res, 400, "Missing required query parameter: chatId");
-        return;
+        return None;
     };
     if len16(chat_id) > DASHBOARD_IDENTITY_MAX_LENGTH
         || is_dashboard_identity_part_too_long(user_id)
         || is_dashboard_identity_part_too_long(conversation_id)
     {
         too_long(res);
-        return;
+        return None;
     }
-    let identity_key = resolve_dashboard_identity_key(chat_id, user_id, conversation_id);
+    Some(resolve_dashboard_identity_key(
+        chat_id,
+        user_id,
+        conversation_id,
+    ))
+}
+
+fn active(url: &str, res: &Response, ctx: &RouteContext) {
+    let Some(manager) = &ctx.provider_manager else {
+        no_manager(res);
+        return;
+    };
+    let Some(identity_key) = query_identity(url, res) else {
+        return;
+    };
     let read = manager.get_active_info(&identity_key).and_then(|active| {
         let pool = manager
             .list_execution_candidates(Some(&identity_key))
@@ -242,6 +254,9 @@ fn active(url: &str, res: &Response, ctx: &RouteContext) {
         Err(error) => send_json_error(res, 500, &error.message),
     }
 }
+
+// Owner list W10-05, from here: provider switch, intelligence and capabilities
+// (server-provider-routes.ts lines 164-307). Removable with their three arms in the handler.
 
 /// `userId?.trim()` of a parsed body: only a string, or nothing, has it.
 fn trimmable(value: Option<&Value>) -> Result<Option<String>, Thrown> {
@@ -471,6 +486,8 @@ fn capabilities(res: &Response, ctx: &Rc<RouteContext>) {
         Ok(())
     });
 }
+
+// Owner list W10-05, to here.
 
 fn refresh(res: &Response, ctx: &RouteContext) -> Result<(), AppError> {
     const UNAVAILABLE: &str = "Provider catalog refresh not available";

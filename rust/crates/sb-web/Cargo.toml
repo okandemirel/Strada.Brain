@@ -55,6 +55,8 @@ sb-testkit = { path = "../sb-testkit" }
 sb-replay.workspace = true
 sb-security = { workspace = true, features = ["test-hooks"] }
 serde_json.workspace = true
+# `TrustKind`, which the change-review route test seeds the chat-work ledger with.
+sb-verify = { path = "../sb-verify" }
 
 [lints]
 workspace = true

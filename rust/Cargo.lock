@@ -3042,6 +3042,7 @@ dependencies = [
  "sb-testkit",
  "sb-tools",
  "sb-values",
+ "sb-verify",
  "sb-web",
  "sb-workspace",
  "serde_json",

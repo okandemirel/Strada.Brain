@@ -23,7 +23,7 @@ use sb_goals::goals::goal_storage::GoalStorage;
 use sb_js::json::{self, Object, Value};
 use sb_learning::learning::runtime_artifact_manager::RuntimeArtifactManager;
 use sb_learning::learning::storage::learning_storage::LearningStorage;
-use sb_memory::memory::unified::user_profile_store::AutonomousModeStore;
+use sb_memory::memory::unified::user_profile_store::{AutonomousModeStore, UserProfileStore};
 use sb_records::daemon::daemon_storage::DaemonStorage;
 use sb_records::dashboard::metrics::MetricsCollector;
 use sb_records::identity::identity_state::IdentityStateManager;
@@ -311,6 +311,17 @@ pub trait DashboardUserProfileStore: AutonomousModeStore {
         _persona: &str,
     ) -> Option<Result<(), sb_contracts::AppError>> {
         None
+    }
+}
+
+impl DashboardUserProfileStore for UserProfileStore {
+    fn set_active_persona(
+        &self,
+        chat_id: &str,
+        persona: &str,
+    ) -> Option<Result<(), sb_contracts::AppError>> {
+        let written = UserProfileStore::set_active_persona(self, chat_id, persona);
+        Some(written.map_err(|e| sb_contracts::AppError::new(e.to_string())))
     }
 }
 
