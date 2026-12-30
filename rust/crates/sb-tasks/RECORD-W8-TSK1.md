@@ -94,3 +94,16 @@ whose task is dropped. A call on a port is awaited through `js::awaited`, which 
 - `tests/task_control.rs`: the manager behind `TaskControl`.
 - Start-up recovery on a recorded database: `recovery-input.db`, written by the original classes,
   in the scenario "recovery on a recorded database".
+
+## Checks
+
+An independent checker ran inputs of its own on both sides; what differed is repaired, each with
+a case or test of its own.
+
+After merging `feat/rust-next`, in `rust/` on Linux with Node 26.15.0: `cargo fmt --check` and
+`cargo clippy --all-targets -- -D warnings` clean, `cargo test` 14350 passed, 0 failed, 13 ignored
+(none of them of this crate). `provider-key-literals.test.ts` passes. The recordings came out the
+same when made again with 50 busy processes, and the crate's tests passed under that load.
+
+Not run: macOS. Not ported: `tasks/command-handler.ts` and the cases `ported-tests.txt` lists as
+left.
