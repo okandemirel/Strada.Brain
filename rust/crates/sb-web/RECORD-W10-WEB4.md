@@ -14,6 +14,8 @@ All under `rust/crates/sb-web/src/dashboard/`.
 
 `listener.rs` holds the server object both servers start and stop, `reply.rs` what both answer with, `plugins_stats.rs` the W10-31 type, `listener.rs` the server object both make at a start and drop at a stop. `registry.rs` is the part of prom-client 15.1.3's registry and text format that the exporter uses.
 
+The originals are 1386 lines; the port's Rust is 2176 lines. Tests are 2589 lines of Rust, the two recorders 1833 of TypeScript.
+
 ## Changed outside the unit's files (additive, all in this crate; no lower crate changed)
 
 - `channels/web/transport/ws.rs`: `WsEvents::error` (by default `gone`, so the web channel is unchanged), `handle_upgrade_at` with ws's `path` option, and ws's own message for each broken frame.
