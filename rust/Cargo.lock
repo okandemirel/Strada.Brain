@@ -1999,6 +1999,7 @@ dependencies = [
  "async-trait",
  "getrandom 0.3.4",
  "hashlink 0.12.3",
+ "sb-agent",
  "sb-budget",
  "sb-codeintel",
  "sb-config",

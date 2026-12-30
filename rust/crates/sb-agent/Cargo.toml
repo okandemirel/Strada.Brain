@@ -39,6 +39,8 @@ getrandom.workspace = true
 hashlink.workspace = true
 
 [dev-dependencies]
+# The crate's own tests reach the stand-ins.
+sb-agent = { path = ".", features = ["test-hooks"] }
 async-trait = "0.1"
 sb-replay.workspace = true
 tempfile = "3"
