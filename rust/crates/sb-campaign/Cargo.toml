@@ -13,6 +13,9 @@ test-hooks = []
 [dependencies]
 sb-acceptance = { path = "../sb-acceptance" }
 sb-budget = { path = "../sb-budget" }
+sb-codeintel = { path = "../sb-codeintel" }
+sb-proc = { path = "../sb-proc" }
+sb-workspace = { path = "../sb-workspace" }
 sb-config.workspace = true
 sb-contracts.workspace = true
 sb-js.workspace = true
