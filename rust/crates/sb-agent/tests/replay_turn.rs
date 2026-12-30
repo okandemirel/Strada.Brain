@@ -246,8 +246,17 @@ impl Channel for Chat {
     }
 }
 
+fn text_of(v: &Value, key: &str) -> String {
+    text(v, key).unwrap()
+}
+
 async fn turns(input: Value) -> Value {
     let project = TempDir::new().unwrap();
+    for file in list(&input, "files") {
+        let name = file.as_str().unwrap().to_string_lossy();
+        let text = format!("class {name} {{}}\n");
+        std::fs::write(format!("{}/{name}", project.path()), text).unwrap();
+    }
     let trace: Trace = Trace::default();
     let model = Rc::new(Model {
         replies: RefCell::new(list(&input, "replies").iter().cloned().collect()),
@@ -288,7 +297,7 @@ async fn turns(input: Value) -> Value {
         let handled = orchestrator
             .handle_message(IncomingMessage {
                 channel_type: ChannelType::Cli,
-                chat_id: "chat-1".to_owned(),
+                chat_id: text_of(&input, "chat"),
                 conversation_id: None,
                 monitor_scope: None,
                 user_id: "user-1".to_owned(),

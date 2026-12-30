@@ -1,7 +1,7 @@
 // Whole turns of the orchestrator: handleMessage with a scripted provider, tools and channel.
 // A case records what reaches the channel, what each provider call was sent, which tools ran,
 // what memory was given and the session file.
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pin, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
@@ -36,6 +36,7 @@ async function turns(input: any) {
   ProviderHealthRegistry.resetInstance();
   const project = mkdtempSync(join(tmpdir(), "ag2-"));
   const trace: unknown[] = [];
+  for (const file of input.files ?? []) writeFileSync(join(project, file), `class ${file} {}\n`);
   const replies: any[] = [...input.replies];
   const provider = {
     name: "mock",
@@ -94,8 +95,11 @@ async function turns(input: any) {
   } as never);
   for (const [i, text] of input.messages.entries()) {
     try {
-      await orchestrator.handleMessage({ channelType: "cli", chatId: "chat-1", userId: "user-1", text, timestamp: new Date() });
+      await orchestrator.handleMessage({ channelType: "cli", chatId: input.chat, userId: "user-1", text, timestamp: new Date() });
       trace.push(["handled", i]);
+      // The session file is written behind the turn: the next message waits for it, else
+      // two writes of one file would race.
+      await Promise.all([...orchestrator.sessionManager.pendingWrites]);
     } catch (error) {
       trace.push(["threw", i, String((error as Error).message)]);
     }
@@ -111,7 +115,10 @@ async function turns(input: any) {
 }
 
 const call = (id: string, name: string, input: object = {}) => ({ id, name, input });
-const TOOLS = [{ name: "file_read", content: "class Tower {}" }, { name: "file_write" }, { name: "shell_exec", content: "ok" }, { name: "batch_execute" }];
+const TOOLS = [{ name: "file_read", content: "class Tower {}" }, { name: "file_write" }, { name: "shell_exec", content: "ok" }, { name: "batch_execute" }, { name: "file_delete" }, { name: "ask_user" }, { name: "show_plan" }];
+
+/** The first call reads: a write is refused while the run is still planning. */
+const look = { text: "Looking.", calls: [call("r0", "file_read", { path: "Tower.cs" })] };
 
 const scenarios: Array<[string, any]> = [
   ["plain answer", { messages: ["How many towers are there?"], replies: [{ text: "**DONE** three towers." }] }],
@@ -122,10 +129,98 @@ const scenarios: Array<[string, any]> = [
       { text: "**DONE** it is an empty class." },
     ],
   }],
+  ["read, write, shell and batch", {
+    messages: ["Add a tower to the game"],
+    replies: [
+      { text: "Plan.", calls: [call("r1", "file_read", { path: "Tower.cs" }), call("r2", "file_read", { path: "Wall.cs" })] },
+      { text: "Writing.", calls: [call("w1", "file_write", { path: "Tower.cs", content: "class Tower { int hp; }" })] },
+      { text: "Building.", calls: [call("s1", "shell_exec", { command: "dotnet build" })] },
+      { text: "Batch.", calls: [call("b1", "batch_execute", { operations: [{ tool: "file_write", input: { path: "Wall.cs", content: "class Wall {}" } }] })] },
+      { text: "**DONE** added and built." },
+    ],
+  }],
+  ["a destructive command is reviewed and refused", {
+    messages: ["Clean the folder"],
+    replies: [
+      look,
+      { text: "Cleaning.", calls: [call("d1", "shell_exec", { command: "rm -rf /" })] },
+      { text: '{"decision":"reject","reason":"too broad"}' },
+      { text: "**DONE** I left it." },
+    ],
+  }],
+  ["a write the user refuses", {
+    requireConfirmation: true,
+    confirm: "No",
+    files: ["Tower.cs", "Wall.cs"],
+    messages: ["Change the tower"],
+    replies: [
+      look,
+      { text: "Writing.", calls: [call("w1", "file_delete", { path: "Tower.cs" })] },
+      { text: "**DONE** nothing changed." },
+    ],
+  }],
+  ["a write the user allows", {
+    requireConfirmation: true,
+    confirm: "Yes",
+    files: ["Tower.cs", "Wall.cs"],
+    messages: ["Change the tower"],
+    replies: [
+      look,
+      { text: "Writing.", calls: [call("w1", "file_delete", { path: "Tower.cs" })] },
+      { text: "**DONE** changed." },
+    ],
+  }],
+  ["a plan asked for is shown first", {
+    messages: ["Show me a plan first, then add a tower"],
+    replies: [{ text: "1. read the class\n2. add the tower\n3. build" }],
+  }],
+  ["a plan is shown and approved", {
+    confirm: "Approve",
+    messages: ["Add a tower"],
+    replies: [
+      look,
+      { text: "", calls: [call("p1", "show_plan", { summary: "Add a tower", steps: ["edit the class", "build"] })] },
+      { text: "**DONE** added." },
+    ],
+  }],
+  ["a question is asked", {
+    confirm: "Stone",
+    messages: ["Add a wall"],
+    replies: [
+      look,
+      { text: "", calls: [call("q1", "ask_user", { question: "Which material?", options: ["Stone", "Wood"], context: "the wall" })] },
+      { text: "**DONE** a stone wall." },
+    ],
+  }],
+  ["a plan in self-managed mode is reviewed", {
+    messages: ["Add a tower"],
+    replies: [
+      look,
+      { text: "", calls: [call("p1", "show_plan", { summary: "Add a tower", steps: ["edit the class"] }), call("q1", "ask_user", { question: "Proceed?" })] },
+      { text: "**DONE** added." },
+    ],
+  }],
+  ["a switch of provider mid turn", {
+    messages: ["Add a tower"],
+    replies: [
+      { text: "", calls: [call("x1", "file_read", { path: "Tower.cs" }), call("x2", "no_such_tool", {})] },
+      { throws: "socket hang up" },
+      { text: "**DONE** read." },
+    ],
+  }],
+  ["the provider refuses", {
+    messages: ["Add a tower"],
+    replies: [{ throws: "400 content policy violation" }],
+  }],
+  ["two messages in one chat", {
+    messages: ["How many towers?", "And walls?"],
+    replies: [{ text: "**DONE** three." }, { text: "**DONE** three." }, { text: "**DONE** three." }, { text: "**DONE** two." }],
+  }],
 ];
 
-for (const [name, world] of scenarios) {
-  const input = { tools: TOOLS, ...world };
+// A chat of its own per case: the log ring is the process's, and the verifier reads it by chat.
+for (const [i, [name, world]] of scenarios.entries()) {
+  const input = { chat: `chat-${i + 1}`, tools: TOOLS, ...world };
   await rec.caseAsync(name, "turns", input, () => turns(input));
 }
 rec.write();
