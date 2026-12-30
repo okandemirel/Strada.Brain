@@ -1,0 +1,13 @@
+[package]
+name = "sb-tasks"
+description = "The task system front: task manager, message router, intent parser, progress and auto-resume"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
