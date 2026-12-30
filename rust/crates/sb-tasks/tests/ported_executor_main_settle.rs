@@ -10,8 +10,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use bg::{
-    Lease, Leases, Mocks, Run, completed, direct, enqueue, goal_tree, js, run_result,
-    task_with, test_task, wait_for,
+    Lease, Leases, Mocks, Run, completed, direct, enqueue, goal_tree, js, run_result, task_with,
+    test_task, wait_for,
 };
 use executor_fakes::{Fake, virtual_run};
 use sb_agent::agents::liveness_hub::notify_task_liveness;
@@ -19,13 +19,13 @@ use sb_agent::agents::orchestrator::SupervisorAdmissionReason;
 use sb_budget::budget::budget_types::{BudgetSource, CostMetadata};
 use sb_contracts::AppError;
 use sb_contracts::agent_core::control::budget::{BudgetSlice, ChildBudget};
+use sb_contracts::agents::supervisor::supervisor_types::{WorkerRunMode, WorkerUsageEvent};
 use sb_contracts::daemon::daemon_types::TaskOrigin;
 use sb_contracts::dashboard::workspace_bus::WorkspaceBus;
 use sb_contracts::dashboard::workspace_events::WorkspaceEvent;
 use sb_contracts::tasks::orchestrator_contract::{IOrchestrator, ProgressSink};
 use sb_contracts::tasks::types::{SupervisorMode, Task, TaskStatus, TaskWorkspacePolicy};
 use sb_contracts::traits::MonitorSink;
-use sb_contracts::agents::supervisor::supervisor_types::{WorkerRunMode, WorkerUsageEvent};
 use sb_engine::agent_core::runner::agent_runner::TerminalStatus;
 use sb_js::JsString;
 use sb_kernel::agent_core::control::budget::create_budget;
@@ -182,7 +182,7 @@ fn a_direct_worker_for_a_policy_none_task_never_acquires_a_lease_and_the_admissi
         let _run = enqueue(&executor, task.clone());
         wait_for("complete", || manager.count("complete") > 0).await;
 
-        assert_eq!(manager.ids("complete"), [task.id.clone()]);
+        assert_eq!(manager.ids("complete"), std::slice::from_ref(&task.id));
         assert_eq!(manager.texts("complete"), ["task done"]);
         assert_eq!(leases.requests.borrow().len(), 0);
         assert_eq!(
@@ -268,7 +268,7 @@ fn reserving(mocks: &Mocks, keep_alive: bool) -> (BackgroundExecutor, Rc<Reservi
     let executor = BackgroundExecutor::new(options);
     let wallet = Rc::new(Reserving::default());
     executor.set_unified_budget_manager(wallet.clone());
-    executor.stub_methods(|m| m.schedule_mission_keep_alive = Some(keep_alive));
+    executor.stub_methods(|m| m.mission_keep_alive = Some(Rc::new(move |_: &JsString| keep_alive)));
     let manager = bg::manager();
     executor.set_task_manager(manager.clone());
     (executor, wallet, manager)
@@ -429,10 +429,7 @@ fn c_released_when_the_worker_comes_back_blocked() {
         blocked.reason = Some("blocked:provider_unavailable".into());
         mocks.runner.resolve(blocked);
         let (executor, wallet, _manager) = reserving(&mocks, true);
-        let _run = enqueue(
-            &executor,
-            task_with(|t| t.id = "task_res_blocked".into()),
-        );
+        let _run = enqueue(&executor, task_with(|t| t.id = "task_res_blocked".into()));
         wait_for("release", || !wallet.releases.borrow().is_empty()).await;
         bg::settle().await;
         assert_eq!(wallet.reserves.borrow().len(), 1);
@@ -505,7 +502,10 @@ fn number_4_reservation_persistence_errors_park_the_task_without_dispatch() {
         let mocks = Mocks::new();
         let (executor, wallet, manager) = reserving(&mocks, false);
         wallet.reserve_throws.set(true);
-        let _run = enqueue(&executor, task_with(|t| t.id = "task_res_unreserved".into()));
+        let _run = enqueue(
+            &executor,
+            task_with(|t| t.id = "task_res_unreserved".into()),
+        );
         bg::settle().await;
         assert!(manager.count("block") > 0);
         assert_eq!(mocks.runner.count(), 0);
@@ -648,8 +648,14 @@ fn parks_on_the_budget_window_without_spending_a_failure_retry_and_closes_what_t
         assert!(blocks.iter().all(|b| !counts_a_retry(b)), "{blocks:?}");
         // …but parked as the wait it is, in the text the boot re-arm reads.
         let last = blocks.last().unwrap();
-        assert!(last.contains("Mission parked on the budget window"), "{last}");
-        assert!(last.contains("(the budget window re-opens on its own)"), "{last}");
+        assert!(
+            last.contains("Mission parked on the budget window"),
+            "{last}"
+        );
+        assert!(
+            last.contains("(the budget window re-opens on its own)"),
+            "{last}"
+        );
         // The run never started, and what it opened is closed.
         assert!(
             monitor
@@ -679,7 +685,11 @@ fn parks_on_the_budget_window_without_spending_a_failure_retry_and_closes_what_t
         wallet.affordable.set(true);
         sb_rt::sleep(60.0 * 60_000.0).await;
         bg::settle().await;
-        assert!(manager.ids("retry_task").contains(&"task_refused".to_owned()));
+        assert!(
+            manager
+                .ids("retry_task")
+                .contains(&"task_refused".to_owned())
+        );
     });
 }
 
@@ -753,10 +763,7 @@ fn uses_the_chat_id_when_the_task_names_no_conversation_and_the_monitor_scope_wh
 
 // ─── The settle phase is not part of the run ────────────────────────────────
 
-fn settling(
-    lease: &Rc<Lease>,
-    inactivity: Option<f64>,
-) -> (Mocks, BackgroundExecutor, Rc<Fake>) {
+fn settling(lease: &Rc<Lease>, inactivity: Option<f64>) -> (Mocks, BackgroundExecutor, Rc<Fake>) {
     let mocks = Mocks::new();
     mocks
         .admit
@@ -769,7 +776,9 @@ fn settling(
     (mocks, executor, manager)
 }
 
-fn wrote(path: &str) -> sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult {
+fn wrote(
+    path: &str,
+) -> sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult {
     let mut result = bg::commit_result();
     result.written = vec![path.to_owned()];
     result
@@ -789,7 +798,7 @@ fn records_the_completion_when_publication_outlasts_the_inactivity_window_tsk_5(
         let _run = enqueue(&executor, task.clone());
 
         wait_for("complete", || manager.count("complete") > 0).await;
-        assert_eq!(manager.ids("complete"), [task.id.clone()]);
+        assert_eq!(manager.ids("complete"), std::slice::from_ref(&task.id));
         assert_eq!(manager.texts("complete"), ["task done"]);
         assert_eq!(lease.commits.get(), 1);
         assert_eq!(manager.count("block"), 0);
@@ -820,7 +829,7 @@ fn the_lost_workspace_reaper_does_not_reap_a_run_whose_lease_it_just_released_ts
         let _run = enqueue(&executor, task.clone());
 
         wait_for("complete", || manager.count("complete") > 0).await;
-        assert_eq!(manager.ids("complete"), [task.id.clone()]);
+        assert_eq!(manager.ids("complete"), std::slice::from_ref(&task.id));
         assert_eq!(manager.texts("complete"), ["task done"]);
         assert_eq!(lease.releases.get(), 1);
         assert_eq!(manager.count("fail"), 0);
@@ -993,6 +1002,9 @@ fn leaves_no_timer_behind_after_shutdown() {
 
 // ─── A campaign task's runs are held to its GDD ─────────────────────────────
 
+/// Which document each call saw.
+type Seen = Rc<RefCell<Vec<(String, Option<RunDesignDoc>)>>>;
+
 fn gdd() -> RunDesignDoc {
     RunDesignDoc {
         text: Some("# This game's GDD".into()),
@@ -1003,7 +1015,7 @@ fn gdd() -> RunDesignDoc {
 #[test]
 fn runs_the_campaign_task_inside_its_gdd_and_a_task_submitted_from_inside_it_inside_none() {
     virtual_run(async {
-        let seen: Rc<RefCell<Vec<(String, Option<RunDesignDoc>)>>> = Rc::default();
+        let seen: Seen = Rc::default();
         let mocks = Mocks::new();
         let mut options = mocks.options();
         options.concurrency_limit = Some(2.0);
@@ -1086,7 +1098,10 @@ fn a_campaign_it_cannot_look_up_leaves_the_run_to_find_its_document() {
         executor.set_campaign_design_docs(Rc::new(|_: &str| {
             Err(AppError::new("campaigns.db is closed"))
         }));
-        let _run = enqueue(&executor, task_with(|t| t.campaign_id = Some("cmp_1".into())));
+        let _run = enqueue(
+            &executor,
+            task_with(|t| t.campaign_id = Some("cmp_1".into())),
+        );
         wait_for("complete", || manager.count("complete") == 1).await;
         assert_eq!(*docs.borrow(), [None]);
     });

@@ -15,6 +15,7 @@ use sb_rt::{AbortController, AbortReason, AbortSignal};
 use super::mission_recovery::KeepAlive;
 use super::scheduler::{BackgroundExecutor, QueueEntry};
 
+type ReasonStub = Rc<dyn Fn(&JsString) -> bool>;
 type RootStub = Rc<dyn Fn(&Task) -> String>;
 
 /// Methods replaced on one instance. An empty field leaves the method as it is.
@@ -29,9 +30,8 @@ pub struct MethodStubs {
     pub completed_node_count: Option<Rc<dyn Fn() -> Option<f64>>>,
     /// Called instead of the integration.
     pub integrate_milestone_branches: Option<Rc<dyn Fn()>>,
-    pub schedule_mission_keep_alive: Option<bool>,
     /// `scheduleMissionKeepAlive` replaced: given the reason, answers what the method does.
-    pub mission_keep_alive: Option<Rc<dyn Fn(&JsString) -> bool>>,
+    pub mission_keep_alive: Option<ReasonStub>,
 }
 
 #[derive(Default)]
@@ -119,7 +119,12 @@ impl BackgroundExecutor {
     }
 
     /// `queue.push({ task, signal, onProgress })`: queued without the queue being run.
-    pub fn push_queued_for_tests(&self, task: Task, signal: AbortSignal, on_progress: ProgressSink) {
+    pub fn push_queued_for_tests(
+        &self,
+        task: Task,
+        signal: AbortSignal,
+        on_progress: ProgressSink,
+    ) {
         self.queue.borrow_mut().push(QueueEntry {
             task,
             signal,

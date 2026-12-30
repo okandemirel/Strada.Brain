@@ -409,8 +409,8 @@ impl BackgroundExecutor {
         options: Option<KeepAlive>,
     ) -> Result<bool, AppError> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(stubbed) = self.stubs.get().schedule_mission_keep_alive {
-            return Ok(stubbed);
+        if let Some(replaced) = self.stubs.get().mission_keep_alive {
+            return Ok(replaced(reason));
         }
         self.mission.keep_alive_escalated.set(false);
         let Some(manager) = self.manager() else {

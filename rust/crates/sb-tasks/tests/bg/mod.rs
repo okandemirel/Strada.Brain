@@ -390,7 +390,13 @@ pub fn task_with(edit: impl FnOnce(&mut Task)) -> Task {
     task
 }
 
-pub fn node(id: &str, parent: Option<&str>, task: &str, depends_on: &[&str], depth: f64) -> GoalNode {
+pub fn node(
+    id: &str,
+    parent: Option<&str>,
+    task: &str,
+    depends_on: &[&str],
+    depth: f64,
+) -> GoalNode {
     let now = sb_rt::date_now();
     GoalNode {
         id: id.into(),
@@ -450,7 +456,9 @@ pub fn enqueue(executor: &BackgroundExecutor, task: Task) -> Submitted {
         let progress = progress.clone();
         Rc::new(move |update| progress.borrow_mut().push(update))
     };
-    executor.enqueue(task, controller.signal().clone(), sink).unwrap();
+    executor
+        .enqueue(task, controller.signal().clone(), sink)
+        .unwrap();
     Submitted {
         controller,
         progress,

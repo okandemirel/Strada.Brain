@@ -1,0 +1,130 @@
+# Every case of src/tasks/background-executor.test.ts, in source order (`it` title, then test
+# binary::function, or why it is left). Each row of an it.each is a case of its own.
+# 127 cases, as vitest counts them.
+a FULL supervisor failure replans instead of replaying the same tree (Codex 2026-09-12 R#2)	ported_executor_main_routing::a_full_supervisor_failure_replans_instead_of_replaying_the_same_tree_codex_2026_09_12_r2
+routes pre-decomposed goalTree through supervisor when available	ported_executor_main_routing::routes_pre_decomposed_goaltree_through_supervisor_when_available
+integrates milestone branches only AFTER the lease has been written back	ported_executor_main_routing::integrates_milestone_branches_only_after_the_lease_has_been_written_back
+promises per-node workspaces to the supervisor only when it owns a lease manager	ported_executor_main_routing::promises_per_node_workspaces_to_the_supervisor_only_when_it_owns_a_lease_manager
+routes top-level complex tasks through supervisor even without a prebuilt goal tree	ported_executor_main_routing::routes_top_level_complex_tasks_through_supervisor_even_without_a_prebuilt_goal_tree
+keeps image-backed queued goal tasks on the shared supervisor path when admission succeeds	ported_executor_main_routing::keeps_image_backed_queued_goal_tasks_on_the_shared_supervisor_path_when_admission_succeeds
+falls back to a direct worker for rich-input goal trees when supervisor declines them	ported_executor_main_routing::falls_back_to_a_direct_worker_for_rich_input_goal_trees_when_supervisor_declines_them
+blocks queued goal tasks when supervisor returns a partial result	ported_executor_main_routing::blocks_queued_goal_tasks_when_supervisor_returns_a_partial_result
+keeps queued supervisor monitor lifecycle on the conversation scope	ported_executor_main_routing::keeps_queued_supervisor_monitor_lifecycle_on_the_conversation_scope
+a sub-goal task with a parent monitorScope JOINs the parent episode (no new conversation)	ported_executor_main_routing::a_sub_goal_task_with_a_parent_monitorscope_joins_the_parent_episode_no_new_conversation
+emits goal lifecycle events for queued supervisor executions	ported_executor_main_routing::emits_goal_lifecycle_events_for_queued_supervisor_executions
+supervisorMode "off" runs as one agent: no admission call, no task lease, even for a long prompt (2026-09-09)	ported_executor_main_routing::supervisormode_off_runs_as_one_agent_no_admission_call_no_task_lease_even_for_a_long_prompt_2026_09_09
+routes to direct_worker when task has no goalTree even if shouldDecompose returns true	ported_executor_main_routing::routes_to_direct_worker_when_task_has_no_goaltree_even_if_shoulddecompose_returns_true
+defers runnable daemon queue entries while foreground work is active	ported_executor_main_routing::defers_runnable_daemon_queue_entries_while_foreground_work_is_active
+re-enters shared planning for rich-input tasks that were goal-planned without a persisted tree	ported_executor_main_routing::re_enters_shared_planning_for_rich_input_tasks_that_were_goal_planned_without_a_persisted_tree
+preserves queued multimodal userContent when rich input has no attachment mirror	ported_executor_main_routing::preserves_queued_multimodal_usercontent_when_rich_input_has_no_attachment_mirror
+falls back to direct worker when supervisor declines a pre-decomposed goalTree	ported_executor_main_routing::falls_back_to_direct_worker_when_supervisor_declines_a_pre_decomposed_goaltree
+keeps image-backed goal tasks on the direct worker path when supervisor declines them	ported_executor_main_routing::keeps_image_backed_goal_tasks_on_the_direct_worker_path_when_supervisor_declines_them
+routes queued pre-decomposed tasks through supervisor before inline goal execution	ported_executor_main_routing::routes_queued_pre_decomposed_tasks_through_supervisor_before_inline_goal_execution
+acquires a task-scoped workspace before queued supervisor routing and releases it after completion	ported_executor_main_routing::acquires_a_task_scoped_workspace_before_queued_supervisor_routing_and_releases_it_after_completion
+routes queued decomposable tasks through supervisor before calling the decomposer	ported_executor_main_routing::routes_queued_decomposable_tasks_through_supervisor_before_calling_the_decomposer
+keeps vision-backed queued tasks on the direct worker path instead of executing the prebuilt tree	ported_executor_main_routing::keeps_vision_backed_queued_tasks_on_the_direct_worker_path_instead_of_executing_the_prebuilt_tree
+does not overwrite cancelled tasks back to executing when already aborted	ported_executor_main_routing::does_not_overwrite_cancelled_tasks_back_to_executing_when_already_aborted
+never runs two tasks from the same conversation in parallel	ported_executor_main_routing::never_runs_two_tasks_from_the_same_conversation_in_parallel
+treats matching chat IDs from different channels as separate conversations	ported_executor_main_routing::treats_matching_chat_ids_from_different_channels_as_separate_conversations
+reuses the shared worker envelope for delegated runs and releases acquired leases	ported_executor_main_routing::reuses_the_shared_worker_envelope_for_delegated_runs_and_releases_acquired_leases
+says how many deletions a commit declined to apply	ported_executor_main_routing::says_how_many_deletions_a_commit_declined_to_apply
+a run whose files never reached the project is NOT a success, and its lease is kept (Codex 2026-09-11 N#1)	ported_executor_main_routing::a_run_whose_files_never_reached_the_project_is_not_a_success_and_its_lease_is_kept_codex_2026_09_11_n1
+a transient block is CONTINUED, not parked for ever (Codex 2026-09-11 M#1)	ported_executor_main_results::a_transient_block_is_continued_not_parked_for_ever_codex_2026_09_11_m_1
+a worker learns its deletions were DECLINED, so it stops repeating them (measured live 2026-09-12)	ported_executor_main_results::a_worker_learns_its_deletions_were_declined_so_it_stops_repeating_them_measured_live_2026_09_12
+a TASK whose workspace did not publish is failed, and its lease kept (Codex 2026-09-11 O#1, O#2)	ported_executor_main_results::a_task_whose_workspace_did_not_publish_is_failed_and_its_lease_kept_codex_2026_09_11_o_1_o_2
+a TASK is announced completed only AFTER its work is published (Codex 2026-09-12 P#6)	ported_executor_main_results::a_task_is_announced_completed_only_after_its_work_is_published_codex_2026_09_12_p_6
+a conflict that could not be preserved is a publication loss, not a success (Codex 2026-09-12 Q#8)	ported_executor_main_results::a_conflict_that_could_not_be_preserved_is_a_publication_loss_not_a_success_codex_2026_09_12_q_8
+a lease kept for salvage drops its engine cache and keeps its work (2026-11-18)	ported_executor_main_results::a_lease_kept_for_salvage_drops_its_engine_cache_and_keeps_its_work_2026_11_18
+a worker envelope's kept lease drops its engine cache too (2026-11-18)	ported_executor_main_results::a_worker_envelopes_kept_lease_drops_its_engine_cache_too_2026_11_18
+a worker envelope releases a lease whose only conflict is a recorder frame, by the recorder's marker	ported_executor_main_results::a_worker_envelope_releases_a_lease_whose_only_conflict_is_a_recorder_frame_by_the_recorders_marker
+a worker envelope keeps a lease whose only conflict is a recorder frame, by the recorder's marker	ported_executor_main_results::a_worker_envelope_keeps_a_lease_whose_only_conflict_is_a_recorder_frame_by_the_recorders_marker
+a task lease whose only conflict is a marked recorder frame completes and is released	ported_executor_main_results::a_task_lease_whose_only_conflict_is_a_marked_recorder_frame_completes_and_is_released
+a cancel that lands while the workspace publishes is still a cancel (Codex 2026-09-12 Q#8)	ported_executor_main_results::a_cancel_that_lands_while_the_workspace_publishes_is_still_a_cancel_codex_2026_09_12_q_8
+an ESCALATED keep-alive is not overwritten by the block that triggered it (Codex 2026-09-11 O#14)	ported_executor_main_results::an_escalated_keep_alive_is_not_overwritten_by_the_block_that_triggered_it_codex_2026_09_11_o_14
+a block that is WAITING ON A PERSON is parked, not retried (Codex 2026-09-11 M#1)	ported_executor_main_results::a_block_that_is_waiting_on_a_person_is_parked_not_retried_codex_2026_09_11_m_1
+a run that asked waits for the answer with the whole question shown, not retried (blocked:question)	ported_executor_main_results::a_run_that_asked_waits_for_the_answer_with_the_whole_question_shown_not_retried_blocked_question
+a run that asked waits for the answer with the whole question shown, not retried (blocked:ask_user)	ported_executor_main_results::a_run_that_asked_waits_for_the_answer_with_the_whole_question_shown_not_retried_blocked_ask_user
+a campaign sprint's question asks for no reply, since the campaign resubmits it	ported_executor_main_results::a_campaign_sprints_question_asks_for_no_reply_since_the_campaign_resubmits_it
+a campaign sprint asked to resume (blocked:ask_user) is not told to reply	ported_executor_main_results::a_campaign_sprint_asked_to_resume_blocked_ask_user_is_not_told_to_reply
+a campaign sprint asked to resume (blocked:ask_user after repeated gate failures) is not told to reply	ported_executor_main_results::a_campaign_sprint_asked_to_resume_blocked_ask_user_after_repeated_gate_failures_is_not_told_to_reply
+a person's own run stopped by a gate is asked for guidance, not for an answer	ported_executor_main_results::a_persons_own_run_stopped_by_a_gate_is_asked_for_guidance_not_for_an_answer
+a daemon's own question promises no reply that would be read	ported_executor_main_results::a_daemons_own_question_promises_no_reply_that_would_be_read
+a retried block keeps the measured condition, not the bare tag (Codex 2026-09-17 #3)	ported_executor_main_results::a_retried_block_keeps_the_measured_condition_not_the_bare_tag_codex_2026_09_17_3
+marks the root task blocked when a worker returns blocked	ported_executor_main_results::marks_the_root_task_blocked_when_a_worker_returns_blocked
+blocks with the question the worker asked, not the tag for asking	ported_executor_main_results::blocks_with_the_question_the_worker_asked_not_the_tag_for_asking
+marks decomposed tasks blocked when a child worker returns blocked	ported_executor_main_results::marks_decomposed_tasks_blocked_when_a_child_worker_returns_blocked
+an agent's task spends the agent's allowance, not ordinary chat spend	ported_executor_main_results::an_agents_task_spends_the_agents_allowance_not_ordinary_chat_spend
+records cost for daemon-origin tasks from background usage callbacks	ported_executor_main_results::records_cost_for_daemon_origin_tasks_from_background_usage_callbacks
+emits goal:failed event when direct worker fails and task has goalTree	ported_executor_main_results::emits_goal_failed_event_when_direct_worker_fails_and_task_has_goal_tree
+aborts a task that reports no progress within the inactivity window	ported_executor_main_results::aborts_a_task_that_reports_no_progress_within_the_inactivity_window
+emits a terminal (block) when the inactivity watchdog aborts a hung task (BUG#7)	ported_executor_main_results::emits_a_terminal_block_when_the_inactivity_watchdog_aborts_a_hung_task_bug_7
+does NOT emit a terminal when the user cancels (external abort stays silent)	ported_executor_main_results::does_not_emit_a_terminal_when_the_user_cancels_external_abort_stays_silent
+does not abort a long-running task that keeps reporting progress (inactivity resets)	ported_executor_main_results::does_not_abort_a_long_running_task_that_keeps_reporting_progress_inactivity_resets
+enforces the inactivity window >= 2x the stream-initial timeout (ordering invariant)	ported_executor_main_results::enforces_the_inactivity_window_2x_the_stream_initial_timeout_ordering_invariant
+re-arms the inactivity window on heartbeat updates without forwarding them to the UI (audit #8)	ported_executor_main_results::re_arms_the_inactivity_window_on_heartbeat_updates_without_forwarding_them_to_the_ui_audit_8
+reaping a wedged task frees its concurrency slot and conversation lock	ported_executor_main_results::reaping_a_wedged_task_frees_its_concurrency_slot_and_conversation_lock
+the reaper leaves a stale row from a PREVIOUS process alone — recovery owns it (measured 2026-09-08 21:11)	ported_executor_main_results::the_reaper_leaves_a_stale_row_from_a_previous_process_alone_recovery_owns_it_measured_2026_09_08_21_11
+the reaper's keep-alive marker survives the aborted run's own settle (no second, weaker terminal)	ported_executor_main_results::the_reapers_keep_alive_marker_survives_the_aborted_runs_own_settle_no_second_weaker_terminal
+stamps the SYSTEM interruption marker on a shutdown settle, and on nothing else	ported_executor_main_results::stamps_the_system_interruption_marker_on_a_shutdown_settle_and_on_nothing_else
+shutdown aborts in-flight executions and settles them BEFORE disposing leases	ported_executor_main_results::shutdown_aborts_in_flight_executions_and_settles_them_before_disposing_leases
+does NOT auto-resume a goal whose block is a question for a person (blocked:ask_user)	ported_executor_main_recovery::does_not_auto_resume_a_goal_whose_block_is_a_question_for_a_person_blocked_ask_user
+does NOT auto-resume a goal whose block is a question for a person (blocked:question — Seeds or seasons?)	ported_executor_main_recovery::does_not_auto_resume_a_goal_whose_block_is_a_question_for_a_person_blocked_question_seeds_or_seasons
+settles a task whose workspace vanished under it, then keep-alive resubmits	ported_executor_main_recovery::settles_a_task_whose_workspace_vanished_under_it_then_keep_alive_resubmits
+waits out an all-provider cooldown instead of burning a doomed retry	ported_executor_main_recovery::waits_out_an_all_provider_cooldown_instead_of_burning_a_doomed_retry
+a stale registry entry for a de-configured provider does not read as available capacity	ported_executor_main_recovery::a_stale_registry_entry_for_a_de_configured_provider_does_not_read_as_available_capacity
+re-arm keeps ONE keep-alive per mission prompt across duplicate lineages	ported_executor_main_recovery::re_arm_keeps_one_keep_alive_per_mission_prompt_across_duplicate_lineages
+re-arms keep-alives orphaned by a restart (blocked Auto-retry tasks, 90s after boot)	ported_executor_main_recovery::re_arms_keep_alives_orphaned_by_a_restart_blocked_auto_retry_tasks_90s_after_boot
+re-arm skips a blocked task whose goal tree has since completed (measured 2026-09-10: resubmitted on every boot, 'already completed' each time)	ported_executor_main_recovery::re_arm_skips_a_blocked_task_whose_goal_tree_has_since_completed_measured_2026_09_10_resubmitted_on_every_boot_already_completed_each_time
+re-arm resumes a mission at its persisted attempt count instead of a fresh ten-retry budget	ported_executor_main_recovery::re_arm_resumes_a_mission_at_its_persisted_attempt_count_instead_of_a_fresh_ten_retry_budget
+goal auto-resume defers to keep-alive during a full provider outage instead of spending its budget	ported_executor_main_recovery::goal_auto_resume_defers_to_keep_alive_during_a_full_provider_outage_instead_of_spending_its_budget
+mission keep-alive catches a partial settle that never formed a goal tree	ported_executor_main_recovery::mission_keep_alive_catches_a_partial_settle_that_never_formed_a_goal_tree
+keeps the retry budget across replan-minted goal roots in the same lineage	ported_executor_main_recovery::keeps_the_retry_budget_across_replan_minted_goal_roots_in_the_same_lineage
+a worker that settles 'failed' on a provider blink feeds back into the keep-alive instead of a terminal fail	ported_executor_main_recovery::a_worker_that_settles_failed_on_a_provider_blink_feeds_back_into_the_keep_alive_instead_of_a_terminal_fail
+a run that THROWS on a provider blink feeds back into the keep-alive instead of a terminal fail	ported_executor_main_recovery::a_run_that_throws_on_a_provider_blink_feeds_back_into_the_keep_alive_instead_of_a_terminal_fail
+a daemon-origin worker failure still fails terminally (the keep-alive is a user-mission contract)	ported_executor_main_recovery::a_daemon_origin_worker_failure_still_fails_terminally_the_keep_alive_is_a_user_mission_contract
+does not merge without the project write lock (Codex 2026-09-12 S#4)	ported_executor_main_git::does_not_merge_without_the_project_write_lock_codex_2026_09_12_s_4
+leaves the person's unfinished merge exactly as it was	ported_executor_main_git::leaves_the_persons_unfinished_merge_exactly_as_it_was
+leaves the person's unfinished rebase exactly as it was	ported_executor_main_git::leaves_the_persons_unfinished_rebase_exactly_as_it_was
+merges every un-merged milestone branch and leaves a conflicting one for the person, loudly	ported_executor_main_git::merges_every_un_merged_milestone_branch_and_leaves_a_conflicting_one_for_the_person_loudly
+a pre-existing unrelated feature/foo stays unmerged; only the run's own branch is integrated	ported_executor_main_git::a_pre_existing_unrelated_feature_foo_stays_unmerged_only_the_runs_own_branch_is_integrated
+with nothing recorded, integration is skipped entirely (no lock, no merge)	ported_executor_main_git::with_nothing_recorded_integration_is_skipped_entirely_no_lock_no_merge
+a successful supervisor run integrates the branch it created and leaves the person's alone	ported_executor_main_git::a_successful_supervisor_run_integrates_the_branch_it_created_and_leaves_the_persons_alone
+integration never blocks the event loop with synchronous git	ported_executor_main_git::integration_never_blocks_the_event_loop_with_synchronous_git
+supervisor path: files written, no test line → a row saying no test run was observed	ported_executor_main_recovery::supervisor_path_files_written_no_test_line_a_row_saying_no_test_run_was_observed
+direct-worker path: files written, no test line → the same row	ported_executor_main_recovery::direct_worker_path_files_written_no_test_line_the_same_row
+a run that wrote NO files makes no claim about tests — the row carries only how the run ended	ported_executor_main_recovery::a_run_that_wrote_no_files_makes_no_claim_about_tests_the_row_carries_only_how_the_run_ended
+a real test line still wins — the 'no run' row never overwrites a verdict	ported_executor_main_recovery::a_real_test_line_still_wins_the_no_run_row_never_overwrites_a_verdict
+supervisor path: one stuck node makes the run's worst key task_stuck, with the models that worked	ported_executor_main_recovery::supervisor_path_one_stuck_node_makes_the_runs_worst_key_task_stuck_with_the_models_that_worked
+supervisor path: a node that never ran adds no key, a cancelled one is interrupted, a keyless failure is an error	ported_executor_main_recovery::supervisor_path_a_node_that_never_ran_adds_no_key_a_cancelled_one_is_interrupted_a_keyless_failure_is_an_error
+supervisor path: an error thrown around a node is counted as infrastructure's	ported_executor_main_recovery::supervisor_path_an_error_thrown_around_a_node_is_counted_as_infrastructures
+supervisor path: the verifier's unreviewed count rides along when the result reports it	ported_executor_main_recovery::supervisor_path_the_verifiers_unreviewed_count_rides_along_when_the_result_reports_it
+supervisor path: a run with no node that ran carries no integrity rather than a clean finish	ported_executor_main_recovery::supervisor_path_a_run_with_no_node_that_ran_carries_no_integrity_rather_than_a_clean_finish
+direct path: a worker that stopped on a loop carries task_stuck and its model	ported_executor_main_recovery::direct_path_a_worker_that_stopped_on_a_loop_carries_task_stuck_and_its_model
+the envelope's fallback lease is skipped for a policy-none run	ported_executor_main_settle::the_envelopes_fallback_lease_is_skipped_for_a_policy_none_run
+the envelope hands a supervisor node's budget slice to its run	ported_executor_main_settle::the_envelope_hands_a_supervisor_nodes_budget_slice_to_its_run
+the envelope still leases a run without the policy	ported_executor_main_settle::the_envelope_still_leases_a_run_without_the_policy
+a direct worker for a policy-none task never acquires a lease and the admission carries the policy	ported_executor_main_settle::a_direct_worker_for_a_policy_none_task_never_acquires_a_lease_and_the_admission_carries_the_policy
+(c) a run reserves at start, charges every booked cost, and releases on completion	ported_executor_main_settle::c_a_run_reserves_at_start_charges_every_booked_cost_and_releases_on_completion
+(c) a task's own estimate wins over the configured default, and an agent task reserves on the agent	ported_executor_main_settle::c_a_tasks_own_estimate_wins_over_the_configured_default_and_an_agent_task_reserves_on_the_agent
+(c) released when the run FAILS (thrown) — the keep-alive gate ignores the run's own reservation	ported_executor_main_settle::c_released_when_the_run_fails_thrown_the_keep_alive_gate_ignores_the_runs_own_reservation
+(c) released when the worker comes back BLOCKED	ported_executor_main_settle::c_released_when_the_worker_comes_back_blocked
+(c) a CANCELLED run releases immediately, before the runner unwinds	ported_executor_main_settle::c_a_cancelled_run_releases_immediately_before_the_runner_unwinds
+#4 legacy unchecked reservation cannot authorize dispatch	ported_executor_main_settle::number_4_legacy_unchecked_reservation_cannot_authorize_dispatch
+#4 successful reservation dispatches and completes the task	ported_executor_main_settle::number_4_successful_reservation_dispatches_and_completes_the_task
+#4 reservation persistence errors park the task without dispatch	ported_executor_main_settle::number_4_reservation_persistence_errors_park_the_task_without_dispatch
+parks on the budget window without spending a failure retry, and closes what the run opened	ported_executor_main_settle::parks_on_the_budget_window_without_spending_a_failure_retry_and_closes_what_the_run_opened
+stamps the conversation scope the board was emitted under	ported_executor_main_settle::stamps_the_conversation_scope_the_board_was_emitted_under
+uses the chatId when the task names no conversation, and the monitorScope when it joins a parent episode	ported_executor_main_settle::uses_the_chat_id_when_the_task_names_no_conversation_and_the_monitor_scope_when_it_joins_a_parent_episode
+draws the board and its completion for the owner only	left: it needs the monitor bridge and a WebChannel (sb-web), which is not an allowed dependency of sb-tasks
+draws a failed board for the owner only	left: it needs the monitor bridge and a WebChannel (sb-web), which is not an allowed dependency of sb-tasks
+records the completion when publication outlasts the inactivity window (TSK-5)	ported_executor_main_settle::records_the_completion_when_publication_outlasts_the_inactivity_window_tsk_5
+the lost-workspace reaper does not reap a run whose lease it just released (TSK-4)	ported_executor_main_settle::the_lost_workspace_reaper_does_not_reap_a_run_whose_lease_it_just_released_tsk_4
+aborts the node whose own worktree vanished, settles it failed, and fails no task by the node's run id	ported_executor_main_settle::aborts_the_node_whose_own_worktree_vanished_settles_it_failed_and_fails_no_task_by_the_nodes_run_id
+leaves a node its supervisor cancelled to the supervisor, even when the reaper also fires	ported_executor_main_settle::leaves_a_node_its_supervisor_cancelled_to_the_supervisor_even_when_the_reaper_also_fires
+leaves no timer behind after shutdown()	ported_executor_main_settle::leaves_no_timer_behind_after_shutdown
+runs the campaign task inside its GDD, and a task submitted from inside it inside none	ported_executor_main_settle::runs_the_campaign_task_inside_its_gdd_and_a_task_submitted_from_inside_it_inside_none
+a campaign it cannot look up leaves the run to find its document	ported_executor_main_settle::a_campaign_it_cannot_look_up_leaves_the_run_to_find_its_document
+marks a chat message's run	ported_executor_main_settle::marks_a_chat_messages_run
+marks a campaign's run	ported_executor_main_settle::marks_a_campaigns_run
+marks an agent's run	ported_executor_main_settle::marks_an_agents_run
+marks the daemon's run	ported_executor_main_settle::marks_the_daemons_run
