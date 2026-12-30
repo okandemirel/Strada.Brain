@@ -212,6 +212,10 @@ pub struct Parser {
     upgrade: bool,
     /// The server has no `upgrade` listener, so `shouldUpgradeCallback` says no.
     ignores_upgrade: bool,
+    /// The request asked for an upgrade nobody listens for: once it ends, the rest of the
+    /// bytes it came with is dropped.
+    drops_rest: bool,
+    dropping: bool,
 }
 
 const WORDS: [(&[u8], Token); 3] = [
@@ -272,6 +276,8 @@ impl Default for Parser {
             extension_span: 0,
             upgrade: false,
             ignores_upgrade: false,
+            drops_rest: false,
+            dropping: false,
         }
     }
 }
@@ -330,6 +336,9 @@ impl Parser {
             }
             if self.upgrade && self.state == State::Closed {
                 return Ok(Some(at));
+            }
+            if std::mem::take(&mut self.dropping) {
+                break;
             }
         }
         self.close_span()?;
@@ -788,6 +797,7 @@ impl Parser {
         let connect = self.method_name() == "CONNECT";
         let asked = self.flags.upgrade && self.flags.connection_upgrade;
         self.upgrade = connect || (!self.ignores_upgrade && asked);
+        self.drops_rest = !connect && self.ignores_upgrade && asked;
         sink.head(Head {
             method: self.method_name().to_owned(),
             url: latin1(&self.url),
@@ -823,6 +833,7 @@ impl Parser {
             State::Closed
         };
         self.flags = Flags::default();
+        self.dropping = std::mem::take(&mut self.drops_rest);
         self.upgrade
     }
 }

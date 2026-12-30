@@ -29,14 +29,12 @@ use sb_security::security::origin_validation::{OriginCheckOptions, is_allowed_or
 pub use self::commands::CommandHandler;
 pub use self::origins::{SplitOrigins, split_allowed_origins};
 pub use self::pushed_updates::GetBudgetSnapshot;
-pub(crate) use self::token::js_string_of;
 use self::token::buffer_from;
+pub(crate) use self::token::js_string_of;
 use super::plugins_stats::GetPluginsStats;
 use super::reply::{answer, reject_host};
 use super::templates::ws_dashboard::WEBSOCKET_DASHBOARD_HTML;
-use crate::channels::web::transport::http::{
-    ConnectionGuard, Exchange, Request, Server,
-};
+use crate::channels::web::transport::http::{ConnectionGuard, Exchange, Request, Server};
 use crate::channels::web::transport::sock::Sock;
 use crate::channels::web::transport::ws::{WsEvents, WsSocket, handle_upgrade_at};
 
@@ -120,10 +118,10 @@ pub struct WebSocketDashboardServer(Rc<Inner>);
 /// `Date.now()`.
 fn now() -> f64 {
     #[cfg(any(test, feature = "test-hooks"))]
-    let offset = test_hooks::clock_offset();
-    #[cfg(not(any(test, feature = "test-hooks")))]
-    let offset = 0.0;
-    date_now() + offset
+    if let Some(now) = test_hooks::clock() {
+        return now;
+    }
+    date_now()
 }
 
 /// `JSON.stringify({ ...message, timestamp: Date.now() })`.
@@ -176,10 +174,7 @@ fn replace_first(text: &str, placeholder: &str, value: &str) -> String {
 }
 
 impl WebSocketDashboardServer {
-    pub fn new(
-        options: WebSocketDashboardServerOptions,
-        env: &Env,
-    ) -> Result<Self, ConfigError> {
+    pub fn new(options: WebSocketDashboardServerOptions, env: &Env) -> Result<Self, ConfigError> {
         let configured = options
             .auth_token
             .as_deref()
@@ -224,7 +219,11 @@ impl WebSocketDashboardServer {
             .allowed_hosts
             .unwrap_or_else(|| resolve_allowed_hosts(|name| env.get(name).cloned()));
         let brute_force = BruteForceProtection::new(
-            Some(options.max_auth_attempts.unwrap_or(DEFAULT_MAX_AUTH_ATTEMPTS)),
+            Some(
+                options
+                    .max_auth_attempts
+                    .unwrap_or(DEFAULT_MAX_AUTH_ATTEMPTS),
+            ),
             Some(options.auth_lockout_ms.unwrap_or(DEFAULT_AUTH_LOCKOUT_MS)),
             BruteForceOptions::default(),
         );
@@ -323,7 +322,10 @@ impl WebSocketDashboardServer {
             format!("WebSocket Dashboard running at http://localhost:{shown}"),
             None,
         );
-        let _ = logger.info(format!("WebSocket endpoint: ws://localhost:{shown}/ws"), None);
+        let _ = logger.info(
+            format!("WebSocket endpoint: ws://localhost:{shown}/ws"),
+            None,
+        );
         if !self.0.command_auth_enabled {
             let _ = logger.info(
                 "WebSocket dashboard command mode disabled because DASHBOARD_AUTH_TOKEN is not configured",
@@ -378,7 +380,10 @@ impl WebSocketDashboardServer {
 
     pub fn get_authenticated_client_count(&self) -> usize {
         let clients = self.0.clients.borrow();
-        clients.values().filter(|c| c.is_authenticated.get()).count()
+        clients
+            .values()
+            .filter(|c| c.is_authenticated.get())
+            .count()
     }
 
     fn handle_http_request(&self, exchange: Exchange) {
@@ -489,7 +494,11 @@ impl WebSocketDashboardServer {
             _ => &empty,
         };
         let kind = fields.get("type");
-        match kind.and_then(Value::as_str).and_then(JsString::to_utf8).as_deref() {
+        match kind
+            .and_then(Value::as_str)
+            .and_then(JsString::to_utf8)
+            .as_deref()
+        {
             Some("auth") => self.handle_auth(client, fields.get("payload"))?,
             Some("ping") => {
                 let payload = Value::Object(Object::new());
@@ -524,7 +533,11 @@ impl WebSocketDashboardServer {
             return Some(());
         }
 
-        let check = self.0.brute_force.borrow_mut().can_attempt(&client.remote_ip);
+        let check = self
+            .0
+            .brute_force
+            .borrow_mut()
+            .can_attempt(&client.remote_ip);
         if !check.allowed {
             let mut answer = Object::new();
             answer.insert("message", "Too many failed attempts. Try again later.");
@@ -553,13 +566,23 @@ impl WebSocketDashboardServer {
         if matches {
             client.is_authenticated.set(true);
             client.can_execute_commands.set(true);
-            self.0.brute_force.borrow_mut().record_success(&client.remote_ip);
+            self.0
+                .brute_force
+                .borrow_mut()
+                .record_success(&client.remote_ip);
             answer.insert("message", "Authenticated successfully");
             self.send(client, "auth_success", None, Some(Value::Object(answer)));
             let _ = get_logger_safe().info("Client authenticated", Some(meta));
         } else {
-            self.0.brute_force.borrow_mut().record_failure(&client.remote_ip);
-            let attempts = self.0.brute_force.borrow().get_attempt_count(&client.remote_ip);
+            self.0
+                .brute_force
+                .borrow_mut()
+                .record_failure(&client.remote_ip);
+            let attempts = self
+                .0
+                .brute_force
+                .borrow()
+                .get_attempt_count(&client.remote_ip);
             answer.insert("message", "Invalid token");
             self.send(client, "auth_error", None, Some(Value::Object(answer)));
             meta.insert("attempts", attempts);

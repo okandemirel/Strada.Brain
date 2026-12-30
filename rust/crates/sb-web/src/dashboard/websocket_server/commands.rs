@@ -11,8 +11,7 @@ use super::{Client, WebSocketDashboardServer, js_string_of};
 
 /// `(command, data) => Promise<unknown> | unknown`. `data` and the result are `None` for
 /// `undefined`, and the error is the thrown value's message.
-pub type CommandHandler =
-    Rc<dyn Fn(&str, Option<Value>) -> Task<Result<Option<Value>, String>>>;
+pub type CommandHandler = Rc<dyn Fn(&str, Option<Value>) -> Task<Result<Option<Value>, String>>>;
 
 /// What a command is refused with where nobody may run one.
 pub(super) fn refusal(command_auth_enabled: bool) -> &'static str {
@@ -89,10 +88,13 @@ impl WebSocketDashboardServer {
             self.send_error(client, "Command name required".into(), id);
             return Ok(());
         };
-        let found = command.as_str().and_then(|name| name.to_utf8()).and_then(|name| {
-            let handler = self.0.command_handlers.borrow().get(&name).cloned();
-            handler.map(|handler| (name, handler))
-        });
+        let found = command
+            .as_str()
+            .and_then(|name| name.to_utf8())
+            .and_then(|name| {
+                let handler = self.0.command_handlers.borrow().get(&name).cloned();
+                handler.map(|handler| (name, handler))
+            });
         let Some((command, handler)) = found else {
             let Ok(name) = js_string_of(command) else {
                 let message = "Cannot convert object to primitive value";

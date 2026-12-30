@@ -9,7 +9,8 @@ use sb_js::number::{number_to_string, to_number};
 #[derive(Debug)]
 pub(crate) struct Threw;
 
-/// Past this length Node cannot allocate the buffer.
+/// From this length on the buffer is taken not to be had, as Node's allocation fails; where
+/// that starts for Node is the machine's memory.
 const MAX_LENGTH: f64 = 4_294_967_296.0;
 /// How deep a walk into arrays goes before the stack is over.
 const MAX_NESTING: usize = 3000;
@@ -124,9 +125,7 @@ pub(crate) fn buffer_from(value: &Value, limit: usize) -> Bytes {
                 Some(Value::Number(length)) => from_array_like(object, *length, limit),
                 Some(_) => Ok(Some(Vec::new())),
                 None => match (object.get("type"), object.get("data")) {
-                    (Some(Value::String(kind)), Some(Value::Array(data)))
-                        if *kind == "Buffer" =>
-                    {
+                    (Some(Value::String(kind)), Some(Value::Array(data))) if *kind == "Buffer" => {
                         from_array(data, limit)
                     }
                     _ => Err(Threw),

@@ -59,9 +59,8 @@ pub fn resident_bytes() -> Option<f64> {
     let buffer = std::ptr::from_mut(&mut info).cast::<libc::c_void>();
     // SAFETY: the buffer is `info`, and `size` its size.
     #[allow(unsafe_code)]
-    let filled = unsafe {
-        libc::proc_pidinfo(libc::getpid(), libc::PROC_PIDTASKINFO, 0, buffer, size)
-    };
+    let filled =
+        unsafe { libc::proc_pidinfo(libc::getpid(), libc::PROC_PIDTASKINFO, 0, buffer, size) };
     (filled == size).then_some(info.pti_resident_size as f64)
 }
 
@@ -142,8 +141,7 @@ impl ProcessMetrics {
                 gauge("process_heap_bytes", "Process heap size in bytes."),
             ]
         });
-        let open_fds =
-            linux.then(|| gauge("process_open_fds", "Number of open file descriptors."));
+        let open_fds = linux.then(|| gauge("process_open_fds", "Number of open file descriptors."));
         let max_fds = max_fds().map(|_| {
             gauge(
                 "process_max_fds",

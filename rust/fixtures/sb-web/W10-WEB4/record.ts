@@ -226,6 +226,12 @@ async function webSocketRun(run: Step) {
   capture = true;
   await server.start();
   capture = false;
+  // The server's own sockets: it sees one end a round trip after the client does.
+  const sockets = new Set<net.Socket>();
+  server.httpServer.on("connection", (socket: net.Socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+  });
   const port = server.httpServer.address().port;
   const fill = (text: string) => text.replaceAll("{port}", String(port)).replaceAll("{port+1}", String(port + 1));
   const results: unknown[] = [{ logs: takeLogs() }];
@@ -318,6 +324,9 @@ async function webSocketRun(run: Step) {
     }
     if (step.drop || step.close || step.settle) {
       await until("the server to see it", () => server.getClientCount() === (step.left ?? server.getClientCount()));
+    }
+    if (!step.stop) {
+      await until("the server's sockets to close", () => sockets.size <= [...clients.values()].filter((c) => !c.ended).length);
     }
     await sleep(step.drop ? 30 : 0);
     result.got = fresh();
@@ -560,6 +569,9 @@ const webSocket: Step[] = [
         '{"type":"auth","payload":{"token":"ab\\ufffd"}}',
         '{"type":"auth","payload":{"token":"ab"}}',
         '{"type":"auth","payload":{"token":"abc"}}',
+        '{"type":"auth","payload":{"token":{"length":100000}}}',
+        '{"type":"auth","payload":{"token":{"length":1e12}}}',
+        '{"type":"auth","payload":{"token":{"length":1e400}}}',
       ].map((text) => send("a", text)),
     ],
   },

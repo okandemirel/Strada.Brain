@@ -5,13 +5,13 @@ use std::cell::Cell;
 use super::WebSocketDashboardServer;
 
 thread_local! {
-    static CLOCK_OFFSET: Cell<f64> = const { Cell::new(0.0) };
+    static CLOCK: Cell<Option<f64>> = const { Cell::new(None) };
     static MANUAL: Cell<bool> = const { Cell::new(false) };
 }
 
-/// What the server's `Date.now()` is ahead of the runtime's.
-pub(super) fn clock_offset() -> f64 {
-    CLOCK_OFFSET.get()
+/// The server's `Date.now()`, while the script holds it.
+pub(super) fn clock() -> Option<f64> {
+    CLOCK.get()
 }
 
 /// Whether the intervals wait for the script.
@@ -20,8 +20,9 @@ pub(super) fn manual() -> bool {
 }
 
 impl WebSocketDashboardServer {
-    pub fn test_advance_clock(ms: f64) {
-        CLOCK_OFFSET.set(CLOCK_OFFSET.get() + ms);
+    /// Every server on this thread reads `now` as the time.
+    pub fn test_pin_clock(now: f64) {
+        CLOCK.set(Some(now));
     }
 
     /// Servers started from here on tick only when told to.
