@@ -75,7 +75,9 @@ In the order of the original; a call that is `start(f()).await` is an `await f()
 - git observer: `collect` starts `refresh` and does not wait; `refresh` awaits the git run. The
   next refresh may start two microtasks after one ends (`.catch().finally()`).
   `refresh_now` (test-hooks) awaits `refresh`.
-- notifier: `notify_action` / `notify_observation` await `send`, which awaits `send_text`.
+- notifier: `notify_action` / `notify_observation` await `send`, which starts `send_text` and
+  awaits it.
+- git observer, after the run: the in-flight flag clears one microtask later (`.catch().finally()`).
 - `ObservationEngine`, the other observers, the prompt and the parser are synchronous.
 
 ## Tests
@@ -92,3 +94,11 @@ In the order of the original; a call that is `start(f()).await` is an `await f()
   its provider is the original's real client against a local sink that it listens on.
 - The original's cases by name: `rust/fixtures/sb-daemon/W9-DMN3/ported-tests.txt`.
 - The default git runner is run once, on a repository made for the test.
+
+## Checker
+
+An independent check on held-out inputs found three differences, repaired with tests: the cut goal
+at `submit`, one missing await around the notifier's `send_text`, and the git refresh freeing its
+flag one microtask early. Not checked: the adapters over the real `ProviderManager`,
+`BudgetTracker` and `TriggerRegistry` beyond reading them; the microtask count of the original's
+`import()` under plain Node (the port keeps the documented count under tsx).
