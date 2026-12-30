@@ -206,6 +206,8 @@ impl DelegationManager {
         } else {
             chain
         };
+        #[cfg(test)]
+        self.built_with.borrow_mut().push((order.clone(), strict));
         ProviderManager::new(
             ProviderManagerOptions {
                 default_provider: provider,
@@ -294,7 +296,7 @@ impl DelegationManager {
         )
     }
 
-    fn get_default_model_for_provider(&self, name: &str) -> Result<String, AppError> {
+    pub(super) fn get_default_model_for_provider(&self, name: &str) -> Result<String, AppError> {
         for (_, spec) in &self.opts.config.tiers {
             let spec = sb_js::trim(spec);
             let Some((provider, model)) = spec.split_once(':') else {

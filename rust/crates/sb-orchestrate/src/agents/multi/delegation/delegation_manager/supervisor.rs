@@ -109,6 +109,9 @@ pub struct DelegationManager {
     /// Seeded from the options, settable: the catalog service is built later.
     pub(super) model_intelligence: RefCell<Option<Rc<dyn ModelIntelligenceLookup>>>,
     pub(super) unified_budget_manager: RefCell<Option<Rc<UnifiedBudgetManager>>>,
+    /// The order and strictness each sub-agent's `ProviderManager` was built with.
+    #[cfg(test)]
+    pub(super) built_with: RefCell<Vec<(Vec<String>, bool)>>,
 }
 
 impl DelegationManager {
@@ -120,6 +123,8 @@ impl DelegationManager {
             parent_concurrency: RefCell::default(),
             model_intelligence: RefCell::new(model_intelligence),
             unified_budget_manager: RefCell::default(),
+            #[cfg(test)]
+            built_with: RefCell::default(),
         })
     }
 
