@@ -14,6 +14,13 @@
 
 Also `deployment/mod.rs` (8) and `deployment/logger.rs` (45, the logger the classes are given).
 
+Tests (rust/crates/sb-daemon/tests, lines): deploy_approval_bridge_test 261, deploy_replay 965,
+deploy_trigger_test 519, deployment_executor_test 277, deployment_executor_realfs_test 286,
+readiness_checker_test 303, validate_script_path_test 161, validate_script_path_realfs_test 36,
+deploy_common/mod.rs 306, deploy_common/masks.rs 50, deploy_edges/mod.rs 179.
+Fixtures (rust/fixtures/sb-daemon/W9-DMN4): worlds.ts 183, deploy.ts 282, edges.ts 135,
+ported-tests.txt 113 and the three recordings.
+
 The feature is on the owner list (W9-02). To remove it: `deployment/`, `triggers/deploy_*.rs`,
 `propose_deployment.rs`, their `mod` lines, the `tests/deploy*`, `tests/readiness_*` and
 `tests/validate_*` files, `Child::leave_stderr` in sb-proc and `rust/fixtures/sb-daemon/W9-DMN4`.
@@ -61,7 +68,7 @@ Nothing of the listed files.
 
 `rust/fixtures/sb-daemon/W9-DMN4`: `worlds.ts` holds invented project folders with their
 scripts, links, a fake `git`, environments and steps; `deploy.ts` runs them on the original.
-`deploy.json` (77 worlds), `edges.json` (94 worlds of the independent check, from `edges.ts`:
+`deploy.json` (77 worlds), `edges.json` (95 worlds of the independent check, from `edges.ts`:
 a throwing logger, a failing database, cancel and concurrent approvals among them) and
 `system.json` (5 worlds whose outcome is the system's own; recorded with `SB_SEED=system`).
 `tests/deploy_replay.rs` compares each step's answer, every spawn with its whole environment
@@ -77,11 +84,16 @@ the files that need `#!` scripts are compiled on Unix only, as are the replays.
 
 ## Independent check
 
-A checker who did not write the port compared both sides on inputs of its own: the 94 worlds of
+A checker who did not write the port compared both sides on inputs of its own: the worlds of
 `edges.json`, about 15 slow or timing-dependent worlds not kept, 1,250 random worlds, 100,000
-command lines and 7,000 script paths. In 5 of the first 250 random worlds the ends differed,
-all with auto-approved deploys still running, put down to the harness; the other 1,000, without
-auto-approval, did not differ. Four differences were found and repaired, each held by a test:
+command lines and 7,000 script paths. No difference was traced to the port's sources in the
+random worlds. Five of the first 250, all with auto-approved deploys still running, had differed:
+in four the comparison harness was at fault (both sides' traces, repaired, with the edge world
+"cannot be started, approved at once"); in one `cancel` arrives as the script exits, and the
+original itself answers either way. In a wider run of 650 worlds 8 differed in such races; with
+`cancel` or the steps a few milliseconds later the original gave the port's results in all 8.
+
+Four differences were found and repaired, each held by a test:
 
 - What the logger throws now takes the original's way instead of being swallowed.
 - Git's stderr is left unread, as the original leaves it.
