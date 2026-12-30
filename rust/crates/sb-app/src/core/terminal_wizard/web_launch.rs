@@ -165,7 +165,7 @@ pub async fn find_available_setup_wizard_port(
 }
 
 /// Whether one of the portal's two folders holds a build.
-pub fn has_web_setup_assets(module_dir: &str) -> bool {
+fn has_web_setup_assets(module_dir: &str) -> bool {
     let cwd = || sb_log::runtime_paths::safe_current_working_directory(module_dir);
     [
         path::resolve(&[module_dir, "../../web-portal/dist"], cwd),
@@ -187,7 +187,7 @@ pub fn code_root(install_root: Option<&str>, module_dir: &str) -> String {
 }
 
 /// Installs and builds the portal when there is no build. False when that did not give one.
-pub fn ensure_web_setup_assets_ready(deps: &TerminalWizardDeps) -> bool {
+pub(super) fn ensure_web_setup_assets_ready(deps: &TerminalWizardDeps) -> bool {
     let module_dir = deps.wizard.module_dir.as_str();
     if has_web_setup_assets(module_dir) {
         return true;

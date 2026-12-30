@@ -98,28 +98,12 @@ pub(super) fn is_model_name(value: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"._:/-".contains(&b))
 }
 
-/// An OpenCode hosted platform.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OpencodePlatform {
-    Zen,
-    Go,
-}
-
-impl OpencodePlatform {
-    pub fn base_url(self) -> &'static str {
-        match self {
-            Self::Zen => OPENCODE_ZEN_BASE_URL,
-            Self::Go => OPENCODE_GO_BASE_URL,
-        }
-    }
-}
-
+/// The address of an OpenCode hosted platform: `go`, or `zen` for anything else.
 pub fn get_opencode_base_url(platform: Option<&str>) -> &'static str {
-    let platform = match to_lower_case(trim(platform.unwrap_or_default())).as_str() {
-        "go" => OpencodePlatform::Go,
-        _ => OpencodePlatform::Zen,
-    };
-    platform.base_url()
+    match to_lower_case(trim(platform.unwrap_or_default())).as_str() {
+        "go" => OPENCODE_GO_BASE_URL,
+        _ => OPENCODE_ZEN_BASE_URL,
+    }
 }
 
 const fn field(

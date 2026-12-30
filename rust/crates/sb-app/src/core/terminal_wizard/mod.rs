@@ -23,6 +23,7 @@ use sb_values::common::launcher_guidance::get_source_setup_command;
 
 use crate::core::setup_wizard::{SetupWizard, WizardDeps};
 use prompt::Prompter;
+use web_launch::ensure_web_setup_assets_ready;
 
 pub use answers::{
     ChannelCredentialField, ProviderAuthMode, RagDecision, RagInput, ValidationResult,
@@ -30,15 +31,14 @@ pub use answers::{
     resolve_rag_setup, sanitize_env_value, validate_channel_credentials, validate_unity_path,
 };
 pub use catalog::{
-    OpencodePlatform, TERMINAL_WIZARD_DEFAULT_ENV_KEYS, TERMINAL_WIZARD_OWNED_ENV_KEYS,
+    TERMINAL_WIZARD_DEFAULT_ENV_KEYS, TERMINAL_WIZARD_OWNED_ENV_KEYS,
     get_channel_credential_fields, get_opencode_base_url, terminal_wizard_owned_env_keys_for,
 };
 pub use env_render::{McpDeps, generate_env_content, project_local_mcp_awaiting_trust};
 pub use system::{Commands, SystemCommands, SystemTerminal};
 pub use web_launch::{
     LaunchError, LaunchWebSetupWizardOptions, PortError, WebWizard, code_root,
-    ensure_web_setup_assets_ready, find_available_setup_wizard_port, get_browser_command,
-    has_web_setup_assets, launch_web_setup_wizard,
+    find_available_setup_wizard_port, get_browser_command, launch_web_setup_wizard,
 };
 
 /// `"cancelled"`, `"maximum retries"` and what a step throws.
