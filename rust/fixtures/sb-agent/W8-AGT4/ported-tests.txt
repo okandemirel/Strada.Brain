@@ -28,7 +28,7 @@ believes a tool that declares itself read-only	ported_ag2_gates::dynamic_tool_wr
 still knows the built-in write tools	ported_ag2_gates::dynamic_tool_write_policy::still_knows_the_built_in_write_tools [W8-AG2]
 
 # src/agents/goal-tree-settles.test.ts
-settles the tree as completed when the run ends cleanly, so prune can reclaim it	ported_agt4_run_contract::goal_tree_settles::settles_the_tree_as_completed_when_the_run_ends_cleanly_so_prune_can_reclaim_it
+settles the tree as completed when the run ends cleanly, so prune can reclaim it	ported_agt4_run_contract::goal_tree_settles::settles_the_tree_as_completed_when_the_run_ends_cleanly_so_prune_can_reclaim_it (a real decomposer over a scripted planner in place of the stub)
 
 # src/agents/liveness-hub.test.ts
 relays activity to the subscriber for the same chatId	liveness_hub::relays_activity_to_the_subscriber_for_the_same_chat_id [W8-AG1]

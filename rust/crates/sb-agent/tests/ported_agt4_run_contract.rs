@@ -36,6 +36,8 @@ use sb_rt::{AbortController, AbortSignal, Thrown};
 use sb_session::agents::message::Message;
 use sb_session::agents::orchestrator_session_manager::SessionRef;
 
+const REPAIRED: &str =
+    "Conversation repaired before the provider call (tool pairing / empty turn / head)";
 const TOO_LONG: &str = "Bad Request: message is too long";
 
 /// The channel of a test: it keeps what it was sent, and may refuse to ask.
@@ -427,7 +429,10 @@ mod conversation_contract {
                 ));
             }
             let h = harness(model(replies, "done reading"), reader(), false, |_| {});
+            let repaired = logged(REPAIRED).len();
             h.run(RunnerMode::Worker, |_| {}).await.unwrap();
+            // The turn is written in order: the repair before a call would hide one that is not.
+            assert_eq!(logged(REPAIRED).len(), repaired);
 
             let messages = held(&h.run_session());
             assert!(
