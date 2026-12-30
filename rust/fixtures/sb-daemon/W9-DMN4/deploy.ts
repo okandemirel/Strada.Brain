@@ -250,7 +250,15 @@ async function run(name: string): Promise<unknown[]> {
     counting++;
     tick = "later";
     const result = await step(op, a, b, c, d);
+    // What the step set off in this turn of the loop belongs to it.
+    if (EDGES) for (let i = 0; i < 20; i++) await null;
     steps.push({ op, ...result, ...trace });
+  }
+  // A deploy still running has its say in this world, not in the next.
+  if (EDGES && executor!) {
+    trace = { spawns: [], logs: [], events: [] };
+    await settled();
+    steps.push({ op: "end", ...trace });
   }
   if (loop!) await attempt(() => loop.stop());
   storage.close();

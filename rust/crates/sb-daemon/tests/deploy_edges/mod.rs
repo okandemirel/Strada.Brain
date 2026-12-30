@@ -12,10 +12,10 @@ use sb_daemon::daemon::error::DaemonError;
 use sb_daemon::daemon::security::approval_queue::ApprovalQueue;
 use sb_js::json::Value;
 use sb_replay::object;
-use sb_rt::{Bus, BusListener, Handled, Hooks, sleep, start};
+use sb_rt::{Bus, BusListener, Handled, Hooks, start};
 
 use super::{
-    Attempt, World, as_object, attempt, done, member, number_of, ok, string, text, thrown,
+    Attempt, World, as_object, attempt, done, member, number_of, ok, sleep, string, text, thrown,
 };
 
 pub const EDGES: &str = "edges.json";

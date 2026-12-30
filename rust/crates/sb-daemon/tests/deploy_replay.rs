@@ -52,7 +52,7 @@ use sb_providers::agents::providers::provider_health::{
 };
 use sb_records::daemon::daemon_storage::DaemonStorage;
 use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
-use sb_rt::{Bus, BusListener, Emit, Handled, date_now, sleep, start};
+use sb_rt::{Bus, BusListener, Emit, Handled, date_now, start};
 
 const TIMES: [&str; 9] = [
     "proposedAt",
@@ -359,6 +359,12 @@ fn daemon_config() -> DaemonConfig {
         },
         trigger_fire_retention_days: 30.0,
     }
+}
+
+/// A promise a timer resolves: whoever awaits it goes on in a microtask, not in the timer's call.
+async fn sleep(ms: f64) {
+    sb_rt::sleep(ms).await;
+    sb_rt::yield_now().await;
 }
 
 async fn until(state: impl Fn() -> bool) {
@@ -684,11 +690,15 @@ impl World {
     }
 
     /// One entry of the trace: the step, what it returned and what it did.
-    fn seen(&self, op: &str, found: Attempt) -> Value {
+    fn entry(&self, op: &str, found: Attempt) -> Value {
         let mut entries: Object = [(JsString::from("op"), text(op))].into_iter().collect();
         for (key, value) in found {
             entries.insert(key, value);
         }
+        let (spawns, lines, events) = self.take_trace();
+        entries.insert("spawns", spawns);
+        entries.insert("logs", lines);
+        entries.insert("events", events);
         Value::Object(entries)
     }
 
@@ -880,16 +890,19 @@ async fn play(input: Value, events: Reported, edges: bool) -> Value {
         sb_rt::yield_now().await;
         let step = step.as_array().unwrap();
         let found = world.step(step).await;
-        let seen = world.seen(&string(&step[0]), found);
-        let mut entry = seen.as_object().unwrap().clone();
-        let (spawns, lines, events) = world.take_trace();
-        entry.insert("spawns", spawns);
-        entry.insert("logs", lines);
-        entry.insert("events", events);
-        steps.push(Value::Object(entry));
+        if edges {
+            for _ in 0..20 {
+                sb_rt::yield_now().await;
+            }
+        }
+        steps.push(world.entry(&string(&step[0]), found));
     }
     let deployment = world.deployment.borrow().clone();
     if let Some(deployment) = deployment {
+        if edges {
+            world.settled().await;
+            steps.push(world.entry("end", done()));
+        }
         let stopped = deployment.heartbeat.clone().shutdown().await;
         // Some edge worlds end without a database.
         assert!(edges || stopped.is_ok());

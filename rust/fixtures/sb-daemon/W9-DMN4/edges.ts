@@ -71,6 +71,7 @@ edge("cancelled during the verify", { ...hooks("echo live", WAITS, "echo restore
 edge("cancelled during the rollback", { ...hooks("echo boom >&2; exit 1", "exit 0", WAITS), steps: [["propose"], during(["history"], ["cancel"], ["history"]), ["history"]] });
 edge("two approvals in one turn", flow({}, [["ready"], ["fire"], ["fire"], ["decideAll", "approve", "ken"], ["history"], ["stats"], ["state"]]));
 edge("approved as it is asked", { ...flow({}, [["ready"], ["fire"], ["shouldFire"], ["release"], ["shouldFire"], ["shouldFire"], ["ready"], ["shouldFire"], ["history"]]), eager: true });
+edge("cannot be started, approved at once", { ...flow({ config: { scriptPath: "scripts" } }, [["ready"], ["fire"], ["inProgress"], ["history"], ["stats"]]), eager: true });
 edge("denied while another runs", flow({ files: deploy(WAITS) }, [["ready"], ["fire"], ["decide", "approve", "leo"], ["fire"], ["decide", "deny", "leo"], ["state"], ["shouldFire"], ["ready"], ["release"], ["state"], ["history"]]));
 edge("approved while another runs", flow({ files: deploy(WAITS) }, [["ready"], ["fire"], ["decide", "approve", "leo"], ["fire"], ["decide", "approve", "leo"], ["ready"], ["shouldFire"], ["release"], ["state"], ["history"]]));
 edge("same deploy three times", { files: deploy(), steps: [["propose"], ["propose"], ["together", [["execute", 0, "a"], ["execute", 0, "b"], ["execute", 1, "c"], ["inProgress"], ["history"]]], ["history"]] });
