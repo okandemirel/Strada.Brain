@@ -46,6 +46,8 @@ hashlink.workspace = true
 # The crate's own tests reach the stand-ins.
 sb-agent = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+# The conversation-contract cases read the run's session behind the port.
+sb-engine = { path = "../sb-engine", features = ["test-hooks"] }
 # The dispose case counts the armed timers.
 sb-rt = { workspace = true, features = ["test-hooks"] }
 # The silent-stream cases read the run clock's silence accumulator.

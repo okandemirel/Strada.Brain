@@ -185,6 +185,29 @@ pub fn create_agent_core_port(deps: Rc<dyn PortDeps>) -> Result<AgentCorePort, A
     })
 }
 
+/// A look at the run context of a port, for a test.
+#[cfg(any(test, feature = "test-hooks"))]
+pub type RunContextProbe = Box<dyn Fn() -> Option<Rc<EngineRunContext>>>;
+
+/// [`create_agent_core_port`] with a look at the run context behind the port (`debugRunContext`).
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn create_observed_agent_core_port(
+    deps: Rc<dyn PortDeps>,
+) -> Result<(AgentCorePort, RunContextProbe), AppError> {
+    let port = EnginePort::new(Rc::clone(&deps));
+    let gateway = deps.create_gateway();
+    let seed = build_policy_seed(&deps.budget_deps())?;
+    let adapter = Rc::clone(&port.run_health_adapter);
+    let observed = Rc::clone(&port);
+    let built = AgentCorePort {
+        port,
+        gateway,
+        seed,
+        create_health_core: Box::new(move || Rc::clone(&adapter) as Rc<dyn HealthCore>),
+    };
+    Ok((built, Box::new(move || observed.debug_run_context())))
+}
+
 fn thrown<T: 'static>(error: AppError) -> LocalFuture<'static, Result<T, AppError>> {
     Box::pin(std::future::ready(Err(error)))
 }
