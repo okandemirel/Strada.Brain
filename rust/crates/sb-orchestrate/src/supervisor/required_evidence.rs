@@ -750,7 +750,7 @@ fn satisfies(args: &JsString, key: &str, value: &JsString) -> Result<bool, JsErr
             Value::Object(object) => {
                 object.get("filter").is_none() && object.get("categories").is_none()
             }
-            Value::Array(_) => true,
+            // `"filter" in []`: an array inherits a method of that name.
             _ => false,
         });
     }

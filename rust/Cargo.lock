@@ -2538,7 +2538,6 @@ dependencies = [
  "sb-testkit",
  "sb-turn",
  "sb-values",
- "thiserror",
 ]
 
 [[package]]

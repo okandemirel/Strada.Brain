@@ -25,10 +25,6 @@ impl OrderedIds {
         self.seen.contains(id)
     }
 
-    pub fn len(&self) -> usize {
-        self.order.len()
-    }
-
     pub fn is_empty(&self) -> bool {
         self.order.is_empty()
     }

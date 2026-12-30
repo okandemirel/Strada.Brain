@@ -21,7 +21,6 @@ sb-prompt = { path = "../sb-prompt" }
 sb-agent = { path = "../sb-agent" }
 
 getrandom.workspace = true
-thiserror.workspace = true
 async-trait = "0.1"
 
 [dev-dependencies]
