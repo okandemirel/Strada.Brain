@@ -60,6 +60,11 @@ impl BackgroundExecutor {
         task: &Task,
         baseline: Option<&LinkedHashSet<String>>,
     ) -> Result<()> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(stub) = self.stubs.get().integrate_milestone_branches {
+            stub();
+            return Ok(());
+        }
         let Some(root) = self.project_path.clone().filter(|root| !root.is_empty()) else {
             return Ok(());
         };

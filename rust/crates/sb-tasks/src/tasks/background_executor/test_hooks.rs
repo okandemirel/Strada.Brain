@@ -5,10 +5,11 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
+use sb_contracts::goals::types::GoalTree;
 use sb_contracts::tasks::orchestrator_contract::ProgressSink;
 use sb_contracts::tasks::types::Task;
 use sb_js::JsString;
-use sb_rt::{AbortReason, AbortSignal};
+use sb_rt::{AbortController, AbortReason, AbortSignal};
 
 use super::mission_recovery::KeepAlive;
 use super::scheduler::{BackgroundExecutor, QueueEntry};
@@ -24,6 +25,10 @@ pub struct MethodStubs {
     /// `lineageTipOf = () => null`.
     pub no_lineage_tip: bool,
     pub budget_still_walls: Option<bool>,
+    pub completed_node_count: Option<Rc<dyn Fn() -> Option<f64>>>,
+    /// Called instead of the integration.
+    pub integrate_milestone_branches: Option<Rc<dyn Fn()>>,
+    pub schedule_mission_keep_alive: Option<bool>,
 }
 
 #[derive(Default)]
@@ -127,5 +132,31 @@ impl BackgroundExecutor {
 
     pub fn keep_alive_escalated_for_tests(&self) -> bool {
         self.mission.keep_alive_escalated.get()
+    }
+
+    pub fn set_keep_alive_escalated_for_tests(&self, escalated: bool) {
+        self.mission.keep_alive_escalated.set(escalated);
+    }
+
+    pub fn reap_stuck_tasks_for_tests(&self) -> Result<(), AppError> {
+        self.reap_stuck_tasks()
+    }
+
+    pub fn reap_lost_workspaces_for_tests(&self) -> Result<(), AppError> {
+        self.reap_lost_workspaces()
+    }
+
+    /// The abort handle of the first run in flight.
+    pub fn first_inflight_for_tests(&self) -> Option<AbortController> {
+        self.inflight.borrow().values().next().cloned()
+    }
+
+    /// `emitGoalNarrative(task, tree)`.
+    pub fn emit_goal_narrative_for_tests(
+        &self,
+        task: &Task,
+        tree: &GoalTree,
+    ) -> Result<(), AppError> {
+        self.emit_narrative(task, tree)
     }
 }

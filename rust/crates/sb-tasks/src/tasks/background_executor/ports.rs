@@ -77,6 +77,11 @@ pub trait ExecutorTasks {
         let _ = id;
         Ok(())
     }
+    /// The soft field `estimatedCostUsd` of a task; a stored task has none.
+    fn estimated_cost_usd(&self, task_id: &str) -> Option<f64> {
+        let _ = task_id;
+        None
+    }
     fn set_verification(&self, id: &str, verdict: &TaskTestVerdict) {
         let _ = (id, verdict);
     }

@@ -294,7 +294,7 @@ impl BackgroundExecutor {
         }
     }
 
-    fn emit_narrative(&self, task: &Task, tree: &GoalTree) -> Result<(), AppError> {
+    pub(super) fn emit_narrative(&self, task: &Task, tree: &GoalTree) -> Result<(), AppError> {
         if self.workspace_bus.borrow().is_none() {
             return Ok(());
         }
