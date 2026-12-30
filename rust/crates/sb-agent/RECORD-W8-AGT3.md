@@ -34,21 +34,34 @@ No new recording: no case needs more from the original than its own assertions.
 - `dmPolicyConfig.defaultLevel` (composite gate): the orchestrator only asks
   `isAutonomousActive`, and the ported `DMPolicy` has no level, so the Rust cases set none.
 - composite gate, hot-loaded skill: a stand-in `create_skill`, as `sb-extensions` is not a
-  dependency of this crate.
+  dependency allowed to this unit, so `CreateSkillTool` itself does not run in the three
+  hot-load cases; the line "hot-loaded and is available" is the stand-in's.
+- phase write gate: where a case reads a step's summary, the original stubs error recovery
+  and the port composes the turn from its parts (`record_without_advice`).
+- interactive v2: the port takes no flag set, so the deprecated-id case runs the only driver.
+- media and tool offer: invented file names and contents differ from the original's.
 
 ## Files
 
 | File | Lines | Change |
 | --- | --- | --- |
-| `rust/crates/sb-agent/RECORD-W8-AGT3.md` | | new |
-| `rust/fixtures/sb-agent/W8-AGT3/ported-tests.txt` | | new |
-| `src/agents/orchestrator/{interactive_driver,dependency_setup,tool_execution}.rs` | | `null` input (Check) |
-| `src/agents/orchestrator/test_access.rs` | | `batch_progress_for_tests` |
-| `tests/ported_agt3_null_input.rs` | | new |
+| `rust/crates/sb-agent/RECORD-W8-AGT3.md` | this file | new |
+| `rust/fixtures/sb-agent/W8-AGT3/ported-tests.txt` | 149 | new |
+| `rust/crates/sb-agent/src/agents/orchestrator/interactive_driver.rs` | 830 | `fields_read`, used in the reviews and the progress signal |
+| `rust/crates/sb-agent/src/agents/orchestrator/dependency_setup.rs` | 667 | clarification review uses it |
+| `rust/crates/sb-agent/src/agents/orchestrator/tool_execution.rs` | 1171 | vault-first read uses it |
+| `rust/crates/sb-agent/src/agents/orchestrator/test_access.rs` | 255 | `batch_progress_for_tests` (test hooks only) |
+| `rust/crates/sb-agent/tests/ported_agt3_null_input.rs` | 114 | new |
+
+No lower crate changed.
 
 ## Await points
 
-No product or test function was added.
+No await was added, removed or moved. `fields_read` is synchronous and returns through `?`
+in `review_self_managed_write_operation`, `resolve_ask_user_clarification_intervention`,
+the interaction review and `execute_single_tool_call`, ahead of the awaits that already
+followed the reads it replaces. The new tests await `execute_tool_calls_for_tests` as the
+original's cases await `executeToolCalls`.
 
 ## Check
 
@@ -101,3 +114,7 @@ the 14 files (107 pass).
 Repair tests: `tests/ported_agt3_null_input.rs` (6; with `fields_read` answering an empty object
 for `null`, 5 fail, and the sixth holds what must not change). Nothing of this unit's additions
 was found to remove.
+
+Not covered by held-out inputs: tool offer, interactive v2 and the write hook. The
+clarification site of the repair follows `orchestrator.ts` `toolCall.input["question"]` by
+reading: a Rust test covers it, no driver ran it on the original.

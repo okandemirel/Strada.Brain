@@ -19,6 +19,8 @@ refuses a batch it cannot read rather than finding no writes in it	ported_ag2_ga
 refuses a batch nested inside a batch	ported_ag2_gates::batch_gate::refuses_a_batch_nested_inside_a_batch
 
 # src/agents/orchestrator-composite-gate.test.ts
+# The three hot-load cases run a stand-in create_skill: sb-extensions is not a dependency allowed
+# to this unit.
 asks before a chain that deletes a file, as it asks before the delete alone	ported_ag2_gates::composite_gate::asks_before_a_chain_that_deletes_a_file_as_it_asks_before_the_delete_alone
 judges a chain's edits by the files they touch, not the chain's own input	ported_ag2_gates::composite_gate::judges_a_chains_edits_by_the_files_they_touch_not_the_chains_own_input
 refuses a chain whose shell step would be refused alone	ported_ag2_gates::composite_gate::refuses_a_chain_whose_shell_step_would_be_refused_alone
