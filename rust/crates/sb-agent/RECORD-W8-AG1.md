@@ -19,7 +19,8 @@ own forwards into the engine and `portOnEpochRollover`), `ag2.rs` (stubs and tes
 second half), `test_access.rs` (test builds only), `error.rs`. `AgentCorePortRunContext` is
 `sb-engine`'s `EngineRunContext`.
 
-Lower crates: no source changes. `rust/Cargo.lock` gains the new crate.
+Lower crates: one additive change, made by the check below: `SetupDeps::live_tool_read_only` in
+`sb-engine`, a default method that returns `None`. `rust/Cargo.lock` gains the new crate.
 
 ## Left out, proofs run again 2026-12-30
 
@@ -33,6 +34,9 @@ Lower crates: no source changes. `rust/Cargo.lock` gains the new crate.
 | W8-07 | `projectPathOverride`/`workingDirectoryOverride`: two interface declarations and the reads; no assignment. |
 | W8-14 | `applyWriteHookToToolResult`: the definition and `tests/vault/orchestrator-write-hook.test.ts`. |
 | W8-17 | `taskClassifier` is built in the field initialiser (:1090); `resolveSupervisorFallbackPath` returns `"direct_worker"`. |
+
+The option `dmPolicyConfig` is left out too: only orchestrator.ts names it (:1180 declaration, :1278
+read), and `DMPolicy::new()` of the lower crate takes no settings.
 
 ## Await points
 
@@ -126,3 +130,27 @@ Not recorded: a whole run of the port (it needs `silentStream`), admission with 
 
 The recordings found one porting error, fixed: a resubmitted task whose run failed was swallowed
 instead of surfacing as an unhandled rejection.
+
+## Check
+
+Compared: 201 inputs of the check's own, recorded from the original and replayed by this crate's
+tests in place of the committed ones: recovery 44, admission and synthesis 54, world 23, scope 15,
+smaller members 31, goals 16, the wired engine 18. All replay equal. Two replay helpers were widened
+for that run only (the MCP fields of the dependency status, a framework section with a lone
+surrogate), and the times written into the checkpoint rows were set to a date already past. All of
+the original in scope was read against the Rust.
+
+Found by reading, and repaired, each with a test in `tests/live_tools_test.rs`:
+
+- The run's control-loop tracker asked a copy of the tool metadata taken at setup. The original asks
+  the live map, so a `unity_*` writer added during a run ends a read-only streak.
+- The intervention dependencies held a copy of the clarification context's tool metadata; the
+  original's holds the live map.
+
+Removed: `AgentError::to_js_string`, which nothing called.
+
+Open: `ContextBuilderDeps.active_goal_trees` is a copy made when the context is built. The original
+passes its live map and reads it after the memory layers were awaited, so a goal tree that changes
+during those awaits shows its old state under "Open Tasks" here. The field is a
+`Rc<RefCell<HashMap>>` of `sb-prompt` and the class shares a `LinkedHashMap` with `sb-session`; one
+map for both needs a change of the field's type, which is not additive.
