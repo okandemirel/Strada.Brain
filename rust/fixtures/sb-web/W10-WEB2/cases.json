@@ -144,7 +144,7 @@
     "headers": {
      "Content-Type": "application/json"
     },
-    "body": "{\"markdown\":\"# Monitor Export\\n\\n**Goal:** owner work\\n**Root ID:** goal_1_own\\n\\n## DAG Summary\\n\\n| Metric | Value |\\n|--------|-------|\\n| Total tasks | 2 |\\n| Completed | 1 |\\n| Failed | 1 |\\n| Progress | 50% |\\n\\n## Tasks\\n\\n| Status | Task | Depth |\\n|--------|------|-------|\\n| [done] | first step | 1 |\\n| [FAIL] | second step | 1 |\\n\\n---\\n*Exported at 2026-12-30T09:11:42.785Z*\\n\"}",
+    "body": "{\"markdown\":\"# Monitor Export\\n\\n**Goal:** owner work\\n**Root ID:** goal_1_own\\n\\n## DAG Summary\\n\\n| Metric | Value |\\n|--------|-------|\\n| Total tasks | 2 |\\n| Completed | 1 |\\n| Failed | 1 |\\n| Progress | 50% |\\n\\n## Tasks\\n\\n| Status | Task | Depth |\\n|--------|------|-------|\\n| [done] | first step | 1 |\\n| [FAIL] | second step | 1 |\\n\\n---\\n*Exported at 2026-12-30T10:53:20.731Z*\\n\"}",
     "handled": true
    }
   },
@@ -167,7 +167,7 @@
       "rootId": "r",
       "action": "approve",
       "source": "dashboard",
-      "timestamp": 1798621902787
+      "timestamp": 1798628000732
      }
     ]
    }
@@ -323,7 +323,7 @@
     "headers": {
      "Content-Type": "application/json"
     },
-    "body": "{\"markdown\":\"# Monitor Export\\n\\n**Goal:** guest work 😀\\n**Root ID:** goal_2_guest\\n\\n## DAG Summary\\n\\n| Metric | Value |\\n|--------|-------|\\n| Total tasks | 2 |\\n| Completed | 1 |\\n| Failed | 1 |\\n| Progress | 50% |\\n\\n## Tasks\\n\\n| Status | Task | Depth |\\n|--------|------|-------|\\n| [done] | first step | 1 |\\n| [FAIL] | second step | 1 |\\n\\n## Review Results\\n\\n- **review_result** (task: task-guest): looks good\\n\\n---\\n*Exported at 2026-12-30T09:11:42.789Z*\\n\"}",
+    "body": "{\"markdown\":\"# Monitor Export\\n\\n**Goal:** guest work 😀\\n**Root ID:** goal_2_guest\\n\\n## DAG Summary\\n\\n| Metric | Value |\\n|--------|-------|\\n| Total tasks | 2 |\\n| Completed | 1 |\\n| Failed | 1 |\\n| Progress | 50% |\\n\\n## Tasks\\n\\n| Status | Task | Depth |\\n|--------|------|-------|\\n| [done] | first step | 1 |\\n| [FAIL] | second step | 1 |\\n\\n## Review Results\\n\\n- **review_result** (task: task-guest): looks good\\n\\n---\\n*Exported at 2026-12-30T10:53:20.735Z*\\n\"}",
     "handled": true
    }
   },
@@ -361,7 +361,7 @@
       "rootId": "",
       "action": "skip",
       "source": "dashboard",
-      "timestamp": 1798621902790
+      "timestamp": 1798628000735
      }
     ]
    }
@@ -789,7 +789,7 @@
       "rootId": "",
       "action": "approve",
       "source": "dashboard",
-      "timestamp": 1798621902796
+      "timestamp": 1798628000740
      }
     ]
    }
@@ -903,7 +903,7 @@
     "headers": {
      "Content-Type": "application/json"
     },
-    "body": "{\"canvas\":{\"id\":\"p-owner\",\"sessionId\":\"p-owner\",\"userId\":\"p-owner\",\"projectFingerprint\":\"fp1\",\"shapes\":\"[{\\\"id\\\":\\\"s1\\\",\\\"type\\\":\\\"box\\\",\\\"extra\\\":\\\"😀\\\"}]\",\"connections\":\"[{\\\"id\\\":\\\"c\\\",\\\"from\\\":\\\"s1\\\",\\\"to\\\":\\\"s1\\\"}]\",\"viewport\":\"{\\\"x\\\":1}\",\"version\":1,\"createdAt\":10,\"updatedAt\":1798621902801}}",
+    "body": "{\"canvas\":{\"id\":\"p-owner\",\"sessionId\":\"p-owner\",\"userId\":\"p-owner\",\"projectFingerprint\":\"fp1\",\"shapes\":\"[{\\\"id\\\":\\\"s1\\\",\\\"type\\\":\\\"box\\\",\\\"extra\\\":\\\"😀\\\"}]\",\"connections\":\"[{\\\"id\\\":\\\"c\\\",\\\"from\\\":\\\"s1\\\",\\\"to\\\":\\\"s1\\\"}]\",\"viewport\":\"{\\\"x\\\":1}\",\"version\":1,\"createdAt\":10,\"updatedAt\":1798628000744}}",
     "handled": true
    }
   },
@@ -1135,7 +1135,7 @@
     "headers": {
      "Content-Type": "application/json"
     },
-    "body": "{\"canvases\":[{\"id\":\"p-guest\",\"sessionId\":\"p-guest\",\"userId\":\"p-guest\",\"projectFingerprint\":\"fp1\",\"shapes\":\"[]\",\"connections\":\"[]\",\"version\":1,\"createdAt\":1798621902810,\"updatedAt\":1798621902810}]}",
+    "body": "{\"canvases\":[{\"id\":\"p-guest\",\"sessionId\":\"p-guest\",\"userId\":\"p-guest\",\"projectFingerprint\":\"fp1\",\"shapes\":\"[]\",\"connections\":\"[]\",\"version\":1,\"createdAt\":1798628000749,\"updatedAt\":1798628000749}]}",
     "handled": true
    }
   },
@@ -1262,7 +1262,7 @@
     "headers": {
      "Content-Type": "application/json"
     },
-    "body": "{\"sessionId\":\"p-owner\",\"shapes\":[],\"connections\":[],\"viewport\":null,\"exportedAt\":1798621902811}",
+    "body": "{\"sessionId\":\"p-owner\",\"shapes\":[],\"connections\":[],\"viewport\":null,\"exportedAt\":1798628000751}",
     "handled": true
    }
   },
@@ -2295,7 +2295,7 @@
     "headers": {
      "Content-Type": "application/json"
     },
-    "body": "{\"items\":[{\"id\":\"generic:11111111\",\"kind\":\"framework\",\"name\":\"Named vault\"},{\"id\":\"self:self\",\"kind\":\"self\",\"name\":\"Strada.Brain (self)\"}]}",
+    "body": "{\"items\":[{\"id\":\"generic:11111111\",\"kind\":\"framework\",\"name\":\"Named vault\"},{\"id\":\"self:self\",\"kind\":\"self\",\"name\":\"Strada.Brain (self)\"},{\"id\":\"generic:22222222\",\"kind\":\"framework\",\"name\":\"Framework\"},{\"id\":\"generic:33333333\",\"kind\":\"framework\",\"name\":\"Framework\"}]}",
     "handled": true
    }
   },
@@ -2463,7 +2463,7 @@
     "headers": {
      "Content-Type": "application/json"
     },
-    "body": "{\"fileRead\":{\"hits\":0,\"misses\":0,\"stale\":0,\"hitRatePct\":0},\"timestamp\":\"2026-12-30T09:11:42.833Z\"}",
+    "body": "{\"fileRead\":{\"hits\":0,\"misses\":0,\"stale\":0,\"hitRatePct\":0},\"timestamp\":\"2026-12-30T10:53:20.769Z\"}",
     "handled": true
    }
   },
@@ -3104,8 +3104,562 @@
     "headers": {
      "Content-Type": "application/json"
     },
-    "body": "{\"items\":[{\"id\":\"self:self\",\"kind\":\"self\",\"name\":\"Strada.Brain (self)\"}]}",
+    "body": "{\"items\":[{\"id\":\"self:self\",\"kind\":\"self\",\"name\":\"Strada.Brain (self)\"},{\"id\":\"generic:22222222\",\"kind\":\"framework\",\"name\":\"Framework\"},{\"id\":\"generic:33333333\",\"kind\":\"framework\",\"name\":\"Framework\"}]}",
     "handled": true
+   }
+  },
+  {
+   "name": "217 POST /api/canvas/p-guest/export guest",
+   "method": "POST",
+   "url": "/api/canvas/p-guest/export",
+   "who": "guest",
+   "answer": {
+    "status": 404,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Canvas not found\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "218 GET /api/monitor/task/task-owner owner without identity",
+   "method": "GET",
+   "url": "/api/monitor/task/task-owner",
+   "who": "owner",
+   "without": "identity",
+   "answer": {
+    "status": 503,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Identity state unavailable\",\"reason\":\"whose boards these are cannot be established right now: the identity database could not be read: Error: identity database is locked. Refusing rather than guessing.\",\"code\":\"unavailable:identity-store\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "219 GET /api/monitor/activity owner without identity",
+   "method": "GET",
+   "url": "/api/monitor/activity",
+   "who": "owner",
+   "without": "identity",
+   "answer": {
+    "status": 503,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Identity state unavailable\",\"reason\":\"whose boards these are cannot be established right now: the identity database could not be read: Error: identity database is locked. Refusing rather than guessing.\",\"code\":\"unavailable:identity-store\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "220 POST /api/monitor/export owner without identity",
+   "method": "POST",
+   "url": "/api/monitor/export",
+   "who": "owner",
+   "without": "identity",
+   "answer": {
+    "status": 503,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Identity state unavailable\",\"reason\":\"whose boards these are cannot be established right now: the identity database could not be read: Error: identity database is locked. Refusing rather than guessing.\",\"code\":\"unavailable:identity-store\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "221 PUT /api/canvas/p-owner owner without identity",
+   "method": "PUT",
+   "url": "/api/canvas/p-owner",
+   "who": "owner",
+   "without": "identity",
+   "body": "{}",
+   "answer": {
+    "status": 503,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Identity state unavailable\",\"reason\":\"whose canvas this is cannot be established right now: the identity database could not be read: Error: identity database is locked. Refusing rather than guessing.\",\"code\":\"unavailable:identity-store\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "222 POST /api/canvas/p-owner/export owner without identity",
+   "method": "POST",
+   "url": "/api/canvas/p-owner/export",
+   "who": "owner",
+   "without": "identity",
+   "answer": {
+    "status": 503,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Identity state unavailable\",\"reason\":\"whose canvas this is cannot be established right now: the identity database could not be read: Error: identity database is locked. Refusing rather than guessing.\",\"code\":\"unavailable:identity-store\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "223 DELETE /api/canvas/p-owner owner without identity",
+   "method": "DELETE",
+   "url": "/api/canvas/p-owner",
+   "who": "owner",
+   "without": "identity",
+   "answer": {
+    "status": 503,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Identity state unavailable\",\"reason\":\"whose canvas this is cannot be established right now: the identity database could not be read: Error: identity database is locked. Refusing rather than guessing.\",\"code\":\"unavailable:identity-store\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "224 POST /api/monitor/task/task-owner/approve owner",
+   "method": "POST",
+   "url": "/api/monitor/task/task-owner/approve",
+   "who": "owner",
+   "silent": true,
+   "bigBody": 4097,
+   "answer": {
+    "handled": true,
+    "destroyed": true,
+    "status": 413,
+    "headers": {
+     "Content-Type": "application/json"
+    }
+   }
+  },
+  {
+   "name": "225 POST /api/monitor/task/task-owner/skip owner",
+   "method": "POST",
+   "url": "/api/monitor/task/task-owner/skip",
+   "who": "owner",
+   "silent": true,
+   "bigBody": 4097,
+   "answer": {
+    "handled": true,
+    "destroyed": true,
+    "status": 413,
+    "headers": {
+     "Content-Type": "application/json"
+    }
+   }
+  },
+  {
+   "name": "226 GET /api/monitor/dag owner without stores",
+   "method": "GET",
+   "url": "/api/monitor/dag",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 200,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"dag\":null}",
+    "handled": true
+   }
+  },
+  {
+   "name": "227 GET /api/monitor/tasks owner without stores",
+   "method": "GET",
+   "url": "/api/monitor/tasks",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 200,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"tasks\":[]}",
+    "handled": true
+   }
+  },
+  {
+   "name": "228 GET /api/monitor/task/goal_1_own-a owner without stores",
+   "method": "GET",
+   "url": "/api/monitor/task/goal_1_own-a",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Failed to retrieve task\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "229 GET /api/monitor/activity owner without stores",
+   "method": "GET",
+   "url": "/api/monitor/activity",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 200,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"entries\":[{\"taskId\":\"task-owner\",\"action\":\"task_started\",\"detail\":\"start\",\"timestamp\":1000,\"conversationId\":\"p-owner\"},{\"action\":\"tick\",\"detail\":\"instance\",\"timestamp\":1200}]}",
+    "handled": true
+   }
+  },
+  {
+   "name": "230 POST /api/monitor/export owner without stores",
+   "method": "POST",
+   "url": "/api/monitor/export",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Failed to generate export\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "231 GET /api/canvas/project/fp1 owner without stores",
+   "method": "GET",
+   "url": "/api/canvas/project/fp1",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Failed to list canvases\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "232 GET /api/canvas/p-owner owner without stores",
+   "method": "GET",
+   "url": "/api/canvas/p-owner",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Failed to retrieve canvas\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "233 PUT /api/canvas/p-owner owner without stores",
+   "method": "PUT",
+   "url": "/api/canvas/p-owner",
+   "who": "owner",
+   "without": "stores",
+   "body": "{\"shapes\":[]}",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Failed to save canvas\"}"
+   }
+  },
+  {
+   "name": "234 POST /api/canvas/p-owner/export owner without stores",
+   "method": "POST",
+   "url": "/api/canvas/p-owner/export",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Failed to export canvas\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "235 DELETE /api/canvas/p-owner owner without stores",
+   "method": "DELETE",
+   "url": "/api/canvas/p-owner",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"Failed to delete canvas\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "236 GET /api/workspace/history owner without stores",
+   "method": "GET",
+   "url": "/api/workspace/history",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json",
+     "Cache-Control": "no-store, no-cache, must-revalidate",
+     "Pragma": "no-cache"
+    },
+    "body": "{\"error\":\"Failed to read the project history\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "237 GET /api/workspace/history/hist_decision_000000aaaa_0000aaaa owner without stores",
+   "method": "GET",
+   "url": "/api/workspace/history/hist_decision_000000aaaa_0000aaaa",
+   "who": "owner",
+   "without": "stores",
+   "answer": {
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json",
+     "Cache-Control": "no-store, no-cache, must-revalidate",
+     "Pragma": "no-cache"
+    },
+    "body": "{\"error\":\"Failed to read the project history\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "238 GET /api/vaults/generic%3A22222222/stats none",
+   "method": "GET",
+   "url": "/api/vaults/generic%3A22222222/stats",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"stats failed\"}"
+   }
+  },
+  {
+   "name": "239 GET /api/vaults/generic%3A22222222/file?path=a.ts none",
+   "method": "GET",
+   "url": "/api/vaults/generic%3A22222222/file?path=a.ts",
+   "answer": {
+    "handled": true,
+    "status": 400,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"invalid path\"}"
+   }
+  },
+  {
+   "name": "240 GET /api/vaults/generic%3A22222222/canvas none",
+   "method": "GET",
+   "url": "/api/vaults/generic%3A22222222/canvas",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"canvas unavailable\"}"
+   }
+  },
+  {
+   "name": "241 POST /api/vaults/generic%3A22222222/regenerate-canvas none",
+   "method": "POST",
+   "url": "/api/vaults/generic%3A22222222/regenerate-canvas",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"regenerate failed\"}"
+   }
+  },
+  {
+   "name": "242 GET /api/vaults/generic%3A22222222/symbols/by-name?q=f none",
+   "method": "GET",
+   "url": "/api/vaults/generic%3A22222222/symbols/by-name?q=f",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"by-name failed\"}"
+   }
+  },
+  {
+   "name": "243 GET /api/vaults/generic%3A22222222/symbols/a/callers none",
+   "method": "GET",
+   "url": "/api/vaults/generic%3A22222222/symbols/a/callers",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"callers failed\"}"
+   }
+  },
+  {
+   "name": "244 POST /api/vaults/generic%3A22222222/symbols/a/summarize llm",
+   "method": "POST",
+   "url": "/api/vaults/generic%3A22222222/symbols/a/summarize",
+   "who": "llm",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"summarize failed\"}"
+   }
+  },
+  {
+   "name": "245 GET /api/vaults/generic%3A22222222/notes/a.ts/backlinks none",
+   "method": "GET",
+   "url": "/api/vaults/generic%3A22222222/notes/a.ts/backlinks",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"backlinks failed\"}"
+   }
+  },
+  {
+   "name": "246 POST /api/vaults/generic%3A22222222/search none",
+   "method": "POST",
+   "url": "/api/vaults/generic%3A22222222/search",
+   "body": "{\"text\":\"q\"}",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"search failed\"}"
+   }
+  },
+  {
+   "name": "247 POST /api/vaults/generic%3A22222222/sync none",
+   "method": "POST",
+   "url": "/api/vaults/generic%3A22222222/sync",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"sync failed\"}"
+   }
+  },
+  {
+   "name": "248 POST /api/vaults/generic%3A33333333/search none",
+   "method": "POST",
+   "url": "/api/vaults/generic%3A33333333/search",
+   "body": "{\"text\":\"q\"}",
+   "answer": {
+    "handled": true,
+    "status": 400,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"the query is not usable\"}"
+   }
+  },
+  {
+   "name": "249 POST /api/vaults/generic%3A33333333/symbols/a/summarize llm",
+   "method": "POST",
+   "url": "/api/vaults/generic%3A33333333/symbols/a/summarize",
+   "who": "llm",
+   "answer": {
+    "handled": true,
+    "status": 404,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"symbol not found\"}"
+   }
+  },
+  {
+   "name": "250 POST /api/vaults/self%3Aself/symbols/ts%3A%3Aa.ts%3A%3Af/summarize llm",
+   "method": "POST",
+   "url": "/api/vaults/self%3Aself/symbols/ts%3A%3Aa.ts%3A%3Af/summarize",
+   "who": "llm",
+   "answer": {
+    "handled": true,
+    "status": 200,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"summary\":\"a summary\"}"
+   }
+  },
+  {
+   "name": "251 POST /api/vaults/self%3Aself/search none without limit",
+   "method": "POST",
+   "url": "/api/vaults/self%3Aself/search",
+   "without": "limit",
+   "body": "{\"text\":\"q\"}",
+   "answer": {
+    "status": 429,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"rate limit exceeded\"}",
+    "handled": true
+   }
+  },
+  {
+   "name": "252 POST /api/vaults none without maker",
+   "method": "POST",
+   "url": "/api/vaults",
+   "without": "maker",
+   "body": "{\"name\":\"n\",\"rootPath\":\"<root>/outside\"}",
+   "answer": {
+    "handled": true,
+    "status": 500,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"registration failed\"}"
+   }
+  },
+  {
+   "name": "253 POST /api/vaults none",
+   "method": "POST",
+   "url": "/api/vaults",
+   "body": "{\"name\":\"n\",\"rootPath\":\"<root>/outside\"}",
+   "answer": {
+    "handled": true,
+    "status": 201,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"id\":\"generic:515f86bf\",\"name\":\"n\",\"kind\":\"framework\",\"status\":\"indexing\",\"symbolCount\":0}"
+   }
+  },
+  {
+   "name": "254 POST /api/vaults none",
+   "method": "POST",
+   "url": "/api/vaults",
+   "body": "{\"name\":\"n\",\"rootPath\":\"<root>/outside\"}",
+   "answer": {
+    "handled": true,
+    "status": 409,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"error\":\"vault already registered\"}"
    }
   }
  ],
@@ -3113,10 +3667,10 @@
   {
    "type": "monitor:dag_init",
    "payload": {
-    "rootId": "ep-70fd0bdf-0639-4aa9-988b-5abafd2179c6",
+    "rootId": "ep-a7d7de8c-7e88-42e8-98ff-d6aecf26e973",
     "nodes": [
      {
-      "id": "req-8bc98c70-59cf-4fd7-b337-a40e0ce9018a",
+      "id": "req-b69658f2-5c1d-4d33-a854-7fc9d117f109",
       "task": "do the thing 😀do the thing 😀do the thing 😀do the thing 😀do the thing 😀do the thing 😀do the thing 😀do the thing 😀",
       "status": "executing",
       "reviewStatus": "none",
@@ -3128,23 +3682,23 @@
     "conversationId": "p-owner"
    },
    "origin": "p-owner",
-   "timestamp": 1798621902838
+   "timestamp": 1798628000781
   },
   {
    "type": "monitor:task_update",
    "payload": {
-    "rootId": "ep-70fd0bdf-0639-4aa9-988b-5abafd2179c6",
-    "nodeId": "req-8bc98c70-59cf-4fd7-b337-a40e0ce9018a",
+    "rootId": "ep-a7d7de8c-7e88-42e8-98ff-d6aecf26e973",
+    "nodeId": "req-b69658f2-5c1d-4d33-a854-7fc9d117f109",
     "status": "completed",
     "conversationId": "p-owner"
    },
    "origin": "p-owner",
-   "timestamp": 1798621902838
+   "timestamp": 1798628000781
   },
   {
    "type": "monitor:dag_init",
    "payload": {
-    "rootId": "ep-70fd0bdf-0639-4aa9-988b-5abafd2179c6",
+    "rootId": "ep-a7d7de8c-7e88-42e8-98ff-d6aecf26e973",
     "nodes": [
      {
       "id": "step-0",
@@ -3159,12 +3713,12 @@
     "conversationId": "p-owner"
    },
    "origin": "p-owner",
-   "timestamp": 1798621902838
+   "timestamp": 1798628000781
   },
   {
    "type": "monitor:dag_init",
    "payload": {
-    "rootId": "ep-70fd0bdf-0639-4aa9-988b-5abafd2179c6",
+    "rootId": "ep-a7d7de8c-7e88-42e8-98ff-d6aecf26e973",
     "nodes": [
      {
       "id": "step-0",
@@ -3194,15 +3748,15 @@
     "conversationId": "p-owner"
    },
    "origin": "p-owner",
-   "timestamp": 1798621902838
+   "timestamp": 1798628000781
   },
   {
    "type": "monitor:dag_init",
    "payload": {
-    "rootId": "ep-70fd0bdf-0639-4aa9-988b-5abafd2179c6",
+    "rootId": "ep-a7d7de8c-7e88-42e8-98ff-d6aecf26e973",
     "nodes": [
      {
-      "id": "req-aef74d34-4286-470a-84cf-4af14fc2ae6c",
+      "id": "req-c139bcb6-3558-4fc2-95c2-95cde4f90efb",
       "task": "and more",
       "status": "executing",
       "reviewStatus": "none",
@@ -3214,23 +3768,23 @@
     "conversationId": "p-owner"
    },
    "origin": "p-owner",
-   "timestamp": 1798621902838
+   "timestamp": 1798628000781
   },
   {
    "type": "monitor:task_update",
    "payload": {
-    "rootId": "ep-70fd0bdf-0639-4aa9-988b-5abafd2179c6",
-    "nodeId": "req-aef74d34-4286-470a-84cf-4af14fc2ae6c",
+    "rootId": "ep-a7d7de8c-7e88-42e8-98ff-d6aecf26e973",
+    "nodeId": "req-c139bcb6-3558-4fc2-95c2-95cde4f90efb",
     "status": "completed",
     "conversationId": "p-owner"
    },
    "origin": "p-owner",
-   "timestamp": 1798621902838
+   "timestamp": 1798628000781
   },
   {
    "type": "monitor:dag_init",
    "payload": {
-    "rootId": "ep-70fd0bdf-0639-4aa9-988b-5abafd2179c6",
+    "rootId": "ep-a7d7de8c-7e88-42e8-98ff-d6aecf26e973",
     "nodes": [
      {
       "id": "goal_3_run-a",
@@ -3260,12 +3814,12 @@
     "conversationId": "p-owner"
    },
    "origin": "p-owner",
-   "timestamp": 1798621902839
+   "timestamp": 1798628000781
   },
   {
    "type": "monitor:dag_restructure",
    "payload": {
-    "rootId": "ep-70fd0bdf-0639-4aa9-988b-5abafd2179c6",
+    "rootId": "ep-a7d7de8c-7e88-42e8-98ff-d6aecf26e973",
     "nodes": [
      {
       "id": "goal_3_run-a",
@@ -3295,28 +3849,28 @@
     "conversationId": "p-owner"
    },
    "origin": "p-owner",
-   "timestamp": 1798621902839
+   "timestamp": 1798628000781
   },
   {
    "type": "monitor:task_update",
    "payload": {
-    "rootId": "ep-70fd0bdf-0639-4aa9-988b-5abafd2179c6",
+    "rootId": "ep-a7d7de8c-7e88-42e8-98ff-d6aecf26e973",
     "nodeId": "step-1",
     "status": "completed",
     "phase": "observing",
-    "completedAt": 1798621902839,
+    "completedAt": 1798628000782,
     "conversationId": "p-owner"
    },
    "origin": "p-owner",
-   "timestamp": 1798621902839
+   "timestamp": 1798628000782
   },
   {
    "type": "monitor:dag_init",
    "payload": {
-    "rootId": "ep-0eeb48f5-f4da-4890-9cd1-279217bf0e7f",
+    "rootId": "ep-6fcdf0e7-453c-4331-ac6a-223394b19a13",
     "nodes": [
      {
-      "id": "req-6109f442-1e09-40aa-8115-d3ce442b432e",
+      "id": "req-eaea6a62-a74d-4a9c-b9cf-06144325e2d2",
       "task": "second",
       "status": "executing",
       "reviewStatus": "none",
@@ -3328,18 +3882,18 @@
     "conversationId": "chat-2"
    },
    "origin": "chat-2",
-   "timestamp": 1798621902839
+   "timestamp": 1798628000782
   },
   {
    "type": "monitor:task_update",
    "payload": {
-    "rootId": "ep-0eeb48f5-f4da-4890-9cd1-279217bf0e7f",
-    "nodeId": "req-6109f442-1e09-40aa-8115-d3ce442b432e",
+    "rootId": "ep-6fcdf0e7-453c-4331-ac6a-223394b19a13",
+    "nodeId": "req-eaea6a62-a74d-4a9c-b9cf-06144325e2d2",
     "status": "completed",
     "conversationId": "chat-2"
    },
    "origin": "chat-2",
-   "timestamp": 1798621902839
+   "timestamp": 1798628000782
   },
   {
    "type": "monitor:agent_activity",
@@ -3348,7 +3902,7 @@
     "detail": "read",
     "timestamp": 1
    },
-   "timestamp": 1798621902839
+   "timestamp": 1798628000782
   },
   {
    "type": "progress:narrative",
@@ -3358,7 +3912,7 @@
     "lang": "en"
    },
    "origin": "p-owner",
-   "timestamp": 1798621902839
+   "timestamp": 1798628000782
   },
   {
    "type": "monitor:dag_init",
@@ -3367,14 +3921,14 @@
     "nodes": [],
     "edges": []
    },
-   "timestamp": 1798621902839
+   "timestamp": 1798628000782
   },
   {
    "type": "canvas:shapes_add",
    "payload": {
     "shapes": []
    },
-   "timestamp": 1798621902839
+   "timestamp": 1798628000782
   },
   {
    "type": "workspace:mode_suggest",
@@ -3382,7 +3936,7 @@
     "mode": "monitor",
     "reason": "because"
    },
-   "timestamp": 1798621902839
+   "timestamp": 1798628000782
   },
   {
    "type": "budget:warning",
@@ -3392,7 +3946,7 @@
     "usedUsd": 9,
     "limitUsd": 10
    },
-   "timestamp": 1798621902839
+   "timestamp": 1798628000782
   },
   {
    "type": "supervisor:complete",
@@ -3404,7 +3958,7 @@
     "cost": 0.5,
     "duration": 10
    },
-   "timestamp": 1798621902839
+   "timestamp": 1798628000782
   }
  ],
  "events": [
@@ -3505,7 +4059,7 @@
    "viewport": null,
    "version": 3,
    "created_at": 10,
-   "updated_at": 1798621902804
+   "updated_at": 1798628000747
   },
   {
    "id": "sess-bad",

@@ -29,6 +29,8 @@ const { GoalStorage } = await import(`${src}/goals/goal-storage.js`);
 const { DaemonStorage } = await import(`${src}/daemon/daemon-storage.js`);
 const { getProjectHistoryStore } = await import(`${src}/history/project-history.js`);
 const { VaultRegistry } = await import(`${src}/vault/vault-registry.js`);
+const { VaultQueryError } = await import(`${src}/vault/fts-query.js`);
+const { WebhookRateLimiter } = await import(`${src}/daemon/triggers/webhook-trigger.js`);
 
 // ---- the invented project -------------------------------------------------------------------
 const project = join(root, "proj");
@@ -124,6 +126,41 @@ registry.register(fakeVault("self:self", "self", {
   regenerateCanvas: async () => {},
 }) as never);
 
+// Vaults whose calls fail.
+const down = async () => { throw new Error("vault is down"); };
+registry.register(fakeVault("generic:22222222", "framework", {
+  sync: down, query: down, stats: down, readFile: down, findCallers: down, findSymbolsByName: down,
+  listBacklinks: down, readCanvas: down, regenerateCanvas: down,
+}) as never);
+registry.register(fakeVault("generic:33333333", "framework", {
+  query: async () => { throw new VaultQueryError("the query is not usable"); },
+  findSymbolsByName: async () => [],
+}) as never);
+
+// Stores whose tables are gone.
+const dropTables = (file: string) => {
+  const db = new Database(file);
+  db.pragma("foreign_keys = OFF");
+  for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]) {
+    db.exec(`DROP TABLE IF EXISTS "${name}"`);
+  }
+  db.close();
+};
+const goalsDown = new GoalStorage(join(root, "goals-down.db"));
+goalsDown.initialize();
+const canvasDown = new CanvasStorage(new Database(join(root, "canvas-down.db")));
+const daemonDown = new DaemonStorage(join(root, "daemon-down.db"));
+daemonDown.initialize();
+getProjectHistoryStore(daemonDown).list({ limit: 1 } as never);
+for (const name of ["goals-down.db", "canvas-down.db", "daemon-down.db"]) dropTables(join(root, name));
+
+const limited = new WebhookRateLimiter(0, 60_000);
+const provider = {
+  name: "mock",
+  capabilities: { maxTokens: 4096, streaming: false, structuredStreaming: false, toolCalling: true, vision: false, systemPrompt: true },
+  chat: async () => ({ text: "a summary", toolCalls: [], stopReason: "end_turn", usage: { inputTokens: 100, outputTokens: 50, totalTokens: 150 } }),
+};
+
 // ---- one request ----------------------------------------------------------------------------
 type Row = { name: string; method: string; url: string; who?: string; body?: string; without?: string; silent?: boolean };
 const headersOf: Record<string, Record<string, string>> = {
@@ -158,16 +195,17 @@ async function send(row: Row) {
   if (row.without !== "consumer") bus.on("monitor:gate_response", ((e: unknown) => events.push(e)) as never);
   const ctx = {
     vaultRegistry: row.without === "registry" ? undefined : registry,
-    vaultFactory: row.without === "factory" ? undefined : { create: async ({ id, kind }: { id: string; kind: string }) => fakeVault(id, kind) },
-    daemonStorage: row.without === "daemon" ? undefined : daemon,
-    llmProvider: undefined,
+    vaultFactory: row.without === "factory" ? undefined : { create: async ({ id }: { id: string }) => { if (row.without === "maker") throw new Error("no maker"); return fakeVault(id, "framework"); } },
+    daemonStorage: row.without === "daemon" ? undefined : row.without === "stores" ? daemonDown : daemon,
+    llmProvider: row.who === "llm" ? provider : undefined,
+    vaultSearchRateLimiter: row.without === "limit" ? limited : undefined,
   };
   const u = row.url;
   const r = req as never, w = res as never;
   const handled =
     handleVaultRoutes(u, row.method, r, w, ctx as never) ||
-    handleMonitorRoute(u, row.method, r, w, row.without === "goals" ? undefined : goals, row.without === "tasks" ? undefined : taskManager as never, row.without === "bus" ? undefined : bus, activity) ||
-    handleCanvasRoute(u, row.method, r, w, row.without === "canvas" ? undefined : canvas) ||
+    handleMonitorRoute(u, row.method, r, w, row.without === "goals" ? undefined : row.without === "stores" ? goalsDown : goals, row.without === "tasks" ? undefined : taskManager as never, row.without === "bus" ? undefined : bus, activity) ||
+    handleCanvasRoute(u, row.method, r, w, row.without === "canvas" ? undefined : row.without === "stores" ? canvasDown : canvas) ||
     handleProjectHistoryRoutes(u, row.method, r, w, ctx as never) ||
     handleWorkspaceRoute(u, row.method, r, w, row.without === "root" ? undefined : project);
   answer.handled = handled;
@@ -335,6 +373,42 @@ add("DELETE", `${V}/%zz`);
 add("DELETE", `${V}/nothing`);
 add("DELETE", `${V}/generic%3A11111111`);
 add("GET", V);
+
+// Missing canvas, over-long gate body, unreadable identities and stores, and what a vault can refuse.
+add("POST", "/api/canvas/p-guest/export", { who: "guest" });
+for (const url of ["/api/monitor/task/task-owner", "/api/monitor/activity"]) add("GET", url, { who: "owner", without: "identity" });
+add("POST", "/api/monitor/export", { who: "owner", without: "identity" });
+add("PUT", "/api/canvas/p-owner", { who: "owner", without: "identity", body: "{}" });
+add("POST", "/api/canvas/p-owner/export", { who: "owner", without: "identity" });
+add("DELETE", "/api/canvas/p-owner", { who: "owner", without: "identity" });
+for (const verb of ["approve", "skip"]) add("POST", `/api/monitor/task/task-owner/${verb}`, { who: "owner", body: "x".repeat(4097), silent: true });
+for (const url of ["/api/monitor/dag", "/api/monitor/tasks", "/api/monitor/task/goal_1_own-a", "/api/monitor/activity"]) add("GET", url, { who: "owner", without: "stores" });
+add("POST", "/api/monitor/export", { who: "owner", without: "stores" });
+for (const url of ["/api/canvas/project/fp1", "/api/canvas/p-owner"]) add("GET", url, { who: "owner", without: "stores" });
+add("PUT", "/api/canvas/p-owner", { who: "owner", without: "stores", body: '{"shapes":[]}' });
+add("POST", "/api/canvas/p-owner/export", { who: "owner", without: "stores" });
+add("DELETE", "/api/canvas/p-owner", { who: "owner", without: "stores" });
+add("GET", H, { who: "owner", without: "stores" });
+add("GET", `${H}/hist_decision_000000aaaa_0000aaaa`, { who: "owner", without: "stores" });
+{
+  const base = `${V}/generic%3A22222222`;
+  add("GET", `${base}/stats`);
+  add("GET", `${base}/file?path=a.ts`);
+  add("GET", `${base}/canvas`);
+  add("POST", `${base}/regenerate-canvas`);
+  add("GET", `${base}/symbols/by-name?q=f`);
+  add("GET", `${base}/symbols/a/callers`);
+  add("POST", `${base}/symbols/a/summarize`, { who: "llm" });
+  add("GET", `${base}/notes/a.ts/backlinks`);
+  add("POST", `${base}/search`, { body: '{"text":"q"}' });
+  add("POST", `${base}/sync`);
+  add("POST", `${V}/generic%3A33333333/search`, { body: '{"text":"q"}' });
+  add("POST", `${V}/generic%3A33333333/symbols/a/summarize`, { who: "llm" });
+  add("POST", `${V}/self%3Aself/symbols/ts%3A%3Aa.ts%3A%3Af/summarize`, { who: "llm" });
+  add("POST", `${V}/self%3Aself/search`, { without: "limit", body: '{"text":"q"}' });
+  add("POST", V, { without: "maker", body: JSON.stringify({ name: "n", rootPath: join(root, "outside") }) });
+  for (let time = 0; time < 2; time++) add("POST", V, { body: JSON.stringify({ name: "n", rootPath: join(root, "outside") }) });
+}
 
 const probe: unknown[] = [];
 for (const row of rows) probe.push({ ...row, body: row.body && row.body.length > 2000 ? undefined : row.body, bigBody: row.body && row.body.length > 2000 ? row.body.length : undefined, answer: await send(row) });

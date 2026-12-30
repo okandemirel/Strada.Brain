@@ -81,6 +81,9 @@ pub struct WorkerArtifactMetadata {
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorkerUsageEvent {
     pub provider: String,
+    /// The model that served the call, on the events of a run's own calls: the source casts its
+    /// usage sink, and the consumers price by it.
+    pub model: Option<String>,
     /// The full prompt, cached portion included.
     pub input_tokens: f64,
     pub output_tokens: f64,

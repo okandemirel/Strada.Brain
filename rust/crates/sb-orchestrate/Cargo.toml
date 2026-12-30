@@ -1,0 +1,39 @@
+[package]
+name = "sb-orchestrate"
+description = "The supervisor: assigning, dispatching, verifying and aggregating plan nodes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-js.workspace = true
+sb-log.workspace = true
+sb-rt.workspace = true
+sb-values.workspace = true
+sb-contracts.workspace = true
+sb-budget = { path = "../sb-budget" }
+sb-providers = { path = "../sb-providers" }
+sb-goals = { path = "../sb-goals" }
+sb-kernel = { path = "../sb-kernel" }
+sb-prompt = { path = "../sb-prompt" }
+sb-agent = { path = "../sb-agent" }
+
+getrandom.workspace = true
+async-trait = "0.1"
+
+[dev-dependencies]
+sb-config = { path = "../sb-config" }
+sb-sqlite = { path = "../sb-sqlite" }
+sb-testkit = { path = "../sb-testkit" }
+sb-turn = { path = "../sb-turn" }
+sb-replay.workspace = true
+# The ported tests bill through the real process ledger and run the real admission.
+sb-engine = { path = "../sb-engine" }
+sb-records = { path = "../sb-records" }
+sb-security = { path = "../sb-security" }
+sb-net = { path = "../sb-net" }
+
+[lints]
+workspace = true
