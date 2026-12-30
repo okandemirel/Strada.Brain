@@ -13,8 +13,8 @@ Under `rust/crates/sb-orchestrate/src/supervisor/` (lines: TypeScript -> Rust).
 | required_evidence | 632 | 802 |
 | result_aggregator | 422 | 350 |
 | stopped_plan_summary | 152 | 243 |
-| supervisor_brain/ (mod, pipeline, dag, resume, verification, telemetry, policy) | 1266 | 1765 |
-| supervisor_dispatcher | 993 | 1032 |
+| supervisor_brain/ (mod, pipeline, dag, resume, verification, telemetry, policy) | 1266 | 1761 |
+| supervisor_dispatcher | 993 | 1040 |
 | supervisor_verification | 348 | 564 |
 | text (new: shared UTF-16 helpers) | - | 93 |
 
@@ -27,8 +27,12 @@ The liveness hub is `sb_agent::agents::liveness_hub`, taken by merging
 - `sb-contracts`: none in the end. The monitor fields this unit needs
   (`MonitorTaskUpdate.output`, `SupervisorComplete.blocked`) arrived with W10-WEB2
   on `feat/rust-next`, and its declarations are kept.
-- `sb-acceptance`: one new test file, `tests/ported_role_choice.rs`.
 - `rust/Cargo.lock`.
+- `sb-contracts` differs from `feat/rust-next` only by `WorkerUsageEvent.model`,
+  which the W8-AG1 merge brings.
+
+Outside this crate and not a lower one: a new test file,
+`sb-acceptance/tests/ported_role_choice.rs`.
 
 The merge of the W8-AG1 branch also brings that unit's unfinished work (the
 liveness hub is what this unit needs of it); it is not on `feat/rust-next` yet, so
@@ -63,6 +67,7 @@ Each proof was run again on this base; no product caller appeared.
 | `ResultAggregator::verify_with_report` | the verifier, once per sampled node, one after another |
 | `create_supervisor_node_verifier` closure | `verify`; `verify` awaits the one provider call |
 | `SupervisorDispatcher::dispatch` | semaphore `acquire` per node; `all(in_flight)` per wave; at the end a race of `all(abandoned)` with the grace delay |
+| `Semaphore::acquire` | free slot: one tick (the caller's `await`). Queued: the released slot settles the returned promise through a reaction subscribed one microtask after the call, two ticks before the caller resumes |
 | `run_node` / `execute_with_retry` | `execute_with_timeout` |
 | `execute_with_timeout` | race of the node run, the time limit and the abort; on a lost node `kept_work` |
 | `kept_work` | race of the node's settling with the grace delay |
