@@ -292,7 +292,7 @@ fn replay(heads: &[String], case: &Value) -> Vec<String> {
 
     let mut out = Vec::new();
     for (step, got) in steps.iter().zip(&got) {
-        let Some(expected) = member(step, "response").map(|r| text(&r)) else {
+        let Some(expected) = member(step, "response").map(|r| here(&text(&r))) else {
             continue;
         };
         let name = text(&member(step, "name").unwrap());
@@ -378,6 +378,21 @@ const BEYOND_HYPER: [&str; 3] = [
     "a client that waits for no body",
     "a client that waits in capitals among words",
 ];
+
+/// The recorded answer as the original gives it on this system. The worlds were recorded on Linux; on macOS
+/// `getClaudeInstallHint` and `getCodexInstallHint` name Homebrew first.
+fn here(expected: &str) -> String {
+    if !cfg!(target_os = "macos") {
+        return expected.to_owned();
+    }
+    ["Claude", "Codex"]
+        .iter()
+        .fold(expected.to_owned(), |answer, name| {
+            let hint = format!("{name} CLI not found. Install it with `");
+            let brew = format!("{hint}brew install {}` or `", name.to_lowercase());
+            answer.replace(&hint, &brew)
+        })
+}
 
 /// The recorded answer as hyper is known to give it.
 fn as_known(name: &str, expected: &str) -> String {

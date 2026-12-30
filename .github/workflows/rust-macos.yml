@@ -5,11 +5,8 @@ name: Rust on macOS
 on:
   push:
     branches:
-      - feat/rust-next
-      - feat/rust-port
-    paths:
-      - "rust/**"
-      - ".github/workflows/rust-macos.yml"
+      # The candidate: feat/rust-next is copied here when the run before it has ended.
+      - feat/rust-macos
   workflow_dispatch:
 
 permissions:
@@ -17,7 +14,6 @@ permissions:
 
 concurrency:
   group: rust-macos-${{ github.ref }}
-  # Machines are scarce: a run that got them ends, and only the newest push waits behind it.
   cancel-in-progress: false
 
 env:

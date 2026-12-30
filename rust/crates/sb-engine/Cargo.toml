@@ -1,0 +1,34 @@
+[package]
+name = "sb-engine"
+description = "The agent runner and its run budget and limits"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-budget = { path = "../sb-budget" }
+sb-config = { path = "../sb-config" }
+sb-contracts = { path = "../sb-contracts" }
+sb-goals = { path = "../sb-goals" }
+sb-js.workspace = true
+sb-kernel = { path = "../sb-kernel" }
+sb-log.workspace = true
+sb-providers = { path = "../sb-providers" }
+sb-rt.workspace = true
+sb-session = { path = "../sb-session" }
+sb-turn = { path = "../sb-turn" }
+sb-verify = { path = "../sb-verify" }
+getrandom.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+# The clock's silence counter, which only tests read.
+sb-kernel = { path = "../sb-kernel", features = ["test-hooks"] }
+sb-replay.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true
