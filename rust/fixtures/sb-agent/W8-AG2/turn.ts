@@ -117,6 +117,11 @@ const job = {
 scenarios.push(["a background run", job]);
 for (let k = 1; k <= 40; k++) scenarios.push([`a background run cancelled at call ${k}`, { ...job, cancelAt: k }]);
 
+// A turn short enough for every call of it to be a cancel point, the last ones past its end.
+const short = { ...job, messages: ["How many towers are there?"], replies: [look, { text: "**DONE** one tower class." }] };
+scenarios.push(["a short background run", short]);
+for (let k = 1; k <= 21; k++) scenarios.push([`a short background run cancelled at call ${k}`, { ...short, cancelAt: k }]);
+
 const stream = (world: object) => ({ streaming: true, messages: ["Look at the tower class"], ...world });
 scenarios.push(
   ["a stream answers", stream({ replies: [{ text: "**DONE** three towers." }] })],
