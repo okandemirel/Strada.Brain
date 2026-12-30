@@ -294,6 +294,8 @@ async function webSocketRun(run: Step) {
     } else if (step.beat) {
       intervals.get(30000)!();
       for (const client of clients.values()) await barrier(client);
+      // A client the server closed is seen to its end here, not in whichever step that falls.
+      await until("the closed clients to end", () => [...clients.values()].every((c) => c.ended || !c.got.some((g) => g.startsWith("close:"))));
     } else if (step.advance !== undefined) {
       clock += step.advance;
     } else if (step.broadcast) {

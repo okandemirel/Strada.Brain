@@ -85,6 +85,7 @@ fn max_fds() -> Option<f64> {
 struct Memory {
     resident: Rc<Scalar>,
     /// Linux alone: the virtual size and the data segment.
+    #[cfg(target_os = "linux")]
     others: Option<[Rc<Scalar>; 2]>,
 }
 
@@ -95,6 +96,7 @@ pub struct ProcessMetrics {
     last_cpu: Cell<(f64, f64)>,
     start: Rc<Scalar>,
     memory: Memory,
+    #[cfg(target_os = "linux")]
     open_fds: Option<Rc<Scalar>>,
     max_fds: Option<Rc<Scalar>>,
 }
@@ -160,7 +162,12 @@ impl ProcessMetrics {
             cpu,
             last_cpu: Cell::new(cpu_usage()),
             start,
-            memory: Memory { resident, others },
+            memory: Memory {
+                resident,
+                #[cfg(target_os = "linux")]
+                others,
+            },
+            #[cfg(target_os = "linux")]
             open_fds,
             max_fds,
         }

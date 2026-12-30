@@ -1,6 +1,6 @@
 [package]
 name = "sb-orchestrate"
-description = "The supervisor: assigning, dispatching, verifying and aggregating plan nodes"
+description = "The supervisor of a plan run, and delegation to sub-agents"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,21 +19,36 @@ sb-goals = { path = "../sb-goals" }
 sb-kernel = { path = "../sb-kernel" }
 sb-prompt = { path = "../sb-prompt" }
 sb-agent = { path = "../sb-agent" }
+sb-sqlite = { path = "../sb-sqlite" }
+sb-records = { path = "../sb-records" }
+sb-config = { path = "../sb-config" }
+sb-workspace = { path = "../sb-workspace" }
+sb-engine = { path = "../sb-engine" }
+sb-codeintel = { path = "../sb-codeintel" }
+sb-tools = { path = "../sb-tools" }
+sb-turn = { path = "../sb-turn" }
+sb-security = { path = "../sb-security" }
+sb-learning = { path = "../sb-learning" }
+sb-memory = { path = "../sb-memory" }
+hashlink.workspace = true
+thiserror.workspace = true
 
 getrandom.workspace = true
 async-trait = "0.1"
 
 [dev-dependencies]
-sb-config = { path = "../sb-config" }
-sb-sqlite = { path = "../sb-sqlite" }
 sb-testkit = { path = "../sb-testkit" }
-sb-turn = { path = "../sb-turn" }
 sb-replay.workspace = true
+tempfile = "3"
 # The ported tests bill through the real process ledger and run the real admission.
-sb-engine = { path = "../sb-engine" }
-sb-records = { path = "../sb-records" }
-sb-security = { path = "../sb-security" }
 sb-net = { path = "../sb-net" }
+# The run-dependency cases read gates of the orchestrator that nothing public answers.
+sb-agent = { path = "../sb-agent", features = ["test-hooks"] }
 
 [lints]
 workspace = true
+
+# The test binary is also the port's side of the crash run.
+[[test]]
+name = "crash_delegation"
+harness = false

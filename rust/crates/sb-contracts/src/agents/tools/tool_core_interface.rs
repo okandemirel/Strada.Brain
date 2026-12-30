@@ -154,11 +154,13 @@ str_union!(ToolCategory {
     Composite = "composite",
     Introspection = "introspection",
     Custom = "custom",
+    Delegation = "delegation",
 });
 str_union!(ToolRiskLevel {
     Safe = "safe",
     Caution = "caution",
     Dangerous = "dangerous",
+    Medium = "medium",
 });
 
 /// Tool metadata for registration and UI.
