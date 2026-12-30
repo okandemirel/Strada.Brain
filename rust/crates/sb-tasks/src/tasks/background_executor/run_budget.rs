@@ -132,6 +132,10 @@ impl BackgroundExecutor {
 
     /// Is the wallet still closed to this task's next run? An error is the caller's "walled".
     pub(super) fn budget_still_walls(&self, task: &Task) -> Result<bool, AppError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(stubbed) = self.stubs.get().budget_still_walls {
+            return Ok(stubbed);
+        }
         let Some(wallet) = self.wallet.borrow().clone() else {
             return Ok(false);
         };

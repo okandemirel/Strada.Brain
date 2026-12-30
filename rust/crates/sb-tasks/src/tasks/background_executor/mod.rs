@@ -13,6 +13,8 @@ mod run_budget;
 mod scheduler;
 mod supervision;
 mod task_run;
+#[cfg(any(test, feature = "test-hooks"))]
+mod test_hooks;
 
 pub use ports::{
     ExecutorTasks, HostRunners, LeaseSource, RunWallet, RunnerSource, SupervisorAdmitter,
@@ -26,3 +28,5 @@ pub use scheduler::{
 };
 pub use supervision::MIN_INACTIVITY_OVER_STREAM_RATIO;
 pub use task_run::{DevKnowledgeNote, WorkerRunOutput, WorkerRunParams};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use test_hooks::MethodStubs;

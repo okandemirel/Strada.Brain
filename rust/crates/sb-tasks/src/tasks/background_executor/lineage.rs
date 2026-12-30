@@ -84,6 +84,10 @@ impl BackgroundExecutor {
 
     /// The task at the root of a retry or replan lineage.
     pub(super) fn lineage_root_task_id(&self, task: &Task) -> Result<String, AppError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(stub) = self.stubs.get().lineage_root_task_id {
+            return Ok(stub(task));
+        }
         let manager = self.manager();
         if let Some(manager) = &manager
             && let Some(persisted) = manager.find_lineage_root_id(&task.id)
@@ -112,6 +116,10 @@ impl BackgroundExecutor {
 
     /// The newest task of the lineage, if readable.
     pub(super) fn lineage_tip_of(&self, task: &Task) -> Option<Task> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if self.stubs.get().no_lineage_tip {
+            return None;
+        }
         let manager = self.manager()?;
         let root = self.lineage_root_task_id(task).ok()?;
         manager.find_latest_lineage_task(&root).ok().flatten()
@@ -146,6 +154,10 @@ impl BackgroundExecutor {
 
     /// True when any task of the lineage was deliberately cancelled.
     pub(super) fn is_lineage_cancelled(&self, task: &Task) -> bool {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(stubbed) = self.stubs.get().is_lineage_cancelled {
+            return stubbed;
+        }
         let manager = self.manager();
         let rows = manager.as_deref().map(Rows);
         lineage_cancelled(

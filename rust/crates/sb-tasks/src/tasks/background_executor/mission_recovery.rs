@@ -392,6 +392,10 @@ impl BackgroundExecutor {
     }
 
     pub(super) fn all_providers_cooling_down_ms(&self) -> f64 {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(stub) = self.stubs.get().all_providers_cooling_down_ms {
+            return stub();
+        }
         all_providers_cooling_down_ms(&self.provider_health)
     }
 

@@ -141,6 +141,8 @@ pub struct Inner {
     pub(super) runners: Rc<dyn RunnerSource>,
     pub(super) dev_knowledge_hook: RefCell<Option<DevKnowledgeHook>>,
     pub(super) mission: MissionState,
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub(super) stubs: super::test_hooks::Stubbed,
 }
 
 /// The executor. Clones are the same one.
@@ -228,6 +230,8 @@ impl BackgroundExecutor {
             runners: opts.runners.unwrap_or_else(|| Rc::new(HostRunners)),
             dev_knowledge_hook: RefCell::new(None),
             mission: MissionState::default(),
+            #[cfg(any(test, feature = "test-hooks"))]
+            stubs: Default::default(),
         }));
         // The stuck-task reaper; it never becomes the crash it guards against.
         let reaping = executor.clone();
@@ -281,6 +285,12 @@ impl BackgroundExecutor {
         for (_, timer) in self.timers.borrow_mut().drain() {
             timer.clear();
         }
+    }
+
+    /// Ends the cycle the executor and the manager make, so that both are dropped.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn abandon_task_manager(&self) {
+        self.task_manager.borrow_mut().take();
     }
 
     /// One turn of the reaper, which the clock would call for.

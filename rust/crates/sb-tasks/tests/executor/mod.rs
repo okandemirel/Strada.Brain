@@ -1,6 +1,6 @@
 //! The Rust twin of `play` in `W8-TSK2/record-world.ts`.
 
-mod fakes;
+pub mod fakes;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -875,13 +875,13 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
         // The length of a text that names this machine's folder; the text itself is in the trace.
         if arr(&scenario, "ops")
             .iter()
-            .any(|o| text(o, "op").to_string() == "vanish")
+            .any(|o| text(o, "op").units() == JsString::from("vanish").units())
         {
             for line in &mut logs {
                 if let Value::Object(object) = line {
                     *object = object
                         .iter()
-                        .filter(|(k, _)| k.to_string() != "resultLength")
+                        .filter(|(k, _)| k.units() != JsString::from("resultLength").units())
                         .map(|(k, v)| (k.clone(), v.clone()))
                         .collect();
                 }
