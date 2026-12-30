@@ -479,37 +479,33 @@ impl StoredCampaign {
     }
 
     /// Put the keys the milestone at `index` gained since the freeze in the order of `assigned`.
+    ///
+    /// An assignment of `undefined` leaves the key where it is, or adds it: a key that was
+    /// frozen, or is in `assigned`, and now holds nothing keeps its place for the next value.
+    /// It is not written while it holds nothing.
     pub fn order_milestone_keys(&mut self, index: usize, assigned: &[&str]) {
-        let mut ladder = milestones_value(self);
-        let Value::Array(all) = &mut ladder else {
-            return;
-        };
-        let held: Vec<String> = match self
+        let frozen = self
             .raw
             .milestones
             .as_ref()
             .and_then(Value::as_array)
-            .and_then(|frozen| frozen.get(index))
+            .and_then(|all| all.get(index))
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let mut ladder = milestones_value(self);
+        if let Value::Array(all) = &mut ladder
+            && let Some(Value::Object(now)) = all.get_mut(index)
         {
-            Some(Value::Object(frozen)) => {
-                frozen.iter().map(|(k, _)| k.to_string_lossy()).collect()
-            }
-            _ => Vec::new(),
-        };
-        if let Some(Value::Object(now)) = all.get_mut(index) {
-            let new: Vec<&str> = assigned
-                .iter()
-                .copied()
-                .filter(|k| !held.iter().any(|h| h == k))
-                .collect();
-            let mut out: json::Object = now
-                .iter()
-                .filter(|(k, _)| !new.iter().any(|n| *n == k.to_string_lossy()))
-                .map(|(k, v)| (k.to_string_lossy(), v.clone()))
-                .collect();
-            for key in new {
-                if let Some(value) = now.get(key) {
-                    out.insert(key, value.clone());
+            let mut out = json::Object::new();
+            let held = frozen.iter().map(|(key, _)| key.clone());
+            let gained = now.iter().map(|(key, _)| key.clone());
+            let unordered = gained.filter(|k| !assigned.contains(&&*k.to_string_lossy()));
+            let assigned = assigned.iter().map(|key| JsString::from(*key));
+            for key in held.chain(unordered).chain(assigned) {
+                if !out.contains_key(key.clone()) {
+                    let value = now.get(key.clone()).cloned();
+                    out.insert(key, value.unwrap_or(Value::Undefined));
                 }
             }
             *now = out;

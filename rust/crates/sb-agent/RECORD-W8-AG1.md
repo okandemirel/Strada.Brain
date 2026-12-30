@@ -19,7 +19,9 @@ own forwards into the engine and `portOnEpochRollover`), `ag2.rs` (stubs and tes
 second half), `test_access.rs` (test builds only), `error.rs`. `AgentCorePortRunContext` is
 `sb-engine`'s `EngineRunContext`.
 
-Lower crates: two additive changes. `sb-engine`'s `SetupDeps` gains `live_tool_read_only`, a default
+Lower crates: two additive changes, and the type of `sb-prompt`'s
+`ContextBuilderDeps.active_goal_trees`, now a `LinkedHashMap` (see Check; `sb-prompt` gains the
+`hashlink` dependency). `sb-engine`'s `SetupDeps` gains `live_tool_read_only`, a default
 method that returns `None` (made by the check below), and the allowlist of `sb-budget`'s billed-call
 tripwire test lists the two direct provider calls of this crate, as the original's lists those of
 `orchestrator.ts`. `rust/Cargo.lock` gains the new crate.
@@ -154,8 +156,28 @@ Found by reading, and repaired, each with a test in `tests/live_tools_test.rs`:
 
 Removed: `AgentError::to_js_string`, which nothing called.
 
-Open: `ContextBuilderDeps.active_goal_trees` is a copy made when the context is built. The original
-passes its live map and reads it after the memory layers were awaited, so a goal tree that changes
-during those awaits shows its old state under "Open Tasks" here. The field is a
-`Rc<RefCell<HashMap>>` of `sb-prompt` and the class shares a `LinkedHashMap` with `sb-session`; one
-map for both needs a change of the field's type, which is not additive.
+Found the same way and repaired: `ContextBuilderDeps.active_goal_trees` was a copy made when the
+context was built. The original passes its live map and reads it after the memory layers were
+awaited. The field of `sb-prompt` is now the `Rc<RefCell<LinkedHashMap>>` the class shares with
+`sb-session` (the owner allowed this change of type in a lower crate). Test:
+`live_tools_test::open_tasks_show_the_goal_tree_held_when_the_section_is_written`.
+
+## Gates
+
+Linux, Node 26.15.0, the workspace after the merge of `origin/feat/rust-next` at `a7b61211`, with
+`claude`, `codex`, `gh` and `npm` faked on PATH (the fake `npm` passes on `--version` and `root`):
+
+- `cargo fmt --check`: clean.
+- `cargo clippy --all-targets -- -D warnings`: clean.
+- `cargo test --no-fail-fast`: 14214 passed, 1 failed, 13 ignored.
+
+The failure is not this unit's and is open: `sb-channels`, `edges_w3_ch3::the_edges_are_the_originals`,
+case 39 ("socket an ack after the server asks to reconnect"), the original gave `closed 1000 0s`,
+Rust gave `closed 1000 1s`. It failed the same way three times when run alone. It passed in the
+earlier workspace runs of the same day; since then nothing under `sb-channels` or its fixtures
+changed, and no crate of this unit is among its dependencies. The cause was not looked for.
+
+The seven recordings of this unit replayed to identical bytes on the original under a loaded
+machine; `provider-key-literals.test.ts` passes. Nothing was run on macOS.
+
+- End: Wed Dec 30 14:56:15 UTC 2026

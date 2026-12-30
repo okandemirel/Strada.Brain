@@ -11,8 +11,8 @@ Campaign manager, part 1 of 4: `campaign-manager.ts` lines 1-3053 and 10928-1146
 | --- | --- |
 | `commands.rs` | 1050 |
 | `coverage.rs` | 136 |
-| `gdd_repository.rs` | 371 |
-| `intake_gate.rs` | 783 |
+| `gdd_repository.rs` | 373 |
+| `intake_gate.rs` | 785 |
 | `ledger_sync.rs` | 240 |
 | `manager.rs` | 569 |
 | `mod.rs` | 54 |
@@ -23,7 +23,7 @@ Campaign manager, part 1 of 4: `campaign-manager.ts` lines 1-3053 and 10928-1146
 | `prompts.rs` | 36 |
 | `report.rs` | 21 |
 | `retry_policy.rs` | 68 |
-| `revive_scheduler.rs` | 950 |
+| `revive_scheduler.rs` | 953 |
 | `scope_service.rs` | 198 |
 | `settle/classify.rs` | 153 |
 | `settle/mod.rs` | 4 |
@@ -32,17 +32,19 @@ Campaign manager, part 1 of 4: `campaign-manager.ts` lines 1-3053 and 10928-1146
 | `stubs_cam4.rs` | 47 |
 | `stubs_cam5.rs` | 74 |
 | `tasks.rs` | 124 |
-| `tests_manager.rs` | 957 |
-| `tests_modules.rs` | 415 |
-| `tests_ported.rs` | 215 |
+| `tests_manager.rs` | 1254 |
+| `tests_modules.rs` | 576 |
+| `tests_ported.rs` | 216 |
 | `transition.rs` | 256 |
 
 Fixtures: `rust/fixtures/sb-campaign/W9-CAM2/`.
 
-- `record-manager.ts`, `make-scenarios.py`, `scenarios.json`, `manager.json`: 39 scenarios of the
+- `record-manager.ts`, `make-scenarios.py`, `scenarios.json`, `manager.json`: 112 scenarios of the
   original manager with a real database, fake task system, planner and messenger, and the methods
   of the other parts replaced; replayed by `tests_manager.rs`.
-- `record-modules.ts`, `modules.json`: 1190 calls of the string and ladder helpers (`probe.ts`
+- `make-ledger.ts`, `ledger.json`: a requirement ledger the original's `buildLedger` read from a small document, put into
+  the scenarios that judge or waive rows.
+- `record-modules.ts`, `modules.json`: 1474 calls of the string, ladder, ledger-row and document helpers, the last on real files and links (`probe.ts`
   exports private names from a copy under `rust/target/`); replayed by `tests_modules.rs`.
 - `capture.config.ts`, `capture.setup.ts`, `tests-*.json`: what the original's own tests ask of the
   exported helpers.
@@ -74,7 +76,9 @@ it for the tests, and removes the `#![allow(dead_code)]` of `mod.rs`.
 - The stored ladder keeps each milestone's keys in the order the original first assigned them.
   A part that assigns keys a milestone may not have yet, in an order other than the codec's, calls
   `freeze_milestone_order` before and `order_milestone_keys` after (see
-  `revive_scheduler::REVIVE_ASSIGNS`). Checked for part 1 only.
+  `revive_scheduler::REVIVE_ASSIGNS`). A key the original assigns `undefined` belongs in the list too: it
+  keeps its place for the next value. The submit of part 3 needs this (`startedAtMs` and
+  `attemptStartedAtMs` come before `taskId`; the codec writes them after). Checked for part 1 only.
 - A campaign built in memory and not yet read back has no stored ladder, and is written in the
   codec's order.
 

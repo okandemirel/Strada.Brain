@@ -19,7 +19,7 @@ use sb_security::channels::web::instance_access::{
     decide_instance_access,
 };
 
-use super::gdd_repository::{held_document_name, read_gdd_file, sha256_of};
+use super::gdd_repository::{held_document_name, keep_gdd_text, read_gdd_file, sha256_of};
 use super::intake_gate::Seed;
 use super::manager::{CommandCaller, info, warn};
 use super::report::capitalised;
@@ -111,7 +111,7 @@ impl CampaignManager {
     ) -> Result<CampaignCell, Error> {
         let seed = Seed {
             gdd_text: Some(gdd_text.clone()),
-            gdd_path: gdd_path.and_then(|path| self.keep_gdd_text(gdd_text, path)),
+            gdd_path: gdd_path.and_then(|path| keep_gdd_text(&self.project_root, gdd_text, path)),
             started_from: Some(StartedFrom::NamedDesign),
             ..Seed::default()
         };

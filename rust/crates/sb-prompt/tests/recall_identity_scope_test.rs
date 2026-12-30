@@ -177,7 +177,7 @@ async fn context_for(memory: &Rc<Memory>, user: &str, message: &str) -> String {
         task_execution_store: None,
         soul_loader: None,
         dm_policy: None,
-        active_goal_trees: Rc::new(RefCell::new(HashMap::new())),
+        active_goal_trees: Rc::default(),
         project_path: PROJECT.to_owned(),
         default_language: "en".to_owned(),
         system_prompt: "base".into(),

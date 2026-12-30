@@ -9,6 +9,10 @@ use std::rc::Rc;
 use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
 use sb_acceptance::campaign::model::{CampaignState, MilestoneStatus};
 use sb_acceptance::campaign::requirement_ledger::LedgerReadOptions;
+use sb_acceptance::campaign::scope_types::{
+    AcceptanceAuthorLike, AcceptanceCompileError, AcceptanceSource, AcceptanceSuiteRunner,
+    AcceptanceWriteContext, AcceptanceWriteResult, RequirementRow, SuiteAnswer,
+};
 use sb_acceptance::campaign::types::{MilestoneLadder, MilestonePlan, PlannedLadder};
 use sb_config::config::scope_gate_mode::ScopeGateMode;
 use sb_contracts::AppError;
@@ -24,7 +28,9 @@ use sb_providers::agents::providers::provider_health::{
 use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
 use sb_sqlite::{Db, Handle};
 use sb_tasks::tasks::task_manager::SubmitOptions;
+use sb_unity::agents::style::style_analysis::StyleAnalysis;
 
+use super::manager::CampaignCommandGate;
 use super::parts::{OtherParts, SettleWork};
 use super::planning::CampaignPlanning;
 use super::stubs_cam4::LedgerOutcome;
@@ -36,9 +42,6 @@ use crate::campaign::campaign_planner::{
     CoverageGaps, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
 };
 use crate::re::{Rx, js_regex};
-
-/// The clock the recorder starts at.
-const T0: f64 = 1_800_000_000_000.0;
 
 fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value
@@ -84,7 +87,12 @@ pub(super) struct World {
     next_task: Cell<usize>,
     on_tell: RefCell<Option<(String, String)>>,
     manager: RefCell<std::rc::Weak<CampaignManager>>,
+    listeners: RefCell<Vec<Listening>>,
+    next_listener: Cell<u64>,
 }
+
+/// One `on`: its id, the event and the listener.
+type Listening = (u64, &'static str, Rc<SettleListener>);
 
 impl World {
     fn log<const N: usize>(&self, entry: [Value; N]) {
@@ -103,6 +111,16 @@ impl World {
         self.scripted(key)
             .and_then(|v| v.as_bool())
             .unwrap_or(false)
+    }
+
+    /// The methods a scenario names in "throws" throw, as a store that cannot be read does.
+    fn up(&self, method: &str) -> Result<(), AppError> {
+        let throws = self.scripted("throws");
+        let throws = throws.as_ref().and_then(Value::as_array);
+        if throws.is_some_and(|all| all.iter().any(|v| string(v) == method)) {
+            return Err(AppError::new(format!("{method} is down")));
+        }
+        Ok(())
     }
 
     fn task(&self, id: &str) -> Option<Task> {
@@ -160,6 +178,7 @@ impl CampaignTasks for Fake {
         prompt: &JsString,
         options: SubmitOptions,
     ) -> Result<Task, AppError> {
+        self.0.up("submit")?;
         let world = &self.0;
         world.next_task.set(world.next_task.get() + 1);
         let id = format!("t{}", world.next_task.get());
@@ -179,10 +198,12 @@ impl CampaignTasks for Fake {
     }
 
     fn get_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        self.0.up("getStatus")?;
         Ok(self.0.task(task_id))
     }
 
     fn find_latest_lineage_task(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        self.0.up("findLatestLineageTask")?;
         let Some(mut tip) = self.0.task(task_id) else {
             return Ok(None);
         };
@@ -200,6 +221,7 @@ impl CampaignTasks for Fake {
     }
 
     fn find_lineage_root_id(&self, task_id: &str) -> Result<Option<String>, AppError> {
+        self.0.up("findLineageRootId")?;
         let mut task = self.0.task(task_id);
         while let Some(parent) = task
             .as_ref()
@@ -216,10 +238,12 @@ impl CampaignTasks for Fake {
     }
 
     fn lineage_has_deliberate_stop(&self, task_id: &str) -> Result<bool, AppError> {
+        self.0.up("lineageHasDeliberateStop")?;
         Ok(self.0.deliberate.borrow().iter().any(|id| id == task_id))
     }
 
     fn list_live_in_lineage(&self, task_id: &str) -> Result<Vec<Task>, AppError> {
+        self.0.up("listLiveInLineage")?;
         Ok(self
             .0
             .tasks
@@ -237,6 +261,7 @@ impl CampaignTasks for Fake {
     }
 
     fn list_tasks(&self, chat_id: &str, _limit: f64) -> Result<Vec<Task>, AppError> {
+        self.0.up("listTasks")?;
         Ok(self
             .0
             .tasks
@@ -249,6 +274,7 @@ impl CampaignTasks for Fake {
     }
 
     fn cancel(&self, task_id: &str, reason: Option<TaskCancelReason>) -> Result<bool, AppError> {
+        self.0.up("cancel")?;
         let reason = reason.map(|r| match r {
             TaskCancelReason::User => "user",
             TaskCancelReason::Superseded => "superseded",
@@ -261,6 +287,7 @@ impl CampaignTasks for Fake {
     }
 
     fn resume_task(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        self.0.up("resumeTask")?;
         self.0.log(["resumeTask".into(), task_id.into()]);
         Ok(if self.0.truthy("refuseResume") {
             None
@@ -277,11 +304,21 @@ impl CampaignTasks for Fake {
         Ok(JsString::new())
     }
 
-    fn on(&self, _event: &'static str, _listener: SettleListener) -> u64 {
-        0
+    fn on(&self, event: &'static str, listener: SettleListener) -> u64 {
+        let world = &self.0;
+        world.log(["on".into(), event.into()]);
+        let id = world.next_listener.get() + 1;
+        world.next_listener.set(id);
+        let listening = (id, event, Rc::new(listener));
+        world.listeners.borrow_mut().push(listening);
+        id
     }
 
-    fn off(&self, _event: &'static str, _id: u64) {}
+    fn off(&self, event: &'static str, id: u64) {
+        self.0.log(["off".into(), event.into()]);
+        let mut listeners = self.0.listeners.borrow_mut();
+        listeners.retain(|(at, e, _)| !(*at == id && *e == event));
+    }
 }
 
 #[async_trait::async_trait(?Send)]
@@ -388,10 +425,16 @@ impl OtherParts for Fake {
             };
             let task = self.submit(&chat_id, &channel, &"sprint".into(), options)?;
             campaign.with(|c| {
+                c.freeze_milestone_order();
                 let m = &mut c.milestones[at];
                 m.status = MilestoneStatus::Running;
+                let now = sb_rt::date_now();
+                m.evidence.started_at_ms.get_or_insert(now);
+                m.evidence.attempt_started_at_ms = Some(now);
                 m.evidence.task_id = Some(task.id.clone());
                 m.evidence.task_ids.get_or_insert_default().push(task.id);
+                let assigned = ["startedAtMs", "attemptStartedAtMs", "taskId", "taskIds"];
+                c.order_milestone_keys(at, &assigned);
             });
         }
         let manager = self.0.manager.borrow().upgrade().unwrap();
@@ -407,10 +450,17 @@ impl OtherParts for Fake {
 
     async fn handle_task_settled(
         &self,
-        _task_id: &str,
-        _status: TaskStatus,
-        _output: &JsString,
+        task_id: &str,
+        status: TaskStatus,
+        output: &JsString,
     ) -> Result<(), Error> {
+        self.0.log([
+            "part".into(),
+            "settled".into(),
+            task_id.into(),
+            status.as_str().into(),
+            output.clone().into(),
+        ]);
         Ok(())
     }
 
@@ -461,7 +511,7 @@ impl OtherParts for Fake {
         self.0
             .log(["part".into(), "ensureLedger".into(), id.into()]);
         Ok(LedgerOutcome {
-            changed: false,
+            changed: self.0.truthy("ledgerChanged"),
             note: self.0.note(),
         })
     }
@@ -471,7 +521,7 @@ impl OtherParts for Fake {
         self.0
             .log(["part".into(), "ensureLedgerRead".into(), id.into()]);
         Ok(LedgerOutcome {
-            changed: false,
+            changed: self.0.truthy("ledgerChanged"),
             note: self.0.note(),
         })
     }
@@ -597,6 +647,8 @@ struct Run {
     db: Db,
     side: Side,
     options: Value,
+    /// One for the whole process, so it outlives a restart.
+    health: ProviderHealthRegistry,
     /// One sequence for the whole scenario, as the recorder has one.
     random: Rc<Cell<u32>>,
 }
@@ -633,18 +685,24 @@ impl Run {
         });
         let state = self.random.clone();
         let env = [("TZ".to_owned(), "UTC".to_owned())].into_iter().collect();
+        let number = |key: &str| get(&self.options, key).and_then(Value::as_number);
+        let author: Option<Rc<dyn AcceptanceAuthorLike>> =
+            plain(&self.options, "author").map(|name| Rc::new(Author(name)) as _);
+        let suite: AcceptanceSuiteRunner =
+            Rc::new(|_, _, _| Box::pin(async { Ok(SuiteAnswer::default()) }));
+        let style = StyleAnalysis::new(None, None);
         let manager = CampaignManager::new(CampaignManagerOptions {
             storage: Rc::new(storage),
             planner: Rc::new(Fake(self.world.clone())),
             task_manager: Rc::new(Fake(self.world.clone())),
             messenger,
             project_root: self.project(),
-            approval_timeout_ms: get(&self.options, "approvalTimeoutMs").and_then(Value::as_number),
-            health: ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default()),
+            approval_timeout_ms: number("approvalTimeoutMs"),
+            health: self.health.clone(),
             env,
             db: self.db.clone(),
             random: Rc::new(move || mulberry32(&state)),
-            implementation_revive_delay_ms: None,
+            implementation_revive_delay_ms: number("implementationReviveDelayMs"),
             vision_provider: None,
             verify_compile: None,
             receipts_expected: None,
@@ -655,21 +713,109 @@ impl Run {
             device_installer: None,
             attach: None,
             independent_reviewer: None,
-            max_milestone_attempts: None,
-            max_draft_attempts: None,
+            max_milestone_attempts: number("maxMilestoneAttempts"),
+            max_draft_attempts: number("maxDraftAttempts"),
             retry_adoption_grace_ms: None,
             completed_settle_delay_ms: None,
             milestone_time_box_ms: None,
             project_lock_timeout_ms: None,
-            style_analysis: None,
-            acceptance_author: None,
-            run_acceptance_suite: None,
-            scope_gate_mode: None,
+            style_analysis: get(&self.options, "style").map(|_| Rc::new(style)),
+            acceptance_author: author,
+            run_acceptance_suite: get(&self.options, "suite").map(|_| suite),
+            scope_gate_mode: plain(&self.options, "scopeGateMode").and_then(|mode| {
+                [ScopeGateMode::Off, ScopeGateMode::Shadow, ScopeGateMode::On]
+                    .into_iter()
+                    .find(|m| m.as_str() == mode)
+            }),
             max_requirement_rows: None,
         });
         manager.set_other_parts(Rc::new(Fake(self.world.clone())));
+        let world = self.world.clone();
+        *manager.project_history.borrow_mut() = Some(Rc::new(move |input| {
+            world.log([
+                "history".into(),
+                input.kind.as_str().into(),
+                input.summary.clone().into(),
+                or_null(input.owner.as_ref().and_then(|o| o.user_id.clone())),
+                or_null(input.version.as_ref().map(|v| {
+                    let parts = [
+                        ("campaignRevision", &v.campaign_revision),
+                        ("commitSha", &v.commit_sha),
+                    ];
+                    let parts = parts.into_iter();
+                    Value::Object(
+                        parts
+                            .filter_map(|(k, v)| Some((k.to_owned(), Value::from(v.clone()?))))
+                            .collect(),
+                    )
+                })),
+                or_null(input.payload.clone().map(Value::Object)),
+                or_null(input.dedupe_key.clone()),
+            ]);
+            if world.truthy("historyFails") {
+                return Err(AppError::new("history is down"));
+            }
+            Ok(None)
+        }));
         *self.world.manager.borrow_mut() = Rc::downgrade(&manager);
         manager
+    }
+}
+
+/// A writer that is configured and never asked.
+struct Author(String);
+
+#[async_trait::async_trait(?Send)]
+impl AcceptanceAuthorLike for Author {
+    async fn write(
+        &self,
+        _rows: &[RequirementRow],
+        _ctx: &AcceptanceWriteContext,
+    ) -> Result<AcceptanceWriteResult, AppError> {
+        Err(AppError::new("not scripted"))
+    }
+
+    async fn regenerate(
+        &self,
+        _row: &RequirementRow,
+        _problems: &[JsString],
+        _ctx: &AcceptanceWriteContext,
+    ) -> Result<AcceptanceWriteResult, AppError> {
+        Err(AppError::new("not scripted"))
+    }
+
+    async fn repair_compile(
+        &self,
+        _file: &AcceptanceSource,
+        _errors: &[AcceptanceCompileError],
+        _ctx: &AcceptanceWriteContext,
+    ) -> Result<AcceptanceWriteResult, AppError> {
+        Err(AppError::new("not scripted"))
+    }
+
+    async fn rebind(
+        &self,
+        _row: &RequirementRow,
+        _body: &JsString,
+        _surface: &JsString,
+        _ctx: &AcceptanceWriteContext,
+    ) -> Result<AcceptanceWriteResult, AppError> {
+        Err(AppError::new("not scripted"))
+    }
+
+    async fn revise(
+        &self,
+        _row: &RequirementRow,
+        _body: &JsString,
+        _reason: &JsString,
+        _failure_message: &JsString,
+        _ctx: &AcceptanceWriteContext,
+    ) -> Result<AcceptanceWriteResult, AppError> {
+        Err(AppError::new("not scripted"))
+    }
+
+    fn describe(&self) -> String {
+        self.0.clone()
     }
 }
 
@@ -693,11 +839,13 @@ fn masked(value: &Value, base: f64, root: &str) -> Value {
 
 js_regex!(CLOCK, r"\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?", "g");
 js_regex!(ISO, r"\d{4}-\d\d-\d\dT[\d:.]+Z", "g");
+js_regex!(DAY, r", \d{4}-\d\d-\d\d\)", "g");
 
 fn mask_text(text: &str, base: f64) -> String {
     let units: Vec<u16> = text.encode_utf16().collect();
     let units = CLOCK.sub(&units, "<clock>").unwrap();
-    let out = String::from_utf16_lossy(&ISO.sub(&units, "<iso>").unwrap());
+    let units = ISO.sub(&units, "<iso>").unwrap();
+    let out = String::from_utf16_lossy(&DAY.sub(&units, ", <day>)").unwrap());
     // Thirteen-digit times near the start.
     let chars: Vec<char> = out.chars().collect();
     let mut result = String::new();
@@ -764,6 +912,7 @@ async fn play(scenario: Value) -> Value {
     let handle = db.open(&db_path).unwrap();
     let run = Run {
         world: Rc::default(),
+        health: ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default()),
         random: Rc::new(Cell::new(7)),
         side: Side {
             db: db.clone(),
@@ -775,6 +924,10 @@ async fn play(scenario: Value) -> Value {
     };
     let world = run.world.clone();
     let mut manager = run.manager();
+    let mut held: Option<CampaignCell> = None;
+    let stored = |manager: &CampaignManager, id: &str| -> CampaignCell {
+        CampaignCell::new(manager.storage.get(id).unwrap().unwrap())
+    };
     let mut steps = Vec::new();
     for step in get(&scenario, "steps").and_then(Value::as_array).unwrap() {
         world.log.borrow_mut().clear();
@@ -797,16 +950,8 @@ async fn play(scenario: Value) -> Value {
                         .collect()
                 });
                 let message = IncomingMessage {
-                    channel_type: ChannelType::from("telegram"),
-                    chat_id: word(1),
-                    conversation_id: None,
-                    monitor_scope: None,
-                    user_id: word(2),
-                    text: word(3).into(),
                     attachments,
-                    reply_to: None,
-                    reply_token: None,
-                    timestamp: sb_rt::date_now(),
+                    ..message(word(1), word(2), word(3).into())
                 };
                 manager.try_handle_incoming(&message).await.map(Value::from)
             }
@@ -891,6 +1036,78 @@ async fn play(scenario: Value) -> Value {
                     ])
                 }))
             }),
+            "attach" => {
+                manager.attach_events();
+                Ok(Value::Null)
+            }
+            "emit" => {
+                let hearing: Vec<_> = world
+                    .listeners
+                    .borrow()
+                    .iter()
+                    .filter(|(_, event, _)| *event == word(1))
+                    .map(|(_, _, listener)| listener.clone())
+                    .collect();
+                for listener in hearing {
+                    listener(&word(2), &word(3).into()).unwrap();
+                }
+                Ok(Value::Null)
+            }
+            "wiring" => {
+                let wiring = manager.scope_gate_wiring();
+                Ok(object([
+                    ("mode", wiring.mode.as_str().into()),
+                    ("writer", or_null(wiring.writer)),
+                    ("runner", wiring.runner.into()),
+                ]))
+            }
+            "gate" => {
+                let answer = Some(arg(1)).filter(|a| !matches!(a, Value::Null));
+                manager.set_command_gate(answer.map(|a| command_gate(world.clone(), a)));
+                Ok(Value::Null)
+            }
+            "follow" => {
+                manager.follow_requester(&IncomingMessage {
+                    conversation_id: maybe(3),
+                    ..message(word(1), word(2), "hi".into())
+                });
+                Ok(Value::Null)
+            }
+            "answer" => manager
+                .try_handle_approval(&word(1), &word(2).into(), None)
+                .await
+                .map(Value::from),
+            "link" => {
+                let path = std::path::Path::new(&run.project()).join(word(1));
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                let target = word(2).replace("<root>", &run.root.path());
+                std::os::unix::fs::symlink(target, path).unwrap();
+                Ok(Value::Null)
+            }
+            "selfRevive" => {
+                let campaign = stored(&manager, &run.side.fill(&word(1)));
+                let current = campaign.with(|c| {
+                    let at = c.current_milestone as usize;
+                    c.milestones[at].spec.id.clone()
+                });
+                manager
+                    .self_revive_implementation(&campaign, &current, &word(2), &word(3).into())
+                    .await
+                    .map(Value::from)
+            }
+            "resubmitSoon" => {
+                manager.resubmit_soon(&run.side.fill(&word(1)));
+                Ok(Value::Null)
+            }
+            "current" => manager
+                .generation_is_current(&stored(&manager, &run.side.fill(&word(1))))
+                .map(Value::from),
+            "cause" => Ok(manager.outage_cause(&word(1).into()).into()),
+            "hold" => {
+                held = Some(stored(&manager, &run.side.fill(&word(1))));
+                Ok(Value::Null)
+            }
+            "save" => save_held(&manager, held.as_ref().unwrap(), &arg(1)),
             "dispose" => {
                 manager.dispose().unwrap().await;
                 Ok(Value::Null)
@@ -909,6 +1126,76 @@ async fn play(scenario: Value) -> Value {
     Value::Array(steps)
 }
 
+fn message(chat_id: String, user_id: String, text: JsString) -> IncomingMessage {
+    IncomingMessage {
+        channel_type: ChannelType::from("telegram"),
+        chat_id,
+        conversation_id: None,
+        monitor_scope: None,
+        user_id,
+        text,
+        attachments: None,
+        reply_to: None,
+        reply_token: None,
+        timestamp: sb_rt::date_now(),
+    }
+}
+
+fn command_gate(world: Rc<World>, answer: Value) -> CampaignCommandGate {
+    Rc::new(move |caller, command, args| {
+        let args = args.into_iter().map(Value::from).collect();
+        world.log([
+            "gate".into(),
+            caller.chat_id.into(),
+            or_null(caller.user_id),
+            or_null(caller.channel_type),
+            command.as_str().into(),
+            Value::Array(args),
+        ]);
+        let answer = answer.as_bool();
+        Box::pin(async move { answer.ok_or_else(|| AppError::new("the gate is down")) })
+    })
+}
+
+/// The copy "hold" took, written after whatever was stored since.
+fn save_held(
+    manager: &CampaignManager,
+    held: &CampaignCell,
+    change: &Value,
+) -> Result<Value, Error> {
+    held.with(|c| {
+        if let Some(state) = plain(change, "state") {
+            c.state = CampaignState::parse(&state).unwrap();
+        }
+        if let Some(error) = text(change, "lastError") {
+            c.last_error = Some(error);
+        }
+        if get(change, "noLedger").is_some() {
+            c.requirements = None;
+        }
+    });
+    let saved = manager.persist(held, get(change, "cleared").is_some())?;
+    Ok(held.with(|c| {
+        let rows = c.requirements.as_ref().map(|l| {
+            let statuses = l.rows.iter().map(|r| r.status.as_str().into());
+            Value::Array(statuses.collect())
+        });
+        let owned = c.milestones.iter().map(|m| {
+            let ids = m.spec.requirement_ids.clone();
+            or_null(ids.map(|ids| Value::Array(ids.into_iter().map(Value::from).collect())))
+        });
+        Value::Array(vec![
+            saved.into(),
+            or_null(c.stop_generation),
+            or_null(c.stop_requested_at),
+            or_null(c.gdd_revision),
+            or_null(c.requirements_unreadable),
+            or_null(rows),
+            Value::Array(owned.collect()),
+        ])
+    }))
+}
+
 fn set_task(world: &World, id: &str, patch: &Value) {
     if world.task(id).is_none() {
         let task = world.new_task(id, "c1");
@@ -921,6 +1208,10 @@ fn set_task(world: &World, id: &str, patch: &Value) {
     let task = tasks.iter_mut().find(|t| t.id == id).unwrap();
     if let Some(status) = plain(patch, "status") {
         task.status = match status.as_str() {
+            "planning" => TaskStatus::Planning,
+            "executing" => TaskStatus::Executing,
+            "blocked" => TaskStatus::Blocked,
+            "waiting_for_input" => TaskStatus::WaitingForInput,
             "paused" => TaskStatus::Paused,
             "completed" => TaskStatus::Completed,
             "failed" => TaskStatus::Failed,
@@ -928,10 +1219,16 @@ fn set_task(world: &World, id: &str, patch: &Value) {
             _ => TaskStatus::Pending,
         };
     }
+    if let Some(prompt) = text(patch, "prompt") {
+        task.prompt = prompt;
+    }
+    task.parent_id = plain(patch, "parentId").or_else(|| task.parent_id.take());
     task.result = text(patch, "result").or_else(|| task.result.take());
     task.error = text(patch, "error").or_else(|| task.error.take());
-    if plain(patch, "cancelReason").as_deref() == Some("user") {
-        task.cancel_reason = Some(TaskCancelReason::User);
+    match plain(patch, "cancelReason").as_deref() {
+        Some("user") => task.cancel_reason = Some(TaskCancelReason::User),
+        Some("superseded") => task.cancel_reason = Some(TaskCancelReason::Superseded),
+        _ => {}
     }
 }
 
