@@ -44,6 +44,8 @@ pub struct TestHooks {
     pub record_execution_trace: Option<super::engine_bridge::ExecutionTraceHook>,
     pub record_phase_outcome: Option<super::engine_bridge::PhaseOutcomeHook>,
     pub record_auxiliary_usage: Option<super::engine_bridge::ProviderUsageHook>,
+    /// The profile is left as it is, where the prompt would be read for it.
+    pub leave_profile: bool,
 }
 
 #[cfg(any(test, feature = "test-hooks"))]
@@ -219,6 +221,10 @@ impl Orchestrator {
         _user_id: Option<String>,
         _channel_type: Option<String>,
     ) -> LocalFuture<'static, Result<(), AppError>> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if self.test_hooks.leave_profile {
+            return Box::pin(std::future::ready(Ok(())));
+        }
         not_ported("maybeUpdateUserProfileFromPrompt")
     }
 

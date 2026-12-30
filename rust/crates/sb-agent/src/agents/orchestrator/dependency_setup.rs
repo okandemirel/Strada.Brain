@@ -88,7 +88,6 @@ struct Intervention {
     orchestrator: Rc<Orchestrator>,
     /// The live system prompt of a loop; the base prompt where none is given.
     system_prompt: Option<Rc<dyn Fn() -> JsString>>,
-    clarification: ClarificationContext,
 }
 
 impl InterventionDeps for Intervention {
@@ -133,7 +132,7 @@ impl InterventionDeps for Intervention {
     }
 
     fn clarification_context(&self) -> ClarificationContext {
-        self.clarification.clone()
+        self.orchestrator.get_clarification_context()
     }
 
     fn strip_internal_decision_markers(&self, text: &JsString) -> JsString {
@@ -314,7 +313,6 @@ impl Orchestrator {
         Rc::new(Intervention {
             orchestrator: self.clone(),
             system_prompt,
-            clarification: self.get_clarification_context(),
         })
     }
 

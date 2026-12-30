@@ -71,6 +71,7 @@ use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::{
 };
 use sb_turn::agents::orchestrator_write_gate::ChatWork;
 use sb_values::agents::resilience_messages::MessageKey;
+use sb_verify::agents::autonomy::control_loop_tracker::ToolMetadata;
 
 use super::Orchestrator;
 use super::engine_bridge::random_uuid;
@@ -401,6 +402,14 @@ impl SetupDeps for EngineShell {
             self.0
                 .context_builder_deps_with(self.0.current_system_prompt()),
         )
+    }
+
+    fn live_tool_read_only(&self) -> Option<ToolMetadata> {
+        let this = self.0.clone();
+        Some(Box::new(move |name| {
+            let held = this.tool_metadata_by_name.borrow();
+            held.get(name).and_then(|m| m.read_only)
+        }))
     }
 
     fn build_fresh_run_session(
