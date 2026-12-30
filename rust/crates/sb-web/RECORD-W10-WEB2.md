@@ -44,7 +44,7 @@ The originals are 4752 lines; the port is 6529 lines (5696 without blank and com
 - sb-rt: `Bus::attached` (state keyed by one bus, the original's WeakMap).
 - sb-retrieval: `VaultRegistry::pending_registrations` (the vault routes' WeakMap).
 - sb-tools: `vault_search_tool::string_array` is public.
-- sb-contracts, not additive: `MonitorGateResponse.root_id` is a JSON `Value`, since the original passes on whatever the body held.
+- sb-contracts, not additive: `MonitorGateResponse.root_id` is a JSON `Value`, the body's member as it is.
 - sb-security: `error_text` is public.
 - sb-web: `channels/web` `mod transport` is public; `lib.rs` names `dashboard`; dependencies on sb-budget, sb-daemon, sb-learning, sb-nodehost, sb-records, sb-retrieval, sb-tools, and sb-testkit for tests.
 
@@ -77,10 +77,16 @@ A second writer compared both sides on inputs of its own (1,661 requests over lo
 
 - the 503 reason of the monitor routes names the error's own class;
 - the member order of `monitor:task_update`, of the supervisor's `progress:narrative`, and of the two `canvas:agent_draw` emitters;
-- a gate decision carries `rootId` as sent.
+- a gate decision carries the body's `rootId` as it is.
 
 ## Known differences that stay
 
 - An empty or unknown `reviewStatus` is stored as the original stores it, but sb-goals reads it back as absent (its type is a closed list), so a later update without a review status writes `none` where the original keeps the old text. The change belongs in sb-goals.
 - Vault search: a lone surrogate in `langFilter` or `focusFiles` becomes U+FFFD, since the query holds Rust strings.
 - Learning bridge: a `taskId` on `tool:result` is not read; the event type has no such member and nothing under `src` sends one.
+
+## Gates
+
+On Linux with Node 26.15.0, from `rust/`: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` are clean. `cargo test --no-fail-fast`: 13667 passed, 1 failed, 13 ignored. The failure is `billed_call_tripwire_test::no_file_outside_the_allowlist_calls_a_provider_directly` over `sb-engine/src/agent_core/engine/review.rs`, which this branch does not change: it is the same on `feat/rust-next` at bd3aad54a. `npx vitest run src/tests/provider-key-literals.test.ts` passes. `feat/rust-next` is merged.
+
+- End: Wed Dec 30 10:43:56 UTC 2026

@@ -172,7 +172,7 @@ async function send(row: Row) {
     handleWorkspaceRoute(u, row.method, r, w, row.without === "root" ? undefined : project);
   answer.handled = handled;
   if (handled && row.silent) {
-    // The original never answers these: wait until the body is read and what follows it has run.
+    // A silent row ends with no answer: wait until the body is read and what follows it has run.
     if (!(req as unknown as Readable).readableEnded) await new Promise((resolve) => (req as unknown as Readable).once("end", resolve));
     for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
   } else if (handled) {
