@@ -14,11 +14,14 @@ fn crates() -> PathBuf {
 fn count(dir: &Path, sites: &mut BTreeMap<String, usize>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
         if path.is_dir() {
-            count(&path, sites);
+            // A folder of test modules, as a `_tests.rs` file is.
+            if !name.ends_with("_tests") {
+                count(&path, sites);
+            }
             continue;
         }
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
         if !name.ends_with(".rs") || name.ends_with("_tests.rs") || name == "tests.rs" {
             continue;
         }
