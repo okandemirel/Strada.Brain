@@ -20,6 +20,7 @@ use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
 use sb_providers::agents::providers::provider_knowledge::ModelIntelligenceLookup;
 use sb_session::agents::orchestrator_session_manager::SessionRef;
 use sb_turn::agents::orchestrator_supervisor_routing::supervisor::types::SupervisorExecutionStrategy;
+use sb_verify::agents::autonomy::control_loop_tracker::ToolMetadata;
 
 use crate::agent_core::engine::reflection::ReflectionDeps;
 use crate::agent_core::engine::render::ProfileStore;
@@ -99,6 +100,11 @@ pub trait SetupDeps: ReflectionDeps {
         None
     }
     fn get_context_builder_context(&self) -> Rc<ContextBuilderDeps>;
+    /// Whether a tool only reads, looked up in the tools held at the time of the question.
+    /// Without it the run asks the metadata of the context it was set up with.
+    fn live_tool_read_only(&self) -> Option<ToolMetadata> {
+        None
+    }
     fn build_fresh_run_session(
         &self,
         request: &AgentRunSetupInput,
