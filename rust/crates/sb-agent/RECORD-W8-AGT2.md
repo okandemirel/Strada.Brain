@@ -15,19 +15,20 @@ for the shared support. W8-TSK3 reached the base late; no case in this range bui
 
 | Cases | State |
 | --- | --- |
-| 90 | ported (89 by W8-AG2 and checked here, 1 by this unit) |
+| 89 | ported (88 by W8-AG2 and checked here, 1 by this unit) |
+| 1 | TS 6960 (two portal identities), left with W10-WEB1/W10-WEB2: see below. |
 | 4 | the `createStreamingProgressTimeout` cases (TS 9880-9960), left as W8-01 (`rust/plan/slim/wave-W8.md`): only the path without a run clock uses it, and no product run takes that path. No unit unblocks them. |
 
 - TS 8149 (W8-AG2 had left it as W8-01) is ported under a run clock. The first-response
   window there is also the call's ceiling, so it is 200 ms instead of 50 ms. With 50/50
   the original, given a run clock, cuts the stream at 50 ms too.
-- TS 6960 (two portal identities) runs with two stand-in clients. The real WebChannel and
-  monitor bridge are in sb-web, which is not a dependency of sb-agent, so that half is left
-  with W10-WEB1/W10-WEB2. The sb-web rows that leave this case are therefore not closed.
+- TS 6960 needs the real WebChannel and monitor bridge. Both are in sb-web, which is not a
+  dependency of sb-agent. Its orchestrator side runs with two stand-in clients
+  (`ported_ag2_main_events`). The sb-web rows that leave this case are therefore not closed.
 
 No product code changed: neither the check nor the held-out inputs showed a porting error.
-No new recording was made (the brief asks for none). The only rows earlier units left for
-this range are the two above.
+No new recording was made (the brief asks for none). The rows earlier units left for this
+range are TS 8149 and TS 6960, both named above.
 
 ## Files
 
