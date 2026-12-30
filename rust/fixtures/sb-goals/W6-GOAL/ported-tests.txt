@@ -1,9 +1,8 @@
 Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
 A row without `::` names why there is none. Shared helpers are in tests/support/.
 "cannot close until <wave>" is an open row, not a drop: that wave ports the test.
-In checkpoint-replay the command handler is a stand-in. The rows with `::` prove this crate's part only. Open until W8:
-how a command or sentence reaches the replay, the reply "No pending checkpoint" (completed and cancelled rows), and
-which blocked task /retry picks when no checkpoint is left.
+In checkpoint-replay the command handler is a stand-in, so its rows prove this crate's part only. What a command or a
+sentence does from there on, over the real handler, is sb-tasks checkpoint_replay_handler_test (W8-TSK3).
 
 # src/goals/decomposer-game-rules.test.ts
 plans the play-through driver the delivery gate resolves, with the work it drives	decomposer_game_rules_test::plans_the_play_through_driver_the_delivery_gate_resolves_with_the_work_it_drives
@@ -215,20 +214,20 @@ pending status includes w/h dimensions in shape props	supervisor_feedback_test::
 non-pending status does NOT include w/h dimensions	supervisor_feedback_test::non_pending_status_does_not_include_w_h_dimensions
 # src/tasks/checkpoint-replay.test.ts
 /continue reports the running task instead	checkpoint_replay_test::continue_reports_the_running_task_instead
-/retry reports the running task instead	cannot close until W8: differs from the "/continue reports" row only in the entry, which the test stands in for
-a plain 'devam et' reports the running task instead	cannot close until W8: differs from the "/continue reports" row only in the entry, which the test stands in for
-a budget sentence reports the running task instead	cannot close until W8: differs from the "/continue reports" row only in the entry, which the test stands in for
+/retry reports the running task instead	sb-tasks checkpoint_replay_handler_test::retry_reports_the_running_task_instead (W8-TSK3)
+a plain 'devam et' reports the running task instead	sb-tasks checkpoint_replay_handler_test::a_plain_devam_et_reports_the_running_task_instead (W8-TSK3)
+a budget sentence reports the running task instead	sb-tasks checkpoint_replay_handler_test::a_budget_sentence_reports_the_running_task_instead (W8-TSK3)
 the same for a step of a running supervised task	checkpoint_replay_test::the_same_for_a_step_of_a_running_supervised_task
 the same when the retry of an older checkpoint is what is running	checkpoint_replay_test::the_same_when_the_retry_of_an_older_checkpoint_is_what_is_running
 /retry without a checkpoint does not resubmit a task whose later attempt is running	checkpoint_replay_test::retry_without_a_checkpoint_does_not_resubmit_a_task_whose_later_attempt_is_running
 still replays a blocked task, and an interactive run that has no task row	checkpoint_replay_test::still_replays_a_blocked_task_and_an_interactive_run_that_has_no_task_row
 by /continue	checkpoint_replay_test::by_continue
-by /retry	cannot close until W8: differs from the "by /continue" row only in the entry, which the test stands in for
-by a plain 'devam et'	cannot close until W8: differs from the "by /continue" row only in the entry, which the test stands in for
-by a budget sentence	cannot close until W8: differs from the "by /continue" row only in the entry, which the test stands in for
+by /retry	sb-tasks checkpoint_replay_handler_test::a_blocked_task_is_set_aside_by_retry (W8-TSK3)
+by a plain 'devam et'	sb-tasks checkpoint_replay_handler_test::a_blocked_task_is_set_aside_by_a_plain_devam_et (W8-TSK3)
+by a budget sentence	sb-tasks checkpoint_replay_handler_test::a_blocked_task_is_set_aside_by_a_budget_sentence (W8-TSK3)
 but stays blocked when the replay did not start	checkpoint_replay_test::but_stays_blocked_when_the_replay_did_not_start
-leaves "Add a Continue button to the invoice page" for the task queue, with a checkpoint pending	cannot close until W8: only judges command-handler's reading of a sentence (parseRecoveryIntent)
-leaves "do not continue" for the task queue, with a checkpoint pending	cannot close until W8: only judges command-handler's reading of a sentence (parseRecoveryIntent)
+leaves "Add a Continue button to the invoice page" for the task queue, with a checkpoint pending	sb-tasks checkpoint_replay_handler_test::leaves_add_a_continue_button_for_the_task_queue_with_a_checkpoint_pending (W8-TSK3)
+leaves "do not continue" for the task queue, with a checkpoint pending	sb-tasks checkpoint_replay_handler_test::leaves_do_not_continue_for_the_task_queue_with_a_checkpoint_pending (W8-TSK3)
 a completed task's row is dropped, by command and by a plain sentence	checkpoint_replay_test::a_completed_tasks_row_is_dropped_by_command_and_by_a_plain_sentence
 a cancelled task's row is dropped, by command and by a plain sentence	checkpoint_replay_test::a_cancelled_tasks_row_is_dropped_by_command_and_by_a_plain_sentence
 does not hide a newer blocked task from /retry	checkpoint_replay_test::does_not_hide_a_newer_blocked_task_from_retry
@@ -238,7 +237,7 @@ when it is cancelled: its own, its steps' and its earlier attempts'	checkpoint_r
 keeps the rows of an attempt the campaign cancelled only to resubmit	checkpoint_replay_test::keeps_the_rows_of_an_attempt_the_campaign_cancelled_only_to_resubmit
 as the newer one the run saved, linked to the task and not left twice	checkpoint_replay_test::as_the_newer_one_the_run_saved_linked_to_the_task_and_not_left_twice
 as it was, beside a checkpoint of other work	checkpoint_replay_test::as_it_was_beside_a_checkpoint_of_other_work
-by the sentence alone, without touching the budget	cannot close until W8: only judges command-handler's reading of a sentence (parseRecoveryIntent)
+by the sentence alone, without touching the budget	sb-tasks checkpoint_replay_handler_test::a_budget_report_resumes_by_the_sentence_alone_without_touching_the_budget (W8-TSK3)
 a blocked one	checkpoint_replay_test::a_blocked_one
 a failed one	checkpoint_replay_test::a_failed_one
 # src/tasks/command-detector.test.ts
