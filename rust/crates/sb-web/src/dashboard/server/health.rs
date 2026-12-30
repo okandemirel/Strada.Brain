@@ -99,9 +99,10 @@ impl DashboardServer {
             return Check::new("ok", "No channel registered");
         };
         let name = channel.name();
-        match channel.is_healthy() {
-            true => Check::new("ok", format!("Channel '{name}' connected")),
-            false => Check::new("error", format!("Channel '{name}' is not healthy")),
+        if channel.is_healthy() {
+            Check::new("ok", format!("Channel '{name}' connected"))
+        } else {
+            Check::new("error", format!("Channel '{name}' is not healthy"))
         }
     }
 }

@@ -60,7 +60,8 @@ pub struct DashboardServerOptions {
     pub dashboard_token: Option<String>,
     /// `process.env`.
     pub env: Rc<Env>,
-    pub machine: Option<Machine>,
+    /// What the skill and change review modules reach the machine through.
+    pub machine: Machine,
 }
 
 struct Inner {
@@ -77,7 +78,7 @@ struct Inner {
     /// The exact bytes written, so `stop` removes this run's file and no other.
     operator_credential_bytes: RefCell<Option<String>>,
     env: Rc<Env>,
-    machine: Option<Machine>,
+    machine: Machine,
     services: RefCell<services::Services>,
     slot: Slot,
     daemon_jobs: Rc<DaemonJobRegistry>,

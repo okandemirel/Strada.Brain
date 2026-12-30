@@ -300,9 +300,12 @@ fn switch(ex: &Exchange, ctx: &Rc<RouteContext>) {
             send_json(res, &object([("error", error.into())]), 400);
             return Ok(());
         }
-        let hard = text(&parsed, "selectionMode")
-            .is_some_and(|m| *m == JsString::from("strada-hard-pin"))
-            || field("hardPin") == Some(&Value::Bool(true));
+        let hard = text(&parsed, "selectionMode").is_some_and(|m| {
+            m.units()
+                .iter()
+                .copied()
+                .eq("strada-hard-pin".encode_utf16())
+        }) || field("hardPin") == Some(&Value::Bool(true));
         let selection_mode = if hard {
             "strada-hard-pin"
         } else {

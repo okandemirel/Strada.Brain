@@ -9,7 +9,7 @@ use sb_js::{len16, trim};
 use sb_memory::memory::unified::user_profile_store::{
     AutonomousDefaultOptions, AutonomousModeStore, resolve_autonomous_mode_with_default,
 };
-use sb_rt::{Thrown, date_now, detach};
+use sb_rt::{Thrown, date_now, detach, start};
 
 use super::json_body::read_json_body;
 use super::route_segment::safe_decode_segment;
@@ -163,8 +163,7 @@ fn create_profile(ex: &Exchange, loader: Rc<dyn DashboardSoulLoader>) {
             send_json_error(&res, 400, "Content must be non-empty and at most 10KB");
             return Ok(());
         }
-        let saved = loader
-            .save_profile(name.clone(), content.to_string_lossy())
+        let saved = start(loader.save_profile(name.clone(), content.to_string_lossy()))
             .await
             .and_then(|success| success.then(|| loader.get_profiles()).transpose());
         match saved {
@@ -199,8 +198,7 @@ fn delete_profile(url: &str, res: &Response, loader: Rc<dyn DashboardSoulLoader>
     }
     let res = res.clone();
     detach("profile delete", async move {
-        let deleted = loader
-            .delete_profile(name.clone())
+        let deleted = start(loader.delete_profile(name.clone()))
             .await
             .and_then(|success| success.then(|| loader.get_profiles()).transpose());
         match deleted {
@@ -376,7 +374,7 @@ fn set_autonomous(ex: &Exchange, store: Rc<dyn DashboardUserProfileStore>, ident
             .filter(|h| *h > 0.0)
             .map(|h| date_now() + h * 3_600_000.0);
         let set = store.set_autonomous_mode(&identity_key, enabled, expires_at);
-        match set.await {
+        match start(set).await {
             Ok(()) => {
                 let body = object([
                     ("success", Value::Bool(true)),

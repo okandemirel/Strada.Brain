@@ -33,7 +33,13 @@ use sb_values::common::capability_contract::BootReport;
 use super::super::canvas_storage::CanvasStorage;
 use super::super::json_views;
 use super::super::monitor_routes::MonitorActivityEntry;
-use super::super::server_types::*;
+use super::super::server_types::{
+    DashboardAgentBudgetTracker, DashboardAgentManager, DashboardConsolidationEngine,
+    DashboardDelegationLog, DashboardDelegationManager, DashboardDeploymentExecutor,
+    DashboardEmbeddingStatusProvider, DashboardOrchestratorSessions, DashboardProviderManager,
+    DashboardProviderRouter, DashboardReadinessChecker, DashboardSkillManager, DashboardSoulLoader,
+    DashboardTaskManager, DashboardToolRegistry, DashboardUserProfileStore, RouteContext,
+};
 use super::super::server_vault_routes::{VaultFactory, WsBroadcaster, wire_vault_updates_to_ws};
 use super::super::websocket_server::WebSocketDashboardServer;
 use super::DashboardServer;
@@ -452,7 +458,7 @@ impl DashboardServer {
             last_update_check_ms: inner.last_update_check_ms.clone(),
             get_autonomous_defaults: Rc::new(move || autonomous_defaults(config.as_deref())),
             env: inner.env.clone(),
-            machine: inner.machine.clone(),
+            machine: Some(inner.machine.clone()),
         }
     }
 }
