@@ -29,6 +29,7 @@ sb-channels = { path = "../sb-channels" }
 sb-security.workspace = true
 sb-rt.workspace = true
 thiserror.workspace = true
+hashlink.workspace = true
 sb-door.workspace = true
 sb-providers = { path = "../sb-providers" }
 sb-retrieval = { path = "../sb-retrieval" }
@@ -38,6 +39,21 @@ hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
 sb-js.workspace = true
+sb-verify = { path = "../sb-verify" }
+sb-toolset = { path = "../sb-toolset" }
+sb-tasks = { path = "../sb-tasks" }
+sb-prompt = { path = "../sb-prompt" }
+sb-kernel = { path = "../sb-kernel" }
+sb-orchestrate = { path = "../sb-orchestrate" }
+sb-memory = { path = "../sb-memory" }
+sb-learning = { path = "../sb-learning" }
+sb-goals = { path = "../sb-goals" }
+sb-turn = { path = "../sb-turn" }
+sb-daemon = { path = "../sb-daemon" }
+sb-web = { path = "../sb-web" }
+sb-records = { path = "../sb-records" }
+sb-engine = { path = "../sb-engine" }
+sb-budget = { path = "../sb-budget" }
 sb-log.workspace = true
 sb-values.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "signal", "time"] }
