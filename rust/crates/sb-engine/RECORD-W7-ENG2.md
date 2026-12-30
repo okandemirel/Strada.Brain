@@ -169,17 +169,18 @@ Fixtures in `rust/fixtures/sb-engine/W7-ENG2/`, Node 26.15.0.
 
 ## Gates
 
-On the branch with `feat/rust-next` at bd3aad54 (with W8-KIT1) merged, Node 26.15.0:
+On the branch with `feat/rust-next` at 47deafd7 (with W8-KIT1 and W10-WEB2) merged, Node 26.15.0:
 
 - `cargo fmt --all --check`: clean.
 - `cargo clippy --workspace --all-targets -- -D warnings`: exit 0.
-- `cargo test --workspace --no-fail-fast`: 13472 passed, 42 failed, 13 ignored in a shell that had
-  Node 22 on PATH. The 19 test targets with a failure were run again under Node 26.15.0: 18
-  passed. `sb-channels --test edges_w3_ch3` fails on one case of 65 (`socket an ack after the
-  server asks to reconnect`, "0s" against "1s"); it fails the same way on bd3aad54 without this
-  branch.
+- `cargo test --workspace --no-fail-fast`: 13789 passed, 0 failed, 13 ignored.
+- One case of `sb-channels --test edges_w3_ch3` (`socket an ack after the server asks to
+  reconnect`, "0s" against "1s") had failed in an earlier run, also on bd3aad54 without this
+  branch; it passed in this one, so it depends on timing.
+- Later heads of `feat/rust-next` (which holds this unit) were not merged back or run here.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
 - Held-out recordings, replayed after the merge: `run` (`SB_SEED=4242`) 300 of 300, `dispatch`
   900 of 900, `pure` passed.
 - All seven recorders gave byte-identical fixtures again under 50 busy loops on 4 cores
   (`run` with `SB_SEED=1`, the others with no seed set).
+- End: Wed Dec 30 12:22:42 UTC 2026
