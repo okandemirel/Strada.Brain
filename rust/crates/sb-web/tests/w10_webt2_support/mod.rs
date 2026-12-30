@@ -3,6 +3,8 @@
 
 #![allow(dead_code, clippy::unwrap_used, clippy::disallowed_methods)]
 
+pub mod held_out;
+
 use std::rc::Rc;
 
 use sb_sqlite::{Db, Handle};
