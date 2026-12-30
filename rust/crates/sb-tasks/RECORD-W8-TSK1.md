@@ -57,7 +57,8 @@ Nothing of the 18 files.
 - `setMaxListeners(20)` (only a warning) and "listeners are called with the emitter as `this`"
   have nothing to port.
 - `ITaskManager` of `orchestrator_contract` is not implemented for `TaskManager`: only a test uses
-  it on this base.
+  it on this base. The orphan rule leaves that impl to this crate; a unit that needs a
+  `TaskManager` behind that trait adds it here or wraps the manager.
 - The router and the autonomous command take `chatWorkStore()` as a closure (`ChatWork`) given at
   construction.
 
@@ -92,6 +93,10 @@ whose task is dropped. A call on a port is awaited through `js::awaited`, which 
   operation with `ticks` also records on which microtask each of them happened. A
   checker adds scenarios to that file and records again.
 - `tests/task_control.rs`: the manager behind `TaskControl`.
+- A limit of the recorder: its fake clock runs timers due at the same millisecond in the order
+  they were set, where Node goes by timer list. No committed scenario depends on the difference.
+- One await has no test that can see it: the last one of the progress reporter's failure
+  fallback, after which nothing runs.
 - Start-up recovery on a recorded database: `recovery-input.db`, written by the original classes,
   in the scenario "recovery on a recorded database".
 
@@ -104,6 +109,8 @@ After merging `feat/rust-next`, in `rust/` on Linux with Node 26.15.0: `cargo fm
 `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 14350 passed, 0 failed, 13 ignored
 (none of them of this crate). `provider-key-literals.test.ts` passes. The recordings came out the
 same when made again with 50 busy processes, and the crate's tests passed under that load.
+
+Tests added after that run are in this crate only; its `fmt`, `clippy` and `test` (140 passed) were run again.
 
 Not run: macOS. Not ported: `tasks/command-handler.ts` and the cases `ported-tests.txt` lists as
 left.
