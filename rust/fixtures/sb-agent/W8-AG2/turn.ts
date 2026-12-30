@@ -115,7 +115,7 @@ const job = {
   ],
 };
 scenarios.push(["a background run", job]);
-for (let k = 1; k <= 40; k += k < 8 ? 1 : 4) scenarios.push([`a background run cancelled at call ${k}`, { ...job, cancelAt: k }]);
+for (let k = 1; k <= 40; k++) scenarios.push([`a background run cancelled at call ${k}`, { ...job, cancelAt: k }]);
 
 const stream = (world: object) => ({ streaming: true, messages: ["Look at the tower class"], ...world });
 scenarios.push(
