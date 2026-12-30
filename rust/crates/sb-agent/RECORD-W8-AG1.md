@@ -161,3 +161,23 @@ context was built. The original passes its live map and reads it after the memor
 awaited. The field of `sb-prompt` is now the `Rc<RefCell<LinkedHashMap>>` the class shares with
 `sb-session` (the owner allowed this change of type in a lower crate). Test:
 `live_tools_test::open_tasks_show_the_goal_tree_held_when_the_section_is_written`.
+
+## Gates
+
+Linux, Node 26.15.0, the workspace after the merge of `origin/feat/rust-next` at `a7b61211`, with
+`claude`, `codex`, `gh` and `npm` faked on PATH (the fake `npm` passes on `--version` and `root`):
+
+- `cargo fmt --check`: clean.
+- `cargo clippy --all-targets -- -D warnings`: clean.
+- `cargo test --no-fail-fast`: 14214 passed, 1 failed, 13 ignored.
+
+The failure is not this unit's and is open: `sb-channels`, `edges_w3_ch3::the_edges_are_the_originals`,
+case 39 ("socket an ack after the server asks to reconnect"), the original gave `closed 1000 0s`,
+Rust gave `closed 1000 1s`. It failed the same way three times when run alone. It passed in the
+earlier workspace runs of the same day; since then nothing under `sb-channels` or its fixtures
+changed, and no crate of this unit is among its dependencies. The cause was not looked for.
+
+The seven recordings of this unit replayed to identical bytes on the original under a loaded
+machine; `provider-key-literals.test.ts` passes. Nothing was run on macOS.
+
+- End: Wed Dec 30 14:56:15 UTC 2026
