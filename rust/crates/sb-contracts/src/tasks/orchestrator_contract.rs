@@ -96,6 +96,12 @@ pub trait IOrchestrator {
     /// The injected clock.
     fn get_agent_core_clock(&self) -> Result<Rc<dyn std::any::Any>, AppError>;
 
+    /// `evaluateSupervisorAdmission?`: a host that has it answers the hook the executor's unit
+    /// makes of it (`sb_tasks`' `admission_hook`).
+    fn supervisor_admission(&self) -> Option<Rc<dyn std::any::Any>> {
+        None
+    }
+
     /// `setLivenessCallback?()`: called after every tool execution.
     fn set_liveness_callback(&self, callback: Rc<dyn Fn()>) {
         let _ = callback;
