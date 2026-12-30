@@ -20,7 +20,9 @@ use sb_unity::agents::style::style_profile::save_style_profile;
 
 use super::commands::{CONFIRM_GATE_REPLY, CampaignContext};
 use super::coverage::{max2, min2};
-use super::gdd_repository::{held_document_name, path_is_inside_project, read_gdd_file, sha256_of};
+use super::gdd_repository::{
+    held_document_name, keep_gdd_text, path_is_inside_project, read_gdd_file, sha256_of,
+};
 use super::manager::{info, warn};
 use super::prompts::gdd_draft_prompt;
 use super::report::capitalised;
@@ -55,7 +57,7 @@ impl CampaignManager {
         gdd_text: &JsString,
         gdd_path: Option<&str>,
     ) -> Result<CampaignCell, Error> {
-        let kept = gdd_path.and_then(|path| self.keep_gdd_text(gdd_text, path));
+        let kept = gdd_path.and_then(|path| keep_gdd_text(&self.project_root, gdd_text, path));
         let seed = Seed {
             idea_text: Some(request.clone()),
             gdd_text: kept.is_none().then(|| gdd_text.clone()),

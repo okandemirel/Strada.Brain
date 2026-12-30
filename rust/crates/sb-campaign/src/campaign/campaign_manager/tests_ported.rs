@@ -29,6 +29,7 @@ impl Fixture {
                 handle,
             },
             db,
+            health: ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default()),
             root,
             options: Value::Object(
                 options

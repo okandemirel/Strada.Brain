@@ -7,7 +7,6 @@ use sb_log::runtime_paths::Env;
 use sb_security::security::path_guard::project_relative_target;
 use sha2::{Digest, Sha256};
 
-use super::CampaignManager;
 use crate::campaign::campaign_planner::quote_is_about;
 use crate::re::{Rx, js_regex};
 use crate::units::{js, sl, units};
@@ -230,8 +229,9 @@ pub(crate) fn locate_named_gdd(
         return Ok(Located::Link);
     }
     let spelled = if HOME_PREFIX.test(&units(named))? {
-        let home = env.get("HOME").map_or("", String::as_str);
-        join(&[home, named.get(2..).unwrap_or_default()])
+        let home = env.get("HOME").cloned();
+        let home = home.unwrap_or_else(sb_log::runtime_paths::home_dir);
+        join(&[&home, named.get(2..).unwrap_or_default()])
     } else {
         named.to_owned()
     };
@@ -340,32 +340,34 @@ pub(crate) fn quote_gdd_for(
     Ok(js(out))
 }
 
-impl CampaignManager {
-    /// The path that holds `gdd_text` once it is written there, or `None` when it cannot be.
-    /// THE APPROVED DOCUMENT IS THE ONE ON DISK.
-    pub(crate) fn keep_gdd_text(&self, gdd_text: &JsString, gdd_path: &str) -> Option<String> {
-        if read_gdd_file(&self.project_root, gdd_path).as_ref() == Some(gdd_text) {
-            return Some(gdd_path.to_owned());
-        }
-        // …INSIDE THE PROJECT ONLY.
-        if !path_is_inside_project(&self.project_root, gdd_path) {
+/// The path that holds `gdd_text` once it is written there, or `None` when it cannot be.
+/// THE APPROVED DOCUMENT IS THE ONE ON DISK.
+pub(crate) fn keep_gdd_text(
+    project_root: &str,
+    gdd_text: &JsString,
+    gdd_path: &str,
+) -> Option<String> {
+    if read_gdd_file(project_root, gdd_path).as_ref() == Some(gdd_text) {
+        return Some(gdd_path.to_owned());
+    }
+    // …INSIDE THE PROJECT ONLY.
+    if !path_is_inside_project(project_root, gdd_path) {
+        super::manager::warn(
+            "The GDD path leaves the project; the intake text stands alone",
+            [("gddPath", gdd_path.into())],
+        );
+        return None;
+    }
+    let full = join(&[project_root, gdd_path]);
+    match write_new_file(&full, gdd_text) {
+        Ok(()) => Some(gdd_path.to_owned()),
+        Err(error) => {
             super::manager::warn(
-                "The GDD path leaves the project; the intake text stands alone",
-                [("gddPath", gdd_path.into())],
+                "The approved GDD could not be written to its path; the intake text stands alone",
+                [("gddPath", gdd_path.into()), ("error", error.into())],
             );
-            return None;
-        }
-        let full = join(&[&self.project_root, gdd_path]);
-        match write_new_file(&full, gdd_text) {
-            Ok(()) => Some(gdd_path.to_owned()),
-            Err(error) => {
-                super::manager::warn(
-                    "The approved GDD could not be written to its path; the intake text stands alone",
-                    [("gddPath", gdd_path.into()), ("error", error.into())],
-                );
-                // …AND WITHOUT THE PATH: the file there does not hold this text.
-                None
-            }
+            // …AND WITHOUT THE PATH: the file there does not hold this text.
+            None
         }
     }
 }
