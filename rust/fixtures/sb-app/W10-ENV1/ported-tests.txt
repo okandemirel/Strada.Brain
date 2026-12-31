@@ -1,0 +1,16 @@
+# W10-ENV1. No existing test file of the original runs on this unit alone: it has no lines of its
+# own there, because the original loads `.env` into `process.env` once (`src/config/config.ts`)
+# and every reader sees it. The behaviour is proven by the recorded cases below.
+#
+# Recorded from the original by `record.ts`, replayed by the Rust tests of `sb-app`.
+nothing set	w10_env1_replay::every_reader_sees_what_the_original_sees
+process only	w10_env1_replay::every_reader_sees_what_the_original_sees
+dotenv only	w10_env1_replay::every_reader_sees_what_the_original_sees
+both, the process wins	w10_env1_replay::every_reader_sees_what_the_original_sees
+empty in the process, set in dotenv	w10_env1_replay::every_reader_sees_what_the_original_sees
+empty in dotenv	w10_env1_replay::every_reader_sees_what_the_original_sees
+empty in the process	w10_env1_replay::every_reader_sees_what_the_original_sees
+set in the process, empty in dotenv	w10_env1_replay::every_reader_sees_what_the_original_sees
+what a child is left	w10_env1_process::a_child_is_left_what_node_leaves_it
+#
+# Cases earlier units left for these files: none found in `rust/fixtures/**/ported-tests.txt`.
