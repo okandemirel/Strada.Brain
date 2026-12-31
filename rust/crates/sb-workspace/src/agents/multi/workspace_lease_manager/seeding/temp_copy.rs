@@ -1,13 +1,15 @@
 //! Seed a temp-copy lease: the tree as `cpSync` with the seed filter would copy it, timestamps
 //! preserved and links copied as links.
 
-use std::fs::{self, File, FileTimes};
-use std::os::unix::fs::MetadataExt as _;
+#[cfg(unix)]
+use std::fs::File;
+use std::fs::{self, FileTimes};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sb_js::dir::read_dir_sorted;
 use sb_js::path;
+use sb_log::node_fs;
 use sb_rt::start;
 
 use super::super::super::lease_seed_revision::read_head;
@@ -37,10 +39,23 @@ pub(super) fn date_time(seconds: i64, nanoseconds: i64) -> SystemTime {
 }
 
 fn set_times(target: &str, stats: &fs::Metadata) -> Result<()> {
+    let (atime, mtime) = (node_fs::atime(stats), node_fs::mtime(stats));
     let times = FileTimes::new()
-        .set_accessed(date_time(stats.atime(), stats.atime_nsec()))
-        .set_modified(date_time(stats.mtime(), stats.mtime_nsec()));
-    File::open(target)
+        .set_accessed(date_time(atime.0, atime.1))
+        .set_modified(date_time(mtime.0, mtime.1));
+    // Windows sets times through a handle that may write attributes.
+    #[cfg(not(windows))]
+    let opened = File::open(target);
+    #[cfg(windows)]
+    let opened = {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        /// `FILE_WRITE_ATTRIBUTES`.
+        const WRITE_ATTRIBUTES: u32 = 0x100;
+        fs::OpenOptions::new()
+            .access_mode(WRITE_ATTRIBUTES)
+            .open(target)
+    };
+    opened
         .and_then(|file| file.set_times(times))
         .map_err(|e| fsx::error(&e, "utime", target))?;
     Ok(())
@@ -125,7 +140,7 @@ fn copy_tree(
                 .map_err(|e| fsx::error(&e, "readlink", &source))?;
             fsx::io(fsx::remove_file(&target)).await?;
             let link = link.to_string_lossy().into_owned();
-            fsx::io(std::os::unix::fs::symlink(&link, &target))
+            fsx::io(node_fs::symlink(&link, &target))
                 .await
                 .map_err(|e| fsx::error2(&e, "symlink", &link, &target))?;
             return Ok(());

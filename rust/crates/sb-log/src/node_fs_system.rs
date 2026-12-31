@@ -288,6 +288,50 @@ pub fn times_ns(found: &Metadata, path: impl AsRef<Path>) -> io::Result<(i128, i
     Ok((ns(basic.LastWriteTime), ns(basic.ChangeTime)))
 }
 
+/// `stat.mtime` as whole seconds and nanoseconds since 1970.
+pub fn mtime(found: &Metadata) -> (i64, i64) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        (found.mtime(), found.mtime_nsec())
+    }
+    #[cfg(not(unix))]
+    since_1970(found.modified())
+}
+
+/// `stat.atime` as whole seconds and nanoseconds since 1970.
+pub fn atime(found: &Metadata) -> (i64, i64) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        (found.atime(), found.atime_nsec())
+    }
+    #[cfg(not(unix))]
+    since_1970(found.accessed())
+}
+
+#[cfg(not(unix))]
+fn since_1970(time: io::Result<std::time::SystemTime>) -> (i64, i64) {
+    let Ok(time) = time else {
+        return (0, 0);
+    };
+    let (seconds, nanos) = match time.duration_since(std::time::UNIX_EPOCH) {
+        Ok(after) => (after.as_secs() as i64, i64::from(after.subsec_nanos())),
+        Err(before) => {
+            let before = before.duration();
+            (
+                -(before.as_secs() as i64),
+                -i64::from(before.subsec_nanos()),
+            )
+        }
+    };
+    if nanos < 0 {
+        (seconds - 1, nanos + 1_000_000_000)
+    } else {
+        (seconds, nanos)
+    }
+}
+
 /// `stat.mode`. Windows has the read-only attribute alone.
 #[cfg(unix)]
 pub fn mode_of(found: &Metadata) -> u32 {

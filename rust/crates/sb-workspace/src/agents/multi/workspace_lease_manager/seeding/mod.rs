@@ -6,7 +6,6 @@ pub(super) mod worktree;
 
 use std::cell::Cell;
 use std::fs;
-use std::os::unix::fs::MetadataExt as _;
 use std::rc::Rc;
 
 use sb_rt::{Task, start, try_all};
@@ -17,9 +16,11 @@ use crate::fsx;
 /// How many filesystem operations the seed and commit walks keep in flight.
 const WALK_CONCURRENCY: usize = 16;
 
-/// `ctimeMs` of a stat.
-pub(super) fn ctime_ms(stat: &fs::Metadata) -> f64 {
-    fsx::coarse_ms(stat.ctime() as f64 * 1e3 + stat.ctime_nsec() as f64 / 1e6)
+/// `ctimeMs` of the stat `stat` of `file`.
+pub(super) fn ctime_ms(stat: &fs::Metadata, file: &str) -> f64 {
+    let ns = sb_log::node_fs::times_ns(stat, file).map_or(0, |(_, ctime)| ctime);
+    let (seconds, nanos) = (ns.div_euclid(1_000_000_000), ns.rem_euclid(1_000_000_000));
+    fsx::coarse_ms(seconds as f64 * 1e3 + nanos as f64 / 1e6)
 }
 
 /// The `worker` of the items: called for one, it returns the running promise.

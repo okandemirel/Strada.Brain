@@ -57,7 +57,7 @@ impl Commit {
             Some(stamp),
             fsx::mtime_ms(&now),
             now.len() as f64,
-            Some(ctime_ms(&now)),
+            Some(ctime_ms(&now, &file)),
         ) {
             return false;
         }

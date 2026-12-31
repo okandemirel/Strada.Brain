@@ -3,7 +3,6 @@
 
 use std::fs::{self, File};
 use std::io::{self, Read as _, Write as _};
-use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 use sb_js::path;
@@ -68,7 +67,8 @@ pub(crate) fn error2(e: &io::Error, call: &str, from: &str, to: &str) -> FsError
 
 /// `mtimeMs` of a stat.
 pub(crate) fn mtime_ms(stat: &fs::Metadata) -> f64 {
-    coarse_ms(stat.mtime() as f64 * 1e3 + stat.mtime_nsec() as f64 / 1e6)
+    let (seconds, nanos) = node_fs::mtime(stat);
+    coarse_ms(seconds as f64 * 1e3 + nanos as f64 / 1e6)
 }
 
 /// A file time as the file system keeps it; a test may make its clock tick more coarsely.
@@ -197,7 +197,7 @@ pub(crate) fn remove_tree(target: &str) -> Result<(), FsError> {
         if found.is_dir() {
             fs::remove_dir_all(target)
         } else {
-            fs::remove_file(target)
+            node_fs::remove_file(target)
         }
     });
     match removed {
@@ -209,8 +209,8 @@ pub(crate) fn remove_tree(target: &str) -> Result<(), FsError> {
 fn rm_error(e: &io::Error, target: &str) -> FsError {
     let system = e.to_string();
     let words = system.split(" (os error").next().unwrap_or_default();
-    let named = [libc::EPERM, libc::EACCES, libc::ENOTEMPTY];
-    if !e.raw_os_error().is_some_and(|code| named.contains(&code)) {
+    let named = ["EPERM", "EACCES", "ENOTEMPTY"];
+    if !named.contains(&node_fs::code(e)) {
         return FsError {
             code: String::new(),
             message: format!(", Unknown error: {words} '{target}'"),
@@ -239,11 +239,11 @@ pub(crate) fn remove_file(target: &str) -> Result<(), FsError> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(error(&e, "lstat", target)),
     }
-    match fs::remove_file(target) {
+    match node_fs::remove_file(target) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         // It then tries the file as a folder, and that is the failure it tells.
-        Err(e) if e.raw_os_error() == Some(libc::EPERM) => {
-            let not_a_folder = io::Error::from_raw_os_error(libc::ENOTDIR);
+        Err(e) if node_fs::code(&e) == "EPERM" => {
+            let not_a_folder = node_fs::node_error("ENOTDIR");
             Err(error(&not_a_folder, "scandir", target))
         }
         removed => removed.map_err(|e| error(&e, "unlink", target)),
@@ -252,7 +252,7 @@ pub(crate) fn remove_file(target: &str) -> Result<(), FsError> {
 
 /// `realpathSync.native` and `fsp.realpath`.
 pub(crate) fn real_path(file: &str) -> Option<String> {
-    let real = fs::canonicalize(file).ok()?;
+    let real = node_fs::canonicalize(file).ok()?;
     Some(real.to_string_lossy().into_owned())
 }
 

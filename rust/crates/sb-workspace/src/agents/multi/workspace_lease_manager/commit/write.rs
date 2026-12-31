@@ -197,7 +197,7 @@ impl Phase {
                 let stamp = FileStamp {
                     m: fsx::mtime_ms(&st),
                     s: st.len() as f64,
-                    c: ctime_ms(&st),
+                    c: ctime_ms(&st, target),
                 };
                 self.published_of.borrow_mut().insert(
                     index,

@@ -14,11 +14,91 @@ pub fn process_is_alive(pid: f64) -> bool {
     sent == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
 }
 
-/// No way to ask without a new dependency: a named holder is taken to be running, so its lock
-/// is never broken. To solve before a Windows build.
-#[cfg(not(unix))]
-pub fn process_is_alive(_pid: f64) -> bool {
-    true
+/// `process.kill(pid, 0)` does not say the process is gone.
+#[cfg(windows)]
+pub fn process_is_alive(pid: f64) -> bool {
+    if pid != f64::from(pid as i32) {
+        return false;
+    }
+    matches!(kill(pid as i32, 0), Ok(()) | Err("EPERM"))
+}
+
+/// `uv_kill`: `process.kill(pid, signal)` on Windows, which has no signal handlers. `SIGINT` (2),
+/// `SIGQUIT` (3), `SIGKILL` (9) and `SIGTERM` (15) end the process at once with exit code 1, `0`
+/// asks whether it is there, and every other signal is `ENOSYS`.
+///
+/// # Errors
+///
+/// libuv's name for what was refused.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub fn kill(pid: i32, signal: i32) -> Result<(), &'static str> {
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, GetLastError, STILL_ACTIVE, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    };
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, GetExitCodeProcess, OpenProcess, PROCESS_QUERY_INFORMATION,
+        PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject,
+    };
+
+    // SAFETY: the calls take numbers and a handle this function opened and closes.
+    unsafe {
+        let named = || crate::node_fs::code_of_win32(GetLastError() as i32);
+        let process = if pid == 0 {
+            GetCurrentProcess()
+        } else {
+            let access = PROCESS_TERMINATE | PROCESS_QUERY_INFORMATION | PROCESS_SYNCHRONIZE;
+            OpenProcess(access, 0, pid as u32)
+        };
+        if process.is_null() {
+            // ERROR_INVALID_PARAMETER: no process has this id.
+            return Err(if GetLastError() == 87 {
+                "ESRCH"
+            } else {
+                named()
+            });
+        }
+        let gone = || {
+            let mut status = 0;
+            GetExitCodeProcess(process, &mut status) != 0 && status != STILL_ACTIVE as u32
+        };
+        let answer = match signal {
+            2 | 3 | 9 | 15 => {
+                if TerminateProcess(process, 1) != 0 {
+                    Ok(())
+                } else {
+                    let refused = GetLastError();
+                    // ERROR_ACCESS_DENIED for a process that has ended already.
+                    if refused == 5 && (gone() || WaitForSingleObject(process, 0) == WAIT_OBJECT_0)
+                    {
+                        Err("ESRCH")
+                    } else {
+                        Err(crate::node_fs::code_of_win32(refused as i32))
+                    }
+                }
+            }
+            0 => {
+                let mut status = 0;
+                if GetExitCodeProcess(process, &mut status) == 0 {
+                    Err(named())
+                } else if status != STILL_ACTIVE as u32 {
+                    Err("ESRCH")
+                } else {
+                    match WaitForSingleObject(process, 0) {
+                        WAIT_OBJECT_0 => Err("ESRCH"),
+                        WAIT_TIMEOUT => Ok(()),
+                        _ => Err(named()),
+                    }
+                }
+            }
+            number if (0..32).contains(&number) => Err("ENOSYS"),
+            _ => Err("EINVAL"),
+        };
+        if pid != 0 {
+            CloseHandle(process);
+        }
+        answer
+    }
 }
 
 /// `os.tmpdir()` of Node on Windows, `env` asking `process.env`: `TEMP`, `TMP`, else the system
@@ -52,7 +132,7 @@ pub fn host_name() -> String {
     String::from_utf8_lossy(name).into_owned()
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
 pub fn host_name() -> String {
     std::env::var("COMPUTERNAME").unwrap_or_default()
 }
