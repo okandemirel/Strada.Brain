@@ -275,7 +275,8 @@ async fn content_hash(file: String) -> Option<String> {
 }
 
 async fn git(dir: String, args: Vec<String>) -> Option<String> {
-    let source: Vec<(String, Option<String>)> = std::env::vars_os()
+    let source: Vec<(String, Option<String>)> = sb_log::runtime_paths::env_vars()
+        .into_iter()
         .map(|(k, v)| {
             (
                 k.to_string_lossy().into_owned(),

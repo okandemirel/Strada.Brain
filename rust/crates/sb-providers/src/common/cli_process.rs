@@ -25,7 +25,7 @@ pub fn process_platform() -> String {
 /// `process.env`.
 pub fn process_env() -> Env {
     let mut env = Env::new();
-    for (key, value) in std::env::vars_os() {
+    for (key, value) in sb_log::runtime_paths::env_vars() {
         env.entry(key.to_string_lossy().into_owned())
             .or_insert_with(|| value.to_string_lossy().into_owned());
     }
@@ -194,6 +194,7 @@ fn drain(mut pipe: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
 /// The child, and its stdout and stderr when they are captured.
 fn launch(file: &str, args: &[String], piped: bool) -> io::Result<(Child, Vec<Capture>)> {
     let mut command = Command::new(file);
+    sb_log::runtime_paths::apply_env(&mut command);
     command.args(args).stdin(Stdio::null());
     // Named, `PATH` makes the standard library run the program by `execvp`, as libuv does: a
     // script without a `#!` line is then run by `sh`.

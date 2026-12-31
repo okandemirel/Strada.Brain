@@ -37,5 +37,8 @@ pub fn host_name() -> String {
 
 #[cfg(not(unix))]
 pub fn host_name() -> String {
-    std::env::var("COMPUTERNAME").unwrap_or_default()
+    // `os.hostname()`, which `process.env` does not change.
+    crate::runtime_paths::startup_env_var_os("COMPUTERNAME")
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }

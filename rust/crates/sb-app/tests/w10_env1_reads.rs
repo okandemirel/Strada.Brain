@@ -2,86 +2,54 @@
 //! handed, so that a `.env` value reaches it. The files listed here are the ones that may ask
 //! `std::env`, each for the reason given.
 
+#![allow(clippy::unwrap_used)]
+
 use std::path::{Path, PathBuf};
 
 /// Crates that are no part of the program: replay, test support and a spike.
 const NOT_PRODUCT: [&str; 3] = ["sb-replay", "sb-testkit", "sb-spike"];
 
-/// `path under rust/crates`, and why it asks the process itself.
+/// `path under rust/crates`, and why it asks `std::env` itself.
 const ALLOWED: &[(&str, &str)] = &[
-    // The definition of the lookups themselves.
     (
         "sb-log/src/runtime_paths.rs",
         "the lookups every other reader uses",
     ),
-    (
-        "sb-app/src/environment.rs",
-        "writes the `.env` into the process environment, comparing with what is there",
-    ),
-    // Read before the original has loaded any `.env`, or by a program that never does.
     (
         "sb-app/src/main.rs",
         "the launcher's choice of engine and Node, made before `config.ts` runs",
     ),
     ("sb-launcher/src/strada.rs", "the launcher loads no `.env`"),
     (
-        "sb-backup/src/restore/cli.rs",
-        "`scripts/restore.mjs` loads no `.env`",
-    ),
-    // Not an environment variable a `.env` can set.
-    (
         "sb-js/src/path/win32.rs",
         "the `=C:` drive folder, a name the `.env` parser cannot produce",
     ),
     (
-        "sb-log/src/node_process.rs",
-        "`os.hostname()`, which `process.env` does not change",
-    ),
-    // Below `sb-log`: it sees the `.env` once `environment::adopt` has written it.
-    ("sb-js/src/date/system.rs", "`TZ`, below `sb-log`"),
-    // Copies of the whole environment, for a child process or a store of its own. They are made
-    // after `environment::adopt`, which puts the `.env` in the process environment.
-    (
-        "sb-channels/src/channels/slack/app/lifecycle.rs",
-        "the whole environment",
-    ),
-    (
-        "sb-codeintel/src/intelligence/framework/framework_sync_pipeline.rs",
-        "the whole environment, for git",
-    ),
-    (
-        "sb-extensions/src/env.rs",
-        "the whole environment, for the skills",
-    ),
-    (
-        "sb-nodehost/src/mcp/mcp_client/mod.rs",
-        "the whole environment, for an MCP server",
-    ),
-    (
-        "sb-proc/src/host/system.rs",
-        "the whole environment, for a child",
-    ),
-    (
-        "sb-providers/src/common/cli_process.rs",
-        "the whole environment, for a provider CLI",
-    ),
-    (
-        "sb-unity/src/assets_local/machine.rs",
-        "the whole environment, for a model process",
-    ),
-    (
-        "sb-verify/src/agents/write_judge.rs",
-        "the whole environment, for git",
-    ),
-    (
-        "sb-workspace/src/agents/multi/lease_head_log.rs",
-        "the whole environment, for git",
-    ),
-    (
-        "sb-workspace/src/agents/multi/workspace_lease_manager/replay.rs",
-        "the whole environment, for git",
+        "sb-js/src/date/system.rs",
+        "`TZ`, below `sb-log`: a `.env` value is told to it by `set_process_tz`",
     ),
 ];
+
+/// Files that start a child and give it the process's own environment on purpose. Every other
+/// file that starts one hands it `apply_env` or a map of its own (`env_clear`).
+const UNCHANGED_CHILDREN: &[(&str, &str)] = &[
+    (
+        "sb-door/src/lib.rs",
+        "hands the command to Node, which loads the `.env` itself",
+    ),
+    ("sb-launcher/src/strada.rs", "the launcher loads no `.env`"),
+    (
+        "sb-launcher/src/scripts/source_launcher/context.rs",
+        "the launcher loads no `.env`",
+    ),
+    (
+        "sb-backup/src/restore/cli.rs",
+        "`scripts/restore.mjs` loads no `.env`",
+    ),
+];
+
+/// Scripts of the repository: they load no `.env`.
+const SCRIPTS: &str = "sb-devtools";
 
 /// The files under `dir` that are compiled into the program: not `tests` folders or `test`
 /// files.
@@ -100,15 +68,25 @@ fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// Whether the text asks `std::env` for a variable or all of them.
-fn asks(text: &str) -> bool {
+/// The lines that are no comment, without the pattern `sb-devtools` writes to find these calls.
+fn code(text: &str) -> impl Iterator<Item = &str> {
     text.lines()
         .map(str::trim_start)
-        // Comments, and the pattern `sb-devtools` writes to find these very calls.
         .filter(|line| !line.starts_with("//") && !line.starts_with("const RUST_READ_PATTERN"))
-        .any(|line| {
-            line.contains("env::var")
-                || (line.starts_with("use std::env::{") && line.contains("var"))
+}
+
+/// Whether the text asks `std::env` for a variable or all of them.
+fn asks(text: &str) -> bool {
+    code(text).any(|line| {
+        line.contains("env::var") || (line.starts_with("use std::env::{") && line.contains("var"))
+    })
+}
+
+/// Whether the text starts a child without giving it an environment.
+fn starts_bare(text: &str) -> bool {
+    code(text).any(|line| line.contains("Command::new("))
+        && !code(text).any(|line| {
+            line.contains("apply_env(") || line.contains("env_clear(") || line.contains("env_vars(")
         })
 }
 
@@ -127,25 +105,28 @@ fn product_crates_read_the_environment_through_the_shared_lookups() {
         sources(&dir.join("src"), &mut files);
         for file in files {
             let text = std::fs::read_to_string(&file).unwrap();
-            if !asks(&text) {
-                continue;
-            }
-            read += 1;
             let short = file
                 .strip_prefix(crates)
                 .unwrap()
                 .to_string_lossy()
                 .replace('\\', "/");
-            if !ALLOWED.iter().any(|(path, _)| *path == short) {
-                wrong.push(short);
+            let listed = |list: &[(&str, &str)]| list.iter().any(|(path, _)| *path == short);
+            if asks(&text) {
+                read += 1;
+                if !listed(ALLOWED) {
+                    wrong.push(format!("{short} asks std::env"));
+                }
+            }
+            if name != SCRIPTS && starts_bare(&text) && !listed(UNCHANGED_CHILDREN) {
+                wrong.push(format!("{short} starts a child without apply_env"));
             }
         }
     }
-    assert!(read > 5, "the scan found almost nothing");
+    assert!(read > 2, "the scan found almost nothing");
     wrong.sort();
     assert!(
         wrong.is_empty(),
-        "these ask std::env; use sb_log::runtime_paths::env_var, or list them with a reason: {wrong:?}"
+        "take the environment from sb_log::runtime_paths, or list the file with a reason: {wrong:?}"
     );
 }
 
@@ -163,4 +144,31 @@ fn the_scan_sees_each_way_of_asking() {
     for text in ["// std::env::var", "let dir = std::env::temp_dir();"] {
         assert!(!asks(text), "{text}");
     }
+    assert!(starts_bare("Command::new(\"git\")"));
+    assert!(!starts_bare("Command::new(\"git\");\napply_env(&mut c);"));
+}
+
+/// Node reads these while it starts, before any `.env` is loaded, so their readers ask for the
+/// startup value. The replay cannot tell them apart from here, so this reads the lines.
+#[test]
+fn what_node_reads_at_start_is_asked_as_it_was_at_start() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let text = |file: &str| std::fs::read_to_string(crates.join(file)).unwrap();
+    for file in [
+        "sb-net/src/net/connect.rs",
+        "sb-channels/src/channels/telegram/client.rs",
+        "sb-channels/src/channels/slack/bolt/tls.rs",
+    ] {
+        assert!(
+            text(file).contains("startup_env_var_os(\"NODE_EXTRA_CA_CERTS\")"),
+            "{file}"
+        );
+    }
+    let proxy = text("sb-net/src/common/env_proxy.rs");
+    let dispatcher = proxy
+        .split_once("fn global_dispatcher")
+        .and_then(|(_, after)| after.split_once("\n}\n"))
+        .unwrap()
+        .0;
+    assert!(dispatcher.contains("startup_env_var_os"), "{dispatcher}");
 }

@@ -1,11 +1,12 @@
 //! `common/runtime-paths.ts`: where the install, its configuration and its home are.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ffi::OsString;
 use std::fmt;
 use std::io;
 use std::path::Path;
-use std::sync::{LazyLock, Mutex, OnceLock, PoisonError};
+use std::process::Command;
+use std::sync::{LazyLock, Mutex, PoisonError, RwLock, RwLockReadGuard};
 
 use sb_js::json::{self, Value};
 use sb_js::path;
@@ -51,33 +52,107 @@ pub struct RuntimePathOptions {
     pub source_checkout: Option<bool>,
 }
 
-/// What was laid over the process environment, and what stood there before.
+/// What was laid over the process environment. The process's own environment is never changed:
+/// a reader asks here, and a child is handed the difference.
+#[derive(Default)]
 struct Laid {
-    set: Env,
-    before: HashMap<String, Option<OsString>>,
+    /// The names whose value differs from the process's own.
+    set: BTreeMap<String, String>,
+    /// The names that were deleted.
+    removed: BTreeSet<String>,
+    /// The whole environment as the first lay left it.
+    loaded: Option<Env>,
 }
 
-static LAID: OnceLock<Laid> = OnceLock::new();
+static LAID: LazyLock<RwLock<Laid>> = LazyLock::new(RwLock::default);
 
-/// From here on [`env_var_os`] answers as `process.env` does after `config.ts` has loaded the
-/// `.env`: with the values of `env`, which the program built over its own environment. Only the
-/// first call counts.
-pub fn lay_env(env: &Env) {
-    let mut set = Env::new();
-    let mut before = HashMap::new();
-    for (key, value) in env {
-        let own = std::env::var_os(key);
-        if own.as_ref().map(|v| v.to_string_lossy()).as_deref() != Some(value.as_str()) {
-            set.insert(key.clone(), value.clone());
-            before.insert(key.clone(), own);
-        }
+fn laid() -> RwLockReadGuard<'static, Laid> {
+    LAID.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What `setenv` takes.
+fn takes(name: &str, value: &str) -> bool {
+    !name.is_empty() && !name.contains(['=', '\0']) && !value.contains('\0')
+}
+
+/// From here on the process environment is `env`, which the program built over its own: what
+/// `process.env` holds in the original once a `.env` was loaded. `removed` are the names that
+/// were deleted from it.
+pub fn lay_env(env: &Env, removed: &[String]) {
+    let set = env
+        .iter()
+        .filter(|(name, value)| {
+            let own = std::env::var_os(name);
+            takes(name, value)
+                && own.as_ref().map(|v| v.to_string_lossy()).as_deref() != Some(value.as_str())
+        })
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    let mut laid = LAID.write().unwrap_or_else(PoisonError::into_inner);
+    laid.set = set;
+    laid.removed
+        .extend(removed.iter().filter(|name| takes(name, "")).cloned());
+    laid.removed.retain(|name| !env.contains_key(name));
+    if laid.loaded.is_none() {
+        let loaded = text_env(vars_of(&laid));
+        laid.loaded = Some(loaded);
     }
-    let _ = LAID.set(Laid { set, before });
 }
 
-/// `process.env[name]`, as the process holds it.
+fn vars_of(laid: &Laid) -> Vec<(OsString, OsString)> {
+    let mut added = laid.set.clone();
+    let mut vars: Vec<(OsString, OsString)> = std::env::vars_os()
+        .filter_map(|(name, value)| {
+            let text = name.to_string_lossy();
+            if laid.removed.contains(text.as_ref()) {
+                return None;
+            }
+            let value = added.remove(text.as_ref()).map_or(value, OsString::from);
+            Some((name, value))
+        })
+        .collect();
+    vars.extend(added.into_iter().map(|(k, v)| (k.into(), v.into())));
+    vars
+}
+
+fn text_env(vars: Vec<(OsString, OsString)>) -> Env {
+    vars.into_iter()
+        .map(|(k, v)| {
+            (
+                k.to_string_lossy().into_owned(),
+                v.to_string_lossy().into_owned(),
+            )
+        })
+        .collect()
+}
+
+/// `process.env` as a list, for a child or a store that takes all of it.
+pub fn env_vars() -> Vec<(OsString, OsString)> {
+    vars_of(&laid())
+}
+
+/// `process.env`.
+pub fn process_env() -> Env {
+    text_env(env_vars())
+}
+
+/// Gives a child that inherits this process's environment what `process.env` differs in. Call it
+/// before the variables a site sets itself.
+pub fn apply_env(command: &mut Command) {
+    let laid = laid();
+    command.envs(&laid.set);
+    for name in &laid.removed {
+        command.env_remove(name);
+    }
+}
+
+/// `process.env[name]`.
 pub fn env_var_os(name: &str) -> Option<OsString> {
-    match LAID.get().and_then(|laid| laid.set.get(name)) {
+    let laid = laid();
+    if laid.removed.contains(name) {
+        return None;
+    }
+    match laid.set.get(name) {
         Some(value) => Some(value.into()),
         None => std::env::var_os(name),
     }
@@ -91,26 +166,16 @@ pub fn env_var(name: &str) -> Option<String> {
 /// The value the program was started with, whatever the `.env` says: what Node itself reads
 /// while it starts, and what a script that loads no `.env` sees.
 pub fn startup_env_var_os(name: &str) -> Option<OsString> {
-    match LAID.get().and_then(|laid| laid.before.get(name)) {
-        Some(value) => value.clone(),
-        None => std::env::var_os(name),
-    }
+    std::env::var_os(name)
 }
 
-/// `process.env`.
-pub fn process_env() -> Env {
-    let mut env: Env = std::env::vars_os()
-        .map(|(k, v)| {
-            (
-                k.to_string_lossy().into_owned(),
-                v.to_string_lossy().into_owned(),
-            )
-        })
-        .collect();
-    if let Some(laid) = LAID.get() {
-        env.extend(laid.set.clone());
+/// The value right after the first `.env` was loaded: what a module of the original keeps when it
+/// reads a variable as it is imported, whatever is loaded later.
+pub fn loaded_env_var_os(name: &str) -> Option<OsString> {
+    match &laid().loaded {
+        Some(loaded) => loaded.get(name).map(Into::into),
+        None => std::env::var_os(name),
     }
-    env
 }
 
 /// `os.homedir()`: `HOME` when set, empty or not, else the account's.

@@ -1,6 +1,7 @@
 //! What a child is left of the process that started it, as Node leaves it: the case
 //! `what a child is left` of `rust/fixtures/sb-app/W10-ENV1/env.json`.
 #![cfg(unix)]
+#![allow(clippy::unwrap_used)]
 
 use std::path::Path;
 use std::process::Command;

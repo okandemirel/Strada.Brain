@@ -107,6 +107,7 @@ fn spawn(spec: &HelperSpec) -> io::Result<(UnixStream, Child)> {
     let (ours, theirs) = UnixStream::pair()?;
     let raw = theirs.as_raw_fd();
     let mut command = Command::new(&spec.node);
+    sb_log::runtime_paths::apply_env(&mut command);
     command
         .arg(&spec.script)
         .stdin(Stdio::null())

@@ -1,28 +1,47 @@
-//! `dotenv.config` writes `process.env`, which is the process's own environment: every reader
-//! and every child process sees the values from then on. Here the program does the same with
-//! the map [`crate::prepare_environment`] built.
+//! `dotenv.config` writes `process.env`, so every reader and every child process of the original
+//! sees the values from then on. The process's own environment is never changed here: the map
+//! [`crate::prepare_environment`] built is laid over it in `sb_log::runtime_paths`, where the
+//! readers ask and from where each child is given it.
 
+use sb_config::core::setup_env_reload::{
+    ReloadEnvOptions, SETUP_OWNED_ENV_KEYS, reload_env_after_setup,
+};
+use sb_config::dotenv::EncryptedVault;
 use sb_log::runtime_paths::{self, Env};
 
-/// Makes `env` the environment of this process and of the children it starts. What the program
-/// was started with stays readable through [`runtime_paths::startup_env_var_os`].
-///
-/// # Safety
-/// No other thread may be running: the C library reads the environment without a lock.
-#[allow(unsafe_code)]
-pub unsafe fn adopt(env: &Env) {
-    runtime_paths::lay_env(env);
-    for (key, value) in env {
-        // What `setenv` does not take is left out.
-        if key.is_empty() || key.contains(['=', '\0']) || value.contains('\0') {
-            continue;
-        }
-        let held = std::env::var_os(key).map(|v| v.to_string_lossy().into_owned());
-        if held.as_deref() != Some(value) {
-            // SAFETY: the caller runs alone.
-            unsafe { std::env::set_var(key, value) };
-        }
+fn lay(env: &Env, removed: &[String]) {
+    runtime_paths::lay_env(env, removed);
+    // The zone is kept below `sb-log`, so it is told.
+    if let Some(tz) = env.get("TZ") {
+        sb_js::date::set_process_tz(tz);
     }
+}
+
+/// Makes `env` the environment the product reads and hands to its children. What the program was
+/// started with stays readable through [`runtime_paths::startup_env_var_os`].
+pub fn adopt(env: &Env) {
+    lay(env, &[]);
+}
+
+/// `reloadEnvAfterSetup` on the environment of this process, `env` being the map it was built
+/// from: the names the setup owns and the ones the save removed are dropped, and the `.env` at
+/// `path` overrides the rest.
+pub fn reload(env: &mut Env, path: &str, removed_keys: &[String]) -> Result<(), EncryptedVault> {
+    let done = reload_env_after_setup(ReloadEnvOptions {
+        path,
+        env,
+        process_env: None,
+        removed_keys,
+        home_dir: &runtime_paths::home_dir(),
+    });
+    // What was dropped stays dropped when the file is then refused.
+    let gone: Vec<String> = SETUP_OWNED_ENV_KEYS
+        .iter()
+        .map(|k| (*k).to_owned())
+        .chain(removed_keys.iter().cloned())
+        .collect();
+    lay(env, &gone);
+    done
 }
 
 /// What Node does to itself while it starts, which its children inherit: every descriptor above 2
@@ -73,3 +92,7 @@ pub fn start_as_node() {
         }
     }
 }
+
+/// Node does neither on Windows.
+#[cfg(not(unix))]
+pub fn start_as_node() {}

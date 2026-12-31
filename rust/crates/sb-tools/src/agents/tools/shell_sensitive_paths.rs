@@ -32,9 +32,7 @@ pub struct SensitiveScanOptions {
 
 /// `os.homedir()`.
 fn home_dir() -> String {
-    std::env::home_dir()
-        .map(|home| home.to_string_lossy().into_owned())
-        .unwrap_or_default()
+    sb_log::runtime_paths::home_dir()
 }
 
 /// Words of a shell command that name, or expand to, a path the sensitive-file blocklist

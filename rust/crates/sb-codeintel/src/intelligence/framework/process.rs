@@ -23,6 +23,7 @@ pub fn exec_file_sync(
     let spawn_error = |code: &str| format!("spawnSync {program} {code}");
     let deadline = Instant::now() + Duration::from_millis(timeout_ms);
     let mut command = Command::new(program);
+    sb_log::runtime_paths::apply_env(&mut command);
     command
         .args(args)
         .envs(env.iter().copied())

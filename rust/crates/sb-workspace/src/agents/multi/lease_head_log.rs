@@ -136,7 +136,8 @@ pub async fn lease_holds_only_its_own(
 /// already passed this way.
 pub fn reflog_on_env() -> Vec<(String, Option<String>)> {
     reflog_env(
-        std::env::vars_os()
+        sb_log::runtime_paths::env_vars()
+            .into_iter()
             .map(|(k, v)| {
                 (
                     k.to_string_lossy().into_owned(),

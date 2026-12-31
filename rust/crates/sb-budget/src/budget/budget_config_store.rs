@@ -21,7 +21,7 @@ pub type EnvLookup = Rc<dyn Fn(&str) -> Option<String>>;
 
 /// The environment of this process.
 pub fn process_env() -> EnvLookup {
-    Rc::new(|name| sb_log::runtime_paths::env_var(name))
+    Rc::new(sb_log::runtime_paths::env_var)
 }
 
 /// `Partial<UnifiedBudgetConfig>` with partial sub-limits.

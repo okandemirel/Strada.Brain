@@ -2627,6 +2627,7 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "sb-js",
+ "sb-log",
  "sb-replay",
  "sb-rt",
  "thiserror",

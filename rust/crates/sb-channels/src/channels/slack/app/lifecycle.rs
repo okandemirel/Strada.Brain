@@ -99,7 +99,8 @@ impl SlackDeps {
             random_uuid: Rc::new(random_uuid),
             random,
             env: Rc::new(
-                std::env::vars_os()
+                sb_log::runtime_paths::env_vars()
+                    .into_iter()
                     .map(|(name, value)| {
                         let text = |s: std::ffi::OsString| s.to_string_lossy().into_owned();
                         (text(name), text(value))

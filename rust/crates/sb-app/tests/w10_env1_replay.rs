@@ -3,6 +3,8 @@
 //! own, started with the case's environment, which prepares and adopts the environment as the
 //! program does and then asks the Rust readers.
 
+#![allow(clippy::unwrap_used)]
+
 use std::path::Path;
 use std::process::Command;
 
@@ -38,6 +40,13 @@ fn entries(case: &Case, part: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A child that inherits, as the product starts one.
+fn shell() -> Command {
+    let mut command = Command::new("sh");
+    runtime_paths::apply_env(&mut command);
+    command
+}
+
 fn written(value: &Value) -> String {
     json::stringify(value).unwrap()
 }
@@ -54,7 +63,8 @@ fn ask(keys: &[String], prepared: &Env) -> Value {
                 read.as_ref(),
                 "{key} in the map"
             );
-            assert_eq!(std::env::var(key).ok(), read, "{key} in the environment");
+            let listed = runtime_paths::process_env();
+            assert_eq!(listed.get(key.as_str()), read.as_ref(), "{key} for a copy");
             (key.as_str(), text(read))
         })
         .collect();
@@ -63,13 +73,21 @@ fn ask(keys: &[String], prepared: &Env) -> Value {
     let zone = runtime_paths::env_var("TZ")
         .filter(|tz| !tz.is_empty())
         .and_then(|_| sb_js::date::system_zone().0.map(str::to_owned));
+    // What `sb-config` makes of the process after the adoption.
+    let host = sb_config::config::config::process_host();
+    if home.is_some() {
+        assert_eq!(Some(&host.home_dir), home.as_ref(), "process_host home");
+    }
+    if zone.is_some() {
+        assert_eq!(host.time_zone, zone, "process_host zone");
+    }
     let ca = runtime_paths::startup_env_var_os("NODE_EXTRA_CA_CERTS")
         .filter(|path| !path.is_empty())
         .map(|path| {
             let path = path.to_string_lossy().into_owned();
             Value::from(if path.ends_with("p.pem") { "p" } else { "d" })
         });
-    let child = Command::new("sh")
+    let child = shell()
         .args([
             "-c",
             r#"printf "%s|%s|%s" "${OPENAI_MODEL-unset}" "${SOUL_FILE-unset}" "${TMPDIR-unset}""#,
@@ -93,15 +111,12 @@ fn ask(keys: &[String], prepared: &Env) -> Value {
             None,
         )
         .replace(&runtime_paths::safe_current_working_directory("/"), "<cwd>");
-    let tmp = ["TMPDIR", "TMP", "TEMP"]
-        .iter()
-        .filter_map(|name| runtime_paths::env_var(name))
-        .find(|value| !value.is_empty())
-        .unwrap_or_else(|| "/tmp".to_owned());
-    let tmp = match tmp.strip_suffix('/') {
-        Some(cut) if !cut.is_empty() => cut.to_owned(),
-        _ => tmp,
-    };
+    // The product's own `os.tmpdir()`, through the one public path that takes it.
+    let tests = Env::from([("VITEST".to_owned(), "1".to_owned())]);
+    let tmp = sb_learning::agents::tool_failure_archive::tool_failure_archive_root(&tests)
+        .strip_suffix("/strada-tool-failures")
+        .unwrap()
+        .to_owned();
     Value::Object(Object::from_iter([
         ("values", Value::Object(Object::from_iter(values))),
         ("homedir", text(home)),
@@ -129,9 +144,42 @@ fn ask(keys: &[String], prepared: &Env) -> Value {
     ]))
 }
 
+fn dotenv_text(entries: &[(String, String)], fill: impl Fn(&str) -> String) -> String {
+    entries
+        .iter()
+        .map(|(k, v)| format!("{k}=\"{}\"\n", fill(v)))
+        .collect()
+}
+
+fn after_reload(keys: &[String], prepared: &Env) -> Value {
+    let values = keys.iter().map(|key| {
+        let read = runtime_paths::env_var(key);
+        assert_eq!(
+            prepared.get(key.as_str()),
+            read.as_ref(),
+            "{key} in the map"
+        );
+        let listed = runtime_paths::process_env();
+        assert_eq!(listed.get(key.as_str()), read.as_ref(), "{key} for a copy");
+        (key.as_str(), text(read))
+    });
+    let values = Value::Object(Object::from_iter(values));
+    let child = shell()
+        .args([
+            "-c",
+            r#"printf "%s|%s" "${OPENAI_MODEL-unset}" "${GROQ_API_KEY-unset}""#,
+        ])
+        .output()
+        .unwrap();
+    let child = String::from_utf8_lossy(&child.stdout).into_owned();
+    Value::Object(Object::from_iter([
+        ("values", values),
+        ("child", Value::from(child.as_str())),
+    ]))
+}
+
 /// The case's process: `.env` and the environment are the ones the parent laid out.
 #[test]
-#[allow(unsafe_code)]
 fn child() {
     let Ok(out) = std::env::var(CHILD) else {
         return;
@@ -143,9 +191,22 @@ fn child() {
     let (_, prepared) =
         sb_app::prepare_environment(runtime_paths::process_env(), &root, &["start".to_owned()])
             .unwrap();
-    // SAFETY: the other test of this binary does nothing in this process, and the harness waits.
-    unsafe { sb_app::environment::adopt(&prepared) };
-    std::fs::write(out, written(&ask(&keys(case), &prepared))).unwrap();
+    sb_app::environment::adopt(&prepared);
+    let answered = if case.op == "reload" {
+        let mut prepared = prepared;
+        let path = std::env::var("STRADA_HOME").unwrap() + "/.env";
+        std::fs::write(&path, dotenv_text(&entries(case, "next"), |v| v.to_owned())).unwrap();
+        let removed = case.input.get("removed").and_then(Value::as_array).unwrap();
+        let removed: Vec<String> = removed
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string_lossy())
+            .collect();
+        sb_app::environment::reload(&mut prepared, &path, &removed).unwrap();
+        after_reload(&keys(case), &prepared)
+    } else {
+        ask(&keys(case), &prepared)
+    };
+    std::fs::write(out, written(&answered)).unwrap();
 }
 
 #[test]
@@ -154,19 +215,19 @@ fn every_reader_sees_what_the_original_sees() {
         return;
     }
     let mut cases = sb_replay::load_here(&fixture()).unwrap();
-    cases.retain(|case| case.op == "readers");
-    assert_eq!(cases.len(), 8);
+    cases.retain(|case| case.op != "process");
+    assert_eq!(cases.len(), 11);
     let mut wrong = Vec::new();
     for case in &cases {
         let dir = TempDir::new().unwrap();
         let root = std::fs::canonicalize(dir.path()).unwrap();
         let ca = root.join("ca").to_string_lossy().into_owned();
         let fill = |value: &str| value.replace("<ca>", &ca);
-        let dotenv: String = entries(case, "dotenv")
-            .iter()
-            .map(|(k, v)| format!("{k}=\"{}\"\n", fill(v)))
-            .collect();
-        std::fs::write(root.join(".env"), dotenv).unwrap();
+        std::fs::write(
+            root.join(".env"),
+            dotenv_text(&entries(case, "dotenv"), fill),
+        )
+        .unwrap();
         let out = root.join("out.json");
         let run = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "child", "--nocapture", "--test-threads=1"])

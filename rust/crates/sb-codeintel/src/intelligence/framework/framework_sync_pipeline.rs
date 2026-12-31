@@ -79,7 +79,8 @@ pub fn is_framework_watch_ignored(path: &str) -> bool {
 fn run_git(args: Vec<String>) -> Task<Result<(), String>> {
     let done: Task<Result<(), String>> = Task::pending();
     let settle = done.clone();
-    let mut env: Vec<(String, Option<String>)> = std::env::vars_os()
+    let mut env: Vec<(String, Option<String>)> = sb_log::runtime_paths::env_vars()
+        .into_iter()
         .map(|(k, v)| {
             (
                 k.to_string_lossy().into_owned(),

@@ -142,4 +142,52 @@ const asked = `(: <&5) 2>/dev/null && printf "fd open, " || printf "fd closed, "
 const ask = `process.stdout.write(require("node:child_process").execFileSync("sh", ["-c", ${JSON.stringify(asked)}]))`;
 const started = spawnSync("sh", ["-c", 'ulimit -S -n 100; exec 5</dev/null; exec "$0" -e "$1"', process.execPath, ask], { encoding: "utf8" });
 record.case("what a child is left", "process", {}, () => started.stdout);
+// The second load: the setup wizard saved a `.env` while the process ran.
+const again = join(home, "again.mts");
+writeFileSync(
+  again,
+  `import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+await import(${source("config/config.ts")});
+const { reloadEnvAfterSetup } = await import(${source("core/setup-env-reload.ts")});
+const { keys, next, removed } = JSON.parse(process.argv[2]);
+const path = join(process.env.STRADA_HOME!, ".env");
+writeFileSync(path, next);
+reloadEnvAfterSetup({ path, removedKeys: removed });
+const values: Record<string, string | null> = {};
+for (const key of keys) values[key] = process.env[key] ?? null;
+const child = execFileSync("sh", ["-c", 'printf "%s|%s" "\\\${OPENAI_MODEL-unset}" "\\\${GROQ_API_KEY-unset}"']).toString();
+writeFileSync(process.argv[3], JSON.stringify({ values, child }));
+`,
+);
+const RELOAD_KEYS = ["OPENAI_MODEL", "GROQ_API_KEY", "SOUL_FILE", "STRADA_DAEMON_ENABLED", "LOG_FILE"];
+type Reload = { env: Record<string, string>; dotenv: Record<string, string>; next: Record<string, string>; removed: string[] };
+const RELOADS: [string, Reload][] = [
+  ["no .env at start, the setup writes one", { env: {}, dotenv: {}, next: { OPENAI_MODEL: "n-model", SOUL_FILE: "n-soul.md" }, removed: [] }],
+  ["the new .env overrides, the process too", {
+    env: { OPENAI_MODEL: "p-model", STRADA_DAEMON_ENABLED: "false", LOG_FILE: "p.log" },
+    dotenv: { GROQ_API_KEY: "d-groq", SOUL_FILE: "d-soul.md" },
+    next: { OPENAI_MODEL: "n-model", SOUL_FILE: "" },
+    removed: [],
+  }],
+  ["removed keys are dropped, a named one comes back", {
+    env: { GROQ_API_KEY: "p-groq", LOG_FILE: "p.log" },
+    dotenv: { OPENAI_MODEL: "d-model", STRADA_DAEMON_ENABLED: "false" },
+    next: { LOG_FILE: "n.log", STRADA_DAEMON_ENABLED: "true" },
+    removed: ["GROQ_API_KEY", "OPENAI_MODEL", "LOG_FILE"],
+  }],
+];
+const lines = (entries: Record<string, string>): string => Object.entries(entries).map(([k, v]) => `${k}="${v}"\n`).join("");
+for (const [name, scenario] of RELOADS) {
+  const root = mkdtempSync(join(tmpdir(), "again-"));
+  const out = join(root, "out.json");
+  writeFileSync(join(root, ".env"), lines(scenario.dotenv));
+  const env = { PATH: process.env["PATH"]!, STRADA_HOME: root, STRADA_SOURCE_CHECKOUT: "false", ...scenario.env };
+  const asked = JSON.stringify({ keys: RELOAD_KEYS, next: lines(scenario.next), removed: scenario.removed });
+  const run = spawnSync(process.execPath, ["--import", "tsx", again, asked, out], { cwd: repository, env, encoding: "utf8" });
+  if (run.status !== 0) throw new Error(`${name}: ${run.stderr}`);
+  const { readFileSync } = await import("node:fs");
+  record.case(name, "reload", scenario, () => JSON.parse(readFileSync(out, "utf8")));
+}
 record.write();

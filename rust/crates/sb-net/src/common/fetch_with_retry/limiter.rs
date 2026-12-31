@@ -161,7 +161,7 @@ pub fn configure_provider_concurrency(cap: f64) {
 }
 
 fn interval_from_environment() -> f64 {
-    let raw = sb_log::runtime_paths::env_var_os("PROVIDER_MIN_REQUEST_INTERVAL_MS")
+    let raw = sb_log::runtime_paths::loaded_env_var_os("PROVIDER_MIN_REQUEST_INTERVAL_MS")
         .map_or(0.0, |v| sb_js::number::to_number(&v.to_string_lossy()));
     if raw.is_finite() && raw > 0.0 {
         raw.floor().min(60_000.0)

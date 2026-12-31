@@ -31,7 +31,8 @@ fn inherited(key: &str) -> Option<String> {
 impl ProcessEnv {
     /// A copy of this process's environment.
     pub fn from_process() -> Rc<Self> {
-        let vars = std::env::vars_os()
+        let vars = sb_log::runtime_paths::env_vars()
+            .into_iter()
             .map(|(k, v)| {
                 (
                     k.to_string_lossy().into_owned(),

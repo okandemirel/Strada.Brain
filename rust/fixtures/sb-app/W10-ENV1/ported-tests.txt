@@ -11,6 +11,9 @@ empty in the process, set in dotenv	w10_env1_replay::every_reader_sees_what_the_
 empty in dotenv	w10_env1_replay::every_reader_sees_what_the_original_sees
 empty in the process	w10_env1_replay::every_reader_sees_what_the_original_sees
 set in the process, empty in dotenv	w10_env1_replay::every_reader_sees_what_the_original_sees
+no .env at start, the setup writes one	w10_env1_replay::every_reader_sees_what_the_original_sees
+the new .env overrides, the process too	w10_env1_replay::every_reader_sees_what_the_original_sees
+removed keys are dropped, a named one comes back	w10_env1_replay::every_reader_sees_what_the_original_sees
 what a child is left	w10_env1_process::a_child_is_left_what_node_leaves_it
 #
 # Cases earlier units left for these files: none found in `rust/fixtures/**/ported-tests.txt`.

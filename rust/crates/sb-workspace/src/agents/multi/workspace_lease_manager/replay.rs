@@ -527,7 +527,8 @@ async fn refresh_index(git: &Git, base_sha: &str, touched: &LinkedHashSet<String
 
 /// `process.env`.
 fn process_vars() -> Env {
-    std::env::vars_os()
+    sb_log::runtime_paths::env_vars()
+        .into_iter()
         .map(|(k, v)| {
             (
                 k.to_string_lossy().into_owned(),

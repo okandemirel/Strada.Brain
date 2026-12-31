@@ -21,10 +21,21 @@ pub struct SystemZone {
     pub zone: Zone,
 }
 
+static GIVEN_TZ: OnceLock<String> = OnceLock::new();
+
+/// The `TZ` of `process.env` when a `.env` gave one the process was not started with. It has to
+/// be said before the zone is first asked for.
+pub fn set_process_tz(tz: &str) {
+    let _ = GIVEN_TZ.set(tz.to_owned());
+}
+
 /// The process's zone, read once: the app never changes `TZ`.
 pub fn system_zone() -> (Option<&'static str>, &'static Zone) {
     static SYSTEM: OnceLock<SystemZone> = OnceLock::new();
-    let system = SYSTEM.get_or_init(|| host_zone(std::env::var("TZ").ok().as_deref()));
+    let system = SYSTEM.get_or_init(|| {
+        let tz = GIVEN_TZ.get().cloned().or_else(|| std::env::var("TZ").ok());
+        host_zone(tz.as_deref())
+    });
     (system.id.as_deref(), &system.zone)
 }
 
