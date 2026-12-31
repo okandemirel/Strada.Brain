@@ -38,12 +38,11 @@ first on `PATH` and the test runs itself again in a child. `held-out.json` is re
 ## Independent check
 
 A checker that did not write the port read it against the original and ran 17 campaigns of its own on
-both sides: all equal. 15 temporary breaks of the product were each undone again; the expected ported
-case caught 10, and the held-out campaigns catch the others but one (the hygiene-paragraph rule, which
-the line rule covers). Repairs, all in test code: the fake planner reported a ladder range of 0-0 where
-the original's mock leaves it out (the manager then uses the ladder's length); four waits the original
-does not have were removed; duplicate helpers were merged into the support file; an unneeded
-`dead_code` allowance and an unread record were removed.
+both sides: all equal. It made 15 temporary breaks of the product, each undone. Repairs, all in test
+code: the fake planner reported a ladder range of 0-0 where the original's mock leaves it out (the
+manager then uses the ladder's length); four waits the original does not have were removed; duplicate
+helpers were merged into the support file; an unneeded `dead_code` allowance and an unread record were
+removed.
 
 Not checked: macOS, a case-folding file system. The git steps read the machine's global git
 configuration.
@@ -53,6 +52,12 @@ configuration.
 No async function of the product was ported or changed. The async helpers of the test code await only
 the state they wait for (`wait_for`, a 50 ms sleep between looks, one yield once it holds) and
 `dispose` of each manager when a case ends; the fake planner's async methods await nothing.
+
+## Changes outside this unit's files
+
+- `mod.rs`: the module lines.
+- `tests/replay_modules.rs`: the merge of `feat/rust-next` with W9-CAM3 (`find_latest_lineage_task`
+  returns a `Result` there, and `Task` gained `estimated_cost_usd`).
 
 ## Left out, with the proof
 
