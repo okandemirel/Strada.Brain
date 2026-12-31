@@ -275,6 +275,17 @@ fn normalize(value: Value, start: f64, dir: &str, root: Option<&str>) -> Value {
     let mut i = 0;
     while i < chars.len() {
         let rest = &chars[i..];
+        // Commit ids follow the time of the commit.
+        let hex = |c: &char| matches!(c, '0'..='9' | 'a'..='f');
+        if rest.len() >= 40
+            && rest[..40].iter().all(hex)
+            && !rest.get(40).is_some_and(hex)
+            && (i == 0 || !hex(&chars[i - 1]))
+        {
+            out.push_str("<commit>");
+            i += 40;
+            continue;
+        }
         let id = rest.len() >= 13
             && rest[..5] == ['t', 'a', 's', 'k', '_']
             && rest[5..13]

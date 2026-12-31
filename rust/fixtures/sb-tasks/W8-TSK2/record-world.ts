@@ -589,6 +589,8 @@ function normalize(value: any, start: number, dir: string, root = dir): any {
   const ids = new Map<string, string>();
   const text = JSON.stringify(value)
     .split(dir).join("<dir>").split(root).join("<root>")
+    // Commit ids follow the time of the commit.
+    .replace(/(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])/g, "<commit>")
     .replace(/task_[0-9a-f]{8}/g, (id) => ids.get(id) ?? (ids.set(id, `T${ids.size}`), ids.get(id)!))
     .replace(/(?<![0-9.])1[5-9][0-9]{11}(?![0-9])/g, (n) =>
       Math.abs(Number(n) - start) < 1e11 ? `${Number(n) - start}` : n);
