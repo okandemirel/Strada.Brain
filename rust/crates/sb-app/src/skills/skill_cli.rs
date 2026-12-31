@@ -11,7 +11,7 @@ use sb_extensions::skills::manifest::{raw_capabilities, raw_requires, raw_skill_
 use sb_extensions::skills::skill_config::{
     read_skill_config, set_skill_enabled, write_skill_config,
 };
-use sb_extensions::skills::skill_gating::{GateResult, GateWorld, check_gates};
+use sb_extensions::skills::skill_gating::{GateResult, GateWorld, check_gates, is_inherited};
 use sb_extensions::skills::skill_installer::{install_skill_from_repo, is_valid_skill_name};
 use sb_extensions::skills::skill_loader::{
     DiscoverOptions, DiscoveredSkill, LoaderWorld, discover_skills, workspace_skills_dir,
@@ -238,7 +238,7 @@ async fn find_workspace_skill(
     let managed_dir = deps.managed_dir();
     let canonical = |dir: &str| {
         std::fs::canonicalize(dir).map_or_else(
-            |_| path::resolve(&[dir], || deps.launch_cwd()),
+            |_| path::resolve(&[dir], working_directory),
             |real| real.to_string_lossy().into_owned(),
         )
     };
@@ -266,9 +266,14 @@ async fn find_workspace_skill(
     Some(found.path)
 }
 
+/// `process.cwd()`.
+fn working_directory() -> String {
+    std::env::current_dir().map_or_else(|_| String::new(), |dir| dir.to_string_lossy().into_owned())
+}
+
 fn project_root(deps: &SkillCliDeps, project: Option<&str>) -> String {
     let launch = deps.launch_cwd();
-    path::resolve(&[&launch, project.unwrap_or(".")], || launch.clone())
+    path::resolve(&[&launch, project.unwrap_or(".")], working_directory)
 }
 
 async fn trust(
@@ -375,7 +380,8 @@ fn depends_on(skill: &DiscoveredSkill, name: &str) -> Result<bool, Thrown> {
     })
 }
 
-/// `delete config.entries[name]`, where there is such an entry; whether to write the file again.
+/// `delete config.entries[name]`, where that is something; whether to write the file again. A
+/// name the entries only inherit is something too, and deleting it takes nothing away.
 fn delete_entry(config: &mut SkillConfig, name: &str) -> Result<bool, Thrown> {
     if let Some(Value::Array(items)) = config.read_from.get_mut("entries") {
         if name == "length" && !items.is_empty() {
@@ -383,14 +389,14 @@ fn delete_entry(config: &mut SkillConfig, name: &str) -> Result<bool, Thrown> {
         }
         let index = name.parse::<usize>().ok().filter(|i| i.to_string() == name);
         let Some(item) = index.and_then(|i| items.get_mut(i)).filter(|v| truthy(v)) else {
-            return Ok(false);
+            return Ok(name != "length" && is_inherited(name, true));
         };
         *item = Value::Null;
         return Ok(true);
     }
     let before = config.entries.len();
     config.entries.retain(|(entry, _)| entry != name);
-    Ok(config.entries.len() != before)
+    Ok(config.entries.len() != before || is_inherited(name, false))
 }
 
 async fn remove(deps: &SkillCliDeps, name: &str, io: &mut Io<'_, '_>) -> Result<(), Thrown> {

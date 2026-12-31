@@ -52,7 +52,7 @@ pub fn suspects(rows: &[SuspectGuidance]) -> Value {
                 optional(r.ms_wrong_and_still_in_effect, Value::from),
             ),
             ("why", r.why.as_str().into()),
-            ("score", r.score.into()),
+            ("score", r.score.clone()),
         ])
     })
 }
@@ -144,15 +144,12 @@ pub fn entry(e: &InstinctLedgerEntry) -> Value {
         (
             "origin",
             object([
-                ("createdAt", origin.created_at.into()),
+                ("createdAt", origin.created_at.clone()),
                 (
                     "originSessionId",
                     optional(origin.origin_session_id.as_deref(), Value::from),
                 ),
-                (
-                    "sourceTrajectoryIds",
-                    array(&origin.source_trajectory_ids, |id| id.as_str().into()),
-                ),
+                ("sourceTrajectoryIds", origin.source_trajectory_ids.clone()),
                 ("owner", optional(origin.owner.as_deref(), Value::from)),
                 (
                     "scopeType",
@@ -165,7 +162,7 @@ pub fn entry(e: &InstinctLedgerEntry) -> Value {
         (
             "evidence",
             object([
-                ("for", evidence.r#for.into()),
+                ("for", evidence.r#for.clone()),
                 ("against", evidence.against.into()),
                 ("shownNotApplied", evidence.shown_not_applied.into()),
                 ("confidence", evidence.confidence.into()),

@@ -161,6 +161,13 @@ pub struct InstinctFilter {
     pub with_embedding: Option<bool>,
 }
 
+/// Where a rule came from, as its row holds it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct StoredOrigin {
+    pub created_at: Value,
+    pub source_trajectory_ids: Value,
+}
+
 /// The options of `getInstinctsForScope`.
 pub struct ScopeQuery<'a> {
     pub project_path: String,
@@ -263,6 +270,21 @@ impl LearningStorage {
         self.get(get_instinct_sql(), vec![id.into()])?
             .map(|row| row_to_instinct(&row))
             .transpose()
+    }
+
+    /// What the typed instinct cannot hold where a row holds something else: its time as it is,
+    /// and `row.source_trajectory_ids ? JSON.parse(..) : undefined`, `[]` for none.
+    pub fn get_stored_origin(&self, id: &str) -> Result<Option<StoredOrigin>> {
+        let Some(row) = self.get(get_instinct_sql(), vec![id.into()])? else {
+            return Ok(None);
+        };
+        let listed = rows::parse_filled(&row, "source_trajectory_ids")?;
+        Ok(Some(StoredOrigin {
+            created_at: row.get("created_at").cloned().unwrap_or_default(),
+            source_trajectory_ids: listed
+                .filter(|v| !matches!(v, Value::Null))
+                .unwrap_or_else(|| Value::Array(Vec::new())),
+        }))
     }
 
     pub fn update_instinct(&self, instinct: &Instinct) -> Result<()> {

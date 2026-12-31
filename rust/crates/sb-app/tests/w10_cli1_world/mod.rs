@@ -320,10 +320,15 @@ fn normalized(result: &Value, timed: bool) -> String {
             "$1<ms>",
         );
         replace(
-            r"since 1\d{3}-\d\d-\d\dT[\d:.]+Z \(last",
-            "since <time> (last",
+            r"since (?:1\d{3}|-\d{6})-\d\d-\d\dT[\d:.]+Z( \(last|\))",
+            "since <time>$1",
         );
         replace(r"for \d+\.\d days", "for <days> days");
+        // To a retirement made just now, from evidence of a fixed time.
+        replace(
+            r"((?:to the retirement|every carrier stopped\)): )\d+\.\d days",
+            "$1<days> days",
+        );
     }
     out
 }
@@ -503,7 +508,6 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
                                 }
                             }) as Rc<dyn Fn() -> Interrupt>
                         }),
-                        progress: None,
                     };
                     let deps = daemon_cli::client_deps(
                         ClientWorld {

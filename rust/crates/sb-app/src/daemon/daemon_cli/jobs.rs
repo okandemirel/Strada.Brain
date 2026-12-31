@@ -14,12 +14,6 @@ use super::render::format_duration;
 use super::wire;
 use crate::command_io::{Io, Thrown};
 
-/// A stream the one-line progress indicator is written to (stderr by default).
-pub trait ProgressStream {
-    fn is_tty(&self) -> bool;
-    fn write(&self, text: &str);
-}
-
 /// What stops the waiting (not the job).
 pub struct Interrupt {
     pub signal: AbortSignal,
@@ -33,7 +27,6 @@ pub struct JobWaitOptions {
     pub poll_interval_ms: Option<f64>,
     /// Ctrl-C by default.
     pub interrupt: Option<Rc<dyn Fn() -> Interrupt>>,
-    pub progress: Option<Rc<dyn ProgressStream>>,
 }
 
 const JOB_POLL_INTERVAL_MS: f64 = 1_500.0;
@@ -110,15 +103,10 @@ fn pause(ms: f64, signal: &AbortSignal) -> Task<bool> {
     waited
 }
 
-/// Where the indicator goes.
-enum Progress {
-    Given(Rc<dyn ProgressStream>),
-    Stderr(bool),
-}
-
-/// Rewritten in place on a terminal; on a pipe or a log, one line when the wait starts.
+/// The one line on standard error that says the shell waits: rewritten in place on a
+/// terminal; on a pipe or a log, one line when the wait starts.
 struct JobProgress {
-    stream: Progress,
+    tty: bool,
     job_id: String,
     started_at: f64,
     frame: usize,
@@ -126,62 +114,42 @@ struct JobProgress {
 }
 
 impl JobProgress {
-    fn new(stream: Progress, job_id: &str, io: &mut Io<'_, '_>) -> Self {
+    fn new(tty: bool, job_id: &str, io: &mut Io<'_, '_>) -> Self {
         let mut progress = JobProgress {
-            stream,
+            tty,
             job_id: job_id.to_owned(),
             started_at: date_now(),
             frame: 0,
             shown: false,
         };
-        if progress.is_tty() {
+        if progress.tty {
             progress.tick(io);
         } else {
-            progress.write(
-                &format!(
-                    "Waiting for job {job_id} in the running Strada (Ctrl-C stops waiting, not the job)...\n"
-                ),
-                io,
-            );
+            io.write_err(&format!(
+                "Waiting for job {job_id} in the running Strada (Ctrl-C stops waiting, not the job)...\n"
+            ));
         }
         progress
     }
 
-    fn is_tty(&self) -> bool {
-        match &self.stream {
-            Progress::Given(stream) => stream.is_tty(),
-            Progress::Stderr(tty) => *tty,
-        }
-    }
-
-    fn write(&self, text: &str, io: &mut Io<'_, '_>) {
-        match &self.stream {
-            Progress::Given(stream) => stream.write(text),
-            Progress::Stderr(_) => io.write_err(text),
-        }
-    }
-
     fn tick(&mut self, io: &mut Io<'_, '_>) {
-        if !self.is_tty() {
+        if !self.tty {
             return;
         }
         const FRAMES: [char; 4] = ['|', '/', '-', '\\'];
         let elapsed = format_duration(date_now() - self.started_at);
         let frame = FRAMES[self.frame % FRAMES.len()];
         self.frame += 1;
-        self.write(
-            &format!(
-                "\r{frame} Waiting for job {} ({elapsed}; Ctrl-C stops waiting, not the job)\x1b[K",
-                self.job_id
-            ),
-            io,
-        );
+        io.write_err(&format!(
+            "\r{frame} Waiting for job {} ({elapsed}; Ctrl-C stops waiting, not the job)\x1b[K",
+            self.job_id
+        ));
         self.shown = true;
     }
 
     fn clear(&mut self, io: &mut Io<'_, '_>) {
         if self.shown {
-            self.write("\r\x1b[K", io);
+            io.write_err("\r\x1b[K");
         }
         self.shown = false;
     }
@@ -255,11 +223,7 @@ async fn wait_for_job(
         .interrupt
         .as_ref()
         .map_or_else(interrupt_on_sigint, |interrupt| interrupt());
-    let stream = wait
-        .progress
-        .clone()
-        .map_or(Progress::Stderr(tty), Progress::Given);
-    let mut progress = JobProgress::new(stream, job_id, io);
+    let mut progress = JobProgress::new(tty, job_id, io);
     let result = poll(
         what,
         client,
