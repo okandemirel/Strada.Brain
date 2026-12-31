@@ -291,7 +291,7 @@ fn every_call_on_every_kind_of_name() {
     let paths = |i: usize, op: &str, who: &str, names: &[&str]| -> Vec<String> {
         let root = place(i, op, who);
         let mut paths: Vec<String> = names.iter().map(|n| format!("{root}\\{n}")).collect();
-        if op == "symlink" && i % 2 == 0 {
+        if op == "symlink" && i.is_multiple_of(2) {
             // A target as it is mostly written: from the link's folder.
             names[0].clone_into(&mut paths[0]);
         }
