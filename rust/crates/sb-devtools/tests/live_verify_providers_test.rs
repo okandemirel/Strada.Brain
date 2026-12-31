@@ -467,6 +467,8 @@ fn run_script(program: Option<&Path>, args: &[&str], extra: &[(&str, &str)]) -> 
         .args(args)
         .current_dir(&root)
         .env_clear()
+        // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+        .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
         .env("TMPDIR", &root)
         .env("STRADA_DEV_REPO_ROOT", &root)
         .env("GITHUB_ACTIONS", "true")

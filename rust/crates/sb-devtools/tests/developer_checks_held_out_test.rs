@@ -78,6 +78,8 @@ impl World {
             .args(args)
             .current_dir(root)
             .env_clear()
+            // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+            .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
             .env("PATH", format!("{root}/bin:/usr/bin:/bin"))
             .env("HOME", format!("{root}/home"))
             .env("TMPDIR", format!("{root}/tmp"))

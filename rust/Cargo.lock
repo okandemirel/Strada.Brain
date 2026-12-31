@@ -2288,6 +2288,7 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-net",
+ "sb-proc",
  "sb-providers",
  "sb-replay",
  "sb-retrieval",

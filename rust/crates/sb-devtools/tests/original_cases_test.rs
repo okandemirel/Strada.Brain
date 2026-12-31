@@ -267,6 +267,8 @@ fn a_smoke_childs_git_cannot_reach_a_network_remote() {
         ])
         .current_dir(&world.root)
         .env_clear()
+        // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+        .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
         .envs(&env)
         .env("GIT_ALLOW_PROTOCOL", "https")
         .env("GIT_TERMINAL_PROMPT", "0"));

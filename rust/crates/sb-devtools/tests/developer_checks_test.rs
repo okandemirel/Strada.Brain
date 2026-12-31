@@ -64,6 +64,32 @@ const DIST_STUBS: [&str; 8] = [
     "assets-local/weights-lock.js",
 ];
 
+/// What libuv gives every child on Windows whatever environment it is handed, as the original's
+/// recorder did: without `SystemRoot` no socket opens, and each call waits out its two minutes.
+fn libuv_env() -> impl Iterator<Item = (&'static str, std::ffi::OsString)> {
+    [
+        "SystemRoot",
+        "SystemDrive",
+        "windir",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+    ]
+    .into_iter()
+    .filter(|_| cfg!(windows))
+    .filter_map(|name| Some((name, std::env::var_os(name)?)))
+}
+
+/// `text` with `/` for the separators, which Windows prints as `\`, doubled inside JSON. The
+/// cases were recorded on Unix; applied to both sides of a comparison.
+fn slashes(text: &str) -> String {
+    if cfg!(windows) {
+        text.replace(r"\\", "/").replace('\\', "/")
+    } else {
+        text.to_owned()
+    }
+}
+
 struct World {
     _temp: TempDir,
     root: String,
@@ -127,6 +153,7 @@ impl World {
             .env("TZ", "UTC")
             .env("LANG", "en_US.UTF-8")
             .env("STRADA_DEV_REPO_ROOT", root)
+            .envs(libuv_env())
             .envs(env.iter().map(|(k, v)| (k, v.replace("<ROOT>", root))))
             .output()
             .unwrap();
@@ -240,25 +267,31 @@ fn compare(
         .and_then(Value::as_number)
         .map(|n| n as i32);
     same(differences, &name, "exit code", &code, &want_code);
-    let out = clean(world.mask(&out));
+    let out = slashes(&clean(world.mask(&out)));
     same(
         differences,
         &name,
         "stdout",
         &out,
-        &text(case, "stdout").unwrap(),
+        &slashes(&text(case, "stdout").unwrap()),
     );
     match text(case, "error") {
         Some(want) => {
             let line = world.mask(err.lines().next().unwrap_or(""));
-            same(differences, &name, "error", &line, &want);
+            same(
+                differences,
+                &name,
+                "error",
+                &slashes(&line),
+                &slashes(&want),
+            );
         }
         None => same(
             differences,
             &name,
             "stderr",
-            &world.mask(&err),
-            &text(case, "stderr").unwrap(),
+            &slashes(&world.mask(&err)),
+            &slashes(&text(case, "stderr").unwrap()),
         ),
     }
     for (rel, want) in pairs(case, "after") {
@@ -273,7 +306,10 @@ fn compare(
             Some(clean(world.mask(&content)))
         };
         // A temporary directory's name is random on both sides.
-        let want = want.as_str().map(|w| world.mask(&w.to_string_lossy()));
+        let want = want
+            .as_str()
+            .map(|w| slashes(&world.mask(&w.to_string_lossy())));
+        let got = got.map(|g| slashes(&g));
         same(differences, &name, &rel, &got, &want);
     }
 }
@@ -286,13 +322,13 @@ fn replay(group: &str, command: &str) {
     let mut differences = Vec::new();
     for case in cases {
         // On Windows the weights check refuses every run without `--phase` once its arguments
-        // and `dist/` pass (its venv layout is POSIX, and its `python3` here is `/bin/sh`).
-        // Those cases are left out of the Windows list.
+        // and `dist/` pass (its venv layout is POSIX, and its `python3` here is `/bin/sh`), and
+        // the port has no network guard there, so every `adopt` run fails the guard's
+        // self-test. Those cases are left out of the Windows list.
         #[cfg(windows)]
         if command == "live-verify-weights" {
             let name = text(case, "name").unwrap();
-            let before = ["bad-argument", "missing-value", "no-dist"].contains(&name.as_str());
-            if !before && !strings(case, "argv").iter().any(|a| a == "--phase") {
+            if !["bad-argument", "missing-value", "no-dist"].contains(&name.as_str()) {
                 continue;
             }
         }

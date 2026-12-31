@@ -156,6 +156,8 @@ impl World {
             .args(args)
             .current_dir(&self.root)
             .env_clear()
+            // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+            .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
             .env(
                 "PATH",
                 std::env::join_paths([&format!("{root}/bin"), &node_folder(), "/usr/bin", "/bin"])
@@ -186,7 +188,10 @@ impl World {
 
     /// The `mask` of `record.ts`.
     pub fn mask(&self, text: &str) -> String {
-        let text = text.replace(self.root.to_str().unwrap(), "<ROOT>");
+        let root = self.root.to_str().unwrap();
+        // Inside JSON a Windows path has its separators doubled.
+        let text = text.replace(&root.replace('\\', r"\\"), "<ROOT>");
+        let text = under_root(&text.replace(root, "<ROOT>"));
         mask_times(&mask_temp_names(&text))
     }
 
@@ -204,6 +209,26 @@ impl World {
         names.sort();
         names
     }
+}
+
+/// What follows `<ROOT>` with `/` for Windows' separators: the cases were recorded on Unix.
+fn under_root(text: &str) -> String {
+    if !cfg!(windows) {
+        return text.to_owned();
+    }
+    let mut pieces = text.split("<ROOT>");
+    let mut out = pieces.next().unwrap_or_default().to_owned();
+    for piece in pieces {
+        let path: String = piece
+            .chars()
+            .take_while(|&c| c.is_ascii_alphanumeric() || r"._-\".contains(c))
+            .collect();
+        let rest = piece.strip_prefix(path.as_str()).unwrap_or_default();
+        out.push_str("<ROOT>");
+        out.push_str(&path.replace(r"\\", "/").replace('\\', "/"));
+        out.push_str(rest);
+    }
+    out
 }
 
 /// `mkdtemp`'s six letters after one of the tools' prefixes.

@@ -179,9 +179,7 @@ pub fn log(line: impl Into<String>) {
 pub fn mask(dir: &str) {
     take_log_lines();
     EVENTS.with_borrow_mut(|events| {
-        events
-            .iter_mut()
-            .for_each(|line| *line = masked(line, dir));
+        events.iter_mut().for_each(|line| *line = masked(line, dir));
     });
 }
 

@@ -81,7 +81,9 @@ impl CliSession {
             .args(args)
             .current_dir(cwd)
             .env_clear()
-            .envs(env)
+            .envs(support::node_child_env(
+                env.iter().map(|(k, v)| (k.clone(), v.clone())),
+            ))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

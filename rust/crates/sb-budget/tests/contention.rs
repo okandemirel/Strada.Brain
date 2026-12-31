@@ -37,7 +37,8 @@ struct Node {
 impl Node {
     fn start(home: &str, db: &str) -> Node {
         let repository: PathBuf =
-            sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap();
+            sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+                .unwrap();
         let sandbox = repository.join("rust/crates/sb-replay/node/sandbox.mjs");
         // A `file:` URL, which takes `/` and no drive letter as its host.
         let sandbox = sandbox.to_str().unwrap().replace('\\', "/");

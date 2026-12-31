@@ -114,6 +114,7 @@ Each is `#[cfg(unix)]` on the test itself; no test file is switched off whole. P
 | sb-acceptance/tests/w6b_verdict.rs | `neither_the_verdict_a_folder_nor_a_link_is_a_save` | gated before this unit |
 | sb-backup/tests/backup_test.rs | `restores_the_spool_as_0700_directories_of_0600_files` | the assertions are Unix mode bits |
 | sb-backup/tests/restore_test.rs | `replaces_nothing_when_a_later_destination_cannot_be_written`, `puts_back_a_database_it_had_already_replaced_when_a_later_swap_fails` | Windows' read-only attribute does not stop writes into a directory |
+| sb-backup/tests/scenario_replay.rs | `every_recorded_scenario_plays_the_same` | the recorded trees and outputs hold Unix modes, umask, links and `/`. On Windows `backup_test`, `restore_test` and `restore_cli_test` check the same code |
 | sb-channels/tests/npm_check_cwd_test.rs | `without_a_configuration_it_is_the_working_directory_and_throws_where_that_is_gone` | Unix only: Windows cannot remove the current directory of a process |
 | sb-codeintel/tests/analyzer_test.rs | `reports_an_unreadable_file_as_skipped_rather_than_as_analyzed` | reason: needs mode 000 (or /proc) |
 | sb-codeintel/tests/api_sync_test.rs | `reuses_a_fresh_valid_clone_without_cloning`, `replaces_a_leftover_directory_that_is_not_a_checkout`, `replaces_a_clone_whose_head_does_not_resolve`, `refreshes_a_day_old_clone_and_keeps_serving_it_when_the_refresh_fails` | needs the /bin/sh fake git |
@@ -178,4 +179,5 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-unity/tests/replay_w7_uni3.rs | `prerender` | 32 |
 | sb-config/tests/w2_cfg2_replay.rs | "world" cases (`git`, `npm`, `which`) | 415 of 417 |
 | sb-devtools/tests/recorded_tools_test.rs | boot and acceptance cases (signals, modes, `npm`) | 13 of 24 boot, all but 5 acceptance |
+| sb-devtools/tests/developer_checks_test.rs | weights cases past `bad-argument`, `missing-value`, `no-dist`: the runs need `/bin/sh` fakes, and `adopt` needs the network guard, which the port does not have on Windows (an open difference: the original guards there too) | 24 of 27 |
 | sb-proc/tests/scenario_replay.rs | cases that run a real command | see the test |

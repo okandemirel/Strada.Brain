@@ -235,7 +235,7 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
         .args(["start", "--channel", "web"])
         .current_dir(&install_root)
         .env_clear()
-        .envs(child_env)
+        .envs(support::node_child_env(child_env))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

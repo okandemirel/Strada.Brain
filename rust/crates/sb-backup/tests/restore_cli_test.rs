@@ -286,15 +286,16 @@ fn parses_flags_refuses_both_sources_at_once_and_finds_the_manifest_either_way()
     ]))
     .unwrap();
     assert_eq!(parsed.backup_dir.as_deref(), Some("/tmp/b"));
-    assert!(
-        parsed
-            .roots
-            .contains(&(
-                "memory".to_owned(),
-                // The flag is resolved: on Windows it lands on the current drive.
-                sb_js::path::resolve(&["/tmp/m"], String::new)
-            ))
-    );
+    assert!(parsed.roots.contains(&(
+        "memory".to_owned(),
+        // The flag is resolved: on Windows it lands on the current drive.
+        sb_js::path::resolve(&["/tmp/m"], || {
+            std::env::current_dir()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+    )));
     assert!(parsed.dry_run);
     assert!(parsed.skip_checksums);
     let refused = |given: &[&str]| parse_restore_args(&args(given)).unwrap_err().to_string();

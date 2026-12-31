@@ -46,7 +46,10 @@ fn restores_an_agentdb_store_moved_to_another_volume_through_its_link_with_the_r
     seed(&t.mem("agentdb/memory.db"), 6);
     seed(&t.mem("campaigns.db"), 2);
     t.backup();
-    assert_eq!(t.relatives(), [join(&["agentdb/memory.db"]), "campaigns.db".to_owned()]);
+    assert_eq!(
+        t.relatives(),
+        [join(&["agentdb/memory.db"]), "campaigns.db".to_owned()]
+    );
     seed(&t.mem("agentdb/memory.db"), 3);
     seed(&t.mem("campaigns.db"), 3);
 

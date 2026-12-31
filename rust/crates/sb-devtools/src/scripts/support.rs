@@ -30,6 +30,17 @@ pub(crate) fn date_now() -> f64 {
         .map_or(0.0, |d| d.as_millis() as f64)
 }
 
+/// The environment of a child as Node's `spawn` hands it over: on Windows libuv adds what a
+/// program cannot run without (`SystemRoot`, `TEMP`, ...) from this process's own.
+pub(crate) fn node_child_env(
+    env: impl IntoIterator<Item = (String, String)>,
+) -> Vec<(String, String)> {
+    let env: Vec<_> = env.into_iter().collect();
+    #[cfg(windows)]
+    let env = sb_proc::host::program_env(&env, |name| std::env::var(name).ok());
+    env
+}
+
 /// `mkdtempSync(path.join(tmpdir(), prefix))`: a folder only its owner enters.
 pub(crate) fn make_temp(env: &Env, prefix: &str) -> Result<String, String> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
@@ -89,6 +100,11 @@ pub(crate) fn read_text(path: &str) -> Result<String, String> {
         Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
         Err(e) if e.kind() == io::ErrorKind::IsADirectory => {
             Err(format!("{}, read", sb_log::node_fs::reason(&e)))
+        }
+        // Windows refuses the open itself, where libuv opens a directory and the read refuses.
+        Err(_) if cfg!(windows) && Path::new(path).is_dir() => {
+            let refused = sb_log::node_fs::node_error("EISDIR");
+            Err(format!("{}, read", sb_log::node_fs::reason(&refused)))
         }
         Err(e) => Err(fs_error(&e, "open", path)),
     }

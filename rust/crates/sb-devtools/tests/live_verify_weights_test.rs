@@ -402,6 +402,8 @@ fn re_pins_the_cached_commit_from_disk_under_hf_hub_offline_1_with_no_network_or
         .arg(&spec().id)
         .current_dir(&root)
         .env_clear()
+        // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+        .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
         .env("TMPDIR", &root)
         .env("STRADA_DEV_REPO_ROOT", &root)
         .env("STRADA_ASSETS_LOCAL_ROOT", &root)
@@ -440,6 +442,8 @@ fn scripts_ci_live_verify_weights_mjs_runs_when_started_by_a_symlinked_path() {
     let ran = Command::new(link)
         .args(["live-verify-weights", "--not-a-flag"])
         .env_clear()
+        // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+        .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
         .env("STRADA_DEV_REPO_ROOT", temp.path())
         .output()
         .unwrap();
