@@ -12,6 +12,10 @@ use sb_app::core::bootstrap::node_bridge::{
     create_supervisor_execute_node_bridge,
 };
 use sb_contracts::AppError;
+use sb_contracts::agent_core::control::budget::{Budget, BudgetSlice, ChildBudget, TokenUsage};
+use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
+use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
+use sb_contracts::agents::providers::provider_core_interface::UserContent;
 use sb_contracts::agents::supervisor::supervisor_types::{
     NodeWorkspaces, WorkerExecutionEnvelope, WorkerRunResult, WorkerRunStatus, WorkerToolTrace,
     WorkerUsageEvent, WorkspacePolicy,
@@ -19,13 +23,17 @@ use sb_contracts::agents::supervisor::supervisor_types::{
 use sb_contracts::goals::types::{GoalNode, GoalNodes, GoalStatus, GoalTree};
 use sb_contracts::supervisor::supervisor_types::{NodeResult, NodeStatus, SupervisorContext};
 use sb_contracts::tasks::orchestrator_contract::IOrchestrator;
-use sb_contracts::tasks::types::TaskProgressUpdate;
+use sb_contracts::tasks::types::{SupervisorMode, TaskProgressUpdate};
 use sb_goals::supervisor::supervisor_types::{
     CapabilityProfile, CapabilitySource, Preference, TaggedGoalNode,
 };
 use sb_js::JsString;
+use sb_orchestrate::supervisor::stopped_plan_summary::describe_stopped_plan;
+use sb_records::tasks::test_verdict::{TestEvidence, derive_test_verdict};
 use sb_rt::{AbortController, Task, start};
 use sb_tasks::tasks::background_executor::{WorkerRunOutput, WorkerRunParams};
+use sb_tasks::tasks::node_outcome_summary::summarise_node_outcomes;
+use sb_values::agents::resilience_messages::{MessageKey, get_resilience_message};
 
 struct Host;
 
@@ -453,12 +461,15 @@ fn stamps_the_nodes_real_cost_from_the_usage_it_forwarded() {
                 cache_read_input_tokens: event.cache_read_input_tokens,
                 model: None,
             },
-            "claude",
+            &event.provider,
         )
     }
     run(async {
-        for failed in [false, true] {
-            let (a, b_usage) = (usage(1000.0, 500.0, None), usage(200.0, 100.0, Some(100.0)));
+        for (failed, provider) in [(false, "claude"), (true, "deepseek")] {
+            let (mut a, mut b_usage) =
+                (usage(1000.0, 500.0, None), usage(200.0, 100.0, Some(100.0)));
+            a.provider = provider.into();
+            b_usage.provider = provider.into();
             let (first, second) = (a.clone(), b_usage.clone());
             let status = if failed {
                 WorkerRunStatus::Failed
@@ -634,11 +645,52 @@ fn the_node_bridge_carries_how_the_workers_run_ended() {
             (NodeStatus::Failed, Some("error"))
         );
         assert_eq!(thrown.infrastructure_fault, Some(true));
+        assert_eq!(
+            text(&thrown.output),
+            "Error: worktree add failed: index.lock exists"
+        );
         let own = go(ran(Failed, "terminal-failure", "")).await;
         assert_eq!(
             (key(&own), own.infrastructure_fault),
             (Some("task_stuck"), None)
         );
+    });
+}
+
+#[test]
+fn a_tool_is_named_by_a_whole_lower_case_word_with_an_underscore() {
+    run(async {
+        let hidden = ["a_b", "Unity_create", "x_", "y_2z", "tool_one"]
+            .map(|name| (name, "no"))
+            .to_vec();
+        let b = bridge_with(
+            completed("done", Vec::new()),
+            Offering {
+                hidden,
+                offered: Vec::new(),
+            },
+        );
+        let task = "a_b, Unity_create x_ y_2z (tool_one) preTool_one tool_one";
+        call(&b, tagged("node-1", task, &[]), context()).await;
+        let prompt = text(&b.seen.borrow()[0].prompt);
+        let named: Vec<&str> = prompt
+            .lines()
+            .filter_map(|line| line.strip_prefix("- "))
+            .filter_map(|line| line.split(':').next())
+            .collect();
+        assert_eq!(named, ["a_b", "y_2z", "tool_one"]);
+    });
+}
+
+#[test]
+fn a_blocked_run_with_nothing_said_still_has_a_blocked_reason() {
+    run(async {
+        let b = bridge(answers(
+            "",
+            Some(worker(WorkerRunStatus::Blocked, None, Vec::new())),
+        ));
+        let result = call(&b, tagged("node-1", "Build", &[]), context()).await;
+        assert!(result.blocked_reason.is_some());
     });
 }
 
@@ -674,5 +726,196 @@ fn a_stopped_step_says_what_its_worker_said() {
         let failed = go(Failed, "terminal-failure", report).await;
         assert_eq!(text(&failed.output), report);
         assert!(failed.blocked_reason.is_none());
+    });
+}
+
+struct Wallet;
+
+impl Budget for Wallet {
+    fn remaining_output_tokens(&self) -> f64 {
+        0.0
+    }
+    fn remaining_cost_usd(&self) -> f64 {
+        0.0
+    }
+    fn input_tokens_seen(&self) -> f64 {
+        0.0
+    }
+    fn debit(&self, _: TokenUsage) {}
+    fn carve_child(&self, _: f64, _: f64) -> BudgetSlice {
+        BudgetSlice {
+            output_tokens: 0.0,
+            cost_usd: 0.0,
+        }
+    }
+    fn raise_output_cap(&self, _: f64) -> bool {
+        false
+    }
+    fn output_token_cap(&self) -> f64 {
+        0.0
+    }
+    fn spent_output_tokens(&self) -> f64 {
+        0.0
+    }
+}
+
+struct Lease;
+
+#[async_trait::async_trait(?Send)]
+impl WorkspaceLease for Lease {
+    fn id(&self) -> String {
+        "lease-parent".into()
+    }
+    fn kind(&self) -> WorkspaceLeaseKind {
+        unreachable!()
+    }
+    fn source_root(&self) -> String {
+        unreachable!()
+    }
+    fn lease_root(&self) -> String {
+        unreachable!()
+    }
+    fn path(&self) -> String {
+        "/tmp/parent-workspace".into()
+    }
+    fn label(&self) -> Option<String> {
+        None
+    }
+    fn worker_id(&self) -> Option<String> {
+        None
+    }
+    fn created_at(&self) -> f64 {
+        0.0
+    }
+    async fn commit(&self) -> Result<WorkspaceCommitResult, AppError> {
+        unreachable!()
+    }
+    async fn release(&self) -> Result<(), AppError> {
+        unreachable!()
+    }
+}
+
+#[test]
+fn hands_the_nodes_budget_slice_to_the_worker_run() {
+    run(async {
+        let b = bridge(completed("done", Vec::new()));
+        let parent: Rc<dyn Budget> = Rc::new(Wallet);
+        let mut context = context();
+        context.node_budget = Some(ChildBudget {
+            slice: BudgetSlice {
+                output_tokens: 1000.0,
+                cost_usd: 0.25,
+            },
+            parent: parent.clone(),
+        });
+        call(&b, tagged("node-1", "Build the board", &[]), context).await;
+        let seen = b.seen.borrow();
+        let budget = seen[0].child_budget.as_ref().unwrap();
+        assert_eq!(budget.slice.output_tokens, 1000.0);
+        assert!(Rc::ptr_eq(&budget.parent, &parent));
+    });
+}
+
+#[test]
+fn the_shared_lease_user_content_signal_and_supervisor_mode_reach_the_worker() {
+    run(async {
+        let b = bridge(completed("done", Vec::new()));
+        let mut context = context();
+        context.envelope.workspace_lease = Some(Rc::new(Lease));
+        context.envelope.user_content = Some(UserContent::Text("Inspect screenshot".into()));
+        call(&b, tagged("node-1", "Inspect screenshot", &[]), context).await;
+        let seen = b.seen.borrow();
+        assert_eq!(
+            seen[0].workspace_lease.as_ref().unwrap().id(),
+            "lease-parent"
+        );
+        assert!(matches!(
+            seen[0].user_content,
+            Some(Some(UserContent::Text(_)))
+        ));
+        assert_eq!(seen[0].supervisor_mode, Some(SupervisorMode::Off));
+    });
+}
+
+#[test]
+fn a_red_run_gives_a_red_verdict_from_the_tool_rows() {
+    run(async {
+        let failing = "PlayMode verification FAILED — 3 of 40 tests failed";
+        let b = bridge(completed(
+            "sprint complete",
+            vec![row("unity_playmode_verify", true, failing)],
+        ));
+        let result = call(&b, tagged("node-1", "Run the suite", &[]), context()).await;
+        let evidence: Vec<TestEvidence> = result
+            .tool_results
+            .iter()
+            .map(|r| TestEvidence {
+                content: r.content.clone(),
+                is_error: r.is_error,
+                tool_name: r
+                    .metadata
+                    .as_ref()
+                    .and_then(|m| m.get("toolName"))
+                    .and_then(|v| v.as_str())
+                    .map(text),
+            })
+            .collect();
+        assert_eq!(
+            derive_test_verdict(&evidence).unwrap().tests_green,
+            Some(false)
+        );
+    });
+}
+
+#[test]
+fn a_stopped_step_is_summarised_with_its_question_and_a_silent_one_says_how_it_ended() {
+    run(async {
+        let question = "A lighthouse scene already exists. Should I overwrite it?";
+        let go = |reason: &str, output: JsString| {
+            let script: Script = {
+                let result = worker(WorkerRunStatus::Blocked, Some(reason), Vec::new());
+                Rc::new(move |_| {
+                    Ok(WorkerRunOutput {
+                        output: output.clone(),
+                        worker_result: Some(result.clone()),
+                    })
+                })
+            };
+            let b = bridge(script);
+            async move { call(&b, tagged("node-1", "Build", &[]), context()).await }
+        };
+        let plain = go("blocked", question.into()).await;
+        let summary = text(&describe_stopped_plan(std::slice::from_ref(&plain), None));
+        assert!(summary.contains(question));
+        assert!(!summary.contains("without making progress"));
+        let asked = go("blocked:ask_user", question.into()).await;
+        let outcome = text(&summarise_node_outcomes(&[asked])[0]);
+        assert!(outcome.contains("blocked:ask_user") && outcome.contains(question));
+        let outage = go(
+            "blocked:provider_unavailable",
+            "Every provider is cooling down.".into(),
+        )
+        .await;
+        let summary = text(&describe_stopped_plan(&[outage], None));
+        assert!(summary.contains("blocked:provider_unavailable"));
+        assert!(summary.contains("Every provider is cooling down."));
+        let stock = get_resilience_message(MessageKey::TaskStuck, "en", None).unwrap();
+        let silent = go("blocked", stock).await;
+        let summary = text(&describe_stopped_plan(&[silent], None));
+        assert!(
+            summary.contains("it kept trying without making progress"),
+            "{summary}"
+        );
+    });
+}
+
+#[test]
+fn the_tool_the_nodes_own_task_names_is_still_demanded() {
+    run(async {
+        let b = bridge(completed("The button is wired.", Vec::new()));
+        let task = "Run unity_playthrough and report its verdict";
+        let result = call(&b, tagged("node-b", task, &[]), context()).await;
+        assert_eq!(result.status, NodeStatus::Failed);
+        assert!(text(&result.output).contains("unity_playthrough"));
     });
 }

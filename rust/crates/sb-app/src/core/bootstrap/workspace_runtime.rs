@@ -18,7 +18,8 @@ use sb_web::dashboard::monitor_lifecycle::MonitorLifecycle;
 use sb_web::dashboard::server::DashboardServer;
 
 use super::node_bridge::{
-    BridgeOrchestrator, NodeBridgeParams, WorkerRunner, create_supervisor_execute_node_bridge,
+    BridgeOrchestrator, ExecuteNode, NodeBridgeParams, WorkerRunner,
+    create_supervisor_execute_node_bridge,
 };
 use crate::core::bootstrap_stages::bootstrap_stages_types::StoppableServer;
 
@@ -55,6 +56,40 @@ impl RuntimeExecutor for Rc<sb_tasks::tasks::background_executor::BackgroundExec
     }
 }
 
+pub trait RuntimeSupervisor {
+    fn set_execute_node(&self, execute_node: ExecuteNode);
+    fn set_event_emitter(&self, emitter: WorkspaceBus);
+}
+
+impl RuntimeSupervisor for Rc<SupervisorBrain> {
+    fn set_execute_node(&self, execute_node: ExecuteNode) {
+        (**self).set_execute_node(execute_node);
+    }
+    fn set_event_emitter(&self, emitter: WorkspaceBus) {
+        (**self).set_event_emitter(Rc::new(emitter));
+    }
+}
+
+pub trait RuntimeDashboard {
+    fn set_workspace_bus(&self, bus: WorkspaceBus);
+}
+
+impl RuntimeDashboard for Rc<DashboardServer> {
+    fn set_workspace_bus(&self, bus: WorkspaceBus) {
+        (**self).set_workspace_bus(bus);
+    }
+}
+
+pub trait RuntimeAgentManager {
+    fn set_workspace_runtime(&self, bus: WorkspaceBus, lifecycle: Rc<dyn MonitorSink>);
+}
+
+impl RuntimeAgentManager for Rc<AgentManager> {
+    fn set_workspace_runtime(&self, bus: WorkspaceBus, lifecycle: Rc<dyn MonitorSink>) {
+        (**self).set_workspace_runtime(bus, lifecycle);
+    }
+}
+
 struct LearningBridgeStop(LearningWorkspaceBridge);
 
 impl StoppableServer for LearningBridgeStop {
@@ -80,9 +115,9 @@ pub struct WorkspaceRuntimeParams<'a> {
     pub broadcast: Option<Broadcast>,
     pub orchestrator: &'a dyn RuntimeOrchestrator,
     pub background_executor: Rc<dyn RuntimeExecutor>,
-    pub supervisor_brain: Option<Rc<SupervisorBrain>>,
-    pub dashboard: Option<Rc<DashboardServer>>,
-    pub agent_manager: Option<Rc<AgentManager>>,
+    pub supervisor_brain: Option<Rc<dyn RuntimeSupervisor>>,
+    pub dashboard: Option<Rc<dyn RuntimeDashboard>>,
+    pub agent_manager: Option<Rc<dyn RuntimeAgentManager>>,
     pub stoppable_servers: Option<&'a mut Vec<Rc<dyn StoppableServer>>>,
     pub channel_type: Option<String>,
     pub orchestrator_for_supervisor_bridge: Rc<dyn BridgeOrchestrator>,
@@ -146,7 +181,7 @@ pub fn initialize_workspace_runtime(mut params: WorkspaceRuntimeParams<'_>) -> W
             workspace_bus: Some(workspace_bus.clone()),
             default_channel_type: params.channel_type.clone(),
         }));
-        brain.set_event_emitter(Rc::new(workspace_bus.clone()));
+        brain.set_event_emitter(workspace_bus.clone());
     }
 
     if let Some(dashboard) = &params.dashboard {

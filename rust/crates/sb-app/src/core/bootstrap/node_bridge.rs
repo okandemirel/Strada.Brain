@@ -23,6 +23,7 @@ use sb_goals::supervisor::supervisor_types::TaggedGoalNode;
 use sb_goals::tasks::progress_signals::{ProgressLanguage, build_task_progress_summary};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
+use sb_js::jsre::{RegExp, match_all};
 use sb_log::Meta;
 use sb_log::logger::get_logger_safe;
 use sb_nodehost::core::strada_mcp_lease_bridge::{TracedCall, leased_bridge_refusal};
@@ -119,24 +120,33 @@ fn concat(parts: &[&JsString]) -> JsString {
     )
 }
 
-/// `/\b([a-z][a-z0-9]*_[a-z0-9_]+)\b/g` over the task, each name once.
+/// The names a task mentions that read like a tool's, each once.
 fn named_tools(task: &JsString) -> Vec<String> {
-    let is_word = |u: u16| u8::try_from(u).is_ok_and(|b| b.is_ascii_alphanumeric() || b == b'_');
+    let source: Vec<u16> = r"\b([a-z][a-z0-9]*_[a-z0-9_]+)\b".encode_utf16().collect();
+    let Ok(pattern) = RegExp::new(&source, "g") else {
+        return Vec::new();
+    };
     let mut names: Vec<String> = Vec::new();
-    for run in units(task).split(|u| !is_word(*u)) {
-        let text: String = run.iter().map(|u| char::from(*u as u8)).collect();
-        let bytes = text.as_bytes();
-        let lower = bytes
-            .iter()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_');
-        let starts = bytes.first().is_some_and(u8::is_ascii_lowercase);
-        let split = bytes.iter().position(|b| *b == b'_');
-        if lower && starts && split.is_some_and(|at| at + 1 < bytes.len()) && !names.contains(&text)
+    for found in match_all(task.units(), &pattern).unwrap_or_default() {
+        if let Some(Some((start, end))) = found.captures.get(1)
+            && let Some(units) = task.units().get(*start..*end)
         {
-            names.push(text);
+            let name = String::from_utf16_lossy(units);
+            if !names.contains(&name) {
+                names.push(name);
+            }
         }
     }
     names
+}
+
+/// `String(err)`.
+fn thrown(error: &AppError) -> JsString {
+    JsString::from(match (error.name.is_empty(), error.message.is_empty()) {
+        (true, _) => error.message.clone(),
+        (false, true) => error.name.clone(),
+        (false, false) => format!("{}: {}", error.name, error.message),
+    })
 }
 
 fn prompt_with_tools(params: &NodeBridgeParams, task: &JsString, prompt: JsString) -> JsString {
@@ -289,7 +299,7 @@ async fn execute(
         Err(error) => NodeResult {
             node_id,
             status: NodeStatus::Failed,
-            output: JsString::from(format!("{}: {}", error.name, error.message)),
+            output: thrown(&error),
             blocked_reason: None,
             artifacts: Vec::new(),
             tool_results: Vec::new(),
