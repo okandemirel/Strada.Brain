@@ -85,4 +85,3 @@ Linux, Node 26.15.0, on `feat/rust-next` at 2275a9d5 merged in, with the W9-CAM3
 `src/tests/provider-key-literals.test.ts` passes. The unit's tests also passed repeatedly under a
 load average of 19 to 52 on 4 cores. Not run on macOS.
 
-- End: Thu Dec 31 02:22:10 UTC 2026
