@@ -159,7 +159,11 @@ fn build(root: &str, steps: &Value) {
         } else if let Some(dir) = step.get("dir") {
             std::fs::create_dir_all(Path::new(root).join(text(dir))).unwrap();
         } else {
-            let to = text(field(step, "to")).replace("$T", root);
+            let mut to = text(field(step, "to")).replace("$T", root);
+            // The recording's folder outside the project is Unix's: Windows' own stands in.
+            if cfg!(windows) && to == "/usr" {
+                to = std::env::var("SystemRoot").unwrap();
+            }
             common::link(root, &text(field(step, "link")), &to);
         }
     }
