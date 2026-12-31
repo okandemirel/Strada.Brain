@@ -4,6 +4,7 @@
 mod confirmations;
 mod delivery;
 mod http;
+mod hub_member;
 mod inbound;
 mod monitor_cache;
 mod protocol;

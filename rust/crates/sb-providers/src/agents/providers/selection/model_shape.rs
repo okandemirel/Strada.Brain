@@ -47,7 +47,8 @@ impl From<ModelFacts> for ModelShapeFacts {
 pub type ModelShapeLookup = Rc<dyn Fn(&str, &str) -> Option<ModelShapeFacts>>;
 /// What a probe (or a rejection) established about `response_format` on a (seat, model).
 pub type ProbedFormat = Rc<dyn Fn(&str, &str) -> Option<bool>>;
-pub type FormatRefused = Rc<dyn Fn(&str, &str)>;
+/// `Err` is what it throws.
+pub type FormatRefused = Rc<dyn Fn(&str, &str) -> Result<(), AppError>>;
 /// The limits the seat's own list states for a model (above the feeds): only the two limits
 /// are read.
 pub type ServedLimits = ModelShapeLookup;
@@ -205,14 +206,16 @@ impl CapabilityCell {
 }
 
 /// The endpoint refused the field: this instance stops sending it, and the roster learns it.
-pub fn note_response_format_refused(provider: &CapabilityCell) {
+/// `Err` is what the roster's side throws.
+pub fn note_response_format_refused(provider: &CapabilityCell) -> Result<(), AppError> {
     provider.refused.set(true);
     let identity = provider.identity.borrow().clone();
     if let Some((seat, model)) = identity
         && let Some(on_refused) = FORMAT_REFUSED.with_borrow(Clone::clone)
     {
-        on_refused(&seat, &model);
+        on_refused(&seat, &model)?;
     }
+    Ok(())
 }
 
 pub fn was_response_format_refused(provider: &CapabilityCell) -> bool {

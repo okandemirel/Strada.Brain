@@ -29,11 +29,13 @@ sb-channels = { path = "../sb-channels" }
 sb-security.workspace = true
 sb-rt.workspace = true
 thiserror.workspace = true
+hashlink.workspace = true
 sb-door.workspace = true
 sb-providers = { path = "../sb-providers" }
 sb-retrieval = { path = "../sb-retrieval" }
 sb-acceptance = { path = "../sb-acceptance" }
 sb-sqlite.workspace = true
+sha1.workspace = true
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
@@ -42,6 +44,19 @@ sb-learning = { path = "../sb-learning" }
 sb-records = { path = "../sb-records" }
 sb-web = { path = "../sb-web" }
 sb-js.workspace = true
+sb-verify = { path = "../sb-verify" }
+sb-toolset = { path = "../sb-toolset" }
+sb-tools = { path = "../sb-tools" }
+sb-tasks = { path = "../sb-tasks" }
+sb-prompt = { path = "../sb-prompt" }
+sb-kernel = { path = "../sb-kernel" }
+sb-orchestrate = { path = "../sb-orchestrate" }
+sb-memory = { path = "../sb-memory" }
+sb-goals = { path = "../sb-goals" }
+sb-turn = { path = "../sb-turn" }
+sb-daemon = { path = "../sb-daemon" }
+sb-engine = { path = "../sb-engine" }
+sb-budget = { path = "../sb-budget" }
 sb-log.workspace = true
 sb-values.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "signal", "time"] }
@@ -64,3 +79,17 @@ harness = false
 [[test]]
 name = "w10_set2_replay"
 harness = false
+
+# W10-BOOT1: the ports of the boot modules' tests.
+[dev-dependencies.sb-memory]
+path = "../sb-memory"
+features = ["test-hooks"]
+
+# The orchestrator the model selection tests drive.
+[dev-dependencies.sb-agent]
+path = "../sb-agent"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-orchestrate]
+path = "../sb-orchestrate"
+features = ["test-hooks"]

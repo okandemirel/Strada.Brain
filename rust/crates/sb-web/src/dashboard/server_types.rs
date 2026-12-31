@@ -39,6 +39,7 @@ use super::monitor_routes::MonitorActivityLog;
 use crate::daemon::daemon_cli::{DaemonContext, DaemonHeartbeat};
 // `WsBroadcaster` is owner list W10-12.
 use super::server_vault_routes::{VaultFactory, WsBroadcaster};
+use super::websocket_server::GetMemoryStats;
 use crate::channels::web::transport::http::{InvalidHeader, Request, Response};
 
 /// The machine as the module-level functions of the original reach it.
@@ -387,7 +388,7 @@ pub struct RouteContext {
     pub goal_storage: Option<Rc<GoalStorage>>,
     pub metrics: Rc<MetricsCollector>,
     /// Total entries, and whether there is an analysis cache.
-    pub get_memory_stats: Rc<dyn Fn() -> Option<(f64, bool)>>,
+    pub get_memory_stats: GetMemoryStats,
 
     // Daemon context
     pub daemon_heartbeat_loop: Option<Rc<dyn DaemonHeartbeat>>,
