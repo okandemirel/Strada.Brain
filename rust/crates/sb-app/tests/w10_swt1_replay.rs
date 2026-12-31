@@ -1,7 +1,8 @@
 //! The root commands against what the original printed:
 //! `rust/fixtures/sb-app/W10-SWT1/record.ts` recorded each as a process.
 #![cfg(unix)]
-#![allow(clippy::disallowed_methods)]
+// Helpers of a test file are test code, which may unwrap.
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 use std::fs;
 use std::io::Write;
@@ -29,7 +30,11 @@ impl Install {
         let folder = TempDir::new().unwrap();
         let root = folder.path();
         let repository = repository();
-        fs::copy(repository.join("package.json"), format!("{root}/package.json")).unwrap();
+        fs::copy(
+            repository.join("package.json"),
+            format!("{root}/package.json"),
+        )
+        .unwrap();
         for part in ["src", "scripts"] {
             symlink(repository.join(part), format!("{root}/{part}")).unwrap();
         }
@@ -80,7 +85,12 @@ impl Install {
                 write(&name.to_string_lossy(), &text(content));
             }
         }
-        for (name, content) in input.get("fakes").and_then(Value::as_object).unwrap().iter() {
+        for (name, content) in input
+            .get("fakes")
+            .and_then(Value::as_object)
+            .unwrap()
+            .iter()
+        {
             write(&format!("bin/{}", name.to_string_lossy()), &text(content));
         }
 
@@ -144,8 +154,8 @@ impl Install {
 
 #[test]
 fn every_recorded_command_says_what_the_original_said() {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-app/W10-SWT1/root.json");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/W10-SWT1/root.json");
     let cases = load_here(&fixture).unwrap();
     let only = std::env::var("SWT1_CASE").ok();
     let install = Install::new();
@@ -157,7 +167,13 @@ fn every_recorded_command_says_what_the_original_said() {
         let Outcome::Ok(expected) = &case.expect else {
             panic!("{}: not a returned value", case.name);
         };
-        let field = |name: &str| expected.get(name).and_then(Value::as_str).unwrap().to_string_lossy();
+        let field = |name: &str| {
+            expected
+                .get(name)
+                .and_then(Value::as_str)
+                .unwrap()
+                .to_string_lossy()
+        };
         let code = expected.get("code").and_then(Value::as_number).unwrap() as i64;
         let got = install.run(case);
         let wanted = (code, field("stdout"), field("stderr"));

@@ -1,6 +1,9 @@
 //! `src/core/backup-roots.ts`: the cases of `backup-script.test.ts` and of
 //! `entry-guard-symlink.test.ts` that are about the resolver.
 
+// Helpers of a test file are test code, which may unwrap.
+#![allow(clippy::unwrap_used)]
+
 use std::fs;
 
 use sb_app::core::backup_roots::{resolve_backup_roots, run_backup_roots_cli};
