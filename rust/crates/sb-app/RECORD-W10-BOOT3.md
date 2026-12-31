@@ -73,6 +73,62 @@ dependencies are retyped, with `StageConsolidation` in place of the two adapter 
 `parse_heartbeat_file` takes the time settings; `create_webhook_trigger` takes a `JsString`;
 `DashboardPostBootStageDeps` is added. `bootstrap_providers::ordered` is `pub(crate)`.
 
+## Line counts (`src/core/`)
+
+| File | Lines |
+|---|---|
+| `gate_liveness.rs` | 499 |
+| `budget_storage.rs` | 278 |
+| `bootstrap_stages/stage_runtime/runtime_state.rs` | 335 |
+| `bootstrap_stages/stage_runtime/task_runtime.rs` | 1007 |
+| `bootstrap_stages/stage_runtime/campaign_wiring.rs` | 304 |
+| `bootstrap_stages/stage_runtime/guardian_wiring.rs` | 151 |
+| `bootstrap_stages/stage_runtime/tools.rs` | 58 |
+| `bootstrap_stages/stage_runtime/text.rs` | 24 |
+| `bootstrap_stages/stage_runtime/evidence/verdicts.rs` | 186 |
+| `bootstrap_stages/stage_runtime/evidence/player_artifact.rs` | 367 |
+| `bootstrap_stages/stage_agents.rs` | 1404 |
+| `bootstrap_stages/stage_daemon.rs` | 482 |
+| `bootstrap_stages/stage_finalization.rs` | 568 |
+| `bootstrap_stages/stage_finalization/dashboard_views.rs` | 715 |
+| `bootstrap_stages/device_installer.rs` | 209 |
+| `bootstrap_stages/device_installer/owner_limits.rs` | 181 |
+| `bootstrap_stages/producer_receipt_text.rs` | 36 |
+
+Originals: stage-runtime 1,475, stage-agents 660, stage-daemon 273, stage-finalization 371, device-installer 147,
+producer-receipt-text 29, gate-liveness 249.
+
+## Await points
+
+`yield` is `yield_now().await`, which stands where the original awaits a dynamic `import` or an
+absent optional call. A call of an async function is `start(f()).await` or the await of a future
+that started at the call.
+
+| Function | Awaits, in order |
+|---|---|
+| `initialize_task_runtime_stage` | the auto updater's init; the build status broadcast; yields for the campaign imports; the campaign's detached `resume_active`; the guardian's import (yield). The campaign's tool calls, messenger and notices await inside their closures |
+| `initialize_session_runtime_stage` | the soul loader's initialize |
+| `initialize_multi_agent_delegation_stage` | three yields (agent imports); yield (delegation imports); yield (swarm import) |
+| `initialize_memory_consolidation_stage` | two yields, the embedding and summary calls of its closures, two yields; a failure is caught and logged |
+| `initialize_deployment_stage` | one yield for the deployment imports; a failure is caught and logged |
+| `initialize_runtime_intelligence_stage` | yield, model intelligence initialize; three yields, dynamic profiles initialize; two yields (router); yield (consensus); yield (confidence estimator) |
+| `finalize_channel_startup_stage` | the before-connect hook (a yield when absent); the channel's connect; yield (gate liveness import) |
+| `make_device_installer` | the listed platform of a named device; the install tool |
+| `simulator_export` | the build tool |
+| owner-limited tool `execute` | the tool it wraps |
+| `make_verify_compile`, `make_run_playmode_suite`, `make_run_player`, `make_build_player`, guardian verify and play | the one tool call |
+| `make_campaign_messenger` | the delivered send where the channel has it, else `send_markdown` |
+
+`load_daemon_triggers_stage`, `initialize_daemon_heartbeat_stage` and
+`register_dashboard_post_boot_stage` await nothing, as in the original.
+
+## Proof
+
+`fixtures/sb-app/W10-BOOT3/`: `verdicts.json` (392 cases), `recovery.json` (5), `heldout.json` and
+`finalization.json` (the checker's), each with its recording script; `ported-tests.txt`. The two
+recordings of the writer were made again under load and came out the same. Every player verdict
+names its platform, so no recorded case depends on the host.
+
 ## Cases for other units
 
 The two cases W8-AGT4 left that read `src/core/bootstrap.ts` are not about these files; they belong
