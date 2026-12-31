@@ -149,7 +149,9 @@ pub(crate) fn mtime_ms(metadata: &fs::Metadata) -> f64 {
         .modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0.0, |d| d.as_secs_f64() * 1e3)
+        .map_or(0.0, |d| {
+            d.as_secs() as f64 * 1e3 + f64::from(d.subsec_nanos()) / 1e6
+        })
 }
 
 /// `path.extname(p).toLowerCase()`.

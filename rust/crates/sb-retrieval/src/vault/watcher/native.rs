@@ -235,7 +235,9 @@ fn atime_ms(metadata: &std::fs::Metadata) -> f64 {
         .accessed()
         .ok()
         .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0.0, |at| at.as_secs_f64() * 1e3)
+        .map_or(0.0, |at| {
+            at.as_secs() as f64 * 1e3 + f64::from(at.subsec_nanos()) / 1e6
+        })
 }
 
 /// `chokidar`'s test that not only the time of access changed.

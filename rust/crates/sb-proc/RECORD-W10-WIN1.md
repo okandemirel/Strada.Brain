@@ -343,3 +343,4 @@ Still open. Both tests now list every differing case.
 - Clippy for the Windows target: the `return` in `listen_reason` is gone.
 - `mtimeMs` of the env file, the runtime lock and the project write lock is `sec * 1e3 + nsec / 1e6`, as Node rounds it.
 - `sb-devtools` takes real paths without `\\?\` (`main`, `link_end`).
+- `mtimeMs`/`atimeMs` off Unix are now `sec * 1e3 + nsec / 1e6` (Node's formula) in sb-retrieval (vault node, watcher), sb-unity and sb-acceptance too. Times read through code shared with Linux (codeintel sync, skill cache age, session expiry) keep their formula: it may differ from Node in the last digit on every platform.

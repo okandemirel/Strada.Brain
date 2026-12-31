@@ -166,7 +166,9 @@ pub(crate) fn mtime_ms(found: &fs::Metadata) -> f64 {
         .modified()
         .ok()
         .and_then(|t| since(t).ok())
-        .map_or(0.0, |d| d.as_secs_f64() * 1e3)
+        .map_or(0.0, |d| {
+            d.as_secs() as f64 * 1e3 + f64::from(d.subsec_nanos()) / 1e6
+        })
 }
 
 /// `statSync(path).mtimeMs`, nothing where it throws.

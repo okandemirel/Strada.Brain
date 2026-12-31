@@ -50,7 +50,9 @@ fn mtime_ms(meta: &fs::Metadata) -> f64 {
     meta.modified()
         .ok()
         .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+        .map_or(0.0, |d| {
+            d.as_secs() as f64 * 1e3 + f64::from(d.subsec_nanos()) / 1e6
+        })
 }
 
 fn not_found(stale: bool, unreadable: bool) -> ScenarioPlaythroughEvidence {
