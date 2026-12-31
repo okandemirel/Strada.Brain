@@ -25,7 +25,7 @@ use super::daemon_jobs::DaemonJobRegistry;
 use super::listener::Slot;
 use super::monitor_routes::MonitorActivityLog;
 use super::server_types::Machine;
-use super::websocket_server::WebSocketDashboardServer;
+use super::websocket_server::{GetMemoryStats, WebSocketDashboardServer};
 
 pub use assets::{DASHBOARD_HTML, DASHBOARD_SCRIPT, SCRIPT_HASH};
 pub use config_redaction::{
@@ -47,7 +47,7 @@ pub struct DashboardServerOptions {
     pub port: u16,
     pub metrics: Rc<MetricsCollector>,
     /// Total entries, and whether there is an analysis cache.
-    pub get_memory_stats: Rc<dyn Fn() -> Option<(f64, bool)>>,
+    pub get_memory_stats: GetMemoryStats,
     /// Loopback ports besides `port` whose pages the same-origin gate trusts.
     pub trusted_browser_ports: Vec<f64>,
     /// `BIND_HOST`'s, loopback by default, when absent.
@@ -71,7 +71,7 @@ struct Inner {
     trusted_browser_ports: Vec<f64>,
     allowed_hosts: Vec<String>,
     metrics: Rc<MetricsCollector>,
-    get_memory_stats: Rc<dyn Fn() -> Option<(f64, bool)>>,
+    get_memory_stats: GetMemoryStats,
     dashboard_token: Option<String>,
     operator_credential_file: Option<String>,
     /// Set only once its file is written. Never logged, never served.

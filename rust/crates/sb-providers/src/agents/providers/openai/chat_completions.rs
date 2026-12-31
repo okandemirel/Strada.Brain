@@ -94,7 +94,7 @@ impl Inner {
             && is_response_format_rejection(None, &message)?
             && build()?.get("response_format").is_some()
         {
-            note_response_format_refused(&self.capabilities);
+            note_response_format_refused(&self.capabilities)?;
             let mut meta = Meta::new();
             meta.insert("model", self.model.as_str());
             meta.insert("endpointSaid", endpoint_said());

@@ -6,7 +6,10 @@ mod policy;
 mod registry;
 mod sources;
 
-pub use builtin_catalog::{ToolRegistryOptions, is_dotnet_cli_available};
+pub use builtin_catalog::{
+    DaemonStatusSource, DegradedSink, IdentityStateSource, ToolRegistryOptions,
+    is_dotnet_cli_available,
+};
 pub use host::{McpRuntimeHandle, StradaMcpLoad, ToolHost, strada_mcp_load};
 pub use policy::classify_runtime_tool_metadata;
 pub use registry::{RegistryError, ToolRegistry};
