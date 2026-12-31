@@ -151,12 +151,14 @@ fake tools. The recorded player verdicts name their platform, so they do not dep
 
 ## Gates
 
-On `feat/rust-next` at `d10be27d`, on Linux with Node 26.15.0:
+On `feat/rust-next` at `a8ce717b`, on Linux with Node 26.15.0:
 
 - `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
-- The four parts of `ci/shard.py`: 4,052, 4,469, 4,512 and 4,019 tests passed, none run again.
+- The four parts of `ci/shard.py`: 4,719, 4,443, 4,089 and 3,924 tests passed, none run again.
   git 2.50.1 was first on `PATH`: three cases of `xtask fix_guarded_rewrite_test` need git 2.44 or
   newer, and the machine's own is 2.43.
 - `provider-key-literals.test.ts`: passed.
 - The four recordings, made again under load: the same.
+- `feat/rust-next` moved while the last parts ran, with no conflict; that head is not merged.
 
+- End: Thu Dec 31 05:43:26 UTC 2026
