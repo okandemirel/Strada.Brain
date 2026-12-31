@@ -13,7 +13,7 @@ use sb_js::json::{Object, Value, stringify};
 use sb_rt::{Task, start};
 
 use super::client::Helper;
-use super::strada::{execute_in_helper, execute_members};
+use super::strada::{execute_in_helper, execute_members, handed};
 use crate::agents::plugins::plugin_loader::{ExportedTool, PluginHost, PluginModule, rejected};
 use crate::core::strada_mcp_tool_loader::{McpThrown, truthy};
 
@@ -146,9 +146,8 @@ impl IToolBase for RawTool {
             "pluginExecute",
             self.handle,
             self.index,
-            input,
+            handed(input, members),
             &context,
-            members,
         );
         reply.await.map(result_of).map_err(|e| rejected(&e))
     }

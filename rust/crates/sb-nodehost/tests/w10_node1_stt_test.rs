@@ -9,7 +9,7 @@ mod common;
 use std::os::unix::fs::PermissionsExt;
 use std::rc::Rc;
 
-use common::node1::{Log, cases, member, object, text, unmask};
+use common::node1::{Log, all_cases, member, object, text, unmask};
 use common::{TempDir, helper_spec};
 use sb_extensions::env::{EnvHost, ProcessEnv};
 use sb_js::json::{Object, Value, stringify};
@@ -157,10 +157,15 @@ fn entries(log: &[Value]) -> Vec<String> {
 #[test]
 fn every_recorded_speech_case_goes_as_it_did() {
     let mut log = Log::new();
-    let recorded = cases();
-    for (name, case) in object(member(&recorded, "stt").unwrap()).iter() {
+    for recorded in all_cases() {
+        replay(&recorded, &mut log);
+    }
+}
+
+fn replay(recorded: &Value, log: &mut Log) {
+    for (name, case) in object(member(recorded, "stt").unwrap()).iter() {
         let name = name.to_string_lossy();
-        let root = world(&recorded, case);
+        let root = world(recorded, case);
         let at = root.path().to_str().unwrap().to_owned();
         let expected = member(case, "expected").unwrap().clone();
         // The recorder's home was beside its world, this one is inside it.

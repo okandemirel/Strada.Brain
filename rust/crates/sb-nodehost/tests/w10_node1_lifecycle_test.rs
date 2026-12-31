@@ -160,6 +160,44 @@ fn a_helper_that_ends_during_a_call_fails_the_call_and_the_next_one_holds_the_to
     .unwrap();
 }
 
+const READING: &str = r#"
+const atLoad = process.env.DEMO_KEY;
+const tool = (name, execute) => ({ name, description: name, inputSchema: {}, execute });
+export default [
+  tool("die", async () => process.exit(1)),
+  tool("env", async () => ({ content: `${atLoad} ${process.env.DEMO_KEY}` })),
+];
+"#;
+
+/// The next helper imports a module in the environment it was first imported in, and runs its
+/// tools in today's.
+#[test]
+fn the_environment_is_there_again_in_the_next_helper() {
+    let temp = TempDir::new("node1-env");
+    let entry = temp.write("skill/index.js", READING);
+    sb_rt::run(async move {
+        let env = ProcessEnv::from_process();
+        env.set("DEMO_KEY", "first");
+        let host = EnvHost::system(env.clone());
+        let importer = NodeToolModuleImporter::new(helper(), &temp.dir("bundled"), host);
+        let found = tools(&importer, &entry).await;
+        env.set("DEMO_KEY", "second");
+        assert_eq!(call(&found[1]).await, "first second");
+        assert_eq!(call(&found[0]).await, format!("error: {LOST_MESSAGE}"));
+        let until = Instant::now();
+        let answer = loop {
+            let answer = call(&found[1]).await;
+            if answer != format!("error: {LOST_MESSAGE}") {
+                break answer;
+            }
+            assert!(until.elapsed().as_secs() < 60);
+            tick().await;
+        };
+        assert_eq!(answer, "first second");
+    })
+    .unwrap();
+}
+
 #[test]
 fn a_dropped_import_is_let_go_of() {
     let temp = TempDir::new("node1-drop");

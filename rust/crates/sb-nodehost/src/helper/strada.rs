@@ -7,7 +7,8 @@ use sb_contracts::agents::tools::tool_core_interface::ToolContext;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_log::{Meta, MetaValue, get_logger_safe};
-use sb_rt::{Task, start};
+use sb_net::net::Thrown;
+use sb_rt::{AbortReason, Task, start};
 
 use super::brain::BrainTools;
 use super::client::{Helper, LOST_MESSAGE};
@@ -159,33 +160,58 @@ pub(super) fn execute_members(context: &ToolContext) -> Object {
     context_members(context, None, None)
 }
 
+/// `signal.reason` for the helper's own signal; nothing for `abort()` without one.
+fn reason_value(reason: &AbortReason) -> Value {
+    match reason {
+        AbortReason::Aborted => Value::Undefined,
+        AbortReason::TimedOut => args([("timedOut", true.into())]),
+        AbortReason::Other(message) => args([("error", (&**message).into())]),
+        AbortReason::Cancelled(_) => match Thrown::from_reason(reason) {
+            Thrown::Value(value) => args([("value", value)]),
+            _ => Value::Undefined,
+        },
+    }
+}
+
+/// What a tool call hands over: the input, and the context's data.
+pub(super) fn handed(input: impl Into<Value>, members: Object) -> Object {
+    let mut given = Object::new();
+    given.insert("input", input);
+    given.insert("context", members);
+    given
+}
+
 /// Sends one tool call, and carries the caller's abort to it.
 pub(super) fn execute_in_helper(
     helper: &Helper,
     op: &str,
     handle: u64,
     index: usize,
-    input: Object,
+    given: Object,
     context: &ToolContext,
-    members: Object,
 ) -> Task<Result<Value, McpThrown>> {
-    let mut frame = Object::new();
+    let mut frame = given;
     frame.insert("handle", handle as f64);
     frame.insert("index", index as f64);
-    frame.insert("input", input);
-    frame.insert("context", members);
     let signal = context.signal.clone();
     frame.insert("hasSignal", signal.is_some());
     frame.insert(
         "aborted",
         signal.as_ref().is_some_and(sb_rt::AbortSignal::aborted),
     );
+    if let Some(reason) = signal.as_ref().and_then(sb_rt::AbortSignal::reason) {
+        frame.insert("reason", reason_value(&reason));
+    }
     let call = helper.next_id();
     let reply = helper.call_async(op, Value::from(frame));
     if let Some(signal) = signal.filter(|s| !s.aborted() && !reply.is_settled()) {
         let peer = helper.clone();
-        let listener = signal.add_listener(move |_| {
-            peer.notify("abort", args([("call", (call as f64).into())]));
+        let listener = signal.add_listener(move |reason| {
+            let members = [
+                ("call", (call as f64).into()),
+                ("reason", reason_value(reason)),
+            ];
+            peer.notify("abort", args(members));
             Ok(())
         });
         let done = signal.clone();
@@ -243,9 +269,8 @@ impl McpRawTool for Tool {
             "execute",
             self.handle,
             self.index,
-            input,
+            handed(input, members),
             &context.base,
-            members,
         );
         if let Some(brain) = brain {
             reply.react(move |_| brain.leave(call));

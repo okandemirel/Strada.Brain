@@ -1430,13 +1430,13 @@
      },
      {
       "thrown": {
-       "message": "Cannot read properties of undefined (reading 'content')",
+       "message": "Cannot read properties of undefined (reading 'isError')",
        "name": "TypeError"
       }
      },
      {
       "thrown": {
-       "message": "Cannot read properties of null (reading 'content')",
+       "message": "Cannot read properties of null (reading 'isError')",
        "name": "TypeError"
       }
      },

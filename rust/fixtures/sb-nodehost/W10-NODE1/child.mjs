@@ -1,7 +1,7 @@
 // One case against the original as it is shipped (the tsc build in `dist/`), under plain Node.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const [repository, root, kind, caseFile] = process.argv.slice(2);
@@ -50,7 +50,11 @@ if (kind === "bundled") {
   let tools = [];
   let old = [];
   for (const step of unmask(the.steps)) {
-    if (step.op === "write") {
+    if (step.op === "env") {
+      for (const [name, value] of Object.entries(step.set ?? {})) process.env[name] = value;
+      for (const name of step.remove ?? []) delete process.env[name];
+      results.push({});
+    } else if (step.op === "write") {
       for (const [name, text] of Object.entries(step.files)) writeFileSync(join(skillDir, name), text);
       results.push({});
     } else if (step.op === "load") {
@@ -65,6 +69,7 @@ if (kind === "bundled") {
             inputSchema: t.inputSchema,
             metadata: t.metadata,
             isPlugin: t.isPlugin,
+            ...(the.declared ? { declaredReadOnly: typeof t.metadata?.isReadOnly === "boolean" ? t.metadata.isReadOnly : null } : {}),
           })),
         });
       } catch (error) {
@@ -75,15 +80,18 @@ if (kind === "bundled") {
       const context = { ...(step.context ?? { projectPath: root, workingDirectory: root, readOnly: false }) };
       const controller = new AbortController();
       if (step.signal || step.abortAfter) context.signal = controller.signal;
-      if (step.signal === "aborted") controller.abort();
+      const reason = step.reason && (step.reason.error === undefined ? step.reason.value : new Error(step.reason.error));
+      if (step.signal === "aborted") controller.abort(reason);
       try {
-        const running = tool.execute(step.input ?? {}, context);
+        const running = tool.execute("input" in step ? step.input : {}, context);
         if (step.abortAfter) {
           await waitFor(join(root, step.abortAfter));
-          controller.abort();
+          controller.abort(reason);
         }
         const result = await running;
-        results.push({ result: { content: result.content, isError: result.isError, metadata: result.metadata } });
+        // The callers of a tool read `isError` first.
+        const isError = result.isError;
+        results.push({ result: { content: result.content, isError, metadata: result.metadata } });
       } catch (error) {
         results.push({ thrown: failure(error) });
       }

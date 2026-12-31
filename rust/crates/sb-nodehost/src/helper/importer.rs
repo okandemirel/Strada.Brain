@@ -28,7 +28,8 @@ pub struct NodeToolModuleImporter {
 }
 
 impl NodeToolModuleImporter {
-    /// `bundled_dir` is the `LoaderWorld`'s; `host` runs the programs the shipped skills run.
+    /// `bundled_dir` is the `LoaderWorld`'s; `host` runs the programs the shipped skills run, and
+    /// its environment is the `process.env` of every other skill.
     /// The helper starts with the first entry that is not one of the shipped skills'.
     pub fn new(helper: Helper, bundled_dir: &str, host: Rc<dyn Host>) -> Self {
         NodeToolModuleImporter {
@@ -71,7 +72,12 @@ impl ToolModuleImporter for NodeToolModuleImporter {
                     tools: None,
                 })
             }),
-            None => start(import(self.helper.clone(), entry_path.to_owned(), nonce)),
+            None => start(import(
+                self.helper.clone(),
+                self.host.clone(),
+                entry_path.to_owned(),
+                nonce,
+            )),
         }
     }
 }

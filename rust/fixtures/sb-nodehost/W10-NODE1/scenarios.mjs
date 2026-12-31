@@ -1,5 +1,5 @@
 // The worlds and scripts of W10-NODE1, run by the recorder against the original and replayed by
-// `tests/w10_node1_test.rs` against the port. All data is invented.
+// `tests/w10_node1_*_test.rs` against the port. All data is invented.
 
 const tool = (name, body, extra = "") =>
   `{ name: ${JSON.stringify(name)}, description: "Tool ${name}", inputSchema: { type: "object", properties: {} }, ${extra}execute: ${body} }`;

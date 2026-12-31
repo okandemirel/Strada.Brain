@@ -8,7 +8,7 @@ mod common;
 
 use std::rc::Rc;
 
-use common::node1::{cases, member, object, text, unmask, wait_for, write_files};
+use common::node1::{Log, all_cases, member, object, text, unmask, wait_for, write_files};
 use common::{TempDir, helper};
 use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolMetadata};
 use sb_contracts::agents::tools::tool_interface::ITool;
@@ -18,7 +18,7 @@ use sb_extensions::skills::World;
 use sb_extensions::skills::skill_loader::{DiscoveredSkill, LoaderWorld, load_skill_tools};
 use sb_js::json::{Object, Value, stringify};
 use sb_nodehost::helper::NodeToolModuleImporter;
-use sb_rt::{AbortController, AbortReason, start};
+use sb_rt::{AbortController, AbortReason, CancelReason, ScopeLevel, start};
 use sb_sqlite::Db;
 
 fn loader(root: &TempDir) -> LoaderWorld {
@@ -114,6 +114,10 @@ fn expected_load(result: &Value) -> Vec<String> {
         .unwrap()
         .iter()
         .map(|tool| {
+            if let Some(declared) = member(tool, "declaredReadOnly") {
+                let name = text(member(tool, "name").unwrap());
+                return format!("{name} read-only {:?}", declared.as_bool());
+            }
             format!(
                 "{} / {} / {} / {} / {}",
                 text(member(tool, "name").unwrap()),
@@ -124,6 +128,16 @@ fn expected_load(result: &Value) -> Vec<String> {
             )
         })
         .collect()
+}
+
+/// The `isReadOnly` a tool declares, where that is a boolean.
+fn actual_declared(tools: &[Rc<dyn ITool>]) -> Vec<String> {
+    let of = |tool: &Rc<dyn ITool>| {
+        let declared = tool.metadata().filter(|_| !tool.read_only_undeclared());
+        let flag = declared.map(|m| m.is_read_only);
+        format!("{} read-only {flag:?}", tool.name())
+    };
+    tools.iter().map(of).collect()
 }
 
 fn actual_load(tools: &[Rc<dyn ITool>]) -> Vec<String> {
@@ -159,7 +173,12 @@ fn expected_call(result: &Value) -> String {
         Some(Value::String(s)) => Value::String(s.clone()),
         Some(other) => Value::from(stringify(other).unwrap().as_str()),
     };
-    let is_error = member(result, "isError").map(|v| *v != Value::Bool(false));
+    let is_error = member(result, "isError").map(|flag| match flag {
+        Value::Bool(flag) => *flag,
+        Value::Number(n) => *n != 0.0,
+        Value::String(s) => !s.units().is_empty(),
+        other => !matches!(other, Value::Null),
+    });
     let mut metadata: Vec<String> = member(result, "metadata")
         .map(|m| {
             object(m)
@@ -170,6 +189,22 @@ fn expected_call(result: &Value) -> String {
         .unwrap_or_default();
     metadata.sort();
     format!("{} {is_error:?} {metadata:?}", json(Some(&content)))
+}
+
+/// The one reason of the recordings that is no error is a `CancelReason`.
+fn reason(step: &Value) -> AbortReason {
+    let Some(reason) = member(step, "reason") else {
+        return AbortReason::Aborted;
+    };
+    if let Some(message) = member(reason, "error") {
+        return AbortReason::Other(text(message).into());
+    }
+    let cancel = CancelReason::ParentCancelled {
+        root_cause: Rc::new(CancelReason::HardTimeout {
+            scope: ScopeLevel::Task,
+        }),
+    };
+    AbortReason::Cancelled(Rc::new(cancel))
 }
 
 async fn actual_call(tool: &Rc<dyn ITool>, step: &Value, root: &str) -> String {
@@ -202,16 +237,20 @@ async fn actual_call(tool: &Rc<dyn ITool>, step: &Value, root: &str) -> String {
         context.signal = Some(controller.signal().clone());
     }
     if signal.as_deref() == Some("aborted") {
-        controller.abort(AbortReason::Aborted);
+        controller.abort(reason(step));
     }
-    let input = member(step, "input")
-        .map(|i| object(i).clone())
-        .unwrap_or_default();
+    let input = member(step, "input").cloned();
     let tool = tool.clone();
-    let running = start(async move { tool.execute(input, context).await });
+    let running = start(async move {
+        match input {
+            Some(Value::Null) => tool.execute_null(&context).unwrap().await,
+            Some(given) => tool.execute(object(&given).clone(), context).await,
+            None => tool.execute(Object::new(), context).await,
+        }
+    });
     if let Some(marker) = abort_after {
         wait_for(&format!("{root}/{marker}")).await;
-        controller.abort(AbortReason::Aborted);
+        controller.abort(reason(step));
     }
     match running.await {
         Err(error) => format!(
@@ -257,9 +296,14 @@ fn warnings(log: &[Value]) -> Vec<String> {
 
 #[test]
 fn every_recorded_skill_loads_and_runs_as_it_did() {
-    let mut log = common::node1::Log::new();
-    let recorded = cases();
-    for (name, case) in object(member(&recorded, "skills").unwrap()).iter() {
+    let mut log = Log::new();
+    for recorded in all_cases() {
+        replay(&recorded, &mut log);
+    }
+}
+
+fn replay(recorded: &Value, log: &mut Log) {
+    for (name, case) in object(member(recorded, "skills").unwrap()).iter() {
         let name = name.to_string_lossy();
         let root = TempDir::new("node1-skill");
         let at = root.path().to_str().unwrap().to_owned();
@@ -274,6 +318,7 @@ fn every_recorded_skill_loads_and_runs_as_it_did() {
             .unwrap()
             .to_vec();
         let case_name = name.clone();
+        let declared = member(case, "declared").is_some();
         sb_rt::run(async move {
             let loader = loader(&root);
             let mut tools: Vec<Rc<dyn ITool>> = Vec::new();
@@ -282,13 +327,27 @@ fn every_recorded_skill_loads_and_runs_as_it_did() {
                 let step = unmask(step, &at);
                 let at_step = format!("{case_name} step {number}");
                 match text(member(&step, "op").unwrap()).as_str() {
+                    "env" => {
+                        let env = &loader.world.env;
+                        for (name, value) in object(member(&step, "set").unwrap()).iter() {
+                            env.set(&name.to_string_lossy(), &text(value));
+                        }
+                        let gone = member(&step, "remove").and_then(Value::as_array).unwrap();
+                        for name in gone {
+                            env.remove(&text(name));
+                        }
+                    }
                     "write" => write_files(&root, "demo/", member(&step, "files").unwrap()),
                     "load" => {
                         let loaded = load_skill_tools(loader.clone(), skill(root.at("demo"))).await;
                         let actual = match loaded {
                             Ok(loaded) => {
                                 old = std::mem::replace(&mut tools, loaded);
-                                actual_load(&tools)
+                                if declared {
+                                    actual_declared(&tools)
+                                } else {
+                                    actual_load(&tools)
+                                }
                             }
                             Err(e) => vec![format!("error: {e}")],
                         };

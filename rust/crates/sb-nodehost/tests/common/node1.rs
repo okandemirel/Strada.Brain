@@ -12,8 +12,18 @@ use sb_rt::{Task, set_timeout};
 use super::TempDir;
 
 pub fn cases() -> Value {
+    recorded("cases.json")
+}
+
+/// Both files of cases: the recorder's and the held-out ones.
+pub fn all_cases() -> [Value; 2] {
+    [cases(), recorded("heldout.json")]
+}
+
+fn recorded(file: &str) -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-nodehost/W10-NODE1/cases.json");
+        .join("../../fixtures/sb-nodehost/W10-NODE1")
+        .join(file);
     parse(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 

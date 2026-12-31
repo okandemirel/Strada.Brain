@@ -253,11 +253,17 @@ async function capabilities({ handle, source, client: number }) {
 /** The call a context was made for. A copy of the context keeps it. */
 const CALL = Symbol("call");
 
-function contextFor(id, { context, hasSignal, aborted }) {
+/** The reason the Rust side's signal was aborted with; `undefined` is `abort()`'s own. */
+function reasonOf(reason) {
+  if (reason?.timedOut) return new DOMException("The operation was aborted due to timeout", "TimeoutError");
+  return reason?.error === undefined ? reason?.value : new Error(reason.error);
+}
+
+function contextFor(id, { context, hasSignal, aborted, reason }) {
   context[CALL] = id;
   if (hasSignal) {
     const controller = new AbortController();
-    if (aborted) controller.abort();
+    if (aborted) controller.abort(reasonOf(reason));
     aborts.set(id, controller);
     context.signal = controller.signal;
   }
@@ -304,6 +310,7 @@ function brainTools(handle, index) {
 
 /** JSON's reading of a value, or nothing where it has none. */
 function data(value) {
+  if (typeof value === "string") return value;
   try {
     return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   } catch {
@@ -319,6 +326,8 @@ function skillCopy(tool, name) {
     metadata = tool.metadata ? tool.metadata : typeof tool.getMetadata === "function" ? tool.getMetadata() : undefined;
   } catch (error) {
     failed = thrown(error);
+    // The declaration that stands in for it holds the description, which may throw in turn.
+    void tool.description;
   }
   const copy = {
     ...tool,
@@ -328,6 +337,32 @@ function skillCopy(tool, name) {
     ...(metadata ? { metadata } : {}),
   };
   return { copy, failed };
+}
+
+const METADATA = ["name", "description", "category", "riskLevel", "isReadOnly", "requiresConfirmation", "version", "author", "dependencies", "tags"];
+
+/** Declared metadata, its members read one by one: they may be a class's, or a function's. */
+function declaredMetadata(metadata) {
+  if (!metadata) return undefined;
+  const out = {};
+  for (const key of METADATA) {
+    try {
+      out[key] = data(metadata[key]);
+    } catch {
+      // A member that cannot be read is left out.
+    }
+  }
+  return out;
+}
+
+/** The Rust side's `process.env` as this process last took it over. */
+let environment = { ...process.env };
+
+/** Takes over what changed there, so that what a module set here itself stays. */
+function takeEnvironment(given) {
+  for (const name of Object.keys(environment)) if (!Object.hasOwn(given, name)) delete process.env[name];
+  for (const [name, value] of Object.entries(given)) if (environment[name] !== value) process.env[name] = value;
+  environment = given;
 }
 
 /** The base64 of a typed array, with the kind of its numbers. */
@@ -498,7 +533,8 @@ const operations = {
     held.get(handle).router.destroy();
   },
 
-  async skillImport({ handle, entryPath, nonce }) {
+  async skillImport({ handle, entryPath, nonce, env }) {
+    takeEnvironment(env);
     const url = pathToFileURL(entryPath);
     url.searchParams.set("nonce", String(nonce));
     const module = await import(url.href);
@@ -508,28 +544,25 @@ const operations = {
     if (kind === null) return { kind };
     const tools = [];
     const seen = new Set();
-    let index = 0;
     for (const tool of module[kind]) {
       let name;
       try {
         name = `${tool.name}`;
         // A second tool of a name is skipped before anything more of it is read.
         if (seen.has(name)) {
-          tools.push({ name, skipped: true });
-          index++;
+          tools.push({ name });
           continue;
         }
         seen.add(name);
         const { copy, failed } = skillCopy(tool, name);
-        copies[index] = copy;
+        copies[tools.length] = copy;
         tools.push({
           name,
           description: data(copy.description),
           inputSchema: data(copy.inputSchema),
-          metadata: data(copy.metadata),
+          metadata: declaredMetadata(copy.metadata),
           failed,
         });
-        index++;
       } catch (error) {
         tools.push({ name, error: thrown(error) });
         break;
@@ -539,9 +572,12 @@ const operations = {
   },
   async skillExecute(args, id) {
     const copy = held.get(args.handle).copies[args.index];
+    takeEnvironment(args.env);
     try {
       const result = await copy.execute(args.input, contextFor(id, args));
-      return { result };
+      if (result === undefined || result === null) return { result };
+      const isError = maybeBoolean(result.isError);
+      return { result: { isError, content: data(result.content), metadata: data(result.metadata) } };
     } catch (error) {
       const out = { message: messageOf(error) };
       try {
@@ -644,7 +680,7 @@ function answer(id, value) {
 function handle(message) {
   const { id, op, args } = message;
   if (id === undefined) {
-    if (op === "abort") aborts.get(args.call)?.abort();
+    if (op === "abort") aborts.get(args.call)?.abort(reasonOf(args.reason));
     if (op === "release") held.delete(args.handle);
     if (op === "waveRelease") waves.delete(args.handle);
     if (op === "brainAnswer") {
