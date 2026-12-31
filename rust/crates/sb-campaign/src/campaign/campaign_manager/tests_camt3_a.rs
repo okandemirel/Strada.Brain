@@ -1,6 +1,7 @@
 //! `campaign-manager.test.ts` from line 8050: the first third of this unit's cases.
 
 #![allow(clippy::unwrap_used)]
+#![deny(dead_code)]
 
 use sb_acceptance::campaign::model::CampaignState;
 

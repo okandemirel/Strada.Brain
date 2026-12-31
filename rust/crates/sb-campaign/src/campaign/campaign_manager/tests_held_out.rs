@@ -375,14 +375,26 @@ pub(super) fn fakes(
     }
 }
 
-#[test]
-fn the_held_out_settles_do_as_the_original() {
+fn replayed(fixture: &str) {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-campaign/W9-CAM3/held-out.json");
+        .join("../../fixtures/sb-campaign")
+        .join(fixture);
     assert_replay(&path, |case| match settle::run(case) {
         Outcome::Ok(steps) => Outcome::Ok(changes_of(&steps)),
         other => other,
     });
+}
+
+#[test]
+fn the_held_out_settles_do_as_the_original() {
+    replayed("W9-CAM3/held-out.json");
+}
+
+/// Messages, documents, the gate, a person's commands and what follows a revival
+/// (`fixtures/sb-campaign/W9-CAMT3/make-held-out.py`).
+#[test]
+fn the_held_out_conversations_do_as_the_original() {
+    replayed("W9-CAMT3/held-out.json");
 }
 
 /// What a step stored, or "=" where it left the step before's.
