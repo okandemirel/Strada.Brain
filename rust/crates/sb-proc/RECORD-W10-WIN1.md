@@ -229,3 +229,23 @@ Recordings read back differently on Windows, where libuv or the file system answ
   NTFS order decides which files are read, so `calls` is not compared; what they found is.
 - sb-acceptance `replay_author.rs`, such `checkout` cases: the calls to the code index are compared
   in either order.
+
+## sb-workspace, sb-learning and sb-memory on Windows
+
+The original names a commit's files with `relative()` and walks a folder in the system's order,
+so the ported tests read those lists with `/` there (`Slashed`), and the replays compare paths
+with `/`. `lease_replay.rs` also puts the lists of a commit and the lines of a file in one order
+there, on both sides; the order itself is checked on Linux and macOS. No test is `#[cfg(unix)]`
+for this.
+
+Cases left out on Windows (played everywhere else):
+
+| Test | Cases | Reason | Cases |
+|---|---|---|---|
+| sb-workspace/tests/replay.rs (`only_unix`) | `deletion` of a name with `\` | it separates there | 23 |
+| sb-workspace/tests/replay.rs | answers with `EISDIR … copyfile` | Windows says `EPERM` for copying a folder | 18 |
+| sb-workspace/tests/replay.rs | answers with `"bytes":4096` | a folder has no size there | 8 |
+| sb-workspace/tests/replay.rs | `seeded-revision` over `/` names | they never equal names made with `sep` | 7 |
+| sb-workspace/tests/replay.rs | `root-git-changed` | a file name with a newline | 2 |
+| sb-memory/tests/w5_mem3_replay.rs | four renames onto a directory, in both files | Windows says `EPERM`, not `EISDIR` | 8 |
+| sb-memory/tests/agentdb_memory_check_replay.rs | `no database` | SQLite takes a 1-byte file for empty on Unix only | 1 |

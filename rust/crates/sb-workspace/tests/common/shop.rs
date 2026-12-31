@@ -43,16 +43,14 @@ pub fn chmod(file: &str, mode: u32) {
 pub fn stamp(file: &str, seconds: u64) {
     let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds);
     let times = std::fs::FileTimes::new().set_accessed(at).set_modified(at);
-    // Windows sets a file's times only through a handle that may write.
-    let mut open = std::fs::File::options();
-    open.read(true).write(cfg!(windows));
-    open.open(file).unwrap().set_times(times).unwrap();
+    super::common::for_times(file).set_times(times).unwrap();
 }
 
 /// `target`, a file or a folder with all it holds, cannot be listed, read or copied from. A
 /// stand-in rather than `chmod 000`, which stops nobody who runs the tests as root.
 pub fn make_unreadable(target: &str) {
-    let (target, below) = (target.to_owned(), format!("{target}/"));
+    let target = super::common::native(target);
+    let below = super::common::native(format!("{target}/"));
     faults::refuse(Some(Rc::new(move |call, from, _| {
         let read = matches!(call, "open" | "copyfile" | "scandir");
         (read && (from == target || from.starts_with(&below))).then_some(EACCES)
@@ -60,7 +58,11 @@ pub fn make_unreadable(target: &str) {
 }
 
 pub fn refuse(refusal: impl Fn(&str, &str, &str) -> Option<i32> + 'static) {
-    faults::refuse(Some(Rc::new(refusal)));
+    // The paths the predicates are written for have `/`.
+    let slashed = |path: &str| path.replace(std::path::MAIN_SEPARATOR, "/");
+    faults::refuse(Some(Rc::new(move |call, from, to| {
+        refusal(call, &slashed(from), &slashed(to))
+    })));
 }
 
 pub fn allow_all() {
@@ -144,7 +146,7 @@ impl Shop {
     }
 
     pub fn at(&self, rel: &str) -> String {
-        format!("{}/{rel}", self.source)
+        super::common::native(format!("{}/{rel}", self.source))
     }
 
     pub fn read(&self, rel: &str) -> String {

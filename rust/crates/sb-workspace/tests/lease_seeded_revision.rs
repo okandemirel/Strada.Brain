@@ -58,7 +58,7 @@ impl Pantry {
     }
 
     fn file(&self, rel: &str) -> String {
-        format!("{}/{rel}", self.source)
+        common::native(format!("{}/{rel}", self.source))
     }
 
     fn read(&self, rel: &str) -> String {

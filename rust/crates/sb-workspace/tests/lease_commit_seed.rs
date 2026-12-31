@@ -327,7 +327,7 @@ fn rewrite_in_place(file: &str, body: &str) {
     let times = std::fs::FileTimes::new()
         .set_accessed(found.accessed().unwrap())
         .set_modified(found.modified().unwrap());
-    std::fs::File::open(file).unwrap().set_times(times).unwrap();
+    common::for_times(file).set_times(times).unwrap();
 }
 
 #[test]

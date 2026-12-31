@@ -177,6 +177,10 @@ impl Mask {
         let Ok(mut text) = String::from_utf16(value.units()) else {
             return Value::String(value.clone());
         };
+        // Windows joins the folder and the name with `\`.
+        if cfg!(windows) {
+            text = text.replace("\\memory.db", "/memory.db");
+        }
         if let Some(end) = text.find("/memory.db") {
             let start = text[..end].rfind([' ', '"', '\'']).map_or(0, |i| i + 1);
             text.replace_range(start..end, "<db>");

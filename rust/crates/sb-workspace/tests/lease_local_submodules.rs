@@ -7,6 +7,7 @@ mod common;
 #[path = "common/lease_b.rs"]
 mod support;
 
+use common::Slashed as _;
 use std::rc::Rc;
 
 use common::{TempDir, run};
@@ -101,7 +102,7 @@ fn replays_them_into_the_projects_submodule_and_leaves_its_git_pointer_intact() 
         commit_everything(&lease_sub, "fix(framework): module config null check");
         let lease_head = head(&lease_sub);
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         // Reported under git's own name for the submodule, as .gitmodules spells it.
         let submodules = result.commits_replayed.unwrap().submodules.unwrap();
         assert_eq!(submodules.len(), 1);
@@ -143,7 +144,7 @@ fn does_not_replay_or_copy_back_an_agents_commit_inside_a_strada_framework_submo
         identify(&lease_sub);
         commit_everything(&lease_sub, "fix(framework): patch it locally");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
 
         let submodules = result.commits_replayed.unwrap().submodules.unwrap();
         assert_eq!(submodules.len(), 1);
@@ -340,7 +341,7 @@ fn a_freshly_added_submodule_stays_a_submodule_when_the_worker_commits_in_it() {
         git(&lease_sub, &["add", "Runtime/Fix.cs"]);
         git(&lease_sub, &["commit", "-qm", "fix(kit): null check"]);
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
 
         let submodules = result.commits_replayed.unwrap().submodules.unwrap();
         assert_eq!(submodules.len(), 1);

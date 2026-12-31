@@ -7,6 +7,7 @@ mod common;
 #[path = "common/lease_b.rs"]
 mod support;
 
+use common::Slashed as _;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -141,7 +142,7 @@ fn does_not_send_seeded_uncommitted_files_back_on_commit() {
         write(&project.root(), PLAYER, WIP);
         let lease = project.lease().await;
         write(&lease.path(), "Assets/Agent.cs", "// agent output\n");
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
 
         assert!(result.written.iter().any(|w| w == "Assets/Agent.cs"));
         assert!(!result.written.iter().any(|w| w == PLAYER));
@@ -226,7 +227,7 @@ fn seeds_every_uncommitted_assets_path_and_an_edit_to_the_last_commits_back() {
         let last = "Assets/Big/f2099.txt";
         assert!(there(&in_lease(&lease, last)));
         write(&lease.path(), last, "edited by the agent\n");
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert!(!result.conflicts.iter().any(|c| c == last));
         assert_eq!(
             text(&format!("{}/{last}", project.root())),
@@ -339,7 +340,7 @@ fn a_project_in_a_subdirectory_of_a_repository_is_leased_as_itself_and_publishes
             .unwrap();
         assert_eq!(text(&in_lease(&lease, PLAYER)), WIP);
         write(&lease.path(), "Assets/Enemy.cs", "// the agent's\n");
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
 
         assert_eq!(result.written, ["Assets/Enemy.cs"]);
         assert_eq!(text(&format!("{root}/Assets/Enemy.cs")), "// the agent's\n");

@@ -7,6 +7,8 @@ mod common;
 #[path = "common/lease.rs"]
 mod lease;
 
+use common::Slashed as _;
+use common::native;
 use common::*;
 use lease::*;
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLeaseKind;
@@ -19,7 +21,7 @@ const ROUTE: &str = "Assets/Scripts/Route.cs";
 
 fn world() -> (TempDir, String, String) {
     let temp = TempDir::new().unwrap();
-    let (source, leases) = (temp.join("source"), temp.join("leases"));
+    let (source, leases) = (native(temp.join("source")), native(temp.join("leases")));
     put(&source, CORE_FILE, ORIGINAL);
     put(&source, "Assets/Scripts/Existing.cs", "original");
     (temp, source, leases)
@@ -57,7 +59,7 @@ fn an_edited_framework_file_and_a_note_dropped_into_the_package_are_not_publishe
         put(&lease.path(), CORE_NOTE, "# what this run did");
         put(&lease.path(), ROUTE, "route");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(read(&source, CORE_FILE), ORIGINAL);
@@ -95,7 +97,7 @@ fn a_committed_framework_edit_is_not_replayed_the_rest_of_the_commit_is() {
         put(&lease.path(), ROUTE, "route");
         commit_all(&lease.path(), "feat: route, and patch the framework");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(read(&source, CORE_FILE), ORIGINAL);
@@ -127,7 +129,7 @@ fn a_framework_edit_committed_and_then_taken_back_never_enters_the_project_s_his
         put(&lease.path(), CORE_FILE, ORIGINAL);
         commit_all(&lease.path(), "chore: undo the framework patch");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(result.written, [ROUTE]);

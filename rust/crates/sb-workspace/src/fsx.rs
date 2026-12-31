@@ -161,7 +161,16 @@ pub(crate) fn allowed(_call: &str, _from: &str, _to: &str) -> io::Result<()> {
 /// `readFile` of either interface: a folder opens and fails at the read, which names no file.
 pub(crate) fn read(file: &str) -> Result<Vec<u8>, FsError> {
     let opened = allowed("open", file, "").and_then(|()| File::open(file));
-    let mut source = opened.map_err(|e| error(&e, "open", file))?;
+    let mut source = opened.map_err(|e| {
+        // Windows refuses a folder here; Node's open takes it and its read fails.
+        let folder = cfg!(windows)
+            && e.kind() == io::ErrorKind::PermissionDenied
+            && Path::new(file).is_dir();
+        match folder {
+            true => FsError::new(&node_fs::node_error("EISDIR"), "read"),
+            false => error(&e, "open", file),
+        }
+    })?;
     let mut bytes = Vec::new();
     match source.read_to_end(&mut bytes) {
         Ok(_) => Ok(bytes),
@@ -292,13 +301,15 @@ mod tests {
         fs::write(&to, "full").unwrap();
         let failed = copy_file(&from, &to).unwrap_err();
         // Both as Node answers on that system.
-        let reason = match cfg!(target_os = "macos") {
-            true => "ENOTSUP: operation not supported on socket",
-            false => "EISDIR: illegal operation on a directory",
+        let reason = match std::env::consts::OS {
+            "macos" => "ENOTSUP: operation not supported on socket",
+            "windows" => "EPERM: operation not permitted",
+            _ => "EISDIR: illegal operation on a directory",
         };
         let expected = format!("{reason}, copyfile '{from}' -> '{to}'");
         assert_eq!(failed.message, expected);
-        assert!(!exists(&to));
+        // libuv's Windows copy takes nothing away when it is refused.
+        assert_eq!(exists(&to), cfg!(windows));
     }
 
     // Linux only: it needs a device or a process file.

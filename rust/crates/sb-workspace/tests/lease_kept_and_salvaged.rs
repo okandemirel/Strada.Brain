@@ -7,6 +7,8 @@ mod common;
 #[path = "common/lease.rs"]
 mod lease;
 
+use common::Slashed as _;
+use common::native;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -23,7 +25,7 @@ use sb_workspace::core::bootstrap_stages::workspace_lease_setup::create_workspac
 fn still_publishes_the_work_and_reports_no_deletion_in_a_temp_copy_and_a_git_worktree() {
     for git_worktree in [false, true] {
         let temp = TempDir::new().unwrap();
-        let (project, lease_root) = (temp.join("project"), temp.join("leases"));
+        let (project, lease_root) = (native(temp.join("project")), native(temp.join("leases")));
         put(&project, "Assets/A.cs", "class A {}");
         // A project that TRACKS an excluded name: the case where a seed entry under it could
         // read as an agent deletion.
@@ -60,7 +62,7 @@ fn still_publishes_the_work_and_reports_no_deletion_in_a_temp_copy_and_a_git_wor
                 assert!(shed.removed.iter().any(|r| r == name), "{:?}", shed.removed);
             }
 
-            let result = lease.commit().await.unwrap();
+            let result = lease.commit().await.unwrap().slashed();
 
             assert!(result.written.iter().any(|w| w == "Assets/New.cs"));
             assert_eq!(result.removed, Vec::<String>::new());
@@ -99,10 +101,10 @@ fn a_crashed_run_s_lease_that_the_next_start_salvages_is_in_code_search_as_soon_
     const MIXER: &str = "Assets/Scripts/Kitchen/DoughMixer.cs";
     const PROOFER: &str = "Assets/Scripts/Kitchen/ProofingBox.cs";
     let temp = TempDir::new().unwrap();
-    let project = temp.join("bakery");
+    let project = native(temp.join("bakery"));
     let index = Rc::new(Index::default());
     for (rel, body) in [(OVEN, "LoavesPerTray = 12"), (MIXER, "FlourPerBatch = 900")] {
-        let file = put(&project, rel, body);
+        let file = native(put(&project, rel, body));
         index.files.borrow_mut().insert(file, body.to_owned());
     }
     let code_index: CodeIndex = index.clone();
@@ -113,7 +115,10 @@ fn a_crashed_run_s_lease_that_the_next_start_salvages_is_in_code_search_as_soon_
         code_index: Some(code_index.clone()),
         ..Default::default()
     };
-    let (first_root, restart_root) = (temp.join("leases"), temp.join("leases-after-restart"));
+    let (first_root, restart_root) = (
+        native(temp.join("leases")),
+        native(temp.join("leases-after-restart")),
+    );
     std::fs::create_dir_all(&restart_root).unwrap();
     run(async move {
         let first = WorkspaceLeaseManager::new(options(&project, first_root)).unwrap();
@@ -133,7 +138,10 @@ fn a_crashed_run_s_lease_that_the_next_start_salvages_is_in_code_search_as_soon_
         die(&format!("{}/.strada-lease-owner.json", lease.path()));
         die(&format!("{}.claim.json", lease.path()));
         let from = lease.path();
-        let orphan = format!("{restart_root}/{}", from.rsplit_once('/').unwrap().1);
+        let orphan = format!(
+            "{restart_root}/{}",
+            from.rsplit_once(std::path::MAIN_SEPARATOR).unwrap().1
+        );
         std::fs::rename(&from, &orphan).unwrap();
         std::fs::rename(format!("{from}.seed.json"), format!("{orphan}.seed.json")).unwrap();
         let claim = format!("{from}.claim.json");
@@ -155,7 +163,7 @@ fn a_crashed_run_s_lease_that_the_next_start_salvages_is_in_code_search_as_soon_
         assert_eq!(read(&project, PROOFER), "ProofMinutes = 45");
 
         let keys: Vec<String> = index.files.borrow().keys().cloned().collect();
-        let mut expected = [OVEN, MIXER, PROOFER].map(|rel| format!("{project}/{rel}"));
+        let mut expected = [OVEN, MIXER, PROOFER].map(|rel| native(format!("{project}/{rel}")));
         expected.sort();
         assert_eq!(keys, expected);
         restarted.dispose().await;

@@ -85,7 +85,7 @@ pub fn touch(file: &str, offset_ms: i64) {
         now + step
     };
     let times = std::fs::FileTimes::new().set_accessed(at).set_modified(at);
-    std::fs::File::open(file).unwrap().set_times(times).unwrap();
+    super::common::for_times(file).set_times(times).unwrap();
 }
 
 pub fn request(label: &str) -> WorkspaceLeaseRequest {
@@ -128,7 +128,7 @@ pub fn manager_running(
 
 /// `lease.commit()` then `lease.release()`.
 pub async fn publish(lease: &Rc<dyn WorkspaceLease>) -> WorkspaceCommitResult {
-    let result = lease.commit().await.unwrap();
+    let result = super::common::Slashed::slashed(lease.commit().await.unwrap());
     lease.release().await.unwrap();
     result
 }

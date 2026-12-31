@@ -6,6 +6,7 @@ mod common;
 #[path = "common/lease.rs"]
 mod lease;
 
+use common::native;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -57,7 +58,7 @@ impl Dirs {
         }
     }
     fn dir(&self, name: &str) -> String {
-        let dir = self.temp.join(name);
+        let dir = native(self.temp.join(name));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -210,7 +211,7 @@ fn can_be_forced_to_use_a_temp_copy_without_consulting_git() {
 fn can_derive_a_temp_copy_lease_from_an_existing_workspace_root() {
     let dirs = Dirs::new();
     let (project, root) = (dirs.dir("project"), dirs.dir("leases"));
-    let parent = format!("{root}/workspace-lease-derived-parent");
+    let parent = common::native(format!("{root}/workspace-lease-derived-parent"));
     put(&project, "base.txt", "project");
     put(&parent, "base.txt", "parent");
     put(&parent, "child.txt", "derived");

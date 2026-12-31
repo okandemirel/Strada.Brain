@@ -7,6 +7,7 @@ mod common;
 #[path = "common/lease_b.rs"]
 mod support;
 
+use common::Slashed as _;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -261,11 +262,9 @@ fn the_ledger_records_what_each_commit_wrote() {
         let lease = studio.temp_copy().await;
         write(&lease.path(), "Assets/Scripts/New.cs", "agent work");
         publish(&lease).await;
-        assert!(
-            studio
-                .read(LEASE_WRITTEN_LEDGER)
-                .contains("Assets/Scripts/New.cs")
-        );
+        // The ledger is JSON of the names `relative()` gives: `\\` on Windows, written twice.
+        let ledger = studio.read(LEASE_WRITTEN_LEDGER).replace(r"\\", "/");
+        assert!(ledger.contains("Assets/Scripts/New.cs"));
     });
 }
 
@@ -291,7 +290,7 @@ fn a_file_the_commit_could_not_write_is_quarantined_not_destroyed_with_the_lease
         let result = lease.commit().await;
         chmod(&studio.path("Assets/Scripts"), 0o755);
         chmod(&studio.path("Assets/Scripts/Locked.cs"), 0o644);
-        let result = result.unwrap();
+        let result = result.unwrap().slashed();
         lease.release().await.unwrap();
         // Locked, or judged changed under us: either way the agent's version is preserved.
         let rel = "Assets/Scripts/Locked.cs";
@@ -399,7 +398,8 @@ fn an_uncommitted_relative_symlink_stays_relative_inside_the_worktree() {
         let link = format!("{}/Packages/Vendored/Shared", lease.path());
         assert_eq!(
             std::fs::read_link(link).unwrap().to_str(),
-            Some("../Shared")
+            // libuv writes a link's target with `\\` on Windows.
+            Some(common::native("../Shared").as_str())
         );
         lease.release().await.unwrap();
     });
@@ -642,7 +642,7 @@ fn a_commit_that_finishes_leaves_no_ledger_behind() {
         let studio = Studio::new();
         let lease = studio.temp_copy().await;
         write(&lease.path(), "Assets/Scripts/Done.cs", "x");
-        lease.commit().await.unwrap();
+        lease.commit().await.unwrap().slashed();
         assert!(!there(&format!("{}.commit.json", lease.path())));
         lease.release().await.unwrap();
     });

@@ -20,7 +20,7 @@ fn capture(root: &str, name: &str, age_minutes: u64, frames: usize, marked: bool
         .set_accessed(when)
         .set_modified(when);
     let touch = |path: &str| {
-        std::fs::File::open(path).unwrap().set_times(times).unwrap();
+        common::for_times(path).set_times(times).unwrap();
     };
     for i in 0..frames {
         let file = put(&dir, &format!("frame_{i}.png"), &"x".repeat(100));

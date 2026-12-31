@@ -6,6 +6,7 @@
 
 mod common;
 
+use common::native;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -56,7 +57,7 @@ struct Kitchen {
 impl Kitchen {
     fn new() -> Self {
         let temp = TempDir::new().unwrap();
-        let project = temp.join("bakery");
+        let project = native(temp.join("bakery"));
         let index = Rc::new(Index::default());
         let kitchen = Kitchen {
             temp,
@@ -69,7 +70,7 @@ impl Kitchen {
     }
 
     fn seed(&self, rel: &str, body: &str) {
-        let file = put(&self.project, rel, body);
+        let file = native(put(&self.project, rel, body));
         self.index.files.borrow_mut().insert(file, body.to_owned());
     }
 
@@ -80,14 +81,14 @@ impl Kitchen {
     fn paths(&self, rels: &[&str]) -> Vec<String> {
         let mut out: Vec<String> = rels
             .iter()
-            .map(|r| format!("{}/{r}", self.project))
+            .map(|r| native(format!("{}/{r}", self.project)))
             .collect();
         out.sort();
         out
     }
 
     fn text(&self, rel: &str) -> String {
-        self.index.files.borrow()[&format!("{}/{rel}", self.project)].clone()
+        self.index.files.borrow()[&native(format!("{}/{rel}", self.project))].clone()
     }
 
     fn code_index(&self) -> CodeIndex {
@@ -96,7 +97,7 @@ impl Kitchen {
 
     /// A lease directory: a folder whose owner file names what it publishes into.
     fn lease(&self, name: &str, source: &str) -> String {
-        let lease = self.temp.join(name);
+        let lease = native(self.temp.join(name));
         put(
             &lease,
             ".strada-lease-owner.json",
@@ -221,7 +222,9 @@ fn an_index_update_that_fails_says_so_in_one_warning() {
             .filter(|e| {
                 let meta = e.meta.clone().map(sb_js::json::Value::Object);
                 let text = meta.and_then(|m| sb_js::json::stringify(&m).ok());
-                text.is_some_and(|t| t.to_string().contains(&k.project))
+                // Inside a JSON text a `\` is written twice.
+                let project = k.project.replace('\\', "\\\\");
+                text.is_some_and(|t| t.to_string().contains(&project))
             })
             .collect();
         assert_eq!(mine.len(), 1);
@@ -507,7 +510,7 @@ fn returns_after_its_wait_when_the_index_does_not_answer_and_the_update_still_fi
             asked: RefCell::default(),
             answered: Cell::new(false),
         });
-        let lease = k.temp.join("no-owner-file");
+        let lease = native(k.temp.join("no-owner-file"));
         index_published_files(
             Some(stuck.clone()),
             lease,
@@ -516,7 +519,7 @@ fn returns_after_its_wait_when_the_index_does_not_answer_and_the_update_still_fi
             20.0,
         )
         .await;
-        let file = format!("{}/{PROOFER}", k.project);
+        let file = native(format!("{}/{PROOFER}", k.project));
         assert_eq!(
             *stuck.asked.borrow(),
             [(file, "ProofMinutes = 45".to_owned())]

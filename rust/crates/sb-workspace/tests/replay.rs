@@ -3,6 +3,8 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod common;
+
 use std::cell::{Cell, RefCell};
 use std::collections::{HashSet, VecDeque};
 use std::path::Path;
@@ -105,8 +107,7 @@ fn maybe_texts(v: &Value, key: &str) -> Option<Vec<String>> {
 // ---- worlds ----------------------------------------------------------------------------------------
 fn set_time(path: &str, seconds: f64) {
     let when = SystemTime::UNIX_EPOCH + Duration::from_secs_f64(seconds);
-    std::fs::File::open(path)
-        .unwrap()
+    common::for_times(path)
         .set_times(
             std::fs::FileTimes::new()
                 .set_accessed(when)
@@ -146,7 +147,12 @@ fn build(root: &str, steps: &Value) {
         } else {
             let file = at(field(step, "file"));
             parent(&file);
-            let content = step.get("text").map(at).unwrap_or_default();
+            // In a JSON file the root is written as JSON writes it.
+            let inside = |p: &Value| match file.ends_with(".json") {
+                true => text(p).replace("$T", &in_json(root)),
+                false => at(p),
+            };
+            let content = step.get("text").map(inside).unwrap_or_default();
             std::fs::write(file, content).unwrap();
         }
     }
@@ -189,6 +195,32 @@ fn tree(root: &str) -> Value {
     list_of(out)
 }
 
+/// `root` as it is written inside a JSON text.
+fn in_json(root: &str) -> String {
+    root.replace('\\', "\\\\")
+}
+
+/// A JSON text of answers with its root named `$T`. On Windows the original joins with `\\`
+/// where the recording has `/`, and git answers with `/`.
+fn without_root(text: &str, root: &str) -> String {
+    if !cfg!(windows) {
+        return text.replace(root, "$T");
+    }
+    let once = in_json(root);
+    let text = text
+        // Also inside a JSON text that an answer holds.
+        .replace(&in_json(&once), "$T")
+        .replace(&once, "$T")
+        .replace(&root.replace('\\', "/"), "$T");
+    slashed(&text)
+}
+
+/// The separators of a JSON text as `/`; what is recorded is read the same way, so that a `\\`
+/// that is no separator compares equal too.
+fn slashed(text: &str) -> String {
+    text.replace(r"\\\\", "/").replace(r"\\", "/")
+}
+
 /// The eight hex digits of a random name, as the recording writes them.
 fn mask_random(text: &str) -> String {
     const STAGING: &str = r"staging/[0-9a-f]{8}/[0-9a-f]{8}\.part";
@@ -202,7 +234,7 @@ fn mask_random(text: &str) -> String {
 
 fn mask(value: &Value, root: &str, now: &str) -> Value {
     let text = json::stringify(value).unwrap().to_string();
-    let text = mask_random(&text.replace(root, "$T")).replace(now, NOW);
+    let text = mask_random(&without_root(&text, root)).replace(now, NOW);
     json::parse(&text).unwrap()
 }
 
@@ -249,13 +281,21 @@ struct FakeIndex {
     fail: Vec<String>,
 }
 
+impl FakeIndex {
+    fn fails(&self, file: &str) -> bool {
+        // The names the world fails are written with `/`.
+        let named = file.replace(std::path::MAIN_SEPARATOR, "/");
+        self.fail.iter().any(|f| named.ends_with(f))
+    }
+}
+
 #[async_trait::async_trait(?Send)]
 impl PublishedCodeIndex for FakeIndex {
     async fn index_file(&self, file: &str, content: &str) -> Result<(), AppError> {
         self.calls
             .borrow_mut()
             .push(list_of(vec![s("index"), s(file), s(content)]));
-        if self.fail.iter().any(|f| file.ends_with(f)) {
+        if self.fails(file) {
             return Err(AppError::new(format!("provider down for {file}")));
         }
         Ok(())
@@ -264,7 +304,7 @@ impl PublishedCodeIndex for FakeIndex {
         self.calls
             .borrow_mut()
             .push(list_of(vec![s("remove"), s(file)]));
-        if self.fail.iter().any(|f| file.ends_with(f)) {
+        if self.fails(file) {
             return Err(AppError::new("locked"));
         }
         Ok(())
@@ -1058,7 +1098,7 @@ fn run(case: &Case) -> Outcome {
                 &json::stringify(&a(1))
                     .unwrap()
                     .to_string()
-                    .replace("$T", &root),
+                    .replace("$T", &in_json(&root)),
             )
             .unwrap();
             let args = args.as_array().map(<[Value]>::to_vec).unwrap_or_default();
@@ -1119,6 +1159,32 @@ fn holds_system_words(case: &sb_replay::Case) -> bool {
     case.op == "root-git" || format!("{:?}", case.expect).contains("without null bytes")
 }
 
+/// Cases whose recorded answers only a Unix system gives, the original being asked: each is
+/// listed in `sb-proc/RECORD-W10-WIN1.md`.
+fn only_unix(case: &sb_replay::Case) -> bool {
+    let recorded = match &case.expect {
+        Outcome::Ok(v) => json::stringify(v).unwrap().to_string(),
+        _ => String::new(),
+    };
+    // A file name with a newline in it, which Windows refuses.
+    case.name == "root-git-changed"
+        // A folder's size is 4096 bytes there and none on Windows.
+        || recorded.contains(r#""bytes":4096"#)
+        // Windows refuses to copy a folder with `EPERM`.
+        || recorded.contains("EISDIR: illegal operation on a directory, copyfile")
+        // The seed's names have `/`, which nothing compares equal to where `sep` is `\`.
+        || (case.op == "seeded-revision" && recorded.contains(r#".cs",-1,-1,"NaN""#))
+        // A `\` in a name is a separator there.
+        || (case.op == "deletion"
+            && case.input.as_array().is_some_and(|args| {
+                args.get(1)
+                    .and_then(Value::as_array)
+                    .and_then(|call| call.first())
+                    .and_then(Value::as_str)
+                    .is_some_and(|path| path.to_string_lossy().contains('\\'))
+            }))
+}
+
 fn replay_fixtures(system_words: bool) {
     // The logger is one per process.
     static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -1133,6 +1199,15 @@ fn replay_fixtures(system_words: bool) {
     for file in files {
         let mut cases = sb_replay::load_here(&file).unwrap();
         cases.retain(|case| holds_system_words(case) == system_words);
+        if cfg!(windows) {
+            cases.retain(|case| !only_unix(case));
+            for case in &mut cases {
+                if let Outcome::Ok(recorded) = &mut case.expect {
+                    let text = json::stringify(recorded).unwrap().to_string();
+                    *recorded = json::parse(&slashed(&text)).unwrap();
+                }
+            }
+        }
         // A file given by hand may hold one kind only.
         assert!(
             !cases.is_empty() || std::env::var_os("SB_HELD_OUT").is_some(),

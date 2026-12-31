@@ -7,6 +7,8 @@ mod common;
 #[path = "common/lease.rs"]
 mod lease;
 
+use common::Slashed as _;
+use common::native;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -31,7 +33,7 @@ struct World {
 /// A project on a coarse clock, at the start of a tick so that what follows shares one.
 fn world() -> World {
     let temp = TempDir::new().unwrap();
-    let (source, lease_root) = (temp.join("source"), temp.join("leases"));
+    let (source, lease_root) = (native(temp.join("source")), native(temp.join("leases")));
     std::fs::create_dir_all(format!("{source}/Assets/Scripts")).unwrap();
     std::fs::create_dir_all(&lease_root).unwrap();
     coarse_clock::tick_every(TICK_MS as f64);
@@ -118,7 +120,7 @@ fn an_agent_s_same_length_rewrite_inside_the_seed_s_tick_is_the_agent_s_work_and
         let lease = manager.acquire_lease(forced()).await.unwrap();
         put(&lease.path(), ROUTE, "class ROUTE {}");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(result.written, [ROUTE]);
@@ -139,7 +141,7 @@ fn a_person_s_same_length_save_inside_the_tick_after_the_seed_was_read_is_not_ov
         let lease = manager.acquire_lease(forced()).await.unwrap();
         put(&lease.path(), ROUTE, "class Route { int agent; }");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(result.conflicts, [ROUTE]);
@@ -170,7 +172,7 @@ fn a_file_whose_copy_kept_an_old_mtime_is_fresh_by_its_ctime_and_a_save_that_put
         let lease = manager.acquire_lease(forced()).await.unwrap();
         put(&lease.path(), ROUTE, "class Route { int agent; }");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(result.conflicts, [ROUTE]);
@@ -195,7 +197,7 @@ fn a_person_s_same_length_save_inside_the_tick_while_the_lease_was_being_seeded_
         assert_eq!(read(&lease.path(), ROUTE), "class Route {}");
         put(&lease.path(), ROUTE, "class Route { int agent; }");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(result.conflicts, [ROUTE]);
@@ -215,7 +217,7 @@ fn a_person_s_same_length_save_inside_the_tick_while_seeding_is_not_overwritten_
         assert_eq!(read(&lease.path(), ROUTE), "class Route {}");
         put(&lease.path(), ROUTE, "class Route { int agent; }");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(result.conflicts, [ROUTE]);
@@ -233,7 +235,7 @@ fn a_file_nobody_saved_while_a_slow_seed_ran_is_still_the_agent_s_to_publish() {
         let lease = manager.acquire_lease(forced()).await.unwrap();
         put(&lease.path(), ROUTE, "class Route { int agent; }");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(result.conflicts, Vec::<String>::new());
@@ -259,7 +261,7 @@ fn a_deletion_does_not_take_a_file_a_person_saved_inside_the_tick_after_the_seed
         std::fs::remove_file(format!("{}/{scene}", lease.path())).unwrap();
         std::fs::remove_file(format!("{}/{meta}", lease.path())).unwrap();
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(result.deleted, Vec::<String>::new());
@@ -271,7 +273,7 @@ fn a_deletion_does_not_take_a_file_a_person_saved_inside_the_tick_after_the_seed
 #[test]
 fn keeps_the_bytes_hash_of_a_stamp_too_fresh_to_vouch_for_them() {
     let temp = TempDir::new().unwrap();
-    let lease = temp.join("t-00000000-0000-0000-0000-000000000000");
+    let lease = native(temp.join("t-00000000-0000-0000-0000-000000000000"));
     std::fs::create_dir_all(&lease).unwrap();
     let fresh = SeedStamp {
         m: 1.0,

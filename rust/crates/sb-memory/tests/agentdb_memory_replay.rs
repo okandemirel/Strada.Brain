@@ -121,6 +121,26 @@ fn shifted(v: &Value, clock: f64) -> Value {
 
 // --- masking, as record.ts does it ---------------------------------------------------------------
 
+/// `text` with `dir` written as `<dir>`. What lies under it is compared with `/`, as the
+/// recording has it: on Windows the product joins with `\`, as the original does there.
+fn named(text: &str, dir: &str) -> String {
+    let mut parts = text.split(dir);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        out.push_str("<dir>");
+        let (below, rest) = match part.find([' ', '"', '\'']) {
+            Some(end) => part.split_at(end),
+            None => (part, ""),
+        };
+        match cfg!(windows) {
+            true => out.push_str(&below.replace('\\', "/")),
+            false => out.push_str(below),
+        }
+        out.push_str(rest);
+    }
+    out
+}
+
 struct Mask {
     clock: f64,
     dir: String,
@@ -163,7 +183,7 @@ impl Mask {
         let text = if self.dir.is_empty() {
             text
         } else {
-            text.replace(&self.dir, "<dir>")
+            named(&text, &self.dir)
         };
         let bytes = text.as_bytes();
         let mut out = Vec::with_capacity(bytes.len());
@@ -634,7 +654,7 @@ fn analysis(v: &Value) -> StradaProjectAnalysis {
 
 async fn memory_world(world: Value, mask_clock: f64) -> Value {
     let temp = sb_replay::TempDir::new().unwrap();
-    let dir = temp.join("world");
+    let dir = sb_js::path::join(&[&temp.path(), "world"]);
     let calls: Calls = Rc::default();
     let db = Db::spawn().unwrap();
     let mut memory = open_memory(&world, &dir, &calls, &db);

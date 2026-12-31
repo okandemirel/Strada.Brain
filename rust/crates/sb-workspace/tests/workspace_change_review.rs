@@ -379,7 +379,7 @@ fn rolls_the_whole_undo_back_when_one_file_cannot_be_put_back() {
     let id = publish(&root, &[(a, "run A"), (b, "run B")]);
     let published = snapshot(&root);
     run(async move {
-        refuse_renames_to(Some(b));
+        refuse_renames_to(Some(&common::native(b)));
         let done = undo(&root, &id).await;
         refuse_renames_to(None);
         assert_eq!(done.status.as_str(), "refused");

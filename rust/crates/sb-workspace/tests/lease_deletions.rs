@@ -6,13 +6,15 @@ mod common;
 #[path = "common/lease.rs"]
 mod lease;
 
+use common::Slashed as _;
+use common::native;
 use common::*;
 use lease::*;
 
 /// A project holding the given committed files, and a manager over it.
 fn repo(files: &[(&str, &str)]) -> (TempDir, String, WorkspaceLeaseManager) {
     let temp = TempDir::new().unwrap();
-    let (root, leases) = (temp.join("project"), temp.join("leases"));
+    let (root, leases) = (native(temp.join("project")), native(temp.join("leases")));
     init_repo(&root);
     for (rel, content) in files {
         put(&root, rel, content);
@@ -31,7 +33,7 @@ fn reports_them_without_removing_them() {
     run(async move {
         let lease = leases.acquire_lease(Default::default()).await.unwrap();
         std::fs::remove_file(format!("{}/Assets/Broken.asmdef", lease.path())).unwrap();
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert!(result.removed.contains(&"Assets/Broken.asmdef".to_owned()));
         // Reported, not acted on.
         assert!(exists(&root, "Assets/Broken.asmdef"));
@@ -46,7 +48,7 @@ fn says_nothing_when_the_agent_deleted_nothing() {
     run(async move {
         let lease = leases.acquire_lease(Default::default()).await.unwrap();
         put(&lease.path(), "Assets/New.cs", "// new\n");
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert_eq!(result.removed, Vec::<String>::new());
         assert!(result.written.contains(&"Assets/New.cs".to_owned()));
         lease.release().await.unwrap();
@@ -59,7 +61,7 @@ fn does_not_report_a_file_the_agent_replaced() {
     run(async move {
         let lease = leases.acquire_lease(Default::default()).await.unwrap();
         put(&lease.path(), "Assets/Route.cs", "// new\n");
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert_eq!(result.removed, Vec::<String>::new());
         assert_eq!(read(&root, "Assets/Route.cs"), "// new\n");
         lease.release().await.unwrap();
@@ -73,7 +75,7 @@ fn does_not_report_a_file_the_user_had_already_removed_themselves() {
         let lease = leases.acquire_lease(Default::default()).await.unwrap();
         std::fs::remove_file(format!("{}/Assets/Gone.cs", lease.path())).unwrap();
         std::fs::remove_file(format!("{root}/Assets/Gone.cs")).unwrap();
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert_eq!(result.removed, Vec::<String>::new());
         lease.release().await.unwrap();
     });
