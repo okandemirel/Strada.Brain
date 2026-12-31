@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use sb_config::config::config_types::Config;
 use sb_contracts::AppError;
-use sb_providers::agents::providers::provider_behavioral_profiles::WorkloadType;
 use sb_js::json::Value;
 use sb_js::number::number_to_string;
 use sb_learning::agents::instinct_retriever::{
@@ -18,6 +17,7 @@ use sb_log::Meta;
 use sb_log::logger::Logger;
 use sb_log::runtime_paths::{Env, RuntimePathOptions, resolve_runtime_paths};
 use sb_prompt::agents::soul::soul_loader::{SoulLoader, SoulLoaderOptions};
+use sb_providers::agents::providers::provider_behavioral_profiles::WorkloadType;
 use sb_records::identity::identity_state::IdentityStateManager;
 use sb_records::metrics::metrics_recorder::MetricsRecorder;
 use sb_records::metrics::metrics_storage::MetricsStorage;
@@ -140,15 +140,16 @@ pub fn initialize_runtime_state_stage(
     let identity_manager = Some(identity);
 
     let learning = params.learning_result;
-    let runtime_artifact_manager = match &learning.pipeline {
-        Some(pipeline) => Some(Rc::new(pipeline.get_runtime_artifact_manager().shared())),
-        None => learning.storage.clone().map(|storage| {
-            match &deps.create_runtime_artifact_manager {
-                Some(create) => create(storage),
-                None => Rc::new(RuntimeArtifactManager::new(storage)),
-            }
-        }),
-    };
+    let runtime_artifact_manager =
+        match &learning.pipeline {
+            Some(pipeline) => Some(Rc::new(pipeline.get_runtime_artifact_manager().shared())),
+            None => learning.storage.clone().map(|storage| {
+                match &deps.create_runtime_artifact_manager {
+                    Some(create) => create(storage),
+                    None => Rc::new(RuntimeArtifactManager::new(storage)),
+                }
+            }),
+        };
 
     let instinct_retriever = learning.pattern_matcher.clone().map(|matcher| {
         let boot_count = identity_manager
@@ -226,10 +227,7 @@ pub fn initialize_runtime_state_stage(
 
 /// `getUserProfileStore()` and `getTaskExecutionStore()` of a memory that is an
 /// `AgentDBAdapter`.
-pub type AgentDbStores = (
-    Option<Rc<UserProfileStore>>,
-    Option<Rc<TaskExecutionStore>>,
-);
+pub type AgentDbStores = (Option<Rc<UserProfileStore>>, Option<Rc<TaskExecutionStore>>);
 
 /// A memory manager as the session stage asks it.
 pub trait SessionMemory {

@@ -5,9 +5,10 @@ use std::rc::Rc;
 
 use sb_acceptance::campaign::producer_failure::ProducerFailure;
 use sb_acceptance::campaign::scope_types::{AcceptanceSuiteRunner, SuiteAnswer};
+use sb_acceptance::campaign::types::PlayerBuildEvidence;
 use sb_campaign::campaign::campaign_manager::CampaignMessenger;
 use sb_campaign::campaign::campaign_manager::manager::{
-    PlayerFailure, RunAnswer, RunPlayer, RunPlaymodeSuite, VerifyCompile,
+    BuildPlayer, PlayerFailure, RunAnswer, RunPlayer, RunPlaymodeSuite, VerifyCompile,
 };
 use sb_campaign::campaign::campaign_manager::scope_service::CompileVerdict;
 use sb_channels::channels::hub::hub_channel::HubMember;
@@ -17,6 +18,7 @@ use sb_js::JsString;
 use sb_js::json::Object;
 use sb_log::sanitize_secrets;
 
+use super::evidence::verdicts::build_evidence_from_tool_result;
 use super::text::{digits, group, says};
 use super::tools::{StageTools, project_context};
 use crate::core::bootstrap_stages::producer_receipt_text::extract_receipt;
@@ -264,6 +266,39 @@ pub fn make_campaign_messenger(
             channel.send_markdown(&chat_id, &text, None).await?;
             after_send();
             Ok(())
+        })
+    })
+}
+
+/// The `buildPlayer` of the campaign: the delivery artifact, built from the project root through
+/// the tool a sprint uses, and read from the tool's own verdict.
+pub fn make_build_player(registry: Rc<dyn StageTools>) -> BuildPlayer {
+    Rc::new(move |project_root, target, evidence_run_id| {
+        let registry = registry.clone();
+        Box::pin(async move {
+            if !registry.offers("unity_build_player") {
+                return Ok(PlayerBuildEvidence {
+                    ran: false,
+                    detail: Some("unity_build_player is not registered".into()),
+                    ..PlayerBuildEvidence::default()
+                });
+            }
+            // The design's platform, when it names one, and the run this dispatch answers for.
+            let mut input = Object::new();
+            if let Some(target) = target.as_deref().filter(|t| !t.is_empty()) {
+                input.insert("target", target);
+            }
+            if let Some(run_id) = evidence_run_id.as_deref().filter(|r| !r.is_empty()) {
+                input.insert("evidenceRunId", run_id);
+            }
+            let result = registry
+                .run(
+                    "unity_build_player",
+                    input,
+                    project_context(&project_root, false),
+                )
+                .await?;
+            build_evidence_from_tool_result(&result)
         })
     })
 }

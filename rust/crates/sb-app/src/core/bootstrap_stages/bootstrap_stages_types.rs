@@ -234,12 +234,12 @@ pub struct SessionRuntimeStageResult {
 }
 
 pub struct TaskRuntimeStageResult {
-    pub daemon_event_bus: Option<Rc<dyn sb_rt::Emit<DaemonEvent>>>,
+    pub daemon_event_bus: Option<sb_rt::Bus<DaemonEvent>>,
     pub task_storage: Rc<TaskStorage>,
     pub background_executor: Rc<BackgroundExecutor>,
     pub task_manager: Rc<TaskManager>,
     pub auto_updater: Option<Rc<AutoUpdater>>,
-    pub project_scope_fingerprint: Option<String>,
+    pub project_scope_fingerprint: Option<sb_js::JsString>,
     pub command_handler: Rc<CommandHandler>,
     pub message_router: Rc<MessageRouter>,
     /// Kept so that shutdown can dispose it.
@@ -391,7 +391,7 @@ pub struct SessionRuntimeStageDeps {
 #[derive(Default)]
 pub struct TaskRuntimeStageDeps {
     pub create_task_storage: Option<Box<dyn Fn(&str) -> Rc<TaskStorage>>>,
-    pub create_daemon_event_bus: Option<Box<dyn Fn() -> Rc<dyn sb_rt::Emit<DaemonEvent>>>>,
+    pub create_daemon_event_bus: Option<Box<dyn Fn() -> sb_rt::Bus<DaemonEvent>>>,
     pub create_background_executor:
         Option<Box<dyn Fn(BackgroundExecutorOptions) -> Rc<BackgroundExecutor>>>,
     pub create_task_manager:
@@ -405,7 +405,7 @@ pub struct TaskRuntimeStageDeps {
             ) -> Rc<AutoUpdater>,
         >,
     >,
-    pub create_project_scope_fingerprint: Option<Box<dyn Fn(&str) -> String>>,
+    pub create_project_scope_fingerprint: Option<Box<dyn Fn(&str) -> sb_js::JsString>>,
     pub create_command_handler: Option<Box<dyn Fn(CommandHandlerParams) -> Rc<CommandHandler>>>,
     pub create_message_router: Option<Box<dyn Fn(MessageRouterParams) -> Rc<MessageRouter>>>,
     pub create_progress_reporter: Option<
@@ -428,7 +428,7 @@ pub struct CommandHandlerParams {
     pub user_profile_store: Option<Rc<UserProfileStore>>,
     pub soul_loader: Rc<SoulLoader>,
     pub runtime_artifact_manager: Option<Rc<RuntimeArtifactManager>>,
-    pub project_scope_fingerprint: Option<String>,
+    pub project_scope_fingerprint: Option<sb_js::JsString>,
     pub autonomous_default_enabled: bool,
     pub autonomous_default_hours: f64,
 }
