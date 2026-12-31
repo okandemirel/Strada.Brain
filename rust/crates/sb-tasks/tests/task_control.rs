@@ -27,6 +27,20 @@ fn listener(name: &'static str, heard: &Heard) -> TaskListener {
 }
 
 #[test]
+fn keeps_a_prompt_cut_in_the_middle_of_a_pair() {
+    run(async {
+        let stores = Stores::new();
+        let (manager, _) = stores.manager();
+        let tasks: &dyn TaskControl = &*manager;
+        let cut = sb_js::JsString::from_units(vec![0x67, 0xd83d]);
+        let task = tasks
+            .submit_text("c".into(), "web".into(), cut.clone(), None)
+            .unwrap();
+        assert_eq!(task.prompt, cut);
+    });
+}
+
+#[test]
 fn takes_off_the_listener_added_last() {
     run(async {
         let stores = Stores::new();
