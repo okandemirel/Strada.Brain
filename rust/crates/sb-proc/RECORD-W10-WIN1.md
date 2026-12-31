@@ -336,6 +336,8 @@ Still open. Both tests now list every differing case.
   most 20 `undo` cases each, so at least 17 `undo` and the `manage` case are not identified.
 - `sb-instance` `replay` (`check.json`): CI counted three cases; the separator change covers two.
 
+## Lower crates, after the check
+
 - `processStartTime` finds `powershell.exe` in libuv's order; `std_command`, `is_file` and `search_path` moved to `sb-log::win_program` (`sb-proc` re-exports), as `sb-rt` lies below `sb-proc`.
 - The CLI logins' `shell: true` takes `env.comspec || 'cmd.exe'`, with `/d /s /c` and verbatim arguments only for `cmd`.
 - Clippy for the Windows target: the `return` in `listen_reason` is gone.

@@ -1,6 +1,6 @@
 //! What libuv does to the words of a spawn on Windows before `CreateProcessW`
-//! (`deps/uv/src/win/process.c`): the command line, the environment block and the search for the
-//! program. Text only, so it is tested on every platform.
+//! (`deps/uv/src/win/process.c`): the command line and the environment block; the search for the program
+//! is `sb_log::win_program`. Text only, so it is tested on every platform.
 
 // The lengths here are byte indexes into the text.
 #![allow(clippy::disallowed_methods)]
