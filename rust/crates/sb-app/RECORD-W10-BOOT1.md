@@ -163,3 +163,5 @@ Nothing here is wired into the binary. It has to:
 - wire the deployment stage of the daemon start (W9-DMN4).
 
 The last two are built by `bootstrap.ts` and the daemon stage, which are not files of this unit.
+
+- End: Thu Dec 31 03:40:31 UTC 2026
