@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use sb_js::json::{Object, Value};
 use sb_js::path::{basename, dirname, is_absolute};
-use sb_js::{JsError, trim};
+use sb_js::{ErrorKind, JsError, trim};
 use sb_proc::agents::tools::shell_env_policy::{GIT_ENV_NAMES, build_shell_env};
 use sb_proc::utils::process_runner::{RunOptions, run_process};
 use sb_rt::common::path_containment::{NATIVE, is_at_or_inside, is_strictly_inside};
@@ -109,7 +109,8 @@ pub struct Ledger {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Operation {
     pub tool: String,
-    pub input: Object,
+    /// As the model sent it: reading a field of `null` throws.
+    pub input: Value,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -206,11 +207,22 @@ const PATH_FIELDS: [&str; 9] = [
     "new_path",
 ];
 
-fn text(input: &Object, field: &str) -> String {
-    input
-        .get(field)
-        .and_then(Value::as_str)
-        .map_or_else(String::new, |s| trim(&s.to_string_lossy()).to_owned())
+/// `text(input[field])`.
+fn text(input: &Value, field: &str) -> Result<String, JsError> {
+    let kind = match input {
+        Value::Null => "null",
+        Value::Undefined => "undefined",
+        _ => {
+            return Ok(input
+                .get(field)
+                .and_then(Value::as_str)
+                .map_or_else(String::new, |s| trim(&s.to_string_lossy()).to_owned()));
+        }
+    };
+    Err(JsError {
+        kind: ErrorKind::TypeError,
+        message: format!("Cannot read properties of {kind} (reading '{field}')"),
+    })
 }
 
 async fn stat(path: &str) -> Option<fs::Metadata> {
@@ -501,7 +513,7 @@ impl Judge {
                 vec![],
             ),
             "git_stash" => {
-                let action = or(text(input, "action"), "push");
+                let action = or(text(input, "action")?, "push");
                 if !["push", "pop", "list"].contains(&action.as_str()) {
                     self.ask(
                         FindingKind::History,
@@ -511,14 +523,14 @@ impl Judge {
                 }
             }
             "git_branch" => {
-                let action = or(text(input, "action"), "list");
+                let action = or(text(input, "action")?, "list");
                 if !["list", "create", "checkout"].contains(&action.as_str()) {
                     self.ask(FindingKind::History, format!("git branch {action}"), vec![]);
                 }
             }
             "shell_exec" => {
                 // The local write review has already refused destructive commands.
-                if let Some(outward) = history_shell_command(&text(input, "command"), None)? {
+                if let Some(outward) = history_shell_command(&text(input, "command")?, None)? {
                     let kind = match outward.kind {
                         HistoryKind::Push => FindingKind::Push,
                         HistoryKind::History => FindingKind::History,
@@ -531,7 +543,7 @@ impl Judge {
                 }
             }
             "file_delete_directory" => {
-                let path = text(input, "path");
+                let path = text(input, "path")?;
                 self.ask(
                     FindingKind::DirectoryDelete,
                     format!("deletes the directory {path}"),
@@ -539,14 +551,14 @@ impl Judge {
                 );
             }
             "file_delete" => {
-                start(self.clone().remove(text(input, "path"))).await;
+                start(self.clone().remove(text(input, "path")?)).await;
             }
             "file_write" => {
-                self.touch_in_run(text(input, "path"), Action::Replace)
+                self.touch_in_run(text(input, "path")?, Action::Replace)
                     .await;
             }
             "file_edit" => {
-                self.touch_in_run(text(input, "path"), Action::Write).await;
+                self.touch_in_run(text(input, "path")?, Action::Write).await;
             }
             "vault_write_note" => {
                 // A note goes to the project itself, never to the lease: no review holds it.
@@ -557,14 +569,14 @@ impl Judge {
                 };
                 start(
                     self.clone()
-                        .touch(text(input, "path"), Action::Replace, source),
+                        .touch(text(input, "path")?, Action::Replace, source),
                 )
                 .await;
             }
             "file_rename" => {
-                let from = start(target_of(self.roots.clone(), text(input, "old_path"))).await;
-                let to = start(target_of(self.roots.clone(), text(input, "new_path"))).await;
-                let kept = start(self.clone().remove(text(input, "old_path"))).await;
+                let from = start(target_of(self.roots.clone(), text(input, "old_path")?)).await;
+                let to = start(target_of(self.roots.clone(), text(input, "new_path")?)).await;
+                let kept = start(self.clone().remove(text(input, "old_path")?)).await;
                 let same = match (&from, &to) {
                     (Some(from), Some(to)) => {
                         let first = stat(&from.file).await.map(|m| inode(&m));
@@ -574,7 +586,7 @@ impl Judge {
                     _ => false,
                 };
                 if !same {
-                    self.touch_in_run(text(input, "new_path"), Action::Write)
+                    self.touch_in_run(text(input, "new_path")?, Action::Write)
                         .await;
                 }
                 // The moved content is as recoverable under its new name as it was.
@@ -583,7 +595,7 @@ impl Judge {
                 }
             }
             "browser_automation" => {
-                let action = text(input, "action");
+                let action = text(input, "action")?;
                 if BROWSER_ACTS.contains(&action.as_str()) {
                     self.ask(
                         FindingKind::Outward,
@@ -597,7 +609,7 @@ impl Judge {
         Ok(())
     }
 
-    async fn any_other_tool(self: &Rc<Self>, tool: &str, input: &Object) -> Result<(), JsError> {
+    async fn any_other_tool(self: &Rc<Self>, tool: &str, input: &Value) -> Result<(), JsError> {
         let removes =
             re!(r"(?:^|_)(?:delete|remove|destroy|clear|purge)(?:_|$)", "i").test(tool)?;
         if re!(r"(?:^|_)(?:push|publish|deploy|reset|revert)(?:_|$)", "i").test(tool)? {
@@ -609,7 +621,7 @@ impl Judge {
         }
         let mut named = false;
         for field in PATH_FIELDS {
-            let raw = text(input, field);
+            let raw = text(input, field)?;
             if raw.is_empty()
                 || (field == "target"
                     && !start(names_a_file(self.roots.run.clone(), raw.clone())).await?)

@@ -850,7 +850,7 @@ impl Orchestrator {
                     .and_then(|t| t.metadata())
                     .map(|m| m.category.as_str().to_owned()),
                 tool_name: active.name.clone(),
-                input: input_object(&active.input),
+                input: active.input.clone(),
                 dispatched: self.dispatched_operations(&active.name, &active.input)?,
                 signal: options.signal.clone(),
                 project_path: tool_context.project_path.clone(),
@@ -893,7 +893,7 @@ impl Orchestrator {
         emit_substep(SubstepStatus::Active);
 
         let ran = async {
-            let input = input_object(&active.input);
+            let input = active.input.clone();
             let invoke = {
                 let tool = tool.clone();
                 let name = active.name.clone();
@@ -1052,21 +1052,33 @@ impl Orchestrator {
         }
     }
 
+    /// `tool.execute(input, context)`: a synthesized chain maps from the value the model sent.
+    async fn execute_tool(
+        tool: Rc<dyn ITool>,
+        input: Value,
+        context: ToolContext,
+    ) -> Result<ToolExecutionResult, AppError> {
+        match Self::chain_dispatch_tool(tool.as_ref()) {
+            Some(chain) => chain.execute_given(input, context).await,
+            None => tool.execute(input_object(&input), context).await,
+        }
+    }
+
     /// The tool itself, under the one editor lock where the tool drives the editor.
     fn invoke_tool(
         tool: Rc<dyn ITool>,
         name: String,
-        input: Object,
+        input: Value,
         context: ToolContext,
         chat_id: String,
     ) -> Task<Result<ToolExecutionResult, AppError>> {
         if !is_unity_editor_exclusive_tool(&name) {
-            return start(async move { tool.execute(input, context).await });
+            return start(async move { Self::execute_tool(tool, input, context).await });
         }
         let waited = name.clone();
         start(with_unity_editor_lock(
             name,
-            move || async move { tool.execute(input, context).await },
+            move || async move { Self::execute_tool(tool, input, context).await },
             Some(Box::new(move |wait| {
                 let _ = log_unity_editor_wait(&waited, &chat_id, &wait);
             })),

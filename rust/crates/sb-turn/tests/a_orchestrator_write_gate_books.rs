@@ -231,7 +231,7 @@ fn call(project: &Project, run_id: &str, operations: Vec<BatchOperation>) -> sb_
         run_id: None,
         tool_category: None,
         tool_name: "batch_execute".to_owned(),
-        input: object("{}"),
+        input: sb_js::json::Value::Object(object("{}")),
         dispatched: Some(BatchParse::Ok { operations }),
         is_write: Rc::new(|_| true),
         signal: None,
