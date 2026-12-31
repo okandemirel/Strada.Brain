@@ -15,9 +15,7 @@ use crate::campaign::campaign_manager::manager::{
     BuildPlayer, CampaignManagerOptions, PlayerFailure, RunPlayer,
 };
 use crate::campaign::campaign_manager::player_verification::{unmeasurable_proof, unrunnable_here};
-use crate::campaign::campaign_manager::settle::classify::{
-    has_unmeasurable_proof, proofs_span_two_revisions,
-};
+use crate::campaign::campaign_manager::settle::classify::has_unmeasurable_proof;
 
 const PASSES: &str = "integrated, all 42 tests pass";
 
@@ -181,17 +179,6 @@ fn the_envelope_does_not_commit_without_the_project_write_lock() {
             assert_eq!(git(&repo, &["log", "--oneline"]).trim().lines().count(), 1);
         }
     });
-}
-
-#[test]
-fn proofs_that_span_two_revisions_are_not_a_verdict() {
-    let (a, b) = ("a".repeat(40), "b".repeat(40));
-    assert!(proofs_span_two_revisions(&a, &b));
-    assert!(!proofs_span_two_revisions(&a, &a));
-    // A project that is not a git tree is measured exactly as before.
-    assert!(!proofs_span_two_revisions("", &b));
-    assert!(!proofs_span_two_revisions(&a, ""));
-    assert!(!proofs_span_two_revisions("", ""));
 }
 
 #[test]

@@ -23,9 +23,16 @@ fn detaches_from_task_events_and_closes_its_store() {
 
         let disposed = manager.dispose().unwrap();
 
+        for event in ENDINGS {
+            assert_eq!(rig.tasks.listener_count(event), 0);
+        }
         assert_eq!(rig.tasks.listeners(), 0);
         assert!(!rig.storage.is_open());
         // Idempotent, and a late attach does not resubscribe a disposed manager.
+        manager.dispose().unwrap();
+        manager.attach_events();
+        assert_eq!(rig.tasks.listener_count("task:failed"), 0);
+        // Both disposals come to an end, and a third leaves it as it is.
         disposed.await;
         manager.dispose().unwrap().await;
         manager.attach_events();
