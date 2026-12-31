@@ -9,7 +9,7 @@
 
 | original | port | lines |
 |---|---|---|
-| `src/index.ts` 1-496 | `src/index/mod.rs`, `args.rs`, `modules.rs` | 421, 499, 348 |
+| `src/index.ts` 1-496 | `src/index/mod.rs`, `args.rs`, `modules.rs` | 414, 499, 372 |
 | `src/index.ts` 497-805 | `src/index/start.rs` | 648 |
 | `src/index.ts` 806-862 | `src/index/launcher.rs` | 148 |
 | `src/index.ts` 863-894 | `src/index/update.rs` | 257 |
@@ -64,7 +64,8 @@ Recordings: `rust/fixtures/sb-app/W10-SWT1/` (`record.ts` → `root.json`, 155 c
   invalid channel after the setup wizard); here the lines are written.
 - `backup-roots` has no entry point; `scripts/backup.sh` still runs the Node module.
 - The Teams channel: refused by the existing `bootstrap_channels` message, "The Teams channel is
-  not available in this build of Strada.Brain".
+  not available in this build of Strada.Brain"
+  (`tests/w10_swt1_cli.rs::a_start_on_the_teams_channel_is_refused`).
 
 ## Windows
 
@@ -80,21 +81,26 @@ the setup address lost its query for a port out of range; `--version` printed `0
 version that is not a string. Not run by it: `assets-local-setup` beyond unknown models,
 `backup-roots` side by side, real sign-ins.
 
-Seen outside this unit, not changed: the boot log line "Delegation tier unresolved" holds
-`"spec":null` where Node omits the field; with the self vault indexing the full `src/`, the debug
-build took about 210 s to be ready against about 4 s for Node. Not measured on a release build.
+Seen outside this unit, not changed: with the self vault indexing the full `src/`, the debug
+build took about 210 s to be ready against about 4 s for Node (measured before the last merge of
+W10-BOOT2, not on a release build).
 
 ## Gates
 
-Linux x64, Node 26.15.0, git 2.43.0, on `feat/rust-next` at `96f0889c`. W10-BOOT2 as far as that
-and `cc87e8c5` of its branch hold it; its record had no `End:` line.
+Linux x64, Node 26.15.0, git 2.43.0, on `feat/rust-next` at `96f0889c` with
+`claude/rust-composition-root-avtnql` at `59ac3a97` merged. The record of W10-BOOT2 had no `End:`
+line at that commit.
+
+`STRADA_ENGINE` unset, `node` and `rust` for start, stop, restart and update:
+`tests/w10_swt1_cli.rs::start_stop_restart_and_update_go_where_strada_engine_says`.
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: clean.
-- `python3 ci/shard.py 0 4` … `3 4`: 3707, 5426, 4165 and 4232 tests passed. The one failure:
+- `python3 ci/shard.py 0 4` … `3 4`: 3709, 5426, 4165 and 4232 tests passed. The one failure:
   `xtask --test fix_guarded_rewrite_test` (3 tests), which needs git 2.44.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
-- Recordings made again at load 48 are byte for byte the same; the four `w10_swt1_*` test files
-  passed six times at that load after the terminal repair.
+- Recordings made again at load 48 are byte for byte the same (no file of the original changed
+  since); after the terminal repair and the last merge the four `w10_swt1_*` test files passed
+  under load.
 - `src/tests/fix-guarded.test.ts` was not run here (known to fail with this git).
 
 ## Waits
@@ -124,3 +130,5 @@ Every `await` of the original is a `.await` of a started task, or `yield_now` fo
 - `run_root_launcher`, `run_launcher_action`: the question, then the action.
 - `sync`, `doctor`, `assets_local_setup`: `import`, the command. `unity_link`: two `import`s,
   `runUnityLink`. `run` (command groups): the group's own `run`.
+
+- End: Thu Dec 31 12:42:37 UTC 2026
