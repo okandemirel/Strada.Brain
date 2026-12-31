@@ -47,9 +47,7 @@ since the follow-up.)
 
 ## Where the port differs
 
-- A failure of `recordProviderUsage` on a goal planning or decomposition call does not reach the
-  caller: the sink there (`sb_contracts` `ServedUsageSink`) returns nothing. See "Second
-  follow-up".
+No difference is known.
 
 ## Await points
 
@@ -198,12 +196,9 @@ No test of its own fails for these links of the chain: the consensus sink, the s
 worker adapter, the supervisor verification sink, `record_auxiliary_usage` and the ledger's run
 sink.
 
-Open: goal planning and decomposition calls bill through `ServedUsageSink`, which returns
-nothing. It is called from `sb-budget` and `sb-goals`, which were not opened. The original lets
-the failure through (`goal-decomposer.ts` 585 and 631); where each caller there catches it was not
-checked. The size is perhaps 80 to 120 lines, estimated and not compiled. In the port the
-supervisor planning path now drops the failure without a line (`supervisor_admission.rs`); the
-shell turn path logs `Provider usage was not recorded` at debug level.
+Left open then: the failed cost record of a goal planning or decomposition call, closed in the
+next section. What stood here said the original lets that failure through; it does not, see
+there.
 
 Test files of other units, changed so they compile with the new signatures: in the tests of
 `sb-agent` (W8-AG1, W8-AG2, W8-AGT1), `sb-engine` (ENG2 and the common runner), `sb-orchestrate`
@@ -219,3 +214,44 @@ still counts the fix as unguarded. In total 1380 suite results, 16073 passed, 13
 failed in that count are those 3 tests, run twice by `ci/shard.py`.
 
 Second follow-up end: Thu Dec 31 02:36:18 UTC 2026
+
+## Third follow-up
+
+Base: `feat/rust-next` at `9707a58b`, merged once at the start. Linux, Node 26.15.0. `sb-budget`
+and `sb-goals` were opened for this.
+
+What the original does with a cost record that fails on a goal planning or decomposition call:
+`goal-decomposer.ts` 585 (a failed attempt) and 631 (a reply) are both inside the `try` of
+`callLLMForDecomposition`, whose `catch` (696) warns `Goal decomposition LLM call failed` with
+the ledger's words and answers `null`. The reply is dropped; at 585 the ledger's error replaces
+the provider's and no further round is tried. Only words that `isProviderOutageError` knows get
+past it, as `GoalDecompositionProviderError`. Then, by caller:
+
+- the proactive root plan: `null` leads to the second attempt, then the single-node tree;
+- a sub-goal (depth 2): `null` leaves it unexpanded; the outage error ends the expanding (418);
+- a replan: `null` is logged as a skipped decomposition;
+- `orchestrator-goal-decomposition.ts`, proactive: the outage error is logged, the user is told,
+  the episode ends failed and it is thrown on; reactive: the `catch` logs
+  `Reactive goal decomposition failed`;
+- `supervisor-brain.ts` (409): the pipeline's `catch` answers `Task execution failed: ...`.
+
+Recorded: eleven fixed cases after the seeded ones in `W6-GOAL` `decomposer.json`; the 411
+earlier cases are unchanged. With the port still ignoring the error those eleven failed and the
+others passed.
+
+Changed: `ServedUsageSink` returns `Result<(), AppError>`; `report_served_usage`,
+`report_failed_call_usage` and `RecordProviderUsage` hand the failure on. The line
+`Provider usage was not recorded`, which the original does not have, is gone, and so is the
+`let _` on the supervisor's plan calls.
+
+One case each for the links that had none, each seen failing with only its link broken: the
+consensus sink, `record_auxiliary_usage` and the ledger's run sink (`sb-engine`
+`cost_record_links.rs`), the worker adapter and the plan calls' sink (`sb-agent`
+`cost_record_admission.rs`), the verification sink (`sb-orchestrate`
+`cost_record_verification.rs`). The shell turn's `record_provider_usage` closure has no case of
+its own.
+
+Test files of other units, changed so they compile: `sb-tasks` `ported_executor_main_*.rs`
+(W8-TSKT1, for the second follow-up's worker sink), `sb-agent` `ported_admission.rs`,
+`replay_admission.rs`, `replay_goals.rs`, `sb-budget` `replay.rs`, `sb-goals`
+`goal_decomposer_usage_test.rs`. The `W6-GOAL` recorder and player were extended.
