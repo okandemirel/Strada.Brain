@@ -263,3 +263,25 @@ Cases left out on Windows (played everywhere else):
 | sb-workspace/tests/replay.rs | `root-git-changed` | a file name with a newline | 2 |
 | sb-memory/tests/w5_mem3_replay.rs | four renames onto a directory, in both files | Windows says `EPERM`, not `EISDIR` | 8 |
 | sb-memory/tests/agentdb_memory_check_replay.rs | `no database` | SQLite takes a 1-byte file for empty on Unix only | 1 |
+
+## sb-nodehost, sb-net, sb-goals, sb-testkit, sb-speech, sb-instance, sb-launcher and sb-session on Windows
+
+No test of these is `#[cfg(unix)]` for this. Where Windows answers in another spelling (separators,
+a drive, file modes, a lock with no recorded start time, the error of a path through a file) the
+test reads the recorded answer as Windows gives it. `sb-nodehost`'s `mcp_client_test` expects
+`Connection closed` of a server that cannot start, as the original's SDK says there.
+
+Cases left out on Windows (played everywhere else):
+
+| Test | Cases | Reason | Cases |
+|---|---|---|---|
+| sb-nodehost/tests/runtime_replay_test.rs | `server list fails and stays` | a child ends at `SIGTERM` there, so it is waited for once; the other server cases cover the close | 1 |
+| sb-net/tests/w2_net_wire.rs | pinned requests to port 80, only where something listens on `127.0.0.1:80` | the recording has nothing listening there | 2 |
+| sb-goals/tests/replay_pure.rs | `signal` cases with `\` in a changed file's name | `path.basename` splits there; nothing else covers them | 4 |
+| sb-testkit/tests/replay.rs | `isAtOrUnder` finding a `/` path below its root | the original tests with `path.sep` | 8 |
+| sb-speech/tests/replay.rs | messages with a path `util.inspect` cut short | the cut counts this system's drive and `\` | 2 |
+| sb-instance/tests/replay.rs | locks of pid `1` and `-1` | no such process there; nothing else covers them | 9 |
+| sb-instance/tests/replay.rs | roots spelled from the working directory (`$REL`) | no relative path between two drives | 2 |
+| sb-instance/tests/replay.rs | runtimes matched by `cwd` to `//r/.` | a network share there | 6 |
+| sb-instance/tests/replay.rs | port probe `probe 2` | a wildcard listen succeeds beside a listener on `127.0.0.1` | 1 |
+| sb-launcher/tests/replay_test.rs | a POSIX install finding its folder on a `PATH` | `split(":")` cuts at the drive's colon | 13 |
