@@ -1329,6 +1329,7 @@ fn served_case(input: &Value) -> Value {
             ("model", opt_str(served.model.as_deref())),
             ("usage", tokens_value(&served.usage)),
         ]));
+        Ok(())
     });
     let unmeasured = report_served_usage(
         Some(&sink),
@@ -1339,8 +1340,9 @@ fn served_case(input: &Value) -> Value {
         },
         "outer",
         asked.as_ref(),
-    );
-    let billed = report_failed_call_usage(Some(&sink), &thrown, "outer", asked.as_ref());
+    )
+    .unwrap();
+    let billed = report_failed_call_usage(Some(&sink), &thrown, "outer", asked.as_ref()).unwrap();
     obj(vec![
         (
             "unmeasured",

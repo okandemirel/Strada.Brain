@@ -682,7 +682,8 @@ impl NodeSupervisor for PlanningBrain {
                 cache_read_input_tokens: None,
                 cache_read_field: None,
             },
-        });
+        })
+        .unwrap();
         Ok(Some(done("imported")))
     }
 }
