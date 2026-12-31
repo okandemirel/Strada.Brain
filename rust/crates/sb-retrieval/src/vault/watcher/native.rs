@@ -129,14 +129,9 @@ enum Entry {
     Dir,
 }
 
-#[cfg(unix)]
-fn inode(metadata: &std::fs::Metadata) -> u64 {
-    std::os::unix::fs::MetadataExt::ino(metadata)
-}
-
-#[cfg(not(unix))]
-fn inode(_: &std::fs::Metadata) -> u64 {
-    0
+/// `stats.ino`: the inode, on Windows the file's index; 0 when it cannot be asked.
+fn inode(metadata: &std::fs::Metadata, path: &str) -> u64 {
+    sb_log::node_fs::identity(metadata, path).map_or(0, |(_, ino)| ino)
 }
 
 #[cfg(unix)]
@@ -175,11 +170,11 @@ fn poll_reports(before: Stamp, now: Stamp) -> bool {
     before != now && (now.size != before.size || now.mtime > before.mtime || now.mtime == 0.0)
 }
 
-fn stamp(metadata: &std::fs::Metadata) -> Stamp {
+fn stamp(metadata: &std::fs::Metadata, path: &str) -> Stamp {
     Stamp {
         mtime: node::mtime_ms(metadata),
         size: metadata.len(),
-        inode: inode(metadata),
+        inode: inode(metadata, path),
     }
 }
 
@@ -353,7 +348,7 @@ impl Source {
     /// A tracked file as it is now: `None` when it is gone. Says whether that is a `change`.
     fn look(&self, path: &str, before: Stamp, touched: bool) -> Option<(Stamp, bool)> {
         let metadata = std::fs::metadata(path).ok()?;
-        let now = stamp(&metadata);
+        let now = stamp(&metadata, path);
         let differs = if self.polling {
             poll_reports(before, now)
         } else {
@@ -414,7 +409,7 @@ impl Source {
                 None if readable(&metadata) => {
                     events.push(WatchEvent::Add(path.clone()));
                     Entry::File {
-                        stamp: stamp(&metadata),
+                        stamp: stamp(&metadata, &path),
                         link: None,
                     }
                 }
@@ -424,7 +419,7 @@ impl Source {
                     let entry = match target {
                         Some(target) => Entry::Link { target },
                         None if readable(&metadata) && !kind.is_symlink() => Entry::File {
-                            stamp: stamp(&metadata),
+                            stamp: stamp(&metadata, &path),
                             link: None,
                         },
                         None => continue,
@@ -490,7 +485,7 @@ impl Source {
                     && !self.polling
                     && !listed.contains(&name)
                     && let Entry::File { stamp: last, .. } = &before
-                    && std::fs::metadata(&path).is_ok_and(|m| stamp(&m).inode == last.inode)
+                    && std::fs::metadata(&path).is_ok_and(|m| stamp(&m, &path).inode == last.inode)
                 {
                     events.push(WatchEvent::Change(path.clone()));
                 }
@@ -517,7 +512,7 @@ impl Source {
             .borrow_mut()
             .insert(dir.to_owned(), BTreeMap::new());
         if self.polling {
-            let now = std::fs::metadata(dir).map_or(Stamp::default(), |m| stamp(&m));
+            let now = std::fs::metadata(dir).map_or(Stamp::default(), |m| stamp(&m, dir));
             self.polled.borrow_mut().insert(dir.to_owned(), now);
         } else {
             self.watch(dir, RecursiveMode::NonRecursive);
@@ -553,7 +548,7 @@ impl Source {
         let now = metadata
             .as_ref()
             .filter(|m| !m.is_dir() && !self.skipped(&self.root, Some(m.is_file())))
-            .map(stamp);
+            .map(|m| stamp(m, &self.root));
         let before = self.single.replace(now);
         let root = self.root.clone();
         match now {
@@ -690,7 +685,7 @@ impl Source {
             let Some(entries) = self.dirs.borrow().get(&dir).cloned() else {
                 continue;
             };
-            let now = std::fs::metadata(&dir).map_or(Stamp::default(), |m| stamp(&m));
+            let now = std::fs::metadata(&dir).map_or(Stamp::default(), |m| stamp(&m, &dir));
             let before = self
                 .polled
                 .borrow_mut()
