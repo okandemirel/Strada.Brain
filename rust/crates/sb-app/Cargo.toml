@@ -134,3 +134,8 @@ features = ["test-hooks"]
 workspace = true
 [dev-dependencies.tempfile]
 version = "3"
+
+# W10-ITG1: the executor the board cases drive.
+[dev-dependencies.sb-tasks]
+path = "../sb-tasks"
+features = ["test-hooks"]
