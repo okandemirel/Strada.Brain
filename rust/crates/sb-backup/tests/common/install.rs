@@ -240,7 +240,7 @@ pub fn serve(database: &str, token: &str) -> Option<(String, Vec<u8>)> {
 impl Install {
     pub fn new() -> Self {
         let dir = TempDir::new().unwrap();
-        let root = fs::canonicalize(dir.path()).unwrap();
+        let root = sb_log::node_fs::canonicalize(dir.path()).unwrap();
         let root = root.to_str().unwrap().to_owned();
         let memory = join(&[&root, ".strada-memory"]);
         let home = join(&[&root, ".strada"]);

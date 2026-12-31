@@ -43,7 +43,7 @@ fn number(value: &Value) -> u64 {
 impl World {
     pub fn new() -> Self {
         let dir = TempDir::new().unwrap();
-        let root = fs::canonicalize(dir.path()).unwrap();
+        let root = sb_log::node_fs::canonicalize(dir.path()).unwrap();
         let root = root.to_str().unwrap().to_owned();
         fs::create_dir(format!("{root}/tmp")).unwrap();
         World {
@@ -65,8 +65,16 @@ impl World {
     }
 
     pub fn clean(&self, given: &str) -> String {
-        let mut out = given
-            .replace(&self.root, "$T")
+        // Windows writes `\\`, doubled inside JSON: one spelling is compared.
+        let slashes = |s: &str| {
+            if cfg!(windows) {
+                s.replace("\\\\", "/").replace('\\', "/")
+            } else {
+                s.to_owned()
+            }
+        };
+        let mut out = slashes(given)
+            .replace(&slashes(&self.root), "$T")
             .replace(&format!("pid {}", std::process::id()), "pid $PID");
         for (pattern, with) in [
             (r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", "$$ISO"),
@@ -160,7 +168,10 @@ impl World {
             }
             let full = format!("{dir}/{name}");
             let found = fs::symlink_metadata(&full).unwrap();
-            let below = full.strip_prefix(&format!("{}/", self.root)).unwrap();
+            let below = full
+                .strip_prefix(&self.root)
+                .and_then(|rest| rest.strip_prefix(['/', std::path::MAIN_SEPARATOR]))
+                .unwrap();
             let shown = Value::from(self.clean(below));
             let mode = Value::from(format!("{:o}", node_fs::mode_of(&found) & 0o777));
             if found.is_symlink() {

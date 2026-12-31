@@ -3,14 +3,20 @@
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
+#[cfg(unix)]
 mod common;
 
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
 
+#[cfg(unix)]
 use common::World;
+#[cfg(unix)]
 use sb_js::json::{self, Value};
+#[cfg(unix)]
 use sb_replay::{Case, Outcome, load_here, replay};
 
+#[cfg(unix)]
 fn run(case: &Case) -> Outcome {
     // The umask is the process's: one scenario at a time, and each leaves it as usual.
     let mut world = World::new();
@@ -21,7 +27,6 @@ fn run(case: &Case) -> Outcome {
         seen.extend(world.step(step.as_array().unwrap()));
     }
     // SAFETY: `umask` cannot fail.
-    #[cfg(unix)] // Windows has no umask.
     #[allow(unsafe_code)]
     unsafe {
         libc::umask(0o022);
@@ -29,6 +34,7 @@ fn run(case: &Case) -> Outcome {
     Outcome::Ok(Value::from(seen))
 }
 
+#[cfg(unix)]
 /// macOS has no `/dev/full`, and whether a file may be made there is refused with EPERM (27, where
 /// the cases were recorded) or with EACCES (26): this system is asked which.
 fn as_this_macos_refuses(case: &mut Case) {
@@ -45,6 +51,7 @@ fn as_this_macos_refuses(case: &mut Case) {
     case.expect = Outcome::Ok(json::parse(&text).unwrap());
 }
 
+#[cfg(unix)] // Recorded on Unix: see RECORD-W10-WIN1.md.
 #[test]
 fn every_recorded_scenario_plays_the_same() {
     // Another fixture, for inputs made after the port was written.

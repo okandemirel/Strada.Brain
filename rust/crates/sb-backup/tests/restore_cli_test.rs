@@ -116,12 +116,24 @@ fn installation_with_backup(sidecars: bool) -> Fixture {
     }
 }
 
+/// `cp -R`, which Windows does not have of its own.
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+    if from.is_dir() {
+        fs::create_dir(to).unwrap();
+        for entry in fs::read_dir(from).unwrap() {
+            let name = entry.unwrap().file_name();
+            copy_tree(&from.join(&name), &to.join(&name));
+        }
+    } else {
+        fs::copy(from, to).unwrap();
+    }
+}
+
 /// The archive `backup.sh` produces: a `backup_<timestamp>/` directory inside it.
 fn make_archive(f: &Fixture) -> String {
     let dir = f.t.at("archive-src/backup_20260918_000000");
     make_dirs(&sb_js::path::dirname(&dir));
-    let copied = Command::new("cp").args(["-R", &f.backup, &dir]).status();
-    assert!(copied.unwrap().success());
+    copy_tree(std::path::Path::new(&f.backup), std::path::Path::new(&dir));
     let archive = f.t.at("backup_20260918_000000.tar.gz");
     Command::new("tar")
         .args(["-czf", &archive, "-C", &sb_js::path::dirname(&dir)])
@@ -277,7 +289,11 @@ fn parses_flags_refuses_both_sources_at_once_and_finds_the_manifest_either_way()
     assert!(
         parsed
             .roots
-            .contains(&("memory".to_owned(), "/tmp/m".to_owned()))
+            .contains(&(
+                "memory".to_owned(),
+                // The flag is resolved: on Windows it lands on the current drive.
+                sb_js::path::resolve(&["/tmp/m"], String::new)
+            ))
     );
     assert!(parsed.dry_run);
     assert!(parsed.skip_checksums);
@@ -310,7 +326,8 @@ fn refuses_a_manifest_whose_own_sidecar_disagrees_before_touching_a_database() {
     )
     .unwrap();
     let victim_bytes = fs::read(&victim).unwrap();
-    f.t.tamper(|m| m.set("roots.memory", &format!("\"{victim_root}\"")));
+    let quoted = sb_js::json::stringify(&victim_root.as_str().into()).unwrap();
+    f.t.tamper(|m| m.set("roots.memory", &quoted));
     let before = read(&f.memory_db);
 
     let (code, output) = restore(&f.t, &["--backup-dir", &f.backup]);
@@ -371,8 +388,15 @@ fn refuses_while_a_database_still_has_a_user_attached_and_says_how_to_proceed() 
 
     let (code, output) = restore(&f.t, &["--backup-dir", &f.backup, "--allow-attached-users"]);
     assert_match(&output, "--allow-attached-users");
-    assert_eq!(code, 0, "{output}");
-    assert_eq!(read(&f.memory_db).len(), 2);
+    if cfg!(windows) {
+        // Windows renames no file that a connection holds open: the swap is refused and undone.
+        assert_eq!(code, 1, "{output}");
+        assert_match(&output, "EBUSY");
+        assert_match(&output, "rolled back");
+    } else {
+        assert_eq!(code, 0, "{output}");
+        assert_eq!(read(&f.memory_db).len(), 2);
+    }
     drop(live);
 }
 
@@ -457,6 +481,7 @@ fn unpacks_where_node_keeps_temporary_files() {
         return;
     }
     // As the original's message has it: the name before the random part is drawn.
+    #[cfg(not(windows))]
     for name in ["TMP", "TEMP"] {
         let child = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", NAME, "--nocapture"])
@@ -470,5 +495,31 @@ fn unpacks_where_node_keeps_temporary_files() {
         let failure =
             "ENOENT: no such file or directory, mkdtemp '/proc/no-such/strada-restore-XXXXXX'";
         assert!(output.contains(failure), "{output}");
+    }
+    // Windows reads TEMP before TMP. The child's own fixture follows TMP, so the folder that
+    // cannot be made (one below a file) is named in TEMP, and TMP alone by where it unpacks.
+    #[cfg(windows)]
+    {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let held = dir.path().to_owned();
+        fs::write(join(&[&held, "file"]), "").unwrap();
+        let bad = join(&[&held, "file", "no-such"]);
+        let child = |temp: &str, tmp: &str| {
+            let child = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", NAME, "--nocapture"])
+                .env("SB_BACKUP_CHILD", "1")
+                .env("TEMP", temp)
+                .env("TMP", tmp)
+                .output()
+                .unwrap();
+            String::from_utf8(child.stdout).unwrap()
+        };
+        let output = child(&bad, &held);
+        let prefix = join(&[&bad, "strada-restore-"]);
+        let failure = format!("ENOENT: no such file or directory, mkdtemp '{prefix}XXXXXX'");
+        assert!(output.contains(&failure), "{output}");
+        let output = child("", &held);
+        let unpacked = format!("to {}", join(&[&held, "strada-restore-"]));
+        assert!(output.contains(&unpacked), "{output}");
     }
 }
