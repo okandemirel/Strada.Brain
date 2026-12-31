@@ -180,7 +180,7 @@ fn replay_all(op: &str) {
         "/../../fixtures/sb-app/W10-BOOT1/check.json"
     );
     let mut replayed = 0;
-    for case in sb_replay::load(Path::new(path)).unwrap() {
+    for case in sb_replay::load_here(Path::new(path)).unwrap() {
         // How deep a link to its own folder is followed is the system's.
         let own = case.name.ends_with("a link to the folder it is in");
         if case.op != op || (own && !cfg!(target_os = "linux")) {

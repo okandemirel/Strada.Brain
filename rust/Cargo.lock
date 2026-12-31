@@ -2075,7 +2075,6 @@ dependencies = [
  "sb-toolset",
  "sb-turn",
  "sb-values",
- "sb-verify",
  "sb-web",
  "sha1",
  "thiserror",
