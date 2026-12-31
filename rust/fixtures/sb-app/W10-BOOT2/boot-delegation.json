@@ -174,19 +174,19 @@
   ],
   [
    "info",
-   "[PluginRegistry] Registered plugin"
-  ],
-  [
-   "info",
-   "[PluginRegistry] Registered plugin"
-  ],
-  [
-   "info",
    "[vault] async init complete for knowledge:<hash>"
   ],
   [
    "info",
+   "[PluginRegistry] Registered plugin"
+  ],
+  [
+   "info",
    "[vault] async init complete for generic:<hash>"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Registered plugin"
   ],
   [
    "info",
@@ -528,6 +528,10 @@
   [
    "info",
    "Monitor episode terminal"
+  ],
+  [
+   "warn",
+   "[chunker] per-file chunk cap exceeded; truncating"
   ],
   [
    "mark",
