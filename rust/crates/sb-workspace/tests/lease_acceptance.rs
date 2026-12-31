@@ -244,7 +244,8 @@ fn holds_when_the_project_is_reached_through_a_symlink_and_a_link_in_it_leads_in
         let checks = format!("{}/Assets/Scripts/Checks", lease.path());
         match std::fs::symlink_metadata(&checks) {
             Ok(found) if found.is_dir() => std::fs::remove_dir_all(&checks).unwrap(),
-            Ok(_) => std::fs::remove_file(&checks).unwrap(),
+            // `unlink`, which takes a link to a folder away on Windows too.
+            Ok(_) => sb_log::node_fs::remove_file(&checks).unwrap(),
             Err(_) => {}
         }
         put(&lease.path(), &through, "Assert.Pass();");
