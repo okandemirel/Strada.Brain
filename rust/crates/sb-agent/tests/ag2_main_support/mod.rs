@@ -75,7 +75,13 @@ pub fn run_logged<F: Future<Output = ()> + 'static>(body: impl FnOnce() -> F + '
     run_at("debug", body);
 }
 
+thread_local! {
+    /// Whether what this case logs reaches the ring.
+    static KEEPS_LOG: Cell<bool> = const { Cell::new(false) };
+}
+
 fn run_at<F: Future<Output = ()> + 'static>(level: &str, body: impl FnOnce() -> F + 'static) {
+    KEEPS_LOG.set(level != "off");
     let dir = TempDir::new().unwrap();
     sb_log::create_logger(level, &format!("{}/cases.log", dir.path())).unwrap();
     let done = Rc::new(Cell::new(false));
@@ -139,6 +145,23 @@ pub fn response(text: &str, calls: Vec<ToolCall>) -> ProviderResponse {
         meta: None,
         auxiliary_usage: None,
     }
+}
+
+/// [`response`] with this usage.
+pub fn response_using(
+    text: &str,
+    calls: Vec<ToolCall>,
+    input: f64,
+    output: f64,
+) -> ProviderResponse {
+    let mut answer = response(text, calls);
+    answer.usage = Some(TokenUsage {
+        input_tokens: input,
+        output_tokens: output,
+        total_tokens: input + output,
+        ..Default::default()
+    });
+    answer
 }
 
 /// `{ id, name, input }`.
@@ -540,6 +563,8 @@ pub struct Chan {
     pub markdowns: RefCell<Vec<(String, String)>>,
     pub confirmations: RefCell<Vec<ConfirmationRequest>>,
     pub answer: RefCell<String>,
+    /// Answers given before `answer`, one confirmation each.
+    pub answers_once: RefCell<VecDeque<String>>,
 }
 
 impl Chan {
@@ -549,6 +574,7 @@ impl Chan {
             markdowns: RefCell::default(),
             confirmations: RefCell::default(),
             answer: RefCell::new("Yes".to_owned()),
+            answers_once: RefCell::default(),
         })
     }
 
@@ -588,7 +614,8 @@ impl IChannelSender for Chan {
 impl IChannelInteractive for Chan {
     async fn request_confirmation(&self, req: ConfirmationRequest) -> Result<JsString, AppError> {
         self.confirmations.borrow_mut().push(req);
-        Ok(js(&self.answer.borrow()))
+        let next = self.answers_once.borrow_mut().pop_front();
+        Ok(js(&next.unwrap_or_else(|| self.answer.borrow().clone())))
     }
 }
 
@@ -840,9 +867,12 @@ impl Fixture {
         );
         options.read_only = false;
         options.require_confirmation = true;
-        // The original's mock provider has no `chatStream`: its stream throws and `chat()`
-        // answers. Here the run goes to `chat()` at once. Streaming cases set this back.
-        options.streaming_enabled = Some(false);
+        // The mock provider has no `chatStream`: a call's stream throws and `chat()` answers, as
+        // in the original. That logs an error, which a run would read back from the ring, so
+        // where the ring is kept the call goes to `chat()` at once.
+        if KEEPS_LOG.get() {
+            options.streaming_enabled = Some(false);
+        }
         options
     }
 

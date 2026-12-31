@@ -7,6 +7,7 @@
 
 use std::rc::Rc;
 
+use sb_contracts::AppError;
 use sb_js::json::{self, Value};
 use sb_log::{Meta, get_logger, get_logger_safe};
 use sb_rt::start;
@@ -21,6 +22,7 @@ use super::canvas_storage::{
 };
 use super::json_body::read_json_body;
 use super::route_segment::safe_decode_segment;
+use super::server::answer_dispatch_failure;
 use super::server_types::{incoming_headers, object, send_json};
 use crate::channels::web::transport::http::{Exchange, Response};
 
@@ -155,30 +157,30 @@ fn column_text(value: &Value) -> Option<String> {
     value.as_str().map(|s| s.to_string_lossy())
 }
 
-/// The owner recorded on a row, else the session the row is keyed by.
-fn row_owner(canvas: &CanvasState) -> Option<String> {
-    canvas
-        .user_id
-        .as_ref()
-        .and_then(column_text)
-        .map(|user| sb_js::trim(&user).to_owned())
-        .filter(|user| !user.is_empty())
+/// `userId?.trim()`: the owner recorded on a row, if any. A column that holds no text has no
+/// `trim`, which the original throws over.
+fn row_owner(canvas: &CanvasState) -> Result<Option<String>, AppError> {
+    let Some(user) = &canvas.user_id else {
+        return Ok(None);
+    };
+    let Some(user) = column_text(user) else {
+        let mut error = AppError::new("stored?.userId?.trim is not a function");
+        error.name = "TypeError".to_owned();
+        return Err(error);
+    };
+    let user = sb_js::trim(&user);
+    Ok((!user.is_empty()).then(|| user.to_owned()))
 }
 
 /// The identity a canvas belongs to. A canvas that does not exist yet belongs to the session
 /// the URL names, so a first save works for the identity making it and for nobody else.
-fn canvas_owner(storage: &CanvasStorage, session_id: &str) -> String {
-    let stored = stored_canvas(storage, session_id);
-    stored
-        .as_ref()
-        .and_then(row_owner)
-        .or_else(|| {
-            stored
-                .as_ref()
-                .and_then(|s| column_text(&s.session_id))
-                .filter(|s| !s.is_empty())
-        })
-        .unwrap_or_else(|| session_id.to_owned())
+fn canvas_owner(storage: &CanvasStorage, session_id: &str) -> Result<String, AppError> {
+    let Some(stored) = stored_canvas(storage, session_id) else {
+        return Ok(session_id.to_owned());
+    };
+    let session = || column_text(&stored.session_id).filter(|s| !s.is_empty());
+    let owner = row_owner(&stored)?.or_else(session);
+    Ok(owner.unwrap_or_else(|| session_id.to_owned()))
 }
 
 /// Answer and return false when this caller may not touch the session's canvas.
@@ -188,8 +190,16 @@ fn allow_canvas(
     session_id: &str,
     what: &str,
 ) -> bool {
+    let owner = match canvas_owner(storage, session_id) {
+        Ok(owner) => owner,
+        Err(error) => {
+            // Thrown past the routes: the server's listener answers.
+            answer_dispatch_failure(exchange, &error);
+            return false;
+        }
+    };
     let resource = InstanceResource {
-        profile_id: Some(canvas_owner(storage, session_id)),
+        profile_id: Some(owner),
         chat_id: None,
     };
     let headers = incoming_headers(&exchange.req);

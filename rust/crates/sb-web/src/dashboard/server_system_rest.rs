@@ -191,7 +191,7 @@ fn lifecycle_data(storage: &LearningStorage) -> Option<LifecycleData> {
 }
 
 /// `aggregateWeeklyCounters`: one entry per week, the latest first.
-fn aggregate_weekly_counters(counters: &[WeeklyCounter]) -> Vec<LifecycleWeeklyTrend> {
+pub fn aggregate_weekly_counters(counters: &[WeeklyCounter]) -> Vec<LifecycleWeeklyTrend> {
     let mut weeks: Vec<LifecycleWeeklyTrend> = Vec::new();
     for counter in counters {
         let at = weeks

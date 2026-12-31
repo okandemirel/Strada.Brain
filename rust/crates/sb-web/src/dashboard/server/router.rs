@@ -76,7 +76,7 @@ impl MonitorTaskManager for MonitorTasks {
 
 /// The answer for a request whose handler threw: 400 when the URL itself did not decode,
 /// 500 otherwise.
-fn answer_dispatch_failure(ex: &Exchange, error: &AppError) {
+pub(in crate::dashboard) fn answer_dispatch_failure(ex: &Exchange, error: &AppError) {
     let url = ex.req.url.as_str();
     let meta: Meta = [
         ("method", Value::from(ex.req.method.as_str())),

@@ -14,7 +14,6 @@ use std::rc::Rc;
 
 use ag2_main_support::*;
 use sb_agent::agents::orchestrator::{Orchestrator, TaskExecutionContext};
-use sb_config::config::config_types::defaults::DEFAULT_TASK_CONFIG;
 use sb_contracts::AppError;
 use sb_contracts::agents::agent_state::StepResult;
 use sb_contracts::agents::providers::provider_core_interface::{
@@ -320,7 +319,7 @@ fn an_empty_streamed_answer_is_recorded_as_a_failure() {
     run(|| async {
         let fx = Fixture::new();
         let provider = Provider::named("empty-provider");
-        provider.always_stream(says("   "));
+        provider.always_stream(answers(response_using("   ", Vec::new(), 10.0, 0.0)));
         let (orch, session) = (streaming(&fx, 5000.0), session());
         let sent = Sent {
             orch: &orch,
@@ -836,7 +835,6 @@ fn a_spent_interactive_budget_is_stored_as_a_failure() {
             .always(uses("", vec![call("tc-loop", "file_read", "{}")]));
         let mut options = learnt.options(false, tools(&["file_read"]));
         options.max_iterations = Some(2.0);
-        options.task_config = Some(DEFAULT_TASK_CONFIG);
         let orch = Orchestrator::new(options).unwrap();
         ask(&orch, "chat-port-maxiter", "add a health bar to the player").await;
 

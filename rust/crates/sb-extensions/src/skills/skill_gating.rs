@@ -237,6 +237,12 @@ const ARRAY_MEMBERS: [&str; 38] = [
     "constructor",
 ];
 
+/// Whether a plain object, or an array, that has no member `name` of its own still answers with
+/// something for it.
+pub fn is_inherited(name: &str, of_array: bool) -> bool {
+    OBJECT_MEMBERS.contains(&name) || (of_array && ARRAY_MEMBERS.contains(&name))
+}
+
 /// What a step down the path landed on.
 enum At<'a> {
     Value(&'a Value),
