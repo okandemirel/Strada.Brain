@@ -95,6 +95,8 @@ reading; see the last section.
 - `sb-app/tests/w10_boot3_stage_model_choice.rs`: the statistics callback answers a `Result`
   now; the test follows the new signature.
 - `StdConsole` of the shutdown handlers writes through `sb_log::patient`.
+- `sb-devtools`: `NODE_CHANNEL_FD` is added to the environment audit's Rust-only names; the
+  shutdown handlers read it, and the audit's own case failed without the entry.
 - `sb-goals`: `GoalStorage::close_shared`, additive, for a holder that shares the storage.
 
 ## Differences in the composition ranges, to settle before they run
