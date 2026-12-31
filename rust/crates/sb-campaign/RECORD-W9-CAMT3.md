@@ -99,3 +99,4 @@ fail, as `xtask/RECORD-W11-GATE1.md` says they do (this unit changes nothing of 
 recordings came out byte for byte the same when recorded again under load. The provider-key scan
 passes.
 
+- End: Thu Dec 31 03:02:33 UTC 2026
