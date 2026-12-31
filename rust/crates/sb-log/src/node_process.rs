@@ -91,7 +91,8 @@ pub fn kill(pid: i32, signal: i32) -> Result<(), &'static str> {
                     }
                 }
             }
-            number if (0..32).contains(&number) => Err("ENOSYS"),
+            // libuv's `NSIG` is `SIGWINCH + 1`.
+            number if (0..=28).contains(&number) => Err("ENOSYS"),
             _ => Err("EINVAL"),
         };
         if pid != 0 {
@@ -132,9 +133,30 @@ pub fn host_name() -> String {
     String::from_utf8_lossy(name).into_owned()
 }
 
+/// `os.hostname()`: the name the network knows, whose case and length `COMPUTERNAME` does not
+/// keep.
 #[cfg(windows)]
+#[allow(unsafe_code)]
 pub fn host_name() -> String {
-    std::env::var("COMPUTERNAME").unwrap_or_default()
+    use windows_sys::Win32::Networking::WinSock::{GetHostNameW, WSACleanup, WSADATA, WSAStartup};
+
+    let mut name = [0_u16; 256];
+    // SAFETY: the structure is plain numbers the call fills, and the length is the buffer's. The
+    // library is let go only where it was taken.
+    let failed = unsafe {
+        let mut data: WSADATA = std::mem::zeroed();
+        if WSAStartup(0x0202, &raw mut data) != 0 {
+            return String::new();
+        }
+        let failed = GetHostNameW(name.as_mut_ptr(), 256) != 0;
+        WSACleanup();
+        failed
+    };
+    if failed {
+        return String::new();
+    }
+    let name = name.split(|unit| *unit == 0).next().unwrap_or_default();
+    String::from_utf16_lossy(name)
 }
 
 #[cfg(test)]
