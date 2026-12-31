@@ -13,7 +13,8 @@ import os
 import re
 import subprocess
 import sys
-import threading
+import tempfile
+import time
 
 SILENCE = 20 * 60
 
@@ -43,22 +44,35 @@ def hangs():
 
 def cargo_test(args):
     """Runs cargo test, passes its output on, and returns it with the exit code."""
-    run = subprocess.Popen(
-        ["cargo", "test", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL
-    )
+    # Into a file, not a pipe: a Node child that a test kills leaves a shared pipe unable to block,
+    # and then a full one ends the test program, and cargo with it, in the middle of a line.
     said = []
-    alarm = threading.Timer(SILENCE, hangs)
-    alarm.start()
-    for line in run.stdout:
-        alarm.cancel()
-        alarm = threading.Timer(SILENCE, hangs)
-        alarm.start()
-        text = line.decode("utf-8", "replace")
-        said.append(text)
-        if not re.match(r"test .* \.\.\. (ok|ignored.*)$", text):
-            sys.stdout.write(text[:2000])
-    alarm.cancel()
-    return run.wait(), "".join(said)
+    with tempfile.TemporaryFile() as out:
+        run = subprocess.Popen(["cargo", "test", *args], stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        rest, at, heard, ended = b"", 0, time.monotonic(), False
+        while True:
+            new = os.pread(out.fileno(), 1 << 20, at)
+            at += len(new)
+            *whole, rest = (rest + new).split(b"\n")
+            if new:
+                heard = time.monotonic()
+            elif ended:
+                whole = [rest] if rest else []
+            elif run.poll() is not None:
+                ended = True
+            elif time.monotonic() - heard > SILENCE:
+                hangs()
+            else:
+                time.sleep(0.5)
+            for line in whole:
+                text = line.decode("utf-8", "replace") + "\n"
+                said.append(text)
+                if not re.match(r"test .* \.\.\. (ok|ignored.*)$", text):
+                    sys.stdout.write(text if len(text) <= 2000 else text[:2000] + "\n")
+            sys.stdout.flush()
+            if ended and not new:
+                break
+    return run.returncode, "".join(said)
 
 
 def passed(said):
