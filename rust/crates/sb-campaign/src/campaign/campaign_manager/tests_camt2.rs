@@ -4,6 +4,8 @@
 
 mod support;
 mod cancel;
+mod catalogue;
 mod coverage;
+mod gdd;
 mod intake;
 mod receipts;
