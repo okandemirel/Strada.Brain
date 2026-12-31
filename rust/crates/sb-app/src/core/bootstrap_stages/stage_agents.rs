@@ -1242,7 +1242,7 @@ async fn deployment(
 
     let readiness_checker: Rc<dyn DeploymentReadinessCheckerContract> =
         match &deps.create_readiness_checker {
-            Some(create) => create(deployment_config.clone(), project_root),
+            Some(create) => create(deployment_config.clone(), project_root)?,
             None => Rc::new(ReadinessChecker::new(
                 deployment_config.clone(),
                 project_root,

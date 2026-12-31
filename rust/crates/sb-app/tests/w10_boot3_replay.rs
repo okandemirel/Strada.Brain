@@ -10,8 +10,8 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
-use sb_acceptance::campaign::types::PlayerBuildEvidence;
 use sb_acceptance::campaign::scope_types::SuiteFilter;
+use sb_acceptance::campaign::types::PlayerBuildEvidence;
 use sb_app::core::bootstrap_stages::producer_receipt_text::extract_receipt;
 use sb_app::core::bootstrap_stages::stage_runtime::campaign_wiring::*;
 use sb_app::core::bootstrap_stages::stage_runtime::evidence::player_artifact::looks_like_player;
@@ -57,9 +57,10 @@ fn said(value: &Option<JsString>) -> Option<Value> {
 }
 
 fn bytes(hex: &str) -> Vec<u8> {
-    (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(hex.get(i..i + 2).unwrap(), 16).unwrap())
+    let digit = |c: &u8| char::from(*c).to_digit(16).unwrap() as u8;
+    hex.as_bytes()
+        .chunks(2)
+        .map(|pair| digit(&pair[0]) * 16 + digit(&pair[1]))
         .collect()
 }
 
@@ -82,7 +83,12 @@ fn materialize(root: &str, files: &Value) {
             None => {
                 let size = number(file, "size").unwrap_or(0.0) as usize;
                 let mut body = vec![number(file, "fill").unwrap_or(0.0) as u8; size];
-                for patch in file.get("at").and_then(Value::as_array).into_iter().flatten() {
+                for patch in file
+                    .get("at")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
                     let patch = patch.as_array().unwrap();
                     let at = patch[0].as_number().unwrap() as usize;
                     let over = bytes(&patch[1].as_str().unwrap().to_string_lossy());
@@ -101,9 +107,8 @@ fn materialize(root: &str, files: &Value) {
 }
 
 fn evidence(e: &PlayerBuildEvidence) -> Value {
-    let strings = |items: &Vec<JsString>| {
-        Value::Array(items.iter().cloned().map(Value::String).collect())
-    };
+    let strings =
+        |items: &Vec<JsString>| Value::Array(items.iter().cloned().map(Value::String).collect());
     let n = |v: Option<f64>| v.map(Value::Number);
     object(vec![
         ("ran", Some(Value::Bool(e.ran))),
@@ -340,8 +345,8 @@ fn evidence_verdicts_and_update_notices_match_the_original() {
         materialize(&root, files);
         root
     };
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-app/W10-BOOT3/verdicts.json");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/W10-BOOT3/verdicts.json");
     sb_replay::assert_replay(&fixture, |case| match case.op.as_str() {
         "looksLikePlayer" => {
             let root = folder(case.input.get("files").unwrap());

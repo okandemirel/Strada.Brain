@@ -99,3 +99,32 @@ features = ["test-hooks"]
 [dev-dependencies.sb-orchestrate]
 path = "../sb-orchestrate"
 features = ["test-hooks"]
+
+# W10-BOOT3: the registry and the stores the boot stage tests build.
+[dev-dependencies.sb-nodehost]
+path = "../sb-nodehost"
+
+# The test hooks that show what the boot stages built.
+[dev-dependencies.sb-campaign]
+path = "../sb-campaign"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-acceptance]
+path = "../sb-acceptance"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-unity]
+path = "../sb-unity"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-learning]
+path = "../sb-learning"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-web]
+path = "../sb-web"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-records]
+path = "../sb-records"
+features = ["test-hooks"]

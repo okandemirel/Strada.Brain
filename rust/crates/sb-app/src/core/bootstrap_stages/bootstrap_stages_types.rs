@@ -426,6 +426,34 @@ pub struct TaskRuntimeStageDeps {
             ) -> Rc<ProgressReporter>,
         >,
     >,
+    /// For tests: what the campaign layer was built with, once it is built.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub observe_campaign: Option<Box<dyn Fn(CampaignBuilt)>>,
+    /// For tests: stands around the provider source the acceptance writer picks from.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub wrap_writer_source: Option<WrapWriterSource>,
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+pub type WrapWriterSource = Box<
+    dyn Fn(
+        Rc<dyn sb_acceptance::campaign::acceptance::writer_select::WriterProviderSource>,
+    ) -> Rc<dyn sb_acceptance::campaign::acceptance::writer_select::WriterProviderSource>,
+>;
+
+/// The campaign manager and what the stage gave it.
+#[cfg(any(test, feature = "test-hooks"))]
+pub struct CampaignBuilt {
+    pub manager: Rc<sb_campaign::campaign::campaign_manager::manager::CampaignManager>,
+    pub planner: Rc<sb_campaign::campaign::campaign_planner::CampaignPlanner>,
+    pub style_analysis: Rc<sb_unity::agents::style::style_analysis::StyleAnalysis>,
+    pub acceptance_author: Rc<sb_acceptance::campaign::acceptance::author::AcceptanceAuthor>,
+    pub vision_provider:
+        Option<Rc<dyn sb_contracts::agents::providers::provider_interface::IAIProvider>>,
+    pub storage: Rc<sb_acceptance::campaign::campaign_storage::CampaignStorage>,
+    pub max_requirement_rows: Option<f64>,
+    pub run_acceptance_suite: Option<sb_acceptance::campaign::scope_types::AcceptanceSuiteRunner>,
+    pub device_installer: Option<Rc<dyn sb_acceptance::campaign::device_run::DeviceInstaller>>,
 }
 
 pub struct CommandHandlerParams {
@@ -565,8 +593,9 @@ pub struct MemoryConsolidationStageDeps {
     pub create_memory_consolidation_engine: Option<CreateConsolidationEngine>,
 }
 
-pub type CreateReadinessChecker =
-    Box<dyn Fn(DeploymentConfig, &str) -> Rc<dyn DeploymentReadinessCheckerContract>>;
+pub type CreateReadinessChecker = Box<
+    dyn Fn(DeploymentConfig, &str) -> Result<Rc<dyn DeploymentReadinessCheckerContract>, AppError>,
+>;
 
 pub type CreateDeploymentExecutor = Box<
     dyn Fn(

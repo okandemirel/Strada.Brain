@@ -77,6 +77,8 @@ use sb_turn::agents::providers::selection::chosen_provider::{
 };
 
 use crate::core::auto_updater::{AutoUpdater, AutoUpdaterOptions, BackgroundExecutorLike, Machine};
+#[cfg(any(test, feature = "test-hooks"))]
+use crate::core::bootstrap_stages::bootstrap_stages_types::CampaignBuilt;
 use crate::core::bootstrap_stages::bootstrap_stages_types::{
     CommandHandlerParams, MessageRouterParams, SharedIdentity, TaskRuntimeStageDeps,
     TaskRuntimeStageResult,
@@ -730,8 +732,14 @@ pub async fn initialize_task_runtime_stage(
             Some(config.streaming_enabled),
         ));
         let healthy = health.clone();
+        let writers: Rc<dyn WriterProviderSource> = Rc::new(Writers(providers.clone()));
+        #[cfg(any(test, feature = "test-hooks"))]
+        let writers = match &deps.wrap_writer_source {
+            Some(wrap) => wrap(writers),
+            None => writers,
+        };
         let acceptance_author = Rc::new(AcceptanceAuthor::new(AcceptanceAuthorOptions {
-            providers: Rc::new(Writers(providers.clone())),
+            providers: writers,
             configured: scope.acceptance_writer.as_ref().map(|w| ConfiguredWriter {
                 provider: w.provider.clone(),
                 model: w.model.clone(),
@@ -740,7 +748,16 @@ pub async fn initialize_task_runtime_stage(
             streaming: Some(config.streaming_enabled),
         }));
         let env: Env = params.machine.env.clone();
-        let manager = CampaignManager::new(CampaignManagerOptions {
+        #[cfg(any(test, feature = "test-hooks"))]
+        let (seen_planner, seen_style, seen_author, seen_storage) = (
+            planner.clone(),
+            style.clone(),
+            acceptance_author.clone(),
+            campaign_storage.clone(),
+        );
+        #[cfg(any(test, feature = "test-hooks"))]
+        let seen_vision = vision_provider.as_ref().map(|seat| seat.provider.clone());
+        let options = CampaignManagerOptions {
             storage: campaign_storage,
             planner,
             implementation_revive_delay_ms: None,
@@ -785,7 +802,29 @@ pub async fn initialize_task_runtime_stage(
             env,
             db: params.db.clone(),
             random: Rc::new(sb_channels::channels::message_queue::math_random),
-        });
+        };
+        #[cfg(any(test, feature = "test-hooks"))]
+        let seen = (
+            options.max_requirement_rows,
+            options.run_acceptance_suite.clone(),
+            options.device_installer.clone(),
+        );
+        let manager = CampaignManager::new(options);
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(observe) = &deps.observe_campaign {
+            let (max_requirement_rows, run_acceptance_suite, device_installer) = seen;
+            observe(CampaignBuilt {
+                manager: manager.clone(),
+                planner: seen_planner,
+                style_analysis: seen_style,
+                acceptance_author: seen_author,
+                vision_provider: seen_vision,
+                storage: seen_storage,
+                max_requirement_rows,
+                run_acceptance_suite,
+                device_installer,
+            });
+        }
         campaign_manager = Some(manager.clone());
         manager.attach_events();
         // Each campaign task's runs are held to its own GDD.

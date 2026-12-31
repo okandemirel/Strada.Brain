@@ -107,6 +107,12 @@ impl AcceptanceAuthor {
         Self { options }
     }
 
+    /// For tests: whether it was told to stream.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn streaming(&self) -> Option<bool> {
+        self.options.streaming
+    }
+
     /// One request: batches of at most [`WRITER_BATCH_ROWS`], never more calls than the caller's
     /// budget or [`MAX_WRITER_CALLS`], and for `write` one batched regeneration of what the first
     /// replies got wrong. Every check returned passed the lint; every other row comes back unbound

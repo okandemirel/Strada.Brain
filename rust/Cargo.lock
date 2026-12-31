@@ -2063,6 +2063,7 @@ dependencies = [
  "sb-log",
  "sb-memory",
  "sb-net",
+ "sb-nodehost",
  "sb-orchestrate",
  "sb-proc",
  "sb-prompt",
