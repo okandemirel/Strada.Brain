@@ -1,0 +1,192 @@
+# Unit W10-WEBT2: every case of the six original test files, ported (Rust test) or left.
+# src/dashboard/canvas-routes.test.ts mocks CanvasStorage; the port uses the real one: a read that
+# throws is a dropped table, a save or delete that throws is a trigger, and a row read back also
+# holds connections '[]'. None left.
+# src/dashboard/canvas-routes.ownership.test.ts
+refuses a guest DELETE of the owner's canvas, and the canvas survives	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::refuses_a_guest_delete_of_the_owners_canvas
+refuses a guest PUT over the owner's canvas, and the bytes are unchanged	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::refuses_a_guest_put_over_the_owners_canvas
+refuses a guest reading or exporting the owner's canvas	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::refuses_a_guest_reading_or_exporting_the_owners_canvas
+records the VERIFIED identity as the canvas owner, not the one the body claims	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::records_the_verified_identity_as_the_owner_not_the_bodys_claim
+refuses an unattributed mutation once the instance has an owner	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::refuses_an_unattributed_mutation_once_there_is_an_owner
+keeps the guest's own canvas entirely usable	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::keeps_the_guests_own_canvas_usable
+lists only the caller's own canvases for a project	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::lists_only_the_callers_own_canvases
+keeps an instance that has issued no identity working with no headers at all	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::keeps_an_instance_without_identities_working_without_headers
+answers 503 rather than guessing when the identity state cannot be read	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::answers_503_when_the_identity_state_cannot_be_read
+refuses to let a body id retarget the write to another identity's row	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::a_body_id_does_not_retarget_the_write_to_another_row
+keeps the owner's own re-save working, body id or not	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::keeps_the_owners_own_save_working_body_id_or_not
+refuses an anonymous read of a canvas on a one-identity instance	sb-web/tests/w10_webt2_canvas_routes_test.rs::ownership::refuses_an_anonymous_read_on_a_one_identity_instance
+# src/dashboard/canvas-routes.test.ts
+returns false for non-canvas URLs	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::returns_false_for_other_urls
+returns true for any /api/canvas URL	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::returns_true_for_any_canvas_url
+returns 503 when canvasStorage is undefined	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::answers_503_without_a_storage
+returns 404 for unmatched sub-paths within /api/canvas	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::answers_404_for_an_unmatched_sub_path
+returns canvas state for a valid session	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::get_returns_the_canvas_of_a_session
+returns null canvas when session not found	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::get_returns_a_null_canvas_for_an_unknown_session
+returns 500 when storage throws	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::get_answers_500_when_the_storage_fails
+decodes URL-encoded session IDs	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::get_decodes_an_url_encoded_session_id
+handles query parameters in URL without breaking	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::get_handles_query_parameters
+saves canvas state and returns success	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_saves_the_canvas
+handles shapes already as a string	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_takes_shapes_that_are_a_string
+handles viewport already as a string	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_takes_a_viewport_that_is_a_string
+defaults shapes to empty array when omitted	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_defaults_the_shapes_to_an_empty_array
+sets updatedAt to current time	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_sets_updated_at_to_now
+ignores a body id and keys the row by the session	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_ignores_a_body_id_and_keys_the_row_by_the_session
+keeps a multi-byte character the socket cut between two chunks	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_keeps_a_character_the_socket_cut_in_two
+returns 400 for invalid JSON body	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_answers_400_for_a_body_that_is_not_json
+returns 413 for oversized request body	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_refuses_an_oversized_body (on a real socket the request is destroyed before the 413 leaves: no answer and no row are asserted)
+parses empty body as empty object	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_reads_an_empty_body_as_an_empty_object
+returns 500 when storage.save throws	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_answers_500_when_the_save_fails
+deletes an existing canvas and returns 'deleted'	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::delete_answers_deleted
+returns 'not_found' when canvas does not exist	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::delete_answers_not_found
+returns 500 when storage.delete throws	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::delete_answers_500_when_the_storage_fails
+lists canvases for a project	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::lists_the_canvases_of_a_project
+returns empty array when no canvases exist for project	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::lists_nothing_for_a_project_without_canvases
+decodes URL-encoded fingerprints	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::listing_decodes_an_url_encoded_fingerprint
+handles query parameters	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::listing_handles_query_parameters
+returns 500 when storage.listByProject throws	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::listing_answers_500_when_the_storage_fails
+exports canvas shapes as JSON	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::exports_the_shapes_as_json
+returns 404 when canvas not found for export	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::export_answers_404_without_a_canvas
+returns 500 for corrupted shapes JSON	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::export_answers_500_for_corrupted_shapes
+returns null viewport when viewport is undefined	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::export_gives_a_null_viewport_when_there_is_none
+returns 500 when storage throws during export	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::export_answers_500_when_the_storage_fails
+rejects session IDs with path traversal (..)	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::a_path_traversal_in_the_url_is_not_a_canvas_endpoint
+rejects session IDs with forward slashes via validation	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::rejects_an_encoded_forward_slash
+rejects session IDs with backslashes	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::rejects_an_encoded_backslash
+rejects session IDs with null bytes	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::rejects_a_null_byte
+rejects session IDs with encoded path traversal (..)	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::rejects_two_dots
+rejects session IDs exceeding 128 characters	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::rejects_more_than_128_characters
+accepts session IDs at exactly 128 characters	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::accepts_128_characters
+rejects invalid session IDs on PUT	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::put_rejects_an_invalid_session_id
+rejects invalid session IDs on DELETE	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::delete_rejects_an_invalid_session_id
+rejects invalid fingerprint on project list	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::listing_rejects_an_invalid_fingerprint
+rejects invalid session IDs on export	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::export_rejects_an_invalid_session_id
+returns JSON content-type on all responses (prevents XSS)	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::answers_with_a_json_content_type
+does not reflect raw XSS payloads in error messages	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::does_not_reflect_a_script_tag
+safely handles XSS in stored canvas data	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::exports_stored_markup_as_json
+handles session IDs with special but valid characters	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::accepts_hyphens_underscores_and_single_dots
+does not match POST on the session-level endpoint	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::post_on_a_session_is_no_endpoint
+does not match DELETE on the project endpoint	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::delete_on_the_project_listing_is_no_endpoint
+does not match GET on the export endpoint	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::get_on_the_export_is_no_endpoint
+does not match PATCH on any endpoint	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::patch_is_no_endpoint
+all successful responses are valid JSON	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::a_successful_answer_is_json
+all error responses are valid JSON	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::an_error_answer_is_json
+acks the version of its own write, never a concurrent writer's row	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::acks_the_version_of_its_own_write
+answers 409 when the store refuses the write	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::answers_409_when_the_store_refuses_the_write
+answers 409 when a canvas the client thought absent already exists	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::answers_409_when_a_canvas_thought_absent_exists
+turns two first saves after two null reads into one success and one conflict	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::two_first_saves_are_one_success_and_one_conflict
+rejects a version that is not a whole count	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::rejects_a_version_that_is_not_a_whole_count
+saves an ordinary versioned revision and acks the new version (guard)	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::saves_a_versioned_revision_and_acks_the_new_version
+still upserts a body with no version at all (guard)	sb-web/tests/w10_webt2_canvas_routes_test.rs::dashboard::still_upserts_a_body_without_a_version
+# src/dashboard/canvas-storage.test.ts
+creates the canvas_states table	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::creates_the_canvas_states_table
+creates the session index	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::creates_the_session_index
+creates the project index	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::creates_the_project_index
+is idempotent — constructing twice does not throw	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::constructing_twice_does_not_fail
+returns null when no matching session exists	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::returns_nothing_without_a_matching_session
+returns the saved state for a matching session	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::returns_the_saved_state_of_a_session
+returns undefined for optional fields when they are null in DB	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::leaves_out_the_optional_members_that_are_null
+retrieves the correct state when multiple sessions exist	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::retrieves_the_right_state_among_several_sessions
+inserts a new entry	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::inserts_a_new_entry
+updates an existing entry on id conflict (upsert)	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::updates_an_entry_on_an_id_conflict
+handles large JSON payloads for shapes	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::handles_a_large_shapes_payload
+saves multiple entries with different ids	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::saves_several_entries_with_different_ids
+returns true when a matching session is deleted	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::delete_says_true_for_a_matching_session
+removes the entry from the database	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::delete_removes_the_entry
+returns false when no matching session exists	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::delete_says_false_without_a_matching_session
+does not affect other sessions	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::delete_leaves_the_other_sessions
+can delete and re-insert the same session	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::a_session_can_be_deleted_and_inserted_again
+returns empty array when no entries match the fingerprint	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::lists_nothing_for_an_unknown_fingerprint
+returns all entries for a given project fingerprint	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::lists_every_entry_of_a_project
+does not return entries from other projects	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::lists_nothing_of_other_projects
+orders results by updatedAt DESC (most recent first)	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::lists_the_most_recent_first
+limits results to 100 entries	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::lists_at_most_a_hundred_entries
+maps optional fields correctly	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::lists_the_optional_members
+handles empty string session IDs	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::handles_an_empty_session_id
+handles special characters in session IDs	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::handles_special_characters_in_a_session_id
+handles unicode characters in shapes	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::handles_unicode_in_shapes
+handles empty shapes string (valid JSON array)	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::handles_an_empty_shapes_array
+handles very long project fingerprints	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::handles_a_very_long_fingerprint
+handles zero timestamps	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::handles_zero_timestamps
+handles rapid sequential saves to the same id	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::handles_rapid_saves_to_the_same_id
+throws when operating on a closed database	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::fails_on_a_closed_database
+throws on read-only database when saving	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::saves_to_a_database_that_is_not_read_only
+stores and returns the connections between shapes	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::stores_and_returns_the_connections
+keeps them across a versioned overwrite and defaults to none (guard)	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::keeps_connections_across_a_versioned_overwrite
+adds the column to a database written before it existed	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::adds_the_column_to_an_older_database
+reports the version of the write itself	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::reports_the_version_of_the_write_itself
+gives each of two connections the version of its own write	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::gives_two_connections_the_version_of_their_own_write
+refuses a stale version instead of overwriting	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::refuses_a_stale_version
+creates a canvas the client read as absent, and refuses the second creator	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::creates_an_absent_canvas_and_refuses_the_second_creator
+refuses a create-if-absent even when the existing row has another id	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::refuses_to_create_beside_a_row_of_another_id
+inserts for a client holding a version of a row that is gone (guard)	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::inserts_for_a_client_holding_a_version_of_a_gone_row
+upserts unconditionally when no version is given (guard)	sb-web/tests/w10_webt2_canvas_storage_test.rs::dashboard::upserts_without_a_version
+# src/tests/unit/canvas-routes.test.ts
+returns false for non-canvas routes	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::returns_false_for_non_canvas_routes
+returns 503 when canvasStorage is undefined	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::answers_503_without_a_storage
+GET returns null canvas for missing session	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::get_returns_a_null_canvas_for_a_missing_session
+GET returns canvas state when present	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::get_returns_the_canvas_when_present
+GET rejects invalid sessionId (too long)	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::get_rejects_a_session_id_that_is_too_long
+GET rejects sessionId with path traversal	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::get_rejects_a_path_traversal
+PUT saves a new canvas state	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::put_saves_a_new_canvas
+PUT upserts existing canvas state	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::put_upserts_an_existing_canvas
+PUT rejects invalid sessionId	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::put_rejects_an_invalid_session_id
+DELETE removes existing canvas	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::delete_removes_an_existing_canvas
+DELETE returns not_found for missing canvas	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::delete_answers_not_found_for_a_missing_canvas
+GET project listing returns empty array for unknown fingerprint	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::project_listing_is_empty_for_an_unknown_fingerprint
+GET project listing returns canvases for a fingerprint	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::project_listing_returns_the_canvases_of_a_fingerprint
+POST export returns 404 for missing canvas	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::export_answers_404_for_a_missing_canvas
+POST export returns parsed shapes for existing canvas	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::export_returns_the_parsed_shapes
+returns 404 for unknown /api/canvas/* sub-path	sb-web/tests/w10_webt2_canvas_routes_test.rs::unit::answers_404_for_an_unknown_sub_path
+# src/tests/unit/canvas-storage.test.ts
+returns null for a non-existent session	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::returns_nothing_for_an_unknown_session
+retrieves a previously saved canvas state	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::retrieves_a_saved_state
+returns userId and projectFingerprint when set	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::returns_user_and_fingerprint_when_set
+returns undefined for optional fields when null in DB	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::leaves_out_optional_members_that_are_null
+inserts a new canvas state	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::inserts_a_new_state
+upserts: updates shapes and updatedAt on conflict	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::an_upsert_replaces_shapes_and_updated_at
+upserts: updates viewport on conflict	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::an_upsert_replaces_the_viewport
+stores and retrieves createdAt / updatedAt timestamps	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::stores_the_timestamps
+deletes an existing canvas and returns true	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::deletes_a_canvas_and_says_true
+returns false when deleting a non-existent session	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::says_false_deleting_an_unknown_session
+returns empty array when project has no canvases	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::a_project_without_canvases_lists_nothing
+lists canvases for a project ordered by updatedAt desc	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::lists_a_project_newest_first
+limits project listing to 100 entries	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::a_project_listing_stops_at_a_hundred
+creates the table and indexes without errors on a fresh DB	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::creates_the_table_on_a_fresh_database
+is safe to construct twice on the same DB (IF NOT EXISTS)	sb-web/tests/w10_webt2_canvas_storage_test.rs::unit::can_be_constructed_twice_on_one_database
+# src/dashboard/change-review-routes.test.ts (ported by W10-WEB3, checked case by case here)
+hands out the published review id and its entries, in the portal's path form	sb-web/tests/w10_web3_routes_change_review.rs::hands_out_the_published_review
+says there is nothing to review when no run has published	sb-web/tests/w10_web3_routes_change_review.rs::says_there_is_nothing_to_review
+previews one review by id, and 404s an id that is not recorded	sb-web/tests/w10_web3_routes_change_review.rs::previews_one_review_and_404s_an_unknown_id
+stops offering a review once it has been resolved	sb-web/tests/w10_web3_routes_change_review.rs::stops_offering_a_resolved_review
+puts the previous bytes back and removes the created file	sb-web/tests/w10_web3_routes_change_review.rs::puts_the_previous_bytes_back_and_removes_the_created_file
+takes back the trust that let an undone change through (ADR-017)	sb-web/tests/w10_web3_routes_change_review.rs::takes_back_the_trust_of_an_undone_change
+reports what it did in terms the portal can trust: only `applied` names a reverted path	sb-web/tests/w10_web3_routes_change_review.rs::only_applied_names_a_reverted_path
+refuses when a path moved since the run published it, and touches nothing	sb-web/tests/w10_web3_routes_change_review.rs::refuses_when_a_path_moved_since_the_publish
+refuses a partial rejection, names the paths it would also have reverted, and changes nothing	sb-web/tests/w10_web3_routes_change_review.rs::refuses_a_partial_rejection_and_names_the_other_paths
+refuses a mixed keep/undo set the same way	sb-web/tests/w10_web3_routes_change_review.rs::refuses_a_mixed_keep_and_undo_set
+keeping resolves the review and leaves the run's bytes in place	sb-web/tests/w10_web3_routes_change_review.rs::keeping_resolves_the_review_and_leaves_the_bytes
+a decision for a path this review never touched	sb-web/tests/w10_web3_routes_change_review.rs::a_decision_for_a_path_the_review_never_touched_is_409
+an id that is not a review id never reaches the filesystem	sb-web/tests/w10_web3_routes_change_review.rs::an_id_that_is_not_a_review_id_is_400
+no decisions, an unknown decision, and a duplicated path	sb-web/tests/w10_web3_routes_change_review.rs::no_decisions_an_unknown_one_and_a_duplicated_path_are_400
+a method that is not POST on the decisions path	sb-web/tests/w10_web3_routes_change_review.rs::a_method_that_is_not_post_on_the_decisions_path_is_405
+an unconfigured project root	sb-web/tests/w10_web3_routes_change_review.rs::an_unconfigured_project_root_is_400
+URLs that belong to the file explorer are left alone	sb-web/tests/w10_web3_routes_change_review.rs::the_file_explorers_urls_are_left_alone
+an unknown change-review URL is a 404, not a fall-through	sb-web/tests/w10_web3_routes_change_review.rs::an_unknown_change_review_url_is_404
+a guest may not revert the owner's run, and the project is untouched	sb-web/tests/w10_web3_routes_change_review.rs::a_guest_may_not_revert_the_owners_run
+a guest may not list or preview the review either	sb-web/tests/w10_web3_routes_change_review.rs::a_guest_may_not_list_or_preview_either
+the owner may, and the bytes move	sb-web/tests/w10_web3_routes_change_review.rs::the_owner_may_and_the_bytes_move
+the owner's id with a token that does not verify is not the owner	sb-web/tests/w10_web3_routes_change_review.rs::the_owners_id_with_a_bad_token_is_not_the_owner
+an unattributed request is refused once the instance is shared	sb-web/tests/w10_web3_routes_change_review.rs::an_unattributed_request_is_refused_on_a_shared_instance
+refuses an unattributed decision on a one-identity instance that HAS an owner	sb-web/tests/w10_web3_routes_change_review.rs::an_unattributed_decision_is_refused_once_there_is_an_owner
+an instance with no identities at all decides with no identity at all	sb-web/tests/w10_web3_routes_change_review.rs::an_instance_with_no_identities_decides_without_one
+answers 503 and touches nothing, instead of granting the anonymous caller	sb-web/tests/w10_web3_routes_change_review.rs::an_unreadable_store_is_503_and_touches_nothing
+refuses the reads too, rather than previewing somebody else's run	sb-web/tests/w10_web3_routes_change_review.rs::an_unreadable_store_refuses_the_reads_too
+recovers as soon as the store is readable again — no restart, no latch	sb-web/tests/w10_web3_routes_change_review.rs::recovers_as_soon_as_the_store_is_readable
+GET …/change-review/% answers 400	sb-web/tests/w10_web3_routes_change_review.rs::a_bare_percent_id_is_400
+POST …/change-review/%E0%A4%A/decisions answers 400	sb-web/tests/w10_web3_routes_change_review.rs::a_truncated_escape_in_a_decision_url_is_400
+replays the acknowledgement of an undo that already happened	sb-web/tests/w10_web3_routes_change_review.rs::replays_the_acknowledgement_of_an_undo
+replays a keep the same way	sb-web/tests/w10_web3_routes_change_review.rs::replays_a_keep
+a different decision for the same review is not a replay	sb-web/tests/w10_web3_routes_change_review.rs::a_different_decision_is_not_a_replay
+keeping one path of two is refused and names the undecided one	sb-web/tests/w10_web3_routes_change_review.rs::keeping_one_path_of_two_is_refused
+keeping every path still resolves it	sb-web/tests/w10_web3_routes_change_review.rs::keeping_every_path_resolves_it
+reverts a file whose name the socket cut inside a character	sb-web/tests/w10_web3_routes_change_review.rs::reverts_a_file_whose_name_the_socket_cut_inside_a_character

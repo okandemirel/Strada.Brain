@@ -42,3 +42,26 @@ fn the_executor_does_what_the_original_does() {
         Outcome::Ok(out)
     });
 }
+
+/// The `git` of this scenario (`silent-head/bin`) answers the head before the merges with nothing,
+/// and the original goes on with it: only a head that was never read ends the step. It runs in a
+/// process of its own for that `PATH`; the words of the failure that follows are the installed git's.
+#[test]
+fn a_head_that_git_answers_with_nothing_still_goes_on_to_the_index() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/sb-tasks/W8-TSK2/silent-head");
+    let mut path = folder.join("bin").into_os_string();
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap());
+    let played = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "the_executor_does_what_the_original_does"])
+        .env("SB_FIXTURE_DIR", &folder)
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    assert!(
+        played.status.success(),
+        "{}",
+        String::from_utf8_lossy(&played.stdout)
+    );
+}

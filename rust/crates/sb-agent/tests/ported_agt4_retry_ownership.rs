@@ -74,6 +74,7 @@ impl TaskControl for Tasks {
             user_content: None,
             attachments: None,
             orchestrator: None,
+            estimated_cost_usd: None,
         }))
     }
     fn list_active_tasks(&self, _: String) -> Result<Vec<Task>, AppError> {

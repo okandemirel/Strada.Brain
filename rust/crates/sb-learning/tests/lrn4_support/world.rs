@@ -744,7 +744,8 @@ async fn step(m: &Modules, step: &Value) -> (Result<Value, AppError>, Option<sb_
                     .as_chain()
                     .and_then(|c| c.as_any().downcast_ref::<CompositeTool>())
                     .expect("a composite to plan");
-                let operations = composite.planned_operations(&object(step.get("input")));
+                let given = Value::Object(object(step.get("input")));
+                let operations = composite.planned_operations(&given).expect("planned");
                 Ok(list(operations.iter().map(|op| {
                     obj([
                         ("tool", s(op.tool.as_str())),

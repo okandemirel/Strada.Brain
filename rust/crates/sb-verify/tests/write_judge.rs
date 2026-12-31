@@ -72,7 +72,7 @@ fn op(tool: &str, input: &str) -> Operation {
     };
     Operation {
         tool: tool.to_owned(),
-        input: object.clone(),
+        input: Value::Object(object.clone()),
     }
 }
 
@@ -83,7 +83,7 @@ fn write_to(path: &str) -> Operation {
     input.insert("content", "x");
     Operation {
         tool: "file_write".to_owned(),
-        input,
+        input: Value::Object(input),
     }
 }
 

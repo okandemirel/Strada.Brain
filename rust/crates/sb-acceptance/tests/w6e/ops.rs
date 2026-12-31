@@ -181,6 +181,7 @@ fn hygiene(input: &Value) -> Outcome {
 
 fn task(v: &Value) -> Task {
     Task {
+        estimated_cost_usd: None,
         id: text(at(v, "id")),
         chat_id: text(at(v, "chatId")),
         channel_type: "telegram".to_owned(),

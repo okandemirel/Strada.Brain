@@ -18,7 +18,7 @@ use sb_contracts::channels::channel_messages_interface::{Attachment, AttachmentT
 use sb_contracts::goals::tree_shape::warrants_supervisor;
 use sb_contracts::goals::types::GoalTree;
 use sb_contracts::supervisor::supervisor_types::{
-    ReportUpdate, SupervisorContext, SupervisorResult,
+    OnGoalDecomposed, ReportUpdate, SupervisorContext, SupervisorResult,
 };
 use sb_contracts::tasks::types::TaskUsageEvent;
 use sb_contracts::{AppError, LocalFuture};
@@ -89,7 +89,7 @@ pub struct SupervisorAdmissionRequest {
     pub node_workspaces: Option<NodeWorkspaces>,
     pub on_activated: Option<ActivationHandler>,
     pub report_update: Option<ReportUpdate>,
-    pub on_goal_decomposed: Option<Rc<dyn Fn(GoalTree)>>,
+    pub on_goal_decomposed: Option<OnGoalDecomposed>,
     pub on_liveness: Option<Rc<dyn Fn()>>,
 }
 

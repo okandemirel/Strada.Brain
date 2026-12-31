@@ -284,7 +284,12 @@ fn replayed_outcome(
     };
     let before = JsString::from(previous.on_blocked.map_or("refuse", OnBlocked::as_str));
     let recorded = previous.decisions.iter();
-    let recorded = recorded.map(|d| (d.path.as_str().into(), d.decision));
+    // The record's own text: `path` holds no lone surrogate.
+    let recorded = recorded.map(|d| {
+        let raw = d.raw.as_ref().and_then(|raw| raw.get("path")?.as_str());
+        let path = raw.cloned().unwrap_or_else(|| d.path.as_str().into());
+        (path, d.decision)
+    });
     let asked = decisions.iter().map(|d| (d.path.clone(), d.decision));
     if decision_key(recorded, &before) != decision_key(asked, &on_blocked_text(on_blocked)?) {
         return Ok(None);

@@ -3,8 +3,10 @@
 use sb_contracts::learning::types::{
     Instinct, InstinctStatus, InstinctType, RuntimeArtifactState, ScopeType,
 };
+use sb_js::json::Value;
 use sb_js::{ErrorKind, JsError, JsString, sort_by};
 
+use super::stored::{counter, greater, number_of, plus, string_of};
 use crate::host::date_now;
 use crate::learning::storage::learning_storage::{
     CreditFilter, CreditSplit, ExposureFilter, InstinctCreditRecord, InstinctFilter, InstinctScope,
@@ -45,11 +47,12 @@ fn negative_feedback(kind: &str) -> bool {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LedgerOrigin {
-    pub created_at: f64,
+    /// The time, as the row holds it.
+    pub created_at: Value,
     /// The session the rule was learned in, when it was recorded.
     pub origin_session_id: Option<String>,
-    /// The trajectories it was generalised from.
-    pub source_trajectory_ids: Vec<String>,
+    /// The trajectories it was generalised from: the list, as the row holds it.
+    pub source_trajectory_ids: Value,
     /// Who owns a user-scoped rule.
     pub owner: Option<String>,
     pub scope_type: Option<ScopeType>,
@@ -68,8 +71,9 @@ pub struct LedgerFeedback {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LedgerEvidence {
-    /// Runs/outcomes that went its way, and against it.
-    pub r#for: f64,
+    /// Runs/outcomes that went its way, and against it; the first as the counters
+    /// hold it.
+    pub r#for: Value,
     pub against: f64,
     /// Runs shown the rule that did not use it: not in `against`.
     pub shown_not_applied: f64,
@@ -206,6 +210,7 @@ pub fn build_instinct_ledger(
     let Some(instinct) = storage.get_instinct(instinct_id)? else {
         return Ok(None);
     };
+    let stored = storage.get_stored_origin(instinct_id)?.unwrap_or_default();
     let now = options.now.unwrap_or_else(date_now);
     let run_limit = options.run_limit.unwrap_or(50.0);
     let of_instinct = |limit| CreditFilter {
@@ -253,11 +258,14 @@ pub fn build_instinct_ledger(
         .collect();
     sort_by(&mut negative_dates, ascending);
 
-    let against = instinct.stats.times_failed;
-    let for_count = instinct.stats.times_applied;
-    let counted_against = against
-        .max(all_failures.len() as f64)
-        .max(counts.thumbs_down + counts.correction);
+    let against = counter(&instinct.stats, "timesFailed");
+    let for_count = counter(&instinct.stats, "timesApplied");
+    let counted_against = greater(
+        greater(number_of(&against)?, all_failures.len() as f64),
+        counts.thumbs_down + counts.correction,
+    );
+    let unmeasured =
+        for_count == Value::Number(0.0) && counted_against == 0.0 && credits.is_empty();
     let evidence = LedgerEvidence {
         r#for: for_count,
         against: counted_against,
@@ -269,7 +277,7 @@ pub fn build_instinct_ledger(
         first_negative_at: negative_dates.first().copied(),
         last_negative_at: negative_dates.last().copied(),
         negative_evidence_undated: counted_against > 0.0 && negative_dates.is_empty(),
-        unmeasured: for_count == 0.0 && counted_against == 0.0 && credits.is_empty(),
+        unmeasured,
     };
 
     let artifacts = live_artifacts(storage, instinct_id)?;
@@ -333,13 +341,9 @@ pub fn build_instinct_ledger(
 
     let (runs, shown_not_applied): (Vec<_>, Vec<_>) = credits.into_iter().partition(|c| c.applied);
     let origin = LedgerOrigin {
-        created_at: instinct.created_at,
+        created_at: stored.created_at,
         origin_session_id: non_empty(&instinct.origin_session_id),
-        source_trajectory_ids: instinct
-            .source_trajectory_ids
-            .iter()
-            .map(ToString::to_string)
-            .collect(),
+        source_trajectory_ids: stored.source_trajectory_ids,
         owner: non_empty(&instinct.user_id),
         scope_type: instinct
             .scope_type
@@ -526,7 +530,7 @@ pub struct SuspectGuidance {
     /// Why it is on this list.
     pub why: String,
     /// Ranking score: higher is more suspect.
-    pub score: f64,
+    pub score: Value,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -572,11 +576,11 @@ pub fn find_suspect_guidance(
             .filter(|f| negative_feedback(&f.r#type))
             .map(|f| f.created_at)
             .collect();
-        let counted_failures = instinct.stats.times_failed;
+        let counted_failures = counter(&instinct.stats, "timesFailed");
         if failed.is_empty()
             && misfired.is_empty()
             && negative.is_empty()
-            && counted_failures == 0.0
+            && counted_failures == Value::Number(0.0)
         {
             continue;
         }
@@ -591,11 +595,14 @@ pub fn find_suspect_guidance(
             .collect();
         sort_by(&mut dates, ascending);
         let first_negative = dates.first().copied();
-        let score = failed.len() as f64 * 10.0
-            + negative.len() as f64 * 5.0
-            + misfired.len() as f64 * 3.0
-            + counted_failures
-            + instinct.confidence;
+        let score =
+            failed.len() as f64 * 10.0 + negative.len() as f64 * 5.0 + misfired.len() as f64 * 3.0;
+        let score = plus(
+            &plus(&score.into(), &counted_failures)?,
+            &instinct.confidence.into(),
+        )?;
+        // What sorting makes of it.
+        let rank = number_of(&score)?;
         let mut parts: Vec<String> = Vec::new();
         if !failed.is_empty() {
             parts.push(format!(
@@ -616,10 +623,10 @@ pub fn find_suspect_guidance(
                 misfired.len()
             ));
         }
-        if failed.is_empty() && counted_failures > 0.0 {
+        if failed.is_empty() && number_of(&counted_failures)? > 0.0 {
             parts.push(format!(
                 "{} failure(s) counted before the credit ledger existed (undated)",
-                sb_js::number::number_to_string(counted_failures)
+                string_of(&counted_failures)?
             ));
         }
         if !retrievable && !artifacts.is_empty() {
@@ -628,24 +635,27 @@ pub fn find_suspect_guidance(
                 artifacts.len()
             ));
         }
-        rows.push(SuspectGuidance {
-            id,
-            name: instinct.name,
-            status: instinct.status,
-            confidence: instinct.confidence,
-            failed_runs: failed.len() as f64,
-            total_runs: credits.len() as f64,
-            shown_not_applied: misfired.len() as f64,
-            negative_feedback: negative.len() as f64,
-            last_failure_at,
-            ms_wrong_and_still_in_effect: first_negative.map(|f| (now - f).max(0.0)),
-            why: parts.join("; "),
-            score,
-        });
+        rows.push((
+            rank,
+            SuspectGuidance {
+                id,
+                name: instinct.name,
+                status: instinct.status,
+                confidence: instinct.confidence,
+                failed_runs: failed.len() as f64,
+                total_runs: credits.len() as f64,
+                shown_not_applied: misfired.len() as f64,
+                negative_feedback: negative.len() as f64,
+                last_failure_at,
+                ms_wrong_and_still_in_effect: first_negative.map(|f| (now - f).max(0.0)),
+                why: parts.join("; "),
+                score,
+            },
+        ));
     }
 
-    sort_by(&mut rows, |a, b| {
-        let by_score = b.score - a.score;
+    sort_by(&mut rows, |(rank_a, a), (rank_b, b)| {
+        let by_score = rank_b - rank_a;
         // `||` takes the second comparison when the first is 0 or NaN.
         if by_score != 0.0 && !by_score.is_nan() {
             by_score
@@ -654,7 +664,7 @@ pub fn find_suspect_guidance(
         }
     });
     rows.truncate(slice_end(limit, rows.len()));
-    Ok(rows)
+    Ok(rows.into_iter().map(|(_, row)| row).collect())
 }
 
 /// What `searchGuidance` returns of a rule.

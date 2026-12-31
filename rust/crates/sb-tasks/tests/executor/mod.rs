@@ -275,6 +275,17 @@ fn normalize(value: Value, start: f64, dir: &str, root: Option<&str>) -> Value {
     let mut i = 0;
     while i < chars.len() {
         let rest = &chars[i..];
+        // Commit ids follow the time of the commit.
+        let hex = |c: &char| matches!(c, '0'..='9' | 'a'..='f');
+        if rest.len() >= 40
+            && rest[..40].iter().all(hex)
+            && !rest.get(40).is_some_and(hex)
+            && (i == 0 || !hex(&chars[i - 1]))
+        {
+            out.push_str("<commit>");
+            i += 40;
+            continue;
+        }
         let id = rest.len() >= 13
             && rest[..5] == ['t', 'a', 's', 'k', '_']
             && rest[5..13]
@@ -384,6 +395,7 @@ impl World {
                 monitor_scope: opt(setup, "monitorScope")
                     .and_then(Value::as_str)
                     .map(ToString::to_string),
+                estimates: estimates(setup),
             }) as Rc<dyn IBackgroundExecutor>,
             self.goals.clone(),
         );
@@ -953,4 +965,20 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
         result.insert("reserved", rows(&db, &path, reserved));
     }
     normalize(Value::Object(result), start, &dir, root.as_deref())
+}
+
+/// `setup.estimates`, each value as `Number()` reads it.
+fn estimates(setup: &Value) -> Vec<(String, f64)> {
+    let Some(map) = opt(setup, "estimates").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    map.iter()
+        .map(|(tag, value)| {
+            let own = value.as_str().map_or_else(
+                || sb_replay::to_number(value),
+                |text| sb_js::number::to_number(&text.to_string_lossy()),
+            );
+            (tag.to_string_lossy(), own)
+        })
+        .collect()
 }

@@ -1,0 +1,30 @@
+[
+ {
+  "name": "git answers the head before the merges with nothing",
+  "setup": {
+   "git": true,
+   "admission": {
+    "[g]": [
+     {
+      "supervisor": {
+       "success": true,
+       "output": "built",
+       "branch": "feature/x"
+      }
+     }
+    ]
+   }
+  },
+  "ops": [
+   {
+    "op": "submit",
+    "prompt": "[g] ship it",
+    "chat": "c1",
+    "options": {
+     "forceSharedPlanning": true
+    },
+    "io": 3000
+   }
+  ]
+ }
+]
