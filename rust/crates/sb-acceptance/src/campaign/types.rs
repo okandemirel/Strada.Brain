@@ -50,6 +50,11 @@ pub struct PlaythroughEvidence {
     /// Boot time and frame timing of the play-through.
     pub perf: Option<PlaythroughPerf>,
     pub measured_at: Option<JsString>,
+    /// The player could not be run on this machine, in the runner's words. A run of the built
+    /// player states it beside its verdict, and a stored milestone keeps it.
+    pub unrunnable_here: Option<JsString>,
+    /// Why the built player was never played.
+    pub missing_runner: Option<JsString>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
