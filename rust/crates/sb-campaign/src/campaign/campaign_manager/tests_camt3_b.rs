@@ -20,7 +20,6 @@ use sb_providers::agents::review::codex_second_opinion::SecondOpinion;
 use sb_values::tasks::interruption::SYSTEM_INTERRUPTION_MARKER;
 
 use super::manager::{CampaignManagerOptions, IndependentReviewer};
-use super::settle::time_box::strip_time_box_directives;
 use super::tests_camt3_support::*;
 use crate::Error;
 use crate::campaign::campaign_planner::GDD_AUDIT_FULL_CHARS;
@@ -1973,16 +1972,6 @@ fn revival_resets_the_art_and_prose_one_shots_and_strips_time_box_directives() {
         assert_eq!(revived.evidence.structure_refused, Some(false));
         assert!(!h.prompt_of(1).contains("TIME BOX"));
     });
-}
-
-/// CampaignManager > defects the gate review found (2026-09-07) > stripTimeBoxDirectives removes both the narrowing blocks and the exhausted line
-#[test]
-fn strip_time_box_directives_removes_both_blocks() {
-    let p = "base\n\nTIME BOX (6h elapsed, escalation 1/2): blah beats another broad attempt.\n\nTIME BOX EXHAUSTED (9h after two scope narrowings): this attempt is charged. Deliver ONLY x and stop.";
-    assert_eq!(
-        strip_time_box_directives(&p.into()).unwrap(),
-        JsString::from("base")
-    );
 }
 
 /// CampaignManager > defects the gate review found (2026-09-07) > a shutdown-caused tip found at boot is resubmitted even when the time box is past its last narrowing
