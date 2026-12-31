@@ -39,11 +39,11 @@ fn rag_says_why_it_is_off() {
     sb_rt::run(async move {
         let mut off = config(&[]);
         off.rag.enabled = false;
-        let result = initialize_rag(Rc::new(off), log, Rc::new(Env::new()), None).await;
+        let result = initialize_rag(Rc::new(off), log, Rc::new(Env::new()), None, Default::default()).await;
         assert!(result.notice.is_none() && result.pipeline.is_none());
         let mut on = config(&[]);
         on.rag.enabled = true;
-        let result = initialize_rag(Rc::new(on), log, Rc::new(Env::new()), None).await;
+        let result = initialize_rag(Rc::new(on), log, Rc::new(Env::new()), None, Default::default()).await;
         assert_eq!(
             result.notice.as_deref(),
             Some("RAG disabled: no embedding provider available. Semantic code search is unavailable.")

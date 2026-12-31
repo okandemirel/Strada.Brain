@@ -1,0 +1,37 @@
+//! What the composition takes from the process it runs in.
+
+use std::rc::Rc;
+
+use sb_codeintel::intelligence::framework::framework_sync_pipeline::WatchFactory;
+use sb_config::config::strada_deps::DepsHost;
+use sb_log::runtime_paths::Env;
+use sb_net::net::Fetch;
+use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
+use sb_sqlite::Db;
+use sb_toolset::core::tool_registry::ToolHost;
+use sb_unity::agents::tools::strada::module_folders::LayoutFs;
+
+use crate::core::bootstrap_channels::{ChannelHost, DashboardHost};
+use crate::core::bootstrap_memory::MemoryBootDeps;
+use crate::core::bootstrap_providers::{EmbeddingSource, ProviderBootDeps};
+use crate::core::bootstrap_stages::stage_knowledge::OpsServers;
+use crate::core::runtime_unity_project::RuntimeUnityProjectDeps;
+
+pub struct BootHost {
+    /// The `.env` laid over the process environment.
+    pub env: Rc<Env>,
+    pub deps_host: DepsHost,
+    pub unity: RuntimeUnityProjectDeps,
+    pub embedding_source: EmbeddingSource,
+    pub http: Rc<dyn Fetch>,
+    pub provider_deps: Rc<ProviderBootDeps>,
+    pub provider_health: ProviderHealthRegistry,
+    pub memory_deps: Rc<MemoryBootDeps>,
+    pub channel_host: Rc<ChannelHost>,
+    pub dashboard_host: Rc<DashboardHost>,
+    pub ops_servers: Rc<OpsServers>,
+    pub tool_host: ToolHost,
+    pub layout_fs: Rc<dyn LayoutFs>,
+    pub watch: Rc<dyn WatchFactory>,
+    pub db: Db,
+}

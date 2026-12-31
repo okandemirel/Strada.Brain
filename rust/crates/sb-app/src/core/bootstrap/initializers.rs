@@ -1,5 +1,6 @@
 //! The auth, RAG and learning initializers at the end of `core/bootstrap.ts`.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_config::config::config_types::Config;
@@ -167,6 +168,8 @@ pub async fn initialize_rag(
     logger: &'static Logger,
     env: Rc<Env>,
     cached: Option<Rc<CachedEmbeddingProvider>>,
+    // Takes the pipeline as its own type, which the documentation wrapper needs.
+    code_pipeline: Rc<RefCell<Option<RAGPipeline>>>,
 ) -> RagResult<CachedEmbeddingProvider> {
     let empty = |notice: Option<String>| RagResult {
         pipeline: None,
@@ -255,6 +258,7 @@ pub async fn initialize_rag(
         }));
     }
 
+    *code_pipeline.borrow_mut() = Some(pipeline.clone());
     RagResult {
         pipeline: Some(Rc::new(pipeline)),
         cached_provider: Some(cached),
