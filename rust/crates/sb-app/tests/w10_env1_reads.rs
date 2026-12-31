@@ -82,8 +82,12 @@ fn asks(text: &str) -> bool {
     })
 }
 
-/// Whether the text starts a child without giving it an environment.
+/// Whether the text starts a child without giving it an environment, itself or through a library
+/// that takes none.
 fn starts_bare(text: &str) -> bool {
+    if code(text).any(|line| line.contains("PlaywrightServer::launch(")) {
+        return true;
+    }
     code(text).any(|line| line.contains("Command::new("))
         && !code(text).any(|line| {
             line.contains("apply_env(") || line.contains("env_clear(") || line.contains("env_vars(")
@@ -145,6 +149,9 @@ fn the_scan_sees_each_way_of_asking() {
         assert!(!asks(text), "{text}");
     }
     assert!(starts_bare("Command::new(\"git\")"));
+    assert!(starts_bare(
+        "PlaywrightServer::launch()\napply_env(&mut c);"
+    ));
     assert!(!starts_bare("Command::new(\"git\");\napply_env(&mut c);"));
 }
 

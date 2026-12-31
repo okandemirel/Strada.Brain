@@ -1,9 +1,12 @@
 //! The driver process and `chromium.launch`.
 
 use std::cell::RefCell;
+use std::process::Stdio;
 use std::rc::Rc;
+use std::time::Duration;
 
-use playwright_rs::server::playwright_server::PlaywrightServer;
+use playwright_rs::Error;
+use playwright_rs::server::driver::get_driver_executable;
 use sb_contracts::AppError;
 use sb_js::json::{Object, Value, parse};
 use sb_rt::{Task, set_immediate, start};
@@ -113,12 +116,48 @@ fn connect(mut process: Child) -> Option<Rc<Connection>> {
     Some(connection)
 }
 
+/// `PlaywrightServer::launch`, with the environment the original's Playwright has in its own
+/// process: the driver finds the browser by it and hands it to the browser.
+async fn spawn_driver() -> Result<Child, String> {
+    let (node, cli) = get_driver_executable().map_err(|e| e.to_string())?;
+    let mut command = std::process::Command::new(node);
+    sb_log::runtime_paths::apply_env(&mut command);
+    command
+        .arg(cli)
+        .arg("run-driver")
+        .env("PW_LANG_NAME", "rust")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    // A Ctrl-C goes to the terminal's process group. The driver ends when its input closes.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let launch_failed = |message: String| Error::LaunchFailed(message).to_string();
+    let mut child = tokio::process::Command::from(command)
+        .spawn()
+        .map_err(|e| launch_failed(format!("Failed to spawn process: {e}")))?;
+    if let Some(mut stderr) = child.stderr.take() {
+        start(async move {
+            let _ = tokio::io::copy(&mut stderr, &mut tokio::io::sink()).await;
+        });
+    }
+    // A driver that cannot run ends at once.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    match child.try_wait() {
+        Ok(None) => Ok(child),
+        Ok(Some(status)) => Err(launch_failed(format!(
+            "Server process exited immediately with status: {status}"
+        ))),
+        Err(e) => Err(launch_failed(format!(
+            "Failed to check process status: {e}"
+        ))),
+    }
+}
+
 async fn start_driver() -> Result<Driver, AppError> {
     let failed = |message: &str| AppError::new(prefixed(LAUNCH_API, message));
-    let server = PlaywrightServer::launch()
-        .await
-        .map_err(|e| failed(&e.to_string()))?;
-    let connection = connect(server.process).ok_or_else(|| failed("no pipes to the driver"))?;
+    let process = spawn_driver().await.map_err(|e| failed(&e))?;
+    let connection = connect(process).ok_or_else(|| failed("no pipes to the driver"))?;
     let params = object([
         ("sdkLanguage", "javascript".into()),
         ("supportsLoneSurrogates", true.into()),
