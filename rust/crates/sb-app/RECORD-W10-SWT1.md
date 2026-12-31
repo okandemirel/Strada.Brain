@@ -9,11 +9,11 @@
 
 | original | port | lines |
 |---|---|---|
-| `src/index.ts` 1-496 | `src/index/mod.rs`, `args.rs`, `modules.rs` | 428, 499, 348 |
-| `src/index.ts` 497-805 | `src/index/start.rs` | 651 |
+| `src/index.ts` 1-496 | `src/index/mod.rs`, `args.rs`, `modules.rs` | 421, 499, 348 |
+| `src/index.ts` 497-805 | `src/index/start.rs` | 648 |
 | `src/index.ts` 806-862 | `src/index/launcher.rs` | 148 |
 | `src/index.ts` 863-894 | `src/index/update.rs` | 257 |
-| `src/index.ts` 895-1093 | `src/index/process.rs` | 439 |
+| `src/index.ts` 895-1093 | `src/index/process.rs` | 438 |
 | `src/core/backup-roots.ts` | `src/core/backup_roots.rs` | 133 |
 
 Tests: `tests/w10_swt1_{replay,start,cli,backup_roots}.rs`, `tests/w10_swt1_world/`.
@@ -29,7 +29,11 @@ Recordings: `rust/fixtures/sb-app/W10-SWT1/` (`record.ts` → `root.json`, 155 c
   pattern is untouched. Without it `kill` misses a Rust supervisor, which restarts its child
   (`tests/w10_swt1_cli.rs::kill_stops_a_supervisor_and_the_runtime_it_started`).
 - `sb-app/src/main.rs`, `lib.rs`, `core/mod.rs`, `Cargo.toml` (`sb-launcher`, `sb-backup`).
-- W10-BOOT2: merged, nothing changed in it. Its record had no `End:` line when merged.
+- `sb-channels/.../cli/stdio.rs` (W10-SET1, a porting error): the interface delivered input that
+  was already there before the question had been asked, which `readline` never does; under load
+  the launcher menu lost its text or its answer. Test:
+  `input_that_is_there_already_waits_for_the_code_that_opened_the_interface`.
+- `W10-BOOT2` and `feat/rust-next` are merged, nothing changed in their units. See "Gates".
 
 ## Left out or folded, with the proof
 
@@ -69,6 +73,34 @@ The root commands are not built into Windows yet: `STRADA_ENGINE=rust` changes n
 `preset` runs in Rust through the door as before, and the door cannot yet start Node, so no
 fallback to Node is promised. All process behaviour on Windows waits, and nothing of this unit
 has been compiled for Windows.
+
+## Independent check
+
+About 500 cases of the checker's own, run on both sides. Two porting errors, repaired with tests:
+the setup address lost its query for a port out of range; `--version` printed `0.0.0` for a
+version that is not a string. Not run by it: `assets-local-setup` beyond unknown models,
+`backup-roots` side by side, real sign-ins.
+
+Seen outside this unit, not changed: the boot log line "Delegation tier unresolved" holds
+`"spec":null` where Node omits the field; with the self vault indexing the full `src/`, the debug
+build took about 210 s to be ready against about 4 s for Node. Not measured on a release build.
+
+## Gates
+
+Linux x64, Node 26.15.0, git 2.43.0, on `feat/rust-next` at `96f0889c`. W10-BOOT2 as far as that
+and `cc87e8c5` of its branch hold it; its record had no `End:` line.
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: clean.
+- `python3 ci/shard.py 0 4` … `3 4`: 3707, 5426, 4165 and 4232 tests passed. The one failure:
+  `xtask --test fix_guarded_rewrite_test` (3 tests), which needs git 2.44.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+- Recordings made again at load 48 are byte for byte the same; the four `w10_swt1_*` test files
+  passed six times at that load after the terminal repair.
+- `src/tests/fix-guarded.test.ts` was not run here (known to fail with this git).
+
+## Waits
+
+Windows process behaviour; a macOS run; the machine-dependent recording is Linux x64 only.
 
 ## Await points
 
