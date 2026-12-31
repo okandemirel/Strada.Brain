@@ -79,9 +79,17 @@ digest is cut in mid-read, the ownership-ledger case of `prose-only` now runs he
 
 ## Gates
 
-Linux, Node 26.15.0, on `feat/rust-next` at 2275a9d5 merged in, with the W9-CAM3 branch
-(not yet on `feat/rust-next` at that commit): `python3 ci/shard.py 0..3 4` all pass,
-`cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean,
-`src/tests/provider-key-literals.test.ts` passes. The unit's tests also passed repeatedly under a
-load average of 19 to 52 on 4 cores. Not run on macOS.
+Linux, Node 26.15.0, on `feat/rust-next` at f89ce76c merged in, with the W9-CAM3 branch:
+`python3 ci/shard.py 0..3 4` all pass, `cargo fmt --check` and
+`cargo clippy --all-targets -- -D warnings` clean, `src/tests/provider-key-literals.test.ts`
+passes. The unit's tests also passed repeatedly under a load average of 19 to 52 on 4 cores (on
+the base before that merge). Not run on macOS.
+
+### Repaired after merging the base
+
+- `tests/replay_modules.rs`: conflict between the new `Task::estimated_cost_usd` and the W9-CAM3
+  signature of `find_latest_lineage_task`; both kept.
+- `tests_camt4/{mod,ledger_lifecycle}.rs`: the new field.
+- `sb-tasks/tests/ported_executor_main_{recovery,routing}.rs` (another unit's tests, failing lint
+  on the base): a mock now unwraps the `Result` of `on_goal_decomposed`.
 
