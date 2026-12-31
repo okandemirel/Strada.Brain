@@ -118,3 +118,19 @@ process and the check is of shared printing, the port runs it over the dashboard
   still read as a number by the ported storage, so the ledger can differ on such rows.
 - Not run on macOS. Not compared: what `fetch` does below the text level, and the order of several
   missing `requires.bins`, which the original does not fix.
+
+## Gates
+
+On `feat/rust-next` at `58c8dfd9`, merged into this branch. Linux, Node 26.15.0, git 2.43.0.
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: pass.
+- `python3 ci/shard.py 0..3 4`, without debug info and incremental data: parts 0, 2 and 3 pass
+  (3723, 4313 and 4150 tests). Part 1: 3726 pass, and `xtask --test fix_guarded_rewrite_test`
+  fails (3 tests). The same three cases fail in `src/tests/fix-guarded.test.ts` under
+  `node scripts/ci/gates.mjs`; nothing of this unit is in `src/`, `scripts/` or `xtask`. This git
+  ignores `rebase --autosquash` outside an interactive rebase: with a `git` in front of it that
+  adds `-i`, both sets pass (3 of 3, 20 of 20). The other gates of `gates.mjs` pass.
+- `src/tests/provider-key-literals.test.ts`: passes.
+- The four `w10_cli1_*` tests with 50 busy processes on 3 cores: pass.
+
+- End: Thu Dec 31 01:24:59 UTC 2026
