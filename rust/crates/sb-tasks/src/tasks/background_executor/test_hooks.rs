@@ -4,15 +4,18 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use hashlink::LinkedHashSet;
 use sb_contracts::AppError;
+use sb_contracts::goals::types::GoalTree;
 use sb_contracts::tasks::orchestrator_contract::ProgressSink;
 use sb_contracts::tasks::types::Task;
 use sb_js::JsString;
-use sb_rt::{AbortReason, AbortSignal};
+use sb_rt::{AbortController, AbortReason, AbortSignal};
 
 use super::mission_recovery::KeepAlive;
 use super::scheduler::{BackgroundExecutor, QueueEntry};
 
+type ReasonStub = Rc<dyn Fn(&JsString) -> bool>;
 type RootStub = Rc<dyn Fn(&Task) -> String>;
 
 /// Methods replaced on one instance. An empty field leaves the method as it is.
@@ -24,6 +27,11 @@ pub struct MethodStubs {
     /// `lineageTipOf = () => null`.
     pub no_lineage_tip: bool,
     pub budget_still_walls: Option<bool>,
+    pub completed_node_count: Option<Rc<dyn Fn() -> Option<f64>>>,
+    /// Called instead of the integration.
+    pub integrate_milestone_branches: Option<Rc<dyn Fn()>>,
+    /// `scheduleMissionKeepAlive` replaced: given the reason, answers what the method does.
+    pub mission_keep_alive: Option<ReasonStub>,
 }
 
 #[derive(Default)]
@@ -110,6 +118,31 @@ impl BackgroundExecutor {
         .await
     }
 
+    /// `queue.push({ task, signal, onProgress })`: queued without the queue being run.
+    pub fn push_queued_for_tests(
+        &self,
+        task: Task,
+        signal: AbortSignal,
+        on_progress: ProgressSink,
+    ) {
+        self.queue.borrow_mut().push(QueueEntry {
+            task,
+            signal,
+            on_progress,
+            external_signal: None,
+            on_settling: None,
+        });
+    }
+
+    /// `queue.splice(index, 1)`.
+    pub fn remove_queued_for_tests(&self, index: usize) {
+        self.queue.borrow_mut().remove(index);
+    }
+
+    pub fn find_next_runnable_index_for_tests(&self) -> Result<Option<usize>, AppError> {
+        self.find_next_runnable_index()
+    }
+
     pub fn mission_retries_for_tests(&self, key: &str) -> Option<f64> {
         self.mission.mission_retries.borrow().get(key).copied()
     }
@@ -127,5 +160,47 @@ impl BackgroundExecutor {
 
     pub fn keep_alive_escalated_for_tests(&self) -> bool {
         self.mission.keep_alive_escalated.get()
+    }
+
+    pub fn set_keep_alive_escalated_for_tests(&self, escalated: bool) {
+        self.mission.keep_alive_escalated.set(escalated);
+    }
+
+    pub fn reap_stuck_tasks_for_tests(&self) -> Result<(), AppError> {
+        self.reap_stuck_tasks()
+    }
+
+    pub fn reap_lost_workspaces_for_tests(&self) -> Result<(), AppError> {
+        self.reap_lost_workspaces()
+    }
+
+    /// The abort handle of the first run in flight.
+    pub fn first_inflight_for_tests(&self) -> Option<AbortController> {
+        self.inflight.borrow().values().next().cloned()
+    }
+
+    /// `emitGoalNarrative(task, tree, nodeId)`.
+    pub fn emit_goal_narrative_for_tests(
+        &self,
+        task: &Task,
+        tree: &GoalTree,
+        node_id: Option<&str>,
+    ) -> Result<(), AppError> {
+        self.emit_narrative(task, tree, node_id)
+    }
+
+    /// `integrateMilestoneBranches(task, baseline)`; what it throws, as text.
+    pub async fn integrate_milestone_branches_for_tests(
+        &self,
+        task: &Task,
+        baseline: Option<&LinkedHashSet<String>>,
+    ) -> Result<(), String> {
+        self.integrate_milestone_branches(task, baseline)
+            .await
+            .map_err(|e| e.to_string())
+    }
+
+    pub async fn snapshot_integration_baseline_for_tests(&self) -> Option<LinkedHashSet<String>> {
+        self.snapshot_integration_baseline().await
     }
 }
