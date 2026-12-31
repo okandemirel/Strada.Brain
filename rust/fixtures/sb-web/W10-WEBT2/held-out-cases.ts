@@ -170,6 +170,9 @@ export const canvasCases: Json[] = [
     { sql: `${row("1", "NULL", { project_fingerprint: "'fp'" })} ${row("2", "42", { project_fingerprint: "'fp'" })} ${row("3", "4.5", { project_fingerprint: "5" })}` }, get(`${C}/project/fp`), get(`${C}/project/5`), get(`${C}/42`), get(`${C}/null`),
     { identities: ["42", "p-guest"] }, unlogged(get(`${C}/project/fp`, as("42"))), unlogged(get(`${C}/project/fp`, as("p-guest"))),
   ] },
+  { name: "a listing over a row without a session", table: LOOSE, steps: [
+    { sql: row("1", "NULL", { project_fingerprint: "'fp'" }) }, { identities: ["p-owner", "p-guest"] }, get(`${C}/project/fp`, as("p-guest")),
+  ] },
   { name: "a table from before the version and the connections", table: `CREATE TABLE canvas_states (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, user_id TEXT, project_fingerprint TEXT, shapes TEXT NOT NULL DEFAULT '[]', viewport TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL); ${row("'k'", "'s'")}`,
     steps: [get(`${C}/s`), put(`${C}/s`, '{"version":1,"connections":[{"id":"c","from":"a","to":"b"}]}'), get(`${C}/s`)] },
   { name: "drawn at random", steps: drawnSteps(400) },

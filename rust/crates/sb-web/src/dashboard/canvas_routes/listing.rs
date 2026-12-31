@@ -20,6 +20,18 @@ use crate::channels::web::transport::http::Exchange;
 /// The listing route, named once for the refusal reasons.
 const PROJECT_LISTING: &str = "/api/canvas/project";
 
+/// `${column}`: a column as a template writes it.
+fn template_text(value: &Value) -> String {
+    match value {
+        Value::Null => "null".to_owned(),
+        Value::Number(n) => sb_js::number::number_to_string(*n),
+        other => match blob_bytes(other) {
+            Some(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+            None => column_text(other).unwrap_or_default(),
+        },
+    }
+}
+
 /// `JSON.parse` of a column.
 fn parse_column(value: &Value) -> Result<Value, String> {
     let text = match value {
@@ -60,7 +72,10 @@ fn list_project(exchange: &Exchange, storage: &CanvasStorage, segment: &str) {
             authorize_instance_request(
                 Some(&headers),
                 InstanceSurface::CanvasState,
-                &format!("GET {PROJECT_LISTING} {session}"),
+                &format!(
+                    "GET {PROJECT_LISTING} {}",
+                    template_text(&canvas.session_id)
+                ),
                 Some(&resource),
             ),
             InstanceAuthorization::Decision(decision) if decision.allowed

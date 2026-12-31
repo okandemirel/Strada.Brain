@@ -4,11 +4,27 @@
 
 ## Files
 
-| Rust file | lines | ports |
+| file | lines | what |
 |---|---|---|
 | tests/w10_webt2_canvas_routes_test.rs | 1395 | dashboard/canvas-routes.test.ts (61), tests/unit/canvas-routes.test.ts (16), dashboard/canvas-routes.ownership.test.ts (12) |
 | tests/w10_webt2_canvas_storage_test.rs | 760 | dashboard/canvas-storage.test.ts (42), tests/unit/canvas-storage.test.ts (15) |
-| tests/w10_webt2_support/mod.rs | 95 | the real store the tests put into the mocked states |
+| tests/w10_webt2_support/mod.rs | 97 | the real store the tests put into the mocked states |
+| tests/w10_webt2_held_out.rs | 202 | the check: replay of the held-out recording |
+| tests/w10_webt2_support/held_out.rs | 359 | the check: comparing helpers of that replay |
+| fixtures/sb-web/W10-WEBT2/record-held-out.ts | 197 | the check: recorder |
+| fixtures/sb-web/W10-WEBT2/held-out-cases.ts | 257 | the check: inputs |
+| fixtures/sb-web/W10-WEBT2/held-out.json | 1 | the check: what the original answered |
+| fixtures/sb-web/W10-WEBT2/ported-tests.txt | 192 | all 182 cases |
+
+Product files changed by the check, all of earlier units (porting errors, see "Check"):
+
+| file under src/dashboard | unit | why |
+|---|---|---|
+| canvas_storage.rs | W10-WEB2 | repairs 1, 3 and 5 |
+| canvas_routes/mod.rs | W10-WEB2 | repair 4 |
+| canvas_routes/listing.rs | W10-WEB2 | repairs 2, 4 and 7 |
+| change_review_routes.rs | W10-WEB3 | repair 6 |
+| server/router.rs, server/mod.rs | W10-WEB3 | `answer_dispatch_failure` made visible to the canvas routes, for repair 4 |
 
 dashboard/change-review-routes.test.ts (36) was ported by W10-WEB3
 (tests/w10_web3_routes_change_review.rs). Each case was read against the original here: none
@@ -41,7 +57,7 @@ No platform-dependent case.
 
 - Recording: `fixtures/sb-web/W10-WEBT2/record-held-out.ts` with the inputs of
   `held-out-cases.ts` drives the original handlers behind a real node:http server (Node 26.15.0,
-  no network, clock and ids pinned) into `held-out.json`: 5422 canvas and 736 change review
+  no network, clock and ids pinned) into `held-out.json`: 5423 canvas and 736 change review
   requests and 15 tables a store is opened over. `tests/w10_webt2_held_out.rs` replays them and
   compares the whole answer (status, headers, bytes), the rows or files left and the log lines.
   A second recording beside 40 busy processes was byte for byte the same, and the replay passed
@@ -63,25 +79,18 @@ No platform-dependent case.
      `"version":null` (`canvas_storage.rs`, `written_version`).
   6. A repeated decision for a recorded path with a lone surrogate was compared by its replaced
      text (`change_review_routes.rs`, `replayed_outcome`).
+  7. The listing's refusal line named a session id that is not text as nothing, where the
+     original writes `null`, the number or the blob's text (`canvas_routes/listing.rs`,
+     `template_text`).
 - Not repaired, log lines only, their steps marked `unlogged` in the inputs (the answers are
-  still compared): the listing's refusal line for a session id that is not text, and the logged
-  error for a recorded review id with a lone surrogate, which sb-workspace holds as a Rust string.
+  still compared):
+  - In the listing's refusal line for a session id that is a number or a blob, the original's
+    reason names it ("it belongs to identity 42"), the port says "another identity". The
+    original hands the value itself to the access model; sb-security's `profile_id` is a string,
+    and a string there would be matched against the caller's id and could allow the row.
+  - The logged error for a recorded review id with a lone surrogate, which sb-workspace holds
+    as a Rust string.
 - Not repaired and not recorded, from reading only: a change path with a lone surrogate in a
   hand-written `review.json` is shown with U+FFFD, since sb-workspace's `ReviewedChange.path` is a
   Rust string too. A path a run records never holds one.
 - No Rust code in the three modules is without a use.
-
-## Gates
-
-Tested base: `feat/rust-next` at f9d40ec36, with `claude/dashboard-server-rust-port-3ua5o3` at
-41b38c1e (W10-WEB3) merged in; the tree at 9270f13fe. `feat/rust-next` moved to 215fbcb19 while
-the tests ran; it was not merged. A trial merge has no conflict, and in sb-web its W10-WEB3 adds
-only lines to that unit's record.
-
-Linux, Node 26.15.0:
-
-- `cargo fmt --check`: clean.
-- `cargo clippy --all-targets -- -D warnings`, whole workspace: clean.
-- `python3 ci/shard.py 0..3 4`: 4246, 3633, 3611 and 4222 tests passed at first; no program run
-  again, none failed.
-- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
