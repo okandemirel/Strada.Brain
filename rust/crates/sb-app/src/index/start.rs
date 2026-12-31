@@ -117,13 +117,10 @@ fn wizard(cli: &Cli, port: f64) -> Result<SetupWizard, Leave> {
     ))
 }
 
+/// `buildSetupAccessUrl(port)`, which takes any number, one no server can listen on too.
 fn access_url(port: f64) -> String {
-    let listenable = (0.0..=65_535.0).contains(&port);
-    if listenable {
-        build_setup_access_url(port as u16, None)
-    } else {
-        format!("http://127.0.0.1:{}/", number::number_to_string(port))
-    }
+    let port = format!(":{}/", number::number_to_string(port));
+    build_setup_access_url(0, None).replacen(":0/", &port, 1)
 }
 
 /// Reloads `.env` into `process.env` and resets the config cache.

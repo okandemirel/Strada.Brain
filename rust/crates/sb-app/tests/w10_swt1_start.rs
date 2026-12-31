@@ -217,4 +217,11 @@ fn a_wizard_port_out_of_range_is_thrown() {
             "options.port should be >= 0 and < 65536. Received type number (70000).".to_owned()
         ))
     );
+    // The address printed before that is the usual one, whatever the port.
+    let open = world.said();
+    let open = open.iter().find(|line| line.starts_with("Open ")).unwrap();
+    assert!(
+        open.starts_with("Open http://127.0.0.1:70000/?strada-setup=1&t="),
+        "{open}"
+    );
 }
