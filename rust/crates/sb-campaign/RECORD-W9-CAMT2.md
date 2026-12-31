@@ -1,3 +1,113 @@
-# Port record W9-CAMT2: campaign-manager.test.ts lines 4005-8049
+# Port record: W9-CAMT2, `campaign-manager.test.ts`, lines 4005-8049
+
+All 104 cases are Rust tests in `src/campaign/campaign_manager/tests_camt2/`, one function per case,
+listed in `rust/fixtures/sb-campaign/W9-CAMT2/ported-tests.txt`. None is left out, weakened or
+skipped. The port found no porting error in product code.
+
+## Files
+
+| file | lines |
+|---|---|
+| `tests_camt2.rs` | 16 |
+| `tests_camt2/cancel.rs` | 377 |
+| `tests_camt2/catalogue.rs` | 317 |
+| `tests_camt2/closure.rs` | 828 |
+| `tests_camt2/coverage.rs` | 293 |
+| `tests_camt2/delivery.rs` | 461 |
+| `tests_camt2/gdd.rs` | 477 |
+| `tests_camt2/intake.rs` | 200 |
+| `tests_camt2/ladder.rs` | 713 |
+| `tests_camt2/players.rs` | 860 |
+| `tests_camt2/receipts.rs` | 394 |
+| `tests_camt2/report.rs` | 69 |
+| `tests_camt2/support.rs` | 1422 |
+
+The original range is 4045 lines. `support.rs` holds the helpers of lines 1-251 and the fakes; it is
+this unit's own, as the units ran at the same time and none had merged a support module.
+
+## Changes outside the unit's own files
+
+- `campaign_manager/mod.rs`: the `mod tests_camt2;` line, test builds only.
+- `campaign_manager/delivery/gates.rs` and `delivery/mod.rs`: `PLACEHOLDER_ART_STAND_IN`, a
+  `#[cfg(test)]` thread-local that stands for the original's spy on `measurePlaceholderArt`. No
+  product build has it.
+- No lower crate changed. No new dependency.
+
+## Where a case is driven differently from the original
+
+- "a tree EDITED during the audit closes nothing": the blocking git probes are not ported (the
+  W9-CAM4 and CAM5 records), so a settlement awaits between persisting and its last write. The driver
+  awaits the campaign's settlement task once the state leaves `executing`.
+- The `amend gdd` message carries `user_id` "u", the campaign's owner: the Rust message always has
+  one, the original's object had none.
+- `amendGdd` is `amend_approved_gdd(id)` mapped to the hash.
+- `measure_player_run` finds the milestone by id on the campaign (the original passes the object), so
+  one catalogue case also puts that milestone on the campaign.
+- Cases that wait in the original for a fixed time wait for the state instead (up to 60 s). The one
+  negative check that sleeps 400 ms also awaits the settlement task.
+- The title's "31" and "151" are words in the function names.
+
+## Cases an earlier unit had ported
+
+13 cases of the range were already replayed or tested by W9-CAM2 and W9-CAM4 (named per case in
+`ported-tests.txt`). The unit's text says such cases are compared with the original, not written
+again. They were written again all the same, as whole cases through the manager; the earlier ports
+are unchanged.
+
+## Left lists of earlier units
+
+The `left` entries in `rust/fixtures/**/ported-tests.txt` whose titles fall in this range are closed
+by the cases above. Entries that name other test files, or lines outside the range, are not this
+unit's. No case of the range needs the boot stage's evidence builder (W10-BOOT3), and none reads
+TypeScript source text.
+
+## Platforms
+
+One list for Linux and macOS. The symlink helper is `std::os::unix`. The git cases run the real
+`git` in a temporary folder with no remote. macOS was not run here.
+
+## Await points
+
+Every async function of the unit is a test helper or a fake; none is in a product build. In order of
+first appearance (`wait!` is the 60 s state wait):
+
+`cancel.rs`
+- `started`: wait_submitted
+
+`catalogue.rs`
+- `measure`: measure_player_run
+
+`closure.rs`
+- `to_the_audit`: wait_submitted
+- `drain`: wait!
+- `run_to_spent_remediation`: to_the_audit → wait_submitted
+- `leaves_executing`: wait! → settling
+- `on_a_clean_checkout`: wait_submitted
+
+`coverage.rs`
+- `open`: open_requirements
+
+`delivery.rs`
+- `to_the_final`: wait_submitted
+- `rounds`: wait!
+- `complete_final_until`: wait!
+- `leaves_settled`: leaves_executing
+
+`ladder.rs`
+- `to_the_final`: wait_submitted
+- `gives_up`: wait!
+
+`players.rs`
+- `to_the_proofs`: wait_submitted
+- `drive_to_the_end`: wait!
+
+`support.rs`
+- `wait_for`: sleep
+- `sleep`: sleep
+- `to_final`: wait_submitted
+- `wait_moved`: submitted
+- `drive`: wait_moved
+
+## Times
 
 - Start: Thu Dec 31 00:04:26 UTC 2026
