@@ -176,3 +176,12 @@ updater's work; a deployment; Windows and macOS.
 
 git is 2.43: `xtask --test fix_guarded_rewrite_test` (3 tests) and
 `src/tests/fix-guarded.test.ts` (3 of 20) fail for that reason.
+
+## Differences left, found by reading
+
+- `get_framework_knowledge`: `buildFrameworkKnowledgeSection()` throwing (the knowledge
+  database failing to read) reaches the planning call in the original; here the section is
+  absent, because `sb_goals`' `Section` cannot fail. Changing it is not additive.
+- Not reachable: a failing MCP `close()` (the original's catches its own), a throwing
+  `registerVaultRegistry` (nothing to subscribe before the WebSocket server is set), and an
+  agent without an orchestrator of its own.
