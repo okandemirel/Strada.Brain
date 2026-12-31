@@ -3,6 +3,8 @@
 mod brain;
 mod client;
 mod frame;
+#[cfg(windows)]
+mod pipes_windows;
 mod plugins;
 mod schemas;
 mod strada;

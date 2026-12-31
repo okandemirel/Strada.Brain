@@ -8,9 +8,14 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::io::{self, Read, Write};
+use std::io;
+#[cfg(unix)]
+use std::io::{Read, Write};
+#[cfg(unix)]
 use std::os::fd::AsRawFd;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::rc::{Rc, Weak};
@@ -18,9 +23,12 @@ use std::rc::{Rc, Weak};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_rt::{Task, Thrown, TimerHandle, date_now, detach, set_timeout, start};
+#[cfg(unix)]
 use tokio::io::Interest;
 
 use super::frame::{Decoder, encode};
+#[cfg(windows)]
+use super::pipes_windows::{self, Pipe as UnixStream};
 use crate::core::strada_mcp_tool_loader::McpThrown;
 
 /// What a call that the helper could not carry out fails with.
@@ -47,6 +55,7 @@ type Listener = Rc<dyn Fn(&Object)>;
 /// A call a new helper is given: its key, the operation and the arguments.
 type Setup = (Option<String>, String, Value);
 
+/// What the helper is spoken to through: a socket pair, two named pipes on Windows.
 struct Connection {
     stream: Rc<UnixStream>,
     child: Child,
@@ -79,7 +88,7 @@ struct Inner {
 impl Drop for Inner {
     fn drop(&mut self) {
         if let Some(mut connection) = self.connection.get_mut().take() {
-            let _ = connection.stream.shutdown(std::net::Shutdown::Both);
+            shutdown(&connection.stream);
             let _ = connection.child.kill();
             let _ = connection.child.wait();
         }
@@ -102,10 +111,7 @@ fn lost() -> McpThrown {
     McpThrown::new(LOST_MESSAGE)
 }
 
-#[allow(unsafe_code)]
-fn spawn(spec: &HelperSpec) -> io::Result<(UnixStream, Child)> {
-    let (ours, theirs) = UnixStream::pair()?;
-    let raw = theirs.as_raw_fd();
+fn command(spec: &HelperSpec) -> Command {
     let mut command = Command::new(&spec.node);
     command
         .arg(&spec.script)
@@ -115,6 +121,15 @@ fn spawn(spec: &HelperSpec) -> io::Result<(UnixStream, Child)> {
     if let Some(cwd) = &spec.cwd {
         command.current_dir(cwd);
     }
+    command
+}
+
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn spawn(spec: &HelperSpec) -> io::Result<(UnixStream, Child)> {
+    let (ours, theirs) = UnixStream::pair()?;
+    let raw = theirs.as_raw_fd();
+    let mut command = command(spec);
     // SAFETY: only async-signal-safe calls between fork and exec, on descriptors that are open.
     unsafe {
         command.pre_exec(move || {
@@ -133,6 +148,51 @@ fn spawn(spec: &HelperSpec) -> io::Result<(UnixStream, Child)> {
     let child = command.spawn()?;
     drop(theirs);
     Ok((ours, child))
+}
+
+#[cfg(windows)]
+fn spawn(spec: &HelperSpec) -> io::Result<(UnixStream, Child)> {
+    pipes_windows::spawn(command(spec))
+}
+
+#[cfg(unix)]
+fn shutdown(stream: &UnixStream) {
+    let _ = stream.shutdown(std::net::Shutdown::Both);
+}
+
+#[cfg(windows)]
+fn shutdown(stream: &UnixStream) {
+    stream.shutdown();
+}
+
+/// Writes a whole frame, waiting where the helper does not take it.
+#[cfg(unix)]
+fn write_blocking(stream: &UnixStream, bytes: &[u8]) -> io::Result<()> {
+    let written = stream
+        .set_nonblocking(false)
+        .and_then(|()| (&*stream).write_all(bytes));
+    let _ = stream.set_nonblocking(true);
+    written
+}
+
+#[cfg(windows)]
+fn write_blocking(stream: &UnixStream, bytes: &[u8]) -> io::Result<()> {
+    stream.write_all(bytes)
+}
+
+/// Waits for what the helper says next; zero at the end.
+#[cfg(unix)]
+fn read_blocking(stream: &UnixStream, into: &mut [u8]) -> io::Result<usize> {
+    let read = stream
+        .set_nonblocking(false)
+        .and_then(|()| (&*stream).read(into));
+    let _ = stream.set_nonblocking(true);
+    read
+}
+
+#[cfg(windows)]
+fn read_blocking(stream: &UnixStream, into: &mut [u8]) -> io::Result<usize> {
+    stream.read(into)
 }
 
 impl Helper {
@@ -186,7 +246,7 @@ impl Helper {
     fn disconnect(&self) -> Option<f64> {
         let connection = self.0.connection.borrow_mut().take();
         let mut connection = connection?;
-        let _ = connection.stream.shutdown(std::net::Shutdown::Both);
+        shutdown(&connection.stream);
         let _ = connection.child.kill();
         let _ = connection.child.wait();
         Some(connection.started_at)
@@ -207,7 +267,9 @@ impl Helper {
 
     fn connect(&self) -> io::Result<()> {
         let (stream, child) = spawn(&self.0.spec)?;
+        #[cfg(unix)]
         stream.set_nonblocking(true)?;
+        #[cfg(unix)]
         let watched = tokio::net::UnixStream::from_std(stream.try_clone()?)?;
         let stream = Rc::new(stream);
         let generation = self.0.generation.get() + 1;
@@ -221,7 +283,10 @@ impl Helper {
         });
         let inner = Rc::downgrade(&self.0);
         detach("node-helper-pipe", async move {
+            #[cfg(unix)]
             pump(inner, watched, stream, generation).await;
+            #[cfg(windows)]
+            pump(inner, stream, generation).await;
             Ok::<(), Thrown>(())
         });
         Ok(())
@@ -356,11 +421,7 @@ impl Helper {
             Some(c) => (c.stream.clone(), c.generation),
             None => return Err(lost()),
         };
-        let written = stream
-            .set_nonblocking(false)
-            .and_then(|()| (&*stream).write_all(&bytes));
-        let _ = stream.set_nonblocking(true);
-        if written.is_err() {
+        if write_blocking(&stream, &bytes).is_err() {
             self.lose(generation);
             return Err(lost());
         }
@@ -426,11 +487,7 @@ impl Helper {
                 _ => return Err(lost()),
             };
             let mut buffer = [0_u8; 65536];
-            let read = stream
-                .set_nonblocking(false)
-                .and_then(|()| (&*stream).read(&mut buffer));
-            let _ = stream.set_nonblocking(true);
-            match read {
+            match read_blocking(&stream, &mut buffer) {
                 Ok(0) => self.lose(generation),
                 Ok(n) => self
                     .0
@@ -578,6 +635,36 @@ impl Helper {
 }
 
 /// Reads what arrives while nothing blocks on the pipe.
+#[cfg(windows)]
+async fn pump(inner: Weak<Inner>, stream: Rc<UnixStream>, generation: u64) {
+    let mut buffer = [0_u8; 65536];
+    loop {
+        let read = stream.heard(&mut buffer).await;
+        let Some(helper) = inner.upgrade().map(Helper) else {
+            return;
+        };
+        if helper.0.generation.get() != generation || helper.0.connection.borrow().is_none() {
+            return;
+        }
+        match read {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                helper
+                    .0
+                    .decoder
+                    .borrow_mut()
+                    .push(buffer.get(..n).unwrap_or_default());
+                while helper.dispatch_one(generation) {}
+            }
+        }
+    }
+    if let Some(helper) = inner.upgrade().map(Helper) {
+        helper.lose(generation);
+    }
+}
+
+/// Reads what arrives while nothing blocks on the pipe.
+#[cfg(unix)]
 async fn pump(
     inner: Weak<Inner>,
     watched: tokio::net::UnixStream,
