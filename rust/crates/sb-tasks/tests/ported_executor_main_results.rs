@@ -922,7 +922,8 @@ fn reporting_usage(mocks: &Mocks) {
                 output_tokens: 50_000.0,
                 cache_creation_input_tokens: None,
                 cache_read_input_tokens: None,
-            });
+            })
+            .unwrap();
         }
         Ok(completed("task done"))
     });

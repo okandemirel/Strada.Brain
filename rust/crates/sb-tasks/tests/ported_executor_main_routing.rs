@@ -17,7 +17,7 @@ use sb_contracts::AppError;
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLease;
 use sb_contracts::agents::providers::provider_core_interface::{MessageContent, UserContent};
-use sb_contracts::agents::supervisor::supervisor_types::{WorkerRunMode, WorkerUsageEvent};
+use sb_contracts::agents::supervisor::supervisor_types::{OnWorkerUsage, WorkerRunMode};
 use sb_contracts::channels::channel_messages_interface::{Attachment, AttachmentType};
 use sb_contracts::daemon::daemon_events::DaemonEvent;
 use sb_contracts::daemon::daemon_types::TaskOrigin;
@@ -1055,7 +1055,7 @@ fn reuses_the_shared_worker_envelope_for_delegated_runs_and_releases_acquired_le
     virtual_run(async {
         let lease = bg::Lease::new("lease-1", "/tmp/lease-1");
         let leases = bg::Leases::of(&lease);
-        let usage: Rc<dyn Fn(WorkerUsageEvent)> = Rc::new(|_| {});
+        let usage: OnWorkerUsage = Rc::new(|_| Ok(()));
         let attachments = image("layout.png", "png");
         let mocks = bg::Mocks::new();
         mocks.runner.resolve_text("delegated ok");
