@@ -23,9 +23,7 @@ use sb_values::tasks::interruption::SYSTEM_INTERRUPTION_MARKER;
 use sha2::{Digest, Sha256};
 
 use super::manager::{PlayerFailure, RunAnswer};
-use super::tests_camt1_support::{
-    Ctl, FakePlanner, FakeTasks, H, case, iso_now, js, set_mtime, wait_for, write,
-};
+use super::tests_camt1_support::{FakePlanner, FakeTasks, H, case, js, wait_for, write};
 use super::{CampaignCell, CampaignManagerOptions};
 use crate::Error;
 use crate::campaign::campaign_planner::CoverageGaps;
@@ -174,54 +172,6 @@ fn matches(key: &'static crate::re::Key, text: &str) -> bool {
 }
 
 // ---- cases that build a manager of their own ----
-
-/// `onTaskCompleted`, which in the original is one variable for every fake task manager.
-fn on_task_completed(ctl: &Ctl) {
-    let verdict = format!(
-        "{}/Recordings/playthrough/playthrough-verdict.json",
-        ctl.project_root
-    );
-    if std::path::Path::new(&verdict).exists() {
-        set_mtime(&verdict, date_now());
-    }
-    let Some(said) = ctl.run_record.borrow().clone() else {
-        return;
-    };
-    let mut record = sb_js::json::Object::default();
-    record.insert("measuredAt", Value::from(iso_now().as_str()));
-    for (key, value) in said.iter() {
-        record.insert(key.to_string_lossy(), value.clone());
-    }
-    if matches!(record.get("measuredAt"), Some(Value::Null)) {
-        record.remove("measuredAt");
-    }
-    write(
-        &format!("{}/Recordings/tests/playmode-last.json", ctl.project_root),
-        &sb_js::json::stringify(&Value::Object(record)).unwrap(),
-    );
-}
-
-/// `tasks = new FakeTaskManager()`.
-fn fresh_tasks(h: &mut H) {
-    let tasks = Rc::new(FakeTasks::default());
-    let ctl = h.ctl.clone();
-    tasks.on_task_completed(move || on_task_completed(&ctl));
-    h.tasks = tasks;
-}
-
-/// `storage.close(); storage = new CampaignStorage(join(dir, name))`.
-fn fresh_storage(h: &mut H, name: &str) {
-    use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
-    h.storage.close().unwrap();
-    h.storage = Rc::new(
-        CampaignStorage::new(
-            h.db.clone(),
-            &format!("{}/{name}", h.dir),
-            CampaignStorageOptions::default(),
-        )
-        .unwrap(),
-    );
-}
 
 /// The options a case writes itself: storage, planner, task manager, messenger and project root,
 /// without what `beforeEach` adds.
@@ -1325,8 +1275,8 @@ fn commits_the_sprints_work_whatever_the_project_ignores() {
 #[test]
 fn appends_a_coverage_remediation_sprint_when_the_audit_finds_gdd_gaps() {
     case(async |h| {
-        fresh_tasks(h);
-        fresh_storage(h, "campaigns-coverage.db");
+        h.tasks = FakeTasks::settling_in(&h.ctl);
+        h.fresh_storage("campaigns-coverage.db");
         h.planner
             .audit_once
             .borrow_mut()
@@ -1396,9 +1346,9 @@ fn issues_a_ticket_for_every_producer_dispatch_and_discloses_its_receipt() {
 #[test]
 fn judges_a_receipt_a_producer_actually_stamped() {
     case(async |h| {
-        fresh_tasks(h);
+        h.tasks = FakeTasks::settling_in(&h.ctl);
         let name = format!("campaigns-receipt-{}.db", h.ctl.messages.borrow().len());
-        fresh_storage(h, &name);
+        h.fresh_storage(&name);
         h.planner = planner_without_resolve();
         let ctl = h.ctl.clone();
         let manager = h.new_manager(|o| {
@@ -1470,9 +1420,9 @@ async fn did_work(h: &H, n: u32) {
 #[test]
 fn admits_a_complete_play_through_receipt_through_the_production_path() {
     case(async |h| {
-        fresh_tasks(h);
+        h.tasks = FakeTasks::settling_in(&h.ctl);
         let name = format!("campaigns-admit-{}.db", h.ctl.messages.borrow().len());
-        fresh_storage(h, &name);
+        h.fresh_storage(&name);
         let artifact = put_artifact(h);
         let root = h.project_root.clone();
         init_repo(&root, "t@t", "t");

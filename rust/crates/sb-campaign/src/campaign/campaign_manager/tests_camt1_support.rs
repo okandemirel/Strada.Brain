@@ -5,7 +5,7 @@
 //! The clock is the real one, as in the original: the settle chains, the git calls and the file
 //! times are all real, and a case waits for a state ([`wait_for`]).
 
-#![allow(clippy::unwrap_used, dead_code)]
+#![allow(clippy::unwrap_used)]
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -232,6 +232,24 @@ pub(super) struct FakeTasks {
 }
 
 impl FakeTasks {
+    /// `new FakeTaskManager()`, with the `onTaskCompleted` of `beforeEach`: a sprint that ends
+    /// has refreshed the play-through verdict and left its NUnit record.
+    pub(super) fn settling_in(ctl: &Rc<Ctl>) -> Rc<Self> {
+        let tasks = Rc::new(Self::default());
+        let ctl = ctl.clone();
+        tasks.on_task_completed(move || {
+            let verdict = format!(
+                "{}/Recordings/playthrough/playthrough-verdict.json",
+                ctl.project_root
+            );
+            if std::path::Path::new(&verdict).exists() {
+                set_mtime(&verdict, sb_rt::date_now());
+            }
+            ctl.write_run_record(&ctl.project_root, None);
+        });
+        tasks
+    }
+
     fn next_id(state: &mut TaskState) -> String {
         state.counter += 1;
         format!("task_{}", state.counter)
@@ -933,20 +951,7 @@ impl H {
             )
             .unwrap(),
         );
-        let tasks = Rc::new(FakeTasks::default());
-        {
-            let ctl = ctl.clone();
-            tasks.on_task_completed(move || {
-                let verdict = format!(
-                    "{}/Recordings/playthrough/playthrough-verdict.json",
-                    ctl.project_root
-                );
-                if std::path::Path::new(&verdict).exists() {
-                    set_mtime(&verdict, sb_rt::date_now());
-                }
-                ctl.write_run_record(&ctl.project_root, None);
-            });
-        }
+        let tasks = FakeTasks::settling_in(&ctl);
         let planner = Rc::new(FakePlanner::default());
         let health =
             ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default());
@@ -1006,6 +1011,19 @@ impl H {
         let manager = CampaignManager::new(options);
         self.live.borrow_mut().push(manager.clone());
         manager
+    }
+
+    /// `storage.close(); storage = new CampaignStorage(join(dir, name))`.
+    pub(super) fn fresh_storage(&mut self, name: &str) {
+        self.storage.close().unwrap();
+        self.storage = Rc::new(
+            CampaignStorage::new(
+                self.db.clone(),
+                &format!("{}/{name}", self.dir),
+                CampaignStorageOptions::default(),
+            )
+            .unwrap(),
+        );
     }
 
     async fn take_down(&self) {

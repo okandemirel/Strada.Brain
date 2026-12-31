@@ -5,7 +5,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
 use sb_acceptance::campaign::delivery_package::{
     DELIVERY_PIECE_ORDER, DeliveryCampaignFacts, DeliveryPackageFacts, DeliveryPackageStore,
     assemble_delivery_package,
@@ -21,7 +20,7 @@ use sb_js::json::Value;
 use super::CampaignCell;
 use super::scope_service::CompileVerdict;
 use super::tests_camt1_support::{
-    FakeTasks, H, case, iso_now, js, json, object_of, planned, set_mtime, wait_for, write,
+    FakeTasks, H, case, js, json, object_of, planned, set_mtime, wait_for,
 };
 
 const PNG_MAGIC: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -30,7 +29,7 @@ const FINAL_GREEN: &str =
 const ALL_42: &str = "All 42 tests passed (unfiltered — the whole PlayMode suite)";
 
 fn write_png(path: &str) {
-    write(path, "");
+    std::fs::create_dir_all(std::path::Path::new(path).parent().unwrap()).unwrap();
     std::fs::write(path, PNG_MAGIC).unwrap();
 }
 
@@ -159,35 +158,6 @@ async fn moved(h: &H, id: &str, before: usize) {
         h.tasks.submitted() > before || !executing(h, id)
     })
     .await;
-}
-
-/// `writePlaythroughVerdict(ok)` and `utimesSync` of the fake's completion hook, and the run
-/// record, for a task manager a case made itself.
-fn install_completion_hook(h: &H) {
-    let ctl = h.ctl.clone();
-    h.tasks.on_task_completed(move || {
-        let verdict = format!(
-            "{}/Recordings/playthrough/playthrough-verdict.json",
-            ctl.project_root
-        );
-        if std::path::Path::new(&verdict).exists() {
-            set_mtime(&verdict, sb_rt::date_now());
-        }
-        let Some(said) = ctl.run_record.borrow().clone() else {
-            return;
-        };
-        let mut record = object_of(&format!(r#"{{"measuredAt":"{}"}}"#, iso_now()));
-        for (key, value) in said.iter() {
-            record.insert(key.to_string_lossy(), value.clone());
-        }
-        if matches!(record.get("measuredAt"), Some(Value::Null)) {
-            record.remove("measuredAt");
-        }
-        write(
-            &format!("{}/Recordings/tests/playmode-last.json", ctl.project_root),
-            &sb_js::json::stringify(&Value::Object(record)).unwrap(),
-        );
-    });
 }
 
 /// hands the newest gameplay frame to the chat with the delivery report (portal file delivery 2026-09-10)
@@ -566,10 +536,6 @@ fn records_how_the_plan_covers_the_gdds_sections_and_says_what_stayed_unplanned(
             ["Main scene"]
         );
         assert_eq!(spec(2).covered_sections, None);
-        wait_for("the ladder message", || {
-            h.ctl.told("Milestone ladder ready")
-        })
-        .await;
         let ladder_msg = h
             .ctl
             .messages
@@ -666,17 +632,8 @@ fn a_record_the_reader_calls_red_for_any_reason_stops_the_sprint() {
         };
 
         for (at, red) in reds.iter().enumerate() {
-            h.tasks = Rc::new(FakeTasks::default());
-            install_completion_hook(h);
-            h.storage.close().unwrap();
-            h.storage = Rc::new(
-                CampaignStorage::new(
-                    h.db.clone(),
-                    &format!("{}/campaigns-red-{at}.db", h.dir),
-                    CampaignStorageOptions::default(),
-                )
-                .unwrap(),
-            );
+            h.tasks = FakeTasks::settling_in(&h.ctl);
+            h.fresh_storage(&format!("campaigns-red-{at}.db"));
             h.manager = h.new_manager(|o| {
                 o.build_player = None;
                 o.run_player = None;
