@@ -12,6 +12,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use sb_js::json::{self, Value};
+use sb_js::{DepthGuard, template_string};
 use sb_log::logger::{Meta, get_logger_safe};
 use sb_log::runtime_paths::{self, Env, RuntimePaths};
 use sb_net::common::env_proxy::{EnvProxySetup, install_env_proxy};
@@ -110,15 +111,15 @@ pub fn prepare_env(
     Ok((env, paths))
 }
 
-/// `cliVersion`.
+/// `cliVersion`, as commander prints it.
 pub fn cli_version(install_root: &str) -> String {
     let file = sb_js::path::join(&[install_root, "package.json"]);
     std::fs::read(file)
         .ok()
         .and_then(|bytes| json::parse(&String::from_utf8_lossy(&bytes)).ok())
         .and_then(|package| match package.get("version") {
-            Some(Value::String(version)) => Some(version.to_string_lossy()),
-            _ => None,
+            None | Some(Value::Null) => None,
+            Some(version) => template_string(version, &mut DepthGuard::new(3000)).ok(),
         })
         .unwrap_or_else(|| "0.0.0".to_owned())
 }

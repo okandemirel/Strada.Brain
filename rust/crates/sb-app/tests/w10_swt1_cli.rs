@@ -72,6 +72,28 @@ fn said(output: Output) -> (i32, String, String) {
     )
 }
 
+/// The version is whatever `package.json` holds, `0.0.0` where that is nothing.
+#[test]
+fn the_version_is_printed_as_package_json_has_it() {
+    let folder = TempDir::new().unwrap();
+    for (package, version) in [
+        (r#"{"version":"1.2.3"}"#, "1.2.3"),
+        (r#"{"version":""}"#, ""),
+        (r#"{"version":5}"#, "5"),
+        (r#"{"version":null}"#, "0.0.0"),
+        ("{}", "0.0.0"),
+        ("null", "0.0.0"),
+        ("{", "0.0.0"),
+    ] {
+        fs::write(format!("{}/package.json", folder.path()), package).unwrap();
+        assert_eq!(
+            sb_app::index::cli_version(&folder.path()),
+            version,
+            "{package}"
+        );
+    }
+}
+
 #[test]
 fn surfaces_lifecycle_commands_in_the_root_help_output() {
     let (install, home) = (Install::new(), Home::new());
