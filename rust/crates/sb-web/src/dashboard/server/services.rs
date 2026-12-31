@@ -255,6 +255,12 @@ impl DashboardServer {
         keep(&mut s.boot_report, given.boot_report);
     }
 
+    /// The model the boot gave the dashboard.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn wired_llm_provider(&self) -> Option<Rc<dyn IAIProvider>> {
+        self.0.services.borrow().llm_provider.clone()
+    }
+
     pub fn set_provider_router(&self, router: Rc<dyn DashboardProviderRouter>) {
         self.0.services.borrow_mut().provider_router = Some(router);
     }

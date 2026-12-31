@@ -50,6 +50,8 @@ impl From<RegistryError> for AppError {
     }
 }
 
+type MetadataListener = Rc<dyn Fn(&[(String, ToolMetadata)])>;
+
 pub(super) struct Inner {
     /// In the order of the `Map`.
     pub tools: RefCell<Vec<(String, Rc<dyn ITool>)>>,
@@ -66,6 +68,7 @@ pub(super) struct Inner {
     pub pending: RefCell<Vec<Deferred>>,
     /// Who keeps a copy of what `get` answers: the resolvers handed to Strada.MCP.
     watchers: RefCell<Vec<Weak<dyn ToolWatcher>>>,
+    metadata_listeners: RefCell<Vec<MetadataListener>>,
     pub host: ToolHost,
 }
 
@@ -118,6 +121,7 @@ impl ToolRegistry {
                 withheld_for_read_only: RefCell::default(),
                 pending: RefCell::default(),
                 watchers: RefCell::default(),
+                metadata_listeners: RefCell::default(),
                 host,
             }),
         }
@@ -348,6 +352,8 @@ impl ToolRegistry {
                 Some(slot) => slot.1 = full,
                 None => map.push((name, full)),
             }
+            drop(map);
+            self.metadata_changed();
         }
         Ok(())
     }
@@ -364,6 +370,24 @@ impl ToolRegistry {
             self.unregister(&name);
         }
         self.register(tool, metadata)
+    }
+
+    /// Puts `held` where the object `tool` is registered, under the same name: the original
+    /// patches a method of the registered object, which this port does by wrapping it.
+    pub fn replace_tool_object(&self, tool: &Rc<dyn ITool>, held: Rc<dyn ITool>) {
+        let mut replaced = None;
+        {
+            let mut tools = self.inner.tools.borrow_mut();
+            for (name, slot) in tools.iter_mut() {
+                if std::ptr::addr_eq(Rc::as_ptr(slot), Rc::as_ptr(tool)) {
+                    *slot = held.clone();
+                    replaced = Some(name.clone());
+                }
+            }
+        }
+        if let Some(name) = replaced {
+            self.changed(&name);
+        }
     }
 
     /// `true` if the tool was found and removed.
@@ -386,6 +410,20 @@ impl ToolRegistry {
         self.changed(name);
         drop(removed);
         true
+    }
+
+    /// Calls `listener` with the metadata map now and after every change of it, for a
+    /// holder that reads the registry's map live.
+    pub fn on_metadata(&self, listener: MetadataListener) {
+        listener(&self.inner.metadata.borrow());
+        self.inner.metadata_listeners.borrow_mut().push(listener);
+    }
+
+    fn metadata_changed(&self) {
+        let listeners = self.inner.metadata_listeners.borrow().clone();
+        for listener in listeners {
+            listener(&self.inner.metadata.borrow());
+        }
     }
 
     /// `get(name)` answers something else than before.
@@ -545,6 +583,7 @@ impl ToolRegistry {
         self.shutdown()?;
         let removed = std::mem::take(&mut *self.inner.tools.borrow_mut());
         self.inner.metadata.borrow_mut().clear();
+        self.metadata_changed();
         self.inner.withheld_for_read_only.borrow_mut().clear();
         self.inner.initialized.set(false);
         for (name, _) in &removed {

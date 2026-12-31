@@ -109,7 +109,9 @@ impl DelegationManager {
             .opts
             .get_agent_budget_cap
             .as_ref()
-            .and_then(|cap| cap(parent));
+            .map(|cap| cap(parent))
+            .transpose()?
+            .flatten();
         let tracker = &self.opts.budget_tracker;
         let mut reservation_id = None;
         if let Some(cap) = cap {

@@ -190,7 +190,7 @@ fn a_run_that_is_already_cancelled_starts_no_sub_agent_no_slot_no_reservation_no
         let manager = w.manager(|o| {
             o.get_agent_budget_cap = Some(Rc::new(move |_: &str| {
                 count.set(count.get() + 1);
-                Some(10.0)
+                Ok(Some(10.0))
             }));
         });
         let parent = AbortController::new();
