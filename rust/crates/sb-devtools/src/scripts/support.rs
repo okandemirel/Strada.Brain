@@ -404,7 +404,7 @@ fn link_end(link: &str) -> io::Result<PathBuf> {
         }
         rest.push(part);
     }
-    let there = fs::canonicalize(there)?;
+    let there = sb_log::node_fs::canonicalize(there)?;
     if rest.as_os_str().is_empty() {
         return Ok(there);
     }

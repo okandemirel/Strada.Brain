@@ -282,7 +282,7 @@ fn listen_reason(error: &std::io::Error) -> (&'static str, &'static str) {
     #[cfg(windows)]
     {
         let code = sb_log::node_fs::code(error);
-        return (code, sb_log::node_fs::uv_text(code));
+        (code, sb_log::node_fs::uv_text(code))
     }
     #[cfg(not(windows))]
     match error.raw_os_error() {

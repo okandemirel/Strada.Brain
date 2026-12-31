@@ -50,11 +50,11 @@ pub(super) fn mtime_ms(path: &str) -> Ready<Option<f64>> {
 
 #[cfg(not(unix))]
 pub(super) fn mtime_ms(path: &str) -> Ready<Option<f64>> {
-    let since = fs::metadata(node_fs::named(path))
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());
-    ready(since.map(|d| d.as_secs_f64() * 1e3))
+    // `sec * 1e3 + nsec / 1e6`, as Node rounds it.
+    ready(fs::metadata(node_fs::named(path)).ok().map(|m| {
+        let (seconds, nanos) = node_fs::mtime(&m);
+        seconds as f64 * 1e3 + nanos as f64 / 1e6
+    }))
 }
 
 /// `mkdir(dir, { recursive: true })`.

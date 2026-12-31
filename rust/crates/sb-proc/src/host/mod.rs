@@ -16,13 +16,13 @@ use sb_js::JsString;
 
 pub use decoder::Utf8Decoder;
 pub use exec_file::{ErrorCode, ExecError, ExecFileOptions, exec_file, exec_file_shell};
+#[cfg(windows)]
+pub use sb_log::win_program::std_command;
 pub use system::SystemHost;
 pub use win_path::{win32_dirname, win32_join};
 /// The variables libuv gives a child on Windows.
 #[cfg(windows)]
 pub use win_spawn::program_env;
-#[cfg(windows)]
-pub use windows::std_command;
 
 /// An error of Node's, with its message.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]

@@ -9,8 +9,6 @@ use std::collections::HashSet;
 use std::io;
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
-#[cfg(not(unix))]
-use std::time::UNIX_EPOCH;
 
 use sb_js::json::{self, Object, Value};
 use sb_js::{date, path};
@@ -158,8 +156,9 @@ fn mtime_ms(path: &str) -> io::Result<f64> {
     }
     #[cfg(not(unix))]
     {
-        let since = metadata.modified()?.duration_since(UNIX_EPOCH);
-        Ok(since.map_or(0.0, |d| d.as_secs_f64() * 1e3))
+        // `sec * 1e3 + nsec / 1e6`, as Node rounds it.
+        let (seconds, nanos) = sb_log::node_fs::mtime(&metadata);
+        Ok(seconds as f64 * 1e3 + nanos as f64 / 1e6)
     }
 }
 

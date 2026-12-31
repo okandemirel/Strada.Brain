@@ -23,9 +23,8 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_GENERIC_READ,
-    FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    GetFileAttributesW, GetShortPathNameW, INVALID_FILE_ATTRIBUTES, OPEN_EXISTING,
+    CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_GENERIC_READ, FILE_GENERIC_WRITE,
+    FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, GetShortPathNameW, OPEN_EXISTING,
     PIPE_ACCESS_INBOUND, PIPE_ACCESS_OUTBOUND,
 };
 use windows_sys::Win32::System::Environment::NeedCurrentDirectoryForExePathW;
@@ -46,7 +45,9 @@ use windows_sys::Win32::System::Threading::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWDEFAULT};
 
-use super::win_spawn::{command_line, path_of, program_env, search_path};
+use sb_log::win_program::{is_file, search_path};
+
+use super::win_spawn::{command_line, path_of, program_env};
 use super::{Child, ChildEvent, ExitStatus, Listener, ProcError, SpawnSpec, Stdio};
 
 /// `os.constants.signals` of Windows.
@@ -216,47 +217,6 @@ fn assign_to_job(process: HANDLE) {
             AssignProcessToJobObject(*job as HANDLE, process);
         }
     }
-}
-
-fn is_file(path: &str) -> bool {
-    // SAFETY: the path is null-terminated.
-    let attributes = unsafe { GetFileAttributesW(wide(path).as_ptr()) };
-    attributes != INVALID_FILE_ATTRIBUTES && attributes & FILE_ATTRIBUTE_DIRECTORY == 0
-}
-
-/// A `std::process::Command` of the program Node would start for `file`, `path` being the
-/// child's `PATH`. `std` alone looks beside this program and in the system's folder before the
-/// `PATH`, never in the working directory, and for `.exe` only.
-///
-/// # Errors
-///
-/// `ENOENT` where Node finds none.
-pub fn std_command(
-    file: &str,
-    cwd: Option<&str>,
-    path: Option<&str>,
-) -> io::Result<std::process::Command> {
-    let cwd = match cwd {
-        Some(cwd) => cwd.to_owned(),
-        None => std::env::current_dir()?.to_string_lossy().into_owned(),
-    };
-    // SAFETY: the name is an empty null-terminated string.
-    let look_in_cwd = unsafe { NeedCurrentDirectoryForExePathW(wide("").as_ptr()) } != 0;
-    let look = |look_in_cwd| search_path(file, &cwd, path, look_in_cwd, &is_file);
-    let found = look(look_in_cwd).ok_or_else(|| sb_log::node_fs::node_error("ENOENT"))?;
-    // `std` finds an `.exe` on a `PATH` it is given, and the child then sees the name it was
-    // called by.
-    let name = found.rsplit('\\').next().unwrap_or_default();
-    let finds = match file.contains('.') {
-        true => name == file && file.to_ascii_lowercase().ends_with(".exe"),
-        false => name.strip_suffix(".exe") == Some(file),
-    };
-    let by_name = finds && Some(&found) == look(false).as_ref();
-    let mut command = std::process::Command::new(if by_name { file } else { &found });
-    if by_name && let Some(path) = path {
-        command.env("PATH", path);
-    }
-    Ok(command)
 }
 
 /// `cwd`, in its short form where it is too long for `CreateProcessW`.

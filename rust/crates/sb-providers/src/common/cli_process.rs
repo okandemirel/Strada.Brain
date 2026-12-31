@@ -85,11 +85,12 @@ const MAX_BUFFER: usize = 1024 * 1024;
 /// The machine's `spawnSync`.
 pub struct SystemSpawnSync;
 
-/// Node's `shell: true`: `/bin/sh -c "command args"`, `cmd.exe /d /s /c` on Windows.
-fn invocation(command: &str, args: &[&str], shell: bool) -> (String, Vec<String>) {
+/// Node's `shell: true`: `/bin/sh -c "command args"`, and [`windows_shell`] on Windows. Also
+/// whether the arguments go to Windows as they are written (`windowsVerbatimArguments`).
+fn invocation(command: &str, args: &[&str], shell: bool) -> (String, Vec<String>, bool) {
     let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
     if !shell {
-        return (command.to_owned(), args);
+        return (command.to_owned(), args, false);
     }
     let mut line = command.to_owned();
     for arg in &args {
@@ -97,12 +98,31 @@ fn invocation(command: &str, args: &[&str], shell: bool) -> (String, Vec<String>
         line.push_str(arg);
     }
     if cfg!(windows) {
-        let comspec = std::env::var("comspec").unwrap_or_else(|_| "cmd.exe".to_owned());
-        let shelled = ["/d", "/s", "/c"].map(str::to_owned);
-        let quoted = format!("\"{line}\"");
-        return (comspec, shelled.into_iter().chain([quoted]).collect());
+        return windows_shell(std::env::var("comspec").ok().as_deref(), line);
     }
-    ("/bin/sh".to_owned(), vec!["-c".to_owned(), line])
+    ("/bin/sh".to_owned(), vec!["-c".to_owned(), line], false)
+}
+
+/// `env.comspec || 'cmd.exe'`: `/d /s /c` and the arguments as written only where that is `cmd`,
+/// `-c` for any other shell.
+fn windows_shell(comspec: Option<&str>, line: String) -> (String, Vec<String>, bool) {
+    let comspec = comspec.filter(|c| !c.is_empty()).unwrap_or("cmd.exe");
+    // `/^(?:.*\\)?cmd(?:\.exe)?$/i`
+    let name = comspec.rsplit('\\').next().unwrap_or_default();
+    let cmd = ["cmd", "cmd.exe"]
+        .iter()
+        .any(|known| name.eq_ignore_ascii_case(known));
+    let shelled = if cmd {
+        vec![
+            "/d".to_owned(),
+            "/s".to_owned(),
+            "/c".to_owned(),
+            format!("\"{line}\""),
+        ]
+    } else {
+        vec!["-c".to_owned(), line]
+    };
+    (comspec.to_owned(), shelled, cmd)
 }
 
 fn sync_failure(file: &str, code: &str) -> SyncError {
@@ -240,8 +260,7 @@ impl SpawnSync for SystemSpawnSync {
         options: SyncOptions,
     ) -> Result<SyncResult, AppError> {
         let shell = options.shell == Some(true);
-        let verbatim = cfg!(windows) && shell;
-        let (file, args) = invocation(command, args, shell);
+        let (file, args, verbatim) = invocation(command, args, shell);
         let piped = options.stdio != SyncStdio::Ignore;
         let (mut child, mut captures) = match launch(&file, &args, verbatim, piped) {
             Ok(launched) => launched,
@@ -355,12 +374,8 @@ impl LoginSpawn for SystemLoginSpawn {
         options: LoginSpawnOptions,
         listener: LoginListener,
     ) -> Result<Rc<dyn LoginChild>, AppError> {
-        let start = if cfg!(windows) && options.shell {
-            spawn_verbatim
-        } else {
-            spawn
-        };
-        let (file, args) = invocation(command, args, options.shell);
+        let (file, args, verbatim) = invocation(command, args, options.shell);
+        let start = if verbatim { spawn_verbatim } else { spawn };
         start(
             &SystemHost::default(),
             &file,
@@ -386,5 +401,35 @@ impl LoginSpawn for SystemLoginSpawn {
         )
         .map_err(|e| AppError::new(e.to_string()))?;
         Ok(Rc::new(SystemLoginChild))
+    }
+}
+
+#[cfg(test)]
+mod windows_shell_tests {
+    use super::windows_shell;
+
+    #[test]
+    fn takes_the_shell_as_node_does() {
+        let shelled = |comspec| windows_shell(comspec, "a b".to_owned());
+        for (comspec, file) in [
+            (None, "cmd.exe"),
+            (Some(""), "cmd.exe"),
+            (Some("CMD"), "CMD"),
+            (
+                Some(r"C:\Windows\System32\Cmd.EXE"),
+                r"C:\Windows\System32\Cmd.EXE",
+            ),
+        ] {
+            let args = ["/d", "/s", "/c", "\"a b\""].map(str::to_owned).to_vec();
+            assert_eq!(shelled(comspec), (file.to_owned(), args, true));
+        }
+        for other in [
+            r"C:\msys\bash.exe",
+            r"C:\tools\tcmd.exe",
+            "C:/Windows/cmd.exe",
+        ] {
+            let args = ["-c", "a b"].map(str::to_owned).to_vec();
+            assert_eq!(shelled(Some(other)), (other.to_owned(), args, false));
+        }
     }
 }

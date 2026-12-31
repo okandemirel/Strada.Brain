@@ -11,6 +11,7 @@ pub mod patient;
 pub mod runtime_paths;
 pub mod secret_patterns;
 pub mod secret_sanitizer;
+pub mod win_program;
 
 pub use api_key_redaction::{redact_secrets_in_file_text, redact_sensitive_text};
 pub use logger::{

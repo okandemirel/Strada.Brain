@@ -60,15 +60,11 @@ pub(super) fn mtime_ms(file: &str) -> Ready<io::Result<f64>> {
 
 #[cfg(not(unix))]
 pub(super) fn mtime_ms(file: &str) -> Ready<io::Result<f64>> {
-    let since = |m: fs::Metadata| {
-        m.modified()
-            .map(|at| at.duration_since(std::time::UNIX_EPOCH))
-    };
-    ready(
-        fs::metadata(named(file))
-            .and_then(since)
-            .map(|at| at.map_or(0.0, |d| d.as_secs_f64() * 1e3)),
-    )
+    // `sec * 1e3 + nsec / 1e6`, as Node rounds it.
+    ready(fs::metadata(named(file)).map(|m| {
+        let (seconds, nanos) = sb_log::node_fs::mtime(&m);
+        seconds as f64 * 1e3 + nanos as f64 / 1e6
+    }))
 }
 
 /// Only its owner may read what is opened here, as `open(file, flags, 0o600)` has it.
