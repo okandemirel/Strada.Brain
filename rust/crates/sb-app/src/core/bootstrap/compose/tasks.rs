@@ -77,7 +77,7 @@ impl TaskOrchestrator for TaskHost {
 }
 
 /// The search index as a lease write-back publishes into it.
-struct LeaseIndex(Rc<dyn IRAGPipeline>);
+pub(super) struct LeaseIndex(pub(super) Rc<dyn IRAGPipeline>);
 
 #[async_trait::async_trait(?Send)]
 impl PublishedCodeIndex for LeaseIndex {
