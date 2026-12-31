@@ -2488,6 +2488,7 @@ dependencies = [
  "libc",
  "sb-js",
  "sb-replay",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
