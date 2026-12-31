@@ -237,8 +237,10 @@ fn decomposing_run(
     let mocks = bg::Mocks::new();
     let tree = tree.clone();
     mocks.admit.answer_with(move |params| {
-        if let Some(decomposed) = &params.on_goal_decomposed {
-            decomposed(tree.clone()).unwrap();
+        if let Some(decomposed) = &params.on_goal_decomposed
+            && let Err(error) = decomposed(tree.clone())
+        {
+            return std::future::ready(Err(error));
         }
         std::future::ready(Ok(bg::supervised(result.clone())))
     });

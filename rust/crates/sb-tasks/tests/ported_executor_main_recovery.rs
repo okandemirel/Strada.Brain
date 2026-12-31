@@ -104,8 +104,10 @@ fn node_with(id: &str, edit: impl FnOnce(&mut NodeResult)) -> NodeResult {
 fn resumable(nodes: Vec<NodeResult>) -> (BackgroundExecutor, Rc<Fake>) {
     let mocks = Mocks::new();
     mocks.admit.answer_with(move |params| {
-        if let Some(decomposed) = &params.on_goal_decomposed {
-            decomposed(params.goal_tree.clone().unwrap_or_else(goal_tree)).unwrap();
+        if let Some(decomposed) = &params.on_goal_decomposed
+            && let Err(error) = decomposed(params.goal_tree.clone().unwrap_or_else(goal_tree))
+        {
+            return std::future::ready(Err(error));
         }
         let mut result = bg::supervisor_result("partial", 0.0);
         result.success = false;
