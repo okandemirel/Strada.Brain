@@ -35,8 +35,8 @@ W10-33: the message handler has one implementation, with the routing step passed
 ## Not done
 
 - No start path calls `bootstrap`.
-- The boot recordings cover the CLI, the daemon and a mid-boot failure; not the other channels.
-- No held-out inputs and no independent checker.
+- The boot recordings cover the CLI, the daemon, the daemon with agents and delegation, and a
+  mid-boot failure. Other channels: only in the check below, whose inputs are not kept.
 - Cases: `ported-tests.txt`. Every row is mapped to a Rust test or says why it is left out
   (the DI container's, and one that checks the TypeScript test's own fixture). A few
   assertions of the mapped rows are read from the Rust source, where no running boot answers
@@ -55,6 +55,8 @@ W10-33: the message handler has one implementation, with the routing step passed
 - W10-24, the task planner and error-recovery engine of `initializeLearning`.
   `grep -rnE "learningResult\.(taskPlanner|errorRecovery)" src` finds nothing. The engine's
   `enableLearning` also turned the error-learning hooks on; that call is kept.
+- `config.rag.docRag.enabled`: `grep -rn "docRag" src/config` finds the type only, so no
+  configuration sets it. DocRAG is on whenever RAG is.
 - W10-19, proofs run again. `grep -rn "frameworkSync" src/config`: one hit, the type.
   `grep -rnw "createChecklistTrigger\|flattenConfig\|createProviderAssigner" src`: their types and
   the calls with a `??` fallback only. `sed -n 131,140p src/core/runtime-unity-project.ts`: the
@@ -123,6 +125,43 @@ Dynamic imports are a yield each.
 `STRADA_VAULT_SELF_ENABLED=false` on both sides. The Rust host's install root is a folder
 holding only `package.json`, so the framework vault of this system's own tree does not index
 the checkout (minutes in a debug build). The fetch of every host is answered by the sink.
+
+## The independent check
+
+The original and `product_host` were booted side by side, each in its own temporary home with a
+local sink for every host. Compared: each log line with its fields, the boot report, the
+terminal's text, the requests to the provider and the bodies of the chat ones, every answer of
+some 40 dashboard routes, the WebSocket frames, the files left behind and the rows of the
+databases.
+
+- Channels: CLI, web, web with CLI, web with Telegram up to the connection (made to fail there).
+- Settings: daemon on and off; agents and delegation on and off; dashboard, WebSocket dashboard
+  and Prometheus on, with and without a token; nearly every optional part on, nearly every one
+  off; RAG over a project with a framework package and a store of other dimensions; an MCP
+  server, one that does not start, a plugin; the post-setup greeting; heartbeat triggers, a
+  file-watch firing and a webhook; `STRADA_HOME`, `MEMORY_DB_PATH` and the working folder each
+  somewhere else.
+- Failures: a folder in place of each of seven databases, an unknown flag set, a retired one, an unknown
+  channel, the before-connect step; a provider that refuses, answers 500, answers nothing, or
+  is still answering at the shutdown. The shutdown was called three times.
+
+Repaired, each with a test that fails without it:
+
+- The web channel looked for the maintenance lock in `~/.strada`, not under `STRADA_HOME`: a
+  lock in the folder not in use stopped the boot (`w10_boot2_host.rs`).
+- "Delegation tier unresolved" carried `spec: null`; the original's line has no such key
+  (`w10_boot2_boot.rs`, `boot-delegation.json`).
+- The boot recordings and their test cloned the framework packages from GitHub. `fake-git.sh`
+  answers the clone with an invented package; the recordings were made again, with `.strada` and
+  `.strada-memory` removed from the repository root before each. The sync no longer ends last,
+  so its lines are compared as a strand of their own.
+
+Found and left: `compose/product/watch.rs` has no caller but its test, because W10-19 took out
+the one call. `FrameworkSyncPipeline::new` (sb-codeintel) requires a watcher, so taking it out
+changes that crate's signature.
+
+Not compared: Telegram, Discord, Slack and Teams once connected; the
+updater's work; a deployment; Windows and macOS.
 
 ## Known on this machine
 
