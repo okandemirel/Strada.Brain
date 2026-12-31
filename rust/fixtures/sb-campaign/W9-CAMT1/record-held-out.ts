@@ -140,7 +140,7 @@ const mask = (roots: string[]) => (text: string): string => {
     .replace(/\b[0-9a-f]{64}\b/g, "<sha256>")
     .replace(/\b[0-9a-f]{40}\b/g, "<sha1>")
     .replace(/as `[0-9a-f]{7,}`/g, "as `<sha>`")
-    .replace(/\b\d{1,2}:\d\d:\d\d(?=\s[AP]M)/g, "<clock>")
+    .replace(/\b\d{1,2}:\d\d:\d\d\s[AP]M\b/g, "<clock>")
     .replace(/\b[12]\d{12}(?:\.\d+)?\b/g, "<ms>");
 };
 

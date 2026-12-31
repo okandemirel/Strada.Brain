@@ -71,6 +71,10 @@ async fn reach_final_sprint(h: &H, gdd: &str) -> String {
 
 async fn delivery_report(h: &H) -> String {
     wait_for("the delivery report", || h.ctl.told("Campaign delivery")).await;
+    report_now(h)
+}
+
+fn report_now(h: &H) -> String {
     h.ctl
         .messages
         .borrow()
@@ -287,7 +291,6 @@ fn plays_the_built_player_at_delivery_its_frame_rate_answers_the_gdd_and_a_faile
         *h.ctl.player_verdict_on_run.borrow_mut() = Some((true, json("{}")));
         complete(h, "task_5", FINAL_GREEN, "green, shipping");
         h.state(&id, CampaignState::Done).await;
-        delivery_report(h).await;
         let report = h.ctl.all_messages();
         assert!(report.contains("GDD frame rate ≥ 53 fps: MET — 60.0 fps average over 600 frames in the built player (real rendering)"), "{report}");
         assert!(
@@ -947,7 +950,7 @@ fn writes_how_to_run_md_from_measured_facts_and_links_it_from_the_report() {
         assert!(readme.contains("RootstockSandbox.unity"), "{readme}");
         assert!(!readme.contains("Unknown"), "{readme}");
 
-        let report = delivery_report(h).await;
+        let report = report_now(h);
         assert!(report.contains("HOW_TO_RUN.md"), "{report}");
     });
 }
@@ -987,7 +990,7 @@ fn stores_a_delivery_package_a_later_process_reads() {
         h.state(&id, CampaignState::Done).await;
 
         // The report POINTS AT the package rather than being it.
-        let report = delivery_report(h).await;
+        let report = report_now(h);
         assert!(report.contains("Delivery package"), "{report}");
         assert!(report.contains(&id), "{report}");
 

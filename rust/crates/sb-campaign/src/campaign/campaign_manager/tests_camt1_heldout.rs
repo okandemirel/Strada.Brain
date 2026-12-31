@@ -37,7 +37,7 @@ js_regex!(ISO, r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z", "g");
 js_regex!(SHA256, r"\b[0-9a-f]{64}\b", "g");
 js_regex!(SHA1, r"\b[0-9a-f]{40}\b", "g");
 js_regex!(SHORT_SHA, r"as `[0-9a-f]{7,}`", "g");
-js_regex!(CLOCK, r"\b\d{1,2}:\d\d:\d\d(?=\s[AP]M)", "g");
+js_regex!(CLOCK, r"\b\d{1,2}:\d\d:\d\d\s[AP]M\b", "g");
 js_regex!(MS, r"\b[12]\d{12}(?:\.\d+)?\b", "g");
 
 /// What a run decides by itself: its folders, ids, times and digests.
