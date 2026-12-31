@@ -132,3 +132,18 @@ beside the names.
 ## Await points
 
 None: no function of this unit is async, and no await was added or removed.
+
+## Gates
+
+Linux, Node 26.15.0, on the head that holds `feat/rust-next` at bde3a35a and W10-BOOT2 at
+7c9d970b. Both moved on while the tests ran (`feat/rust-next` by W10-NODE1); a text merge of
+either has no conflict and adds no line the guard looks for. Not tested together.
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
+- `ci/shard.py 0 4` to `3 4`: 4893, 4293, 4178 and 4048 tests passed. One program fails for
+  good, `xtask --test fix_guarded_rewrite_test` (3 tests, git 2.43).
+- `src/tests/provider-key-literals.test.ts`: 3 passed.
+- `env.json` and `heldout.json`, recorded again while the tests loaded the machine: the same
+  bytes.
+
+- End: Thu Dec 31 09:38:08 UTC 2026
