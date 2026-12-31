@@ -367,7 +367,7 @@ async fn run_batch(paths: &[&str]) -> ToolResult {
 /// The results of the batch document at the head of the text, without any appended guidance.
 fn batch_results(content: &str) -> Vec<Value> {
     let end = content.rfind("\n}").unwrap() + 2;
-    let document = json::parse(&content[..end]).unwrap();
+    let document = json::parse(content.get(..end).unwrap()).unwrap();
     document
         .get("results")
         .and_then(Value::as_array)
