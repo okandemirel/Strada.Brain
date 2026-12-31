@@ -2,11 +2,9 @@
 //! readers and renderers, and what each call leaves in a project's tree. `cases-files.json` and
 //! `heldout-files.json` under `fixtures/sb-acceptance/W6-ACC3/`, recorded by `record-files.ts`.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
 
 use base64::Engine as _;
@@ -232,11 +230,11 @@ struct Tree {
 }
 
 fn mode_of(path: &str) -> u32 {
-    fs::symlink_metadata(path).unwrap().permissions().mode() & 0o7777
+    sb_log::node_fs::mode_of(&fs::symlink_metadata(path).unwrap()) & 0o7777
 }
 
 fn chmod(path: &str, mode: u32) {
-    let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode));
+    let _ = sb_log::node_fs::set_mode(path, mode);
 }
 
 impl Tree {
@@ -298,7 +296,7 @@ impl Tree {
             let path = format!("{}/{child}", self.base);
             let stat = fs::symlink_metadata(&path).unwrap();
             let mode = |fresh: u32| {
-                let mode = stat.permissions().mode() & 0o7777;
+                let mode = sb_log::node_fs::mode_of(&stat) & 0o7777;
                 if mode == fresh {
                     s("new")
                 } else {
@@ -368,7 +366,7 @@ impl Tree {
             }
             "link" => {
                 self.parent_dirs(&path);
-                let _ = symlink(self.unmask(&text(step, "target")), Path::new(&path));
+                let _ = sb_log::node_fs::symlink(&self.unmask(&text(step, "target")), &path);
             }
             _ => return Some(self.call(&op, step)),
         }

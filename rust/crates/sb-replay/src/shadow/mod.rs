@@ -13,28 +13,27 @@
 mod crash;
 mod database;
 mod effects;
+mod group;
 
 use std::ffi::OsString;
 use std::fmt;
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{PermissionsExt, symlink};
-use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use sb_js::json::Value;
+use sb_log::node_fs::{set_mode, symlink};
 
 pub use crash::{Crash, Matrix};
 pub use effects::{Effects, Entry, Exit, differences};
 
+use group::Group;
+
 use crate::TempDir;
 use crate::sink::{Responder, Sink};
 use crate::temp::remove_tree;
-
-/// How long what a program started may take to end after it.
-const LINGER: Duration = Duration::from_secs(2);
 
 /// How one of the two is started.
 #[derive(Clone, Debug)]
@@ -75,13 +74,25 @@ impl Side {
         Side::new("node")
             .arg("--no-deprecation")
             .arg("--import")
-            .arg(format!("{repository}/node_modules/tsx/dist/loader.mjs"))
+            .arg(module(format!(
+                "{repository}/node_modules/tsx/dist/loader.mjs"
+            )))
             .arg("--import")
-            .arg(format!("{here}/node/shadow.mjs"))
+            .arg(module(format!("{here}/node/shadow.mjs")))
             .arg("--import")
-            .arg(format!("{here}/node/crash.mjs"))
+            .arg(module(format!("{here}/node/crash.mjs")))
             .arg(format!("{repository}/{script}"))
             .env("TSX_TSCONFIG_PATH", format!("{repository}/tsconfig.json"))
+    }
+}
+
+/// What `node --import` takes for a file: its path, and on Windows its URL, since a drive letter
+/// reads as a scheme there.
+fn module(path: String) -> String {
+    if cfg!(windows) {
+        format!("file:///{}", path.replace('\\', "/"))
+    } else {
+        path
     }
 }
 
@@ -179,34 +190,6 @@ fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
     received
 }
 
-/// `signal` to the process and whatever it started; false when none of them is left.
-fn signal_group(signal: &str, pid: u32) -> io::Result<bool> {
-    Command::new("/bin/kill")
-        .args([signal, "--", &format!("-{pid}")])
-        .stderr(Stdio::null())
-        .status()
-        .map(|status| status.success())
-}
-
-/// The process and whatever it started.
-fn kill_group(pid: u32) -> io::Result<()> {
-    signal_group("-KILL", pid).map(drop)
-}
-
-/// What a process that ended left running gets a moment to end too, and is ended then: true
-/// if it had to be. It would write into the files of the run that follows.
-fn end_group(pid: u32) -> io::Result<bool> {
-    let started = Instant::now();
-    while signal_group("-0", pid)? {
-        if started.elapsed() > LINGER {
-            kill_group(pid)?;
-            return Ok(true);
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    Ok(false)
-}
-
 impl Bench {
     pub fn new() -> io::Result<Bench> {
         Ok(Bench {
@@ -275,7 +258,7 @@ impl Bench {
                 Seed::Link(target) => symlink(target, &full)?,
                 Seed::File { bytes, mode } => {
                     std::fs::write(&full, bytes)?;
-                    std::fs::set_permissions(&full, std::fs::Permissions::from_mode(*mode))?;
+                    set_mode(&full, *mode)?;
                 }
             }
         }
@@ -306,6 +289,17 @@ impl Bench {
             .env("TMPDIR", self.scratch.join("tmp"))
             .env("TZ", "UTC")
             .env("LANG", "en_US.UTF-8");
+        // Without these Windows cannot start Node, or a command through it.
+        #[cfg(windows)]
+        {
+            for name in ["SystemRoot", "windir", "ComSpec", "PATHEXT"] {
+                if let Some(value) = std::env::var_os(name) {
+                    command.env(name, value);
+                }
+            }
+            let tmp = self.scratch.join("tmp");
+            command.env("TEMP", &tmp).env("TMP", &tmp);
+        }
         if let Some((sink, _)) = &self.sink {
             command.env("SB_SINK_ORIGIN", sink.origin());
         }
@@ -320,10 +314,11 @@ impl Bench {
             .envs(side.env.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            // A group of its own, so that what it starts can be ended with it.
-            .process_group(0);
+            .stderr(Stdio::piped());
+        // A group of its own, so that what it starts can be ended with it.
+        Group::prepare(&mut command);
         let mut child = command.spawn()?;
+        let group = Group::of(&child)?;
         let pid = child.id();
         if let Some(mut pipe) = child.stdin.take() {
             let bytes = input.stdin.clone();
@@ -342,14 +337,14 @@ impl Bench {
             reached = stop.is_some() && Path::new(&announce).exists();
             hung = started.elapsed() > self.timeout;
             if reached || hung {
-                kill_group(pid)?;
+                group.kill()?;
                 child.kill()?;
                 break child.wait()?;
             }
             std::thread::sleep(Duration::from_millis(5));
         };
         // Before the pipes are read: what is left running may hold them.
-        let left_running = !reached && !hung && end_group(pid)?;
+        let left_running = !reached && !hung && group.end()?;
         // One that left the group (`setsid`) is out of reach, and may hold them still.
         let collect = |pipe: Option<mpsc::Receiver<Vec<u8>>>| match pipe {
             Some(pipe) => pipe
@@ -378,10 +373,7 @@ impl Bench {
             left_running,
             stopped_at,
             pid,
-            exit: Exit {
-                code: status.code(),
-                signal: status.signal(),
-            },
+            exit: group::exit(status, reached),
             stdout,
             stderr,
         })

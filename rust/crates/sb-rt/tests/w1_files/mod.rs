@@ -32,6 +32,28 @@ use sb_rt::{set_immediate, sleep, start};
 
 use crate::w1::{Trace, arg, get, items, number, say, text, whole};
 
+#[cfg(unix)]
+fn other_pid() -> u32 {
+    std::os::unix::process::parent_id()
+}
+
+/// The standard library names no parent here: a child that waits on a pipe of this process,
+/// and so ends with it, is the other process that is running.
+#[cfg(not(unix))]
+fn other_pid() -> u32 {
+    static OTHER: std::sync::OnceLock<std::process::Child> = std::sync::OnceLock::new();
+    OTHER
+        .get_or_init(|| {
+            std::process::Command::new("cmd")
+                .args(["/d", "/c", "pause"])
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        })
+        .id()
+}
+
 pub fn start_logger() {
     let file = TempDir::new().unwrap();
     sb_log::create_logger("debug", &file.join("w1.log")).unwrap();
@@ -230,8 +252,7 @@ fn listing(root: &str) -> String {
                 out.push(format!("{name}/"));
                 walk(out, root, &full);
             } else {
-                use std::os::unix::fs::PermissionsExt;
-                let mode = stat.permissions().mode() & 0o777;
+                let mode = sb_log::node_fs::mode_of(&stat) & 0o777;
                 let bytes: String = fs::read(&full)
                     .unwrap()
                     .into_iter()
@@ -309,9 +330,8 @@ pub fn atomic(spec: &Value) -> Vec<String> {
             let data = text(arg(step, 2));
             match op.as_str() {
                 "file" => {
-                    use std::os::unix::fs::PermissionsExt;
                     fs::write(&target, &data).unwrap();
-                    fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+                    sb_log::node_fs::set_mode(&target, 0o644).unwrap();
                 }
                 "dir" => fs::create_dir_all(&target).unwrap(),
                 "list" => say(&trace, listing(&root)),
@@ -448,10 +468,7 @@ impl Lock {
             &format!("\"pid\":{}", std::process::id()),
             "\"pid\":\"$SELF\"",
         );
-        line = line.replace(
-            &format!("\"pid\":{}", std::os::unix::process::parent_id()),
-            "\"pid\":\"$PARENT\"",
-        );
+        line = line.replace(&format!("\"pid\":{}", other_pid()), "\"pid\":\"$PARENT\"");
         if let Some(at) = line.find("\"at\":\"2")
             && !line.contains("\"at\":\"2026-01-01")
         {
@@ -537,10 +554,7 @@ pub fn project_lock(spec: &Value) -> Vec<String> {
         let real = |s: &str| {
             s.replace("\"$HOST\"", &json_of(host_name()))
                 .replace("\"$SELF\"", &std::process::id().to_string())
-                .replace(
-                    "\"$PARENT\"",
-                    &std::os::unix::process::parent_id().to_string(),
-                )
+                .replace("\"$PARENT\"", &other_pid().to_string())
         };
         let held: Rc<RefCell<HashMap<String, Rc<ProjectWriteLockHandle>>>> = Rc::default();
         let snapshot = || {
@@ -652,7 +666,7 @@ pub fn holder(spec: &Value) -> Outcome {
         let mut owner = given.clone();
         let real = |value: Option<&Value>| match value.map(text).as_deref() {
             Some("$SELF") => Some(Value::from(f64::from(std::process::id()))),
-            Some("$PARENT") => Some(Value::from(f64::from(std::os::unix::process::parent_id()))),
+            Some("$PARENT") => Some(Value::from(f64::from(other_pid()))),
             Some("$HOST") => Some(Value::from(host_name())),
             _ => None,
         };

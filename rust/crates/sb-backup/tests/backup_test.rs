@@ -597,6 +597,7 @@ fn recovers_a_delivery_package_revision_and_an_attachments_bytes_on_a_fresh_root
     assert_eq!(served, payload);
 }
 
+#[cfg(unix)] // the assertions are Unix mode bits
 #[test]
 fn restores_the_spool_as_0700_directories_of_0600_files() {
     let t = Install::new();

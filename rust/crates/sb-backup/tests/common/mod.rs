@@ -6,7 +6,6 @@
 
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
-use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 use std::process::Command;
 
@@ -18,6 +17,7 @@ use sb_backup::run::run_backup_cli;
 use sb_backup::{Emit, Stream};
 use sb_js::Regex;
 use sb_js::json::{self, Object, Value};
+use sb_log::node_fs;
 use sb_replay::{TempDir, object};
 use sb_sqlite::{Connection, Db, all, exec, open_database, open_existing_database, pragma};
 
@@ -162,7 +162,7 @@ impl World {
             let found = fs::symlink_metadata(&full).unwrap();
             let below = full.strip_prefix(&format!("{}/", self.root)).unwrap();
             let shown = Value::from(self.clean(below));
-            let mode = Value::from(format!("{:o}", found.permissions().mode() & 0o777));
+            let mode = Value::from(format!("{:o}", node_fs::mode_of(&found) & 0o777));
             if found.is_symlink() {
                 let to = fs::read_link(&full).unwrap();
                 let to = self.clean(to.to_str().unwrap());
@@ -220,6 +220,7 @@ impl World {
         match name.as_str() {
             "umask" => {
                 // SAFETY: `umask` cannot fail; the tests that use it run one at a time.
+                #[cfg(unix)] // Windows has no umask.
                 #[allow(unsafe_code)]
                 unsafe {
                     libc::umask(number(&step[1]) as libc::mode_t);
@@ -251,7 +252,7 @@ impl World {
             }
             "link" => {
                 self.make_parent(&arg(1));
-                symlink(self.at(&arg(2)), self.at(&arg(1))).unwrap();
+                node_fs::symlink(&self.at(&arg(2)), &self.at(&arg(1))).unwrap();
             }
             "rm" => {
                 let file = self.at(&arg(1));
@@ -262,8 +263,7 @@ impl World {
                 }
             }
             "chmod" => {
-                let mode = fs::Permissions::from_mode(number(&step[2]) as u32);
-                fs::set_permissions(self.at(&arg(1)), mode).unwrap();
+                node_fs::set_mode(self.at(&arg(1)), number(&step[2]) as u32).unwrap();
             }
             "edit" => self.edit(&arg(1), step[2].as_array().unwrap(), step.get(3)),
             "sidecars" => {

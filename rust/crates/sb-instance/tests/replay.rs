@@ -1,8 +1,5 @@
 //! What was recorded from the TypeScript original, replayed.
 
-// Unix: the tests use its modes, signals and `sleep`.
-#![cfg(unix)]
-
 #[path = "common/calls.rs"]
 mod calls;
 mod common;

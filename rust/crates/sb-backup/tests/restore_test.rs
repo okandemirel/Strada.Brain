@@ -481,6 +481,7 @@ fn keeps_the_live_database_when_the_backup_has_been_truncated() {
     assert_eq!(count_rows(&t.mem("memory.db")), 12);
 }
 
+#[cfg(unix)] // only the tests of a directory closed to writes use it
 /// Two databases backed up, both moved on since.
 fn two_diverged(t: &Install) {
     seed(&t.mem("memory.db"), 3);
@@ -490,6 +491,7 @@ fn two_diverged(t: &Install) {
     seed(&t.home("hub-owners.db"), 40);
 }
 
+#[cfg(unix)] // Windows' read-only attribute does not stop writes into a directory
 #[test]
 fn replaces_nothing_when_a_later_destination_cannot_be_written() {
     let t = Install::new();
@@ -511,6 +513,7 @@ fn replaces_nothing_when_a_later_destination_cannot_be_written() {
     assert!(names(&t.memory).iter().all(|n| !n.contains(".restore-")));
 }
 
+#[cfg(unix)] // Windows' read-only attribute does not stop writes into a directory
 #[test]
 fn puts_back_a_database_it_had_already_replaced_when_a_later_swap_fails() {
     let t = Install::new();

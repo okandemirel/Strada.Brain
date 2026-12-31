@@ -424,7 +424,7 @@ fn a_symlink_inside_the_lease_that_points_at_the_real_checkout_is_refused_not_re
     let real = temp.dir("Game");
     temp.dir("Game/Assets");
     let lease = temp.dir("lease");
-    std::os::unix::fs::symlink(&real, temp.at("lease/Linked")).unwrap();
+    sb_log::node_fs::symlink(&real, &temp.at("lease/Linked")).unwrap();
     let redirected = |found: Option<Escape>, to: &str| match found {
         Some(Escape::Redirect { redirect, .. }) => assert_eq!(redirect, to),
         other => panic!("not redirected: {other:?}"),

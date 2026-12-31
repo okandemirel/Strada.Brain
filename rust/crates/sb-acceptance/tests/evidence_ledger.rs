@@ -490,7 +490,7 @@ fn native_plugins_beside_a_player_are_runtime_too_and_a_data_folder_in_any_case_
 
 fn link_out(b: &Build) {
     b.put("elsewhere/other.bin", "other build");
-    std::os::unix::fs::symlink(b.at("elsewhere/other.bin"), b.at("linux/escape.bin")).unwrap();
+    sb_log::node_fs::symlink(&b.at("elsewhere/other.bin"), &b.at("linux/escape.bin")).unwrap();
 }
 
 #[test]

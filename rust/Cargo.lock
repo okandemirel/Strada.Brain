@@ -2683,7 +2683,9 @@ name = "sb-replay"
 version = "0.1.0"
 dependencies = [
  "sb-js",
+ "sb-log",
  "sb-sqlite",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

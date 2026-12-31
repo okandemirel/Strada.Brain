@@ -1,7 +1,5 @@
 //! `core/runtime-lifecycle.test.ts`.
 
-// Unix: the tests use its modes, signals and `sleep`.
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 
@@ -163,6 +161,8 @@ async fn stop(
     start(async move { Rc::new(stop_runtime_processes(runtimes, options).await) }).await
 }
 
+// Unix only: start times are read under a Unix locale, and the holder is ended with `kill -9`.
+#[cfg(unix)]
 #[test]
 fn a_live_runtime_that_chdird_to_its_config_root_is_found_and_stopped_whatever_language_its_user_speaks()
  {
@@ -218,6 +218,8 @@ fn a_live_runtime_that_chdird_to_its_config_root_is_found_and_stopped_whatever_l
 }
 
 /// Ends a process of this test that is still there.
+// Unix only: start times are read under a Unix locale, and the holder is ended with `kill -9`.
+#[cfg(unix)]
 fn end_holder(pid: f64) {
     let _ = Command::new("kill")
         .args(["-9", &sb_js::number::number_to_string(pid)])
@@ -239,7 +241,16 @@ fn a_lock_whose_pid_now_belongs_to_an_unrelated_process_is_never_offered_for_sig
     let (config, install) = (TempDir::new().unwrap(), TempDir::new().unwrap());
     let (config_root, install_root) = (config.path(), install.path());
     let lock_path = install_lock_path(&config_root, &install_root, "runtime");
-    let unrelated = Sleeper(Command::new("sleep").arg("600").spawn().unwrap());
+    // Windows has no `sleep`; `ping` waits as long.
+    let mut command = Command::new(if cfg!(windows) { "ping" } else { "sleep" });
+    if cfg!(windows) {
+        command
+            .args(["-n", "600", "127.0.0.1"])
+            .stdout(Stdio::null());
+    } else {
+        command.arg("600");
+    }
+    let unrelated = Sleeper(command.spawn().unwrap());
     let pid = unrelated.0.id();
     block(async move {
         // This machine's host and pid namespace as a runtime records them.

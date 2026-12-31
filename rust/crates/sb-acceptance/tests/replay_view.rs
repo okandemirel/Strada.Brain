@@ -145,7 +145,8 @@ impl Root {
             set_mtime(&path, to_number(at(f, "at")));
         }
         for l in list(at(spec, "links")) {
-            std::os::unix::fs::symlink(text(at(l, "to")), made(&text(at(l, "path")))).unwrap();
+            let path = made(&text(at(l, "path")));
+            sb_log::node_fs::symlink(&text(at(l, "to")), path.to_str().unwrap()).unwrap();
         }
         if let Some(bulk) = spec.get("bulk") {
             let dir = text(at(bulk, "dir"));

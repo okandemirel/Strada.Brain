@@ -8,7 +8,6 @@
 pub mod crash;
 mod diff;
 pub mod schema;
-#[cfg(unix)]
 pub mod shadow;
 pub mod sink;
 mod temp;

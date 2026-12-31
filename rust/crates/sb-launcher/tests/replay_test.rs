@@ -3,13 +3,11 @@
 
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
-#![cfg(unix)]
 
 mod common;
 
 use std::cell::RefCell;
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
@@ -211,11 +209,11 @@ fn build(spec: &Value, t: &str) {
     }
     for (file, mode) in section("modes") {
         let mode = mode.as_number().unwrap() as u32;
-        fs::set_permissions(at(&file), fs::Permissions::from_mode(mode)).unwrap();
+        sb_log::node_fs::set_mode(at(&file), mode).unwrap();
     }
     for (link, target) in section("links") {
         parents(&link);
-        symlink(fill(text(target)), at(&link)).unwrap();
+        sb_log::node_fs::symlink(&fill(text(target)), at(&link).to_str().unwrap()).unwrap();
     }
     if let Some(git) = spec.get("git") {
         if flag(git, "broken") == Some(true) {
@@ -288,7 +286,7 @@ fn tree(t: &str) -> Value {
                     walk(t, &child, out);
                 }
             } else {
-                let exec = found.permissions().mode() & 0o111 != 0;
+                let exec = sb_log::node_fs::mode_of(&found) & 0o111 != 0;
                 row.push(if exec { "exec" } else { "file" }.into());
                 let content = String::from_utf8_lossy(&fs::read(&full).unwrap()).replace(t, "$T");
                 row.push(content.as_str().into());
@@ -512,15 +510,13 @@ fn fake_words(spec: &Value) -> Option<&'static str> {
 }
 
 fn fake_git(dir: &str, words: &str) {
-    use std::os::unix::fs::PermissionsExt;
-
     let file = format!("{dir}/git");
     fs::create_dir_all(dir).unwrap();
     let script = format!(
         "#!/bin/sh\nprintf '\\n  fatal: {words}  \\nhint: a second line\\n' >&2\nexit 128\n"
     );
     fs::write(&file, script).unwrap();
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(&file, 0o755).unwrap();
 }
 
 fn replay_file(name: &str) {
@@ -541,6 +537,8 @@ fn recorded_functions() {
 }
 
 /// What git says when it cannot answer is in these, the words being the fake git's.
+// Unix only: the words are a `#!/bin/sh` fake git's.
+#[cfg(unix)]
 #[test]
 fn recorded_functions_with_gits_words() {
     replay_file("functions-git.json");

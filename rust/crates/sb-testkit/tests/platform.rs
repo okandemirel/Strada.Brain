@@ -2,9 +2,12 @@
 #![allow(clippy::unwrap_used)]
 
 use sb_replay::TempDir;
+#[cfg(unix)]
 use sb_testkit::test_helpers::create_temp_dir_tracker;
+#[cfg(unix)]
 use sb_testkit::tests::helpers::local_fixtures::{LOCAL_FIXTURES_DIR, local_fixture_path_in};
 use sb_testkit::tests::helpers::open_handles::{descriptors_observable, open_descriptors_on};
+#[cfg(unix)]
 use sb_testkit::tests::helpers::permission_faults::kernel_enforces_permissions;
 
 #[test]

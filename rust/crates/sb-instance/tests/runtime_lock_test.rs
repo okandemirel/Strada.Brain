@@ -1,7 +1,5 @@
 //! `core/runtime-lock.test.ts`: one install gets exactly one live runtime.
 
-// Unix: the tests use its modes, signals and `sleep`.
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 
@@ -10,7 +8,6 @@ mod child;
 
 use std::cell::RefCell;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -135,13 +132,14 @@ struct Sleeper(std::process::Child);
 
 impl Sleeper {
     fn new() -> Self {
-        Sleeper(
-            Command::new("sleep")
-                .arg("600")
-                .stdout(Stdio::null())
-                .spawn()
-                .unwrap(),
-        )
+        // Windows has no `sleep`; `ping` waits as long.
+        let mut command = Command::new(if cfg!(windows) { "ping" } else { "sleep" });
+        if cfg!(windows) {
+            command.args(["-n", "600", "127.0.0.1"]);
+        } else {
+            command.arg("600");
+        }
+        Sleeper(command.stdout(Stdio::null()).spawn().unwrap())
     }
 
     fn pid(&self) -> u32 {
@@ -357,7 +355,7 @@ fn starts_from_a_read_only_install_root_erofs_the_lock_lives_under_the_config_ro
 fn starts_from_a_root_owned_install_root_eacces() {
     let roots = Roots::new();
     let install = roots.install.clone();
-    let mode = |mode| fs::set_permissions(&install, fs::Permissions::from_mode(mode)).unwrap();
+    let mode = |mode| sb_log::node_fs::set_mode(&install, mode).unwrap();
     mode(0o555);
     let probe = format!("{install}/probe");
     // Root ignores the mode; the writes under it are then failed as that file system fails them.

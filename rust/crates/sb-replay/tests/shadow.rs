@@ -188,6 +188,7 @@ fn a_child_that_outlives_the_program_is_reported_and_ended() {
     assert!(!std::path::Path::new(&late).exists());
 }
 
+#[cfg(unix)] // the assertions are Unix modes that shut their owner out
 #[test]
 fn what_nobody_may_read_or_write_is_compared_and_cleared_away() {
     let bench = bench();

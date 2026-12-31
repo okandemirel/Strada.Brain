@@ -21,6 +21,7 @@ fn run(case: &Case) -> Outcome {
         seen.extend(world.step(step.as_array().unwrap()));
     }
     // SAFETY: `umask` cannot fail.
+    #[cfg(unix)] // Windows has no umask.
     #[allow(unsafe_code)]
     unsafe {
         libc::umask(0o022);

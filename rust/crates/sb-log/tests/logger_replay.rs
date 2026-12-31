@@ -1,7 +1,6 @@
 //! The logger against what the original wrote (`fixtures/sb-log/record-logger.ts`): console and
 //! file bytes, ring entries, and which lines a rotation leaves in which file.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod common;
@@ -283,7 +282,9 @@ fn run_broken(spec: &[Value]) -> Value {
             "file" => std::fs::write(path, "x").unwrap(),
             "sized" => std::fs::write(path, "s".repeat(to_number(&step[2]) as usize)).unwrap(),
             "dir" => std::fs::create_dir(path).unwrap(),
-            "link" => std::os::unix::fs::symlink(utf8(&step[2]), path).unwrap(),
+            "link" => {
+                sb_log::node_fs::symlink(&utf8(&step[2]), path.to_str().unwrap()).unwrap();
+            }
             other => panic!("{other}"),
         }
     }

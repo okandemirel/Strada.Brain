@@ -1,7 +1,6 @@
 //! `runtime_paths` against `common/runtime-paths.ts` (`fixtures/sb-log/record-paths.ts`). One
 //! test, in a binary of its own: the cases move the process between folders.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod common;
@@ -78,7 +77,8 @@ fn run(case: &Case, tree: &str) -> Outcome {
                 let [path, target] = link.as_array().unwrap() else {
                     panic!("{link:?}");
                 };
-                std::os::unix::fs::symlink(utf8(target), Path::new(tree).join(utf8(path))).unwrap();
+                let link = Path::new(tree).join(utf8(path));
+                sb_log::node_fs::symlink(&utf8(target), link.to_str().unwrap()).unwrap();
             }
             Value::Null
         }

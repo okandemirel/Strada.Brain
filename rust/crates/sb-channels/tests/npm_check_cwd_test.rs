@@ -1,13 +1,17 @@
 //! `npm_check_cwd` without a loaded configuration, in a process of its own: the working
 //! directory is the process's.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
+// Unix only: Windows cannot remove the current directory of a process.
+#[cfg(unix)]
 mod common;
 
-use common::in_child;
-use sb_channels::channels::npm_check_command::npm_check_cwd;
+// Unix only: Windows cannot remove the current directory of a process.
+#[cfg(unix)]
+use {common::in_child, sb_channels::channels::npm_check_command::npm_check_cwd};
 
+// Unix only: Windows cannot remove the current directory of a process.
+#[cfg(unix)]
 #[test]
 fn without_a_configuration_it_is_the_working_directory_and_throws_where_that_is_gone() {
     let name = "without_a_configuration_it_is_the_working_directory_and_throws_where_that_is_gone";

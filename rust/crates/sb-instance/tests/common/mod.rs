@@ -6,7 +6,6 @@
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::fs;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::process::{Child, Command};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
@@ -37,7 +36,16 @@ pub struct Sleeper(pub Child);
 
 impl Sleeper {
     pub fn new() -> Self {
-        Sleeper(Command::new("sleep").arg("600").spawn().unwrap())
+        // Windows has no `sleep`; `ping` waits as long.
+        let mut command = Command::new(if cfg!(windows) { "ping" } else { "sleep" });
+        if cfg!(windows) {
+            command
+                .args(["-n", "600", "127.0.0.1"])
+                .stdout(std::process::Stdio::null());
+        } else {
+            command.arg("600");
+        }
+        Sleeper(command.spawn().unwrap())
     }
 }
 
@@ -348,7 +356,7 @@ impl World {
                 out.push(Value::Array(vec![
                     self.mask(&path).as_str().into(),
                     self.mask(&held).as_str().into(),
-                    f64::from(stat.mode() & 0o777).into(),
+                    f64::from(sb_log::node_fs::mode_of(&stat) & 0o777).into(),
                 ]));
             }
         }
@@ -447,7 +455,7 @@ fn run_step(world: Rc<World>, step: Value) -> std::pin::Pin<Box<dyn Future<Outpu
                 let path = world.at(&text(&arg(0)));
                 fs::create_dir_all(sb_js::path::dirname(&path)).unwrap();
                 fs::write(&path, world.fill(&text(&arg(1)))).unwrap();
-                fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+                sb_log::node_fs::set_mode(&path, 0o644).unwrap();
                 let age = arg(2).as_number().unwrap_or(0.0);
                 let away = Duration::from_secs_f64(age.abs());
                 let now = SystemTime::now();
@@ -476,7 +484,7 @@ fn run_step(world: Rc<World>, step: Value) -> std::pin::Pin<Box<dyn Future<Outpu
             "symlink" => {
                 let path = world.at(&text(&arg(0)));
                 fs::create_dir_all(sb_js::path::dirname(&path)).unwrap();
-                std::os::unix::fs::symlink(world.fill(&text(&arg(1))), path).unwrap();
+                sb_log::node_fs::symlink(&world.fill(&text(&arg(1))), &path).unwrap();
             }
             "roots" => {
                 world.install.replace(world.fill(&text(&arg(0))));

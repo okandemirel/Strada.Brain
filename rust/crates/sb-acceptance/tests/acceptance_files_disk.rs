@@ -1,12 +1,10 @@
 //! `campaign/acceptance-files.test.ts`, case by case: the cases on a project's tree.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod acc3_project;
 
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::process::Command;
 
 use acc3_project::*;
@@ -332,7 +330,7 @@ fn replaces_a_folder_swapped_for_a_symlink_without_writing_through_it() {
     let s = SetUp::new();
     let elsewhere = sb_replay::TempDir::new().unwrap();
     fs::remove_dir_all(s.root.join(ACCEPTANCE_DIR)).unwrap();
-    symlink(elsewhere.path(), s.root.join(ACCEPTANCE_DIR)).unwrap();
+    sb_log::node_fs::symlink(&elsewhere.path(), &s.root.join(ACCEPTANCE_DIR)).unwrap();
     let result = s.restore(Committed);
     assert!(result.tamper.iter().any(|t| t == ACCEPTANCE_DIR));
     assert_eq!(s.stored(), s.text());
@@ -874,6 +872,8 @@ fn says_when_no_input_can_be_injected_at_all() {
 }
 
 /// `rmSync` words a refusal in its own way. Root is refused nothing, so there is nothing to see.
+// Unix only: a folder made undeletable by its mode bits.
+#[cfg(unix)]
 #[test]
 fn a_folder_the_system_will_not_let_go_is_worded_as_rm_words_it() {
     use std::os::unix::fs::PermissionsExt as _;

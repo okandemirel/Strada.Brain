@@ -44,8 +44,30 @@ const T0: f64 = 1_800_000_000_000.0;
 
 // ─── values ──────────────────────────────────────────────────────────────────
 
+#[cfg(unix)]
+fn other_pid() -> u32 {
+    std::os::unix::process::parent_id()
+}
+
+/// The standard library names no parent here: a child that waits on a pipe of this process,
+/// and so ends with it, is the other process that is running.
+#[cfg(not(unix))]
+fn other_pid() -> u32 {
+    static OTHER: std::sync::OnceLock<std::process::Child> = std::sync::OnceLock::new();
+    OTHER
+        .get_or_init(|| {
+            std::process::Command::new("cmd")
+                .args(["/d", "/c", "pause"])
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        })
+        .id()
+}
+
 fn parent_id() -> f64 {
-    f64::from(std::os::unix::process::parent_id())
+    f64::from(other_pid())
 }
 
 fn obj(pairs: Vec<(&str, Value)>) -> Value {

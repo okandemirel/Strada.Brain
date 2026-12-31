@@ -3,7 +3,6 @@
 //! was made in. `cases-author.json` and `heldout-author.json` under
 //! `fixtures/sb-acceptance/W6-ACC3/`, recorded by `record-author.ts`.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 #[path = "author/cases.rs"]

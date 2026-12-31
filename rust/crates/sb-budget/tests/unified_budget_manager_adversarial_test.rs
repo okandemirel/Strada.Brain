@@ -34,9 +34,31 @@ fn own_pid() -> f64 {
     f64::from(std::process::id())
 }
 
+#[cfg(unix)]
+fn other_pid() -> u32 {
+    std::os::unix::process::parent_id()
+}
+
+/// The standard library names no parent here: a child that waits on a pipe of this process,
+/// and so ends with it, is the other process that is running.
+#[cfg(not(unix))]
+fn other_pid() -> u32 {
+    static OTHER: std::sync::OnceLock<std::process::Child> = std::sync::OnceLock::new();
+    OTHER
+        .get_or_init(|| {
+            std::process::Command::new("cmd")
+                .args(["/d", "/c", "pause"])
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        })
+        .id()
+}
+
 /// A pid that is really running and is not ours, so the PID probe proves nothing.
 fn parent_pid() -> f64 {
-    f64::from(std::os::unix::process::parent_id())
+    f64::from(other_pid())
 }
 
 struct Fixture {

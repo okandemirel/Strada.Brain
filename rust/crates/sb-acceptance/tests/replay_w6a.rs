@@ -205,7 +205,8 @@ fn build(world: &Value) -> TempDir {
         let pair = list(link);
         let at = root.join(&text(&pair[0]));
         if fs::create_dir_all(Path::new(&at).parent().unwrap()).is_ok() {
-            let _ = std::os::unix::fs::symlink(root.join(&text(&pair[1])), at);
+            let target = root.join(&text(&pair[1]));
+            let _ = sb_log::node_fs::symlink(&target, &at);
         }
     }
     root

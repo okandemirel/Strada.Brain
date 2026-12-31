@@ -1,13 +1,10 @@
 //! `mkdirSync(path, { recursive: true })` where a directory cannot be made, as Node 26.15.0
 //! answers it.
 
-#![cfg(unix)]
-
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use sb_log::node_fs::{make_dirs_promised, make_dirs_with_mode, reason};
+use sb_log::node_fs::{make_dirs_promised, make_dirs_with_mode, reason, symlink};
 
 fn code(path: &str) -> String {
     match make_dirs_with_mode(Path::new(path), 0o700) {
@@ -23,7 +20,7 @@ fn a_file_or_a_dangling_link_in_the_way_and_the_root() {
     fs::create_dir(&dir).expect("a folder");
     let at = |name: &str| format!("{}/{name}", dir.display());
     fs::write(at("f"), "").expect("a file");
-    symlink("nowhere", at("dangle")).expect("a link");
+    symlink("nowhere", &at("dangle")).expect("a link");
 
     assert_eq!(code(&at("f")), "EEXIST");
     assert_eq!(code(&at("f/a")), "ENOTDIR");
@@ -55,8 +52,8 @@ fn the_asynchronous_call_names_where_it_stopped() {
     fs::create_dir(&dir).expect("a folder");
     let at = |name: &str| format!("{}/{name}", dir.display());
     fs::write(at("f"), "").expect("a file");
-    symlink("nowhere", at("dangle")).expect("a link");
-    symlink("loop", at("loop")).expect("a link");
+    symlink("nowhere", &at("dangle")).expect("a link");
+    symlink("loop", &at("loop")).expect("a link");
 
     for (path, refused) in [
         ("f", Some(("EEXIST", "f"))),

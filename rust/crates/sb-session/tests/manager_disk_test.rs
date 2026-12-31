@@ -9,7 +9,9 @@ use std::time::{Duration, SystemTime};
 
 use sb_js::JsString;
 use sb_js::json::Value;
-use sb_session::agents::message::{Message, content};
+use sb_session::agents::message::Message;
+#[cfg(unix)]
+use sb_session::agents::message::content;
 use sb_session::agents::orchestrator_session_manager::{
     SessionManager, SessionManagerDeps, SessionRef,
 };
@@ -95,8 +97,10 @@ fn writes_an_expiring_sessions_final_state() {
     });
 }
 
+#[cfg(unix)] // only the ulimit test uses it
 const CHILD: &str = "SB_SESSION_FSIZE_CHILD";
 
+#[cfg(unix)] // only the ulimit test uses it
 /// The second write of the case below, in a process whose files cannot grow past one block.
 async fn failing_write() {
     let dir = sb_replay::TempDir::new().unwrap();

@@ -5,7 +5,6 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 
 use sb_backup::Error;
@@ -46,14 +45,17 @@ pub fn make_dirs(dir: &str) {
 
 pub fn private_dirs(dir: &str) {
     let mut builder = fs::DirBuilder::new();
-    builder.recursive(true).mode(0o700).create(dir).unwrap();
+    #[cfg(unix)] // Windows takes no mode.
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.recursive(true).create(dir).unwrap();
 }
 
 /// A file of the mode the attachment store gives its copies.
 pub fn private_file(file: &str, bytes: &[u8]) {
     use std::io::Write;
     let mut options = fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true).mode(0o600);
+    options.write(true).create(true).truncate(true);
+    sb_log::node_fs::create_mode(&mut options, 0o600);
     options.open(file).unwrap().write_all(bytes).unwrap();
 }
 
@@ -67,7 +69,7 @@ pub fn is_link(file: &str) -> bool {
 
 pub fn link(target: &str, at: &str) {
     make_dirs(&sb_js::path::dirname(at));
-    std::os::unix::fs::symlink(target, at).unwrap();
+    sb_log::node_fs::symlink(target, at).unwrap();
 }
 
 pub fn remove_dir(dir: &str) {
@@ -79,7 +81,7 @@ pub fn remove_file(file: &str) {
 }
 
 pub fn mode(file: &str) -> u32 {
-    fs::metadata(file).unwrap().permissions().mode() & 0o777
+    sb_log::node_fs::mode_of(&fs::metadata(file).unwrap()) & 0o777
 }
 
 pub fn size(file: &str) -> u64 {
@@ -434,10 +436,12 @@ pub mod serde {
 
 /// A directory this process cannot write into, until the value is dropped: `chmod` where the
 /// kernel enforces it, the immutable flag where it does not (root).
+#[cfg(unix)]
 pub struct ReadOnly(String, bool);
 
+#[cfg(unix)] // Windows' read-only attribute does not stop writes into a directory
 pub fn read_only(dir: &str) -> ReadOnly {
-    fs::set_permissions(dir, fs::Permissions::from_mode(0o500)).unwrap();
+    sb_log::node_fs::set_mode(dir, 0o500).unwrap();
     let probe = join(&[dir, ".probe"]);
     let ignored = fs::write(&probe, "").is_ok();
     if ignored {
@@ -451,6 +455,7 @@ pub fn read_only(dir: &str) -> ReadOnly {
     ReadOnly(dir.to_owned(), ignored)
 }
 
+#[cfg(unix)]
 impl Drop for ReadOnly {
     fn drop(&mut self) {
         if self.1 {
@@ -458,6 +463,6 @@ impl Drop for ReadOnly {
                 .args(["-i", &self.0])
                 .status();
         }
-        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o700));
+        let _ = sb_log::node_fs::set_mode(&self.0, 0o700);
     }
 }
