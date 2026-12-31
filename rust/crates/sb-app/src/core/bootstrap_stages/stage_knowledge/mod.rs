@@ -197,8 +197,10 @@ pub async fn initialize_ops_monitoring_stage<Mem: StatsMemory + ?Sized + 'static
                 allowed_origins: config.websocket_dashboard.allowed_origins.clone(),
                 metrics: metrics.clone(),
                 get_memory_stats: Rc::new(move || {
-                    let stats = stats.as_ref()?.get_stats_view().ok()?;
-                    Some(Value::Object(stats))
+                    let Some(memory) = &stats else {
+                        return Ok(None);
+                    };
+                    Ok(Some(Value::Object(memory.get_stats_view()?)))
                 }),
                 get_plugins_stats: None,
                 allowed_hosts: None,

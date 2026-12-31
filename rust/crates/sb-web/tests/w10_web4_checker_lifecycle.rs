@@ -46,7 +46,7 @@ impl Server {
             bind_host,
             auth_token: None,
             metrics,
-            get_memory_stats: Rc::new(|| None),
+            get_memory_stats: Rc::new(|| Ok(None)),
             get_plugins_stats: None,
             allowed_origins: None,
             allowed_hosts: Some(Vec::new()),

@@ -90,7 +90,7 @@ pub fn handle_system_routes(
                 ("count", count.into()),
             ]));
         }
-        "/api/memory" => ok(memory(ctx)),
+        "/api/memory" => ok(memory(ctx)?),
         "/api/metrics" => ok(metrics(ctx)?),
         _ if get
             && (url == "/api/learning/decisions"
@@ -274,15 +274,15 @@ fn config_report(masked: Object) -> Value {
 }
 
 /// `ctx.metrics.getSnapshot(ctx.getMemoryStats())`, which hands the memory's object on whole.
-fn snapshot_value(ctx: &RouteContext) -> Value {
-    let stats = (ctx.get_memory_stats)();
+fn snapshot_value(ctx: &RouteContext) -> Result<Value, AppError> {
+    let stats = (ctx.get_memory_stats)()?;
     let mut snapshot = ctx.metrics.get_snapshot(None).to_value();
     if let Some(stats) = stats
         && let Value::Object(members) = &mut snapshot
     {
         members.insert("memoryStats", stats);
     }
-    snapshot
+    Ok(snapshot)
 }
 
 fn tools(ctx: &RouteContext) -> Result<Value, AppError> {
@@ -290,7 +290,7 @@ fn tools(ctx: &RouteContext) -> Result<Value, AppError> {
         Some(registry) => registry.get_all_tools()?,
         None => Vec::new(),
     };
-    let snapshot = snapshot_value(ctx);
+    let snapshot = snapshot_value(ctx)?;
     let count = tools.len() as f64;
     let mut out = Object::new();
     out.insert("tools", Value::Array(tools));
@@ -443,8 +443,8 @@ fn sessions(ctx: &RouteContext) -> Result<Value, AppError> {
     ]))
 }
 
-fn memory(ctx: &RouteContext) -> Value {
-    let stats = (ctx.get_memory_stats)();
+fn memory(ctx: &RouteContext) -> Result<Value, AppError> {
+    let stats = (ctx.get_memory_stats)()?;
     let health = ctx
         .memory_manager
         .as_ref()
@@ -459,11 +459,11 @@ fn memory(ctx: &RouteContext) -> Value {
             .as_ref()
             .map_or(Value::Null, json_views::memory_health),
     );
-    object([("memory", Value::Object(out))])
+    Ok(object([("memory", Value::Object(out))]))
 }
 
 fn metrics(ctx: &RouteContext) -> Result<Value, AppError> {
-    let mut out = snapshot_value(ctx);
+    let mut out = snapshot_value(ctx)?;
     let active = match &ctx.task_manager {
         Some(manager) => manager.count_active_foreground_tasks(None)?,
         None => 0.0,

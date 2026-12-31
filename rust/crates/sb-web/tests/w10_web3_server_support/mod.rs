@@ -167,7 +167,7 @@ impl Setup {
         let server = DashboardServer::new(DashboardServerOptions {
             port: self.port,
             metrics: metrics.clone(),
-            get_memory_stats: Rc::new(|| None),
+            get_memory_stats: Rc::new(|| Ok(None)),
             trusted_browser_ports: self.trusted_browser_ports,
             bind_host: self.bind_host,
             allowed_hosts: self.allowed_hosts,
