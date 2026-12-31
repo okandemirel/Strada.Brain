@@ -256,7 +256,7 @@ fn no_such_family(error: &std::io::Error) -> bool {
     #[cfg(unix)]
     return error.raw_os_error() == Some(libc::EAFNOSUPPORT);
     #[cfg(not(unix))]
-    return error.kind() == std::io::ErrorKind::Unsupported;
+    return sb_log::node_fs::code(error) == "EAFNOSUPPORT";
 }
 
 /// `dns.lookup`: the first address.
@@ -279,6 +279,12 @@ fn lookup(host: &str, port: u16) -> Result<SocketAddr, ListenError> {
 
 /// libuv's name and text for why a socket could not listen.
 fn listen_reason(error: &std::io::Error) -> (&'static str, &'static str) {
+    #[cfg(windows)]
+    {
+        let code = sb_log::node_fs::code(error);
+        return (code, sb_log::node_fs::uv_text(code));
+    }
+    #[cfg(not(windows))]
     match error.raw_os_error() {
         #[cfg(unix)]
         Some(libc::EACCES) => ("EACCES", "permission denied"),
@@ -343,12 +349,21 @@ fn system_signal(pid: f64, signal: Signal) -> Result<(), SignalError> {
     })
 }
 
-/// No way to signal without a new dependency; to solve before a Windows build.
-#[cfg(not(unix))]
-fn system_signal(_pid: f64, _signal: Signal) -> Result<(), SignalError> {
-    Err(SignalError {
-        code: Some("ENOSYS".to_owned()),
-    })
+/// `process.kill(pid, signal)`, as libuv ends a process on Windows.
+#[cfg(windows)]
+fn system_signal(pid: f64, signal: Signal) -> Result<(), SignalError> {
+    let coded = |code: &str| SignalError {
+        code: Some(code.to_owned()),
+    };
+    if pid != f64::from(pid as i32) {
+        return Err(coded("ERR_INVALID_ARG_TYPE"));
+    }
+    let number = match signal {
+        Signal::Probe => 0,
+        Signal::Term => 15,
+        Signal::Kill => 9,
+    };
+    sb_log::node_process::kill(pid as i32, number).map_err(coded)
 }
 
 /// Unlike the lock's probe, every failure but "no such process" leaves it alive.

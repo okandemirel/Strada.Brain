@@ -1,6 +1,5 @@
 //! Reading and writing the records and the decisions kept beside them.
 
-
 use sb_js::dir::{Kind, read_dir_sorted};
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsString, path, sort_by};

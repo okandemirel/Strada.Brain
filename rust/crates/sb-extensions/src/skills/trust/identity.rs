@@ -21,8 +21,8 @@ pub async fn project_identity(project_root: String) -> String {
 pub async fn skill_key(project_id: String, skill_path: String) -> String {
     let real = ready(real(&skill_path)).await.unwrap_or(skill_path);
     let rel = path::relative(&project_id, &real, cwd);
-    if rel.is_empty() || rel.starts_with("..") || rel.contains("../") {
+    if rel.is_empty() || rel.starts_with("..") || rel.contains(&format!("..{}", path::SEP)) {
         return path::basename(&real).to_owned();
     }
-    rel
+    rel.replace(path::SEP, "/")
 }

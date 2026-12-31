@@ -262,7 +262,7 @@ fn real_file_form(file_path: &str) -> String {
     loop {
         if let Some(mut real) = real_path(&existing) {
             for name in rest.iter().rev() {
-                real.push('/');
+                real.push(path::SEP);
                 real.push_str(name);
             }
             return path::normalize(&real);
@@ -292,7 +292,7 @@ pub fn should_generate_meta(file_path: &str, project_path: &str) -> bool {
             if relative.is_empty() || relative.starts_with("..") || path::is_absolute(&relative) {
                 continue;
             }
-            let mut segments = relative.split('/');
+            let mut segments = relative.split(path::SEP);
             return segments.next() == Some("Assets")
                 && !segments.any(|s| UNITY_EXCLUDED_DIRS.contains(&s));
         }

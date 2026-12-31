@@ -312,7 +312,9 @@ impl SoulLoader {
             .await
             .unwrap_or_else(|| resolve(&[&self.base_path]));
 
-        let within = |file: &str, base: &str| file == base || file.starts_with(&format!("{base}/"));
+        let within = |file: &str, base: &str| {
+            file == base || file.starts_with(&format!("{base}{}", sb_js::path::SEP))
+        };
         if !within(&file_path, &resolved_base) && !within(&file_path, &resolve(&[&self.base_path]))
         {
             return reject("Soul file rejected — outside project directory");

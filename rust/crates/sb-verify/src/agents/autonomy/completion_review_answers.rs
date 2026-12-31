@@ -112,10 +112,10 @@ pub fn failure_answered_by(
             None,
         ));
     }
-    let name = path::basename(&failed);
+    let name = path::posix::basename(&failed);
     let Some(same_name) = same_tool
         .iter()
-        .find(|next| spelled(next).is_some_and(|p| path::basename(&p) == name))
+        .find(|next| spelled(next).is_some_and(|p| path::posix::basename(&p) == name))
     else {
         return Ok(None);
     };
@@ -192,7 +192,7 @@ fn task_names_another_unwritten(
     Ok(named
         .iter()
         .filter_map(|m| crate::re::group(m, 1))
-        .filter(|p| path::basename(&path_spelling(p)) == name)
+        .filter(|p| path::posix::basename(&path_spelling(p)) == name)
         .any(|p| !written.iter().any(|w| same_place(root, w, &p))))
 }
 
@@ -212,7 +212,7 @@ fn distinct(path: &JsString) -> String {
 
 /// One spelling for a path a tool was given: forward slashes, no "./", no "a/../".
 fn path_spelling(of: &str) -> String {
-    path::normalize(&sb_js::trim(of).replace('\\', "/"))
+    path::posix::normalize(&sb_js::trim(of).replace('\\', "/"))
 }
 
 /// The directory of `target` that is a file, measured now under `project_root`, relative to it.

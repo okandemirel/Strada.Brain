@@ -8,7 +8,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io;
-use std::os::unix::fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+#[cfg(unix)]
+use std::os::unix::fs::{FileExt, OpenOptionsExt};
 use std::rc::Rc;
 
 use rusqlite::Connection;
@@ -16,6 +17,7 @@ use rusqlite::types::Value as Sql;
 use sb_js::path;
 use sb_log::node_fs;
 use sb_rt::{TimerHandle, date_now, set_interval};
+#[cfg(unix)]
 use sb_security::security::open_no_follow::nofollow_flag;
 use sb_sqlite::{Db, DbError, Handle};
 use sb_sqlite::{SqliteProfile, configure_sqlite_pragmas};
@@ -108,6 +110,22 @@ pub struct OpenStoredFile {
     pub size_bytes: f64,
 }
 
+#[cfg(unix)]
+fn read_at(file: &File, into: &mut [u8], position: u64) -> io::Result<usize> {
+    file.read_at(into, position)
+}
+
+/// A positioned read that leaves the descriptor's own offset, which `seek_read` would move.
+#[cfg(windows)]
+fn read_at(file: &File, into: &mut [u8], position: u64) -> io::Result<usize> {
+    use std::io::{Seek, SeekFrom};
+    let mut file = file;
+    let own = file.stream_position()?;
+    let read = std::os::windows::fs::FileExt::seek_read(file, into, position);
+    file.seek(SeekFrom::Start(own))?;
+    read
+}
+
 /// SHA-256 of whatever `file` is open on, by positioned reads: the descriptor's own offset is
 /// left where it was.
 fn hash_descriptor(file: &File) -> io::Result<String> {
@@ -115,7 +133,7 @@ fn hash_descriptor(file: &File) -> io::Result<String> {
     let mut buffer = vec![0_u8; 256 * 1024];
     let mut position = 0_u64;
     loop {
-        let read = match file.read_at(&mut buffer, position) {
+        let read = match read_at(file, &mut buffer, position) {
             Ok(read) => read,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => return Err(error),
@@ -235,7 +253,9 @@ fn make_temp_dir(tmp_dir: &str) -> Result<String, DbError> {
             .map(|c| char::from(*c))
             .collect();
         let dir = format!("{prefix}{suffix}");
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
         match builder.create(&dir) {
             Ok(()) => return Ok(dir),
@@ -313,7 +333,8 @@ fn discard_copy(path: &str) {
 }
 
 fn mtime_ms(info: &fs::Metadata) -> f64 {
-    info.mtime() as f64 * 1000.0 + info.mtime_nsec() as f64 / 1e6
+    let (seconds, nanos) = sb_log::node_fs::mtime(info);
+    seconds as f64 * 1000.0 + nanos as f64 / 1e6
 }
 
 impl WebAttachmentStore {
@@ -540,7 +561,7 @@ impl WebAttachmentStore {
         let spool = self.ensure_retain_dir()?;
         let staged = path::join(&[spool, PENDING_ATTACHMENT_DIR, token]);
         fs::copy(real, &staged)?;
-        fs::set_permissions(&staged, fs::Permissions::from_mode(0o600))?;
+        sb_log::node_fs::set_mode(&staged, 0o600)?;
         let copied = fs::metadata(&staged)?;
         Ok(Snapshot {
             path: Some(path::join(&[spool, token])),
@@ -772,15 +793,16 @@ impl WebAttachmentStore {
         if !examined.is_file() {
             return None;
         }
-        let file = OpenOptions::new()
-            .read(true)
-            .custom_flags(nofollow_flag())
-            .open(path)
-            .ok()?;
+        let mut options = OpenOptions::new();
+        options.read(true);
+        // Windows has no `O_NOFOLLOW`; the identity below is what holds there.
+        #[cfg(unix)]
+        options.custom_flags(nofollow_flag());
+        let file = options.open(path).ok()?;
         let info = file.metadata().ok()?;
         if !info.is_file()
-            || info.dev() != examined.dev()
-            || info.ino() != examined.ino()
+            || sb_log::node_fs::file_identity(&file).ok()?
+                != sb_log::node_fs::identity(&examined, path).ok()?
             || info.len() as f64 != size_bytes
             || hash_descriptor(&file).ok()? != checksum
         {

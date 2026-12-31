@@ -51,7 +51,7 @@ pub fn outside_assets_error(
     let assets = canonical(&path::join(&[project_path, "Assets"]));
     let rel = path::relative(&assets, &canonical(full_path), machine::cwd);
     let drive = matches!(rel.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
-    if rel.is_empty() || rel.starts_with("..") || rel.starts_with('/') || drive {
+    if rel.is_empty() || rel.starts_with("..") || rel.starts_with(path::SEP) || drive {
         let mut out = JsString::from("Error: path \"");
         out.push(requested);
         let named = if rel.is_empty() {

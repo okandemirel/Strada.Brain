@@ -448,7 +448,9 @@ impl SpeechToTextTool {
         };
         let safe_root = sb_js::path::resolve(&[&context.project_path], cwd);
         let resolved = sb_js::path::resolve(&[&safe_root, &path], cwd);
-        if !resolved.starts_with(&format!("{safe_root}/")) && resolved != safe_root {
+        if !resolved.starts_with(&format!("{safe_root}{}", sb_js::path::SEP))
+            && resolved != safe_root
+        {
             return Err(SpeechError::Traversal);
         }
 

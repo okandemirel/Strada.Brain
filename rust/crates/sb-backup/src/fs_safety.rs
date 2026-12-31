@@ -86,9 +86,7 @@ pub(crate) fn read_dir(p: &str) -> Result<Vec<(String, fs::FileType)>, Error> {
 }
 
 pub(crate) fn realpath(p: &str) -> Result<String, Error> {
-    sb_log::node_fs::canonicalize(p)
-        .map(|real| real.to_string_lossy().into_owned())
-        .map_err(|e| on_path(&e, "realpath", p))
+    sb_log::node_fs::realpath_js(p).map_err(|e| on_path(&e, "realpath", p))
 }
 
 /// `mkdirSync(dir, { recursive: true, mode })`: the mode is of every directory it makes.

@@ -222,7 +222,9 @@ impl Scan<'_> {
                 if !target_is_directory && !searchable(&entry.name) {
                     continue;
                 }
-                if target != self.project && !target.starts_with(&format!("{}/", self.project)) {
+                if target != self.project
+                    && !target.starts_with(&format!("{}{}", self.project, path::SEP))
+                {
                     let why = format!(
                         "symlink {relative}/{} leads outside the project; not read",
                         entry.name

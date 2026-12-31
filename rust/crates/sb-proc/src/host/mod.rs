@@ -15,7 +15,7 @@ use std::rc::Rc;
 use sb_js::JsString;
 
 pub use decoder::Utf8Decoder;
-pub use exec_file::{ErrorCode, ExecError, ExecFileOptions, exec_file};
+pub use exec_file::{ErrorCode, ExecError, ExecFileOptions, exec_file, exec_file_shell};
 pub use system::SystemHost;
 pub use win_path::{win32_dirname, win32_join};
 /// The variables libuv gives a child on Windows.
@@ -128,6 +128,8 @@ pub struct SpawnSpec {
     pub env: Option<Vec<(String, String)>>,
     pub detached: bool,
     pub windows_hide: bool,
+    /// `windowsVerbatimArguments`: the arguments are joined as they are.
+    pub verbatim: bool,
     pub stdio: Stdio,
 }
 
@@ -262,6 +264,32 @@ pub fn spawn(
     options: SpawnOptions,
     listener: Listener,
 ) -> Result<Rc<dyn Child>, ProcError> {
+    spawn_as(host, command, args, options, false, listener)
+}
+
+/// [`spawn`] with `windowsVerbatimArguments`, which `shell: true` sets on Windows.
+///
+/// # Errors
+///
+/// As [`spawn`].
+pub fn spawn_verbatim(
+    host: &dyn Host,
+    command: &str,
+    args: &[String],
+    options: SpawnOptions,
+    listener: Listener,
+) -> Result<Rc<dyn Child>, ProcError> {
+    spawn_as(host, command, args, options, true, listener)
+}
+
+fn spawn_as(
+    host: &dyn Host,
+    command: &str,
+    args: &[String],
+    options: SpawnOptions,
+    verbatim: bool,
+    listener: Listener,
+) -> Result<Rc<dyn Child>, ProcError> {
     no_nul("file", command)?;
     if command.is_empty() {
         return Err(invalid_value("file", "cannot be empty", &command.into()));
@@ -287,6 +315,7 @@ pub fn spawn(
             env,
             detached: options.detached,
             windows_hide: options.windows_hide,
+            verbatim,
             stdio: options.stdio,
         },
         listener,

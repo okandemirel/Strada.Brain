@@ -36,8 +36,7 @@ fn quote(arg: &str, line: &mut String) {
     }
 }
 
-/// `make_program_args`, without `windowsVerbatimArguments`: nothing that spawns through this
-/// crate asks for a shell.
+/// `make_program_args`, without `windowsVerbatimArguments`.
 pub fn command_line(file: &str, args: &[String]) -> String {
     let mut line = String::new();
     quote(file, &mut line);

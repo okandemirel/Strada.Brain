@@ -1,5 +1,6 @@
 //! Where things are: the stores, `mcp.json` and the Unity project.
 
+#[cfg(not(windows))]
 use std::collections::HashSet;
 use std::fs;
 use std::io;
@@ -110,7 +111,7 @@ fn is_pipe_or_socket(found: &fs::Metadata) -> bool {
     found.file_type().is_fifo() || found.file_type().is_socket()
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn is_pipe_or_socket(_found: &fs::Metadata) -> bool {
     false
 }
@@ -118,6 +119,21 @@ fn is_pipe_or_socket(_found: &fs::Metadata) -> bool {
 /// `realpathSync(p)`: each part of the path is asked in turn, so a failure names the part and
 /// the call that failed. `..` is taken from the real path walked so far.
 pub fn realpath_sync(p: &str, cwd: &str) -> Result<String, String> {
+    #[cfg(windows)]
+    return realpath_sync_windows(p, cwd);
+    #[cfg(not(windows))]
+    realpath_sync_walk(p, cwd)
+}
+
+/// Node's own walk, which `sb_log` has: drive roots, `\\` and junctions.
+#[cfg(windows)]
+fn realpath_sync_windows(p: &str, cwd: &str) -> Result<String, String> {
+    let full = path::resolve(&[cwd, p], || cwd.to_owned());
+    sb_log::node_fs::realpath_js(&full).map_err(|e| failed(&e, "lstat", &full))
+}
+
+#[cfg(not(windows))]
+fn realpath_sync_walk(p: &str, cwd: &str) -> Result<String, String> {
     let mut full = if path::is_absolute(p) {
         p.to_owned()
     } else {

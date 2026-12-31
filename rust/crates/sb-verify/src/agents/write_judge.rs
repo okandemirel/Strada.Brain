@@ -343,7 +343,7 @@ async fn target_of(roots: Roots, raw: String) -> Option<Target> {
         file = join(&[&roots.run, &relative(&roots.source, &file)]);
     }
     is_strictly_inside(&roots.run, &file, &NATIVE).then(|| Target {
-        path: relative(&roots.run, &file),
+        path: relative(&roots.run, &file).replace(sb_js::path::SEP, "/"),
         file,
     })
 }

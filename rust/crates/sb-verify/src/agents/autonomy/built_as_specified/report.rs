@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use sb_js::json::{Object, Value};
 use sb_js::number::number_to_string;
-use sb_js::path::basename;
+use sb_js::path::{self, basename};
 use sb_js::{JsError, slice16};
 
 use crate::agents::autonomy::asset_provenance::{
@@ -965,7 +965,7 @@ pub fn assess_built_as_specified(
     let files: Vec<String> = io
         .list_files(&assets_root, Some(&is_measured_file))
         .iter()
-        .map(|f| relative(project_root, f))
+        .map(|f| relative(project_root, f).replace(path::SEP, "/"))
         .collect();
     if last_walk_visit_cap_hit() {
         incomplete.push(format!(
@@ -1048,7 +1048,7 @@ pub fn assess_built_as_specified(
     // Art inventory and what nothing binds.
     let mut art_files = Vec::new();
     for f in io.list_files(&assets_root, Some(&is_art_file)) {
-        let rel = relative(project_root, &f);
+        let rel = relative(project_root, &f).replace(path::SEP, "/");
         // A fixture under Tests/ or Editor/ is not the game's unshipped art.
         if !is_test_or_editor_path(&rel)? {
             art_files.push(rel);
@@ -1287,7 +1287,7 @@ pub async fn assess_built_as_specified_async(
         clips: HashMap::new(),
         primitives: HashMap::new(),
     };
-    let rel_of = |file: &str| relative(&project_root, file);
+    let rel_of = |file: &str| relative(&project_root, file).replace(path::SEP, "/");
 
     let mut bulk = Vec::new();
     for f in io.list_files(&assets_root, Some(&is_measured_file)) {

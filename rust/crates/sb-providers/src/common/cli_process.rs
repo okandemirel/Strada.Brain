@@ -15,7 +15,7 @@ use sb_contracts::AppError;
 use sb_log::node_fs;
 use sb_log::runtime_paths::Env;
 use sb_proc::host::SystemHost;
-use sb_proc::host::{ChildEnv, ChildEvent, Host, SpawnOptions, spawn};
+use sb_proc::host::{ChildEnv, ChildEvent, Host, SpawnOptions, spawn, spawn_verbatim};
 
 /// `process.platform`.
 pub fn process_platform() -> String {
@@ -91,17 +91,16 @@ fn invocation(command: &str, args: &[&str], shell: bool) -> (String, Vec<String>
     if !shell {
         return (command.to_owned(), args);
     }
-    if cfg!(windows) {
-        let comspec = std::env::var("comspec").unwrap_or_else(|_| "cmd.exe".to_owned());
-        let mut shelled = vec!["/d".to_owned(), "/s".to_owned(), "/c".to_owned()];
-        shelled.push(command.to_owned());
-        shelled.extend(args);
-        return (comspec, shelled);
-    }
     let mut line = command.to_owned();
     for arg in &args {
         line.push(' ');
         line.push_str(arg);
+    }
+    if cfg!(windows) {
+        let comspec = std::env::var("comspec").unwrap_or_else(|_| "cmd.exe".to_owned());
+        let shelled = ["/d", "/s", "/c"].map(str::to_owned);
+        let quoted = format!("\"{line}\"");
+        return (comspec, shelled.into_iter().chain([quoted]).collect());
     }
     ("/bin/sh".to_owned(), vec!["-c".to_owned(), line])
 }
@@ -191,9 +190,27 @@ fn drain(mut pipe: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
 }
 
 /// The child, and its stdout and stderr when they are captured.
-fn launch(file: &str, args: &[String], piped: bool) -> io::Result<(Child, Vec<Capture>)> {
+fn launch(
+    file: &str,
+    args: &[String],
+    verbatim: bool,
+    piped: bool,
+) -> io::Result<(Child, Vec<Capture>)> {
     let mut command = Command::new(file);
-    command.args(args).stdin(Stdio::null());
+    command.stdin(Stdio::null());
+    #[cfg(windows)]
+    if verbatim {
+        for arg in args {
+            std::os::windows::process::CommandExt::raw_arg(&mut command, arg);
+        }
+    } else {
+        command.args(args);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = verbatim;
+        command.args(args);
+    }
     // Named, `PATH` makes the standard library run the program by `execvp`, as libuv does: a
     // script without a `#!` line is then run by `sh`.
     #[cfg(target_os = "linux")]
@@ -222,9 +239,11 @@ impl SpawnSync for SystemSpawnSync {
         args: &[&str],
         options: SyncOptions,
     ) -> Result<SyncResult, AppError> {
-        let (file, args) = invocation(command, args, options.shell == Some(true));
+        let shell = options.shell == Some(true);
+        let verbatim = cfg!(windows) && shell;
+        let (file, args) = invocation(command, args, shell);
         let piped = options.stdio != SyncStdio::Ignore;
-        let (mut child, mut captures) = match launch(&file, &args, piped) {
+        let (mut child, mut captures) = match launch(&file, &args, verbatim, piped) {
             Ok(launched) => launched,
             Err(error) => {
                 let reason = node_fs::reason(&error);
@@ -331,8 +350,13 @@ impl LoginSpawn for SystemLoginSpawn {
         options: LoginSpawnOptions,
         listener: LoginListener,
     ) -> Result<Rc<dyn LoginChild>, AppError> {
+        let start = if cfg!(windows) && options.shell {
+            spawn_verbatim
+        } else {
+            spawn
+        };
         let (file, args) = invocation(command, args, options.shell);
-        spawn(
+        start(
             &SystemHost::default(),
             &file,
             &args,

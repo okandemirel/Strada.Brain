@@ -26,7 +26,7 @@ pub fn find_module_twin(project_path: &str, loose_rel: &str) -> Option<String> {
             if entry.kind == Kind::Directory {
                 stack.push(full);
             } else if entry.name == base {
-                return Some(fsx::relative(project_path, &full));
+                return Some(fsx::relative(project_path, &full).replace(path::SEP, "/"));
             }
         }
     }

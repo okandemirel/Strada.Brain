@@ -277,7 +277,7 @@ fn git_exclude_for(root: &str) -> Result<Option<GitExclude>, AcceptanceFilesErro
                 .unwrap_or(git_dir);
             return Ok(Some(GitExclude {
                 exclude: sb_js::path::join(&[&common, "info", "exclude"]),
-                prefix: sb_js::path::relative(&dir, root, cwd),
+                prefix: sb_js::path::relative(&dir, root, cwd).replace(sb_js::path::SEP, "/"),
             }));
         }
         let parent = sb_js::path::dirname(&dir);

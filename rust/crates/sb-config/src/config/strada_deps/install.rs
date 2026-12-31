@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use sb_js::{JsString, path};
 use sb_log::runtime_paths::{Env, Platform};
-use sb_proc::host::{ExecFileOptions, SystemHost, exec_file};
+use sb_proc::host::{ExecError, ExecFileOptions, SystemHost, exec_file, exec_file_shell};
 use sb_rt::Task;
 
 use super::manifest::update_unity_manifest_dependency;
@@ -73,7 +73,13 @@ fn run_exec_file(
     let invocation = installer_invocation(command, host.platform, &host.env);
     let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
     let settle = task.clone();
-    let started = exec_file(
+    // `shell: true` on Windows: `npm.cmd` runs only through the command processor.
+    let exec = if cfg!(windows) && invocation.shell {
+        exec_file_shell
+    } else {
+        exec_file
+    };
+    let started = exec(
         &SystemHost::default(),
         invocation.file,
         &args,
@@ -89,7 +95,7 @@ fn run_exec_file(
             timeout: invocation.timeout,
             windows_hide: false,
         },
-        move |error, stdout, stderr| {
+        move |error: Option<ExecError>, stdout: JsString, stderr: JsString| {
             settle.settle(match error {
                 None => Ok(()),
                 Some(error) => Err([stderr, stdout]

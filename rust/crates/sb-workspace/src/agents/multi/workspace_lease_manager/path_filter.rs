@@ -42,7 +42,7 @@ pub(super) fn is_inside_path(root: &str, candidate: &str) -> bool {
     candidate == root
         || candidate
             .strip_prefix(root)
-            .is_some_and(|rest| rest.starts_with('/'))
+            .is_some_and(|rest| rest.starts_with(path::SEP))
 }
 
 /// `path.slice(root.length).replace(/^[/\\]/, "")`.

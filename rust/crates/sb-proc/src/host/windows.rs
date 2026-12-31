@@ -305,7 +305,13 @@ fn start(spec: &SpawnSpec) -> Result<Started, &'static str> {
     let program = search_path(&spec.file, &cwd, path, look_in_cwd, &is_file)
         .ok_or(sb_log::node_fs::code_of_win32(ERROR_FILE_NOT_FOUND as i32))?;
 
-    let mut line = wide(&command_line(&spec.file, &spec.args));
+    let mut line = wide(&if spec.verbatim {
+        [std::slice::from_ref(&spec.file), &spec.args]
+            .concat()
+            .join(" ")
+    } else {
+        command_line(&spec.file, &spec.args)
+    });
     let handle = |at: usize| {
         children
             .get(at)
