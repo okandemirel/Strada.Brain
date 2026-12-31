@@ -94,6 +94,8 @@ impl Folder {
         for name in ["project", "home"] {
             std::fs::create_dir_all(folder.path(name)).unwrap();
         }
+        // Links are made last: Windows makes a link to a folder only when the folder is there.
+        let mut links = Vec::new();
         for file in array(files) {
             let path = folder.path(&text(&array(file)[0]));
             let content = &array(file)[1];
@@ -103,11 +105,12 @@ impl Folder {
             }
             std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
             match content.get("link") {
-                Some(target) => {
-                    sb_log::node_fs::symlink(&folder.fill(&text(target)), &path).unwrap();
-                }
+                Some(target) => links.push((folder.fill(&text(target)), path)),
                 None => std::fs::write(&path, chunk(content)).unwrap(),
             }
+        }
+        for (target, path) in links {
+            sb_log::node_fs::symlink(&target, &path).unwrap();
         }
         folder
     }

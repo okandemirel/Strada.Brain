@@ -143,6 +143,8 @@ impl Sandbox {
             .to_str()
             .unwrap()
             .to_owned();
+        // Links are made last: Windows makes a link to a folder only when the folder is there.
+        let mut links = Vec::new();
         for file in files.as_array().unwrap() {
             let path = format!("{t}/{}", text(&file.as_array().unwrap()[0]));
             let content = &file.as_array().unwrap()[1];
@@ -152,9 +154,12 @@ impl Sandbox {
             }
             std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
             match content.get("link") {
-                Some(target) => sb_log::node_fs::symlink(&text(target), &path).unwrap(),
+                Some(target) => links.push((text(target), path)),
                 None => std::fs::write(&path, text(content)).unwrap(),
             }
+        }
+        for (target, path) in links {
+            sb_log::node_fs::symlink(&target, &path).unwrap();
         }
         let bin = format!("{t}/bin");
         std::fs::create_dir_all(&bin).unwrap();
