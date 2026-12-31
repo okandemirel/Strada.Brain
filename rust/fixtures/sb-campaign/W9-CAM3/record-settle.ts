@@ -61,10 +61,8 @@ const advance = async (ms: number) => {
 
 // A write refused inside an event listener is a rejection nobody awaits: the kill, not an error.
 process.on("unhandledRejection", () => {});
-// True for this folder's held-out scenarios, or the path of another folder's.
-const chosen = (globalThis as any).cam3Held;
-const scenarios = JSON.parse(readFileSync(typeof chosen === "string" ? chosen : join(dirname(fileURLToPath(import.meta.url)), chosen ? "held-out-scenarios.json" : "settle-scenarios.json"), "utf8"));
-const record = recorder(typeof chosen === "string" ? "sb-campaign/W9-CAMT3 (held out)" : `sb-campaign/W9-CAM3 (${chosen ? "held out" : "settle"})`);
+const scenarios = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), (globalThis as any).cam3Held ? "held-out-scenarios.json" : "settle-scenarios.json"), "utf8"));
+const record = recorder(`sb-campaign/W9-CAM3 (${(globalThis as any).cam3Held ? "held out" : "settle"})`);
 
 async function play(scenario: any): Promise<unknown[]> {
   now = T0;

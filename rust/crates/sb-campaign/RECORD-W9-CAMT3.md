@@ -19,15 +19,16 @@ All under `src/campaign/campaign_manager/`, all `cfg(test)`:
 | tests_camt3_d_device.rs | 1077 | the device stage and the phone builds (a child module of `_d`) |
 | tests_camt3_d_failed_builds.rs | 195 | the six phone builds that fail (a child module of `_d_device`) |
 
-The case list is `rust/fixtures/sb-campaign/W9-CAMT3/ported-tests.txt`: 213 ported (one of them by
-W9-CAM2, compared), none left.
+The case list is `rust/fixtures/sb-campaign/W9-CAMT3/ported-tests.txt`: 207 ported (one of them by
+W9-CAM2, compared), 6 left with W10-BOOT3.
 
-## The phone builds that fail
+## Left out
 
-Six cases (lines 11822, 11835, 11845, 11869, 11884, 11927) build their failed build with
-`buildEvidenceFromToolResult` of `core/bootstrap-stages/stage-runtime.ts`, which is ported by
-W10-BOOT3 and not on this base. What the original's function answers for their inputs is recorded
-(`record-failed-builds.ts`, `failed-builds.json`), and the cases hand the manager those answers.
+Six cases of the phone builds (lines 11822, 11835, 11845, 11869, 11884, 11927) build their failed
+build with `buildEvidenceFromToolResult` of `core/bootstrap-stages/stage-runtime.ts`, which is
+ported by W10-BOOT3 and not on this base. Until then they run on what the original's function
+answers for their inputs (`record-failed-builds.ts`, `failed-builds.json`), in
+`tests_camt3_d_failed_builds.rs`; that unit still has to run them on its own builder.
 
 ## Changes outside the test files
 
@@ -64,8 +65,8 @@ Checked by a second worker, who did not write the port:
 - Held-out inputs: `make-held-out.py` writes 131 scenarios of its own documents, messages and
   orders of events (what a message asks for, designs sent along, the approval gate, a person's
   commands, revivals and reaps, coverage gaps, answers of a device). `record-held-out.ts` records
-  the original with the recorder of W9-CAM3, which now also takes the path of a scenario file;
-  its own two fixtures come out byte for byte as before. `the_held_out_conversations_do_as_the_original`
+  the original with the recorder of W9-CAM3; it answers its one read of the scenario file with this folder's, so W9-CAM3's
+  files are unchanged (the fixture therefore carries that unit's name). `the_held_out_conversations_do_as_the_original`
   compares calls, messages and stored rows: 131 of 131 equal, no change to the product needed.
 - The set under load: three runs on three cores beside nine busy loops, all green.
 
@@ -79,4 +80,4 @@ Repaired, in the tests only:
 - Reads that follow a stored state wait for the message or state they read; the sleeps before a
   "nothing happened" stay and now start after the event they are about.
 - `dead_code` is denied in the test files; the helpers and fields nothing used are gone.
-- The six cases above are ported.
+- The six cases of "Left out" now run on recorded answers of the original's builder.
