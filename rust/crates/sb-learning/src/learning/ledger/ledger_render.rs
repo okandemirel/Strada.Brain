@@ -4,6 +4,7 @@ use sb_js::date::to_iso_string;
 use sb_js::number::{number_to_string, to_fixed};
 use sb_js::{JsError, JsString};
 
+use super::stored::{joined, string_of, time_of};
 use super::{ExposureCoverage, InstinctLedgerEntry, LedgerError, SuspectGuidance};
 
 /// `new Date(ms).toISOString()`.
@@ -152,7 +153,7 @@ pub fn render_ledger_entry(entry: &InstinctLedgerEntry) -> Result<JsString, Ledg
     lines.push("WHERE IT CAME FROM");
     lines.push(format!(
         "  created {}{}",
-        when(Some(origin.created_at))?,
+        when(Some(time_of(&origin.created_at)?))?,
         if origin.seeded {
             " (seeded at startup, not learned)"
         } else {
@@ -168,11 +169,11 @@ pub fn render_ledger_entry(entry: &InstinctLedgerEntry) -> Result<JsString, Ledg
     ));
     lines.push(format!(
         "  from trajectories: {}",
-        if origin.source_trajectory_ids.is_empty() {
-            "none recorded".to_owned()
-        } else {
-            origin.source_trajectory_ids.join(", ")
-        }
+        joined(
+            &origin.source_trajectory_ids,
+            "entry.origin.sourceTrajectoryIds",
+            "none recorded"
+        )?
     ));
     lines.push(format!(
         "  owner: {}   scope: {}",
@@ -217,7 +218,7 @@ pub fn render_ledger_entry(entry: &InstinctLedgerEntry) -> Result<JsString, Ledg
         };
         lines.push(format!(
             "  for: {}   against: {}   {shown}alpha/beta: {}/{}",
-            n(evidence.r#for),
+            string_of(&evidence.r#for)?,
             n(evidence.against),
             to_fixed(evidence.bayesian_alpha, 1)?,
             to_fixed(evidence.bayesian_beta, 1)?
