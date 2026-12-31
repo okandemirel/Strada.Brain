@@ -152,7 +152,10 @@ fn a_held_lock_is_named_and_nothing_is_booted() {
         "error: Strada is already running for this install (PID {}, channel cli, started ",
         std::process::id()
     );
-    assert!(said.first().is_some_and(|l| l.starts_with(&first)), "{said:?}");
+    assert!(
+        said.first().is_some_and(|l| l.starts_with(&first)),
+        "{said:?}"
+    );
 }
 
 #[test]
@@ -175,7 +178,7 @@ fn a_started_app_is_kept_and_holds_the_lock() {
             booted.set(true);
             start(async {
                 Ok(Running {
-                    shutdown: Rc::new(|| Task::pending()),
+                    shutdown: Rc::new(Task::pending),
                 })
             })
         }))

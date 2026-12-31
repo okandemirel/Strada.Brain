@@ -6,62 +6,22 @@
 
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::{PermissionsExt, symlink};
-use std::path::{Path, PathBuf};
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 use std::process::{Command, Stdio};
+
+mod w10_swt1_world;
 
 use sb_js::Regex;
 use sb_js::json::Value;
 use sb_replay::{Case, Outcome, TempDir, load_here};
+use w10_swt1_world::{Install, repository};
 
-fn repository() -> PathBuf {
-    fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap()
+trait Run {
+    fn run(&self, case: &Case) -> (i64, String, String);
 }
 
-/// An install of its own, the program inside it, as the updater writes into a git install.
-struct Install {
-    _folder: TempDir,
-    root: String,
-    version: String,
-}
-
-impl Install {
-    fn new() -> Self {
-        let folder = TempDir::new().unwrap();
-        let root = folder.path();
-        let repository = repository();
-        fs::copy(
-            repository.join("package.json"),
-            format!("{root}/package.json"),
-        )
-        .unwrap();
-        for part in ["src", "scripts"] {
-            symlink(repository.join(part), format!("{root}/{part}")).unwrap();
-        }
-        fs::create_dir_all(format!("{root}/dist")).unwrap();
-        // The build copies the bundled skills beside the compiled modules.
-        symlink(repository.join("src/skills"), format!("{root}/dist/skills")).unwrap();
-        fs::write(format!("{root}/dist/index.js"), "").unwrap();
-        fs::create_dir_all(format!("{root}/node_modules")).unwrap();
-        let program = format!("{root}/strada-program");
-        let built = env!("CARGO_BIN_EXE_strada");
-        if fs::hard_link(built, &program).is_err() {
-            fs::copy(built, &program).unwrap();
-        }
-        let package = fs::read_to_string(format!("{root}/package.json")).unwrap();
-        let version = sb_js::json::parse(&package)
-            .unwrap()
-            .get("version")
-            .and_then(Value::as_str)
-            .unwrap()
-            .to_string_lossy();
-        Install {
-            _folder: folder,
-            root,
-            version,
-        }
-    }
-
+impl Run for Install {
     fn run(&self, case: &Case) -> (i64, String, String) {
         let input = &case.input;
         let text = |v: &Value| v.as_str().unwrap().to_string_lossy();
