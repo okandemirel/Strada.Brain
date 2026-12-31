@@ -6,8 +6,6 @@ pub(crate) use coverage::TreeForClosure;
 mod claims;
 mod coverage;
 mod gates;
-#[cfg(test)]
-pub(crate) use gates::PLACEHOLDER_ART_STAND_IN;
 mod gdd;
 mod history;
 mod package;

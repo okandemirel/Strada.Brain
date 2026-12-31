@@ -358,7 +358,7 @@ async fn decomposition(op: String, input: Value, home: String) -> Value {
     }
     let signal = input.get("signal").map(|_| controller.signal().clone());
     let on_usage: Option<UsageHandler> =
-        truthy(&input, "onUsage").then(|| Rc::new(|_| ()) as UsageHandler);
+        truthy(&input, "onUsage").then(|| Rc::new(|_| Ok(())) as UsageHandler);
     let given = on_usage.clone();
     let provider = Rc::new(Planner {
         controller,

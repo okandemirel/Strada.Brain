@@ -2,6 +2,7 @@
 //! slice each module reads is a trait declared beside that module, mirroring the original's
 //! `extends` chain.
 
+use sb_turn::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -9,7 +10,7 @@ use sb_contracts::AppError;
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLease;
 use sb_contracts::agents::providers::provider_core_interface::ProviderCapabilities;
 use sb_contracts::channels::channel_messages_interface::Attachment;
-use sb_contracts::tasks::types::{GoalContext, TaskProgressUpdate, TaskUsageEvent};
+use sb_contracts::tasks::types::{GoalContext, TaskProgressUpdate};
 use sb_goals::tasks::progress_signals::ProgressLanguage;
 use sb_js::JsString;
 use sb_kernel::agent_core::control::iteration_health_core_adapter::IterationHealthCoreAdapter;
@@ -39,7 +40,7 @@ pub type EmitProgress = Rc<dyn Fn(TaskProgressUpdate) -> Result<(), AppError>>;
 
 /// `EngineRunContext`: the state of one run, shared as an `Rc` by the port's methods.
 pub struct EngineRunContext {
-    pub on_usage: Option<Rc<dyn Fn(TaskUsageEvent)>>,
+    pub on_usage: Option<UsageHandler>,
     pub iteration_health: Rc<IterationHealthTracker>,
     pub health_adapter: Rc<IterationHealthCoreAdapter>,
     pub session: SessionRef,

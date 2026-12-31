@@ -294,7 +294,12 @@ impl BackgroundExecutor {
         }
     }
 
-    fn emit_narrative(&self, task: &Task, tree: &GoalTree) -> Result<(), AppError> {
+    pub(super) fn emit_narrative(
+        &self,
+        task: &Task,
+        tree: &GoalTree,
+        node_id: Option<&str>,
+    ) -> Result<(), AppError> {
         if self.workspace_bus.borrow().is_none() {
             return Ok(());
         }
@@ -302,7 +307,7 @@ impl BackgroundExecutor {
         // The narrative is the request reworded: it names the scope the board went out under.
         let scope = goal_board_scope(task);
         self.emit_workspace(WorkspaceEvent::ProgressNarrative(ProgressNarrative {
-            node_id: None,
+            node_id: node_id.map(str::to_owned),
             conversation_id: present(&scope),
             narrative: feedback.narrative,
             lang: language(feedback.language).to_owned(),
@@ -326,7 +331,7 @@ impl BackgroundExecutor {
             manager.attach_goal_root(&task.id, &tree.root_id.to_string())?;
         }
         on_progress(goal_progress_signal(task, tree)?);
-        self.emit_narrative(task, tree)?;
+        self.emit_narrative(task, tree, None)?;
         self.emit_canvas_snapshot(task, tree)?;
 
         let conversation = conversation_scope(task);

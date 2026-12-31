@@ -432,7 +432,8 @@ impl NodeSupervisor for Brain {
                 output_tokens: 1.0,
                 cache_creation_input_tokens: None,
                 cache_read_input_tokens: None,
-            });
+            })
+            .unwrap();
         }
         if self.usage {
             let sink = context.on_planning_usage.as_ref().unwrap();
@@ -565,6 +566,7 @@ async fn admission(input: Value) -> Value {
                 Value::from(e.input_tokens),
                 Value::from(e.output_tokens),
             ]));
+            Ok(())
         }) as UsageHandler
     });
     let usage = trace.clone();

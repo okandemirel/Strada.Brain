@@ -1868,7 +1868,10 @@ async fn plan_call_is_billed(task_run_id: Option<&str>) {
         AgentRunRequest {
             prompt: "Import recipes from three file formats, validate them, and show the report"
                 .into(),
-            on_usage: Some(Rc::new(move |u| sink.borrow_mut().push(u))),
+            on_usage: Some(Rc::new(move |u| {
+                sink.borrow_mut().push(u);
+                Ok(())
+            })),
             task_run_id: task_run_id.map(str::to_owned),
             ..request()
         },

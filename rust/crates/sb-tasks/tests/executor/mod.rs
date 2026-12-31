@@ -265,6 +265,8 @@ fn rows(db: &Db, path: &str, sql: &'static str) -> Vec<Value> {
         .collect()
 }
 
+const LEDGER_REFUSES: &str = "CREATE TRIGGER ledger_refuses BEFORE INSERT ON budget_entries BEGIN SELECT RAISE(ABORT, 'database is locked'); END";
+
 /// Task ids by first appearance, times counted from the start of the scenario, folders masked.
 fn normalize(value: Value, start: f64, dir: &str, root: Option<&str>) -> Value {
     let text = json::stringify(&value).unwrap().replace(dir, "<dir>");
@@ -614,6 +616,11 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
     let real = opt(&setup, "realWallet");
     let daemon = (real.is_some() || flag(&setup, "tracker"))
         .then(|| Rc::new(DaemonStorage::open(&temp.join("daemon.db"))));
+    if flag(&setup, "ledgerRefuses") {
+        sb_sqlite::open_database(&temp.join("daemon.db"))
+            .and_then(|db| sb_sqlite::exec(&db, LEDGER_REFUSES))
+            .unwrap();
+    }
     let real_wallet = real.map(|env| {
         let env = env.clone();
         Rc::new(UnifiedBudgetManager::new(

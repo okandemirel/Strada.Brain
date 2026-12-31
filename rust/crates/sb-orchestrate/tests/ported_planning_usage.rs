@@ -50,6 +50,7 @@ fn bills_the_plan_calls_tokens_once_to_the_tasks_usage_record_the_rate_limiter_a
             on_usage: Some(Rc::new(move |usage: TaskUsageEvent| {
                 seen.borrow_mut()
                     .push((usage.provider, usage.input_tokens, usage.output_tokens));
+                Ok(())
             })),
             ..SupervisorAdmissionRequest::default()
         };

@@ -91,6 +91,10 @@ pub struct WorkerUsageEvent {
     pub cache_read_input_tokens: Option<f64>,
 }
 
+/// The sink of a worker run's usage events. Its error reaches the call that reported.
+pub type OnWorkerUsage =
+    std::rc::Rc<dyn Fn(WorkerUsageEvent) -> Result<(), crate::error::AppError>>;
+
 str_union!(NodeWorkspaces { PerNode = "per-node" });
 str_union!(WorkspacePolicy { None = "none" });
 
@@ -106,7 +110,7 @@ pub struct WorkerExecutionEnvelope {
     pub attachments: Option<Vec<Attachment>>,
     /// `undefined` and `null` are both absent.
     pub user_content: Option<UserContent>,
-    pub on_usage: Option<std::rc::Rc<dyn Fn(WorkerUsageEvent)>>,
+    pub on_usage: Option<OnWorkerUsage>,
     pub workspace_lease: Option<std::rc::Rc<dyn WorkspaceLease>>,
     /// "none": this run edits the real project root and must not be given a lease.
     pub workspace_policy: Option<WorkspacePolicy>,

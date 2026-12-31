@@ -190,7 +190,8 @@ fn a_model_turn_a_reviewer_and_a_consensus_reviewer_are_each_debited_once() {
             Some("local-model"),
             20.0,
             13.0,
-        ));
+        ))
+        .unwrap();
     });
     assert_eq!(budget.spent_output_tokens(), 31.0);
     assert_eq!(budget.remaining_output_tokens(), 10_000.0 - 31.0);
@@ -498,7 +499,10 @@ fn hands_the_sink_the_model_and_the_cache_split() {
         &deps,
         "opencode",
         Some(&spent),
-        Some(&|u| seen.borrow_mut().push(u)),
+        Some(&|u| {
+            seen.borrow_mut().push(u);
+            Ok(())
+        }),
         Some("grok-code-free"),
     )
     .unwrap();
@@ -603,11 +607,14 @@ fn the_consensus_sink_feeds_the_limiter_and_metrics_and_forwards() {
     let keep = forwarded.clone();
     let sink = consensus_usage_sink(
         Rc::new(deps),
-        Some(Rc::new(move |u| keep.borrow_mut().push(u))),
+        Some(Rc::new(move |u| {
+            keep.borrow_mut().push(u);
+            Ok(())
+        })),
     );
     let mut event = consensus_event("claude", Some("claude-sonnet-5"), MILLION, 0.0);
     event.cache_read_input_tokens = Some(MILLION);
-    sink(event);
+    sink(event).unwrap();
     assert_eq!(*metrics.0.borrow(), [(MILLION, 0.0, "claude".to_owned())]);
     assert_eq!(limiter.get_snapshot().tokens_today, MILLION);
     assert!(limiter.get_snapshot().cost_today > 0.0);
@@ -621,7 +628,8 @@ fn the_consensus_sink_feeds_the_limiter_and_metrics_and_forwards() {
 fn an_interactive_run_still_reaches_the_limiter_and_metrics() {
     let (deps, limiter) = limited(RateLimitOptions::default());
     let metrics = deps.metrics.clone();
-    consensus_usage_sink(Rc::new(deps), None)(consensus_event("opencode", None, 500.0, 50.0));
+    consensus_usage_sink(Rc::new(deps), None)(consensus_event("opencode", None, 500.0, 50.0))
+        .unwrap();
     assert_eq!(metrics.0.borrow().len(), 1);
     assert_eq!(limiter.get_snapshot().tokens_today, 550.0);
 }

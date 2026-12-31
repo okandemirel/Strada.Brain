@@ -17,8 +17,8 @@ use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLease;
 use sb_contracts::agents::providers::provider_core_interface::UserContent;
 use sb_contracts::agents::supervisor::supervisor_types::{
-    NodeWorkspaces, WorkerRunMode, WorkerRunResult, WorkerRunStatus, WorkerUsageEvent,
-    WorkspacePolicy,
+    NodeWorkspaces, OnWorkerUsage, WorkerRunMode, WorkerRunResult, WorkerRunStatus,
+    WorkerUsageEvent, WorkspacePolicy,
 };
 use sb_contracts::channels::channel_messages_interface::Attachment;
 use sb_contracts::daemon::daemon_types::TaskOrigin;
@@ -89,7 +89,7 @@ pub struct WorkerRunParams {
     pub assigned_model: Option<String>,
     pub attachments: Option<Vec<Attachment>>,
     pub user_content: Option<Option<UserContent>>,
-    pub on_usage: Option<Rc<dyn Fn(WorkerUsageEvent)>>,
+    pub on_usage: Option<OnWorkerUsage>,
     pub workspace_lease: Option<Rc<dyn WorkspaceLease>>,
     pub workspace_source_root: Option<String>,
     /// "none": no lease at all, not even the fallback.
@@ -1080,8 +1080,7 @@ impl BackgroundExecutor {
             return self.settle_aborted(entry, state);
         }
         let on_usage = self.build_usage_recorder(task).map(|record| {
-            Rc::new(move |usage: WorkerUsageEvent| record(task_usage(usage)))
-                as Rc<dyn Fn(WorkerUsageEvent)>
+            Rc::new(move |usage: WorkerUsageEvent| record(task_usage(usage))) as OnWorkerUsage
         });
         let params = WorkerRunParams {
             mode: WorkerRunMode::Background,

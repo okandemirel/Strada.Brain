@@ -1,5 +1,6 @@
 //! `agents/orchestrator-loop-shared.ts`: the steps the background and interactive loops share.
 
+use crate::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
 use std::rc::Rc;
 
 use sb_config::config::config_types::ConsensusMode;
@@ -424,7 +425,7 @@ pub struct ConsensusContext {
     pub chat_id: String,
     pub log_label: Option<String>,
     /// Where the reviewer's spend is booked.
-    pub on_usage: Option<Rc<dyn Fn(sb_contracts::tasks::types::TaskUsageEvent)>>,
+    pub on_usage: Option<UsageHandler>,
     pub resolve_consensus_review_assignment: ResolveConsensusReviewAssignment,
     pub record_execution_trace: Rc<dyn Fn(ConsensusTraceCall<'_>)>,
     pub record_phase_outcome: Rc<dyn Fn(ConsensusOutcomeCall<'_>)>,

@@ -11,7 +11,6 @@ use sb_contracts::core::bootstrap_stages::stage_runtime::PlayerRunSpec;
 
 use super::receipts::digest;
 use super::support::*;
-use crate::campaign::campaign_manager::delivery::PLACEHOLDER_ART_STAND_IN;
 use crate::campaign::campaign_manager::manager::{
     BuildPlayer, CampaignManagerOptions, PlayerFailure, RunPlayer,
 };
@@ -29,8 +28,8 @@ fn bounces_a_remediation_sprint_once_when_the_placeholder_art_count_did_not_drop
         fx.fresh("campaigns-art-gate.db");
         let planner =
             Planner::new().audits(&["Blossom sprites: the flowering stage has no sprite sheet"]);
-        PLACEHOLDER_ART_STAND_IN.set(Some((100.0, 95.0)));
         fx.start(fx.gated_options(planner));
+        *fx.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
 
         let id = fx.start_gdd("# GDD text", Some("docs/Game_GDD.md"));
         fx.wait_submitted(1).await;
@@ -67,7 +66,7 @@ fn bounces_a_remediation_sprint_once_when_the_placeholder_art_count_did_not_drop
         assert_eq!(bounced.budgets.attempts, 1.0); // a bounce is not a spent attempt
 
         // Eight real sprites added under new names; placeholders untouched.
-        PLACEHOLDER_ART_STAND_IN.set(Some((103.0, 95.0)));
+        *fx.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (103.0, 95.0)));
         let mcov1 = || {
             let stored = fx.get(&id);
             let found = stored.milestones.iter().find(|m| m.spec.id == "mcov1");
@@ -83,7 +82,6 @@ fn bounces_a_remediation_sprint_once_when_the_placeholder_art_count_did_not_drop
         }
         assert_eq!(mcov1(), MilestoneStatus::Green);
         assert_eq!(fx.tasks().prompts_holding("ART NOT PRODUCED"), 1);
-        PLACEHOLDER_ART_STAND_IN.set(None);
     });
 }
 

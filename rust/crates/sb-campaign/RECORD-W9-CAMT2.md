@@ -28,9 +28,8 @@ this unit's own, as the units ran at the same time and none had merged a support
 ## Changes outside the unit's own files
 
 - `campaign_manager/mod.rs`: the `mod tests_camt2;` line, test builds only.
-- `campaign_manager/delivery/gates.rs` and `delivery/mod.rs`: `PLACEHOLDER_ART_STAND_IN`, a
-  `#[cfg(test)]` thread-local that stands for the original's spy on `measurePlaceholderArt`. No
-  product build has it.
+- `delivery/gates.rs` and `delivery/mod.rs`: unchanged. The original's spy on
+  `measurePlaceholderArt` is the `probes.placeholder_art` seam that reached `feat/rust-next` first.
 - No lower crate changed. No new dependency.
 
 ## Where a case is driven differently from the original

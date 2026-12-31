@@ -147,13 +147,6 @@ fn art_direction(gdd_text: Option<&JsString>) -> Result<Option<JsString>, Error>
     Ok(art_direction_text(look.as_ref(), gdd_text)?)
 }
 
-#[cfg(test)]
-thread_local! {
-    /// Sprite and placeholder counts a case gives in place of the scan.
-    pub(crate) static PLACEHOLDER_ART_STAND_IN: std::cell::Cell<Option<(f64, f64)>> =
-        const { std::cell::Cell::new(None) };
-}
-
 impl CampaignManager {
     /// Is there a frame of this sprint's work: recent, not tiny, and not one image repeated?
     pub(crate) fn fresh_capture_evidence(
@@ -527,8 +520,9 @@ impl CampaignManager {
     /// The project's sprite count and placeholder-grade count, or nothing when the scan could
     /// not run.
     pub(crate) fn measure_placeholder_art(&self, campaign_id: &str) -> Option<PlaceholderCount> {
-        #[cfg(test)]
-        if let Some((sprites, placeholders)) = PLACEHOLDER_ART_STAND_IN.get() {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(probe) = self.probes.placeholder_art.borrow().clone() {
+            let (sprites, placeholders) = probe();
             return Some(PlaceholderCount {
                 sprites,
                 placeholders,
@@ -646,6 +640,14 @@ impl CampaignManager {
         &self,
         campaign: &Campaign,
     ) -> Result<Structure, Error> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(probe) = self.probes.structure.borrow().clone() {
+            let (refusal, lines) = probe(campaign);
+            return Ok(Structure {
+                refusal,
+                lines: lines.iter().map(|l| l.as_str().into()).collect(),
+            });
+        }
         match self.structure_of(campaign) {
             Ok(structure) => Ok(structure),
             Err(error) => {

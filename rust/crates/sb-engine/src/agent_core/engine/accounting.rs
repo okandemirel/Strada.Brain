@@ -1,11 +1,10 @@
 //! `engine/accounting.ts`: execution traces, phase outcomes, served and auxiliary usage, task
 //! metrics, and the failure classification the verdict gate reads.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_budget::agents::providers::billed_call::{
-    ProviderCallBilling, ProviderUsageLedger, ServedUsage,
+    OnUsage, ProviderCallBilling, ProviderUsageLedger, ServedUsage,
 };
 use sb_budget::budget::budget_types::{BudgetSource, CostMetadata};
 use sb_budget::budget::unified_budget_manager::UnifiedBudgetManager;
@@ -134,11 +133,10 @@ impl From<loop_shared::RecordPhaseOutcomeParams> for RecordPhaseOutcomeParams {
 /// `RecordMetricEndResult`: the fields the recorder reads.
 pub type RecordMetricEndResult = TaskEnd;
 
-/// Where a consensus reviewer's spend goes: the same path a model turn's usage takes. A sink
-/// answers nothing, so a rate limiter's failure ends here.
+/// Where a consensus reviewer's spend goes: the same path a model turn's usage takes.
 pub fn consensus_usage_sink(
     deps: Rc<dyn AccountingDeps>,
-    on_usage: Option<Rc<dyn Fn(TaskUsageEvent)>>,
+    on_usage: Option<UsageHandler>,
 ) -> UsageHandler {
     Rc::new(move |usage: TaskUsageEvent| {
         let provider_usage = TokenUsage {
@@ -149,13 +147,13 @@ pub fn consensus_usage_sink(
             cache_read_input_tokens: usage.cache_read_input_tokens,
             cache_read_field: None,
         };
-        let _ = record_provider_usage(
+        record_provider_usage(
             deps.as_ref(),
             &usage.provider,
             Some(&provider_usage),
             on_usage.as_deref(),
             usage.model.as_deref(),
-        );
+        )
     })
 }
 
@@ -165,7 +163,7 @@ pub fn record_provider_usage(
     deps: &dyn AccountingDeps,
     provider_name: &str,
     usage: Option<&TokenUsage>,
-    on_usage: Option<&dyn Fn(TaskUsageEvent)>,
+    on_usage: Option<&dyn Fn(TaskUsageEvent) -> Result<(), sb_contracts::AppError>>,
     model_id: Option<&str>,
 ) -> Result<(), AppError> {
     let ctx = deps.get_supervisor_routing_context();
@@ -185,7 +183,7 @@ fn record_served_call(
     rate_limiter: Option<&dyn UsageRateLimiter>,
     provider_name: &str,
     usage: Option<&TokenUsage>,
-    on_usage: Option<&dyn Fn(TaskUsageEvent)>,
+    on_usage: Option<&dyn Fn(TaskUsageEvent) -> Result<(), sb_contracts::AppError>>,
     model_id: Option<&str>,
     run_pays: bool,
 ) -> Result<(), AppError> {
@@ -244,21 +242,12 @@ pub fn create_provider_usage_ledger(deps: ProviderUsageLedgerDeps) -> Rc<dyn Pro
 
 impl ProviderUsageLedger for Ledger {
     fn record(&self, served: ServedUsage, billing: &ProviderCallBilling) -> Result<(), AppError> {
-        // A sink answers nothing, so its failure is kept and returned.
-        let failed: Rc<RefCell<Option<AppError>>> = Rc::default();
-        let keep = Rc::clone(&failed);
         let run_pays = matches!(billing, ProviderCallBilling::Run(_));
-        let on_usage: Option<Box<dyn Fn(TaskUsageEvent)>> = match billing {
-            ProviderCallBilling::Run(run) => run.on_usage.clone().map(|on_usage| {
-                Box::new(move |usage| {
-                    if let Err(error) = on_usage(usage) {
-                        keep.replace(Some(error));
-                    }
-                }) as Box<dyn Fn(TaskUsageEvent)>
-            }),
+        let on_usage: Option<OnUsage> = match billing {
+            ProviderCallBilling::Run(run) => run.on_usage.clone(),
             ProviderCallBilling::Ownerless(owner) => self.0.budget.clone().map(|budget| {
                 let owner = owner.clone();
-                Box::new(move |usage: TaskUsageEvent| {
+                Rc::new(move |usage: TaskUsageEvent| {
                     let cost = estimate_cost_with_cache(
                         &CacheableTokenUsage {
                             input_tokens: usage.input_tokens,
@@ -270,7 +259,7 @@ impl ProviderUsageLedger for Ledger {
                         &usage.provider,
                     );
                     if cost <= 0.0 {
-                        return;
+                        return Ok(());
                     }
                     let metadata = CostMetadata {
                         model: Some(usage.model.unwrap_or(usage.provider)),
@@ -280,10 +269,8 @@ impl ProviderUsageLedger for Ledger {
                         campaign_id: owner.campaign_id.clone(),
                         ..CostMetadata::default()
                     };
-                    if let Err(error) = budget.record_cost(cost, owner.ownerless, metadata) {
-                        keep.replace(Some(error));
-                    }
-                }) as Box<dyn Fn(TaskUsageEvent)>
+                    budget.record_cost(cost, owner.ownerless, metadata)
+                }) as OnUsage
             }),
         };
         record_served_call(
@@ -294,11 +281,7 @@ impl ProviderUsageLedger for Ledger {
             on_usage.as_deref(),
             served.model.as_deref(),
             run_pays,
-        )?;
-        match failed.take() {
-            Some(error) => Err(error),
-            None => Ok(()),
-        }
+        )
     }
 }
 
@@ -370,7 +353,7 @@ pub fn record_auxiliary_usage(
     deps: &dyn AccountingDeps,
     provider: &str,
     usage: Option<&TokenUsage>,
-    sink: Option<&dyn Fn(TaskUsageEvent)>,
+    sink: Option<&dyn Fn(TaskUsageEvent) -> Result<(), sb_contracts::AppError>>,
     model_id: Option<&str>,
 ) -> Result<(), AppError> {
     let Some(usage) = usage else {
@@ -400,7 +383,7 @@ pub fn record_auxiliary_usage(
             output_tokens: usage.output_tokens,
             cache_creation_input_tokens: usage.cache_creation_input_tokens,
             cache_read_input_tokens: usage.cache_read_input_tokens,
-        });
+        })?;
     }
     Ok(())
 }

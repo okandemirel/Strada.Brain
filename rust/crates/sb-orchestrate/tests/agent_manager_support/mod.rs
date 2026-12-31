@@ -132,7 +132,7 @@ impl AgentOrchestrator for Stand {
         let on_usage = seen.built.borrow()[self.n].on_usage.clone();
         Box::pin(async move {
             if let (Some(usage), Some(on_usage)) = (usage, on_usage) {
-                on_usage(usage);
+                on_usage(usage)?;
             }
             if let Some(gate) = gate {
                 gate.await;
