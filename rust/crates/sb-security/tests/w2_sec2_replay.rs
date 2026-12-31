@@ -5,7 +5,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -15,6 +14,7 @@ use sb_contracts::tasks::types::TaskCommand;
 use sb_js::json::{self, Object, Value};
 use sb_js::whatwg_url::parse_url;
 use sb_js::{JsString, to_lower_case};
+use sb_log::node_fs::symlink;
 use sb_replay::{Case, Outcome, TempDir, object, to_number};
 use sb_rt::{Task, start};
 use sb_security::channels::web::instance_access::{

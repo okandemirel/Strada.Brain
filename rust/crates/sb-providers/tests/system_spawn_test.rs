@@ -1,12 +1,16 @@
 //! The spawners the product uses, which the original takes from `node:child_process`: what a
 //! real program prints and how it ends. The programs are `sh`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
+// Only the `sh` cases need these.
+#[cfg(unix)]
 use std::cell::RefCell;
+#[cfg(unix)]
 use std::rc::Rc;
 
 use sb_providers::common::cli_process::*;
+// Only the login spawn of `sh` waits.
+#[cfg(unix)]
 use sb_rt::sleep;
 
 fn options(stdio: SyncStdio, timeout: f64) -> SyncOptions {
@@ -18,6 +22,8 @@ fn options(stdio: SyncStdio, timeout: f64) -> SyncOptions {
     }
 }
 
+// runs `sh`, which Windows does not have.
+#[cfg(unix)]
 #[test]
 fn spawn_sync_answers_with_the_status_and_what_was_printed() {
     let result = SystemSpawnSync
@@ -47,6 +53,8 @@ fn spawn_sync_answers_with_a_missing_program_as_an_error_in_the_result() {
     assert_eq!(error.message, "spawnSync strada-no-such-program ENOENT");
 }
 
+// runs the Unix program `sleep`.
+#[cfg(unix)]
 #[test]
 fn spawn_sync_ends_a_program_that_outlasts_its_timeout() {
     let result = SystemSpawnSync
@@ -56,6 +64,8 @@ fn spawn_sync_ends_a_program_that_outlasts_its_timeout() {
     assert_eq!(result.error.unwrap().code.as_deref(), Some("ETIMEDOUT"));
 }
 
+// an `sh` script with a `TERM` trap and a broken pipe.
+#[cfg(unix)]
 #[test]
 fn spawn_sync_keeps_what_was_printed_before_the_timeout_and_then_closes_the_pipes() {
     let printed = "trap 'echo bye; exit 0' TERM; echo early; while :; do sleep 0.05; done";
@@ -68,6 +78,8 @@ fn spawn_sync_keeps_what_was_printed_before_the_timeout_and_then_closes_the_pipe
     assert_ne!(result.status, Some(0));
 }
 
+// runs `sh`, which Windows does not have.
+#[cfg(unix)]
 #[test]
 fn spawn_sync_stops_a_program_that_prints_more_than_the_buffer_holds() {
     let endless = "while :; do echo 0123456789012345678901234567890123456789; done";
@@ -114,6 +126,8 @@ fn spawn_sync_runs_a_script_without_an_interpreter_line() {
     );
 }
 
+// runs `sh`, which Windows does not have.
+#[cfg(unix)]
 #[test]
 fn login_spawn_reports_both_streams_and_the_exit_code() {
     let events: std::sync::Arc<std::sync::Mutex<Vec<LoginEvent>>> = Default::default();

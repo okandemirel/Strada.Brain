@@ -9,12 +9,15 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdout, Command, Stdio};
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 use sb_config::env_file::{
     EnvFileError, LockTimings, PersistSetupOptions, PersistSetupResult, persist_setup,
 };
+#[cfg(unix)]
 use sb_js::json::{self, Value};
+#[cfg(unix)]
 use sb_log::node_process::host_name;
 use sb_replay::TempDir;
 
@@ -85,10 +88,12 @@ fn save(env_path: &str, line: &str, timeout_ms: f64) -> Result<PersistSetupResul
         .block_on(persist_setup(env_path, &[line.to_owned()], &options))
 }
 
+#[cfg(unix)] // the save is held on a FIFO
 fn fifo(path: &str) {
     assert!(Command::new("mkfifo").arg(path).status().unwrap().success());
 }
 
+#[cfg(unix)] // the save is held on a FIFO
 /// Lets the save that is reading the FIFO go on.
 fn release(path: &str) {
     fs::write(path, "HELD=1\n").unwrap();
@@ -99,6 +104,7 @@ fn keys(env_path: &str) -> Vec<String> {
     saved.iter().map(|(k, _)| k.to_string_lossy()).collect()
 }
 
+#[cfg(unix)] // the save is held on a FIFO
 /// The lock of a save, as soon as its body is there: who holds it.
 fn holder(env_path: &str) -> (f64, String) {
     let lock = format!("{env_path}.lock");
@@ -116,6 +122,7 @@ fn holder(env_path: &str) -> (f64, String) {
     }
 }
 
+#[cfg(unix)] // the save is held on a FIFO
 #[test]
 fn a_save_of_the_original_holds_off_this_one() {
     let dir = TempDir::new().unwrap();
@@ -143,6 +150,7 @@ fn a_save_of_the_original_holds_off_this_one() {
     assert_eq!(keys(&env_path), ["HELD", "NODE_0", "RUST"]);
 }
 
+#[cfg(unix)] // the save is held on a FIFO
 #[test]
 fn a_save_of_this_port_holds_off_the_original() {
     let dir = TempDir::new().unwrap();
@@ -173,6 +181,7 @@ fn a_save_of_this_port_holds_off_the_original() {
     assert_eq!(keys(&env_path), ["HELD", "RUST", "NODE_0"]);
 }
 
+#[cfg(unix)] // the save is held on a FIFO
 #[test]
 fn a_lock_left_by_a_killed_save_of_the_original_is_broken() {
     let dir = TempDir::new().unwrap();

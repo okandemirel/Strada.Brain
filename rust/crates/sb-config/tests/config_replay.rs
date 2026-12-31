@@ -7,7 +7,6 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::process::Command;
 use std::rc::Rc;
@@ -23,6 +22,7 @@ use sb_config::config::retired_settings::{describe_retired_setting, find_retired
 use sb_config::config::scope_gate_mode::parse_scope_gate_mode;
 use sb_contracts::types::index::ValidationResult;
 use sb_js::json::{self, Object, Value};
+use sb_log::node_fs::symlink;
 use sb_log::runtime_paths::{Env, Platform};
 use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
 
@@ -59,7 +59,7 @@ impl Sandbox {
                     let made = Command::new("mkfifo").arg(full).status().unwrap();
                     assert!(made.success());
                 } else if let Some(target) = content.strip_prefix("-> ") {
-                    symlink(target, full).unwrap();
+                    symlink(target, full.to_str().unwrap()).unwrap();
                 } else {
                     // Only a `.env` names the folder in its text.
                     let content = if path.to_string_lossy().ends_with(".env") {

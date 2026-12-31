@@ -1,16 +1,22 @@
 //! When a smoke child's `exit` is told: once, to the wait that is there for it.
 
-#![cfg(unix)]
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
+// Every session here is `/bin/sh`.
+#[cfg(unix)]
 use sb_devtools::scripts::release::cli_release_smoke::{CliSession, Pattern};
+#[cfg(unix)]
 use sb_log::runtime_paths::Env;
 
+// runs `/bin/sh` and `/bin/sleep`.
+#[cfg(unix)]
 fn shell(script: &str) -> CliSession {
     CliSession::start("/bin/sh", &["-c", script], "/", &Env::default()).unwrap()
 }
 
+// runs `/bin/sh` and `/bin/sleep`.
+#[cfg(unix)]
 #[test]
 fn an_exit_right_after_the_awaited_text_is_told_to_the_next_wait() {
     for _ in 0..5 {
@@ -26,6 +32,8 @@ fn an_exit_right_after_the_awaited_text_is_told_to_the_next_wait() {
     }
 }
 
+// runs `/bin/sh` and `/bin/sleep`.
+#[cfg(unix)]
 #[test]
 fn an_exit_during_a_pause_is_told_to_nobody() {
     let mut session = shell("echo hello");

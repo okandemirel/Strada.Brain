@@ -4,12 +4,12 @@
 
 use std::cell::RefCell;
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
+use sb_log::node_fs::symlink;
 use sb_log::runtime_paths::home_dir;
 use sb_replay::{Case, Outcome, TempDir, assert_replay, object, to_number};
 use sb_security::Error;
@@ -223,7 +223,7 @@ impl Tree {
             match kind.as_str() {
                 "dir" => fs::create_dir_all(&at).expect("a folder"),
                 "file" => fs::write(&at, text(&parts[2]).replace("$W", &root)).expect("a file"),
-                _ => symlink(text(&parts[2]), &at).expect("a link"),
+                _ => symlink(&text(&parts[2]), at.to_str().expect("text")).expect("a link"),
             }
         }
         Tree { _dir: dir, root }

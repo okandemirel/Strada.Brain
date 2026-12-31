@@ -2,7 +2,6 @@
 //!
 //! Where a case of the original goes through the `ReadOnlyGuard` class, the functions the class
 //! hands on to are asked here.
-#![cfg(unix)]
 
 use sb_security::security::read_only_guard::{
     READ_TOOLS, ReadOnlyCheckResult, ReadOnlyToolTraits, WRITE_TOOLS, check_read_only_block,

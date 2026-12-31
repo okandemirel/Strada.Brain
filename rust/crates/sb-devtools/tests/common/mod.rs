@@ -14,7 +14,7 @@ pub fn fixtures() -> PathBuf {
 }
 
 pub fn repository() -> PathBuf {
-    std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap()
+    sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap()
 }
 
 /// The recorded cases; `SB_DEVTOOLS_FIXTURE` names others, made after the port was written.
@@ -95,7 +95,7 @@ impl World {
         ));
         std::fs::create_dir_all(&at).unwrap();
         World {
-            root: std::fs::canonicalize(at).unwrap(),
+            root: sb_log::node_fs::canonicalize(at).unwrap(),
         }
     }
 
@@ -141,8 +141,11 @@ impl World {
         for rel in ["strada", "strada.js", "scripts/source-launcher.mjs"] {
             put(root, rel, "");
         }
-        std::os::unix::fs::symlink(repository().join("node_modules"), root.join("node_modules"))
-            .unwrap();
+        sb_log::node_fs::symlink(
+            repository().join("node_modules").to_str().unwrap(),
+            root.join("node_modules").to_str().unwrap(),
+        )
+        .unwrap();
         world
     }
 
@@ -155,7 +158,8 @@ impl World {
             .env_clear()
             .env(
                 "PATH",
-                format!("{root}/bin:{}:/usr/bin:/bin", node_folder()),
+                std::env::join_paths([&format!("{root}/bin"), &node_folder(), "/usr/bin", "/bin"])
+                    .unwrap(),
             )
             .env("HOME", format!("{root}/home"))
             .env("TMPDIR", format!("{root}/tmp"))
@@ -263,14 +267,16 @@ pub struct Ran {
 }
 
 pub fn executable(path: &Path) {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(path, 0o755).unwrap();
 }
 
 pub fn node_folder() -> String {
     let path = std::env::var_os("PATH").unwrap();
     std::env::split_paths(&path)
-        .find(|dir| dir.join("node").is_file())
+        .find(|dir| {
+            dir.join(format!("node{}", std::env::consts::EXE_SUFFIX))
+                .is_file()
+        })
         .expect("node on PATH")
         .to_string_lossy()
         .into_owned()

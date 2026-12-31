@@ -2,18 +2,17 @@
 //! (`rust/fixtures/sb-devtools/W11-DEV1/record.ts`). `SB_DEVTOOLS_DEV1_FIXTURE` names another
 //! recording.
 
-#![cfg(unix)]
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use sb_js::Regex;
 use sb_js::json::{Object, Value, parse};
+use sb_log::node_fs::{canonicalize, set_mode};
 use sb_replay::TempDir;
 use sb_replay::sink::{Body, Reply, Sink};
 use sha2::{Digest, Sha256};
@@ -73,7 +72,7 @@ struct World {
 impl World {
     fn new(case: &Value) -> World {
         let temp = TempDir::new().unwrap();
-        let root = fs::canonicalize(temp.path()).unwrap();
+        let root = canonicalize(temp.path()).unwrap();
         let root = root.to_str().unwrap().to_owned();
         for dir in ["tmp", "home"] {
             fs::create_dir_all(format!("{root}/{dir}")).unwrap();
@@ -98,8 +97,7 @@ impl World {
                         &rel,
                         &python.replace("MODE=__MODE__", &format!("MODE={mode}")),
                     );
-                    fs::set_permissions(format!("{root}/{rel}"), fs::Permissions::from_mode(0o755))
-                        .unwrap();
+                    set_mode(format!("{root}/{rel}"), 0o755).unwrap();
                 }
                 None => put(&root, &rel, &content.replace("<ROOT>", &root)),
             }
@@ -287,6 +285,17 @@ fn replay(group: &str, command: &str) {
     assert!(!cases.is_empty());
     let mut differences = Vec::new();
     for case in cases {
+        // On Windows the weights check refuses every run without `--phase` once its arguments
+        // and `dist/` pass (its venv layout is POSIX, and its `python3` here is `/bin/sh`).
+        // Those cases are left out of the Windows list.
+        #[cfg(windows)]
+        if command == "live-verify-weights" {
+            let name = text(case, "name").unwrap();
+            let before = ["bad-argument", "missing-value", "no-dist"].contains(&name.as_str());
+            if !before && !strings(case, "argv").iter().any(|a| a == "--phase") {
+                continue;
+            }
+        }
         let world = World::new(case);
         if case.get("corpus") == Some(&Value::Bool(true)) {
             let (code, _, err) = world.run("make-corpus", &[], &[]);

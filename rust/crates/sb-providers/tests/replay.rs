@@ -616,7 +616,11 @@ fn cli_version(input: &Value) -> Value {
     let bin = under(&nest).join("codex");
     fs::write(&bin, "").unwrap();
     if bool_at(input, "link") == Some(true) {
-        std::os::unix::fs::symlink(&bin, Path::new(&dir).join("shim")).unwrap();
+        sb_log::node_fs::symlink(
+            bin.to_str().unwrap(),
+            Path::new(&dir).join("shim").to_str().unwrap(),
+        )
+        .unwrap();
     }
     for p in list(input, "packages") {
         let up = num_at(&p, "up").unwrap() as usize;
@@ -934,7 +938,6 @@ impl Fetch for FakeFetch {
 }
 
 fn folder_state(dir: &str) -> Value {
-    use std::os::unix::fs::PermissionsExt;
     let mut names: Vec<String> = fs::read_dir(dir)
         .unwrap()
         .map(|e| e.unwrap().file_name().to_str().unwrap().to_owned())
@@ -952,7 +955,7 @@ fn folder_state(dir: &str) -> Value {
             let text = String::from_utf8_lossy(&bytes).into_owned();
             arr(vec![
                 s(&name),
-                s(&format!("{:o}", info.permissions().mode() & 0o777)),
+                s(&format!("{:o}", sb_log::node_fs::mode_of(&info) & 0o777)),
                 n(bytes.len() as f64),
                 s(&text),
             ])
@@ -1001,9 +1004,8 @@ async fn openai_steps(input: Value, dir: String) -> Value {
     let file = format!("{dir}/auth.json");
     let events: Events = Rc::default();
     if let Some(content) = js_at(&concrete, "file") {
-        use std::os::unix::fs::PermissionsExt;
         fs::write(&file, content.to_string_lossy()).unwrap();
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+        sb_log::node_fs::set_mode(&file, 0o644).unwrap();
     }
     if bool_at(&concrete, "tmpIsDir") == Some(true) {
         fs::create_dir(format!("{file}.strada-refresh-tmp")).unwrap();

@@ -1,5 +1,4 @@
 //! `src/security/user-authorized-paths.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use sb_log::runtime_paths::home_dir;

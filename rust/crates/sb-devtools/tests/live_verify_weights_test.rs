@@ -4,14 +4,18 @@
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::process::Command;
 
 use sb_devtools::scripts::ci::live_verify_weights::{
     self as live, Check, WEIGHTS_CHECKS, fetch_packages_for, parse_weights_args,
 };
 use sb_js::json::{Value, parse};
+#[cfg(unix)]
 use sb_replay::TempDir;
 use sb_unity::assets_local::model_catalog::{LOCAL_MODEL_CATALOG, LocalModelSpec};
 
@@ -298,6 +302,7 @@ fn keeps_a_detail_with_a_pipe_from_breaking_the_summary_table() {
 
 /* Processes: the guard, and the adoption process. */
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const GUARD_CHILD: &str = "SB_DEVTOOLS_GUARD_CHILD";
 
 /// In a process of its own (the guard does not let go): the test below starts this test again
@@ -353,6 +358,7 @@ fn blocks_and_records_every_network_and_process_route_including_an_esm_import_of
     }
 }
 
+#[cfg(unix)] // only the /bin/sh tests use it
 /// A checkout with the built files the command looks for, as empty stubs.
 fn checkout(root: &Path) {
     for rel in [

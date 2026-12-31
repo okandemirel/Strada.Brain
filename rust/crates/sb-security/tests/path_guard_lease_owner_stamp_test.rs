@@ -1,6 +1,5 @@
 //! `src/security/path-guard-lease-owner-stamp.test.ts`. The owner file's stat reports the
 //! times a case sets.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod paths_common;

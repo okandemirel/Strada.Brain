@@ -6,7 +6,6 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -18,6 +17,7 @@ use sb_config::env_file::{
 use sb_config::presets::{ModelOption, get_preset, get_provider_models, list_presets};
 use sb_js::Regex;
 use sb_js::json::{Object, Value};
+use sb_log::node_fs::{mode_of, set_mode, symlink};
 use sb_log::node_process::host_name;
 use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
 
@@ -103,7 +103,7 @@ fn snapshot(dir: &str, under: &str, out: &mut BTreeMap<String, Value>) {
             Value::from("dir")
         } else {
             let content = String::from_utf8_lossy(&fs::read(&full).unwrap()).into_owned();
-            let mode = fs::metadata(&full).unwrap().permissions().mode() & 0o777;
+            let mode = mode_of(&fs::metadata(&full).unwrap()) & 0o777;
             Value::Array(vec![
                 unfilled(&content).into(),
                 Value::Number(f64::from(mode)),
@@ -123,10 +123,6 @@ fn keys(setup: &Value, name: &str) -> Vec<(String, Value)> {
         .collect()
 }
 
-fn set_mode(file: &str, mode: u32) {
-    fs::set_permissions(file, fs::Permissions::from_mode(mode)).unwrap();
-}
-
 /// One `persistSetup` on a folder laid out as the case says.
 fn persist(setup: &Value) -> Value {
     let dir = TempDir::new().unwrap();
@@ -139,7 +135,7 @@ fn persist(setup: &Value) -> Value {
             symlink(target, &full).unwrap();
         } else {
             fs::write(&full, filled(&content)).unwrap();
-            set_mode(&full, 0o644);
+            set_mode(&full, 0o644).unwrap();
         }
     }
     for (path, seconds) in keys(setup, "mtimes") {
@@ -152,7 +148,7 @@ fn persist(setup: &Value) -> Value {
     }
     let modes = keys(setup, "modes");
     for (path, mode) in &modes {
-        set_mode(&dir.join(path), mode.as_number().unwrap() as u32);
+        set_mode(dir.join(path), mode.as_number().unwrap() as u32).unwrap();
     }
 
     let lines = texts(setup.get("lines"));
@@ -191,7 +187,7 @@ fn persist(setup: &Value) -> Value {
     };
 
     for (path, _) in &modes {
-        set_mode(&dir.join(path), 0o755);
+        set_mode(dir.join(path), 0o755).unwrap();
     }
     let mut after = BTreeMap::new();
     snapshot(&dir.path(), "", &mut after);

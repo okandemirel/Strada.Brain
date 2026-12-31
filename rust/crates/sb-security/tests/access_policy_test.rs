@@ -1,5 +1,4 @@
 //! `src/security/access-policy.test.ts`.
-#![cfg(unix)]
 
 use std::collections::HashSet;
 

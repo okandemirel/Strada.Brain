@@ -18,7 +18,9 @@ use sb_contracts::learning::types::{
 use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
-use sb_proc::host::{Child, Host, Listener, ProcError, SpawnSpec, SystemHost};
+#[cfg(unix)]
+use sb_proc::host::SystemHost;
+use sb_proc::host::{Child, Host, Listener, ProcError, SpawnSpec};
 use sb_providers::agents::providers::openai::ProviderDeps;
 use sb_providers::agents::providers::provider_behavioral_profiles::WorkloadType;
 use sb_providers::agents::providers::provider_health::{
@@ -43,7 +45,9 @@ use sb_providers::agents::providers::selection::routing_info::*;
 use sb_providers::agents::providers::selection::run_choice::choose_for_run;
 use sb_providers::agents::providers::selection::task_aware_provider::*;
 use sb_providers::agents::review::codex_second_opinion::*;
-use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult, SystemSpawnSync};
+#[cfg(unix)]
+use sb_providers::common::cli_process::SystemSpawnSync;
+use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult};
 use sb_replay::{Outcome, replay};
 use sb_rt::Task;
 use sb_sqlite::Db;

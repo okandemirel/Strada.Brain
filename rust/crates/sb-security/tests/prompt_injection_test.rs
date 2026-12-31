@@ -1,5 +1,4 @@
 //! `src/security/prompt-injection.test.ts`.
-#![cfg(unix)]
 
 mod policy_common;
 

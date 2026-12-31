@@ -2,7 +2,8 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::fs;
-use std::os::unix::fs::symlink;
+
+use sb_log::node_fs::symlink;
 
 use sb_security::security::path_guard::{PathValidationResult, ValidatePathOptions, validate_path};
 
@@ -55,7 +56,7 @@ pub fn exists(path: &str) -> bool {
 }
 
 pub fn real(path: &str) -> String {
-    fs::canonicalize(path)
+    sb_log::node_fs::canonicalize(path)
         .unwrap()
         .to_string_lossy()
         .into_owned()

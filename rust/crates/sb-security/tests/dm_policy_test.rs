@@ -2,7 +2,6 @@
 //!
 //! `isDestructiveOperation("shell_exec", ..)` is "`destructiveShellFlag` raised a flag"; the
 //! latter is asked where the original asks the former of a shell command.
-#![cfg(unix)]
 
 use sb_security::security::dm_policy::{
     AutonomousPreferences, DMPolicy, DestructiveShellFlag, destructive_shell_flag,

@@ -1,5 +1,4 @@
 //! `src/security/path-guard.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod paths_common;
