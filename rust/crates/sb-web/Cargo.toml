@@ -52,6 +52,8 @@ tokio = { workspace = true, features = ["io-util", "net", "sync"] }
 [dev-dependencies]
 sb-web = { path = ".", features = ["test-hooks"] }
 sb-testkit = { path = "../sb-testkit" }
+# W10-WEBT1: the guest-budget case wires the channel to the real router and command handler.
+sb-tasks = { path = "../sb-tasks" }
 sb-replay.workspace = true
 sb-security = { workspace = true, features = ["test-hooks"] }
 serde_json.workspace = true
