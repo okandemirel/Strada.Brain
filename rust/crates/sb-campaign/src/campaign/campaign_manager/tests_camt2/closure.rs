@@ -172,7 +172,7 @@ fn all_closed(reqs: &[String]) -> CoverageGaps {
 
 /// `runToSpentRemediation`: the repair sprint for "Frost night" spends both attempts and the
 /// final proof sprint reports green.
-async fn run_to_spent_remediation(
+pub(super) async fn run_to_spent_remediation(
     fx: &Fx,
     resolve: Resolve,
     before_final_settle: impl FnOnce(&str),
@@ -411,7 +411,7 @@ fn boss_row(id: &str, round: &str, status: MilestoneStatus, task: Option<&str>) 
 /// The settlement is over: the state has left `executing` and the settlement that stored it
 /// has finished. The port's git probes yield where the original's block, so a state stored on
 /// the way is visible before the settlement's last write.
-async fn leaves_executing(fx: &Fx, id: &str) {
+pub(super) async fn leaves_executing(fx: &Fx, id: &str) {
     wait!(fx.state(id) != CampaignState::Executing);
     let settling = fx.manager().settle_chains.borrow().get(id).cloned();
     if let Some(settling) = settling {
