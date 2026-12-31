@@ -245,3 +245,40 @@ fn keeps_the_working_servers_when_one_is_unreachable() {
     })
     .unwrap();
 }
+
+/// A copy of the machine's `node` under another name, on a `PATH` of its own.
+#[cfg(windows)]
+#[test]
+fn a_server_is_looked_for_as_node_looks_for_it() {
+    let said = std::process::Command::new("node")
+        .args(["-p", "process.execPath"])
+        .output()
+        .unwrap();
+    let node = String::from_utf8(said.stdout).unwrap();
+    let dir = sb_replay::TempDir::new().unwrap();
+    std::fs::copy(node.trim(), dir.join("sb-probe.com")).unwrap();
+    std::fs::write(dir.join("sb-text.exe"), "no program").unwrap();
+    let with = |command: &str| McpServerConfig {
+        command: command.to_owned(),
+        env: vec![("PATH".to_owned(), dir.path())],
+        ..server_config("probe")
+    };
+    let (probe, broken) = (with("sb-probe"), with("sb-text"));
+    // What Node throws of a file that is no program names no file.
+    let script = "try { require('child_process').spawn(process.argv[1]) } \
+                  catch (e) { process.stdout.write(e.message) }";
+    let theirs = std::process::Command::new("node")
+        .args(["-e", script, &dir.join("sb-text.exe")])
+        .output()
+        .unwrap();
+    let theirs = String::from_utf8(theirs.stdout).unwrap();
+    assert!(theirs.starts_with("spawn "), "{theirs}");
+    sb_rt::run(async move {
+        let connection = connect_mcp_server(probe, None).await.unwrap();
+        assert!(!connection.tools.is_empty());
+        connection.close().await;
+        let failed = connect_mcp_server(broken, None).await;
+        assert_eq!(failed.err().map(|e| e.0), Some(theirs));
+    })
+    .unwrap();
+}

@@ -1051,3 +1051,21 @@ fn says_no_project_is_configured_instead_of_throwing_the_doctors_report_away() {
     assert!(verdict.not_measured.len() >= 3);
     assert!(verdict.summary.contains("not measured"));
 }
+
+/// libuv looks in the child's working directory before the `PATH`.
+#[cfg(windows)]
+#[test]
+fn a_git_in_the_project_is_the_one_that_is_run() {
+    let mut bed = bed();
+    // A program that takes any words and leaves with 0.
+    let system = std::env::var("SystemRoot").unwrap();
+    let program = format!("{system}\\System32\\cmd.exe");
+    fs::copy(program, bed.path("git.exe")).unwrap();
+    let host = Rc::get_mut(&mut bed.host).unwrap();
+    host.env
+        .retain(|name, _| !name.eq_ignore_ascii_case("path"));
+    host.env.insert("PATH".to_owned(), String::new());
+    let done = run_install(&bed, FrameworkKind::Core, None);
+    let said = done.err().map(|e| e.to_string_lossy()).unwrap_or_default();
+    assert!(!said.contains("not a git repository"), "{said}");
+}

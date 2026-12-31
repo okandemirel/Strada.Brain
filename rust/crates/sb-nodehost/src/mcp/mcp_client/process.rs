@@ -123,9 +123,15 @@ const SIGNALS: [i32; 2] = [libc::SIGTERM, libc::SIGKILL];
 #[cfg(windows)]
 const SIGNALS: [i32; 2] = [15, 9];
 
+/// Node reports these on the child, by the program's name; it throws the others without one.
 #[cfg(windows)]
 fn spawn_error(command: &str, error: &std::io::Error) -> String {
-    format!("spawn {command} {}", sb_log::node_fs::code(error))
+    let code = sb_log::node_fs::code(error);
+    if ["EACCES", "EAGAIN", "EMFILE", "ENFILE", "ENOENT"].contains(&code) {
+        format!("spawn {command} {code}")
+    } else {
+        format!("spawn {code}")
+    }
 }
 
 /// The server's command line, through `cross-spawn` as the SDK starts it.
@@ -158,7 +164,13 @@ fn launch(command: &str, args: &[String], env: &[(String, String)]) -> Result<Co
         comspec: comspec.as_deref(),
     };
     let parsed = parse(command, args, env, &machine, &Disk)?;
-    let mut launched = Command::new(&parsed.command);
+    // The variables libuv adds to every child, among them the `PATH` it is looked for on.
+    let env = sb_proc::host::program_env(env, own);
+    let path = env.iter().find(|(k, _)| k.eq_ignore_ascii_case("path"));
+    let path = path.map(|(_, value)| value.as_str());
+    let mut launched = sb_proc::host::std_command(&parsed.command, None, path)
+        .map(Command::from)
+        .map_err(|e| spawn_error(&parsed.command, &e))?;
     if parsed.verbatim {
         for arg in &parsed.args {
             launched.raw_arg(arg);
@@ -166,8 +178,6 @@ fn launch(command: &str, args: &[String], env: &[(String, String)]) -> Result<Co
     } else {
         launched.args(&parsed.args);
     }
-    // The variables libuv adds to every child.
-    let env = sb_proc::host::program_env(env, own);
     launched.env_clear().envs(env);
     Ok(launched)
 }

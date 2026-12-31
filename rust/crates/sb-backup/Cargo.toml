@@ -16,6 +16,9 @@ sb-values.workspace = true
 rusqlite.workspace = true
 sha2.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+sb-proc = { path = "../sb-proc" }
+
 [dev-dependencies]
 libc.workspace = true
 sb-replay.workspace = true

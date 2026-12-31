@@ -222,13 +222,22 @@ impl Drop for WorkDir {
     }
 }
 
+/// The `tar` Node would start: on Windows that of the `PATH`, not the system's own.
+#[cfg(windows)]
+fn tar() -> std::io::Result<Command> {
+    sb_proc::host::std_command("tar", None, std::env::var("PATH").ok().as_deref())
+}
+
+#[cfg(not(windows))]
+fn tar() -> std::io::Result<Command> {
+    Ok(Command::new("tar"))
+}
+
 /// `execFileSync("tar", ["-xzf", archive, "-C", dir])`, failing with its words.
 fn extract(archive: &str, dir: &str) -> Result<(), String> {
     let args = ["-xzf", archive, "-C", dir];
-    let output = Command::new("tar")
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
+    let output = tar()
+        .and_then(|mut tar| tar.args(args).stdin(Stdio::null()).output())
         .map_err(|e| {
             let reason = sb_log::node_fs::reason(&e);
             format!(

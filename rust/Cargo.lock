@@ -2101,6 +2101,7 @@ dependencies = [
  "rusqlite",
  "sb-js",
  "sb-log",
+ "sb-proc",
  "sb-replay",
  "sb-sqlite",
  "sb-values",

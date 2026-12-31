@@ -524,3 +524,34 @@ fn unpacks_where_node_keeps_temporary_files() {
         assert!(output.contains(&unpacked), "{output}");
     }
 }
+
+/// Windows has a `tar` of its own, which `CreateProcess` would take before that of the `PATH`;
+/// Node takes the one of the `PATH`. Runs itself again, because the environment is the process's.
+#[cfg(windows)]
+#[test]
+fn unpacks_with_the_tar_of_the_path() {
+    const NAME: &str = "unpacks_with_the_tar_of_the_path";
+    if std::env::var_os("SB_BACKUP_CHILD").is_some() {
+        let t = Install::new();
+        let archive = join(&[&t.dest, "any.tar.gz"]);
+        make_dirs(&t.dest);
+        fs::write(&archive, "no archive").unwrap();
+        let (code, output) = restore(&t, &["--archive", &archive]);
+        println!("{code} {output}");
+        return;
+    }
+    let dir = sb_replay::TempDir::new().unwrap();
+    let system = std::env::var("SystemRoot").unwrap();
+    // A program that takes any words and leaves with 0.
+    let program = format!("{system}\\System32\\cmd.exe");
+    fs::copy(program, dir.join("tar.exe")).unwrap();
+    let path = format!("{};{}", dir.path(), std::env::var("PATH").unwrap());
+    let child = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", NAME, "--nocapture"])
+        .env("SB_BACKUP_CHILD", "1")
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    let output = String::from_utf8(child.stdout).unwrap();
+    assert!(output.contains("restore: extracted "), "{output}");
+}
