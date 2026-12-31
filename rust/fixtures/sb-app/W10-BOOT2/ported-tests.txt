@@ -40,7 +40,7 @@ src/core/bootstrap-wiring.test.ts :: calls cleanupSessions periodically -> w10_b
 src/core/bootstrap-wiring.test.ts :: returns a non-empty string -> w10_boot2_wiring.rs::generate_session_id_gives_unique_version_4_uuids
 src/core/bootstrap-wiring.test.ts :: returns a valid UUID format -> w10_boot2_wiring.rs::generate_session_id_gives_unique_version_4_uuids
 src/core/bootstrap-wiring.test.ts :: generates unique IDs -> w10_boot2_wiring.rs::generate_session_id_gives_unique_version_4_uuids
-src/core/bootstrap-wiring.test.ts :: passes an installRoot-derived repoRoot, never process.cwd() -> LEFT: the self-vault wiring is in compose, which is not ported
+src/core/bootstrap-wiring.test.ts :: passes an installRoot-derived repoRoot, never process.cwd() -> w10_boot2_project_vault.rs::indexes_the_project_with_the_default_vault_config_though_the_self_vault_registered_first; the self vault's root is read off the registry: the install root, not the working folder
 src/core/bootstrap-wiring-authorization.test.ts :: finds the path in the request that starts a run -> w10_boot2_wiring.rs::the_named_paths_are_remembered_before_routing
 src/core/bootstrap-wiring-authorization.test.ts :: finds nothing in a request that names no path -> w10_boot2_wiring.rs::the_named_paths_are_remembered_before_routing
 src/core/bootstrap-wiring-authorization.test.ts :: is called before routing, not inside handleMessage -> w10_boot2_wiring.rs::the_named_paths_are_remembered_before_routing
@@ -140,12 +140,12 @@ src/core/bootstrap-dashboard-auth.test.ts :: does not log that it started withou
 src/core/bootstrap-dashboard-auth.test.ts :: still serves tokenless and says so when no token is configured -> w10_boot2_dashboard_auth.rs::still_serves_tokenless_and_says_so_when_no_token_is_configured
 src/core/bootstrap-failure-cleanup.test.ts :: rethrows the original bootstrap error -> w10_boot2_boot.rs::a_failure_in_the_middle_of_the_boot_tears_down_like_the_original
 src/core/bootstrap-failure-cleanup.test.ts :: tears down resources allocated before the throw (no fd/timer/port leak) -> w10_boot2_boot.rs::a_failure_in_the_middle_of_the_boot_tears_down_like_the_original
-src/core/bootstrap-learning-seeds.test.ts :: Modules and MCP seeds land in learning.db when the project has those packages -> LEFT: needs compose
-src/core/bootstrap-project-vault.test.ts :: indexes the project with the default vault config, though SelfVault registered first -> LEFT: needs compose
-src/core/bootstrap-project-vault.test.ts :: indexes a project Unity discovery rejected (vault.enabled=true, not scaffolded yet) -> LEFT: needs compose
-src/core/bootstrap-project-vault.test.ts :: adds no second vault over a project Unity discovery already indexed -> LEFT: needs compose
-src/core/bootstrap-project-vault.test.ts :: adds no second whole-tree vault when the self vault is rooted at the project -> LEFT: needs compose
-src/core/bootstrap-project-vault.test.ts :: tracks the init of every vault it indexes in the background, so 'still indexing' is reported -> LEFT: needs compose
+src/core/bootstrap-learning-seeds.test.ts :: Modules and MCP seeds land in learning.db when the project has those packages -> w10_boot2_project_vault.rs::modules_and_mcp_seeds_land_in_learning_db_when_the_project_has_those_packages
+src/core/bootstrap-project-vault.test.ts :: indexes the project with the default vault config, though SelfVault registered first -> w10_boot2_project_vault.rs::indexes_the_project_with_the_default_vault_config_though_the_self_vault_registered_first
+src/core/bootstrap-project-vault.test.ts :: indexes a project Unity discovery rejected (vault.enabled=true, not scaffolded yet) -> w10_boot2_project_vault.rs::indexes_a_project_unity_discovery_rejected
+src/core/bootstrap-project-vault.test.ts :: adds no second vault over a project Unity discovery already indexed -> w10_boot2_project_vault.rs::adds_no_second_vault_over_a_project_unity_discovery_already_indexed
+src/core/bootstrap-project-vault.test.ts :: adds no second whole-tree vault when the self vault is rooted at the project -> w10_boot2_project_vault.rs::adds_no_second_whole_tree_vault_when_the_self_vault_is_rooted_at_the_project
+src/core/bootstrap-project-vault.test.ts :: tracks the init of every vault it indexes in the background, so 'still indexing' is reported -> w10_boot2_project_vault.rs::tracks_the_init_of_every_vault_it_indexes_in_the_background
 src/core/di-container.test.ts :: creates a new instance on every resolve -> left out: a transient registration builds anew on each resolve; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
 src/core/di-container.test.ts :: returns the same instance on every resolve -> left out: a singleton registration answers one instance; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
 src/core/di-container.test.ts :: calls the factory only once and caches the result -> left out: a singleton factory runs once; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
