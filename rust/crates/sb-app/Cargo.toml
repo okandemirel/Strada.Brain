@@ -64,6 +64,7 @@ sb-codeintel = { path = "../sb-codeintel" }
 sb-unity = { path = "../sb-unity" }
 sb-workspace = { path = "../sb-workspace" }
 sb-speech = { path = "../sb-speech" }
+sb-nodehost = { path = "../sb-nodehost" }
 sb-log.workspace = true
 sb-values.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "signal", "time"] }
@@ -104,10 +105,6 @@ path = "../sb-orchestrate"
 features = ["test-hooks"]
 
 # W10-BOOT3: the registry and the stores the boot stage tests build.
-[dev-dependencies.sb-nodehost]
-path = "../sb-nodehost"
-
-# The test hooks that show what the boot stages built.
 [dev-dependencies.sb-campaign]
 path = "../sb-campaign"
 features = ["test-hooks"]
