@@ -96,6 +96,10 @@ use crate::core::auto_updater::AutoUpdater;
 use crate::core::chain_readiness::ChainReadinessVerdict;
 use crate::core::channel_activity_registry::ChannelActivityRegistry;
 
+/// The one identity manager of the process: the boot, the heartbeat loop and the uptime timer
+/// change its counters.
+pub type SharedIdentity = Rc<std::cell::RefCell<IdentityStateManager>>;
+
 /// A promise of a boot step. `Err` is what the original throws.
 pub type BootFuture<T> = Pin<Box<dyn Future<Output = Result<T, AppError>>>>;
 
@@ -206,7 +210,7 @@ pub struct OpsMonitoringStageResult {
 pub struct RuntimeStateStageResult {
     pub metrics_storage: Option<Rc<MetricsStorage>>,
     pub metrics_recorder: Option<Rc<MetricsRecorder>>,
-    pub identity_manager: Option<Rc<IdentityStateManager>>,
+    pub identity_manager: Option<SharedIdentity>,
     pub uptime_interval: Option<sb_rt::TimerHandle>,
     pub runtime_artifact_manager: Option<Rc<RuntimeArtifactManager>>,
     pub instinct_retriever: Option<Rc<InstinctRetriever>>,
@@ -339,7 +343,7 @@ pub struct OpsMonitoringStageDeps<Mem: ?Sized> {
 pub struct RuntimeStateStageDeps {
     pub create_metrics_storage: Option<Box<dyn Fn(&str) -> Rc<MetricsStorage>>>,
     pub create_metrics_recorder: Option<Box<dyn Fn(Rc<MetricsStorage>) -> Rc<MetricsRecorder>>>,
-    pub create_identity_manager: Option<Box<dyn Fn(&str, &str) -> Rc<IdentityStateManager>>>,
+    pub create_identity_manager: Option<Box<dyn Fn(&str, &str) -> SharedIdentity>>,
     pub create_runtime_artifact_manager:
         Option<Box<dyn Fn(LearningStorage) -> Rc<RuntimeArtifactManager>>>,
     pub create_instinct_retriever: Option<
@@ -349,7 +353,7 @@ pub struct RuntimeStateStageDeps {
                 ScopeContext,
                 Option<LearningStorage>,
                 Option<Rc<MetricsRecorder>>,
-                Option<Box<dyn Fn(&str, bool)>>,
+                Option<sb_learning::agents::instinct_retriever::OutcomeHook>,
             ) -> Rc<InstinctRetriever>,
         >,
     >,
@@ -381,7 +385,7 @@ pub struct SessionRuntimeStageDeps {
     pub create_soul_loader: Option<Box<dyn Fn(&str, SoulLoaderOptions) -> Rc<SoulLoader>>>,
     pub create_session_summarizer:
         Option<Box<dyn Fn(Rc<dyn IAIProvider>, Rc<TaskExecutionStore>) -> Rc<SessionSummarizer>>>,
-    pub create_dm_policy: Option<Box<dyn Fn(Rc<dyn IChannelAdapter>) -> Rc<DMPolicy>>>,
+    pub create_dm_policy: Option<Box<dyn Fn() -> Rc<DMPolicy>>>,
 }
 
 #[derive(Default)]
@@ -485,7 +489,7 @@ pub struct HeartbeatLoopParts {
     pub security_policy: Rc<DaemonSecurityPolicy>,
     pub approval_queue: Rc<ApprovalQueue>,
     pub daemon_storage: Rc<DaemonStorage>,
-    pub identity_manager: Option<Rc<IdentityStateManager>>,
+    pub identity_manager: Option<SharedIdentity>,
     pub daemon_event_bus: Rc<dyn sb_rt::Emit<DaemonEvent>>,
     pub config: Rc<Config>,
     pub deduplicator: Rc<TriggerDeduplicator>,
