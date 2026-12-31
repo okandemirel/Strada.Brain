@@ -96,9 +96,8 @@ impl WorkerRunner for Executor {
         &self,
         orchestrator: Rc<dyn sb_contracts::tasks::orchestrator_contract::IOrchestrator>,
         params: sb_tasks::tasks::background_executor::WorkerRunParams,
-    ) -> Task<
-        Result<sb_tasks::tasks::background_executor::WorkerRunOutput, sb_contracts::AppError>,
-    > {
+    ) -> Task<Result<sb_tasks::tasks::background_executor::WorkerRunOutput, sb_contracts::AppError>>
+    {
         self.0.run_worker_envelope(orchestrator, params)
     }
 }

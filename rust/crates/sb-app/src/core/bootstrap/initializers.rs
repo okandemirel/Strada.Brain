@@ -10,17 +10,12 @@ use sb_contracts::rag::rag_interface::IRAGPipeline;
 use sb_contracts::rag::traits::IEmbeddingProvider;
 use sb_contracts::rag::types::IndexingStats;
 use sb_js::json::{Object, Value};
-use sb_log::Meta;
-use sb_log::logger::Logger;
-use sb_log::runtime_paths::Env;
 use sb_learning::learning::hooks::error_learning_hooks::ErrorLearningHooks;
 use sb_learning::learning::intervention::intervention_engine::InterventionEngine;
 use sb_learning::learning::matching::pattern_matcher::{
     PatternMatcher, PatternMatcherOptions, embedder_from_provider,
 };
-use sb_learning::learning::pipeline::learning_pipeline::{
-    LearningPipeline, SettlementBarrier,
-};
+use sb_learning::learning::pipeline::learning_pipeline::{LearningPipeline, SettlementBarrier};
 use sb_learning::learning::pipeline::learning_queue::{
     EnqueueOptions, LearningQueue, LearningQueueOptions,
 };
@@ -28,9 +23,12 @@ use sb_learning::learning::scoring::confidence_scorer::{ConfidenceScorer, Confid
 use sb_learning::learning::storage::learning_storage::LearningStorage;
 use sb_learning::learning::storage::migrations::MigrationRunner;
 use sb_learning::learning::storage::migrations::cross_session_provenance_001::migration_001_cross_session_provenance;
+use sb_log::Meta;
+use sb_log::logger::Logger;
+use sb_log::runtime_paths::Env;
 use sb_retrieval::rag::embeddings::embedding_cache::CachedEmbeddingProvider;
-use sb_retrieval::rag::rag_pipeline::{HnswOverrides, RAGPipeline, RAGPipelineConfig};
 use sb_retrieval::rag::rag_pipeline::CodeStore;
+use sb_retrieval::rag::rag_pipeline::{HnswOverrides, RAGPipeline, RAGPipelineConfig};
 use sb_retrieval::rag::vector_store::FileVectorStore;
 use sb_rt::{BusListener, Handled, start, yield_now};
 use sb_security::security::auth::{AuthManager, AuthOptions};
@@ -220,7 +218,8 @@ pub async fn initialize_rag(
         start(async move { IRAGPipeline::initialize(&pipeline).await }).await
     };
     if let Err(error) = opened {
-        let notice = "RAG disabled: embedding initialization failed. Semantic code search is unavailable.";
+        let notice =
+            "RAG disabled: embedding initialization failed. Semantic code search is unavailable.";
         let _ = logger.warn(
             "RAG initialization failed",
             meta([("error", error.message.as_str().into())]),
@@ -408,9 +407,15 @@ async fn build_learning(
         ("trajectoryCount", stats.trajectory_count),
         ("errorPatternCount", stats.error_pattern_count),
         ("observationCount", stats.observation_count),
-        ("unprocessedObservationCount", stats.unprocessed_observation_count),
+        (
+            "unprocessedObservationCount",
+            stats.unprocessed_observation_count,
+        ),
         ("runtimeArtifactCount", stats.runtime_artifact_count),
-        ("activeRuntimeArtifactCount", stats.active_runtime_artifact_count),
+        (
+            "activeRuntimeArtifactCount",
+            stats.active_runtime_artifact_count,
+        ),
     ] {
         shown.insert(name, value);
     }

@@ -121,7 +121,7 @@ fn concat(parts: &[&JsString]) -> JsString {
 
 /// `/\b([a-z][a-z0-9]*_[a-z0-9_]+)\b/g` over the task, each name once.
 fn named_tools(task: &JsString) -> Vec<String> {
-    let is_word = |u: u16| u.is_ascii_alphanumeric_or_underscore();
+    let is_word = |u: u16| u8::try_from(u).is_ok_and(|b| b.is_ascii_alphanumeric() || b == b'_');
     let mut names: Vec<String> = Vec::new();
     for run in units(task).split(|u| !is_word(*u)) {
         let text: String = run.iter().map(|u| char::from(*u as u8)).collect();
@@ -131,10 +131,7 @@ fn named_tools(task: &JsString) -> Vec<String> {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_');
         let starts = bytes.first().is_some_and(u8::is_ascii_lowercase);
         let split = bytes.iter().position(|b| *b == b'_');
-        if lower
-            && starts
-            && split.is_some_and(|at| at + 1 < bytes.len())
-            && !names.contains(&text)
+        if lower && starts && split.is_some_and(|at| at + 1 < bytes.len()) && !names.contains(&text)
         {
             names.push(text);
         }
@@ -142,21 +139,7 @@ fn named_tools(task: &JsString) -> Vec<String> {
     names
 }
 
-trait AsciiWord {
-    fn is_ascii_alphanumeric_or_underscore(self) -> bool;
-}
-
-impl AsciiWord for u16 {
-    fn is_ascii_alphanumeric_or_underscore(self) -> bool {
-        u8::try_from(self).is_ok_and(|b| b.is_ascii_alphanumeric() || b == b'_')
-    }
-}
-
-fn prompt_with_tools(
-    params: &NodeBridgeParams,
-    task: &JsString,
-    prompt: JsString,
-) -> JsString {
+fn prompt_with_tools(params: &NodeBridgeParams, task: &JsString, prompt: JsString) -> JsString {
     let missing: Vec<(String, Offer)> = named_tools(task)
         .into_iter()
         .map(|name| {
@@ -273,11 +256,8 @@ async fn execute(
 ) -> NodeResult {
     let envelope = &context.envelope;
     let node_id = node.id.to_string();
-    let task_run_id = supervisor_node_run_id(
-        envelope.task_run_id.as_deref(),
-        &envelope.chat_id,
-        &node_id,
-    );
+    let task_run_id =
+        supervisor_node_run_id(envelope.task_run_id.as_deref(), &envelope.chat_id, &node_id);
     let started_at = sb_rt::date_now();
     // The worker's usage, priced as the ledger receives it: what the node cost.
     let cost = Rc::new(Cell::new(0.0));
@@ -353,7 +333,8 @@ async fn attempt(
         let mut lines: Vec<JsString> = Vec::new();
         for dependency in &node.depends_on {
             let done = tree.nodes.get(dependency).filter(|d| {
-                d.status == GoalStatus::Completed && d.result.as_ref().is_some_and(|r| !r.is_empty())
+                d.status == GoalStatus::Completed
+                    && d.result.as_ref().is_some_and(|r| !r.is_empty())
             });
             if let Some(done) = done
                 && let Some(result) = &done.result
@@ -370,7 +351,9 @@ async fn attempt(
             let newline = JsString::from("\n");
             let mut joined = concat(&[
                 &node.task,
-                &JsString::from("\n\n## Completed dependencies (build on these; do not redo them)\n"),
+                &JsString::from(
+                    "\n\n## Completed dependencies (build on these; do not redo them)\n",
+                ),
             ]);
             for (i, line) in lines.iter().enumerate() {
                 if i > 0 {
@@ -566,7 +549,12 @@ async fn attempt(
             fields.insert("nodeId", Value::from(node_id.as_str()));
             fields.insert(
                 "unavailable",
-                Value::Array(unavailable.iter().map(|u| Value::from(u.as_str())).collect()),
+                Value::Array(
+                    unavailable
+                        .iter()
+                        .map(|u| Value::from(u.as_str()))
+                        .collect(),
+                ),
             );
             let _ = get_logger_safe().warn(
                 "Required evidence names tools this run cannot call — reported as a gap, not a rejection",
@@ -587,8 +575,10 @@ async fn attempt(
                 "shortfalls",
                 Value::Array(shortfalls.iter().map(shortfall_value).collect()),
             );
-            let _ = get_logger_safe()
-                .warn("Node rejected: required tool evidence missing", Some(fields));
+            let _ = get_logger_safe().warn(
+                "Node rejected: required tool evidence missing",
+                Some(fields),
+            );
             let output = concat(&[
                 &reason,
                 &JsString::from("\n\nWorker report: "),
@@ -607,7 +597,8 @@ async fn attempt(
             Some(&result.output),
             &fallback,
         );
-        let blocked = (stopped == WorkerRunStatus::Blocked && !said.is_empty()).then(|| said.clone());
+        let blocked =
+            (stopped == WorkerRunStatus::Blocked && !said.is_empty()).then(|| said.clone());
         return Ok(base(NodeStatus::Failed, said, blocked));
     }
 
