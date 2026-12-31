@@ -24,7 +24,7 @@ use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::Value;
 use sb_js::{JsString, Regex};
 use sb_learning::agents::instinct_retriever::InsightResult;
-use sb_replay::{Case, Outcome, TempDir, assert_replay};
+use sb_replay::{Case, Outcome, TempDir, load_here};
 use sb_rt::{Emit, Task, date_now, start};
 use sb_session::SessionError;
 use sb_session::agents::memory_refresher::{
@@ -510,7 +510,7 @@ async fn life(journal: Rc<Journal>, input: &Value) -> Value {
     let out = sb_js::json::stringify(&list(journal.take())).expect("JSON");
     let mut random = Regex::new(r#"\.json\.[^'"\\]*\.tmp"#, "g").expect("a pattern");
     let out = random
-        .replace(&out.replace(&dir, "$D"), ".json.$$R.tmp")
+        .replace(&support::masked_dir(&out, &dir), ".json.$$R.tmp")
         .expect("replaced");
     s(&out)
 }
@@ -908,6 +908,22 @@ async fn shift(journal: Rc<Journal>, input: &Value) -> Value {
     s(&sb_js::json::stringify(&list(journal.take())).expect("JSON"))
 }
 
+/// What the original meets on Windows where the folder is a file: the promised recursive
+/// `mkdir` names the file in the way, and an `open` below it finds no path.
+fn as_on_windows(value: &Value) -> Value {
+    let Some(log) = value.as_str() else {
+        return value.clone();
+    };
+    let log = log
+        .to_string_lossy()
+        .replace("mkdir '$D/s/t'", "mkdir '$D/s'")
+        .replace(
+            "ENOTDIR: not a directory, open",
+            "ENOENT: no such file or directory, open",
+        );
+    s(&log)
+}
+
 #[test]
 fn the_recorded_lives_replay() {
     let path = std::env::var_os("SB_LIFE_FIXTURE").map_or_else(
@@ -920,7 +936,15 @@ fn the_recorded_lives_replay() {
     let log = TempDir::new().expect("a folder");
     sb_log::create_logger("debug", &format!("{}/strada.log", log.path())).expect("a logger");
     let journal = Rc::new(Journal::default());
-    assert_replay(&path, |case: &Case| {
+    let mut cases = load_here(&path).expect("the fixture");
+    if cfg!(windows) {
+        for case in &mut cases {
+            if let Outcome::Ok(value) = &mut case.expect {
+                *value = as_on_windows(value);
+            }
+        }
+    }
+    let report = sb_replay::replay(&cases, |case: &Case| {
         let (op, input, journal) = (case.op.clone(), case.input.clone(), journal.clone());
         let ran = sb_rt::run(async move {
             sb_rt::use_virtual_time();
@@ -932,4 +956,5 @@ fn the_recorded_lives_replay() {
         });
         Outcome::Ok(ran.expect("the run"))
     });
+    assert!(report.failed == 0, "{}: {report}", path.display());
 }

@@ -578,7 +578,7 @@ async fn manage(journal: Rc<Journal>, input: &Value) -> Value {
     let log = Value::Array(journal.take());
     let out = object(vec![("log", Some(log)), ("files", Some(files))]);
     let out = sb_js::json::stringify(&out).expect("JSON");
-    Value::from(mask_times(&out.replace(&dir, "$D")).as_str())
+    Value::from(mask_times(&support::masked_dir(&out, &dir)).as_str())
 }
 
 /// The ISO times of session files and the event timestamps, which follow the clock.
