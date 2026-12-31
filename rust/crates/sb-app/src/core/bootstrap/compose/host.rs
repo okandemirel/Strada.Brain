@@ -7,6 +7,7 @@ use sb_config::config::strada_deps::DepsHost;
 use sb_log::runtime_paths::Env;
 use sb_net::net::Fetch;
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
+use sb_retrieval::vault::obsidian_client::ObsidianTransport;
 use sb_sqlite::Db;
 use sb_toolset::core::tool_registry::ToolHost;
 use sb_unity::agents::tools::strada::module_folders::LayoutFs;
@@ -34,4 +35,5 @@ pub struct BootHost {
     pub layout_fs: Rc<dyn LayoutFs>,
     pub watch: Rc<dyn WatchFactory>,
     pub db: Db,
+    pub obsidian_transport: Rc<dyn ObsidianTransport>,
 }
