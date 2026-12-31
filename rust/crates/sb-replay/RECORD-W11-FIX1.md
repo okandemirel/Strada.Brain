@@ -206,3 +206,12 @@ or more places of one crate's `tests/`: 1,037 lines could go. The largest:
 
 They were left: each item leans on its own program's helpers and constants, so sharing one means a
 new module, `mod` lines and imports in every program, for about 0.3% of the test code.
+
+## Check (a second session)
+
+- All 334 packed files unpack to the exact git blobs of `c4384a28`.
+- Repaired: recording a packed fixture again stopped with "both forms are there"; `pack.mjs`
+  called through a link did nothing and answered 0 (`tests/stored.rs`).
+- The six play-through cases that part 2 removed ran under the manager's own tickets; their
+  recorded twins do not. A ticket that refuses the second round of a catalogue walk failed no
+  test any more. `tests_part3` now replays those six under the manager's own tickets too.

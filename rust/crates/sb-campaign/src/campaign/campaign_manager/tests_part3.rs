@@ -44,6 +44,7 @@ use sb_records::tasks::test_verdict::parse_run_integrity;
 use sb_replay::{Case, Outcome, TempDir, object};
 use sb_sqlite::{Db, Handle};
 
+use super::delivery::set_run_ids;
 use super::fingerprint::HASHED;
 use super::manager::{
     Attach, BuildPlayer, CampaignManager, CampaignManagerOptions, RunAnswer, RunPlayer,
@@ -1732,7 +1733,7 @@ fn envelope_leaves(g: &Ground, input: &Value, name: &str) {
     }
 }
 
-async fn play(name: &str, input: Value, pinned: bool) -> Value {
+async fn play(name: &str, input: Value, pinned: bool, own_tickets: bool) -> Value {
     // A git probe waits for its child under a timer, which a virtual clock would run out at once;
     // those cases read no date.
     if pinned {
@@ -1741,6 +1742,9 @@ async fn play(name: &str, input: Value, pinned: bool) -> Value {
     }
     let world: Rc<World> = Rc::default();
     let g = ground(&input, world.clone());
+    if own_tickets {
+        g.manager.set_part3_others(None);
+    }
     let (storage, row) = (g.storage.clone(), g.row.clone());
     let side = Side {
         db: g.side.db.clone(),
@@ -1863,7 +1867,7 @@ fn run(case: &Case) -> Outcome {
     }
     let pinned = !case.name.starts_with("git:") && !case.name.starts_with("argv:");
     let name = case.name.clone();
-    let out = sb_rt::run(async move { play(&name, input, pinned).await }).unwrap();
+    let out = sb_rt::run(async move { play(&name, input, pinned, false).await }).unwrap();
     Outcome::Ok(unordered_evidence(&out))
 }
 
@@ -1902,6 +1906,79 @@ fn compare(mut cases: Vec<Case>) {
 #[test]
 fn part_three_does_as_the_original() {
     replay_cases(false);
+}
+
+/// The play-through cases of `campaign-manager.test.ts` once more, each run under a ticket the
+/// manager itself issues and settles, where the replay above answers the tickets: what was
+/// played, what is remembered and what is said stay as recorded.
+#[test]
+fn the_play_throughs_do_as_the_original_under_the_managers_own_tickets() {
+    /// The `play` entries of a step's log, its error, and what it says and remembers.
+    fn seen(step: &Value) -> Vec<Value> {
+        let log = step.get("log").and_then(Value::as_array).unwrap();
+        let mut seen: Vec<Value> = log
+            .iter()
+            .filter(|e| e.as_array().unwrap()[0].as_str().unwrap().to_string_lossy() == "play")
+            .cloned()
+            .collect();
+        seen.push(step.get("error").unwrap().clone());
+        let out = step.get("out").unwrap();
+        seen.extend(["unrunnableHere", "missingRunner"].map(|k| or_null(get(out, k).cloned())));
+        if let Some(stored) = get(out, "stored") {
+            seen.push(stored.get("verified_sessions").unwrap().clone());
+            let ladder = string(stored.get("milestones_json").unwrap());
+            let ladder = sb_js::json::parse(&ladder).unwrap();
+            let runs = |m: &Value| {
+                let named = get(m, "playerRunsByTarget").and_then(Value::as_array);
+                let named = named.unwrap_or_default().iter();
+                named
+                    .map(|r| r.get("artifactPath").unwrap().clone())
+                    .collect()
+            };
+            for m in ladder.as_array().unwrap() {
+                let verdict = m.get("playerPlaythrough").unwrap();
+                seen.extend(["found", "ok", "perf"].map(|k| or_null(get(verdict, k).cloned())));
+                seen.push(or_null(get(verdict, "sessions").cloned()));
+                seen.push(Value::Array(runs(m)));
+            }
+        }
+        seen.iter().map(sorted).collect()
+    }
+    let mut cases = sb_replay::load_here(&fixture_path()).unwrap();
+    cases.retain(|c| {
+        [
+            "test: a 13-level game asks for session 13 itself",
+            "test: a red round feeds no coverage",
+            "test: a secondary target walks its own catalogue",
+            "test: two targets keep their own coverage",
+            "play: a green verdict after a reported failure",
+            "test: a red verdict after a failure is not remembered",
+        ]
+        .iter()
+        .any(|name| c.name.starts_with(name))
+    });
+    assert_eq!(cases.len(), 6);
+    for case in cases {
+        let Outcome::Ok(recorded) = &case.expect else {
+            panic!("{}", case.name)
+        };
+        let mut issued = 0;
+        set_run_ids(Some(Box::new(move || {
+            issued += 1;
+            format!("run-{issued}")
+        })));
+        let (name, input) = (case.name.clone(), case.input.clone());
+        // The clock stands still, so a ticket's git probes may not wait under a timer.
+        super::repo::GIT_ON_THE_SPOT.set(true);
+        let ours = sb_rt::run(async move { play(&name, input, true, true).await }).unwrap();
+        super::repo::GIT_ON_THE_SPOT.set(false);
+        set_run_ids(None);
+        let (ours, recorded) = (ours.as_array().unwrap(), recorded.as_array().unwrap());
+        assert_eq!(ours.len(), recorded.len(), "{}", case.name);
+        for (at, (ours, recorded)) in ours.iter().zip(recorded).enumerate() {
+            assert_eq!(seen(ours), seen(recorded), "{} step {at}", case.name);
+        }
+    }
 }
 
 /// The argument lists, and `status` output in CRLF with Windows spelling. Runs itself again with a
