@@ -188,7 +188,6 @@ strada start --channel web --daemon
 strada start --channel telegram
 strada start --channel discord
 strada start --channel slack
-strada start --channel teams
 
 # 자동 재시작 감시자 포함
 strada supervise --channel web
@@ -447,7 +446,7 @@ npm start
 ```
 +-----------------------------------------------------------------+
 |  채팅 채널 + 웹 포털 (4모드, shadcn/ui + Magic UI)               |
-|  Web | Telegram | Discord | Slack | CLI | Teams                 |
+|  Web | Telegram | Discord | Slack | CLI                         |
 +------------------------------+----------------------------------+
                                |
                     IChannelAdapter 인터페이스
@@ -866,14 +865,6 @@ Strada는 명백한 다음 단계를 사용자에게 다시 넘기지 않습니�
 | `ALLOWED_SLACK_USER_IDS` | 쉼표로 구분된 사용자 ID (**비어 있으면 모든 사용자에게 개방**) |
 | `ALLOWED_SLACK_WORKSPACES` | 쉼표로 구분된 워크스페이스 ID (**비어 있으면 모든 워크스페이스에 개방**) |
 
-**Teams:**
-| 변수 | 설명 |
-|------|------|
-| `TEAMS_APP_ID` | Microsoft Teams 앱 ID |
-| `TEAMS_APP_PASSWORD` | Microsoft Teams 앱 비밀번호 |
-| `TEAMS_ALLOWED_USER_IDS` | 봇에 메시지를 보낼 수 있는 쉼표로 구분된 Teams 사용자 ID |
-| `TEAMS_ALLOW_OPEN_ACCESS` | `true`로 설정하면 사용자 허용 목록 없이 수신 Teams 트래픽 허용 |
-
 ### 기능
 
 | 변수 | 기본값 | 설명 |
@@ -1062,8 +1053,6 @@ RAG (검색 증강 생성) 파이프라인은 C# 소스 코드를 인덱싱하�
 | 스레드 지원 | 미지원 | 미지원 | 지원 | 지원 | 미지원 |
 | 속도 제한기 (아웃바운드) | 지원 (세션별) | 미지원 | 지원 (토큰 버킷) | 지원 (4단계 슬라이딩 윈도우) | 미지원 |
 
-(Teams 채널도 지원됩니다. 구성 변수 상세는 위의 채팅 채널 구성 섹션을 참조하세요.)
-
 ### 스트리밍
 
 모든 채널에서 인플레이스 편집 스트리밍을 구현합니다. LLM이 생성하는 대로 에이전트의 응답이 점진적으로 표시됩니다. 속도 제한을 피하기 위해 플랫폼별로 업데이트 빈도가 조절됩니다 (Discord: 1회/초, Slack: 2회/초).
@@ -1073,7 +1062,6 @@ RAG (검색 증강 생성) 파이프라인은 C# 소스 코드를 인덱싱하�
 - **Telegram**: 기본적으로 전체 거부. `ALLOWED_TELEGRAM_USER_IDS` 설정 필수.
 - **Discord**: 기본적으로 전체 거부. `ALLOWED_DISCORD_USER_IDS` 또는 `ALLOWED_DISCORD_ROLE_IDS` 설정 필수.
 - **Slack**: **기본적으로 전체 개방.** `ALLOWED_SLACK_USER_IDS`가 비어 있으면 모든 Slack 사용자가 봇에 접근 가능. 프로덕션에서는 허용 목록을 설정하세요.
-- **Teams**: 기본적으로 전체 거부. `TEAMS_ALLOWED_USER_IDS`를 설정하거나 `TEAMS_ALLOW_OPEN_ACCESS=true`로 설정하세요.
 
 ---
 
@@ -1251,7 +1239,6 @@ src/
     telegram/           # Grammy 기반 봇
     discord/            # discord.js 봇 (슬래시 명령 포함)
     slack/              # Slack Bolt (소켓 모드) + Block Kit
-    teams/              # Bot Framework (CloudAdapter) 채널
     web/                # 로컬 HTTP + WebSocket 웹 채널
     cli/                # Readline REPL
   web-portal/           # React + Vite 채팅 UI (다크/라이트 테마, 파일 업로드, 스트리밍, 대시보드 탭, 사이드 패널)

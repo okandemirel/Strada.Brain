@@ -342,11 +342,11 @@ describe("HubChannel", () => {
   // every chat, and only the owning member knows whether it can put a question.
   it("says per chat whether a question can be put, by the member that owns the chat", async () => {
     const web = fake("web", { requestConfirmation: vi.fn(async () => "Yes") });
-    const teams = fake("teams");
-    const hub = new HubChannel([web, teams], { ownerStore: null });
+    const discord = fake("discord");
+    const hub = new HubChannel([web, discord], { ownerStore: null });
     hub.onMessage(async () => undefined);
     await web.handler!(incoming("asks", "web"));
-    await teams.handler!(incoming("cannot", "teams"));
+    await discord.handler!(incoming("cannot", "discord"));
 
     expect(hub.canRequestConfirmation("asks")).toBe(true);
     expect(hub.canRequestConfirmation("cannot")).toBe(false);

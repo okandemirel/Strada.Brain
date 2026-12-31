@@ -62,7 +62,6 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
     telegram: { allowedUserIds: [] },
     discord: { allowedUserIds: [], allowedRoleIds: [] },
     slack: { socketMode: true },
-    teams: { allowedUserIds: [], allowOpenAccess: false },
     security: {
       requireEditConfirmation: true,
       readOnlyMode: false,
