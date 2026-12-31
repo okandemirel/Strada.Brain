@@ -2,9 +2,9 @@
 
 - Start: Thu Dec 31 03:03:30 UTC 2026
 
-**The unit is not finished. `bootstrap` is written and compiles, but nothing builds the platform
-objects it takes (`compose/host.rs`, `BootHost`), no start path calls it and no test runs it.
-The application does not start in Rust yet.** There is no End line.
+`bootstrap` runs over the platform objects of `compose/product` (`product_host`):
+`w10_boot2_boot.rs` boots it, sends a message and shuts it down. No start path outside the
+tests calls it yet. There is no End line.
 
 ## Ported and tested
 
@@ -19,7 +19,7 @@ The application does not start in Rust yet.** There is no End line.
 
 W10-33: the message handler has one implementation, with the routing step passed in.
 
-## Ported, compiles, no test runs it
+## The composition
 
 | `bootstrap.ts` | Rust (`src/core/`) |
 | --- | --- |
@@ -34,25 +34,13 @@ W10-33: the message handler has one implementation, with the routing step passed
 
 ## Not done
 
-Production platform objects the composition needs and no crate provides. Earlier records leave
-some of them to a later unit:
-
-- `ToolModuleImporter` (W7-EXT1, W7-EXT2): no skill's tools load, bundled or installed. An
-  installed skill is JavaScript, and the Node helper's plugin import does not hand out tools.
-- `RegistryFetch` (W7-EXT1), and the web-search skill's `ResponseReading` and `PlainFetch`.
-- `WatchFactory` and its `PackageWatcher` (framework sync).
-- `ProcessSignals` (CLI channel).
-- `SttModules` (local speech-to-text imports two npm packages).
-- A constructor of `BootHost` from the environment and the configuration.
-
-Then:
-
-- `record.ts` and `boot-cli.json` record one CLI boot and shutdown of the original. No Rust
-  test reads them, so nothing was compared. Not recorded: a chat message, a failure in the
-  middle of boot, the other channels, the daemon.
-- No held-out inputs and no independent checker.
-- Cases: `ported-tests.txt`. Leftovers that earlier units assigned to the start-up units are
-  not closed.
+- No start path calls `bootstrap`.
+- The boot recordings cover the CLI, the daemon, the daemon with agents and delegation, and a
+  mid-boot failure. Other channels: only in the check below, whose inputs are not kept.
+- Cases: `ported-tests.txt`. Every row is mapped to a Rust test or says why it is left out
+  (the DI container's, and one that checks the TypeScript test's own fixture). A few
+  assertions of the mapped rows are read from the Rust source, where no running boot answers
+  them back.
 - No test: `hooks.enable()` in `initialize_learning`, the delegated-task orchestrator lookup of
   `compose/daemon.rs`, `ManagerFeed`, a second `close_shared`.
 - Windows: the IPC channel of the shutdown handlers does nothing there, and signal behaviour
@@ -67,6 +55,8 @@ Then:
 - W10-24, the task planner and error-recovery engine of `initializeLearning`.
   `grep -rnE "learningResult\.(taskPlanner|errorRecovery)" src` finds nothing. The engine's
   `enableLearning` also turned the error-learning hooks on; that call is kept.
+- `config.rag.docRag.enabled`: `grep -rn "docRag" src/config` finds the type only, so no
+  configuration sets it. DocRAG is on whenever RAG is.
 - W10-19, proofs run again. `grep -rn "frameworkSync" src/config`: one hit, the type.
   `grep -rnw "createChecklistTrigger\|flattenConfig\|createProviderAssigner" src`: their types and
   the calls with a `??` fallback only. `sed -n 131,140p src/core/runtime-unity-project.ts`: the
@@ -126,18 +116,72 @@ Dynamic imports are a yield each.
 - "daemon event bus missing" guards an `Option` the daemon mode always fills: unreachable.
 - Order of concurrent lines: the provider's start against the memory's, and the vaults'
   opening and indexing against the boot, interleave differently. `w10_boot2_boot.rs` compares
-  each such strand apart from the boot's own order. After a mid-boot failure the original's
-  detached framework knowledge sync had finished before the teardown; here it is still running
-  and warns "Framework knowledge sync failed".
+  each such strand apart from the boot's own order. The teardown of a failed boot does not wait
+  for the detached framework knowledge sync: one still running then warns "Framework knowledge
+  sync failed". The failure test leaves its lines out.
 
 ## What the boot comparison leaves out
 
 `STRADA_VAULT_SELF_ENABLED=false` on both sides. The Rust host's install root is a folder
 holding only `package.json`, so the framework vault of this system's own tree does not index
-the checkout (minutes in a debug build). Skill modules are stood in for by modules with no
-tools (W10-NODE1). The fetch of every host is answered by the sink.
+the checkout (minutes in a debug build). The fetch of every host is answered by the sink.
+
+## The independent check
+
+The original and `product_host` were booted side by side, each in its own temporary home with a
+local sink for every host. Compared: each log line with its fields, the boot report, the
+terminal's text, the requests to the provider and the bodies of the chat ones, every answer of
+some 40 dashboard routes, the WebSocket frames, the files left behind and the rows of the
+databases.
+
+Differences that stay, none of them this unit's:
+
+- The `canvas:save` and `code:request_file` warnings of the web channel: W10-11 left them out.
+- `/metrics`: the `nodejs_*` series and the heap and memory values of `strada_memory_usage_bytes`.
+- The original leaves `web-identities.db-wal` and `-shm`: the second connection to that store
+  (`instance-authorization.ts`) is closed by no shutdown step on either side; the original ends
+  by `process.exit`, the check's Rust child by returning.
+- A failed boot aborts a model probe on its way: how far the request got depends on the moment.
+
+- Channels: CLI, web, web with CLI, web with Telegram up to the connection (made to fail there).
+- Settings: the three legal flag sets; daemon on and off; agents and delegation on and off; dashboard, WebSocket dashboard
+  and Prometheus on, with and without a token; nearly every optional part on, nearly every one
+  off; RAG over a project with a framework package and a store of other dimensions; an MCP
+  server, one that does not start, a plugin; the post-setup greeting; heartbeat triggers, a
+  file-watch firing and a webhook; `STRADA_HOME`, `MEMORY_DB_PATH` and the working folder each
+  somewhere else.
+- Failures: a folder in place of each of seven databases, an unknown flag set, a retired one, an unknown
+  channel, the before-connect step; a provider that refuses, answers 500, answers nothing, or
+  is still answering at the shutdown. The shutdown was called three times.
+
+Repaired, each with a test that fails without it:
+
+- The web channel looked for the maintenance lock in `~/.strada`, not under `STRADA_HOME`: a
+  lock in the folder not in use stopped the boot (`w10_boot2_host.rs`).
+- "Delegation tier unresolved" carried `spec: null`; the original's line has no such key
+  (`w10_boot2_boot.rs`, `boot-delegation.json`).
+- The boot recordings and their test cloned the framework packages from GitHub. `fake-git.sh`
+  answers the clone with an invented package; the recordings were made again, with `.strada` and
+  `.strada-memory` removed from the repository root before each. The sync no longer ends last,
+  so its lines are compared as a strand of their own.
+
+Found and left: `compose/product/watch.rs` is built and handed to the sync pipeline, but nothing
+asks it to watch: W10-19 took out the one call. `FrameworkSyncPipeline::new` (sb-codeintel) requires a watcher, so taking it out
+changes that crate's signature.
+
+Not compared: Telegram, Discord, Slack and Teams once connected; the
+updater's work; a deployment; Windows and macOS.
 
 ## Known on this machine
 
 git is 2.43: `xtask --test fix_guarded_rewrite_test` (3 tests) and
 `src/tests/fix-guarded.test.ts` (3 of 20) fail for that reason.
+
+## Differences left, found by reading
+
+- `get_framework_knowledge`: `buildFrameworkKnowledgeSection()` throwing (the knowledge
+  database failing to read) reaches the planning call in the original; here the section is
+  absent, because `sb_goals`' `Section` cannot fail. Changing it is not additive.
+- Not reachable: a failing MCP `close()` (the original's catches its own), a throwing
+  `registerVaultRegistry` (nothing to subscribe before the WebSocket server is set), and an
+  agent without an orchestrator of its own.

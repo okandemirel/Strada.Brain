@@ -113,7 +113,9 @@ use sb_web::daemon::daemon_cli::DaemonConsolidation;
 use sb_web::dashboard::server::{DashboardServer, DashboardServerOptions};
 use sb_web::dashboard::server_types::Machine;
 use stage::{Boot, boot};
-use w10_boot3_support::{Channel_, Recorder, TempDir, resolved, run, tool_registry};
+use w10_boot3_support::{
+    Channel_, Recorder, TempDir, resolved, run, tool_registry, tool_registry_without_strada_mcp,
+};
 
 fn logged(logger: &Logger, level: Level, message: &str) -> Vec<String> {
     logger
@@ -145,7 +147,7 @@ fn the_tool_registry_stage_hands_over_the_shared_dependencies() {
     run(async {
         let dir = TempDir::new().unwrap();
         let root = resolved(&dir);
-        let registry = tool_registry();
+        let registry = tool_registry_without_strada_mcp();
         let identity = IdentityState {
             agent_uuid: "invented-uuid".to_owned(),
             agent_name: "invented-agent".to_owned(),
