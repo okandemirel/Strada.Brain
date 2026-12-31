@@ -19,6 +19,21 @@ use crate::net::{IoStream, Thrown, TlsTrust};
 /// How long after the CONNECT reply an end still counts as having come with it.
 const TUNNEL_END_MS: f64 = 2.0;
 
+/// Waits [`TUNNEL_END_MS`].
+#[cfg(not(windows))]
+async fn tunnel_end_grace() {
+    sleep(TUNNEL_END_MS).await;
+}
+
+/// Waits [`TUNNEL_END_MS`]. A timer of the runtime may take 16 ms on Windows, and an end that
+/// comes well after the reply would then be read as one that came with it; a thread's sleep has
+/// the finer clock there.
+#[cfg(windows)]
+async fn tunnel_end_grace() {
+    let wait = std::time::Duration::from_millis(TUNNEL_END_MS as u64);
+    let _ = tokio::task::spawn_blocking(move || std::thread::sleep(wait)).await;
+}
+
 /// Always reached directly, whatever `NO_PROXY` says.
 pub const LOOPBACK_NO_PROXY: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -601,7 +616,7 @@ impl EnvProxyAgent {
                 let mut conn = open_tunnel(&agent.proxy, &host, named, &lookup, &trust).await?;
                 // Node words an end that it sees as it gets the socket otherwise than one
                 // that reaches the handshake.
-                sleep(TUNNEL_END_MS).await;
+                tunnel_end_grace().await;
                 if conn.at_end() {
                     return Err(Thrown::coded("Error", "socket hang up", "ECONNRESET"));
                 }

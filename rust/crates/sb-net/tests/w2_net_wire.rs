@@ -16,7 +16,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sb_contracts::AppError;
-use sb_js::json::{Object, Value};
+use sb_js::json::{self, Object, Value};
 use sb_js::whatwg_url::parse_url;
 use sb_js::{JsString, to_lower_case};
 use sb_net::common::env_proxy as proxy;
@@ -417,13 +417,19 @@ fn replay_case(certificates: &Certificates, spec: &Value) -> Value {
     )
 }
 
+/// Whether a pinned request of the case goes to the refused name without a port.
+fn asks_port_80(input: &Value) -> bool {
+    let pinned = input.get("client").and_then(Value::as_str);
+    pinned.is_some_and(|c| c.to_string_lossy() == "pinned")
+        && json::stringify(input).is_ok_and(|s| s.contains(r#""url":"http://nope.invalid/""#))
+}
+
 /// How many cases run at once. A case spends its time waiting for its own servers, on its own
 /// thread, ports and dispatchers.
 const AT_ONCE: usize = 8;
 
 /// What each case of the fixture gives, in the fixture's order.
-fn replay_side_by_side(certificates: &Certificates, file: &Path) -> Vec<Value> {
-    let cases = sb_replay::load_here(file).expect("the fixture");
+fn replay_side_by_side(certificates: &Certificates, cases: &[Case]) -> Vec<Value> {
     let next = AtomicUsize::new(0);
     let answers: Vec<OnceLock<Value>> = cases.iter().map(|_| OnceLock::new()).collect();
     std::thread::scope(|scope| {
@@ -463,9 +469,17 @@ fn replays_the_recorded_wire_cases() {
         if !file.exists() {
             continue;
         }
-        let mut answers = replay_side_by_side(&certificates, &file).into_iter();
-        sb_replay::assert_replay(&file, |_: &Case| {
+        let mut cases = sb_replay::load_here(&file).expect("the fixture");
+        // Left out on Windows where this machine has a server on port 80, as GitHub's runners
+        // do: these were recorded with nothing there, and the pinned address is 127.0.0.1.
+        if cfg!(windows) && std::net::TcpStream::connect("127.0.0.1:80").is_ok() {
+            cases.retain(|case| !asks_port_80(&case.input));
+        }
+        assert!(!cases.is_empty(), "{}: no cases", file.display());
+        let mut answers = replay_side_by_side(&certificates, &cases).into_iter();
+        let report = sb_replay::replay(&cases, |_: &Case| {
             Outcome::Ok(answers.next().expect("one answer a case"))
         });
+        assert!(report.failed == 0, "{}: {report}", file.display());
     }
 }
