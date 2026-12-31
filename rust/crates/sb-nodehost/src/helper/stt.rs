@@ -14,7 +14,7 @@ use sb_speech::core::local_stt_engine::{
 };
 
 use super::Helper;
-use super::strada::args;
+use super::strada::{args, done};
 use crate::core::strada_mcp_tool_loader::McpThrown;
 
 fn thrown(error: McpThrown) -> Thrown {
@@ -75,12 +75,13 @@ impl Transformers for NodeTransformers {
         self.has_env
     }
 
-    fn set_cache_dir(&self, dir: &str) {
+    fn set_cache_dir(&self, dir: &str) -> Result<(), Thrown> {
         self.cache_dir.replace(Some(dir.to_owned()));
-        // Where the helper is lost, the pipeline's own call carries the folder to the next one.
-        let _ = self
+        let set = self
             .helper
             .call("sttCacheDir", args([("cacheDir", dir.into())]));
+        // Where the helper is lost, the pipeline's own call carries the folder to the next one.
+        done(set).map_err(thrown)
     }
 
     fn has_pipeline(&self) -> bool {

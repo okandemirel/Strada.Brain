@@ -365,17 +365,18 @@ async function loadWavefile() {
   return (wavefile = { ctor: module["WaveFile"] ?? module["default"]?.["WaveFile"] ?? null });
 }
 
-/** Whether `env.cacheDir = dir` can be done. */
-function takesCacheDir(env) {
-  if (typeof env !== "object" && typeof env !== "function") return false;
-  const own = Object.getOwnPropertyDescriptor(env, "cacheDir");
-  if (!own) return Object.isExtensible(env);
-  return own.writable === true || own.set !== undefined;
+/** Sets the cache folder, once in the life of this process. */
+async function setCacheDir(cacheDir) {
+  const loaded = await loadTransformers();
+  if (loaded.env && cacheDir !== undefined && loaded.cacheDir !== cacheDir) {
+    loaded.env["cacheDir"] = cacheDir;
+    loaded.cacheDir = cacheDir;
+  }
+  return loaded;
 }
 
 async function makePipeline(task, model, cacheDir) {
-  const { factory: pipelineFactory, env } = await loadTransformers();
-  if (env && cacheDir !== undefined) env["cacheDir"] = cacheDir;
+  const { factory: pipelineFactory } = await setCacheDir(cacheDir);
   return await pipelineFactory(task, model);
 }
 
@@ -557,11 +558,10 @@ const operations = {
 
   async sttImportTransformers() {
     const { factory, env } = await loadTransformers();
-    if (env && !takesCacheDir(env)) throw new TypeError("Cannot assign to property 'cacheDir'");
     return { hasEnv: Boolean(env), hasPipeline: Boolean(factory) };
   },
-  sttCacheDir({ cacheDir }) {
-    transformers.env["cacheDir"] = cacheDir;
+  async sttCacheDir({ cacheDir }) {
+    await setCacheDir(cacheDir);
   },
   async sttPipeline(args) {
     await pipelineOf(args);
