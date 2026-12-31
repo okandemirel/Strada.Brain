@@ -7,6 +7,7 @@
 
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -72,7 +73,11 @@ fn write_files(root: &Path, files: &Value) {
             std::os::unix::fs::symlink(target, path).unwrap();
         } else {
             let filled = content.replace("<root>", root.to_str().unwrap());
-            std::fs::write(path, bytes(&filled)).unwrap();
+            std::fs::write(&path, bytes(&filled)).unwrap();
+            if name.to_string_lossy().starts_with("bin/") {
+                let mode = std::fs::Permissions::from_mode(0o755);
+                std::fs::set_permissions(&path, mode).unwrap();
+            }
         }
     }
 }
@@ -93,6 +98,12 @@ fn look(prepared: &Env) -> Value {
     for (name, value) in &values {
         assert_eq!(runtime_paths::env_var(name).as_ref(), Some(value), "{name}");
     }
+    let mut tool = Command::new("zz-tool");
+    runtime_paths::apply_env(&mut tool);
+    let tool = tool.output().map_or_else(
+        |_| "none".to_owned(),
+        |ran| String::from_utf8(ran.stdout).unwrap(),
+    );
     let spread = sb_proc::host::Host::env(&sb_proc::host::SystemHost::default());
     assert_eq!(
         view(&spread.into_iter().collect()),
@@ -131,6 +142,7 @@ fn look(prepared: &Env) -> Value {
             "child",
             Value::Array(child.iter().map(|e| Value::from(e.as_str())).collect()),
         ),
+        ("tool", Value::from(tool.as_str())),
         ("homedir", Value::from(runtime_paths::home_dir().as_str())),
         ("tmpdir", Value::from(tmp)),
         (
@@ -156,19 +168,29 @@ fn child() {
     let case = cases().into_iter().find(|c| c.name == name).unwrap();
     let install = runtime_paths::resolve_install_root(env!("CARGO_MANIFEST_DIR"));
     let args = ["start".to_owned()];
+    let out = Path::new(&root).join("out.json");
+    let stopped = |error: &dyn std::fmt::Display| {
+        assert!(error.to_string().contains(".env.vault"), "{error}");
+        std::fs::write(&out, "\"stopped\"").unwrap();
+    };
     let (_, mut prepared) =
-        sb_app::prepare_environment(runtime_paths::process_env(), &install, &args).unwrap();
+        match sb_app::prepare_environment(runtime_paths::process_env(), &install, &args) {
+            Ok(done) => done,
+            Err(error) => return stopped(&error),
+        };
     sb_app::environment::adopt(&prepared);
     let mut seen = vec![look(&prepared)];
     for step in case.input.get("steps").and_then(Value::as_array).unwrap() {
         write_files(Path::new(&root), step.get("files").unwrap());
         let path = runtime_paths::resolve_dotenv_path(&RuntimePathOptions::default());
         let removed = texts(step.get("removed"));
-        sb_app::environment::reload(&mut prepared, &path, &removed).unwrap();
+        if let Err(error) = sb_app::environment::reload(&mut prepared, &path, &removed) {
+            return stopped(&error);
+        }
         seen.push(look(&prepared));
     }
     let seen = json::stringify(&Value::Array(seen)).unwrap();
-    std::fs::write(Path::new(&root).join("out.json"), seen).unwrap();
+    std::fs::write(&out, seen).unwrap();
 }
 
 #[test]
@@ -177,7 +199,7 @@ fn a_dotenv_of_any_shape_is_laid_as_the_original_lays_it() {
         return;
     }
     let cases = cases();
-    assert_eq!(cases.len(), 30);
+    assert_eq!(cases.len(), 33);
     let mut wrong = Vec::new();
     for case in &cases {
         let dir = TempDir::new().unwrap();
@@ -209,6 +231,16 @@ fn a_dotenv_of_any_shape_is_laid_as_the_original_lays_it() {
             continue;
         }
         let seen = std::fs::read_to_string(root.join("out.json")).unwrap();
+        let Outcome::Ok(expected) = &case.expect else {
+            panic!("{}: not a value", case.name)
+        };
+        let expected = json::stringify(expected).unwrap();
+        if seen == "\"stopped\"" {
+            if expected != seen {
+                wrong.push(format!("{}: stopped", case.name));
+            }
+            continue;
+        }
         let printed = String::from_utf8_lossy(&output.stdout).into_owned();
         // The first line follows the test runner's own words.
         let said = printed
@@ -220,10 +252,6 @@ fn a_dotenv_of_any_shape_is_laid_as_the_original_lays_it() {
             ("said", Value::Array(said.collect())),
         ])))
         .unwrap();
-        let Outcome::Ok(expected) = &case.expect else {
-            panic!("{}: not a value", case.name)
-        };
-        let expected = json::stringify(expected).unwrap();
         if expected != got {
             wrong.push(format!(
                 "{}:\n original {expected}\n rust     {got}",

@@ -5,7 +5,7 @@
 //   node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-app/W10-ENV1/heldout.ts \
 //     rust/fixtures/sb-app/W10-ENV1/heldout.json
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
@@ -37,14 +37,17 @@ const look = () => {
   const values: Record<string, string> = {};
   for (const name of Object.keys(process.env).filter(mine).sort()) if (process.env[name] !== undefined) values[name] = process.env[name]!;
   const child = execFileSync("/usr/bin/env", ["-0"]).toString("latin1").split("\\0").filter((entry) => mine(entry.split("=")[0]!)).sort();
+  // A program found by its bare name.
+  let tool = "none";
+  try { tool = execFileSync("zz-tool", { stdio: "pipe" }).toString(); } catch { /* not there */ }
   const zone = process.env["TZ"] === undefined ? "not set" : Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return { values, child, homedir: homedir(), tmpdir: tmpdir(), zone, clock: process.env["TZ"] === undefined ? 0 : new Date(1e12).getTimezoneOffset(), dotenv: resolveDotenvPath({ moduleUrl }), cwd: process.cwd() };
+  return { values, child, tool, homedir: homedir(), tmpdir: tmpdir(), zone, clock: process.env["TZ"] === undefined ? 0 : new Date(1e12).getTimezoneOffset(), dotenv: resolveDotenvPath({ moduleUrl }), cwd: process.cwd() };
 };
 const seen = [look()];
 for (const step of steps) {
   for (const [name, text] of Object.entries(step.files) as [string, string][]) {
     mkdirSync(dirname(join(root, name)), { recursive: true });
-    writeFileSync(join(root, name), text, "latin1");
+    writeFileSync(join(root, name), text.split("<root>").join(root), "latin1");
   }
   reloadEnvAfterSetup({ path: resolveDotenvPath({ moduleUrl }), removedKeys: step.removed });
   seen.push(look());
@@ -99,6 +102,17 @@ const SCENARIOS: [string, Scenario][] = [
   [".env gives a DOTENV_KEY, a vault stands beside it", { env: [], files: { ".env": "DOTENV_KEY=invented\nZZ_A=1\n", ".env.vault": "ZZ_V=1\n" }, steps: [] }],
   ["DOTENV_KEY in the process, no vault", again(["DOTENV_KEY=invented"], "ZZ_A=1\n", ["ZZ_A=2\n"])],
   ["an empty DOTENV_KEY in the process", { env: ["DOTENV_KEY="], files: { ".env": "DOTENV_KEY=invented\nZZ_A=1\n", ".env.vault": "ZZ_V=1\n" }, steps: [] }],
+  ["DOTENV_KEY in the process, a vault it does not open", { env: ["DOTENV_KEY=invented"], files: { ".env": "ZZ_A=1\n", ".env.vault": "ZZ_V=1\n" }, steps: [] }],
+  ["a reload with the DOTENV_KEY of .env, a vault it does not open", {
+    env: [],
+    files: { ".env": "DOTENV_KEY=invented\nZZ_A=1\n", ".env.vault": "ZZ_V=1\n" },
+    steps: [{ files: {}, removed: [] }],
+  }],
+  ["PATH in .env, then in a reload", {
+    env: [],
+    files: { ".env": "PATH=<root>/bin\n", "bin/zz-tool": "#!/bin/sh\nprintf found\n" },
+    steps: [{ files: { ".env": "PATH=<root>/bin:/usr/bin:/bin\n" }, removed: [] }],
+  }],
   ["zone: only in .env", plain("TZ=Asia/Kolkata\n")],
   ["zone: a reload gives one", again([], "ZZ_A=1\n", ["TZ=Asia/Kolkata\n"])],
   ["zone: a reload gives another than .env", again([], "TZ=Asia/Kolkata\n", ["TZ=America/Lima\n"], ["ZZ_A=1\n"])],
@@ -123,6 +137,7 @@ for (const [name, scenario] of SCENARIOS) {
     if (text === null) mkdirSync(path);
     else if (text.startsWith("@")) symlinkSync(text.slice(1), path);
     else writeFileSync(path, fill(text), "latin1");
+    if (file.startsWith("bin/")) chmodSync(path, 0o755);
   }
   const dropped = scenario.env.filter((entry) => entry.startsWith("-")).map((entry) => entry.slice(1));
   const env = [`PATH=${process.env["PATH"]!}`, `HOME=${root}/home`, `STRADA_HOME=${root}`, "STRADA_SOURCE_CHECKOUT=false", ...scenario.env.map(fill)]
@@ -130,7 +145,12 @@ for (const [name, scenario] of SCENARIOS) {
   const command = `exec env -i ${env.map(word).join(" ")} "$@"`;
   const asked = JSON.stringify({ root, steps: scenario.steps, out });
   const run = spawnSync("sh", ["-c", command, "sh", process.execPath, "--import", "tsx", reader, asked], { cwd: repository, encoding: "utf8" });
-  if (run.status !== 0) throw new Error(`${name}: ${run.stderr}`);
+  if (run.status !== 0) {
+    // Which words it stops with is not compared: the port refuses every vault.
+    if (!run.stderr.includes("INVALID_DOTENV_KEY")) throw new Error(`${name}: ${run.stderr}`);
+    record.case(name, "laid", scenario, () => "stopped");
+    continue;
+  }
   const seen = JSON.parse(readFileSync(out, "utf8").split(root).join("<root>"));
   const said = run.stdout.split("\n").filter((line) => line.startsWith("[dotenv"));
   record.case(name, "laid", scenario, () => ({ seen, said }));

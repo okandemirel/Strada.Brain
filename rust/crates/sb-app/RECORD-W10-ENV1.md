@@ -61,7 +61,7 @@ else from this unit. Until `main` has these lines the program behaves as before.
 - `rust/fixtures/sb-app/W10-ENV1/env.json`: 14 lines
 - `rust/fixtures/sb-app/W10-ENV1/ported-tests.txt`: 19 lines
 - `rust/crates/sb-app/tests/w10_env1_heldout.rs`, `rust/fixtures/sb-app/W10-ENV1/heldout.ts` and
-  `heldout.json`: 30 cases of the independent check, a `.env` of any shape and reloads
+  `heldout.json`: 33 cases of the independent check, a `.env` of any shape and reloads
 - `rust/crates/sb-browser/tests/driver_environment.rs`,
   `rust/crates/sb-providers/tests/opencode_after_reload.rs`
 - `rust/crates/sb-log/src/runtime_paths.rs`: 411 lines
@@ -107,7 +107,9 @@ beside the names.
   `sb-extensions` already stood (`env.rs`: the injector changes its own vector); it is not an
   `.env` value.
 - A library that asks the process itself (a TLS root folder, a proxy variable) does not see a
-  `.env` value; which of the dependencies do so was not searched.
+  `.env` value. Searched in the sources of the dependencies: `reqwest` is built without its proxy
+  look-up, `rmcp` asks only for a zone (`jiff`), and `playwright-rs` looks for its driver
+  (`PLAYWRIGHT_DRIVER_PATH`, `npm root`, `which node`) in the process's own environment.
 - A date written before `adopt` has the zone the program was started with; `adopt` has to come
   before the first one. A logger keeps the zone it was made with.
 - The Node helper and the Playwright driver stand for code that the original runs in its own
@@ -116,7 +118,8 @@ beside the names.
 - SQLite asks the process itself for `SQLITE_TMPDIR` and `TMPDIR`. The databases keep their
   temporary data in memory (`temp_store = memory`), so only one that sets no such pragma differs.
 - A name of the process's environment that is not UTF-8, or that stands there twice, was compared
-  by hand only: `tsx` ends on the first. A reader gets the first value of a name; a child of Node
+  by hand only: `tsx` ends on the first. Node's `process.env` does not list a name that is not
+  UTF-8, `process_env` lists it with U+FFFD; an inheriting child gets that form on both sides. A reader gets the first value of a name; a child of Node
   gets both entries, one of the port may get one.
 - The recorded case `what a child is left` (`w10_env1_process.rs`) depends on the system's limit
   calls; it asks only whether descriptor 5 is closed and the limit raised.

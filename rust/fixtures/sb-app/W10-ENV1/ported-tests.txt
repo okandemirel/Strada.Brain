@@ -41,6 +41,9 @@ no .env	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
 .env gives a DOTENV_KEY, a vault stands beside it	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
 DOTENV_KEY in the process, no vault	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
 an empty DOTENV_KEY in the process	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+DOTENV_KEY in the process, a vault it does not open	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+a reload with the DOTENV_KEY of .env, a vault it does not open	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+PATH in .env, then in a reload	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
 zone: only in .env	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
 zone: a reload gives one	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
 zone: a reload gives another than .env	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
