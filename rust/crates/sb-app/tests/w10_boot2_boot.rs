@@ -139,14 +139,26 @@ fn host(console: &Rc<Console>) -> BootHost {
 }
 
 /// The log file's lines as the recording holds them.
-fn logged(file: &str) -> Vec<(String, String)> {
+fn logged(file: &str) -> Vec<(String, String, Option<Value>)> {
     std::fs::read_to_string(file)
         .unwrap_or_default()
         .lines()
         .filter_map(|line| {
             let value = parse(line).ok()?;
             let text = |key: &str| Some(value.as_object()?.get(key)?.as_str()?.to_string_lossy());
-            Some((text("level")?, text("message")?))
+            let message = text("message")?;
+            // Of the delegation tiers, also what the line carries.
+            let carried = message.starts_with("Delegation tier ").then(|| {
+                let held = value.as_object()?;
+                let mut out = sb_js::json::Object::new();
+                for key in ["reason", "source", "spec", "tier"] {
+                    if let Some(value) = held.get(key) {
+                        out.insert(key, value.clone());
+                    }
+                }
+                Some(Value::Object(out))
+            });
+            Some((text("level")?, message, carried.flatten()))
         })
         .collect()
 }
@@ -157,7 +169,7 @@ fn the_boot_child() {
         return;
     };
     let out = std::env::var("SB_BOOT2_OUT").unwrap();
-    let daemon = run == "daemon";
+    let daemon = run == "daemon" || run == "delegation";
     sb_rt::run(async move {
         let env = sb_log::runtime_paths::process_env();
         let config = sb_config::config::config::load_config(Some(&env)).unwrap();
@@ -181,7 +193,7 @@ fn the_boot_child() {
                 Some(error.to_string())
             }
             Ok(app) => {
-                let has = |message: &str| logged(&log_file).iter().any(|(_, m)| m == message);
+                let has = |message: &str| logged(&log_file).iter().any(|(_, m, _)| m == message);
                 until(|| has("Framework knowledge section trimmed to fit the prompt budget")).await;
                 sleep(1000.0).await;
                 marks.push(logged(&log_file).len());
@@ -207,18 +219,16 @@ fn the_boot_child() {
 }
 
 fn serde_report(
-    lines: &[(String, String)],
+    lines: &[(String, String, Option<Value>)],
     marks: &[usize],
     printed: &str,
     error: Option<String>,
 ) -> String {
     let mut all: Vec<Value> = lines
         .iter()
-        .map(|(level, message)| {
-            Value::Array(vec![
-                Value::from(level.as_str()),
-                Value::from(message.as_str()),
-            ])
+        .map(|(level, message, carried)| {
+            let line = [Value::from(level.as_str()), Value::from(message.as_str())];
+            Value::Array(line.into_iter().chain(carried.clone()).collect())
         })
         .collect();
     for (at, name) in marks.iter().zip(["message", "shutdown"]).rev() {
@@ -315,14 +325,20 @@ fn lines_of(value: &Value, home: &str) -> Vec<String> {
     lines
         .iter()
         .filter_map(|line| match line {
-            Value::Array(pair) => Some(mask(
-                &format!(
-                    "{} {}",
-                    pair[0].as_str()?.to_string_lossy(),
-                    pair[1].as_str()?.to_string_lossy()
-                ),
-                home,
-            )),
+            Value::Array(pair) => {
+                let carried = pair
+                    .get(2)
+                    .map(|carried| format!(" {}", sb_js::json::stringify(carried).unwrap()))
+                    .unwrap_or_default();
+                Some(mask(
+                    &format!(
+                        "{} {}{carried}",
+                        pair[0].as_str()?.to_string_lossy(),
+                        pair[1].as_str()?.to_string_lossy()
+                    ),
+                    home,
+                ))
+            }
             _ => None,
         })
         .collect()
@@ -358,6 +374,8 @@ struct Strands {
     /// The vaults open and index beside the boot, each on its own.
     vault_stores: Vec<String>,
     vault_indexes: Vec<String>,
+    /// The framework sync is started and not waited for.
+    framework: Vec<String>,
 }
 
 fn strands(lines: Vec<String>, failed: bool) -> Strands {
@@ -366,6 +384,7 @@ fn strands(lines: Vec<String>, failed: bool) -> Strands {
         provider: Vec::new(),
         vault_stores: Vec::new(),
         vault_indexes: Vec::new(),
+        framework: Vec::new(),
     };
     let mut providers_up = false;
     for line in lines {
@@ -383,10 +402,11 @@ fn strands(lines: Vec<String>, failed: bool) -> Strands {
             all.vault_stores.push(line);
         } else if line.starts_with("info [vault] async init complete for ") {
             all.vault_indexes.push(line);
-        } else if failed
-            && (line.contains("Framework knowledge") || line.contains("Framework Knowledge"))
-        {
-            // The detached sync, which the teardown of a failed boot does not wait for.
+        } else if line.contains("Framework knowledge") || line.contains("Framework Knowledge") {
+            // The teardown of a failed boot does not wait for the sync.
+            if !failed {
+                all.framework.push(line);
+            }
         } else if line != "warn [chunker] per-file chunk cap exceeded; truncating" {
             // How large the files of the indexed tree are.
             all.boot.push(line);
@@ -445,9 +465,18 @@ fn boots(run: &str) {
     }
     let fakes = at("fakes");
     std::fs::create_dir_all(&fakes).unwrap();
-    for name in ["claude", "codex", "gh", "npm", "dotnet"] {
+    // The framework sync's clone is answered by an invented package, not by the network.
+    let git =
+        std::fs::read_to_string(repository().join("rust/fixtures/sb-app/W10-BOOT2/fake-git.sh"))
+            .unwrap();
+    for name in ["claude", "codex", "gh", "npm", "dotnet", "git"] {
         let fake = format!("{fakes}/{name}");
-        std::fs::write(&fake, "#!/bin/sh\nexit 1\n").unwrap();
+        let script = if name == "git" {
+            git.as_str()
+        } else {
+            "#!/bin/sh\nexit 1\n"
+        };
+        std::fs::write(&fake, script).unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
@@ -495,13 +524,24 @@ fn boots(run: &str) {
         .env("LOG_LEVEL", "info")
         .env("LOG_FILE", at("boot.log"))
         .env("MEMORY_DB_PATH", at("memory"))
-        .env("STRADA_VAULT_SELF_ENABLED", "false");
+        .env("STRADA_VAULT_SELF_ENABLED", "false")
+        .env("FRAMEWORK_PROMPT_MAX_CHARS", "2000");
+    if run == "delegation" {
+        child
+            .env("MULTI_AGENT_ENABLED", "true")
+            .env("TASK_DELEGATION_ENABLED", "true");
+    }
     let ran = child.output().unwrap();
     assert!(
         ran.status.success(),
         "{}",
         String::from_utf8_lossy(&ran.stderr)
     );
+    if run != "failure" {
+        // What the framework sync cloned is the invented package: nothing came from the network.
+        let cloned = root.join(".strada/framework-cache/core/Runtime/Bell60.cs");
+        assert!(cloned.exists());
+    }
     let ours = parse(&std::fs::read_to_string(&out).unwrap()).unwrap();
     let theirs = recorded(run);
     let home = root.to_str().unwrap();
@@ -531,6 +571,7 @@ fn boots(run: &str) {
     assert_eq!(got.boot, want.boot);
     assert_eq!(got.provider, want.provider);
     assert_eq!(got.vault_stores, want.vault_stores);
+    assert_eq!(got.framework, want.framework);
     // The original's tree of this system is the whole checkout, whose index does not finish
     // before the shutdown.
     for done in &want.vault_indexes {
@@ -549,6 +590,12 @@ fn boots_answers_and_stops_like_the_original() {
 #[test]
 fn the_daemon_boots_and_stops_like_the_original() {
     boots("daemon");
+}
+
+/// Also what the lines of the delegation tiers carry: an unresolved tier has no `spec` key.
+#[test]
+fn the_daemon_with_agents_and_delegation_boots_and_stops_like_the_original() {
+    boots("delegation");
 }
 
 #[test]

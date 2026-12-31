@@ -1,0 +1,606 @@
+{
+ "lines": [
+  [
+   "info",
+   "Bootstrapping Strada Brain"
+  ],
+  [
+   "info",
+   "Provider health restored"
+  ],
+  [
+   "warn",
+   "Strada.Core not found in project Packages/"
+  ],
+  [
+   "warn",
+   "Packages/ directory not found in Unity project"
+  ],
+  [
+   "info",
+   "Strada.MCP not found (optional — install for MCP server capabilities)"
+  ],
+  [
+   "info",
+   "Embeddings: RAG disabled, but keeping embeddings active for memory/learning"
+  ],
+  [
+   "info",
+   "Embeddings: using ollama:nomic-embed-text"
+  ],
+  [
+   "warn",
+   "Embedding provider unreachable, falling back to hash embeddings: Cannot read properties of undefined (reading 'length')"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Initializing unified memory"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] SQLite persistence initialized"
+  ],
+  [
+   "info",
+   "[HNSWVectorStore] Initialized new index"
+  ],
+  [
+   "info",
+   "Provider ready: ollama"
+  ],
+  [
+   "info",
+   "AI provider chain initialized"
+  ],
+  [
+   "info",
+   "AI provider health check passed"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Rebuilt HNSW index from SQLite"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Loaded entries from SQLite"
+  ],
+  [
+   "info",
+   "Ollama verified as reachable"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Initialization complete"
+  ],
+  [
+   "info",
+   "AgentDB memory initialized"
+  ],
+  [
+   "warn",
+   "AgentDB running with hash-based fallback embeddings - semantic search quality is degraded. Configure an embedding provider for better results."
+  ],
+  [
+   "info",
+   "[MemoryMigration] No legacy memory found, skipping migration"
+  ],
+  [
+   "info",
+   "ProviderManager initialized with per-chat switching support"
+  ],
+  [
+   "info",
+   "RAG: disabled by configuration"
+  ],
+  [
+   "info",
+   "Learning DB migrations applied"
+  ],
+  [
+   "warn",
+   "Learning initialized without embedding provider; semantic instinct features disabled"
+  ],
+  [
+   "info",
+   "Learning pipeline initialized"
+  ],
+  [
+   "info",
+   "Metrics storage initialized"
+  ],
+  [
+   "info",
+   "Identity initialized"
+  ],
+  [
+   "warn",
+   "[vault] no embedding provider configured — building vault with a hash fallback (lexical BM25 + hash vectors; semantic quality degraded). Add GEMINI_API_KEY / OPENAI_API_KEY or run local Ollama for semantic search."
+  ],
+  [
+   "info",
+   "[vault] initializing vault subsystem"
+  ],
+  [
+   "info",
+   "[vault] auto-registered generic vault from setup config"
+  ],
+  [
+   "info",
+   "[vault] registered framework vault"
+  ],
+  [
+   "info",
+   "[vault generic:<hash>] vector store is non-semantic: chunks are indexed lexically only (FTS/BM25); no embeddings are computed or stored"
+  ],
+  [
+   "info",
+   "[vault generic:<hash>] vector store is non-semantic: chunks are indexed lexically only (FTS/BM25); no embeddings are computed or stored"
+  ],
+  [
+   "info",
+   "[vault] registered dev-knowledge vault"
+  ],
+  [
+   "info",
+   "[vault] retrieval mode"
+  ],
+  [
+   "warn",
+   "[vault] dashboard unavailable at factory-install time — POST /api/vaults will return 503"
+  ],
+  [
+   "info",
+   "[vault] dev-knowledge note-writer wired into learning pipeline"
+  ],
+  [
+   "info",
+   "Initializing tool registry..."
+  ],
+  [
+   "info",
+   "Tool registry initialized with 51 tools"
+  ],
+  [
+   "info",
+   "[vault knowledge:<hash>] vector store is non-semantic: chunks are indexed lexically only (FTS/BM25); no embeddings are computed or stored"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Registered plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Registered plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Registered plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Registered plugin"
+  ],
+  [
+   "info",
+   "[vault] async init complete for knowledge:<hash>"
+  ],
+  [
+   "info",
+   "[vault] async init complete for generic:<hash>"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Registered plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Registered plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Registered plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Initialized plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Initialized plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Initialized plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Initialized plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Initialized plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Initialized plugin"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Initialized plugin"
+  ],
+  [
+   "info",
+   "SkillManager loaded 7 skill(s)"
+  ],
+  [
+   "info",
+   "GoalDecomposer initialized"
+  ],
+  [
+   "info",
+   "SoulLoader initialized"
+  ],
+  [
+   "info",
+   "SessionSummarizer wired for session-end summarization"
+  ],
+  [
+   "info",
+   "ModelIntelligence initialized"
+  ],
+  [
+   "info",
+   "Provider official sources refreshed"
+  ],
+  [
+   "info",
+   "LiteLLM fetch complete"
+  ],
+  [
+   "info",
+   "models.dev fetch complete"
+  ],
+  [
+   "warn",
+   "ModelIntelligence using hardcoded fallback"
+  ],
+  [
+   "info",
+   "ModelIntelligence initial refresh"
+  ],
+  [
+   "info",
+   "ModelIntelligenceService initialized"
+  ],
+  [
+   "info",
+   "ProviderRouter initialized"
+  ],
+  [
+   "info",
+   "ConsensusManager initialized"
+  ],
+  [
+   "warn",
+   "Skipping provider \"groq\": Groq provider requires an API key"
+  ],
+  [
+   "info",
+   "Provider ready: ollama"
+  ],
+  [
+   "info",
+   "Supervisor Brain initialized"
+  ],
+  [
+   "info",
+   "Agent Core flag set resolved"
+  ],
+  [
+   "info",
+   "ChainManager started"
+  ],
+  [
+   "info",
+   "Tool chain synthesis initialized"
+  ],
+  [
+   "info",
+   "Task storage initialized"
+  ],
+  [
+   "info",
+   "Campaign layer initialized"
+  ],
+  [
+   "info",
+   "Real-tree guardian started"
+  ],
+  [
+   "info",
+   "Task checkpoint store initialized"
+  ],
+  [
+   "info",
+   "Model selection"
+  ],
+  [
+   "info",
+   "Models found"
+  ],
+  [
+   "info",
+   "Daemon budget: sharing the system budget (no dedicated cap set)"
+  ],
+  [
+   "info",
+   "Daemon triggers loaded"
+  ],
+  [
+   "info",
+   "Daemon heartbeat started"
+  ],
+  [
+   "info",
+   "Agent Core initialized"
+  ],
+  [
+   "info",
+   "Multi-agent system initialized"
+  ],
+  [
+   "info",
+   "Task delegation enabled"
+  ],
+  [
+   "info",
+   "Delegation tier resolved",
+   {
+    "reason": "best of 1 reachable model(s) for \"local\" — ctx 8,000, $0.00/1M blended",
+    "source": "derived",
+    "spec": "ollama:llama3.3",
+    "tier": "local"
+   }
+  ],
+  [
+   "warn",
+   "Delegation tier unresolved",
+   {
+    "reason": "no reachable model qualifies for the \"cheap\" tier",
+    "source": "unresolved",
+    "tier": "cheap"
+   }
+  ],
+  [
+   "warn",
+   "Delegation tier unresolved",
+   {
+    "reason": "no reachable model qualifies for the \"standard\" tier",
+    "source": "unresolved",
+    "tier": "standard"
+   }
+  ],
+  [
+   "warn",
+   "Delegation tier unresolved",
+   {
+    "reason": "no reachable model qualifies for the \"premium\" tier",
+    "source": "unresolved",
+    "tier": "premium"
+   }
+  ],
+  [
+   "warn",
+   "Memory consolidation will not merge anything: no embedding provider, and hash-fallback vectors do not measure meaning"
+  ],
+  [
+   "info",
+   "Memory consolidation engine initialized"
+  ],
+  [
+   "info",
+   "Strada Brain is running!"
+  ],
+  [
+   "info",
+   "Gate liveness: 6/6 gates fire on their fixtures"
+  ],
+  [
+   "info",
+   "Boot report"
+  ],
+  [
+   "warn",
+   "Startup notice: Embedding provider unreachable, falling back to hash embeddings: Cannot read properties of undefined (reading 'length')"
+  ],
+  [
+   "warn",
+   "Startup notice: No Strada.Core at Packages/Submodules/Strada.Core — strada_create_module and friends will refuse until the framework is installed there."
+  ],
+  [
+   "warn",
+   "Startup notice: Instinct embeddings disabled: learning continues with lexical matching only."
+  ],
+  [
+   "info",
+   "Framework Knowledge Layer synced"
+  ],
+  [
+   "info",
+   "Framework knowledge section trimmed to fit the prompt budget"
+  ],
+  [
+   "mark",
+   "message"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Initializing unified memory"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] SQLite persistence initialized"
+  ],
+  [
+   "info",
+   "[HNSWVectorStore] Initialized new index"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Rebuilt HNSW index from SQLite"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Loaded entries from SQLite"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Initialization complete"
+  ],
+  [
+   "info",
+   "Framework knowledge section trimmed to fit the prompt budget"
+  ],
+  [
+   "info",
+   "AgentManager submitted batched background work"
+  ],
+  [
+   "info",
+   "Task submitted"
+  ],
+  [
+   "info",
+   "Monitor episode request-start"
+  ],
+  [
+   "warn",
+   "[v2-run-budget-policy]"
+  ],
+  [
+   "info",
+   "Tool schema budget"
+  ],
+  [
+   "info",
+   "Skill knowledge withheld — the task does not name these skills"
+  ],
+  [
+   "info",
+   "System prompt composed"
+  ],
+  [
+   "info",
+   "Provider ready: ollama"
+  ],
+  [
+   "info",
+   "Model pick"
+  ],
+  [
+   "warn",
+   "Tool schemas take more of the context window than compaction can make room for — narrow the tool offer"
+  ],
+  [
+   "info",
+   "Provider call"
+  ],
+  [
+   "info",
+   "Provider call"
+  ],
+  [
+   "info",
+   "Provider call"
+  ],
+  [
+   "info",
+   "Provider call"
+  ],
+  [
+   "info",
+   "Task settling"
+  ],
+  [
+   "info",
+   "Task completed"
+  ],
+  [
+   "info",
+   "Monitor episode terminal"
+  ],
+  [
+   "mark",
+   "shutdown"
+  ],
+  [
+   "info",
+   "Shutting down Strada Brain..."
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Shutting down"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Saved all entries to SQLite"
+  ],
+  [
+   "info",
+   "[HNSWVectorStore] Saved index to disk"
+  ],
+  [
+   "info",
+   "Daemon heartbeat stopped"
+  ],
+  [
+   "info",
+   "[BackgroundExecutor] Shutting down"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Shutting down"
+  ],
+  [
+   "info",
+   "[AgentDBMemory] Saved all entries to SQLite"
+  ],
+  [
+   "info",
+   "[HNSWVectorStore] Saved index to disk"
+  ],
+  [
+   "info",
+   "Strada Brain stopped."
+  ]
+ ],
+ "calls": [
+  "GET /api/tags",
+  "POST /api/embed",
+  "GET /api/tags",
+  "GET /api/tags",
+  "GET /api/tags",
+  "GET /api/tags",
+  "GET /en/docs/claude-code/slash-commands",
+  "GET /en/api/models",
+  "GET /docs/models",
+  "GET /docs/overview",
+  "GET /gemini-api/docs/models",
+  "GET /gemini-api/docs/function-calling",
+  "GET /docs/guide/start-using-kimi-api",
+  "GET /docs/api-reference/api-overview",
+  "GET /docs/guides/pricing-paygo",
+  "GET /docs/models",
+  "GET /getting-started/models/",
+  "GET /docs/serverless-models",
+  "GET /models/",
+  "GET /quick_start/pricing",
+  "GET /zen",
+  "GET /go",
+  "GET /BerriAI/litellm/main/model_prices_and_context_window.json",
+  "GET /api.json",
+  "POST /api/chat",
+  "POST /api/chat"
+ ],
+ "printed": "\n=== Strada Brain CLI ===\nType your messages below. Type 'exit' or 'quit' to stop.\n\nyou> you> you> \nRecorded reply.\n\n\nStrada Brain CLI disconnected.\n"
+}

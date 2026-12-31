@@ -60,7 +60,7 @@ use crate::core::bootstrap_wiring::BootstrapDisposables;
 use crate::core::file_watch_backend::NativeFileWatchBackend;
 use crate::core::promise::{resolved, started};
 
-fn meta<const N: usize>(pairs: [(&str, Value); N]) -> Option<Meta> {
+fn meta<'a>(pairs: impl IntoIterator<Item = (&'a str, Value)>) -> Option<Meta> {
     Some(pairs.into_iter().collect())
 }
 
@@ -245,15 +245,17 @@ fn derive_tiers(
     delegation.get_tier_router().apply_derived_tiers(&only);
     for derivation in derived.derivations {
         let unresolved = derivation.source == TierSource::Unresolved;
-        let line = meta([
-            ("tier", text(derivation.tier.as_str())),
-            (
-                "spec",
-                derivation.spec.as_deref().map_or(Value::Null, Value::from),
-            ),
-            ("source", text(derivation.source.as_str())),
-            ("reason", text(&derivation.reason)),
-        ]);
+        // An unresolved tier names no spec: the key is absent from the line, not null.
+        let spec = derivation.spec.as_deref().map(|spec| ("spec", text(spec)));
+        let line = meta(
+            [("tier", text(derivation.tier.as_str()))]
+                .into_iter()
+                .chain(spec)
+                .chain([
+                    ("source", text(derivation.source.as_str())),
+                    ("reason", text(&derivation.reason)),
+                ]),
+        );
         let _ = if unresolved {
             logger.warn("Delegation tier unresolved", line)
         } else {

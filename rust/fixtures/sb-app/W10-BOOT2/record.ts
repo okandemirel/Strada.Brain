@@ -1,7 +1,7 @@
 // Boots the original with a temporary home, an invented project and a provider answered by a
 // local sink, then records the boot log in order, one chat message, and the shutdown.
-// The fixture's name picks the run: boot-cli, boot-daemon, or boot-failure.
-import { chmodSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+// The fixture's name picks the run: boot-cli, boot-daemon, boot-delegation, or boot-failure.
+import { chmodSync, copyFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
 import { PassThrough } from "node:stream";
 import Transport from "winston-transport";
@@ -20,6 +20,9 @@ for (const name of ["claude", "codex", "gh", "npm", "dotnet"]) {
   writeFileSync(join(fakes, name), "#!/bin/sh\nexit 1\n");
   chmodSync(join(fakes, name), 0o755);
 }
+// Nor does the framework sync clone from the network.
+copyFileSync(join(import.meta.dirname, "fake-git.sh"), join(fakes, "git"));
+chmodSync(join(fakes, "git"), 0o755);
 process.env["PATH"] = `${fakes}${delimiter}${process.env["PATH"]}`;
 
 // The CLI channel reads its lines from here and writes to the console kept below.
@@ -58,7 +61,10 @@ Object.assign(process.env, {
   MEMORY_DB_PATH: join(home, "memory"),
   // The self vault indexes the checkout, whose content is not the recording's.
   STRADA_VAULT_SELF_ENABLED: "false",
+  // The least it takes: the invented package is longer.
+  FRAMEWORK_PROMPT_MAX_CHARS: "2000",
 });
+if (run === "delegation") Object.assign(process.env, { MULTI_AGENT_ENABLED: "true", TASK_DELEGATION_ENABLED: "true" });
 // A folder where a database belongs: the session stage cannot open it.
 if (run === "failure") mkdirSync(join(home, "memory", "tasks.db"), { recursive: true });
 
@@ -70,7 +76,9 @@ class Keep extends Transport {
   override log(info: Record<string, unknown>, done: () => void): void {
     // Vault ids carry a hash of the folder they index.
     const text = String(info["message"]).replace(/(generic|knowledge):[0-9a-f]{8}/g, "$1:<hash>");
-    lines.push([info["level"], text]);
+    // Of the delegation tiers, also what the line carries: an absent key is not a null one.
+    const { tier, spec, source, reason } = info;
+    lines.push(text.startsWith("Delegation tier ") ? [info["level"], text, { reason, source, spec, tier }] : [info["level"], text]);
     done();
   }
 }
@@ -89,7 +97,7 @@ const finish = (error?: string) => {
 };
 let app;
 try {
-  app = await bootstrap({ channelType: "cli", config, daemonMode: run === "daemon" });
+  app = await bootstrap({ channelType: "cli", config, daemonMode: run === "daemon" || run === "delegation" });
 } catch (error) {
   await pause(1000);
   finish(error instanceof Error ? error.message : String(error));
