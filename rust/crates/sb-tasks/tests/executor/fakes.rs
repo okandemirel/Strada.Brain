@@ -697,6 +697,7 @@ pub struct Wallet {
     pub throws: Cell<bool>,
     pub reserve_throws: Cell<bool>,
     pub estimate_throws: Cell<bool>,
+    pub record_throws: Cell<bool>,
     pub reservations: Cell<usize>,
 }
 
@@ -710,6 +711,7 @@ impl Wallet {
             throws: Cell::new(false),
             reserve_throws: Cell::new(false),
             estimate_throws: Cell::new(false),
+            record_throws: Cell::new(false),
             reservations: Cell::new(0),
         };
         wallet.assign(setup);
@@ -718,6 +720,9 @@ impl Wallet {
 
     /// `Object.assign(walletState, set)`.
     pub fn assign(&self, set: &Value) {
+        if let Some(v) = opt(set, "recordThrows").and_then(Value::as_bool) {
+            self.record_throws.set(v);
+        }
         let bool_of = |key: &str| opt(set, key).and_then(Value::as_bool);
         if let Some(v) = bool_of("exceeded") {
             self.exceeded.set(v);
@@ -842,6 +847,9 @@ impl RunWallet for Wallet {
                 clean(&Value::Object(said)),
             ],
         );
+        if self.record_throws.get() {
+            return Err(AppError::new("database is locked"));
+        }
         Ok(())
     }
 }

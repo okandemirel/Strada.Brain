@@ -348,7 +348,10 @@ async function play(scenario: any): Promise<any> {
       return walletState.canSpend;
     },
     recordCost: (cost: number, source: string, metadata: any) =>
-      void trace.push(["recordCost", cost, source, clean(metadata)]),
+      {
+      trace.push(["recordCost", cost, source, clean(metadata)]);
+      if (walletState.recordThrows) throw new Error("database is locked");
+    },
   });
 
   const monitor: any = setup.monitor && {
