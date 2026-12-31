@@ -54,11 +54,20 @@ fn does_what_node_path_win32_does() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-js/path-win32.json");
     let report = assert_replay(&fixture, |case| {
         let mut args = texts(case);
-        // `process.cwd()` on Windows is written with `\`, and `resolve` hands it back as it is
-        // there where elsewhere it turns the `/`: the recording is of the latter.
-        if cfg!(windows) && matches!(case.op.as_str(), "parts" | "rel") && args[0].starts_with('/')
-        {
-            args[0] = args[0].replace('/', "\\");
+        // `resolve` of nothing hands `process.cwd()` back as it is on Windows, where elsewhere it
+        // turns the `/`: the recording is of the latter. The cwd is written `\` where that shows
+        // (elsewhere it keeps its `/`, which drive-relative parts are judged by).
+        if cfg!(windows) && args[0].starts_with('/') {
+            let nothing = |p: &String| p.is_empty() || p == ".";
+            let of_no_drive = |p: &String| p.as_bytes().get(1) != Some(&b':');
+            let shows = args[0] == "/"
+                || (case.op == "rel"
+                    && args.len() == 3
+                    && ((nothing(&args[1]) && of_no_drive(&args[2]))
+                        || (nothing(&args[2]) && of_no_drive(&args[1]))));
+            if shows && matches!(case.op.as_str(), "parts" | "rel") {
+                args[0] = args[0].replace('/', "\\");
+            }
         }
         let list = |values: Vec<Value>| Outcome::Ok(Value::Array(values));
         match (case.op.as_str(), args.as_slice()) {
