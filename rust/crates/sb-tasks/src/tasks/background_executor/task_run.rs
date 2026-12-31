@@ -23,7 +23,7 @@ use sb_contracts::agents::supervisor::supervisor_types::{
 use sb_contracts::channels::channel_messages_interface::Attachment;
 use sb_contracts::daemon::daemon_types::TaskOrigin;
 use sb_contracts::goals::types::GoalTree;
-use sb_contracts::supervisor::supervisor_types::{NodeStatus, SupervisorResult};
+use sb_contracts::supervisor::supervisor_types::{NodeStatus, OnGoalDecomposed, SupervisorResult};
 use sb_contracts::tasks::orchestrator_contract::{IOrchestrator, ProgressSink};
 use sb_contracts::tasks::test_verdict::{TaskRunIntegrity, TaskTestVerdict};
 use sb_contracts::tasks::types::{
@@ -361,17 +361,14 @@ impl BackgroundExecutor {
             })
         };
         let goal: Rc<RefCell<Option<(GoalTree, f64)>>> = Rc::default();
-        let failed: Rc<RefCell<Option<AppError>>> = Rc::default();
 
         let on_usage = self.build_usage_recorder(&task);
-        let on_goal_decomposed: Rc<dyn Fn(GoalTree)> = {
+        let on_goal_decomposed: OnGoalDecomposed = {
             let (me, task, on_progress) = (self.clone(), task.clone(), on_progress.clone());
-            let (goal, failed) = (goal.clone(), failed.clone());
+            let goal = goal.clone();
             Rc::new(move |tree: GoalTree| {
                 *goal.borrow_mut() = Some((tree.clone(), date_now()));
-                if let Err(error) = me.begin_goal_execution(&task, &tree, &on_progress) {
-                    failed.borrow_mut().get_or_insert(error);
-                }
+                me.begin_goal_execution(&task, &tree, &on_progress)
             })
         };
         let request = SupervisorAdmissionRequest {
@@ -410,10 +407,6 @@ impl BackgroundExecutor {
             })),
         };
         let decision = start(admitter.evaluate_supervisor_admission(request)).await?;
-        // What `onGoalDecomposed` threw reaches the caller of the callback in the original.
-        if let Some(error) = failed.borrow_mut().take() {
-            return Err(error);
-        }
         let (goal_tree, goal_started_at) = match goal.borrow_mut().take() {
             Some((tree, started)) => (Some(tree), started),
             None => (None, 0.0),

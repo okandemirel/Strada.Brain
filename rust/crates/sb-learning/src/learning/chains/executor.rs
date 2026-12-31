@@ -9,7 +9,7 @@ use sb_contracts::core::event_bus::ChainStepOutcome;
 use sb_contracts::learning::chains::chain_dag::compute_chain_waves;
 use sb_contracts::learning::chains::chain_types::{ChainMetadata, ChainMetadataV2, ChainStepNode};
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_log::secret_patterns::sanitize_secrets;
 use sb_rt::{Task, all, start, yield_now};
 
@@ -79,7 +79,7 @@ async fn returned(method: impl Future<Output = Executed> + 'static) -> Executed 
     promise.await
 }
 
-pub(super) async fn execute(chain: Rc<Chain>, input: Object, context: ToolContext) -> Executed {
+pub(super) async fn execute(chain: Rc<Chain>, input: Value, context: ToolContext) -> Executed {
     // Every tool must still exist.
     for tool in chain.metadata.tool_sequence() {
         if !chain.tool_registry.has(tool) {
@@ -107,7 +107,7 @@ pub(super) async fn execute(chain: Rc<Chain>, input: Object, context: ToolContex
 async fn execute_sequential_v1(
     chain: Rc<Chain>,
     metadata: Rc<ChainMetadata>,
-    input: Object,
+    input: Value,
     context: ToolContext,
 ) -> Executed {
     let start_time = date_now();
@@ -120,7 +120,7 @@ async fn execute_sequential_v1(
             key.filter(|k| !k.is_empty())
                 .and_then(|k| property(&previous, k))
                 .map(Resolved::Value)
-        });
+        })?;
         let step_start = date_now();
 
         let result = run_tool(&chain, tool, mapped.input, &context).await?;
@@ -155,14 +155,14 @@ async fn execute_sequential_v1(
 fn dag_input(
     metadata: &ChainMetadataV2,
     step: &ChainStepNode,
-    user_input: &Object,
+    user_input: &Value,
     outputs: &StepOutputs,
-) -> Object {
+) -> Result<Object, AppError> {
     let index = dag_step_index(metadata, step);
-    map_step_input(&metadata.parameter_mappings, index, user_input, |key| {
+    let mapped = map_step_input(&metadata.parameter_mappings, index, user_input, |key| {
         resolve_source_key(key, outputs).map(Resolved::Value)
-    })
-    .input
+    })?;
+    Ok(mapped.input)
 }
 
 /// `stepId.field` first, else the key in the completed outputs, earliest first.
@@ -185,7 +185,7 @@ fn resolve_source_key(
 async fn execute_sequential_v2(
     chain: Rc<Chain>,
     metadata: Rc<ChainMetadataV2>,
-    input: Object,
+    input: Value,
     context: ToolContext,
 ) -> Executed {
     let start_time = date_now();
@@ -196,7 +196,7 @@ async fn execute_sequential_v2(
 
     let waves = compute_chain_waves(&metadata.steps).map_err(contract_error)?;
     for step in waves.into_iter().flatten() {
-        let step_input = dag_input(&metadata, &step, &input, &step_outputs);
+        let step_input = dag_input(&metadata, &step, &input, &step_outputs)?;
         let step_start = date_now();
 
         let result = run_tool(&chain, &step.tool_name, step_input, &context).await?;
@@ -244,7 +244,7 @@ type Branch = Result<(ToolExecutionResult, ChainStepOutcome), AppError>;
 async fn execute_dag(
     chain: Rc<Chain>,
     metadata: Rc<ChainMetadataV2>,
-    input: Object,
+    input: Value,
     context: ToolContext,
 ) -> Executed {
     let start_time = date_now();
@@ -289,16 +289,18 @@ async fn execute_dag(
             let branches: Vec<_> = batch
                 .iter()
                 .map(|step| {
-                    let step_input = dag_input(&metadata, step, &input, &step_outputs);
+                    // A mapping that throws rejects this branch alone.
+                    let mapped = dag_input(&metadata, step, &input, &step_outputs);
                     let step_start = date_now();
-                    let chain = chain.clone();
-                    let context = context.clone();
                     let step_id = step.step_id.clone();
                     let tool = step.tool_name.clone();
                     // The tool is called here, in the order of the batch.
-                    let call = start(chain.tool_registry.execute(&tool, step_input, context));
+                    let call = mapped.map(|step_input| {
+                        let context = context.clone();
+                        start(chain.tool_registry.execute(&tool, step_input, context))
+                    });
                     start(async move {
-                        let result = call.await?;
+                        let result = call?.await?;
                         let record = ChainStepOutcome {
                             step_id,
                             tool: tool.to_string_lossy(),

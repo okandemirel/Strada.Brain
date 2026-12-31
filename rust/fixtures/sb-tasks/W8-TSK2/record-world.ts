@@ -348,7 +348,10 @@ async function play(scenario: any): Promise<any> {
       return walletState.canSpend;
     },
     recordCost: (cost: number, source: string, metadata: any) =>
-      void trace.push(["recordCost", cost, source, clean(metadata)]),
+      {
+      trace.push(["recordCost", cost, source, clean(metadata)]);
+      if (walletState.recordThrows) throw new Error("database is locked");
+    },
   });
 
   const monitor: any = setup.monitor && {
@@ -384,6 +387,14 @@ async function play(scenario: any): Promise<any> {
     if (setup.monitorScope !== undefined) {
       const enqueue = executor.enqueue.bind(executor);
       executor.enqueue = (task: any, ...rest: any[]) => enqueue({ ...task, monitorScope: setup.monitorScope }, ...rest);
+    }
+    // No product code gives a task an estimate of its own: set it on the task that reaches the queue.
+    if (setup.estimates !== undefined) {
+      const enqueue = executor.enqueue.bind(executor);
+      executor.enqueue = (task: any, ...rest: any[]) => {
+        const own = Object.entries(setup.estimates).find(([tag]) => task.prompt.startsWith(tag));
+        return enqueue(own ? { ...task, estimatedCostUsd: Number(own[1]) } : task, ...rest);
+      };
     }
     manager = new TaskManager(storage, executor, goals);
     for (const name of ["created", "progress", "completed", "failed", "blocked", "cancelled", "paused", "status"]) {
@@ -581,6 +592,8 @@ function normalize(value: any, start: number, dir: string, root = dir): any {
   const ids = new Map<string, string>();
   const text = JSON.stringify(value)
     .split(dir).join("<dir>").split(root).join("<root>")
+    // Commit ids follow the time of the commit.
+    .replace(/(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])/g, "<commit>")
     .replace(/task_[0-9a-f]{8}/g, (id) => ids.get(id) ?? (ids.set(id, `T${ids.size}`), ids.get(id)!))
     .replace(/(?<![0-9.])1[5-9][0-9]{11}(?![0-9])/g, (n) =>
       Math.abs(Number(n) - start) < 1e11 ? `${Number(n) - start}` : n);

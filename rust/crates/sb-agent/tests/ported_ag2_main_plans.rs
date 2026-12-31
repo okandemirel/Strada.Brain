@@ -15,7 +15,9 @@ use sb_agent::agents::orchestrator::{Orchestrator, OrchestratorOptions};
 use sb_contracts::AppError;
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
-use sb_contracts::agents::providers::provider_core_interface::{ProviderResponse, ToolCall};
+use sb_contracts::agents::providers::provider_core_interface::{
+    ConversationMessage, ProviderResponse, ToolCall, UserContent,
+};
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::json::Value;
 use sb_security::security::dm_policy::{AutonomousPreferences, DMPolicy};
@@ -87,7 +89,8 @@ fn blocks_write_capable_actions_after_a_plan_is_rejected() {
             &fx,
             vec![Rc::new(ShowPlanTool), fx.write.clone()],
         ));
-        *fx.channel.answer.borrow_mut() = "Reject".to_owned();
+        let once = "Reject".to_owned();
+        fx.channel.answers_once.borrow_mut().push_back(once);
         fx.provider
             .once(says("Working on the failing workflow fix."))
             .once(uses(
@@ -151,12 +154,13 @@ fn cancels_a_write_when_the_user_denies_it() {
 fn read_only_case(
     fx: &Fixture,
     mut options: OrchestratorOptions,
+    plan: &str,
     name: &str,
     input: &str,
 ) -> Rc<Orchestrator> {
     options.read_only = true;
     fx.provider
-        .once(says("Plan: try to write."))
+        .once(says(plan))
         .once(uses("", vec![call("tc1", name, input)]))
         .once(says("Blocked."));
     build(options)
@@ -167,7 +171,13 @@ fn read_only_case(
 fn filters_blocked_tools_and_stubs_blocked_calls() {
     run(|| async {
         let fx = Fixture::new();
-        let orch = read_only_case(&fx, fx.options(), "file_write", r#"{"path":"output.cs"}"#);
+        let orch = read_only_case(
+            &fx,
+            fx.options(),
+            "Plan: try to write the file.",
+            "file_write",
+            r#"{"path":"output.cs"}"#,
+        );
         say(&orch, "chat1", "Try to write a file").await;
         let first = fx.provider.chat_call(0);
         assert!(first.system.contains("READ-ONLY MODE ACTIVE"));
@@ -198,11 +208,12 @@ fn withholds_a_writer_whose_name_is_on_no_list() {
                 },
             )
         };
-        options.tool_metadata_record =
-            vec![of("file_read", true), of("vault_note_writer_x", false)];
+        let known = [of("file_read", true), of("vault_note_writer_x", false)];
+        options.live_tool_metadata = Some(Rc::new(RefCell::new(known.into_iter().collect())));
         let orch = read_only_case(
             &fx,
             options,
+            "Plan: write a note.",
             "vault_note_writer_x",
             r#"{"path":"a.md","content":"x"}"#,
         );
@@ -234,6 +245,7 @@ fn autonomous_policy(chat_id: &str) -> Rc<DMPolicy> {
 
 async fn plan_in_autonomous_mode(
     chat_id: &str,
+    id: &str,
     plan: &str,
     answer: &str,
 ) -> (Fixture, ResultBlock) {
@@ -243,7 +255,7 @@ async fn plan_in_autonomous_mode(
     let orch = build(options);
     fx.provider
         .once(says("Working on the task autonomously."))
-        .once(uses("", vec![show_plan("tc-plan", plan)]))
+        .once(uses("", vec![show_plan(id, plan)]))
         .once(says(answer));
     say(&orch, chat_id, "Handle this task autonomously").await;
     let block = block_of(&fx, 2);
@@ -259,7 +271,8 @@ fn self_reviews_and_approves_strong_plans() {
             r#"],"reasoning":"This keeps the change small and verified before completion."}"#,
             1,
         );
-        let (fx, block) = plan_in_autonomous_mode("auto-plan", &plan, "Proceeding.").await;
+        let (fx, block) =
+            plan_in_autonomous_mode("auto-plan", "tc-plan", &plan, "Proceeding.").await;
         assert!(fx.channel.confirmations.borrow().is_empty());
         assert!(block.1.contains("Autonomous plan review passed"));
         assert!(
@@ -277,6 +290,7 @@ fn rejects_weak_plans_and_asks_for_a_revision() {
     run(|| async {
         let (fx, block) = plan_in_autonomous_mode(
             "auto-plan-reject",
+            "tc-plan-reject",
             r#"{"summary":"Do stuff","steps":["TODO","Wait for approval"]}"#,
             "Reworking the plan.",
         )
@@ -422,12 +436,16 @@ fn keeps_partial_closure_hypotheses_internal_in_the_background() {
             on("daemon", "bg-partial-runtime-closure"),
         )
         .await;
+        // A user turn whose content is a string.
+        let asked = |m: &ConversationMessage| {
+            matches!(m, ConversationMessage::User(u) if matches!(&u.content, UserContent::Text(t)
+                if t.to_string_lossy().contains("[VISIBILITY REVIEW REQUIRED]")))
+        };
         assert!(
             fx.provider
                 .chats()
                 .iter()
-                .flat_map(|c| c.messages.iter().map(text_of).collect::<Vec<_>>())
-                .any(|t| t.contains("[VISIBILITY REVIEW REQUIRED]"))
+                .any(|c| c.messages.iter().any(asked))
         );
         assert!(result.contains("Root cause verified"));
         assert!(!result.contains("Remaining potential issues"));
@@ -741,21 +759,36 @@ fn pre_approves_unity_batchmode_against_the_lease() {
 }
 
 /// One failing tool call between the plan and the answer.
-async fn one_tool_turn(fx: &Fixture, name: &str, input: &str, last: &str) {
+async fn one_tool_turn(
+    fx: &Fixture,
+    (text, plan): (&str, &str),
+    name: &str,
+    input: &str,
+    last: &str,
+) {
     fx.provider
-        .once(says("Plan: try the requested tool."))
+        .once(says(plan))
         .once(uses("", vec![call("tc1", name, input)]))
         .once(says(last));
     let orch = fx.orch();
-    say(&orch, "chat1", "Read the file").await;
+    say(&orch, "chat1", text).await;
 }
+
+const READING: (&str, &str) = ("Read the file", "Plan: read the file.");
 
 /// returns error result for unknown tool
 #[test]
 fn returns_an_error_result_for_an_unknown_tool() {
     run(|| async {
         let fx = Fixture::new();
-        one_tool_turn(&fx, "nonexistent_tool", "{}", "Noted.").await;
+        one_tool_turn(
+            &fx,
+            ("Do something", "Plan: try the requested tool."),
+            "nonexistent_tool",
+            "{}",
+            "Noted.",
+        )
+        .await;
         assert!(fx.provider.chat_count() >= 3);
         let block = block_of(&fx, 2);
         assert!(block.1.contains("unknown tool"));
@@ -776,6 +809,7 @@ fn returns_an_error_result_when_a_tool_throws() {
         throws_once(&fx, "disk failure");
         one_tool_turn(
             &fx,
+            READING,
             "file_read",
             r#"{"path":"bad.cs"}"#,
             "Something went wrong.",
@@ -798,6 +832,7 @@ fn gives_the_model_a_thrown_tool_error_as_itself() {
         );
         one_tool_turn(
             &fx,
+            READING,
             "file_read",
             r#"{"path":"Assets/Scripts/Networking/PlayerSync.cs"}"#,
             "The file is missing.",
@@ -873,6 +908,12 @@ fn includes_exact_target_execution_priority() {
     });
 }
 
+async fn say_u1(orch: &Rc<Orchestrator>, chat_id: &str, text: &str) {
+    let mut incoming = message(chat_id, text);
+    incoming.user_id = "u1".to_owned();
+    orch.handle_message(incoming).await.unwrap();
+}
+
 /// treats file_write as a write operation
 #[test]
 fn treats_file_write_as_a_write_operation() {
@@ -886,7 +927,7 @@ fn treats_file_write_as_a_write_operation() {
             ))
             .once(says("Done."));
         let orch = fx.orch();
-        say(&orch, "c1", "write").await;
+        say_u1(&orch, "c1", "write").await;
         assert!(!fx.channel.confirmations.borrow().is_empty());
     });
 }
@@ -903,15 +944,15 @@ fn does_not_treat_file_read_as_a_write_operation() {
             ))
             .once(says("Done."));
         let orch = fx.orch();
-        say(&orch, "c2", "read").await;
+        say_u1(&orch, "c2", "read").await;
         assert!(fx.channel.confirmations.borrow().is_empty());
     });
 }
 
 /// treats strada_create_system as a write operation
 ///
-/// The original also sets the direct-message policy's default level, which only its
-/// `requestApproval` reads; the orchestrator never calls it.
+/// The original also sets the direct-message policy's default level. Only `getSessionPrefs`
+/// reads it, which the orchestrator never calls, and the policy here has no such setting.
 #[test]
 fn treats_strada_create_system_as_a_write_operation() {
     run(|| async {
@@ -929,7 +970,7 @@ fn treats_strada_create_system_as_a_write_operation() {
                 )],
             ))
             .once(says("Created."));
-        say(&orch, "c3", "create system").await;
+        say_u1(&orch, "c3", "create system").await;
         // Judged as a write, and approved: a generator only adds.
         assert!(orch.is_write_operation_for_tests("strada_create_system"));
         assert!(fx.channel.confirmations.borrow().is_empty());

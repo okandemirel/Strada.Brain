@@ -318,13 +318,13 @@ impl World {
             run_id: text(c, "runId"),
             tool_category: text(c, "category"),
             tool_name: text(c, "tool").unwrap(),
-            input: match c.get("input") {
+            input: Value::Object(match c.get("input") {
                 Some(input @ Value::Object(_)) => match &self.shared.at(input) {
                     Value::Object(o) => o.clone(),
                     _ => Object::new(),
                 },
                 _ => Object::new(),
-            },
+            }),
             dispatched,
             is_write: Rc::new(move |tool: &str| {
                 shared.push(format!("isWrite {tool}"));

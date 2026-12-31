@@ -39,6 +39,10 @@ sha1.workspace = true
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
+sb-extensions = { path = "../sb-extensions" }
+sb-learning = { path = "../sb-learning" }
+sb-records = { path = "../sb-records" }
+sb-web = { path = "../sb-web" }
 sb-js.workspace = true
 sb-verify = { path = "../sb-verify" }
 sb-toolset = { path = "../sb-toolset" }
@@ -48,12 +52,9 @@ sb-prompt = { path = "../sb-prompt" }
 sb-kernel = { path = "../sb-kernel" }
 sb-orchestrate = { path = "../sb-orchestrate" }
 sb-memory = { path = "../sb-memory" }
-sb-learning = { path = "../sb-learning" }
 sb-goals = { path = "../sb-goals" }
 sb-turn = { path = "../sb-turn" }
 sb-daemon = { path = "../sb-daemon" }
-sb-web = { path = "../sb-web" }
-sb-records = { path = "../sb-records" }
 sb-engine = { path = "../sb-engine" }
 sb-budget = { path = "../sb-budget" }
 sb-log.workspace = true
@@ -64,8 +65,7 @@ tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "sign
 sb-app = { path = ".", features = ["test-hooks"] }
 libc.workspace = true
 sb-replay.workspace = true
-# The dashboard server's collaborators, which a test of the boot builds.
-sb-extensions = { path = "../sb-extensions" }
+sb-daemon = { path = "../sb-daemon" }
 
 [lints]
 workspace = true

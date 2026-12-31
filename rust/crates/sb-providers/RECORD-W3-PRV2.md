@@ -68,8 +68,6 @@ one await of the provider, and their retries, requests and reads are in the same
 
 ## Differences forced by the port's contracts
 
-- `ToolCall.input` is an object. Arguments that are another JSON value (`[1]`, `5`, `null`) become
-  `{_rawArguments}`; the original passes them on. The replay test states this where it applies.
 - The content of an assistant message and of a tool result is text: a `null` or an object, which
   the original can be handed, has no form here.
 - A usage count or text that is not of its type is coerced (`String()`, or NaN for a count); a tool

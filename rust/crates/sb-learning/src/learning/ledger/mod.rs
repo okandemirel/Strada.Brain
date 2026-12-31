@@ -11,6 +11,7 @@
 pub mod ledger_commands;
 pub mod ledger_query;
 pub mod ledger_render;
+mod stored;
 
 pub use ledger_commands::*;
 pub use ledger_query::*;

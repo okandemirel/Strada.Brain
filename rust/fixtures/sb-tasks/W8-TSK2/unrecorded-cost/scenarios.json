@@ -1,0 +1,1 @@
+[{"name": "a cost that cannot be recorded", "setup": {"wallet": {"recordThrows": true}, "runs": {"[u]": [{"wait": 5, "usage": [{"provider": "claude", "model": "claude-opus-4", "inputTokens": 2000, "outputTokens": 600}]}]}}, "ops": [{"op": "submit", "prompt": "[u] spend", "chat": "c1"}, {"op": "advance", "ms": 20}]}]

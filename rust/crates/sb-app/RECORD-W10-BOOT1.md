@@ -111,6 +111,17 @@ of the stages' disposals, process tables, memory statistics and a roster that ca
 `tests/w10_boot1_check_links.rs` and `tests/w10_boot1_check_boot.rs` replay it.
 The "reads each seat's own model" free-seats case, left by W8-SUP1, is ported here.
 
+## Repaired after merging the base
+
+`feat/rust-next` at f89ce76c did not pass clippy: two cases in
+`sb-tasks/tests/ported_executor_main_{recovery,routing}.rs` ignored the `Result` that
+`OnGoalDecomposed` returns. Each now unwraps it.
+
+## Gate notes
+
+`xtask`'s `fix_guarded_rewrite_test` needs git 2.44 or later (`git rebase --autosquash` without
+`-i`). It fails on git 2.43 and passes on 2.48.1.
+
 ## Not done, and limits of the tests
 
 - `chokidar` polls binary files at 300 ms; the port polls every file at 100 ms.

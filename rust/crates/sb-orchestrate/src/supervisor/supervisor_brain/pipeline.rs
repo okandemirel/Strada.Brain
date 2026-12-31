@@ -378,7 +378,7 @@ impl SupervisorBrain {
             ));
         }
         match &context.on_goal_decomposed {
-            Some(publish) => publish(dag_tree),
+            Some(publish) => publish(dag_tree)?,
             None => self.emit(|| {
                 let dag = goal_tree_to_dag_payload(&dag_tree, Some(scope));
                 WorkspaceEvent::MonitorDagInit(MonitorDag {

@@ -47,6 +47,14 @@ impl DMPolicy {
         Self::default()
     }
 
+    /// The keys that hold an entry, sorted: what a test reads of the private `sessionPrefs`.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn session_keys_for_tests(&self) -> Vec<String> {
+        let mut keys: Vec<String> = self.state.borrow().sessions.keys().cloned().collect();
+        keys.sort();
+        keys
+    }
+
     pub fn init_from_profile(
         &self,
         chat_id: &str,

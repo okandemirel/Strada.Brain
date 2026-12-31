@@ -32,6 +32,7 @@ pub use config_redaction::{
     mask_config_value, mask_every_value, mask_secret, mask_sensitive_config,
 };
 pub use router::StartError;
+pub(super) use router::answer_dispatch_failure;
 pub use services::{
     AgentServices, ConsolidationServices, CoreServices, DaemonWiring, ExtendedServices,
 };
