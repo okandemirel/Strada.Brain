@@ -1,0 +1,3 @@
+# `cargo xtask <command>`, run from the repository root: the change gates (rust/xtask).
+[alias]
+xtask = "run -q --manifest-path rust/Cargo.toml -p xtask --"
