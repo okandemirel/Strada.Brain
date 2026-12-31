@@ -1144,10 +1144,7 @@ fn delegation_wires_the_daemon_context_and_the_dashboard_and_hands_the_factories
             .iter()
             .map(|tool| tool.name())
             .collect();
-        assert!(
-            added.iter().any(|name| name == "delegate_code_review"),
-            "{added:?}"
-        );
+        assert_eq!(added, ["delegate_code_review", "swarm_tasks"]);
 
         // A submitted message becomes a task with all it carried.
         let submitter = manager.background_task_submitter().unwrap();
