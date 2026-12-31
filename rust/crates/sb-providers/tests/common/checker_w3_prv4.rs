@@ -18,7 +18,6 @@ use sb_contracts::learning::types::{
 use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
-#[cfg(unix)]
 use sb_proc::host::SystemHost;
 use sb_proc::host::{Child, Host, Listener, ProcError, SpawnSpec};
 use sb_providers::agents::providers::openai::ProviderDeps;
@@ -45,7 +44,6 @@ use sb_providers::agents::providers::selection::routing_info::*;
 use sb_providers::agents::providers::selection::run_choice::choose_for_run;
 use sb_providers::agents::providers::selection::task_aware_provider::*;
 use sb_providers::agents::review::codex_second_opinion::*;
-#[cfg(unix)]
 use sb_providers::common::cli_process::SystemSpawnSync;
 use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult};
 use sb_replay::{Outcome, replay};
@@ -1166,7 +1164,6 @@ async fn review(input: &Value) -> Value {
     ])
 }
 
-#[cfg(unix)]
 async fn process(input: &Value, dir: &Path) -> Value {
     let dir = dir.join("run");
     if !dir.exists() {
@@ -1513,9 +1510,15 @@ pub fn run_checker(name: &str) {
     std::thread::spawn(move || {
         #[cfg_attr(not(windows), allow(unused_mut))]
         let mut cases = sb_replay::load(&path).unwrap();
-        // `process` starts real `bash` scripts (signals, traps, file modes): Unix only.
+        // Most `process` cases run a `bash` script (signals, traps), and two word what Unix
+        // says of a file that is no program or no directory. Those that start nothing stay.
         #[cfg(windows)]
-        cases.retain(|case| case.op != "process");
+        cases.retain(|case| {
+            case.op != "process"
+                || case.name == "process: not there"
+                || case.name == "process: no such directory"
+                || case.name.starts_with("process: a zero ")
+        });
         assert!(!cases.is_empty());
         let temp = sb_replay::TempDir::new().unwrap();
         let dir = PathBuf::from(temp.path());
@@ -1524,7 +1527,6 @@ pub fn run_checker(name: &str) {
             index += 1;
             let (input, op, dir) = (case.input.clone(), case.op.clone(), dir.clone());
             let answer = sb_rt::run(async move {
-                #[cfg(unix)]
                 if op == "process" {
                     return process(&input, &dir).await;
                 }

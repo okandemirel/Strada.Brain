@@ -410,7 +410,7 @@ fn re_pins_the_cached_commit_from_disk_under_hf_hub_offline_1_with_no_network_or
         .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
         .env("TMPDIR", &root)
         // Node asks `TEMP` for the temporary folder on Windows.
-        .env("TEMP", &root)
+        .envs(cfg!(windows).then(|| ("TEMP", &root)))
         .env("STRADA_DEV_REPO_ROOT", &root)
         .env("STRADA_ASSETS_LOCAL_ROOT", &root)
         .env("HF_HUB_OFFLINE", "1")

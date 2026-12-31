@@ -645,8 +645,8 @@ fn logged(mark: &str) -> Vec<Value> {
 
 #[test]
 fn recorded_cases_replay_equal() {
-    // The deepest call, unoptimized, takes most of a test thread's 2 MiB on Linux and more
-    // than that on Windows.
+    // `checks.json` 1227 nests 1500 arrays, and `normal` below recurses once per level: more,
+    // unoptimized, than a test thread's 2 MiB holds with Windows' frames.
     std::thread::Builder::new()
         .stack_size(8 * 1024 * 1024)
         .spawn(replay_recorded_cases)
