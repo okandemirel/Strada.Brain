@@ -86,7 +86,10 @@ fn base_params(answer: ConsensusResult) -> ConsensusVerificationParams {
 fn with_usage(mut params: ConsensusVerificationParams) -> Calls<TaskUsageEvent> {
     let seen: Calls<TaskUsageEvent> = Calls::default();
     let sink = Rc::clone(&seen);
-    params.on_usage = Some(Rc::new(move |event| sink.borrow_mut().push(event)));
+    params.on_usage = Some(Rc::new(move |event| {
+        sink.borrow_mut().push(event);
+        Ok(())
+    }));
     let calls = Rc::clone(&seen);
     run(async move {
         run_consensus_verification(params).await.unwrap();

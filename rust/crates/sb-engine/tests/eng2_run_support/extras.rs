@@ -599,6 +599,7 @@ pub fn fill_request(env: &Rc<Env>, request: &mut AgentRunRequest) {
                     u.cache_read_input_tokens.map_or(Value::Null, num),
                 ]),
             );
+            Ok(())
         }));
     }
 }

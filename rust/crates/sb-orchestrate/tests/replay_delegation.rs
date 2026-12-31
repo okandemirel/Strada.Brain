@@ -83,6 +83,8 @@ const PARENT_TOOLS: [&str; 5] = [
     "grep_search",
 ];
 
+const LEDGER_REFUSES: &str = "CREATE TRIGGER ledger_refuses BEFORE INSERT ON budget_entries BEGIN SELECT RAISE(ABORT, 'database is locked'); END";
+
 fn s(text: &str) -> Value {
     Value::String(JsString::from(text))
 }
@@ -495,6 +497,10 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
     tracker.initialize().unwrap();
     let handle = storage.get_database().unwrap();
     let log = DelegationLog::new(db.clone(), handle.clone()).unwrap();
+    if input.get("ledgerRefuses").is_some() {
+        db.with(&handle, |c| sb_sqlite::exec(c, LEDGER_REFUSES))
+            .unwrap();
+    }
     for status in strings(&input, "history") {
         let id = log
             .start(&DelegationStart {

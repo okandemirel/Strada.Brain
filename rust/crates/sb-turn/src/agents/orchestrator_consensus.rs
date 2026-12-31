@@ -1,5 +1,6 @@
 //! `orchestrator-consensus.ts`: the second opinion shared by the loop paths.
 
+use crate::agents::orchestrator_intervention_pipeline::deps::UsageHandler;
 use std::rc::Rc;
 
 use sb_contracts::agent_core::routing::routing_types::{
@@ -84,7 +85,7 @@ pub struct ConsensusVerificationParams {
     /// Label for the warn log on disagreement (e.g. "background").
     pub log_label: Option<String>,
     /// Where the reviewer's spend is booked.
-    pub on_usage: Option<Rc<dyn Fn(TaskUsageEvent)>>,
+    pub on_usage: Option<UsageHandler>,
     pub record_execution_trace: Rc<dyn Fn(ConsensusTraceCall<'_>)>,
     pub record_phase_outcome: Rc<dyn Fn(ConsensusOutcomeCall<'_>)>,
 }
@@ -100,7 +101,7 @@ pub struct ConsensusVerdict {
 ///
 /// # Errors
 ///
-/// The `RangeError` of the redaction; the caller swallows it.
+/// The `RangeError` of the redaction, or the usage sink's error; the caller swallows both.
 pub async fn run_consensus_verification(
     params: ConsensusVerificationParams,
 ) -> Result<Option<ConsensusVerdict>, AppError> {
@@ -145,7 +146,7 @@ pub async fn run_consensus_verification(
             output_tokens: entry.output_tokens,
             cache_creation_input_tokens: entry.cache_creation_input_tokens,
             cache_read_input_tokens: entry.cache_read_input_tokens,
-        });
+        })?;
     }
 
     let chat_id = params.chat_id.as_deref();

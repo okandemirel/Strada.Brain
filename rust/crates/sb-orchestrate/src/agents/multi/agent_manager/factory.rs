@@ -312,13 +312,13 @@ impl AgentManager {
         let this = self.clone();
         let agent_id = agent_id.to_owned();
         o.on_usage = Some(Rc::new(move |usage: TaskUsageEvent| {
-            this.record_usage(&agent_id, usage);
+            this.record_usage(&agent_id, usage)
         }));
         o
     }
 
     /// Books one usage event of an agent, once.
-    fn record_usage(&self, agent_id: &str, usage: TaskUsageEvent) {
+    fn record_usage(&self, agent_id: &str, usage: TaskUsageEvent) -> Result<(), AppError> {
         let provider = usage.provider;
         let cost_usd = estimate_cost_with_cache(
             &CacheableTokenUsage {
@@ -331,27 +331,27 @@ impl AgentManager {
             &provider,
         );
         if cost_usd <= 0.0 {
-            return;
+            return Ok(());
         }
         let model = usage.model.unwrap_or(provider);
         // One row per cost: both ledgers write the same table.
         let unified = self.unified_budget_manager.borrow().clone();
-        // A usage sink returns nothing: a ledger failure is not reported to the run.
         if let Some(unified) = unified {
-            let _ = unified.record_cost(
-                cost_usd,
-                BudgetSource::Agent,
-                &CostMetadata {
-                    model: Some(model),
-                    tokens_in: Some(usage.input_tokens),
-                    tokens_out: Some(usage.output_tokens),
-                    agent_id: Some(agent_id.to_owned()),
-                    ..CostMetadata::default()
-                },
-            );
-            return;
+            return unified
+                .record_cost(
+                    cost_usd,
+                    BudgetSource::Agent,
+                    &CostMetadata {
+                        model: Some(model),
+                        tokens_in: Some(usage.input_tokens),
+                        tokens_out: Some(usage.output_tokens),
+                        agent_id: Some(agent_id.to_owned()),
+                        ..CostMetadata::default()
+                    },
+                )
+                .map_err(|e| AppError::new(e.to_string()));
         }
-        let _ = self.opts.budget_tracker.record_cost(
+        self.opts.budget_tracker.record_cost(
             &agent_id.to_owned(),
             cost_usd,
             Some(&CostOptions {
@@ -361,7 +361,7 @@ impl AgentManager {
                 trigger_name: None,
                 reservation_id: None,
             }),
-        );
+        )
     }
 
     pub(super) fn build_lifecycle_event(&self, instance: &AgentInstance) -> AgentLifecycleEvent {

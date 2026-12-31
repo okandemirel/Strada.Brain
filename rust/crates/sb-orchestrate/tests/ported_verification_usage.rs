@@ -65,7 +65,10 @@ impl Harness {
     fn context(&self) -> SupervisorContext {
         let mut context = chat_context();
         let events = self.events.clone();
-        context.envelope.on_usage = Some(Rc::new(move |event| events.borrow_mut().push(event)));
+        context.envelope.on_usage = Some(Rc::new(move |event| {
+            events.borrow_mut().push(event);
+            Ok(())
+        }));
         context
     }
 

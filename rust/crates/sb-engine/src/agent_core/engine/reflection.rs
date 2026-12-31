@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use sb_contracts::agents::agent_state::AgentState;
-use sb_contracts::tasks::types::{TaskProgressSignal, TaskUsageEvent};
+use sb_contracts::tasks::types::TaskProgressSignal;
 use sb_contracts::traits::TaskControl;
 use sb_contracts::{AppError, LocalFuture};
 use sb_goals::tasks::progress_signals::ProgressLanguage;
@@ -72,7 +72,7 @@ pub struct ProactiveDecomposition {
     pub session: SessionRef,
     pub agent_state: AgentState,
     pub signal: Option<AbortSignal>,
-    pub on_usage: Option<Rc<dyn Fn(TaskUsageEvent)>>,
+    pub on_usage: Option<UsageHandler>,
 }
 
 /// `runReactiveGoalDecomposition`'s options.

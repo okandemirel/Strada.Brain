@@ -380,7 +380,7 @@ pub async fn setup_agent_core_run(
     };
 
     let on_usage = request.on_usage.clone().map(|on_usage| {
-        Rc::new(move |event: TaskUsageEvent| on_usage(worker_usage(event))) as Rc<dyn Fn(_)>
+        Rc::new(move |event: TaskUsageEvent| on_usage(worker_usage(event))) as Rc<dyn Fn(_) -> _>
     });
     let execution_journal = Rc::new(RefCell::new(bundle.execution_journal));
     let project_world_fingerprint = built

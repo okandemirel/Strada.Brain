@@ -440,7 +440,8 @@ fn consensus(v: &Value) -> Value {
                         number_or_null(u.cache_read_input_tokens),
                     ]))
                 ));
-            }) as Rc<dyn Fn(_)>
+                Ok(())
+            }) as Rc<dyn Fn(_) -> _>
         }),
         record_execution_trace: Rc::new(move |p: ConsensusTraceCall<'_>| {
             traced.push(format!(
