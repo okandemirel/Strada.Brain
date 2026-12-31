@@ -1,0 +1,869 @@
+{
+ "supervisor": {
+  "alice": [
+   {
+    "type": "supervisor:activated",
+    "payload": {
+     "taskId": "chat-alice",
+     "complexity": "complex",
+     "nodeCount": 0
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "progress:narrative",
+    "payload": {
+     "narrative": "Stage: analysis and routing. Last action: I started splitting the request for multi-agent execution. Next: I'll distribute the work across the best-fit providers and workers.",
+     "lang": "en",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:agent_activity",
+    "payload": {
+     "taskId": "chat-alice",
+     "action": "supervisor_activated",
+     "detail": "Stage: analysis and routing. Last action: I started splitting the request for multi-agent execution. Next: I'll distribute the work across the best-fit providers and workers.",
+     "timestamp": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "workspace:mode_suggest",
+    "payload": {
+     "mode": "monitor",
+     "reason": "Stage: analysis and routing. Last action: I started splitting the request for multi-agent execution. Next: I'll distribute the work across the best-fit providers and workers.",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:dag_init",
+    "payload": {
+     "rootId": "sup-root",
+     "nodes": [
+      {
+       "id": "rotate",
+       "task": "Rotate the secret payment key",
+       "status": "pending",
+       "reviewStatus": "none",
+       "depth": 1,
+       "dependsOn": []
+      },
+      {
+       "id": "patch",
+       "task": "Patch the secret exploit in StoreManager",
+       "status": "pending",
+       "reviewStatus": "none",
+       "depth": 1,
+       "dependsOn": [
+        "rotate"
+       ]
+      }
+     ],
+     "edges": [
+      {
+       "source": "rotate",
+       "target": "patch"
+      }
+     ],
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:plan_ready",
+    "payload": {
+     "dag": {
+      "rootId": "sup-root",
+      "nodeCount": 2
+     },
+     "assignments": {
+      "rotate": {
+       "provider": "claude",
+       "model": "sonnet"
+      },
+      "patch": {
+       "provider": "claude",
+       "model": "sonnet"
+      }
+     }
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "progress:narrative",
+    "payload": {
+     "narrative": "Stage: planning. Last action: I distributed 2 tasks across claude(2). Next: I'll start the 2-wave execution path and launch the first ready tasks.",
+     "lang": "en",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:agent_activity",
+    "payload": {
+     "taskId": "chat-alice",
+     "action": "supervisor_plan_ready",
+     "detail": "Stage: planning. Last action: I distributed 2 tasks across claude(2). Next: I'll start the 2-wave execution path and launch the first ready tasks.",
+     "timestamp": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "canvas:agent_draw",
+    "payload": {
+     "action": "draw",
+     "layout": "flow",
+     "intent": "supervisor:plan",
+     "autoSwitch": false,
+     "shapes": [
+      {
+       "type": "note-block",
+       "id": "supervisor-summary-sup-root",
+       "props": {
+        "w": 320,
+        "h": 180,
+        "content": "Supervisor plan ready\n\nTasks: 2\nProvider distribution: claude(2)\nWave count: 2",
+        "color": "#89b4fa"
+       }
+      },
+      {
+       "type": "task-card",
+       "id": "supervisor-node-rotate",
+       "props": {
+        "w": 260,
+        "h": 132,
+        "title": "claude · Rotate the secret payment key",
+        "status": "pending",
+        "priority": "high"
+       }
+      },
+      {
+       "type": "task-card",
+       "id": "supervisor-node-patch",
+       "props": {
+        "w": 260,
+        "h": 132,
+        "title": "claude · Patch the secret exploit in StoreManager",
+        "status": "pending",
+        "priority": "high"
+       }
+      }
+     ],
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:wave_start",
+    "payload": {
+     "waveIndex": 0,
+     "nodes": [
+      {
+       "nodeId": "rotate",
+       "provider": "claude"
+      }
+     ]
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "progress:narrative",
+    "payload": {
+     "narrative": "Stage: execution. Last action: I launched wave 1/2 for \"Rotate the secret payment key\". Next: I'll verify the completed work and unlock the next ready wave.",
+     "lang": "en",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "canvas:agent_draw",
+    "payload": {
+     "action": "update",
+     "intent": "supervisor:summary",
+     "autoSwitch": false,
+     "shapes": [
+      {
+       "type": "note-block",
+       "id": "supervisor-summary-sup-root",
+       "props": {
+        "content": "Wave 1/2 running\n\nActive tasks: \"Rotate the secret payment key\"",
+        "color": "#f9e2af"
+       }
+      }
+     ],
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:agent_activity",
+    "payload": {
+     "action": "supervisor_wave_start",
+     "detail": "Stage: execution. Last action: I launched wave 1/2 for \"Rotate the secret payment key\". Next: I'll verify the completed work and unlock the next ready wave.",
+     "timestamp": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:node_start",
+    "payload": {
+     "nodeId": "rotate",
+     "provider": "claude",
+     "model": "sonnet",
+     "wave": 0
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:task_update",
+    "payload": {
+     "rootId": "sup-root",
+     "nodeId": "rotate",
+     "status": "executing",
+     "agentId": "claude",
+     "phase": "acting",
+     "startedAt": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "progress:narrative",
+    "payload": {
+     "nodeId": "rotate",
+     "narrative": "Stage: execution. Last action: \"Rotate the secret payment key\" started running on claude. Next: I'll finish this output and move it into verification.",
+     "lang": "en",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "canvas:agent_draw",
+    "payload": {
+     "action": "update",
+     "intent": "supervisor:node-status",
+     "autoSwitch": false,
+     "shapes": [
+      {
+       "type": "task-card",
+       "id": "supervisor-node-rotate",
+       "props": {
+        "title": "claude · Rotate the secret payment key",
+        "status": "running",
+        "priority": "high"
+       }
+      }
+     ],
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:agent_activity",
+    "payload": {
+     "taskId": "rotate",
+     "action": "supervisor_node_start",
+     "detail": "Started on claude",
+     "timestamp": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:task_update",
+    "payload": {
+     "rootId": "sup-root",
+     "nodeId": "rotate",
+     "status": "completed",
+     "agentId": "claude",
+     "phase": "observing",
+     "completedAt": "<time>",
+     "elapsed": 1,
+     "output": "done",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "progress:narrative",
+    "payload": {
+     "nodeId": "rotate",
+     "narrative": "Stage: completion. Last action: \"Rotate the secret payment key\" finished on claude. Next: I'll update the dependent work and synthesis state.",
+     "lang": "en",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "canvas:agent_draw",
+    "payload": {
+     "action": "update",
+     "intent": "supervisor:node-status",
+     "autoSwitch": false,
+     "shapes": [
+      {
+       "type": "task-card",
+       "id": "supervisor-node-rotate",
+       "props": {
+        "title": "claude · Rotate the secret payment key",
+        "status": "done",
+        "priority": "high"
+       }
+      }
+     ],
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:agent_activity",
+    "payload": {
+     "taskId": "rotate",
+     "action": "supervisor_node_complete",
+     "detail": "Node completed",
+     "timestamp": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:node_complete",
+    "payload": {
+     "nodeId": "rotate",
+     "status": "ok",
+     "duration": 1,
+     "cost": 0
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:wave_done",
+    "payload": {
+     "waveIndex": 0,
+     "results": [
+      {
+       "nodeId": "rotate",
+       "status": "ok"
+      }
+     ],
+     "totalCost": 0
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:wave_start",
+    "payload": {
+     "waveIndex": 1,
+     "nodes": [
+      {
+       "nodeId": "patch",
+       "provider": "claude"
+      }
+     ]
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "progress:narrative",
+    "payload": {
+     "narrative": "Stage: execution. Last action: I launched wave 2/2 for \"Patch the secret exploit in StoreManager\". Next: I'll verify the completed work and unlock the next ready wave.",
+     "lang": "en",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "canvas:agent_draw",
+    "payload": {
+     "action": "update",
+     "intent": "supervisor:summary",
+     "autoSwitch": false,
+     "shapes": [
+      {
+       "type": "note-block",
+       "id": "supervisor-summary-sup-root",
+       "props": {
+        "content": "Wave 2/2 running\n\nActive tasks: \"Patch the secret exploit in StoreManager\"",
+        "color": "#f9e2af"
+       }
+      }
+     ],
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:agent_activity",
+    "payload": {
+     "action": "supervisor_wave_start",
+     "detail": "Stage: execution. Last action: I launched wave 2/2 for \"Patch the secret exploit in StoreManager\". Next: I'll verify the completed work and unlock the next ready wave.",
+     "timestamp": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:node_start",
+    "payload": {
+     "nodeId": "patch",
+     "provider": "claude",
+     "model": "sonnet",
+     "wave": 1
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:task_update",
+    "payload": {
+     "rootId": "sup-root",
+     "nodeId": "patch",
+     "status": "executing",
+     "agentId": "claude",
+     "phase": "acting",
+     "startedAt": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "progress:narrative",
+    "payload": {
+     "nodeId": "patch",
+     "narrative": "Stage: execution. Last action: \"Patch the secret exploit in StoreManager\" started running on claude. Next: I'll finish this output and move it into verification.",
+     "lang": "en",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "canvas:agent_draw",
+    "payload": {
+     "action": "update",
+     "intent": "supervisor:node-status",
+     "autoSwitch": false,
+     "shapes": [
+      {
+       "type": "task-card",
+       "id": "supervisor-node-patch",
+       "props": {
+        "title": "claude · Patch the secret exploit in StoreManager",
+        "status": "running",
+        "priority": "high"
+       }
+      }
+     ],
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:agent_activity",
+    "payload": {
+     "taskId": "patch",
+     "action": "supervisor_node_start",
+     "detail": "Started on claude",
+     "timestamp": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:task_update",
+    "payload": {
+     "rootId": "sup-root",
+     "nodeId": "patch",
+     "status": "failed",
+     "agentId": "claude",
+     "phase": "observing",
+     "completedAt": "<time>",
+     "elapsed": 1,
+     "output": "the secret vault refused the patch",
+     "error": "the secret vault refused the patch",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "progress:narrative",
+    "payload": {
+     "nodeId": "patch",
+     "narrative": "Stage: failure handling. Last action: \"Patch the secret exploit in StoreManager\" failed on claude. Next: I'll assess the failure and adjust the remaining plan accordingly. Reason: the secret vault refused the patch",
+     "lang": "en",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "canvas:agent_draw",
+    "payload": {
+     "action": "update",
+     "intent": "supervisor:node-status",
+     "autoSwitch": false,
+     "shapes": [
+      {
+       "type": "task-card",
+       "id": "supervisor-node-patch",
+       "props": {
+        "title": "claude · Patch the secret exploit in StoreManager",
+        "status": "failed",
+        "priority": "high"
+       }
+      }
+     ],
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:agent_activity",
+    "payload": {
+     "taskId": "patch",
+     "action": "supervisor_node_failed",
+     "detail": "the secret vault refused the patch",
+     "timestamp": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:node_failed",
+    "payload": {
+     "nodeId": "patch",
+     "error": "the secret vault refused the patch",
+     "failureLevel": 1,
+     "nextAction": "skip",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:wave_done",
+    "payload": {
+     "waveIndex": 1,
+     "results": [
+      {
+       "nodeId": "patch",
+       "status": "failed"
+      }
+     ],
+     "totalCost": 0
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:complete",
+    "payload": {
+     "totalNodes": 2,
+     "succeeded": 1,
+     "failed": 1,
+     "blocked": 0,
+     "skipped": 0,
+     "cost": 0,
+     "duration": 1
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "progress:narrative",
+    "payload": {
+     "narrative": "Stage: closure. Last action: I merged the outputs after completing 1/2 tasks. Next: I'm delivering the result to the user (no node was independently verified).",
+     "lang": "en",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "monitor:agent_activity",
+    "payload": {
+     "taskId": "chat-alice",
+     "action": "supervisor_complete",
+     "detail": "Stage: closure. Last action: I merged the outputs after completing 1/2 tasks. Next: I'm delivering the result to the user (no node was independently verified).",
+     "timestamp": "<time>",
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   },
+   {
+    "type": "canvas:agent_draw",
+    "payload": {
+     "action": "update",
+     "intent": "supervisor:summary",
+     "autoSwitch": false,
+     "shapes": [
+      {
+       "type": "note-block",
+       "id": "supervisor-summary-sup-root",
+       "props": {
+        "content": "Supervisor completed\n\nSucceeded: 1/2\nFailed: 1\nSkipped: 0",
+        "color": "#f38ba8"
+       }
+      }
+     ],
+     "conversationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "origin": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "timestamp": "<time>"
+   }
+  ],
+  "bob": [
+   {
+    "type": "supervisor:activated",
+    "payload": {
+     "taskId": "chat-alice",
+     "complexity": "complex",
+     "nodeCount": 0
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:plan_ready",
+    "payload": {
+     "dag": {
+      "rootId": "sup-root",
+      "nodeCount": 2
+     },
+     "assignments": {
+      "rotate": {
+       "provider": "claude",
+       "model": "sonnet"
+      },
+      "patch": {
+       "provider": "claude",
+       "model": "sonnet"
+      }
+     }
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:wave_start",
+    "payload": {
+     "waveIndex": 0,
+     "nodes": [
+      {
+       "nodeId": "rotate",
+       "provider": "claude"
+      }
+     ]
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:wave_done",
+    "payload": {
+     "waveIndex": 0,
+     "results": [
+      {
+       "nodeId": "rotate",
+       "status": "ok"
+      }
+     ],
+     "totalCost": 0
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:wave_start",
+    "payload": {
+     "waveIndex": 1,
+     "nodes": [
+      {
+       "nodeId": "patch",
+       "provider": "claude"
+      }
+     ]
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:wave_done",
+    "payload": {
+     "waveIndex": 1,
+     "results": [
+      {
+       "nodeId": "patch",
+       "status": "failed"
+      }
+     ],
+     "totalCost": 0
+    },
+    "timestamp": "<time>"
+   },
+   {
+    "type": "supervisor:complete",
+    "payload": {
+     "totalNodes": 2,
+     "succeeded": 1,
+     "failed": 1,
+     "blocked": 0,
+     "skipped": 0,
+     "cost": 0,
+     "duration": 1
+    },
+    "timestamp": "<time>"
+   }
+  ]
+ },
+ "budget": {
+  "guest": [
+   {
+    "type": "text",
+    "text": "Refused: guest identity bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb may not change this instance's setup \"/token 100000k\" on a shared instance — only the instance owner aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa may."
+   }
+  ],
+  "owner": [
+   {
+    "type": "markdown",
+    "text": "✓ Token budget updated to **100000K**. Resuming last task..."
+   }
+  ],
+  "afterGuest": {
+   "budgetCalls": [],
+   "resumes": 0
+  },
+  "budgetCalls": [
+   {
+    "interactiveTokenBudget": 100000000
+   }
+  ],
+  "resumes": 1
+ },
+ "proxy": [
+  {
+   "name": "vite",
+   "to": "portal",
+   "headers": {
+    "Origin": "http://localhost:5173"
+   },
+   "status": 200,
+   "body": "{\"markdown\":\"# Monitor Export\\n\\nNo active monitor items.\\n\"}"
+  },
+  {
+   "name": "reverse proxy",
+   "to": "portal",
+   "headers": {
+    "Origin": "https://portal.example"
+   },
+   "status": 200,
+   "body": "{\"markdown\":\"# Monitor Export\\n\\nNo active monitor items.\\n\"}"
+  },
+  {
+   "name": "referer",
+   "to": "portal",
+   "headers": {
+    "Referer": "http://localhost:5173/monitor"
+   },
+   "status": 200,
+   "body": "{\"markdown\":\"# Monitor Export\\n\\nNo active monitor items.\\n\"}"
+  },
+  {
+   "name": "own page",
+   "to": "portal",
+   "headers": {
+    "Origin": "<own>"
+   },
+   "status": 200,
+   "body": "{\"markdown\":\"# Monitor Export\\n\\nNo active monitor items.\\n\"}"
+  },
+  {
+   "name": "another process",
+   "to": "portal",
+   "headers": {
+    "Origin": "http://localhost:9999"
+   },
+   "status": 403,
+   "body": "{\"error\":\"Forbidden\"}"
+  },
+  {
+   "name": "next vite",
+   "to": "portal",
+   "headers": {
+    "Origin": "http://localhost:5174"
+   },
+   "status": 403,
+   "body": "{\"error\":\"Forbidden\"}"
+  },
+  {
+   "name": "foreign site",
+   "to": "portal",
+   "headers": {
+    "Origin": "https://evil.example"
+   },
+   "status": 403,
+   "body": "{\"error\":\"Forbidden\"}"
+  },
+  {
+   "name": "sandboxed frame",
+   "to": "portal",
+   "headers": {
+    "Origin": "null"
+   },
+   "status": 403,
+   "body": "{\"error\":\"Forbidden\"}"
+  },
+  {
+   "name": "header-less",
+   "to": "portal",
+   "headers": {},
+   "status": 403,
+   "body": "{\"error\":\"Forbidden\"}"
+  },
+  {
+   "name": "dashboard direct",
+   "to": "dashboard",
+   "headers": {
+    "Origin": "https://portal.example"
+   },
+   "status": 403,
+   "body": "{\"error\":\"Forbidden\"}"
+  },
+  {
+   "name": "dashboard header-less",
+   "to": "dashboard",
+   "headers": {},
+   "status": 403,
+   "body": "{\"error\":\"Trusted same-origin request required\"}"
+  }
+ ]
+}
