@@ -2,7 +2,6 @@
 //! (`fixtures/sb-retrieval/W4-RET3/record-world.ts`). The folders are built as the recording
 //! built them; on macOS its temporary folder sits behind a link, so the real name is used.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod vault_values;
@@ -53,7 +52,7 @@ fn build(top: &str, entries: &Value) -> String {
         fs::create_dir_all(at.parent().unwrap()).unwrap();
         match kind.as_str() {
             "d" => fs::create_dir_all(&at).unwrap(),
-            "l" => std::os::unix::fs::symlink(text(&entry[2]), &at).unwrap(),
+            "l" => sb_log::node_fs::symlink(&text(&entry[2]), at.to_str().unwrap()).unwrap(),
             _ => {
                 let size = || to_number(&entry[2]) as usize;
                 let bytes = match kind.as_str() {

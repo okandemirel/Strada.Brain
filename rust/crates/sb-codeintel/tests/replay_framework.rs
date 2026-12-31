@@ -389,7 +389,7 @@ fn the_framework_replays() {
     let bin = TempDir::new().unwrap();
     let git = bin.join("git");
     std::fs::write(&git, GIT).unwrap();
-    std::fs::set_permissions(&git, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(&git, 0o755).unwrap();
     let path = format!(
         "{}:{}",
         bin.path(),

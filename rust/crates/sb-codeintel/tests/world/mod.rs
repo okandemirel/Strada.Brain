@@ -3,7 +3,6 @@
 
 #![allow(clippy::unwrap_used, dead_code)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -36,7 +35,7 @@ pub fn fake_git() -> TempDir {
     let bin = TempDir::new().unwrap();
     let git = bin.join("git");
     std::fs::write(&git, GIT).unwrap();
-    std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(&git, 0o755).unwrap();
     let path = format!(
         "{}:{}",
         bin.path(),
@@ -102,7 +101,7 @@ pub fn write_one(root: &str, path: &str, content: &str) {
     let full = PathBuf::from(format!("{root}/{path}"));
     std::fs::create_dir_all(full.parent().unwrap()).unwrap();
     match content.strip_prefix("->") {
-        Some(target) => std::os::unix::fs::symlink(target, &full).unwrap(),
+        Some(target) => sb_log::node_fs::symlink(target, full.to_str().unwrap()).unwrap(),
         None => std::fs::write(&full, bytes(content)).unwrap(),
     }
 }

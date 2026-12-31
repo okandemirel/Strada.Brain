@@ -455,7 +455,7 @@ fn build(root: &Path, steps: &[Value]) {
                 let link = root.join(text(&a[1]));
                 std::fs::create_dir_all(link.parent().unwrap()).unwrap();
                 let target = text(&a[0]).replace("$T", root.to_str().unwrap());
-                std::os::unix::fs::symlink(target, link).unwrap();
+                sb_log::node_fs::symlink(&target, link.to_str().unwrap()).unwrap();
             }
             _ => {
                 let status = std::process::Command::new("git")
@@ -803,7 +803,6 @@ const FAKE_GIT: &str = "SB_VERIFY_FAKE_GIT";
 /// The recording put a `git` on PATH that writes its calls down. PATH is the process's, so the test
 /// runs itself again with the same stand-in in front of it.
 fn with_fake_git() {
-    use std::os::unix::fs::PermissionsExt;
     let bin = TempDir::new().unwrap();
     let dir = std::fs::canonicalize(bin.path()).unwrap();
     let path = std::env::var_os("PATH").unwrap();
@@ -817,7 +816,7 @@ fn with_fake_git() {
         real.display()
     );
     std::fs::write(&script, body).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(&script, 0o755).unwrap();
     let path =
         std::env::join_paths(std::iter::once(dir.clone()).chain(std::env::split_paths(&path)))
             .unwrap();

@@ -95,7 +95,7 @@ fn confines_reads_to_the_vault_root() {
     let outside = Folder::new();
     folder.write("notes/a.md", "# alpha note");
     outside.write("outside.md", "# outside");
-    std::os::unix::fs::symlink(outside.path("outside.md"), folder.path("link.md")).unwrap();
+    sb_log::node_fs::symlink(&outside.path("outside.md"), &folder.path("link.md")).unwrap();
     run(async move {
         let vault = unity(&folder);
         vault.init().await.unwrap();
@@ -592,12 +592,14 @@ fn player() -> Folder {
     folder
 }
 
+#[cfg(unix)]
 async fn still_indexed(vault: &UnityProjectVault) {
     assert_eq!(paths(vault), [PLAYER_CS]);
     assert!(!vault.query(query("Player")).await.unwrap().hits.is_empty());
 }
 
 /// `describe.skipIf`: root reads what `chmod` forbids.
+#[cfg(unix)]
 fn unreadable(locked: &'static str, mode: u32, restored: u32) {
     if !permissions_bind() {
         return;
@@ -617,16 +619,22 @@ fn unreadable(locked: &'static str, mode: u32, restored: u32) {
     .unwrap();
 }
 
+// reason: needs mode bits that deny reads.
+#[cfg(unix)]
 #[test]
 fn a_file_whose_read_fails_keeps_its_rows_and_reindex_file_rejects() {
     unreadable(PLAYER_CS, 0o000, 0o644);
 }
 
+// reason: needs mode bits that deny reads.
+#[cfg(unix)]
 #[test]
 fn a_file_whose_lstat_fails_keeps_its_rows_and_reindex_file_rejects() {
     unreadable("Assets/Scripts", 0o644, 0o755);
 }
 
+// reason: needs mode bits that deny reads.
+#[cfg(unix)]
 #[test]
 fn a_sync_whose_walk_cannot_read_a_directory_does_not_prune_the_files_under_it() {
     if !permissions_bind() {
@@ -659,6 +667,8 @@ fn a_file_that_is_really_gone_is_still_removed() {
     .unwrap();
 }
 
+// reason: needs mode bits that deny reads.
+#[cfg(unix)]
 #[test]
 fn a_sync_names_the_file_it_could_not_read_as_failed() {
     if !permissions_bind() {

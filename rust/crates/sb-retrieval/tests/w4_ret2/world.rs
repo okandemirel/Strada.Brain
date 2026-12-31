@@ -1137,10 +1137,7 @@ fn str_or(value: &Value, other: &str) -> String {
 }
 
 fn link(target: &str, at: &str) {
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(target, at).unwrap();
-    #[cfg(not(unix))]
-    panic!("no link from {at} to {target}");
+    sb_log::node_fs::symlink(target, at).unwrap();
 }
 
 async fn pipeline(input: Value) -> Value {

@@ -3,7 +3,6 @@
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
 use std::rc::Rc;
 use std::sync::Once;
 
@@ -206,6 +205,8 @@ fn a_reference_below_the_depth_cap_blocks_the_delete_and_names_the_cap() {
     assert!(warning(&result).contains("Assets/d0/"));
 }
 
+// reason: needs mode 000 on a directory.
+#[cfg(unix)]
 #[test]
 fn an_unreadable_directory_blocks_the_delete_and_names_the_directory() {
     let root = project(&["Assets/Locked"]);
@@ -213,7 +214,7 @@ fn an_unreadable_directory_blocks_the_delete_and_names_the_directory() {
     asset(&root, "Assets/Rock.mat", &guid);
     put(&root, "Assets/Locked/Hidden.prefab", &prefab(&guid));
     let locked = format!("{}/Assets/Locked", root.path());
-    let mode = |m: u32| fs::set_permissions(&locked, fs::Permissions::from_mode(m)).unwrap();
+    let mode = |m: u32| sb_log::node_fs::set_mode(&locked, m).unwrap();
     mode(0o000);
     // Root reads it anyway, and the original returns early then.
     if fs::read_dir(&locked).is_ok() {
@@ -272,7 +273,7 @@ fn textured(directories: &[&str]) -> TempDir {
 }
 
 fn link(target: &str, root: &TempDir, at: &str) {
-    symlink(target, format!("{}/{at}", root.path())).unwrap();
+    sb_log::node_fs::symlink(target, &format!("{}/{at}", root.path())).unwrap();
 }
 
 const HERO: &str = "m_Texture: {fileID: 1, guid: cccccccccccccccccccccccccccccccc, type: 3}\n";

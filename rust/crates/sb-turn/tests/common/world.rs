@@ -495,7 +495,7 @@ pub async fn run_world(spec: Value, log_dir: String) -> Value {
     let root = format!("{base}/project");
     std::fs::create_dir(&root).unwrap();
     let alias = format!("{base}/link");
-    std::os::unix::fs::symlink(&root, &alias).unwrap();
+    sb_log::node_fs::symlink(&root, &alias).unwrap();
     let shared = Rc::new(Shared {
         trace: RefCell::default(),
         logs: Logs::new(),

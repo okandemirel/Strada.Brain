@@ -14,12 +14,14 @@ use sb_js::json::Value;
 
 /// Root reads what mode 000 denies, so the two cases about that ran as an ordinary user do not
 /// run as root, as in the original.
+#[cfg(unix)]
 fn can_deny_read(path: &str) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
     std::fs::File::open(path).is_err()
 }
 
+#[cfg(unix)]
 fn allow_read(path: &str) {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -278,6 +280,8 @@ fn limits_results_to_50_matches() {
     });
 }
 
+// reason: needs mode 000.
+#[cfg(unix)]
 #[test]
 fn names_the_files_it_could_not_read_or_that_were_over_the_size_limit() {
     on_runtime(async {
@@ -304,6 +308,8 @@ fn names_the_files_it_could_not_read_or_that_were_over_the_size_limit() {
     });
 }
 
+// reason: needs mode 000.
+#[cfg(unix)]
 #[test]
 fn says_no_file_was_searched_when_every_file_was_skipped() {
     on_runtime(async {
@@ -380,6 +386,8 @@ fn searching_dot_sees_only_the_project_never_sensitive_files_or_anything_outside
     });
 }
 
+// reason: needs a FIFO.
+#[cfg(unix)]
 #[test]
 fn never_opens_a_fifo_in_the_project() {
     on_runtime(async {

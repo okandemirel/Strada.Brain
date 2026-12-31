@@ -319,7 +319,7 @@ async fn step(world: &mut World, step: Value) -> Result<Value, String> {
     } else if let Some(path) = has("link") {
         let path = world.at(&text(path));
         std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
-        std::os::unix::fs::symlink(world.at(&text(step.get("to").unwrap())), &path)
+        sb_log::node_fs::symlink(&world.at(&text(step.get("to").unwrap())), &path)
             .map_err(|e| e.to_string())?;
     } else if let Some(path) = has("repo") {
         let path = world.at(&text(path));

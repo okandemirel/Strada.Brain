@@ -222,7 +222,7 @@ fn step(world: &mut World, step: &[Value]) {
         "link" => {
             let path = under(world, 2);
             make_parent(&path);
-            std::os::unix::fs::symlink(world.at(&arg(1)), path).unwrap();
+            sb_log::node_fs::symlink(&world.at(&arg(1)), path.to_str().unwrap()).unwrap();
         }
         "remove" => {
             let path = under(world, 1);

@@ -1,18 +1,27 @@
 //! `tests/vault/watcher.{integration,symlink}.test.ts`, on the real file system.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod w4;
 
 use std::cell::RefCell;
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::rc::Rc;
 
 use sb_retrieval::vault::watcher::{BatchRun, OnBatch, VaultWatcher, VaultWatcherOptions};
 use sb_rt::{run, sleep};
 use w4::vaults::Folder;
+
+/// `symlinkSync`, on either system.
+fn symlink(
+    target: impl AsRef<std::path::Path>,
+    link: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    sb_log::node_fs::symlink(
+        target.as_ref().to_str().unwrap(),
+        link.as_ref().to_str().unwrap(),
+    )
+}
 
 type Batches = Rc<RefCell<Vec<Vec<String>>>>;
 

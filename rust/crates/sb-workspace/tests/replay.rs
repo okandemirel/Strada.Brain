@@ -136,14 +136,13 @@ fn build(root: &str, steps: &Value) {
         if let Some(dir) = step.get("dir") {
             std::fs::create_dir_all(at(dir)).unwrap();
         } else if let Some(script) = step.get("mode") {
-            let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-            std::fs::set_permissions(at(script), runs).unwrap();
+            sb_log::node_fs::set_mode(at(script), 0o755).unwrap();
         } else if let Some(words) = step.get("git") {
             let words: Vec<String> = list(words).iter().map(at).collect();
             git(root, &words);
         } else if let Some(link) = step.get("link") {
             parent(&at(link));
-            std::os::unix::fs::symlink(at(field(step, "to")), at(link)).unwrap();
+            sb_log::node_fs::symlink(&at(field(step, "to")), &at(link)).unwrap();
         } else {
             let file = at(field(step, "file"));
             parent(&file);

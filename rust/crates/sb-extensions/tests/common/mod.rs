@@ -144,17 +144,16 @@ impl Sandbox {
             }
             std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
             match content.get("link") {
-                Some(target) => std::os::unix::fs::symlink(text(target), &path).unwrap(),
+                Some(target) => sb_log::node_fs::symlink(&text(target), &path).unwrap(),
                 None => std::fs::write(&path, text(content)).unwrap(),
             }
         }
         let bin = format!("{t}/bin");
         std::fs::create_dir_all(&bin).unwrap();
         for (name, script) in [("git", fake_git()), ("which", FAKE_WHICH.to_owned())] {
-            use std::os::unix::fs::PermissionsExt;
             let path = format!("{bin}/{name}");
             std::fs::write(&path, script).unwrap();
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            sb_log::node_fs::set_mode(&path, 0o755).unwrap();
         }
         let env = ProcessEnv::from_entries(vec![
             (

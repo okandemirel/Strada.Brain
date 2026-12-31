@@ -1,6 +1,5 @@
 //! `src/vault/watcher.test.ts` and `watcher-scope.test.ts`, on the real file system.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::cell::{Cell, RefCell};
@@ -350,8 +349,7 @@ fn set_mtime(path: &str, seconds: u64) {
 }
 
 fn mode(path: &str, mode: u32) {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    sb_log::node_fs::set_mode(path, mode).unwrap();
 }
 
 #[test]
@@ -361,8 +359,8 @@ fn links_are_reported_before_ready_and_a_lost_target_is_no_unlink() {
             let watched = Watched::new(poll, |root| {
                 fs::write(root.join("a.md"), "a").unwrap();
                 fs::write(root.join("t.txt"), "t").unwrap();
-                std::os::unix::fs::symlink("t.txt", root.join("l.md")).unwrap();
-                std::os::unix::fs::symlink("none", root.join("dangling.md")).unwrap();
+                sb_log::node_fs::symlink("t.txt", &root.join("l.md")).unwrap();
+                sb_log::node_fs::symlink("none", &root.join("dangling.md")).unwrap();
             })
             .await;
             assert_eq!(*watched.events.borrow(), ["add l.md", "ready"]);
@@ -379,7 +377,7 @@ fn a_name_keeps_its_kind_while_every_reading_finds_it() {
         let watched = Watched::new(Some(POLL_MS), |root| {
             fs::write(root.join("a.md"), "a").unwrap();
             fs::write(root.join("t.md"), "t").unwrap();
-            std::os::unix::fs::symlink("t.md", root.join("l.md")).unwrap();
+            sb_log::node_fs::symlink("t.md", &root.join("l.md")).unwrap();
         })
         .await;
         watched.settled().await;
@@ -396,6 +394,7 @@ fn a_name_keeps_its_kind_while_every_reading_finds_it() {
     });
 }
 
+#[cfg(unix)] // needs mode 000.
 #[test]
 fn a_touched_file_that_became_unreadable_changes_and_goes() {
     run(async {
@@ -600,7 +599,7 @@ fn what_takes_the_place_of_a_linked_root_is_not_read() {
                 let dir = dir.to_str().unwrap();
                 fs::create_dir(format!("{dir}/d")).unwrap();
                 let root = format!("{dir}/l");
-                std::os::unix::fs::symlink(to, &root).unwrap();
+                sb_log::node_fs::symlink(to, &root).unwrap();
                 let (batches, on_batch) = recording();
                 let mut opts = options(&root, 100.0, on_batch);
                 opts.poll_interval_ms = poll;

@@ -10,9 +10,11 @@ use std::time::Instant;
 
 use sb_contracts::agents::tools::tool_core_interface::ToolContext;
 use sb_extensions::skills::project_files::{
-    LineMatch, ProjectFiles, ProjectPathResult, ProjectWalk, ProjectWalkLimits, RegularFileRead,
-    SearchableText, read_regular_file, resolve_project_path, search_lines_in_worker,
+    LineMatch, ProjectFiles, ProjectPathResult, ProjectWalk, ProjectWalkLimits, SearchableText,
+    resolve_project_path, search_lines_in_worker,
 };
+#[cfg(unix)]
+use sb_extensions::skills::project_files::{RegularFileRead, read_regular_file};
 use sb_replay::TempDir;
 
 struct Project {
@@ -66,6 +68,7 @@ async fn walk_all(root: String, limits: Option<ProjectWalkLimits>) -> (Vec<Strin
     (found, walk)
 }
 
+#[cfg(unix)]
 fn mkfifo(path: &str) {
     let status = std::process::Command::new("mkfifo")
         .arg(path)
@@ -111,6 +114,8 @@ fn resolves_relative_input_against_the_project_root_and_refuses_what_path_guard_
     .unwrap();
 }
 
+// reason: needs a FIFO.
+#[cfg(unix)]
 #[test]
 fn yields_regular_files_only_never_through_symlinks_never_sensitive_entries() {
     let p = Project::new();
@@ -158,6 +163,8 @@ fn stops_at_the_entry_and_depth_limits_and_says_so() {
     .unwrap();
 }
 
+// reason: needs a FIFO.
+#[cfg(unix)]
 #[test]
 fn reads_a_regular_file_up_to_the_limit_and_refuses_anything_else() {
     let p = Project::new();

@@ -41,12 +41,11 @@ pub fn run(input: &Value) -> Result<Value, PromptError> {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text_of(&file[1])).unwrap();
     }
-    #[cfg(unix)]
     for link in items(at(input, "links")) {
         let link = items(&link);
         let path = root.join(text_of(&link[0]));
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::os::unix::fs::symlink(text_of(&link[1]), path).unwrap();
+        sb_log::node_fs::symlink(&text_of(&link[1]), path.to_str().unwrap()).unwrap();
     }
     let options = at(input, "options");
     let options = SoulLoaderOptions {
@@ -64,10 +63,9 @@ pub fn run(input: &Value) -> Result<Value, PromptError> {
     let ops: Vec<Vec<Value>> = items(at(input, "ops")).iter().map(items).collect();
     let root_text = root.to_str().unwrap().to_owned();
     let mut project = root_text.clone();
-    #[cfg(unix)]
     if flag(at(input, "rootLink")) {
         let linked = base.join("linked");
-        std::os::unix::fs::symlink("project", &linked).unwrap();
+        sb_log::node_fs::symlink("project", linked.to_str().unwrap()).unwrap();
         project = linked.to_str().unwrap().to_owned();
     }
     let mark = mark();

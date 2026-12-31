@@ -311,7 +311,7 @@ fn a_pair_is_not_published_when_the_projects_copy_could_not_be_backed_up() {
     let shop = Shop::new();
     run(async move {
         let lease = rewritten_pair(&shop).await;
-        refuse(|call, _, to| (call == "copyfile" && to.ends_with(".prev")).then_some(libc::EACCES));
+        refuse(|call, _, to| (call == "copyfile" && to.ends_with(".prev")).then_some(EACCES));
         let result = lease.commit().await.unwrap();
         assert_eq!(shop.read(HERO), "old pixels");
         assert_eq!(shop.read(HERO_META), "old importer");
@@ -333,7 +333,7 @@ fn a_rollback_that_could_not_be_applied_keeps_the_projects_previous_version() {
     let shop = Shop::new();
     run(async move {
         let lease = rewritten_pair(&shop).await;
-        refuse(|call, from, to| meta_and_rollback_refused(call, from, to).then_some(libc::EACCES));
+        refuse(|call, from, to| meta_and_rollback_refused(call, from, to).then_some(EACCES));
         let result = lease.commit().await.unwrap();
         let told = told_of_hero(&result.failed);
         assert!(told.contains("previous version is kept at"), "{told}");
@@ -355,9 +355,9 @@ fn keeps_the_staged_copy_when_a_rollback_can_be_neither_applied_nor_preserved() 
         refuse(|call, from, to| {
             let recovery = to.contains("lease-conflicts") && to.contains("previous");
             if call == "copyfile" && recovery {
-                return Some(libc::ENOSPC);
+                return Some(ENOSPC);
             }
-            meta_and_rollback_refused(call, from, to).then_some(libc::EACCES)
+            meta_and_rollback_refused(call, from, to).then_some(EACCES)
         });
         let result = lease.commit().await.unwrap();
         let told = told_of_hero(&result.failed);
@@ -384,9 +384,7 @@ fn rolls_an_overwritten_asset_back_when_its_meta_cannot_follow() {
     let shop = Shop::new();
     run(async move {
         let lease = rewritten_pair(&shop).await;
-        refuse(|call, _, to| {
-            (call == "rename" && to.ends_with("Hero.png.meta")).then_some(libc::EACCES)
-        });
+        refuse(|call, _, to| (call == "rename" && to.ends_with("Hero.png.meta")).then_some(EACCES));
         let result = lease.commit().await.unwrap();
         assert_eq!(shop.read(HERO), "old pixels");
         assert_eq!(shop.read(HERO_META), "old importer");
@@ -406,6 +404,8 @@ fn only_an_already_gone_file_counts_as_a_withdrawal() {
     assert!(!is_already_gone(None));
 }
 
+// reason: a folder without its write bit keeps the ledger from being removed.
+#[cfg(unix)]
 #[test]
 fn a_commit_whose_ledger_cannot_be_removed_still_succeeds() {
     const FINE: &str = "Assets/Scripts/Fine.cs";

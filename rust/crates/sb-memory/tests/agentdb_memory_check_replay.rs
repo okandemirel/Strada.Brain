@@ -1252,7 +1252,8 @@ impl World {
                 Value::Null
             }
             "link" => {
-                std::os::unix::fs::symlink(text(&arg(0)), self.path(&arg(1))).unwrap();
+                sb_log::node_fs::symlink(&text(&arg(0)), self.path(&arg(1)).to_str().unwrap())
+                    .unwrap();
                 Value::Null
             }
             // What the vector store left on disk.

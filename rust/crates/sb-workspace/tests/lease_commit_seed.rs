@@ -10,7 +10,6 @@ mod shop;
 mod support;
 
 use std::cell::Cell;
-use std::os::unix::fs::MetadataExt as _;
 use std::rc::Rc;
 
 use sb_log::logger::get_log_ring_buffer;
@@ -24,6 +23,8 @@ use shop::*;
 
 const ORPHAN: &str = "task-deadbeef-cafe-4bad-8fee-1234567890ab";
 
+// reason: a folder whose entries cannot be looked at is a mode bit.
+#[cfg(unix)]
 #[test]
 fn acquires_a_lease_when_one_project_directory_cannot_be_stat_walked() {
     const ROUTE: &str = "Assets/Scripts/Route.cs";
@@ -295,7 +296,7 @@ fn an_empty_file_is_published_with_the_time_it_had_in_the_lease() {
         stamp(&write(&lease.path(), EMPTY, ""), 1_600_000_000);
         publish(&lease).await;
         let found = std::fs::metadata(shop.at(EMPTY)).unwrap();
-        assert_eq!(found.mtime(), 1_600_000_000);
+        assert_eq!(sb_log::node_fs::mtime(&found).0, 1_600_000_000);
     });
 }
 
@@ -479,7 +480,7 @@ fn quarantines_the_workers_version_when_the_projects_copy_changed_under_the_same
         shop.put(EXISTING, "PERSON!!");
         stamp(&shop.at(EXISTING), AT);
         let found = std::fs::metadata(shop.at(EXISTING)).unwrap();
-        assert_eq!((found.mtime(), found.mtime_nsec()), (1_600_000_000, 0));
+        assert_eq!(sb_log::node_fs::mtime(&found), (1_600_000_000, 0));
         write(&lease.path(), EXISTING, "WORKER!!");
         let result = publish(&lease).await;
         assert_eq!(shop.read(EXISTING), "PERSON!!");
@@ -500,7 +501,7 @@ fn a_changed_ctime_with_no_commit_to_check_against_keeps_the_projects_copy() {
         let lease = shop.copy().await;
         let changed = |file: &str| {
             let found = std::fs::metadata(file).unwrap();
-            (found.ctime(), found.ctime_nsec())
+            sb_log::node_fs::times_ns(&found, file).unwrap().1
         };
         let at_seed = changed(&shop.at(LOOSE));
         // Same size, the mtime put back, and no git to prove the bytes.
@@ -515,6 +516,8 @@ fn a_changed_ctime_with_no_commit_to_check_against_keeps_the_projects_copy() {
     });
 }
 
+// reason: the change under test is a mode bit.
+#[cfg(unix)]
 #[test]
 fn a_permission_change_that_moved_no_byte_is_not_a_conflict() {
     let shop = Shop::with_repo();

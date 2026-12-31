@@ -1,15 +1,24 @@
 //! `src/vault/discovery.test.ts`. `listIndexableFiles` is the `files` of `scan_indexable_files`.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::symlink;
 
 use sb_contracts::vault::vault_interface::{VaultFile, VaultFileLang};
 use sb_replay::TempDir;
 use sb_retrieval::vault::discovery::scan_indexable_files;
 use sb_retrieval::vault::path_policy::MAX_INDEXABLE_FILE_BYTES;
+
+/// `symlinkSync`, on either system.
+fn symlink(
+    target: impl AsRef<std::path::Path>,
+    link: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    sb_log::node_fs::symlink(
+        target.as_ref().to_str().unwrap(),
+        link.as_ref().to_str().unwrap(),
+    )
+}
 
 fn write(path: &str, content: impl AsRef<[u8]>) {
     fs::write(path, content).unwrap();

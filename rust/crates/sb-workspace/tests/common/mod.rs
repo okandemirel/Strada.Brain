@@ -26,7 +26,7 @@ pub fn mkdir(root: &str, rel: &str) {
 }
 
 pub fn link(to: &str, at: &str) {
-    std::os::unix::fs::symlink(to, at).unwrap();
+    sb_log::node_fs::symlink(to, at).unwrap();
 }
 
 pub fn run<T: Clone + 'static>(main: impl Future<Output = T> + 'static) -> T {

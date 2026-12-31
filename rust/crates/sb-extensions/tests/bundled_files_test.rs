@@ -3,11 +3,13 @@
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
+#[cfg(unix)]
 use sb_extensions::env::{EnvHost, ProcessEnv};
+#[cfg(unix)]
 use sb_extensions::skills::bundled::github_utils::exec_on;
+#[cfg(unix)]
 use sb_replay::TempDir;
 
 #[test]
@@ -28,6 +30,7 @@ fn ships_every_skill_md_unchanged() {
     }
 }
 
+#[cfg(unix)] // runs a /bin/sh script.
 /// `gh` and `df` see `process.env`, not what the operating system gave this process.
 #[test]
 fn a_bundled_program_sees_the_process_environment_only() {
@@ -40,7 +43,7 @@ fn a_bundled_program_sees_the_process_environment_only() {
             "#!/bin/sh\nprintf '%s|%s' \"$SB_MARK\" \"${CARGO_MANIFEST_DIR-unset}\"\n",
         )
         .unwrap();
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        sb_log::node_fs::set_mode(&fake, 0o755).unwrap();
         let env = ProcessEnv::from_entries(vec![
             ("PATH".into(), bin),
             ("SB_MARK".into(), "from process.env".into()),

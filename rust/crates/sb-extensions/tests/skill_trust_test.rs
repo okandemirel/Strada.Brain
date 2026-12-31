@@ -56,7 +56,7 @@ fn mkdir(path: &str) {
 }
 
 fn symlink(target: &str, link: &str) {
-    std::os::unix::fs::symlink(target, link).unwrap();
+    sb_log::node_fs::symlink(target, link).unwrap();
 }
 
 fn exists(path: &str) -> bool {

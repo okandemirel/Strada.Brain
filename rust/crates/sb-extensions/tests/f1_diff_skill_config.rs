@@ -1,17 +1,25 @@
 //! `writeSkillConfig` where its folder cannot be made: the cases of
 //! `fixtures/sb-extensions/F1-DIFF/record-mkdir.ts`, recorded from the original.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod common;
-
-use std::os::unix::fs::symlink;
 
 use common::Sandbox;
 use sb_contracts::skills::types::SkillConfig;
 use sb_extensions::skills::skill_config::write_skill_config;
 use sb_js::json::{self, Value};
+
+/// `symlinkSync`, on either system.
+fn symlink(
+    target: impl AsRef<std::path::Path>,
+    link: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    sb_log::node_fs::symlink(
+        target.as_ref().to_str().unwrap(),
+        link.as_ref().to_str().unwrap(),
+    )
+}
 
 #[test]
 fn a_folder_that_cannot_be_made_is_worded_as_the_original_words_it() {

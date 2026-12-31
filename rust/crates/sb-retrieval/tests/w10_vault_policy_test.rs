@@ -1,18 +1,27 @@
 //! `tests/vault/path-policy.binary.test.ts`.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 mod w4;
 
 use std::fs;
-use std::os::unix::fs::symlink;
 
 use sb_retrieval::vault::path_policy::{
     IndexableFileInfo, get_indexable_file_info, has_symlink_ancestor, is_likely_binary_file,
 };
 use sb_rt::run;
 use w4::vaults::Folder;
+
+/// `symlinkSync`, on either system.
+fn symlink(
+    target: impl AsRef<std::path::Path>,
+    link: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    sb_log::node_fs::symlink(
+        target.as_ref().to_str().unwrap(),
+        link.as_ref().to_str().unwrap(),
+    )
+}
 
 fn is_binary(name: &'static str, bytes: &[u8]) -> bool {
     let folder = Folder::new();

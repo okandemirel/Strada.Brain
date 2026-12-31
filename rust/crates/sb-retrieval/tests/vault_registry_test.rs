@@ -1,12 +1,10 @@
 //! `src/vault/vault-registry.test.ts` and `vault-registry-short-names.test.ts`. The two `query()`
 //! cases belong to another unit.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::cell::{Cell, RefCell};
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::rc::Rc;
 
 use async_trait::async_trait;
@@ -17,6 +15,17 @@ use sb_contracts::vault::vault_interface::{
 use sb_contracts::{AppError, LocalFuture};
 use sb_replay::TempDir;
 use sb_retrieval::vault::vault_registry::{VaultFactory, VaultRegistry};
+
+/// `symlinkSync`, on either system.
+fn symlink(
+    target: impl AsRef<std::path::Path>,
+    link: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    sb_log::node_fs::symlink(
+        target.as_ref().to_str().unwrap(),
+        link.as_ref().to_str().unwrap(),
+    )
+}
 
 type Vault = Rc<dyn IVault>;
 

@@ -104,7 +104,7 @@ impl Folder {
             std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
             match content.get("link") {
                 Some(target) => {
-                    std::os::unix::fs::symlink(folder.fill(&text(target)), &path).unwrap();
+                    sb_log::node_fs::symlink(&folder.fill(&text(target)), &path).unwrap();
                 }
                 None => std::fs::write(&path, chunk(content)).unwrap(),
             }
@@ -148,10 +148,9 @@ impl Folder {
     }
 
     fn script(&self, name: &str, source: &str) {
-        use std::os::unix::fs::PermissionsExt;
         let path = self.path(&format!("bin/{name}"));
         std::fs::write(&path, source).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        sb_log::node_fs::set_mode(&path, 0o755).unwrap();
     }
 
     /// A `PATH` of one folder, holding the fake `name` of `world.ts` when it has an answer.
@@ -760,7 +759,7 @@ impl Project {
     }
 
     pub fn link(&self, target: &str, rel: &str) {
-        std::os::unix::fs::symlink(target, format!("{}/{rel}", self.dir)).unwrap();
+        sb_log::node_fs::symlink(target, &format!("{}/{rel}", self.dir)).unwrap();
     }
 }
 

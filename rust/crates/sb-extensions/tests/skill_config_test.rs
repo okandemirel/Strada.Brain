@@ -7,7 +7,6 @@
 
 mod common;
 
-use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 use common::Sandbox;
@@ -149,6 +148,11 @@ fn marks_a_file_it_cannot_read_unreadable_only_a_missing_file_is_empty() {
     assert!(why.contains("EISDIR"), "{why}");
 }
 
+fn inode(path: &str) -> u64 {
+    let found = std::fs::metadata(path).unwrap();
+    sb_log::node_fs::identity(&found, path).unwrap().1
+}
+
 #[test]
 fn returns_default_when_entries_field_is_missing() {
     let s = sandbox();
@@ -171,10 +175,10 @@ fn creates_directory_and_writes_config_file() {
     // rewritten.
     let kept = format!("{home}/kept");
     std::fs::hard_link(target(&s), &kept).unwrap();
-    let before = std::fs::metadata(&kept).unwrap().ino();
+    let before = inode(&kept);
     write(&s, SkillConfig::default()).unwrap();
     assert_eq!(std::fs::read_to_string(&kept).unwrap(), text);
-    assert_ne!(std::fs::metadata(target(&s)).unwrap().ino(), before);
+    assert_ne!(inode(&target(&s)), before);
 
     block_rename(&s);
     let (temp, to) = renamed(&write(&s, one_gmail()).unwrap_err());
@@ -251,11 +255,11 @@ fn refuses_to_rewrite_a_skills_json_it_cannot_parse_which_would_drop_the_other_e
     let s = sandbox();
     let broken = r#"{"entries": {"compromised": {"enabled": fal"#;
     seed(&s, broken);
-    let inode = std::fs::metadata(target(&s)).unwrap().ino();
+    let before = inode(&target(&s));
     let message = set_enabled(&s, "other", false).unwrap_err();
     assert!(message.contains("could not be read"), "{message}");
     assert_eq!(std::fs::read_to_string(target(&s)).unwrap(), broken);
-    assert_eq!(std::fs::metadata(target(&s)).unwrap().ino(), inode);
+    assert_eq!(inode(&target(&s)), before);
     assert_eq!(files_in(&format!("{}/home", s.t)), ["skills.json"]);
 }
 

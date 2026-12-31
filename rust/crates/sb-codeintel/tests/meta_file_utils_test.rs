@@ -15,7 +15,7 @@ fn linked_project() -> (TempDir, String, String) {
     let real = format!("{}/project", base.path());
     let link = format!("{}/link", base.path());
     fs::create_dir_all(format!("{real}/Assets")).unwrap();
-    std::os::unix::fs::symlink(&real, &link).unwrap();
+    sb_log::node_fs::symlink(&real, &link).unwrap();
     (base, real, link)
 }
 

@@ -2,11 +2,9 @@
 //! here: they mock `realpath` to answer what the file system does not, and the port has no such
 //! seam (see `fixtures/sb-retrieval/W4-RET3/ported/rest.txt`).
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use sb_contracts::vault::vault_interface::VaultFileLang;
@@ -18,6 +16,17 @@ use sb_retrieval::vault::path_policy::{
     prepare_safe_vault_write_path, resolve_existing_vault_root, resolve_safe_vault_read_path,
     validate_safe_vault_write_rel_path,
 };
+
+/// `symlinkSync`, on either system.
+fn symlink(
+    target: impl AsRef<std::path::Path>,
+    link: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    sb_log::node_fs::symlink(
+        target.as_ref().to_str().unwrap(),
+        link.as_ref().to_str().unwrap(),
+    )
+}
 
 fn temp() -> TempDir {
     TempDir::new().unwrap()

@@ -272,8 +272,7 @@ fn the_ledger_records_what_each_commit_wrote() {
 // ---- writes --------------------------------------------------------------------------------------
 
 fn chmod(file: &str, mode: u32) {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(file, std::fs::Permissions::from_mode(mode)).unwrap();
+    sb_log::node_fs::set_mode(file, mode).unwrap();
 }
 
 #[test]
