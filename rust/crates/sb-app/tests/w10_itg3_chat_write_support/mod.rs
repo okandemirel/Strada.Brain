@@ -181,7 +181,10 @@ pub fn commit(root: &str, paths: &[String]) {
 // The channel
 
 /// How one question is answered.
-pub type Answer = Rc<dyn Fn() -> sb_rt::Task<Result<JsString, AppError>>>;
+pub type Answer = Rc<dyn Fn() -> Answered>;
+
+/// The answer on its way.
+pub type Answered = sb_rt::Task<Result<JsString, AppError>>;
 
 pub fn answering(answer: &str) -> Answer {
     let answer = js(answer);
@@ -198,7 +201,7 @@ pub fn rejecting(message: &'static str) -> Answer {
 
 /// A question that stays open until the returned function answers it.
 pub fn open_answer() -> (Answer, impl Fn(&str)) {
-    let held: Rc<RefCell<Option<sb_rt::Task<Result<JsString, AppError>>>>> = Rc::default();
+    let held: Rc<RefCell<Option<Answered>>> = Rc::default();
     let keep = held.clone();
     let answer: Answer = Rc::new(move || {
         let pending = sb_rt::Task::pending();
@@ -508,7 +511,8 @@ impl NodeSupervisor for Switch {
         &self,
         task: String,
         context: sb_contracts::supervisor::supervisor_types::SupervisorContext,
-    ) -> Result<Option<sb_contracts::supervisor::supervisor_types::SupervisorResult>, AppError> {
+    ) -> Result<Option<sb_contracts::supervisor::supervisor_types::SupervisorResult>, AppError>
+    {
         let brain = self.armed.borrow().clone().unwrap();
         brain.execute(task, context).await
     }

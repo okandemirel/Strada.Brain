@@ -81,7 +81,10 @@ impl super::Orchestrator {
 
     /// Whether `sessionManager.sessionLocks` holds a lock for this chat.
     pub fn session_locked_for_tests(&self, chat_id: &str) -> bool {
-        self.session_manager.session_locks.borrow().contains_key(chat_id)
+        self.session_manager
+            .session_locks
+            .borrow()
+            .contains_key(chat_id)
     }
 
     /// The `commandGate` field.

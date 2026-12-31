@@ -5,12 +5,12 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use sb_agent::agents::orchestrator::TaskExecutionContext;
+use sb_contracts::AppError;
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
 use sb_contracts::agents::providers::provider_core_interface::ToolResult;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::tasks::types::{Task, TaskStatus};
-use sb_contracts::AppError;
 use sb_js::json::Value;
 use sb_rt::AbortSignal;
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
@@ -208,12 +208,7 @@ impl Gate {
     }
 
     /// The same with the tool the case brings.
-    pub async fn call_with(
-        &self,
-        tool: Rc<dyn ITool>,
-        input: Value,
-        extra: Extra,
-    ) -> ToolResult {
+    pub async fn call_with(&self, tool: Rc<dyn ITool>, input: Value, extra: Extra) -> ToolResult {
         let name = tool.name();
         self.add(tool);
         self.invoke(&name, input, extra).await

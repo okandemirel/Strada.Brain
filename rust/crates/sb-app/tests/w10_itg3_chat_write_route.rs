@@ -11,9 +11,9 @@ use sb_app::core::bootstrap::node_bridge::{
     ExecuteNode, NodeBridgeParams, create_supervisor_execute_node_bridge,
 };
 use sb_contracts::AppError;
+use sb_contracts::daemon::daemon_types::TaskOrigin;
 use sb_contracts::goals::types::{GoalNode, GoalStatus, GoalTree};
 use sb_contracts::supervisor::supervisor_types::{SupervisorContext, SupervisorResult};
-use sb_contracts::daemon::daemon_types::TaskOrigin;
 use sb_contracts::tasks::types::TaskStatus;
 use sb_contracts::traits::NodeSupervisor;
 use sb_goals::supervisor::supervisor_types::{

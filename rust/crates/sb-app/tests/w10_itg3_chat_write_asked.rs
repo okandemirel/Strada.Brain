@@ -124,8 +124,12 @@ fn asks_about_a_committed_file_with_changes_nobody_committed() {
     run(async {
         let r = gate(committed());
         put(&r.dir, "notes/a.txt", "edited since the commit\n");
-        r.call("file_write", write_of("notes/a.txt", "after"), Extra::default())
-            .await;
+        r.call(
+            "file_write",
+            write_of("notes/a.txt", "after"),
+            Extra::default(),
+        )
+        .await;
 
         assert_eq!(r.asked(), 1);
         r.run.close().await;
@@ -201,14 +205,22 @@ fn counts_a_file_the_task_wrote_as_its_own_until_somebody_else_changes_it() {
     run(async {
         let r = gate(GateOptions::default());
         for content in ["one", "two"] {
-            r.call_with(writer(), write_of("notes/mine.txt", content), Extra::default())
-                .await;
+            r.call_with(
+                writer(),
+                write_of("notes/mine.txt", content),
+                Extra::default(),
+            )
+            .await;
         }
         assert_eq!(r.asked(), 0);
 
         put(&r.dir, "notes/mine.txt", "a person's words\n");
-        r.call_with(writer(), write_of("notes/mine.txt", "three"), Extra::default())
-            .await;
+        r.call_with(
+            writer(),
+            write_of("notes/mine.txt", "three"),
+            Extra::default(),
+        )
+        .await;
         assert_eq!(r.asked(), 1);
         r.run.close().await;
     });
@@ -370,11 +382,7 @@ impl ToolRegistry for Steps {
     fn get_metadata(&self, _: &JsString) -> Option<RegistryMetadata> {
         None
     }
-    fn register_or_update(
-        &self,
-        _: Rc<dyn ITool>,
-        _: CompositeMetadata,
-    ) -> Result<(), AppError> {
+    fn register_or_update(&self, _: Rc<dyn ITool>, _: CompositeMetadata) -> Result<(), AppError> {
         Ok(())
     }
     fn unregister(&self, _: &JsString) -> bool {
@@ -456,11 +464,13 @@ fn does_not_judge_a_read_named_in_a_batch_or_a_chain() {
             "notes_copy",
             &[
                 ("file_read", &[("path", "notes/a.txt")]),
-                ("file_write", &[("path", "notes/copy.txt"), ("content", "after")]),
+                (
+                    "file_write",
+                    &[("path", "notes/copy.txt"), ("content", "after")],
+                ),
             ],
         );
         r.call_with(copy, input(&[]), Extra::default()).await;
-
 
         assert_eq!(r.asked(), 0);
         assert_eq!(r.deletes.get(), 2);
