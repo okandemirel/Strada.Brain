@@ -685,7 +685,13 @@ impl Run {
                 let mut walk = ProjectWalk { truncated: false };
                 let mut found = Vec::new();
                 while let Some(file) = files.next(&mut walk).await? {
-                    found.push(file.rel_path);
+                    // `path.relative` separates with `\` on Windows; the recording is Linux's.
+                    found.push(if cfg!(windows) {
+                        assert!(!file.rel_path.contains('/'), "{}", file.rel_path);
+                        file.rel_path.replace('\\', "/")
+                    } else {
+                        file.rel_path
+                    });
                 }
                 found.sort_by(|a, b| sb_js::cmp16(a, b));
                 let found = if few {

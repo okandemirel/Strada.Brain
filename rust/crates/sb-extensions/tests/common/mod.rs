@@ -127,6 +127,16 @@ pub fn repo() -> String {
         .to_owned()
 }
 
+/// The `file:` URL a script imports `path` by: `file:///C:/…` on Windows, where `file://C:\…`
+/// is no URL.
+pub fn file_url(path: &str) -> String {
+    if cfg!(windows) {
+        format!("file:///{}", path.replace('\\', "/"))
+    } else {
+        format!("file://{path}")
+    }
+}
+
 /// A scenario's folder, its environment and what reaches it.
 pub struct Sandbox {
     _dir: TempDir,
