@@ -284,7 +284,7 @@ pub async fn assets_local_setup(
     // `await import("./core/assets-local-setup.js")`.
     sb_rt::yield_now().await;
     let options = AssetsLocalSetupOptions {
-        model: model.filter(|m| !m.is_empty()),
+        model,
         all_supported: Some(all_supported),
         non_interactive: None,
     };

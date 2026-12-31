@@ -11,7 +11,7 @@ use sb_instance::core::runtime_lifecycle::{
 };
 use sb_instance::core::runtime_lock::{RuntimeLockHolder, read_runtime_lock_holder};
 use sb_js::{Regex, number, path};
-use sb_log::logger::{Meta, create_logger};
+use sb_log::logger::create_logger;
 use sb_rt::start;
 use sb_values::channels::channel_spec::is_valid_channel_spec;
 use sb_values::common::constants::CHANNEL_DEFAULTS;
@@ -380,9 +380,8 @@ fn create_configured_logger(cli: &Cli) -> Result<&'static sb_log::logger::Logger
 /// The action of `supervise`.
 pub async fn supervise(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
     let logger = create_configured_logger(&cli)?;
-    let mut meta = None::<Meta>;
     logger
-        .info("Starting Strada Brain in supervisor mode", meta.take())
+        .info("Starting Strada Brain in supervisor mode", None)
         .map_err(Leave::thrown)?;
     start(run_daemon(cli, channel)).await
 }

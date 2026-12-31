@@ -54,6 +54,10 @@ Recordings: `rust/fixtures/sb-app/W10-SWT1/` (`record.ts` → `root.json`, 155 c
 - Runtimes of the two engines: a Node-engine command finds a Rust runtime only through the runtime
   lock, not in the process list. A Rust runtime started by a relative path is found the same way.
 - The dashboard is called with an agent of its own (`Client::agent_with_ca`, no certificate).
+- On a terminal the menu's line is edited by the terminal itself, not redrawn as `readline` does:
+  no cursor sequences, and Ctrl+C shows as `^C`. What follows an answer is the same.
+- `process.exit` right after a start of the logger can lose the original's log file (seen with an
+  invalid channel after the setup wizard); here the lines are written.
 - `backup-roots` has no entry point; `scripts/backup.sh` still runs the Node module.
 - The Teams channel: refused by the existing `bootstrap_channels` message, "The Teams channel is
   not available in this build of Strada.Brain".
