@@ -76,8 +76,6 @@ fn text_of(value: &Option<JsString>) -> Option<String> {
 
 // ---------------------------------------------------------------- the design a message named
 
-const D: &str = "";
-
 /// CampaignManager > the design a message named by its path (intake-gdd-path) > starts nothing when the only design beside the style sheet is one the message turns away
 #[test]
 fn starts_nothing_when_the_only_design_beside_the_style_sheet_is_turned_away() {
@@ -94,7 +92,7 @@ fn starts_nothing_when_the_only_design_beside_the_style_sheet_is_turned_away() {
             )
             .await
         );
-        assert_eq!(h.told_to("chat-away"), D);
+        assert_eq!(h.told_to("chat-away"), "");
         assert!(!h.has_active("chat-away"));
         assert_eq!(h.submitted(), 0);
     });

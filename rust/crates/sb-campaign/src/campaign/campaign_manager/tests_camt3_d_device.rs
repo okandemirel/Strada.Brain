@@ -566,7 +566,9 @@ fn a_device_sdk_export_is_tried_as_a_simulator_export_of_its_own() {
             .unwrap();
         let export_build: Vec<String> = records
             .iter()
-            .filter(|r| r.kind == "player-build" && r.record_sha256.is_some())
+            .filter(|r| {
+                r.kind == "player-build" && r.record_sha256.as_ref().is_some_and(|s| !s.is_empty())
+            })
             .map(|r| r.refusal.clone().unwrap_or_else(|| "admitted".to_owned()))
             .collect();
         ledger.close().unwrap();
