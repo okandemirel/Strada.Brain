@@ -71,6 +71,8 @@ mod tests_camt1_heldout;
 #[cfg(test)]
 mod tests_camt1_support;
 #[cfg(test)]
+mod tests_camt2;
+#[cfg(test)]
 mod tests_camt3_a;
 #[cfg(test)]
 mod tests_camt3_b;
