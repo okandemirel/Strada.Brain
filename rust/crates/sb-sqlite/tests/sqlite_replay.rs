@@ -398,6 +398,19 @@ const ANSWERS_BY_THE_SYSTEM: [&str; 5] = [
     "lock 24",
 ];
 
+/// NTFS takes `a: b.db` for the stream ` b.db` of a file `a`, which is all a listing names.
+fn as_ntfs_lists_a_colon(case: &mut sb_replay::Case) {
+    if case.name != "open \"$T/a: b.db\"" {
+        return;
+    }
+    let Outcome::Ok(recorded) = &case.expect else {
+        return;
+    };
+    let text = sb_js::json::stringify(recorded).unwrap();
+    let text = text.replace(r#"["a: b.db","#, r#"["a","#);
+    case.expect = Outcome::Ok(sb_js::json::parse(&text).unwrap());
+}
+
 #[test]
 fn cases_recorded_from_the_original_replay_equal() {
     let logs = TempDir::new();
@@ -407,6 +420,7 @@ fn cases_recorded_from_the_original_replay_equal() {
     assert!(cases.len() >= 210, "{}", cases.len());
     if cfg!(windows) {
         cases.retain(|case| !ANSWERS_BY_THE_SYSTEM.contains(&case.name.as_str()));
+        cases.iter_mut().for_each(as_ntfs_lists_a_colon);
     }
     let report = replay(&cases, |case| {
         let root = Root(TempDir::new());

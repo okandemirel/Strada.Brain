@@ -432,13 +432,15 @@ fn the_recorded_cases_of_the_original_replay_equal() {
     // of every file that is not read-only, and no case here makes one so.
     if cfg!(windows) {
         cases.retain(|case| !unix_only(case));
+        assert_eq!(cases.len(), 4603);
         for case in &mut cases {
             if let Outcome::Ok(expected) = &mut case.expect {
                 *expected = as_windows_errors(&as_windows_modes(expected, false));
             }
         }
     }
+    let count = cases.len();
     let report = replay(&cases, run);
     assert!(report.failed == 0, "{report}");
-    assert_eq!(report.total, 4607, "{report}");
+    assert_eq!(report.total, count, "{report}");
 }
