@@ -143,7 +143,12 @@ fn build(root: &str, steps: &Value) {
             git(root, &words);
         } else if let Some(link) = step.get("link") {
             parent(&at(link));
-            sb_log::node_fs::symlink(&at(field(step, "to")), &at(link)).unwrap();
+            let mut to = at(field(step, "to"));
+            // The recording's folder outside the project is Unix's: Windows' own stands in.
+            if cfg!(windows) && to == "/usr" {
+                to = system_root();
+            }
+            sb_log::node_fs::symlink(&to, &at(link)).unwrap();
         } else {
             let file = at(field(step, "file"));
             parent(&file);
@@ -164,8 +169,28 @@ fn build(root: &str, steps: &Value) {
     }
 }
 
+fn system_root() -> String {
+    std::env::var("SystemRoot").unwrap()
+}
+
+/// A link's target as the recording names it. On Windows Node stores an absolute target
+/// resolved, so one written `$T/../x` reads back beside the root; and `/usr` is stood in for.
+fn recorded_target(root: &str, to: String) -> String {
+    if !cfg!(windows) {
+        return to;
+    }
+    if to == system_root() {
+        return "/usr".to_owned();
+    }
+    let beside = std::path::Path::new(root).parent().unwrap();
+    match std::path::Path::new(&to).strip_prefix(beside) {
+        Ok(rest) if !to.starts_with(root) => format!("$T/../{}", rest.display()),
+        _ => to,
+    }
+}
+
 fn tree(root: &str) -> Value {
-    fn walk(dir: &str, prefix: &str, out: &mut Vec<Value>) {
+    fn walk(root: &str, dir: &str, prefix: &str, out: &mut Vec<Value>) {
         let mut names: Vec<String> = std::fs::read_dir(dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -177,13 +202,14 @@ fn tree(root: &str) -> Value {
             let meta = std::fs::symlink_metadata(&full).unwrap();
             if meta.is_symlink() {
                 let to = std::fs::read_link(&full).unwrap();
+                let to = recorded_target(root, to.to_string_lossy().into_owned());
                 out.push(list_of(vec![
                     s(&format!("{rel} ->")),
-                    s(&to.to_string_lossy()),
+                    s(&to),
                 ]));
             } else if meta.is_dir() {
                 out.push(list_of(vec![s(&format!("{rel}/")), Value::Null]));
-                walk(&full, &format!("{rel}/"), out);
+                walk(root, &full, &format!("{rel}/"), out);
             } else {
                 let body = std::fs::read(&full).unwrap();
                 out.push(list_of(vec![s(&rel), s(&String::from_utf8_lossy(&body))]));
@@ -191,7 +217,7 @@ fn tree(root: &str) -> Value {
         }
     }
     let mut out = Vec::new();
-    walk(root, "", &mut out);
+    walk(root, root, "", &mut out);
     list_of(out)
 }
 
