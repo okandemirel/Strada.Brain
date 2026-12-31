@@ -1241,7 +1241,15 @@ fn replay_fixtures(system_words: bool) {
             file.display()
         );
         let report = sb_replay::replay(&cases, run);
-        assert!(report.failed == 0, "{}: {report}", file.display());
+        if report.failed > 0 {
+            // The report shows the first difference; every case that differs is named.
+            let differ: Vec<&str> = cases
+                .iter()
+                .filter(|c| sb_replay::replay(std::slice::from_ref(*c), run).failed > 0)
+                .map(|c| c.name.as_str())
+                .collect();
+            panic!("{}: {report}\ndiffer: {differ:?}", file.display());
+        }
     }
 }
 

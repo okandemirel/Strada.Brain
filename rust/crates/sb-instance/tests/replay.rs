@@ -64,13 +64,22 @@ fn replay(name: &str) {
             }
         }
     }
-    let report = sb_replay::replay(&cases, |case| match run(case) {
+    let compared = |case: &Case| match run(case) {
         Outcome::Ok(value) if cfg!(windows) => {
             Outcome::Ok(common::with_recorded_separators(&value))
         }
         other => other,
-    });
-    assert!(report.failed == 0, "{name}: {report}");
+    };
+    let report = sb_replay::replay(&cases, compared);
+    if report.failed > 0 {
+        // The report shows the first difference; every case that differs is named.
+        let differ: Vec<&str> = cases
+            .iter()
+            .filter(|c| sb_replay::replay(std::slice::from_ref(*c), compared).failed > 0)
+            .map(|c| c.name.as_str())
+            .collect();
+        panic!("{name}: {report}\ndiffer: {differ:?}");
+    }
 }
 
 #[test]

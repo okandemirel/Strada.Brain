@@ -328,5 +328,10 @@ Test changes, each on Windows only. None has run on real Windows yet.
 - `sb-workspace` `lease_uncommitted_state`: git commands get 300 s, on the supposition that
   `git add` of 2,100 files ran past the 30 s default. The assertion now shows what git refused.
 
-Still open: in `w7_ext2_replay` two `create` cases and one `files` case that CI counted are not
-identified (the test now lists every differing case).
+Still open. Both tests now list every differing case.
+
+- `sb-extensions` `w7_ext2_replay`: two `create` cases and one `files` case that CI counted are
+  not identified.
+- `sb-workspace` `replay`: CI counted 57 `undo` and one `manage`. The two changes above reach at
+  most 20 `undo` cases each, so at least 17 `undo` and the `manage` case are not identified.
+- `sb-instance` `replay` (`check.json`): CI counted three cases; the separator change covers two.

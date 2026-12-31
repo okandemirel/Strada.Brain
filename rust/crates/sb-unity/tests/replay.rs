@@ -173,7 +173,20 @@ fn tree(root: &str) -> Value {
     list(
         common::tree(root)
             .into_iter()
-            .map(|(name, body)| list(vec![s(&name), opt(body.as_deref())]))
+            .map(|(name, body)| {
+                // The stand-in for `/usr` below, as the recording names it.
+                let body = match body {
+                    Some(to)
+                        if cfg!(windows)
+                            && name.ends_with(" ->")
+                            && std::env::var("SystemRoot").as_ref() == Ok(&to) =>
+                    {
+                        Some("/usr".to_owned())
+                    }
+                    body => body,
+                };
+                list(vec![s(&name), opt(body.as_deref())])
+            })
             .collect(),
     )
 }
