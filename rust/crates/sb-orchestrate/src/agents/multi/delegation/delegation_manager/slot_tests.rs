@@ -2,6 +2,7 @@
 //! run through `delegate`: `delegateAsync` is not ported.
 #![allow(clippy::unwrap_used)]
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use sb_contracts::agents::multi::delegation::delegation_types::{
@@ -9,10 +10,11 @@ use sb_contracts::agents::multi::delegation::delegation_types::{
 };
 use sb_contracts::agents::tools::tool_core_interface::ToolContext;
 use sb_net::net::Thrown;
-use sb_rt::{Task, start, yield_now};
+use sb_rt::{AbortController, Task, start, yield_now};
 
 use super::DelegationManager;
 use super::chain_scope_tests::{Given, Harness, harness, quiet_logger};
+use super::delegation_run::ActiveDelegation;
 
 const PARENT: &str = "parent-001";
 
@@ -65,8 +67,22 @@ fn slots(manager: &DelegationManager) -> Option<f64> {
     manager.parent_concurrency.borrow().get(PARENT).copied()
 }
 
+const SIBLING: &str = "sibling-1";
+
 /// A live sibling holds one slot.
 fn add_sibling(manager: &DelegationManager) {
+    manager.active.borrow_mut().insert(
+        SIBLING.to_owned(),
+        Rc::new(ActiveDelegation {
+            abort: AbortController::new(),
+            log_id: 0.0,
+            parent_agent_id: PARENT.to_owned(),
+            r#type: "code_review".to_owned(),
+            started_at: sb_rt::date_now(),
+            cancelled: Cell::new(false),
+            settled: Task::pending(),
+        }),
+    );
     manager
         .parent_concurrency
         .borrow_mut()
@@ -98,6 +114,7 @@ fn releases_only_its_own_slot_when_a_setup_throwing_delegate_has_a_live_sibling_
         add_sibling(&h.manager);
         assert!(h.manager.delegate(request()).await.is_err());
         assert_eq!(slots(&h.manager), Some(1.0));
+        assert!(h.manager.active.borrow().contains_key(SIBLING));
     });
 }
 
@@ -113,7 +130,8 @@ fn releases_a_cancelled_delegations_slot_exactly_once_even_with_a_sibling_m17() 
         add_sibling(&h.manager);
         let running = start(h.manager.delegate(request()));
         let sub_id = loop {
-            if let Some(id) = h.manager.active.borrow().keys().next().cloned() {
+            let own = |id: &&String| *id != SIBLING;
+            if let Some(id) = h.manager.active.borrow().keys().find(own).cloned() {
                 break id;
             }
             yield_now().await;
@@ -124,5 +142,6 @@ fn releases_a_cancelled_delegations_slot_exactly_once_even_with_a_sibling_m17() 
         assert!(running.await.is_err());
 
         assert_eq!(slots(&h.manager), Some(1.0));
+        assert!(h.manager.active.borrow().keys().eq([SIBLING]));
     });
 }

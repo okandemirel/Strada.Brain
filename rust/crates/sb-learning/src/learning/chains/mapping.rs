@@ -3,9 +3,11 @@
 
 use std::collections::HashSet;
 
+use sb_contracts::AppError;
 use sb_contracts::learning::chains::chain_types::{ChainStepMapping, ParameterSource};
 use sb_js::JsString;
 use sb_js::json::{Object, Value, parse_js};
+use sb_js::number::number_to_string;
 
 /// The outputs of the completed steps, by step id, in the order each id first completed.
 #[derive(Clone, Debug, Default)]
@@ -93,14 +95,98 @@ impl StepInput {
     }
 }
 
+/// `Array.prototype`'s own functions; an array inherits the object's besides.
+const ARRAY_FUNCTIONS: [&str; 38] = [
+    "at",
+    "concat",
+    "copyWithin",
+    "fill",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "lastIndexOf",
+    "pop",
+    "push",
+    "reverse",
+    "shift",
+    "unshift",
+    "slice",
+    "sort",
+    "splice",
+    "includes",
+    "indexOf",
+    "join",
+    "keys",
+    "entries",
+    "values",
+    "forEach",
+    "filter",
+    "flat",
+    "flatMap",
+    "map",
+    "every",
+    "some",
+    "reduce",
+    "reduceRight",
+    "toReversed",
+    "toSorted",
+    "toSpliced",
+    "with",
+    "toLocaleString",
+    "toString",
+];
+
+/// `key in userInput ? userInput[key] : <absent>`: `in` throws on what is no object.
+fn member(user_input: &Value, key: &JsString) -> Result<Option<Value>, AppError> {
+    let shown = match user_input {
+        Value::Object(object) => return Ok(property(object, key)),
+        Value::Array(items) => return Ok(element(items, key)),
+        Value::String(s) => s.to_string_lossy(),
+        Value::Number(n) => number_to_string(*n),
+        Value::Bool(b) => b.to_string(),
+        Value::Null => "null".to_owned(),
+        Value::Undefined => "undefined".to_owned(),
+    };
+    Err(AppError {
+        name: "TypeError".to_owned(),
+        message: format!(
+            "Cannot use 'in' operator to search for '{}' in {shown}",
+            key.to_string_lossy()
+        ),
+        code: None,
+        spend: None,
+        class: None,
+    })
+}
+
+/// `array[key]`, as `property` reads an object.
+fn element(items: &[Value], key: &JsString) -> Option<Value> {
+    if key == "length" {
+        return Some(Value::Number(items.len() as f64));
+    }
+    if key == "__proto__" {
+        return Some(Value::Array(Vec::new()));
+    }
+    if ARRAY_FUNCTIONS.iter().any(|name| key == *name) {
+        return Some(Value::Undefined);
+    }
+    let text = key.to_string_lossy();
+    match text.parse::<usize>() {
+        // Only an index written the canonical way is a property of the array.
+        Ok(index) if index.to_string() == text => items.get(index).cloned(),
+        _ => property(&Object::new(), key),
+    }
+}
+
 /// Applies a step's parameter mappings. The callers differ only in how a `previousOutput`
 /// mapping resolves (`None` is `undefined`).
 pub(super) fn map_step_input(
     mappings: &[ChainStepMapping],
     step_index: f64,
-    user_input: &Object,
+    user_input: &Value,
     from_output: impl Fn(Option<&JsString>) -> Option<Resolved>,
-) -> StepInput {
+) -> Result<StepInput, AppError> {
     let mut step_input = StepInput::default();
     for mapping in mappings {
         if mapping.step_index != step_index {
@@ -115,7 +201,9 @@ pub(super) fn map_step_input(
         let resolved = match mapping.source {
             ParameterSource::UserInput => source_key
                 .filter(|k| !k.is_empty())
-                .and_then(|k| property(user_input, k))
+                .map(|k| member(user_input, k))
+                .transpose()?
+                .flatten()
                 .or_else(|| default.cloned())
                 .map(Resolved::Value),
             ParameterSource::PreviousOutput => {
@@ -131,7 +219,7 @@ pub(super) fn map_step_input(
             step_input.assign(name, value);
         }
     }
-    step_input
+    Ok(step_input)
 }
 
 /// A step's output as the record the next step's mappings read: the object or array it prints,

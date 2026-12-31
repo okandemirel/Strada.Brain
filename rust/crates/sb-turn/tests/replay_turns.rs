@@ -539,7 +539,7 @@ async fn turns(spec: Value) -> Value {
                         run_id: Some("run-1".to_owned()),
                         tool_category: None,
                         tool_name: call.name.clone(),
-                        input: input_fields(&call.input).into_owned(),
+                        input: Value::Object(input_fields(&call.input).into_owned()),
                         dispatched: None,
                         is_write: Rc::new(|name: &str| WRITES.contains(&name)),
                         signal: None,

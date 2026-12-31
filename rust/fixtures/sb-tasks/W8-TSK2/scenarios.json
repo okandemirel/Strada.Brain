@@ -4015,6 +4015,751 @@
 ]
 },
 {
+"name": "a task's own estimate is reserved",
+"setup": {
+"estimates": {
+"[a]": 2.5,
+"[b]": 0,
+"[c]": -2,
+"[d]": "NaN",
+"[e]": "Infinity",
+"[h]": 0.25
+},
+"wallet": {},
+"runs": {
+"[a]": [
+{}
+],
+"[b]": [
+{}
+],
+"[c]": [
+{}
+],
+"[d]": [
+{}
+],
+"[e]": [
+{}
+],
+"[h]": [
+{}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] one",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[b] zero",
+"chat": "c2",
+"options": {
+"agentId": "g"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[c] minus",
+"chat": "c3"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[d] nan",
+"chat": "c4"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[e] endless",
+"chat": "c5"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[h] own",
+"chat": "c6",
+"options": {
+"agentId": "g",
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "a task's own estimate is asked about while it waits for the budget",
+"setup": {
+"estimates": {
+"[w]": 3
+},
+"wallet": {
+"refuse": 1
+},
+"runs": {
+"[w]": [
+{
+"wait": 1
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[w] walled",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "wallet",
+"set": {
+"canSpend": false
+}
+},
+{
+"op": "advance",
+"ms": 3700000
+},
+{
+"op": "wallet",
+"set": {
+"canSpend": true
+}
+},
+{
+"op": "advance",
+"ms": 3700000
+}
+]
+},
+{
+"name": "restart while runs are in progress",
+"setup": {
+"runs": {
+"[h]": [
+{
+"hang": true
+},
+{
+"hang": true
+},
+{
+"hang": true
+},
+{
+"wait": 7
+}
+]
+},
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"output": "built",
+"wait": 17,
+"tree": {
+"root": "goal_r",
+"task": "Build",
+"nodes": [
+{
+"id": "n1",
+"task": "one"
+}
+]
+}
+}
+}
+]
+},
+"leases": {},
+"monitor": true,
+"bus": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[h] mission",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 13
+},
+{
+"op": "submit",
+"prompt": "[h] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 13
+},
+{
+"op": "submit",
+"prompt": "[h] third",
+"chat": "c3",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 13
+},
+{
+"op": "submit",
+"prompt": "[h] queued behind them",
+"chat": "c4",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 13
+},
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c5",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 13
+},
+{
+"op": "restart"
+},
+{
+"op": "advance",
+"ms": 90000
+},
+{
+"op": "advance",
+"ms": 45000
+},
+{
+"op": "advance",
+"ms": 45000
+},
+{
+"op": "advance",
+"ms": 700000
+},
+{
+"op": "advance",
+"ms": 1900000
+}
+]
+},
+{
+"name": "attaching the goal root throws 1 times",
+"setup": {
+"faults": {
+"attachGoalRoot": [
+1
+]
+},
+"monitor": true,
+"bus": true,
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"succeeded": 1,
+"failed": 1,
+"output": "half",
+"tree": {
+"root": "goal_h",
+"task": "Build the harbour",
+"nodes": [
+{
+"id": "n1",
+"task": "lay the pier"
+},
+{
+"id": "n2",
+"task": "raise the crane",
+"dependsOn": [
+"n1"
+]
+},
+{
+"id": "n3",
+"task": "paint",
+"dependsOn": [
+"n2"
+],
+"depth": 1
+}
+]
+},
+"nodes": [
+{
+"id": "n1"
+},
+{
+"id": "n2",
+"status": "failed"
+}
+],
+"wait": 1
+}
+}
+]
+},
+"runs": {
+"[a]": [
+{
+"wait": 1
+}
+],
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 1
+},
+{
+"wait": 2
+}
+],
+"[t]": [
+{
+"throws": "no"
+}
+],
+"[q]": [
+{
+"status": "blocked",
+"reason": "blocked:ask_user",
+"text": "Which?",
+"wait": 1
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] ok",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[q] ask",
+"chat": "c3",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c4",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 400000
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
+"name": "attaching the goal root throws 2 times",
+"setup": {
+"faults": {
+"attachGoalRoot": [
+1,
+1
+]
+},
+"monitor": true,
+"bus": true,
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"succeeded": 1,
+"failed": 1,
+"output": "half",
+"tree": {
+"root": "goal_h",
+"task": "Build the harbour",
+"nodes": [
+{
+"id": "n1",
+"task": "lay the pier"
+},
+{
+"id": "n2",
+"task": "raise the crane",
+"dependsOn": [
+"n1"
+]
+},
+{
+"id": "n3",
+"task": "paint",
+"dependsOn": [
+"n2"
+],
+"depth": 1
+}
+]
+},
+"nodes": [
+{
+"id": "n1"
+},
+{
+"id": "n2",
+"status": "failed"
+}
+],
+"wait": 1
+}
+}
+]
+},
+"runs": {
+"[a]": [
+{
+"wait": 1
+}
+],
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 1
+},
+{
+"wait": 2
+}
+],
+"[t]": [
+{
+"throws": "no"
+}
+],
+"[q]": [
+{
+"status": "blocked",
+"reason": "blocked:ask_user",
+"text": "Which?",
+"wait": 1
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] ok",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[q] ask",
+"chat": "c3",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c4",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 400000
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
+"name": "attaching the goal root throws 6 times",
+"setup": {
+"faults": {
+"attachGoalRoot": [
+1,
+1,
+1,
+1,
+1,
+1
+]
+},
+"monitor": true,
+"bus": true,
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"partial": true,
+"succeeded": 1,
+"failed": 1,
+"output": "half",
+"tree": {
+"root": "goal_h",
+"task": "Build the harbour",
+"nodes": [
+{
+"id": "n1",
+"task": "lay the pier"
+},
+{
+"id": "n2",
+"task": "raise the crane",
+"dependsOn": [
+"n1"
+]
+},
+{
+"id": "n3",
+"task": "paint",
+"dependsOn": [
+"n2"
+],
+"depth": 1
+}
+]
+},
+"nodes": [
+{
+"id": "n1"
+},
+{
+"id": "n2",
+"status": "failed"
+}
+],
+"wait": 1
+}
+}
+]
+},
+"runs": {
+"[a]": [
+{
+"wait": 1
+}
+],
+"[f]": [
+{
+"status": "failed",
+"reason": "provider blew up",
+"wait": 1
+},
+{
+"wait": 2
+}
+],
+"[t]": [
+{
+"throws": "no"
+}
+],
+"[q]": [
+{
+"status": "blocked",
+"reason": "blocked:ask_user",
+"text": "Which?",
+"wait": 1
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[a] ok",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[f] bad",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[t] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[q] ask",
+"chat": "c3",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c4",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 20
+},
+{
+"op": "advance",
+"ms": 400000
+},
+{
+"op": "advance",
+"ms": 400000
+}
+]
+},
+{
 "name": "retryTask throws while missions recover",
 "setup": {
 "faults": {

@@ -575,7 +575,7 @@ fn call(root: &str, op: &str, a: &[Value], io: &LogIo) -> Result<Value, sb_js::J
                 .iter()
                 .map(|o| Operation {
                     tool: text(field(o, "tool")),
-                    input: field(o, "input").as_object().unwrap().clone(),
+                    input: Value::Object(field(o, "input").as_object().unwrap().clone()),
                 })
                 .collect();
             let context = JudgeContext {

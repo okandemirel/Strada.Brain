@@ -143,6 +143,9 @@ pub struct Inner {
     pub(super) mission: MissionState,
     #[cfg(any(test, feature = "test-hooks"))]
     pub(super) stubs: super::test_hooks::Stubbed,
+    /// The watchdog of every run, for `abandon_timers`.
+    #[cfg(any(test, feature = "test-hooks"))]
+    watchdogs: RefCell<Vec<std::rc::Weak<Inactivity>>>,
 }
 
 /// The executor. Clones are the same one.
@@ -232,6 +235,8 @@ impl BackgroundExecutor {
             mission: MissionState::default(),
             #[cfg(any(test, feature = "test-hooks"))]
             stubs: Default::default(),
+            #[cfg(any(test, feature = "test-hooks"))]
+            watchdogs: RefCell::default(),
         }));
         // The stuck-task reaper; it never becomes the crash it guards against.
         let reaping = executor.clone();
@@ -284,6 +289,12 @@ impl BackgroundExecutor {
         }
         for (_, timer) in self.timers.borrow_mut().drain() {
             timer.clear();
+        }
+        for run in self.watchdogs.borrow_mut().drain(..) {
+            if let Some(watchdog) = run.upgrade() {
+                watchdog.settling.set(true);
+                watchdog.clear();
+            }
         }
     }
 
@@ -526,6 +537,8 @@ impl BackgroundExecutor {
             settling: Cell::new(false),
         });
         inactivity.arm();
+        #[cfg(any(test, feature = "test-hooks"))]
+        self.watchdogs.borrow_mut().push(Rc::downgrade(&inactivity));
         let progress: ProgressSink = {
             let inactivity = inactivity.clone();
             let on_progress = entry.on_progress.clone();

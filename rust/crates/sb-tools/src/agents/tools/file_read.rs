@@ -13,7 +13,7 @@ use sb_contracts::agents::tools::tool_input::integer_arg;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::vault::vault_interface::IVault;
 use sb_js::json::{Object, Value};
-use sb_js::number::{number_to_string, round};
+use sb_js::number::{js_min, number_to_string, round};
 use sb_js::{JsString, to_lower_case};
 use sb_log::get_logger_safe;
 use sb_log::logger::Meta;
@@ -243,7 +243,7 @@ pub async fn vault_file_read(read: VaultRead) -> Result<Option<ToolExecutionResu
 
     let wanted_end = wanted_end.unwrap_or_else(|| {
         let limit = limit.unwrap_or(FILE_LIMITS.max_lines);
-        (wanted_start + limit - 1.0).min(total as f64)
+        js_min(wanted_start + limit - 1.0, total as f64)
     });
     let selected = slice_lines(&lines, wanted_start - 1.0, wanted_end);
     let id = vault.id();
@@ -263,7 +263,7 @@ pub async fn vault_file_read(read: VaultRead) -> Result<Option<ToolExecutionResu
         &text(format!(
             " (vault-cached, {total} lines total, showing {}-{}",
             number_to_string(wanted_start),
-            number_to_string(wanted_end.min(total as f64))
+            number_to_string(js_min(wanted_end, total as f64))
         )),
         &named,
         &text(format!(

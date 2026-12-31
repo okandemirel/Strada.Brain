@@ -61,6 +61,7 @@ fn campaign(over: &str) -> StoredCampaign {
 
 fn task(id: &str, status: TaskStatus, progress: &str, created_at: f64) -> Task {
     Task {
+        estimated_cost_usd: None,
         id: id.to_owned(),
         chat_id: "chat-a".to_owned(),
         channel_type: "telegram".to_owned(),

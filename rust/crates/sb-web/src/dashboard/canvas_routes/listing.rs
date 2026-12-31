@@ -1,5 +1,6 @@
 //! Owner list W10-10: listing a project's canvases, exporting one and deleting one.
 
+use sb_contracts::AppError;
 use sb_js::json::{self, Value};
 use sb_log::{Meta, get_logger};
 use sb_security::channels::web::instance_access::{InstanceResource, InstanceSurface};
@@ -7,7 +8,7 @@ use sb_security::channels::web::instance_authorization::{
     InstanceAuthorization, ViewerResolution, authorize_instance_request, verified_request_identity,
 };
 
-use super::super::canvas_storage::{CanvasState, CanvasStorage};
+use super::super::canvas_storage::{CanvasState, CanvasStorage, blob_bytes};
 use super::super::route_segment::safe_decode_segment;
 use super::super::server_types::{incoming_headers, object};
 use super::{
@@ -19,11 +20,27 @@ use crate::channels::web::transport::http::Exchange;
 /// The listing route, named once for the refusal reasons.
 const PROJECT_LISTING: &str = "/api/canvas/project";
 
+/// `${column}`: a column as a template writes it.
+fn template_text(value: &Value) -> String {
+    match value {
+        Value::Null => "null".to_owned(),
+        Value::Number(n) => sb_js::number::number_to_string(*n),
+        other => match blob_bytes(other) {
+            Some(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+            None => column_text(other).unwrap_or_default(),
+        },
+    }
+}
+
 /// `JSON.parse` of a column.
 fn parse_column(value: &Value) -> Result<Value, String> {
     let text = match value {
         Value::String(text) => text.clone(),
-        other => json::stringify(other).unwrap_or_default().into(),
+        Value::Number(n) => sb_js::number::number_to_string(*n).into(),
+        other => match blob_bytes(other) {
+            Some(bytes) => String::from_utf8_lossy(&bytes).into_owned().into(),
+            None => json::stringify(other).unwrap_or_default().into(),
+        },
     };
     json::parse_js(&text).map_err(|e| e.to_string())
 }
@@ -45,32 +62,42 @@ fn list_project(exchange: &Exchange, storage: &CanvasStorage, segment: &str) {
         unavailable(res, "whose canvases these are", &why);
         return;
     }
-    let may_see = |canvas: &CanvasState| {
+    let may_see = |canvas: &CanvasState| -> Result<bool, AppError> {
         let session = column_text(&canvas.session_id).unwrap_or_default();
         let resource = InstanceResource {
-            profile_id: Some(row_owner(canvas).unwrap_or_else(|| session.clone())),
+            profile_id: Some(row_owner(canvas)?.unwrap_or_else(|| session.clone())),
             chat_id: None,
         };
-        matches!(
+        Ok(matches!(
             authorize_instance_request(
                 Some(&headers),
                 InstanceSurface::CanvasState,
-                &format!("GET {PROJECT_LISTING} {session}"),
+                &format!(
+                    "GET {PROJECT_LISTING} {}",
+                    template_text(&canvas.session_id)
+                ),
                 Some(&resource),
             ),
             InstanceAuthorization::Decision(decision) if decision.allowed
-        )
+        ))
     };
-    match storage.list_by_project(&fingerprint) {
-        Ok(canvases) => {
-            let canvases = canvases
-                .iter()
-                .filter(|canvas| may_see(canvas))
-                .map(|canvas| Value::Object(canvas.to_object()))
-                .collect();
+    let seen = storage
+        .list_by_project(&fingerprint)
+        .ok()
+        .and_then(|canvases| {
+            let mut seen = Vec::new();
+            for canvas in canvases {
+                if may_see(&canvas).ok()? {
+                    seen.push(Value::Object(canvas.to_object()));
+                }
+            }
+            Some(seen)
+        });
+    match seen {
+        Some(canvases) => {
             json_response(res, 200, &object([("canvases", Value::Array(canvases))]));
         }
-        Err(_) => json_response(
+        None => json_response(
             res,
             500,
             &object([("error", "Failed to list canvases".into())]),

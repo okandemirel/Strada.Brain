@@ -97,6 +97,7 @@ fn task(
     cancel_reason: Option<TaskCancelReason>,
 ) -> Task {
     Task {
+        estimated_cost_usd: None,
         id: id.to_owned(),
         chat_id: "c1".to_owned(),
         channel_type: "cli".to_owned(),
