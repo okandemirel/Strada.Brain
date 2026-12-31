@@ -100,6 +100,8 @@ impl PatternMatcher {
         trigger_pattern: JsString,
         options: SimilarOptions,
     ) -> impl Future<Output = Result<Vec<PatternMatch>, LearningStorageError>> + 'static {
+        #[cfg(any(test, feature = "test-hooks"))]
+        crate::test_hooks::similar_called(&trigger_pattern, options.scope.as_ref());
         let matcher = self.clone();
         async move { matcher.similar(trigger_pattern, options).await }
     }

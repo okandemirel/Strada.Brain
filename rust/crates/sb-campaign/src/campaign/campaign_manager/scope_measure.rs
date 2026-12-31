@@ -201,7 +201,7 @@ impl CampaignManager {
     }
 
     /// The acceptance run's collaborators, bound to this project and this campaign's tickets.
-    fn acceptance_gate_deps(
+    pub(crate) fn acceptance_gate_deps(
         &self,
         campaign: &CampaignCell,
         milestone_id: &str,

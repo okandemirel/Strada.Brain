@@ -84,6 +84,13 @@ thread_local! {
     static NEXT_QUESTION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
+/// What a new process starts with: no question of this one holds another's back. The counter
+/// stays, as a question left open takes its own entry out by its number.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn forget_questions() {
+    QUESTIONS.with_borrow_mut(HashMap::clear);
+}
+
 async fn one_at_a_time(root: String, work: impl Future<Output = Ruled> + 'static) -> Ruled {
     let previous = QUESTIONS.with_borrow(|q| q.get(&root).map(|(_, task)| task.clone()));
     let id = NEXT_QUESTION.with(|next| {

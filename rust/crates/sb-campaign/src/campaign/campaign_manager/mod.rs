@@ -90,3 +90,5 @@ mod tests_manager;
 mod tests_modules;
 #[cfg(test)]
 mod tests_part3;
+#[cfg(test)]
+mod tests_w10_itg3;

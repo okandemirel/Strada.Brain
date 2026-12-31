@@ -42,11 +42,36 @@ pub(crate) fn random_uuid() -> String {
 
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod test_hooks {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
+
+    use crate::learning::matching::pattern_matcher::ScopeContext;
+    use sb_js::JsString;
+
+    /// What one `findSimilarInstincts` call was given: the text and the scope.
+    pub type SimilarCall = (JsString, Option<ScopeContext>);
 
     thread_local! {
         static NOW: Cell<Option<f64>> = const { Cell::new(None) };
         static DRAWN: Cell<Option<u8>> = const { Cell::new(None) };
+        static SIMILAR: RefCell<Option<Vec<SimilarCall>>> = const { RefCell::new(None) };
+    }
+
+    /// From here on the matcher calls made on this thread are kept.
+    pub fn record_similar_calls() {
+        SIMILAR.set(Some(Vec::new()));
+    }
+
+    /// The calls kept since [`record_similar_calls`], which ends the keeping.
+    pub fn take_similar_calls() -> Vec<SimilarCall> {
+        SIMILAR.take().unwrap_or_default()
+    }
+
+    pub(crate) fn similar_called(text: &JsString, scope: Option<&ScopeContext>) {
+        SIMILAR.with_borrow_mut(|calls| {
+            if let Some(calls) = calls {
+                calls.push((text.clone(), scope.cloned()));
+            }
+        });
     }
 
     /// Holds `Date.now()` of this thread at `now`.
