@@ -62,3 +62,21 @@ confirmation runs. No difference in the final comparison (ids and dates normalis
 Not reached: a shell command that raises an interactive confirmation, and how a
 `silentStream` fallback that never answers ends (both sides still pending at 500 s).
 
+## Commands run (Linux, Node 26.15.0, `npm ci` under it)
+
+Final tree: `origin/feat/rust-next` at 215fbcb19 merged in, with
+`CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`.
+
+| Command | Result |
+| --- | --- |
+| `cargo fmt --check` | clean |
+| `cargo clippy --all-targets -- -D warnings` | clean |
+| `cargo test --workspace --no-fail-fast`, without `/tmp/test-project` | exit 0; 15671 passed, 0 failed, 13 ignored |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | passed |
+| on an earlier base: `ported_agt2` and the plans, paor, credit and events binaries with 12 busy loops | all passed |
+
+One run of the workspace tests on the final tree was cut off by the session's one-hour limit
+for a background command, with no failure up to there; the rerun above completed.
+Not run: macOS.
+
+- End: Thu Dec 31 01:41:55 UTC 2026
