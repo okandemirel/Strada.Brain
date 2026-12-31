@@ -203,10 +203,7 @@ fn tree(root: &str) -> Value {
             if meta.is_symlink() {
                 let to = std::fs::read_link(&full).unwrap();
                 let to = recorded_target(root, to.to_string_lossy().into_owned());
-                out.push(list_of(vec![
-                    s(&format!("{rel} ->")),
-                    s(&to),
-                ]));
+                out.push(list_of(vec![s(&format!("{rel} ->")), s(&to)]));
             } else if meta.is_dir() {
                 out.push(list_of(vec![s(&format!("{rel}/")), Value::Null]));
                 walk(root, &full, &format!("{rel}/"), out);

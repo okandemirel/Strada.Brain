@@ -8,7 +8,9 @@ mod common;
 
 use std::rc::Rc;
 
-use common::node1::{Log, all_cases, member, object, text, unmask, unmask_recorded, wait_for, write_files};
+use common::node1::{
+    Log, all_cases, member, object, text, unmask, unmask_recorded, wait_for, write_files,
+};
 use common::{TempDir, helper};
 use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolMetadata};
 use sb_contracts::agents::tools::tool_interface::ITool;
@@ -334,7 +336,11 @@ fn replay(recorded: &Value, log: &mut Log) {
         let expected = unmask_recorded(
             member(case, "expected").unwrap(),
             &at,
-            &["<root>/demo/index.js", "<root>/demo/index.ts", "<root>/demo/helper"],
+            &[
+                "<root>/demo/index.js",
+                "<root>/demo/index.ts",
+                "<root>/demo/helper",
+            ],
         );
         let results = member(&expected, "results")
             .and_then(Value::as_array)

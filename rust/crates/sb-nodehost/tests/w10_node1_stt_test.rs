@@ -177,7 +177,11 @@ fn replay(recorded: &Value, log: &mut Log) {
         let at = root.path().to_str().unwrap().to_owned();
         let expected = member(case, "expected").unwrap().clone();
         // The recorder's home was beside its world, this one is inside it.
-        let expected = unmask_recorded(&home_inside(&expected), &at, &["<root>/h/.strada/models", "<root>/models"]);
+        let expected = unmask_recorded(
+            &home_inside(&expected),
+            &at,
+            &["<root>/h/.strada/models", "<root>/models"],
+        );
         let case = case.clone();
         let (events_file, results) = sb_rt::run(async move {
             let engine = engine(&root, &case, helper_in(&root));

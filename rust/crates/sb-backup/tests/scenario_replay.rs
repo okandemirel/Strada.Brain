@@ -51,9 +51,7 @@ fn without_tar_words(value: &Value) -> Value {
                 _ => value.clone(),
             }
         }
-        Value::Array(items) => {
-            Value::from(items.iter().map(without_tar_words).collect::<Vec<_>>())
-        }
+        Value::Array(items) => Value::from(items.iter().map(without_tar_words).collect::<Vec<_>>()),
         Value::Object(members) => Value::from(
             members
                 .iter()

@@ -300,9 +300,7 @@ fn every_recorded_case_plays_the_same() {
                 .iter()
                 .filter(|c| {
                     let alone = replay(std::slice::from_ref(*c), |case| match run(case) {
-                        Outcome::Ok(value) if case.op == "files" => {
-                            Outcome::Ok(unordered(&value))
-                        }
+                        Outcome::Ok(value) if case.op == "files" => Outcome::Ok(unordered(&value)),
                         outcome => outcome,
                     });
                     alone.failed > 0

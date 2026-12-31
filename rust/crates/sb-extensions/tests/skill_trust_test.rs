@@ -1510,10 +1510,7 @@ fn every_loading_form_that_reaches_outside_the_hash_is_refused() {
             files.extend_from_slice(form.extra);
             let dir = fx.write_skill(form.name, &files);
             let runs = form.name != "import-source" || source_phase_parses;
-            let script = format!(
-                "await import(\"{}\");",
-                file_url(&format!("{dir}/{entry}"))
-            );
+            let script = format!("await import(\"{}\");", file_url(&format!("{dir}/{entry}")));
             let mut args = Vec::new();
             if form.tsx {
                 args.extend(
