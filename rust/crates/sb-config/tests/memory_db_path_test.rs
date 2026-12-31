@@ -31,7 +31,7 @@ fn at(path: &str) -> MemoryDbPath {
 fn puts_the_stores_under_an_explicit_home_when_the_working_directory_holds_none() {
     assert_eq!(
         resolve(None, Some("/srv/run-home"), CWD),
-        at("/srv/run-home/.strada-memory")
+        at(&sb_js::path::join(&["/srv/run-home", ".strada-memory"]))
     );
 }
 
@@ -43,7 +43,7 @@ fn keeps_a_store_the_working_directory_already_holds_and_says_which_it_kept() {
         resolve(None, Some("/srv/run-home"), &p.root),
         MemoryDbPath {
             path: p.path(".strada-memory"),
-            legacy_kept: Some("/srv/run-home/.strada-memory".to_owned()),
+            legacy_kept: Some(sb_js::path::join(&["/srv/run-home", ".strada-memory"])),
         }
     );
 }

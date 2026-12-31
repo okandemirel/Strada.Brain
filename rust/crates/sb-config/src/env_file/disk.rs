@@ -24,10 +24,24 @@ pub(super) enum WriteError {
     Write(io::Error),
 }
 
+/// Whether an open was refused only because it asked for a directory: Windows refuses it here,
+/// while Node's open takes a directory and its read fails with `EISDIR`.
+pub(crate) fn is_directory_refusal(e: &io::Error, file: &str) -> bool {
+    cfg!(windows)
+        && e.kind() == io::ErrorKind::PermissionDenied
+        && fs::metadata(file).is_ok_and(|m| m.is_dir())
+}
+
 /// `readFile(file, "utf-8")`: bytes that are no UTF-8 become U+FFFD, and a BOM stays.
 pub(super) fn read_text(file: &str) -> Ready<Result<String, ReadError>> {
     let read = || {
-        let mut opened = File::open(file).map_err(ReadError::Open)?;
+        let mut opened = File::open(file).map_err(|e| {
+            if is_directory_refusal(&e, file) {
+                ReadError::Read(sb_log::node_fs::node_error("EISDIR"))
+            } else {
+                ReadError::Open(e)
+            }
+        })?;
         let mut bytes = Vec::new();
         opened.read_to_end(&mut bytes).map_err(ReadError::Read)?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())

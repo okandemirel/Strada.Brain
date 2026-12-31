@@ -41,6 +41,11 @@ impl Node {
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("HOME", dir.path())
+            // Windows: Node aborts without `SystemRoot`, and `tsx` writes under `TEMP`.
+            .envs(["SystemRoot", "TEMP"].into_iter().filter_map(|name| {
+                let kept = cfg!(windows).then(|| std::env::var_os(name))?;
+                kept.map(|value| (name, value))
+            }))
             .env("NODE_OPTIONS", "--no-deprecation")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

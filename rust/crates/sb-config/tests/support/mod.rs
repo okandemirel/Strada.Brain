@@ -23,9 +23,8 @@ pub struct Project {
 impl Project {
     pub fn new() -> Self {
         let dir = TempDir::new().unwrap();
-        // The temp folder of macOS is a link; a real path is what the loader reports.
-        let root = fs::canonicalize(dir.path()).unwrap();
-        let root = root.to_str().unwrap().to_owned();
+        // A real path (the temp folder of macOS is a link), which is what the loader reports.
+        let root = dir.path();
         for folder in ["project", "home", "work"] {
             fs::create_dir_all(format!("{root}/{folder}")).unwrap();
         }
@@ -36,8 +35,9 @@ impl Project {
         }
     }
 
+    /// `join(root, name)`, the platform's own.
     pub fn path(&self, name: &str) -> String {
-        format!("{}/{name}", self.root)
+        sb_js::path::join(&[&self.root, name])
     }
 
     pub fn host(&self, env: Env) -> Host {

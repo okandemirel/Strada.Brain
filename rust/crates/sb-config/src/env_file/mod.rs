@@ -4,6 +4,7 @@
 //! Every function that is `async` in the original is one here, and awaits where it does.
 
 mod disk;
+pub(crate) use disk::is_directory_refusal;
 #[cfg(feature = "test-hooks")]
 pub mod hooks;
 mod lock;

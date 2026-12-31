@@ -129,7 +129,41 @@ pub fn realpath_sync(p: &str, cwd: &str) -> Result<String, String> {
 #[cfg(windows)]
 fn realpath_sync_windows(p: &str, cwd: &str) -> Result<String, String> {
     let full = path::resolve(&[cwd, p], || cwd.to_owned());
-    sb_log::node_fs::realpath_js(&full).map_err(|e| failed(&e, "lstat", &full))
+    // Node asks by the namespaced name (`\\?\C:\…`), under which a part that ends in a space
+    // or a dot is not there.
+    if let ("lstat", at) = failing_part(&full)
+        && std::path::Path::new(&at)
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().ends_with([' ', '.']))
+    {
+        return Err(failed(&node_fs::node_error("ENOENT"), "lstat", &at));
+    }
+    sb_log::node_fs::realpath_js(&full).map_err(|e| {
+        let (call, at) = failing_part(&full);
+        failed(&e, call, &at)
+    })
+}
+
+/// The call of Node's walk that failed, and the part of the path it was asked about: a part
+/// that is not there fails `lstat`, a link to nothing fails `stat`.
+#[cfg(windows)]
+fn failing_part(full: &str) -> (&'static str, String) {
+    let mut parts: Vec<&std::path::Path> = std::path::Path::new(full).ancestors().collect();
+    parts.reverse();
+    for part in parts {
+        let at = part.to_string_lossy().into_owned();
+        let named = if at.as_bytes().get(1) == Some(&b':') {
+            std::path::PathBuf::from(format!(r"\\?\{at}"))
+        } else {
+            part.to_path_buf()
+        };
+        match fs::symlink_metadata(named) {
+            Err(_) => return ("lstat", at),
+            Ok(found) if found.is_symlink() && fs::metadata(part).is_err() => return ("stat", at),
+            Ok(_) => {}
+        }
+    }
+    ("lstat", full.to_owned())
 }
 
 #[cfg(not(windows))]

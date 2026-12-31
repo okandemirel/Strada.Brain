@@ -35,7 +35,7 @@ fn bed() -> Bed {
 
 impl Bed {
     fn path(&self, relative: &str) -> String {
-        self.dir.join(relative)
+        sb_js::path::join(&[&self.dir.path(), relative])
     }
 
     fn mkdir(&self, relative: &str) -> String {
@@ -46,7 +46,7 @@ impl Bed {
 
     fn write(&self, relative: &str, content: &str) {
         let path = self.path(relative);
-        fs::create_dir_all(path.rsplit_once('/').unwrap().0).unwrap();
+        fs::create_dir_all(sb_js::path::dirname(&path)).unwrap();
         fs::write(path, content).unwrap();
     }
 
@@ -244,11 +244,12 @@ fn does_not_count_an_uninitialised_submodule_directory_as_installed() {
     assert_eq!(result.core_source, None);
     assert!(!result.modules_installed);
     let core = text(&result.core_incomplete).unwrap();
-    assert!(core.contains("Submodules/Strada.Core") && core.contains("package.json"));
+    let under = |name: &str| sb_js::path::join(&["Submodules", name]);
+    assert!(core.contains(&under("Strada.Core")) && core.contains("package.json"));
     assert!(
         text(&result.modules_incomplete)
             .unwrap()
-            .contains("Submodules/Strada.Modules")
+            .contains(&under("Strada.Modules"))
     );
     let warnings = joined(&result.warnings);
     assert!(warnings.contains("incomplete"));
@@ -472,7 +473,8 @@ fn does_not_count_a_package_folder_under_packages_submodules_that_the_manifest_d
     assert!(!bare.modules_installed);
     assert_eq!(bare.modules_source, None);
     let warnings = joined(&bare.warnings);
-    let after = warnings.split_once("Submodules/Strada.Modules").unwrap().1;
+    let named = sb_js::path::join(&["Submodules", "Strada.Modules"]);
+    let after = warnings.split_once(&named).unwrap().1;
     assert!(after.contains("manifest.json does not reference it"));
 
     beside.bed.write(
