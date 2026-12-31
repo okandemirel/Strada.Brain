@@ -374,7 +374,7 @@ fn edit_distance(a: &[u16], b: &[u16]) -> usize {
 }
 
 /// `suggestSimilar(word, candidates)`.
-fn suggest_similar(word: &str, candidates: &[&str]) -> String {
+pub fn suggest_similar(word: &str, candidates: &[&str]) -> String {
     let options = word.starts_with("--");
     let bare =
         |s: &str| -> Vec<u16> { s.encode_utf16().skip(if options { 2 } else { 0 }).collect() };
@@ -451,8 +451,18 @@ fn option_description(flag: &Flag) -> String {
     }
 }
 
+/// `Help.formatHelp` for a program that has subcommands and an action of its own, which
+/// therefore has no `help [command]`.
+pub fn action_program_help(command: &Command, width: usize) -> String {
+    format_with(&[], command, width, false)
+}
+
 /// `Help.formatHelp`.
 fn format_help(parents: &[&str], command: &Command, width: usize) -> String {
+    format_with(parents, command, width, has_help_command(command))
+}
+
+fn format_with(parents: &[&str], command: &Command, width: usize, help_command: bool) -> String {
     let mut options: Vec<(String, String)> = command
         .options
         .iter()
@@ -464,7 +474,7 @@ fn format_help(parents: &[&str], command: &Command, width: usize) -> String {
         .iter()
         .map(|c| (subcommand_term(c), c.description.to_owned()))
         .collect();
-    if has_help_command(command) {
+    if help_command {
         commands.push(("help [command]".to_owned(), HELP_DESCRIPTION.to_owned()));
     }
     let term_width = options

@@ -25,6 +25,8 @@ getrandom.workspace = true
 sb-config.workspace = true
 sb-contracts.workspace = true
 sb-instance = { path = "../sb-instance" }
+sb-launcher = { path = "../sb-launcher" }
+sb-backup = { path = "../sb-backup" }
 sb-net.workspace = true
 sb-proc = { path = "../sb-proc" }
 sb-channels = { path = "../sb-channels" }

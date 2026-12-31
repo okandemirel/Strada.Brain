@@ -129,6 +129,39 @@ fn read_stdin() -> mpsc::UnboundedReceiver<Vec<u8>> {
     receive
 }
 
+/// Hands what `source` reads to the listeners of `reading`, on later turns of the loop only:
+/// Node emits nothing while the code that opened the interface still runs, so an input that is
+/// already there, or already over, waits for the question to be asked.
+fn deliver(
+    reading: Rc<Interface>,
+    source: impl FnOnce() -> mpsc::UnboundedReceiver<Vec<u8>> + 'static,
+) {
+    let _ = start(async move {
+        let mut input = source();
+        set_immediate().await;
+        let mut lines = Lines::default();
+        loop {
+            let chunk = input.recv().await.unwrap_or_default();
+            if reading.closed.get() {
+                return;
+            }
+            if chunk.is_empty() {
+                if !lines.line.is_empty() {
+                    (reading.events.line)(std::mem::take(&mut lines.line));
+                }
+                reading.shut();
+                return;
+            }
+            // A line that closes the interface does not hold back the rest of its chunk.
+            for line in lines.take(&chunk, date_now()) {
+                (reading.events.line)(line);
+            }
+            // The next chunk, or the end, is another turn of the loop.
+            set_immediate().await;
+        }
+    });
+}
+
 impl Terminal for StdTerminal {
     fn log(&self, text: &str) {
         print(&mut Patient(std::io::stdout()), &format!("{text}\n"));
@@ -148,30 +181,7 @@ impl Terminal for StdTerminal {
             closed: Cell::new(false),
             events,
         });
-        let reading = interface.clone();
-        let _ = start(async move {
-            let mut input = read_stdin();
-            let mut lines = Lines::default();
-            loop {
-                let chunk = input.recv().await.unwrap_or_default();
-                if reading.closed.get() {
-                    return;
-                }
-                if chunk.is_empty() {
-                    if !lines.line.is_empty() {
-                        (reading.events.line)(std::mem::take(&mut lines.line));
-                    }
-                    reading.shut();
-                    return;
-                }
-                // A line that closes the interface does not hold back the rest of its chunk.
-                for line in lines.take(&chunk, date_now()) {
-                    (reading.events.line)(line);
-                }
-                // The next chunk, or the end, is another turn of the loop.
-                set_immediate().await;
-            }
-        });
+        deliver(interface.clone(), read_stdin);
         Rc::new(Handle(interface))
     }
 }
@@ -188,6 +198,34 @@ mod tests {
             .flat_map(|(now, chunk)| lines.take(chunk, *now))
             .collect();
         (ended, lines.line)
+    }
+
+    #[test]
+    fn input_that_is_there_already_waits_for_the_code_that_opened_the_interface() {
+        sb_rt::run(async {
+            let seen: Rc<RefCell<Vec<String>>> = Rc::default();
+            let (lines, closes) = (seen.clone(), seen.clone());
+            let interface = Rc::new(Interface {
+                prompt: RefCell::new(String::new()),
+                closed: Cell::new(false),
+                events: ReadlineEvents {
+                    line: Box::new(move |line| lines.borrow_mut().push(line)),
+                    close: Box::new(move || closes.borrow_mut().push("close".to_owned())),
+                },
+            });
+            let (send, receive) = mpsc::unbounded_channel();
+            send.send(b"5\n".to_vec()).unwrap();
+            send.send(Vec::new()).unwrap();
+            deliver(interface, move || receive);
+            assert!(seen.borrow().is_empty());
+            while seen.borrow().len() < 2 {
+                set_immediate().await;
+            }
+            assert_eq!(*seen.borrow(), ["5", "close"]);
+            Ok::<(), String>(())
+        })
+        .unwrap()
+        .unwrap();
     }
 
     // What Node's `readline` emits for the same chunks over a pipe.
