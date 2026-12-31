@@ -201,6 +201,16 @@ impl Orchestrator {
         self.register_tool(tool, metadata)
     }
 
+    /// Puts `held` where this run holds the object `tool`: the original patches a method of the
+    /// object, which the port does by wrapping it.
+    pub fn replace_tool_object(&self, tool: &Rc<dyn ITool>, held: Rc<dyn ITool>) {
+        for slot in self.tools.borrow_mut().values_mut() {
+            if std::ptr::addr_eq(Rc::as_ptr(slot), Rc::as_ptr(tool)) {
+                *slot = held.clone();
+            }
+        }
+    }
+
     /// Removes a tool from the run.
     pub fn remove_tool(&self, name: &str) {
         let removed = self.tools.borrow_mut().remove(name);

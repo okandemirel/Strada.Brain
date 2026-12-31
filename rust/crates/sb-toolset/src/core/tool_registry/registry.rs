@@ -366,6 +366,24 @@ impl ToolRegistry {
         self.register(tool, metadata)
     }
 
+    /// Puts `held` where the object `tool` is registered, under the same name: the original
+    /// patches a method of the registered object, which this port does by wrapping it.
+    pub fn replace_tool_object(&self, tool: &Rc<dyn ITool>, held: Rc<dyn ITool>) {
+        let mut replaced = None;
+        {
+            let mut tools = self.inner.tools.borrow_mut();
+            for (name, slot) in tools.iter_mut() {
+                if std::ptr::addr_eq(Rc::as_ptr(slot), Rc::as_ptr(tool)) {
+                    *slot = held.clone();
+                    replaced = Some(name.clone());
+                }
+            }
+        }
+        if let Some(name) = replaced {
+            self.changed(&name);
+        }
+    }
+
     /// `true` if the tool was found and removed.
     pub fn unregister(&self, name: &str) -> bool {
         if !self.has(name) {
