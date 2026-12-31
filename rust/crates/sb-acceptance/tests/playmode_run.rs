@@ -34,7 +34,9 @@ impl Root {
     }
 
     fn touch(&self, ms: u64) {
-        std::fs::File::open(self.path())
+        std::fs::File::options()
+            .write(true)
+            .open(self.path())
             .unwrap()
             .set_modified(UNIX_EPOCH + Duration::from_millis(ms))
             .unwrap();

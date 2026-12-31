@@ -326,7 +326,7 @@ fn cwd() -> String {
 }
 
 fn posix_relative(from: &str, to: &str) -> String {
-    path::relative(from, to, cwd)
+    path::posix::relative(from, to, cwd)
 }
 
 fn win32_relative(from: &str, to: &str) -> String {
@@ -334,7 +334,7 @@ fn win32_relative(from: &str, to: &str) -> String {
 }
 
 pub const POSIX_RULES: PathRules = PathRules {
-    is_absolute: path::is_absolute,
+    is_absolute: path::posix::is_absolute,
     relative: posix_relative,
 };
 

@@ -4,6 +4,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod slashed;
 mod w6e;
 
 use std::path::Path;
@@ -118,7 +119,8 @@ impl Checker {
 
     /// The files of a case under a new folder.
     fn disk(&mut self, input: &Value) -> String {
-        let root = self.path("p");
+        // As `path.join` spells it, which is how the product hands it on.
+        let root = sb_js::path::join(&[&self.path("p")]);
         std::fs::create_dir(&root).unwrap();
         for (name, content) in input.get("files").unwrap().as_object().unwrap().iter() {
             let at = Path::new(&root).join(name.to_string_lossy());
@@ -155,11 +157,21 @@ impl Checker {
                 .unwrap()
                 .unwrap();
                 let status = stringify(&status.to_value()).unwrap();
-                Outcome::ok(status.replace(&root, "<root>").as_str())
+                Outcome::ok(masked_status(&status, &root).as_str())
             }
             _ => return None,
         })
     }
+}
+
+/// The status with `root` written `<root>`. Read as JSON, where a `\` of Windows is escaped.
+fn masked_status(status: &str, root: &str) -> String {
+    if !cfg!(windows) {
+        return status.replace(root, "<root>");
+    }
+    let quoted = stringify(&Value::from(root)).unwrap();
+    let marked = status.replace(quoted.trim_matches('"'), "<root>");
+    stringify(&slashed::under(&parse(&marked).unwrap(), "<root>")).unwrap()
 }
 
 #[test]

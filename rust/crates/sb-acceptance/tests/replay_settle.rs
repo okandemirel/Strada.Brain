@@ -350,7 +350,8 @@ fn read(input: &Value) -> Value {
     } else {
         false
     };
-    if there {
+    // A folder is not a record whatever its time, and Windows does not open one to set it.
+    if there && input.get("dir").is_none() {
         set_mtime(&path, to_number(at(input, "mtimeS")) as u64);
     }
     let expect = some(input, "expect", text);
@@ -364,7 +365,9 @@ fn read(input: &Value) -> Value {
 
 fn set_mtime(path: &Path, seconds: u64) {
     let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds);
-    std::fs::File::open(path)
+    std::fs::File::options()
+        .write(true)
+        .open(path)
         .unwrap()
         .set_modified(time)
         .unwrap();

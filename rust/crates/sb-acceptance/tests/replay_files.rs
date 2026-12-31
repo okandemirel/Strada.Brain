@@ -240,7 +240,7 @@ fn chmod(path: &str, mode: u32) {
 impl Tree {
     fn new() -> Self {
         let dir = sb_replay::TempDir::new().unwrap();
-        let base = fs::canonicalize(dir.path())
+        let base = sb_log::node_fs::canonicalize(dir.path())
             .unwrap()
             .to_string_lossy()
             .into_owned();
@@ -305,7 +305,11 @@ impl Tree {
             };
             if stat.is_symlink() {
                 let target = fs::read_link(&path).unwrap();
-                let target = self.mask(&target.to_string_lossy());
+                let mut target = self.mask(&target.to_string_lossy());
+                // Windows stores a link's target with its own separator.
+                if cfg!(windows) {
+                    target = target.replace('\\', "/");
+                }
                 out.push(arr([s(child), s("l"), s(target)]));
             } else if stat.is_dir() {
                 out.push(arr([s(child.as_str()), s("d"), mode(self.fresh.1)]));
@@ -361,7 +365,7 @@ impl Tree {
             "rm" => {
                 let _ = match fs::symlink_metadata(&path) {
                     Ok(stat) if stat.is_dir() => fs::remove_dir_all(&path),
-                    _ => fs::remove_file(&path),
+                    _ => sb_log::node_fs::remove_file(&path),
                 };
             }
             "link" => {
@@ -417,7 +421,14 @@ impl Tree {
         let mut out = Object::new();
         match value {
             Ok(value) => out.insert("ok", value),
-            Err(error) => out.insert("err", s(self.mask(&error.to_string()))),
+            Err(error) => {
+                let mut said = self.mask(&error.to_string());
+                // The recorded paths are `path.join`'s on Unix; on Windows it joins with `\`.
+                if cfg!(windows) {
+                    said = said.replace('\\', "/");
+                }
+                out.insert("err", s(said))
+            }
         };
         if let Some(before) = before {
             out.insert("before", before);
@@ -540,6 +551,50 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// A tree case with a file or folder name that Windows refuses to make.
+fn has_name_windows_cannot_make(case: &Case) -> bool {
+    matches!(case.op.as_str(), "tree" | "norepo" | "surface")
+        && case
+            .input
+            .as_array()
+            .and_then(<[Value]>::first)
+            .and_then(Value::as_array)
+            .is_some_and(|steps| {
+                steps.iter().any(|step| {
+                    ["path", "root"].iter().any(|key| {
+                        text(step, key).split('/').any(|name| {
+                            name.contains(['<', '>', ':', '"', '|', '?', '*', '\\'])
+                                || (name.ends_with(['.', ' ']) && name != "." && name != "..")
+                        })
+                    })
+                })
+            })
+}
+
+/// Windows keeps no permission bits: what Node reads of a new file or folder is what it reads of
+/// every one, so the modes of a recorded snapshot all read as a new one's there.
+fn without_modes(value: &Value) -> Value {
+    match value {
+        Value::Array(items) => match items.as_slice() {
+            [path, Value::String(kind), _, rest @ ..]
+                if (*kind == "d" && rest.is_empty()) || (*kind == "f" && rest.len() == 1) =>
+            {
+                let mut entry = vec![path.clone(), Value::String(kind.clone()), s("new")];
+                entry.extend(rest.iter().cloned());
+                Value::Array(entry)
+            }
+            items => arr(items.iter().map(without_modes)),
+        },
+        Value::Object(object) => Value::Object(
+            object
+                .iter()
+                .map(|(k, v)| (k.clone(), without_modes(v)))
+                .collect::<Object>(),
+        ),
+        other => other.clone(),
+    }
+}
+
 fn replay(file: &str, keep: impl Fn(&Case) -> bool) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-acceptance/W6-ACC3")
@@ -547,6 +602,14 @@ fn replay(file: &str, keep: impl Fn(&Case) -> bool) {
     let mut cases = sb_replay::load(&path).unwrap();
     cases.retain(keep);
     assert!(!cases.is_empty());
+    if cfg!(windows) {
+        cases.retain(|case| !has_name_windows_cannot_make(case));
+        for case in &mut cases {
+            if let Outcome::Ok(value) = &mut case.expect {
+                *value = without_modes(value);
+            }
+        }
+    }
     let report = sb_replay::replay(&cases, run);
     assert_eq!(report.failed, 0, "{report}");
 }

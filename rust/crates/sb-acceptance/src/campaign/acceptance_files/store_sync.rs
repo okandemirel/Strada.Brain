@@ -90,7 +90,18 @@ fn fs_error(error: &std::io::Error, call: &str, path: &str) -> AcceptanceFilesEr
 }
 
 fn unlink(path: &str) -> Result<(), AcceptanceFilesError> {
-    fs::remove_file(path).map_err(|e| fs_error(&e, "unlink", path))
+    node_fs::remove_file(path).map_err(|e| fs_error(&e, "unlink", path))
+}
+
+/// `writeFileSync`. libuv says `EISDIR` of a folder where Windows itself says access is denied.
+fn write_file(path: &str, bytes: &[u8]) -> std::io::Result<()> {
+    fs::write(path, bytes).map_err(|e| {
+        if cfg!(windows) && Path::new(path).is_dir() {
+            node_fs::node_error("EISDIR")
+        } else {
+            e
+        }
+    })
 }
 
 fn mkdirs(path: &str) -> Result<(), AcceptanceFilesError> {
@@ -119,7 +130,8 @@ pub(crate) fn not_removed(error: &std::io::Error, path: &str) -> FsError {
 fn rm_recursive(path: &str) -> Result<(), AcceptanceFilesError> {
     let removed = match fs::symlink_metadata(path) {
         Ok(found) if found.is_dir() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
+        // `unlinkSync` takes a link to a folder on Windows too.
+        Ok(_) => node_fs::remove_file(path),
         // Below a file there is nothing to remove.
         Err(e) if e.kind() == std::io::ErrorKind::NotADirectory => Ok(()),
         Err(e) => Err(e),
@@ -231,7 +243,7 @@ fn sync_acceptance(
                 }
             }
         }
-        fs::write(&abs, bytes).map_err(|e| fs_error(&e, "open", &abs))?;
+        write_file(&abs, &bytes).map_err(|e| fs_error(&e, "open", &abs))?;
         written.push(rel.clone());
     }
     Ok(AcceptanceSyncResult {
@@ -335,7 +347,7 @@ fn set_ephemeral_exclude(root: &str, on: bool) -> Result<bool, AcceptanceFilesEr
         return Ok(false);
     }
     mkdirs(&sb_js::path::dirname(&git.exclude))?;
-    fs::write(&git.exclude, next).map_err(|e| fs_error(&e, "open", &git.exclude))?;
+    write_file(&git.exclude, next.as_bytes()).map_err(|e| fs_error(&e, "open", &git.exclude))?;
     Ok(true)
 }
 

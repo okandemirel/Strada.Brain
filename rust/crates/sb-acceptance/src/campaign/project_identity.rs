@@ -60,6 +60,9 @@ pub fn read_settings_text(file: &str) -> Result<String, String> {
     match fs::read(file) {
         Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
         Err(e) => {
+            if let Some(words) = crate::campaign::how_to_run::folder_read_refusal(file) {
+                return Err(words);
+            }
             let reason = sb_log::node_fs::reason(&e);
             Err(if e.kind() == std::io::ErrorKind::IsADirectory {
                 format!("{reason}, read")

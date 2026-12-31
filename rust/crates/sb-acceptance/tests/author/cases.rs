@@ -41,6 +41,7 @@ use sb_workspace::agents::multi::lease_code_index::{
     PublishedCodeIndex, register_checkout_code_index,
 };
 
+use super::slashed;
 use super::values::*;
 
 /// The microtasks that pass while a call runs, and the calls made in them.
@@ -120,7 +121,7 @@ fn mask(value: &Value, roots: &[String]) -> Value {
         for root in roots {
             out = out.replace(root.as_str(), "<root>");
         }
-        JsString::from(out.as_str())
+        JsString::from(slashed::path(&out).as_str())
     };
     match value {
         Value::String(text) => Value::String(one(text)),
@@ -139,7 +140,7 @@ fn mask(value: &Value, roots: &[String]) -> Value {
 /// The spellings of a temp folder, the resolved one first.
 fn roots(dir: &TempDir) -> Vec<String> {
     let given = dir.path();
-    let real = fs::canonicalize(&given)
+    let real = sb_log::node_fs::canonicalize(&given)
         .unwrap()
         .to_string_lossy()
         .into_owned();

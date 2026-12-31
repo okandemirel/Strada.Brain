@@ -12,16 +12,23 @@ struct Files<'a>(&'a [(&'a str, String)]);
 
 impl SceneHygieneIo for Files<'_> {
     fn exists(&self, path: &str) -> bool {
+        let path = slashed(path);
         self.0.iter().any(|(k, _)| path.ends_with(k))
     }
 
     fn read_file(&self, path: &str) -> Result<String, String> {
+        let path = slashed(path);
         self.0
             .iter()
             .find(|(k, _)| path.ends_with(k))
             .map(|(_, v)| v.clone())
             .ok_or_else(|| "missing".to_owned())
     }
+}
+
+/// The keys are written with `/`; the product joins with the system's separator.
+fn slashed(path: &str) -> String {
+    path.replace(std::path::MAIN_SEPARATOR, "/")
 }
 
 const SETTINGS: &str = "ProjectSettings/EditorBuildSettings.asset";

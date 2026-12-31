@@ -18,9 +18,25 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// Cases whose recorded answer is Linux's: there `saves\\slot.bin` is one name and names no file,
+/// and `path.win32` resolves `/` against a working directory that has no drive.
+const LINUX_ONLY: &[(&str, &str)] = &[
+    ("cases-b.json", "verdict 30"),
+    ("cases-b.json", "verdict 66"),
+    ("heldout-b.json", "verdict 57"),
+    ("heldout-b.json", "verdict 129"),
+    ("heldout-b.json", "paths 32"),
+];
+
 fn check(path: &Path) {
-    let report = sb_replay::assert_replay(path, run::run);
-    assert!(report.total > 0);
+    let mut cases = sb_replay::load_here(path).unwrap();
+    if cfg!(windows) {
+        let file = path.file_name().unwrap().to_string_lossy();
+        cases.retain(|case| !LINUX_ONLY.contains(&(&file, case.name.as_str())));
+    }
+    assert!(!cases.is_empty());
+    let report = sb_replay::replay(&cases, run::run);
+    assert_eq!(report.failed, 0, "{}: {report}", path.display());
 }
 
 #[test]
