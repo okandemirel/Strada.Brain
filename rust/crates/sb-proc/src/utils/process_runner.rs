@@ -29,7 +29,7 @@ pub struct RunOptions {
 pub struct RunResult {
     pub stdout: String,
     pub stderr: String,
-    pub exit_code: i32,
+    pub exit_code: i64,
     pub timed_out: bool,
     pub duration_ms: f64,
     /// UTF-16 units of stdout and stderr discarded by the capture cap.
@@ -226,6 +226,21 @@ struct Run {
 
 type Shared = Rc<RefCell<Run>>;
 
+/// `process.env`, which finds a name in any case on Windows, for [`plan_tree_kill`].
+fn own_env(host: &dyn Host) -> Vec<(String, String)> {
+    let mut env = host.env();
+    if cfg!(windows) {
+        for asked in ["SystemRoot", "windir"] {
+            for (name, _) in &mut env {
+                if name.eq_ignore_ascii_case(asked) {
+                    asked.clone_into(name);
+                }
+            }
+        }
+    }
+    env
+}
+
 /// Signals the command and everything it spawned, not just the shell.
 fn kill_tree(run: &Shared, signal: &'static str) {
     let (host, child, platform) = {
@@ -237,7 +252,7 @@ fn kill_tree(run: &Shared, signal: &'static str) {
         child.kill(signal);
         return;
     };
-    match plan_tree_kill(&platform, f64::from(pid), signal, &host.env()) {
+    match plan_tree_kill(&platform, f64::from(pid), signal, &own_env(&*host)) {
         TreeKillPlan::Group { pid, signal } => {
             // Failing means it is gone already.
             host.kill(pid, &signal);

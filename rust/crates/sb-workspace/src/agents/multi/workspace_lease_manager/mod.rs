@@ -26,7 +26,7 @@ pub struct WorkspaceCommandParams {
 pub struct WorkspaceCommandResult {
     pub stdout: String,
     pub stderr: String,
-    pub exit_code: i32,
+    pub exit_code: i64,
     pub timed_out: bool,
     pub duration_ms: f64,
 }

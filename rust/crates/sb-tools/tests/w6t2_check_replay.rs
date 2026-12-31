@@ -129,12 +129,8 @@ fn judge_line(folder: &Folder, input: &Value) -> Value {
             .map(|hits| hits.iter().map(text).collect()),
     );
     let predicate = judged(
-        predicate_exit_codes(&get_str(input, "command").unwrap()).map(|codes| {
-            codes
-                .into_iter()
-                .map(|c| Value::Number(f64::from(c)))
-                .collect()
-        }),
+        predicate_exit_codes(&get_str(input, "command").unwrap())
+            .map(|codes| codes.into_iter().map(|c| Value::Number(c as f64)).collect()),
     );
     // The scan is over text: a line with half a character reaches it through the tool.
     let whole = get(input, "command").unwrap().as_str().unwrap();

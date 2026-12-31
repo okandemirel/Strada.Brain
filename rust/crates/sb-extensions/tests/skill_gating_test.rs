@@ -15,7 +15,7 @@ use sb_proc::host::{Child, ChildEvent, ExitStatus, Host, Listener, ProcError, Sp
 
 #[derive(Default)]
 struct Which {
-    exit_code: Cell<i32>,
+    exit_code: Cell<i64>,
     calls: RefCell<Vec<Vec<String>>>,
 }
 

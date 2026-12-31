@@ -1133,7 +1133,7 @@ async fn review(input: &Value) -> Value {
             Err(AppError::new("spawn EPERM"))
         } else {
             Ok(CodexRun {
-                code: opt_num(&ran, "code").map(|c| c as i32),
+                code: opt_num(&ran, "code").map(|c| c as i64),
                 stdout: text(&ran, "stdout"),
                 stderr: text(&ran, "stderr"),
                 timed_out: flag(&ran, "timedOut"),
@@ -1186,7 +1186,7 @@ async fn process(input: &Value, dir: &Path) -> Value {
         Ok(run) => object(vec![(
             "run",
             Some(object(vec![
-                ("code", Some(or_null(run.code.map(|c| n(f64::from(c)))))),
+                ("code", Some(or_null(run.code.map(|c| n(c as f64))))),
                 ("stdout", shown(run.stdout)),
                 ("stderr", shown(run.stderr)),
                 ("timedOut", Some(b(run.timed_out))),

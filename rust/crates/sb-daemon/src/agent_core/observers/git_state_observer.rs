@@ -211,7 +211,7 @@ pub fn should_report_git_growth(own: f64, last_reported: f64) -> bool {
 
 /// What a git run answers.
 pub struct GitRun {
-    pub exit_code: i32,
+    pub exit_code: i64,
     pub stdout: JsString,
 }
 

@@ -133,7 +133,7 @@ pub async fn publish(lease: &Rc<dyn WorkspaceLease>) -> WorkspaceCommitResult {
     result
 }
 
-pub fn answer(exit_code: i32, stdout: &str, stderr: &str) -> WorkspaceCommandFuture {
+pub fn answer(exit_code: i64, stdout: &str, stderr: &str) -> WorkspaceCommandFuture {
     let result = WorkspaceCommandResult {
         stdout: stdout.to_owned(),
         stderr: stderr.to_owned(),
@@ -158,7 +158,7 @@ pub fn spawn_sync(spec: &WorkspaceCommandParams) -> WorkspaceCommandFuture {
     }
     let done = command.output().unwrap();
     answer(
-        done.status.code().unwrap_or(1),
+        done.status.code().unwrap_or(1).into(),
         &String::from_utf8_lossy(&done.stdout),
         &String::from_utf8_lossy(&done.stderr),
     )

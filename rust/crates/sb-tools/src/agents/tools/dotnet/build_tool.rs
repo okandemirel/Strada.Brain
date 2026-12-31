@@ -157,7 +157,7 @@ impl IToolBase for DotnetBuildTool {
         }
 
         let mut extra = Object::new();
-        extra.insert("exitCode", Value::Number(f64::from(result.exit_code)));
+        extra.insert("exitCode", Value::Number(result.exit_code as f64));
         extra.insert("errorCount", Value::Number(parsed.errors.len() as f64));
         extra.insert("warningCount", Value::Number(parsed.warnings.len() as f64));
         extra.insert("timedOut", Value::Bool(result.timed_out));

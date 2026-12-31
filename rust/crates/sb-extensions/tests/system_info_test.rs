@@ -17,7 +17,7 @@ use sb_proc::utils::execFileNoThrow::ExecFileResult;
 use sb_rt::Task;
 
 /// The mocked `df`.
-fn df(exit_code: i32, stdout: &str, stderr: &str) -> ExecFile {
+fn df(exit_code: i64, stdout: &str, stderr: &str) -> ExecFile {
     let result = ExecFileResult {
         exit_code,
         stdout: JsString::from(stdout),

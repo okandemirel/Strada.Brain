@@ -21,7 +21,7 @@ use sb_workspace::agents::multi::workspace_lease_manager::{
 
 /// Answers from a queue (then success with nothing) and keeps the calls.
 fn scripted(
-    answers: &[(i32, &str, &str)],
+    answers: &[(i64, &str, &str)],
 ) -> (WorkspaceCommandRunner, Rc<RefCell<Vec<Vec<String>>>>) {
     let calls: Rc<RefCell<Vec<Vec<String>>>> = Rc::default();
     let queue = Rc::new(RefCell::new(

@@ -25,7 +25,7 @@ pub(super) fn system_host() -> Rc<dyn Host> {
 pub(super) struct GitResult {
     pub stdout: String,
     pub stderr: String,
-    pub exit_code: i32,
+    pub exit_code: i64,
 }
 
 /// What `runProcess` rejects with.

@@ -21,6 +21,8 @@ pub use win_path::{win32_dirname, win32_join};
 /// The variables libuv gives a child on Windows.
 #[cfg(windows)]
 pub use win_spawn::program_env;
+#[cfg(windows)]
+pub use windows::std_command;
 
 /// An error of Node's, with its message.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -66,7 +68,8 @@ impl ProcError {
 /// How a child ended: an exit code, or the name of the signal.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ExitStatus {
-    pub code: Option<i32>,
+    /// Windows' codes are unsigned: a crash is `3221225477`.
+    pub code: Option<i64>,
     pub signal: Option<String>,
 }
 

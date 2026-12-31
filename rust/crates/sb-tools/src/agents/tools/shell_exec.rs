@@ -177,7 +177,7 @@ fn js_number(value: &Value) -> Result<f64, AppError> {
 }
 
 /// The caller's `ok_exit_codes`, or `None` where it is not a list of exit codes.
-fn named_exit_codes(value: &Value) -> Option<HashSet<i32>> {
+fn named_exit_codes(value: &Value) -> Option<HashSet<i64>> {
     let Value::Array(codes) = value else {
         return None;
     };
@@ -187,7 +187,7 @@ fn named_exit_codes(value: &Value) -> Option<HashSet<i32>> {
     codes
         .iter()
         .map(|code| match code {
-            Value::Number(c) if c.fract() == 0.0 && (0.0..=255.0).contains(c) => Some(*c as i32),
+            Value::Number(c) if c.fract() == 0.0 && (0.0..=255.0).contains(c) => Some(*c as i64),
             _ => None,
         })
         .collect()
@@ -441,7 +441,7 @@ impl IToolBase for ShellExecTool {
                     ]);
                 }
                 let mut extra = Object::new();
-                extra.insert("exitCode", Value::Number(f64::from(result.exit_code)));
+                extra.insert("exitCode", Value::Number(result.exit_code as f64));
                 extra.insert("timedOut", Value::Bool(result.timed_out));
                 extra.insert("durationMs", Value::Number(result.duration_ms));
                 if stale.is_some() {
@@ -484,7 +484,7 @@ impl ITool for ShellExecTool {}
 ///
 /// # Errors
 /// The matcher's own limits.
-pub fn predicate_exit_codes(command: &str) -> Result<HashSet<i32>, JsError> {
+pub fn predicate_exit_codes(command: &str) -> Result<HashSet<i64>, JsError> {
     // Operators outside quotes: grep -E "a|b" is one command.
     let unquoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'[^']*'"#, "gu")?.replace(command, "\"\"")?;
     if test(&CHAINED, &units(&unquoted))? {

@@ -39,7 +39,7 @@ fn missing() -> Done {
     }
 }
 
-fn printed(stdout: &str, exit_code: i32) -> Done {
+fn printed(stdout: &str, exit_code: i64) -> Done {
     Done {
         stdout: stdout.to_owned(),
         exit_code,
@@ -400,7 +400,7 @@ fn results_directory(spec: &SpawnSpec) -> Option<String> {
 #[derive(Default, Clone)]
 struct TestRun {
     stdout: String,
-    exit_code: i32,
+    exit_code: i64,
     trx: Vec<String>,
     timed_out: bool,
 }
@@ -444,7 +444,7 @@ fn measured(
     });
 }
 
-fn outcome(stdout: &str, exit_code: i32, trx: Vec<String>) -> TestRun {
+fn outcome(stdout: &str, exit_code: i64, trx: Vec<String>) -> TestRun {
     TestRun {
         stdout: stdout.to_owned(),
         exit_code,

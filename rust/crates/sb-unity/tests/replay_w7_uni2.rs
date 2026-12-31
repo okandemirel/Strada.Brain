@@ -583,7 +583,7 @@ fn fake_spawn(root: &str, replies: Vec<Value>, calls: Rc<RefCell<Vec<Value>>>) -
             Err(RunnerError(part("throws").replace("$T", &root)))
         } else {
             Ok(SpawnOutput {
-                code: num(get(&reply, "code").unwrap()) as i32,
+                code: num(get(&reply, "code").unwrap()) as i64,
                 stdout: part("stdout"),
                 stderr: part("stderr"),
             })

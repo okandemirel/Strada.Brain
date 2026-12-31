@@ -274,7 +274,7 @@ fn js(text: &str) -> JsString {
     JsString::from_units(units(text))
 }
 
-fn on_exit(attempt: &Rc<RefCell<Attempt>>, code: Option<i32>) {
+fn on_exit(attempt: &Rc<RefCell<Attempt>>, code: Option<i64>) {
     ACTIVE_LOGIN.set(None);
     let failed = {
         let mut a = attempt.borrow_mut();
@@ -290,7 +290,7 @@ fn on_exit(attempt: &Rc<RefCell<Attempt>>, code: Option<i32>) {
                 let error = if said.is_empty() {
                     js(&format!(
                         "codex login exited with code {}",
-                        number::number_to_string(f64::from(code))
+                        number::number_to_string(code as f64)
                     ))
                 } else {
                     let from = said.len().saturating_sub(500);

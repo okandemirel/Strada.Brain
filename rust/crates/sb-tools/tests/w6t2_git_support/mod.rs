@@ -98,7 +98,7 @@ struct Rule {
     argv: Vec<String>,
     stdout: String,
     stderr: String,
-    code: i32,
+    code: i64,
     always: bool,
     used: bool,
 }
@@ -111,7 +111,7 @@ fn rules(value: Option<&Value>) -> Vec<Rule> {
             stdout: get_str(rule, "stdout").unwrap_or_default(),
             stderr: get_str(rule, "stderr").unwrap_or_default(),
             code: match get(rule, "code") {
-                Some(Value::Number(n)) => *n as i32,
+                Some(Value::Number(n)) => *n as i64,
                 _ => 0,
             },
             always: get_bool(rule, "always"),

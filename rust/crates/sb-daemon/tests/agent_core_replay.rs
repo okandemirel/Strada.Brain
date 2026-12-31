@@ -444,7 +444,7 @@ async fn run(world: Value, log: Rc<(String, Cell<usize>)>) -> Value {
                             Err(AppError::new("git is gone"))
                         } else {
                             Ok(GitRun {
-                                exit_code: num(&git, "exitCode").unwrap() as i32,
+                                exit_code: num(&git, "exitCode").unwrap() as i64,
                                 stdout: js(&git, "stdout"),
                             })
                         };

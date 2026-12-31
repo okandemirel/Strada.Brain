@@ -583,7 +583,7 @@ impl Run {
             "pull" => {
                 let out = skill_pin::pull_skill_checkout(&world, &dir).await?;
                 object(vec![
-                    ("exitCode", number(f64::from(out.exit_code))),
+                    ("exitCode", number(out.exit_code as f64)),
                     ("stdout", out.stdout.clone().into()),
                     ("stderr", out.stderr.clone().into()),
                 ])

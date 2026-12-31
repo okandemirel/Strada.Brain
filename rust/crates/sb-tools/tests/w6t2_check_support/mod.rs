@@ -127,7 +127,7 @@ impl Host for Played {
         let status = ExitStatus {
             code: match (&signal, get(&answer, "code")) {
                 (Some(_), _) => None,
-                (None, Some(Value::Number(code))) => Some(*code as i32),
+                (None, Some(Value::Number(code))) => Some(*code as i64),
                 _ => Some(0),
             },
             signal,

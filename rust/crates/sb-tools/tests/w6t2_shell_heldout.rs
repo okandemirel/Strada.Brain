@@ -103,12 +103,7 @@ fn judge(world: &World, command: &JsString, cmd: bool) -> Value {
         Err(e) => thrown(&format!("{:?}", e.kind), &e.message),
     };
     let predicate = match predicate_exit_codes(&line) {
-        Ok(codes) => Value::Array(
-            codes
-                .into_iter()
-                .map(|c| Value::Number(f64::from(c)))
-                .collect(),
-        ),
+        Ok(codes) => Value::Array(codes.into_iter().map(|c| Value::Number(c as f64)).collect()),
         Err(e) => thrown(&format!("{:?}", e.kind), &e.message),
     };
     let mut process = vec![("PATH".to_owned(), format!("{}/nowhere", world.base))];

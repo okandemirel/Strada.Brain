@@ -550,7 +550,7 @@ mod unix {
                         },
                     },
                     None => ExitStatus {
-                        code: status.code(),
+                        code: status.code().map(i64::from),
                         signal: None,
                     },
                 },
@@ -646,7 +646,7 @@ mod unix {
             sb_rt::next_tick().await;
             listener(ChildEvent::Error(ProcError::System { message, code }));
             listener(ChildEvent::Close(ExitStatus {
-                code: Some(-errno),
+                code: Some(i64::from(-errno)),
                 signal: None,
             }));
             Ok(())

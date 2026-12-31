@@ -843,7 +843,7 @@ async fn login_steps(which: String, steps: Vec<Value>) -> Value {
             }
             "exit" => {
                 if let Some(child) = child {
-                    (child.listener)(LoginEvent::Exit(num_at(&step, "code").map(|c| c as i32)));
+                    (child.listener)(LoginEvent::Exit(num_at(&step, "code").map(|c| c as i64)));
                 }
             }
             "error" => {

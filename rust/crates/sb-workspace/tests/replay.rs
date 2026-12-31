@@ -267,7 +267,7 @@ fn runner(script: &Value, calls: &Calls, root: &str) -> WorkspaceCommandRunner {
             None => Ok(WorkspaceCommandResult {
                 stdout: out("stdout"),
                 stderr: out("stderr"),
-                exit_code: answer.get("exitCode").map_or(0.0, to_number) as i32,
+                exit_code: answer.get("exitCode").map_or(0.0, to_number) as i64,
                 timed_out: false,
                 duration_ms: 1.0,
             }),
@@ -831,7 +831,7 @@ async fn in_world(
             let done = done.unwrap_or_else(|e| {
                 let code = match &e {
                     sb_workspace::Error::Git { code, .. } => match code {
-                        ErrorCode::Exit(code) => f(f64::from(*code)),
+                        ErrorCode::Exit(code) => f(*code as f64),
                         ErrorCode::Name(name) => s(name),
                         ErrorCode::Null => Value::Null,
                     },

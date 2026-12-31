@@ -83,7 +83,7 @@ pub struct ReadinessResult {
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeployResult {
     pub success: bool,
-    pub exit_code: Option<i32>,
+    pub exit_code: Option<i64>,
     pub signal: Option<String>,
     pub stdout: JsString,
     pub stderr: JsString,

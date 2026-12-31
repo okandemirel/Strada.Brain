@@ -41,7 +41,7 @@ pub struct CodexRunOptions {
 /// How one spawn of the CLI ended.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CodexRun {
-    pub code: Option<i32>,
+    pub code: Option<i64>,
     pub stdout: String,
     pub stderr: String,
     pub timed_out: bool,
@@ -132,7 +132,7 @@ struct Output {
 }
 
 impl Output {
-    fn run(&self, code: Option<i32>, timed_out: bool) -> CodexRun {
+    fn run(&self, code: Option<i64>, timed_out: bool) -> CodexRun {
         CodexRun {
             code,
             stdout: self.stdout.clone(),

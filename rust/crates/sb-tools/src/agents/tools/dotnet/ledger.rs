@@ -53,7 +53,7 @@ pub(crate) struct BuildTarget {
 }
 
 pub(crate) struct Built<'a> {
-    pub exit_code: i32,
+    pub exit_code: i64,
     pub timed_out: bool,
     pub output: &'a str,
 }

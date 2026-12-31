@@ -79,7 +79,7 @@ fn signal_name(number: i32) -> Option<String> {
 }
 
 /// The number libuv gives a failure on Windows, for those Node reports on the child.
-fn uv_number(code: &str) -> i32 {
+fn uv_number(code: &str) -> i64 {
     match code {
         "EACCES" => -4092,
         "EAGAIN" => -4088,
@@ -224,6 +224,41 @@ fn is_file(path: &str) -> bool {
     attributes != INVALID_FILE_ATTRIBUTES && attributes & FILE_ATTRIBUTE_DIRECTORY == 0
 }
 
+/// A `std::process::Command` of the program Node would start for `file`, `path` being the
+/// child's `PATH`. `std` alone looks beside this program and in the system's folder before the
+/// `PATH`, never in the working directory, and for `.exe` only.
+///
+/// # Errors
+///
+/// `ENOENT` where Node finds none.
+pub fn std_command(
+    file: &str,
+    cwd: Option<&str>,
+    path: Option<&str>,
+) -> io::Result<std::process::Command> {
+    let cwd = match cwd {
+        Some(cwd) => cwd.to_owned(),
+        None => std::env::current_dir()?.to_string_lossy().into_owned(),
+    };
+    // SAFETY: the name is an empty null-terminated string.
+    let look_in_cwd = unsafe { NeedCurrentDirectoryForExePathW(wide("").as_ptr()) } != 0;
+    let look = |look_in_cwd| search_path(file, &cwd, path, look_in_cwd, &is_file);
+    let found = look(look_in_cwd).ok_or_else(|| sb_log::node_fs::node_error("ENOENT"))?;
+    // `std` finds an `.exe` on a `PATH` it is given, and the child then sees the name it was
+    // called by.
+    let name = found.rsplit('\\').next().unwrap_or_default();
+    let finds = match file.contains('.') {
+        true => name == file && file.to_ascii_lowercase().ends_with(".exe"),
+        false => name.strip_suffix(".exe") == Some(file),
+    };
+    let by_name = finds && Some(&found) == look(false).as_ref();
+    let mut command = std::process::Command::new(if by_name { file } else { &found });
+    if by_name && let Some(path) = path {
+        command.env("PATH", path);
+    }
+    Ok(command)
+}
+
 /// `cwd`, in its short form where it is too long for `CreateProcessW`.
 fn working_directory(spec: &SpawnSpec) -> Result<String, &'static str> {
     let cwd = match &spec.cwd {
@@ -259,7 +294,7 @@ fn start(spec: &SpawnSpec) -> Result<Started, &'static str> {
     // `IsWindowsBatchFile`: a script is not started without a shell.
     let trimmed = spec
         .file
-        .trim_end_matches(|c: char| c == '.' || c.is_whitespace());
+        .trim_end_matches(['.', ' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     if let Some((_, extension)) = trimmed.rsplit_once('.')
         && (extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat"))
     {
@@ -566,7 +601,7 @@ impl SystemChild {
                 signal: Some(name),
             },
             None => ExitStatus {
-                code: Some(code as i32),
+                code: Some(i64::from(code)),
                 signal: None,
             },
         })

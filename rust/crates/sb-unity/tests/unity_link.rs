@@ -87,7 +87,7 @@ impl Bench {
 }
 
 /// A CLI launcher that exits at once; `code` is a failing exit.
-fn launcher(code: Option<i32>) -> SpawnImpl {
+fn launcher(code: Option<i64>) -> SpawnImpl {
     Rc::new(move |_, _, _, done| {
         let error = code.map(|code| sb_proc::host::ExecError {
             message: "exit".to_owned(),

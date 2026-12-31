@@ -89,7 +89,7 @@ pub enum Script {
     Close {
         stdout: String,
         stderr: String,
-        code: Option<i32>,
+        code: Option<i64>,
         signal: Option<String>,
     },
     /// An `error` event 5 ms after the spawn, and nothing else.
@@ -98,11 +98,11 @@ pub enum Script {
     Hold,
 }
 
-pub fn exits(code: i32) -> Script {
+pub fn exits(code: i64) -> Script {
     says("", "", code)
 }
 
-pub fn says(stdout: &str, stderr: &str, code: i32) -> Script {
+pub fn says(stdout: &str, stderr: &str, code: i64) -> Script {
     Script::Close {
         stdout: stdout.to_owned(),
         stderr: stderr.to_owned(),
@@ -127,7 +127,7 @@ impl FakeHost {
         Rc::new(host)
     }
 
-    pub fn close(&self, child: usize, code: Option<i32>, signal: Option<&str>) {
+    pub fn close(&self, child: usize, code: Option<i64>, signal: Option<&str>) {
         let listener = self.listeners.borrow()[child].clone();
         listener(ChildEvent::Close(ExitStatus {
             code,

@@ -448,7 +448,7 @@ impl Host for Npm {
         let test = spec.args.get(1).is_some_and(|a| a == "test");
         let args = spec.args.join(" ");
         set_timeout(400.0, move || {
-            let close = |code: Option<i32>, signal: Option<&str>| {
+            let close = |code: Option<i64>, signal: Option<&str>| {
                 listener(ChildEvent::Close(ExitStatus {
                     code,
                     signal: signal.map(str::to_owned),

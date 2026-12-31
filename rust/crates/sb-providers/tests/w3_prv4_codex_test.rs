@@ -69,7 +69,7 @@ fn spawning(answer: impl Fn(&[String]) -> CodexRun + 'static) -> CodexSpawn {
     })
 }
 
-fn exited(code: i32, stdout: &str) -> CodexRun {
+fn exited(code: i64, stdout: &str) -> CodexRun {
     CodexRun {
         code: Some(code),
         stdout: stdout.to_owned(),

@@ -272,7 +272,7 @@ impl DotnetTestTool {
         }
 
         let mut extra = Object::new();
-        extra.insert("exitCode", Value::Number(f64::from(result.exit_code)));
+        extra.insert("exitCode", Value::Number(result.exit_code as f64));
         extra.insert("verdict", Value::String(JsString::from(verdict.as_str())));
         if !reports.is_empty() {
             extra.insert("total", Value::Number(summary.total));

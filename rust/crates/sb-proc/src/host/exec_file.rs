@@ -18,7 +18,7 @@ const MAX_BUFFER: usize = 1024 * 1024;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorCode {
     Name(String),
-    Exit(i32),
+    Exit(i64),
     Null,
 }
 
@@ -169,7 +169,8 @@ pub fn exec_file(
 }
 
 /// `execFile(file, args, { shell: true })` on Windows: one unquoted line for the command
-/// processor, which `error.message` also names in place of it.
+/// processor, which `error.message` also names in place of it. A `comspec` that is not `cmd`
+/// is given it as other shells are.
 ///
 /// # Errors
 ///
@@ -187,12 +188,21 @@ pub fn exec_file_shell(
         .into_iter()
         .find(|(name, value)| name.eq_ignore_ascii_case("comspec") && !value.is_empty())
         .map_or_else(|| "cmd.exe".to_owned(), |(_, value)| value);
-    let shelled = ["/d", "/s", "/c"]
-        .map(str::to_owned)
-        .into_iter()
-        .chain([format!("\"{line}\"")])
-        .collect::<Vec<_>>();
-    run(host, &comspec, &shelled, line, true, options, callback)
+    // `/^(?:.*\\)?cmd(?:\.exe)?$/i`
+    let name = comspec.rsplit('\\').next().unwrap_or_default();
+    let cmd = ["cmd", "cmd.exe"]
+        .iter()
+        .any(|known| name.eq_ignore_ascii_case(known));
+    let shelled = if cmd {
+        ["/d", "/s", "/c"]
+            .map(str::to_owned)
+            .into_iter()
+            .chain([format!("\"{line}\"")])
+            .collect::<Vec<_>>()
+    } else {
+        vec!["-c".to_owned(), line.clone()]
+    };
+    run(host, &comspec, &shelled, line, cmd, options, callback)
 }
 
 fn joined(file: &str, args: &[String]) -> String {

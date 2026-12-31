@@ -26,7 +26,7 @@ impl Verdict {
 /// MEASURED: `dotnet test` exits 0 for a filter that matches nothing and for a solution with
 /// no test project.
 pub(crate) fn judge_test_run(
-    exit_code: i32,
+    exit_code: i64,
     timed_out: bool,
     summary: &TestSummary,
     reports: usize,

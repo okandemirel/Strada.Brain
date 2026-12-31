@@ -306,7 +306,7 @@ pub enum LoginEvent {
     /// The message of the `error` event.
     Error(String),
     /// The code of the `exit` event; `None` for a signal.
-    Exit(Option<i32>),
+    Exit(Option<i64>),
 }
 
 pub type LoginListener = Rc<dyn Fn(LoginEvent)>;
