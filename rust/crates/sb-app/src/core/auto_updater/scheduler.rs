@@ -85,6 +85,21 @@ impl AutoUpdater {
         *self.0.interval.borrow_mut() = Some(handle);
     }
 
+    /// Says `message` through the notify function, as a check that found something does.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn notify_for_tests(&self, message: &JsString) {
+        self.notify(message);
+    }
+
+    /// Whether `init` looked for the install method, and `schedule_checks` set its timer.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn started_for_tests(&self) -> (bool, bool) {
+        (
+            self.0.install_method.get().is_some(),
+            self.0.interval.borrow().is_some(),
+        )
+    }
+
     fn when_it_updates(&self) -> &'static str {
         if self.0.restart.borrow().pending() {
             "Will update after the pending restart onto the last update."

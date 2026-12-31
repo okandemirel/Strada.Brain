@@ -283,6 +283,14 @@ impl GoalStorage {
         }
     }
 
+    /// [`GoalStorage::close`] for a holder that shares the storage, as the boot does.
+    pub fn close_shared(&self) -> Result<(), StorageError> {
+        match &self.connection {
+            Some(connection) => Ok(self.db.close(connection)?),
+            None => Ok(()),
+        }
+    }
+
     fn ensure_connection(&self) -> Result<&Handle, StorageError> {
         self.connection.as_ref().ok_or(StorageError::NotInitialized)
     }

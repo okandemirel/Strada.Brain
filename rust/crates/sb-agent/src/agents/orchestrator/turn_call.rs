@@ -79,6 +79,55 @@ struct Call {
     run_clock: Rc<dyn RunClock>,
 }
 
+impl Call {
+    /// The call of `silentStream`'s arguments, and the liveness re-arm.
+    #[allow(clippy::type_complexity)]
+    fn from_args(args: SilentStreamArgs) -> Result<(Self, Option<Rc<dyn Fn()>>), AppError> {
+        let SilentStreamArgs {
+            chat_id,
+            system_prompt,
+            session,
+            provider,
+            tool_definitions,
+            external_signal,
+            on_liveness,
+            run_clock,
+            turn_context,
+        } = args;
+        let session: SessionRef = session
+            .downcast::<RefCell<sb_session::agents::orchestrator_session_manager::Session>>()
+            .map_err(|_| AppError::new("silentStream: the session is not a session"))?;
+        let run_clock = run_clock
+            .as_deref()
+            .and_then(|c| <dyn Any>::downcast_ref::<Rc<dyn RunClock>>(c))
+            .cloned()
+            .ok_or_else(|| AppError::new("silentStream: a run clock is required"))?;
+        let call = Self {
+            chat_id,
+            system_prompt,
+            session,
+            provider,
+            tools: tool_definitions,
+            external_signal,
+            turn_context,
+            run_clock,
+        };
+        Ok((call, on_liveness))
+    }
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+impl Orchestrator {
+    /// `silentStreamFallback`.
+    pub async fn silent_stream_fallback_for_tests(
+        self: Rc<Self>,
+        args: SilentStreamArgs,
+    ) -> Result<ProviderResponse, AppError> {
+        let (call, _) = Call::from_args(args)?;
+        start(self.silent_stream_fallback(call)).await
+    }
+}
+
 impl Orchestrator {
     /// `new ModelGateway(this.silentStream)`.
     pub(crate) fn create_gateway(self: &Rc<Self>) -> Rc<ModelGateway> {
@@ -271,35 +320,7 @@ impl Orchestrator {
         self: Rc<Self>,
         args: SilentStreamArgs,
     ) -> Result<ProviderResponse, AppError> {
-        let SilentStreamArgs {
-            chat_id,
-            system_prompt,
-            session,
-            provider,
-            tool_definitions,
-            external_signal,
-            on_liveness,
-            run_clock,
-            turn_context,
-        } = args;
-        let session: SessionRef = session
-            .downcast::<RefCell<sb_session::agents::orchestrator_session_manager::Session>>()
-            .map_err(|_| AppError::new("silentStream: the session is not a session"))?;
-        let run_clock = run_clock
-            .as_deref()
-            .and_then(|c| <dyn Any>::downcast_ref::<Rc<dyn RunClock>>(c))
-            .cloned()
-            .ok_or_else(|| AppError::new("silentStream: a run clock is required"))?;
-        let call = Call {
-            chat_id,
-            system_prompt,
-            session,
-            provider,
-            tools: tool_definitions,
-            external_signal,
-            turn_context,
-            run_clock,
-        };
+        let (call, on_liveness) = Call::from_args(args)?;
 
         // Reasoning models may think in silence: their stall window is the initial timeout.
         let thinking_stall = (call.provider.capabilities().thinking_supported == Some(true))

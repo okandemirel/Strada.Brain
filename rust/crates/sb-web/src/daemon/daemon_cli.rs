@@ -181,6 +181,7 @@ impl DaemonReadiness for ReadinessChecker {
 }
 
 /// Context for the daemon commands, handed over once the daemon is up.
+#[derive(Clone)]
 pub struct DaemonContext {
     pub heartbeat_loop: Rc<dyn DaemonHeartbeat>,
     pub registry: Rc<TriggerRegistry>,

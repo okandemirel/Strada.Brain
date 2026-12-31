@@ -589,6 +589,7 @@ fn the_tool_execution_catch_block_archives_the_thrown_message() {
             read_only: Some(true),
             throws: Some(message.clone()),
             runs: RefCell::default(),
+            projects: RefCell::default(),
         });
         let env = archive_env(&dir);
         let orch = build_in(&dir.path(), vec![thrower], |o| o.env = Some(env));

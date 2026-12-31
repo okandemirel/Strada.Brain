@@ -225,6 +225,12 @@ impl AgentManager {
         manager
     }
 
+    /// The factory of the delegation tools each agent gets.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn delegation_factory_for_tests(&self) -> Option<DelegationToolFactory> {
+        self.delegation_tool_factory.borrow().clone()
+    }
+
     /// Sets the factory of the delegation tools each agent gets.
     pub fn set_delegation_factory(&self, factory: DelegationToolFactory) {
         *self.delegation_tool_factory.borrow_mut() = Some(factory);

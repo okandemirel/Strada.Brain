@@ -138,6 +138,12 @@ impl MessageRouter {
         *self.campaign_manager.borrow_mut() = Some(manager);
     }
 
+    /// What `set_campaign_manager` was given.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn campaign_manager_for_tests(&self) -> Option<Rc<dyn CampaignControl>> {
+        self.campaign_manager.borrow().clone()
+    }
+
     pub fn dispose(&self) {
         if let Some(timer) = self.startup_notice_timer.borrow_mut().take() {
             timer.clear();

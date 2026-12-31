@@ -401,7 +401,7 @@ pub struct RouteContext {
     /// Per-server limiter for POST /api/vaults/:id/search; absent in tests that skip it.
     pub vault_search_rate_limiter: Option<Rc<WebhookRateLimiter>>,
     pub dashboard_token: Option<String>,
-    pub identity_manager: Option<Rc<IdentityStateManager>>,
+    pub identity_manager: Option<Rc<std::cell::RefCell<IdentityStateManager>>>,
     pub capability_manifest: Option<String>,
     pub daemon_storage: Option<Rc<DaemonStorage>>,
     /// The RUNNING message/token limiter.

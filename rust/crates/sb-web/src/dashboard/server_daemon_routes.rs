@@ -179,7 +179,7 @@ fn daemon_status(res: &Response, ctx: &RouteContext) -> Result<(), AppError> {
         ctx.identity_manager
             .as_ref()
             .map_or(Value::Null, |manager| {
-                json_views::identity(&manager.get_state())
+                json_views::identity(&manager.borrow().get_state())
             })
     };
     let manifest = ctx

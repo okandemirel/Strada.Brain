@@ -86,6 +86,9 @@ pub(crate) struct Exec {
     wall: f64,
     /// Set by [`use_virtual_time`]: the milliseconds since `epoch`, moved by timers only.
     frozen: Cell<Option<u64>>,
+    /// Set by [`shift_wall_clock`]: what `date_now` adds to the wall clock.
+    #[cfg(any(test, feature = "test-hooks"))]
+    shift: Cell<f64>,
     idle: RefCell<Vec<Task<()>>>,
     panic: RefCell<Option<Panic>>,
     hooks: Hooks,
@@ -441,6 +444,8 @@ pub fn run_with<T: Clone + 'static>(
         epoch,
         wall: system_now(),
         frozen: Cell::default(),
+        #[cfg(any(test, feature = "test-hooks"))]
+        shift: Cell::default(),
         idle: RefCell::default(),
         panic: RefCell::default(),
         hooks,
@@ -538,12 +543,23 @@ fn system_now() -> f64 {
 
 /// `Date.now()`, which follows the timers under [`use_virtual_time`].
 pub fn date_now() -> f64 {
-    current()
+    let now = current()
         .and_then(|exec| {
             let frozen = exec.frozen.get()?;
             Some(exec.wall + frozen as f64)
         })
-        .unwrap_or_else(system_now)
+        .unwrap_or_else(system_now);
+    #[cfg(any(test, feature = "test-hooks"))]
+    let now = now + current().map_or(0.0, |exec| exec.shift.get());
+    now
+}
+
+/// For tests: `vi.setSystemTime` with a clock that goes on. From here on [`date_now`] on this
+/// executor reads `ms` later than it did; no timer moves.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn shift_wall_clock(ms: f64) {
+    let exec = exec();
+    exec.shift.set(exec.shift.get() + ms);
 }
 
 /// For tests: how many timers are armed, as `vi.getTimerCount()` counts them.

@@ -608,6 +608,10 @@ pub async fn initialize_multi_agent_delegation_stage(
             params.orchestrator.add_tool(tool)?;
         }
 
+        if let Some(router) = &params.provider_router {
+            router.set_tier_router(tier_router.clone());
+        }
+
         {
             let mut context = params.daemon_context.borrow_mut();
             context.delegation_manager = Some(manager.clone());
