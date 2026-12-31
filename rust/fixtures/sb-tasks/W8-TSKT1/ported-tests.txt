@@ -115,8 +115,8 @@ a direct worker for a policy-none task never acquires a lease and the admission 
 parks on the budget window without spending a failure retry, and closes what the run opened	ported_executor_main_settle::parks_on_the_budget_window_without_spending_a_failure_retry_and_closes_what_the_run_opened
 stamps the conversation scope the board was emitted under	ported_executor_main_settle::stamps_the_conversation_scope_the_board_was_emitted_under
 uses the chatId when the task names no conversation, and the monitorScope when it joins a parent episode	ported_executor_main_settle::uses_the_chat_id_when_the_task_names_no_conversation_and_the_monitor_scope_when_it_joins_a_parent_episode
-draws the board and its completion for the owner only	left: it needs the monitor bridge and a WebChannel (sb-web), which is not an allowed dependency of sb-tasks
-draws a failed board for the owner only	left: it needs the monitor bridge and a WebChannel (sb-web), which is not an allowed dependency of sb-tasks
+draws the board and its completion for the owner only	left: it needs the monitor bridge and a WebChannel (sb-web), which is not an allowed dependency of sb-tasks; waits with W10-WEB1, W10-WEB2
+draws a failed board for the owner only	left: it needs the monitor bridge and a WebChannel (sb-web), which is not an allowed dependency of sb-tasks; waits with W10-WEB1, W10-WEB2
 records the completion when publication outlasts the inactivity window (TSK-5)	ported_executor_main_settle::records_the_completion_when_publication_outlasts_the_inactivity_window_tsk_5
 the lost-workspace reaper does not reap a run whose lease it just released (TSK-4)	ported_executor_main_settle::the_lost_workspace_reaper_does_not_reap_a_run_whose_lease_it_just_released_tsk_4
 aborts the node whose own worktree vanished, settles it failed, and fails no task by the node's run id	ported_executor_main_settle::aborts_the_node_whose_own_worktree_vanished_settles_it_failed_and_fails_no_task_by_the_nodes_run_id
