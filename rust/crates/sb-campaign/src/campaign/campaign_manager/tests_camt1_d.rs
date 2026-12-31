@@ -1,6 +1,7 @@
 //! `campaign-manager.test.ts`, the cases starting in lines 2674-4004 (`W9-CAMT1`).
 //!
-//! The `it.each` at line 3349 (the envelope commit, eleven layouts) is one loop here.
+//! The `it.each` at line 3349 (the envelope commit, eleven layouts) is replayed by
+//! `tests_part3.rs`.
 
 #![allow(clippy::unwrap_used)]
 
@@ -31,11 +32,6 @@ use crate::re::{Rx, js_regex};
 js_regex!(
     COMMIT_NOTE_RE,
     r"Committed \d+ file\(s\) as `[0-9a-f]+`:",
-    ""
-);
-js_regex!(
-    ENVELOPE_NOTE_RE,
-    r"^ Committed \d+ file\(s\) as `[0-9a-f]+`: .*SprintWork\.cs",
     ""
 );
 
@@ -1066,187 +1062,6 @@ fn keeps_recordings_and_strada_out_of_the_envelope_and_untracks_what_was_swept_i
         assert!(std::path::Path::new(&h.path("Recordings/old-run/frame_0.png")).exists());
         assert_eq!(h.stored(&id).state, CampaignState::Executing);
     });
-}
-
-struct Layout {
-    name: &'static str,
-    ignore: &'static str,
-    info_exclude: Option<&'static str>,
-    strada: bool,
-    recordings: bool,
-    tracked_before: bool,
-}
-
-const fn layout(
-    name: &'static str,
-    ignore: &'static str,
-    strada: bool,
-    recordings: bool,
-) -> Layout {
-    Layout {
-        name,
-        ignore,
-        info_exclude: None,
-        strada,
-        recordings,
-        tracked_before: false,
-    }
-}
-
-fn layouts() -> Vec<Layout> {
-    vec![
-        layout(
-            ".strada/ ignored, no Recordings/",
-            ".strada/\n",
-            true,
-            false,
-        ),
-        layout(
-            ".strada/ ignored, Recordings/ not",
-            ".strada/\n",
-            true,
-            true,
-        ),
-        layout("both ignored", ".strada/\nRecordings/\n", true, true),
-        layout("only Recordings/ ignored", "Recordings/\n", true, true),
-        layout(
-            "Recordings/ ignored by a bracketed, anchored pattern",
-            "/[Rr]ecordings/\n",
-            true,
-            true,
-        ),
-        layout(
-            "both ignored by anchored patterns without a slash",
-            "/.strada\n/Recordings\n",
-            true,
-            true,
-        ),
-        Layout {
-            info_exclude: Some(".strada/\n"),
-            ..layout(
-                ".strada/ ignored through .git/info/exclude, not .gitignore",
-                "",
-                true,
-                true,
-            )
-        },
-        layout(
-            "their contents ignored, not the folders",
-            ".strada/*\nRecordings/**\n",
-            true,
-            true,
-        ),
-        layout("nothing ignored", "", true, true),
-        layout(
-            "both ignored, the sprint wrote to neither",
-            ".strada/\nRecordings/\n",
-            false,
-            false,
-        ),
-        Layout {
-            tracked_before: true,
-            ..layout(
-                "both ignored after an earlier envelope tracked them",
-                ".strada/\nRecordings/\n",
-                true,
-                true,
-            )
-        },
-    ]
-}
-
-async fn envelope_commit(h: &mut H, layout: &Layout) {
-    let name = layout.name;
-    let root = h.project_root.clone();
-    let ledger = h.path(".strada/ledger.json");
-    let old_frame = h.path("Recordings/old-run/frame_0.png");
-    if !layout.recordings {
-        std::fs::remove_dir_all(h.path("Recordings")).unwrap();
-    }
-    init_repo(&root, "test@test.local", "Test");
-    if let Some(exclude) = layout.info_exclude {
-        h.write_project(".git/info/exclude", exclude);
-    }
-    if layout.tracked_before {
-        write(&ledger, "{\"v\":1}");
-        write(&old_frame, "x");
-        commit_all(&root, "an earlier envelope swept them in");
-    }
-    h.write_project(".gitignore", layout.ignore);
-    commit_all(&root, "seed");
-
-    h.write_project("SprintWork.cs", "class SprintWork {}");
-    if layout.strada {
-        write(&ledger, "{\"v\":2}");
-    }
-    if layout.recordings {
-        h.write_project("Recordings/this-run/frame_0.png", "y");
-    }
-
-    let campaign = campaign_of(h, "c1", &["m1"]);
-    campaign.with(|c| c.milestones[0].spec.title = js("Sprint one"));
-    let note = h
-        .manager
-        .commit_milestone_work(&campaign, "m1")
-        .await
-        .unwrap()
-        .to_string_lossy();
-
-    assert!(matches(&ENVELOPE_NOTE_RE, &note), "{name}: {note}");
-    assert!(
-        git(&root, &["log", "-1", "--pretty=%s"]).contains("milestone green"),
-        "{name}"
-    );
-    assert!(
-        git(&root, &["show", "--name-only", "--format=", "HEAD"]).contains("SprintWork.cs"),
-        "{name}"
-    );
-    assert_eq!(
-        git(&root, &["ls-files", "--", ".strada", "Recordings"]).trim(),
-        "",
-        "{name}"
-    );
-    assert_eq!(
-        campaign.with(|c| c.milestones[0].evidence.commits.clone()),
-        Some(vec![git(&root, &["rev-parse", "HEAD"]).trim().to_owned()]),
-        "{name}"
-    );
-    if layout.recordings {
-        // Excluded or ignored, a capture frame is never even hashed.
-        let blob = git(
-            &root,
-            &["hash-object", "--", "Recordings/this-run/frame_0.png"],
-        );
-        assert!(
-            git_with(&root, &["cat-file", "-e", blob.trim()], &[]).is_err(),
-            "{name}"
-        );
-    }
-    if layout.tracked_before {
-        assert!(std::path::Path::new(&ledger).exists(), "{name}");
-        assert!(std::path::Path::new(&old_frame).exists(), "{name}");
-    }
-}
-
-/// commits the sprint's work: %s
-///
-/// commits the sprint's work: .strada/ ignored, no Recordings/
-/// commits the sprint's work: .strada/ ignored, Recordings/ not
-/// commits the sprint's work: both ignored
-/// commits the sprint's work: only Recordings/ ignored
-/// commits the sprint's work: Recordings/ ignored by a bracketed, anchored pattern
-/// commits the sprint's work: both ignored by anchored patterns without a slash
-/// commits the sprint's work: .strada/ ignored through .git/info/exclude, not .gitignore
-/// commits the sprint's work: their contents ignored, not the folders
-/// commits the sprint's work: nothing ignored
-/// commits the sprint's work: both ignored, the sprint wrote to neither
-/// commits the sprint's work: both ignored after an earlier envelope tracked them
-#[test]
-fn commits_the_sprints_work_whatever_the_project_ignores() {
-    for layout in layouts() {
-        println!("layout: {}", layout.name);
-        case(async move |h| envelope_commit(h, &layout).await);
-    }
 }
 
 // ---- coverage and receipts ----

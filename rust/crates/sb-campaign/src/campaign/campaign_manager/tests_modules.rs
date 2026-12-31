@@ -6,6 +6,9 @@ use std::path::PathBuf;
 
 use sb_acceptance::campaign::campaign_storage::codec;
 use sb_acceptance::campaign::model::{CampaignMilestone, MilestoneSpec, MilestoneStatus};
+use sb_acceptance::campaign::requirement_identity::{
+    content_fingerprint, decode_requirement, encode_requirement,
+};
 use sb_acceptance::campaign::scope_types::{
     AcceptanceSource, AcceptanceWriter, RequirementRow, WriterIndependence,
 };
@@ -545,8 +548,22 @@ fn call_case(op: &str, args: &[Value]) -> Value {
     }
 }
 
+/// A recorded `requirementKey` of a requirement that carries an identity: the string is what
+/// `encodeRequirement` writes for that identity, and the key is its lineage and this wording.
+fn keyed_on_lineage_and_wording(encoded: &JsString, key: &Value) -> bool {
+    let Some(identity) = decode_requirement(encoded).unwrap().identity else {
+        return false;
+    };
+    assert_eq!(&encode_requirement(&identity).unwrap(), encoded);
+    let wording = content_fingerprint(&identity.text.to_string_lossy()).unwrap();
+    let expected = format!("req:{}#{wording}", identity.lineage);
+    assert_eq!(key, &Value::from(expected));
+    true
+}
+
 #[test]
 fn the_helpers_answer_the_original_tests_calls() {
+    let identities = std::cell::Cell::new(0);
     for file in [
         "art-gap-vocabulary",
         "gdd-discovery",
@@ -562,9 +579,17 @@ fn the_helpers_answer_the_original_tests_calls() {
         ));
         assert_replay(&path, |case| {
             let args = case.input.as_array().unwrap_or_default();
-            Outcome::Ok(call_case(&case.op, args))
+            let answer = call_case(&case.op, args);
+            if case.op == "requirementKey"
+                && let Some(word) = args.first().and_then(Value::as_str)
+                && keyed_on_lineage_and_wording(word, &answer)
+            {
+                identities.set(identities.get() + 1);
+            }
+            Outcome::Ok(answer)
         });
     }
+    assert!(identities.get() >= 4, "{} identities", identities.get());
 }
 
 /// `homedir()` with no `HOME` is the account's own folder, which is outside any project here.

@@ -1688,7 +1688,51 @@ fn asked() -> Option<Vec<String>> {
     Some(lines.lines().map(str::to_owned).collect())
 }
 
-async fn play(input: Value, pinned: bool) -> Value {
+/// The layouts of `campaign-manager.test.ts`'s envelope commit (line 3349) are recorded under this.
+const ENVELOPE: &str = "git: test: the envelope commit, ";
+const FRAME: &str = "Recordings/this-run/frame_0.png";
+const OLD_FRAME: &str = "Recordings/old-run/frame_0.png";
+const LEDGER: &str = ".strada/ledger.json";
+
+/// What an envelope commit leaves behind, beyond what the case records. Which files there are to
+/// look at is what the case's own steps wrote.
+fn envelope_leaves(g: &Ground, input: &Value, name: &str) {
+    let steps = input.get("steps").and_then(Value::as_array).unwrap();
+    let wrote = |path: &str| {
+        steps.iter().any(|step| {
+            let step = step.as_array().unwrap();
+            string(&step[0]) == "file" && string(&step[1]) == path
+        })
+    };
+    let said = |args: &[&str]| git(&g.project, args).unwrap().trim().to_owned();
+    assert_eq!(
+        said(&["ls-files", "--", ".strada", "Recordings"]),
+        "",
+        "{name}"
+    );
+    assert_eq!(
+        g.cell.with(|c| c.milestones[0].evidence.commits.clone()),
+        Some(vec![said(&["rev-parse", "HEAD"])]),
+        "{name}"
+    );
+    if wrote(FRAME) {
+        // Excluded or ignored, a capture frame is never even hashed.
+        let blob = said(&["hash-object", "--", FRAME]);
+        assert!(
+            git(&g.project, &["cat-file", "-e", &blob]).is_none(),
+            "{name}: the frame is in the object store"
+        );
+    }
+    // Where an earlier commit had swept them in, they are dropped from the index alone.
+    if wrote(OLD_FRAME) {
+        for kept in [LEDGER, OLD_FRAME] {
+            let at = PathBuf::from(&g.project).join(kept);
+            assert!(at.exists(), "{name}: {kept} left the disk");
+        }
+    }
+}
+
+async fn play(name: &str, input: Value, pinned: bool) -> Value {
     // A git probe waits for its child under a timer, which a virtual clock would run out at once;
     // those cases read no date.
     if pinned {
@@ -1757,6 +1801,9 @@ async fn play(input: Value, pinned: bool) -> Value {
         results.push(Value::Object(result));
     }
     BUILDS.with(|b| *b.borrow_mut() = None);
+    if name.starts_with(ENVELOPE) {
+        envelope_leaves(&g, &input, name);
+    }
     g.manager.set_part3_others(None);
     g.manager.dispose().unwrap().await;
     Value::Array(results)
@@ -1815,7 +1862,8 @@ fn run(case: &Case) -> Outcome {
         }
     }
     let pinned = !case.name.starts_with("git:") && !case.name.starts_with("argv:");
-    let out = sb_rt::run(play(input, pinned)).unwrap();
+    let name = case.name.clone();
+    let out = sb_rt::run(async move { play(&name, input, pinned).await }).unwrap();
     Outcome::Ok(unordered_evidence(&out))
 }
 
@@ -1827,6 +1875,10 @@ fn fixture_path() -> PathBuf {
 fn replay_cases(fake_git: bool) {
     let mut cases = sb_replay::load_here(&fixture_path()).unwrap();
     cases.retain(|c| c.name.starts_with("argv:") == fake_git);
+    if !fake_git {
+        let layouts = cases.iter().filter(|c| c.name.starts_with(ENVELOPE));
+        assert_eq!(layouts.count(), 11, "the envelope layouts");
+    }
     compare(cases);
 }
 
