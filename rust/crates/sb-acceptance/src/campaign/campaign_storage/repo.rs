@@ -443,6 +443,21 @@ impl CampaignStorage {
         )
     }
 
+    /// Any active campaign of this project root?
+    pub fn has_active_for_project(&self, project_root: &str) -> Result<bool, StorageError> {
+        let (placeholders, states) = active_states();
+        let mut params = vec![Value::from(project_root)];
+        params.extend(states);
+        Ok(!self
+            .query(
+                format!(
+                    "SELECT 1 FROM campaigns WHERE project_root = ? AND state IN ({placeholders}) LIMIT 1"
+                ),
+                params,
+            )?
+            .is_empty())
+    }
+
     pub fn has_active_for_chat(
         &self,
         chat_id: &str,

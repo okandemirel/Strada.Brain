@@ -74,11 +74,7 @@ fn unreported(h: &Harness) -> Vec<String> {
 
 /// `storage.hasActiveForProject(projectRoot)`.
 fn active_for_project(h: &Harness) -> bool {
-    h.storage()
-        .list_active()
-        .unwrap()
-        .iter()
-        .any(|c| c.campaign.project_root == h.project_root)
+    h.storage().has_active_for_project(&h.project_root).unwrap()
 }
 
 /// `manager.tryHandleIncoming` of a message in `cli-local`.
@@ -517,7 +513,7 @@ fn a_gate_waiting_when_the_process_stopped_still_expires_after_a_restart() {
         h.fresh("campaigns-gate-boot.db");
         own_manager(&h, Some(72.0 * 60.0 * 60_000.0));
         let id = at_the_gate(&h).await;
-        // Not awaited, as the original's is not.
+        // Disposed without waiting for its probes.
         drop(h.manager().dispose().unwrap());
         h.reopen_storage("campaigns-gate-boot.db");
         own_manager(&h, Some(1.0));
