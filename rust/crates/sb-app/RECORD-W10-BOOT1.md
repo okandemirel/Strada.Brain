@@ -143,10 +143,7 @@ while they ran and was not merged again.
 
 ## Not done, and limits of the tests
 
-- `chokidar` polls binary files at 300 ms; the port polls every file at 100 ms.
 - A linked file changed through another hard link is not noticed.
-- The dashboards' `get_memory_stats` answers nothing where the original's `getStats()` would
-  throw (an indexed AgentDB chunk without its text).
 - Nothing was run on macOS; the link-following code for kqueue has not been exercised.
 - The `check.json` case ending "a link to the folder it is in" depends on the system and runs on
   Linux only. The polling test has a 150 s bound.
@@ -165,3 +162,35 @@ Nothing here is wired into the binary. It has to:
 The last two are built by `bootstrap.ts` and the daemon stage, which are not files of this unit.
 
 - End: Thu Dec 31 03:40:31 UTC 2026
+
+## Follow-up
+
+Two differences listed earlier are gone, and are no longer under "Not done".
+
+- Memory statistics that throw now reach the caller: `/api/memory`, `/api/metrics` and
+  `/api/tools` answer 500, and the WebSocket server's metrics interval raises
+  `uncaughtException` and goes on. `sb-web`'s `websocket_server::GetMemoryStats` returns a
+  `Result` (a change of a public signature; the `sb-web` tests that build it follow). Tests:
+  `a_memory_that_cannot_count_itself_fails_the_dashboard_s_requests` in
+  `sb-app/tests/w10_boot1_check_boot.rs`, committed failing first, and
+  `memory_statistics_that_throw_in_the_metrics_interval_are_uncaught` in
+  `sb-web/tests/w10_web4_ported.rs`, which fails when the error is dropped.
+- When polling, paths with a binary extension, folders included, are looked at every 300 ms and
+  the rest every `interval` (100, or `CHOKIDAR_INTERVAL`). Nothing in the port needed 100 for
+  them. In `sb-retrieval`: `vault/watcher/binary_paths.rs` (the original's list) and two timers in
+  `NativeBackend::following`. Test: `sb-retrieval/tests/w10_boot1_binary_poll.rs`, on virtual
+  time, committed failing first.
+
+Left as they are:
+
+- A linked file changed through another hard link is not noticed.
+- The 5 ms delay before a notified folder is read.
+
+Seen and not changed: the vault's watcher (`NativeBackend::new`, not a file of this unit) still
+polls binary files at its own poll interval, where `chokidar` there uses 300 ms as well.
+
+Checks: `cargo fmt --check` and workspace clippy with `--all-targets` clean; `cargo test` of
+`sb-app` (654 passed), `sb-web` (1106) and `sb-retrieval` (802); the key test (3 passed). The four
+shards were not run again.
+
+Follow-up end: Thu Dec 31 04:01:25 UTC 2026
