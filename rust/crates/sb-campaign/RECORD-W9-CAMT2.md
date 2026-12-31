@@ -17,13 +17,15 @@ skipped. The port found no porting error in product code.
 | `tests_camt2/gdd.rs` | 474 |
 | `tests_camt2/intake.rs` | 201 |
 | `tests_camt2/ladder.rs` | 692 |
-| `tests_camt2/players.rs` | 829 |
+| `tests_camt2/players.rs` | 827 |
 | `tests_camt2/receipts.rs` | 394 |
 | `tests_camt2/report.rs` | 69 |
 | `tests_camt2/support.rs` | 1414 |
 
 The original range is 4045 lines. `support.rs` holds the helpers of lines 1-251 and the fakes; it is
-this unit's own, as the units ran at the same time and none had merged a support module.
+this unit's own, written while no support module had been merged. `tests_camt1_support.rs` and
+`tests_camt3_support.rs` reached `feat/rust-next` afterwards. **Not done:** this unit was not moved
+onto one of them.
 
 ## Changes outside the unit's own files
 
@@ -125,17 +127,21 @@ first appearance (`wait!` is the 60 s state wait):
 
 ## Gates
 
-On a tree that holds `origin/feat/rust-next` at 8e459f9a0 (Linux, Node 26.15.0). The W9-CAM3 branch
-was merged too; `feat/rust-next` did not hold it yet. The merge needed one resolution in
-`tests/replay_modules.rs` and one new `Task` field in `support.rs`.
+On a tree that holds `origin/feat/rust-next` at d10be27db (Linux, Node 26.15.0, git 2.43.0). The
+W9-CAM3 branch was merged too. The last merge conflicted in `mod.rs` and `delivery/gates.rs`, so the
+gates were run again after it.
 
 - `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`, whole workspace: clean.
-- `python3 ci/shard.py N 4`: parts 0, 1 and 2 passed (3768, 4231 and 4348 tests). Part 3 passed 4079
-  tests and failed one program, `xtask` `fix_guarded_rewrite_test` (3 tests). It fails the same way
-  on a clean checkout of 8e459f9a0 without this branch; this unit does not touch `xtask`.
-- `npx vitest run src/tests/provider-key-literals.test.ts`: passed.
+- `cargo test -p sb-campaign`: passed (439 lib tests).
+- `python3 ci/shard.py N 4`: parts 0, 1 and 2 passed (4294, 4604 and 4439 tests). **Part 3 is not
+  green here**: 3526 tests passed and one program failed, `xtask` `fix_guarded_rewrite_test` (3
+  tests). It needs git 2.44 or newer (`xtask/RECORD-W11-GATE1.md`); this machine has 2.43.0. This
+  unit does not touch `xtask`.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: passed (run again after the last merge).
 - The original `src/campaign/campaign-manager.test.ts`: 438 of 438 passed.
+- The unit's 104 cases passed five runs in a row under 16 busy loops on 4 cores.
 
 ## Times
 
 - Start: Thu Dec 31 00:04:26 UTC 2026
+- End: Thu Dec 31 04:37:13 UTC 2026
