@@ -24,6 +24,25 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// Whether a recorded answer holds only on Linux, so that the case is left out on Windows: a
+/// lock of pid 1 or -1, which live there and are no process on Windows; a root spelled from
+/// the working directory (`$REL`), which no path does between two drives; or a runtime matched
+/// by its `cwd` to `//r/.`, which is a network share there.
+fn linux_only(case: &Case) -> bool {
+    let pids = ["pid 1 ", "pid -1 ", "pid 1e0 "];
+    let share = case.op == "matching"
+        && case
+            .input
+            .get("installRoot")
+            .and_then(Value::as_str)
+            .is_some_and(|root| root.to_string_lossy() == "//r/.")
+        && matches!(&case.expect, Outcome::Ok(Value::Array(found))
+            if found.iter().any(|one| one.get("cwd").and_then(Value::as_str).is_some()));
+    share
+        || pids.iter().any(|pid| case.name.starts_with(pid))
+        || sb_js::json::stringify(&case.input).is_ok_and(|input| input.contains("$REL"))
+}
+
 fn replay(name: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-instance")
@@ -36,12 +55,21 @@ fn replay(name: &str) {
     // its cases.
     let mut cases = load_here(&path).expect("the fixture");
     cases.retain(|case| !common::names_no_namespace(&case.input));
+    cases.retain(|case| !(cfg!(windows) && linux_only(case)));
     for case in &mut cases {
         if let Outcome::Ok(value) = &mut case.expect {
             *value = common::without_linux_identity(value);
+            if cfg!(windows) {
+                *value = common::as_on_windows(value);
+            }
         }
     }
-    let report = sb_replay::replay(&cases, run);
+    let report = sb_replay::replay(&cases, |case| match run(case) {
+        Outcome::Ok(value) if cfg!(windows) => {
+            Outcome::Ok(common::with_recorded_separators(&value))
+        }
+        other => other,
+    });
     assert!(report.failed == 0, "{name}: {report}");
 }
 
@@ -107,7 +135,11 @@ fn the_recorded_port_and_signal_cases_replay_equal() {
     let server = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
     let busy = f64::from(server.local_addr().expect("its address").port());
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-instance/ports.json");
-    assert_replay(&path, |case| run_port(case, busy));
+    let mut cases = load_here(&path).expect("the fixture");
+    // Left out on Windows: a wildcard listen succeeds beside a listener on 127.0.0.1 there.
+    cases.retain(|case| !(cfg!(windows) && case.name == "probe 2"));
+    let report = sb_replay::replay(&cases, |case| run_port(case, busy));
+    assert!(report.failed == 0, "ports.json: {report}");
 }
 
 #[test]

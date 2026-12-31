@@ -19,7 +19,12 @@ pub fn set_unwritable(refusal: Option<(&str, &str)>) {
 pub(super) fn refusal(syscall: &str, path: &str) -> Result<(), FsError> {
     UNWRITABLE.with_borrow(|unwritable| match unwritable {
         Some((root, code))
-            if path == root || path.starts_with(&format!("{}/", root.trim_end_matches('/'))) =>
+            if path == root
+                || path.starts_with(&format!(
+                    "{}{}",
+                    root.trim_end_matches(sb_js::path::SEP),
+                    sb_js::path::SEP
+                )) =>
         {
             Err(FsError {
                 code: code.clone(),

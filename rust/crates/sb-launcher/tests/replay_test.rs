@@ -25,7 +25,7 @@ use sb_launcher::scripts::source_launcher::{
     uninstall_command,
 };
 use sb_log::runtime_paths::{Env, Platform};
-use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
+use sb_replay::{Case, Outcome, TempDir, object};
 
 fn text(value: &Value) -> String {
     value.as_str().unwrap().to_string_lossy()
@@ -177,14 +177,25 @@ fn pure(case: &Case) -> Option<Value> {
     })
 }
 
-/// The spec with `$T` put in.
-fn expand(value: &Value, t: &str) -> Value {
+/// The spec with `$T` put in. `native`: a path under it is spelled as this system joins one,
+/// which is what a `PATH` entry has to equal.
+fn expand(value: &Value, t: &str, native: bool) -> Value {
     match value {
-        Value::String(s) => s.to_string_lossy().replace("$T", t).as_str().into(),
-        Value::Array(items) => Value::Array(items.iter().map(|v| expand(v, t)).collect()),
-        Value::Object(o) => {
-            Value::Object(o.iter().map(|(k, v)| (k.clone(), expand(v, t))).collect())
+        Value::String(s) => {
+            let mut text = s.to_string_lossy();
+            if native && text.contains("$T") {
+                text = text.replace('/', std::path::MAIN_SEPARATOR_STR);
+            }
+            text.replace("$T", t).as_str().into()
         }
+        Value::Array(items) => {
+            Value::Array(items.iter().map(|v| expand(v, t, native)).collect())
+        }
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| (k.clone(), expand(v, t, native)))
+                .collect(),
+        ),
         other => other.clone(),
     }
 }
@@ -455,7 +466,10 @@ fn world(spec: &Value) -> Value {
     build(spec, &t);
     let events: Events = Rc::default();
     for raw in spec.get("calls").unwrap().as_array().unwrap() {
-        let one = expand(raw, &t);
+        let windows = raw
+            .get("options")
+            .is_some_and(|o| platform(o) == Some(Platform::Win32));
+        let one = expand(raw, &t, windows);
         let said = Rc::new(Said::default());
         if let Some(chunks) = one.get("stdin").and_then(Value::as_array) {
             said.tty.set(flag(&one, "tty") != Some(false));
@@ -494,7 +508,8 @@ fn world(spec: &Value) -> Value {
         }
     }
     let events = json::stringify(&Value::Array(events.take())).unwrap();
-    let events = json::parse(&events.replace(&t, "$T")).unwrap();
+    // As the JSON text spells it: each `\` of a Windows path is doubled there.
+    let events = json::parse(&events.replace(&t.replace('\\', "\\\\"), "$T")).unwrap();
     object([("events", events), ("tree", tree(&t))])
 }
 
@@ -519,15 +534,66 @@ fn fake_git(dir: &str, words: &str) {
     sb_log::node_fs::set_mode(&file, 0o755).unwrap();
 }
 
+/// As recorded: with `/`, and no drive where `path.resolve` put the working directory's.
+fn slashed(value: &Value) -> Value {
+    match value {
+        Value::String(text) => {
+            let cwd = std::env::current_dir().unwrap();
+            let drive: String = cwd.to_string_lossy().chars().take(2).collect();
+            let text = text.to_string_lossy().replace('\\', "/").replace("//", "/");
+            text.replace(&drive, "").as_str().into()
+        }
+        Value::Array(items) => Value::Array(items.iter().map(slashed).collect()),
+        Value::Object(o) => {
+            Value::Object(o.iter().map(|(k, v)| (k.clone(), slashed(v))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
+/// Whether a POSIX install of the world is recorded as finding its own folder on a `PATH`
+/// under `$T`.
+fn found_on_a_posix_path(case: &Case) -> bool {
+    let found = |call: &Value| {
+        let Some(options) = call.get("options") else {
+            return false;
+        };
+        let folder = opt(options, "installDir").unwrap_or_else(|| {
+            format!("{}/.local/bin", opt(options, "homeDir").unwrap_or_default())
+        });
+        let path = options.get("env").and_then(|e| opt(e, "PATH"));
+        opt(call, "fn").as_deref() == Some("install")
+            && platform(options) != Some(Platform::Win32)
+            && folder.contains("$T")
+            && path.is_some_and(|p| p.split(':').any(|entry| entry == folder))
+    };
+    let calls = case.input.get("calls").and_then(Value::as_array);
+    calls.is_some_and(|calls| calls.iter().any(found))
+}
+
 fn replay_file(name: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-launcher");
-    let report = assert_replay(&path.join(name), |case| {
-        if case.op == "world" {
-            Outcome::Ok(world(&case.input))
-        } else {
-            Outcome::Ok(pure(case).unwrap())
+    let mut cases = sb_replay::load_here(&path.join(name)).unwrap();
+    if cfg!(windows) {
+        // Left out on Windows: a POSIX `PATH` is split on `:`, the drive's colon too, so no
+        // entry of it is the folder the launcher was installed in.
+        cases.retain(|case| !found_on_a_posix_path(case));
+        for case in &mut cases {
+            if let Outcome::Ok(value) = &mut case.expect {
+                *value = slashed(value);
+            }
         }
-    });
+    }
+    let run = |case: &Case| {
+        let got = if case.op == "world" {
+            world(&case.input)
+        } else {
+            pure(case).unwrap()
+        };
+        Outcome::Ok(if cfg!(windows) { slashed(&got) } else { got })
+    };
+    let report = sb_replay::replay(&cases, run);
+    assert!(report.failed == 0, "{name}: {report}");
     println!("{report}");
 }
 
