@@ -129,6 +129,16 @@ that started at the call.
 recordings of the writer were made again under load and came out the same. Every player verdict
 names its platform, so no recorded case depends on the host.
 
+## Other changes to name
+
+- `bootstrap_stages_types.rs` (W10-BOOT1): `CreateDelegationTools` is an `Rc`, and
+  `CreateReadinessChecker` answers a `Result`.
+- `sb-orchestrate` tests `delt1_manager/{budget,within_run}.rs` and `replay_delegation.rs` follow
+  the `AgentBudgetCap` type.
+- `sb-campaign` (W9-CAMT3): `sb-app` is a dev-dependency, and the six failed phone builds of
+  `tests_camt3_d_failed_builds.rs` run on `build_evidence_from_tool_result`. This closes the
+  `campaign-manager.test.ts` cases that call it.
+
 ## Cases for other units
 
 The two cases W8-AGT4 left that read `src/core/bootstrap.ts` are not about these files; they belong
