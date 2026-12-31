@@ -37,11 +37,15 @@ struct Node {
 impl Node {
     fn start(home: &str, db: &str) -> Node {
         let repository: PathBuf =
-            std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap();
+            sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap();
         let sandbox = repository.join("rust/crates/sb-replay/node/sandbox.mjs");
-        let mut child = Command::new("node")
+        // A `file:` URL, which takes `/` and no drive letter as its host.
+        let sandbox = sandbox.to_str().unwrap().replace('\\', "/");
+        let sandbox = format!("file:///{}", sandbox.trim_start_matches('/'));
+        let mut command = Command::new("node");
+        command
             .args(["--import", "tsx", "--import"])
-            .arg(format!("file://{}", sandbox.to_str().unwrap()))
+            .arg(sandbox)
             .arg(repository.join("rust/fixtures/sb-budget/driver.ts"))
             .arg(db)
             .current_dir(&repository)
@@ -51,7 +55,16 @@ impl Node {
             .env("STRADA_HOME", home)
             .env("TMPDIR", home)
             .env("TSX_DISABLE_CACHE", "1")
-            .env("TZ", "UTC")
+            .env("TZ", "UTC");
+        if cfg!(windows) {
+            // Node does not start without SystemRoot, and reads its home and temporary folder here.
+            command
+                .env("SystemRoot", std::env::var_os("SystemRoot").unwrap())
+                .env("USERPROFILE", home)
+                .env("TEMP", home)
+                .env("TMP", home);
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
