@@ -670,6 +670,7 @@ pub(super) struct Attached {
 }
 
 type Vision = Rc<dyn Fn() -> Result<String, AppError>>;
+type DownFor = Rc<dyn Fn(&str) -> bool>;
 
 /// The variables of the `describe`, and the fakes that read them.
 pub(super) struct Ctl {
@@ -677,7 +678,7 @@ pub(super) struct Ctl {
     /// Chat and text of every message sent.
     pub(super) messages: RefCell<Vec<(String, String)>>,
     /// Matches: the messenger is down for this text.
-    pub(super) messenger_down_for: RefCell<Option<Rc<dyn Fn(&str) -> bool>>>,
+    pub(super) messenger_down_for: RefCell<Option<DownFor>>,
     /// Runs inside the send, before the message is kept.
     pub(super) messenger_hook: RefCell<Option<Rc<dyn Fn()>>>,
     pub(super) compile_verdict: RefCell<CompileVerdict>,

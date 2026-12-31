@@ -3,13 +3,19 @@
 
 #![allow(clippy::unwrap_used, clippy::doc_markdown)]
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use sb_acceptance::campaign::campaign_storage::StoredCampaign;
 use sb_acceptance::campaign::model::CampaignState;
+use sb_acceptance::campaign::types::{PlayerBuildEvidence, PlaythroughEvidence};
+use sb_contracts::tasks::test_verdict::TaskTestVerdict;
 use sb_contracts::tasks::types::{TaskCancelReason, TaskStatus};
 use sb_js::JsString;
 
+use super::planning::CampaignPlanning;
 use super::tasks::CampaignTasks;
-use super::tests_camt1_support::{H, case, js, wait_for};
+use super::tests_camt1_support::{FakePlanner, H, case, js, json, wait_for};
 
 const REVIVE: &str = "kampanya devam";
 
@@ -380,7 +386,7 @@ fn a_milestone_that_has_not_run_yet_is_not_legacy_and_a_shared_preamble_is_not_o
             1,
             &format!("{preamble}build the orchards, PlayMode green."),
         );
-        assert!(preamble.len() >= 120);
+        assert!(preamble.encode_utf16().count() >= 120);
 
         // Shares the first 120 characters of a PRE-UPGRADE milestone's prompt, then diverges.
         let opening: String = prompt_of(&stored, 0).chars().take(120).collect();
@@ -388,8 +394,7 @@ fn a_milestone_that_has_not_run_yet_is_not_legacy_and_a_shared_preamble_is_not_o
             "cli-local",
             &format!("{opening}AND SOMETHING ELSE ENTIRELY"),
         );
-        h.tasks
-            .mark_terminal(&shares_preamble, TaskStatus::Blocked);
+        h.tasks.mark_terminal(&shares_preamble, TaskStatus::Blocked);
         // Carries the WHOLE prompt of a milestone that has never been submitted.
         let matches_unsubmitted = h.tasks.submit_as_case(
             "cli-local",
@@ -452,9 +457,7 @@ fn a_campaign_persisted_before_ownership_existed_still_retires_its_orphans() {
         let id = started(h, "# GDD").await;
         let mut stored = h.stored(&id);
         // An orphan carrying the milestone's prompt, and no ownership ledger.
-        let orphan_id = h
-            .tasks
-            .submit_as_case("cli-local", &prompt_of(&stored, 0));
+        let orphan_id = h.tasks.submit_as_case("cli-local", &prompt_of(&stored, 0));
         h.tasks.mark_terminal(&orphan_id, TaskStatus::Blocked);
         forget_owned_tasks(&mut stored);
         stored.milestones[0].evidence.task_id = Some("task_gone".into());
@@ -559,10 +562,7 @@ const BUILD_SETTINGS_ONE_GAME_SCENE: &str =
 
 /// A project whose one shipped scene renders nothing while a prefab does.
 fn write_empty_scene_project(h: &H) {
-    h.write_project(
-        "Assets/Scenes/Game.unity",
-        "GameObject:\n  m_Name: Root",
-    );
+    h.write_project("Assets/Scenes/Game.unity", "GameObject:\n  m_Name: Root");
     h.write_project(
         "Assets/Prefabs/Seed.prefab",
         "MeshRenderer:\n  m_Materials: []",
@@ -755,5 +755,502 @@ fn a_hygiene_line_the_planner_wrote_in_its_own_case_is_replaced_too() {
         // The rest of the deliverables list is untouched.
         assert!(prompt.contains("Wire the HUD"));
         assert!(prompt.contains("Ship it"));
+    });
+}
+
+const PLAYMODE_GREEN: &str =
+    "PlayMode verification passed: 83 of 83 tests passed (unfiltered — the whole PlayMode suite)";
+const SUITE_GREEN: &str = "83 of 83 tests passed (unfiltered — the whole PlayMode suite)";
+const BUILT_AT: &str = "/tmp/Builds/StandaloneOSX/Game.app";
+
+fn verdict(detail: &str, unfiltered: bool) -> TaskTestVerdict {
+    TaskTestVerdict {
+        tests_green: Some(true),
+        detail: js(detail),
+        unfiltered: Some(unfiltered),
+        failed_tests: None,
+        failed_tests_omitted: None,
+        asset_sourcing_blind: None,
+        run_integrity: None,
+    }
+}
+
+/// The task completes with a green verdict.
+fn complete_green(h: &H, task: &str, said: &str) {
+    h.tasks
+        .set_verification(task, verdict(PLAYMODE_GREEN, true));
+    h.tasks.emit("task:completed", task, Some(said));
+}
+
+/// `state === "done"`, then the delivery message: `done` is persisted before the report is sent.
+async fn delivery(h: &H, id: &str) {
+    h.state(id, CampaignState::Done).await;
+    wait_for("the delivery message", || h.ctl.told("Campaign delivery")).await;
+}
+
+fn final_findings(stored: &StoredCampaign) -> Option<String> {
+    stored.milestones[2]
+        .evidence
+        .structure_findings
+        .as_ref()
+        .map(|lines| {
+            lines
+                .iter()
+                .map(JsString::to_string_lossy)
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+}
+
+/// refuses delivery on a FILTERED green — the whole suite must be seen
+#[test]
+fn refuses_delivery_on_a_filtered_green_the_whole_suite_must_be_seen() {
+    case(async |h| {
+        *h.ctl.run_record.borrow_mut() = None; // this sprint leaves no NUnit record
+        // Audited 2026-09-03: the filtered runs were green while the one unfiltered run
+        // reported several failures.
+        let id = reach_final_sprint(h, "# GDD").await;
+
+        h.tasks.set_verification(
+            "task_3",
+            verdict(
+                "PlayMode verification passed: 2 of 2 tests passed (filter: SeasonOutcomeTests)",
+                false,
+            ),
+        );
+        h.tasks
+            .emit("task:completed", "task_3", Some("green, shipping"));
+        h.submitted(4).await;
+
+        assert_eq!(h.stored(&id).state, CampaignState::Executing);
+        assert!(h.tasks.prompt(3).contains("FILTERED"));
+        assert!(!h.ctl.told("Campaign delivery"));
+    });
+}
+
+/// names the tests that were RED on the way in the delivery report
+#[test]
+fn names_the_tests_that_were_red_on_the_way_in_the_delivery_report() {
+    case(async |h| {
+        // Audited 2026-09-03: a failed-test count reached the report without the name.
+        let id = reach_final_sprint(h, "# GDD").await;
+
+        h.tasks.set_verification(
+            "task_3",
+            TaskTestVerdict {
+                failed_tests: Some(vec![
+                    "Kiln.Pottery.PlayModeTests.FiringTests.SlowCooling_KeepsGlazeIntact".into(),
+                ]),
+                failed_tests_omitted: Some(3.0),
+                ..verdict(SUITE_GREEN, true)
+            },
+        );
+        h.tasks
+            .emit("task:completed", "task_3", Some("green, shipping"));
+        delivery(h, &id).await;
+
+        let report = h
+            .ctl
+            .messages
+            .borrow()
+            .iter()
+            .map(|(_, text)| text.clone())
+            .find(|text| text.contains("Campaign delivery"))
+            .unwrap();
+        assert!(report.contains("SlowCooling_KeepsGlazeIntact"));
+        assert!(report.contains("+3 more"));
+        // A DELIVERED campaign is not recoverable: whatever it retired was hard cancelled.
+        for task in h.tasks.all_cancelled() {
+            assert_eq!(h.tasks.cancel_reason(&task), None);
+        }
+    });
+}
+
+/// bounces the final sprint for a missing play-through even when the suite is green (measured 2026-09-10)
+#[test]
+fn bounces_the_final_sprint_for_a_missing_play_through_even_when_the_suite_is_green() {
+    case(async |h| {
+        std::fs::remove_dir_all(h.path("Recordings")).unwrap();
+        let id = reach_final_sprint(h, "# GDD").await;
+        assert!(h.tasks.prompt(2).contains(
+            "PLAY-THROUGH (final sprint): the game must register ONE Strada.Core.Play.IPlaythroughDriver"
+        ));
+        assert!(h.tasks.prompt(2).contains("run unity_build_player"));
+
+        complete_green(h, "task_3", "green, shipping");
+        h.submitted(4).await;
+
+        let prompt = h.tasks.prompt(3);
+        assert!(prompt.contains(
+            "the suite is green and the project compiles, but the game was not shown to be PLAYABLE"
+        ));
+        assert!(prompt.contains(
+            "PLAY-THROUGH REQUIRED: no play-through of the game as it now stands was observed"
+        ));
+        assert!(!prompt.contains("no test run was observed"));
+        assert_ne!(h.stored(&id).state, CampaignState::Done);
+        assert_eq!(
+            h.stored(&id).milestones[2].evidence.playthrough_verdict,
+            Some(PlaythroughEvidence {
+                found: false,
+                ..PlaythroughEvidence::default()
+            })
+        );
+
+        // A failed verdict bounces too, and the bounce repeats its reasons.
+        h.ctl.write_playthrough_verdict(false, &json("{}"));
+        complete_green(h, "task_4", "green, shipping");
+        h.submitted(5).await;
+        assert!(h.tasks.prompt(4).contains(
+            "PLAY-THROUGH REQUIRED: the last play-through FAILED: session 1 never ended"
+        ));
+    });
+}
+
+/// holds the GDD's own numbers against the play-through timing: a blown boot budget bounces, a met one is reported (2026-09-10)
+#[test]
+fn holds_the_gdds_own_numbers_against_the_play_through_timing() {
+    case(async |h| {
+        let gdd = "# GDD\n\nThe game must load in under 1 second. Target 60 fps.";
+        h.ctl.write_playthrough_verdict(
+            true,
+            &json(
+                r#"{"perf":{"medium":"editor-playmode-batch","bootSeconds":2.4,"playSeconds":30,"playFrames":900,"avgFps":30,"worstFrameMs":90}}"#,
+            ),
+        );
+        // The shipped artifact's boot time is what the document's budget means.
+        *h.ctl.player_verdict_on_run.borrow_mut() = Some((
+            true,
+            json(
+                r#"{"perf":{"medium":"player","bootSeconds":2.4,"playSeconds":10,"playFrames":600,"avgFps":60,"worstFrameMs":40}}"#,
+            ),
+        ));
+        let id = reach_final_sprint(h, gdd).await;
+        complete_green(h, "task_3", "green, shipping");
+        h.submitted(4).await;
+        let prompt = h.tasks.prompt(3);
+        assert!(prompt.contains(
+            "the suite is green, the project compiles and the game was played, but the GDD's own numbers are NOT met"
+        ));
+        assert!(
+            prompt.contains("THE GDD'S OWN NUMBERS ARE NOT MET: boot time ≤ 1 s measured 2.4 s")
+        );
+        // The batch-editor frame rate is a floor, not the player's: reported, never a refusal.
+        assert!(!prompt.contains("frame rate ≥ 60 fps measured"));
+        // The player was built and played: its frame rate answers the fps claim.
+        assert_eq!(
+            h.stored(&id).milestones[2].evidence.gdd_claims,
+            Some(vec![
+                // Document order: the boot budget is written first.
+                js("GDD boot time ≤ 1 s: NOT MET — scene load → services in 2.4 s (player)"),
+                js(
+                    "GDD frame rate ≥ 60 fps: MET — 60.0 fps average over 600 frames in the built player (real rendering), worst frame 40 ms"
+                ),
+            ])
+        );
+
+        h.ctl.write_playthrough_verdict(
+            true,
+            &json(
+                r#"{"perf":{"medium":"editor-playmode-batch","bootSeconds":0.6,"playSeconds":30,"playFrames":900,"avgFps":30}}"#,
+            ),
+        );
+        *h.ctl.player_verdict_on_run.borrow_mut() = Some((
+            true,
+            json(
+                r#"{"perf":{"medium":"player","bootSeconds":0.6,"playSeconds":10,"playFrames":600,"avgFps":60,"worstFrameMs":40}}"#,
+            ),
+        ));
+        complete_green(h, "task_4", "green, shipping");
+        delivery(h, &id).await;
+        let report = h.ctl.all_messages();
+        assert!(
+            report.contains("GDD boot time ≤ 1 s: MET — scene load → services in 0.6 s (player)")
+        );
+        // Delivered: the built player's frame rate answers the claim.
+        assert!(report.contains(
+            "GDD frame rate ≥ 60 fps: MET — 60.0 fps average over 600 frames in the built player (real rendering), worst frame 40 ms"
+        ));
+    });
+}
+
+/// does not announce a delivery the store refused (Codex 2026-09-12 AD#9)
+#[test]
+fn does_not_announce_a_delivery_the_store_refused() {
+    case(async |h| {
+        // While the last gates were settling, a person revived the campaign into a new
+        // generation.
+        let id = reach_final_sprint(h, "# GDD").await;
+        {
+            let storage = h.storage.clone();
+            let id = id.clone();
+            *h.ctl.after_player_run.borrow_mut() = Some(Rc::new(move || {
+                let mut live = storage.get(&id).unwrap().unwrap();
+                live.stop_generation = Some(live.stop_generation.unwrap_or(0.0) + 1.0);
+                live.state = CampaignState::Executing;
+                storage.save(&live).unwrap();
+            }));
+        }
+        complete_green(h, "task_3", "green, shipping");
+
+        sb_rt::sleep(1500.0).await;
+        let after = h.stored(&id);
+        assert_eq!(after.stop_generation, Some(1.0));
+        assert_ne!(after.state, CampaignState::Done);
+        assert_ne!(after.delivery.delivery_reported, Some(true));
+        assert!(!h.ctl.told("game build complete"));
+    });
+}
+
+/// builds the player itself at delivery: a failed build bounces, a built one is the report's artifact line (2026-09-10)
+#[test]
+fn builds_the_player_itself_at_delivery() {
+    case(async |h| {
+        *h.ctl.build_verdict.borrow_mut() = PlayerBuildEvidence {
+            ran: true,
+            ok: Some(false),
+            reasons: Some(vec![js(
+                "the report says built but nothing exists at /tmp/Builds/StandaloneOSX/Game.app",
+            )]),
+            target: Some(js("StandaloneOSX")),
+            ..PlayerBuildEvidence::default()
+        };
+        let id = reach_final_sprint(h, "# GDD").await;
+        complete_green(h, "task_3", "green, shipping");
+        h.submitted(4).await;
+        let prompt = h.tasks.prompt(3);
+        assert!(prompt.contains(
+            "the suite is green, the game was played and the GDD's numbers hold, but the PLAYER DOES NOT BUILD"
+        ));
+        assert!(prompt.contains(
+            "PLAYER BUILD FAILED: the campaign built the player from the project root and it did not produce a runnable artifact — the report says built but nothing exists"
+        ));
+        let built = h.stored(&id).milestones[2]
+            .evidence
+            .build_verdict
+            .clone()
+            .unwrap();
+        assert!(built.ran);
+        assert_eq!(built.ok, Some(false));
+
+        *h.ctl.build_verdict.borrow_mut() = PlayerBuildEvidence {
+            ran: true,
+            ok: Some(true),
+            target: Some(js("StandaloneOSX")),
+            artifact_path: Some(js(BUILT_AT)),
+            size_bytes: Some(88_000_000.0),
+            duration_ms: Some(120_000.0),
+            scenes: Some(2.0),
+            ..PlayerBuildEvidence::default()
+        };
+        complete_green(h, "task_4", "green, shipping");
+        delivery(h, &id).await;
+        assert!(h.ctl.all_messages().contains(
+            "delivery artifact: /tmp/Builds/StandaloneOSX/Game.app (StandaloneOSX, 83.9 MB, built in 120 s)"
+        ));
+    });
+}
+
+/// does not build while earlier proofs are missing, and says so instead of passing
+#[test]
+fn does_not_build_while_earlier_proofs_are_missing_and_says_so_instead_of_passing() {
+    case(async |h| {
+        std::fs::remove_dir_all(h.path("Recordings")).unwrap();
+        let builds = Rc::new(Cell::new(0));
+        let original = PlayerBuildEvidence {
+            ran: true,
+            ok: Some(true),
+            target: Some(js("StandaloneOSX")),
+            artifact_path: Some(js("/x")),
+            size_bytes: Some(1.0),
+            ..PlayerBuildEvidence::default()
+        };
+        *h.ctl.build_verdict.borrow_mut() = original.clone();
+        // Its planner has no `resolveCoverageGaps`.
+        let planner = FakePlanner::default();
+        *planner.resolve.borrow_mut() = Rc::new(|_| {
+            Err(crate::Error::new(
+                "this.planner.resolveCoverageGaps is not a function",
+            ))
+        });
+        let planner: Rc<dyn CampaignPlanning> = Rc::new(planner);
+        let counted = builds.clone();
+        // The first manager stays attached, as in the original.
+        h.manager = h.new_manager(|options| {
+            options.planner = planner;
+            options.build_player = Some(Rc::new(move |_, _, _| {
+                counted.set(counted.get() + 1);
+                let verdict = original.clone();
+                Box::pin(async move { Ok(verdict) })
+            }));
+            options.vision_provider = None;
+            options.attach = None;
+            options.retry_adoption_grace_ms = None;
+            options.completed_settle_delay_ms = None;
+            options.milestone_time_box_ms = None;
+            options.implementation_revive_delay_ms = None;
+        });
+        h.manager.attach_events();
+        let id = reach_final_sprint(h, "# GDD").await;
+        h.tasks
+            .set_verification("task_3", verdict(SUITE_GREEN, true));
+        h.tasks
+            .emit("task:completed", "task_3", Some("green, shipping"));
+        h.submitted(4).await;
+        assert_eq!(
+            builds.get(),
+            0,
+            "a build was attempted on a tree with no play-through"
+        );
+        assert_eq!(
+            h.stored(&id).milestones[2].evidence.build_verdict,
+            Some(PlayerBuildEvidence {
+                ran: false,
+                detail: Some(js(
+                    "not attempted: earlier delivery proofs are missing (suite, compile or play-through)"
+                )),
+                ..PlayerBuildEvidence::default()
+            })
+        );
+    });
+}
+
+/// the delivery report names the play-through and that the game does not start itself
+#[test]
+fn the_delivery_report_names_the_play_through_and_that_the_game_does_not_start_itself() {
+    case(async |h| {
+        let id = reach_final_sprint(h, "# GDD").await;
+        complete_green(h, "task_3", "green, shipping");
+        delivery(h, &id).await;
+        let report = h.ctl.all_messages();
+        assert!(report.contains("play-through OK in Entry: session 1 played to Won in 12 actions"));
+        assert!(report.contains("does not start play by itself after boot"));
+        let seen = h.stored(&id).milestones[2]
+            .evidence
+            .playthrough_verdict
+            .clone()
+            .unwrap();
+        assert!(seen.found);
+        assert_eq!(seen.ok, Some(true));
+        assert_eq!(seen.auto_started, Some(false));
+    });
+}
+
+/// a document that opens on a menu is not reported as broken for doing so (Codex 2026-09-12 V, Job 3.9)
+#[test]
+fn a_document_that_opens_on_a_menu_is_not_reported_as_broken_for_doing_so() {
+    case(async |h| {
+        // A document may name the screen the game opens on; the report called that a defect.
+        let gdd =
+            "# GDD\n\nThe game opens on the hub. Choose an orchard in the hub to start a season.";
+        let id = reach_final_sprint(h, gdd).await;
+
+        // The final sprint is told to prove the document's OWN entry route.
+        let final_prompt = h.tasks.prompt(2);
+        assert!(
+            final_prompt.contains("This document opens on hub, so play must NOT start by itself")
+        );
+        assert!(final_prompt.contains("through the same controls a person uses"));
+
+        complete_green(h, "task_3", "green, shipping");
+        delivery(h, &id).await;
+
+        let report = h.ctl.all_messages();
+        assert!(!report.contains("sees an idle screen"));
+        assert!(report.contains("the game opens on hub, as the document specifies"));
+        // …and the route nobody drove is still named as unproven.
+        assert!(report.contains("that route is NOT proven"));
+    });
+}
+
+/// refuses delivery while a GDD-scheduled element has no trace in code, and delivers once it does (spec-scope wired 2026-09-10)
+#[test]
+fn refuses_delivery_while_a_gdd_scheduled_element_has_no_trace_in_code() {
+    case(async |h| {
+        h.write_project(
+            "docs/Game_GDD.md",
+            "# GDD\n\n## Varieties by year\n\n| Year | Variety | Note |\n|---|---|---|\n| Y1 | Quince | hardy |\n| Y6 | Medlar | late frost |\n",
+        );
+        h.write_project("Assets/Scripts/Quince.cs", "public class Quince {}");
+        let gdd = std::fs::read_to_string(h.path("docs/Game_GDD.md")).unwrap();
+        let id = reach_final_sprint(h, &gdd).await;
+        complete_green(h, "task_3", "green, shipping");
+        h.submitted(4).await;
+        let prompt = h.tasks.prompt(3);
+        assert!(prompt.contains("Y6 Medlar"));
+        assert!(prompt.contains("the code never mentions"));
+        assert_ne!(h.stored(&id).state, CampaignState::Done);
+        assert_eq!(
+            h.stored(&id).milestones[2].evidence.structure_refused,
+            Some(true)
+        );
+
+        h.write_project("Assets/Scripts/Medlar.cs", "public class Medlar {}");
+        complete_green(h, "task_4", "medlar built, shipping");
+        h.state(&id, CampaignState::Done).await;
+        assert!(
+            final_findings(&h.stored(&id))
+                .unwrap()
+                .contains("all 2 scheduled element(s) have a trace in code")
+        );
+    });
+}
+
+/// refuses a silent delivery: the GDD asks for audio, clips exist, no shipped scene reaches one (2026-09-10)
+#[test]
+fn refuses_a_silent_delivery() {
+    case(async |h| {
+        let header = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
+        let scene = |extra: &str| {
+            format!(
+                "{header}{}{extra}",
+                "--- !u!1 &1\nGameObject:\n  m_Name: Main Camera\n--- !u!20 &900\nCamera:\n  m_Enabled: 1\n  orthographic: 1\n--- !u!1 &2\nGameObject:\n  m_Name: Sapling\n--- !u!212 &8\nSpriteRenderer:\n  m_Enabled: 1\n  m_Sprite: {fileID: 21300000, guid: 22222222222222222222222222222222, type: 3}\n"
+            )
+        };
+        let meta = |rel: &str, guid: &str| {
+            h.write_project(
+                &format!("{rel}.meta"),
+                &format!("fileFormatVersion: 2\nguid: {guid}\n"),
+            );
+        };
+        h.write_project(
+            "ProjectSettings/EditorBuildSettings.asset",
+            "EditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Scenes/Main.unity\n    guid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+        );
+        h.write_project("Assets/Scenes/Main.unity", &scene(""));
+        meta(
+            "Assets/Scenes/Main.unity",
+            "5ce5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
+        );
+        h.write_project("Assets/Art/sapling.png", "pixels");
+        meta("Assets/Art/sapling.png", "22222222222222222222222222222222");
+        h.write_project("Assets/Audio/graft.wav", "RIFF");
+        meta("Assets/Audio/graft.wav", "33333333333333333333333333333333");
+        let gdd = "# GDD\n\n## Audio\nAmbience: wind in the branches through every season. Sound effects for each graft and for the harvest weigh-in; the soundtrack fades out at night.\n";
+        h.write_project("docs/Game_GDD.md", gdd);
+        let id = reach_final_sprint(h, gdd).await;
+        complete_green(h, "task_3", "green, shipping");
+        h.submitted(4).await;
+        assert!(h.tasks.prompt(3).contains(
+            "DELIVERY REFUSED — THE GAME IS NOT BUILT AS THE GDD SPECIFIES: the GDD specifies audio ("
+        ));
+        assert!(h.tasks.prompt(3).contains("the delivery is silent"));
+        assert_eq!(
+            h.stored(&id).milestones[2].evidence.structure_refused,
+            Some(true)
+        );
+
+        // An AudioSource bound to the clip: no longer silent, delivers.
+        h.write_project(
+            "Assets/Scenes/Main.unity",
+            &scene(
+                "--- !u!82 &300\nAudioSource:\n  m_Enabled: 1\n  m_audioClip: {fileID: 8300000, guid: 33333333333333333333333333333333, type: 3}\n",
+            ),
+        );
+        complete_green(h, "task_4", "audio wired, shipping");
+        h.state(&id, CampaignState::Done).await;
+        assert!(final_findings(&h.stored(&id)).unwrap().contains(
+            "1 AudioSource(s), 1 bound to a clip; 1 of the project's 1 clip(s) are reachable"
+        ));
     });
 }
