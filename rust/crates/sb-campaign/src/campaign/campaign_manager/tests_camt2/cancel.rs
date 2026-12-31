@@ -47,7 +47,7 @@ fn a_supersession_event_does_not_stop_the_replacement_it_made_way_for() {
         let id = started(&fx).await;
         let tasks = fx.tasks();
         let replacement = tasks.add_retry("task_1", TaskStatus::Blocked);
-        tasks.set_prompt(&replacement, &tasks.prompt_at(0));
+        tasks.set_prompt(&replacement, &tasks.prompt(0));
         set_task(&fx, &id, &replacement);
         tasks.cancel_task("task_1", SUPERSEDED);
         tasks.emit("task:cancelled", "task_1", "cancelled");
@@ -72,7 +72,7 @@ fn a_stop_order_in_the_middle_of_the_lineage_is_found() {
         let middle = chain[5].clone();
         let tip = chain.last().unwrap().clone();
         for task in [&middle, &tip] {
-            tasks.set_prompt(task, &tasks.prompt_at(0));
+            tasks.set_prompt(task, &tasks.prompt(0));
         }
         tasks.cancel_task(&middle, USER);
         tasks.emit("task:blocked", &tip, "still stuck");
@@ -112,7 +112,7 @@ fn a_cancelled_task_under_a_live_child_still_stops_the_campaign() {
         let id = started(&fx).await;
         let tasks = fx.tasks();
         let child = tasks.add_retry("task_1", TaskStatus::Executing);
-        tasks.set_prompt(&child, &tasks.prompt_at(0));
+        tasks.set_prompt(&child, &tasks.prompt(0));
         tasks.cancel_task("task_1", USER);
         tasks.emit("task:cancelled", "task_1", "cancelled");
 
@@ -128,7 +128,7 @@ fn a_cancel_on_an_adopted_lineages_ancestor_still_reaches_the_campaign() {
         let id = started(&fx).await;
         let tasks = fx.tasks();
         let adopted = tasks.add_retry("task_1", TaskStatus::Executing);
-        tasks.set_prompt(&adopted, &tasks.prompt_at(0));
+        tasks.set_prompt(&adopted, &tasks.prompt(0));
         set_task(&fx, &id, &adopted);
         tasks.mark_terminal("task_1", TaskStatus::Blocked);
         tasks.cancel_task("task_1", USER);
@@ -145,7 +145,7 @@ fn the_same_shape_with_a_supersession_keeps_working() {
         let id = started(&fx).await;
         let tasks = fx.tasks();
         let child = tasks.add_retry("task_1", TaskStatus::Executing);
-        tasks.set_prompt(&child, &tasks.prompt_at(0));
+        tasks.set_prompt(&child, &tasks.prompt(0));
         tasks.cancel_task("task_1", SUPERSEDED);
         tasks.emit("task:cancelled", "task_1", "cancelled");
         sleep(250.0).await;

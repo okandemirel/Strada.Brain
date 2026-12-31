@@ -1,37 +1,26 @@
 //! `src/campaign/prose-only.test.ts`: a sprint that commits only prose did not build what it
 //! was asked to build.
 
-use std::process::{Command, Stdio};
-
 use sb_rt::date_now;
 
 use crate::campaign::campaign_manager::transition::{OWNERSHIP_LEDGER_LIMIT, remember_owned_task};
 use crate::campaign::delivery_failure_kinds::{DeliveryFailureFlags, delivery_failure_kinds};
 
 use super::{CampaignManager, Rig, milestone, run_test, write};
-
-fn git(rig: &Rig, args: &[&str]) {
-    let status = Command::new("git")
-        .args(args)
-        .current_dir(&rig.project)
-        .stdout(Stdio::null())
-        .status()
-        .unwrap();
-    assert!(status.success(), "git {args:?}");
-}
+use crate::campaign::campaign_manager::tests_support::git;
 
 fn repo() -> Rig {
     let rig = Rig::new("project");
-    git(&rig, &["init", "-q"]);
-    git(&rig, &["config", "user.email", "t@t"]);
-    git(&rig, &["config", "user.name", "t"]);
+    git(&rig.project, &["init", "-q"]);
+    git(&rig.project, &["config", "user.email", "t@t"]);
+    git(&rig.project, &["config", "user.name", "t"]);
     rig
 }
 
 fn commit(rig: &Rig, rel: &str) {
     write(rig.path(rel), "x");
-    git(rig, &["add", "-A"]);
-    git(rig, &["commit", "-qm", &format!("add {rel}")]);
+    git(&rig.project, &["add", "-A"]);
+    git(&rig.project, &["commit", "-qm", &format!("add {rel}")]);
 }
 
 fn judge(rig: &Rig) -> bool {

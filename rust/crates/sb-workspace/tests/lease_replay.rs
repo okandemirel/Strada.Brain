@@ -622,7 +622,7 @@ fn recorded_cases_replay() {
         "/../../fixtures/sb-workspace/W4-WS2"
     ));
     let mut files = vec![folder.join("cases.json")];
-    if folder.join("heldout.json").exists() {
+    if sb_replay::exists(folder.join("heldout.json")) {
         files.push(folder.join("heldout.json"));
     }
     if let Some(extra) = std::env::var_os("SB_HELD_OUT") {

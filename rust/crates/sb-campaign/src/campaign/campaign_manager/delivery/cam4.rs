@@ -39,26 +39,20 @@ pub trait Cam4Parts {
     fn read_ledger(&self, campaign: &CampaignCell) -> Result<LedgerRead, Error>;
 }
 
-#[cfg(any(test, feature = "test-hooks"))]
-thread_local! {
-    static STAND_IN: std::cell::RefCell<Option<std::rc::Rc<dyn Cam4Parts>>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-#[cfg(any(test, feature = "test-hooks"))]
-pub fn set_cam4_parts(parts: Option<std::rc::Rc<dyn Cam4Parts>>) {
-    STAND_IN.with(|s| *s.borrow_mut() = parts);
-}
-
-#[cfg(any(test, feature = "test-hooks"))]
-fn stand_in() -> Option<std::rc::Rc<dyn Cam4Parts>> {
-    STAND_IN.with(|s| s.borrow().clone())
-}
-
 impl CampaignManager {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn set_cam4_parts(&self, parts: Option<std::rc::Rc<dyn Cam4Parts>>) {
+        *self.hooks.cam4.borrow_mut() = parts;
+    }
+
+    #[cfg(any(test, feature = "test-hooks"))]
+    fn cam4_stand_in(&self) -> Option<std::rc::Rc<dyn Cam4Parts>> {
+        self.hooks.cam4.borrow().clone()
+    }
+
     pub(crate) fn call_project_fingerprint(&self) -> Result<String, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts.project_fingerprint();
         }
         Ok(self.project_fingerprint())
@@ -66,7 +60,7 @@ impl CampaignManager {
 
     pub(crate) async fn call_project_revision_async(&self) -> Result<String, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts.project_revision_async().await;
         }
         Ok(self.project_revision_async().await)
@@ -74,7 +68,7 @@ impl CampaignManager {
 
     pub(crate) async fn call_project_is_dirty_async(&self) -> Result<bool, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts.project_is_dirty_async().await;
         }
         Ok(self.project_is_dirty_async().await)
@@ -82,7 +76,7 @@ impl CampaignManager {
 
     pub(crate) async fn call_project_repo_state_async(&self) -> Result<RepoState, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts.project_repo_state_async().await;
         }
         Ok(self.project_repo_state_async().await)
@@ -93,7 +87,7 @@ impl CampaignManager {
         path: Option<&JsString>,
     ) -> Result<Option<String>, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts.digest_artifact(path).await;
         }
         let path = path.map(JsString::to_string_lossy);
@@ -102,7 +96,7 @@ impl CampaignManager {
 
     pub(crate) fn call_sprint_start_ms(&self, milestone: &CampaignMilestone) -> Result<f64, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts.sprint_start_ms(milestone);
         }
         Ok(self.sprint_start_ms(milestone))
@@ -114,7 +108,7 @@ impl CampaignManager {
         artifact_path: Option<&JsString>,
     ) -> Result<Vec<f64>, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts
                 .verified_sessions_for(&campaign.with(|c| c.campaign.clone()), artifact_path);
         }
@@ -127,7 +121,7 @@ impl CampaignManager {
         campaign: &CampaignCell,
     ) -> Result<f64, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts.sessions_one_run_asks_for(&campaign.with(|c| c.campaign.clone()));
         }
         self.sessions_one_run_asks_for(Some(campaign))
@@ -139,7 +133,7 @@ impl CampaignManager {
         what: &str,
     ) -> Option<JsString> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts.refused_proof(decision, what);
         }
         self.refused_proof(decision, what)
@@ -150,7 +144,7 @@ impl CampaignManager {
         campaign: &CampaignCell,
     ) -> Result<Option<JsString>, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts.awaiting_prompt_note(campaign);
         }
         Ok(self.awaiting_prompt_note(campaign))
@@ -158,7 +152,7 @@ impl CampaignManager {
 
     pub(crate) fn call_read_ledger(&self, campaign: &CampaignCell) -> Result<LedgerRead, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(parts) = stand_in() {
+        if let Some(parts) = self.cam4_stand_in() {
             return parts.read_ledger(campaign);
         }
         let read = self.read_ledger(campaign)?;

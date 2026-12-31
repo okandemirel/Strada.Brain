@@ -1014,7 +1014,7 @@ fn the_recorded_cases_match() {
 #[test]
 fn the_held_out_cases_match() {
     let held = fixture("heldout-view.json");
-    if held.exists() {
+    if sb_replay::exists(&held) {
         check(&held);
     }
     if let Ok(more) = std::env::var("SB_HELD_OUT_VIEW") {

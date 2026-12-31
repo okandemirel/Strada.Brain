@@ -11,6 +11,7 @@ pub mod schema;
 #[cfg(unix)]
 pub mod shadow;
 pub mod sink;
+mod stored;
 mod temp;
 
 use std::collections::BTreeMap;
@@ -21,6 +22,7 @@ use std::path::Path;
 pub use diff::{Difference, first_difference};
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
+pub use stored::{PACK_OVER, exists, leaked, list, read, read_to_string};
 pub use temp::TempDir;
 
 #[derive(Debug)]
@@ -124,7 +126,7 @@ impl fmt::Display for LoadError {
 impl std::error::Error for LoadError {}
 
 pub fn load(path: &Path) -> Result<Vec<Case>, LoadError> {
-    parse_fixture(&std::fs::read_to_string(path).map_err(LoadError::Read)?)
+    parse_fixture(&read_to_string(path).map_err(LoadError::Read)?)
 }
 
 pub fn parse_fixture(text: &str) -> Result<Vec<Case>, LoadError> {
@@ -257,15 +259,25 @@ pub fn replay(cases: &[Case], mut run: impl FnMut(&Case) -> Outcome) -> Report {
 }
 
 /// The cases of a fixture file as this platform's original has them: on macOS those of
-/// `<name>.macos.json` beside it take the place of the cases of the same names. That file holds
-/// what the system decides (letter case of names, its own tools' words), recorded there.
+/// `<name>.macos.json` beside it (on Windows of `<name>.windows.json`) take the place of the
+/// cases of the same names. That file holds what the system decides (letter case of names, its own
+/// tools' words), recorded there.
 ///
 /// # Errors
 /// As [`load`], and for a case of macOS that the fixture does not have.
 pub fn load_here(path: &Path) -> Result<Vec<Case>, LoadError> {
     let mut cases = load(path)?;
-    let own = path.with_extension("macos.json");
-    if cfg!(target_os = "macos") && own.exists() {
+    let own = if cfg!(target_os = "macos") {
+        Some("macos.json")
+    } else if cfg!(windows) {
+        Some("windows.json")
+    } else {
+        None
+    };
+    if let Some(own) = own
+        .map(|end| path.with_extension(end))
+        .filter(|own| exists(own))
+    {
         for own in load(&own)? {
             match cases.iter_mut().find(|case| case.name == own.name) {
                 Some(case) => *case = own,

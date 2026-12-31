@@ -491,7 +491,7 @@ fn the_art_bounce_does_not_fight_a_gdd_that_asked_for_flat_art() {
         );
         without_flat.gdd_text = Some(painted.as_str().into());
         // The art did NOT drop, so the gate would fire on its own terms.
-        *h.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (20.0, 19.0)));
+        *h.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(|| (20.0, 19.0)));
         let bounce = |c: &Campaign| h.manager().placeholder_art_gate(c, &milestone).unwrap();
         // The pixels are identical; only the document differs.
         assert_eq!(bounce(&with_flat), None);
@@ -510,7 +510,7 @@ fn a_failed_remediation_attempt_retries_with_the_art_directive() {
             FakePlanner::auditing(&["Blossom sprites: the flowering stage has no sprite sheet"]),
             |_| {},
         );
-        *h.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
+        *h.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
         h.manager().attach_events();
 
         let campaign = h.begin("# GDD text");
@@ -542,7 +542,7 @@ fn real_sprites_added_under_new_names_satisfy_the_art_gate() {
         );
         let art = Rc::new(Cell::new((100.0, 95.0)));
         let read = art.clone();
-        *h.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(move || read.get()));
+        *h.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(move || read.get()));
         h.manager().attach_events();
 
         h.begin("# GDD text");
@@ -652,7 +652,7 @@ fn a_spent_coverage_remediation_sprint_is_not_a_delivery_when_the_tree_is_refuse
         );
         // The planned ladder passes its own delivery gate; the tree is refused only when
         // measured again at the partial delivery.
-        *h.manager().probes.structure.borrow_mut() = Some(Rc::new(|c: &Campaign| {
+        *h.manager().hooks.structure.borrow_mut() = Some(Rc::new(|c: &Campaign| {
             if c.milestones.iter().any(|m| m.spec.id.starts_with("mcov")) {
                 (
                     Some("The shipped scenes render NOTHING: 0 renderer components".to_owned()),
@@ -826,11 +826,8 @@ fn a_doubled_settle_cannot_judge_the_final_sprint_twice() {
         // completed inside the grace window.
         write_playthrough_verdict(&h.project_root, true, "{}");
         let retry_id = h.tasks().add_retry("task_3", TaskStatus::Completed);
-        h.tasks().mark_terminal(
-            &retry_id,
-            TaskStatus::Completed,
-            Some("final report via retry"),
-        );
+        h.tasks()
+            .mark_terminal_with(&retry_id, TaskStatus::Completed, "final report via retry");
         h.tasks().set_verification(
             &retry_id,
             verdict(
@@ -1032,7 +1029,7 @@ fn a_provider_outage_during_planning_parks_and_replans_on_recovery() {
 
         let planner = FakePlanner::bare(default_ladder());
         let rejected = Cell::new(false);
-        *planner.plan.borrow_mut() = Rc::new(move |_| {
+        *planner.plan.borrow_mut() = Some(Rc::new(move |_| {
             if rejected.replace(true) {
                 ready(default_ladder())
             } else {
@@ -1042,7 +1039,7 @@ fn a_provider_outage_during_planning_parks_and_replans_on_recovery() {
                     ))
                 })
             }
-        });
+        }));
         own_manager(&h, "campaigns-plan-outage.db", planner, |_| {});
         h.manager().attach_events();
 
@@ -1164,11 +1161,8 @@ fn a_gdd_draft_that_completed_while_down_is_judged_on_restart() {
         let campaign = h.idea("an orchard game where pears ripen in winter");
         assert_eq!(h.submitted(), 1);
         // The draft completed, but its settlement event died with the process.
-        h.tasks().mark_terminal(
-            "task_1",
-            TaskStatus::Completed,
-            Some("wrote docs/Game_GDD.md"),
-        );
+        h.tasks()
+            .mark_terminal_with("task_1", TaskStatus::Completed, "wrote docs/Game_GDD.md");
 
         h.manager().resume_active().await.unwrap();
         h.wait_state(&campaign, CampaignState::AwaitingApproval)
@@ -1594,10 +1588,10 @@ fn a_boot_that_finds_a_failed_tip_past_its_time_box_escalates() {
         h.edit(&campaign, |c| {
             c.milestones[0].evidence.started_at_ms = Some(now_ms() - 2.0 * 60.0 * 60_000.0);
         });
-        h.tasks().mark_terminal(
+        h.tasks().mark_terminal_with(
             "task_1",
             TaskStatus::Failed,
-            Some("worker died: compile error CS0246"),
+            "worker died: compile error CS0246",
         );
 
         h.manager().resume_active().await.unwrap();
@@ -1625,18 +1619,15 @@ fn a_boot_that_finds_a_failed_tip_charges_the_attempt() {
         assert_eq!(h.milestone(&campaign, 0).budgets.attempts, 1.0);
 
         h.tasks()
-            .mark_terminal("task_1", TaskStatus::Failed, Some("compile error CS0246"));
+            .mark_terminal_with("task_1", TaskStatus::Failed, "compile error CS0246");
         h.manager().resume_active().await.unwrap();
         h.wait_submitted(2).await;
         assert_eq!(h.milestone(&campaign, 0).budgets.attempts, 2.0); // charged
         assert!(h.prompt_of(1).contains("The previous attempt ended failed"));
 
         // A second restart on a second dead tip.
-        h.tasks().mark_terminal(
-            "task_2",
-            TaskStatus::Failed,
-            Some("compile error CS0246 again"),
-        );
+        h.tasks()
+            .mark_terminal_with("task_2", TaskStatus::Failed, "compile error CS0246 again");
         h.manager().resume_active().await.unwrap();
         // The spent budget self-revives with a changed approach first (F#1).
         h.wait_for(|| h.told("Retrying with a changed approach"))
@@ -1656,10 +1647,10 @@ fn a_boot_during_a_provider_outage_parks_the_dead_tip() {
         let campaign = h.begin("# GDD");
         h.wait_submitted(1).await;
         h.health.record_overloaded("cm-boot", "quota wall");
-        h.tasks().mark_terminal(
+        h.tasks().mark_terminal_with(
             "task_1",
             TaskStatus::Failed,
-            Some("All providers are in cooldown"),
+            "All providers are in cooldown",
         );
 
         h.manager().resume_active().await.unwrap();
@@ -1924,7 +1915,7 @@ fn an_audio_remediation_sprint_is_not_judged_by_the_sprite_count() {
             ]),
             |_| {},
         );
-        *h.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
+        *h.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
         h.manager().attach_events();
         let campaign = h.begin("# GDD text");
         h.to_final_sprint().await;
@@ -1949,8 +1940,7 @@ fn an_audio_remediation_sprint_is_not_judged_by_the_sprite_count() {
         assert_ne!(mcov1().budgets.art_bounced, Some(true));
         assert!(
             !h.tasks()
-                .submitted
-                .borrow()
+                .submitted_prompts()
                 .iter()
                 .any(|prompt| prompt.contains("ART NOT PRODUCED"))
         );
@@ -1997,12 +1987,10 @@ fn a_shutdown_caused_tip_found_at_boot_is_resubmitted() {
             m.budgets.attempts = 2.0;
             m.evidence.started_at_ms = Some(now_ms() - 7.0 * 3_600_000.0);
         });
-        h.tasks().mark_terminal(
+        h.tasks().mark_terminal_with(
             "task_1",
             TaskStatus::Blocked,
-            Some(&format!(
-                "{SYSTEM_INTERRUPTION_MARKER} Task durduruldu (shutting down)"
-            )),
+            &format!("{SYSTEM_INTERRUPTION_MARKER} Task durduruldu (shutting down)"),
         );
         h.manager().resume_active().await.unwrap();
         h.wait_submitted(2).await;

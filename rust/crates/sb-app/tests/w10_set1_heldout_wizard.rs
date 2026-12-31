@@ -421,7 +421,7 @@ fn every_held_out_setup() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-app/W10-SET1/heldout-wizard.json"
     );
-    let fixture = json::parse(&fs::read_to_string(fixture).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(fixture).unwrap()).unwrap();
     let heads = texts(member(&fixture, "heads"));
     let mut differing = Vec::new();
     for case in items(member(&fixture, "cases")) {

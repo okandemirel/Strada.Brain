@@ -40,7 +40,7 @@ fn a_new_verdict_replaces_the_stored_scenarios_as_the_original_does() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-acceptance/F3-DIFF/scenario-cases.json"
     );
-    let fixture = json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(path).unwrap()).unwrap();
     let mut failed = Vec::new();
     for case in fixture.get("cases").unwrap().as_array().unwrap() {
         let name = text(case, "name");

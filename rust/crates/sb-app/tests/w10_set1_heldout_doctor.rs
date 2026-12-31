@@ -69,7 +69,7 @@ fn every_odd_diagnosis() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-app/W10-SET1/heldout-doctor.json"
     );
-    let fixture = json::parse(&fs::read_to_string(fixture).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(fixture).unwrap()).unwrap();
     let mut differing = Vec::new();
     for case in items(member(&fixture, "cases")) {
         let name = text(&member(&case, "name").unwrap());

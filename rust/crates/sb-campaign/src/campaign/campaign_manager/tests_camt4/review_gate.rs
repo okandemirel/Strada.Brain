@@ -22,7 +22,7 @@ use sb_js::json::Value;
 use sb_providers::agents::review::codex_second_opinion::SecondOpinion;
 use sha2::{Digest as _, Sha256};
 
-use super::super::delivery::{Cam4Parts, LedgerRead, RepoState, set_cam4_parts};
+use super::super::delivery::{Cam4Parts, LedgerRead, RepoState};
 use super::super::ledger_sync::open_ledger_rows;
 use super::super::manager::IndependentReviewer;
 use super::{CampaignCell, CampaignManager, Rig, cell, js, lossy, matches, run_test};
@@ -247,12 +247,13 @@ fn review_paths(
     mode: ScopeGateMode,
     reviewer: Option<IndependentReviewer>,
 ) -> Rc<CampaignManager> {
-    set_cam4_parts(Some(Rc::new(Tree)));
     rig.storage.put_acceptance("c-w13", &source(), 1.0).unwrap();
     let mut options = rig.options();
     options.scope_gate_mode = Some(mode);
     options.independent_reviewer = reviewer;
-    CampaignManager::new(options)
+    let manager = CampaignManager::new(options);
+    manager.set_cam4_parts(Some(Rc::new(Tree)));
+    manager
 }
 
 fn findings_tail() -> String {
@@ -393,7 +394,6 @@ fn a_weak_check_reopens_its_row_and_a_verbatim_quote_adds_a_queued_row() {
         ));
         assert_eq!(gate.added.len(), 1);
         assert!(lossy(&gate.added[0]).contains(MISSING_QUOTE));
-        set_cam4_parts(None);
     });
 }
 
@@ -434,7 +434,6 @@ fn a_paraphrase_an_unknown_row_id_and_a_verdict_are_disclosed_only() {
             open(&manager, &held).await,
             [failing.rows[0].encoded.clone()]
         );
-        set_cam4_parts(None);
     });
 }
 
@@ -463,7 +462,6 @@ fn a_reviewer_that_throws_or_times_out_blocks_nothing_and_is_disclosed() {
             assert!(!review(&campaign).ok);
             assert!(open(&manager, &held).await.is_empty());
         }
-        set_cam4_parts(None);
     });
 }
 
@@ -483,7 +481,6 @@ fn with_no_reviewer_configured_it_blocks_nothing() {
             Some("disabled by configuration")
         );
         assert_eq!(campaign.requirements, Some(ledger()));
-        set_cam4_parts(None);
     });
 }
 
@@ -515,7 +512,6 @@ fn shadow_records_what_the_findings_would_do_and_the_resolver_still_decides() {
         assert!(left.open.is_empty());
         // The planner here fails any real question, so an empty list is all it can have had.
         assert_eq!(left.audit_failed, None);
-        set_cam4_parts(None);
     });
 }
 
@@ -551,7 +547,6 @@ fn off_mode_is_todays_advice() {
                 gate: None,
             }
         );
-        set_cam4_parts(None);
     });
 }
 
@@ -623,7 +618,6 @@ fn a_waiver_saved_while_the_reviewer_ran_is_honoured() {
         assert!(outcome.reopened.is_empty());
         assert!(joined(&outcome.disclosed).contains("a person waived it"));
         expect_outcome_stored(&outcome, &saved);
-        set_cam4_parts(None);
     });
 }
 
@@ -661,7 +655,6 @@ fn an_amendment_saved_while_the_reviewer_ran_keeps_its_rows_and_the_findings_lan
         assert_eq!(outcome.reopened, [RID_2]);
         assert_eq!(outcome.added.len(), 1);
         expect_outcome_stored(&outcome, &saved);
-        set_cam4_parts(None);
     });
 }
 
@@ -687,7 +680,6 @@ fn a_revive_saved_while_the_reviewer_ran_refuses_this_copys_save() {
         assert_eq!(saved.requirements, Some(ledger()));
         // Nor does the copy the caller still holds claim what was never saved.
         assert!(gate(&snapshot(&held)).is_none_or(|g| g.reopened.is_empty()));
-        set_cam4_parts(None);
     });
 }
 

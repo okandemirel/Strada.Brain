@@ -5,7 +5,7 @@
 //
 // Every scenario starts at the same time of a fixed date. The clock stands still at the start of a scenario and only `advance` moves it. A task's `ago` is
 // counted back from that start, its `at` is absolute.
-import { readFileSync, mkdtempSync, existsSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ import { createLogger, getLogger } from "../../../../src/utils/logger.js";
 import { CommandHandler, chatInstanceAuthority } from "../../../../src/tasks/command-handler.js";
 import { chatWorkStore } from "../../../../src/tasks/chat-work-store.js";
 import { DMPolicy } from "../../../../src/security/dm-policy.js";
+import { existsFixture, readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = dirname(process.env.SB_REPLAY_OUT!);
@@ -643,10 +644,10 @@ function normalize(value: any, start: number): any {
 // `held.json` is recorded from `held-scenarios.json`.
 const scenarioName = basename(process.env.SB_REPLAY_OUT!) === "held.json" ? "held-scenarios.json" : "scenarios.json";
 const heldOut = join(outDir, scenarioName);
-const scenarioFile = existsSync(heldOut) ? heldOut : join(here, scenarioName);
+const scenarioFile = existsFixture(heldOut) ? heldOut : join(here, scenarioName);
 const r = recorder("W8-TSK3");
 let index = 0;
-for (const scenario of JSON.parse(readFileSync(scenarioFile, "utf8"))) {
+for (const scenario of JSON.parse(readFixtureText(scenarioFile))) {
   const at = index++;
   await r.caseAsync(scenario.name, "world", scenario, () => play(scenario, at));
 }

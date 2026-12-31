@@ -23,8 +23,7 @@ use sb_values::tasks::interruption::SYSTEM_INTERRUPTION_MARKER;
 
 use super::scope_service::CompileVerdict;
 use super::tasks::CampaignTasks;
-use super::tests_camt1_support::{H, case, json, planned, wait_for};
-use crate::campaign::campaign_planner::CoverageGaps;
+use super::tests_camt1_support::{H, case, gaps, json, planned, wait_for};
 use crate::re::{Rx, js_regex};
 
 js_regex!(CAMPAIGN_ID, r"campaign_\d+_[0-9a-z]+", "g");
@@ -149,17 +148,13 @@ impl Play {
         ]);
         let closes = Rc::new(Cell::new(false));
         let closing = closes.clone();
-        *h.planner.resolve.borrow_mut() = Rc::new(move |names| {
+        h.planner.set_resolve(move |names| {
             let (closed, open) = if closing.get() {
                 (names.to_vec(), Vec::new())
             } else {
                 (Vec::new(), names.to_vec())
             };
-            Ok(CoverageGaps {
-                closed,
-                open,
-                unasked: Vec::new(),
-            })
+            gaps(&closed, &open, &[])
         });
         h.ctl.build_verdict.borrow_mut().artifact_path = Some("/nowhere/Builds/Harbour.app".into());
         let real = std::fs::canonicalize(&h.dir).unwrap();
@@ -184,9 +179,9 @@ impl Play {
 
     /// Every record of the fakes, whole.
     fn records(h: &H) -> [Vec<Value>; 8] {
-        let tasks = h.tasks.state.borrow();
+        let tasks = &h.tasks;
         let reason = |id: &String| {
-            let reason = tasks.cancel_reasons.get(id).copied().flatten();
+            let reason = tasks.cancel_reason(id);
             Value::Array(vec![
                 id.as_str().into(),
                 reason.map_or(Value::Null, |r| r.as_str().into()),
@@ -196,10 +191,8 @@ impl Play {
             Value::Array(ladder.iter().map(|m| m.title.clone().into()).collect())
         };
         [
-            tasks
-                .submitted
-                .iter()
-                .map(|s| s.prompt.as_str().into())
+            (0..tasks.submitted())
+                .map(|at| tasks.prompt(at).as_str().into())
                 .collect(),
             h.ctl
                 .messages
@@ -207,8 +200,12 @@ impl Play {
                 .iter()
                 .map(|(_, text)| text.as_str().into())
                 .collect(),
-            tasks.cancelled.iter().map(reason).collect(),
-            tasks.resumed.iter().map(|id| id.as_str().into()).collect(),
+            tasks.cancelled().iter().map(reason).collect(),
+            tasks
+                .resumed()
+                .iter()
+                .map(|id| id.as_str().into())
+                .collect(),
             h.ctl
                 .build_targets_asked
                 .borrow()
@@ -259,7 +256,7 @@ impl Play {
             let taken = std::mem::replace(&mut self.seen[i], all.len());
             out.insert(names[i], Value::Array(all[taken..].to_vec()));
         }
-        let statuses = h.tasks.state.borrow().statuses.clone();
+        let statuses = h.tasks.statuses();
         let statuses = statuses
             .iter()
             .map(|(id, s)| Value::Array(vec![id.as_str().into(), s.as_str().into()]));
@@ -355,7 +352,8 @@ impl Play {
                 let said = args.at(2).as_str().map(JsString::to_string_lossy);
                 let said = said.map(|s| s.replacen("<marker>", SYSTEM_INTERRUPTION_MARKER, 1));
                 let event = format!("task:{}", args.text(0));
-                h.tasks.emit(&event, &args.text(1), said.as_deref());
+                h.tasks
+                    .emit(&event, &args.text(1), said.as_deref().unwrap_or(""));
             }
             "mark" => h
                 .tasks

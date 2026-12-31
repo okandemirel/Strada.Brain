@@ -4,7 +4,6 @@
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
-use std::fs;
 use std::path::PathBuf;
 
 use sb_devtools::scripts::ci::live_verify_providers as providers;
@@ -20,7 +19,7 @@ fn recorded() -> Value {
         },
         PathBuf::from,
     );
-    parse(&fs::read_to_string(file).unwrap())
+    parse(&sb_replay::read_to_string(file).unwrap())
         .unwrap()
         .get("functions")
         .unwrap()

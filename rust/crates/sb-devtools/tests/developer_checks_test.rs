@@ -25,7 +25,7 @@ fn fixture_dir() -> PathBuf {
 fn recorded() -> Value {
     let file = std::env::var_os("SB_DEVTOOLS_DEV1_FIXTURE")
         .map_or_else(|| fixture_dir().join("cases.json"), PathBuf::from);
-    parse(&fs::read_to_string(file).unwrap()).unwrap()
+    parse(&sb_replay::read_to_string(file).unwrap()).unwrap()
 }
 
 fn text(value: &Value, key: &str) -> Option<String> {

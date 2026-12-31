@@ -308,23 +308,3 @@ fn the_scope_gate_reports_what_it_was_given() {
     })
     .unwrap();
 }
-
-/// `campaign-manager-dispose.test.ts`, "detaches from task events and closes its store".
-#[test]
-fn dispose_detaches_from_task_events_and_closes_its_store() {
-    sb_rt::run(async {
-        let fixture = Fixture::new(&[]);
-        let manager = fixture.run.manager();
-        let listening = || fixture.run.world.listeners.borrow().len();
-        manager.attach_events();
-        assert_eq!(listening(), 4);
-        manager.dispose().unwrap().await;
-        assert_eq!(listening(), 0);
-        assert!(!manager.storage.is_open());
-        // Idempotent, and a late attach does not resubscribe a disposed manager.
-        manager.dispose().unwrap().await;
-        manager.attach_events();
-        assert_eq!(listening(), 0);
-    })
-    .unwrap();
-}

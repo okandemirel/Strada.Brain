@@ -460,7 +460,7 @@ fn replays_the_recorded_wire_cases() {
         files.push(extra.into());
     }
     for file in files {
-        if !file.exists() {
+        if !sb_replay::exists(&file) {
             continue;
         }
         let mut answers = replay_side_by_side(&certificates, &file).into_iter();

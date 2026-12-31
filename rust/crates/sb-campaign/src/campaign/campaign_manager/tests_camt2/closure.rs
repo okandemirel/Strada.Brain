@@ -35,8 +35,8 @@ fn capture_frame(fx: &Fx) {
 fn a_green_repair_does_not_erase_the_requirement_it_did_not_implement() {
     case(async |fx| {
         fx.fresh("campaigns-green-repair-0.db");
-        let planner = Planner::new()
-            .audits(&["Save progress across restarts: no milestone implemented it"])
+        let planner = FakePlanner::auditing(&[])
+            .with_audit(&["Save progress across restarts: no milestone implemented it"])
             .all_open();
         fx.start(fx.gated_options(planner));
 
@@ -59,8 +59,8 @@ fn a_queued_repair_that_went_green_without_its_requirement_is_still_asked_at_clo
     case(async |fx| {
         fx.fresh("campaigns-queued-green-0.db");
         const QUEUED: &str = "Leaderboard: no milestone implemented the score table";
-        let planner = Planner::new()
-            .audits_once(&[
+        let planner = FakePlanner::auditing(&[])
+            .with_audit_once(&[
                 "Save progress across restarts: no milestone implemented it",
                 "Settings menu: no milestone implemented it",
                 "Pause overlay: no milestone implemented it",
@@ -68,7 +68,7 @@ fn a_queued_repair_that_went_green_without_its_requirement_is_still_asked_at_clo
                 QUEUED,
             ])
             // Everything else closes; the queued one is still not delivered.
-            .resolves(|reqs| {
+            .with_resolve(|reqs| {
                 let closed: Vec<String> = reqs.iter().filter(|r| *r != QUEUED).cloned().collect();
                 let open: Vec<String> = reqs.iter().filter(|r| *r == QUEUED).cloned().collect();
                 gaps(&closed, &open, &[])
@@ -97,7 +97,7 @@ fn a_queued_repair_that_went_green_without_its_requirement_is_still_asked_at_clo
 fn schedules_one_gap_sprint_per_audit_finding_art_first_and_moves_past_a_spent_one() {
     case(async |fx| {
         fx.fresh("campaigns-gap-sprints.db");
-        let planner = Planner::new().audits_once(&[
+        let planner = FakePlanner::auditing(&[]).with_audit_once(&[
             "Frost warning: the overnight alert is not covered",
             "Blossom sprites: the flowering stage has no sprite sheet",
             "Harvest ledger: the season's weight tally is not covered",
@@ -129,7 +129,7 @@ fn schedules_one_gap_sprint_per_audit_finding_art_first_and_moves_past_a_spent_o
         assert_eq!(after.state, CampaignState::Executing);
         assert_eq!(after.milestones[3].status, MilestoneStatus::Failed);
         assert_eq!(after.current_milestone, 4.0);
-        assert!(fx.tasks().prompt_at(5).contains("Frost warning"));
+        assert!(fx.tasks().prompt(5).contains("Frost warning"));
         assert!(fx.last_message().contains("Moving on to"));
     });
 }
@@ -152,9 +152,9 @@ pub(super) async fn run_to_spent_remediation(
     before_final_settle: impl FnOnce(&str),
 ) -> String {
     fx.fresh("campaigns-partial-0.db");
-    let planner = Planner::new()
-        .audits(&["Frost night: no milestone implemented it"])
-        .resolves(move |reqs| resolve(reqs));
+    let planner = FakePlanner::auditing(&[])
+        .with_audit(&["Frost night: no milestone implemented it"])
+        .with_resolve(move |reqs| resolve(reqs));
     fx.start(fx.gated_options(planner));
 
     let id = fx.to_final("# GDD text").await;
@@ -169,7 +169,7 @@ pub(super) async fn run_to_spent_remediation(
     // A final proof sprint is the ladder's last milestone now.
     fx.wait_submitted(6).await;
     assert_eq!(fx.state(&id), CampaignState::Executing);
-    let prompt = fx.tasks().prompt_at(5);
+    let prompt = fx.tasks().prompt(5);
     assert!(prompt.contains("FINAL DELIVERY PROOFS"));
     assert!(prompt.contains("Frost night"));
     let last = fx.get(&id).milestones.last().unwrap().spec.id.clone();
@@ -184,7 +184,7 @@ pub(super) async fn run_to_spent_remediation(
 fn asks_its_final_proof_sprint_only_for_proofs_a_leased_run_can_produce() {
     case(async |fx| {
         run_to_spent_remediation(&fx, all_open_answer(), |_| {}).await;
-        let prompt = js(&fx.tasks().prompt_at(5));
+        let prompt = js(&fx.tasks().prompt(5));
         // All headless: none of them goes through the Editor.
         let mut required = required_tools_in_prompt(&prompt);
         required.sort();
@@ -470,13 +470,13 @@ async fn on_a_clean_checkout(
     let repo = join(&[&fx.dir.path(), "campaign-clean-repo"]);
     mkdirs(&join(&[&repo, "docs"]));
     write(
-        &join(&[&repo, "docs", "Game_GDD.md"]),
+        join(&[&repo, "docs", "Game_GDD.md"]),
         "# GDD\n\nThe game ships a boss.",
     );
     let head = commit_all(&repo, "the tree the closure was read on");
 
     fx.fresh("campaigns-clean-1.db");
-    let planner = Planner::new().resolves(move |reqs| {
+    let planner = FakePlanner::auditing(&[]).with_resolve(move |reqs| {
         asked.borrow_mut().push(reqs.to_vec());
         resolve(reqs)
     });
@@ -565,7 +565,7 @@ fn a_tree_edited_during_the_audit_closes_nothing() {
                 if let Some(repo) = editing.borrow().as_ref() {
                     mkdirs(&join(&[repo, "Assets"]));
                     write(
-                        &join(&[repo, "Assets", "Boss.cs"]),
+                        join(&[repo, "Assets", "Boss.cs"]),
                         "// the boss, uncommitted",
                     );
                 }
@@ -758,7 +758,7 @@ fn a_stop_recorded_during_the_coverage_audit_is_not_lost_on_either_terminal_path
         fx.fresh("campaigns-stop-partial.db");
         let target: Target = Rc::default();
         let during = target.clone();
-        let planner = Planner::new().resolves(move |reqs| {
+        let planner = FakePlanner::auditing(&[]).with_resolve(move |reqs| {
             if let Some((storage, id)) = during.borrow().as_ref() {
                 request_stop(storage, id);
             }

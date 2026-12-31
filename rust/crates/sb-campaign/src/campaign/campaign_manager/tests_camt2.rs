@@ -3,7 +3,6 @@
 #![allow(clippy::unwrap_used)]
 
 mod cancel;
-mod catalogue;
 mod closure;
 mod coverage;
 mod delivery;

@@ -13,6 +13,7 @@ import { CampaignManager } from "../../../../src/campaign/campaign-manager.js";
 import { CampaignStorage } from "../../../../src/campaign/campaign-storage.js";
 import { ProducerFailure } from "../../../../src/campaign/producer-failure.js";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 
 const T0 = 1_800_000_000_000;
 let now = T0;
@@ -23,7 +24,7 @@ syncBuiltinESMExports();
 process.env.GIT_CONFIG_GLOBAL = "/dev/null";
 process.env.GIT_CONFIG_NOSYSTEM = "1";
 
-const scenarios = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "scenarios.json"), "utf8"));
+const scenarios = JSON.parse(readFixtureText(join(dirname(fileURLToPath(import.meta.url)), "scenarios.json")));
 const record = recorder("sb-campaign/W9-CAM5");
 
 const timed = (v: any): any =>

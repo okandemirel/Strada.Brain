@@ -517,7 +517,7 @@ fn plan_milestones_plans_with_the_mode_it_is_given() {
 fn the_campaign_plans_with_its_own_gate_mode() {
     run_test(async {
         let h = harness(ScopeGateMode::Shadow);
-        h.rig.planner.ladder.borrow_mut().extend([
+        h.rig.planner.ladder.borrow_mut().ladder.milestones.extend([
             plan("Milestone 1 — Kilns", "Build the kilns, compile green."),
             plan(
                 "Milestone 2 — Delivery",
@@ -532,8 +532,8 @@ fn the_campaign_plans_with_its_own_gate_mode() {
         };
         h.manager.start_from_gdd(&ctx, &js(GDD), None).unwrap();
         let planner = h.rig.planner.clone();
-        wait_for("the plan", || !planner.plans.borrow().is_empty()).await;
-        assert_eq!(planner.plans.borrow()[0].2, Some(ScopeGateMode::Shadow));
+        wait_for("the plan", || !planner.plan_gates.borrow().is_empty()).await;
+        assert_eq!(planner.plan_gates.borrow()[0], Some(ScopeGateMode::Shadow));
         // The launch goes on: it has ended once the first sprint is submitted.
         let tasks = h.rig.tasks.clone();
         wait_for("the first sprint", || tasks.submitted() == 1).await;

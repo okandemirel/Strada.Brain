@@ -44,7 +44,8 @@ fn every_recorded_read_out() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-app/W10-SET1"
     );
-    let recorded = json::parse(&fs::read_to_string(format!("{fixtures}/status.json")).unwrap());
+    let recorded =
+        json::parse(&sb_replay::read_to_string(format!("{fixtures}/status.json")).unwrap());
     let Value::Object(recorded) = &recorded.unwrap() else {
         panic!("no object")
     };

@@ -20,7 +20,7 @@ use sb_js::json::Value;
 use super::CampaignCell;
 use super::scope_service::CompileVerdict;
 use super::tests_camt1_support::{
-    FakeTasks, H, case, js, json, object_of, planned, set_mtime, wait_for,
+    H, case, gaps, js, json, object_of, planned, set_mtime, settling_in, wait_for,
 };
 
 const PNG_MAGIC: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -48,7 +48,7 @@ fn verdict(detail: &str, unfiltered: bool) -> TaskTestVerdict {
 /// `verifications.set(id, green)` and `emit("task:completed", id, result)`.
 fn complete(h: &H, task_id: &str, detail: &str, result: &str) {
     h.tasks.set_verification(task_id, verdict(detail, true));
-    h.tasks.emit("task:completed", task_id, Some(result));
+    h.tasks.emit("task:completed", task_id, result);
 }
 
 async fn more_than(h: &H, n: usize) {
@@ -598,8 +598,7 @@ fn the_nunit_run_record_outranks_the_tools_prose() {
                 false,
             ),
         );
-        h.tasks
-            .emit("task:completed", "task_4", Some("green, shipping"));
+        h.tasks.emit("task:completed", "task_4", "green, shipping");
         h.state(&id, CampaignState::Done).await;
         assert_eq!(
             text_of(h.stored(&id).milestones[2].evidence.test_verdict.as_ref()),
@@ -635,7 +634,7 @@ fn a_record_the_reader_calls_red_for_any_reason_stops_the_sprint() {
         };
 
         for (at, red) in reds.iter().enumerate() {
-            h.tasks = FakeTasks::settling_in(&h.ctl);
+            h.tasks = settling_in(&h.ctl);
             h.fresh_storage(&format!("campaigns-red-{at}.db"));
             h.manager = h.new_manager(|o| {
                 o.build_player = None;
@@ -1124,8 +1123,7 @@ fn keeps_refusing_delivery_while_the_final_sprint_has_attempts_left() {
         let id = reach_final_sprint(h, "# GDD").await;
 
         // Final sprint completes with NO test verdict — twice.
-        h.tasks
-            .emit("task:completed", "task_3", Some("shipping it"));
+        h.tasks.emit("task:completed", "task_3", "shipping it");
         h.submitted(4).await;
         assert!(h.tasks.prompt(3).contains("DELIVERY VERIFICATION REQUIRED"));
 
@@ -1142,7 +1140,7 @@ fn keeps_refusing_delivery_while_the_final_sprint_has_attempts_left() {
             h.tasks.emit(
                 "task:completed",
                 &format!("task_{task_no}"),
-                Some("shipping it, honest"),
+                "shipping it, honest",
             );
             more_than(h, before).await;
             task_no += 1;
@@ -1168,11 +1166,8 @@ fn refuses_delivery_when_the_final_sprint_never_ran_its_tests() {
         let id = reach_final_sprint(h, "# GDD").await;
 
         // Final sprint completes with NO observed test verdict.
-        h.tasks.emit(
-            "task:completed",
-            "task_3",
-            Some("everything works, shipping it"),
-        );
+        h.tasks
+            .emit("task:completed", "task_3", "everything works, shipping it");
         h.submitted(4).await;
 
         assert_eq!(h.stored(&id).state, CampaignState::Executing);
@@ -1195,8 +1190,7 @@ fn tells_the_channel_once_when_the_unity_link_is_dead_and_the_report_carries_it(
             ..verdict(ALL_42, true)
         };
         h.tasks.set_verification("task_1", blind());
-        h.tasks
-            .emit("task:completed", "task_1", Some("sprint A done"));
+        h.tasks.emit("task:completed", "task_1", "sprint A done");
         h.submitted(2).await;
         let told = || -> Vec<String> {
             h.ctl
@@ -1221,8 +1215,7 @@ fn tells_the_channel_once_when_the_unity_link_is_dead_and_the_report_carries_it(
 
         // A second affected sprint does not repeat the alarm…
         h.tasks.set_verification("task_2", blind());
-        h.tasks
-            .emit("task:completed", "task_2", Some("sprint B done"));
+        h.tasks.emit("task:completed", "task_2", "sprint B done");
         h.submitted(3).await;
         assert_eq!(told().len(), 1);
 
@@ -1326,9 +1319,7 @@ fn a_sprint_that_failed_still_records_the_gap_it_reported() {
         h.tasks.emit(
             "task:failed",
             &failing,
-            Some(&format!(
-                "{NO_SCENE_TOOL}That work is NOT done.\n\nthe sprint could not finish"
-            )),
+            &format!("{NO_SCENE_TOOL}That work is NOT done.\n\nthe sprint could not finish"),
         );
 
         wait_for("the gap", || {
@@ -1385,13 +1376,7 @@ fn a_capability_gap_is_this_runs_not_a_permanent_mark() {
 fn a_capability_gap_its_repair_closed_is_not_scheduled_again() {
     case(async |h| {
         // The audit says the repaired capability is delivered.
-        *h.planner.resolve.borrow_mut() = Rc::new(|reqs| {
-            Ok(crate::campaign::campaign_planner::CoverageGaps {
-                closed: reqs.to_vec(),
-                open: Vec::new(),
-                unasked: Vec::new(),
-            })
-        });
+        h.planner.set_resolve(|reqs| gaps(reqs, &[], &[]));
         let id = h.id(&h.start_gdd("# GDD"));
         h.submitted(1).await;
         // The first sprint reports the gap.
@@ -1458,7 +1443,7 @@ fn a_capability_requirement_is_repaired_twice_then_reported() {
                 h.tasks.emit(
                     "task:failed",
                     &format!("task_{before}"),
-                    Some("still no tool for the audio work"),
+                    "still no tool for the audio work",
                 );
             } else {
                 h.settle("the proofs are green");

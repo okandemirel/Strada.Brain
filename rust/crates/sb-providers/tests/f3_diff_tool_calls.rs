@@ -400,7 +400,7 @@ async fn replay(case: &Value, sink: &Sink, work: &str) -> Vec<String> {
 fn odd_tool_calls_are_read_and_sent_back_as_the_original_does() {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-providers/F3-DIFF/cases.json");
-    let fixture = json::parse(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(file).unwrap()).unwrap();
     let cases = list(&fixture, "cases").to_vec();
     assert!(cases.len() > 600);
     let temp = sb_replay::TempDir::new().unwrap();

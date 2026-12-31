@@ -28,7 +28,7 @@ use sb_sqlite::Db;
 const FAKE_WHICH: &str = "#!/bin/sh\ncase \"$1\" in sh|git) exit 0;; *) exit 1;; esac\n";
 
 pub fn fake_git() -> String {
-    let world = std::fs::read_to_string(
+    let world = sb_replay::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-extensions/W7-EXT1/world.ts"),
     )
     .unwrap();

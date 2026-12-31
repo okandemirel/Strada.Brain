@@ -183,8 +183,6 @@ pub struct FingerprintEntry {
 pub type Lazy<T> = RefCell<Option<Option<Rc<T>>>>;
 
 pub struct CampaignManager {
-    #[cfg(any(test, feature = "test-hooks"))]
-    pub(crate) other_parts: RefCell<Option<Rc<dyn super::parts::OtherParts>>>,
     pub(crate) this: Weak<CampaignManager>,
     pub(crate) command_gate: RefCell<Option<CampaignCommandGate>>,
     pub(crate) storage: Rc<CampaignStorage>,
@@ -237,13 +235,19 @@ pub struct CampaignManager {
     pub(crate) campaign_spend: RefCell<Option<CampaignSpendReader>>,
     pub(crate) project_history: RefCell<Option<ProjectHistoryRecorder>>,
     #[cfg(any(test, feature = "test-hooks"))]
-    pub(crate) probes: TestProbes,
+    pub(crate) hooks: TestHooks,
 }
 
-/// The measurements a test puts in the place of the manager's own.
+/// What a test puts in the place of the manager's own methods and measurements.
 #[cfg(any(test, feature = "test-hooks"))]
 #[derive(Default)]
-pub(crate) struct TestProbes {
+pub(crate) struct TestHooks {
+    /// The methods of the other parts of the class.
+    pub(crate) other_parts: RefCell<Option<Rc<dyn super::parts::OtherParts>>>,
+    /// What part 3 calls in part 4.
+    pub(crate) part3: RefCell<Option<Rc<dyn super::part3_calls::Part3Others>>>,
+    /// What part 4 calls in part 3.
+    pub(crate) cam4: RefCell<Option<Rc<dyn super::delivery::Cam4Parts>>>,
     /// `measurePlaceholderArt`: `(sprites, placeholders)`.
     pub(crate) placeholder_art: RefCell<Option<ArtProbe>>,
     /// `measureDeliveryStructure`: the refusal and the lines.
@@ -317,9 +321,7 @@ impl CampaignManager {
             campaign_spend: RefCell::new(None),
             project_history: RefCell::new(None),
             #[cfg(any(test, feature = "test-hooks"))]
-            other_parts: RefCell::new(None),
-            #[cfg(any(test, feature = "test-hooks"))]
-            probes: TestProbes::default(),
+            hooks: TestHooks::default(),
         })
     }
 

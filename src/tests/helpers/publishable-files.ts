@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import * as zlib from "node:zlib";
 import { REPO_ROOT } from "./local-fixtures.js";
 
 /**
@@ -33,8 +34,19 @@ export function publishableFiles(root: string = REPO_ROOT): string[] | undefined
   }
 }
 
-/** A publishable file's text, or undefined for a binary file (one holding a NUL). */
+/**
+ * A publishable file's text, or undefined for a binary file (one holding a NUL). A `.zst` file
+ * (a large recorded fixture of rust/) is unpacked and its text read: what it holds is committed
+ * text all the same. A Node without zstd cannot see it and says so.
+ */
 export function readPublishableText(file: string, root: string = REPO_ROOT): string | undefined {
-  const text = readFileSync(join(root, file), "utf8");
+  let bytes = readFileSync(join(root, file));
+  if (file.endsWith(".zst")) {
+    if (typeof zlib.zstdDecompressSync !== "function") {
+      throw new Error(`${file}: this Node has no zstd (22.15 or newer has); the guard cannot read it`);
+    }
+    bytes = zlib.zstdDecompressSync(bytes);
+  }
+  const text = bytes.toString("utf8");
   return text.includes("\0") ? undefined : text;
 }

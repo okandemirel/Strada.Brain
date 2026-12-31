@@ -10,7 +10,7 @@ use sb_net::net::{ErrorInfo, Thrown};
 
 #[test]
 fn half_a_surrogate_pair_is_kept() {
-    let cases = json::parse(include_str!("../../../fixtures/sb-net/F1-DIFF/thrown.json")).unwrap();
+    let cases = json::parse(sb_replay::fixture_str!("sb-net/F1-DIFF/thrown.json")).unwrap();
     for case in cases.as_array().unwrap() {
         let fields = case.get("fields").unwrap();
         let text = |key| fields.get(key).and_then(Value::as_str).cloned();

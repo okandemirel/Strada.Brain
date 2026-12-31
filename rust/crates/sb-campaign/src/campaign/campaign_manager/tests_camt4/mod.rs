@@ -23,18 +23,11 @@ mod structure_in_prompt;
 mod unattended_question;
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
-use std::path::Path;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
+use sb_acceptance::campaign::campaign_storage::CampaignStorage;
 use sb_acceptance::campaign::campaign_storage::codec::decode_milestone;
-use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
 use sb_acceptance::campaign::model::{Campaign, CampaignState, DeliveryState};
-use sb_acceptance::campaign::types::{MilestoneLadder, MilestonePlan, PlannedLadder};
-use sb_config::config::scope_gate_mode::ScopeGateMode;
-use sb_contracts::AppError;
-use sb_contracts::tasks::types::{Task, TaskCancelReason, TaskStatus};
 use sb_js::JsString;
 use sb_js::json::Value;
 use sb_providers::agents::providers::provider_health::{
@@ -42,19 +35,10 @@ use sb_providers::agents::providers::provider_health::{
 };
 use sb_replay::TempDir;
 use sb_sqlite::Db;
-use sb_tasks::tasks::task_manager::SubmitOptions;
 
-use super::planning::CampaignPlanning;
-use super::tasks::{CampaignTasks, SettleListener};
+use super::tests_support;
+pub(super) use super::tests_support::{FakePlanner, FakeTasks, gaps, js, plan, write};
 use super::{CampaignCell, CampaignManager, CampaignManagerOptions, CampaignMessenger};
-use crate::Error;
-use crate::campaign::campaign_planner::{
-    CoverageGaps, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
-};
-
-pub(super) fn js(text: &str) -> JsString {
-    text.into()
-}
 
 pub(super) fn lossy(text: &JsString) -> String {
     text.to_string_lossy()
@@ -65,27 +49,14 @@ pub(super) fn temp() -> TempDir {
     TempDir::new().unwrap()
 }
 
-pub(super) fn write(path: impl AsRef<Path>, content: &str) {
-    let path = path.as_ref();
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, content).unwrap();
-}
-
 /// Runs a test body on the runtime.
 pub(super) fn run_test(body: impl Future<Output = ()> + 'static) {
     sb_rt::run(body).unwrap();
 }
 
 /// `vi.waitFor`: waits until the state holds, up to 60 s of real time.
-pub(super) async fn wait_for(what: &str, mut holds: impl FnMut() -> bool) {
-    let started = Instant::now();
-    while !holds() {
-        assert!(
-            started.elapsed() < Duration::from_secs(60),
-            "timed out waiting for {what}"
-        );
-        sb_rt::sleep(5.0).await;
-    }
+pub(super) async fn wait_for(what: &str, holds: impl FnMut() -> bool) {
+    tests_support::wait_until(5.0, what, holds).await;
 }
 
 /// `vi.advanceTimersByTimeAsync`, under [`sb_rt::use_virtual_time`].
@@ -96,288 +67,6 @@ pub(super) async fn advance(ms: f64) {
     }
 }
 
-/// What a test makes the planner answer.
-type Resolve = Box<dyn Fn(&JsString, &[JsString]) -> Result<CoverageGaps, Error>>;
-/// What a plan was asked with: the text, the path and the gate's mode.
-type PlanAsked = (JsString, Option<JsString>, Option<ScopeGateMode>);
-
-#[derive(Default)]
-pub(super) struct Planner {
-    pub(super) ladder: RefCell<Vec<MilestonePlan>>,
-    /// `gddText`, `gddPath`, `styleNote`, `scopeGate` of each plan asked for.
-    pub(super) plans: RefCell<Vec<PlanAsked>>,
-    pub(super) resolve: RefCell<Option<Resolve>>,
-    pub(super) audit: RefCell<Vec<JsString>>,
-    /// What `complete` answers; `None`: nothing.
-    pub(super) completion: RefCell<JsString>,
-}
-
-pub(super) fn plan(title: &str, prompt: &str) -> MilestonePlan {
-    MilestonePlan {
-        title: title.into(),
-        prompt: prompt.into(),
-        covered_sections: Vec::new(),
-        deliverables: Vec::new(),
-    }
-}
-
-#[async_trait::async_trait(?Send)]
-impl CampaignPlanning for Planner {
-    async fn plan_milestones(
-        &self,
-        gdd_text: &JsString,
-        gdd_path: Option<&JsString>,
-        _style_note: Option<&JsString>,
-        scope_gate: Option<ScopeGateMode>,
-    ) -> Result<PlannedLadder, Error> {
-        self.plans
-            .borrow_mut()
-            .push((gdd_text.clone(), gdd_path.cloned(), scope_gate));
-        let milestones = self.ladder.borrow().clone();
-        Ok(PlannedLadder {
-            ladder: MilestoneLadder {
-                milestones,
-                excluded: Vec::new(),
-            },
-            uncovered_sections: Vec::new(),
-            total_sections: 0.0,
-            min_milestones: 1.0,
-            max_milestones: 20.0,
-        })
-    }
-
-    async fn complete(&self, _system: &str, _user: &JsString) -> Result<JsString, Error> {
-        Ok(self.completion.borrow().clone())
-    }
-
-    async fn resolve_coverage_gaps(
-        &self,
-        gdd_text: &JsString,
-        requirements: &[JsString],
-        _milestones: &[CoverageMilestone],
-        _options: Option<&CoverageResolutionOptions>,
-    ) -> Result<CoverageGaps, Error> {
-        match self.resolve.borrow().as_ref() {
-            Some(resolve) => resolve(gdd_text, requirements),
-            None => Err(Error::new("no resolver")),
-        }
-    }
-
-    async fn audit_coverage(
-        &self,
-        _gdd_text: &JsString,
-        _milestones: &[CoverageMilestone],
-        _options: &CoverageIdentityOptions,
-    ) -> Result<Vec<JsString>, Error> {
-        Ok(self.audit.borrow().clone())
-    }
-}
-
-/// The tests' task managers: rows, the lineage a retry makes and the events a test emits.
-#[derive(Default)]
-pub(super) struct Tasks {
-    pub(super) rows: RefCell<Vec<Task>>,
-    /// The prompts submitted, in order.
-    pub(super) prompts: RefCell<Vec<JsString>>,
-    /// The status a submitted task has.
-    pub(super) status: Cell<Option<TaskStatus>>,
-    /// `parent` to `child` of each retry.
-    children: RefCell<BTreeMap<String, String>>,
-    listeners: RefCell<Vec<(u64, &'static str, Rc<SettleListener>)>>,
-    next_listener: Cell<u64>,
-}
-
-impl Tasks {
-    pub(super) fn submitted(&self) -> usize {
-        self.prompts.borrow().len()
-    }
-
-    pub(super) fn prompt(&self, at: usize) -> String {
-        lossy(&self.prompts.borrow()[at])
-    }
-
-    pub(super) fn row(&self, id: &str) -> Option<Task> {
-        self.rows.borrow().iter().find(|t| t.id == id).cloned()
-    }
-
-    pub(super) fn update(&self, id: &str, change: impl FnOnce(&mut Task)) {
-        let mut rows = self.rows.borrow_mut();
-        change(rows.iter_mut().find(|t| t.id == id).unwrap());
-    }
-
-    /// `emit(event, taskId, payload)`.
-    pub(super) fn emit(&self, event: &str, task_id: &str, payload: &str) {
-        let listeners: Vec<_> = self
-            .listeners
-            .borrow()
-            .iter()
-            .filter(|(_, e, _)| *e == event)
-            .map(|(.., l)| l.clone())
-            .collect();
-        for listener in listeners {
-            listener(task_id, &payload.into()).unwrap();
-        }
-    }
-
-    pub(super) fn listener_count(&self, event: &str) -> usize {
-        let listeners = self.listeners.borrow();
-        listeners.iter().filter(|(_, e, _)| *e == event).count()
-    }
-
-    fn parent_of(&self, id: &str) -> Option<String> {
-        let children = self.children.borrow();
-        children
-            .iter()
-            .find(|(_, c)| *c == id)
-            .map(|(p, _)| p.clone())
-    }
-
-    fn make(&self, chat_id: &str, prompt: &JsString) -> Task {
-        let id = format!("task_{}", self.rows.borrow().len() + 1);
-        let now = sb_rt::date_now();
-        let task = Task {
-            id,
-            chat_id: chat_id.to_owned(),
-            channel_type: String::new(),
-            conversation_id: None,
-            monitor_scope: None,
-            user_id: None,
-            goal_root_id: None,
-            agent_id: None,
-            campaign_id: None,
-            title: JsString::new(),
-            status: self.status.get().unwrap_or(TaskStatus::Executing),
-            prompt: prompt.clone(),
-            result: None,
-            verification: None,
-            error: None,
-            progress: Vec::new(),
-            created_at: now,
-            updated_at: now,
-            cancel_reason: None,
-            completed_at: None,
-            parent_id: None,
-            origin: None,
-            trigger_name: None,
-            workspace_policy: None,
-            supervisor_mode: None,
-            goal_tree: None,
-            force_shared_planning: None,
-            user_content: None,
-            attachments: None,
-            orchestrator: None,
-            estimated_cost_usd: None,
-        };
-        self.rows.borrow_mut().push(task.clone());
-        self.prompts.borrow_mut().push(prompt.clone());
-        task
-    }
-
-    /// A run resumed under a new task, as a retry of `id`.
-    pub(super) fn retry(&self, id: &str) -> Task {
-        let parent = self.row(id).unwrap();
-        let child = self.make(&parent.chat_id, &parent.prompt);
-        self.children
-            .borrow_mut()
-            .insert(id.to_owned(), child.id.clone());
-        child
-    }
-}
-
-impl CampaignTasks for Tasks {
-    fn submit(
-        &self,
-        chat_id: &str,
-        _channel_type: &str,
-        prompt: &JsString,
-        options: SubmitOptions,
-    ) -> Result<Task, AppError> {
-        let task = self.make(chat_id, prompt);
-        if let Some(parent) = options.parent_id {
-            self.children
-                .borrow_mut()
-                .insert(parent.to_string(), task.id.clone());
-        }
-        Ok(task)
-    }
-
-    fn get_status(&self, task_id: &str) -> Result<Option<Task>, AppError> {
-        Ok(self.row(task_id))
-    }
-
-    fn find_latest_lineage_task(&self, task_id: &str) -> Result<Option<Task>, AppError> {
-        let mut tip = task_id.to_owned();
-        while let Some(child) = self.children.borrow().get(&tip).cloned() {
-            tip = child;
-        }
-        Ok(self.row(&tip))
-    }
-
-    fn find_lineage_root_id(&self, task_id: &str) -> Result<Option<String>, AppError> {
-        let mut root = None;
-        let mut at = task_id.to_owned();
-        while let Some(parent) = self.parent_of(&at) {
-            root = Some(parent.clone());
-            at = parent;
-        }
-        Ok(root)
-    }
-
-    fn is_in_lineage(&self, root_id: &str, task_id: &str) -> Result<bool, AppError> {
-        let mut at = Some(root_id.to_owned());
-        while let Some(id) = at {
-            if id == task_id {
-                return Ok(true);
-            }
-            at = self.children.borrow().get(&id).cloned();
-        }
-        Ok(false)
-    }
-
-    fn lineage_has_deliberate_stop(&self, _task_id: &str) -> Result<bool, AppError> {
-        Ok(false)
-    }
-
-    fn list_live_in_lineage(&self, _task_id: &str) -> Result<Vec<Task>, AppError> {
-        Ok(Vec::new())
-    }
-
-    fn list_tasks(&self, _chat_id: &str, _limit: f64) -> Result<Vec<Task>, AppError> {
-        Ok(Vec::new())
-    }
-
-    fn cancel(&self, _task_id: &str, _reason: Option<TaskCancelReason>) -> Result<bool, AppError> {
-        Ok(false)
-    }
-
-    fn resume_task(&self, _task_id: &str) -> Result<Option<Task>, AppError> {
-        Ok(None)
-    }
-
-    fn retry_task(&self, _task_id: &str) -> Result<Option<Task>, AppError> {
-        Ok(None)
-    }
-
-    fn prior_progress_summary(&self, _task_id: &str) -> Result<JsString, AppError> {
-        Ok(JsString::new())
-    }
-
-    fn on(&self, event: &'static str, listener: SettleListener) -> u64 {
-        let id = self.next_listener.get() + 1;
-        self.next_listener.set(id);
-        self.listeners
-            .borrow_mut()
-            .push((id, event, Rc::new(listener)));
-        id
-    }
-
-    fn off(&self, event: &'static str, id: u64) {
-        self.listeners
-            .borrow_mut()
-            .retain(|(at, e, _)| !(*at == id && *e == event));
-    }
-}
-
 /// One project on disk with its campaign store and the fakes, shared by the managers a test
 /// builds on it.
 pub(super) struct Rig {
@@ -385,8 +74,8 @@ pub(super) struct Rig {
     pub(super) project: String,
     pub(super) db: Db,
     pub(super) storage: Rc<CampaignStorage>,
-    pub(super) tasks: Rc<Tasks>,
-    pub(super) planner: Rc<Planner>,
+    pub(super) tasks: Rc<FakeTasks>,
+    pub(super) planner: Rc<FakePlanner>,
     /// What the manager said, as `(chat, text)`.
     pub(super) told: Rc<RefCell<Vec<(String, String)>>>,
     pub(super) health: ProviderHealthRegistry,
@@ -404,16 +93,14 @@ impl Rig {
         std::fs::create_dir_all(&project).unwrap();
         let db = Db::spawn().unwrap();
         let store = format!("{}/campaigns.db", dir.path());
-        let storage = Rc::new(
-            CampaignStorage::new(db.clone(), &store, CampaignStorageOptions::default()).unwrap(),
-        );
+        let storage = tests_support::open_storage(&db, &store);
         Rig {
             dir,
             project,
             db,
             storage,
-            tasks: Rc::default(),
-            planner: Rc::default(),
+            tasks: Rc::new(FakeTasks::stub()),
+            planner: FakePlanner::probe(),
             told: Rc::default(),
             health: ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default()),
         }

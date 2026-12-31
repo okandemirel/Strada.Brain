@@ -4,7 +4,7 @@ import { syncBuiltinESMExports } from "node:module";
 // task system, planner, messenger, compiler, builder, suite and player, a real campaign store and
 // a clock that only the scenario moves. After each step: what was called, and the stored rows.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ import { CampaignStorage } from "../../../../src/campaign/campaign-storage.js";
 import { StyleAnalysis } from "../../../../src/agents/style/style-analysis.js";
 import { ProviderHealthRegistry } from "../../../../src/agents/providers/provider-health.js";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 // One run id sequence for each scenario.
 let runs = 0;
 // The project lock's token is not a run id.
@@ -61,7 +62,7 @@ const advance = async (ms: number) => {
 
 // A write refused inside an event listener is a rejection nobody awaits: the kill, not an error.
 process.on("unhandledRejection", () => {});
-const scenarios = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), (globalThis as any).cam3Held ? "held-out-scenarios.json" : "settle-scenarios.json"), "utf8"));
+const scenarios = JSON.parse(readFixtureText((globalThis as any).cam3Scenarios ?? join(dirname(fileURLToPath(import.meta.url)), (globalThis as any).cam3Held ? "held-out-scenarios.json" : "settle-scenarios.json")));
 const record = recorder(`sb-campaign/W9-CAM3 (${(globalThis as any).cam3Held ? "held out" : "settle"})`);
 
 async function play(scenario: any): Promise<unknown[]> {

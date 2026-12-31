@@ -7,7 +7,6 @@
 mod w10_set1_world;
 
 use std::cell::RefCell;
-use std::fs;
 use std::rc::Rc;
 
 use sb_app::core::chain_readiness::evaluate_chain_readiness;
@@ -33,7 +32,7 @@ fn fixture() -> Value {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-app/W10-SET1/heldout-functions.json"
     );
-    json::parse(&fs::read_to_string(path).unwrap()).unwrap()
+    json::parse(&sb_replay::read_to_string(path).unwrap()).unwrap()
 }
 
 fn member(value: &Value, key: &str) -> Option<Value> {

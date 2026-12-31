@@ -35,7 +35,7 @@ fn a_whole_setup() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-app/W10-SET1/wizard.json"
     );
-    let fixture = json::parse(&fs::read_to_string(fixture).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(fixture).unwrap()).unwrap();
     let mut world = World::new();
     let home = world.home.clone();
     for dir in ["Assets", "ProjectSettings", "Packages"] {

@@ -422,7 +422,7 @@ fn recorded_cases_replay_equal() {
     );
     replay(&Path::new(dir).join("cases-verdict.json"));
     let held = Path::new(dir).join("heldout-verdict.json");
-    if held.exists() {
+    if sb_replay::exists(&held) {
         replay(&held);
     }
     if let Ok(more) = std::env::var("SB_HELD_OUT_VERDICT") {

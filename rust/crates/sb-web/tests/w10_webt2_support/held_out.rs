@@ -24,7 +24,7 @@ pub fn fixture() -> Value {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-web/W10-WEBT2/held-out.json"
     );
-    json::parse(&std::fs::read_to_string(path).unwrap()).unwrap()
+    json::parse(&sb_replay::read_to_string(path).unwrap()).unwrap()
 }
 
 pub fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {

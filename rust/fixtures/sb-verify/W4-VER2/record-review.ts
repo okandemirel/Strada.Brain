@@ -10,6 +10,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 
 const C = await import("../../../../src/agents/autonomy/constants.js");
 const V = await import("../../../../src/agents/autonomy/self-verification.js");
@@ -26,7 +27,7 @@ function decode(v: unknown): unknown {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, decode(x)]));
 }
 
-const given = JSON.parse(readFileSync(new URL("./review.json", import.meta.url), "utf8")) as {
+const given = JSON.parse(readFixtureText(new URL("./review.json", import.meta.url))) as {
   cases: { name: string; op: string; in: unknown[] }[];
 };
 const record = recorder("sb-verify/W4-VER2");

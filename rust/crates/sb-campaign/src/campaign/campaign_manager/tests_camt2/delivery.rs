@@ -18,7 +18,7 @@ const GREEN: &str =
     "PlayMode verification passed: 42 of 42 tests passed (unfiltered — the whole PlayMode suite)";
 
 fn complete(fx: &Fx, task: &str, detail: &str) {
-    fx.tasks().set_verification(task, detail, true);
+    fx.tasks().set_green_run(task, detail, true);
     fx.tasks().emit("task:completed", task, "green, shipping");
 }
 
@@ -41,14 +41,14 @@ fn said(fx: &Fx, part: &str) -> bool {
 }
 
 /// The timed manager with a 20 ms delivery resume.
-fn resuming(fx: &Fx, planner: Rc<Planner>) -> CampaignManagerOptions {
+fn resuming(fx: &Fx, planner: Rc<FakePlanner>) -> CampaignManagerOptions {
     let mut options = fx.timed_options(planner);
     options.delivery_resume_delay_ms = Some(20.0);
     options
 }
 
 /// …with the suite and a green compile.
-fn verifying(fx: &Fx, planner: Rc<Planner>) -> CampaignManagerOptions {
+fn verifying(fx: &Fx, planner: Rc<FakePlanner>) -> CampaignManagerOptions {
     let mut options = resuming(fx, planner);
     options.run_playmode_suite = Some(fx.suite_runner());
     options.verify_compile = Some(fx.clean_compiler());
@@ -56,7 +56,7 @@ fn verifying(fx: &Fx, planner: Rc<Planner>) -> CampaignManagerOptions {
 }
 
 /// Every gate, a 20 ms delivery resume and a 10 ms implementation revival.
-fn gated(fx: &Fx, planner: Rc<Planner>) -> CampaignManagerOptions {
+fn gated(fx: &Fx, planner: Rc<FakePlanner>) -> CampaignManagerOptions {
     let mut options = fx.gated_options(planner);
     options.delivery_resume_delay_ms = Some(20.0);
     options.implementation_revive_delay_ms = Some(10.0);
@@ -85,7 +85,8 @@ async fn complete_final_until(fx: &Fx, id: &str, done: impl Fn() -> bool) {
 fn an_audit_that_could_not_run_is_not_an_audit_that_passed() {
     case(async |fx| {
         fx.fresh("campaigns-audit-down.db");
-        let planner = Planner::new().audit_fails("All providers are in cooldown");
+        let planner =
+            FakePlanner::auditing(&[]).with_audit_failure("All providers are in cooldown");
         fx.start(verifying(&fx, planner));
         let id = fx.to_final("# GDD").await;
         complete_final_until(&fx, &id, || fx.state(&id) != CampaignState::Executing).await;
@@ -100,7 +101,7 @@ fn a_proof_this_machine_cannot_produce_stops_the_campaign_and_asks_a_person_inst
     case(async |fx| {
         fx.fresh("campaigns-unmeasurable.db");
         // No compile verifier at all.
-        fx.start(resuming(&fx, Planner::new()));
+        fx.start(resuming(&fx, FakePlanner::auditing(&[])));
         let id = fx.to_final("# GDD").await;
         complete_final_until(&fx, &id, || stopped_for_good(&fx, &id)).await;
         let stopped = fx.get(&id);
@@ -190,7 +191,10 @@ fn a_queued_gdd_requirement_blocks_delivery_and_survives_the_final_proof_sprint(
             .map(|i| format!("Mechanic {i}: no milestone implemented it"))
             .collect();
         let named: Vec<&str> = gaps.iter().map(String::as_str).collect();
-        fx.start(gated(&fx, Planner::new().audits_once(&named)));
+        fx.start(gated(
+            &fx,
+            FakePlanner::auditing(&[]).with_audit_once(&named),
+        ));
         let id = fx.to_final("# GDD text").await;
         fx.settle("final report");
         fx.wait_submitted(4).await;
@@ -225,7 +229,7 @@ fn a_queued_gdd_requirement_blocks_delivery_and_survives_the_final_proof_sprint(
 fn a_still_queued_requirement_is_a_missing_delivery_proof() {
     case(async |fx| {
         fx.fresh("campaigns-queued-proof.db");
-        fx.start(gated(&fx, Planner::new()));
+        fx.start(gated(&fx, FakePlanner::auditing(&[])));
         let id = fx.start_gdd("# GDD", Some("docs/Game_GDD.md"));
         fx.wait_submitted(1).await;
         fx.settle("sprint A done");
@@ -303,7 +307,7 @@ const TWO_PLATFORMS: &str = "# GDD\n\nShips on Steam for Windows and later on iO
 const PLATFORMS: &str = "Ships on Steam for Windows and later on iOS.";
 
 async fn measured_by(fx: &Fx, builder: Option<BuildPlayer>, gdd: &str) -> PlayerBuildEvidence {
-    let mut options = fx.options(Planner::new());
+    let mut options = fx.options(FakePlanner::auditing(&[]));
     options.build_player = builder;
     let manager = fx.build(options);
     let mut row = campaign("c_platforms", "chat", &fx.root);
@@ -322,7 +326,7 @@ fn describes_ios(build: &PlayerBuildEvidence) -> bool {
 #[test]
 fn a_two_platform_gdd_builds_both_and_a_build_of_another_platform_proves_neither() {
     case(async |fx| {
-        write(&fx.path(&["docs", "Game_GDD.md"]), TWO_PLATFORMS);
+        write(fx.path(&["docs", "Game_GDD.md"]), TWO_PLATFORMS);
         let id = fx.to_final(TWO_PLATFORMS).await;
         fx.settle("green, shipping");
         wait!(fx.get(&id).milestones[2].evidence.build_verdict.is_some());

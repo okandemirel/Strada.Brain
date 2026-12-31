@@ -711,7 +711,7 @@ fn replay(credential: bool) {
             Box::new(std::io::sink()),
         )
         .unwrap();
-        let fixture = include_str!("../../../fixtures/sb-web/W10-WEBT3/held-out.json");
+        let fixture = sb_replay::fixture_str!("sb-web/W10-WEBT3/held-out.json");
         let fixture = json::parse(fixture).unwrap();
         let mut clock = number(&fixture, "clock").unwrap();
         let mut wrong = Vec::new();

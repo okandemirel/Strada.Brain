@@ -12,7 +12,7 @@ use sb_rt::{AbortSignal, idle, set_timeout, use_virtual_time};
 
 #[test]
 fn a_timeout_signal_alone_does_not_keep_the_run_waiting() {
-    let cases = json::parse(include_str!("../../../fixtures/sb-rt/F1-DIFF/timeout.json")).unwrap();
+    let cases = json::parse(sb_replay::fixture_str!("sb-rt/F1-DIFF/timeout.json")).unwrap();
     for case in cases.as_array().unwrap() {
         let number = |key| case.get(key).and_then(Value::as_number);
         let (delay, timer) = (number("signal").unwrap(), number("timer"));

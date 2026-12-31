@@ -77,7 +77,7 @@ fn current_of(fx: &Fx, id: &str) -> CampaignMilestone {
     stored.milestones[stored.current_milestone as usize].clone()
 }
 
-fn gated(fx: &Fx, planner: Rc<Planner>) -> CampaignManagerOptions {
+fn gated(fx: &Fx, planner: Rc<FakePlanner>) -> CampaignManagerOptions {
     let mut options = fx.gated_options(planner);
     options.implementation_revive_delay_ms = Some(10.0);
     options
@@ -115,9 +115,9 @@ fn a_failed_gap_sprint_does_not_count_the_requirement_as_covered_and_identity_is
             "The save system must preserve all unlocked levels and scores across sessions";
         const SHARES: &str =
             "The save system must preserve all unlocked levels and scores in the cloud too";
-        let planner = Planner::new()
-            .audits_once(&[LONG])
-            .audits_once(&[LONG, SHARES]);
+        let planner = FakePlanner::auditing(&[])
+            .with_audit_once(&[LONG])
+            .with_audit_once(&[LONG, SHARES]);
         fx.start(gated(&fx, planner));
         let id = fx.to_final("# GDD text").await;
         fx.settle("final report");
@@ -533,7 +533,7 @@ fn a_drained_gap_is_inserted_before_the_final_proof_sprint() {
 fn a_repeated_audit_entry_gets_one_sprint() {
     case(async |fx| {
         fx.fresh("campaigns-dupe-gaps.db");
-        let planner = Planner::new().audits_once(&[
+        let planner = FakePlanner::auditing(&[]).with_audit_once(&[
             "Save: absent",
             "Save: absent",
             "Boss fight: absent",
@@ -569,7 +569,7 @@ fn proofs_of(fx: &Fx, id: &str) -> String {
 fn with_no_player_runner_configured_the_game_is_not_delivered() {
     case(async |fx| {
         fx.fresh("campaigns-no-runner.db");
-        let mut options = gated(&fx, Planner::new());
+        let mut options = gated(&fx, FakePlanner::auditing(&[]));
         options.delivery_resume_delay_ms = Some(20.0);
         // This deployment configured none.
         options.run_player = None;
@@ -595,7 +595,7 @@ fn delivery_rounds_that_keep_ending_with_the_same_proofs_missing_stop_and_progre
         // Every sprint completes without running the suite.
         *fx.run_record_on_settle.borrow_mut() = None;
         fx.fresh("campaigns-delivery-budget.db");
-        let mut options = gated(&fx, Planner::new());
+        let mut options = gated(&fx, FakePlanner::auditing(&[]));
         options.delivery_resume_delay_ms = Some(20.0);
         fx.start(options);
         let id = fx.to_final("# GDD").await;
@@ -656,7 +656,7 @@ fn an_absent_and_a_stale_play_through_are_the_same_unmet_proof_and_the_budget_ch
     case(async |fx| {
         *fx.run_record_on_settle.borrow_mut() = None;
         fx.fresh("campaigns-stale-budget.db");
-        let mut options = gated(&fx, Planner::new());
+        let mut options = gated(&fx, FakePlanner::auditing(&[]));
         options.delivery_resume_delay_ms = Some(20.0);
         options.run_player = None;
         fx.start(options);

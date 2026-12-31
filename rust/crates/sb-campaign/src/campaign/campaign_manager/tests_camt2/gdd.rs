@@ -70,7 +70,7 @@ fn say(chat: &str, said: &str) -> IncomingMessage {
 fn intake_fixes_the_hash_an_edit_on_disk_is_a_named_drift_until_the_amendment_is_acknowledged() {
     case(async |fx| {
         let gdd = "# GDD\n\nThe game ships 3 levels.";
-        write(&fx.path(&["docs", "Game_GDD.md"]), gdd);
+        write(fx.path(&["docs", "Game_GDD.md"]), gdd);
         let campaign = fx.start_gdd_in("cli-local", gdd, Some("docs/Game_GDD.md"));
         let id = id_of(&campaign);
         assert_eq!(campaign.with(|c| c.gdd_sha256.clone()), Some(sha(gdd)));
@@ -78,7 +78,7 @@ fn intake_fixes_the_hash_an_edit_on_disk_is_a_named_drift_until_the_amendment_is
         assert_eq!(drift_of(&fx, &campaign), None);
         // Someone appends a section after approval.
         let longer = format!("{gdd}\n\n## Multiplayer\n\nFour players online.");
-        write(&fx.path(&["docs", "Game_GDD.md"]), &longer);
+        write(fx.path(&["docs", "Game_GDD.md"]), &longer);
         assert!(is_drift(drift_of(&fx, &campaign)));
         // The accessor reads the disk, never a silent choice between versions.
         let read = campaign.with(|c| text_of(&fx, c)).unwrap();
@@ -96,7 +96,7 @@ fn approval_freezes_the_document_on_disk_at_that_moment_an_intake_path_cannot_le
     case(async |fx| {
         // The text on disk when the person says yes is the approved one.
         let drafted = "# GDD\n\nDrafted: 2 levels.";
-        write(&fx.path(&["docs", "Drafted_GDD.md"]), drafted);
+        write(fx.path(&["docs", "Drafted_GDD.md"]), drafted);
         fx.save(
             &sb_acceptance::campaign::campaign_storage::StoredCampaign::from(awaiting(
                 "c_await",
@@ -113,7 +113,7 @@ fn approval_freezes_the_document_on_disk_at_that_moment_an_intake_path_cannot_le
         );
         assert_eq!(sha_of(&fx, "c_await"), Some(sha(drafted)));
         let grown = format!("{drafted}\n\n## Multiplayer");
-        write(&fx.path(&["docs", "Drafted_GDD.md"]), &grown);
+        write(fx.path(&["docs", "Drafted_GDD.md"]), &grown);
         assert!(is_drift(stored_drift(&fx, "c_await")));
         // The approval's planning pass persists its own copy of the campaign.
         wait!(fx.state("c_await") == CampaignState::Executing);
@@ -208,7 +208,7 @@ fn an_amendment_survives_a_stale_save_from_planning_and_a_row_with_nothing_to_ap
  {
     case(async |fx| {
         let gdd = "# GDD\n\nRevision one.";
-        write(&fx.path(&["docs", "Rev_GDD.md"]), gdd);
+        write(fx.path(&["docs", "Rev_GDD.md"]), gdd);
         let campaign = fx.start_gdd_in("chat-rev", gdd, Some("docs/Rev_GDD.md"));
         let id = id_of(&campaign);
         wait!(fx.state(&id) == CampaignState::Executing);
@@ -216,7 +216,7 @@ fn an_amendment_survives_a_stale_save_from_planning_and_a_row_with_nothing_to_ap
         // A stale copy from before the amendment, saved afterwards, does not restore it.
         let stale = CampaignCell::new(fx.get(&id));
         let amended = format!("{gdd} Amended.");
-        write(&fx.path(&["docs", "Rev_GDD.md"]), &amended);
+        write(fx.path(&["docs", "Rev_GDD.md"]), &amended);
         assert_eq!(amend(&fx, &id), Some(sha(&amended)));
         fx.manager().persist(&stale, false).unwrap();
         assert_eq!(sha_of(&fx, &id), Some(sha(&amended)));
@@ -246,7 +246,7 @@ fn a_row_from_before_the_hash_takes_the_text_it_holds_as_approved_and_a_text_onl
  {
     case(async |fx| {
         let gdd = "# GDD\n\nThe game ships 2 levels.";
-        write(&fx.path(&["docs", "Old_GDD.md"]), gdd);
+        write(fx.path(&["docs", "Old_GDD.md"]), gdd);
         let started = fx.start_gdd_in("cli-local", gdd, Some("docs/Old_GDD.md"));
         let id = id_of(&started);
         let mut old = started.with(|c| c.clone());
@@ -256,7 +256,7 @@ fn a_row_from_before_the_hash_takes_the_text_it_holds_as_approved_and_a_text_onl
         assert_eq!(old.with(|c| c.gdd_sha256.clone()), Some(sha(gdd)));
         assert_eq!(sha_of(&fx, &id), Some(sha(gdd)));
         // A drift after the migration is still seen.
-        write(&fx.path(&["docs", "Old_GDD.md"]), &format!("{gdd} Edited."));
+        write(fx.path(&["docs", "Old_GDD.md"]), format!("{gdd} Edited."));
         assert!(is_drift(drift_of(&fx, &old)));
         // No file: nothing to drift from; the intake text is the document.
         let text_only = fx.start_gdd_in("cli-local", "# GDD\n\nText only.", None);
@@ -346,12 +346,12 @@ fn the_deliverys_element_schedule_is_the_campaigns_own_never_the_largest_documen
     case(async |fx| {
         // docs/ holds another game's GDD whose schedule this game never had.
         write(
-            &fx.path(&["docs", "Game_GDD.md"]),
-            &schedule("Other GDD", "| Y6 | Medlar | late frost |\n"),
+            fx.path(&["docs", "Game_GDD.md"]),
+            schedule("Other GDD", "| Y6 | Medlar | late frost |\n"),
         );
         mkdirs(&fx.path(&["Assets", "Scripts"]));
         write(
-            &fx.path(&["Assets", "Scripts", "Quince.cs"]),
+            fx.path(&["Assets", "Scripts", "Quince.cs"]),
             "public class Quince {}",
         );
         let measure = |gdd: String| {
@@ -375,7 +375,7 @@ fn a_docs_gdd_md_that_holds_another_document_is_never_adopted_as_the_campaigns_p
     case(async |fx| {
         let supplied = supplied_space();
         let another = "# Farm GDD\n\nGrow carrots across 12 seasons.";
-        write(&fx.path(&["docs", "GDD.md"]), another);
+        write(fx.path(&["docs", "GDD.md"]), another);
         // The save fails: a folder squats on docs/Space_GDD.md.
         mkdirs(&fx.path(&["docs", "Space_GDD.md"]));
         let msg = share("Space_GDD.md", &supplied);
@@ -445,7 +445,7 @@ fn the_independent_reviewer_is_handed_the_gdds_text_not_unknown_path_read_it() {
     case(async |fx| {
         let seen: Rc<RefCell<Vec<String>>> = Rc::default();
         let into = seen.clone();
-        let mut options = fx.options(Planner::new());
+        let mut options = fx.options(FakePlanner::auditing(&[]));
         options.independent_reviewer = Some(Rc::new(move |_root, prompt| {
             into.borrow_mut().push(text(&prompt));
             Box::pin(async {

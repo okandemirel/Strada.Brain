@@ -123,7 +123,7 @@ async fn answer(port: u16, name: &str, controller: &AbortController) -> Response
 }
 
 fn fixture() -> Value {
-    json::parse(include_str!("../../../fixtures/sb-net/F1-DIFF/abort.json")).unwrap()
+    json::parse(sb_replay::fixture_str!("sb-net/F1-DIFF/abort.json")).unwrap()
 }
 
 fn text_of(case: &Value, key: &str) -> String {

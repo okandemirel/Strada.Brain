@@ -105,9 +105,9 @@ fn a_legacy_green_repair_with_no_coveragegap_and_no_audit_mark_is_still_an_oblig
 }
 
 /// A planner that judges thirty and returns the rest unasked; `close` says they closed.
-fn windowed(seen: &Seen, close: bool) -> Rc<Planner> {
+fn windowed(seen: &Seen, close: bool) -> Rc<FakePlanner> {
     let into = seen.clone();
-    Planner::new().resolves(move |reqs| {
+    FakePlanner::auditing(&[]).with_resolve(move |reqs| {
         let at = reqs.len().min(30);
         let asked = reqs[..at].to_vec();
         into.borrow_mut().push(asked.clone());
@@ -189,7 +189,7 @@ fn one_hundred_fifty_one_correct_requirements_without_git_close_across_passes_th
     case(async |fx| {
         let seen: Seen = Rc::default();
         let (dir, manager) = gitless(&fx, &seen, true);
-        write(&join(&[&dir.path(), "Game.cs"]), "class Game {}");
+        write(join(&[&dir.path(), "Game.cs"]), "class Game {}");
         let campaign = cell(rows(
             "c_fp",
             &dir.path(),
@@ -219,7 +219,7 @@ fn one_hundred_fifty_one_correct_requirements_without_git_close_across_passes_th
         assert_eq!(second, Vec::<String>::new());
         // A tree that changed under the closures is re-judged.
         write(
-            &join(&[&dir.path(), "Game.cs"]),
+            join(&[&dir.path(), "Game.cs"]),
             "class Game { /* edited */ }",
         );
         seen.borrow_mut().clear();
@@ -243,23 +243,23 @@ fn the_fingerprint_sees_a_same_length_rewrite_walks_a_symlink_cycle_once_and_ski
         let at = |rel: &str| join(&[&root, rel]);
         mkdirs(&at("Assets/Library"));
         mkdirs(&at("Library"));
-        write(&at("Assets/Game.cs"), "class Game { int x = 1; }");
-        write(&at("Assets/Library/Util.cs"), "class Util {}");
-        write(&at("Library/cache.bin"), "cache");
-        let manager = fx.build(fx.options_at(Planner::new(), &root));
+        write(at("Assets/Game.cs"), "class Game { int x = 1; }");
+        write(at("Assets/Library/Util.cs"), "class Util {}");
+        write(at("Library/cache.bin"), "cache");
+        let manager = fx.build(fx.options_at(FakePlanner::auditing(&[]), &root));
         let fingerprint = || manager.project_fingerprint();
         let first = fingerprint();
         assert!(is_fingerprint(&first), "{first}");
         assert_eq!(fingerprint(), first);
         // A build folder at the root is not content; a source folder of the same name is.
-        write(&at("Library/cache.bin"), "CACHE");
+        write(at("Library/cache.bin"), "CACHE");
         assert_eq!(fingerprint(), first);
-        write(&at("Assets/Library/Util.cs"), "class Util { }");
+        write(at("Assets/Library/Util.cs"), "class Util { }");
         let source_changed = fingerprint();
         assert_ne!(source_changed, first);
         // A same-length rewrite with its mtime restored still moves the fingerprint.
         let before = std::fs::metadata(at("Assets/Game.cs")).unwrap();
-        write(&at("Assets/Game.cs"), "class Game { int x = 2; }");
+        write(at("Assets/Game.cs"), "class Game { int x = 2; }");
         std::fs::File::options()
             .write(true)
             .open(at("Assets/Game.cs"))
@@ -280,8 +280,8 @@ fn the_fingerprint_sees_a_same_length_rewrite_walks_a_symlink_cycle_once_and_ski
         // Retargeting a directory link is a change, even when both targets were walked.
         mkdirs(&at("Assets/A"));
         mkdirs(&at("Assets/B"));
-        write(&at("Assets/A/a.cs"), "class A {}");
-        write(&at("Assets/B/b.cs"), "class B {}");
+        write(at("Assets/A/a.cs"), "class A {}");
+        write(at("Assets/B/b.cs"), "class B {}");
         symlink(&at("Assets/A"), &at("Assets/zLink"));
         let towards_a = fingerprint();
         remove_tree(&at("Assets/zLink"));

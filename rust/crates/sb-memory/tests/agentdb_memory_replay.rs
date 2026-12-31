@@ -1065,7 +1065,7 @@ fn fixtures() -> PathBuf {
 #[test]
 fn replays_the_recorded_worlds() {
     for name in ["cases.json", "heldout.json"] {
-        if fixtures().join(name).exists() {
+        if sb_replay::exists(fixtures().join(name)) {
             let report = assert_replay(&fixtures().join(name), run_case);
             eprintln!("{name}: {report}");
         }

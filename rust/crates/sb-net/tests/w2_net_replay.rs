@@ -1001,7 +1001,7 @@ fn replays_the_recorded_cases() {
         files.push(extra.into());
     }
     for file in files {
-        if !file.exists() {
+        if !sb_replay::exists(&file) {
             continue;
         }
         sb_replay::assert_replay(&file, |case| run_case(&log, case));

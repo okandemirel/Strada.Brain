@@ -9,13 +9,13 @@ use super::support::*;
 fn the_final_sprint_is_asked_for_the_batch_the_producer_will_accept() {
     case(async |fx| {
         fx.fresh("campaigns-demand-0.db");
-        fx.start(fx.timed_options(Planner::new()));
+        fx.start(fx.timed_options(FakePlanner::auditing(&[])));
         let gdd = "# GDD\n\nThe game ships 31 levels. Each round lasts 260 seconds. You win a level by clearing it.";
         // The document on disk is what the gates judge.
-        write(&fx.path(&["docs", "Game_GDD.md"]), gdd);
+        write(fx.path(&["docs", "Game_GDD.md"]), gdd);
         fx.to_final(gdd).await;
 
-        let final_prompt = fx.tasks().prompt_at(2);
+        let final_prompt = fx.tasks().prompt(2);
         // An unknown catalogue with long rounds is discovered with one session.
         assert!(final_prompt.contains(r#"unity_playthrough sessions="1""#));
         assert!(final_prompt.contains(r#"with sessions: "1""#));
@@ -52,15 +52,15 @@ fn an_audit_that_ran_discharges_the_unreadable_queue_flag() {
 fn builds_from_the_gdd_the_message_named_not_the_newest_one() {
     case(async |fx| {
         write(
-            &fx.path(&["docs", "Space_GDD.md"]),
-            &format!(
+            fx.path(&["docs", "Space_GDD.md"]),
+            format!(
                 "# Space\n\nThe game the message asked for.\n{}",
                 "x".repeat(400)
             ),
         );
         write(
-            &fx.path(&["docs", "Game_GDD.md"]),
-            &format!(
+            fx.path(&["docs", "Game_GDD.md"]),
+            format!(
                 "# Other\n\nA newer document nobody asked for.\n{}",
                 "y".repeat(400)
             ),
@@ -113,8 +113,8 @@ fn said_to(fx: &Fx, chat: &str) -> String {
 fn records_the_door_a_gated_design_came_through_so_it_is_not_read_as_a_drafted_idea_later() {
     case(async |fx| {
         write(
-            &fx.path(&["docs", "android-signing.md"]),
-            &format!("# Signing\n\n{}", "z".repeat(400)),
+            fx.path(&["docs", "android-signing.md"]),
+            format!("# Signing\n\n{}", "z".repeat(400)),
         );
         let msg = message(
             "chat-gated-door",
@@ -139,8 +139,8 @@ fn records_the_door_a_gated_design_came_through_so_it_is_not_read_as_a_drafted_i
 fn a_message_naming_a_gdd_that_cannot_be_read_gets_told_so_and_no_other_design_is_built() {
     case(async |fx| {
         write(
-            &fx.path(&["docs", "Game_GDD.md"]),
-            &format!(
+            fx.path(&["docs", "Game_GDD.md"]),
+            format!(
                 "# Other\n\nA newer document nobody asked for.\n{}",
                 "y".repeat(400)
             ),
@@ -170,8 +170,8 @@ fn a_shared_gdd_whose_text_cannot_be_read_gets_told_so_and_the_docs_gdd_is_not_b
 {
     case(async |fx| {
         write(
-            &fx.path(&["docs", "Game_GDD.md"]),
-            &format!("# Other\n\nA document nobody shared.\n{}", "y".repeat(400)),
+            fx.path(&["docs", "Game_GDD.md"]),
+            format!("# Other\n\nA document nobody shared.\n{}", "y".repeat(400)),
         );
         let before = fx.submitted();
         let hex: String = "PacMan: eat every pellet in the maze."

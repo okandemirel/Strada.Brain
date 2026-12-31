@@ -164,7 +164,7 @@ the content fingerprint — one table for the whole family > every row is a pair
 a requirement's identity reaches the campaign > keys scheduling and the repair budget on the id, not the wording	ported: tests_ported::keys_scheduling_and_the_repair_budget_on_the_id_not_the_wording
 a requirement's identity reaches the campaign > never shows the id to a worker or a person	ported: tests_ported::never_shows_the_id_to_a_worker_or_a_person
 a requirement's identity reaches the campaign > a legacy plain requirement is shown and stored exactly as it was	ported: tests_ported::a_legacy_plain_requirement_is_shown_and_stored_exactly_as_it_was
-a requirement's identity reaches the campaign > keys on the lineage AND this wording's content, deterministically (guard)	ported: tests_ported::keys_on_the_lineage_and_this_wordings_content_deterministically
+a requirement's identity reaches the campaign > keys on the lineage AND this wording's content, deterministically (guard)	ported: tests_ported::keys_on_the_lineage_and_this_wordings_content_deterministically	[W11-FIX1: ported twice, keys_on_the_lineage_and_this_wordings_content_deterministically removed; its checks: the replay of W9-CAM2/tests-requirement-identity-wiring.json]
 
 # src/campaign/review-gate.test.ts
 the independent review as a gate (W13) > a weak check reopens its row and a verbatim quote adds a queued row, and both hold delivery as open GDD rows	left: for the test units (part4.json step: open, review)
