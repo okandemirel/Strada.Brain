@@ -300,7 +300,10 @@ fn the_style_analysis_and_planning_a_real_campaign_start_makes_are_booked_to_tha
             field("purpose").into_iter().collect::<Vec<_>>(),
             ["campaign-planning", "style-analysis"]
         );
-        assert_eq!(field("campaignId").into_iter().collect::<Vec<_>>(), [id.clone()]);
+        assert_eq!(
+            field("campaignId").into_iter().collect::<Vec<_>>(),
+            std::slice::from_ref(&id)
+        );
         // …so the campaign's cost is what the ledger holds, not 0 entries.
         let cost = daemon.sum_budget_for_campaign(&id).unwrap();
         #[allow(clippy::cast_precision_loss)] // a few calls
