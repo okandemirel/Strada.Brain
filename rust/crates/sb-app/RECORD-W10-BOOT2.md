@@ -90,6 +90,11 @@ reading; see the last section.
   `feat/rust-next` side) and `sb-app/Cargo.toml` (kept the added dev-dependencies).
 - `sb-app/Cargo.toml`: `sb-speech` and `sb-nodehost` are dependencies; `sb-verify` is put
   back, which W10-BOOT1 had dropped as unused.
+- `sb-retrieval`: `NativeBackend::new`, the vaults' watcher, polls binary paths every 300 ms
+  as chokidar does (`tests/w10_boot2_vault_binary_poll.rs` failed before the change).
+- `sb-app/tests/w10_boot3_stage_model_choice.rs`: the statistics callback answers a `Result`
+  now; the test follows the new signature.
+- `StdConsole` of the shutdown handlers writes through `sb_log::patient`.
 - `sb-goals`: `GoalStorage::close_shared`, additive, for a holder that shares the storage.
 
 ## Differences in the composition ranges, to settle before they run

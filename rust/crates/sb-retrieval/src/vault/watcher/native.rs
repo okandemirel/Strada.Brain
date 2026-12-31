@@ -113,8 +113,12 @@ pub struct NativeBackend {
 }
 
 impl NativeBackend {
+    /// `followSymlinks: false`, as the vaults watch.
     pub fn new() -> Self {
-        Self::default()
+        NativeBackend {
+            binary_interval: Some(BINARY_POLL_MS),
+            ..Self::default()
+        }
     }
 
     /// `followSymlinks: true`, `chokidar`'s default; `shallow` is `depth: 0`.

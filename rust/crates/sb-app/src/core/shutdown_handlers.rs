@@ -76,17 +76,12 @@ pub struct StdConsole;
 
 impl ShutdownOut for StdConsole {
     fn log(&self, line: &str) {
-        print_line(&mut std::io::stdout(), line);
+        sb_log::patient::console_log(line);
     }
 
     fn error(&self, line: &str) {
-        print_line(&mut std::io::stderr(), line);
+        sb_log::patient::console_error(line);
     }
-}
-
-fn print_line(stream: &mut dyn std::io::Write, line: &str) {
-    let _ = stream.write_all(format!("{line}\n").as_bytes());
-    let _ = stream.flush();
 }
 
 pub type ShutdownStep = Rc<dyn Fn() -> Task<Result<(), Failure>>>;

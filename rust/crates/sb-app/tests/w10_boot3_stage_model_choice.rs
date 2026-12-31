@@ -1024,7 +1024,7 @@ fn ask_for_the_dashboard_s_model() {
             DashboardServer::new(DashboardServerOptions {
                 port: 0,
                 metrics: Rc::new(MetricsCollector::new()),
-                get_memory_stats: Rc::new(|| None),
+                get_memory_stats: Rc::new(|| Ok(None)),
                 trusted_browser_ports: Vec::new(),
                 bind_host: Some("127.0.0.1".to_owned()),
                 allowed_hosts: Some(Vec::new()),
