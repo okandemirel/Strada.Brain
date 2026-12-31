@@ -78,3 +78,25 @@ depends on the system. `heldout.json` holds the independent check's cases, from
 
 `sb-speech` runs `which` and FFmpeg without naming an environment, so they get the operating
 system's and not the `Env` map of `sb_app`. The replay test gives its own `which` through the `Host`.
+
+## Gates (Linux, Node 26.15.0, fake `gh`, `claude` and `codex` first on `PATH`)
+
+Base: `origin/feat/rust-next` at `bde3a35a`, contained in the branch. Code tested at `aeb2941e`. macOS not run.
+
+| Command | Result |
+| --- | --- |
+| `cargo fmt --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `python3 ci/shard.py 0 4` | 4360 passed, 0 failed |
+| `python3 ci/shard.py 1 4` | 4216 passed, 0 failed |
+| `python3 ci/shard.py 2 4` | 4919 passed; one program fails twice (below) |
+| `python3 ci/shard.py 3 4` | 3797 passed, 0 failed |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
+
+The failing program is `xtask` `fix_guarded_rewrite_test` (3 cases): this machine's git is 2.43, older
+than the 2.44 they need.
+
+Under load (30 busy loops on 4 cores) both recordings, made again from the original, equal the
+committed ones apart from the clock, and the three `w10_node1_*` test programs pass.
+
+- End: Thu Dec 31 08:54:24 UTC 2026
