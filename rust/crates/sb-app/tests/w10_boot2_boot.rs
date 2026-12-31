@@ -13,12 +13,10 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use sb_app::core::bootstrap::compose::host::BootHost;
-use sb_app::core::bootstrap::compose::product::{HostOptions, NoSttModules, product_host};
+use sb_app::core::bootstrap::compose::product::{HostOptions, product_host};
 use sb_app::core::bootstrap::{BootstrapOptions, bootstrap};
 use sb_app::core::shutdown_handlers::system::SystemProcess;
 use sb_channels::channels::cli::repl::{ProcessSignals, Readline, ReadlineEvents, Terminal};
-use sb_extensions::error::SkillError;
-use sb_extensions::skills::skill_loader::{ToolModule, ToolModuleImporter};
 use sb_js::json::{Value, parse};
 use sb_net::net::{Client, Fetch, RequestInit, Response, Thrown};
 use sb_replay::TempDir;
@@ -50,20 +48,6 @@ impl Fetch for SinkFetch {
             .and_then(|(_, rest)| rest.find('/').map(|at| rest[at..].to_owned()))
             .unwrap_or_else(|| "/".to_owned());
         self.client.fetch(&format!("{}{path}", self.origin), init)
-    }
-}
-
-/// Stands in for the Node helper's imports (W10-NODE1): a module with no tools.
-struct EmptyModules;
-
-impl ToolModuleImporter for EmptyModules {
-    fn import(&self, _: &str, _: u64) -> Task<Result<ToolModule, SkillError>> {
-        sb_rt::start(async {
-            Ok(ToolModule {
-                tools: Some(Vec::new()),
-                ..ToolModule::default()
-            })
-        })
     }
 }
 
@@ -141,8 +125,6 @@ fn host(console: &Rc<Console>) -> BootHost {
             client: Client::global(),
             origin: std::env::var(SINK).unwrap(),
         }),
-        tool_modules: Rc::new(EmptyModules),
-        stt_modules: Rc::new(NoSttModules),
     })
     .unwrap();
     let screen = console.clone();

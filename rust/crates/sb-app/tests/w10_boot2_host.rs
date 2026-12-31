@@ -7,20 +7,15 @@ use std::io::{Read as _, Write as _};
 use std::rc::Rc;
 
 use sb_app::core::bootstrap::compose::product::{
-    HostOptions, NoSttModules, NoToolModules, ProductPlainFetch, ProductRegistryFetch,
-    ProductResponseReading, ProductSignals, ProductWatchFactory, product_host,
+    HostOptions, ProductRegistryFetch, ProductSignals, ProductWatchFactory, product_host,
 };
 use sb_app::core::shutdown_handlers::ShutdownProcess as _;
 use sb_app::core::shutdown_handlers::system::SystemProcess;
 use sb_channels::channels::cli::repl::ProcessSignals as _;
 use sb_codeintel::intelligence::framework::framework_sync_pipeline::WatchFactory as _;
-use sb_extensions::skills::bundled::web_search::{PlainFetch as _, ResponseReading as _};
-use sb_extensions::skills::skill_loader::ToolModuleImporter as _;
 use sb_extensions::skills::skill_registry_client::RegistryFetch as _;
 use sb_log::runtime_paths::Env;
-use sb_net::net::{Client, Fetch as _, RequestInit};
-use sb_rt::AbortController;
-use sb_security::security::browser_security::FetchResponse;
+use sb_net::net::Client;
 
 fn options(home: &str) -> HostOptions {
     let env: Env = [("HOME".to_owned(), home.to_owned())].into_iter().collect();
@@ -32,8 +27,6 @@ fn options(home: &str) -> HostOptions {
         nodehost_script: format!("{home}/host.mjs"),
         cwd: home.to_owned(),
         http: Rc::new(Client::global()),
-        tool_modules: Rc::new(NoToolModules),
-        stt_modules: Rc::new(NoSttModules),
     }
 }
 
@@ -46,21 +39,6 @@ fn builds_from_the_environment_and_the_install_folder() {
         assert_eq!(host.module_dir, format!("{root}/dist/core"));
         assert_eq!(host.deps_host.install_root, root);
         assert_eq!((host.machine)().module_dir, host.module_dir);
-        Ok::<(), String>(())
-    })
-    .unwrap()
-    .unwrap();
-}
-
-/// The gap until the Node helper imports skill modules: a skill's import fails.
-#[test]
-fn a_skill_module_is_not_found_yet() {
-    sb_rt::run(async move {
-        let failed = NoToolModules.import("/skills/x/index.js", 1).await;
-        assert_eq!(
-            failed.err().map(|e| e.to_string()).as_deref(),
-            Some("Cannot find module '/skills/x/index.js'")
-        );
         Ok::<(), String>(())
     })
     .unwrap()
@@ -112,9 +90,9 @@ fn the_package_watcher_reports_what_changes_and_stops_when_closed() {
     .unwrap();
 }
 
-/// The three fetch adapters against a local sink.
+/// The registry's fetch against a local sink.
 #[test]
-fn the_fetch_adapters_give_status_text_and_body() {
+fn the_registry_fetch_gives_status_text_and_body() {
     let sink = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let url = format!("http://{}/r", sink.local_addr().unwrap());
     std::thread::spawn(move || {
@@ -141,32 +119,6 @@ fn the_fetch_adapters_give_status_text_and_body() {
             (404, "Nothing Here", b"body".as_slice())
         );
 
-        let plain = ProductPlainFetch(Client::global());
-        let controller = AbortController::default();
-        let answer = plain
-            .fetch(&url, Default::default(), controller.signal().clone())
-            .await
-            .unwrap();
-        assert_eq!(answer.status(), 404.0);
-        assert_eq!(answer.bytes().await.unwrap(), b"body");
-
-        let response = Client::global()
-            .fetch(&url, RequestInit::default())
-            .await
-            .unwrap();
-        let answer = FetchResponse {
-            status: response.status,
-            headers: Rc::new(response.headers.clone()),
-            body: None,
-            source: Some(Rc::new(response)),
-        };
-        assert_eq!(ProductResponseReading.status_text(&answer), "Nothing Here");
-        let reader = ProductResponseReading.reader(&answer).unwrap();
-        let mut read = Vec::new();
-        while let Some(chunk) = reader.read().await.unwrap() {
-            read.extend(chunk);
-        }
-        assert_eq!(read, b"body");
         Ok::<(), String>(())
     })
     .unwrap()
