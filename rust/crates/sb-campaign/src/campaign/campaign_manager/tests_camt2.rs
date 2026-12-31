@@ -1,0 +1,6 @@
+//! Lines 4005-8049 of `src/campaign/campaign-manager.test.ts` (unit W9-CAMT2).
+
+#![allow(clippy::unwrap_used)]
+
+mod support;
+mod cancel;
