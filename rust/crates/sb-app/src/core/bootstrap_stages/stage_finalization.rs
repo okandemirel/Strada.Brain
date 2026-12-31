@@ -3,6 +3,10 @@
 
 mod dashboard_views;
 
+/// The product's dashboard adapters, for a test that serves the routes over them.
+#[cfg(any(test, feature = "test-hooks"))]
+pub use dashboard_views::{Providers, Router};
+
 use std::cell::RefCell;
 use std::rc::Rc;
 

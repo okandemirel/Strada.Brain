@@ -182,6 +182,12 @@ impl StradaConformanceGuard {
             .filter(|p| !p.is_empty())
     }
 
+    /// The `attemptedPlaymodeVerification` field.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn attempted_playmode_verification_for_tests(&self) -> bool {
+        self.state.borrow().attempted_playmode_verification
+    }
+
     /// The first gate that is open and may still be asked.
     pub fn get_prompt(&self) -> Result<Option<String>, Error> {
         // A disabled guard raises no gate at all.

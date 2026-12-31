@@ -2077,6 +2077,7 @@ dependencies = [
  "sb-speech",
  "sb-sqlite",
  "sb-tasks",
+ "sb-testkit",
  "sb-tools",
  "sb-toolset",
  "sb-turn",
@@ -2085,7 +2086,9 @@ dependencies = [
  "sb-verify",
  "sb-web",
  "sb-workspace",
+ "serde_json",
  "sha1",
+ "tempfile",
  "thiserror",
  "tokio",
 ]

@@ -31,12 +31,12 @@ pub use cancel::{
     CancelReason, CancelToken, Registration, ScopeLevel, TokenResource, VerdictCause,
 };
 pub use emitter::{Bus, BusListener, Emit, Event, Handled, ListenerError, NodeEmitter};
-#[cfg(any(test, feature = "test-hooks"))]
-pub use exec::pending_timer_count;
 pub use exec::{
     Hooks, date_now, detach, idle, pass_virtual_time, process_uptime, run, run_with, start,
     uncaught, use_virtual_time,
 };
+#[cfg(any(test, feature = "test-hooks"))]
+pub use exec::{pending_timer_count, shift_wall_clock};
 pub use owned::Owned;
 pub use race::{Won, race};
 pub use task::Task;
