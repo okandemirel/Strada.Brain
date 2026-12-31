@@ -128,3 +128,9 @@ features = ["test-hooks"]
 [dev-dependencies.sb-records]
 path = "../sb-records"
 features = ["test-hooks"]
+
+# W10-ITG1: the portal tests reach the socket support of sb-web and the stand-ins of sb-agent.
+[dev-dependencies.serde_json]
+workspace = true
+[dev-dependencies.tempfile]
+version = "3"

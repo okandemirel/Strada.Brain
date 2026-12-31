@@ -2084,7 +2084,9 @@ dependencies = [
  "sb-verify",
  "sb-web",
  "sb-workspace",
+ "serde_json",
  "sha1",
+ "tempfile",
  "thiserror",
  "tokio",
 ]
