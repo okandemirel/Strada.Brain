@@ -69,12 +69,9 @@ fn entry_value(e: &InstinctLedgerEntry) -> Value {
         })
         .collect();
     let origin = Shape::new()
-        .put("createdAt", origin.created_at)
+        .put("createdAt", origin.created_at.clone())
         .maybe("originSessionId", origin.origin_session_id.clone())
-        .put(
-            "sourceTrajectoryIds",
-            strings(&origin.source_trajectory_ids),
-        )
+        .put("sourceTrajectoryIds", origin.source_trajectory_ids.clone())
         .maybe("owner", origin.owner.clone())
         .maybe(
             "scopeType",
@@ -91,7 +88,7 @@ fn entry_value(e: &InstinctLedgerEntry) -> Value {
         .put("correction", v.feedback.correction)
         .done();
     let evidence = Shape::new()
-        .put("for", v.r#for)
+        .put("for", v.r#for.clone())
         .put("against", v.against)
         .put("shownNotApplied", v.shown_not_applied)
         .put("confidence", v.confidence)
@@ -193,7 +190,7 @@ fn suspect_value(r: &SuspectGuidance) -> Value {
         .maybe("lastFailureAt", r.last_failure_at)
         .maybe("msWrongAndStillInEffect", r.ms_wrong_and_still_in_effect)
         .put("why", r.why.as_str())
-        .put("score", r.score)
+        .put("score", r.score.clone())
         .done()
 }
 
