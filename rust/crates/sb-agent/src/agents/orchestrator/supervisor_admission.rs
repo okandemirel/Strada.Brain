@@ -11,7 +11,7 @@ use sb_contracts::agents::providers::provider_core_interface::{
 };
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::supervisor::supervisor_types::{
-    NodeWorkspaces, WorkerExecutionEnvelope, WorkerUsageEvent, WorkspacePolicy,
+    NodeWorkspaces, OnWorkerUsage, WorkerExecutionEnvelope, WorkerUsageEvent, WorkspacePolicy,
 };
 use sb_contracts::channels::channel_core_interface::IChannelSender;
 use sb_contracts::channels::channel_messages_interface::{Attachment, AttachmentType};
@@ -612,8 +612,8 @@ impl Orchestrator {
                     output_tokens: usage.output_tokens,
                     cache_creation_input_tokens: usage.cache_creation_input_tokens,
                     cache_read_input_tokens: usage.cache_read_input_tokens,
-                });
-            }) as Rc<dyn Fn(WorkerUsageEvent)>
+                })
+            }) as OnWorkerUsage
         });
         SupervisorContext {
             envelope: WorkerExecutionEnvelope {

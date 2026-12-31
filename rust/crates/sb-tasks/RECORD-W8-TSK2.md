@@ -47,9 +47,9 @@ since the follow-up.)
 
 ## Where the port differs
 
-- A failure of `recordCost` inside a usage sink: the original throws into the caller of
-  `onUsage`; the Rust sink (`sb-engine`, `sb-agent`) returns nothing, so the port logs
-  `A run's cost could not be recorded` and goes on.
+- A failure of `recordProviderUsage` on a goal planning or decomposition call does not reach the
+  caller: the sink there (`sb_contracts` `ServedUsageSink`) returns nothing. See "Second
+  follow-up".
 
 ## Await points
 
@@ -105,7 +105,9 @@ Killed before and after each, and recovered by either side: the same rows.
   The recordings were made again under load and came out byte for byte the same.
 - Held-out inputs of the independent check: 190 of 193 written scenarios equal (the other three
   were the goal root item, closed in the follow-up); 670 of 690 random ones, and each of the other 20 is a
-  same-millisecond timer pair or one of the two harness limits just named. The `resultLength` log field is dropped in the scenarios that
+  same-millisecond timer pair or a limit of the harness as it stood then: the player kept the
+  stand-in runner's own `wait` timers across a restart (it still does), and commit ids were not
+  masked (they are now, on both sides). The `resultLength` log field is dropped in the scenarios that
   remove a lease folder (it measures this machine's temp path; the text itself is compared).
 - `tests/executor_faults.rs`: cancel, reap and shutdown after each of 40 microtasks at three
   points of a direct and a supervisor run. Each run ends with one terminal state; the reaped
@@ -160,13 +162,7 @@ Changes to lower crates, not additive:
 - `sb-agent` (`supervisor_admission`) and `sb-orchestrate` (`supervisor_brain/pipeline.rs`) follow
   the callback type.
 
-Open: the `recordCost` item under "Where the port differs". The sink types that would have to
-return the error are declared in `sb-turn` and `sb-kernel`, outside the crates the follow-up may
-change; the estimate is 300 to 450 changed lines, counted and not compiled. The original's
-behaviour is recorded in `fixtures/sb-tasks/W8-TSK2/unrecorded-cost/`. No test runs it: the port
-fails it. To see the difference:
-`SB_FIXTURE_DIR=$PWD/fixtures/sb-tasks/W8-TSK2/unrecorded-cost cargo test -p sb-tasks --test
-executor_replay the_executor_does` (from `rust/`).
+Left open then: the failed cost record, closed in the next section.
 
 Checks: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: pass. Workspace tests in
 four shards (`ci/shard.py`), all pass: 1338 suites, 15673 passed, 0 failed, 13 ignored. The key
@@ -174,3 +170,52 @@ test passes. After those runs only the recording switch for a failing `recordCos
 `unrecorded-cost/` files were added; fmt, clippy of `sb-tasks` and the replay pass with them.
 
 Follow-up end: Thu Dec 31 01:07:23 UTC 2026
+
+## Second follow-up
+
+Base: `feat/rust-next` at `cdc11496`, merged once at the start (the first follow-up's base was
+`215fbcb1`). Linux, Node 26.15.0. `sb-turn` and `sb-kernel` were opened for this.
+
+Closed: a cost record that fails reaches the caller of the usage sink as far as the original lets
+it through.
+
+- `background-executor.ts` 2394 and 2409: the wallet and the daemon budget each fail the run. Two
+  scenarios in `world.json`; `unrecorded-cost/` is gone, its case is among them. The log line
+  `A run's cost could not be recorded` is removed.
+- `agent-manager.ts` 885 and 893: the unified and the per-agent ledger each fail the request. Two
+  scenarios in `sb-orchestrate` `W8-DEL2`.
+- `delegation-manager.ts` 696: the delegation fails. 720: a refused estimate replaces the timeout;
+  the port already did this. Two scenarios in `W8-DEL1`.
+
+The refusing ledger is a SQLite trigger on `budget_entries`, the same on both sides.
+
+Signatures changed, not additive: `sb-turn` `UsageHandler` and the task `on_usage` in
+`sb-contracts` return `Result<(), AppError>`; the worker sink has a new type,
+`OnWorkerUsage`, used by `sb-kernel`. `sb-engine`'s `ProviderUsageLedger` no longer holds a failure
+aside.
+
+No test of its own fails for these links of the chain: the consensus sink, the supervisor's
+worker adapter, the supervisor verification sink, `record_auxiliary_usage` and the ledger's run
+sink.
+
+Open: goal planning and decomposition calls bill through `ServedUsageSink`, which returns
+nothing. It is called from `sb-budget` and `sb-goals`, which were not opened. The original lets
+the failure through (`goal-decomposer.ts` 585 and 631); where each caller there catches it was not
+checked. The size is perhaps 80 to 120 lines, estimated and not compiled. In the port the
+supervisor planning path now drops the failure without a line (`supervisor_admission.rs`); the
+shell turn path logs `Provider usage was not recorded` at debug level.
+
+Test files of other units, changed so they compile with the new signatures: in the tests of
+`sb-agent` (W8-AG1, W8-AG2, W8-AGT1), `sb-engine` (ENG2 and the common runner), `sb-orchestrate`
+(W8-DELT1, W8-SUP1) and `sb-turn`. The `W8-DEL1` and `W8-DEL2` recorders, players and recordings
+were extended for the four new scenarios.
+
+Checks: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: pass. The key test
+passes. Workspace tests in four shards: shards 0 to 2 pass; shard 3 has one failing program,
+`xtask` `fix_guarded_rewrite_test` (3 tests), which fails the same way on `cdc11496` without this
+change. The test runs the gate's printed `git rebase --autosquash` without `-i`; git 2.43.0 here
+leaves the fixup commit in place when run so (tried in a scratch repository), and the gate then
+still counts the fix as unguarded. In total 1380 suite results, 16073 passed, 13 ignored; the 6
+failed in that count are those 3 tests, run twice by `ci/shard.py`.
+
+Second follow-up end: Thu Dec 31 02:36:18 UTC 2026

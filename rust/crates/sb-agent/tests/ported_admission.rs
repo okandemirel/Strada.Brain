@@ -585,6 +585,7 @@ fn forwards_the_shared_worker_envelope_into_supervisor_execution() {
                             usage.input_tokens,
                             usage.output_tokens,
                         ));
+                        Ok(())
                     })),
                     workspace_lease: Some(lease.clone()),
                     ..request(&prompt, "chat-supervisor-envelope")
@@ -618,7 +619,8 @@ fn forwards_the_shared_worker_envelope_into_supervisor_execution() {
             output_tokens: 9.0,
             cache_creation_input_tokens: None,
             cache_read_input_tokens: None,
-        });
+        })
+        .unwrap();
         assert_eq!(*recorded.borrow(), [("worker".to_owned(), 7.0, 9.0)]);
     });
 }
@@ -710,6 +712,7 @@ fn bills_the_plan_calls_tokens_once_to_the_tasks_usage_record_the_rate_limiter_a
         req.on_usage = Some(Rc::new(move |usage: TaskUsageEvent| {
             seen.borrow_mut()
                 .push((usage.provider, usage.input_tokens, usage.output_tokens));
+            Ok(())
         }));
 
         let decision = o.evaluate_supervisor_admission(req).await.unwrap();

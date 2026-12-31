@@ -628,7 +628,7 @@ impl BackgroundExecutor {
         });
     }
 
-    fn find_next_runnable_index(&self) -> Result<Option<usize>, AppError> {
+    pub(super) fn find_next_runnable_index(&self) -> Result<Option<usize>, AppError> {
         let defer_daemon = match self.manager() {
             Some(manager) => manager.has_active_foreground_tasks()?,
             None => false,

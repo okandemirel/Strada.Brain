@@ -1007,8 +1007,7 @@ pub struct Background {
     pub assigned_model: Option<String>,
     pub attachments: Option<Vec<sb_contracts::channels::channel_messages_interface::Attachment>>,
     pub user_content: Option<UserContent>,
-    pub on_usage:
-        Option<Rc<dyn Fn(sb_contracts::agents::supervisor::supervisor_types::WorkerUsageEvent)>>,
+    pub on_usage: Option<sb_contracts::agents::supervisor::supervisor_types::OnWorkerUsage>,
     pub workspace_lease:
         Option<Rc<dyn sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLease>>,
     pub workspace_lease_retained: Option<bool>,

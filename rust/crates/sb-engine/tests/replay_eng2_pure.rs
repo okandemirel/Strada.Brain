@@ -523,8 +523,10 @@ fn accounting(input: &Value, case: &str) -> Value {
     for op in items(input, "ops") {
         let usage_sink = |label: &'static str| {
             let calls = calls.clone();
-            Rc::new(move |u: TaskUsageEvent| note(&calls, usage_values(label, &u)))
-                as Rc<dyn Fn(TaskUsageEvent)>
+            Rc::new(move |u: TaskUsageEvent| {
+                note(&calls, usage_values(label, &u));
+                Ok(())
+            }) as Rc<dyn Fn(TaskUsageEvent) -> Result<(), sb_contracts::AppError>>
         };
         let mut run = || -> Result<(), AppError> {
             match text(op, "kind").unwrap().as_str() {
@@ -552,7 +554,7 @@ fn accounting(input: &Value, case: &str) -> Value {
                     let sink = flag(op, "sink").then(|| usage_sink("onUsage"));
                     let consensus = consensus_usage_sink(deps.clone(), sink);
                     for e in items(op, "events") {
-                        consensus(event_of(e));
+                        consensus(event_of(e))?;
                     }
                 }
                 "ledger" => {

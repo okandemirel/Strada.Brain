@@ -165,6 +165,8 @@ export type Scenario = {
   /** Cancels the caller or shuts the manager down from inside the seam named. */
   inject?: { at: string; how: "cancel" | "shutdown" };
   commitDelayMs?: number;
+  /** The ledger refuses every new cost row. */
+  ledgerRefuses?: boolean;
 };
 
 /** `stored`: the folder is given, and every durable write of the lease is a crash point. */
@@ -190,6 +192,7 @@ export async function run(scenario: Scenario, index: number, scratch: string, st
   const budgetTracker = new AgentBudgetTracker(storage);
   budgetTracker.initialize();
   const db = storage.getDatabase()!;
+  if (scenario.ledgerRefuses) db.exec("CREATE TRIGGER ledger_refuses BEFORE INSERT ON budget_entries BEGIN SELECT RAISE(ABORT, 'database is locked'); END");
   const delegationLog = new DelegationLog(db);
   for (const status of scenario.history ?? []) {
     const id = delegationLog.start({ parentAgentId: "parent-1", subAgentId: `old-${status}`, type: "code_review", model: "m", tier: "cheap", depth: 0 });

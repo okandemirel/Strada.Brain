@@ -8,6 +8,8 @@ const usd = (orch: number, input: number, output: number): Step => ({ usage: { o
 
 const ticks = (step: Step): Step => ({ ...step, ticks: true });
 
+const refused: Step[] = [{ ledgerRefuses: true }, { reports: { provider: "claude", model: "invented-1", input: 100000, output: 1000 } }];
+
 export const scenarios: Scenario[] = [
   {
     name: "chats, conversations and channels: who is created and who is reused",
@@ -217,5 +219,13 @@ export const scenarios: Scenario[] = [
       { restart: { embedding: true } }, route("c1", "nothing left"), { reEmbedIdle: true },
       { restart: true }, route("c1", "no embedder"),
     ],
+  },
+  {
+    name: "a cost the unified ledger refuses reaches the request",
+    steps: [{ unified: {} }, route("c1", "one"), ...refused, route("c1", "two"), agents],
+  },
+  {
+    name: "a cost the per-agent ledger refuses reaches the request",
+    steps: [route("c1", "one"), ...refused, route("c1", "two"), agents],
   },
 ];

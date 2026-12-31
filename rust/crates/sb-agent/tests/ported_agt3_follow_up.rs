@@ -421,6 +421,29 @@ async fn replayed(case: &Case) -> Value {
     }
 }
 
+/// The script's writing tools are stand-ins that take `null`. Where the original's own tool
+/// of that name refuses it (`second-follow-up.ts`), the port answers as that one does.
+fn by_the_originals_own_tool(case: &Case, own: &[Case], mut expected: Value) -> Value {
+    let same = case.name.replacen("write ", "call ", 1);
+    let refusal = own
+        .iter()
+        .find(|c| case.op == "write" && c.name == same)
+        .and_then(|c| match &c.expect {
+            Outcome::Ok(out) => out.get("content"),
+            Outcome::Err { .. } => None,
+        })
+        .filter(|said| {
+            said.as_str()
+                .is_some_and(|s| s.to_string_lossy().starts_with("Tool execution failed:"))
+        });
+    if let (Some(said), Value::Object(out)) = (refusal, &mut expected) {
+        out.insert("content", said.clone());
+        out.insert("isError", Value::from(true));
+        out.insert("trace", Value::Array(Vec::new()));
+    }
+    expected
+}
+
 /// `undefined` as a fixture writes it.
 fn marked(value: &Value) -> Value {
     match value {
@@ -460,8 +483,9 @@ fn as_given_to_a_tool(mut expected: Value) -> Value {
 
 #[test]
 fn what_is_no_object_is_judged_mapped_and_counted_as_the_original_does() {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-agent/W8-AGT3/follow-up.json");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-agent/W8-AGT3");
+    let fixture = fixtures.join("follow-up.json");
+    let own = sb_replay::load_here(&fixtures.join("second-follow-up.json")).unwrap();
     let cases: Vec<Case> = sb_replay::load_here(&fixture)
         .unwrap()
         .into_iter()
@@ -486,6 +510,7 @@ fn what_is_no_object_is_judged_mapped_and_counted_as_the_original_does() {
                 panic!("{}: {:?}", case.name, case.expect);
             };
             let expected = as_given_to_a_tool(expected.clone());
+            let expected = by_the_originals_own_tool(case, &own, expected);
             let got = replayed(case).await;
             if let Some(at) = sb_replay::first_difference(&expected, &got) {
                 differ.push(format!("{}: {at}", case.name));

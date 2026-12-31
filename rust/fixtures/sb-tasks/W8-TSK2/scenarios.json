@@ -4292,6 +4292,76 @@
 ]
 },
 {
+"name": "a cost the wallet cannot record fails the run",
+"setup": {
+"wallet": {
+"recordThrows": true
+},
+"runs": {
+"[u]": [
+{
+"wait": 5,
+"usage": [
+{
+"provider": "claude",
+"model": "claude-opus-4",
+"inputTokens": 2000,
+"outputTokens": 600
+}
+]
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[u] spend",
+"chat": "c1"
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
+"name": "a cost the daemon budget cannot record fails the run",
+"setup": {
+"tracker": true,
+"ledgerRefuses": true,
+"runs": {
+"[u]": [
+{
+"wait": 5,
+"usage": [
+{
+"provider": "claude",
+"model": "claude-opus-4",
+"inputTokens": 2000,
+"outputTokens": 600
+}
+]
+}
+]
+}
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[u] spend",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 20
+}
+]
+},
+{
 "name": "attaching the goal root throws 1 times",
 "setup": {
 "faults": {

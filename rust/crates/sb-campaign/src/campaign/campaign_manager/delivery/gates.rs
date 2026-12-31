@@ -520,6 +520,14 @@ impl CampaignManager {
     /// The project's sprite count and placeholder-grade count, or nothing when the scan could
     /// not run.
     pub(crate) fn measure_placeholder_art(&self, campaign_id: &str) -> Option<PlaceholderCount> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(probe) = self.probes.placeholder_art.borrow().clone() {
+            let (sprites, placeholders) = probe();
+            return Some(PlaceholderCount {
+                sprites,
+                placeholders,
+            });
+        }
         match assess_built_as_specified(&self.project_root, None, &AssessOptions::default()) {
             Ok(report) => report.measured.then_some(PlaceholderCount {
                 sprites: report.art_inventory.sprites as f64,
@@ -632,6 +640,14 @@ impl CampaignManager {
         &self,
         campaign: &Campaign,
     ) -> Result<Structure, Error> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(probe) = self.probes.structure.borrow().clone() {
+            let (refusal, lines) = probe(campaign);
+            return Ok(Structure {
+                refusal,
+                lines: lines.iter().map(|l| l.as_str().into()).collect(),
+            });
+        }
         match self.structure_of(campaign) {
             Ok(structure) => Ok(structure),
             Err(error) => {

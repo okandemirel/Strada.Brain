@@ -178,3 +178,99 @@ and was not merged again. Code tested at `12d20ae66`. macOS not run.
 | `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
 
 Follow-up end: Thu Dec 31 00:58:39 UTC 2026
+
+## Second follow-up
+
+Difference 3 ("Follow-up", item 3) stays open for read-only tools. This repairs it for tools that
+write: in a background run the port handed `null` to a writing tool as `{}`, so `git_push` and
+`git_stash` really ran, where the original tool throws at its first field and does nothing.
+
+### What the original does
+
+Recorded from the real tools, with a git repository and a bare remote in a temporary folder
+(`fixtures/sb-agent/W8-AGT3/second-follow-up.ts`, `.json`).
+
+- Handed `null`, a writing tool throws "Cannot read properties of null (reading '<field>')" at the
+  first field it reads, and changes nothing.
+- One writing tool can answer without reading a field: `vault_write_note` with no vault registry
+  says the vault is unavailable. With a registry it throws at `path`.
+- A list or a scalar differs from `{}` only in what `file_write` and `file_edit` echo after
+  "Received input:". The write review refuses both before the tool, so nothing was changed for them.
+
+### The repair
+
+- `tool_execution.rs`, where a tool is called: one table of 30 writing tools and the field each
+  reads first. For `null` the tool is not run and the answer is the original's
+  "Tool execution failed: ...". The `IToolBase` signature and the lower crates are unchanged.
+- The table goes by tool name, not by the orchestrator's read-only flag: the original's tool throws
+  however it is registered in a test.
+
+### Not covered
+
+- A writing tool outside the table (Strada.MCP, a plugin, a skill) still gets `{}` for `null`.
+- `dotnet_build` and `dotnet_test` are registered read-only in the original, so they are not in the
+  table: the port runs them on `null`, where the original throws at `project`.
+- `browser_automation` checks its rate limit before it reads a field. A rate-limited original
+  answers that for `null`; the port answers the `null` error, and the call is not counted.
+
+### Tests
+
+- `tests/ported_agt3_writing_tools.rs` (new) replays the orchestrator cases of the recording and the
+  `vault_write_note` exception. Before the repair it failed with 59 differences.
+- `tests/ported_agt3_follow_up.rs`: where its recording used a stand-in tool that accepts `null`,
+  it now expects the real tool's answer.
+
+### Gates (Linux, Node 26.15.0, fake `gh`, `claude` and `codex` first on `PATH`)
+
+Base tested: `origin/feat/rust-next` at `2275a9d50`, merged once at the start; it has moved since
+and was not merged again. Code tested at `f5efc8788`. macOS not run.
+
+| Command | Result |
+| --- | --- |
+| `cargo fmt --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `python3 ci/shard.py 0 4` to `3 4` (`CARGO_INCREMENTAL=0`, dev and test debug 0) | shards 0, 1 and 3 pass; shard 2 fails in one test program (below); 13 ignored |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
+
+The failing program is `xtask` `fix_guarded_rewrite_test`: three cases, failing twice. They need
+git 2.44 or newer (`xtask/RECORD-W11-GATE1.md`) and this container has 2.43. The three matching
+cases of `src/tests/fix-guarded.test.ts` fail here too. That crate is untouched by this branch.
+
+Second follow-up end: Thu Dec 31 02:39:58 UTC 2026
+
+## Third follow-up
+
+`dotnet_build` and `dotnet_test` are registered read-only in the original but throw on `null`,
+so the port now does not run them either. This replaces the second "Not covered" item of "Second
+follow-up".
+
+Every tool the original registers as read-only was run on `null` and on `{}`
+(`fixtures/sb-agent/W8-AGT3/third-follow-up.ts`, `.json`; a fake `dotnet` and a logging `git`
+in front of the real one, everything in a temporary folder).
+
+| Tool | On `null` in the original | On `{}` |
+| --- | --- | --- |
+| `dotnet_build` | throws at `project` | starts `dotnet` |
+| `dotnet_test` | throws at `project` | starts `dotnet` |
+| `git_diff` | throws at `staged` | starts `git` |
+| `git_log` | throws at `count` | starts `git` |
+
+These four are now in the table in `tool_execution.rs`. `git_status` and `git_branch_list` read no
+field and run `git` on `null` in the original too, so they stay as they were. No read-only tool
+wrote a file.
+
+Test: `tests/ported_agt3_read_only_programs.rs`; before the repair 8 of its 24 cases differed.
+
+### Gates (Linux, Node 26.15.0, fake `gh`, `claude` and `codex` first on `PATH`)
+
+Base: `origin/feat/rust-next` at `2275a9d50`, not merged again. Code tested at `4bcda29bd`. macOS not
+run. No real `dotnet` was started (none is installed).
+
+| Command | Result |
+| --- | --- |
+| `cargo fmt --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test -p sb-agent` | 459 passed, 0 failed |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
+
+Third follow-up end: Thu Dec 31 03:05:00 UTC 2026

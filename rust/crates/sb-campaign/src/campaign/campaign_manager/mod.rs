@@ -59,6 +59,28 @@ pub type CampaignCell = sb_rt::Owned<StoredCampaign>;
 pub const CLAUSE_START: &str = "(?:^|(?<=[:.\\-\u{2014}]\\s))\\s*";
 
 #[cfg(test)]
+mod tests_camt1_a;
+#[cfg(test)]
+mod tests_camt1_b;
+#[cfg(test)]
+mod tests_camt1_c;
+#[cfg(test)]
+mod tests_camt1_d;
+#[cfg(test)]
+mod tests_camt1_heldout;
+#[cfg(test)]
+mod tests_camt1_support;
+#[cfg(test)]
+mod tests_camt3_a;
+#[cfg(test)]
+mod tests_camt3_b;
+#[cfg(test)]
+mod tests_camt3_c;
+#[cfg(test)]
+mod tests_camt3_d;
+#[cfg(test)]
+mod tests_camt3_support;
+#[cfg(test)]
 mod tests_manager;
 #[cfg(test)]
 mod tests_modules;

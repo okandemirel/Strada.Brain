@@ -121,7 +121,10 @@ fn the_triage_calls_tokens_reach_the_on_usage_handed_in_the_context_once_and_the
         let events: Rc<RefCell<Vec<WorkerUsageEvent>>> = Rc::default();
         let seen = events.clone();
         let mut context = sup1_support::verifier::chat_context();
-        context.envelope.on_usage = Some(Rc::new(move |event| seen.borrow_mut().push(event)));
+        context.envelope.on_usage = Some(Rc::new(move |event| {
+            seen.borrow_mut().push(event);
+            Ok(())
+        }));
 
         let result = brain.execute(TASK.to_owned(), context).await.unwrap();
 

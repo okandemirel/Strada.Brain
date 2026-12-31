@@ -169,6 +169,10 @@ impl BackgroundExecutor {
 
     /// How many nodes of this goal tree are complete, across every round.
     pub(super) fn completed_node_count(&self, root_id: &str) -> Option<f64> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(stub) = self.stubs.get().completed_node_count {
+            return stub();
+        }
         let tree = self.goal_storage.as_ref()?.get_tree(root_id).ok()??;
         let done = tree
             .nodes

@@ -36,6 +36,8 @@ const scenarios: Scenario[] = [
   { name: "three timeouts refuse the type", calls: one, history: ["timeout", "timeout", "timeout"] },
   { name: "one timeout raises the budget", calls: one, history: ["timeout"] },
   { name: "a tier outside a strict chain", calls: one, chain: ["ollama"], exhaustive: true },
+  { name: "a cost the ledger refuses fails the delegation", calls: one, ledgerRefuses: true },
+  { name: "an estimate the ledger refuses replaces the timeout", calls: one, types: short(5000), answers: [{ hang: true }], ledgerRefuses: true },
 ];
 
 // Every seam a run awaits or calls out through, cancelled and shut down from inside it.

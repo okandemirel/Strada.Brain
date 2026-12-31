@@ -357,7 +357,8 @@ async fn supervisor(v: Value, trace: Rc<Trace>) -> Value {
                 number_or_null(u.cache_read_input_tokens),
             ]);
             events.push(format!("usage {}", json(&line)));
-        };
+Ok(())
+};
         record_provider_usage(
             ctx.metrics.as_deref(),
             ctx.rate_limiter.as_deref(),
