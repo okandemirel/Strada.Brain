@@ -2149,6 +2149,7 @@ dependencies = [
  "flate2",
  "getrandom 0.3.4",
  "sb-acceptance",
+ "sb-app",
  "sb-budget",
  "sb-campaign",
  "sb-codeintel",

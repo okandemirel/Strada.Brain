@@ -21,16 +21,12 @@ All under `src/campaign/campaign_manager/`, all `cfg(test)`:
 | tests_camt3_d_failed_builds.rs | 195 | the six phone builds that fail (a child module of `_d_device`) |
 
 The case list is `rust/fixtures/sb-campaign/W9-CAMT3/ported-tests.txt`: 207 ported (one of them by
-W9-CAM2, compared), 6 left with W10-BOOT3.
+W9-CAM2, compared), the last 6 closed by W10-BOOT3.
 
 ## Left out
 
-Six cases of the phone builds (lines 11822, 11835, 11845, 11869, 11884, 11927) build their failed
-build with `buildEvidenceFromToolResult` of `core/bootstrap-stages/stage-runtime.ts`, which is
-ported by W10-BOOT3 and not on this base. Until then they run on what the original's function
-answers for their inputs (`record-failed-builds.ts`, `failed-builds.json`), in
-`tests_camt3_d_failed_builds.rs`; that unit still has to run them on its own builder. No crate has that builder on the base tested or
-on `feat/rust-next` at the end (searched for `build_evidence_from_tool_result`).
+Nothing. The six failed phone builds run on `build_evidence_from_tool_result` of `sb-app`
+(W10-BOOT3), a dev-dependency here, and are held against `failed-builds.json`.
 
 ## Changes outside the test files
 

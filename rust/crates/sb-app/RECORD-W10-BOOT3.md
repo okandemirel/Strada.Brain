@@ -129,6 +129,16 @@ that started at the call.
 recordings of the writer were made again under load and came out the same. Every player verdict
 names its platform, so no recorded case depends on the host.
 
+## Other changes to name
+
+- `bootstrap_stages_types.rs` (W10-BOOT1): `CreateDelegationTools` is an `Rc`, and
+  `CreateReadinessChecker` answers a `Result`.
+- `sb-orchestrate` tests `delt1_manager/{budget,within_run}.rs` and `replay_delegation.rs` follow
+  the `AgentBudgetCap` type.
+- `sb-campaign` (W9-CAMT3): `sb-app` is a dev-dependency, and the six failed phone builds of
+  `tests_camt3_d_failed_builds.rs` run on `build_evidence_from_tool_result`. This closes the
+  `campaign-manager.test.ts` cases that call it.
+
 ## Cases for other units
 
 The two cases W8-AGT4 left that read `src/core/bootstrap.ts` are not about these files; they belong
@@ -138,3 +148,17 @@ to the unit that ports `bootstrap.ts`.
 
 A real device install (Xcode, a device on a cable). Everything else of the installer runs over
 fake tools. The recorded player verdicts name their platform, so they do not depend on the host.
+
+## Gates
+
+On `feat/rust-next` at `a8ce717b`, on Linux with Node 26.15.0:
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
+- The four parts of `ci/shard.py`: 4,719, 4,443, 4,089 and 3,924 tests passed, none run again.
+  git 2.50.1 was first on `PATH`: three cases of `xtask fix_guarded_rewrite_test` need git 2.44 or
+  newer, and the machine's own is 2.43.
+- `provider-key-literals.test.ts`: passed.
+- The four recordings, made again under load: the same.
+- `feat/rust-next` moved while the last parts ran, with no conflict; that head is not merged.
+
+- End: Thu Dec 31 05:43:26 UTC 2026

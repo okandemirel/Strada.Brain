@@ -1,10 +1,13 @@
-//! The phone builds that failed. What the boot stage makes of the builder's answer
-//! (`buildEvidenceFromToolResult`) is the original's own, recorded
-//! (`fixtures/sb-campaign/W9-CAMT3/record-failed-builds.ts`).
+//! The phone builds that failed, built from the builder's answer by the boot stage's own
+//! `build_evidence_from_tool_result` and held against what the original's answered for the same
+//! inputs (`fixtures/sb-campaign/W9-CAMT3/record-failed-builds.ts`).
 
 use std::path::Path;
 
 use sb_replay::Outcome;
+
+use sb_app::core::bootstrap_stages::stage_runtime::evidence::verdicts::build_evidence_from_tool_result;
+use sb_contracts::agents::tools::tool_core_interface::ToolExecutionResult;
 
 use super::*;
 
@@ -15,39 +18,57 @@ const OTHER: &str = if cfg!(target_os = "macos") {
     "ios"
 };
 
-/// `failedBuild(runId, …)`: the recorded evidence of that name, stamped for this run.
+/// `failedBuild(runId, …)`: the recorded answer of that name, stamped for this run.
 fn failed_build(name: &str, run_id: &str) -> PlayerBuildEvidence {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-campaign/W9-CAMT3/failed-builds.json");
     let cases = sb_replay::load(&path).unwrap();
     let case = cases.iter().find(|case| case.name == name).unwrap();
+    let given = case.input.as_object().unwrap();
+    let platform = given.get("platform").and_then(|v| v.as_str()).unwrap();
+    let error = given.get("error").and_then(|v| v.as_str()).unwrap();
+    let exit_code = given.get("exitCode").and_then(|v| v.as_number()).unwrap();
+    let sdk = given
+        .get("iosSdk")
+        .and_then(|v| v.as_str())
+        .map(|sdk| format!(",\"iosSdk\":{}", json_text(&sdk.to_string_lossy())))
+        .unwrap_or_default();
+    let error = json_text(&error.to_string_lossy());
+    let content = format!(
+        "PLAYER BUILD FAILED.\n\n```json\n{{\"ok\":false,\"reasons\":[{error},\"Unity exited {exit_code}\"],\
+         \"result\":{{\"built\":false,\"exitCode\":{exit_code},\"target\":\"{platform}\",\"scenes\":[],\
+         \"errors\":[{error}]{sdk}}},\"artifact\":null}}\n```\n\n```strada-evidence\n\
+         {{\"schemaVersion\":1,\"runId\":\"{run_id}\",\"kind\":\"player-build\",\"medium\":\"builder\",\
+         \"revision\":\"\",\"target\":\"{platform}\",\
+         \"execution\":{{\"completed\":true,\"exitCode\":{exit_code},\"timedOut\":false}}}}\n```"
+    );
+    let built = build_evidence_from_tool_result(&ToolExecutionResult {
+        content: content.as_str().into(),
+        is_error: Some(true),
+        metadata: None,
+    })
+    .unwrap();
     let Outcome::Ok(said) = &case.expect else {
         panic!("{name} did not answer");
     };
     let said = said.as_object().unwrap();
-    // A property left undefined is an absent one.
-    let text = |key: &str| said.get(key).and_then(|v| v.as_str()).cloned();
-    let number = |key: &str| said.get(key).and_then(|v| v.as_number());
     let reasons = said.get("reasons").and_then(|v| v.as_array()).unwrap();
-    PlayerBuildEvidence {
-        ran: said.get("ran").and_then(|v| v.as_bool()).unwrap(),
-        ok: said.get("ok").and_then(|v| v.as_bool()),
-        reasons: Some(reasons.iter().filter_map(|v| v.as_str().cloned()).collect()),
-        target: text("target"),
-        ios_sdk: text("iosSdk"),
-        builder_exit_code: number("builderExitCode"),
-        duration_ms: number("durationMs"),
-        scenes: number("scenes"),
-        detail: text("detail"),
-        measured_at: text("measuredAt"),
-        receipt: text("receipt").map(|r| {
-            r.to_string_lossy()
-                .replace("RUN-ID", run_id)
-                .as_str()
-                .into()
-        }),
-        ..PlayerBuildEvidence::default()
-    }
+    assert_eq!(
+        built.reasons,
+        Some(reasons.iter().filter_map(|v| v.as_str().cloned()).collect())
+    );
+    assert_eq!(
+        built.receipt.as_ref().map(|r| r.to_string_lossy()),
+        said.get("receipt")
+            .and_then(|v| v.as_str())
+            .map(|r| r.to_string_lossy().replace("RUN-ID", run_id))
+    );
+    assert_eq!(built.ok, Some(false));
+    built
+}
+
+fn json_text(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 /// `noModule(runId, platform, sdk)`.

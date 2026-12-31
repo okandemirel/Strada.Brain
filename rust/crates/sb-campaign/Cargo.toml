@@ -39,6 +39,8 @@ thiserror.workspace = true
 
 [dev-dependencies]
 flate2.workspace = true
+# The boot stage's evidence builder, which the failed phone builds run on.
+sb-app = { path = "../sb-app" }
 sb-turn = { path = "../sb-turn" }
 sb-campaign = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
