@@ -13,7 +13,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use sb_app::core::bootstrap::compose::host::BootHost;
-use sb_app::core::bootstrap::compose::product::{HostOptions, NoSttModules, product_host};
+use sb_app::core::bootstrap::compose::product::{HostOptions, product_host};
 use sb_app::core::bootstrap::compose::providers::{ProvidersPhase, compose_providers};
 use sb_app::core::bootstrap::compose::vaults::{VaultsPhase, compose_vaults};
 use sb_app::core::bootstrap_wiring::BootstrapDisposables;
@@ -21,8 +21,6 @@ use sb_app::core::shutdown_handlers::system::SystemProcess;
 use sb_contracts::traits::VaultDirectory;
 use sb_contracts::vault::vault_interface::{IVault, VaultKind};
 use sb_contracts::vault::vault_registry::VaultInitStatus;
-use sb_extensions::error::SkillError;
-use sb_extensions::skills::skill_loader::{ToolModule, ToolModuleImporter};
 use sb_js::JsString;
 use sb_learning::learning::seeds::strada_core_seeds::STRADA_SEEDS;
 use sb_learning::learning::seeds::strada_mcp_seeds::STRADA_MCP_SEEDS;
@@ -48,20 +46,6 @@ impl Fetch for SinkFetch {
             .and_then(|(_, rest)| rest.find('/').map(|at| rest[at..].to_owned()))
             .unwrap_or_else(|| "/".to_owned());
         self.client.fetch(&format!("{}{path}", self.origin), init)
-    }
-}
-
-/// Stands in for the Node helper's imports (W10-NODE1): a module with no tools.
-struct EmptyModules;
-
-impl ToolModuleImporter for EmptyModules {
-    fn import(&self, _: &str, _: u64) -> Task<Result<ToolModule, SkillError>> {
-        sb_rt::start(async {
-            Ok(ToolModule {
-                tools: Some(Vec::new()),
-                ..ToolModule::default()
-            })
-        })
     }
 }
 
@@ -109,8 +93,6 @@ fn host(dirs: &Dirs) -> BootHost {
             client: Client::global(),
             origin: std::env::var(SINK).unwrap(),
         }),
-        tool_modules: Rc::new(EmptyModules),
-        stt_modules: Rc::new(NoSttModules),
     })
     .unwrap();
     host.tool_host.dotnet_available = Rc::new(|| false);
@@ -235,6 +217,7 @@ async fn case(case: &str, dirs: &Dirs) {
             // Premise: the boot found both optional packages.
             assert!(phase.strada_deps.modules_installed);
             assert!(phase.strada_deps.mcp_installed);
+            assert!(phase.learning.pipeline.is_some());
             let storage = phase.learning.storage.as_ref().unwrap();
             let seeded = |pattern: &str| {
                 storage

@@ -171,7 +171,7 @@ fn brain(decomposer: Rc<Decomposer>) -> SupervisorBrain {
         provider_assigner: Rc::new(ProviderAssigner::new(
             vec![ProviderDescriptor {
                 name: "claude".to_owned(),
-                model: "sonnet".to_owned(),
+                model: "model-a".to_owned(),
                 scores: vec![
                     (Tag::Reasoning, 0.9),
                     (Tag::Vision, 0.9),
