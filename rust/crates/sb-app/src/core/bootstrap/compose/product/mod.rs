@@ -14,27 +14,28 @@ use sb_channels::channels::slack::app::SlackDeps;
 use sb_channels::channels::telegram::channel::TelegramDeps;
 use sb_config::config::strada_deps::DepsHost;
 use sb_contracts::AppError;
-use sb_extensions::error::SkillError;
+use sb_extensions::env::{EnvHost, ProcessEnv};
 use sb_extensions::skills::World;
-use sb_extensions::skills::bundled::web_search::WebWorld;
-use sb_extensions::skills::skill_loader::{LoaderWorld, ToolModule, ToolModuleImporter};
+use sb_extensions::skills::skill_loader::{LoaderWorld, ToolModuleImporter};
 use sb_extensions::skills::skill_manager::SkillManager;
 use sb_log::runtime_paths::{Env, RuntimePathOptions, resolve_runtime_paths};
-use sb_net::net::{Client, Fetch, SocketTransport, Thrown, TlsTrust};
+use sb_net::net::{Client, Fetch, SocketTransport, TlsTrust};
 use sb_net::utils::media_processor::MediaNet;
-use sb_nodehost::helper::{Helper, HelperPlugins, HelperSpec, HelperStradaModules};
+use sb_nodehost::helper::{
+    Helper, HelperPlugins, HelperSpec, HelperStradaModules, NodeSttModules, NodeToolModuleImporter,
+};
 use sb_providers::agents::providers::openai::ProviderDeps;
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
 use sb_providers::common::cli_process::SystemSpawnSync;
 use sb_retrieval::vault::obsidian_client::NetTransport;
 use sb_speech::agents::tools::speech_to_text::SpeechNet;
 use sb_speech::core::incoming_audio_transcription::AudioServices;
-use sb_speech::core::local_stt_engine::{LocalSttEngine, SttModules, Transformers, WaveFileCtor};
+use sb_speech::core::local_stt_engine::LocalSttEngine;
 use sb_sqlite::Db;
 use sb_toolset::core::tool_registry::{ToolHost, is_dotnet_cli_available, strada_mcp_load};
 use sb_unity::agents::tools::strada::module_folders::NodeFs;
 
-pub use net::{ProductPlainFetch, ProductRegistryFetch, ProductResponseReading};
+pub use net::ProductRegistryFetch;
 pub use signals::{ProductSignals, kill_self};
 pub use watch::ProductWatchFactory;
 
@@ -50,7 +51,8 @@ use crate::core::shutdown_handlers::system::SystemProcess;
 
 /// What the program that starts the application hands over.
 pub struct HostOptions {
-    /// The `.env` laid over the process environment.
+    /// The `.env` laid over the process environment: the whole `process.env`, `PATH` included.
+    /// Skill modules and the programs the shipped skills run are given it.
     pub env: Env,
     pub install_root: String,
     /// The folder of `core/bootstrap`: `<install_root>/dist/core` in a built install,
@@ -64,41 +66,6 @@ pub struct HostOptions {
     pub process: Rc<SystemProcess>,
     /// The global `fetch`: `Rc::new(sb_net::net::Client::global())` in the product.
     pub http: Rc<dyn Fetch>,
-    /// `import()` of a skill's entry point.
-    pub tool_modules: Rc<dyn ToolModuleImporter>,
-    /// The two imports of local speech-to-text.
-    pub stt_modules: Rc<dyn SttModules>,
-}
-
-/// Stands in until the Node helper imports skill modules: there is no module to import.
-pub struct NoToolModules;
-
-impl ToolModuleImporter for NoToolModules {
-    fn import(&self, entry_path: &str, _nonce: u64) -> sb_rt::Task<Result<ToolModule, SkillError>> {
-        let message = format!("Cannot find module '{entry_path}'");
-        sb_rt::start(async { Err(SkillError::Refused(message)) })
-    }
-}
-
-/// Stands in until the Node helper imports the speech packages: neither is there.
-pub struct NoSttModules;
-
-impl SttModules for NoSttModules {
-    fn import_transformers(&self) -> sb_rt::Task<Result<Rc<dyn Transformers>, Thrown>> {
-        sb_rt::start(async { Err(missing("@huggingface/transformers")) })
-    }
-
-    fn import_wavefile(&self) -> sb_rt::Task<Result<Option<Rc<dyn WaveFileCtor>>, Thrown>> {
-        sb_rt::start(async { Err(missing("wavefile")) })
-    }
-}
-
-fn missing(package: &str) -> Thrown {
-    Thrown::coded(
-        "Error",
-        format!("Cannot find package '{package}'"),
-        "ERR_MODULE_NOT_FOUND",
-    )
 }
 
 /// The product's platform objects.
@@ -111,8 +78,6 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         cwd,
         process,
         http,
-        tool_modules,
-        stt_modules,
     } = options;
     let shared = Rc::new(env.clone());
     let db = Db::spawn().map_err(|e| AppError::new(e.to_string()))?;
@@ -121,6 +86,13 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         .filter(|_| cfg!(unix))
         .cloned()
         .unwrap_or_else(sb_log::runtime_paths::home_dir);
+    let launch_cwd = sb_log::runtime_paths::resolve_launch_cwd(&env, &home);
+    let strada_home = sb_log::runtime_paths::resolve_strada_home(
+        &env,
+        &home,
+        &launch_cwd,
+        sb_log::runtime_paths::Platform::current(),
+    );
     let fetch = Client::global();
     let pinned = Rc::new(SocketTransport::new(TlsTrust::default()));
     let speech = SpeechNet {
@@ -131,12 +103,17 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         },
     };
 
-    let skill_env = sb_extensions::env::ProcessEnv::from_entries(
-        env.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
-    );
-    let world = World::system(skill_env, db.clone());
+    let skill_env =
+        ProcessEnv::from_entries(env.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+    let world = World::system(skill_env.clone(), db.clone());
 
     let channel_env = env.clone();
+    // Slack reads `process.env` for itself; `SlackDeps::process` takes this process's own.
+    let slack_env: Rc<std::collections::HashMap<String, String>> = Rc::new(
+        env.iter()
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect(),
+    );
     // `static/` beside the channel, then the two fallbacks of a source checkout.
     let web_static = [
         [&module_dir, "../channels/web/static"],
@@ -148,7 +125,10 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let channel_host = ChannelHost {
         telegram: Rc::new(TelegramDeps::process),
         discord: DiscordDeps::process(None),
-        slack: Rc::new(SlackDeps::process),
+        slack: Rc::new(move || SlackDeps {
+            env: slack_env.clone(),
+            ..SlackDeps::process()
+        }),
         cli: Rc::new(move || {
             (
                 Rc::new(StdTerminal) as Rc<dyn Terminal>,
@@ -159,7 +139,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
             db.clone(),
             channel_env.clone(),
             web_static.to_vec(),
-            sb_js::path::join(&[&home, ".strada"]),
+            strada_home,
         ),
         env: channel_env,
         hub_owners: Rc::new(|| OwnerStoreOption::Default),
@@ -171,17 +151,6 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         install_root: install_root.clone(),
         platform: sb_log::runtime_paths::Platform::current(),
     };
-    let node = env
-        .get("STRADA_NODE_PATH")
-        .filter(|path| !path.is_empty())
-        .cloned()
-        .unwrap_or_else(|| "node".to_owned());
-    let helper = Helper::new(HelperSpec {
-        node,
-        script: nodehost_script,
-        cwd: None,
-    });
-
     let runtime_paths = resolve_runtime_paths(&RuntimePathOptions {
         module_dir: Some(module_dir.clone()),
         cwd: Some(cwd),
@@ -200,18 +169,38 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         }),
     };
 
+    // The helper plugins, Strada.MCP, the skill imports and local speech share.
+    let node = env
+        .get("STRADA_NODE_PATH")
+        .filter(|path| !path.is_empty())
+        .cloned()
+        .unwrap_or_else(|| "node".to_owned());
+    let helper = Helper::new(HelperSpec {
+        node,
+        script: nodehost_script,
+        cwd: None,
+    });
+
     let loader_world = world.clone();
     let bundled_dir = sb_js::path::join(&[&module_dir, "../skills/bundled"]);
+    let importer: Rc<dyn ToolModuleImporter> = Rc::new(NodeToolModuleImporter::new(
+        helper.clone(),
+        &bundled_dir,
+        EnvHost::system(skill_env.clone()),
+    ));
     let create_skill_manager = Rc::new(move || {
         SkillManager::new(LoaderWorld {
             world: loader_world.clone(),
             bundled_dir: bundled_dir.clone(),
-            importer: tool_modules.clone(),
+            importer: importer.clone(),
         })
     });
 
     let audio = AudioServices {
-        engine: LocalSttEngine::new(Rc::new(sb_proc::host::SystemHost::default()), stt_modules),
+        engine: LocalSttEngine::new(
+            EnvHost::system(skill_env.clone()),
+            Rc::new(NodeSttModules::new(helper.clone())),
+        ),
         net: speech.clone(),
     };
     let health = ProviderHealthRegistry::new(Default::default(), env.clone());
@@ -236,7 +225,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let updater_dir = module_dir.clone();
     let machine = Rc::new(move || crate::core::auto_updater::Machine {
         env: updater_env.clone(),
-        host: Rc::new(sb_proc::host::SystemHost::default()),
+        host: EnvHost::system(skill_env.clone()),
         pid: f64::from(std::process::id()),
         module_dir: updater_dir.clone(),
         terminate_self: Rc::new(|| kill_self("SIGTERM")),
@@ -279,15 +268,4 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         audio,
         exit: Rc::new(move |code| process.exit(code)),
     })
-}
-
-/// What the web-search skill's two tools reach the network through, for the loader that
-/// builds them.
-pub fn web_world() -> WebWorld {
-    WebWorld {
-        transport: Rc::new(SocketTransport::new(TlsTrust::default())),
-        reading: Rc::new(ProductResponseReading),
-        fetch: Rc::new(ProductPlainFetch(Client::global())),
-        resolver: None,
-    }
 }

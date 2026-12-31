@@ -182,15 +182,15 @@
   ],
   [
    "info",
-   "[PluginRegistry] Registered plugin"
-  ],
-  [
-   "info",
    "[vault] async init complete for knowledge:<hash>"
   ],
   [
    "info",
    "[vault] async init complete for generic:<hash>"
+  ],
+  [
+   "info",
+   "[PluginRegistry] Registered plugin"
   ],
   [
    "info",

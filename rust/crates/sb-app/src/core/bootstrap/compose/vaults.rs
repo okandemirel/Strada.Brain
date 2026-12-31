@@ -211,7 +211,7 @@ pub async fn compose_vaults(
             &mut knowledge_registered,
             logger,
         );
-        if let Err(error) = started_borrowed(vaults).await {
+        if let Err(error) = vaults.await {
             let _ = logger.warn(
                 "[vault] bootstrap initialization failed",
                 meta([("err", error_value(&error))]),
@@ -262,14 +262,6 @@ pub async fn compose_vaults(
         vault_registry: registry,
         note_writer,
     }
-}
-
-/// An `await` of an async function that borrows: its body runs as far as its first wait at the
-/// call, and this adds the one turn the caller takes to hear of its end.
-async fn started_borrowed<T>(future: impl Future<Output = T>) -> T {
-    let answer = future.await;
-    yield_now().await;
-    answer
 }
 
 /// `{ err }` of a log line.

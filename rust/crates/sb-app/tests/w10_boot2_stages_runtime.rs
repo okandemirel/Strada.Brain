@@ -113,7 +113,9 @@ use sb_web::daemon::daemon_cli::DaemonConsolidation;
 use sb_web::dashboard::server::{DashboardServer, DashboardServerOptions};
 use sb_web::dashboard::server_types::Machine;
 use stage::{Boot, boot};
-use w10_boot3_support::{Channel_, Recorder, TempDir, resolved, run, tool_registry};
+use w10_boot3_support::{
+    Channel_, Recorder, TempDir, resolved, run, tool_registry, tool_registry_without_strada_mcp,
+};
 
 fn logged(logger: &Logger, level: Level, message: &str) -> Vec<String> {
     logger
@@ -145,7 +147,7 @@ fn the_tool_registry_stage_hands_over_the_shared_dependencies() {
     run(async {
         let dir = TempDir::new().unwrap();
         let root = resolved(&dir);
-        let registry = tool_registry();
+        let registry = tool_registry_without_strada_mcp();
         let identity = IdentityState {
             agent_uuid: "invented-uuid".to_owned(),
             agent_name: "invented-agent".to_owned(),
@@ -363,29 +365,31 @@ fn the_task_runtime_wires_the_updater_and_the_routing_from_the_shared_dependenci
             1
         );
         result.auto_updater.as_ref().unwrap().shutdown();
+        // Which of its parts the stage told of which: the executor of the manager, the router
+        // and the handler of the campaign layer, and the handler of both layers once each.
+        let told = result
+            .background_executor
+            .task_manager_for_tests()
+            .expect("the executor was given no task manager");
+        assert!(std::ptr::addr_eq(
+            Rc::as_ptr(&told),
+            Rc::as_ptr(&result.task_manager)
+        ));
+        let campaign = result.campaign_manager.clone().unwrap();
+        let routed = result.message_router.campaign_manager_for_tests().unwrap();
+        assert!(std::ptr::addr_eq(
+            Rc::as_ptr(&routed),
+            Rc::as_ptr(&campaign)
+        ));
+        let read = result.command_handler.campaign_source_for_tests().unwrap();
+        assert!(std::ptr::addr_eq(
+            read.layer_for_tests(),
+            Rc::as_ptr(&campaign)
+        ));
+        assert_eq!(result.command_handler.wirings_for_tests(), (1, 1));
         routing.manager.shutdown();
         booted.close().await;
     });
-}
-
-/// What no running boot answers back: which of its parts the stage told of which, once each.
-#[test]
-fn the_task_runtime_stage_tells_the_executor_the_router_and_the_handler_once_each() {
-    let source: String = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/src/core/bootstrap_stages/stage_runtime/task_runtime.rs"
-    ))
-    .unwrap()
-    .split_whitespace()
-    .collect();
-    for call in [
-        "background_executor.set_task_manager(task_manager.clone());",
-        "message_router.set_campaign_manager(manager.clone());",
-        "command_handler.set_campaign_manager(",
-        "command_handler.set_real_tree_guardian(",
-    ] {
-        assert_eq!(source.matches(call).count(), 1, "{call}");
-    }
 }
 
 /// The portal's channel: who a caller is, is its to say.
@@ -766,19 +770,17 @@ fn the_daemon_heartbeat_is_bound_to_the_command_handler() {
         .unwrap();
         let told = status().await;
         assert!(!told.starts_with("Daemon mode is not available"), "{told}");
+        // `backgroundExecutor.setDaemonBudgetTracker(budgetTracker)`.
+        let tracker = booted
+            .result
+            .background_executor
+            .daemon_budget_tracker_for_tests()
+            .expect("the executor was given no budget tracker");
+        assert!(Rc::ptr_eq(&tracker, &started.budget_tracker));
         started.heartbeat_loop.stop().unwrap();
         drop(started);
         booted.close().await;
     });
-    // The executor's tracker has no reader.
-    let source: String = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/src/core/bootstrap_stages/stage_daemon.rs"
-    ))
-    .unwrap()
-    .split_whitespace()
-    .collect();
-    assert!(source.contains(".set_daemon_budget_tracker(budget_tracker.clone())"));
 }
 
 // ── delegation and the dashboard ───────────────────────────────────────────
@@ -1144,10 +1146,7 @@ fn delegation_wires_the_daemon_context_and_the_dashboard_and_hands_the_factories
             .iter()
             .map(|tool| tool.name())
             .collect();
-        assert!(
-            added.iter().any(|name| name == "delegate_code_review"),
-            "{added:?}"
-        );
+        assert_eq!(added, ["delegate_code_review", "swarm_tasks"]);
 
         // A submitted message becomes a task with all it carried.
         let submitter = manager.background_task_submitter().unwrap();
