@@ -58,8 +58,9 @@ feat/rust-next at bde3a35a with claude/rust-composition-root-avtnql at fa2de374 
 ## Gates
 
 - `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`: clean.
-- `python3 ci/shard.py 0..3 4` with Node 26.15.0: parts 0 to 2 passed but for the three
-  `xtask --test fix_guarded_rewrite_test` tests, which need git 2.44 (here 2.43); part 3 is running.
+- `python3 ci/shard.py 0..3 4` with Node 26.15.0: 4514, 4489, 5044 and 3494 tests passed at first.
+  The only failures are the three `xtask --test fix_guarded_rewrite_test` tests, which need git
+  2.44 (here 2.43).
 - `src/tests/provider-key-literals.test.ts`: 3 passed.
 
 ## Independent check
@@ -90,3 +91,8 @@ test.
 
 All five recordings give the same bytes on a second run and at a load of about 50 on 3 cores, and
 hold no folder of the recording machine.
+
+feat/rust-next moved while the gates ran (W10-NODE1); it merges without conflict and was not merged
+again. The tested base is bde3a35a.
+
+- End: Thu Dec 31 09:33:56 UTC 2026
