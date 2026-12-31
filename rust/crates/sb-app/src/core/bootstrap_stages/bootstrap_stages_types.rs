@@ -19,13 +19,13 @@ use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::channels::channel_interface::IChannelAdapter;
+use sb_contracts::config::subsystem_config_types::DeploymentConfig;
 use sb_contracts::core::event_bus::LearningEvent;
 use sb_contracts::daemon::daemon_events::DaemonEvent;
 use sb_contracts::daemon::daemon_types::{
     FileWatchTriggerDef, HeartbeatTriggerDef, ITrigger, TriggerMetadata,
 };
 use sb_contracts::goals::types::GoalTree;
-use sb_contracts::memory::memory_interface::IMemoryManager;
 use sb_contracts::rag::rag_interface::IRAGPipeline;
 use sb_contracts::traits::CampaignControl;
 use sb_daemon::daemon::dedup::trigger_deduplicator::TriggerDeduplicator;
@@ -34,10 +34,12 @@ use sb_daemon::daemon::deployment::deployment_executor::{
 };
 use sb_daemon::daemon::heartbeat_loop::HeartbeatLoop;
 use sb_daemon::daemon::real_tree_guardian::RealTreeGuardian;
+use sb_daemon::daemon::resilience::circuit_breaker::CircuitBreaker;
 use sb_daemon::daemon::security::approval_queue::ApprovalQueue;
 use sb_daemon::daemon::security::daemon_security_policy::DaemonSecurityPolicy;
 use sb_daemon::daemon::trigger_registry::TriggerRegistry;
 use sb_daemon::daemon::triggers::deploy_trigger::DeployTrigger;
+use sb_daemon::daemon::triggers::deploy_trigger::{DeploymentRunner, ReadinessSource};
 use sb_daemon::daemon::triggers::webhook_trigger::WebhookTrigger;
 use sb_goals::goals::goal_decomposer::GoalDecomposer;
 use sb_goals::goals::goal_storage::GoalStorage;
@@ -58,15 +60,19 @@ use sb_learning::learning::pipeline::learning_pipeline::LearningPipeline;
 use sb_learning::learning::pipeline::learning_queue::LearningQueue;
 use sb_learning::learning::runtime_artifact_manager::RuntimeArtifactManager;
 use sb_learning::learning::storage::learning_storage::LearningStorage;
+use sb_memory::memory::unified::consolidation_engine::ConsolidationEngineOptions;
 use sb_memory::memory::unified::session_summarizer::SessionSummarizer;
 use sb_memory::memory::unified::task_execution_store::TaskExecutionStore;
 use sb_memory::memory::unified::user_profile_store::UserProfileStore;
 use sb_orchestrate::agents::multi::agent_budget_tracker::AgentBudgetTracker;
 use sb_orchestrate::agents::multi::agent_manager::AgentManager;
+use sb_orchestrate::agents::multi::agent_manager::AgentManagerOptions;
 use sb_orchestrate::agents::multi::agent_registry::AgentRegistry;
 use sb_orchestrate::agents::multi::delegation::delegation_log::DelegationLog;
 use sb_orchestrate::agents::multi::delegation::delegation_manager::DelegationManager;
+use sb_orchestrate::agents::multi::delegation::delegation_manager::DelegationManagerOptions;
 use sb_orchestrate::agents::multi::delegation::delegation_tool::DelegationParent;
+use sb_orchestrate::agents::multi::delegation::delegation_tool::Delegator;
 use sb_orchestrate::agents::multi::delegation::tier_router::TierRouter;
 use sb_prompt::agents::soul::soul_loader::{SoulLoader, SoulLoaderOptions};
 use sb_providers::agents::providers::dynamic_behavioral_profiles::DynamicBehavioralProfileStore;
@@ -304,6 +310,8 @@ pub struct ToolChainStageResult {
 /// The deployment readiness checker as the deploy stage uses it.
 pub trait DeploymentReadinessCheckerContract: DaemonReadiness {
     fn validate_script_path(&self, script_path: &str) -> Result<(), AppError>;
+    /// The checker as the deploy trigger takes it.
+    fn source(self: Rc<Self>) -> Rc<dyn ReadinessSource>;
 }
 
 pub type DeploymentExecutorContract = Rc<DeploymentExecutor>;
@@ -497,73 +505,91 @@ pub struct HeartbeatLoopParts {
 
 #[derive(Default)]
 pub struct MultiAgentDelegationStageDeps {
-    pub create_agent_registry: Option<Box<dyn Fn(sb_sqlite::Handle) -> Rc<AgentRegistry>>>,
+    pub create_agent_registry:
+        Option<Box<dyn Fn(sb_sqlite::Db, sb_sqlite::Handle) -> Rc<AgentRegistry>>>,
     pub create_agent_budget_tracker:
         Option<Box<dyn Fn(Rc<DaemonStorage>) -> Rc<AgentBudgetTracker>>>,
-    pub create_agent_manager: Option<Box<dyn Fn() -> Rc<AgentManager>>>,
-    pub create_delegation_log: Option<Box<dyn Fn(sb_sqlite::Handle) -> Rc<DelegationLog>>>,
-    pub create_tier_router: Option<Box<dyn Fn(Rc<Config>, sb_sqlite::Handle) -> Rc<TierRouter>>>,
-    pub create_delegation_manager: Option<Box<dyn Fn() -> Rc<DelegationManager>>>,
-    pub create_delegation_tools: Option<
-        Box<
-            dyn Fn(
-                Rc<Config>,
-                Rc<DelegationManager>,
-                DelegationParent,
-                f64,
-                f64,
-            ) -> Vec<Rc<dyn ITool>>,
-        >,
+    pub create_agent_manager: Option<Box<dyn Fn(AgentManagerOptions) -> Rc<AgentManager>>>,
+    pub create_delegation_log: Option<
+        Box<dyn Fn(sb_sqlite::Db, sb_sqlite::Handle) -> Result<Rc<DelegationLog>, AppError>>,
     >,
+    pub create_tier_router: Option<CreateTierRouter>,
+    pub create_delegation_manager:
+        Option<Box<dyn Fn(DelegationManagerOptions) -> Rc<DelegationManager>>>,
+    pub create_delegation_tools: Option<CreateDelegationTools>,
     pub default_delegation_types:
         Option<Vec<sb_contracts::config::subsystem_config_types::DelegationTypeConfig>>,
 }
 
-/// What the consolidation engine is built on.
-pub struct ConsolidationInternals {
-    pub sqlite_db: Option<sb_sqlite::Handle>,
+pub type CreateTierRouter = Box<
+    dyn Fn(
+        &[(
+            sb_contracts::config::subsystem_config_types::ModelTier,
+            String,
+        )],
+        sb_sqlite::Db,
+        sb_sqlite::Handle,
+    ) -> Result<Rc<TierRouter>, AppError>,
+>;
+
+pub type CreateDelegationTools = Box<
+    dyn Fn(
+        &[sb_contracts::config::subsystem_config_types::DelegationTypeConfig],
+        &Rc<dyn Delegator>,
+        &DelegationParent,
+        f64,
+        f64,
+    ) -> Vec<Rc<dyn ITool>>,
+>;
+
+/// The consolidation engine as this stage and the heartbeat loop use it.
+pub trait StageConsolidation: DaemonConsolidation {
+    /// The log ids of the merges decided on character histograms.
+    fn find_histogram_merges(&self) -> Result<Vec<String>, AppError>;
+    fn cycles(self: Rc<Self>) -> Rc<dyn sb_daemon::daemon::heartbeat_loop::ConsolidationEngine>;
 }
+
+pub type CreateConsolidationEngine =
+    Box<dyn Fn(ConsolidationEngineOptions) -> Result<Rc<dyn StageConsolidation>, AppError>>;
 
 #[derive(Default)]
 pub struct MemoryConsolidationStageDeps {
-    pub is_agent_db_adapter: Option<Box<dyn Fn(&dyn IMemoryManager) -> bool>>,
-    pub get_consolidation_internals:
-        Option<Box<dyn Fn(&dyn IMemoryManager) -> ConsolidationInternals>>,
-    pub create_memory_consolidation_engine:
-        Option<Box<dyn Fn(ConsolidationInternals) -> Rc<dyn DaemonConsolidation>>>,
+    pub create_memory_consolidation_engine: Option<CreateConsolidationEngine>,
 }
 
 pub type CreateReadinessChecker =
-    Box<dyn Fn(Rc<Config>, &str) -> Rc<dyn DeploymentReadinessCheckerContract>>;
+    Box<dyn Fn(DeploymentConfig, &str) -> Rc<dyn DeploymentReadinessCheckerContract>>;
+
+pub type CreateDeploymentExecutor = Box<
+    dyn Fn(
+        DeploymentConfig,
+        &str,
+        sb_sqlite::Db,
+        sb_sqlite::Handle,
+        DeploymentExecutorOptions,
+    ) -> Result<Rc<DeploymentExecutor>, AppError>,
+>;
+
+pub type CreateDeployTrigger = Box<
+    dyn Fn(
+        Rc<dyn ReadinessSource>,
+        Rc<ApprovalQueue>,
+        Rc<CircuitBreaker>,
+        Rc<dyn DeploymentRunner>,
+        DeploymentConfig,
+    ) -> DeploymentTriggerContract,
+>;
+
+pub type RegisterDeployApprovalBridge =
+    Box<dyn Fn(Rc<sb_rt::Bus<DaemonEvent>>, Rc<ApprovalQueue>, DeploymentTriggerContract)>;
 
 #[derive(Default)]
 pub struct DeploymentStageDeps {
     pub create_readiness_checker: Option<CreateReadinessChecker>,
-    pub create_deployment_executor: Option<
-        Box<
-            dyn Fn(
-                Rc<Config>,
-                &str,
-                sb_sqlite::Handle,
-                DeploymentExecutorOptions,
-            ) -> DeploymentExecutorContract,
-        >,
-    >,
-    pub create_deploy_circuit_breaker: Option<Box<dyn Fn(f64, f64, f64) -> Rc<dyn std::any::Any>>>,
-    pub create_deploy_trigger: Option<
-        Box<
-            dyn Fn(
-                Rc<dyn DeploymentReadinessCheckerContract>,
-                Rc<ApprovalQueue>,
-                Rc<dyn std::any::Any>,
-                DeploymentExecutorContract,
-                Rc<Config>,
-            ) -> DeploymentTriggerContract,
-        >,
-    >,
-    pub register_deploy_approval_bridge: Option<
-        Box<dyn Fn(Rc<dyn sb_rt::Emit<DaemonEvent>>, Rc<ApprovalQueue>, DeploymentTriggerContract)>,
-    >,
+    pub create_deployment_executor: Option<CreateDeploymentExecutor>,
+    pub create_deploy_circuit_breaker: Option<Box<dyn Fn(f64, f64, f64) -> Rc<CircuitBreaker>>>,
+    pub create_deploy_trigger: Option<CreateDeployTrigger>,
+    pub register_deploy_approval_bridge: Option<RegisterDeployApprovalBridge>,
 }
 
 #[derive(Default)]

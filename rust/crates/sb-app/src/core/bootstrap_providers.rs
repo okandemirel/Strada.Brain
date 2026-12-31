@@ -111,7 +111,7 @@ const CREDENTIAL_ORDER: [&str; 16] = [
     "openrouter",
 ];
 
-fn ordered(credentials: &ProviderCredentialMap) -> Vec<(String, ProviderCredential)> {
+pub(crate) fn ordered(credentials: &ProviderCredentialMap) -> Vec<(String, ProviderCredential)> {
     CREDENTIAL_ORDER
         .iter()
         .filter_map(|name| {

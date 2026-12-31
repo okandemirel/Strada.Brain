@@ -161,8 +161,8 @@ pub fn select_update_notice_chats(
     latest.into_iter().collect()
 }
 
-/// The channel as the command handler takes it.
-struct CommandChannel(Rc<dyn HubMember>);
+/// The channel where only sending and its abilities are asked for.
+pub(crate) struct CommandChannel(pub(crate) Rc<dyn HubMember>);
 
 #[async_trait::async_trait(?Send)]
 impl IChannelSender for CommandChannel {
