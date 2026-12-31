@@ -139,3 +139,10 @@ version = "3"
 [dev-dependencies.sb-tasks]
 path = "../sb-tasks"
 features = ["test-hooks"]
+
+# W10-ITG1: the model selection run moves the wall clock and answers the probe as the helper does.
+[dev-dependencies.sb-rt]
+workspace = true
+features = ["test-hooks"]
+[dev-dependencies.sb-testkit]
+path = "../sb-testkit"
