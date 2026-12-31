@@ -166,6 +166,10 @@ impl World {
 
     fn mask(&self, text: &str) -> String {
         let mut out = text.replace(&self.root, "<ROOT>");
+        // A Windows path inside JSON has its backslashes doubled.
+        if cfg!(windows) {
+            out = out.replace(&self.root.replace('\\', r"\\"), "<ROOT>");
+        }
         for (pattern, with) in [
             (
                 r"(strada-(?:retr|live-weights|live-providers)-)[A-Za-z0-9]{6}",
@@ -322,13 +326,14 @@ fn replay(group: &str, command: &str) {
     let mut differences = Vec::new();
     for case in cases {
         // On Windows the weights check refuses every run without `--phase` once its arguments
-        // and `dist/` pass (its venv layout is POSIX, and its `python3` here is `/bin/sh`), and
-        // the port has no network guard there, so every `adopt` run fails the guard's
-        // self-test. Those cases are left out of the Windows list.
+        // and `dist/` pass (its venv layout is POSIX, and its `python3` here is `/bin/sh`).
+        // Those cases are left out of the Windows list.
         #[cfg(windows)]
         if command == "live-verify-weights" {
             let name = text(case, "name").unwrap();
-            if !["bad-argument", "missing-value", "no-dist"].contains(&name.as_str()) {
+            if !["bad-argument", "missing-value", "no-dist"].contains(&name.as_str())
+                && !name.starts_with("adopt-")
+            {
                 continue;
             }
         }

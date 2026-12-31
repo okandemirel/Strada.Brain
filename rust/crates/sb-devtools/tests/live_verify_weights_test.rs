@@ -4,18 +4,14 @@
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
-#[cfg(unix)]
 use std::fs;
-#[cfg(unix)]
 use std::path::{Path, PathBuf};
-#[cfg(unix)]
 use std::process::Command;
 
 use sb_devtools::scripts::ci::live_verify_weights::{
     self as live, Check, WEIGHTS_CHECKS, fetch_packages_for, parse_weights_args,
 };
 use sb_js::json::{Value, parse};
-#[cfg(unix)]
 use sb_replay::TempDir;
 use sb_unity::assets_local::model_catalog::{LOCAL_MODEL_CATALOG, LocalModelSpec};
 
@@ -302,12 +298,12 @@ fn keeps_a_detail_with_a_pipe_from_breaking_the_summary_table() {
 
 /* Processes: the guard, and the adoption process. */
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 const GUARD_CHILD: &str = "SB_DEVTOOLS_GUARD_CHILD";
 
 /// In a process of its own (the guard does not let go): the test below starts this test again
 /// with `GUARD_CHILD` set.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 #[test]
 fn blocks_and_records_every_network_and_process_route_including_an_esm_import_of_child_process() {
     use sb_devtools::scripts::ci::network_guard;
@@ -315,9 +311,15 @@ fn blocks_and_records_every_network_and_process_route_including_an_esm_import_of
     if std::env::var_os(GUARD_CHILD).is_some() {
         network_guard::install();
         let self_test = network_guard::self_test();
+        // A program that is there on this system without the guard.
+        let program = if cfg!(windows) {
+            std::env::current_exe().unwrap()
+        } else {
+            "true".into()
+        };
         let refused = [
             std::net::TcpStream::connect("127.0.0.1:9").is_err(),
-            Command::new("true").status().is_err(),
+            Command::new(program).arg("--list").status().is_err(),
         ];
         for (name, blocked) in self_test {
             println!("probe {blocked} {name}");
@@ -346,6 +348,10 @@ fn blocks_and_records_every_network_and_process_route_including_an_esm_import_of
         .split_once("attempts")
         .and_then(|(_, rest)| rest.split('\n').next())
         .unwrap();
+    if cfg!(windows) {
+        let calls: Vec<&str> = attempts.split_whitespace().collect();
+        assert_eq!(calls, ["socket", "CreateProcessW"], "{out}");
+    }
     if cfg!(target_os = "linux") {
         let calls: Vec<&str> = attempts.split_whitespace().collect();
         assert_eq!(calls.first(), Some(&"socket"), "{out}");
@@ -358,7 +364,6 @@ fn blocks_and_records_every_network_and_process_route_including_an_esm_import_of
     }
 }
 
-#[cfg(unix)] // only the /bin/sh tests use it
 /// A checkout with the built files the command looks for, as empty stubs.
 fn checkout(root: &Path) {
     for rel in [
@@ -372,7 +377,6 @@ fn checkout(root: &Path) {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn re_pins_the_cached_commit_from_disk_under_hf_hub_offline_1_with_no_network_or_process_attempt() {
     // Weights cached before the lock existed: the snapshot huggingface_hub writes, refs/main

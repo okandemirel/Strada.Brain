@@ -123,7 +123,7 @@ Each is `#[cfg(unix)]` on the test itself; no test file is switched off whole. P
 | sb-config/tests/preset_cli_test.rs | `leaves_the_env_readable_by_its_owner_only` | the assertion is the Unix mode bits |
 | sb-devtools/tests/developer_checks_held_out_test.rs | `an_empty_python_is_refused_before_anything_starts`, `a_python_without_an_interpreter_line_is_run_by_sh`, `a_progress_line_of_the_fetch_is_printed_while_the_fetch_runs` | Windows refuses the weights check before it looks at `LIVE_VERIFY_PYTHON`; a script that `/bin/sh` runs for want of an interpreter line; the stand-in for `python3` is a `/bin/sh` script |
 | sb-devtools/tests/live_verify_providers_test.rs | `scripts_ci_live_verify_providers_mjs_runs_when_started_by_a_symlinked_path` | gated before this unit |
-| sb-devtools/tests/live_verify_weights_test.rs | `re_pins_the_cached_commit_from_disk_under_hf_hub_offline_1_with_no_network_or_process_attempt`, `scripts_ci_live_verify_weights_mjs_runs_when_started_by_a_symlinked_path` | gated before this unit |
+| sb-devtools/tests/live_verify_weights_test.rs | `scripts_ci_live_verify_weights_mjs_runs_when_started_by_a_symlinked_path` | gated before this unit |
 | sb-devtools/tests/original_cases_test.rs | `the_boot_smoke_accepts_the_overrides_the_runner_drives_it_with` | expects exit 0 after a shutdown by `SIGTERM`; Windows can only kill the daemon |
 | sb-devtools/tests/recorded_tools_test.rs | `the_release_smoke_gives_the_original_verdicts` | every case drives the world's `strada`, a `/bin/sh` script |
 | sb-devtools/tests/session_test.rs | `an_exit_right_after_the_awaited_text_is_told_to_the_next_wait`, `an_exit_during_a_pause_is_told_to_nobody` | runs `/bin/sh` and `/bin/sleep` |
@@ -179,5 +179,5 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-config/tests/w2_cfg2_replay.rs | "world" cases (`git`, `npm`, `which`) | 415 of 417 |
 | sb-devtools/tests/recorded_tools_test.rs | boot and acceptance cases (signals, modes, `npm`) | 13 of 24 boot, all but 5 acceptance |
 | sb-backup/tests/scenario_replay.rs | `manifest relative climbs by backslash` (`\` is a separator), `a database still open` (no rename over an open file), `a full disk under the manifest` (`/dev/full`), `random 3` (ENOTDIR below a file); `restore_cli_test` checks the open database on Windows | 4 of 157 |
-| sb-devtools/tests/developer_checks_test.rs | weights cases past `bad-argument`, `missing-value`, `no-dist`: the runs need `/bin/sh` fakes, and `adopt` needs the network guard, which the port does not have on Windows (an open difference: the original guards there too) | 24 of 27 |
+| sb-devtools/tests/developer_checks_test.rs | weights cases without `--phase` past `bad-argument`, `missing-value`, `no-dist`: the runs need `/bin/sh` fakes, and on Windows the original refuses every such run (its venv layout is POSIX); `bad-argument`, `missing-value`, `no-dist` and the nine `adopt-` cases run there | 15 of 27 |
 | sb-proc/tests/scenario_replay.rs | cases that run a real command | see the test |

@@ -1,6 +1,7 @@
-//! `installNetworkGuard` of `scripts/ci/live-verify-weights.mjs`, for a native process: the
-//! system itself refuses the calling thread every socket, connection and new process. There is
-//! no way back.
+//! `installNetworkGuard` of `scripts/ci/live-verify-weights.mjs`, for a native process: every
+//! socket, connection, name lookup and new process is refused. There is no way back. On Linux
+//! and macOS the system itself refuses the calling thread; Windows has no such filter, so there,
+//! as in the original, the process replaces the functions it would call, for all its threads.
 
 use std::io;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
@@ -187,8 +188,189 @@ mod system {
     }
 }
 
+/// Windows: the entries of the executable's import address table that would open a socket,
+/// connect, look a name up or start a process are pointed at functions that write the call down
+/// and fail. An entry is known by the address it holds, however the linker named the import.
+#[cfg(windows)]
+mod system {
+    #![allow(unsafe_code)]
+
+    use std::ffi::c_void;
+    use std::io;
+    use std::sync::{Mutex, PoisonError};
+
+    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, SetLastError};
+    use windows_sys::Win32::Networking::WinSock::{INVALID_SOCKET, WSAEACCES, WSASetLastError};
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    use windows_sys::Win32::System::Memory::{PAGE_READWRITE, VirtualProtect};
+
+    static CALLS: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+
+    fn calls() -> std::sync::MutexGuard<'static, Vec<&'static str>> {
+        CALLS.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn deny(name: &'static str) {
+        calls().push(name);
+        // SAFETY: both only set the calling thread's last error.
+        unsafe {
+            SetLastError(ERROR_ACCESS_DENIED);
+            WSASetLastError(WSAEACCES);
+        }
+    }
+
+    unsafe extern "system" fn socket(_: i32, _: i32, _: i32) -> usize {
+        deny("socket");
+        INVALID_SOCKET
+    }
+
+    unsafe extern "system" fn wsa_socket(
+        _: i32,
+        _: i32,
+        _: i32,
+        _: *const c_void,
+        _: u32,
+        _: u32,
+    ) -> usize {
+        deny("socket");
+        INVALID_SOCKET
+    }
+
+    unsafe extern "system" fn connect(_: usize, _: *const c_void, _: i32) -> i32 {
+        deny("connect");
+        -1
+    }
+
+    unsafe extern "system" fn getaddrinfo(
+        _: *const u8,
+        _: *const u8,
+        _: *const c_void,
+        _: *mut *mut c_void,
+    ) -> i32 {
+        deny("getaddrinfo");
+        WSAEACCES
+    }
+
+    unsafe extern "system" fn gethostbyaddr(_: *const u8, _: i32, _: i32) -> *mut c_void {
+        deny("gethostbyaddr");
+        std::ptr::null_mut()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    unsafe extern "system" fn create_process(
+        _: *const u16,
+        _: *mut u16,
+        _: *const c_void,
+        _: *const c_void,
+        _: i32,
+        _: u32,
+        _: *const c_void,
+        _: *const u16,
+        _: *const c_void,
+        _: *mut c_void,
+    ) -> i32 {
+        deny("CreateProcessW");
+        0
+    }
+
+    /// The addresses `name` of the loaded `library` goes by.
+    fn address(library: &str, name: &std::ffi::CStr) -> Option<usize> {
+        let wide: Vec<u16> = library.encode_utf16().chain([0]).collect();
+        // SAFETY: `wide` and `name` are terminated strings that live through the calls.
+        unsafe {
+            let module = GetModuleHandleW(wide.as_ptr());
+            if module.is_null() {
+                return None;
+            }
+            GetProcAddress(module, name.as_ptr().cast()).map(|f| f as usize)
+        }
+    }
+
+    /// The slots of the executable's import address table: directory 12 of its headers.
+    fn import_table() -> io::Result<(*mut usize, usize)> {
+        // SAFETY: a null name asks for the executable, whose headers are mapped at its base and
+        // laid out as read here (PE: `e_lfanew` at 0x3c, the optional header 24 bytes on).
+        unsafe {
+            let base = GetModuleHandleW(std::ptr::null()).cast::<u8>();
+            if base.is_null() {
+                return Err(io::Error::last_os_error());
+            }
+            let read = |at: usize| base.add(at).cast::<u32>().read_unaligned() as usize;
+            let directories = read(0x3c)
+                + 24
+                + if cfg!(target_pointer_width = "64") {
+                    112
+                } else {
+                    96
+                };
+            let (at, size) = (read(directories + 12 * 8), read(directories + 12 * 8 + 4));
+            if at == 0 {
+                return Err(io::Error::other("no import address table"));
+            }
+            Ok((base.add(at).cast::<usize>(), size / size_of::<usize>()))
+        }
+    }
+
+    pub(super) fn install() -> io::Result<()> {
+        let mut hooks: Vec<(usize, usize)> = Vec::new();
+        let mut hook = |libraries: &[&str], name: &std::ffi::CStr, instead: *const ()| {
+            for library in libraries {
+                if let Some(real) = address(library, name) {
+                    hooks.push((real, instead as usize));
+                }
+            }
+        };
+        let winsock: &[&str] = &["ws2_32.dll"];
+        hook(winsock, c"socket", socket as *const ());
+        hook(winsock, c"WSASocketW", wsa_socket as *const ());
+        hook(winsock, c"connect", connect as *const ());
+        hook(winsock, c"getaddrinfo", getaddrinfo as *const ());
+        hook(winsock, c"gethostbyaddr", gethostbyaddr as *const ());
+        hook(
+            &["kernel32.dll", "kernelbase.dll"],
+            c"CreateProcessW",
+            create_process as *const (),
+        );
+        let (table, slots) = import_table()?;
+        let bytes = slots * size_of::<usize>();
+        let mut before = 0;
+        // SAFETY: the range is the table the headers name, mapped as long as the process.
+        if unsafe { VirtualProtect(table.cast(), bytes, PAGE_READWRITE, &raw mut before) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        for slot in 0..slots {
+            // SAFETY: `slot` is inside the table, just made writable. A replacement has the
+            // signature of the function it stands for.
+            unsafe {
+                let entry = table.add(slot);
+                if let Some((_, instead)) = hooks.iter().find(|(real, _)| *real == entry.read()) {
+                    entry.write_volatile(*instead);
+                }
+            }
+        }
+        // SAFETY: the same range, given the protection it had.
+        unsafe { VirtualProtect(table.cast(), bytes, before, &raw mut before) };
+        Ok(())
+    }
+
+    pub(super) fn attempts() -> Vec<String> {
+        calls().iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    pub(super) fn clear() {
+        calls().clear();
+    }
+
+    /// The guard itself refused the probe: it saw the call and the probe failed.
+    pub(super) fn blocked(probe: impl FnOnce() -> io::Result<()>) -> bool {
+        let before = calls().len();
+        probe().is_err() && calls().len() > before
+    }
+}
+
 /// Elsewhere there is no guard, and the self-test says so.
 #[cfg(not(any(
+    windows,
     target_os = "macos",
     all(
         target_os = "linux",
@@ -219,7 +401,7 @@ pub fn attempts() -> Vec<String> {
     system::attempts()
 }
 
-/// Refuses this thread the network and new processes from here on. When the system cannot,
+/// Refuses this thread (on Windows, this process) the network and new processes from here on. When the system cannot,
 /// [`self_test`] finds every probe let through.
 pub fn install() {
     // The self-test is what tells whether the guard holds.
