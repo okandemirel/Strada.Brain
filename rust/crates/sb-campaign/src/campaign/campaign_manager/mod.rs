@@ -34,7 +34,6 @@ mod scope_gate;
 mod scope_measure;
 pub mod scope_service;
 pub mod settle;
-mod stubs_cam3;
 mod stubs_cam4;
 mod stubs_cam5;
 pub mod tasks;

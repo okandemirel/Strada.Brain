@@ -60,6 +60,9 @@ fn assigned_whole(key: &JsString) -> bool {
         "playerPlaythrough",
         "scopeVerdict",
         "compileVerdict",
+        "buildVerdict",
+        "visualVerdict",
+        "deviceRuns",
     ]
     .iter()
     .any(|name| key.units().iter().copied().eq(name.encode_utf16()))

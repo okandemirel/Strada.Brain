@@ -26,11 +26,13 @@ impl Fixture {
         );
         let handle = db.open(&db_path).unwrap();
         let run = Run {
+            whole: false,
             world: Rc::default(),
             random: Rc::new(Cell::new(7)),
             side: Side {
                 db: db.clone(),
                 handle,
+                base: sb_rt::date_now(),
             },
             db,
             health: ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default()),

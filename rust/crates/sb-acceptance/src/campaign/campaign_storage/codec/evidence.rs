@@ -1,6 +1,7 @@
 //! What a milestone's attempts measured: play-throughs, the player build, device runs and the
 //! look check.
 
+use sb_js::JsString;
 use sb_js::json::Value;
 
 use super::{Obj, array, flag, js, js_strings, list, number, object, string, word};
@@ -58,6 +59,8 @@ pub(super) fn decode_playthrough(value: &Value) -> PlaythroughEvidence {
             worst_frame_ms: number(p, "worstFrameMs"),
         }),
         measured_at: js(value, "measuredAt"),
+        unrunnable_here: js(value, "unrunnableHere"),
+        missing_runner: js(value, "missingRunner"),
     }
 }
 
@@ -154,6 +157,8 @@ pub(super) fn encode_playthrough(e: &PlaythroughEvidence) -> Value {
             }),
         )
         .opt("measuredAt", e.measured_at.clone())
+        .opt("unrunnableHere", e.unrunnable_here.clone())
+        .opt("missingRunner", e.missing_runner.clone())
         .opt("allowanceNote", e.allowance_note.as_deref())
         .done()
 }
@@ -172,9 +177,9 @@ pub(super) fn encode_player_run(run: &PlayerRun) -> Value {
     Obj::new()
         .opt("target", run.target.clone())
         .opt("artifactPath", run.artifact_path.clone())
+        .opt("evidence", run.evidence.as_ref().map(encode_playthrough))
         .put("ok", run.ok)
         .put("detail", run.detail.clone())
-        .opt("evidence", run.evidence.as_ref().map(encode_playthrough))
         .done()
 }
 
@@ -251,14 +256,15 @@ pub(super) fn encode_build(b: &PlayerBuildEvidence) -> Value {
         .opt("sizeBytes", b.size_bytes)
         .opt("detail", b.detail.clone())
         .opt("measuredAt", b.measured_at.clone())
+        .opt("receipt", b.receipt.clone())
+        // What the campaign adds to the builder's answer follows it.
+        .opt("requestedTarget", b.requested_target.clone())
+        .opt("unbuiltTargets", b.unbuilt_targets.clone())
         .opt(
             "artifacts",
             b.artifacts.as_deref().map(|a| array(a, encode_artifact)),
         )
         .opt("phoneBuild", b.phone_build.as_ref().map(encode_phone_build))
-        .opt("requestedTarget", b.requested_target.clone())
-        .opt("unbuiltTargets", b.unbuilt_targets.clone())
-        .opt("receipt", b.receipt.clone())
         .done()
 }
 
@@ -280,11 +286,24 @@ pub(super) fn decode_device_run(value: &Value) -> DeviceRunEvidence {
     }
 }
 
+/// A note stands behind the artifact, or last where its first words are about a simulator
+/// export: such a note is added to a run already read.
 pub(super) fn encode_device_run(r: &DeviceRunEvidence) -> Value {
+    let late = r.note.as_ref().is_some_and(|note| {
+        [
+            "this was a simulator export built for this trial (",
+            "a simulator export was asked of unity_build_player and not made: ",
+            "a simulator export could not be made: ",
+            "no simulator export could be asked for: ",
+        ]
+        .iter()
+        .any(|said| note.units().starts_with(JsString::from(*said).units()))
+    });
+    let note = |now: bool| r.note.clone().filter(|_| now);
     Obj::new()
         .put("platform", r.platform.as_str())
         .put("artifactPath", r.artifact_path.clone())
-        .opt("note", r.note.clone())
+        .opt("note", note(!late))
         .opt("target", r.target.clone())
         .opt("targetKind", r.target_kind.clone())
         .opt("screenshot", r.screenshot.clone())
@@ -295,6 +314,7 @@ pub(super) fn encode_device_run(r: &DeviceRunEvidence) -> Value {
         .opt("simulatorSdk", r.simulator_sdk)
         .opt("chosenPlatform", r.chosen_platform)
         .opt("onSimulatorExport", r.on_simulator_export)
+        .opt("note", note(late))
         .done()
 }
 
