@@ -250,12 +250,13 @@ fn consolidate_polls_its_job_and_undo_surfaces_the_refusal() {
             "Cost: $0.0123",
         ]
     );
-    // One progress line, on stderr, naming the job.
+    // One progress line, on stderr's stream, naming the job.
+    assert_eq!(ran.stderr, "");
     assert_eq!(
-        ran.stderr,
-        format!(
-            "Waiting for job {JOB} in the running Strada (Ctrl-C stops waiting, not the job)..."
-        )
+        ran.progress,
+        [format!(
+            "Waiting for job {JOB} in the running Strada (Ctrl-C stops waiting, not the job)...\n"
+        )]
     );
     let polls: Vec<_> = ran.requests.iter().filter(|r| r.line == looked).collect();
     assert_eq!(polls.len(), 3);
@@ -338,10 +339,8 @@ fn a_job_that_fails_in_the_runtime_is_reported_with_its_error() {
         "Running consolidation (use --force to bypass idle check)..."
     );
     assert_eq!(
-        ran.stderr.lines().last(),
-        Some(
-            "Cannot run memory consolidation: it failed in the running Strada: LLM provider unavailable"
-        )
+        ran.stderr,
+        "Cannot run memory consolidation: it failed in the running Strada: LLM provider unavailable"
     );
     assert_eq!(ran.code, 1.0);
 }
@@ -382,7 +381,7 @@ fn ctrl_c_stops_the_waiting_not_the_job() {
         // A terminal: the indicator is one line, rewritten in place.
         &[
             ("interruptAfterLooks", Value::from(2.0)),
-            ("errColumns", Value::from(200.0)),
+            ("progressTty", Value::Bool(true)),
         ],
     );
     assert_eq!(
@@ -393,14 +392,16 @@ fn ctrl_c_stops_the_waiting_not_the_job() {
     let said = format!(
         "Stopped waiting. Job {JOB} keeps running in Strada; see how it ends with `strada daemon job {JOB}`."
     );
+    assert_eq!(ran.stderr, said);
+    assert_eq!(ran.disposed, 1.0);
+    let (cleared, ticks) = ran.progress.split_last().unwrap();
+    assert!(!ticks.is_empty(), "{:?}", ran.progress);
+    for tick in ticks {
+        assert!(tick.starts_with('\r') && !tick.contains('\n'), "{tick:?}");
+        assert!(tick.contains(&format!("Waiting for job {JOB}")), "{tick:?}");
+    }
     // The line is cleared before the message.
-    let (indicator, message) = ran.stderr.rsplit_once("\r\u{1b}[K").unwrap();
-    assert_eq!(message, said);
-    assert!(
-        indicator.starts_with('\r') && !indicator.contains('\n'),
-        "{indicator:?}"
-    );
-    assert!(indicator.contains(&format!("Waiting for job {JOB}")));
+    assert_eq!(cleared, "\r\u{1b}[K");
 }
 
 #[test]

@@ -389,3 +389,50 @@ fn refuses_the_config_root_as_a_project() {
     contains(&ran.stderr, &["managed skill directory"]);
     assert!(!ran.stdout.contains("approved for"));
 }
+
+/// `learning/storage/cross-session.test.ts`, `crossSessionCommand JSON output`.
+#[test]
+fn cross_session_reports_every_section() {
+    let rule = |id: &str, boot: u32, hits: u32| {
+        format!(
+            "INSERT INTO instincts (id, name, type, status, confidence, trigger_pattern, action, context_conditions, stats, created_at, updated_at, origin_boot_count, cross_session_hit_count) VALUES ('{id}', 'Test instinct', 'error_fix', 'active', 0.8, 'cli test pattern {id}', 'a', '[]', '{{}}', {{NOW-0d}}, {{NOW-0d}}, {boot}, {hits})"
+        )
+    };
+    let seed: Vec<Value> = [
+        rule("instinct_cli_1", 1, 5),
+        rule("instinct_cli_2", 2, 3),
+        rule("instinct_cli_3", 1, 0),
+        "INSERT INTO instinct_scopes (instinct_id, project_path, created_at) VALUES ('instinct_cli_1', '/projects/alpha', 1), ('instinct_cli_2', '/projects/beta', 1), ('instinct_cli_3', '/projects/alpha', 1), ('instinct_cli_1', '*', 1)".to_owned(),
+    ]
+    .into_iter()
+    .map(Value::from)
+    .collect();
+    let ran = command(
+        &["cross-session", "--json"],
+        &[("seed", seed.into()), ("migrated", Value::Bool(true))],
+    );
+    ran.clean();
+    let stats = json(&ran.stdout);
+    let list = |key: &str| stats.get(key).and_then(Value::as_array).unwrap().to_vec();
+    let number = |of: &Value, key: &str| of.get(key).and_then(Value::as_number).unwrap();
+    let boots: Vec<(f64, f64)> = list("provenanceDistribution")
+        .iter()
+        .map(|r| (number(r, "bootCount"), number(r, "instinctCount")))
+        .collect();
+    assert_eq!(boots, [(1.0, 2.0), (2.0, 1.0)]);
+    let scopes = stats.get("scopeStats").unwrap();
+    assert!(number(scopes, "projectSpecific") >= 2.0);
+    assert_eq!(number(scopes, "universal"), 1.0);
+    let recent = list("ageHistogram")
+        .into_iter()
+        .find(|r| r.get("bucket") == Some(&Value::from("0-7d")))
+        .unwrap();
+    assert_eq!(number(&recent, "count"), 3.0);
+    let hits: Vec<f64> = list("crossSessionValue")
+        .iter()
+        .map(|r| number(r, "hitCount"))
+        .collect();
+    assert_eq!(hits, [5.0, 3.0]);
+    let migrations = stats.get("migrationStats").unwrap();
+    assert!(number(migrations, "migrationsApplied") >= 0.0);
+}

@@ -21,7 +21,7 @@ use sb_instance::core::daemon_dashboard_client::{
 use sb_rt::Task;
 use sb_values::cli::{self, Argument, Command, Flag, OptionValue, Widths};
 
-pub use jobs::{Interrupt, JobWaitOptions};
+pub use jobs::{Interrupt, JobWaitOptions, ProgressStream};
 pub use resolvers::{ClientWorld, client_deps};
 
 use crate::command_io::Io;

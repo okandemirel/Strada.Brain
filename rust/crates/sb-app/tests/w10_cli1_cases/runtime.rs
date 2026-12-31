@@ -185,8 +185,8 @@ fn deploy_says_why_it_was_not_proposed_when_the_trigger_cannot_fire() {
     ));
     assert!(ran.stdout.contains("Ready: YES") && !ran.stdout.contains("Deployment proposed"));
     assert_eq!(
-        ran.stderr.lines().last(),
-        Some("Deployment not proposed: the trigger is disabled")
+        ran.stderr,
+        "Deployment not proposed: the trigger is disabled"
     );
     assert_eq!(ran.code, 1.0);
 }

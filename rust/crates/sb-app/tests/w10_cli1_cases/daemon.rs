@@ -228,8 +228,18 @@ const CONFIG: &str = r#"{"config":{"daemon.heartbeat.intervalMs":45000,"daemon.h
 
 #[test]
 fn config_shows_all_daemon_settings() {
-    let ran = daemon_ok(&["config"], "GET /api/config", CONFIG);
-    for part in ["60000", "3", "Europe/Istanbul", "15"] {
+    let mock = CONFIG
+        .replace(
+            "\"daemon.heartbeat.intervalMs\":45000",
+            "\"daemon.heartbeat.intervalMs\":60000",
+        )
+        .replace(
+            "\"daemon.budget.dailyBudgetUsd\":3",
+            "\"daemon.budget.dailyBudgetUsd\":5",
+        )
+        .replace("Europe/Istanbul", "UTC");
+    let ran = daemon_ok(&["config"], "GET /api/config", &mock);
+    for part in ["60000", "5", "UTC", "15"] {
         assert!(ran.stdout.contains(part), "{part}: {}", ran.stdout);
     }
 }

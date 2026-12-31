@@ -10,6 +10,9 @@ pub struct Ran {
     pub stderr: String,
     pub code: f64,
     pub requests: Vec<Asked>,
+    /// What the progress stream got, and how often Ctrl-C was let go.
+    pub progress: Vec<String>,
+    pub disposed: f64,
 }
 
 /// One request the dashboard got.
@@ -86,6 +89,17 @@ pub fn ran(result: &Value) -> Ran {
         stderr: said(result, "stderr"),
         code: result.get("code").and_then(Value::as_number).unwrap(),
         requests,
+        progress: result
+            .get("progress")
+            .and_then(Value::as_array)
+            .unwrap_or_default()
+            .iter()
+            .map(|w| w.as_str().unwrap().to_string_lossy())
+            .collect(),
+        disposed: result
+            .get("disposed")
+            .and_then(Value::as_number)
+            .unwrap_or_default(),
     }
 }
 
@@ -125,6 +139,8 @@ pub fn daemon_with(argv: &[&str], table: &[(&str, &[String])], more: &[(&str, Va
     let mut all = vec![
         ("dashboard", routes(table)),
         ("credential", Value::from("ok")),
+        // The original's `quickWait`: a captured stream that is no terminal.
+        ("progressTty", Value::Bool(false)),
     ];
     all.extend(more.iter().cloned());
     let mut full = vec!["daemon"];

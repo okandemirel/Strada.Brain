@@ -13,9 +13,9 @@ except the visibility named below.
 | --- | ---: | --- | ---: |
 | `src/daemon/daemon-cli.ts` | 2629 | `daemon/daemon_cli/{mod,client,commands,jobs,wire,render}.rs` | 3003 |
 | `src/index.ts` (the two client callbacks) | | `daemon/daemon_cli/resolvers.rs` | 74 |
-| `src/learning/ledger-cli.ts` | 192 | `learning/{ledger_cli,ledger_json}.rs` | 635 |
+| `src/learning/ledger-cli.ts` | 192 | `learning/{ledger_cli,ledger_json}.rs` | 632 |
 | `src/metrics/metrics-cli.ts`, `src/index.ts` (`metrics`, `cross-session`) | 424 | `metrics/metrics_cli.rs` | 604 |
-| `src/skills/skill-cli.ts` | 490 | `skills/skill_cli.rs` | 839 |
+| `src/skills/skill-cli.ts` | 490 | `skills/skill_cli.rs` | 845 |
 | | | `command_io.rs`, `storage_world.rs` | 152 |
 
 `lib.rs` gained module lines only. New dependencies of `sb-app`: `sb-extensions`, `sb-learning`,
@@ -28,6 +28,12 @@ Changed in lower crates, additive:
 - `sb-config/src/preset_cli.rs`: `Console`'s writers are public; `Flag` gained its value member.
 - `sb-web/src/dashboard/server_system_rest.rs`: `aggregate_weekly_counters` is `pub`, so the
   weekly lifecycle counters have one implementation [W10-25].
+- `sb-extensions/src/skills/skill_gating.rs`: `is_inherited` (a new public function).
+- `sb-learning`: `LearningStorage::get_stored_origin` with `StoredOrigin`, and
+  `ledger/stored.rs`. One change is not additive: `LedgerOrigin.created_at` and
+  `source_trajectory_ids`, `LedgerEvidence.for` and `SuspectGuidance.score` are now the JSON
+  values the row holds, where they were numbers and texts, because the original prints whatever
+  is there. Its own two tests changed with the types; no assertion did.
 
 ## Left out, with the proof run on this base
 
@@ -39,6 +45,9 @@ Changed in lower crates, additive:
 - **`formatMetricsJson`** [W10-21]: `grep -rnw formatMetricsJson src` finds its definition and
   tests only.
 - **Skill enable and disable** [W10-17] use `sb_extensions`' `set_skill_enabled`; no second copy.
+
+`ProgressStream` and `JobWaitOptions.progress` are kept for the original's exported names; no
+product caller sets them, as none does in the original.
 
 ## Await points
 
@@ -73,6 +82,18 @@ sub-command against a temporary home with a fake dashboard on a local port and w
 stderr, exit code, the requests, and the rows and files left. All equal. `tests/w10_cli1_world/`
 plays a case in process; the dashboard is its injected `fetch`.
 
+`held-out.json`: 1133 runs made by the independent checker after the port was written
+(`held-out-record.ts`), replayed by `tests/w10_cli1_heldout.rs`. 34 differed on the sources it
+was given. The three porting errors, repaired, each with cases there:
+
+1. `learning ledger` and `suspects` showed the counters, the trajectory list and a rule's creation
+   time as fixed types; rows holding something else read differently.
+2. `skill remove` of a name the entries only inherit did not write `skills.json` again.
+3. `skill trust` and `untrust` resolved a relative `STRADA_LAUNCH_CWD` against itself.
+
+`tests/w10_cli1_sigint.rs` sends a real SIGINT while a job is waited for: exit 130, the message,
+and the default disposition afterwards (unix).
+
 Masked on both sides because they move with the clock or the machine: the elapsed time of a
 progress line, an agent's uptime, and in the `learning`, `metrics`, `cross-session` and `skill`
 cases epoch milliseconds, times of this century's later years and the ages computed from them.
@@ -80,10 +101,20 @@ Port 1999 is where nothing listens; the refusal there is the system's.
 
 ## Test counterparts
 
-`fixtures/sb-app/W10-CLI1/ported-tests.txt`: 105 rows, 93 ported and 12 left, each with its
-reason (9 go with the in-process half, 3 with `formatMetricsJson`). The delivery and manual-fire
-cases ran the original's command both inside the runtime and from a shell; the port has the shell
-half, against a dashboard giving the route's answer. Where the original's command ran in process
-and the check is of shared printing, the port runs it over the dashboard.
+`fixtures/sb-app/W10-CLI1/ported-tests.txt`: 147 rows, 134 with a counterpart (41 of them
+W9-DMN2's, for the notification router) and 13 left, each with its reason: 10 go with the
+in-process half, 3 with `formatMetricsJson`. It closes the case W9-DMN2 left (the notification's
+command hints against the command tree).
 
-It closes the case W9-DMN2 left (the notification's command hints against the command tree).
+The delivery and manual-fire cases ran the original's command both inside the runtime and from a
+shell. The port has the shell half, against a scripted dashboard giving the route's answer, not
+against the ported server with its reporter and router. Where the original's command ran in
+process and the check is of shared printing, the port runs it over the dashboard.
+
+## Not done
+
+- Wiring into the binary.
+- A stored rule whose other numeric columns (`updated_at`, the times of log rows) hold text is
+  still read as a number by the ported storage, so the ledger can differ on such rows.
+- Not run on macOS. Not compared: what `fetch` does below the text level, and the order of several
+  missing `requires.bins`, which the original does not fix.

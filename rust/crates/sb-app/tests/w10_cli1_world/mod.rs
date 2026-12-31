@@ -4,7 +4,7 @@
 // Two test binaries use this, each some of it.
 #![allow(dead_code)]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -12,7 +12,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
 
-use sb_app::daemon::daemon_cli::{self, ClientWorld, Interrupt, JobWaitOptions};
+use sb_app::daemon::daemon_cli::{self, ClientWorld, Interrupt, JobWaitOptions, ProgressStream};
 use sb_app::learning::ledger_cli;
 use sb_app::metrics::metrics_cli;
 use sb_app::skills::skill_cli::{self, SkillCliDeps};
@@ -215,21 +215,54 @@ fn answer(
     })
 }
 
+/// Presses Ctrl-C once the job has been looked at `wanted` times.
+fn raise_after_looks(wanted: usize, log: Rc<RefCell<Vec<Value>>>) {
+    drop(set_timeout(1.0, move || {
+        if looks(&log) >= wanted {
+            // SAFETY: the command has its own handler installed while it waits.
+            #[allow(unsafe_code)]
+            unsafe {
+                libc::raise(libc::SIGINT);
+            }
+        } else {
+            raise_after_looks(wanted, log);
+        }
+    }));
+}
+
+fn looks(log: &RefCell<Vec<Value>>) -> usize {
+    log.borrow()
+        .iter()
+        .filter_map(Value::as_array)
+        .filter(|line| text(&line[0]).starts_with("GET "))
+        .count()
+}
+
 /// Ctrl-C once the job has been looked at `wanted` times.
 fn after_looks(controller: AbortController, wanted: usize, log: Rc<RefCell<Vec<Value>>>) {
     drop(set_timeout(1.0, move || {
-        let looked = log
-            .borrow()
-            .iter()
-            .filter_map(Value::as_array)
-            .filter(|line| text(&line[0]).starts_with("GET "))
-            .count();
-        if looked >= wanted {
+        if looks(&log) >= wanted {
             controller.abort(AbortReason::Aborted);
         } else {
             after_looks(controller, wanted, log);
         }
     }));
+}
+
+/// The progress stream of a case that captures it.
+struct Captured {
+    tty: bool,
+    writes: RefCell<Vec<String>>,
+}
+
+impl ProgressStream for Captured {
+    fn is_tty(&self) -> bool {
+        self.tty
+    }
+
+    fn write(&self, text: &str) {
+        self.writes.borrow_mut().push(text.to_owned());
+    }
 }
 
 struct NoModules;
@@ -307,7 +340,8 @@ fn normalized(result: &Value, timed: bool) -> String {
     // The time a progress line says it has waited.
     replace(r"\([0-9][^;()]*; Ctrl-C", "(<t>; Ctrl-C");
     // How long an agent has been up, which counts from a fixed start.
-    replace(r"\b\d+d \d+h\b", "<up>");
+    // The column is padded to its width, which the figure decides.
+    replace(r"\b\d+d \d+h\b *", "<up>");
     replace(r#"uptimeMs\\": \d+"#, r#"uptimeMs\": <ms>"#);
     if timed {
         replace(r"\b1[789]\d{11}\b", "<now>");
@@ -464,11 +498,26 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
             argv.iter().map(|a| home.fill(&text(a))).collect()
         })
         .collect();
+    // `progress`, where the case captures the indicator; how often Ctrl-C was let go.
+    let progress = setup.get("progressTty").map(|tty| {
+        Rc::new(Captured {
+            tty: *tty == Value::Bool(true),
+            writes: RefCell::default(),
+        })
+    });
+    let captured = progress.clone();
+    let disposed = Rc::new(Cell::new(0_u32));
+    let disposals = disposed.clone();
     let log = Rc::new(RefCell::new(Vec::new()));
     let fetch = dashboard(routes, port, log.clone());
     let interrupted = flag(setup, "interrupt");
     let looks = setup
         .get("interruptAfterLooks")
+        .and_then(Value::as_number)
+        .map(|n| (n as usize, log.clone()));
+    // A real SIGINT to this process once the job has been looked at so often.
+    let raise = setup
+        .get("raiseAfterLooks")
         .and_then(Value::as_number)
         .map(|n| (n as usize, log.clone()));
     let registry = setup.get("registry").cloned();
@@ -490,9 +539,11 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
             match group.as_str() {
                 "daemon" => {
                     let job_wait = JobWaitOptions {
+                        progress: captured.map(|c| c as Rc<dyn ProgressStream>),
                         poll_interval_ms: Some(if interrupted { 60_000.0 } else { 1.0 }),
                         interrupt: (interrupted || looks.is_some()).then(|| {
                             let looks = looks.clone();
+                            let disposals = disposals.clone();
                             Rc::new(move || {
                                 let controller = AbortController::new();
                                 let signal = controller.signal().clone();
@@ -502,9 +553,10 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
                                         controller.abort(AbortReason::Aborted)
                                     })),
                                 }
+                                let disposals = disposals.clone();
                                 Interrupt {
                                     signal,
-                                    dispose: Box::new(|| {}),
+                                    dispose: Box::new(move || disposals.set(disposals.get() + 1)),
                                 }
                             }) as Rc<dyn Fn() -> Interrupt>
                         }),
@@ -519,6 +571,9 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
                         },
                         job_wait,
                     );
+                    if let Some((wanted, log)) = raise {
+                        raise_after_looks(wanted, log);
+                    }
                     daemon_cli::run(&rest, widths, &mut console, &deps).await
                 }
                 "learning" => ledger_cli::run(&rest, widths, &mut console, &storage),
@@ -585,6 +640,16 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
             )
             .collect();
         result.insert("shown", shown);
+    }
+    if let Some(progress) = &progress {
+        let writes: Vec<Value> = progress
+            .writes
+            .borrow()
+            .iter()
+            .map(|w| Value::from(w.as_str()))
+            .collect();
+        result.insert("progress", writes);
+        result.insert("disposed", f64::from(disposed.get()));
     }
     inspect(&home_path);
     Value::Object(result)

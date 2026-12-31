@@ -22,7 +22,7 @@ daemon notify > calls notificationRouter.notify() with level and message	w10_cli
 daemon notify > says a notification that went nowhere was not delivered, and why, exiting non-zero (daemon#7)	w10_cli1_ported::daemon::notify_says_one_that_went_nowhere_was_not_delivered
 daemon memory:decay-status > prints formatted table with per-tier stats	w10_cli1_ported::daemon::decay_status_prints_a_table_of_the_tiers
 daemon memory:decay-status > outputs JSON when --json flag is passed	w10_cli1_ported::daemon::decay_status_prints_json_when_asked
-daemon memory:decay-status > shows disabled message when decay is off	w10_cli1_ported::daemon::decay_status_says_when_decay_is_off (the route's words: "Memory decay is not active ...")
+daemon memory:decay-status > shows disabled message when decay is off	left: in-process half [W10-03]; "Memory decay is disabled" is the in-process command's wording; the route's is checked by daemon::decay_status_says_when_decay_is_off
 daemon memory:decay-status > outside the runtime process with no dashboard connection, says it cannot read it (COR-13)	w10_cli1_ported::daemon::decay_status_with_no_dashboard_says_it_cannot_read_it
 daemon memory:decay-status > errors when memory manager has no getDecayStats	left: in-process half [W10-03]; reads the in-process memory manager, which no command line has
 daemon chain:status > prints 'No active tool chains' when no chains exist	w10_cli1_ported::daemon::chain_status_says_when_there_are_no_chains
@@ -107,5 +107,48 @@ skill trust / untrust default to the directory strada was started in > skill tru
 skill trust / untrust default to the directory strada was started in > skill untrust revokes the launch directory's approval	w10_cli1_ported::others::untrust_revokes_the_launch_directorys_approval
 skill trust / untrust default to the directory strada was started in > resolves a relative --project against the launch directory, not the config root	w10_cli1_ported::others::a_relative_project_is_resolved_against_the_launch_directory
 skill trust / untrust default to the directory strada was started in > refuses ~/.strada as a project: its skills/ is the managed directory, so nothing would consult the record	w10_cli1_ported::others::refuses_the_config_root_as_a_project
-# src/daemon/reporting/notification-router.test.ts (left by W9-DMN2 for this unit)
+# src/daemon/reporting/notification-router.test.ts (the other 41 cases are W9-DMN2's)
+NotificationRouter > notify() > with urgency 'low' routes to configured channels	notification_router_test::with_urgency_low_routes_to_configured_channels
+NotificationRouter > notify() > keeps medium urgency out of chat by default	notification_router_test::keeps_medium_urgency_out_of_chat_by_default
+NotificationRouter > notify() > with urgency below minLevel is suppressed (not delivered)	notification_router_test::with_urgency_below_min_level_is_suppressed_not_delivered
+NotificationRouter > notify() > with 'silent' urgency logs to history but never delivers to channels	notification_router_test::with_silent_urgency_logs_to_history_but_never_delivers_to_channels
+NotificationRouter > EventBus auto-routing > auto-routes daemon:trigger_fired as 'low'	notification_router_test::auto_routes_daemon_trigger_fired_as_low
+NotificationRouter > EventBus auto-routing > auto-routes daemon:budget_exceeded as 'high'	notification_router_test::auto_routes_daemon_budget_exceeded_as_high
+NotificationRouter > EventBus auto-routing > auto-routes daemon:trigger_failed as 'medium'	notification_router_test::auto_routes_daemon_trigger_failed_as_medium
+NotificationRouter > EventBus auto-routing > stop unsubscribes daemon event listeners	notification_router_test::stop_unsubscribes_daemon_event_listeners
+NotificationRouter > time-window grouping > collapses 5 same-type events within groupingWindowMs into single notification with count	notification_router_test::collapses_5_same_type_events_within_grouping_window_ms_into_single_notification_with_count
+NotificationRouter > per-urgency rate limiting > limits low urgency to 1 per minute	notification_router_test::limits_low_urgency_to_1_per_minute
+NotificationRouter > per-urgency rate limiting > critical urgency is unlimited	notification_router_test::critical_urgency_is_unlimited
+NotificationRouter > quiet hours integration > during quiet hours, non-critical notifications buffered instead of delivered	notification_router_test::during_quiet_hours_non_critical_notifications_buffered_instead_of_delivered; the clock is pinned to the next UTC noon, not 2026-06-21 (virtual time only goes forward)
+NotificationRouter > quiet hours integration > critical urgency bypasses quiet hours and delivers immediately	notification_router_test::critical_urgency_bypasses_quiet_hours_and_delivers_immediately
+NotificationRouter > getHistory() > delegates to storage getNotificationHistory	notification_router_test::delegates_to_storage_get_notification_history
+NotificationRouter > getHistory() > filters by urgency level when provided	notification_router_test::filters_by_urgency_level_when_provided
+NotificationRouter > high urgency routing to chat > sends markdown to chat channel for high urgency	notification_router_test::sends_markdown_to_chat_channel_for_high_urgency
+NotificationRouter > high urgency routing to chat > formats notification with action hint	notification_router_test::formats_notification_with_action_hint
+NotificationRouter > notification without channel sender > works when no channelSender is provided	notification_router_test::works_when_no_channel_sender_is_provided
+NotificationRouter > event emission > emits daemon:notification_routed after delivery	notification_router_test::emits_daemon_notification_routed_after_delivery
+NotificationRouter > event emission > emits buffered=true when notification is buffered during quiet hours	notification_router_test::emits_buffered_true_when_notification_is_buffered_during_quiet_hours; the clock is pinned to the next UTC noon, not 2026-06-21 (virtual time only goes forward)
+NotificationRouter > grouping window expiry > groups rapid-fire same-source events within the window	notification_router_test::groups_rapid_fire_same_source_events_within_the_window
+NotificationRouter > medium urgency rate limit > allows up to 5 medium notifications per minute	notification_router_test::allows_up_to_5_medium_notifications_per_minute
+NotificationRouter > goal events auto-routing > auto-routes goal:failed as high urgency	notification_router_test::auto_routes_goal_failed_as_high_urgency
+NotificationRouter > goal events auto-routing > auto-routes goal:complete as low urgency	notification_router_test::auto_routes_goal_complete_as_low_urgency
+NotificationRouter > owner routing (2.9) > delivers chat A's goal notification to A's channel after chat B spoke last, and never falls back to the last inbound	notification_router_test::delivers_chat_a_s_goal_notification_to_a_s_channel_after_chat_b_spoke_last_and_never_falls_back_to_the_last_inbound; fallbackChatId is not ported, the chat of the owner-less send is read
+NotificationRouter > owner routing (2.9) > keeps a configured admin chat as the fallback over any inbound	notification_router_test::keeps_a_configured_admin_chat_as_the_fallback_over_any_inbound
+NotificationRouter > a notification belongs to its owner (round 8) > is not delivered elsewhere when the owning channel is not configured (#6)	notification_router_test::is_not_delivered_elsewhere_when_the_owning_channel_is_not_configured_6
+NotificationRouter > a notification belongs to its owner (round 8) > groups per owner, so each chat hears about its own work (#8)	notification_router_test::groups_per_owner_so_each_chat_hears_about_its_own_work_8
+NotificationRouter > a notification belongs to its owner (round 8) > drains quiet-hours buffers to their own chats (#9)	notification_router_test::drains_quiet_hours_buffers_to_their_own_chats_9
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > refuses a Slack-owned notification when the only configured channel is the CLI, naming the reason	notification_router_test::refuses_a_slack_owned_notification_when_the_only_configured_channel_is_the_cli_naming_the_reason
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > still delivers when the single configured channel IS the owner	notification_router_test::still_delivers_when_the_single_configured_channel_is_the_owner
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > refuses when the channel answers nothing about ownership instead of reading that as a match	notification_router_test::refuses_when_the_channel_answers_nothing_about_ownership_instead_of_reading_that_as_a_match
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > refuses when the configured channel cannot be identified at all	notification_router_test::refuses_when_the_configured_channel_cannot_be_identified_at_all
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > refuses the same delivery on the quiet-hours drain as on the immediate path	notification_router_test::refuses_the_same_delivery_on_the_quiet_hours_drain_as_on_the_immediate_path
+NotificationRouter > an owned notification needs a positive ownership match (round 9 #32) > drains a buffered notification the single channel does own	notification_router_test::drains_a_buffered_notification_the_single_channel_does_own
+NotificationRouter > notify() answers what it delivered (daemon#7) > names every channel it reached	notification_router_test::names_every_channel_it_reached
+NotificationRouter > notify() answers what it delivered (daemon#7) > says why when it delivered nothing now	notification_router_test::says_why_when_it_delivered_nothing_now; the clock is pinned to the next UTC noon, not 2026-06-21 (virtual time only goes forward)
+NotificationRouter > notify() answers what it delivered (daemon#7) > names the routed chat it missed: not bound yet, or a send that failed	notification_router_test::names_the_routed_chat_it_missed_not_bound_yet_or_a_send_that_failed
+NotificationRouter > approval requests (daemon#4) > announces a deployment proposal at DEPLOY_NOTIFICATION_URGENCY, so its default 'high' reaches chat	notification_router_test::announces_a_deployment_proposal_at_deploy_notification_urgency_so_its_default_high_reaches_chat; DeployTrigger is not ported, the test makes its ApprovalQueue enqueue call itself
+NotificationRouter > approval requests (daemon#4) > lets a deployment proposal set to 'critical' through quiet hours	notification_router_test::lets_a_deployment_proposal_set_to_critical_through_quiet_hours; DeployTrigger is not ported, the test makes its ApprovalQueue enqueue call itself, and the clock is pinned to the next UTC noon, not 2026-06-21 (virtual time only goes forward)
+NotificationRouter > approval requests (daemon#4) > keeps an approval whose producer names no urgency at medium	notification_router_test::keeps_an_approval_whose_producer_names_no_urgency_at_medium
 NotificationRouter > approval requests (daemon#4) > names only `strada daemon` commands that exist, with the arguments they take	w10_cli1_ported::runtime::router_names_only_daemon_commands_that_exist_with_the_arguments_they_take
+# src/learning/storage/cross-session.test.ts (the one case that calls metrics-cli.ts)
+crossSessionCommand JSON output > returns valid JSON structure with all required sections	w10_cli1_ported::others::cross_session_reports_every_section
