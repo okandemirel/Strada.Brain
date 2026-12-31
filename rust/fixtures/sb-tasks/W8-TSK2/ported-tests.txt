@@ -1,0 +1,123 @@
+Every case of the background executor's test files and its Rust counterpart (`it` title, then test binary::function).
+# Each row of an it.each is a case of its own, with its own function.
+# A prototype-built executor of the original is a real one with no armed timers and a fake manager
+# (tests/executor_fakes); private members and replaced methods go through the cfg-gated test_hooks.rs.
+# src/tasks/abort-classification.test.ts
+says 'stalled' only when the inactivity watchdog really fired	ported_executor_abort_classification::says_stalled_only_when_the_inactivity_watchdog_really_fired
+does not claim stalling for any other abort reason	ported_executor_abort_classification::does_not_claim_stalling_for_any_other_abort_reason
+tells the user their changes were kept	ported_executor_abort_classification::tells_the_user_their_changes_were_kept
+stays silent on a genuine user cancel	ported_executor_abort_classification::stays_silent_on_a_genuine_user_cancel
+answers in the language the task was asked in	ported_executor_abort_classification::answers_in_the_language_the_task_was_asked_in
+copes with an abort that carries no reason	ported_executor_abort_classification::copes_with_an_abort_that_carries_no_reason
+# src/tasks/background-executor.run-budget.test.ts
+a call the handed-off task records before its own run opens is not debited from the submitter's run	ported_executor_run_budget::a_call_the_handed_off_task_records_before_its_own_run_opens_is_not_debited_from_the_submitters_run
+# src/tasks/blocked-announced-once.test.ts
+a question reaches the channel once, with the stuck steps and the question together	ported_executor_blocked_announced_once::a_question_reaches_the_channel_once_with_the_stuck_steps_and_the_question_together
+a spent retry budget reaches the channel once, with the stuck steps and the stop notice	ported_executor_blocked_announced_once::a_spent_retry_budget_reaches_the_channel_once_with_the_stuck_steps_and_the_stop_notice
+two separate blocks inside one scope are both announced, and a notice is not a second message	ported_executor_blocked_announced_once::two_separate_blocks_inside_one_scope_are_both_announced_and_a_notice_is_not_a_second_message
+outside a scope each write is still announced as before	ported_executor_blocked_announced_once::outside_a_scope_each_write_is_still_announced_as_before
+# src/tasks/blocked-goal-notice.test.ts
+a replay says it is retrying, and is written before the retry is submitted	ported_executor_blocked_goal_notice::a_replay_says_it_is_retrying_and_is_written_before_the_retry_is_submitted
+a round that finished nothing new is planned again, and the block says that instead	ported_executor_blocked_goal_notice::a_round_that_finished_nothing_new_is_planned_again_and_the_block_says_that_instead
+promises no retry when it waits on a person, stops, or the lineage was cancelled	ported_executor_blocked_goal_notice::promises_no_retry_when_it_waits_on_a_person_stops_or_the_lineage_was_cancelled
+a step that asked through its own answer is a question too: nothing is replayed or replanned	ported_executor_blocked_goal_notice::a_step_that_asked_through_its_own_answer_is_a_question_too_nothing_is_replayed_or_replanned
+asks for no reply where none is read: a campaign sprint, a daemon's own goal	ported_executor_blocked_goal_notice::asks_for_no_reply_where_none_is_read_a_campaign_sprint_a_daemons_own_goal
+tells the user when the promised retry was not submitted (null or error), replay and replan alike	ported_executor_blocked_goal_notice::tells_the_user_when_the_promised_retry_was_not_submitted_null_or_error_replay_and_replan_alike
+adds no note when the retry was submitted	ported_executor_blocked_goal_notice::adds_no_note_when_the_retry_was_submitted
+still returns when the notice itself cannot be written	ported_executor_blocked_goal_notice::still_returns_when_the_notice_itself_cannot_be_written
+# src/tasks/keepalive-cancelled-lineage.test.ts
+abandons the retry when the lineage tip was cancelled	ported_executor_keepalive_cancelled_lineage::abandons_the_retry_when_the_lineage_tip_was_cancelled
+the goal auto-resume abandons a cancelled lineage too	ported_executor_keepalive_cancelled_lineage::the_goal_auto_resume_abandons_a_cancelled_lineage_too
+a cancel ANYWHERE in the ancestry retires the lineage	ported_executor_keepalive_cancelled_lineage::a_cancel_anywhere_in_the_ancestry_retires_the_lineage
+an ancestor the campaign cancelled only to resubmit (superseded) is history, not a stop order	ported_executor_keepalive_cancelled_lineage::an_ancestor_the_campaign_cancelled_only_to_resubmit_superseded_is_history_not_a_stop_order
+a superseded cancel on the TIP itself still abandons the retry (only ancestors are history)	ported_executor_keepalive_cancelled_lineage::a_superseded_cancel_on_the_tip_itself_still_abandons_the_retry_only_ancestors_are_history
+a task that was itself superseded does not re-arm: its successor is the live tip	ported_executor_keepalive_cancelled_lineage::a_task_that_was_itself_superseded_does_not_re_arm_its_successor_is_the_live_tip
+still retries when the lineage tip is merely blocked	ported_executor_keepalive_cancelled_lineage::still_retries_when_the_lineage_tip_is_merely_blocked
+# src/tasks/keepalive-cooldown-repoll.test.ts
+waits 15 minutes, not 8 hours, and retries as soon as the chain is back	ported_executor_keepalive_cooldown_repoll::waits_15_minutes_not_8_hours_and_retries_as_soon_as_the_chain_is_back
+a re-poll that still finds the chain cooling parks again without spending an attempt	ported_executor_keepalive_cooldown_repoll::a_re_poll_that_still_finds_the_chain_cooling_parks_again_without_spending_an_attempt
+a short cooldown is waited out exactly as before	ported_executor_keepalive_cooldown_repoll::a_short_cooldown_is_waited_out_exactly_as_before
+# src/tasks/keepalive-rearm-after-retry.test.ts
+does not re-arm a task this process blocked once its keep-alive retry has completed	ported_executor_keepalive_rearm_after_retry::does_not_re_arm_a_task_this_process_blocked_once_its_keep_alive_retry_has_completed
+after a real restart, skips a blocked task whose retry in the lineage completed	ported_executor_keepalive_rearm_after_retry::after_a_real_restart_skips_a_blocked_task_whose_retry_in_the_lineage_completed
+leaves an older attempt alone when the newest one is stopped for a person and still blocked	ported_executor_keepalive_rearm_after_retry::leaves_an_older_attempt_alone_when_the_newest_one_is_stopped_for_a_person_and_still_blocked
+leaves an older attempt alone when the newest one is waiting on a question	ported_executor_keepalive_rearm_after_retry::leaves_an_older_attempt_alone_when_the_newest_one_is_waiting_on_a_question
+leaves an older attempt alone when the newest one is stopped and recorded as failed	ported_executor_keepalive_rearm_after_retry::leaves_an_older_attempt_alone_when_the_newest_one_is_stopped_and_recorded_as_failed
+# src/tasks/keepalive-stale-wake.test.ts
+the backoff timer does nothing when the user cancelled it	ported_executor_keepalive_stale_wake::the_backoff_timer_does_nothing_when_the_user_cancelled_it
+the backoff timer does nothing when a manual retry set the row aside	ported_executor_keepalive_stale_wake::the_backoff_timer_does_nothing_when_a_manual_retry_set_the_row_aside
+the backoff timer does nothing when it was resumed and is running	ported_executor_keepalive_stale_wake::the_backoff_timer_does_nothing_when_it_was_resumed_and_is_running
+the backoff timer does nothing when a later attempt completed	ported_executor_keepalive_stale_wake::the_backoff_timer_does_nothing_when_a_later_attempt_completed
+the backoff timer does nothing when a later attempt is running	ported_executor_keepalive_stale_wake::the_backoff_timer_does_nothing_when_a_later_attempt_is_running
+the backoff timer does nothing when a later attempt parked with its own retry	ported_executor_keepalive_stale_wake::the_backoff_timer_does_nothing_when_a_later_attempt_parked_with_its_own_retry
+the budget-window timer does nothing when the user cancelled it	ported_executor_keepalive_stale_wake::the_budget_window_timer_does_nothing_when_the_user_cancelled_it
+the budget-window timer does nothing when a manual retry set the row aside	ported_executor_keepalive_stale_wake::the_budget_window_timer_does_nothing_when_a_manual_retry_set_the_row_aside
+the budget-window timer does nothing when it was resumed and is running	ported_executor_keepalive_stale_wake::the_budget_window_timer_does_nothing_when_it_was_resumed_and_is_running
+the budget-window timer does nothing when a later attempt completed	ported_executor_keepalive_stale_wake::the_budget_window_timer_does_nothing_when_a_later_attempt_completed
+the budget-window timer does nothing when a later attempt is running	ported_executor_keepalive_stale_wake::the_budget_window_timer_does_nothing_when_a_later_attempt_is_running
+the budget-window timer does nothing when a later attempt parked with its own retry	ported_executor_keepalive_stale_wake::the_budget_window_timer_does_nothing_when_a_later_attempt_parked_with_its_own_retry
+does not park a cancelled mission again when the providers are still cooling	ported_executor_keepalive_stale_wake::does_not_park_a_cancelled_mission_again_when_the_providers_are_still_cooling
+does not re-arm, after a restart, a mission cancelled while it waited its turn	ported_executor_keepalive_stale_wake::does_not_re_arm_after_a_restart_a_mission_cancelled_while_it_waited_its_turn
+the backoff timer waits, and retries once the replay has failed	ported_executor_keepalive_stale_wake::the_backoff_timer_waits_and_retries_once_the_replay_has_failed
+the budget-window timer waits, and retries once the replay has failed	ported_executor_keepalive_stale_wake::the_budget_window_timer_waits_and_retries_once_the_replay_has_failed
+the backoff timer is dropped once the replay has completed	ported_executor_keepalive_stale_wake::the_backoff_timer_is_dropped_once_the_replay_has_completed
+the budget-window timer is dropped once the replay has completed	ported_executor_keepalive_stale_wake::the_budget_window_timer_is_dropped_once_the_replay_has_completed
+the same for a restart re-arm still waiting its turn	ported_executor_keepalive_stale_wake::the_same_for_a_restart_re_arm_still_waiting_its_turn
+# src/tasks/lineage-budget-key.test.ts
+names the real root however long the chain is	ported_executor_lineage_budget_key::names_the_real_root_however_long_the_chain_is
+…and without the storage walk it still does not stop at fifty	ported_executor_lineage_budget_key::and_without_the_storage_walk_it_still_does_not_stop_at_fifty
+…and it asks the storage, which sees links the in-memory walk cannot	ported_executor_lineage_budget_key::and_it_asks_the_storage_which_sees_links_the_in_memory_walk_cannot
+a short chain is unchanged	ported_executor_lineage_budget_key::a_short_chain_is_unchanged
+a cycle in the chain does not hang the walk (Codex 2026-09-11 O#22)	ported_executor_lineage_budget_key::a_cycle_in_the_chain_does_not_hang_the_walk_codex_2026_09_11_o_22
+a chain longer than any cap still names ONE root (Codex 2026-09-11 O#22)	ported_executor_lineage_budget_key::a_chain_longer_than_any_cap_still_names_one_root_codex_2026_09_11_o_22
+# src/tasks/restart-resume.test.ts
+two missions that share a PREAMBLE are still two missions (Codex 2026-09-11 O#13)	ported_executor_restart_resume::two_missions_that_share_a_preamble_are_still_two_missions_codex_2026_09_11_o_13
+two missions with the same 160-character HEAD and no goal id are still two missions (audit 02.6)	ported_executor_restart_resume::two_missions_with_the_same_160_character_head_and_no_goal_id_are_still_two_missions_audit_02_6
+…while the same mission under a retry's progress block is still one mission (guard)	ported_executor_restart_resume::while_the_same_mission_under_a_retrys_progress_block_is_still_one_mission_guard
+resumes the paused mission 90 s after boot	ported_executor_restart_resume::resumes_the_paused_mission_90_s_after_boot
+does not resume when the mission already continues under another live task with the same prompt	ported_executor_restart_resume::does_not_resume_when_the_mission_already_continues_under_another_live_task_with_the_same_prompt
+leaves a cancelled lineage alone, and resumes EVERY distinct mission in a chat (Codex 2026-09-11 M#10)	ported_executor_restart_resume::leaves_a_cancelled_lineage_alone_and_resumes_every_distinct_mission_in_a_chat_codex_2026_09_11_m_10
+retries a mission blocked with a plain reason, from attempt 1	ported_executor_restart_resume::retries_a_mission_blocked_with_a_plain_reason_from_attempt_1
+two BLOCKED missions with the same 160-character head are both re-armed (audit 02.6)	ported_executor_restart_resume::two_blocked_missions_with_the_same_160_character_head_are_both_re_armed_audit_02_6
+leaves a mission that is waiting on a person alone	ported_executor_restart_resume::leaves_a_mission_that_is_waiting_on_a_person_alone
+carries the failure count instead of walking it up one per boot, and still resubmits	ported_executor_restart_resume::carries_the_failure_count_instead_of_walking_it_up_one_per_boot_and_still_resubmits
+a shutdown notice does not replenish the budget — the ANCESTOR's count carries (Codex 2026-09-11 M#8)	ported_executor_restart_resume::a_shutdown_notice_does_not_replenish_the_budget_the_ancestors_count_carries_codex_2026_09_11_m_8
+a BUDGET stop stays blocked and counts as handled (Codex 2026-09-11 M#9)	ported_executor_restart_resume::a_budget_stop_stays_blocked_and_counts_as_handled_codex_2026_09_11_m_9
+a budget re-arm that cannot resubmit parks the mission again (Codex 2026-09-11 O#15)	ported_executor_restart_resume::a_budget_re_arm_that_cannot_resubmit_parks_the_mission_again_codex_2026_09_11_o_15
+a forged bookkeeping sentence in an ancestor does not set the budget (Codex 2026-09-11 O#12)	ported_executor_restart_resume::a_forged_bookkeeping_sentence_in_an_ancestor_does_not_set_the_budget_codex_2026_09_11_o_12
+a budget re-arm whose resubmission THROWS parks the mission again (Codex 2026-09-12 P#18)	ported_executor_restart_resume::a_budget_re_arm_whose_resubmission_throws_parks_the_mission_again_codex_2026_09_12_p_18
+a budget PROBE that throws parks the mission and a later wake still retries (Codex 2026-09-12 Q#2)	ported_executor_restart_resume::a_budget_probe_that_throws_parks_the_mission_and_a_later_wake_still_retries_codex_2026_09_12_q_2
+an escalation RECORDS itself so the caller does not overwrite it (Codex 2026-09-11 O#14)	ported_executor_restart_resume::an_escalation_records_itself_so_the_caller_does_not_overwrite_it_codex_2026_09_11_o_14
+does not escalate a REAL failure that is still under the cap	ported_executor_restart_resume::does_not_escalate_a_real_failure_that_is_still_under_the_cap
+a continuation during the backoff does not refill the budget (E#4)	ported_executor_restart_resume::a_continuation_during_the_backoff_does_not_refill_the_budget_e_4
+an outage re-poll spends nothing and cannot stop the mission (E#5)	ported_executor_restart_resume::an_outage_re_poll_spends_nothing_and_cannot_stop_the_mission_e_5
+a resubmission that cannot happen spends the attempt and can end (E#9)	ported_executor_restart_resume::a_resubmission_that_cannot_happen_spends_the_attempt_and_can_end_e_9
+a blocker's own prose cannot set the failure budget (E#10)	ported_executor_restart_resume::a_blockers_own_prose_cannot_set_the_failure_budget_e_10
+re-arms a mission already at the cap rather than stopping it	ported_executor_restart_resume::re_arms_a_mission_already_at_the_cap_rather_than_stopping_it
+still escalates when a REAL failure hits the cap, naming the blocker once	ported_executor_restart_resume::still_escalates_when_a_real_failure_hits_the_cap_naming_the_blocker_once
+writes the spent attempt into the block text every round, and ends at the cap	ported_executor_restart_resume::writes_the_spent_attempt_into_the_block_text_every_round_and_ends_at_the_cap
+re-arms it once the budget is back, and leaves it alone while the wall stands	ported_executor_restart_resume::re_arms_it_once_the_budget_is_back_and_leaves_it_alone_while_the_wall_stands
+writes the marker that makes the next boot able to tell the two apart	ported_executor_restart_resume::writes_the_marker_that_makes_the_next_boot_able_to_tell_the_two_apart
+# src/tasks/tool-liveness.test.ts
+exposes a liveness setter on the orchestrator contract	ported_executor_tool_liveness::exposes_a_liveness_setter_on_the_orchestrator_contract
+fires the callback when a tool actually runs	ported_executor_tool_liveness::fires_the_callback_when_a_tool_actually_runs
+fires even when the tool fails	ported_executor_tool_liveness::fires_even_when_the_tool_fails
+the executor registers a heartbeat that re-arms the window without reaching the user	ported_executor_tool_liveness::the_executor_registers_a_heartbeat_that_re_arms_the_window_without_reaching_the_user
+tolerates an orchestrator that predates the hook	ported_executor_tool_liveness::tolerates_an_orchestrator_that_predates_the_hook
+# src/tests/unit/background-executor-idle.test.ts
+should return false when no tasks running or queued	ported_executor_idle::should_return_false_when_no_tasks_running_or_queued
+# The five cases W8-TSK1 left because they read the source of background-executor.ts: the same reads
+# of the Rust source (include_str! of task_run.rs and mission_recovery.rs), looking for the Rust
+# spelling of each line, with the original's guard that the anchor was found. The settling log calls
+# no function inside the call: it is checked that the call reports `outcomes` and that `outcomes` is
+# summarise_node_outcomes just before it.
+# src/tasks/auto-resume.test.ts
+is what the block branch actually does	ported_executor_source_checks::is_what_the_block_branch_actually_does
+hands the failure reasons to the replan, not just the fact of failure	ported_executor_source_checks::hands_the_failure_reasons_to_the_replan_not_just_the_fact_of_failure
+does not spend a replay budget on a replan, or the other way round	ported_executor_source_checks::does_not_spend_a_replay_budget_on_a_replan_or_the_other_way_round
+counts the tree's completed nodes so a second finished node is progress	ported_executor_source_checks::counts_the_trees_completed_nodes_so_a_second_finished_node_is_progress
+# src/tasks/node-outcome-summary.test.ts
+is what the settling log actually reports	ported_executor_source_checks::is_what_the_settling_log_actually_reports
+# src/tasks/background-executor.test.ts (the two cases left by W10-WEB1 and W10-WEB2)
+draws the board and its completion for the owner only	left: it needs the monitor bridge (sb-web, dashboard/monitor_bridge.rs), which is not an allowed dependency of sb-tasks
+draws a failed board for the owner only	left: it needs the monitor bridge (sb-web, dashboard/monitor_bridge.rs), which is not an allowed dependency of sb-tasks
