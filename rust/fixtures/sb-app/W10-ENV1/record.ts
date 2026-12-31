@@ -135,4 +135,11 @@ for (const [name, scenario] of SCENARIOS) {
   const { readFileSync } = await import("node:fs");
   record.case(name, "readers", scenario, () => unfill(JSON.parse(readFileSync(out, "utf8"))));
 }
+// What a child of the process gets besides the environment. Node marks every descriptor above 2
+// close-on-exec and raises the open-file limit when it starts. The shell below holds one
+// descriptor and a low soft limit, starts Node, and asks Node's child about both.
+const asked = `(: <&5) 2>/dev/null && printf "fd open, " || printf "fd closed, "; [ "$(ulimit -n)" -gt 100 ] && printf raised || printf same`;
+const ask = `process.stdout.write(require("node:child_process").execFileSync("sh", ["-c", ${JSON.stringify(asked)}]))`;
+const started = spawnSync("sh", ["-c", 'ulimit -S -n 100; exec 5</dev/null; exec "$0" -e "$1"', process.execPath, ask], { encoding: "utf8" });
+record.case("what a child is left", "process", {}, () => started.stdout);
 record.write();

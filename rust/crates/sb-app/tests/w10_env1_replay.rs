@@ -7,8 +7,8 @@ use std::path::Path;
 use std::process::Command;
 
 use sb_js::json::{self, Object, Value};
-use sb_replay::TempDir;
 use sb_log::runtime_paths::{self, Env};
+use sb_replay::TempDir;
 use sb_replay::{Case, Outcome};
 
 const CHILD: &str = "W10_ENV1_OUT";
@@ -49,7 +49,11 @@ fn ask(keys: &[String], prepared: &Env) -> Value {
         .map(|key| {
             let read = runtime_paths::env_var(key);
             // The map the composition takes, and the environment children inherit, agree.
-            assert_eq!(prepared.get(key.as_str()), read.as_ref(), "{key} in the map");
+            assert_eq!(
+                prepared.get(key.as_str()),
+                read.as_ref(),
+                "{key} in the map"
+            );
             assert_eq!(std::env::var(key).ok(), read, "{key} in the environment");
             (key.as_str(), text(read))
         })
@@ -72,8 +76,7 @@ fn ask(keys: &[String], prepared: &Env) -> Value {
         ])
         .output()
         .unwrap();
-    let excludes =
-        sb_workspace::agents::multi::lease_copy_excludes::workspace_copy_excludes(&env);
+    let excludes = sb_workspace::agents::multi::lease_copy_excludes::workspace_copy_excludes(&env);
     let proxy = match sb_net::common::env_proxy::env_proxy_settings(&env) {
         sb_net::common::env_proxy::EnvProxySetup::None => "none",
         sb_net::common::env_proxy::EnvProxySetup::Node => "node",
@@ -137,12 +140,9 @@ fn child() {
     let name = std::env::var("W10_ENV1_CASE").unwrap();
     let case = cases.iter().find(|c| c.name == name).unwrap();
     let root = runtime_paths::resolve_install_root(env!("CARGO_MANIFEST_DIR"));
-    let (_, prepared) = sb_app::prepare_environment(
-        runtime_paths::process_env(),
-        &root,
-        &["start".to_owned()],
-    )
-    .unwrap();
+    let (_, prepared) =
+        sb_app::prepare_environment(runtime_paths::process_env(), &root, &["start".to_owned()])
+            .unwrap();
     // SAFETY: the other test of this binary does nothing in this process, and the harness waits.
     unsafe { sb_app::environment::adopt(&prepared) };
     std::fs::write(out, written(&ask(&keys(case), &prepared))).unwrap();
@@ -153,7 +153,8 @@ fn every_reader_sees_what_the_original_sees() {
     if std::env::var_os(CHILD).is_some() {
         return;
     }
-    let cases = sb_replay::load_here(&fixture()).unwrap();
+    let mut cases = sb_replay::load_here(&fixture()).unwrap();
+    cases.retain(|case| case.op == "readers");
     assert_eq!(cases.len(), 8);
     let mut wrong = Vec::new();
     for case in &cases {
