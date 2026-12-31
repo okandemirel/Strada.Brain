@@ -217,3 +217,6 @@ new module, `mod` lines and imports in every program, for about 0.3% of the test
   test any more. `tests_part3` now replays those six under the manager's own tickets too.
 - Repaired: `sb-providers/tests/w3_prv2_wire.rs` skipped a fixture it could not read, so packing
   had taken its 2137 cases out of the run without a word. It now counts what it played.
+- Repaired: `sb-grammars/grammars.json` holds the hash of every TypeScript file of the
+  repository, and part 1 changed two (`publishable-files.ts`, `provider-key-literals.test.ts`).
+  Recorded again; of 4,758 cases only those two differ.
