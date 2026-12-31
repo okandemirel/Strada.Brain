@@ -8,7 +8,11 @@ use sb_js::number::number_to_string;
 use sb_js::whatwg_url::parse_url;
 use sb_js::{Regex, to_lower_case, trim};
 use sb_log::{Logger, Meta};
-use sb_rt::{Task, sleep, start};
+#[cfg(windows)]
+use sb_rt::fine_sleep;
+#[cfg(not(windows))]
+use sb_rt::sleep;
+use sb_rt::{Task, start};
 use sb_security::security::browser_security::{TargetResolver, ip_family};
 
 use crate::net::connect::{self, Conn, Lookup};
@@ -30,8 +34,7 @@ async fn tunnel_end_grace() {
 /// the finer clock there.
 #[cfg(windows)]
 async fn tunnel_end_grace() {
-    let wait = std::time::Duration::from_millis(TUNNEL_END_MS as u64);
-    let _ = tokio::task::spawn_blocking(move || std::thread::sleep(wait)).await;
+    fine_sleep(TUNNEL_END_MS as u64).await;
 }
 
 /// Always reached directly, whatever `NO_PROXY` says.

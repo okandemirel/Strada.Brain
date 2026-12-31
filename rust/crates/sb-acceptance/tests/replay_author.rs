@@ -62,7 +62,10 @@ fn listed_otherwise(case: &Case) -> bool {
     if case.op != "checkout" {
         return false;
     }
-    let calls = expected.get("calls").and_then(Value::as_array).unwrap_or(&[]);
+    let calls = expected
+        .get("calls")
+        .and_then(Value::as_array)
+        .unwrap_or(&[]);
     let paths: Vec<String> = calls
         .iter()
         .filter_map(|call| call.as_array()?.get(1)?.as_str())

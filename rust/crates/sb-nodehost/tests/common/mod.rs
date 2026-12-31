@@ -80,6 +80,8 @@ pub fn context() -> ToolContext {
     }
 }
 
+pub mod node1;
+
 /// `value` with `from` replaced by `to` in every text, keys included.
 pub fn masked(value: &Value, from: &str, to: &str) -> Value {
     // As the two are spelled inside a JSON text: a Windows path has its `\` doubled there.

@@ -872,7 +872,9 @@ fn names_the_launcher_after_a_no(platform: Platform, kind: &str, command: impl F
 
 #[test]
 fn after_a_no_it_names_the_checkouts_own_posix_launcher_to_rerun_with_force() {
-    names_the_launcher_after_a_no(Platform::Posix, "posix", |repo| format!("'{}'", sb_js::path::join(&[repo, "strada"])));
+    names_the_launcher_after_a_no(Platform::Posix, "posix", |repo| {
+        format!("'{}'", sb_js::path::join(&[repo, "strada"]))
+    });
 }
 
 #[test]

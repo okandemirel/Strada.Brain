@@ -8,7 +8,7 @@ use sb_js::json::Object;
 use super::tool_core_interface::{
     IToolBase, ToolCategory, ToolContext, ToolExecutionResult, ToolMetadata, ToolRiskLevel,
 };
-use crate::AppError;
+use crate::{AppError, LocalFuture};
 
 /// What a composite tool has beyond a tool: `toolSequence` and `containsTool`. The chain manager
 /// tells a composite from another tool by these two.
@@ -40,6 +40,22 @@ pub trait ITool: IToolBase {
     /// may declare metadata without one, which [`ToolMetadata::is_read_only`] cannot say.
     fn read_only_undeclared(&self) -> bool {
         false
+    }
+
+    /// What copying this tool under its registered name throws: a module may export something
+    /// that is no tool.
+    fn load_error(&self) -> Option<AppError> {
+        None
+    }
+
+    /// `execute(null, context)`. `Some` when the tool is one that gets the model's own `null`: a
+    /// tool the Node helper runs, whose JavaScript answers it. [`IToolBase::execute`] cannot be
+    /// handed one.
+    fn execute_null(
+        &self,
+        _context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        None
     }
 
     /// `getMetadata?()`; `Ok(None)` when the tool has none.
@@ -99,6 +115,13 @@ impl ITool for NamespacedTool {
 
     fn read_only_undeclared(&self) -> bool {
         self.inner.read_only_undeclared()
+    }
+
+    fn execute_null(
+        &self,
+        context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        self.inner.execute_null(context)
     }
 }
 

@@ -65,8 +65,8 @@ pub trait SttPipeline {
 pub trait Transformers {
     /// Whether there is an `env` export.
     fn has_env(&self) -> bool;
-    /// `env.cacheDir = dir`.
-    fn set_cache_dir(&self, dir: &str);
+    /// `env.cacheDir = dir`, which throws where the export does not take it.
+    fn set_cache_dir(&self, dir: &str) -> Result<(), Thrown>;
     /// Whether there is a `pipeline` export.
     fn has_pipeline(&self) -> bool;
     fn pipeline(&self, task: &str, model: &str) -> Task<Result<Rc<dyn SttPipeline>, Thrown>>;
@@ -347,13 +347,14 @@ impl LocalSttEngine {
     }
 
     async fn do_load_dependencies(self) -> Result<bool, SpeechError> {
-        match self.modules.import_transformers().await {
-            Ok(transformers) => {
-                if transformers.has_env() {
-                    transformers.set_cache_dir(&self.stt_cache_dir());
-                }
-                self.state.borrow_mut().transformers = Some(transformers);
-            }
+        let imported = match self.modules.import_transformers().await {
+            Ok(transformers) if transformers.has_env() => transformers
+                .set_cache_dir(&self.stt_cache_dir())
+                .map(|()| transformers),
+            imported => imported,
+        };
+        match imported {
+            Ok(transformers) => self.state.borrow_mut().transformers = Some(transformers),
             Err(_) => {
                 logger()?.debug(
                     "@huggingface/transformers not installed — local STT disabled",

@@ -137,7 +137,7 @@ pub async fn run(run: &Value, log: &Log) -> Vec<String> {
             bind_host: Some("127.0.0.1".into()),
             auth_token: options["authToken"].as_str().map(str::to_owned),
             metrics: metrics.clone(),
-            get_memory_stats: Rc::new(move || shown.borrow().clone()),
+            get_memory_stats: Rc::new(move || Ok(shown.borrow().clone())),
             get_plugins_stats,
             allowed_origins: options.get("allowedOrigins").map(strings),
             allowed_hosts: Some(options.get("allowedHosts").map(strings).unwrap_or_default()),

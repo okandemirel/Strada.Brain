@@ -14,6 +14,10 @@ test-hooks = []
 [dependencies]
 sb-config = { path = "../sb-config" }
 sb-contracts = { path = "../sb-contracts" }
+sb-extensions = { path = "../sb-extensions" }
+sb-net = { path = "../sb-net" }
+sb-security.workspace = true
+sb-speech = { path = "../sb-speech" }
 sb-js.workspace = true
 sb-log.workspace = true
 sb-proc = { path = "../sb-proc" }
@@ -22,6 +26,7 @@ sb-values = { path = "../sb-values" }
 thiserror.workspace = true
 
 async-trait = "0.1"
+base64 = "0.22"
 libc.workspace = true
 rmcp = { version = "=3.16.0", default-features = false, features = ["client", "local", "transport-child-process"] }
 serde_json.workspace = true
@@ -38,6 +43,7 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+sb-sqlite.workspace = true
 sb-nodehost = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 sb-records = { path = "../sb-records" }

@@ -4,7 +4,7 @@
 //! an error result (the inner one).
 
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 
 use super::entry::{
     ConversationMemoryEntry, MemoryEntry, MemoryEntryType, MemoryImportance, MemoryMetadata,
@@ -36,6 +36,30 @@ pub struct MemoryStats {
     pub storage_size_bytes: f64,
     pub last_compacted_at: Option<f64>,
     pub average_query_time_ms: f64,
+}
+
+impl MemoryStats {
+    /// The object as JSON shows it, members in the order the stores set them.
+    pub fn to_object(&self) -> Object {
+        let mut out = Object::new();
+        out.insert("totalEntries", self.total_entries);
+        out.insert("entriesByType", Value::Object(self.entries_by_type.clone()));
+        out.insert(
+            "entriesByImportance",
+            Value::Object(self.entries_by_importance.clone()),
+        );
+        out.insert("conversationCount", self.conversation_count);
+        out.insert("noteCount", self.note_count);
+        out.insert("errorCount", self.error_count);
+        out.insert("archivedCount", self.archived_count);
+        out.insert("hasAnalysisCache", self.has_analysis_cache);
+        out.insert("storageSizeBytes", self.storage_size_bytes);
+        if let Some(at) = self.last_compacted_at {
+            out.insert("lastCompactedAt", at);
+        }
+        out.insert("averageQueryTimeMs", self.average_query_time_ms);
+        out
+    }
 }
 
 str_union!(IndexHealth {
@@ -246,6 +270,12 @@ pub trait IMemoryManager {
     async fn compact(&self) -> Result<MemoryResult<Compaction>, AppError>;
 
     fn get_stats(&self) -> Result<MemoryStats, AppError>;
+
+    /// The whole object `getStats()` answers, for the views that send it on as it is. A store
+    /// that answers more than [`MemoryStats`] shows the rest here.
+    fn get_stats_view(&self) -> Result<Object, AppError> {
+        Ok(self.get_stats()?.to_object())
+    }
 
     fn get_health(&self) -> Result<MemoryHealth, AppError>;
 

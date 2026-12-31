@@ -675,7 +675,7 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
                 prices: input.get("seatPrices").cloned(),
             }) as Rc<dyn ModelIntelligenceLookup>
         }),
-        get_agent_budget_cap: cap.map(|cap| Rc::new(move |_: &str| Some(cap)) as _),
+        get_agent_budget_cap: cap.map(|cap| Rc::new(move |_: &str| Ok(Some(cap))) as _),
         env: env.clone(),
         provider_deps: ProviderDeps {
             http: Rc::new(Sink {

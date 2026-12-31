@@ -528,10 +528,9 @@ fn named_held_out_evidence_identity_and_control_cases() {
 /// Sends one request to the original and gives its answer.
 fn node(dir: &TempDir, what: &str, db: &str) -> Value {
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let sandbox = sb_log::node_fs::canonicalize(
-        repository.join("rust/crates/sb-replay/node/sandbox.mjs"),
-    )
-    .unwrap();
+    let sandbox =
+        sb_log::node_fs::canonicalize(repository.join("rust/crates/sb-replay/node/sandbox.mjs"))
+            .unwrap();
     let home = dir.join("node-home");
     fs::create_dir_all(&home).unwrap();
     let mut child = Command::new("node")

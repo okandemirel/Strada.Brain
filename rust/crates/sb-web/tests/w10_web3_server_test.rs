@@ -290,7 +290,7 @@ fn forwards_vault_updates_of_runtime_registered_vaults_to_the_websocket_dashboar
                 bind_host: Some("127.0.0.1".to_owned()),
                 auth_token: None,
                 metrics: s.metrics.clone(),
-                get_memory_stats: Rc::new(|| None),
+                get_memory_stats: Rc::new(|| Ok(None)),
                 get_plugins_stats: None,
                 allowed_origins: None,
                 allowed_hosts: None,
@@ -1254,7 +1254,9 @@ fn agent_metrics_omits_the_lifecycle_without_learning_storage() {
 // ─── /api/daemon ─────────────────────────────────────────────────────────────
 
 /// An identity whose database holds these values.
-fn identity(dir: &TempDir) -> Rc<sb_records::identity::identity_state::IdentityStateManager> {
+fn identity(
+    dir: &TempDir,
+) -> Rc<std::cell::RefCell<sb_records::identity::identity_state::IdentityStateManager>> {
     use sb_records::identity::identity_state::IdentityStateManager;
     let path = dir.join("identity.db");
     let db = sb_sqlite::Db::spawn().unwrap();
@@ -1284,7 +1286,7 @@ fn identity(dir: &TempDir) -> Rc<sb_records::identity::identity_state::IdentityS
     db.close(&connection).unwrap();
     let mut manager = open();
     manager.initialize().unwrap();
-    Rc::new(manager)
+    Rc::new(std::cell::RefCell::new(manager))
 }
 
 /// The heartbeat loop and a registry of these triggers.

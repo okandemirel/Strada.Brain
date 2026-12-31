@@ -16,6 +16,7 @@ path = "src/main.rs"
 test-hooks = ["dep:sb-replay"]
 
 [dependencies]
+flate2.workspace = true
 sb-replay = { workspace = true, optional = true }
 libc.workspace = true
 async-trait = "0.1"
@@ -29,11 +30,13 @@ sb-channels = { path = "../sb-channels" }
 sb-security.workspace = true
 sb-rt.workspace = true
 thiserror.workspace = true
+hashlink.workspace = true
 sb-door.workspace = true
 sb-providers = { path = "../sb-providers" }
 sb-retrieval = { path = "../sb-retrieval" }
 sb-acceptance = { path = "../sb-acceptance" }
 sb-sqlite.workspace = true
+sha1.workspace = true
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
@@ -42,6 +45,27 @@ sb-learning = { path = "../sb-learning" }
 sb-records = { path = "../sb-records" }
 sb-web = { path = "../sb-web" }
 sb-js.workspace = true
+sb-toolset = { path = "../sb-toolset" }
+sb-verify = { path = "../sb-verify" }
+sb-tools = { path = "../sb-tools" }
+sb-tasks = { path = "../sb-tasks" }
+sb-prompt = { path = "../sb-prompt" }
+sb-kernel = { path = "../sb-kernel" }
+sb-orchestrate = { path = "../sb-orchestrate" }
+sb-memory = { path = "../sb-memory" }
+sb-goals = { path = "../sb-goals" }
+sb-turn = { path = "../sb-turn" }
+sb-daemon = { path = "../sb-daemon" }
+sb-engine = { path = "../sb-engine" }
+sb-budget = { path = "../sb-budget" }
+sb-agent = { path = "../sb-agent" }
+sb-campaign = { path = "../sb-campaign" }
+sb-codeintel = { path = "../sb-codeintel" }
+sb-unity = { path = "../sb-unity" }
+sb-browser = { path = "../sb-browser" }
+sb-workspace = { path = "../sb-workspace" }
+sb-speech = { path = "../sb-speech" }
+sb-nodehost = { path = "../sb-nodehost" }
 sb-log.workspace = true
 sb-values.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "signal", "time"] }
@@ -50,6 +74,8 @@ tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "sign
 sb-app = { path = ".", features = ["test-hooks"] }
 libc.workspace = true
 sb-replay.workspace = true
+# The dashboard server's collaborators, which a test of the boot builds.
+sb-extensions = { path = "../sb-extensions" }
 sb-daemon = { path = "../sb-daemon" }
 
 [lints]
@@ -64,3 +90,60 @@ harness = false
 [[test]]
 name = "w10_set2_replay"
 harness = false
+
+# W10-BOOT1: the ports of the boot modules' tests.
+[dev-dependencies.sb-memory]
+path = "../sb-memory"
+features = ["test-hooks"]
+
+# The orchestrator the model selection tests drive.
+[dev-dependencies.sb-agent]
+path = "../sb-agent"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-orchestrate]
+path = "../sb-orchestrate"
+features = ["test-hooks"]
+
+# W10-BOOT3: the registry and the stores the boot stage tests build.
+[dev-dependencies.sb-campaign]
+path = "../sb-campaign"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-acceptance]
+path = "../sb-acceptance"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-unity]
+path = "../sb-unity"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-learning]
+path = "../sb-learning"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-web]
+path = "../sb-web"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-records]
+path = "../sb-records"
+features = ["test-hooks"]
+
+# W10-ITG1: the portal tests reach the socket support of sb-web and the stand-ins of sb-agent.
+[dev-dependencies.serde_json]
+workspace = true
+[dev-dependencies.tempfile]
+version = "3"
+
+# W10-ITG1: the executor the board cases drive.
+[dev-dependencies.sb-tasks]
+path = "../sb-tasks"
+features = ["test-hooks"]
+
+# W10-ITG1: the model selection run moves the wall clock and answers the probe as the helper does.
+[dev-dependencies.sb-rt]
+workspace = true
+features = ["test-hooks"]
+[dev-dependencies.sb-testkit]
+path = "../sb-testkit"

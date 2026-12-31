@@ -19,14 +19,23 @@ use artifact::repository::ArtifactRepository;
 /// `RuntimeArtifactManager`.
 pub struct RuntimeArtifactManager {
     repository: ArtifactRepository,
-    activity: ActivityLog,
+    activity: std::rc::Rc<ActivityLog>,
 }
 
 impl RuntimeArtifactManager {
     pub fn new(storage: LearningStorage) -> Self {
         RuntimeArtifactManager {
             repository: ArtifactRepository::new(storage),
-            activity: ActivityLog::default(),
+            activity: std::rc::Rc::default(),
+        }
+    }
+
+    /// Another handle on the same manager: the original's callers hold one object, so what one
+    /// records the others read.
+    pub fn shared(&self) -> Self {
+        RuntimeArtifactManager {
+            repository: self.repository.shared(),
+            activity: self.activity.clone(),
         }
     }
 }

@@ -376,6 +376,8 @@ pub struct Mock {
     pub read_only: Option<bool>,
     pub throws: Option<String>,
     pub runs: RefCell<Vec<Object>>,
+    /// The project path of each run's context.
+    pub projects: RefCell<Vec<String>>,
 }
 
 impl Mock {
@@ -386,6 +388,7 @@ impl Mock {
             read_only,
             throws: None,
             runs: RefCell::default(),
+            projects: RefCell::default(),
         })
     }
 
@@ -416,9 +419,10 @@ impl IToolBase for Mock {
     async fn execute(
         &self,
         input: Object,
-        _: ToolContext,
+        context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
         self.runs.borrow_mut().push(input);
+        self.projects.borrow_mut().push(context.project_path);
         if let Some(message) = &self.throws {
             return Err(AppError::new(message.as_str()));
         }

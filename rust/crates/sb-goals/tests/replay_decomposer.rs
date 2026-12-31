@@ -8,7 +8,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use sb_contracts::agents::providers::billed_call::ServedUsage;
+use sb_contracts::agents::providers::billed_call::{ServedUsage, ServedUsageSink};
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, ProviderCapabilities, ProviderResponse, ProviderServedBy, StopReason,
     StreamCallback, TokenUsage, ToolDefinition, UserContent,
@@ -194,7 +194,7 @@ impl Scripted {
                 model: opt_text(by, "model"),
             }),
             meta: None,
-            auxiliary_usage: None,
+            auxiliary_usage: usage(get(next, "auxiliary")),
         })
     }
 }
@@ -361,6 +361,15 @@ async fn run(input: Value, trace: Rc<Trace>, archive: String) -> Value {
     }
     let on_usage = flag(&input, "sink").then(|| {
         let trace = trace.clone();
+        // The ledger that refuses: the sink fails at the reports the case names.
+        let refuse = get(&input, "refuse").map(|refuse| {
+            let at: Vec<f64> = list(refuse, "at")
+                .iter()
+                .map(sb_replay::to_number)
+                .collect();
+            (at, text(refuse, "message"))
+        });
+        let reported = Cell::new(0.0);
         Rc::new(move |served: ServedUsage| {
             trace.push(
                 "usage",
@@ -371,7 +380,12 @@ async fn run(input: Value, trace: Rc<Trace>, archive: String) -> Value {
                     ("output", number(served.usage.output_tokens)),
                 ]),
             );
-        }) as Rc<dyn Fn(ServedUsage)>
+            let nth = reported.replace(reported.get() + 1.0);
+            match &refuse {
+                Some((at, message)) if at.contains(&nth) => Err(AppError::new(message.clone())),
+                _ => Ok(()),
+            }
+        }) as ServedUsageSink
     });
     let result = if text(&input, "kind") == "proactive" {
         match decomposer

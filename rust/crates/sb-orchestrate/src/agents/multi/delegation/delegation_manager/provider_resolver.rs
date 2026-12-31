@@ -226,6 +226,21 @@ impl DelegationManager {
         )
     }
 
+    /// `buildSubAgentProviderManager` as a sub-agent's orchestrator gets it, as the ported
+    /// tests reach it.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn sub_agent_providers_for_tests(
+        &self,
+        provider: Rc<dyn IAIProvider>,
+        provider_name: &str,
+    ) -> Result<Rc<dyn sb_engine::agent_core::engine::synthesis::EngineProviderManager>, AppError>
+    {
+        let built = self.build_sub_agent_provider_manager(provider, provider_name)?;
+        Ok(Rc::new(super::sub_agent_providers::SubAgentProviders(
+            built,
+        )))
+    }
+
     /// Is this provider inside the operator's chain, when that chain is exhaustive?
     fn provider_allowed_by_chain(&self, name: &str) -> bool {
         let chain = self.chain();

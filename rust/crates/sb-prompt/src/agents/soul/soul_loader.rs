@@ -3,10 +3,10 @@
 //! Hot-reloads on file change with a debounce and supports channel-specific overrides, with path
 //! traversal protection, symlink resolution and a size limit.
 
-use std::io::Write;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::future::ready;
+use std::io::Write;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -420,7 +420,7 @@ impl SoulLoader {
                     .and_then(|mut file| file.write_all(content.to_string_lossy().as_bytes())),
             )
             .await
-                .map_err(|e| format!("Error: {}, open '{valid}'", reason(&e))),
+            .map_err(|e| format!("Error: {}, open '{valid}'", reason(&e))),
             Err(e) => Err(format!(
                 "Error: {}, mkdir '{}'",
                 reason(&e),

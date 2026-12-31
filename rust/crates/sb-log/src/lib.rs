@@ -7,6 +7,7 @@ pub mod logger;
 pub mod node_fs;
 mod node_fs_system;
 pub mod node_process;
+pub mod patient;
 pub mod runtime_paths;
 pub mod secret_patterns;
 pub mod secret_sanitizer;

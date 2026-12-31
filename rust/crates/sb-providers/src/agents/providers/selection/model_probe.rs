@@ -386,7 +386,7 @@ impl Probe {
                     return Err(Halt::Thrown(error));
                 }
                 if let Some(cell) = cell {
-                    note_response_format_refused(cell);
+                    note_response_format_refused(cell)?;
                 }
                 refused = true;
                 ask(question, Vec::new(), None).await?

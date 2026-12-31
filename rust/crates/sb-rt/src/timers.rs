@@ -124,6 +124,14 @@ pub fn sleep(ms: f64) -> Sleep {
     armed(&exec, delay(ms), exec.now_ms())
 }
 
+/// A wait of `ms` with the clock of a thread's sleep: a timer of the runtime may take 16 ms on
+/// Windows, where Node's own timers come sooner.
+#[cfg(windows)]
+pub async fn fine_sleep(ms: u64) {
+    let wait = std::time::Duration::from_millis(ms);
+    let _ = tokio::task::spawn_blocking(move || std::thread::sleep(wait)).await;
+}
+
 /// Node's clamp, and then it cuts the fraction off.
 fn delay(ms: f64) -> u64 {
     sb_js::timer_delay(ms) as u64

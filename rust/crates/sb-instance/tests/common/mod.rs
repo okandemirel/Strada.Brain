@@ -108,10 +108,7 @@ pub fn as_on_windows(value: &Value) -> Value {
             "ENAMETOOLONG: name too long, mkdir",
             "ENOENT: no such file or directory, mkdir",
         )
-        .replace(
-            r#""code":"ENAMETOOLONG""#,
-            r#""code":"ENOENT""#,
-        )
+        .replace(r#""code":"ENAMETOOLONG""#, r#""code":"ENOENT""#)
         // That `mkdir` stops at the long name itself; the last `n` of it is matched here.
         .replace("n/.strada/locks'", "n'")
         .replace("n/.strada'", "n'");

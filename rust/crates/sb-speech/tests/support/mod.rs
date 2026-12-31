@@ -228,8 +228,9 @@ impl Transformers for Fake {
         field(&self.0.spec("transformers"), "env") != Value::Bool(false)
     }
 
-    fn set_cache_dir(&self, dir: &str) {
+    fn set_cache_dir(&self, dir: &str) -> Result<(), Thrown> {
         self.0.event(vec![s("env"), s("cacheDir"), s(dir)]);
+        Ok(())
     }
 
     fn has_pipeline(&self) -> bool {

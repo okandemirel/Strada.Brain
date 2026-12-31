@@ -188,9 +188,7 @@ fn expand(value: &Value, t: &str, native: bool) -> Value {
             }
             text.replace("$T", t).as_str().into()
         }
-        Value::Array(items) => {
-            Value::Array(items.iter().map(|v| expand(v, t, native)).collect())
-        }
+        Value::Array(items) => Value::Array(items.iter().map(|v| expand(v, t, native)).collect()),
         Value::Object(o) => Value::Object(
             o.iter()
                 .map(|(k, v)| (k.clone(), expand(v, t, native)))
@@ -544,9 +542,7 @@ fn slashed(value: &Value) -> Value {
             text.replace(&drive, "").as_str().into()
         }
         Value::Array(items) => Value::Array(items.iter().map(slashed).collect()),
-        Value::Object(o) => {
-            Value::Object(o.iter().map(|(k, v)| (k.clone(), slashed(v))).collect())
-        }
+        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), slashed(v))).collect()),
         other => other.clone(),
     }
 }

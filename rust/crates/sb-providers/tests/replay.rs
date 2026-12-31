@@ -1328,7 +1328,8 @@ fn shape(steps: &Value) -> Value {
                             bool_at(&table, seat)
                         }),
                         Rc::new(move |seat, model| {
-                            push(&refused, vec![s("onRefused"), s(seat), s(model)])
+                            push(&refused, vec![s("onRefused"), s(seat), s(model)]);
+                            Ok(())
                         }),
                     ));
                     Value::Undefined
@@ -1372,7 +1373,7 @@ fn shape(steps: &Value) -> Value {
                 "refused" => {
                     if let Some(p) = &provider {
                         push(&events, vec![s("was"), b(was_response_format_refused(p))]);
-                        note_response_format_refused(p);
+                        note_response_format_refused(p)?;
                         push(&events, vec![s("was"), b(was_response_format_refused(p))]);
                     }
                     Value::Undefined

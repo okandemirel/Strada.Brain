@@ -18,6 +18,7 @@ use sb_js::json::{Object, Value};
 use sb_js::{JsError, JsString, path};
 
 use crate::node_fs;
+use crate::patient::Patient;
 use crate::runtime_paths::{self, RuntimePathOptions};
 pub use meta::{ErrorValue, Meta, MetaValue, date_value, error_value};
 
@@ -104,7 +105,7 @@ impl LoggerConfig {
         Self {
             level: level.to_owned(),
             file,
-            console: Box::new(io::stdout()),
+            console: Box::new(Patient(io::stdout())),
             clock: Box::new(system_clock),
             zone: date::system_zone().1,
         }
@@ -266,7 +267,7 @@ static LOGGER: OnceLock<Logger> = OnceLock::new();
 /// `createLogger`: the first call makes the process's logger, every later one returns it. A
 /// relative `log_file` is under the configuration root.
 pub fn create_logger(level: &str, log_file: &str) -> Result<&'static Logger, LoggerError> {
-    create_logger_with_console(level, log_file, Box::new(io::stdout()))
+    create_logger_with_console(level, log_file, Box::new(Patient(io::stdout())))
 }
 
 /// [`create_logger`] with `console` where the process's stdout would be, for a program that

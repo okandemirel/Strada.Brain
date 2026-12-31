@@ -433,7 +433,7 @@ fn dashboard(options: Options) -> WebSocketDashboardServer {
             bind_host: options.bind_host.map(str::to_owned),
             auth_token: options.auth_token.map(str::to_owned),
             metrics: Rc::new(MetricsCollector::new()),
-            get_memory_stats: Rc::new(|| None),
+            get_memory_stats: Rc::new(|| Ok(None)),
             get_plugins_stats: None,
             allowed_origins: options
                 .allowed_origins
@@ -1040,7 +1040,7 @@ fn the_websocket_dashboard_binds_the_configured_host() {
                 bind_host: None,
                 auth_token: None,
                 metrics: Rc::new(MetricsCollector::new()),
-                get_memory_stats: Rc::new(|| None),
+                get_memory_stats: Rc::new(|| Ok(None)),
                 get_plugins_stats: None,
                 allowed_origins: None,
                 allowed_hosts: None,
@@ -1081,4 +1081,54 @@ fn the_prometheus_exporter_binds_the_configured_host() {
         );
         exporter.stop().await;
     });
+}
+
+#[test]
+fn memory_statistics_that_throw_in_the_metrics_interval_are_uncaught() {
+    let uncaught: Rc<RefCell<Vec<String>>> = Rc::default();
+    let seen = uncaught.clone();
+    let hooks = sb_rt::Hooks {
+        uncaught: Box::new(move |thrown| seen.borrow_mut().push(thrown.0.to_string())),
+        ..Default::default()
+    };
+    sb_rt::run_with(hooks, async {
+        WebSocketDashboardServer::test_manual_intervals();
+        let throws = Rc::new(std::cell::Cell::new(true));
+        let throwing = throws.clone();
+        let server = WebSocketDashboardServer::new(
+            WebSocketDashboardServerOptions {
+                port: 0.0,
+                bind_host: None,
+                auth_token: Some("secret-token".to_owned()),
+                metrics: Rc::new(MetricsCollector::new()),
+                get_memory_stats: Rc::new(move || {
+                    if throwing.get() {
+                        Err(sb_contracts::AppError::new("no text"))
+                    } else {
+                        Ok(None)
+                    }
+                }),
+                get_plugins_stats: None,
+                allowed_origins: None,
+                allowed_hosts: None,
+                max_auth_attempts: None,
+                auth_lockout_ms: None,
+            },
+            &Env::default(),
+        )
+        .unwrap();
+        server.start().await.unwrap();
+        let client = handshake(server.test_port(), None).await;
+        auth(&client, "secret-token").await;
+        wait_for(&client, "auth_success", 1).await;
+        server.test_push_metrics();
+        // The interval goes on: the next run sends, and it is the first that does.
+        throws.set(false);
+        server.test_push_metrics();
+        wait_for(&client, "metrics", 1).await;
+        assert_eq!(messages(&client, "metrics").len(), 1);
+        server.stop().await;
+    })
+    .unwrap();
+    assert_eq!(*uncaught.borrow(), ["no text"]);
 }

@@ -4,6 +4,7 @@
 mod confirmations;
 mod delivery;
 mod http;
+mod hub_member;
 mod inbound;
 mod monitor_cache;
 mod protocol;
@@ -459,11 +460,11 @@ impl WebChannel {
         });
         *self.0.heartbeat.borrow_mut() = Some(heartbeat);
 
-        println!(
+        sb_log::patient::console_log(&format!(
             "Web channel running at http://{}:{}",
             self.0.bind_host,
             sb_js::number::number_to_string(self.0.port)
-        );
+        ));
         Ok(())
     }
 

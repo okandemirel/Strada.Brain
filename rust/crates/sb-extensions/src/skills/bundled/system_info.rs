@@ -19,6 +19,10 @@ use super::github_utils::ExecFile;
 mod machine;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use machine::SystemMachine;
+#[cfg(windows)]
+mod machine_windows;
+#[cfg(windows)]
+pub use machine_windows::SystemMachine;
 
 /// One address of an interface, as `os.networkInterfaces()` gives it.
 #[derive(Clone, Debug, PartialEq, Eq)]

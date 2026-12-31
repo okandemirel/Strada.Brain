@@ -31,7 +31,22 @@ fn hex(bytes: &[u8]) -> String {
 fn stamps(st: &Metadata, at: &str) -> (u64, i128, i128) {
     // What was just read by path cannot be refused but where it went away meanwhile.
     let (mtime, ctime) = node_fs::times_ns(st, at).unwrap_or_default();
+    #[cfg(test)]
+    let (mtime, ctime) = {
+        let pinned = PINNED_STAMPS.get();
+        (pinned.0.unwrap_or(mtime), pinned.1.unwrap_or(ctime))
+    };
     (st.len(), mtime, ctime)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The `mtime` and `ctime` every file reports while set: a clock that has not ticked.
+    pub(super) static PINNED_STAMPS: std::cell::Cell<(Option<i128>, Option<i128>)> = const {
+        std::cell::Cell::new((None, None))
+    };
+    /// How many files the walks opened to read.
+    pub(super) static OPENED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 struct Walk<'a> {
@@ -165,6 +180,8 @@ impl Walk<'_> {
     }
 
     fn digest(&mut self, at: &str) -> Option<String> {
+        #[cfg(test)]
+        OPENED.set(OPENED.get() + 1);
         let mut file = File::open(at).ok()?;
         self.chunk.resize(CHUNK, 0);
         let mut bytes = Sha256::new();

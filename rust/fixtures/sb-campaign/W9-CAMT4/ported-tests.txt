@@ -1,0 +1,246 @@
+# The original cases of this unit's 21 files (`npx vitest list`, it.each expanded), and what runs each.
+# "module::test" is a test under campaign_manager/tests_camt4/. "compared by W9-CAMn" names the
+# earlier unit's replay or test that already compares the case with the original; not written again.
+
+
+# src/campaign/art-gap-vocabulary.test.ts
+isArtGap — findings that ARE about art > counts Glacier cliff textures are missing	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts The harbour tileset has no ice variants	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Cactus-crate walk animation absent	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Crate sprites for the heavy variant were never made	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts No art at all for the dockside crane	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts The sled mesh is a grey box	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Ice materials are the default white	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts The frost shader was never written	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Steam-vent vfx missing from the boiler room	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Snow particles never implemented	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Toolbar icons are placeholders	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Skipper portraits were never drawn	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts The score panel has no graphics	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts No illustrations for the between-round cards	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Tilemaps for the upper harbour are empty	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts The crew visuals were never started	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Promotional artwork is not in the repo	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts 3D models for the harbour cranes are missing, because an art word sits beside the shared noun	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Low-poly models for the crates were never made, because an art word sits beside the shared noun	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Character models have no rig, because an art word sits beside the shared noun	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Background plates for the three harbours are missing, because an art word sits beside the shared noun	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that ARE about art > counts Background images for the title card were never made, because an art word sits beside the shared noun	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Background music loop absent	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count The crate-landing sound effect is not wired	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Save data model is not versioned	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count The harbour state model has no migration	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Audit artifact not archived	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Artillery accuracy is not covered by a test	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count The articulation of the crane arm is not simulated	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Frost warning: the overnight alert is not covered	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Harvest ledger: the season's weight tally is not covered	compared by W9-CAM2: replayed: isArtGap
+isArtGap — findings that are NOT about art > does not count Two-player turn order is not covered by a test	compared by W9-CAM2: replayed: isArtGap
+
+# src/campaign/acceptance-in-prompt.test.ts
+the ACCEPTANCE block in the submitted prompt > shows each owned row in the GDD's own words, with its test and its last result	acceptance_in_prompt::shows_each_owned_row_in_the_gdds_own_words_with_its_test_and_its_last_result
+the ACCEPTANCE block in the submitted prompt > a text-only campaign's rows are quoted, never located in a file (review gdd-W10 P3)	acceptance_in_prompt::a_text_only_campaigns_rows_are_quoted_never_located_in_a_file
+the ACCEPTANCE block in the submitted prompt > an unbound row names what the sprint has to expose	acceptance_in_prompt::an_unbound_row_names_what_the_sprint_has_to_expose
+the ACCEPTANCE block in the submitted prompt > two submits leave one block, and the stored milestone prompt carries none	acceptance_in_prompt::two_submits_leave_one_block_and_the_stored_milestone_prompt_carries_none
+the ACCEPTANCE block in the submitted prompt > holds its size cap and names the rows past it by id	acceptance_in_prompt::holds_its_size_cap_and_names_the_rows_past_it_by_id
+the ACCEPTANCE block in the submitted prompt > no ledger, no block	acceptance_in_prompt::no_ledger_no_block
+the ACCEPTANCE block in the submitted prompt > with the gate off, the sprint is submitted with exactly the prompt it had	acceptance_in_prompt::with_the_gate_off_the_sprint_is_submitted_with_exactly_the_prompt_it_had
+the planner's instructions > no longer claims the sprint is measured against its deliverables	acceptance_in_prompt::no_longer_claims_the_sprint_is_measured_against_its_deliverables
+the planner's instructions > adds the acceptance checks to the verification bar only while the gate runs	acceptance_in_prompt::adds_the_acceptance_checks_to_the_verification_bar_only_while_the_gate_runs
+the planner's instructions > planMilestones plans with the mode it is given	acceptance_in_prompt::plan_milestones_plans_with_the_mode_it_is_given
+the planner's instructions > the campaign plans with its own gate mode	acceptance_in_prompt::the_campaign_plans_with_its_own_gate_mode
+
+# src/campaign/campaign-attached-design-gate.test.ts
+a document shared with no words, held for confirmation > is held as an unapproved request, and reviving it comes back to the gate	attached_design::a_document_shared_with_no_words_is_held_as_unapproved_and_revives_to_the_gate
+two documents that could each be the design > are held at the gate, and the gate names the other one	attached_design::two_documents_that_could_each_be_the_design_are_held_at_the_gate
+a document held at the gate, over a file of the same name > overwrites nothing before or after the answer, and approves the document sent	attached_design::a_document_held_over_a_file_of_the_same_name_overwrites_nothing_and_approves_the_one_sent
+
+# src/campaign/campaign-budget-wait.test.ts
+a campaign whose run the wallet stopped > holds the sprint, charging nothing, for as long as the executor keeps it parked	budget_wait::holds_the_sprint_charging_nothing_for_as_long_as_the_executor_keeps_it_parked
+a campaign whose run the wallet stopped > submits the sprint again, uncharged, when the parked run's re-check is gone	budget_wait::submits_the_sprint_again_uncharged_when_the_parked_runs_recheck_is_gone
+a campaign whose run the wallet stopped > does not count the wait against the sprint's time box	budget_wait::does_not_count_the_wait_against_the_sprints_time_box
+a campaign whose run the wallet stopped > holds the GDD draft the same way, with no revision round spent	budget_wait::holds_the_gdd_draft_the_same_way_with_no_revision_round_spent
+
+# src/campaign/campaign-design-doc.test.ts
+CampaignManager.designDocOf > is the intake text for a campaign whose GDD never reached the project	design_doc::is_the_intake_text_for_a_campaign_whose_gdd_never_reached_the_project
+CampaignManager.designDocOf > is the document on disk for a campaign that has one	design_doc::is_the_document_on_disk_for_a_campaign_that_has_one
+CampaignManager.designDocOf > names no file when the file it names cannot be read and the intake text stands in	design_doc::names_no_file_when_the_file_cannot_be_read_and_the_intake_text_stands_in
+CampaignManager.designDocOf > holds no text for a campaign that carries none, or one it does not know	design_doc::holds_no_text_for_a_campaign_that_carries_none_or_one_it_does_not_know
+
+# src/campaign/campaign-fingerprint-coarse-clock.test.ts
+the project fingerprint on a filesystem whose clock ticks coarsely > a same-length rewrite inside one tick moves the fingerprint	coarse_clock::a_same_length_rewrite_inside_one_tick_moves_the_fingerprint (pins the stamps, which the W9-CAM4 case named for it could not)
+the project fingerprint on a filesystem whose clock ticks coarsely > an audit across a same-length rewrite inside one tick closes nothing	coarse_clock::an_audit_across_a_same_length_rewrite_inside_one_tick_closes_nothing
+the project fingerprint on a filesystem whose clock ticks coarsely > an audit across a same-length rewrite inside one tick closes nothing when it outlasts the settle window	coarse_clock::closes_nothing_either_when_the_audit_outlasts_the_settle_window
+the project fingerprint on a filesystem whose clock ticks coarsely > an unchanged fresh tree still closes what the audit closed when the audit outlasts the settle window	coarse_clock::an_unchanged_fresh_tree_still_closes_when_the_audit_outlasts_the_settle_window
+the project fingerprint on a filesystem whose clock ticks coarsely > a fresh tree's fingerprint holds once its stamps settle, unless its bytes moved first	coarse_clock::a_fresh_trees_fingerprint_holds_once_its_stamps_settle_unless_its_bytes_moved_first
+the project fingerprint on a filesystem whose clock ticks coarsely > a fresh FIFO is fingerprinted by its stamps and never opened	compared by W9-CAM4: tests_part3::a_fresh_fifo_is_not_opened
+the project fingerprint on a filesystem whose clock ticks coarsely > a tree that settled before the walk is fingerprinted by its stamps alone	coarse_clock::a_tree_that_settled_before_the_walk_is_fingerprinted_by_its_stamps_alone (adds the fresh-ctime half to W9-CAM4 tests_part3::a_settled_tree_is_not_read)
+
+# src/campaign/campaign-manager-dispose.test.ts
+CampaignManager.dispose (COR-9) > detaches from task events and closes its store	dispose::detaches_from_task_events_and_closes_its_store
+CampaignManager.dispose (COR-9) > closes the project databases it opened on first use, and does not reopen them	dispose::closes_the_project_databases_it_opened_on_first_use_and_does_not_reopen_them
+CampaignManager.dispose (COR-9) > stops an artifact digest still reading a slow build, so dispose() resolves promptly with no digest taken	dispose::stops_an_artifact_digest_still_reading_a_slow_build (the slow disk is a large file; that no further read starts and the file is closed is asserted as the digest task having ended when dispose() resolves; the 1.5 s bound is not asserted)
+
+# src/campaign/campaign-ledger-lifecycle.test.ts
+the ledger is read at plan time from the approved text > shadow: every planned milestone gets its rows, unowned rows are queued, and the chat is told the counts	ledger_lifecycle::shadow_every_planned_milestone_gets_its_rows_and_the_chat_is_told_the_counts
+the ledger is read at plan time from the approved text > off: nothing is read, no model call is made, and the announcement is today's	ledger_lifecycle::off_nothing_is_read_and_no_model_call_is_made
+an in-flight campaign gets its ledger once, at the next revive > on: built from gddText (never the edited disk copy), legacy greens kept, the queue's identities and repair budgets carried, counters reset once	ledger_lifecycle::on_built_from_the_approved_text_with_legacy_greens_and_the_queue_carried
+an in-flight campaign gets its ledger once, at the next revive > shadow: the ledger is built, and nothing a decision reads changes	ledger_lifecycle::shadow_the_ledger_is_built_and_nothing_a_decision_reads_changes
+an in-flight campaign gets its ledger once, at the next revive > the revived sprint is submitted before the model is asked, so a restart during the add-only pass charges no attempt	ledger_lifecycle::the_revived_sprint_is_submitted_before_the_model_is_asked
+an in-flight campaign gets its ledger once, at the next revive > a restart during the add-only pass does not undo a person's revive of a campaign they had stopped	ledger_lifecycle::a_restart_during_the_add_only_pass_does_not_undo_a_revive_of_a_stopped_campaign
+an in-flight campaign gets its ledger once, at the next revive > a result recorded while the add-only pass runs is kept: the pass stays owed instead of saving over it	ledger_lifecycle::a_result_recorded_while_the_add_only_pass_runs_is_kept
+an in-flight campaign gets its ledger once, at the next revive > a row the add-only pass gives the running sprint after its submit is not judged on that attempt; the next submit shows it	ledger_lifecycle::a_row_the_pass_gives_the_running_sprint_is_not_judged_on_that_attempt
+an in-flight campaign gets its ledger once, at the next revive > an amendment read while the sprint runs: a cosmetic rewording stays judged, a changed ask and a new row wait for the next prompt	ledger_lifecycle::an_amendment_read_while_the_sprint_runs_keeps_a_cosmetic_rewording_judged
+an in-flight campaign gets its ledger once, at the next revive > the revived sprint is submitted before the chat is told, so a send that never returns leaves no saved revive without its task	ledger_lifecycle::the_revived_sprint_is_submitted_before_the_chat_is_told
+an in-flight campaign gets its ledger once, at the next revive > a revive the submit parks for an outage asks no model and never says the sprint runs after saying it paused	ledger_lifecycle::a_revive_parked_for_an_outage_asks_no_model
+an in-flight campaign gets its ledger once, at the next revive > off: the revive is today's — no ledger, no model call, no counter touched	ledger_lifecycle::off_the_revive_is_todays
+a GDD amendment reads the ledger again > a cosmetic rewording keeps its row's lineage, result and test; a changed number reopens the row and supersedes its test	ledger_lifecycle::a_cosmetic_rewording_keeps_its_row_and_a_changed_number_reopens_it
+a GDD amendment reads the ledger again > a save from a copy read before the amendment does not put the old rows back	ledger_lifecycle::a_save_from_a_copy_read_before_the_amendment_does_not_put_the_old_rows_back
+a GDD amendment reads the ledger again > a save from a copy read before the ledger was built does not drop it; only a deliberate clear does	ledger_lifecycle::a_save_from_a_copy_read_before_the_ledger_was_built_does_not_drop_it
+a GDD amendment reads the ledger again > off: an amendment changes the approved document and nothing else	ledger_lifecycle::off_an_amendment_changes_the_approved_document_and_nothing_else
+what the ledger's life must never do > an unreadable stored ledger is not built over at a revive: its bytes stay, and no model is asked	ledger_lifecycle::an_unreadable_stored_ledger_is_not_built_over_at_a_revive
+what the ledger's life must never do > a replanned ladder owns the stored rows again and lifts the old plan's exclusions	ledger_lifecycle::a_replanned_ladder_owns_the_stored_rows_again
+what the ledger's life must never do > a ledger that could not be read or built is said in the chat, at the plan and at a revive	ledger_lifecycle::a_ledger_that_could_not_be_read_is_said_in_the_chat
+what the ledger's life must never do > an add-only pass that fails after a revive's submit is named as what failed, and the revive it promises does run it	ledger_lifecycle::an_add_only_pass_that_fails_after_a_revives_submit_is_named
+what the ledger's life must never do > a pass whose every call failed, and an amendment, promise the model only at a revive	ledger_lifecycle::a_pass_whose_every_call_failed_and_an_amendment_promise_the_model_only_at_a_revive
+what the ledger's life must never do > the add-only pass asks about no text but the one the ledger was read from	ledger_lifecycle::the_add_only_pass_asks_about_no_text_but_the_one_the_ledger_was_read_from
+
+# src/campaign/campaign-manager-scope-wiring.test.ts
+CampaignManager scope gate wiring > is off, with no writer and no runner, when nothing is passed	compared by W9-CAM2: ported: tests_ported.rs
+CampaignManager scope gate wiring > reports the mode, the writer and the runner it was given	compared by W9-CAM2: ported: tests_ported.rs
+CampaignManager scope gate wiring > an explicit null writer is no writer	compared by W9-CAM2: ported: tests_ported.rs
+
+# src/campaign/campaign-reconnect.test.ts
+a campaign whose owner reconnected under a new chat id > answers a cancel sent in words through route	reconnect::answers_a_cancel_sent_in_words
+a campaign whose owner reconnected under a new chat id > answers a cancel sent in words through preRoute	reconnect::answers_a_cancel_sent_in_words
+a campaign whose owner reconnected under a new chat id > is this chat's campaign before a slash command runs through route	reconnect::is_this_chats_campaign_before_a_slash_command_runs
+a campaign whose owner reconnected under a new chat id > is this chat's campaign before a slash command runs through preRoute	reconnect::is_this_chats_campaign_before_a_slash_command_runs
+a campaign whose owner reconnected under a new chat id > stays where it is for another person, or a message that names no conversation	reconnect::stays_where_it_is_for_another_person_or_a_message_that_names_no_conversation
+
+# src/campaign/campaign-repository-probes.test.ts
+repository probes on a project with no repository > answers every probe without starting git	repository_probes::answers_every_probe_without_starting_git (the synchronous probes have no counterpart: the port has the async ones only)
+repository probes on a project with no repository > still asks git when GIT_DIR points it at a repository elsewhere	repository_probes::still_asks_git_when_git_dir_points_it_at_a_repository_elsewhere
+repository probes on a project with no repository > still asks git, and reads the revision, once the project is a repository	compared by W9-CAM4: part3.json, "git: test: probes once the project is a repository"
+
+# src/campaign/campaign-revive-words.test.ts
+the revive command > kampanya devam ediyor mu? → not a command	revive_words::a_question_or_a_refusal_is_not_the_command
+the revive command > kampanya devam etmesin → not a command	revive_words::a_question_or_a_refusal_is_not_the_command
+the revive command > kampanya devam etme → not a command	revive_words::a_question_or_a_refusal_is_not_the_command
+the revive command > kampanya devam et mi? → not a command	revive_words::a_question_or_a_refusal_is_not_the_command
+the revive command > campaign retry count? → not a command	revive_words::a_question_or_a_refusal_is_not_the_command
+the revive command > campaign continue or cancel, which is safer? → not a command	revive_words::a_question_or_a_refusal_is_not_the_command
+the revive command > resume campaign tomorrow, not now → not a command	revive_words::a_question_or_a_refusal_is_not_the_command
+the revive command > kampanya devam → the command	revive_words::the_whole_message_is_the_command
+the revive command > kampanya devam et → the command	revive_words::the_whole_message_is_the_command
+the revive command > kampanya devam et! → the command	revive_words::the_whole_message_is_the_command
+the revive command > kampanyayı devam ettir. → the command	revive_words::the_whole_message_is_the_command
+the revive command > kampanya devam etsin → the command	revive_words::the_whole_message_is_the_command
+the revive command > Kampanya devam edin, lütfen → the command	revive_words::the_whole_message_is_the_command
+the revive command > kampanya sürdür → the command	revive_words::the_whole_message_is_the_command
+the revive command > campaign resume → the command	revive_words::the_whole_message_is_the_command
+the revive command > Campaign retry. → the command	revive_words::the_whole_message_is_the_command
+the revive command > campaign continue please → the command	revive_words::the_whole_message_is_the_command
+the revive command >   resume campaign   → the command	revive_words::the_whole_message_is_the_command
+
+# src/campaign/campaign-unattended-question.test.ts
+a campaign sprint that asked a question > is told that nobody will answer (Paused on a question. This campaign sprint does not wait for a reply; a retried attempt is told to decide for itself.)	unattended_question::is_told_that_nobody_will_answer
+a campaign sprint that asked a question > is told that nobody will answer (Paused on a question for you. Reply here with your answer and the work continues.)	unattended_question::is_told_that_nobody_will_answer
+a campaign sprint that asked a question > an ordinary block is not (guard)	unattended_question::an_ordinary_block_is_not
+
+# src/campaign/compile-gate.test.ts
+the delivery gate asks the compiler > a missing verifier is NOT a pass	compile_gate::a_missing_verifier_is_not_a_pass
+the delivery gate asks the compiler > a verifier that throws is NOT a pass either	compile_gate::a_verifier_that_throws_is_not_a_pass_either
+the delivery gate asks the compiler > carries the error count through when the compiler answers	compile_gate::carries_the_error_count_through_when_the_compiler_answers
+the delivery gate asks the compiler > a clean compile passes	compile_gate::a_clean_compile_passes
+the delivery gate asks the compiler > does not let one project's verifier be asked about another root	compile_gate::does_not_let_one_projects_verifier_be_asked_about_another_root
+what the report says about the compiler > prints DOES NOT COMPILE with the count	compile_gate::prints_does_not_compile_with_the_count
+what the report says about the compiler > prints NOT measured rather than staying silent	compile_gate::prints_not_measured_rather_than_staying_silent
+what the report says about the compiler > says so when it compiles	compile_gate::says_so_when_it_compiles
+
+# src/campaign/delivery-entry-point.test.ts
+delivery report entry point > names the scene the build opens, the richer one beside it, and the scaffolding (Codex 2026-09-11 C#26)	entry_point::names_the_scene_the_build_opens_the_richer_one_beside_it_and_the_scaffolding
+delivery report entry point > says it could not measure, rather than guessing OR going silent	entry_point::says_it_could_not_measure_rather_than_guessing_or_going_silent
+
+# src/campaign/gdd-discovery.test.ts
+which document is THE GDD > takes the design document, not the newest report about it	gdd_discovery::takes_the_design_document_not_the_newest_report_about_it
+which document is THE GDD > a report filed in a subfolder of the system's own output never outranks the design	gdd_discovery::a_report_in_a_subfolder_of_the_systems_output_never_outranks_the_design
+which document is THE GDD > scores a name by how far it is from being a GDD and nothing else	compared by W9-CAM2: replayed: gddNameDistance
+which document is THE GDD > prefers a newer design document over an older one	gdd_discovery::prefers_a_newer_design_document_over_an_older_one
+which document is THE GDD > falls back to a derivative when that is all there is	gdd_discovery::falls_back_to_a_derivative_when_that_is_all_there_is
+
+# src/campaign/ledger-closure.test.ts
+a ledger row is closed only by its own check passing on this revision (W12) > a row that passed on the current revision closes with no resolver call	ledger_closure::a_row_that_passed_on_the_current_revision_closes_with_no_resolver_call
+a ledger row is closed only by its own check passing on this revision (W12) > a failing row stays open although a landed line satisfies the word match	ledger_closure::a_failing_row_stays_open_although_a_landed_line_satisfies_the_word_match
+a ledger row is closed only by its own check passing on this revision (W12) > a pass on another revision, a superseded check or a weak one closes nothing	ledger_closure::a_pass_on_another_revision_a_superseded_check_or_a_weak_one_closes_nothing
+a ledger row is closed only by its own check passing on this revision (W12) > holds every blocking row, not only those a coverage sprint carries; waived, excluded, aspiration and look-and-feel rows never block	ledger_closure::holds_every_blocking_row_not_only_those_a_coverage_sprint_carries
+a ledger row is closed only by its own check passing on this revision (W12) > a coverage sprint that carries no row still goes to the resolver, and only that one	ledger_closure::a_coverage_sprint_that_carries_no_row_still_goes_to_the_resolver_and_only_that_one
+a ledger row is closed only by its own check passing on this revision (W12) > binds a sprint to its row by the row's lineage, so an older wording of the row is judged by the ledger too	ledger_closure::binds_a_sprint_to_its_row_by_the_rows_lineage
+a ledger row is closed only by its own check passing on this revision (W12) > on a tree with uncommitted changes no row closes, and the reason is given	ledger_closure::on_a_tree_with_uncommitted_changes_no_row_closes_and_the_reason_is_given
+without an enforced ledger the resolver decides exactly as before (W12) > no ledger, gate on	ledger_closure::the_resolver_decides_with_no_ledger_and_the_gate_on
+without an enforced ledger the resolver decides exactly as before (W12) > an unreadable ledger, gate on	ledger_closure::the_resolver_decides_with_an_unreadable_ledger_and_the_gate_on
+without an enforced ledger the resolver decides exactly as before (W12) > a ledger, gate off	ledger_closure::the_resolver_decides_with_a_ledger_and_the_gate_off
+without an enforced ledger the resolver decides exactly as before (W12) > a ledger, gate in shadow	ledger_closure::the_resolver_decides_with_a_ledger_and_the_gate_in_shadow
+without an enforced ledger the resolver decides exactly as before (W12) > a ledger, no gate wired	ledger_closure::the_resolver_decides_with_a_ledger_and_no_gate_wired
+a coverage sprint for a ledger row carries the row (W12) > records the row id and shows the row's words, its check and its last result	ledger_closure::a_coverage_sprint_for_a_row_records_the_row_and_shows_its_words_check_and_last_result
+a coverage sprint for a ledger row carries the row (W12) > a requirement that is not a ledger row gets the same sprint as before	ledger_closure::a_requirement_that_is_not_a_ledger_row_gets_the_same_sprint_as_before
+the repair budget is counted per row (W12) > a row two sprints carried has spent its budget, whatever requirement each sprint was named after	compared by W9-CAM2: replayed: withRepairBudget
+
+# src/campaign/outage-settle.test.ts
+was it the provider layer that stopped the run > trusts the executor's own marker with no second opinion	compared by W9-CAM2: replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > trusts the provider chain's own verdict too — even after the probe has since succeeded	compared by W9-CAM2: replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > the Turkish executor's stop text is the same stop (Codex review 2026-09-08)	compared by W9-CAM2: replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > still requires the registry to agree for free text	compared by W9-CAM2: replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > a real sprint failure is not an outage	compared by W9-CAM2: replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > the executor's inactivity stop is an outage when a provider failed recently — even if a probe passed since	compared by W9-CAM2: replayed: isOutageCausedSettle
+was it the provider layer that stopped the run > a failure DURING the attempt explains the attempt, even after the chain heals	compared by W9-CAM2: replayed: isOutageCausedSettle
+who said it, and where > refuses a settlement that merely TALKS ABOUT the provider message	compared by W9-CAM2: replayed: isOutageCausedSettle
+who said it, and where > still trusts the chain and the executor when they report it themselves	compared by W9-CAM2: replayed: isOutageCausedSettle
+a supervised run's stopped summary > keeps the executor's outage marker	compared by W9-CAM2: replayed: isOutageCausedSettle
+a supervised run's stopped summary > does not turn a node's chain verdict into a clause of its own	compared by W9-CAM2: replayed: isOutageCausedSettle
+
+# src/campaign/prose-only.test.ts
+documents are not delivery > flags a sprint whose only commits are docs	prose_only::flags_a_sprint_whose_only_commits_are_docs
+documents are not delivery > passes a sprint that touched code or a scene	prose_only::passes_a_sprint_that_touched_code_or_a_scene
+documents are not delivery > leaves an empty sprint to the no-work gate	prose_only::leaves_an_empty_sprint_to_the_no_work_gate
+the delivery budget's signature is a set of KINDS (Codex 2026-09-11 I#1, I#2) > ignores the numbers inside a proof and names the refusals that carry none	compared by W9-CAM2: replayed: proofSignature
+a requirement's identity, and what a title can prove (Codex 2026-09-12 X#2) > is identified by its own field or its own prompt line, never by a truncated title	compared by W9-CAM2: replayed: coverageRequirementOf
+a repair closes what came before it, by the clock (Codex 2026-09-12 X#4) > reads the attempt times when both sides carry them, not the ladder position	compared by W9-CAM2: replayed: capabilityGapWork, reconcileCapabilityGaps
+the repair budget applies to every scheduling path (Codex 2026-09-12 W#5) > counts a legacy row's requirement whatever its line endings are	compared by W9-CAM2: replayed: repairsForRequirement, withRepairBudget
+the repair budget applies to every scheduling path (Codex 2026-09-12 W#5) > splits candidates into what may still be repaired and what may not	compared by W9-CAM2: replayed: withRepairBudget
+three answers about a repository, not two (Codex 2026-09-12 AA#1) > tells a revision, a confirmed absence and an UNBORN repository apart	compared by W9-CAM4: ported: "git: test: an unborn repository ..." (part3.json); replayed: "git: the project below the repository's top" (held-out.json)
+a dirty tree is an unknown revision (Codex 2026-09-12 W#4) > is false on a clean checkout, true with uncommitted work, and true where git cannot answer	prose_only::is_false_on_a_clean_checkout_true_with_uncommitted_work_and_true_where_git_cannot_answer
+a recorded closure and the revision it was read on (Codex 2026-09-12 V#4) > holds only for the revision it names	compared by W9-CAM2: replayed: closureHolds
+how many repairs one requirement may have (Codex 2026-09-12 V#1) > counts the sprints for THAT requirement, whatever they are called	compared by W9-CAM2: replayed: capabilityGapWork, repairsForRequirement
+a capability gap whose repair proved closure (Codex 2026-09-12 U#F1) > clears the mark the reporting sprint left, so the work is not scheduled again	compared by W9-CAM2: replayed: capabilityGapWork, reconcileCapabilityGaps, unscheduledGaps
+a capability gap whose repair proved closure (Codex 2026-09-12 U#F1) > only a repair that came AFTER the report can close it (Codex 2026-09-12 W#6)	compared by W9-CAM2: replayed: capabilityGapWork, reconcileCapabilityGaps
+a capability gap whose repair proved closure (Codex 2026-09-12 U#F1) > keeps the mark when the repair FAILED, or when another gap is what closed	compared by W9-CAM2: replayed: capabilityGapWork, reconcileCapabilityGaps
+which GDD requirements still need a sprint (Codex 2026-09-11 J#12, J#13) > names each requirement once, by its whole text	compared by W9-CAM2: replayed: unscheduledGaps
+which GDD requirements still need a sprint (Codex 2026-09-11 J#12, J#13) > a FRESH AUDIT reopens a requirement a finished sprint claimed, and a legacy row is still recognised (Codex 2026-09-11 K#1, K#2)	compared by W9-CAM2: replayed: unscheduledGaps
+which GDD requirements still need a sprint (Codex 2026-09-11 J#12, J#13) > a sprint that FAILED covers nothing, and a green or open one covers its own requirement	compared by W9-CAM2: replayed: unscheduledGaps
+attemptRunId (the open half of Codex F#10 / I#11) > is stable within an attempt and different across attempts	compared by W9-CAM2: replayed: attemptRunId
+deliveryFailureKinds — identity from the gates, not their prose (Codex 2026-09-11 K#3, K#4, K#5) > names the gates that failed, and nothing a sentence can change	prose_only::names_the_gates_that_failed_and_nothing_a_sentence_can_change
+deliveryFailureKinds — identity from the gates, not their prose (Codex 2026-09-11 K#3, K#4, K#5) > different play-through defects are DIFFERENT work (Codex 2026-09-11 L#7)	prose_only::different_play_through_defects_are_different_work
+a milestone's ownership ledger (Codex 2026-09-11 L#4, O#11) > keeps the earliest roots as well as the newest tasks	prose_only::an_ownership_ledger_keeps_the_earliest_roots_as_well_as_the_newest_tasks
+
+# src/campaign/review-gate.test.ts
+the independent review as a gate (W13) > a weak check reopens its row and a verbatim quote adds a queued row, and both hold delivery as open GDD rows	review_gate::a_weak_check_reopens_its_row_and_a_verbatim_quote_adds_a_queued_row
+the independent review as a gate (W13) > a paraphrase, an unknown row id and a verdict are disclosed only: nothing is reopened, added or closed	review_gate::a_paraphrase_an_unknown_row_id_and_a_verdict_are_disclosed_only
+the independent review as a gate (W13) > a reviewer that throws or times out blocks nothing and is disclosed	review_gate::a_reviewer_that_throws_or_times_out_blocks_nothing_and_is_disclosed
+the independent review as a gate (W13) > with no reviewer configured it blocks nothing	review_gate::with_no_reviewer_configured_it_blocks_nothing
+the independent review as a gate (W13) > shadow records what the findings would do in the ledger; the delivery decision stays the resolver's	review_gate::shadow_records_what_the_findings_would_do_and_the_resolver_still_decides
+the independent review as a gate (W13) > off mode is today's advice: no rows in the prompt, no findings read, the ledger untouched	review_gate::off_mode_is_todays_advice
+the independent review as a gate (W13) > a review that answers after the campaign moved on: the outcome is what the store holds > a waiver saved while the reviewer ran is honoured: the row stays waived, its test stays, and it is not called reopened	review_gate::a_waiver_saved_while_the_reviewer_ran_is_honoured
+the independent review as a gate (W13) > a review that answers after the campaign moved on: the outcome is what the store holds > an amendment saved while the reviewer ran keeps its re-read rows, and the findings land on them	review_gate::an_amendment_saved_while_the_reviewer_ran_keeps_its_rows_and_the_findings_land_on_them
+the independent review as a gate (W13) > a review that answers after the campaign moved on: the outcome is what the store holds > a revive saved while the reviewer ran refuses this copy's save: the outcome changes nothing and says so	review_gate::a_revive_saved_while_the_reviewer_ran_refuses_this_copys_save
+the independent review as a gate (W13) > storage > the gate's record survives a reload beside the verbatim opinion	review_gate::the_gates_record_survives_a_reload_beside_the_verbatim_opinion
+
+# src/campaign/structure-in-prompt.test.ts
+the final sprint is told what the tree renders, on every submit > puts the measured refusal into the prompt	structure_in_prompt::puts_the_measured_refusal_into_the_prompt
+the final sprint is told what the tree renders, on every submit > sends the final sprint to the sections of its own GDD file	structure_in_prompt::sends_the_final_sprint_to_the_sections_of_its_own_gdd_file
+the final sprint is told what the tree renders, on every submit > never sends a text-only campaign's final sprint to look for a GDD file (review gdd-W10 P2)	structure_in_prompt::never_sends_a_text_only_campaigns_final_sprint_to_look_for_a_gdd_file
+the final sprint is told what the tree renders, on every submit > replaces the previous block instead of stacking a stale one	structure_in_prompt::replaces_the_previous_block_instead_of_stacking_a_stale_one
+the final sprint is told what the tree renders, on every submit > keeps a tail appended after the block, and re-measures around it	structure_in_prompt::keeps_a_tail_appended_after_the_block_and_re_measures_around_it
+the final sprint is told what the tree renders, on every submit > says it trimmed a long measurement instead of capping it silently	structure_in_prompt::says_it_trimmed_a_long_measurement_instead_of_capping_it_silently
+the final sprint is told what the tree renders, on every submit > keeps the art and audio inventory ahead of the trim	structure_in_prompt::keeps_the_art_and_audio_inventory_ahead_of_the_trim
+the final sprint is told what the tree renders, on every submit > keeps whole lines when it trims a multi-line measurement	structure_in_prompt::keeps_whole_lines_when_it_trims_a_multi_line_measurement
+the final sprint is told what the tree renders, on every submit > leaves the prompt alone when the project cannot be measured	structure_in_prompt::leaves_the_prompt_alone_when_the_project_cannot_be_measured

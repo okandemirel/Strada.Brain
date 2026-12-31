@@ -538,16 +538,11 @@ fn record_failed_usage(
     error: &AppError,
 ) -> Result<(), AppError> {
     let assignment = &prepared.current_assignment;
-    let failure: Rc<std::cell::RefCell<Option<AppError>>> = Rc::default();
     let total = Rc::new(std::cell::RefCell::new(acc.usage_total.take()));
     let sink: ServedUsageSink = {
-        let (port, failure, total) = (run.deps.port.clone(), failure.clone(), total.clone());
+        let (port, total) = (run.deps.port.clone(), total.clone());
         let assigned_model = assignment.model_id.clone();
         Rc::new(move |served: ServedUsage| {
-            // A record that threw ends the reporting.
-            if failure.borrow().is_some() {
-                return;
-            }
             let model = served.model.clone().or_else(|| assigned_model.clone());
             let merged = merge_usage(
                 total.borrow().as_ref(),
@@ -555,19 +550,12 @@ fn record_failed_usage(
                 Some(&served.usage),
             );
             total.replace(Some(merged));
-            if let Err(error) =
-                port.record_provider_usage(&served.provider, Some(&served.usage), model.as_deref())
-            {
-                failure.replace(Some(error));
-            }
+            port.record_provider_usage(&served.provider, Some(&served.usage), model.as_deref())
         })
     };
-    report_failed_attempt_usage(Some(&sink), error, &assignment.provider_name, None);
+    let reported = report_failed_attempt_usage(Some(&sink), error, &assignment.provider_name, None);
     acc.usage_total = total.take();
-    match failure.take() {
-        Some(error) => Err(error),
-        None => Ok(()),
-    }
+    reported.map(|_| ())
 }
 
 async fn failed_step(run: &mut Loop, provider: &str, step_no: f64) -> Result<Next, AppError> {

@@ -1,7 +1,9 @@
 //! `strada`: the ported commands run here, everything else is handed to Node.
 
 use std::ffi::{OsStr, OsString};
-use std::io::{self, IsTerminal, Write};
+#[cfg(unix)]
+use std::io::IsTerminal;
+use std::io::{self, Write};
 use std::process::ExitCode;
 
 #[cfg(unix)]

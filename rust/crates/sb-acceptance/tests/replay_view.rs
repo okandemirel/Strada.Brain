@@ -117,11 +117,9 @@ fn rooted(value: &Value, dir: &str) -> Value {
         }
         Value::String(_) => replaced(value, "<root>", dir),
         Value::Array(items) => arr(items.iter().map(|v| rooted(v, dir))),
-        Value::Object(o) => Value::Object(
-            o.iter()
-                .map(|(k, v)| (k.clone(), rooted(v, dir)))
-                .collect(),
-        ),
+        Value::Object(o) => {
+            Value::Object(o.iter().map(|(k, v)| (k.clone(), rooted(v, dir))).collect())
+        }
         other => other.clone(),
     }
 }

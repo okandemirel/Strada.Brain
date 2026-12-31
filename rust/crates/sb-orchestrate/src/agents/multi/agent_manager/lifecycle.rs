@@ -225,6 +225,12 @@ impl AgentManager {
         manager
     }
 
+    /// The factory of the delegation tools each agent gets.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn delegation_factory_for_tests(&self) -> Option<DelegationToolFactory> {
+        self.delegation_tool_factory.borrow().clone()
+    }
+
     /// Sets the factory of the delegation tools each agent gets.
     pub fn set_delegation_factory(&self, factory: DelegationToolFactory) {
         *self.delegation_tool_factory.borrow_mut() = Some(factory);
@@ -250,6 +256,12 @@ impl AgentManager {
     /// Routes non-command messages into the background task system.
     pub fn set_background_task_submitter(&self, submitter: BackgroundTaskSubmitter) {
         *self.background_task_submitter.borrow_mut() = Some(submitter);
+    }
+
+    /// For tests: the submitter that was set.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn background_task_submitter(&self) -> Option<BackgroundTaskSubmitter> {
+        self.background_task_submitter.borrow().clone()
     }
 
     pub fn set_task_manager(&self, task_manager: Rc<dyn AgentTaskView>) {

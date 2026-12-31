@@ -61,7 +61,7 @@ pub(super) struct Services {
     webhook_triggers: Option<Vec<(String, Rc<WebhookTrigger>)>>,
     webhook_secret: Option<String>,
     webhook_rate_limiter: Option<Rc<WebhookRateLimiter>>,
-    identity_manager: Option<Rc<IdentityStateManager>>,
+    identity_manager: Option<Rc<std::cell::RefCell<IdentityStateManager>>>,
     capability_manifest: Option<String>,
     daemon_storage: Option<Rc<DaemonStorage>>,
     rate_limiter: Option<Rc<RateLimiter>>,
@@ -153,7 +153,7 @@ pub struct DaemonWiring {
     pub webhook_triggers: Option<Vec<(String, Rc<WebhookTrigger>)>>,
     pub webhook_secret: Option<String>,
     pub webhook_rate_limit: Option<String>,
-    pub identity_manager: Option<Rc<IdentityStateManager>>,
+    pub identity_manager: Option<Rc<std::cell::RefCell<IdentityStateManager>>>,
     pub capability_manifest: Option<String>,
     pub startup_notices: Option<Vec<String>>,
     pub daemon_storage: Option<Rc<DaemonStorage>>,
@@ -255,6 +255,56 @@ impl DashboardServer {
         keep(&mut s.boot_report, given.boot_report);
     }
 
+    /// The model the boot gave the dashboard.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn wired_llm_provider(&self) -> Option<Rc<dyn IAIProvider>> {
+        self.0.services.borrow().llm_provider.clone()
+    }
+
+    /// The services a registration filled.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn wired_services_for_tests(&self) -> Vec<&'static str> {
+        let s = self.0.services.borrow();
+        [
+            ("agentManager", s.agent_manager.is_some()),
+            ("agentBudgetTracker", s.agent_budget_tracker.is_some()),
+            ("delegationLog", s.delegation_log.is_some()),
+            ("delegationManager", s.delegation_manager.is_some()),
+            ("consolidationEngine", s.consolidation_engine.is_some()),
+            ("deploymentExecutor", s.deployment_executor.is_some()),
+            ("readinessChecker", s.readiness_checker.is_some()),
+            ("toolRegistry", s.tool_registry.is_some()),
+            ("taskManager", s.task_manager.is_some()),
+            ("orchestratorSessions", s.orchestrator_sessions.is_some()),
+            ("soulLoader", s.soul_loader.is_some()),
+            ("configSnapshot", s.config_snapshot.is_some()),
+            ("providerManager", s.provider_manager.is_some()),
+            ("bootReport", s.boot_report.is_some()),
+            ("providerRouter", s.provider_router.is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(name, set)| set.then_some(name))
+        .collect()
+    }
+
+    /// The task manager a registration gave.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn wired_task_manager_for_tests(&self) -> Option<Rc<dyn DashboardTaskManager>> {
+        self.0.services.borrow().task_manager.clone()
+    }
+
+    /// The delegation log and manager a registration gave.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn wired_delegation_for_tests(
+        &self,
+    ) -> Option<(
+        Rc<dyn DashboardDelegationLog>,
+        Rc<dyn DashboardDelegationManager>,
+    )> {
+        let s = self.0.services.borrow();
+        s.delegation_log.clone().zip(s.delegation_manager.clone())
+    }
+
     pub fn set_provider_router(&self, router: Rc<dyn DashboardProviderRouter>) {
         self.0.services.borrow_mut().provider_router = Some(router);
     }
@@ -321,6 +371,11 @@ impl DashboardServer {
         });
         bus.on("monitor:agent_activity", &listener);
         self.0.services.borrow_mut().workspace_bus = Some(bus);
+    }
+
+    /// `dashboard["identityManager"]` is set.
+    pub fn has_identity_manager(&self) -> bool {
+        self.0.services.borrow().identity_manager.is_some()
     }
 
     pub fn set_canvas_storage(&self, storage: Rc<CanvasStorage>) {

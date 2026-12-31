@@ -15,7 +15,6 @@ use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_learning::learning::storage::learning_storage::{InstinctFilter, LearningStorage};
 use sb_log::sanitize_secrets;
-use sb_records::dashboard::metrics::MemoryStats;
 use sb_records::learning::learning_metrics::LearningMetrics;
 use sb_rt::detach;
 
@@ -91,7 +90,7 @@ pub fn handle_system_routes(
                 ("count", count.into()),
             ]));
         }
-        "/api/memory" => ok(memory(ctx)),
+        "/api/memory" => ok(memory(ctx)?),
         "/api/metrics" => ok(metrics(ctx)?),
         _ if get
             && (url == "/api/learning/decisions"
@@ -274,11 +273,16 @@ fn config_report(masked: Object) -> Value {
     ])
 }
 
-fn memory_stats(ctx: &RouteContext) -> Option<MemoryStats> {
-    (ctx.get_memory_stats)().map(|(total_entries, has_analysis_cache)| MemoryStats {
-        total_entries,
-        has_analysis_cache,
-    })
+/// `ctx.metrics.getSnapshot(ctx.getMemoryStats())`, which hands the memory's object on whole.
+fn snapshot_value(ctx: &RouteContext) -> Result<Value, AppError> {
+    let stats = (ctx.get_memory_stats)()?;
+    let mut snapshot = ctx.metrics.get_snapshot(None).to_value();
+    if let Some(stats) = stats
+        && let Value::Object(members) = &mut snapshot
+    {
+        members.insert("memoryStats", stats);
+    }
+    Ok(snapshot)
 }
 
 fn tools(ctx: &RouteContext) -> Result<Value, AppError> {
@@ -286,7 +290,7 @@ fn tools(ctx: &RouteContext) -> Result<Value, AppError> {
         Some(registry) => registry.get_all_tools()?,
         None => Vec::new(),
     };
-    let snapshot = ctx.metrics.get_snapshot(memory_stats(ctx)).to_value();
+    let snapshot = snapshot_value(ctx)?;
     let count = tools.len() as f64;
     let mut out = Object::new();
     out.insert("tools", Value::Array(tools));
@@ -439,35 +443,34 @@ fn sessions(ctx: &RouteContext) -> Result<Value, AppError> {
     ]))
 }
 
-fn memory(ctx: &RouteContext) -> Value {
-    let stats = memory_stats(ctx);
+fn memory(ctx: &RouteContext) -> Result<Value, AppError> {
+    let stats = (ctx.get_memory_stats)()?;
     let health = ctx
         .memory_manager
         .as_ref()
         .and_then(|memory| memory.get_health().ok());
-    let mut out = Object::new();
-    if let Some(stats) = stats {
-        out.insert("totalEntries", stats.total_entries);
-        out.insert("hasAnalysisCache", Value::Bool(stats.has_analysis_cache));
-    }
+    let mut out = match &stats {
+        Some(Value::Object(stats)) => stats.clone(),
+        _ => Object::new(),
+    };
     out.insert(
         "health",
         health
             .as_ref()
             .map_or(Value::Null, json_views::memory_health),
     );
-    object([("memory", Value::Object(out))])
+    Ok(object([("memory", Value::Object(out))]))
 }
 
 fn metrics(ctx: &RouteContext) -> Result<Value, AppError> {
-    let snapshot = ctx.metrics.get_snapshot(memory_stats(ctx));
+    let mut out = snapshot_value(ctx)?;
     let active = match &ctx.task_manager {
         Some(manager) => manager.count_active_foreground_tasks(None)?,
         None => 0.0,
     };
-    let more = active > snapshot.active_sessions;
-    let mut out = snapshot.to_value();
-    if more && let Value::Object(out) = &mut out {
+    if active > ctx.metrics.get_active_sessions()
+        && let Value::Object(out) = &mut out
+    {
         out.insert("activeSessions", active);
     }
     Ok(out)

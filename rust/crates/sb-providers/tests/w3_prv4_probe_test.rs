@@ -358,7 +358,10 @@ fn install(on: Option<bool>) -> (Remove, Refused) {
     let seen = refused.clone();
     let remove = install_probed_shape(
         Rc::new(move |_, _| on),
-        Rc::new(move |seat, model| seen.borrow_mut().push((seat.to_owned(), model.to_owned()))),
+        Rc::new(move |seat, model| {
+            seen.borrow_mut().push((seat.to_owned(), model.to_owned()));
+            Ok(())
+        }),
     );
     (remove, refused)
 }
@@ -413,6 +416,33 @@ fn is_dropped_once_when_the_endpoint_refuses_it_and_the_roster_is_told() {
             *refused.borrow(),
             [("opencode".to_owned(), "some-model".to_owned())]
         );
+    });
+}
+
+/// The roster's write is part of the call: `noteResponseFormatRefused` lets its throw out.
+#[test]
+fn a_roster_that_cannot_learn_of_the_refusal_breaks_the_call_and_the_probe() {
+    isolated(|| async {
+        let _remove = install_probed_shape(
+            Rc::new(|_, _| Some(true)),
+            Rc::new(|_, _| Err(sb_contracts::AppError::new("no room"))),
+        );
+        let http = endpoint(|_, body| {
+            has(body, "response_format")
+                .then(|| FakeReply::refused(400, "response_format is not supported"))
+        });
+        let error = call(&provider("opencode", &http).provider).await;
+        assert_eq!(error.unwrap_err().message, "no room");
+        assert_eq!(http.bodies.borrow().len(), 1);
+
+        // The provider lets this wording through, and the probe itself notes the refusal.
+        let Run { outcome, bodies } = run("opencode", |step, body| {
+            (step == Step::Structured && has(body, "response_format"))
+                .then(|| FakeReply::refused(400, "response_format: bad request"))
+        })
+        .await;
+        assert!(format!("{outcome:?}").contains("no room"), "{outcome:?}");
+        assert_eq!(bodies.len(), 4);
     });
 }
 
