@@ -659,7 +659,7 @@ fn a_real_path_outside_the_root_is_rejected_as_escaping() {
     std::fs::write(format!("{root}/a.md"), "# a").unwrap();
     std::fs::write(format!("{outside}/a.md"), "# not the vault").unwrap();
     let real_outside = sb_log::node_fs::canonicalize(&outside).unwrap();
-    let swapped = format!("{}/a.md", real_outside.to_string_lossy());
+    let swapped = native(&real_outside.to_string_lossy(), "a.md");
     set_realpath_answer(&native(&root, "a.md"), Some(&swapped));
     let got = refusal_of(&root, "a.md");
     set_realpath_answer(&native(&root, "a.md"), None);
@@ -690,7 +690,8 @@ fn a_real_path_inside_the_root_is_judged_again_under_the_name_the_disk_gives_it(
         std::fs::write(format!("{created}/notes.md"), "# n").unwrap();
         // A case-insensitive filesystem answers .GIT/... with .git/...
         let real = sb_log::node_fs::canonicalize(&root).unwrap();
-        let hidden = format!("{}/.git/notes.md", real.to_string_lossy());
+        // As `realpath` answers, with the separators of the system.
+        let hidden = native(&real.to_string_lossy(), ".git/notes.md");
         set_realpath_answer(&native(&root, "notes.md"), Some(&hidden));
         let got = refusal_of(&root, "notes.md");
         set_realpath_answer(&native(&root, "notes.md"), None);

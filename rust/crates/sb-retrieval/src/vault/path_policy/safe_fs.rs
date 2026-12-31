@@ -140,8 +140,16 @@ async fn is_likely_binary_file_owned(abs_path: String) -> Result<bool, VaultErro
 /// A NUL byte in the first 8 KiB, or more than a few bytes that are no UTF-8.
 pub async fn is_likely_binary_file(abs_path: &str) -> Result<bool, VaultError> {
     ready(()).await;
-    let Ok(mut handle) = ready(fs::File::open(abs_path)).await else {
-        return Ok(false);
+    let mut handle = match ready(fs::File::open(abs_path)).await {
+        Ok(handle) => handle,
+        // Node's open takes a directory and its read fails, which is not caught.
+        Err(error) if crate::rag::fsx::is_directory_refusal(&error, abs_path) => {
+            return Err(VaultError::fs(
+                &sb_log::node_fs::node_error("EISDIR"),
+                "read",
+            ));
+        }
+        Err(_) => return Ok(false),
     };
     let mut buf = vec![0u8; BINARY_SAMPLE_BYTES];
     let read = ready(handle.read(&mut buf)).await;

@@ -189,6 +189,9 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-records/tests/checkpoint_replay.rs | `path is a directory` (SQLite's Windows layer says `SQLITE_CANTOPEN_ISDIR`), `trailing space` (Windows drops it from a file name); `checkpoint_store_test` covers the store | 2 of 519 |
 | sb-verify/tests/replay.rs | worlds that call `judge`: the `git` calls are written down by a `/bin/sh` stand-in; `write_judge.rs` covers the judge | 60 of 2393, 60 of 2387 |
 | sb-retrieval/tests/replay_pure.rs | 13 file-pattern cases with `\` in the pattern: on Windows it separates (the original's answers there match the port's); `file_pattern_test` covers the filter | 13 of 3243 |
+| sb-retrieval/tests/vault_replay_world.rs | `file-32` (`ENOENT`, not `ENOTDIR`), `file-39` (no `ENAMETOOLONG`), 4 `allowed` cases of the root `/` (one drive only on Windows); `vault_path_policy_test` covers the policy | 6 of 389 |
+| sb-retrieval/tests/w4_ret2_replay.rs | `cache-dir-in-the-way` (`ENOENT`, not `ENOTDIR`, of which the cache logs nothing) | 1 of 463 |
+| sb-retrieval/tests/w4_vaults_replay_world.rs | the whole replay (`ignore` on Windows): the walk's order (`readdir` sorts on Unix only), a name with `\`, and `rename` onto a folder are the system's; `w4_vault_self_test`, `w4_vault_unity_test` and `w4_vault_obsidian_test` cover the vaults | all 49 |
 | sb-retrieval/tests/vault_replay_pure.rs | 7 `writeRel` cases of `C:` paths: absolute on Windows, refused as escaping (as the original does there) | 7 of 2155 |
 | sb-config/tests/config_replay.rs | inputs naming `<pipe>` (a FIFO), `validate project root` (`/` as a project), `validate project long name` and `project long name` (Linux's name limit); `config_test.rs` checks project validation on Windows | 20 of 901 |
 | sb-config/tests/replay.rs | persist cases that record mode bits, or a lock held by pid `-1` (no such process id on Windows); the other persist and lock cases run | 4 of 4607 |

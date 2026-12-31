@@ -52,7 +52,15 @@ pub(crate) fn read_text(file: &str) -> Result<String, StoreError> {
 /// `writeFileSync`.
 pub(crate) fn write(file: &str, data: &[u8]) -> Result<(), StoreError> {
     fs::File::create(file)
-        .map_err(|error| StoreError::fs(&error, &format!("open '{file}'")))?
+        .map_err(|error| {
+            // Of a directory Node says `EISDIR` on every system.
+            let error = if is_directory_refusal(&error, file) {
+                node_fs::node_error("EISDIR")
+            } else {
+                error
+            };
+            StoreError::fs(&error, &format!("open '{file}'"))
+        })?
         .write_all(data)
         .map_err(|error| StoreError::fs(&error, "write"))
 }

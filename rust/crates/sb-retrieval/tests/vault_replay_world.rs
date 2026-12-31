@@ -97,8 +97,10 @@ fn map_text(value: &Value, from: &str, to: &str) -> Value {
 fn mask(root: &str, value: &Value) -> Value {
     let masked = map_text(value, root, "<W>");
     if cfg!(windows) {
-        // What the product joined is `\\` throughout.
-        slashed(&map_text(&masked, &sb_js::path::join(&[root]), "<W>"))
+        // What the product joined is `\\` throughout, and doubled where Node quotes it.
+        let joined = sb_js::path::join(&[root]);
+        let masked = map_text(&masked, &joined, "<W>");
+        slashed(&map_text(&masked, &joined.replace('\\', "\\\\"), "<W>"))
     } else {
         masked
     }
@@ -108,7 +110,14 @@ fn mask(root: &str, value: &Value) -> Value {
 fn slashed(value: &Value) -> Value {
     match value {
         Value::String(s) if s.to_string_lossy().contains("<W>") => {
-            Value::from(s.to_string_lossy().replace('\\', "/").as_str())
+            let text = s.to_string_lossy();
+            // A quoted path doubles its separators; a single `\\` there starts an escape.
+            let text = if text.contains("without null bytes") {
+                text.replace("\\\\", "/")
+            } else {
+                text.replace('\\', "/")
+            };
+            Value::from(text.as_str())
         }
         Value::Array(items) => Value::Array(items.iter().map(slashed).collect()),
         Value::Object(o) => Value::Object(
@@ -1079,6 +1088,18 @@ fn compared(case: &Case) -> Outcome {
     Outcome::Ok(parse(&stringify(&out).unwrap()).unwrap())
 }
 
+/// Recorded on Unix, and answered otherwise by Windows: a file in the middle of a path (`ENOENT`,
+/// not `ENOTDIR`), a name too long for one component (no `ENAMETOOLONG`), and `/` as an allowed
+/// root (the root of the working directory's drive only).
+const UNIX_ANSWERS: [&str; 6] = [
+    "file-32",
+    "file-39",
+    "allowed-0-6",
+    "allowed-6-6",
+    "allowed-7-6",
+    "allowed-10-6",
+];
+
 #[test]
 fn recorded_world_cases_replay() {
     let dir = TempDir::new().unwrap();
@@ -1093,5 +1114,11 @@ fn recorded_world_cases_replay() {
         },
         PathBuf::from,
     );
-    sb_replay::assert_replay(&fixture, run);
+    let mut cases = sb_replay::load_here(&fixture).unwrap();
+    if cfg!(windows) {
+        cases.retain(|case| !UNIX_ANSWERS.contains(&case.name.as_str()));
+    }
+    assert!(!cases.is_empty());
+    let report = sb_replay::replay(&cases, run);
+    assert!(report.failed == 0, "{}: {report}", fixture.display());
 }

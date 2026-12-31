@@ -185,7 +185,15 @@ pub(crate) fn read_utf8(file: &str) -> Result<String, VaultError> {
 /// `writeFile(file, data, 'utf8')`.
 pub(crate) fn write_file(file: &str, data: &[u8]) -> Result<(), VaultError> {
     use std::io::Write;
-    let mut handle = fs::File::create(checked(file)?).map_err(fail(file, "open"))?;
+    let mut handle = fs::File::create(checked(file)?).map_err(|error| {
+        // Of a directory Node says `EISDIR` on every system.
+        let error = if crate::rag::fsx::is_directory_refusal(&error, file) {
+            sb_log::node_fs::node_error("EISDIR")
+        } else {
+            error
+        };
+        fail(file, "open")(error)
+    })?;
     handle
         .write_all(data)
         .map_err(|error| VaultError::fs(&error, "write"))

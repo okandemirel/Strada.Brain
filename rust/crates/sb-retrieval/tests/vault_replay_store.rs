@@ -288,6 +288,13 @@ fn node_ops(dir: &Path, db: &str, ops: &[Value]) -> Value {
         .args([Path::new(db), &given, &got])
         .current_dir(&repository)
         .env_clear()
+        // Node does not start on Windows without `SystemRoot`.
+        .envs(std::env::vars_os().filter(|(name, _)| {
+            cfg!(windows)
+                && ["SystemRoot", "TEMP", "TMP"]
+                    .iter()
+                    .any(|n| name.eq_ignore_ascii_case(n))
+        }))
         .env("PATH", std::env::var_os("PATH").unwrap())
         .env("HOME", dir)
         .env("TMPDIR", dir)

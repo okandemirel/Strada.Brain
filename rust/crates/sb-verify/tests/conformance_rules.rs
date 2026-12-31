@@ -416,9 +416,12 @@ fn proj_deps(modules: bool) -> conformance_common::StradaDepsStatus {
 }
 
 /// A guard whose view of a module's .asmdef files is whatever the test says, after one write.
-/// The working directory `resolve` asks for only of a relative path.
-fn at_root() -> String {
-    "/".to_owned()
+/// The working directory, whose drive `path.resolve` gives a rooted path on Windows.
+fn cwd() -> String {
+    std::env::current_dir()
+        .expect("a working directory")
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn guard_seeing_asmdefs(
@@ -431,7 +434,7 @@ fn guard_seeing_asmdefs(
     use conformance_common::*;
 
     // As the guard names it: `path.resolve`, which on Windows gives a drive and `\\`.
-    let module_dir = sb_js::path::resolve(&[&format!("/proj/Assets/Modules/{name}")], at_root);
+    let module_dir = sb_js::path::resolve(&[&format!("/proj/Assets/Modules/{name}")], cwd);
     let listing = vec![format!("{name}ModuleConfig.cs"), format!("{name}.asmdef")];
     let asmdefs: Vec<String> = asmdefs.iter().map(|a| (*a).to_owned()).collect();
     let guard = StradaConformanceGuard::new(
@@ -590,7 +593,7 @@ mod module_completeness {
             .iter()
             .map(|(dir, names)| {
                 let names = names.iter().map(|n| (*n).to_owned()).collect();
-                (sb_js::path::resolve(&[dir], crate::at_root), names)
+                (sb_js::path::resolve(&[dir], crate::cwd), names)
             })
             .collect();
         StradaConformanceGuard::new(

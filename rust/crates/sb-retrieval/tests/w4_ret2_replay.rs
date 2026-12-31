@@ -22,8 +22,16 @@ fn replays_the_recorded_cases() {
         },
         PathBuf::from,
     );
-    sb_replay::assert_replay(&fixture, |case| {
+    let mut cases = sb_replay::load_here(&fixture).unwrap();
+    if cfg!(windows) {
+        // A file where the cache's folder should be: the open under it fails with `ENOTDIR` on
+        // Unix and `ENOENT` on Windows, of which the cache says nothing.
+        cases.retain(|case| case.name != "cache-dir-in-the-way");
+    }
+    assert!(!cases.is_empty());
+    let report = sb_replay::replay(&cases, |case| {
         w4_ret2::pure(&case.op, &case.input)
             .unwrap_or_else(|| w4_ret2::world::run(&case.op, &case.input))
     });
+    assert!(report.failed == 0, "{}: {report}", fixture.display());
 }

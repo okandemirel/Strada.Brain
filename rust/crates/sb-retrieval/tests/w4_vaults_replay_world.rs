@@ -811,6 +811,10 @@ fn difference(want: &Value, got: &Value, steps: &[Value]) -> String {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "recorded on Unix: directory order, `\\` in a name and rename's error code are the system's"
+)]
 fn recorded_vault_scenarios_replay() {
     let dir = TempDir::new().unwrap();
     sb_log::create_logger("debug", &format!("{}/replay.log", dir.path())).unwrap();

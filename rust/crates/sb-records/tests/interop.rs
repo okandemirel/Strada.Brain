@@ -39,6 +39,13 @@ impl Node {
             .arg(fixture("driver.ts"))
             .current_dir(&repository)
             .env_clear()
+            // Node does not start on Windows without `SystemRoot`.
+            .envs(std::env::vars_os().filter(|(name, _)| {
+                cfg!(windows)
+                    && ["SystemRoot", "TEMP", "TMP"]
+                        .iter()
+                        .any(|n| name.eq_ignore_ascii_case(n))
+            }))
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("HOME", &own_home)
             .env("USERPROFILE", &own_home)

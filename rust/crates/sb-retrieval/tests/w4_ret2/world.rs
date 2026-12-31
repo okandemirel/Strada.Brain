@@ -133,10 +133,14 @@ fn mask(value: &str, root: &str) -> String {
     if root.is_empty() {
         value.to_owned()
     } else if cfg!(windows) {
-        // A logged path is JSON, where its `\\` is doubled.
-        let masked = value
-            .replace(&root.replace('\\', "\\\\"), "<root>")
-            .replace(root, "<root>");
+        // The root as given, and as `path.join` rewrites it. A logged path is JSON, where its
+        // `\\` is doubled.
+        let mut masked = value.to_owned();
+        for spelling in [sb_js::path::join(&[root]), root.to_owned()] {
+            masked = masked
+                .replace(&spelling.replace('\\', "\\\\"), "<root>")
+                .replace(&spelling, "<root>");
+        }
         slashed_after_root(&masked)
     } else {
         value.replace(root, "<root>")
@@ -160,6 +164,11 @@ fn slashed_after_root(masked: &str) -> String {
 
 /// `mask` of text that may hold a lone surrogate.
 fn mask_js(value: &JsString, root: &str) -> Value {
+    if cfg!(windows)
+        && let Some(text) = value.to_utf8()
+    {
+        return text_of_masked(&mask(&text, root));
+    }
     let root: Vec<u16> = root.encode_utf16().collect();
     let masked: Vec<u16> = "<root>".encode_utf16().collect();
     let units = value.units();
@@ -174,6 +183,10 @@ fn mask_js(value: &JsString, root: &str) -> Value {
         }
     }
     Value::String(JsString::from_units(out))
+}
+
+fn text_of_masked(masked: &str) -> Value {
+    Value::String(JsString::from(masked))
 }
 
 fn failure(e: &AppError, root: &str) -> String {
