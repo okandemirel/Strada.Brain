@@ -27,6 +27,8 @@ use sb_learning::learning::seeds::strada_mcp_seeds::STRADA_MCP_SEEDS;
 use sb_learning::learning::seeds::strada_modules_seeds::STRADA_MODULES_SEEDS;
 use sb_net::net::{Client, Fetch, RequestInit, Response, Thrown};
 use sb_replay::TempDir;
+use sb_retrieval::rag::embeddings::embedding_cache::CachedEmbeddingProvider;
+use sb_retrieval::rag::embeddings::hash_embeddings::HashEmbeddingProvider;
 use sb_rt::{Task, sleep};
 
 const CHILD: &str = "SB_BOOT2_VAULT_CASE";
@@ -211,6 +213,36 @@ async fn case(case: &str, dirs: &Dirs) {
                 })
                 .collect();
             assert!(untracked.is_empty(), "{untracked:?}");
+        }
+        "turns" => {
+            let (mut phase, host, disposables) = providers(dirs, |config| {
+                config.vault.enabled = false;
+                config.vault.self_vault.enabled = false;
+                config.unity_project_path = String::new();
+            })
+            .await;
+            // With a provider at hand the range opens no hash fallback, whose own file reads
+            // take turns of their own.
+            phase.cached_embedding_provider = Some(Rc::new(CachedEmbeddingProvider::new(
+                Rc::new(HashEmbeddingProvider::new(Default::default())),
+                Default::default(),
+            )));
+            let logger = sb_log::logger::get_logger().unwrap();
+            // A task that counts one for each turn the range gives up.
+            let turns = Rc::new(std::cell::Cell::new(0_u32));
+            let over = Rc::new(std::cell::Cell::new(false));
+            let (counted, ended) = (turns.clone(), over.clone());
+            drop(sb_rt::start(async move {
+                while !ended.get() {
+                    sb_rt::yield_now().await;
+                    counted.set(counted.get() + 1);
+                }
+            }));
+            compose_vaults(&phase, &host, &disposables, logger).await;
+            over.set(true);
+            // The awaits of `bootstrap.ts` on this path: the imports and calls at lines 937,
+            // 1009, 1053, 1060, 1061, 1073, 1074, 1096, 1148, 1149, 1155 and 1166.
+            assert_eq!(turns.get(), 12);
         }
         "learning_seeds" => {
             let (phase, ..) = providers(dirs, |_| {}).await;
@@ -418,6 +450,11 @@ fn child(case: &str, project: impl FnOnce(&Dirs)) {
 #[test]
 fn indexes_the_project_with_the_default_vault_config_though_the_self_vault_registered_first() {
     child("default_config", |_| {});
+}
+
+#[test]
+fn the_vault_range_gives_up_one_turn_for_each_await_of_the_original() {
+    child("turns", |_| {});
 }
 
 #[test]
