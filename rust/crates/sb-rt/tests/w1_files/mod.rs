@@ -446,8 +446,10 @@ pub fn atomic(spec: &Value) -> Vec<String> {
                                     .to_string()
                                     .replace(&root.replace('\\', "\\\\"), "$T")
                                     .replace(&root, "$T");
-                                // There Node names a file by what it asked the system for.
-                                let message = match cfg!(windows) {
+                                // There Node names a file by what it asked the system for. A path
+                                // with a null byte is asked of nobody, and shown as it was given.
+                                let asked = !message.contains("without null bytes");
+                                let message = match cfg!(windows) && asked {
                                     true => message.replace('\\', "/"),
                                     false => message,
                                 };

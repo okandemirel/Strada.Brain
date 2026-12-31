@@ -306,7 +306,8 @@ mod tests {
             "windows" => "EPERM: operation not permitted",
             _ => "EISDIR: illegal operation on a directory",
         };
-        let expected = format!("{reason}, copyfile '{from}' -> '{to}'");
+        let called = format!("copyfile '{from}' -> '{to}'");
+        let expected = format!("{reason}, {}", sb_log::node_fs::call(&called));
         assert_eq!(failed.message, expected);
         // libuv's Windows copy takes nothing away when it is refused.
         assert_eq!(exists(&to), cfg!(windows));
