@@ -61,7 +61,7 @@ pub(super) struct Services {
     webhook_triggers: Option<Vec<(String, Rc<WebhookTrigger>)>>,
     webhook_secret: Option<String>,
     webhook_rate_limiter: Option<Rc<WebhookRateLimiter>>,
-    identity_manager: Option<Rc<IdentityStateManager>>,
+    identity_manager: Option<Rc<std::cell::RefCell<IdentityStateManager>>>,
     capability_manifest: Option<String>,
     daemon_storage: Option<Rc<DaemonStorage>>,
     rate_limiter: Option<Rc<RateLimiter>>,
@@ -153,7 +153,7 @@ pub struct DaemonWiring {
     pub webhook_triggers: Option<Vec<(String, Rc<WebhookTrigger>)>>,
     pub webhook_secret: Option<String>,
     pub webhook_rate_limit: Option<String>,
-    pub identity_manager: Option<Rc<IdentityStateManager>>,
+    pub identity_manager: Option<Rc<std::cell::RefCell<IdentityStateManager>>>,
     pub capability_manifest: Option<String>,
     pub startup_notices: Option<Vec<String>>,
     pub daemon_storage: Option<Rc<DaemonStorage>>,
@@ -327,6 +327,11 @@ impl DashboardServer {
         });
         bus.on("monitor:agent_activity", &listener);
         self.0.services.borrow_mut().workspace_bus = Some(bus);
+    }
+
+    /// `dashboard["identityManager"]` is set.
+    pub fn has_identity_manager(&self) -> bool {
+        self.0.services.borrow().identity_manager.is_some()
     }
 
     pub fn set_canvas_storage(&self, storage: Rc<CanvasStorage>) {
