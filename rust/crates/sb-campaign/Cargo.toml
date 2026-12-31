@@ -39,6 +39,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 flate2.workspace = true
+sb-turn = { path = "../sb-turn" }
 sb-campaign = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 

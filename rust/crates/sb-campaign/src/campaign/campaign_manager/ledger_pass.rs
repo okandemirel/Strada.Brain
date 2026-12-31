@@ -27,6 +27,17 @@ use super::stubs_cam4::LedgerOutcome;
 use super::{CampaignCell, CampaignManager};
 use crate::Error;
 
+#[cfg(test)]
+thread_local! {
+    /// What `readLedger` and `completeLedgerPass` throw while set, as a test's spy makes them.
+    pub(super) static READ_FAULT: std::cell::Cell<Option<&'static str>> = const {
+        std::cell::Cell::new(None)
+    };
+    pub(super) static PASS_FAULT: std::cell::Cell<Option<&'static str>> = const {
+        std::cell::Cell::new(None)
+    };
+}
+
 /// What `readLedger` did.
 #[derive(Default)]
 pub(crate) struct LedgerRead {
@@ -341,6 +352,10 @@ impl CampaignManager {
     /// The deterministic half of `ensureLedger`: build the ledger, or bring it to the approved
     /// text. No model call.
     pub(crate) fn read_ledger(&self, campaign: &CampaignCell) -> Result<LedgerRead, Error> {
+        #[cfg(test)]
+        if let Some(message) = READ_FAULT.get() {
+            return Err(Error::new(message));
+        }
         if self.scope_gate_mode == ScopeGateMode::Off {
             return Ok(LedgerRead::default());
         }
@@ -485,6 +500,10 @@ impl CampaignManager {
     /// The add-only model pass this ledger's revision still owes; a pass whose every call failed
     /// stays owed.
     async fn complete_ledger_pass(&self, campaign: &CampaignCell) -> Result<Pass, Error> {
+        #[cfg(test)]
+        if let Some(message) = PASS_FAULT.get() {
+            return Err(Error::new(message));
+        }
         let (ledger, text, id) =
             campaign.with(|c| (c.requirements.clone(), c.gdd_text.clone(), c.id.clone()));
         let (Some(ledger), Some(text)) = (ledger, text) else {
