@@ -11,6 +11,22 @@ pub fn set_env(vars: Option<Vec<(String, String)>>) {
 }
 
 /// `process.env`, in its order.
+/// Runs `run` with one variable set, then puts back what was there: the boot probe's
+/// assignment to `process.env`.
+pub fn with_var<T>(name: &str, value: &str, run: impl FnOnce() -> T) -> T {
+    struct Restore(Option<Vec<(String, String)>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            VARS.set(self.0.take());
+        }
+    }
+    let mut vars = env();
+    vars.retain(|(key, _)| key != name);
+    vars.push((name.to_owned(), value.to_owned()));
+    let _restore = Restore(VARS.replace(Some(vars)));
+    run()
+}
+
 pub(crate) fn env() -> Vec<(String, String)> {
     if let Some(vars) = VARS.with_borrow(Clone::clone) {
         return vars;

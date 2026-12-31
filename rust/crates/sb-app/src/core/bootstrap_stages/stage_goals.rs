@@ -31,7 +31,6 @@ use sb_providers::agents::providers::provider_behavioral_profiles::WorkloadType;
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
 use sb_records::dashboard::metrics::MetricsCollector;
 use sb_records::identity::crash_recovery::build_crash_recovery_context;
-use sb_records::identity::identity_state::IdentityStateManager;
 use sb_records::metrics::metrics_storage::MetricsStorage;
 use sb_retrieval::vault::vault_registry::VaultRegistry;
 use sb_rt::{Bus, BusListener, Handled, yield_now};
@@ -43,8 +42,8 @@ use sb_toolset::core::tool_registry::{
 use sb_turn::agents::providers::selection::chosen_provider::{BootProviders, chosen_provider};
 
 use super::bootstrap_stages_types::{
-    GoalContextStageDeps, GoalContextStageResult, ToolChainStageDeps, ToolChainStageResult,
-    ToolRegistryStageDeps,
+    GoalContextStageDeps, GoalContextStageResult, SharedIdentity, ToolChainStageDeps,
+    ToolChainStageResult, ToolRegistryStageDeps,
 };
 use crate::core::promise::{resolved, started};
 
@@ -57,7 +56,7 @@ pub struct GoalContextParams {
     pub logger: &'static Logger,
     /// The decomposer is held from boot, so its planning model is asked for per call.
     pub providers: Rc<dyn BootProviders>,
-    pub identity_manager: Option<Rc<IdentityStateManager>>,
+    pub identity_manager: Option<SharedIdentity>,
     /// The database thread of the goal store.
     pub db: Db,
     pub health: ProviderHealthRegistry,
@@ -147,6 +146,7 @@ pub fn initialize_goal_context_stage(
 
     let mut crash_context = None;
     if let Some(identity) = &params.identity_manager {
+        let identity = identity.borrow();
         let was_crash = identity.was_crash();
         let state = identity.get_state();
         let trees = measured.then(|| interrupted_goal_trees.clone());

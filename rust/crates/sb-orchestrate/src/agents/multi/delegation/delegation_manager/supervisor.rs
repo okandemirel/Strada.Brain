@@ -37,8 +37,8 @@ use crate::agents::multi::shared_orchestrator_deps::SharedOrchestratorDeps;
 
 /// `frameworkPromptGenerator?: () => FrameworkPromptGenerator | undefined`.
 pub type FrameworkGetter = Rc<dyn Fn() -> Option<Rc<dyn FrameworkKnowledge>>>;
-/// `getAgentBudgetCap?: (agentId) => number | undefined`.
-pub type AgentBudgetCap = Rc<dyn Fn(&str) -> Option<f64>>;
+/// `getAgentBudgetCap?: (agentId) => number | undefined`; what it throws refuses the delegation.
+pub type AgentBudgetCap = Rc<dyn Fn(&str) -> Result<Option<f64>, AppError>>;
 
 /// How long `shutdown` waits for aborted delegations to commit their leases.
 const DELEGATION_SHUTDOWN_SETTLE_MS: f64 = 10_000.0;
