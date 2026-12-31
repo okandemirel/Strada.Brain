@@ -115,7 +115,26 @@ The "reads each seat's own model" free-seats case, left by W8-SUP1, is ported he
 
 `feat/rust-next` at f89ce76c did not pass clippy: two cases in
 `sb-tasks/tests/ported_executor_main_{recovery,routing}.rs` ignored the `Result` that
-`OnGoalDecomposed` returns. Each now unwraps it.
+`OnGoalDecomposed` returns. The base has since fixed both, and the two lines here now read as its
+fix does, so that they merge without a conflict.
+
+## Gates
+
+Linux, Node 26.15.0, on the branch with `feat/rust-next` at f89ce76c merged in. The base moved on
+while they ran and was not merged again.
+
+- The four shards ran on commit 77756888. After them came only the two `sb-tasks` test lines
+  above, the removal of an unused `sb-verify` dependency from `sb-app`, and `load_here` in the link
+  test. Those were checked with fmt, workspace clippy, `cargo test -p sb-app` (653 passed) and the
+  two `sb-tasks` test programs, not with the shards.
+- `xtask fix-guarded` over this branch flags 82e9f209 (a `fix(rust)` commit holding the recorder
+  `record-check.ts` and no vitest test). Rewording it needs a rewrite of pushed history, which was
+  not done.
+- `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `ci/shard.py 0..3 4`: 4127, 4237, 4091 and 4158 tests passed, none failed for good.
+  `sb-app`'s `front_door` failed once beside others ("Text file busy") and passed alone.
+- `src/tests/provider-key-literals.test.ts`: 3 passed.
+- `record.ts` and `record-check.ts` re-recorded under heavy load: identical to the fixtures.
 
 ## Gate notes
 
@@ -129,7 +148,8 @@ The "reads each seat's own model" free-seats case, left by W8-SUP1, is ported he
 - The dashboards' `get_memory_stats` answers nothing where the original's `getStats()` would
   throw (an indexed AgentDB chunk without its text).
 - Nothing was run on macOS; the link-following code for kqueue has not been exercised.
-- The self-link case runs on Linux only. The polling test has a 150 s bound.
+- The `check.json` case ending "a link to the folder it is in" depends on the system and runs on
+  Linux only. The polling test has a 150 s bound.
 - A 5 ms delay before a notified folder is read stands in for `chokidar`'s several turns, so a
   new file is reported as added, not changed. The link test fails without it.
 
@@ -143,3 +163,5 @@ Nothing here is wired into the binary. It has to:
 - wire the deployment stage of the daemon start (W9-DMN4).
 
 The last two are built by `bootstrap.ts` and the daemon stage, which are not files of this unit.
+
+- End: Thu Dec 31 03:40:31 UTC 2026

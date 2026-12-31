@@ -45,7 +45,6 @@ sb-learning = { path = "../sb-learning" }
 sb-records = { path = "../sb-records" }
 sb-web = { path = "../sb-web" }
 sb-js.workspace = true
-sb-verify = { path = "../sb-verify" }
 sb-toolset = { path = "../sb-toolset" }
 sb-tools = { path = "../sb-tools" }
 sb-tasks = { path = "../sb-tasks" }
