@@ -268,7 +268,9 @@ fn every_call_on_every_kind_of_name() {
     // A short name in the folder of temporary files would be told apart by nobody.
     let base = node_fs::canonicalize(dir.path()).unwrap();
     let base = base.to_string_lossy().into_owned();
-    let links = plant(&format!("{base}\\try"), true).is_ok();
+    // Not every account may make links, and Wine says that it made one and did not.
+    let links = plant(&format!("{base}\\try"), true).is_ok()
+        && fs::symlink_metadata(format!("{base}\\try\\tofull")).is_ok();
     eprintln!("links: {links}");
 
     let mut cases: Vec<(&str, Vec<&str>)> = Vec::new();
