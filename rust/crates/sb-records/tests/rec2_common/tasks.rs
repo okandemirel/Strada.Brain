@@ -69,6 +69,7 @@ pub fn task(value: &Value) -> Task {
     let o = fields(value);
     let text = |key: &str| word(o, key).unwrap_or_default();
     Task {
+        estimated_cost_usd: None,
         id: text("id"),
         chat_id: text("chatId"),
         channel_type: text("channelType"),

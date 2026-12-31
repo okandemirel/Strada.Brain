@@ -1,6 +1,7 @@
 //! `agents/autonomy/batch-write-gate.ts`: what a batch tool's `operations` array, or a chain's
 //! plan, would run, so each operation can be reviewed like a direct call.
 
+use sb_contracts::AppError;
 use sb_js::json::{Object, Value};
 use sb_js::trim;
 
@@ -81,7 +82,8 @@ pub struct PlannedOperation {
 /// A tool that dispatches other tools from its own definition: a synthesized chain.
 /// `isChainDispatchTool(tool)` of the original is the `Option` a tool's trait gives of this.
 pub trait ChainDispatchTool {
-    fn planned_operations(&self, input: &Object) -> Vec<PlannedOperation>;
+    /// `input` as the model sent it; the chain's own mapping throws on some of it.
+    fn planned_operations(&self, input: &Value) -> Result<Vec<PlannedOperation>, AppError>;
 }
 
 pub trait ChainJudge {

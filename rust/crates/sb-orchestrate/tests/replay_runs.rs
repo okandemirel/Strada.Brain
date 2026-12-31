@@ -908,6 +908,7 @@ async fn run_brain(scenario: Rc<Value>, trace: Trace, t0: f64, controller: Abort
                 out.push(&node.task);
             }
             push(&log, out);
+            Ok(())
         }));
     }
     if truthy(&scenario, "report") {

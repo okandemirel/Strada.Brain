@@ -223,6 +223,8 @@ impl IOrchestrator for Host {
 pub struct Scoped {
     pub executor: BackgroundExecutor,
     pub monitor_scope: Option<String>,
+    /// `estimatedCostUsd` by the start of the prompt.
+    pub estimates: Vec<(String, f64)>,
 }
 
 impl IBackgroundExecutor for Scoped {
@@ -234,6 +236,14 @@ impl IBackgroundExecutor for Scoped {
     ) -> Result<(), AppError> {
         if self.monitor_scope.is_some() {
             task.monitor_scope = self.monitor_scope.clone();
+        }
+        let prompt = task.prompt.to_string_lossy();
+        if let Some((_, own)) = self
+            .estimates
+            .iter()
+            .find(|(tag, _)| prompt.starts_with(tag))
+        {
+            task.estimated_cost_usd = Some(*own);
         }
         self.executor.enqueue(task, signal, on_progress)
     }

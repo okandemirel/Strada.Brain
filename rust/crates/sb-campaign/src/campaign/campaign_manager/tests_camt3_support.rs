@@ -216,6 +216,7 @@ pub(super) struct FakeTasks {
 
 fn blank_task(id: &str, status: TaskStatus) -> Task {
     Task {
+        estimated_cost_usd: None,
         id: id.to_owned(),
         chat_id: String::new(),
         channel_type: String::new(),

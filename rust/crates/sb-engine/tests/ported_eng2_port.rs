@@ -1257,6 +1257,7 @@ impl TaskControl for Tasks {
     ) -> Result<Task, AppError> {
         self.submitted.borrow_mut().push((prompt, options.unwrap()));
         Ok(Task {
+            estimated_cost_usd: None,
             id: self.handed_off.to_owned(),
             chat_id,
             channel_type,

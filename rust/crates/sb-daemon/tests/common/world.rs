@@ -241,6 +241,7 @@ impl Tasks {
 
 pub fn task(id: String, status: TaskStatus, origin: Option<TaskOrigin>) -> Task {
     Task {
+        estimated_cost_usd: None,
         id,
         chat_id: "daemon".to_owned(),
         channel_type: "daemon".to_owned(),

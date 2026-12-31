@@ -56,6 +56,7 @@ impl Manager {
 
 fn task(status: TaskStatus) -> Task {
     Task {
+        estimated_cost_usd: None,
         id: "task_fix1".into(),
         chat_id: "daemon".to_owned(),
         channel_type: "daemon".to_owned(),

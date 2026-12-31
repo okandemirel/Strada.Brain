@@ -305,7 +305,8 @@ mod composite_tool_plannedoperations {
     use crate::*;
 
     fn planned(tool: &CompositeTool, given: &str) -> Vec<(String, String, Vec<String>)> {
-        tool.planned_operations(&input(given))
+        tool.planned_operations(&Value::Object(input(given)))
+            .expect("planned")
             .into_iter()
             .map(|op| {
                 (

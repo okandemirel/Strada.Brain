@@ -1,0 +1,10 @@
+#!/bin/sh
+# git, except that the first `-C <root> rev-parse HEAD` of a project answers with nothing.
+case "$*" in
+  "-C "*" rev-parse HEAD")
+    if [ -d "$2/.git" ] && [ ! -e "$2/.git/w8-silent-head" ]; then
+      : > "$2/.git/w8-silent-head"
+      exit 0
+    fi ;;
+esac
+PATH="${PATH#*:}" exec git "$@"
