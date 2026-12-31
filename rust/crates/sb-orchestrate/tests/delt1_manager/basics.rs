@@ -332,7 +332,8 @@ fn bills_the_parent_for_the_sub_agents_measured_token_usage_not_a_wall_clock_gue
                     output_tokens: 20_000.0,
                     cache_creation_input_tokens: None,
                     cache_read_input_tokens: None,
-                });
+                })
+                .unwrap();
             }
             Ok(completed("done"))
         }));

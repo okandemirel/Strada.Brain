@@ -144,3 +144,19 @@ named once).
 - `delivery_evidence` (`verdict.rs`): `attach_delivery_evidence`
 - `fail_delivery` (`verdict.rs`): `review_before_report`, `delivery_report`, `report_and_record`, `delivery_evidence`, `tell`
 - `declare_delivered` (`verdict.rs`): `tell`, `review_before_report`, `delivery_report`, `report_and_record`, `delivery_evidence`
+
+## Gates
+
+Linux, Node 26.15.0, after `origin/feat/rust-next` at `ea3f56ec0` was merged:
+
+- `cargo fmt --check`: clean.
+- `cargo clippy --all-targets -- -D warnings`: clean.
+- `cargo test --no-fail-fast`, built without debug information (the session's disk does not hold the
+  build with it): 16224 passed, 13 ignored, 3 failed. The three are in
+  `xtask/tests/fix_guarded_rewrite_test.rs`, which says it needs git 2.44 or newer; this machine has
+  2.43.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+- `settle.json` (119 cases) and `held-out.json` (324 cases) recorded again under load (load average
+  16): byte-identical.
+
+- End: Thu Dec 31 02:23:18 UTC 2026

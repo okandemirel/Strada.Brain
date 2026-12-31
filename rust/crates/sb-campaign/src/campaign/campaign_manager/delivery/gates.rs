@@ -84,13 +84,6 @@ pub(crate) struct Structure {
     pub lines: Vec<JsString>,
 }
 
-#[cfg(test)]
-thread_local! {
-    /// The measurement a test gives in place of the project's.
-    pub(crate) static MEASURED_STRUCTURE: std::cell::RefCell<Option<Structure>> =
-        const { std::cell::RefCell::new(None) };
-}
-
 /// `{ run, missing? }` of the campaign's own run of the suite.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct SuiteMeasurement {
@@ -527,6 +520,14 @@ impl CampaignManager {
     /// The project's sprite count and placeholder-grade count, or nothing when the scan could
     /// not run.
     pub(crate) fn measure_placeholder_art(&self, campaign_id: &str) -> Option<PlaceholderCount> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(probe) = self.probes.placeholder_art.borrow().clone() {
+            let (sprites, placeholders) = probe();
+            return Some(PlaceholderCount {
+                sprites,
+                placeholders,
+            });
+        }
         match assess_built_as_specified(&self.project_root, None, &AssessOptions::default()) {
             Ok(report) => report.measured.then_some(PlaceholderCount {
                 sprites: report.art_inventory.sprites as f64,
@@ -639,9 +640,13 @@ impl CampaignManager {
         &self,
         campaign: &Campaign,
     ) -> Result<Structure, Error> {
-        #[cfg(test)]
-        if let Some(given) = MEASURED_STRUCTURE.with_borrow(Clone::clone) {
-            return Ok(given);
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(probe) = self.probes.structure.borrow().clone() {
+            let (refusal, lines) = probe(campaign);
+            return Ok(Structure {
+                refusal,
+                lines: lines.iter().map(|l| l.as_str().into()).collect(),
+            });
         }
         match self.structure_of(campaign) {
             Ok(structure) => Ok(structure),

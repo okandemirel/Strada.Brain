@@ -1,9 +1,10 @@
 //! `src/campaign/structure-in-prompt.test.ts`: the final sprint is told what the tree renders,
 //! on every submit.
 
+use std::rc::Rc;
+
 use sb_acceptance::campaign::model::{Campaign, CampaignState};
 
-use super::super::delivery::{MEASURED_STRUCTURE, Structure};
 use super::{CampaignManager, Rig, cell, js, lossy, matches, milestone, write};
 
 /// A project whose one shipped scene draws nothing.
@@ -34,7 +35,15 @@ fn empty_game_project(rig: &Rig) {
 
 /// The prompt a sprint carrying `prompt` has once the measurement is attached to it.
 fn attach(rig: &Rig, prompt: &str, over: impl FnOnce(&mut Campaign)) -> String {
-    let manager = CampaignManager::new(rig.options());
+    attach_with(&CampaignManager::new(rig.options()), rig, prompt, over)
+}
+
+fn attach_with(
+    manager: &CampaignManager,
+    rig: &Rig,
+    prompt: &str,
+    over: impl FnOnce(&mut Campaign),
+) -> String {
     let mut campaign = rig.campaign("c1", CampaignState::Executing);
     campaign.gdd_text = Some(js(""));
     let mut sprint = milestone(r#"{"id":"mcov1","title":"t","status":"pending","attempts":0}"#);
@@ -135,13 +144,12 @@ fn keeps_a_tail_appended_after_the_block_and_re_measures_around_it() {
 
 /// The attached prompt when the measurement says `lines`.
 fn attach_measured(prompt: &str, over: impl FnOnce(&mut Campaign), lines: Vec<String>) -> String {
-    MEASURED_STRUCTURE.set(Some(Structure {
-        refusal: Some("the scenes render NOTHING".to_owned()),
-        lines: lines.iter().map(|l| js(l)).collect(),
+    let rig = game();
+    let manager = CampaignManager::new(rig.options());
+    *manager.probes.structure.borrow_mut() = Some(Rc::new(move |_| {
+        (Some("the scenes render NOTHING".to_owned()), lines.clone())
     }));
-    let prompt = attach(&game(), prompt, over);
-    MEASURED_STRUCTURE.set(None);
-    prompt
+    attach_with(&manager, &rig, prompt, over)
 }
 
 fn kept(prompt: &str) -> &str {

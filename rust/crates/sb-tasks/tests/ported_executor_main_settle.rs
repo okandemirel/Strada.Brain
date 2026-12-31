@@ -285,8 +285,10 @@ fn c_a_run_reserves_at_start_charges_every_booked_cost_and_releases_on_completio
             let wallet = wallet.clone();
             mocks.runner.answer_with(move |run: Run| {
                 seen.set(Some(wallet.reserves.borrow().len()));
-                if let Some(on_usage) = &run.request.on_usage {
-                    on_usage(usage("claude", 100_000.0, 50_000.0));
+                if let Some(on_usage) = &run.request.on_usage
+                    && let Err(error) = on_usage(usage("claude", 100_000.0, 50_000.0))
+                {
+                    return std::future::ready(Err(error));
                 }
                 std::future::ready(Ok(completed("task done")))
             });

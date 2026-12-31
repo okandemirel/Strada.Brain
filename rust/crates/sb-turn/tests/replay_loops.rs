@@ -596,7 +596,8 @@ async fn consensus(stage: &Rc<Stage>) -> Value {
                         ("cacheReadInputTokens", some(u.cache_read_input_tokens)),
                     ]))
                 ));
-            }) as Rc<dyn Fn(_)>
+                Ok(())
+            }) as Rc<dyn Fn(_) -> _>
         }),
         resolve_consensus_review_assignment: Box::new(move |reviewer, current, key| {
             resolved.push(&format!(

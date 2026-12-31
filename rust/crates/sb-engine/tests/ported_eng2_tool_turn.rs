@@ -593,7 +593,8 @@ fn run_script(
             monitor_scope: None,
             worker_mode: None,
             on_usage: Some(Rc::new(move |u: WorkerUsageEvent| {
-                sink.borrow_mut().push(u)
+                sink.borrow_mut().push(u);
+                Ok(())
             })),
             interactive_session: None,
             max_epochs: None,

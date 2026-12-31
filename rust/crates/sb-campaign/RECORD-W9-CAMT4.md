@@ -42,7 +42,7 @@ the original's mocks and spies:
 
 - `campaign_manager/fingerprint.rs`: `PINNED_STAMPS` (the coarse clock) and `OPENED`.
 - `campaign_manager/ledger_pass.rs`: `READ_FAULT`, `PASS_FAULT`.
-- `campaign_manager/delivery/gates.rs` and `mod.rs`: `MEASURED_STRUCTURE`.
+- The measured structure block is given through `probes.structure`, a seam W9-CAMT1/3 brought.
 - `Cargo.toml`: dev-dependency `sb-turn` (the message router's `ChatWork`).
 
 ## Where the port's test differs from the original

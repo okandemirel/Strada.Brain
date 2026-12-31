@@ -248,7 +248,7 @@ pub struct BackgroundTaskOptions {
     pub attachments: Option<Vec<Attachment>>,
     pub user_content: Option<UserContent>,
     pub parent_metric_id: Option<String>,
-    pub on_usage: Option<Rc<dyn Fn(TaskUsageEvent)>>,
+    pub on_usage: Option<Rc<dyn Fn(TaskUsageEvent) -> Result<(), crate::error::AppError>>>,
     pub workspace_lease: Option<Rc<dyn WorkspaceLease>>,
     pub supervisor_mode: Option<SupervisorMode>,
     pub goal_context: Option<GoalContext>,

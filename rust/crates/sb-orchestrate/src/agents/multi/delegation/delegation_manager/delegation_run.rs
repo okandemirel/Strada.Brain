@@ -17,7 +17,7 @@ use sb_contracts::agents::multi::delegation::delegation_types::{
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLease;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::supervisor::supervisor_types::{
-    WorkerRunResult, WorkerRunStatus, WorkerUsageEvent,
+    OnWorkerUsage, WorkerRunResult, WorkerRunStatus, WorkerUsageEvent,
 };
 use sb_contracts::channels::channel_messages_interface::{ChannelType, IncomingMessage};
 use sb_contracts::core::event_bus::LearningEvent;
@@ -544,7 +544,7 @@ impl DelegationManager {
                         cache_read_input_tokens: event.cache_read_input_tokens,
                         model: event.model,
                     },
-                );
+                )
             }
         }));
         Ok(o)
@@ -681,7 +681,7 @@ impl DelegationManager {
             slice: budget.carve_child(1.0, 1.0),
             parent: budget.clone(),
         });
-        let on_usage: Rc<dyn Fn(WorkerUsageEvent)> = Rc::new({
+        let on_usage: OnWorkerUsage = Rc::new({
             let billing = run.billing.clone();
             move |event: WorkerUsageEvent| {
                 billing.on_usage(
@@ -693,7 +693,7 @@ impl DelegationManager {
                         cache_read_input_tokens: event.cache_read_input_tokens,
                         model: event.model,
                     },
-                );
+                )
             }
         });
         let run_request = AgentRunRequest {

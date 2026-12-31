@@ -26,7 +26,7 @@ use crate::agents::orchestrator_supervisor_routing::supervisor::types::{
 };
 
 /// `onUsage`.
-pub type UsageHandler = Rc<dyn Fn(TaskUsageEvent)>;
+pub type UsageHandler = Rc<dyn Fn(TaskUsageEvent) -> Result<(), AppError>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolExecutionMode {

@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use sb_budget::agents::providers::billed_call::OnUsage;
 use sb_budget::budget::budget_types::{BudgetSource, CostMetadata};
 use sb_budget::daemon::budget::budget_tracker::CostOptions;
 use sb_contracts::AppError;
@@ -37,7 +38,7 @@ pub(super) fn budget_source_of(task: &Task) -> BudgetSource {
 
 impl BackgroundExecutor {
     /// The sink of a task's usage events; none without a wallet or a tracker.
-    pub(super) fn build_usage_recorder(&self, task: &Task) -> Option<Rc<dyn Fn(TaskUsageEvent)>> {
+    pub(super) fn build_usage_recorder(&self, task: &Task) -> Option<OnUsage> {
         if self.wallet.borrow().is_none() && self.daemon_budget_tracker.borrow().is_none() {
             return None;
         }
@@ -55,7 +56,7 @@ impl BackgroundExecutor {
                 &usage.provider,
             );
             if cost <= 0.0 {
-                return;
+                return Ok(());
             }
             let model = Some(
                 usage
@@ -67,7 +68,7 @@ impl BackgroundExecutor {
             if let Some(wallet) = wallet {
                 // Booked spend shrinks the run's reservation, so it is not counted twice.
                 let reservation_id = me.run_reservations.borrow().get(&task.id).cloned();
-                let recorded = wallet.record_cost(
+                return wallet.record_cost(
                     cost,
                     budget_source_of(&task),
                     &CostMetadata {
@@ -81,12 +82,10 @@ impl BackgroundExecutor {
                         campaign_id: non_empty(task.campaign_id.as_deref()),
                     },
                 );
-                report_unrecorded(recorded);
-                return;
             }
             let tracker = me.daemon_budget_tracker.borrow().clone();
             if let Some(tracker) = tracker {
-                report_unrecorded(tracker.record_cost(
+                return tracker.record_cost(
                     cost,
                     Some(CostOptions {
                         model,
@@ -94,8 +93,9 @@ impl BackgroundExecutor {
                         tokens_out: Some(usage.output_tokens),
                         trigger_name: task.trigger_name.clone(),
                     }),
-                ));
+                );
             }
+            Ok(())
         }))
     }
 
@@ -181,16 +181,5 @@ fn run_estimate_usd(wallet: &dyn RunWallet, task: &Task) -> Result<f64, AppError
     match task.estimated_cost_usd {
         Some(own) if own.is_finite() && own > 0.0 => Ok(own),
         _ => wallet.get_task_reservation_usd(),
-    }
-}
-
-/// The sink returns nothing, so what a record throws ends here.
-fn report_unrecorded(recorded: Result<(), AppError>) {
-    if let Err(error) = recorded {
-        log::log(
-            Level::Warn,
-            "A run's cost could not be recorded",
-            &[("error", error.message.into())],
-        );
     }
 }

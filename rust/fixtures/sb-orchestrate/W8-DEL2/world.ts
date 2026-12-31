@@ -129,6 +129,8 @@ const hold = (which: "handle" | "submit" | "dispose") => {
   return gate.promise;
 };
 let orchestrators: object[] = [];
+/** The usage each request reports before it ends. */
+let reports: Record<string, unknown> | undefined;
 const names = new WeakMap<object, string>();
 const nameOf = (o: object) => names.get(o) ?? "orch#?";
 const proto = Orchestrator.prototype as unknown as Record<string, (this: any, ...args: any[]) => unknown>;
@@ -149,6 +151,7 @@ proto["dispose"] = function (this: any) {
 proto["handleMessage"] = async function (this: any, msg: { text: string; chatId: string }) {
   say(`${nameOf(this)}.handleMessage ${msg.chatId} ${JSON.stringify(msg.text)}`);
   await hold("handle");
+  if (reports) this.onUsage(reports);
 };
 
 // ─── a scenario ──────────────────────────────────────────────────────────────
@@ -166,6 +169,7 @@ export async function run(scenario: Scenario, index: number, scratch: string) {
   trace = [];
   ids.clear();
   orchestrators = [];
+  reports = undefined;
   waiting = [];
   unsettled = 0;
   held = { handle: false, submit: false, dispose: false };
@@ -288,6 +292,11 @@ export async function run(scenario: Scenario, index: number, scratch: string) {
       manager.setBudgetCap(agentId(step.budgetCap[0]) as never, step.budgetCap[1]);
     } else if (step.raiseCapWhenExceeded !== undefined) {
       raiseCapTo = step.raiseCapWhenExceeded;
+    } else if (step.reports) {
+      const u = step.reports;
+      reports = { provider: u.provider, model: u.model, inputTokens: u.input, outputTokens: u.output };
+    } else if (step.ledgerRefuses) {
+      storage.getDatabase()!.exec("CREATE TRIGGER ledger_refuses BEFORE INSERT ON budget_entries BEGIN SELECT RAISE(ABORT, 'database is locked'); END");
     } else if (step.usage) {
       const u = step.usage;
       usageOf(u.orch)({ provider: u.provider, model: u.model, inputTokens: u.input, outputTokens: u.output });

@@ -676,7 +676,8 @@ impl SetupPort for Port {
                         output_tokens: 2.0,
                         cache_creation_input_tokens: None,
                         cache_read_input_tokens: None,
-                    });
+                    })
+                    .unwrap();
                 }
             }
             w.wait(number(&w.x, "setupMs")).await;
@@ -1646,7 +1647,8 @@ fn request_of(w: &Rc<World>) -> AgentRunRequest {
             Rc::new(move |u: WorkerUsageEvent| {
                 let args = list([s(&u.provider), num(u.input_tokens), num(u.output_tokens)]);
                 w.push(&format!("onUsage {}", json(&args)));
-            }) as Rc<dyn Fn(WorkerUsageEvent)>
+                Ok(())
+            }) as Rc<dyn Fn(_) -> _>
         }),
         interactive_session: None,
         max_epochs: number(r, "maxEpochs"),

@@ -101,6 +101,7 @@ impl World {
                     row.push(num(u.output_tokens));
                 }
                 world.push(name, array(row));
+                Ok(())
             }) as UsageHandler
         })
     }

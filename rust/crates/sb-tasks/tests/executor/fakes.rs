@@ -236,17 +236,17 @@ impl AgentRunner for Runner {
         }
 
         let signal = io.external_signal();
-        let stopped: Task<bool> = Task::pending();
+        let stopped: Task<Result<bool, AppError>> = Task::pending();
         if signal.aborted() {
-            stopped.settle(true);
+            stopped.settle(Ok(true));
         } else {
             let stopped = stopped.clone();
             signal.add_listener(move |_| {
-                stopped.settle(true);
+                stopped.settle(Ok(true));
                 Ok(())
             });
         }
-        let work: Task<bool> = start({
+        let work: Task<Result<bool, AppError>> = start({
             let scene = scene.clone();
             let script = script.clone();
             async move {
@@ -259,7 +259,7 @@ impl AgentRunner for Runner {
                 }
                 for event in arr(&script, "usage") {
                     if let Some(on_usage) = &request.on_usage {
-                        on_usage(usage(event));
+                        on_usage(usage(event))?;
                     }
                 }
                 if num(&script, "wait") > 0.0 {
@@ -269,7 +269,7 @@ impl AgentRunner for Runner {
                 if flag(&script, "hang") {
                     std::future::pending::<()>().await;
                 }
-                false
+                Ok(false)
             }
         });
         Box::pin(async move {
@@ -278,7 +278,7 @@ impl AgentRunner for Runner {
             } else {
                 sb_rt::race(vec![work, stopped]).await.value
             };
-            if aborted {
+            if aborted? {
                 return Err(AppError::new("This operation was aborted"));
             }
             if let Some(message) = opt(&script, "throws").and_then(Value::as_str) {
@@ -461,7 +461,7 @@ impl SupervisorAdmitter for Admitter {
                         output_tokens: event.output_tokens,
                         cache_creation_input_tokens: event.cache_creation_input_tokens,
                         cache_read_input_tokens: event.cache_read_input_tokens,
-                    });
+                    })?;
                 }
             }
             if num(spec, "wait") > 0.0 {

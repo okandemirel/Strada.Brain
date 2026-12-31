@@ -401,8 +401,7 @@ pub(crate) fn usage_sink(context: &SupervisorContext) -> Option<OnUsage> {
             output_tokens: event.output_tokens,
             cache_creation_input_tokens: event.cache_creation_input_tokens,
             cache_read_input_tokens: event.cache_read_input_tokens,
-        });
-        Ok(())
+        })
     }))
 }
 

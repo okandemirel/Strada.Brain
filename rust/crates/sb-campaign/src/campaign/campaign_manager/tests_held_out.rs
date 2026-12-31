@@ -385,6 +385,9 @@ fn the_held_out_settles_do_as_the_original() {
     });
 }
 
+#[path = "tests_camt3_held_out.rs"]
+mod camt3;
+
 /// What a step stored, or "=" where it left the step before's.
 fn changes_of(steps: &Value) -> Value {
     let steps = steps.as_array().unwrap();
