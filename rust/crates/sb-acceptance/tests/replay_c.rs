@@ -323,17 +323,19 @@ fn the_check_cases_replay_equal() {
 fn the_port_answers_as_the_original_did() {
     let fixtures =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-acceptance/W6-ACC1");
-    let path = fixtures.join("cases-c.json");
-    let mut cases = sb_replay::load_here(&path).unwrap();
-    // A file where a folder of the path should be is `ENOENT` to Windows, `ENOTDIR` to Linux.
-    if cfg!(windows) {
-        cases.retain(|case| case.name != "disk-parent-is-a-file");
-    }
-    let report = sb_replay::replay(&cases, run);
-    assert_eq!(report.failed, 0, "{}: {report}", path.display());
-    let held_out = fixtures.join("heldout-c.json");
-    if held_out.exists() {
-        sb_replay::assert_replay(&held_out, run);
+    for file in ["cases-c.json", "heldout-c.json"] {
+        let path = fixtures.join(file);
+        if !path.exists() {
+            continue;
+        }
+        let mut cases = sb_replay::load_here(&path).unwrap();
+        // A file where a folder of the path should be is `ENOENT` to Windows, `ENOTDIR` to
+        // Linux.
+        if cfg!(windows) {
+            cases.retain(|case| case.name != "disk-parent-is-a-file");
+        }
+        let report = sb_replay::replay(&cases, run);
+        assert_eq!(report.failed, 0, "{}: {report}", path.display());
     }
     if let Ok(more) = std::env::var("SB_HELD_OUT_C") {
         sb_replay::assert_replay(Path::new(&more), run);

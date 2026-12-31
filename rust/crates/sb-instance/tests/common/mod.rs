@@ -119,6 +119,10 @@ pub fn as_on_windows(value: &Value) -> Value {
 /// with `$ISO`.
 fn of_windows(value: &Value) -> Value {
     match value {
+        // Node on Windows writes a relative link's target with `\` (`preprocessSymlinkDestination`).
+        Value::String(text) if text.to_string_lossy().starts_with("-> ..") => {
+            text.to_string_lossy().replace('/', "\\").as_str().into()
+        }
         Value::String(text) if text.to_string_lossy().contains(r#""startedAtIso":"$ISO""#) => {
             without_field(&text.to_string_lossy(), "processStartedAtMs", "$STARTED")
                 .as_str()
