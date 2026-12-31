@@ -58,15 +58,12 @@ fn lives_under_strada_home_strada_analysis_under_the_temp_root_while_vitest_runs
  {
     assert_eq!(
         decomposition_failure_root(&env("STRADA_HOME", "/h")),
-        "/h/.strada/analysis/decomposition-failures"
+        sb_js::path::join(&["/h", ".strada", "analysis", "decomposition-failures"])
     );
     let tmp = std::env::temp_dir();
     assert_eq!(
         decomposition_failure_root(&env("VITEST", "true")),
-        format!(
-            "{}/strada-decomposition-failures",
-            tmp.to_string_lossy().trim_end_matches('/')
-        )
+        sb_js::path::join(&[&tmp.to_string_lossy(), "strada-decomposition-failures"])
     );
     assert_eq!(
         decomposition_failure_root(&env("STRADA_DECOMPOSITION_FAILURE_DIR", "/x")),
