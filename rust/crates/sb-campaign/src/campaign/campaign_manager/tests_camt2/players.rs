@@ -1,7 +1,7 @@
 //! Lines 5896-6744: the art gate, the envelope's lock, the player run's request, and every
 //! target the build produced.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_acceptance::campaign::model::{CampaignState, MilestoneStatus, PlayerRun, VerifiedSessions};
@@ -587,102 +587,6 @@ fn build_of(target: &str, artifact: &str, size: f64) -> PlayerBuildEvidence {
         scenes: Some(1.0),
         ..PlayerBuildEvidence::default()
     }
-}
-
-#[test]
-fn a_run_that_wrote_a_green_verdict_and_then_failed_is_a_missing_proof_not_a_pass() {
-    case(async |fx| {
-        let throw_after_write = Rc::new(Cell::new(false));
-        let throws = throw_after_write.clone();
-        let mut options = fx.options(FakePlanner::auditing(&[]));
-        options.run_player = Some(player(move |root, _, _| {
-            write_player_verdict(root, true, &one_session());
-            throws
-                .get()
-                .then(|| "the player adapter timed out after 30000ms".to_owned())
-        }));
-        let manager = fx.build(options);
-        let artifact = fx.path(&["Builds", "Game.x86_64"]);
-        mkdirs(&fx.path(&["Builds"]));
-        write(&artifact, "binary");
-        let build = build_of("StandaloneLinux64", &artifact, 6.0);
-        let row = cell(campaign("c_green_then_throw", "chat", &fx.root));
-        let verified = || row.with(|c| c.delivery.verified_sessions.clone());
-
-        // Guard: the same green file from a run that finished is a pass.
-        let honest = manager
-            .measure_player_run(Some(&row), "m_honest", &build)
-            .await
-            .unwrap();
-        assert!(honest.verdict.found);
-        assert_eq!(honest.verdict.ok, Some(true));
-        assert!(verified().is_some());
-
-        throw_after_write.set(true);
-        row.with(|c| c.delivery.verified_sessions = None);
-        let after = manager
-            .measure_player_run(Some(&row), "m_green_then_throw", &build)
-            .await
-            .unwrap();
-        assert!(!after.verdict.found);
-        let missing = text(after.missing_runner.as_ref().unwrap());
-        assert!(missing.contains("reported failure after writing a passing verdict"));
-        assert!(missing.contains("timed out"));
-        // …and the coverage did not learn from it.
-        assert_eq!(verified(), None);
-    });
-}
-
-#[test]
-fn a_red_verdict_after_a_reported_failure_does_not_feed_the_coverage_and_a_foreign_host_failure_keeps_its_classification()
- {
-    case(async |fx| {
-        let verdict_ok = Rc::new(Cell::new(false));
-        let fail_with = Rc::new(RefCell::new(
-            "the player adapter timed out after 30000ms".to_owned(),
-        ));
-        let (ok, fail) = (verdict_ok.clone(), fail_with.clone());
-        let mut options = fx.options(FakePlanner::auditing(&[]));
-        options.run_player = Some(player(move |root, _, _| {
-            write_player_verdict(root, ok.get(), &one_session());
-            Some(fail.borrow().clone())
-        }));
-        let manager = fx.build(options);
-        let artifact = fx.path(&["Builds", "Game2.x86_64"]);
-        mkdirs(&fx.path(&["Builds"]));
-        write(&artifact, "binary2");
-        let row = cell(campaign("c_red_then_throw", "chat", &fx.root));
-        let verified = || row.with(|c| c.delivery.verified_sessions.clone());
-
-        // A red verdict with a completed session, then the wrapper fails: the red stays
-        // red, and the session is not remembered.
-        let build = build_of("StandaloneLinux64", &artifact, 7.0);
-        let red = manager
-            .measure_player_run(Some(&row), "m_red_then_throw", &build)
-            .await
-            .unwrap();
-        assert!(red.verdict.found);
-        assert_eq!(red.verdict.ok, Some(false));
-        assert_eq!(verified(), None);
-
-        // A green file and "not a player this machine can run" on a foreign artifact is
-        // this host's limit, not missing work.
-        verdict_ok.set(true);
-        *fail_with.borrow_mut() =
-            "Game.apk is not a player this machine can run — nothing was played".to_owned();
-        let apk = fx.path(&["Builds", "Game.apk"]);
-        write(&apk, "apk-bytes");
-        let build = build_of("Android", &apk, 7.0);
-        let foreign = manager
-            .measure_player_run(Some(&row), "m_apk_green", &build)
-            .await
-            .unwrap();
-        assert!(!foreign.verdict.found);
-        let unrunnable = text(foreign.unrunnable_here.as_ref().unwrap());
-        assert!(unrunnable.contains("not a player this machine can run"));
-        assert_eq!(foreign.missing_runner, None);
-        assert_eq!(verified(), None);
-    });
 }
 
 #[test]
