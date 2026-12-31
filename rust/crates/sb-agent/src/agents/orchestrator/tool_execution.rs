@@ -10,6 +10,7 @@ use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, SkillHotLoadVerdict, SkillStatus as HotLoadStatus, SoulLoaderLike,
     SoulLoaderWithPersistence, ToolContext, ToolExecutionResult, UserProfileStoreLike,
 };
+use sb_contracts::agents::tools::tool_input::summarize_input_value;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::channels::channel_interface::Channel;
 use sb_contracts::dashboard::workspace_events::{
@@ -139,6 +140,76 @@ fn number_of(value: &Value) -> f64 {
 /// `String(value ?? "").slice(0, max)`.
 fn preview(content: &JsString, max: usize) -> JsString {
     content.slice(0, Some(max as i64))
+}
+
+/// The writing tools of the original and the field each reads first. Handed `null` they throw
+/// there and do nothing, where `{}` would let them run.
+const FIRST_FIELD_READ: [(&str, &str); 30] = [
+    ("browser_automation", "action"),
+    ("create_personality", "name"),
+    ("create_skill", "name"),
+    ("file_delete", "path"),
+    ("file_delete_directory", "path"),
+    ("file_edit", "path"),
+    ("file_rename", "old_path"),
+    ("file_write", "path"),
+    ("git_branch", "action"),
+    ("git_commit", "message"),
+    ("git_push", "remote"),
+    ("git_stash", "action"),
+    ("obsidian_append", "path"),
+    ("rag_index", "file_path"),
+    ("shell_exec", "command"),
+    ("strada_create_component", "name"),
+    ("strada_create_mediator", "name"),
+    ("strada_create_module", "name"),
+    ("strada_create_system", "name"),
+    ("switch_personality", "profile"),
+    ("unity_bind_sprite", "target"),
+    ("unity_generate_audio", "name"),
+    ("unity_generate_mesh", "provider"),
+    ("unity_generate_sprite", "provider"),
+    ("unity_my_assets_cloud", "action"),
+    ("unity_place_prefab", "scene"),
+    ("unity_prerender_frames", "prefab"),
+    ("vault_init", "vaultId"),
+    ("vault_sync", "vaultId"),
+    ("vault_write_note", "path"),
+];
+
+/// What the original's writing tool `name` comes to when the input is no object and `{}` would
+/// not stand for it. `None`: the tool runs.
+fn refused_unread_input(
+    name: &str,
+    input: &Value,
+    context: &ToolContext,
+) -> Option<Result<ToolExecutionResult, AppError>> {
+    if input.as_object().is_some() {
+        return None;
+    }
+    let (_, field) = FIRST_FIELD_READ.iter().find(|(tool, _)| *tool == name)?;
+    // The note writer answers before it reads anything when it has no vault registry.
+    if name == "vault_write_note" && context.vault_registry.is_none() {
+        return None;
+    }
+    if let Value::Null = input {
+        let mut error = AppError::new(format!(
+            "Cannot read properties of null (reading '{field}')"
+        ));
+        error.name = "TypeError".to_owned();
+        return Some(Err(error));
+    }
+    // These two show the input they refuse.
+    if !matches!(name, "file_write" | "file_edit") {
+        return None;
+    }
+    let mut content = JsString::from("Error: 'path' is required. Received input: ");
+    content.push(&summarize_input_value(input));
+    Some(Ok(ToolExecutionResult {
+        content,
+        is_error: Some(true),
+        metadata: None,
+    }))
 }
 
 fn input_object(input: &Value) -> Object {
@@ -1055,13 +1126,17 @@ impl Orchestrator {
     /// `tool.execute(input, context)`: a synthesized chain maps from the value the model sent.
     async fn execute_tool(
         tool: Rc<dyn ITool>,
+        name: &str,
         input: Value,
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
-        match Self::chain_dispatch_tool(tool.as_ref()) {
-            Some(chain) => chain.execute_given(input, context).await,
-            None => tool.execute(input_object(&input), context).await,
+        if let Some(chain) = Self::chain_dispatch_tool(tool.as_ref()) {
+            return chain.execute_given(input, context).await;
         }
+        if let Some(answer) = refused_unread_input(name, &input, &context) {
+            return answer;
+        }
+        tool.execute(input_object(&input), context).await
     }
 
     /// The tool itself, under the one editor lock where the tool drives the editor.
@@ -1073,12 +1148,13 @@ impl Orchestrator {
         chat_id: String,
     ) -> Task<Result<ToolExecutionResult, AppError>> {
         if !is_unity_editor_exclusive_tool(&name) {
-            return start(async move { Self::execute_tool(tool, input, context).await });
+            return start(async move { Self::execute_tool(tool, &name, input, context).await });
         }
         let waited = name.clone();
+        let waited_name = name.clone();
         start(with_unity_editor_lock(
             name,
-            move || async move { Self::execute_tool(tool, input, context).await },
+            move || async move { Self::execute_tool(tool, &waited_name, input, context).await },
             Some(Box::new(move |wait| {
                 let _ = log_unity_editor_wait(&waited, &chat_id, &wait);
             })),

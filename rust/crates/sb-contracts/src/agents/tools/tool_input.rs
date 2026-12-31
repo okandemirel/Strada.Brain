@@ -82,7 +82,12 @@ const INPUT_PREVIEW_MAX: usize = 200;
 
 /// The input as an error message shows it.
 pub fn summarize_input(input: &Object) -> JsString {
-    let Ok(text) = stringify(&Value::Object(input.clone())) else {
+    summarize_input_value(&Value::Object(input.clone()))
+}
+
+/// The same over a value that is no object.
+pub fn summarize_input_value(input: &Value) -> JsString {
+    let Ok(text) = stringify(input) else {
         return JsString::from("[unserializable input]");
     };
     let text = JsString::from(text.as_str());
