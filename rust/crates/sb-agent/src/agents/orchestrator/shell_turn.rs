@@ -529,14 +529,7 @@ impl Orchestrator {
                 .map(|s| s as Rc<dyn GoalTreeSink>),
             record_provider_usage: Rc::new(
                 move |provider: &str, usage: Option<&TokenUsage>, on_usage, model: Option<&str>| {
-                    if let Err(error) =
-                        this.record_provider_usage(provider, usage, on_usage.as_ref(), model)
-                        && let Ok(logger) = log()
-                    {
-                        let mut meta = sb_log::Meta::new();
-                        meta.insert("error", error.message);
-                        let _ = logger.debug("Provider usage was not recorded", Some(meta));
-                    }
+                    this.record_provider_usage(provider, usage, on_usage.as_ref(), model)
                 },
             ),
         }

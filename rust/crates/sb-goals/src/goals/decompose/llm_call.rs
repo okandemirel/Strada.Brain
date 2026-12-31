@@ -93,16 +93,24 @@ impl GoalDecomposer {
         let served = self
             .ladder(&provider, &system_prompt, &user_message, &options)
             .await;
+        // Billed before the parse: a reply the parse refuses still cost its tokens. A record
+        // that fails ends the call as a failed one.
+        let served = served.and_then(|response| {
+            response
+                .map(|response| {
+                    let unmeasured = report_decomposition_usage(
+                        options.on_usage.as_ref(),
+                        (&response).into(),
+                        &provider.name(),
+                        None,
+                    )?;
+                    Ok((response, unmeasured))
+                })
+                .transpose()
+        });
         let error = match served {
             Ok(None) => return Ok(None),
-            Ok(Some(response)) => {
-                // Billed before the parse: a reply the parse refuses still cost its tokens.
-                let unmeasured = report_decomposition_usage(
-                    options.on_usage.as_ref(),
-                    (&response).into(),
-                    &provider.name(),
-                    None,
-                );
+            Ok(Some((response, unmeasured))) => {
                 if let Some(unmeasured) = unmeasured {
                     yield_now().await;
                     let mut meta = Meta::new();
@@ -182,7 +190,7 @@ impl GoalDecomposer {
                 &error,
                 &provider.name(),
                 None,
-            );
+            )?;
             if aborted() {
                 return Ok(None);
             }

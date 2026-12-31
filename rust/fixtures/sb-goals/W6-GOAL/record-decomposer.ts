@@ -140,6 +140,7 @@ async function run(input: any) {
     return {
       text: next.text, toolCalls: [], stopReason: next.stop,
       ...(next.usage ? { usage: next.usage } : {}),
+      ...(next.auxiliary ? { auxiliaryUsage: next.auxiliary } : {}),
       ...(next.servedBy ? { servedBy: { provider: next.servedBy.provider, ...(next.servedBy.model ? { model: next.servedBy.model } : {}) } } : {}),
     };
   };
@@ -161,7 +162,12 @@ async function run(input: any) {
       ...(c.live === null ? {} : { liveProviderCount: () => c.live }),
     });
   }
-  const onUsage = input.sink ? (u: any) => events.push({ usage: { provider: u.provider, model: u.model ?? null, input: u.usage.inputTokens, output: u.usage.outputTokens } }) : undefined;
+  let reported = 0;
+  const onUsage = input.sink ? (u: any) => {
+    events.push({ usage: { provider: u.provider, model: u.model ?? null, input: u.usage.inputTokens, output: u.usage.outputTokens } });
+    // The ledger that refuses: the sink throws at the reports the case names.
+    if (input.refuse?.at.includes(reported++)) throw new Error(input.refuse.message);
+  } : undefined;
   let result: any;
   try {
     let tree: any;
@@ -201,6 +207,44 @@ for (let i = 0; i < TOTAL; i++) {
   const input = scripted();
   await record.caseAsync(`${input.kind} ${i}`, input.kind, input, () => run(input));
 }
+// Cost records that fail. Written out, not drawn: the seeded cases above stay as they are.
+const used = { inputTokens: 1200, outputTokens: 800, totalTokens: 2000 };
+const two = (flagged: number) => JSON.stringify({ nodes: [
+  { id: "s1", task: "Implement the slot service", dependsOn: [], needsFurtherDecomposition: flagged > 0 },
+  { id: "s2", task: "Assemble the main scene", dependsOn: ["s1"], needsFurtherDecomposition: flagged > 1 },
+] });
+const reply = (flagged = 0, more: object = {}) => ({ text: two(flagged), stop: "end_turn", usage: used, servedBy: null, chunks: null, abort: false, ...more });
+const failed = (message: string, more: object = {}) => ({ error: { message, quota: false, usage: used }, cool: false, abort: false, ...more });
+const LOCKED = "database is locked";
+const OUTAGE_WORDS = "429 from the ledger";
+function refused(script: any[], at: number[], more: object = {}) {
+  return {
+    kind: "proactive", session: "s1", task: TASKS[0], context: null, maxDepth: 1, backoff: [0, 2, 2, 2], streaming: false,
+    capable: true, maxTokens: 16384, signal: "none", cooling: false, provider: true, sink: true, script, refuse: { at, message: LOCKED }, ...more,
+  };
+}
+const reactiveTree = {
+  rootId: "root", sessionId: "s1", task: TASKS[0], createdAt: -50, planSummary: null,
+  nodes: [
+    { id: "root", parentId: null, task: TASKS[0], dependsOn: [], depth: 0, status: "pending", createdAt: -50, updatedAt: -50 },
+    { id: "k0", parentId: "root", task: "Implement the slot service", dependsOn: [], depth: 1, status: "failed", createdAt: -20, updatedAt: -10 },
+  ],
+};
+const REFUSALS: [string, any][] = [
+  ["the reply's cost, once", refused([reply(), reply()], [0])],
+  ["the reply's cost, both times", refused([reply(), reply()], [0, 1])],
+  ["a failed attempt's cost stops the ladder", refused([failed("HTTP 503 Service Unavailable"), reply()], [0])],
+  ["a failed attempt's cost on a quota stop", refused([failed("usage quota exhausted", { error: { message: "usage quota exhausted", quota: true, usage: used } }), reply()], [0])],
+  ["a failed attempt's cost after the cancel", refused([failed("terminated", { abort: true })], [0], { signal: "live" })],
+  ["the superseded attempts' cost ends the reporting", refused([reply(0, { auxiliary: used }), reply()], [0])],
+  ["words of an outage reach the caller", refused([reply()], [0], { refuse: { at: [0], message: OUTAGE_WORDS } })],
+  ["a failed attempt's cost in the words of an outage reaches the caller", refused([failed("HTTP 503 Service Unavailable"), reply()], [0], { refuse: { at: [0], message: OUTAGE_WORDS } })],
+  ["a sub-goal's cost leaves it unexpanded", refused([reply(2), reply(), reply()], [1], { maxDepth: 3 })],
+  ["a sub-goal's cost in the words of an outage ends the expanding", refused([reply(2), reply(), reply()], [1], { maxDepth: 3, refuse: { at: [1], message: OUTAGE_WORDS } })],
+  ["a replan's cost", refused([reply()], [0], { kind: "reactive", maxDepth: 3, tree: reactiveTree, failing: "k0", reflection: "compile error: CS0103" })],
+  ["a replan's cost in the words of an outage", refused([reply()], [0], { kind: "reactive", maxDepth: 3, tree: reactiveTree, failing: "k0", reflection: "", refuse: { at: [0], message: OUTAGE_WORDS } })],
+];
+for (const [name, input] of REFUSALS) await record.caseAsync(`ledger refuses ${name}`, input.kind, input, () => run(input));
 for (const text of ["", "no block", "<reasoning></reasoning>", "<reasoning>   </reasoning>", "<REASONING>up</REASONING>", "<reasoning>open ended", `<reasoning>${"a".repeat(2500)}</reasoning>`, `<reasoning>${"a".repeat(2501)}</reasoning>`, `<reasoning>😀${"b".repeat(2499)}</reasoning>`, "a <reasoning> one </reasoning><reasoning> two </reasoning>"]) {
   record.case(`reasoning ${text.length} ${text.slice(0, 20)}`, "reasoning", { text }, () => extractReasoning(text) ?? null);
 }

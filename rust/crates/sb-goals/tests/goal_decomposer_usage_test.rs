@@ -54,7 +54,11 @@ type Records = Rc<RefCell<Vec<DecompositionUsage>>>;
 fn sink() -> (DecompositionUsageSink, Records) {
     let records = Records::default();
     let into = records.clone();
-    (Rc::new(move |u| into.borrow_mut().push(u)), records)
+    let sink: DecompositionUsageSink = Rc::new(move |u| {
+        into.borrow_mut().push(u);
+        Ok(())
+    });
+    (sink, records)
 }
 
 fn record(provider: &str, input: f64, output: f64) -> DecompositionUsage {
@@ -322,12 +326,7 @@ fn bills_each_usage_by_part_under_its_own_provider_and_model_not_the_chains_name
         usage_by: vec![part],
     }));
 
-    assert!(report_failed_attempt_usage(
-        Some(&on_usage),
-        &error,
-        "chain(a→b)",
-        None
-    ));
+    assert!(report_failed_attempt_usage(Some(&on_usage), &error, "chain(a→b)", None).unwrap());
     assert_eq!(
         *records.borrow(),
         [DecompositionUsage {

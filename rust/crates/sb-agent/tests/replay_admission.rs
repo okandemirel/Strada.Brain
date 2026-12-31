@@ -444,7 +444,8 @@ impl NodeSupervisor for Brain {
                     ("inputTokens", Value::from(7.0)),
                     ("outputTokens", Value::from(3.0)),
                 ])),
-            });
+            })
+            .unwrap();
         }
         if let Some(message) = text(&self.spec, "throws") {
             return Err(AppError::new(message));

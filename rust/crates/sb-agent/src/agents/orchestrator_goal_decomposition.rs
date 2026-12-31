@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use hashlink::LinkedHashMap;
+use sb_contracts::AppError;
 use sb_contracts::agents::agent_state::AgentState;
 use sb_contracts::agents::providers::billed_call::ServedUsage;
 use sb_contracts::agents::providers::provider_core_interface::TokenUsage;
@@ -45,8 +46,9 @@ impl GoalTreeSink for GoalStorage {
 }
 
 /// The hook a model turn bills through (`Orchestrator.recordProviderUsage`).
-pub type RecordProviderUsage =
-    Rc<dyn Fn(&str, Option<&TokenUsage>, Option<UsageHandler>, Option<&str>)>;
+pub type RecordProviderUsage = Rc<
+    dyn Fn(&str, Option<&TokenUsage>, Option<UsageHandler>, Option<&str>) -> Result<(), AppError>,
+>;
 
 #[derive(Clone)]
 pub struct GoalDecompositionDeps {
@@ -72,7 +74,7 @@ pub fn decomposition_usage_sink(
             Some(&served.usage),
             on_usage.clone(),
             served.model.as_deref(),
-        );
+        )
     })
 }
 
