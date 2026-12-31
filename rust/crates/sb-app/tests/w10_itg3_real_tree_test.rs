@@ -1,6 +1,8 @@
 //! `src/core/real-tree-verifier.test.ts`, run against the compile rung the daemon stage
 //! installs: the original pins the same rule with a copy of it.
 
+#![allow(clippy::unwrap_used)]
+
 mod w10_boot3_support;
 
 use sb_app::core::bootstrap_stages::stage_runtime::guardian_wiring::make_guardian_verify;
