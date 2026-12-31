@@ -100,3 +100,82 @@ Test "none" means no test drives the Windows arm. A `cfg!(windows)`-only arm can
 | scripts/build-package.mjs, eval/north-star-scorecard.mjs | — | not ported | — |
 
 Not path behaviour: the `sep` / "delimiter" matches in csharp-source, orchestrator-session-manager, browser-automation, module-templates, slack/app, rag.interface, the terminal-wizard banner, server-system-routes, logger, prompt-injection, and dm-policy.ts:316.
+
+## Unix-only tests
+
+Each is `#[cfg(unix)]` on the test itself; no test file is switched off whole. Paths are under
+`rust/crates/`. Unless named below, nothing on Windows checks the same behaviour.
+
+| File | Tests | Reason |
+|---|---|---|
+| sb-acceptance/tests/acceptance_checkout_git.rs | `a_git_that_floods_a_stream_leaves_it_to_the_folder_on_disk`, `a_git_past_its_time_is_asked_to_end` | Unix only: every test here puts a `#!/bin/sh` stand-in for git on `PATH` |
+| sb-acceptance/tests/acceptance_files_disk.rs | `a_folder_the_system_will_not_let_go_is_worded_as_rm_words_it` | Unix only: a folder made undeletable by its mode bits |
+| sb-acceptance/tests/acceptance_gate.rs | `a_previous_record_the_system_will_not_let_go_is_worded_as_rm_words_it` | `rmSync` words a refusal in its own way. Root is refused nothing, so there is nothing to see |
+| sb-acceptance/tests/w6b_verdict.rs | `neither_the_verdict_a_folder_nor_a_link_is_a_save` | gated before this unit |
+| sb-backup/tests/backup_test.rs | `restores_the_spool_as_0700_directories_of_0600_files` | the assertions are Unix mode bits |
+| sb-backup/tests/restore_test.rs | `replaces_nothing_when_a_later_destination_cannot_be_written`, `puts_back_a_database_it_had_already_replaced_when_a_later_swap_fails` | Windows' read-only attribute does not stop writes into a directory |
+| sb-channels/tests/npm_check_cwd_test.rs | `without_a_configuration_it_is_the_working_directory_and_throws_where_that_is_gone` | Unix only: Windows cannot remove the current directory of a process |
+| sb-codeintel/tests/analyzer_test.rs | `reports_an_unreadable_file_as_skipped_rather_than_as_analyzed` | reason: needs mode 000 (or /proc) |
+| sb-codeintel/tests/api_sync_test.rs | `reuses_a_fresh_valid_clone_without_cloning`, `replaces_a_leftover_directory_that_is_not_a_checkout`, `replaces_a_clone_whose_head_does_not_resolve`, `refreshes_a_day_old_clone_and_keeps_serving_it_when_the_refresh_fails` | needs the /bin/sh fake git |
+| sb-codeintel/tests/git_fallback_test.rs | `a_failed_re_clone_keeps_the_stale_cache_and_serves_it`, `the_clone_does_not_block_the_event_loop`, `a_successful_re_clone_replaces_the_cache` | needs the /bin/sh fake git |
+| sb-codeintel/tests/unity_guid_resolver_test.rs | `an_unreadable_directory_blocks_the_delete_and_names_the_directory` | reason: needs mode 000 on a directory |
+| sb-config/tests/interop.rs | `a_save_of_the_original_holds_off_this_one`, `a_save_of_this_port_holds_off_the_original`, `a_lock_left_by_a_killed_save_of_the_original_is_broken` | the save is held on a FIFO |
+| sb-config/tests/preset_cli_test.rs | `leaves_the_env_readable_by_its_owner_only` | the assertion is the Unix mode bits |
+| sb-devtools/tests/developer_checks_held_out_test.rs | `an_empty_python_is_refused_before_anything_starts`, `a_python_without_an_interpreter_line_is_run_by_sh`, `a_progress_line_of_the_fetch_is_printed_while_the_fetch_runs` | Windows refuses the weights check before it looks at `LIVE_VERIFY_PYTHON`; a script that `/bin/sh` runs for want of an interpreter line; the stand-in for `python3` is a `/bin/sh` script |
+| sb-devtools/tests/live_verify_providers_test.rs | `scripts_ci_live_verify_providers_mjs_runs_when_started_by_a_symlinked_path` | gated before this unit |
+| sb-devtools/tests/live_verify_weights_test.rs | `re_pins_the_cached_commit_from_disk_under_hf_hub_offline_1_with_no_network_or_process_attempt`, `scripts_ci_live_verify_weights_mjs_runs_when_started_by_a_symlinked_path` | gated before this unit |
+| sb-devtools/tests/original_cases_test.rs | `the_boot_smoke_accepts_the_overrides_the_runner_drives_it_with` | expects exit 0 after a shutdown by `SIGTERM`; Windows can only kill the daemon |
+| sb-devtools/tests/recorded_tools_test.rs | `the_release_smoke_gives_the_original_verdicts` | every case drives the world's `strada`, a `/bin/sh` script |
+| sb-devtools/tests/session_test.rs | `an_exit_right_after_the_awaited_text_is_told_to_the_next_wait`, `an_exit_during_a_pause_is_told_to_nobody` | runs `/bin/sh` and `/bin/sleep` |
+| sb-extensions/tests/bundled_files_test.rs | `a_bundled_program_sees_the_process_environment_only` | runs a /bin/sh script |
+| sb-extensions/tests/file_utils_test.rs | `names_the_files_it_could_not_read_or_that_were_over_the_size_limit`, `says_no_file_was_searched_when_every_file_was_skipped`, `never_opens_a_fifo_in_the_project` | reason: needs mode 000; reason: needs a FIFO |
+| sb-extensions/tests/project_files_test.rs | `yields_regular_files_only_never_through_symlinks_never_sensitive_entries`, `reads_a_regular_file_up_to_the_limit_and_refuses_anything_else` | reason: needs a FIFO |
+| sb-goals/tests/decomposition_failure_archive_test.rs | `an_empty_home_is_the_home` | The test runs itself again in a process whose `HOME` is empty |
+| sb-instance/tests/runtime_lifecycle_test.rs | `a_live_runtime_that_chdird_to_its_config_root_is_found_and_stopped_whatever_language_its_user_speaks` | Unix only: start times are read under a Unix locale, and the holder is ended with `kill -9` |
+| sb-js/tests/dir.rs | `lists_as_node_lists` | The names are not ones a file system would fold, but links need a system that has them |
+| sb-js/tests/walk.rs | `walks_as_glob_walks` | Only Linux and macOS have a recording: the walk's answers are the system's own |
+| sb-launcher/tests/cli_test.rs | `recorded_commands`, `held_out_commands` | Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git |
+| sb-launcher/tests/launcher_test.rs | `installs_user_local_wrappers_and_updates_the_detected_zsh_profile_idempotently`, `exits_non_zero_and_keeps_gits_error_off_the_terminal_when_git_cannot_answer`, `executes_a_cmd_stub_in_a_directory_with_a_space_through_the_real_shell` | gated before this unit |
+| sb-launcher/tests/replay_test.rs | `recorded_functions_with_gits_words` | Unix only: the words are a `#!/bin/sh` fake git's |
+| sb-launcher/tests/windows_scripts_test.rs | `the_app_is_told_the_node_that_runs_and_the_real_checkout`, `with_no_launcher_beside_it_the_windows_script_leaves_with_nodes_status` | real folder. The scripts are the Windows ones; the machine is this one; Node's answer to a file that is not there is exit status 1 |
+| sb-log/tests/runtime_paths_test.rs | `resolves_relative_strada_home_against_the_launch_cwd_even_when_cwd_fallback_is_needed_elsewhere` | removed. Where the system still answers for one, the answer is that folder, not the home |
+| sb-memory/src/memory/unified/agentdb_vector/index_store.rs | `says_what_rm_sync_says_of_a_path_it_cannot_remove` | reason: a link loop and the messages of Unix errors |
+| sb-proc/tests/bounded_process_test.rs | `a_deploy_script_that_leaves_a_background_process_holding_stdout_still_completes`, `a_timed_out_deploy_script_is_terminated_together_with_its_process_tree`, `a_readiness_test_command_that_leaves_a_watcher_behind_still_yields_a_verdict_and_the_watcher_is_stopped`, `resolves_at_the_hard_deadline_and_reports_the_timeout` | gated before this unit |
+| sb-proc/tests/exec_file_no_throw_test.rs | `carries_the_commands_real_exit_code`, `reports_a_timeout_as_124_and_says_so`, `reports_success_as_0`, `runs_in_the_given_working_directory` | Unix only: runs a real `/bin/sh -c` |
+| sb-proc/tests/process_runner_test.rs | `stops_waiting_for_a_grandchild_holding_the_pipe_open`, `leaves_nothing_of_the_command_running`, `still_reports_an_ordinary_command_normally`, `carries_a_failing_commands_exit_code`, `reports_a_timeout_as_exit_code_124_even_when_the_killed_command_exits_with_a_code_of_its_own`, `answers_anyway_rather_than_waiting_on_the_pipe`, `keeps_the_head_and_the_tail_and_marks_and_counts_the_dropped_middle`, `applies_the_same_to_stderr`, `decodes_a_multi_byte_character_split_across_two_reads`, `never_cuts_an_astral_character_in_half_at_the_capture_limit`, `leaves_output_within_the_cap_untouched_and_unmarked`, `a_cancelled_command_is_killed_and_reported_as_cancelled_rather_than_as_a_timeout` | Unix only: runs a real `/bin/bash` pipeline; Unix only: mode bit, `#!/bin/bash` script and `pgrep`; Unix only: runs a real `/bin/sh -c`; Unix only: a shell `trap` on SIGTERM; Unix only: the grandchild leaves the process group with `setsid`; Unix only: `/bin/sh` running `awk`; Unix only: `/bin/sh`, and signal 0 to look for the process |
+| sb-proc/tests/system_test.rs | `a_command_that_writes_without_end_waits_to_be_heard`, `the_environment_reaches_the_child_as_process_env_holds_it`, `a_run_without_descriptors_rejects_and_its_error_is_not_heard`, `nothing_hears_the_child_of_an_on_spawn_that_throws` | /bin/sh and yes; windows_spawn_test has the machine's own commands; bytes that are no UTF-8 and /usr/bin/env; on Windows see windows_spawn_test; a descriptor limit, which Windows has not; /bin/sh, head and /dev/zero |
+| sb-providers/tests/system_spawn_test.rs | `spawn_sync_answers_with_the_status_and_what_was_printed`, `spawn_sync_ends_a_program_that_outlasts_its_timeout`, `spawn_sync_keeps_what_was_printed_before_the_timeout_and_then_closes_the_pipes`, `spawn_sync_stops_a_program_that_prints_more_than_the_buffer_holds`, `login_spawn_reports_both_streams_and_the_exit_code` | runs `sh`, which Windows does not have; runs the Unix program `sleep`; an `sh` script with a `TERM` trap and a broken pipe |
+| sb-providers/tests/w3_prv4_codex_test.rs | `the_deadline_settles_even_when_a_descendant_keeps_the_pipes_open`, `a_process_that_ends_normally_settles_on_close_with_its_exit_code` | gated before this unit |
+| sb-replay/tests/shadow.rs | `what_nobody_may_read_or_write_is_compared_and_cleared_away` | the assertions are Unix modes that shut their owner out |
+| sb-retrieval/src/rag/fsx.rs | `a_refused_removal_is_worded_by_rm` | gated before this unit |
+| sb-retrieval/tests/vault_watcher_test.rs | `a_touched_file_that_became_unreadable_changes_and_goes` | needs mode 000 |
+| sb-retrieval/tests/w4_vault_obsidian_test.rs | `a_sync_that_cannot_read_a_note_keeps_its_rows`, `a_sync_whose_walk_cannot_read_a_directory_does_not_prune_the_notes_under_it` | reason: needs mode 000 |
+| sb-retrieval/tests/w4_vault_self_test.rs | `a_sync_does_not_prune_the_files_under_a_directory_it_could_not_read` | reason: needs mode 000 |
+| sb-retrieval/tests/w4_vault_unity_test.rs | `a_file_whose_read_fails_keeps_its_rows_and_reindex_file_rejects`, `a_file_whose_lstat_fails_keeps_its_rows_and_reindex_file_rejects`, `a_sync_whose_walk_cannot_read_a_directory_does_not_prune_the_files_under_it`, `a_sync_names_the_file_it_could_not_read_as_failed` | reason: needs mode bits that deny reads |
+| sb-rt/tests/process_start_time_test.rs | `reads_a_start_time_whatever_language_the_shell_speaks` | The environment is the process's: each language is a child of this test's own binary |
+| sb-rt/tests/strada_home_entry_test.rs | `hands_back_a_strada_entry_it_cannot_inspect_so_the_callers_own_read_fails_closed` | As the original, not run by the administrator, whom no mode keeps out |
+| sb-security/src/security/browser_security/system_lookup.rs | `codes_have_their_libuv_names` | the numbers of POSIX getaddrinfo |
+| sb-session/tests/manager_disk_test.rs | `a_write_that_fails_part_way_leaves_the_previous_file_intact` | fails the write. The limit is the process's, so the body runs in a child of its own |
+| sb-testkit/tests/platform.rs | `says_whether_a_closed_file_can_be_read`, `a_temporary_directory_is_made_where_node_looks_for_one`, `git_is_asked_with_no_input` | gated before this unit |
+| sb-unity/tests/runner_process.rs | `kills_what_the_child_started_not_just_the_child`, `a_run_that_finishes_in_time_keeps_its_exit_code_and_output` | Unix only: runs a real `sh` and `ps` |
+| sb-unity/tests/unity_prerender.rs | `a_nonzero_wrapper_exit_keeps_waiting_for_frames`, `the_default_folder_keeps_the_prefabs_units`, `an_authored_frame_meta_survives_a_re_render` | Unix only: runs the `#!/bin/sh` stand-in for the Unity CLI |
+| sb-verify/tests/spec_scope.rs | `stops_on_a_symlink_cycle_and_reports_a_partial_corpus` | The TypeScript skips this on win32 |
+| sb-verify/tests/verifier_pipeline_unverifiable.rs | `a_linked_directory_is_not_followed_so_the_scan_is_incomplete`, `the_run_made_the_blocker_through_the_roots_real_spelling` | gated before this unit |
+| sb-workspace/tests/lease_commit.rs | `a_commit_whose_ledger_cannot_be_removed_still_succeeds` | reason: a folder without its write bit keeps the ledger from being removed |
+| sb-workspace/tests/lease_commit_seed.rs | `acquires_a_lease_when_one_project_directory_cannot_be_stat_walked`, `a_permission_change_that_moved_no_byte_is_not_a_conflict` | reason: a folder whose entries cannot be looked at is a mode bit; reason: the change under test is a mode bit |
+
+Spawning real commands, which `sb-proc`'s Unix tests do with `/bin/sh`, is checked on Windows by
+`sb-proc/tests/windows_spawn_test.rs`.
+
+## Cases left out on Windows
+
+Played everywhere else; left out of the list on Windows because they run a `/bin/sh` stand-in.
+
+| Test | Operations | Cases |
+|---|---|---|
+| sb-speech/tests/replay.rs | `local`, `incoming`, `ticks` | 612 |
+| sb-unity/tests/replay_w7_uni2.rs | `setup` | 36 |
+| sb-unity/tests/replay_w7_uni3.rs | `prerender` | 32 |
+| sb-config/tests/w2_cfg2_replay.rs | "world" cases (`git`, `npm`, `which`) | 415 of 417 |
+| sb-devtools/tests/recorded_tools_test.rs | boot and acceptance cases (signals, modes, `npm`) | 13 of 24 boot, all but 5 acceptance |
+| sb-proc/tests/scenario_replay.rs | cases that run a real command | see the test |
