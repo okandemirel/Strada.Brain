@@ -30,8 +30,21 @@ use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, ServedModel, UserContent, UserMessage,
 };
 use sb_contracts::agents::supervisor::supervisor_types::{WorkerRunMode, WorkerRunStatus};
-use sb_contracts::channels::channel_core_interface::{IChannelSender, SendMarkdownOptions};
-use sb_contracts::channels::channel_interface::Channel;
+use sb_contracts::channels::channel_core_interface::{
+    IChannelCore, IChannelReceiver, IChannelSender, MessageHandler, SendMarkdownOptions,
+};
+use sb_contracts::channels::channel_interface::{Channel, IChannelAdapter};
+use sb_contracts::tasks::types::Task;
+use sb_contracts::traits::{TaskControl, TaskControlSubmitOptions};
+use sb_daemon::agent_core::agent_core::{AgentCore, AgentCoreParts};
+use sb_daemon::agent_core::agent_core_types::{
+    BudgetRefUsage, BudgetTrackerRef, PartialAgentCoreConfig,
+};
+use sb_daemon::agent_core::observation_engine::ObservationEngine;
+use sb_daemon::agent_core::observation_types::{
+    AgentObservation, ObservationOptions, ObservationSource, Observer, create_observation,
+};
+use sb_daemon::agent_core::priority_scorer::PriorityScorer;
 use sb_engine::agent_core::engine::engine_deps::ToolExecutionMode;
 use sb_engine::agent_core::engine::review::{
     ReviewShellOptions, review_shell_command_with_provider,
@@ -561,6 +574,116 @@ fn a_substituted_model_from_boot_to_the_wire_is_asked_for_the_turn_kept_for_the_
             &message(&world, &orchestrator, "owner").await
         ));
         assert!(has_newcomer(&message(&world, &orchestrator, "later").await));
+    });
+}
+
+// ── the daemon's reasoning loop ────────────────────────────────────────────
+
+#[async_trait::async_trait(?Send)]
+impl IChannelCore for Cli {
+    fn name(&self) -> String {
+        "cli".to_owned()
+    }
+    async fn connect(&self) -> Result<(), AppError> {
+        Ok(())
+    }
+    async fn disconnect(&self) -> Result<(), AppError> {
+        Ok(())
+    }
+    fn is_healthy(&self) -> bool {
+        true
+    }
+}
+
+impl IChannelReceiver for Cli {
+    fn on_message(&self, _: MessageHandler) {}
+}
+
+impl IChannelAdapter for Cli {}
+
+struct NoTasks;
+
+impl TaskControl for NoTasks {
+    fn submit(
+        &self,
+        _: String,
+        _: String,
+        _: String,
+        _: Option<TaskControlSubmitOptions>,
+    ) -> Result<Task, AppError> {
+        Err(AppError::new("nothing is submitted here"))
+    }
+    fn get_status(&self, _: String) -> Result<Option<Task>, AppError> {
+        Ok(None)
+    }
+    fn list_active_tasks(&self, _: String) -> Result<Vec<Task>, AppError> {
+        Ok(Vec::new())
+    }
+    fn list_all_active_tasks(&self) -> Result<Vec<Task>, AppError> {
+        Ok(Vec::new())
+    }
+    fn fail(&self, _: String, _: String) -> Result<(), AppError> {
+        Ok(())
+    }
+}
+
+struct Unspent;
+
+impl BudgetTrackerRef for Unspent {
+    fn get_usage(&self) -> Result<BudgetRefUsage, AppError> {
+        Ok(BudgetRefUsage {
+            used_usd: 0.0,
+            limit_usd: Some(10.0),
+            pct: 0.0,
+        })
+    }
+}
+
+struct RedBuild;
+
+impl Observer for RedBuild {
+    fn name(&self) -> &str {
+        "build"
+    }
+    fn collect(&self) -> Result<Vec<AgentObservation>, AppError> {
+        Ok(vec![create_observation(
+            ObservationSource::Build,
+            "The build is red",
+            ObservationOptions {
+                priority: Some(90.0),
+                ..ObservationOptions::default()
+            },
+        )])
+    }
+}
+
+#[test]
+fn a_substituted_model_from_boot_to_the_wire_is_asked_by_the_daemon_s_own_reasoning_call_too() {
+    run(async {
+        let world = harness(ModelSelectionMode::Auto, NEW);
+        let engine = Rc::new(ObservationEngine::new());
+        engine.register(Rc::new(RedBuild));
+        let core = AgentCore::new(AgentCoreParts {
+            observation_engine: engine,
+            priority_scorer: PriorityScorer::new(None),
+            provider: world.manager.get_provider("owner").unwrap(),
+            task_manager: Rc::new(NoTasks),
+            channel: Rc::new(Cli),
+            budget_tracker: Rc::new(Unspent),
+            instinct_retriever: None,
+            config: PartialAgentCoreConfig {
+                min_observation_priority: Some(30.0),
+                min_reasoning_interval_ms: Some(0.0),
+                budget_floor_pct: Some(10.0),
+            },
+            provider_router: Some(world.router.clone()),
+            provider_manager: Some(world.manager.clone()),
+            health: world.health.clone(),
+        });
+        world.wire.asked.borrow_mut().clear();
+        within("the tick", core.tick()).await;
+        let asked = world.wire.asked.borrow().clone();
+        assert_eq!(asked.first().map(String::as_str), Some(NEWCOMER));
     });
 }
 
