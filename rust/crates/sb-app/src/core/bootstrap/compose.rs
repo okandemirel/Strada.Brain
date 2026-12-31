@@ -3,4 +3,5 @@
 pub mod host;
 pub mod placeholder_store;
 pub mod providers;
+pub mod tools;
 pub mod vaults;

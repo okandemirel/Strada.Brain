@@ -3,7 +3,10 @@
 use std::rc::Rc;
 
 use sb_codeintel::intelligence::framework::framework_sync_pipeline::WatchFactory;
+use sb_config::config::config_types::Config;
 use sb_config::config::strada_deps::DepsHost;
+use sb_extensions::skills::skill_manager::SkillManager;
+use sb_js::json::Object;
 use sb_log::runtime_paths::Env;
 use sb_net::net::Fetch;
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
@@ -36,4 +39,8 @@ pub struct BootHost {
     pub watch: Rc<dyn WatchFactory>,
     pub db: Db,
     pub obsidian_transport: Rc<dyn ObsidianTransport>,
+    /// `new SkillManager()`.
+    pub create_skill_manager: Rc<dyn Fn() -> SkillManager>,
+    /// The configuration as the object the skill gates read their dot paths from.
+    pub config_object: Rc<dyn Fn(&Config) -> Object>,
 }
