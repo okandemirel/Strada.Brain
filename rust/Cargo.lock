@@ -2045,6 +2045,7 @@ dependencies = [
  "sb-acceptance",
  "sb-agent",
  "sb-app",
+ "sb-backup",
  "sb-browser",
  "sb-budget",
  "sb-campaign",
