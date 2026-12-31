@@ -38,6 +38,11 @@ agent` is written and `#[ignore]`d: the executor does not read a task's `estimat
 session has open (a failed attach of the goal root, a failed cost record, the empty-string check
 after branch merges).
 
+The repair reached `feat/rust-next` while this unit's last gates ran, as `Task::estimated_cost_usd`
+(conflict-free with this branch). On a trial merge with `8e459f9a`, adding
+`t.estimated_cost_usd = Some(1.5);` and dropping the `ignore` makes the case pass, and the other
+cases of the five binaries pass too. The trial is not committed.
+
 ## Changes to the product code
 
 One porting error this unit's cases show: `emitGoalNarrative` had no `nodeId`. `emit_narrative`
@@ -82,3 +87,17 @@ temp folder. It has run on Linux only. No case depends on `process.platform`.
 ## Await points
 
 No async function was added or changed.
+
+## Gates
+
+On `e87c1d96`, this branch with `feat/rust-next` at `7d20e523` merged, Linux, Node 26.15.0, git
+2.43.0:
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass.
+- `python3 ci/shard.py 0..3 4`: 16193 tests passed, one program failed twice:
+  `xtask --test fix_guarded_rewrite_test` (3 tests). Not this unit's, and this branch does not
+  touch `xtask`. The test runs the printed `git rebase --autosquash` without `-i`, which git 2.43
+  accepts and ignores (tried in an empty repository); the unit that added it ran git 2.51.0.
+- `src/tests/provider-key-literals.test.ts` passes. `src/` and `scripts/` are not changed by this
+  unit.
+
