@@ -1,0 +1,183 @@
+# W10-BOOT2. One line per original case. Rust paths are under rust/crates/sb-app/tests/.
+# LEFT = not ported. The unit is not finished; see RECORD-W10-BOOT2.md.
+
+src/core/bootstrap-wiring.test.ts :: persists active task failures before closing storage -> w10_boot2_wiring.rs::persists_active_task_failures_before_closing_storage
+src/core/bootstrap-wiring.test.ts :: stops the guardian and the campaign before the executor and task failures (COR-9) -> w10_boot2_wiring.rs::stops_the_guardian_and_the_campaign_before_the_executor_and_task_failures
+src/core/bootstrap-wiring.test.ts :: falls back to taskStorage when taskManager is absent -> w10_boot2_wiring.rs::falls_back_to_task_storage_when_the_task_manager_is_absent
+src/core/bootstrap-wiring.test.ts :: disconnects the channel on shutdown -> w10_boot2_wiring.rs::disconnects_the_channel_on_shutdown
+src/core/bootstrap-wiring.test.ts :: stops dashboard when present -> w10_boot2_wiring.rs::stops_every_collaborator_that_is_present_once_each
+src/core/bootstrap-wiring.test.ts :: shuts down memoryManager when present -> w10_boot2_wiring.rs::stops_every_collaborator_that_is_present_once_each
+src/core/bootstrap-wiring.test.ts :: waits for the root orchestrator's session writes before closing the memory -> w10_boot2_wiring.rs::waits_for_the_root_orchestrators_session_writes_before_closing_the_memory
+src/core/bootstrap-wiring.test.ts :: stops learningPipeline when present -> w10_boot2_wiring.rs::stops_every_collaborator_that_is_present_once_each
+src/core/bootstrap-wiring.test.ts :: drains eventBus and learningQueue before stopping pipeline -> w10_boot2_wiring.rs::drains_the_event_bus_and_the_learning_queue_before_stopping_the_pipeline
+src/core/bootstrap-wiring.test.ts :: calls autoUpdater.shutdown when present -> w10_boot2_wiring.rs::stops_every_collaborator_that_is_present_once_each
+src/core/bootstrap-wiring.test.ts :: calls soulLoader.shutdown when present -> w10_boot2_wiring.rs::stops_every_collaborator_that_is_present_once_each
+src/core/bootstrap-wiring.test.ts :: stops all stoppable servers -> w10_boot2_wiring.rs::stops_every_collaborator_that_is_present_once_each
+src/core/bootstrap-wiring.test.ts :: stops eventBus-subscribed servers before draining the eventBus -> w10_boot2_wiring.rs::drains_the_event_bus_and_the_learning_queue_before_stopping_the_pipeline
+src/core/bootstrap-wiring.test.ts :: persists the embedding cache on shutdown, after RAG and memory shut down -> w10_boot2_wiring.rs::persists_the_embedding_cache_after_rag_and_memory_shut_down
+src/core/bootstrap-wiring.test.ts :: closes shared daemon storage on a clean shutdown -> w10_boot2_wiring.rs::stops_every_collaborator_that_is_present_once_each
+src/core/bootstrap-wiring.test.ts :: stops the framework sync watcher and closes the framework store on shutdown -> w10_boot2_wiring.rs::stops_every_collaborator_that_is_present_once_each
+src/core/bootstrap-wiring.test.ts :: continues remaining cleanup when one disposal step throws -> w10_boot2_wiring.rs::continues_remaining_cleanup_when_one_disposal_step_throws
+src/core/bootstrap-wiring.test.ts :: is idempotent — a second invocation does not re-run disposers -> w10_boot2_wiring.rs::a_second_invocation_does_not_re_run_the_disposers
+src/core/bootstrap-wiring.test.ts :: starts empty and tracks pushes via size -> w10_boot2_wiring.rs::disposables_start_empty_and_track_pushes
+src/core/bootstrap-wiring.test.ts :: runs disposers in reverse (LIFO) registration order -> w10_boot2_wiring.rs::disposables_run_newest_first_isolate_failures_and_are_idempotent
+src/core/bootstrap-wiring.test.ts :: awaits async disposers before resolving -> w10_boot2_wiring.rs::disposables_await_async_disposers_before_resolving
+src/core/bootstrap-wiring.test.ts :: isolates a throwing disposer so the rest still run -> w10_boot2_wiring.rs::disposables_run_newest_first_isolate_failures_and_are_idempotent
+src/core/bootstrap-wiring.test.ts :: isolates a rejecting async disposer so the rest still run -> w10_boot2_wiring.rs::disposables_run_newest_first_isolate_failures_and_are_idempotent
+src/core/bootstrap-wiring.test.ts :: is idempotent — a second teardown is a no-op -> w10_boot2_wiring.rs::disposables_run_newest_first_isolate_failures_and_are_idempotent
+src/core/bootstrap-wiring.test.ts :: teardown on an empty stack resolves without error -> w10_boot2_wiring.rs::disposables_run_newest_first_isolate_failures_and_are_idempotent
+src/core/bootstrap-wiring.test.ts :: registers a message handler on the channel -> w10_boot2_wiring.rs::registers_routes_and_tracks_a_message
+src/core/bootstrap-wiring.test.ts :: routes incoming messages through the message router -> w10_boot2_wiring.rs::registers_routes_and_tracks_a_message
+src/core/bootstrap-wiring.test.ts :: starts and ends task tracking -> w10_boot2_wiring.rs::registers_routes_and_tracks_a_message
+src/core/bootstrap-wiring.test.ts :: records activity when registry is provided -> w10_boot2_wiring.rs::records_activity_signals_the_heartbeat_and_binds_the_chat
+src/core/bootstrap-wiring.test.ts :: signals heartbeat on user activity -> w10_boot2_wiring.rs::records_activity_signals_the_heartbeat_and_binds_the_chat
+src/core/bootstrap-wiring.test.ts :: marks task as failed when routing throws -> w10_boot2_wiring.rs::marks_the_task_as_failed_when_routing_throws
+src/core/bootstrap-wiring.test.ts :: gives every message its own route-level planner, so overlapping chats keep their own record (COR-10) -> w10_boot2_wiring.rs::every_message_has_its_own_planner_so_overlapping_chats_keep_their_record
+src/core/bootstrap-wiring.test.ts :: binds notification + digest delivery to the first inbound chat -> w10_boot2_wiring.rs::records_activity_signals_the_heartbeat_and_binds_the_chat
+src/core/bootstrap-wiring.test.ts :: does not bind chat delivery when the inbound message has no chatId -> w10_boot2_wiring.rs::does_not_bind_chat_delivery_when_the_message_has_no_chat_id
+src/core/bootstrap-wiring.test.ts :: returns an interval handle -> w10_boot2_wiring.rs::cleanup_sessions_runs_periodically_until_cleared
+src/core/bootstrap-wiring.test.ts :: calls cleanupSessions periodically -> w10_boot2_wiring.rs::cleanup_sessions_runs_periodically_until_cleared
+src/core/bootstrap-wiring.test.ts :: returns a non-empty string -> w10_boot2_wiring.rs::generate_session_id_gives_unique_version_4_uuids
+src/core/bootstrap-wiring.test.ts :: returns a valid UUID format -> w10_boot2_wiring.rs::generate_session_id_gives_unique_version_4_uuids
+src/core/bootstrap-wiring.test.ts :: generates unique IDs -> w10_boot2_wiring.rs::generate_session_id_gives_unique_version_4_uuids
+src/core/bootstrap-wiring.test.ts :: passes an installRoot-derived repoRoot, never process.cwd() -> LEFT: the self-vault wiring is in compose, which is not ported
+src/core/bootstrap-wiring-authorization.test.ts :: finds the path in the request that starts a run -> w10_boot2_wiring.rs::the_named_paths_are_remembered_before_routing
+src/core/bootstrap-wiring-authorization.test.ts :: finds nothing in a request that names no path -> w10_boot2_wiring.rs::the_named_paths_are_remembered_before_routing
+src/core/bootstrap-wiring-authorization.test.ts :: is called before routing, not inside handleMessage -> w10_boot2_wiring.rs::the_named_paths_are_remembered_before_routing
+src/core/bootstrap-wiring-authorization.test.ts :: the multi-agent channel handler seeds it before routing too -> w10_boot2_wiring.rs::the_multi_agent_path_seeds_first_and_asks_the_router_before_the_agent
+src/core/shutdown-handlers.test.ts :: a rejection storm's graceful shutdown is not cut short by the rejections that follow -> w10_boot2_wiring.rs::a_rejection_storms_shutdown_is_not_cut_short_by_the_rejections_that_follow
+src/core/shutdown-handlers.test.ts :: a second stop signal still forces the exit -> w10_boot2_wiring.rs::a_second_stop_signal_still_forces_the_exit
+src/core/shutdown-handlers.test.ts :: a stop signal during a crash-path shutdown still forces the exit -> w10_boot2_wiring.rs::a_stop_signal_during_a_crash_path_shutdown_still_forces_the_exit
+src/core/shutdown-handlers.test.ts :: reports each rejection once, with secrets redacted -> w10_boot2_wiring.rs::reports_each_rejection_once_with_secrets_redacted
+src/core/shutdown-handlers.test.ts :: runs the graceful shutdown when the supervisor asks over IPC, and exits clean -> w10_boot2_wiring.rs::runs_the_graceful_shutdown_when_the_supervisor_asks_over_ipc
+src/core/bootstrap-supervisor.test.ts :: carries the worker's tool evidence into NodeResult.toolResults (red run → red verdict) -> w10_boot2_bridge.rs::a_red_run_gives_a_red_verdict_from_the_tool_rows
+src/core/bootstrap-supervisor.test.ts :: hands the node's budget slice to the worker run -> w10_boot2_bridge.rs::hands_the_nodes_budget_slice_to_the_worker_run
+src/core/bootstrap-supervisor.test.ts :: tells the worker which named tools this run does not have, and what it does (Codex 2026-09-12 R#1) -> w10_boot2_bridge.rs::tells_the_worker_which_named_tools_this_run_does_not_have_and_what_it_does
+src/core/bootstrap-supervisor.test.ts :: does not fail a node for a tool this run was never offered (Codex 2026-09-12 R#1) -> w10_boot2_bridge.rs::does_not_fail_a_node_for_a_tool_this_run_was_never_offered
+src/core/bootstrap-supervisor.test.ts :: every node prompt carries the scope directive, after the task and before the time budget (measured 2026-09-09: a measure node spent 25 min on unrelated reads and writes) -> w10_boot2_bridge.rs::every_node_prompt_carries_the_scope_directive_after_the_task_and_before_the_time_budget
+src/core/bootstrap-supervisor.test.ts :: a NodeResult tool row keeps the provider's real tool-call id -> w10_boot2_bridge.rs::a_node_result_tool_row_keeps_the_providers_real_tool_call_id
+src/core/bootstrap-supervisor.test.ts :: per-node workspaces: the node is handed NO lease so runWorkerEnvelope mints its own worktree -> w10_boot2_bridge.rs::per_node_workspaces_hand_the_node_no_lease
+src/core/bootstrap-supervisor.test.ts :: a completed node without the tool evidence its task named is failed, not approved (2026-09-10) -> w10_boot2_bridge.rs::a_completed_node_without_the_tool_evidence_its_task_named_is_failed
+src/core/bootstrap-supervisor.test.ts :: derives child workspace context and remaps blocked workers -> w10_boot2_bridge.rs::derives_child_workspace_context_and_remaps_blocked_workers + the_shared_lease_user_content_signal_and_supervisor_mode_reach_the_worker
+src/core/bootstrap-supervisor.test.ts :: stamps the parent goal's monitorScope onto the worker envelope (the run's whole-goal rollup scope) -> w10_boot2_bridge.rs::stamps_the_parent_goals_monitor_scope_onto_the_worker_envelope
+src/core/bootstrap-supervisor.test.ts :: stamps the node's real cost from the usage it forwarded -> w10_boot2_bridge.rs::stamps_the_nodes_real_cost_from_the_usage_it_forwarded
+src/core/bootstrap-supervisor.test.ts :: stamps the cost on a failed node too -> w10_boot2_bridge.rs::stamps_the_nodes_real_cost_from_the_usage_it_forwarded
+src/core/bootstrap-supervisor.test.ts :: does not demand a tool that only a completed dependency's report names -> w10_boot2_bridge.rs::hands_a_node_what_its_completed_dependency_produced_and_demands_nothing_of_it_for_that
+src/core/bootstrap-supervisor.test.ts :: hands a wave-2 node what wave 1 produced, on the fresh-decomposition path (audited 2026-09-02) -> LEFT: needs a real SupervisorBrain around the bridge; the dependency carry is in hands_a_node_what_its_completed_dependency_produced...
+src/core/bootstrap-supervisor.test.ts :: a run cancelled while its plan is still being made never publishes that plan (audited 2026-09-08) -> LEFT: drives SupervisorBrain only (no bootstrap code); not looked up in the sb-orchestrate tests
+src/core/bootstrap-supervisor.test.ts :: wires supervisor execution before channel startup completes -> w10_boot2_runtime.rs::wires_supervisor_execution_before_channel_startup_completes
+src/core/bootstrap-supervisor.test.ts :: carries the task's workspacePolicy "none" to every node (measured 2026-09-08: the guardian's fix task got two goal leases) -> w10_boot2_bridge.rs::carries_the_tasks_workspace_policy_none_to_every_node
+src/core/bootstrap-supervisor.test.ts :: every worker event re-arms the PARENT task's liveness (measured 2026-09-09 06:57: a generating node's parent was aborted as 'no progress') -> w10_boot2_bridge.rs::every_worker_event_re_arms_the_parent_tasks_liveness
+src/core/bootstrap-supervisor.test.ts :: a run that completed on a loop stop is ok, and says it was stuck -> w10_boot2_bridge.rs::the_node_bridge_carries_how_the_workers_run_ended
+src/core/bootstrap-supervisor.test.ts :: a clean finish says done -> w10_boot2_bridge.rs::the_node_bridge_carries_how_the_workers_run_ended
+src/core/bootstrap-supervisor.test.ts :: a run that reported no worker result names no terminal rather than a clean one -> w10_boot2_bridge.rs::the_node_bridge_carries_how_the_workers_run_ended
+src/core/bootstrap-supervisor.test.ts :: blocked and failed runs carry their cause -> w10_boot2_bridge.rs::the_node_bridge_carries_how_the_workers_run_ended
+src/core/bootstrap-supervisor.test.ts :: a step that asked keeps the question's code and says what was asked -> w10_boot2_bridge.rs::the_node_bridge_carries_how_the_workers_run_ended
+src/core/bootstrap-supervisor.test.ts :: a run rejected for missing evidence keeps the key its run ended on -> w10_boot2_bridge.rs::the_node_bridge_carries_how_the_workers_run_ended
+src/core/bootstrap-supervisor.test.ts :: a throw around the run is an error the worker never made, and says so -> w10_boot2_bridge.rs::the_node_bridge_carries_how_the_workers_run_ended
+src/core/bootstrap-supervisor.test.ts :: a run that ended on its own says nothing about infrastructure -> w10_boot2_bridge.rs::the_node_bridge_carries_how_the_workers_run_ended
+src/core/bootstrap-supervisor.test.ts :: demands nothing of a node for a tool only its dependency names -> w10_boot2_bridge.rs::hands_a_node_what_its_completed_dependency_produced_and_demands_nothing_of_it_for_that
+src/core/bootstrap-supervisor.test.ts :: still demands the tool the node's own task says to run -> w10_boot2_bridge.rs::the_tool_the_nodes_own_task_names_is_still_demanded
+src/core/bootstrap-supervisor.test.ts :: shows the question of a run tagged plain 'blocked' -> w10_boot2_bridge.rs::a_stopped_step_is_summarised_with_its_question_and_a_silent_one_says_how_it_ended
+src/core/bootstrap-supervisor.test.ts :: keeps a tag the supervisor matches on ahead of the words -> w10_boot2_bridge.rs::a_stopped_step_is_summarised_with_its_question_and_a_silent_one_says_how_it_ended
+src/core/bootstrap-supervisor.test.ts :: carries the failure report of a failed run, not 'terminal-failure' -> w10_boot2_bridge.rs::a_stopped_step_says_what_its_worker_said
+src/core/bootstrap-supervisor.test.ts :: says how it ended, not the stock notice -> w10_boot2_bridge.rs::a_stopped_step_is_summarised_with_its_question_and_a_silent_one_says_how_it_ended
+src/core/bootstrap.test.ts :: should return undefined when memory is disabled -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should create AgentDBMemory + AgentDBAdapter when backend is 'agentdb' -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should create FileMemoryManager when backend is 'file' -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should not re-run an identical AgentDB init after a failure -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should fall back to FileMemoryManager when AgentDB init fails -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should pass correct config values to AgentDBMemory constructor -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should log hash-based embedding warning when RAG is not enabled -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should return undefined when FileMemoryManager init fails on file backend -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: keeps embeddings active for memory when RAG is disabled -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: disables embeddings only when both RAG and memory are disabled -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: reports an actionable notice when the response chain has no embedding-capable provider -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: reports which credential is missing when the chain includes an embedding-capable provider -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should call runAutomaticMigration after successful AgentDB init -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should skip migration when it returns null (marker exists or no memory.json) -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should not block agent startup when migration fails -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should not call migration on file backend -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: should not run migration when AgentDB init fails and memory falls back -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: treats network-style startup failures as transient -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: does not treat auth and configuration failures as transient -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: rejects configured providers that do not have usable credentials -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: rejects configured providers that fail preflight instead of silently falling back -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap.test.ts :: auto-appends additional providers with valid keys as silent fallbacks -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
+src/core/bootstrap-stages.test.ts :: opens its stage databases inside the run's temp root, not the checkout -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: keeps live embeddings active for transient verification failures -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: adopts the size the provider's vectors really have and says so -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: falls back to hash embeddings for non-transient verification failures -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: aggregates rag and learning notices in the knowledge stage -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: runs channel handoff before connect and emits a boot report -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: puts a refused Strada.MCP and the Strada.Modules state into the boot report -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: is handed the Strada.MCP load failure and the dependency scan by bootstrap -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: says multi-agent was skipped when the daemon-off boot never built it -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: names each retired setting the environment still sets -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: initializes runtime state and wires learning context -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: builds goal context, crash context, and executor config from shared inputs -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: hands a failed goal-tree detection to the crash context as unmeasured, not as zero trees -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: hands STREAMING_ENABLED=false to the goal decomposer it builds -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: forwards shared dependencies into tool registry initialization -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: initializes soul/session runtime around an AgentDB-backed memory manager -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: initializes task runtime, updater, and message routing from shared dependencies -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: builds a command handler that asks the channel how a caller stands -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: loads heartbeat triggers into the shared trigger registry and tracks webhook triggers -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: finds the heartbeat and watch paths inside a root given with a trailing separator, and still refuses an escape -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: initializes daemon heartbeat wiring and binds the command handler -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: initializes multi-agent delegation and wires daemon context/dashboard state -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: wires memory consolidation without an embedding provider, but hands it no stand-in embedder (memory-rag#2) -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: embeds consolidation summaries with the embedding provider when there is one -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: offers undo for merges an earlier version made on histogram vectors, and undoes none itself (memory-rag#2) -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: initializes deployment wiring and preserves warning-only script validation -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: initializes runtime intelligence, routing, and consensus services -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: initializes tool chain synthesis and wires runtime feedback -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: registers dashboard post-boot integrations from shared services -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-stages.test.ts :: names the default-on start when the daemon was explicitly stopped before the crash -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap-dashboard-auth.test.ts :: refuses an unauthenticated /api read as soon as it returns -> LEFT: needs compose
+src/core/bootstrap-dashboard-auth.test.ts :: refuses a mutation that carries only a forged loopback Origin -> LEFT: needs compose
+src/core/bootstrap-dashboard-auth.test.ts :: does not log that it started without a token when one is configured -> LEFT: needs compose
+src/core/bootstrap-dashboard-auth.test.ts :: still serves tokenless and says so when no token is configured -> LEFT: needs compose
+src/core/bootstrap-failure-cleanup.test.ts :: rethrows the original bootstrap error -> LEFT: needs compose
+src/core/bootstrap-failure-cleanup.test.ts :: tears down resources allocated before the throw (no fd/timer/port leak) -> LEFT: needs compose
+src/core/bootstrap-learning-seeds.test.ts :: Modules and MCP seeds land in learning.db when the project has those packages -> LEFT: needs compose
+src/core/bootstrap-project-vault.test.ts :: indexes the project with the default vault config, though SelfVault registered first -> LEFT: needs compose
+src/core/bootstrap-project-vault.test.ts :: indexes a project Unity discovery rejected (vault.enabled=true, not scaffolded yet) -> LEFT: needs compose
+src/core/bootstrap-project-vault.test.ts :: adds no second vault over a project Unity discovery already indexed -> LEFT: needs compose
+src/core/bootstrap-project-vault.test.ts :: adds no second whole-tree vault when the self vault is rooted at the project -> LEFT: needs compose
+src/core/bootstrap-project-vault.test.ts :: tracks the init of every vault it indexes in the background, so 'still indexing' is reported -> LEFT: needs compose
+src/core/di-container.test.ts :: creates a new instance on every resolve -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: returns the same instance on every resolve -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: calls the factory only once and caches the result -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: returns the exact pre-built instance -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: resolves an instance-only registration without a class registration -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: returns a falsy registered singleton instance without re-creating it -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: preserves an empty-string singleton across resolves and scopes -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: is one instance across the root and its scopes whichever resolves it first -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: keeps scoped services per scope -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: throws ServiceNotFoundError for unregistered service -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: ServiceNotFoundError exposes the service name -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: returns undefined for unregistered service -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: returns the instance for a registered service -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: returns true for registered services -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: returns false for unregistered services -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: returns names of all registered services -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: removes all registrations and singletons -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: throws CircularDependencyError for self-referencing factory -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: CircularDependencyError exposes service name and chain in message -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: resolution stack is cleaned up after error -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: creates separate instances per scope -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: returns the same instance for repeated resolves within one scope -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: child scope shares singleton instances from parent -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: child scope copies registrations from parent -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: registerTransient returns the container for chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: registerSingleton returns the container for chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: registerSingletonFactory returns the container for chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: registerScoped returns the container for chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: registerInstance returns the container for chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: supports full chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: getContainer returns a singleton global container -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: resetContainer clears the global container -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: createContainer returns a fresh container -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/tasks/background-executor.lost-node-workspace.test.ts :: reports the node failed with the reap reason, not ok with artifacts that never landed -> LEFT: needs the real BackgroundExecutor and runner; HostOrchestrator is not run by any test
+src/tasks/background-executor.lost-node-workspace.test.ts :: fails the node when its workspace is gone at commit, with no reap having happened -> LEFT: needs the real BackgroundExecutor and runner; HostOrchestrator is not run by any test
