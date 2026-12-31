@@ -10,6 +10,7 @@ mod coverage;
 mod delivery;
 mod gdd;
 mod intake;
+mod ladder;
 mod players;
 mod receipts;
 mod report;
