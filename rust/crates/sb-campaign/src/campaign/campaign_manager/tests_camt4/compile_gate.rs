@@ -69,11 +69,7 @@ fn a_verifier_that_throws_is_not_a_pass_either() {
 fn carries_the_error_count_through_when_the_compiler_answers() {
     run_test(async {
         let asked = verdict(false, true, Some(5.0), Some("5 error(s)"));
-        let v = measure(Some(answers(asked.clone()))).await;
-        assert_eq!(
-            (v.ok, v.ran, v.errors, v.detail),
-            (asked.ok, asked.ran, asked.errors, asked.detail)
-        );
+        assert_eq!(measure(Some(answers(asked.clone()))).await, asked);
     });
 }
 

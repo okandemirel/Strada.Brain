@@ -207,7 +207,7 @@ a requirement's identity, and what a title can prove (Codex 2026-09-12 X#2) > is
 a repair closes what came before it, by the clock (Codex 2026-09-12 X#4) > reads the attempt times when both sides carry them, not the ladder position	compared by W9-CAM2: replayed: capabilityGapWork, reconcileCapabilityGaps
 the repair budget applies to every scheduling path (Codex 2026-09-12 W#5) > counts a legacy row's requirement whatever its line endings are	compared by W9-CAM2: replayed: repairsForRequirement, withRepairBudget
 the repair budget applies to every scheduling path (Codex 2026-09-12 W#5) > splits candidates into what may still be repaired and what may not	compared by W9-CAM2: replayed: withRepairBudget
-three answers about a repository, not two (Codex 2026-09-12 AA#1) > tells a revision, a confirmed absence and an UNBORN repository apart	compared by W9-CAM4: ported: "git: test: an unborn repository ..." (part3.json)
+three answers about a repository, not two (Codex 2026-09-12 AA#1) > tells a revision, a confirmed absence and an UNBORN repository apart	compared by W9-CAM4: ported: "git: test: an unborn repository ..." (part3.json); replayed: "git: the project below the repository's top" (held-out.json)
 a dirty tree is an unknown revision (Codex 2026-09-12 W#4) > is false on a clean checkout, true with uncommitted work, and true where git cannot answer	prose_only::is_false_on_a_clean_checkout_true_with_uncommitted_work_and_true_where_git_cannot_answer
 a recorded closure and the revision it was read on (Codex 2026-09-12 V#4) > holds only for the revision it names	compared by W9-CAM2: replayed: closureHolds
 how many repairs one requirement may have (Codex 2026-09-12 V#1) > counts the sprints for THAT requirement, whatever they are called	compared by W9-CAM2: replayed: capabilityGapWork, repairsForRequirement
@@ -220,7 +220,7 @@ which GDD requirements still need a sprint (Codex 2026-09-11 J#12, J#13) > a spr
 attemptRunId (the open half of Codex F#10 / I#11) > is stable within an attempt and different across attempts	compared by W9-CAM2: replayed: attemptRunId
 deliveryFailureKinds — identity from the gates, not their prose (Codex 2026-09-11 K#3, K#4, K#5) > names the gates that failed, and nothing a sentence can change	prose_only::names_the_gates_that_failed_and_nothing_a_sentence_can_change
 deliveryFailureKinds — identity from the gates, not their prose (Codex 2026-09-11 K#3, K#4, K#5) > different play-through defects are DIFFERENT work (Codex 2026-09-11 L#7)	prose_only::different_play_through_defects_are_different_work
-a milestone's ownership ledger (Codex 2026-09-11 L#4, O#11) > keeps the earliest roots as well as the newest tasks	compared by W9-CAM2: replayed: rememberOwnedTask
+a milestone's ownership ledger (Codex 2026-09-11 L#4, O#11) > keeps the earliest roots as well as the newest tasks	prose_only::an_ownership_ledger_keeps_the_earliest_roots_as_well_as_the_newest_tasks
 
 # src/campaign/review-gate.test.ts
 the independent review as a gate (W13) > a weak check reopens its row and a verbatim quote adds a queued row, and both hold delivery as open GDD rows	review_gate::a_weak_check_reopens_its_row_and_a_verbatim_quote_adds_a_queued_row

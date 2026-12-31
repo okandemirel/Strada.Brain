@@ -19,17 +19,17 @@ originals reach private members. Every case and where it runs:
 | campaign-design-doc.test.ts | design_doc.rs | 72 |
 | campaign-fingerprint-coarse-clock.test.ts | coarse_clock.rs | 188 |
 | campaign-ledger-lifecycle.test.ts | ledger_lifecycle.rs | 1650 |
-| campaign-manager-dispose.test.ts | dispose.rs | 73 |
+| campaign-manager-dispose.test.ts | dispose.rs | 94 |
 | campaign-reconnect.test.ts | reconnect.rs | 264 |
 | campaign-repository-probes.test.ts | repository_probes.rs | 117 |
 | campaign-revive-words.test.ts | revive_words.rs | 65 |
 | campaign-unattended-question.test.ts | unattended_question.rs | 61 |
-| compile-gate.test.ts | compile_gate.rs | 155 |
+| compile-gate.test.ts | compile_gate.rs | 151 |
 | delivery-entry-point.test.ts | entry_point.rs | 62 |
 | gdd-discovery.test.ts | gdd_discovery.rs | 114 |
 | ledger-closure.test.ts | ledger_closure.rs | 749 |
-| prose-only.test.ts | prose_only.rs | 174 |
-| review-gate.test.ts | review_gate.rs | 738 |
+| prose-only.test.ts | prose_only.rs | 198 |
+| review-gate.test.ts | review_gate.rs | 741 |
 | structure-in-prompt.test.ts | structure_in_prompt.rs | 204 |
 
 `art-gap-vocabulary`, `outage-settle` and `campaign-manager-scope-wiring` were already compared
@@ -47,16 +47,18 @@ the original's mocks and spies:
 
 ## Where the port's test differs from the original
 
-- Dispose during a digest: no file-system mock exists, so the slow disk is a 64 MiB file; the
-  reads and handle counts are asserted as the digest having ended when `dispose` resolves, and the
-  1.5 s bound is not asserted.
+- Dispose during a digest: no file-system mock exists, so a 32 MiB file read a piece a turn is the
+  slow disk. A digest left alone counts the turns of a whole read; `dispose` comes a quarter of
+  the way in, and the digest must end within another quarter. That stands for the read count and
+  the 1.5 s bound.
 - Repository probes: the port has the async probes only. git's processes are counted by a recording
   `git` first on `PATH`, in a child of the test binary.
 - Revive words: a stored failed campaign stands where the original stubs `findLatestRevivable`.
 - Ledger closure, unreadable ledger: `requirements_unreadable` is set on the loaded campaign, since
   a save drops the derived flag. "No gate wired" runs as gate off, the port's default.
 - Review gate: the real store and a `Cam4Parts` stand-in; a damaged column is written with SQL.
-  The shadow case cannot observe the resolver being asked `[[]]`; it asserts the outcome.
+  The shadow case cannot observe the resolver being asked `[[]]`; it asserts
+  that nothing is open and that no audit failed, which the planner there would answer to a question.
 - Prose only, dirty tree: on `project_is_dirty_async`.
 
 ## Recordings

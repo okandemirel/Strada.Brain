@@ -5,6 +5,7 @@ use std::process::{Command, Stdio};
 
 use sb_rt::date_now;
 
+use crate::campaign::campaign_manager::transition::{OWNERSHIP_LEDGER_LIMIT, remember_owned_task};
 use crate::campaign::delivery_failure_kinds::{DeliveryFailureFlags, delivery_failure_kinds};
 
 use super::{CampaignManager, Rig, milestone, run_test, write};
@@ -171,4 +172,27 @@ fn different_play_through_defects_are_different_work() {
     assert_ne!(refused_to_start, no_frames);
     assert_ne!(no_frames, no_actions);
     assert!(refused_to_start.contains(&"playthroughUndriveable"));
+}
+
+#[test]
+fn an_ownership_ledger_keeps_the_earliest_roots_as_well_as_the_newest_tasks() {
+    let mut sprint =
+        milestone(r#"{"id":"m1","title":"t","prompt":"p","status":"pending","attempts":0}"#);
+    // A milestone resubmitted eighty times keeps every root.
+    for i in 0..80 {
+        remember_owned_task(&mut sprint, &format!("task_{i}"));
+    }
+    assert_eq!(sprint.evidence.task_ids.as_ref().unwrap().len(), 80);
+
+    // Past the bound the oldest entries still survive.
+    for i in 80..OWNERSHIP_LEDGER_LIMIT + 40 {
+        remember_owned_task(&mut sprint, &format!("task_{i}"));
+    }
+    let owned = sprint.evidence.task_ids.clone().unwrap();
+    assert!(owned.contains(&"task_0".to_owned()));
+    assert!(owned.contains(&format!("task_{}", OWNERSHIP_LEDGER_LIMIT + 39)));
+    assert!(owned.len() <= OWNERSHIP_LEDGER_LIMIT);
+    // And it never records the same task twice.
+    remember_owned_task(&mut sprint, "task_0");
+    assert_eq!(sprint.evidence.task_ids, Some(owned));
 }

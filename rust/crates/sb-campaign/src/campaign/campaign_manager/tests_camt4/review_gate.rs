@@ -511,7 +511,10 @@ fn shadow_records_what_the_findings_would_do_and_the_resolver_still_decides() {
             open_ledger_rows(campaign.requirements.as_ref().unwrap(), &rev_now()).len(),
             2
         );
-        assert!(open(&manager, &held).await.is_empty());
+        let left = manager.open_requirements(&held).await.unwrap();
+        assert!(left.open.is_empty());
+        // The planner here fails any real question, so an empty list is all it can have had.
+        assert_eq!(left.audit_failed, None);
         set_cam4_parts(None);
     });
 }
