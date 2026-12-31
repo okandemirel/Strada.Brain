@@ -182,10 +182,9 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-devtools/tests/developer_checks_test.rs | weights cases without `--phase` past `bad-argument`, `missing-value`, `no-dist`: the runs need `/bin/sh` fakes, and on Windows the original refuses every such run (its venv layout is POSIX); `bad-argument`, `missing-value`, `no-dist` and the nine `adopt-` cases run there | 15 of 27 |
 | sb-proc/tests/scenario_replay.rs | cases that run a real command | see the test |
 | sb-config/tests/config_replay.rs | inputs naming `<pipe>` (a FIFO), `validate project root` (`/` as a project), `validate project long name` and `project long name` (Linux's name limit); `config_test.rs` checks project validation on Windows | 20 of 901 |
-| sb-config/tests/replay.rs | persist cases that record mode bits, or a lock held by pid `-1` | 4 of 4607 |
-| sb-codeintel/tests/replay_{framework,pipeline,sync}.rs | worlds answered by the `/bin/sh` fake git (a `.githash` file, a clone, git fallback on); the worlds without one and `drift.json` run | world 14 of 14, check_world 14 of 54, pipeline 11 of 15, check_pipeline 14 of 21, sync 6 of 8, check_sync 15 of 19 |
-| sb-codeintel/tests/replay_framework.rs | `odd TypeScript`: the content hash follows the file system's listing order, which NTFS does not share; the other MCP extraction worlds run | 1 of 54 check_world |
-| sb-codeintel/tests/replay_fs.rs | the step of `guid` on a file named with a backslash (`Assets\\t.png`), a separator on Windows; the rest of the case runs | 1 step |
+| sb-config/tests/replay.rs | persist cases that record mode bits, or a lock held by pid `-1` (no such process id on Windows); the other persist and lock cases run | 4 of 4607 |
+| sb-codeintel/tests/replay_{framework,pipeline,sync}.rs | worlds answered by the `/bin/sh` fake git (a `.githash` file, a clone, git fallback on); the worlds without one and `drift.json` run, as do `sync_pipeline_test.rs` and `framework_store_test.rs`; nothing covers the git commit, clone and fallback paths on Windows | world 14 of 14, check_world 14 of 54, pipeline 11 of 15, check_pipeline 14 of 21, sync 6 of 8, check_sync 15 of 19 |
+| sb-codeintel/tests/replay_fs.rs | the step of `guid` on a file named with a backslash (`Assets\t.png`), a separator on Windows; the rest of the case runs | 1 step |
 
 Recordings read back differently on Windows, where libuv or the file system answers otherwise:
 
@@ -196,3 +195,6 @@ Recordings read back differently on Windows, where libuv or the file system answ
 - sb-codeintel `replay_fs.rs`, the `analyze` and `random-analyze-*` worlds: the analyzer meets the
   files in NTFS order, so reports are compared by path, without `topIssues`, `worstFiles` and the
   printed text. The exact order and those lists are checked on Linux and macOS only.
+- sb-codeintel `replay_framework.rs`, `odd TypeScript`: classes from folders named outside ASCII
+  are listed in another order, so it is compared with the classes and the prompt's lines sorted
+  and without the content hash. Exact order and hash are checked on Linux and macOS only.
