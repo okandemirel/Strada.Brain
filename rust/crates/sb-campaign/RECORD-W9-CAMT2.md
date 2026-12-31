@@ -20,7 +20,7 @@ skipped. The port found no porting error in product code.
 | `tests_camt2/players.rs` | 829 |
 | `tests_camt2/receipts.rs` | 394 |
 | `tests_camt2/report.rs` | 69 |
-| `tests_camt2/support.rs` | 1413 |
+| `tests_camt2/support.rs` | 1414 |
 
 The original range is 4045 lines. `support.rs` holds the helpers of lines 1-251 and the fakes; it is
 this unit's own, as the units ran at the same time and none had merged a support module.
@@ -123,6 +123,19 @@ first appearance (`wait!` is the 60 s state wait):
 - `sleep`: sleep
 - `to_final`: wait_submitted
 - `rounds`: wait!
+
+## Gates
+
+On a tree that holds `origin/feat/rust-next` at 8e459f9a0 (Linux, Node 26.15.0). The W9-CAM3 branch
+was merged too; `feat/rust-next` did not hold it yet. The merge needed one resolution in
+`tests/replay_modules.rs` and one new `Task` field in `support.rs`.
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`, whole workspace: clean.
+- `python3 ci/shard.py N 4`: parts 0, 1 and 2 passed (3768, 4231 and 4348 tests). Part 3 passed 4079
+  tests and failed one program, `xtask` `fix_guarded_rewrite_test` (3 tests). It fails the same way
+  on a clean checkout of 8e459f9a0 without this branch; this unit does not touch `xtask`.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: passed.
+- The original `src/campaign/campaign-manager.test.ts`: 438 of 438 passed.
 
 ## Times
 
