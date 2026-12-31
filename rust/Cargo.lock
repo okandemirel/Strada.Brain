@@ -2124,6 +2124,7 @@ name = "sb-campaign"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "flate2",
  "getrandom 0.3.4",
  "sb-acceptance",
  "sb-budget",

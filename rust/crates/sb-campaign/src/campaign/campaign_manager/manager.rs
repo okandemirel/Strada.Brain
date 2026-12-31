@@ -236,7 +236,26 @@ pub struct CampaignManager {
     pub(crate) package_store_note: RefCell<Option<String>>,
     pub(crate) campaign_spend: RefCell<Option<CampaignSpendReader>>,
     pub(crate) project_history: RefCell<Option<ProjectHistoryRecorder>>,
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub(crate) probes: TestProbes,
 }
+
+/// The measurements a test puts in the place of the manager's own.
+#[cfg(any(test, feature = "test-hooks"))]
+#[derive(Default)]
+pub(crate) struct TestProbes {
+    /// `measurePlaceholderArt`: `(sprites, placeholders)`.
+    pub(crate) placeholder_art: RefCell<Option<ArtProbe>>,
+    /// `measureDeliveryStructure`: the refusal and the lines.
+    pub(crate) structure: RefCell<Option<StructureProbe>>,
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+pub(crate) type ArtProbe = Rc<dyn Fn() -> (f64, f64)>;
+
+#[cfg(any(test, feature = "test-hooks"))]
+pub(crate) type StructureProbe =
+    Rc<dyn Fn(&sb_acceptance::campaign::model::Campaign) -> (Option<String>, Vec<String>)>;
 
 impl CampaignManager {
     pub fn new(options: CampaignManagerOptions) -> Rc<Self> {
@@ -299,6 +318,8 @@ impl CampaignManager {
             project_history: RefCell::new(None),
             #[cfg(any(test, feature = "test-hooks"))]
             other_parts: RefCell::new(None),
+            #[cfg(any(test, feature = "test-hooks"))]
+            probes: TestProbes::default(),
         })
     }
 
