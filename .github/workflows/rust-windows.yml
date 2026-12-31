@@ -28,7 +28,7 @@ jobs:
   build:
     # Pinned to the image of windows-test in ci.yml.
     runs-on: windows-2025-vs2026
-    timeout-minutes: 90
+    timeout-minutes: 170
     defaults:
       run:
         shell: bash
@@ -61,8 +61,31 @@ jobs:
           grep -E '^error: could not compile' check.log | sort | uniq -c
           grep -E '^error(\[E[0-9]+\])?:' check.log | sort | uniq -c | sort -rn | head -80
           grep -E '^ +--> ' check.log | sed -E 's/:[0-9]+:[0-9]+$//' | sort | uniq -c | sort -rn | head -200
+      # Each test program runs under its own limit, so that one that hangs is named and the
+      # others still run.
       - name: Tests of the crates that are done
         working-directory: rust
         run: |
           crates=$(tr -d '\r' < ci/windows-crates.txt | grep -v '^#' | sed '/^$/d; s/^/-p /' | tr '\n' ' ')
-          [ -z "$crates" ] || cargo test --no-fail-fast $crates
+          [ -z "$crates" ] && exit 0
+          cargo test --no-run --message-format=json-render-diagnostics $crates > artifacts.json
+          jq -r 'select(.reason=="compiler-artifact" and .profile.test and .executable!=null)
+                 | "\(.executable)\t\(.manifest_path)"' artifacts.json | tr -d '\r' | tr '\\' '/' > programs.tsv
+          wc -l < programs.tsv
+          : > failed.txt
+          while IFS=$'\t' read -r exe manifest; do
+            dir=$(dirname "$manifest")
+            name=$(basename "$exe")
+            echo "=== ${dir##*/} $name"
+            code=0
+            (cd "$dir" && CARGO_MANIFEST_DIR="$dir" timeout -k 10 600 "$exe" > "$RUNNER_TEMP/one.log" 2>&1 < /dev/null) || code=$?
+            cat "$RUNNER_TEMP/one.log"
+            if [ "$code" != 0 ]; then
+              echo "${dir##*/} $name $code" >> failed.txt
+              taskkill //F //T //IM "$name" > /dev/null 2>&1 || true
+            fi
+          done < programs.tsv
+          cargo test --doc --no-fail-fast $crates || echo "doc tests" >> failed.txt
+          echo "=== programs that failed"
+          cat failed.txt
+          [ ! -s failed.txt ]
