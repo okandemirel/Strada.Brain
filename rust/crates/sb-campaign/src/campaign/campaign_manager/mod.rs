@@ -64,3 +64,7 @@ mod tests_manager;
 mod tests_modules;
 #[cfg(test)]
 mod tests_part3;
+#[cfg(test)]
+mod tests_camt3_support;
+#[cfg(test)]
+mod tests_camt3_a;
