@@ -188,6 +188,7 @@ impl TaskControl for Tasks {
         self.1.check("submit")?;
         let seq = number(spec, "seq").unwrap() as u64;
         Ok(sb_contracts::tasks::types::Task {
+            estimated_cost_usd: None,
             id: format!("task-{seq}"),
             chat_id,
             channel_type,

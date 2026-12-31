@@ -279,7 +279,7 @@ fn describe_operations(
 
 fn prompt_of(
     tool_name: &str,
-    input: &Object,
+    input: &Value,
     chain_operations: Option<&[BatchOperation]>,
 ) -> Result<(JsString, Vec<u16>), AppError> {
     let tool = text(tool_name);
@@ -295,6 +295,27 @@ fn prompt_of(
             .collect();
         let subject = [text("chain `"), tool.clone(), text("`")].concat();
         return describe_operations(&subject, &tool, &ops);
+    }
+    // Reading a field of `null` throws, at the first one the tool's prompt reads.
+    if let Value::Null | Value::Undefined = input {
+        let key = match tool_name {
+            "file_rename" => "old_path",
+            "shell_exec" => "command",
+            "git_commit" => "message",
+            "git_push" => "remote",
+            "batch_execute" => "operations",
+            _ => "path",
+        };
+        let kind = if let Value::Null = input {
+            "null"
+        } else {
+            "undefined"
+        };
+        let mut error = AppError::new(format!(
+            "Cannot read properties of {kind} (reading '{key}')"
+        ));
+        error.name = "TypeError".to_owned();
+        return Err(error);
     }
     let of = |key: &str| shown(input.get(key));
     Ok(match tool_name {
@@ -430,7 +451,7 @@ pub async fn request_write_confirmation(
     chat_id: &str,
     user_id: Option<&str>,
     tool_name: &str,
-    input: &Object,
+    input: &Value,
     chain_operations: Option<&[BatchOperation]>,
     wait: ConfirmationWait,
 ) -> Result<WriteConfirmationOutcome, AppError> {

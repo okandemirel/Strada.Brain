@@ -62,6 +62,7 @@ fn stays_cancelled(write: impl FnOnce(&mut Manager)) {
     storage.initialize().unwrap();
     storage
         .save(&Task {
+            estimated_cost_usd: None,
             id: "task_c".to_owned(),
             chat_id: "c".to_owned(),
             channel_type: "cli".to_owned(),

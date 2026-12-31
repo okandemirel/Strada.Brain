@@ -66,6 +66,7 @@ fn task_of(row: &Object) -> Task {
     let v = row_value(row);
     let owned = |key: &str| text(&v, key);
     Task {
+        estimated_cost_usd: None,
         id: string(&v, "id"),
         chat_id: string(&v, "chatId"),
         channel_type: string(&v, "channelType"),

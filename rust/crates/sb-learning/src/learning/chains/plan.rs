@@ -1,8 +1,9 @@
 //! `learning/chains/composite-tool.ts`: what a chain would dispatch for an input.
 
+use sb_contracts::AppError;
 use sb_contracts::learning::chains::chain_types::{ChainMetadataV2, ChainStepNode};
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_verify::agents::autonomy::batch_write_gate::{ChainDispatchTool, PlannedOperation};
 
 use super::mapping::{Resolved, StepInput, map_step_input};
@@ -43,7 +44,7 @@ impl ChainDispatchTool for CompositeTool {
     /// Every step runs through `ToolRegistry.execute`, past the gates on the orchestrator's
     /// dispatch path, so the orchestrator reviews this plan before it runs the chain. Built
     /// with the mapping the run uses.
-    fn planned_operations(&self, input: &Object) -> Vec<PlannedOperation> {
+    fn planned_operations(&self, input: &Value) -> Result<Vec<PlannedOperation>, AppError> {
         let from_earlier = |_: Option<&JsString>| Some(Resolved::FromEarlierOutput);
         let metadata = match &self.0.metadata {
             AnyChainMetadata::V1(metadata) => {
@@ -53,10 +54,8 @@ impl ChainDispatchTool for CompositeTool {
                     .enumerate()
                     .map(|(i, tool)| {
                         let mappings = &metadata.parameter_mappings;
-                        planned(
-                            tool,
-                            map_step_input(mappings, i as f64, input, from_earlier),
-                        )
+                        let mapped = map_step_input(mappings, i as f64, input, from_earlier)?;
+                        Ok(planned(tool, mapped))
                     })
                     .collect();
             }
@@ -68,12 +67,10 @@ impl ChainDispatchTool for CompositeTool {
             .map(|step| {
                 let index = dag_step_index(metadata, step);
                 let mappings = &metadata.parameter_mappings;
-                planned(
-                    &step.tool_name,
-                    map_step_input(mappings, index, input, from_earlier),
-                )
+                let mapped = map_step_input(mappings, index, input, from_earlier)?;
+                Ok(planned(&step.tool_name, mapped))
             })
-            .collect();
+            .collect::<Result<_, AppError>>()?;
         // A compensation is a dispatch too whenever a failure can trigger one, and every
         // input it takes is an earlier step's output.
         if rolls_back(&self.0, metadata) {
@@ -93,6 +90,6 @@ impl ChainDispatchTool for CompositeTool {
                 }
             }));
         }
-        operations
+        Ok(operations)
     }
 }

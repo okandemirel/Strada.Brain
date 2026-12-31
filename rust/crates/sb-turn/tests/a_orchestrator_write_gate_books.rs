@@ -158,6 +158,7 @@ impl Project {
         let now = sb_rt::date_now();
         self.storage
             .save(&Task {
+                estimated_cost_usd: None,
                 id: id.to_owned(),
                 chat_id: CHAT.to_owned(),
                 channel_type: "telegram".to_owned(),
@@ -231,7 +232,7 @@ fn call(project: &Project, run_id: &str, operations: Vec<BatchOperation>) -> sb_
         run_id: None,
         tool_category: None,
         tool_name: "batch_execute".to_owned(),
-        input: object("{}"),
+        input: sb_js::json::Value::Object(object("{}")),
         dispatched: Some(BatchParse::Ok { operations }),
         is_write: Rc::new(|_| true),
         signal: None,
