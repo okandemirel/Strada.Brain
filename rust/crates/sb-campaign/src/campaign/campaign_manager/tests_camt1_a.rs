@@ -1,4 +1,4 @@
-//! `campaign-manager.test.ts`, the first suite, cases 1 to 4 and 5 (`W9-CAMT1`).
+//! `campaign-manager.test.ts`, the first suite, cases 1 to 3 and 5 (`W9-CAMT1`).
 
 #![allow(clippy::unwrap_used)]
 
@@ -6,6 +6,7 @@ use sb_acceptance::campaign::model::{CampaignState, StartedFrom};
 
 use super::tests_camt1_support::{case, wait_for};
 
+/// GDD mode: plans the ladder and submits sprint 1 immediately (no approval gate)
 #[test]
 fn gdd_mode_plans_the_ladder_and_submits_sprint_1_immediately() {
     case(async |h| {
@@ -25,6 +26,7 @@ fn gdd_mode_plans_the_ladder_and_submits_sprint_1_immediately() {
     });
 }
 
+/// walks the ladder: sprint completion auto-submits the next sprint
 #[test]
 fn walks_the_ladder_sprint_completion_auto_submits_the_next_sprint() {
     case(async |h| {
@@ -44,6 +46,7 @@ fn walks_the_ladder_sprint_completion_auto_submits_the_next_sprint() {
     });
 }
 
+/// retries a failed milestone with the failure appended, then fails loudly
 #[test]
 fn retries_a_failed_milestone_with_the_failure_appended_then_fails_loudly() {
     case(async |h| {
@@ -74,6 +77,7 @@ fn retries_a_failed_milestone_with_the_failure_appended_then_fails_loudly() {
     });
 }
 
+/// idea mode: drafts the GDD, gates on approval, builds after 'evet'
 #[test]
 fn idea_mode_drafts_the_gdd_gates_on_approval_builds_after_evet() {
     case(async |h| {
