@@ -62,6 +62,7 @@ sb-agent = { path = "../sb-agent" }
 sb-campaign = { path = "../sb-campaign" }
 sb-codeintel = { path = "../sb-codeintel" }
 sb-unity = { path = "../sb-unity" }
+sb-browser = { path = "../sb-browser" }
 sb-workspace = { path = "../sb-workspace" }
 sb-speech = { path = "../sb-speech" }
 sb-nodehost = { path = "../sb-nodehost" }
