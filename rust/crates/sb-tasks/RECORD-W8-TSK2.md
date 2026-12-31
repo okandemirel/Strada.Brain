@@ -213,7 +213,9 @@ were extended for the four new scenarios.
 Checks: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: pass. The key test
 passes. Workspace tests in four shards: shards 0 to 2 pass; shard 3 has one failing program,
 `xtask` `fix_guarded_rewrite_test` (3 tests), which fails the same way on `cdc11496` without this
-change; the cause was not looked into. In total 1380 suite results, 16073 passed, 13 ignored; the 6
+change. The test runs the gate's printed `git rebase --autosquash` without `-i`; git 2.43.0 here
+leaves the fixup commit in place when run so (tried in a scratch repository), and the gate then
+still counts the fix as unguarded. In total 1380 suite results, 16073 passed, 13 ignored; the 6
 failed in that count are those 3 tests, run twice by `ci/shard.py`.
 
-Second follow-up end: Thu Dec 31 02:34:48 UTC 2026
+Second follow-up end: Thu Dec 31 02:36:18 UTC 2026
