@@ -14,6 +14,7 @@ use sb_channels::channels::slack::app::SlackDeps;
 use sb_channels::channels::telegram::channel::TelegramDeps;
 use sb_config::config::strada_deps::DepsHost;
 use sb_contracts::AppError;
+use sb_extensions::error::SkillError;
 use sb_extensions::skills::World;
 use sb_extensions::skills::bundled::web_search::WebWorld;
 use sb_extensions::skills::skill_loader::{LoaderWorld, ToolModule, ToolModuleImporter};
@@ -52,6 +53,12 @@ pub struct HostOptions {
     /// The `.env` laid over the process environment.
     pub env: Env,
     pub install_root: String,
+    /// The folder of `core/bootstrap`: `<install_root>/dist/core` in a built install,
+    /// `<install_root>/src/core` in a run from source. What the original finds beside its
+    /// modules is found from here.
+    pub module_dir: String,
+    /// The Node helper's script, `host.mjs`.
+    pub nodehost_script: String,
     pub cwd: String,
     /// The process whose signals the shutdown handlers take.
     pub process: Rc<SystemProcess>,
@@ -61,16 +68,13 @@ pub struct HostOptions {
     pub stt_modules: Rc<dyn SttModules>,
 }
 
-/// Stands in until the Node helper imports skill modules: every module exports nothing.
+/// Stands in until the Node helper imports skill modules: there is no module to import.
 pub struct NoToolModules;
 
 impl ToolModuleImporter for NoToolModules {
-    fn import(
-        &self,
-        _entry_path: &str,
-        _nonce: u64,
-    ) -> sb_rt::Task<Result<ToolModule, sb_extensions::error::SkillError>> {
-        sb_rt::start(async { Ok(ToolModule::default()) })
+    fn import(&self, entry_path: &str, _nonce: u64) -> sb_rt::Task<Result<ToolModule, SkillError>> {
+        let message = format!("Cannot find module '{entry_path}'");
+        sb_rt::start(async { Err(SkillError::Refused(message)) })
     }
 }
 
@@ -100,6 +104,8 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let HostOptions {
         env,
         install_root,
+        module_dir,
+        nodehost_script,
         cwd,
         process,
         tool_modules,
@@ -107,7 +113,6 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     } = options;
     let shared = Rc::new(env.clone());
     let db = Db::spawn().map_err(|e| AppError::new(e.to_string()))?;
-    let module_dir = sb_js::path::join(&[&install_root, "dist", "core"]);
     let home = env
         .get("HOME")
         .filter(|_| cfg!(unix))
@@ -130,15 +135,13 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let world = World::system(skill_env, db.clone());
 
     let channel_env = env.clone();
+    // `static/` beside the channel, then the two fallbacks of a source checkout.
     let web_static = [
-        ["dist", "channels", "web", "static"].as_slice(),
-        ["web-portal", "dist"].as_slice(),
+        [&module_dir, "../channels/web/static"],
+        [&install_root, "dist/channels/web/static"],
+        [&install_root, "web-portal/dist"],
     ]
-    .map(|parts| {
-        let mut at = vec![install_root.as_str()];
-        at.extend_from_slice(parts);
-        format!("{}/", sb_js::path::join(&at))
-    });
+    .map(|parts| format!("{}/", sb_js::path::join(&parts)));
     let terminal_signals = process.clone();
     let channel_host = ChannelHost {
         telegram: Rc::new(TelegramDeps::process),
@@ -173,7 +176,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         .unwrap_or_else(|| "node".to_owned());
     let helper = Helper::new(HelperSpec {
         node,
-        script: sb_js::path::join(&[&install_root, "rust/crates/sb-nodehost/nodehost/host.mjs"]),
+        script: nodehost_script,
         cwd: None,
     });
 
@@ -196,7 +199,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     };
 
     let loader_world = world.clone();
-    let bundled_dir = sb_js::path::join(&[&install_root, "dist", "skills", "bundled"]);
+    let bundled_dir = sb_js::path::join(&[&module_dir, "../skills/bundled"]);
     let create_skill_manager = Rc::new(move || {
         SkillManager::new(LoaderWorld {
             world: loader_world.clone(),
