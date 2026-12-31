@@ -141,12 +141,14 @@ fn preview(content: &JsString, max: usize) -> JsString {
     content.slice(0, Some(max as i64))
 }
 
-/// The writing tools of the original and the field each reads first. Handed `null` they throw
-/// there and do nothing, where `{}` would let them run.
-const FIRST_FIELD_READ: [(&str, &str); 30] = [
+/// The tools of the original that act (write, or start a program) and the field each reads
+/// first. Handed `null` they throw there and do nothing, where `{}` would let them run.
+const FIRST_FIELD_READ: [(&str, &str); 34] = [
     ("browser_automation", "action"),
     ("create_personality", "name"),
     ("create_skill", "name"),
+    ("dotnet_build", "project"),
+    ("dotnet_test", "project"),
     ("file_delete", "path"),
     ("file_delete_directory", "path"),
     ("file_edit", "path"),
@@ -154,6 +156,8 @@ const FIRST_FIELD_READ: [(&str, &str); 30] = [
     ("file_write", "path"),
     ("git_branch", "action"),
     ("git_commit", "message"),
+    ("git_diff", "staged"),
+    ("git_log", "count"),
     ("git_push", "remote"),
     ("git_stash", "action"),
     ("obsidian_append", "path"),
@@ -176,7 +180,7 @@ const FIRST_FIELD_READ: [(&str, &str); 30] = [
     ("vault_write_note", "path"),
 ];
 
-/// The error the original's writing tool `name` throws on a `null` input. `None`: the tool runs.
+/// The error the original's tool `name` throws on a `null` input. `None`: the tool runs.
 ///
 /// A list or a scalar needs no row: only `file_write` and `file_edit` answer one differently
 /// from `{}`, and the write review refuses both before either is called.
