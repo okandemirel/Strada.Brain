@@ -62,6 +62,8 @@ pub struct HostOptions {
     pub cwd: String,
     /// The process whose signals the shutdown handlers take.
     pub process: Rc<SystemProcess>,
+    /// The global `fetch`: `Rc::new(sb_net::net::Client::global())` in the product.
+    pub http: Rc<dyn Fetch>,
     /// `import()` of a skill's entry point.
     pub tool_modules: Rc<dyn ToolModuleImporter>,
     /// The two imports of local speech-to-text.
@@ -108,6 +110,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         nodehost_script,
         cwd,
         process,
+        http,
         tool_modules,
         stt_modules,
     } = options;
@@ -119,7 +122,6 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         .cloned()
         .unwrap_or_else(sb_log::runtime_paths::home_dir);
     let fetch = Client::global();
-    let http: Rc<dyn Fetch> = Rc::new(fetch.clone());
     let pinned = Rc::new(SocketTransport::new(TlsTrust::default()));
     let speech = SpeechNet {
         fetch: http.clone(),
@@ -253,6 +255,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         dotnet_available: Rc::new(is_dotnet_cli_available),
     };
 
+    let obsidian_http = http.clone();
     Ok(BootHost {
         machine,
         module_dir,
@@ -271,7 +274,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         layout_fs: Rc::new(NodeFs),
         watch: Rc::new(ProductWatchFactory),
         db,
-        obsidian_transport: Rc::new(NetTransport(Rc::new(fetch))),
+        obsidian_transport: Rc::new(NetTransport(obsidian_http)),
         create_skill_manager,
         audio,
         exit: Rc::new(move |code| process.exit(code)),

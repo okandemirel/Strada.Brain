@@ -110,12 +110,10 @@ async fn compose_all(
         logger,
     )
     .await?;
-    let agent_core = compose::tools::resolve_agent_core(&host.env, &phase.tool_registry, logger)?;
     let framework = LateGenerator::default();
     let run = compose::intelligence::compose_run_dependencies(
         &phase,
         &tools,
-        agent_core,
         &host,
         &disposables,
         framework.clone(),

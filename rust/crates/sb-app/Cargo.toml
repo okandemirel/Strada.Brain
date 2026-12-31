@@ -131,3 +131,8 @@ features = ["test-hooks"]
 [dev-dependencies.sb-records]
 path = "../sb-records"
 features = ["test-hooks"]
+
+# The reaper's tick, driven by hand.
+[dev-dependencies.sb-tasks]
+path = "../sb-tasks"
+features = ["test-hooks"]

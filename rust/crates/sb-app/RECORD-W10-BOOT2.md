@@ -62,11 +62,18 @@ Then:
 ## Left out
 
 - W10-06, the DI container. `grep -rnE "container\.(resolve|get)\b|\.container\b" src
-  --include=*.ts | grep -v "test\|di-container.ts"` reads no registered service.
+  --include=*.ts | grep -v "test\|di-container.ts"` was run again and prints nothing: no
+  production code reads a registered service.
 - W10-24, the task planner and error-recovery engine of `initializeLearning`.
   `grep -rnE "learningResult\.(taskPlanner|errorRecovery)" src` finds nothing. The engine's
   `enableLearning` also turned the error-learning hooks on; that call is kept.
-- W10-19 and W10-21: proofs not run again against the composition.
+- W10-19, proofs run again. `grep -rn "frameworkSync" src/config`: one hit, the type.
+  `grep -rnw "createChecklistTrigger\|flattenConfig\|createProviderAssigner" src`: their types and
+  the calls with a `??` fallback only. `sed -n 131,140p src/core/runtime-unity-project.ts`: the
+  empty-list check.
+- W10-21, proofs run again. `grep -rnw "getChannel\|getRestartCount\|formatMetricsJson\|_resetWeakIdentityLog"
+  src`: each definition, the tests of three of them and one README line; no production caller.
+  `grep -rn "channels/web/index" src` and `grep -rn "workspace/diff" web-portal/src`: nothing.
 
 ## Await points
 
@@ -104,17 +111,31 @@ Dynamic imports are a yield each.
   `Rc<RefCell<IdentityStateManager>>`, the one the boot changes (one test helper follows).
   Additive: `DaemonContext` is `Clone`; `DashboardServer::has_identity_manager`.
 
-## Differences in the composition ranges, to settle before they run
+## The composition against the original: what was settled
 
-- The sanitization counter is reached through a thread local, so a redaction on another
-  thread is not counted.
-- These warnings of the original have no counterpart, because the Rust calls cannot fail: the
-  DocRAG set-up and indexing, the note-writer wiring, the MCP server loading, the delegation
-  tier derivation.
-- "daemon event bus missing" is an error text the original does not have; it guards an
-  `Option` that the daemon mode always fills.
-- The task owner resolver and the monitor broadcast are wired by channel name (`web`, or
-  several channels), where the original asks the channel for the method.
+- The sanitization count is shared with every thread: `MetricsCollector::sanitized_counter`
+  (sb-records, additive). Test: `w10_boot2_sanitized.rs`.
+- No counterpart for these warnings, which the original cannot reach: DocRAG set-up (only
+  constructors inside the `try`), DocRAG indexing (`indexFrameworkDocs` settles each package
+  itself), the note-writer wiring (a constructor and a setter), MCP server loading
+  (`connectMcpServers` is `allSettled`; each tool registration keeps its own warning) and the
+  delegation tier derivation (two pure calls).
+- The task owner resolver and the monitor broadcast are chosen by channel name. Only the web
+  channel and the hub have `setTaskOwnerResolver` and `broadcastRaw`, and the condition
+  (`web`, or several channels) selects exactly those two.
+- "daemon event bus missing" guards an `Option` the daemon mode always fills: unreachable.
+- Order of concurrent lines: the provider's start against the memory's, and the vaults'
+  opening and indexing against the boot, interleave differently. `w10_boot2_boot.rs` compares
+  each such strand apart from the boot's own order. After a mid-boot failure the original's
+  detached framework knowledge sync had finished before the teardown; here it is still running
+  and warns "Framework knowledge sync failed".
+
+## What the boot comparison leaves out
+
+`STRADA_VAULT_SELF_ENABLED=false` on both sides. The Rust host's install root is a folder
+holding only `package.json`, so the framework vault of this system's own tree does not index
+the checkout (minutes in a debug build). Skill modules are stood in for by modules with no
+tools (W10-NODE1). The fetch of every host is answered by the sink.
 
 ## Known on this machine
 
