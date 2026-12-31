@@ -98,8 +98,8 @@ beside the names.
   to `process.env`) is a copy of its own: the lookups do not see what a skill sets. This is how
   `sb-extensions` already stood (`env.rs`: the injector changes its own vector); it is not an
   `.env` value.
-- Libraries that ask the process themselves (`std::env::temp_dir` inside `tempfile`) do not see
-  a `.env`'s `TMPDIR`.
+- A library that asks the process itself (a TLS root folder, a proxy variable) does not see a
+  `.env` value; which of the dependencies do so was not searched.
 - `sb-js` keeps the zone it reads first, so `adopt` has to come before the first date.
 - The recorded case `what a child is left` (`w10_env1_process.rs`) depends on the system's limit
   calls; it asks only whether descriptor 5 is closed and the limit raised.
