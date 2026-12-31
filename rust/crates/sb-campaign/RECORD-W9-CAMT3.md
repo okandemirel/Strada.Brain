@@ -11,6 +11,7 @@ All under `src/campaign/campaign_manager/`, all `cfg(test)`:
 
 | File | Lines | Holds |
 |---|---|---|
+| tests_camt3_held_out.rs | 19 | the replay of the held-out conversations (a child module of `tests_held_out.rs`) |
 | tests_camt3_support.rs | 1155 | the test's lines 1-251 and `beforeEach`: fake task manager, planner and collaborators, `waitFor` |
 | tests_camt3_a.rs | 165 | 4 cases from line 8050 |
 | tests_camt3_b.rs | 2060 | cases of lines 8145-9822 |
@@ -28,7 +29,8 @@ Six cases of the phone builds (lines 11822, 11835, 11845, 11869, 11884, 11927) b
 build with `buildEvidenceFromToolResult` of `core/bootstrap-stages/stage-runtime.ts`, which is
 ported by W10-BOOT3 and not on this base. Until then they run on what the original's function
 answers for their inputs (`record-failed-builds.ts`, `failed-builds.json`), in
-`tests_camt3_d_failed_builds.rs`; that unit still has to run them on its own builder.
+`tests_camt3_d_failed_builds.rs`; that unit still has to run them on its own builder. No crate has that builder on the base tested or
+on `feat/rust-next` at the end (searched for `build_evidence_from_tool_result`).
 
 ## Changes outside the test files
 
@@ -36,6 +38,7 @@ answers for their inputs (`record-failed-builds.ts`, `failed-builds.json`), in
   `hasActiveForProject`, which had no port. Additive.
 - `sb-campaign` `manager.rs`, `delivery/gates.rs`: `TestProbes`, only under `test` or `test-hooks`,
   where the original's test replaces `measurePlaceholderArt` and `measureDeliveryStructure`.
+- W9-CAM3's `tests_held_out.rs`: two lines that mount `tests_camt3_held_out.rs`.
 - `sb-campaign` `Cargo.toml`: `flate2` as a dev-dependency (the PDF fixtures).
 
 No porting error in the product code showed. No async function was added or changed, so there are no
@@ -53,7 +56,8 @@ new await points.
 
 The phone-build cases prefer iOS on macOS and Android elsewhere, as the original does
 (`process.platform`); the test takes the same choice with `cfg!(target_os = "macos")`. The case of
-the failed milestone commit sets its hook's mode on Unix only.
+the failed milestone commit sets its hook's mode on Unix only. The held-out device scenarios name
+Android in the document, so no scenario of `held-out.json` takes the host's choice.
 
 ## Independent check
 
@@ -81,3 +85,17 @@ Repaired, in the tests only:
   "nothing happened" stay and now start after the event they are about.
 - `dead_code` is denied in the test files; the helpers and fields nothing used are gone.
 - The six cases of "Left out" now run on recorded answers of the original's builder.
+
+## Gates
+
+Base tested: `feat/rust-next` at cdc11496, with `claude/campaign-manager-rust-port-p2sduq` (W9-CAM3)
+merged at the start. `feat/rust-next` moved on while the parts ran; it merges without a conflict
+and was not merged again.
+
+Linux, Node 26.15.0: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean;
+`ci/shard.py` parts 0-3 of 4: 3817, 4541, 3990 and 3908 tests passed, none failed. Part 3 ran with
+git 2.51.0: with this machine's git 2.43 the three cases of `xtask`'s `fix_guarded_rewrite_test`
+fail, as `xtask/RECORD-W11-GATE1.md` says they do (this unit changes nothing of `xtask`). The two
+recordings came out byte for byte the same when recorded again under load. The provider-key scan
+passes.
+
