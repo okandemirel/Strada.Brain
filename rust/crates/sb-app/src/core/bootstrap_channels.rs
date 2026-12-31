@@ -233,8 +233,10 @@ pub async fn initialize_dashboard(
             port: config.dashboard.port as u16,
             metrics,
             get_memory_stats: Rc::new(move || {
-                let stats = memory_manager.as_ref()?.get_stats_view().ok()?;
-                Some(Value::Object(stats))
+                let Some(memory) = &memory_manager else {
+                    return Ok(None);
+                };
+                Ok(Some(Value::Object(memory.get_stats_view()?)))
             }),
             // The portal proxies browser mutations here and forwards their `Origin`, so its
             // port is the one foreign loopback port the same-origin gate may trust.

@@ -552,7 +552,7 @@ fn both_dashboards_show_every_member_of_the_memory_s_statistics() {
             let other = quiet.clone();
             let servers = OpsServers {
                 web_socket: Box::new(move |options| {
-                    *kept.borrow_mut() = (options.get_memory_stats)();
+                    *kept.borrow_mut() = (options.get_memory_stats)().unwrap();
                     Ok(quiet.clone() as Rc<dyn OpsServer>)
                 }),
                 prometheus: Box::new(move |_| Ok(other.clone() as Rc<dyn OpsServer>)),

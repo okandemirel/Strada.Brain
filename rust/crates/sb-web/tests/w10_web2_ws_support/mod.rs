@@ -95,7 +95,7 @@ pub fn route_context() -> sb_web::dashboard::server_types::RouteContext {
         project_scope_fingerprint: None,
         goal_storage: None,
         metrics: Rc::new(sb_records::dashboard::metrics::MetricsCollector::new()),
-        get_memory_stats: Rc::new(|| None),
+        get_memory_stats: Rc::new(|| Ok(None)),
         daemon_heartbeat_loop: None,
         daemon_registry: None,
         daemon_approval_queue: None,

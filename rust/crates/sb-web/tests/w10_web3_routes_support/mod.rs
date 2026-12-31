@@ -34,7 +34,7 @@ pub fn context() -> RouteContext {
         project_scope_fingerprint: None,
         goal_storage: None,
         metrics: Rc::new(MetricsCollector::new()),
-        get_memory_stats: Rc::new(|| None),
+        get_memory_stats: Rc::new(|| Ok(None)),
         daemon_heartbeat_loop: None,
         daemon_registry: None,
         daemon_approval_queue: None,
