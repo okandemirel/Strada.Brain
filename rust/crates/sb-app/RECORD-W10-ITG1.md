@@ -69,7 +69,8 @@ selection case has no counterpart: the database thread closes it on drop.
 ## The merged branch of W10-BOOT2
 
 `claude/rust-composition-root-avtnql` was merged at the start and twice more; its record had no
-"End:" line at the last merge (tip fa2de374). Nothing of that unit was changed here. It ports some
+"End:" line at the last merge (tip fa2de374) and had none when this unit ended, though the
+branch had moved on. Nothing of that unit was changed here. It ports some
 `bootstrap-stages.test.ts` cases itself (`w10_boot2_stages.rs`); both sets stay.
 
 Rows other units left because `bootstrap.ts` was not ported, for files outside this unit
@@ -82,3 +83,23 @@ A second writer compared both sides on about 550 inputs of its own (tool executi
 tracking, hard-pinned seats, the fallback chain and credential bench, boot stages and tier routing)
 and found no difference in the product code. It tightened assertions in five test files, among them
 one test that wrote into the real home folder.
+
+## Gates
+
+Tested on d24025df, whose base on `feat/rust-next` is bde3a35a. `feat/rust-next` gained ten
+commits (tip 6d6cf70c) while the gates ran; a trial merge showed no conflict, and they were not
+merged or tested here. Node 26.15.0, git 2.43.0.
+
+| Command | Result |
+| --- | --- |
+| cargo fmt --all -- --check | passes |
+| cargo clippy --all-targets -- -D warnings | passes |
+| python3 ci/shard.py 0 4 | 4529 passed, 0 failed |
+| python3 ci/shard.py 1 4 | 4574 passed, 0 failed |
+| python3 ci/shard.py 2 4 | 4065 passed; xtask fix_guarded_rewrite_test (3 tests) fails |
+| python3 ci/shard.py 3 4 | 4296 passed, 0 failed |
+| npx vitest run src/tests/provider-key-literals.test.ts | 3 passed |
+
+The three xtask failures are the known ones of a git older than 2.44.
+
+- End: Thu Dec 31 09:31:19 UTC 2026
