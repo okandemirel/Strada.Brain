@@ -253,6 +253,8 @@ pub struct TaskRuntimeStageResult {
     pub campaign_manager: Option<Rc<dyn CampaignControl>>,
     /// The detect-and-fix loop for the real project tree.
     pub real_tree_guardian: Option<Rc<RealTreeGuardian>>,
+    /// The same manager as `campaign_manager`, for what the composition root wires on it.
+    pub campaign: Option<Rc<sb_campaign::campaign::campaign_manager::manager::CampaignManager>>,
 }
 
 pub struct DaemonTriggerStageResult {

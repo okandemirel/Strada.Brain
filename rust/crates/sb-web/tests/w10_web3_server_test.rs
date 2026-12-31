@@ -1254,7 +1254,9 @@ fn agent_metrics_omits_the_lifecycle_without_learning_storage() {
 // ─── /api/daemon ─────────────────────────────────────────────────────────────
 
 /// An identity whose database holds these values.
-fn identity(dir: &TempDir) -> Rc<sb_records::identity::identity_state::IdentityStateManager> {
+fn identity(
+    dir: &TempDir,
+) -> Rc<std::cell::RefCell<sb_records::identity::identity_state::IdentityStateManager>> {
     use sb_records::identity::identity_state::IdentityStateManager;
     let path = dir.join("identity.db");
     let db = sb_sqlite::Db::spawn().unwrap();
@@ -1284,7 +1286,7 @@ fn identity(dir: &TempDir) -> Rc<sb_records::identity::identity_state::IdentityS
     db.close(&connection).unwrap();
     let mut manager = open();
     manager.initialize().unwrap();
-    Rc::new(manager)
+    Rc::new(std::cell::RefCell::new(manager))
 }
 
 /// The heartbeat loop and a registry of these triggers.

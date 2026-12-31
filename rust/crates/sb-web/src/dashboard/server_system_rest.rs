@@ -240,7 +240,7 @@ pub(crate) fn handle_identity(url: &str, ex: &Exchange, ctx: &Rc<RouteContext>) 
         return false;
     }
     let identity = match &ctx.identity_manager {
-        Some(manager) => json_views::identity(&manager.get_state()),
+        Some(manager) => json_views::identity(&manager.borrow().get_state()),
         None => {
             let uptime = process_uptime() * 1000.0;
             let name = ctx
