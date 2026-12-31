@@ -79,17 +79,16 @@ digest is cut in mid-read, the ownership-ledger case of `prose-only` now runs he
 
 ## Gates
 
-Linux, Node 26.15.0, on `feat/rust-next` at f89ce76c merged in, with the W9-CAM3 branch:
-`python3 ci/shard.py 0..3 4` all pass, `cargo fmt --check` and
-`cargo clippy --all-targets -- -D warnings` clean, `src/tests/provider-key-literals.test.ts`
-passes. The unit's tests also passed repeatedly under a load average of 19 to 52 on 4 cores (on
-the base before that merge). Not run on macOS.
+Linux, Node 26.15.0, on `feat/rust-next` at 159d8ccc merged in: `python3 ci/shard.py 0..3 4` all
+pass, `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean,
+`src/tests/provider-key-literals.test.ts` passes. The unit's tests also passed repeatedly under a
+load average of 19 to 52 on 4 cores (on the base before the later merges). Not run on macOS.
 
 ### Repaired after merging the base
 
-- `tests/replay_modules.rs`: conflict between the new `Task::estimated_cost_usd` and the W9-CAM3
-  signature of `find_latest_lineage_task`; both kept.
-- `tests_camt4/{mod,ledger_lifecycle}.rs`: the new field.
-- `sb-tasks/tests/ported_executor_main_{recovery,routing}.rs` (another unit's tests, failing lint
-  on the base): a mock now unwraps the `Result` of `on_goal_decomposed`.
-
+- First merge (f89ce76c): `tests/replay_modules.rs` conflicted between the new
+  `Task::estimated_cost_usd` and the W9-CAM3 signature of `find_latest_lineage_task`;
+  `tests_camt4/{mod,ledger_lifecycle}.rs` took the new field.
+- Second merge (159d8ccc): the base had repaired the two `sb-tasks` mocks itself, and its version
+  is kept; its `probes.structure` seam replaces this unit's own for the structure block.
+- End: Thu Dec 31 04:43:27 UTC 2026
