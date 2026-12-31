@@ -18,7 +18,7 @@ pub(super) fn real_path(source_path: &str) -> Result<String, JsError> {
             message: node_fs::null_byte_path("path", &path),
         });
     }
-    std::fs::canonicalize(&path)
+    sb_log::node_fs::canonicalize(&path)
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(|e| JsError {
             kind: sb_js::ErrorKind::TypeError,
@@ -83,5 +83,5 @@ pub(crate) fn remove_dir(path: &str) -> Result<(), JsError> {
 
 /// `renameSync(from, to)`.
 pub(crate) fn rename(from: &str, to: &str) -> Result<(), JsError> {
-    std::fs::rename(from, to).map_err(|e| node_error(&e, &format!("rename '{from}' -> '{to}'")))
+    sb_log::node_fs::rename(from, to).map_err(|e| node_error(&e, &format!("rename '{from}' -> '{to}'")))
 }

@@ -106,11 +106,11 @@ impl RotatingFile {
         // `<name>3.gz` to `<name>4.gz` and down; a rename that fails ends the shifting.
         for number in (2..MAX_FILES).rev() {
             let from = self.archive(Some(number - 1));
-            if from.exists() && fs::rename(from, self.archive(Some(number))).is_err() {
+            if from.exists() && crate::node_fs::rename(from, self.archive(Some(number))).is_err() {
                 break;
             }
         }
-        let _ = fs::rename(self.archive(None), self.archive(Some(1)));
+        let _ = crate::node_fs::rename(self.archive(None), self.archive(Some(1)));
         Ok(())
     }
 }

@@ -94,7 +94,7 @@ pub(super) fn write_file(file: &str, content: &str) -> Ready<Result<(), WriteErr
 }
 
 pub(super) fn rename(from: &str, to: &str) -> Ready<io::Result<()>> {
-    let renamed = fs::rename(from, to);
+    let renamed = sb_log::node_fs::rename(from, to);
     #[cfg(feature = "test-hooks")]
     if renamed.is_ok() {
         super::hooks::renamed(from);
@@ -111,5 +111,5 @@ pub(super) fn unlink(file: &str) -> Ready<io::Result<()>> {
 }
 
 pub(super) fn realpath(file: &str) -> Ready<io::Result<String>> {
-    ready(fs::canonicalize(file).map(|p| p.to_string_lossy().into_owned()))
+    ready(sb_log::node_fs::canonicalize(file).map(|p| p.to_string_lossy().into_owned()))
 }

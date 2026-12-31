@@ -54,7 +54,7 @@ pub use host::*;
 
 /// `realpathSync.native`.
 pub fn real(p: &str) -> std::io::Result<String> {
-    std::fs::canonicalize(p).map(|real| without_verbatim_prefix(&real.to_string_lossy()))
+    sb_log::node_fs::canonicalize(p).map(|real| without_verbatim_prefix(&real.to_string_lossy()))
 }
 
 /// Windows names a real path `\\?\C:\x` or `\\?\UNC\server\share`; Node takes the prefix off.

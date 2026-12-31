@@ -263,6 +263,7 @@ pub fn make_temp_dir(prefix: &str) -> io::Result<String> {
             .map(|&b| char::from(b))
             .collect();
         let dir = format!("{prefix}{suffix}");
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);

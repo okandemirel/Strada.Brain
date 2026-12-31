@@ -443,7 +443,7 @@ fn save(auth_file: &str, text: &str) -> Result<(), String> {
     file.write_all(text.as_bytes())
         .map_err(|e| fs_message(&e, "write"))?;
     drop(file);
-    fs::rename(&tmp, auth_file)
+    sb_log::node_fs::rename(&tmp, auth_file)
         .map_err(|e| fs_message(&e, &format!("rename '{tmp}' -> '{auth_file}'")))
 }
 

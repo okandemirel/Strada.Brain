@@ -31,7 +31,7 @@ pub fn canonical_path(path: &str) -> String {
         remainder = join(&[tail, &remainder]);
         existing = parent;
     }
-    let canonical = std::fs::canonicalize(&existing)
+    let canonical = sb_log::node_fs::canonicalize(&existing)
         .ok()
         .and_then(|p| p.into_os_string().into_string().ok())
         .unwrap_or(existing);

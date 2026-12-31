@@ -113,7 +113,7 @@ fn fs_error(error: &std::io::Error, call: &str, path: &str) -> PluginError {
 }
 
 async fn realpath(path: &str) -> Result<String, PluginError> {
-    ready(std::fs::canonicalize(path))
+    ready(sb_log::node_fs::canonicalize(path))
         .await
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(|e| fs_error(&e, "realpath", path))

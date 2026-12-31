@@ -44,7 +44,7 @@ fn write_file(file: &str, text: &str) -> Ready<Result<(), AppError>> {
 }
 
 fn rename(from: &str, to: &str) -> Ready<Result<(), AppError>> {
-    ready(std::fs::rename(from, to).map_err(|e| failed(&e, &format!("rename '{from}' -> '{to}'"))))
+    ready(sb_log::node_fs::rename(from, to).map_err(|e| failed(&e, &format!("rename '{from}' -> '{to}'"))))
 }
 
 fn read_file(file: &str) -> Ready<Option<String>> {

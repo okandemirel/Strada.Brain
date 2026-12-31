@@ -176,7 +176,7 @@ pub async fn write_skill_config(world: World, config: SkillConfig) -> Result<(),
     let temp = format!("{target}.{}.{hex}.tmp", std::process::id());
     let text = format!("{}\n", stringify_pretty(&value, "  ")?);
     ready(write_text(&temp, &text)).await?;
-    let renamed = std::fs::rename(&temp, &target).map_err(|e| {
+    let renamed = sb_log::node_fs::rename(&temp, &target).map_err(|e| {
         let reason = sb_log::node_fs::reason(&e);
         SkillError::Fs {
             code: reason.split(':').next().unwrap_or_default().to_owned(),

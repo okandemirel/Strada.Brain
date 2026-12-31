@@ -381,7 +381,7 @@ pub fn is_inside_root(root: &str, candidate: &str, rules: &PathRules) -> bool {
 }
 
 fn real(path: impl AsRef<Path>) -> Option<String> {
-    Some(fs::canonicalize(path).ok()?.to_string_lossy().into_owned())
+    sb_log::node_fs::realpath_js(&path.as_ref().to_string_lossy()).ok()
 }
 
 /// A regular file, not a link, canonically inside the project, never the verdict or another

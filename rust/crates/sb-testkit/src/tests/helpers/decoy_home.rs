@@ -10,7 +10,7 @@ pub fn new_decoy_home(root: &str) -> io::Result<String> {
     let parent = sb_js::path::join(&[root, "user-home"]);
     std::fs::create_dir_all(&parent)?;
     let made = make_temp_dir(&sb_js::path::join(&[&parent, "file-"]))?;
-    Ok(std::fs::canonicalize(Path::new(&made))?
+    Ok(sb_log::node_fs::canonicalize(Path::new(&made))?
         .to_string_lossy()
         .into_owned())
 }

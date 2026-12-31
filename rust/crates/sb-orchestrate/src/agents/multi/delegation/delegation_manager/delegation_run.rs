@@ -263,8 +263,8 @@ fn caller_work_tree(
     }
     // A path the file system cannot resolve keeps the lexical verdict.
     if let (Ok(a), Ok(b)) = (
-        std::fs::canonicalize(&caller),
-        std::fs::canonicalize(project_path),
+        sb_log::node_fs::realpath_js(&caller),
+        sb_log::node_fs::realpath_js(project_path),
     ) && a == b
     {
         return None;

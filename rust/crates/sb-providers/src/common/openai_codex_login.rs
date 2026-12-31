@@ -80,8 +80,8 @@ fn read_codex_package_version(spawn_sync: &dyn SpawnSync) -> Option<String> {
         return None;
     }
     // Follow any symlink, then walk up to the package.json that owns the file.
-    let real = std::fs::canonicalize(bin_path).ok()?;
-    let mut dir = dirname(&real.to_string_lossy());
+    let real = sb_log::node_fs::realpath_js(bin_path).ok()?;
+    let mut dir = dirname(&real);
     for _ in 0..6 {
         let package = join(&[&dir, "package.json"]);
         if Path::new(&package).exists() {

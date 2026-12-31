@@ -34,6 +34,7 @@ pub(crate) fn date_now() -> f64 {
 pub(crate) fn make_temp(env: &Env, prefix: &str) -> Result<String, String> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let base = sb_js::path::join(&[&tmp_dir(env), prefix]);
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);

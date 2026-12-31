@@ -30,7 +30,7 @@ fn resolve(p: &str) -> String {
 
 /// `realpathSync.native(p)`, else `resolve(p)`.
 fn real(p: &str) -> String {
-    std::fs::canonicalize(p)
+    sb_log::node_fs::canonicalize(p)
         .map(|r| r.to_string_lossy().into_owned())
         .unwrap_or_else(|_| resolve(p))
 }

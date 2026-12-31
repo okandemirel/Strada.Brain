@@ -2,7 +2,6 @@
 
 use std::fs::File;
 use std::io::Write;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::rc::Rc;
 
 use sb_contracts::AppError;
@@ -71,6 +70,24 @@ pub(crate) fn net_response(response: &FetchResponse) -> Option<Rc<Response>> {
 
 fn read_error(thrown: sb_net::net::Thrown) -> BrowserError {
     BrowserError::Thrown(AppError::from(thrown))
+}
+
+/// `mkdtemp`'s folder: only its owner enters. Windows has no such mode.
+fn private_folder() -> std::fs::DirBuilder {
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder
+}
+
+/// `open(file, "w", 0o600)`.
+fn private_file() -> std::fs::OpenOptions {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
 }
 
 fn fs_error(error: &std::io::Error, at: &str) -> BrowserError {
@@ -147,7 +164,7 @@ fn make_temp_dir(prefix: &str) -> Result<Spool, BrowserError> {
             .map(|&b| char::from(b))
             .collect();
         let directory = format!("{prefix}{suffix}");
-        match std::fs::DirBuilder::new().mode(0o700).create(&directory) {
+        match private_folder().create(&directory) {
             Ok(()) => return Ok(Spool { directory }),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(fs_error(&e, &format!("mkdtemp '{prefix}XXXXXX'"))),
@@ -209,14 +226,9 @@ async fn deliver(
             let directory = io(make_temp_dir(&prefix)).await?;
             let file_path = path::join(&[&directory.directory, "body.bin"]);
             // 0o600: the spool holds a credentialed response body.
-            let mut file = io(std::fs::OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .mode(0o600)
-                .open(&file_path))
-            .await
-            .map_err(|e| fs_error(&e, &format!("open '{file_path}'")))?;
+            let mut file = io(private_file().open(&file_path))
+                .await
+                .map_err(|e| fs_error(&e, &format!("open '{file_path}'")))?;
             io(file.write_all(&held))
                 .await
                 .map_err(|e| fs_error(&e, "write"))?;

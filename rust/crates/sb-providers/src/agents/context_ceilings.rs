@@ -159,7 +159,7 @@ fn save(state: &State) {
         return;
     };
     if std::fs::write(&tmp, text).is_ok() {
-        let _ = std::fs::rename(&tmp, path);
+        let _ = sb_log::node_fs::rename(&tmp, path);
     }
 }
 

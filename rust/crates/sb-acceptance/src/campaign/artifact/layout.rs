@@ -34,7 +34,7 @@ pub(crate) fn is_directory(at: &str) -> io::Result<bool> {
 }
 
 fn realpath(at: &str) -> io::Result<String> {
-    Ok(fs::canonicalize(at)?.to_string_lossy().into_owned())
+    Ok(sb_log::node_fs::canonicalize(at)?.to_string_lossy().into_owned())
 }
 
 fn cwd() -> String {

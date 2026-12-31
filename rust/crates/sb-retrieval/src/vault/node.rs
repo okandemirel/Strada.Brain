@@ -126,7 +126,7 @@ pub(crate) fn realpath(file: &str) -> Result<String, VaultError> {
     if let Some(answer) = REALPATHS.with_borrow(|all| all.get(file).cloned()) {
         return Ok(answer);
     }
-    fs::canonicalize(checked(file)?)
+    sb_log::node_fs::canonicalize(checked(file)?)
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(fail(file, "realpath"))
 }

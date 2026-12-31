@@ -1,6 +1,5 @@
 //! Reading and writing the records and the decisions kept beside them.
 
-use std::fs;
 
 use sb_js::dir::{Kind, read_dir_sorted};
 use sb_js::json::{self, Object, Value};
@@ -35,7 +34,7 @@ fn write_atomically(dir: &str, name: &str, value: &Value) -> Result<()> {
     let tmp = format!("{target}.{}.tmp", short_id());
     let text = json::stringify_pretty(value, "  ")?;
     fsx::write(&tmp, text.as_bytes())?;
-    fs::rename(&tmp, &target).map_err(|e| fsx::error2(&e, "rename", &tmp, &target))?;
+    sb_log::node_fs::rename(&tmp, &target).map_err(|e| fsx::error2(&e, "rename", &tmp, &target))?;
     Ok(())
 }
 

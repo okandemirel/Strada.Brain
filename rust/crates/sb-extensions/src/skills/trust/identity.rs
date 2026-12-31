@@ -7,7 +7,7 @@ use sb_js::path;
 use crate::skills::skill_import_scan::cwd;
 
 fn real(of: &str) -> Option<String> {
-    std::fs::canonicalize(of)
+    sb_log::node_fs::canonicalize(of)
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
 }

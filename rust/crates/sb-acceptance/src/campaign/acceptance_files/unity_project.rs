@@ -76,7 +76,7 @@ impl Walk<'_> {
         rel: &str,
         depth: &mut DepthGuard,
     ) -> Result<(), AcceptanceFilesError> {
-        let Ok(real) = fs::canonicalize(abs) else {
+        let Ok(real) = sb_log::node_fs::canonicalize(abs) else {
             return Ok(());
         };
         if !self.seen.insert(real) {

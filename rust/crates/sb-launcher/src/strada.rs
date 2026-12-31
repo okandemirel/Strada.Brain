@@ -83,8 +83,8 @@ fn shell_folder(pwd: Option<&str>) -> String {
     let real = std::env::current_dir().unwrap_or_default();
     pwd.filter(|pwd| {
         pwd.starts_with('/')
-            && fs::canonicalize(pwd)
-                .is_ok_and(|named| fs::canonicalize(&real).is_ok_and(|r| r == named))
+            && sb_log::node_fs::canonicalize(pwd)
+                .is_ok_and(|named| sb_log::node_fs::canonicalize(&real).is_ok_and(|r| r == named))
     })
     .map_or_else(|| real.to_string_lossy().into_owned(), str::to_owned)
 }
@@ -157,7 +157,7 @@ fn exec_path(node: &str, search: Option<&OsString>) -> String {
     if is_script && let Some(path) = own_exec_path(Command::new(&found)) {
         return path;
     }
-    fs::canonicalize(&found)
+    sb_log::node_fs::canonicalize(&found)
         .unwrap_or(found)
         .to_string_lossy()
         .into_owned()

@@ -114,7 +114,7 @@ fn read_file(file: &str) -> Ready<Result<String, ReadError>> {
 }
 
 fn real_path(of: &str) -> Ready<io::Result<String>> {
-    ready(fs::canonicalize(of).map(|p| p.to_string_lossy().into_owned()))
+    ready(sb_log::node_fs::canonicalize(of).map(|p| p.to_string_lossy().into_owned()))
 }
 
 fn stat(of: &str) -> Ready<io::Result<fs::Metadata>> {

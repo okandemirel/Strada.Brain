@@ -189,6 +189,7 @@ fn tmpdir(env: &runtime_paths::Env) -> String {
 /// `mkdtemp(prefix)`.
 fn mkdtemp(prefix: &str) -> Result<String, SpeechError> {
     const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);

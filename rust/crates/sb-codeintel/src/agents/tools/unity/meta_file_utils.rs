@@ -236,7 +236,7 @@ pub fn meta_path_for(file_path: &str) -> String {
 pub const UNITY_EXCLUDED_DIRS: [&str; 5] = ["Library", "Temp", "Logs", "obj", "Builds"];
 
 fn real_path(of: &str) -> Option<String> {
-    fs::canonicalize(Path::new(of))
+    sb_log::node_fs::canonicalize(Path::new(of))
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
 }

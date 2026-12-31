@@ -70,7 +70,7 @@ fn resolve(parts: &[&str]) -> String {
 
 /// `await realpath(p)`.
 fn realpath(p: &str) -> Option<String> {
-    std::fs::canonicalize(p)
+    sb_log::node_fs::canonicalize(p)
         .ok()
         .map(|r| r.to_string_lossy().into_owned())
 }

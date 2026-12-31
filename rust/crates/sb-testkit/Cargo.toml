@@ -12,6 +12,7 @@ sb-contracts.workspace = true
 sb-engine = { path = "../sb-engine" }
 sb-values.workspace = true
 sb-js.workspace = true
+sb-log = { path = "../sb-log" }
 sb-net.workspace = true
 sb-rt.workspace = true
 sb-security.workspace = true
@@ -25,7 +26,6 @@ libc.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-sb-log = { path = "../sb-log" }
 sb-replay.workspace = true
 sha2.workspace = true
 

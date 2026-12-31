@@ -819,5 +819,5 @@ fn rename(from: &str, to: &str) -> std::io::Result<()> {
     if RENAME_REFUSED.with_borrow(|r| r.as_ref().is_some_and(|r| to.ends_with(r.as_str()))) {
         return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
     }
-    fs::rename(from, to)
+    sb_log::node_fs::rename(from, to)
 }

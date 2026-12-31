@@ -32,7 +32,7 @@ fn canonical(p: &str) -> String {
         rest = path::join(&[name, &rest]);
         existing = parent;
     }
-    let real = std::fs::canonicalize(&existing)
+    let real = sb_log::node_fs::canonicalize(&existing)
         .map_or_else(|_| existing.clone(), |r| r.to_string_lossy().into_owned());
     if rest.is_empty() {
         real

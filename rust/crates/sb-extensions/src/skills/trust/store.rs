@@ -320,7 +320,7 @@ fn import_legacy_json_once(store: &SkillTrustStore, json_path: &str) -> Result<(
         })
     })?;
     // The marker already prevents a reimport; these stop a stale file looking meaningful.
-    let _ = std::fs::rename(json_path, format!("{json_path}.imported"));
+    let _ = sb_log::node_fs::rename(json_path, format!("{json_path}.imported"));
     let _ = std::fs::remove_file(format!("{json_path}.lock"));
     Ok(())
 }
