@@ -19,11 +19,14 @@ use sb_contracts::supervisor::supervisor_types::{SupervisorContext, SupervisorRe
 use sb_contracts::traits::NodeSupervisor;
 use sb_js::JsString;
 
+/// A sink's name and what it answered.
+type Answer = (&'static str, Result<(), String>);
+
 /// Stands in for the brain: it reports one worker's cost and one plan call's cost, and keeps what
 /// each sink answered.
 #[derive(Clone, Default)]
 struct Brain {
-    answered: Rc<RefCell<Vec<(&'static str, Result<(), String>)>>>,
+    answered: Rc<RefCell<Vec<Answer>>>,
 }
 
 #[async_trait::async_trait(?Send)]
