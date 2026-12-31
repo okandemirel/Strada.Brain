@@ -5,7 +5,7 @@
 ## Part 1: recorded cases are stored compressed
 
 - A `.json` under `rust/fixtures` over 100 KB (102,400 bytes) lies there as `<name>.json.zst`
-  (zstd level 19). 334 files are packed. Smaller ones, and the `.txt` and `.db` files over the
+  (zstd level 19). 334 files were packed (337 after the merge). Smaller ones, and the `.txt` and `.db` files over the
   limit, are unchanged.
 - One command: `node rust/crates/sb-replay/node/pack.mjs` brings every fixture into its form
   (run it again after another unit adds fixtures), `--unpack <file>` writes one file's text to
@@ -27,14 +27,15 @@
   `no-tracked-secrets` already leaves `/fixtures/` out. The xtask gates read no fixture
   themselves: they run the detectors above.
 - `.gitattributes`: `*.json.zst binary`.
-- No case was recorded again: the committed bytes were packed as they were, so the replay under
-  load does not apply.
+- No behaviour case was recorded again: the committed bytes were packed as they were. The one file
+  recorded again is `sb-grammars/grammars.json` (file hashes, see the check below), so there was no
+  recording to replay under load.
 
 ### Sizes
 
 | | before | after |
 |---|---|---|
-| `rust/fixtures`, bytes in files | 631,098,509 | 37,411,645 |
+| `rust/fixtures`, bytes in files | 631,098,509 | 37,528,748 (337 files packed, after the merge) |
 | `rust/fixtures`, `du -sh` | 605 MB | 39 MB |
 
 The history of the port branch still holds the unpacked files. They reach the main branch only if
@@ -180,6 +181,7 @@ Left as they are:
 ### Counts (campaign crate)
 `cargo test -p sb-campaign -- --list`: 570 before, 557 after. The 13 names gone are the ones above; none renamed.
 Before: 555 lib + 15 integration passed. After: 542 lib + 15 integration passed, 0 failed, 0 ignored.
+The check below added one test function (`--list` 558, 543 lib).
 `cargo clippy -p sb-campaign --all-targets -- -D warnings`, `cargo fmt --check -p sb-campaign` and
 `cargo check -p sb-campaign --lib` are clean.
 
@@ -220,3 +222,50 @@ new module, `mod` lines and imports in every program, for about 0.3% of the test
 - Repaired: `sb-grammars/grammars.json` holds the hash of every TypeScript file of the
   repository, and part 1 changed two (`publishable-files.ts`, `provider-key-literals.test.ts`).
   Recorded again; of 4,758 cases only those two differ.
+
+## Proof
+
+Linux, Node 26.15.0, no debug info, no incremental data. Base tested: `origin/feat/rust-next` at
+`bde3a35a2`, merged in `76c690d4b`; code head `1db4749cb`. `feat/rust-next` moved afterwards (W10-NODE1 and
+a speech test). It merges without conflict, adds no unpacked `.json` over the limit, and was not tested here.
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
+- Four parts: 4,383, 4,279, 4,411 and 4,201 tests passed. The one program that failed is
+  `xtask --test fix_guarded_rewrite_test` (3 tests, git older than 2.44, known).
+- Key test and universality guard: 37 passed, 2 skipped. `src/tests/fix-guarded.test.ts` (3 of 20 known
+  to fail here) was not run. `tsc --noEmit`: clean.
+- Per test program, before (`c4384a28`) and after: 17,151 passed and 13 ignored in 1,420 programs; 17,268
+  passed and 13 ignored in 1,437. The part totals are 6 higher on both sides (17,157 and 17,274): they count
+  six result lines that the per-program count does not. The differences: the W10-BOOT3 programs that came with
+  the merge, one W10-BOOT3 test in `sb-orchestrate` `ported_delegation_manager` (72 to 73, `c631377ca`),
+  `sb-campaign` lib 555 to 543 (13 functions removed, one added by the check), and the new
+  `sb-replay/tests/stored.rs`.
+- Fixtures opened: all 532 files the tests read before the change are read after it, by access time in runs
+  made after the gate run (in the gate run nearly every file showed as read, so it proves nothing). 521 are
+  from parts 0 to 2, part 3 without `sb-replay` and `xtask`, and `sb-app --test w10_set2_replay`; the other 11
+  from the `sb-replay` test programs and `xtask --test replay_test`, run one at a time.
+- One rerun of the parts was started with `&` in a script, and `sb-app --test w10_set2_replay` failed there
+  ("waited too long for the end"): a background shell job ignores the SIGINT the case sends. It fails the
+  same way under `trap '' INT`, and passed in the gate run and twice alone in the foreground.
+
+### Three slowest programs, alone, two runs each
+
+| program | before, s | after, s |
+|---|---|---|
+| `sb-app --test preset_replay` | 131.77 / 131.76 | 131.71 / 131.78 |
+| `sb-providers --test w3_prv2_wire` | 129.96 / 129.88 | 129.73 / 129.73 |
+| `sb-channels --test wire_w3_ch2` | 113.41 / 113.11 | 113.03 / 112.92 |
+
+## Not done, and to watch
+
+- The four campaign harnesses (`H`, `Fx`, `Harness`, `Rig`) are not merged; 3 envelope layouts and 5 other
+  pairs stay, because they need inputs no recorded case has; repeated stand-ins in other crates are only listed.
+- A new fixture over the limit fails the size test until `pack.mjs` runs. A recording that fails can leave both
+  forms; look at `git diff` before packing. Recorders that are not `record.mjs` need `pack.mjs` afterwards.
+- The key and universality guards now need Node 22.15 or newer; `package.json` allows 20.19 and 22.12.
+- `grammars.json` hashes every TypeScript file, so any TypeScript change needs it recorded again.
+- macOS and Windows were not run. No `.windows.json` fixture exists, so that branch of `load_here` is untested.
+  This unit added no case whose result depends on the system.
+- The history of the branch still holds the unpacked files (see Sizes).
+
+- End: Thu Dec 31 09:49:50 UTC 2026
