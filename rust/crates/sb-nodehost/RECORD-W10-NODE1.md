@@ -23,9 +23,8 @@ that needs it.
   in a debug build.
 - A skill's tools are read once, at the import, in the order `loadSkillTools` reads them. `execute`
   is `skillExecute`; an abort (with its reason) and a lost helper go the way of the plugins' calls.
-- A `null` argument is handed to the skill's own JavaScript (`ITool::execute_null`), which throws at
-  the first field it reads, as in the original; lists and scalars are `{}`. A writing tool that reads
-  nothing of its input runs on `null`, because it does in the original.
+- A `null` argument is handed to the skill's own JavaScript (`ITool::execute_null`), which answers it;
+  lists and scalars are `{}`.
 - A module's `console` output comes through two pipes of the helper's own, which this process copies
   to its stdout and stderr (`helper/client.rs`). This also holds for plugins and Strada.MCP.
 - A helper started later imports the skills that are still held, and makes a pipeline again at its
@@ -48,19 +47,31 @@ that needs it.
 - `null` to a plugin tool is still `{}` (W3-NODE, not this unit).
 - A helper's module sees no terminal (`process.stdout.isTTY` is false), and its lines are not ordered
   against this process's own.
+- A numeric `message` of a thrown error becomes text.
+- A tool name that holds a lone surrogate loses it, so such names can fall together.
+- The declaration that stands in for metadata that throws can have an empty description where the
+  original's has the prototype's text.
+- Samples reach the pipeline in a buffer of their own: `byteOffset` is 0.
+  The held-out cases leave out the numeric `message` and the `byteOffset`.
 - `disposeLocalStt` is not ported: nothing in `src` calls it.
 
 ## Changes to lower crates
 
 - `sb-contracts`: `ITool::load_error` (what copying a tool throws) and `ITool::execute_null`, both
   `None` unless overridden.
-- `sb-agent`: a `null` argument goes to `execute_null` where the tool has one.
-- `sb-speech`: `Transformers::set_cache_dir` returns a `Result`: an assignment that throws turns local
-  speech off, as in the original.
+- `sb-speech`, **not additive**: `Transformers::set_cache_dir` returns a `Result`, so that an
+  assignment that throws turns local speech off. Its implementors are `NodeTransformers` and the fake
+  in `sb-speech/tests/support/mod.rs`; `local_stt_engine.rs` handles the error.
 - `sb-extensions`: `load_skill_tools` returns that error where the original's loop throws; the
   `index.ts` of each shipped skill is in `bundled/`, unchanged, because the loader looks for an entry
   file before it imports. The importer never reads them.
 - `sb-nodehost` now depends on `sb-extensions`, `sb-speech`, `sb-net`, `sb-security` and `base64`.
+
+## Changes to another unit's file
+
+`sb-agent/src/agents/orchestrator/tool_execution.rs`, five lines where a tool is called: a `null`
+argument goes to `execute_null` where the tool has one. Its test is in
+`sb-agent/tests/ported_agt3_null_input.rs`.
 
 ## Recording
 
@@ -99,4 +110,7 @@ than the 2.44 they need.
 Under load (30 busy loops on 4 cores) both recordings, made again from the original, equal the
 committed ones apart from the clock, and the three `w10_node1_*` test programs pass.
 
-- End: Thu Dec 31 08:54:24 UTC 2026
+Not covered by a test of its own: `src/bundled_world.rs`; the shipped skills through
+`load_skill_tools` (the importer and the entry files are tested apart).
+
+- End: Thu Dec 31 08:59:50 UTC 2026
