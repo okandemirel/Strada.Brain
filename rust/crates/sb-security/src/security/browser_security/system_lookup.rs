@@ -279,6 +279,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)] // the numbers of POSIX getaddrinfo
     fn codes_have_their_libuv_names() {
         let system = io::Error::from_raw_os_error(libc::EMFILE);
         let name = |code| code_name(code, &system);

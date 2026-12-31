@@ -1,7 +1,9 @@
 //! `dotnet_test`.
 
+#[cfg(unix)]
 use std::ffi::{CString, OsStr};
 use std::future::ready;
+#[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
 use std::rc::Rc;
 
@@ -53,6 +55,13 @@ impl DotnetTestTool {
 /// `os.tmpdir()`.
 fn tmpdir(host: &dyn Host) -> String {
     let env = host.env();
+    if cfg!(windows) {
+        return sb_log::node_process::windows_tmpdir(|name| {
+            env.iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                .map(|(_, value)| value.clone())
+        });
+    }
     let dir = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|name| {
@@ -67,7 +76,35 @@ fn tmpdir(host: &dyn Host) -> String {
     }
 }
 
+/// `mkdtemp(prefix)`: six characters of its own, as libuv draws them on Windows.
+#[cfg(windows)]
+fn mkdtemp(prefix: &str) -> Result<String, AppError> {
+    use std::hash::{BuildHasher, Hasher, RandomState};
+    const LETTERS: &[u8; 62] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    let template = format!("{prefix}XXXXXX");
+    loop {
+        let mut value = RandomState::new().build_hasher().finish();
+        let mut made = prefix.to_owned();
+        for _ in 0..6 {
+            let at = (value % 62) as usize;
+            made.push(char::from(LETTERS.get(at).copied().unwrap_or(b'a')));
+            value /= 62;
+        }
+        match std::fs::create_dir(&made) {
+            Ok(()) => return Ok(made),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => {
+                let error = FsError::new(&error, &format!("mkdtemp '{template}'"));
+                let mut thrown = AppError::new(error.message);
+                thrown.code = Some(error.code);
+                return Err(thrown);
+            }
+        }
+    }
+}
+
 /// `mkdtemp(prefix)`.
+#[cfg(unix)]
 #[allow(unsafe_code)]
 fn mkdtemp(prefix: &str) -> Result<String, AppError> {
     let template = format!("{prefix}XXXXXX");

@@ -46,6 +46,8 @@ pub(crate) fn write_mode(path: &str, data: &[u8], mode: u32) -> Result<(), FsErr
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, mode);
+    #[cfg(windows)]
+    sb_log::node_fs::create_mode(&mut options, mode);
     let mut file = options.open(path).map_err(|e| at(&e, "open", path))?;
     file.write_all(data).map_err(|e| FsError::new(&e, "write"))
 }
@@ -57,10 +59,10 @@ pub(crate) fn chmod(path: &str, mode: u32) -> Result<(), FsError> {
         let permissions = std::os::unix::fs::PermissionsExt::from_mode(mode);
         fs::set_permissions(path, permissions).map_err(|e| at(&e, "chmod", path))
     }
+    // libuv's `chmod` on Windows sets or clears the read-only attribute.
     #[cfg(not(unix))]
     {
-        let _ = (path, mode);
-        Ok(())
+        sb_log::node_fs::set_mode(path, mode).map_err(|e| at(&e, "chmod", path))
     }
 }
 
