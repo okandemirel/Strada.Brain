@@ -9,6 +9,8 @@
     dead_code
 )]
 
+pub mod gate;
+
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::future::Future;
@@ -25,7 +27,7 @@ use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderC
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolCategory, ToolContext, ToolExecutionResult, ToolMetadata, ToolRiskLevel,
 };
-use sb_contracts::agents::tools::tool_interface::{ChainToolShape, ITool};
+use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::channels::channel_core_interface::{
     ConfirmationRequest, IChannelInteractive, IChannelSender, SendMarkdownOptions,
 };
@@ -388,8 +390,6 @@ pub struct Stub {
     pub effect: Effect,
     /// `metadata.isReadOnly`, where the original's stand-in declares it.
     pub declared_read_only: Option<bool>,
-    /// The chain whose plan this tool shows, for one with `plannedOperations`.
-    pub chain: Option<Rc<dyn ITool>>,
 }
 
 impl Stub {
@@ -399,7 +399,6 @@ impl Stub {
             runs,
             effect: Rc::new(move |_, _| content.to_owned()),
             declared_read_only: None,
-            chain: None,
         }
     }
 
@@ -441,9 +440,6 @@ impl IToolBase for Stub {
 }
 
 impl ITool for Stub {
-    fn as_chain(&self) -> Option<&dyn ChainToolShape> {
-        self.chain.as_ref().and_then(|chain| chain.as_chain())
-    }
     fn metadata(&self) -> Option<ToolMetadata> {
         self.declared_read_only.map(|read_only| ToolMetadata {
             name: self.name.clone(),
