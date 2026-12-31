@@ -102,7 +102,10 @@ async function run(setup: Setup): Promise<unknown> {
     [
       "--import", "tsx",
       ...(setup.loopback ? [] : ["--import", preload("rust/crates/sb-replay/node/sandbox.mjs")]),
-      join(install, "src/index.ts"),
+      // `strada uninstall` stops at the launcher, which never starts the app for it.
+      ...(setup.argv[0] === "uninstall"
+        ? [join(install, "scripts/source-launcher.mjs"), "--wrapper-kind", "posix", "--wrapper-path", join(install, "strada")]
+        : [join(install, "src/index.ts")]),
       ...setup.argv.map(fill),
     ],
     { cwd: install, env, stdio: [setup.stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"] },
