@@ -1,1 +1,80 @@
 - Start: Thu Dec 31 06:47:27 UTC 2026
+
+## Constructors
+
+- `sb_nodehost::helper::NodeToolModuleImporter::new(helper: Helper, bundled_dir: &str, host: Rc<dyn Host>)`
+  is the `ToolModuleImporter`. `bundled_dir` is `LoaderWorld::bundled_dir`; `host` runs the programs of
+  the shipped skills (`gh`, `df`). The `web-search` collaborators are made here
+  (`src/bundled_world.rs`, over `sb-net`). **`host.env()` must be the whole `process.env` of the
+  application, `PATH` included**: the helper takes it over at each skill import and call, and plugins
+  and Strada.MCP share that helper.
+- `sb_nodehost::helper::NodeSttModules::new(helper: Helper)` is the `SttModules`. The two packages are
+  those `import()` finds from the helper's script, so `nodehost/host.mjs` has to sit where the
+  application's `node_modules` is found.
+
+Both take the `Helper` the composition gives plugins and Strada.MCP. It starts with the first use
+that needs it.
+
+## What crosses the pipe
+
+- Samples and audio: base64 of the raw little-endian bytes, with `f32` or `f64` for samples. Every bit
+  is kept (the recorded SHA-256 of NaN, infinities, -0 and subnormals agree). One minute at 16 kHz
+  (960000 `f64` samples), out of `wavefile` in the helper, to Rust and back into the pipeline: 0.66 s
+  in a debug build.
+- A skill's tools are read once, at the import, in the order `loadSkillTools` reads them. `execute`
+  is `skillExecute`; an abort (with its reason) and a lost helper go the way of the plugins' calls.
+- A `null` argument is handed to the skill's own JavaScript (`ITool::execute_null`), which throws at
+  the first field it reads, as in the original; lists and scalars are `{}`. A writing tool that reads
+  nothing of its input runs on `null`, because it does in the original.
+- A module's `console` output comes through two pipes of the helper's own, which this process copies
+  to its stdout and stderr (`helper/client.rs`). This also holds for plugins and Strada.MCP.
+- A helper started later imports the skills that are still held, and makes a pipeline again at its
+  next run.
+
+## Where the result differs from the original
+
+- A tool gets the data members of the tool context and the signal. The channel, the parent run, the
+  vault and the functions on the context cannot cross (as for plugins, W3-NODE).
+- A `content` that is no text becomes its JSON; `isError` is its truth; `metadata` that is no object
+  is dropped; a `description` that is no text reads as `""` and an `inputSchema` that is no object as
+  `{}`; a declared `metadata` keeps the members the registry's type has.
+- A changed environment reaches the helper with the next skill import or call; what a module writes
+  to `process.env` stays in the helper. `NodeSttModules` and plugins send none of their own.
+- A change a tool makes to its `input` is not seen by the caller; `process.exit` in a tool ends the
+  helper only.
+- A thrown value that is no `Error` is logged by the orchestrator with its text, not "Unknown error".
+- A tool that resolves to nothing fails inside `execute`, so what the caller records between the
+  return and its first read of the result is not recorded.
+- `null` to a plugin tool is still `{}` (W3-NODE, not this unit).
+- A helper's module sees no terminal (`process.stdout.isTTY` is false), and its lines are not ordered
+  against this process's own.
+- `disposeLocalStt` is not ported: nothing in `src` calls it.
+
+## Changes to lower crates
+
+- `sb-contracts`: `ITool::load_error` (what copying a tool throws) and `ITool::execute_null`, both
+  `None` unless overridden.
+- `sb-agent`: a `null` argument goes to `execute_null` where the tool has one.
+- `sb-speech`: `Transformers::set_cache_dir` returns a `Result`: an assignment that throws turns local
+  speech off, as in the original.
+- `sb-extensions`: `load_skill_tools` returns that error where the original's loop throws; the
+  `index.ts` of each shipped skill is in `bundled/`, unchanged, because the loader looks for an entry
+  file before it imports. The importer never reads them.
+- `sb-nodehost` now depends on `sb-extensions`, `sb-speech`, `sb-net`, `sb-security` and `base64`.
+
+## Recording
+
+`fixtures/sb-nodehost/W10-NODE1/`: the original is the `tsc` build (`dist/`) under plain Node, as the
+product runs it. `tsx` differs for a `.ts` entry (it takes an `enum`, and words syntax errors
+otherwise). The speech packages are stand-ins in a temporary `node_modules`. No recorded case
+depends on the system. `heldout.json` holds the independent check's cases, from
+`heldout-record.ts`; the same two replay tests run both files.
+
+    npx tsc -p tsconfig.json --outDir dist
+    node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-nodehost/W10-NODE1/record.ts \
+      rust/fixtures/sb-nodehost/W10-NODE1/cases.json
+
+## Seen in code of another unit, not changed
+
+`sb-speech` runs `which` and FFmpeg without naming an environment, so they get the operating
+system's and not the `Env` map of `sb_app`. The replay test gives its own `which` through the `Host`.
