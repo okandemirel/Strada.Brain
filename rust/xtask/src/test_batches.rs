@@ -1,0 +1,143 @@
+//! `scripts/run-vitest-batches.mjs`: the whole vitest suite in batches, or one run with the
+//! caller's arguments.
+
+use std::path::Path;
+
+use sb_js::json;
+
+use crate::batch_policy::{Outcome, failures_from_json_report, run_all_batches};
+use crate::support::{
+    Ctx, Env, Failure, Result, command, fs_failure, mkdtemp, read_text, signal_name, spawn_failure,
+};
+
+const TARGET_FILES_PER_BATCH: usize = 40;
+const BASE_ARGS: [&str; 2] = ["run", "--disableConsoleIntercept"];
+
+fn relative(root: &Path, file: &str, cwd: &Path) -> String {
+    sb_js::path::relative(&root.to_string_lossy(), file, || {
+        cwd.to_string_lossy().into_owned()
+    })
+}
+
+/// The `.test.ts` files under `dir`, relative to the root. A symbolic link is neither file nor
+/// directory, as a `Dirent` says.
+pub fn collect_test_files(root: &Path, dir: &Path) -> Result<Vec<String>> {
+    let entries = std::fs::read_dir(dir).map_err(|e| fs_failure(&e, "scandir", dir))?;
+    let mut files = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let path = entry.path();
+        if kind.is_dir() {
+            files.extend(collect_test_files(root, &path)?);
+        } else if kind.is_file() && entry.file_name().to_string_lossy().ends_with(".test.ts") {
+            files.push(relative(root, &path.to_string_lossy(), root));
+        }
+    }
+    Ok(files)
+}
+
+#[must_use]
+pub fn partition_files(files: &[String]) -> Vec<Vec<String>> {
+    let count = files.len().div_ceil(TARGET_FILES_PER_BATCH).max(1);
+    let mut batches = vec![Vec::new(); count];
+    for (index, file) in files.iter().enumerate() {
+        if let Some(batch) = batches.get_mut(index % count) {
+            batch.push(file.clone());
+        }
+    }
+    batches.retain(|b| !b.is_empty());
+    batches
+}
+
+/// One vitest run with the terminal's own streams.
+fn run_vitest(root: &Path, env: &Env, args: &[String]) -> std::result::Result<i32, String> {
+    let status = command("node", env)
+        .arg(root.join("node_modules/vitest/vitest.mjs"))
+        .args(args)
+        .current_dir(root)
+        .status()
+        .map_err(|e| spawn_failure(&e, "spawn", "node"))?;
+    if let Some(signal) = signal_name(status) {
+        return Err(format!("vitest exited via signal {signal}"));
+    }
+    Ok(status.code().unwrap_or(1))
+}
+
+/// One batch, with vitest's JSON report written beside the normal output.
+fn run_batch(
+    root: &Path,
+    cwd: &Path,
+    env: &Env,
+    batch: &[String],
+    report_dir: &str,
+    number: usize,
+) -> std::result::Result<Outcome, String> {
+    let report = sb_js::path::join(&[report_dir, &format!("batch-{number}.json")]);
+    let mut args: Vec<String> = BASE_ARGS.iter().map(|s| (*s).to_owned()).collect();
+    args.push("--reporter=default".to_owned());
+    args.push("--reporter=json".to_owned());
+    args.push(format!("--outputFile.json={report}"));
+    args.extend_from_slice(batch);
+    let exit_code = run_vitest(root, env, &args)?;
+    let mut outcome = Outcome::from(exit_code);
+    if exit_code != 0
+        && let Some(parsed) = read_text(&cwd.join(&report))
+            .ok()
+            .and_then(|t| json::parse(&t).ok())
+    {
+        outcome.failures = failures_from_json_report(&parsed, |file| relative(root, file, cwd));
+    }
+    Ok(outcome)
+}
+
+pub fn main(ctx: &mut Ctx<'_>, forwarded: &[String]) -> Result<i32> {
+    // The runner prints what it caught without a trace, and fails.
+    batches(ctx, forwarded).or_else(|e| {
+        ctx.error(&e.to_string());
+        Ok(1)
+    })
+}
+
+fn batches(ctx: &mut Ctx<'_>, forwarded: &[String]) -> Result<i32> {
+    // The largest heap for a large suite, set here so that it works where `VAR=val cmd` does not.
+    let options = ctx.var("NODE_OPTIONS");
+    if !options
+        .as_deref()
+        .is_some_and(|o| o.contains("--max-old-space-size"))
+    {
+        let joined = [options.as_deref(), Some("--max-old-space-size=8192")]
+            .into_iter()
+            .flatten()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        ctx.env.insert("NODE_OPTIONS".into(), joined.into());
+    }
+    if !forwarded.is_empty() {
+        let mut args: Vec<String> = BASE_ARGS.iter().map(|s| (*s).to_owned()).collect();
+        args.extend_from_slice(forwarded);
+        return run_vitest(&ctx.root, &ctx.env, &args).map_err(Failure);
+    }
+    let (root, cwd) = (ctx.root.clone(), ctx.cwd.clone());
+    let mut files = collect_test_files(&root, &root.join("src"))?;
+    // tests/ may not exist.
+    files.extend(collect_test_files(&root, &root.join("tests")).unwrap_or_default());
+    files.sort_by(|a, b| sb_js::cmp16(a, b));
+    let batches = partition_files(&files);
+
+    // Every batch runs; a failure is reported at the end, not by stopping early.
+    let report_dir = mkdtemp(&cwd, &ctx.env, "strada-vitest-batches-")?;
+    let env = ctx.env.clone();
+    let mut number = 0;
+    let code = run_all_batches(
+        &batches,
+        |batch| {
+            number += 1;
+            run_batch(&root, &cwd, &env, batch, &report_dir, number)
+        },
+        ctx,
+    );
+    let _ = std::fs::remove_dir_all(cwd.join(&report_dir));
+    Ok(code)
+}

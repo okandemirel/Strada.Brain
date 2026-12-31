@@ -81,6 +81,8 @@ mod synthesis;
 #[cfg(any(test, feature = "test-hooks"))]
 mod test_access;
 #[cfg(any(test, feature = "test-hooks"))]
+mod test_access_agt4;
+#[cfg(any(test, feature = "test-hooks"))]
 pub mod test_hooks;
 mod tool_breaker;
 mod tool_execution;

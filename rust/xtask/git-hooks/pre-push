@@ -1,0 +1,42 @@
+#!/bin/sh
+# strada-brain:managed-hook
+# Pre-push guard: refuse a push with a commit that weakens a test — a removed
+# case or assertion, a new skip, a commented-out test, an assertion rewritten
+# with no source change, a loosened ratchet pin — unless that commit says why
+# in a "Test-Weakened: <why>" line. `cargo xtask test-integrity` (rust/xtask),
+# docs/contracts/test-integrity.md. CI runs the same check over the push.
+guard=rust/xtask/Cargo.toml
+if [ ! -f "$guard" ]; then
+  # A checkout from before the guard existed. CI still runs it over the push.
+  echo "[pre-push] $guard is not in this checkout; CI will check the push" >&2
+  exit 0
+fi
+zero=0000000000000000000000000000000000000000
+status=0
+root=$(pwd)
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue          # deleting a remote ref
+  base="$remote_sha"
+  if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    base=$(git merge-base "$local_sha" origin/main 2>/dev/null) || continue
+  fi
+  # The checker as it is on the remote, not as this push left it
+  # (docs/contracts/governance.md): loosening it cannot pass under itself.
+  # Built from the base commit's rust/ in a fresh directory; `tar -m` so that
+  # cargo does not take the commit's older times for an earlier build.
+  source="$root/rust"
+  target="$root/rust/target"
+  pinned_dir=$(mktemp -d "${TMPDIR:-/tmp}/check-test-integrity.XXXXXX") || pinned_dir=""
+  if [ -n "$pinned_dir" ] && git cat-file -e "$base:$guard" 2>/dev/null &&
+    git archive "$base" rust 2>/dev/null | tar -x -m -C "$pinned_dir"; then
+    source="$pinned_dir/rust"
+    target="$root/rust/target/pinned-checker"
+  fi
+  if (cd "$source" && CARGO_TARGET_DIR="$target" cargo build -q -p xtask); then
+    "$target/debug/xtask" test-integrity --base "$base" --head "$local_sha" || status=1
+  else
+    status=1
+  fi
+  [ -n "$pinned_dir" ] && rm -rf "$pinned_dir"
+done
+exit $status

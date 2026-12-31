@@ -546,6 +546,12 @@ pub fn date_now() -> f64 {
         .unwrap_or_else(system_now)
 }
 
+/// For tests: how many timers are armed, as `vi.getTimerCount()` counts them.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn pending_timer_count() -> usize {
+    exec().timers.borrow().len()
+}
+
 /// For tests: from here on the time stands still while anything can run, and jumps to the next
 /// timer when nothing can.
 pub fn use_virtual_time() {

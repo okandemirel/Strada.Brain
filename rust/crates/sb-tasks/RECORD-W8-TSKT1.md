@@ -48,8 +48,9 @@ Test hooks only (`test_hooks.rs`, not in the product build): more `MethodStubs` 
 accessors for the private members the cases reach; `find_next_runnable_index` and
 `emit_narrative` are visible to the module.
 
-Lower crate, additive: `sb-rt` has a `test-hooks` feature with `pending_timer_count`
-(`vi.getTimerCount`). `sb-tasks` turns it on as a dev-dependency only.
+The shutdown case counts timers with `sb_rt::pending_timer_count` (`sb-rt`'s `test-hooks`
+feature, which `sb-tasks` turns on as a dev-dependency only). Another unit on the base added the
+same function, so this unit changes no lower crate.
 
 In W8-TSK2's test support, `executor_fakes` now records `touch`: without that, a case's "no
 `touch`" assertion could not fail.
