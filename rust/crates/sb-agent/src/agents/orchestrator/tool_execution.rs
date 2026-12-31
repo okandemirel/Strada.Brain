@@ -141,6 +141,61 @@ fn preview(content: &JsString, max: usize) -> JsString {
     content.slice(0, Some(max as i64))
 }
 
+/// The writing tools of the original and the field each reads first. Handed `null` they throw
+/// there and do nothing, where `{}` would let them run.
+const FIRST_FIELD_READ: [(&str, &str); 30] = [
+    ("browser_automation", "action"),
+    ("create_personality", "name"),
+    ("create_skill", "name"),
+    ("file_delete", "path"),
+    ("file_delete_directory", "path"),
+    ("file_edit", "path"),
+    ("file_rename", "old_path"),
+    ("file_write", "path"),
+    ("git_branch", "action"),
+    ("git_commit", "message"),
+    ("git_push", "remote"),
+    ("git_stash", "action"),
+    ("obsidian_append", "path"),
+    ("rag_index", "file_path"),
+    ("shell_exec", "command"),
+    ("strada_create_component", "name"),
+    ("strada_create_mediator", "name"),
+    ("strada_create_module", "name"),
+    ("strada_create_system", "name"),
+    ("switch_personality", "profile"),
+    ("unity_bind_sprite", "target"),
+    ("unity_generate_audio", "name"),
+    ("unity_generate_mesh", "provider"),
+    ("unity_generate_sprite", "provider"),
+    ("unity_my_assets_cloud", "action"),
+    ("unity_place_prefab", "scene"),
+    ("unity_prerender_frames", "prefab"),
+    ("vault_init", "vaultId"),
+    ("vault_sync", "vaultId"),
+    ("vault_write_note", "path"),
+];
+
+/// The error the original's writing tool `name` throws on a `null` input. `None`: the tool runs.
+///
+/// A list or a scalar needs no row: only `file_write` and `file_edit` answer one differently
+/// from `{}`, and the write review refuses both before either is called.
+fn refused_null_input(name: &str, input: &Value, context: &ToolContext) -> Option<AppError> {
+    if !matches!(input, Value::Null) {
+        return None;
+    }
+    let (_, field) = FIRST_FIELD_READ.iter().find(|(tool, _)| *tool == name)?;
+    // The note writer answers before it reads anything when it has no vault registry.
+    if name == "vault_write_note" && context.vault_registry.is_none() {
+        return None;
+    }
+    let mut error = AppError::new(format!(
+        "Cannot read properties of null (reading '{field}')"
+    ));
+    error.name = "TypeError".to_owned();
+    Some(error)
+}
+
 fn input_object(input: &Value) -> Object {
     input.as_object().cloned().unwrap_or_default()
 }
@@ -1055,13 +1110,17 @@ impl Orchestrator {
     /// `tool.execute(input, context)`: a synthesized chain maps from the value the model sent.
     async fn execute_tool(
         tool: Rc<dyn ITool>,
+        name: &str,
         input: Value,
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
-        match Self::chain_dispatch_tool(tool.as_ref()) {
-            Some(chain) => chain.execute_given(input, context).await,
-            None => tool.execute(input_object(&input), context).await,
+        if let Some(chain) = Self::chain_dispatch_tool(tool.as_ref()) {
+            return chain.execute_given(input, context).await;
         }
+        if let Some(error) = refused_null_input(name, &input, &context) {
+            return Err(error);
+        }
+        tool.execute(input_object(&input), context).await
     }
 
     /// The tool itself, under the one editor lock where the tool drives the editor.
@@ -1073,12 +1132,13 @@ impl Orchestrator {
         chat_id: String,
     ) -> Task<Result<ToolExecutionResult, AppError>> {
         if !is_unity_editor_exclusive_tool(&name) {
-            return start(async move { Self::execute_tool(tool, input, context).await });
+            return start(async move { Self::execute_tool(tool, &name, input, context).await });
         }
         let waited = name.clone();
+        let waited_name = name.clone();
         start(with_unity_editor_lock(
             name,
-            move || async move { Self::execute_tool(tool, input, context).await },
+            move || async move { Self::execute_tool(tool, &waited_name, input, context).await },
             Some(Box::new(move |wait| {
                 let _ = log_unity_editor_wait(&waited, &chat_id, &wait);
             })),
