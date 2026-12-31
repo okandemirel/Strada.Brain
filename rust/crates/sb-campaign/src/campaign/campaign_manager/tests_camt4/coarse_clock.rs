@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use sb_acceptance::campaign::model::{Campaign, CampaignState};
 
-use super::super::fingerprint::{OPENED, PINNED_STAMPS};
+use super::super::fingerprint::{HASHED, OPENED, PINNED_STAMPS};
 use super::{CampaignManager, Rig, advance, cell, gaps, js, matches, milestone, run_test, write};
 
 const SECOND_NS: i128 = 1_000_000_000;
@@ -178,5 +178,18 @@ fn a_tree_that_settled_before_the_walk_is_fingerprinted_by_its_stamps_alone() {
         assert_eq!(OPENED.get(), 1);
         rewrite_same_length(&p.rig);
         assert_ne!(manager.project_fingerprint(), copied);
+
+        // The same on the file system's own stamps, the clock an hour past them.
+        let p = project();
+        PINNED_STAMPS.set((None, None));
+        sb_rt::use_virtual_time();
+        advance(3_600_000.0).await;
+        let manager = p.rig.manager();
+        HASHED.with(|h| h.borrow_mut().clear());
+        let settled = manager.project_fingerprint();
+        assert!(settled.starts_with("fp:"), "{settled}");
+        assert_eq!(manager.project_fingerprint(), settled);
+        let read = HASHED.with(|h| h.borrow().iter().any(|l| l.contains(":bytes=")));
+        assert!(!read, "a settled file was read");
     });
 }

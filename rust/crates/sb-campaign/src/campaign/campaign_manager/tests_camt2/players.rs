@@ -154,29 +154,32 @@ fn the_envelope_does_not_commit_without_the_project_write_lock() {
         write(join(&[&repo, "work.cs"]), "the sprint's work");
         let held = join(&[&repo, ".strada", "locks", "project-write.lock"]);
         mkdirs(&held);
-        let owner = format!(
+        // The owner as the original writes it, and one that names nothing but its token.
+        let whole = format!(
             r#"{{"pid":{},"host":"{}","token":"someone-else","at":"{}"}}"#,
             std::process::id(),
             sb_log::node_process::host_name(),
             iso(now())
         );
-        write(join(&[&held, "owner"]), &owner);
+        for owner in [r#"{"token":"someone-else"}"#, whole.as_str()] {
+            write(join(&[&held, "owner"]), owner);
 
-        let mut options = fx.options(FakePlanner::auditing(&[]));
-        options.project_root = repo.clone();
-        options.project_lock_timeout_ms = Some(50.0);
-        let manager = fx.build(options);
-        let mut row = campaign("c1", "chat", &repo);
-        row.milestones = vec![milestone("m1", "t", "p", MilestoneStatus::Running, 1.0)];
-        let note = manager
-            .commit_milestone_work(&cell(row), "m1")
-            .await
-            .unwrap();
+            let mut options = fx.options(FakePlanner::auditing(&[]));
+            options.project_root = repo.clone();
+            options.project_lock_timeout_ms = Some(50.0);
+            let manager = fx.build(options);
+            let mut row = campaign("c1", "chat", &repo);
+            row.milestones = vec![milestone("m1", "t", "p", MilestoneStatus::Running, 1.0)];
+            let note = manager
+                .commit_milestone_work(&cell(row), "m1")
+                .await
+                .unwrap();
 
-        assert!(text(&note).contains("SKIPPED"), "{}", text(&note));
-        // Nothing was committed: the tree still holds the sprint's work.
-        assert!(git(&repo, &["status", "--porcelain"]).contains("work.cs"));
-        assert_eq!(git(&repo, &["log", "--oneline"]).trim().lines().count(), 1);
+            assert!(text(&note).contains("SKIPPED"), "{}", text(&note));
+            // Nothing was committed: the tree still holds the sprint's work.
+            assert!(git(&repo, &["status", "--porcelain"]).contains("work.cs"));
+            assert_eq!(git(&repo, &["log", "--oneline"]).trim().lines().count(), 1);
+        }
     });
 }
 

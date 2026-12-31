@@ -1948,72 +1948,6 @@ async fn close(g: Ground) {
     g.manager.dispose().unwrap().await;
 }
 
-/// `campaign-manager.test.ts:4606`: a same-length rewrite moves the fingerprint, a symlink cycle
-/// is walked once, build folders are skipped at the root only.
-#[test]
-fn the_fingerprint_sees_content_and_walks_a_cycle_once() {
-    sb_rt::run(async {
-        let (g, _world) = bare(
-            &[
-                ["Assets/Game.cs", "class Game { int x = 1; }"],
-                ["Assets/Library/Util.cs", "class Util {}"],
-                ["Library/cache.bin", "cache"],
-            ],
-            None,
-        );
-        let put = |rel: &str, content: &str| {
-            std::fs::write(format!("{}/{rel}", g.project), content).unwrap();
-        };
-        let fingerprint = || g.manager.project_fingerprint();
-        let first = fingerprint();
-        assert!(
-            first.starts_with("fp:") && sb_js::len16(&first) == 67,
-            "{first}"
-        );
-        assert_eq!(fingerprint(), first);
-        put("Library/cache.bin", "CACHE");
-        assert_eq!(fingerprint(), first);
-        put("Assets/Library/Util.cs", "class Util { }");
-        let changed = fingerprint();
-        assert_ne!(changed, first);
-        // The mtime is put back: the bytes and the ctime still tell.
-        let game = format!("{}/Assets/Game.cs", g.project);
-        let before = std::fs::metadata(&game).unwrap().modified().unwrap();
-        put("Assets/Game.cs", "class Game { int x = 2; }");
-        let file = std::fs::File::options().write(true).open(&game).unwrap();
-        file.set_modified(before).unwrap();
-        assert_ne!(fingerprint(), changed);
-        for link in ["a", "b"] {
-            std::os::unix::fs::symlink(&g.project, format!("{}/Assets/{link}", g.project)).unwrap();
-        }
-        let looped = fingerprint();
-        assert!(looped.starts_with("fp:"), "{looped}");
-        assert_eq!(fingerprint(), looped);
-        close(g).await;
-    })
-    .unwrap();
-}
-
-/// `campaign-fingerprint-coarse-clock.test.ts:195`: a tree that settled before the walk has no
-/// file read.
-#[test]
-fn a_settled_tree_is_not_read() {
-    sb_rt::run(async {
-        let (g, _world) = bare(&[["Assets/Game.cs", "class Game { int x = 1; }"]], None);
-        sb_rt::use_virtual_time();
-        // An hour past both the files' stamps and the clock that gave them their ctime.
-        advance_to(sb_rt::date_now().max(T0) + 3_600_000.0).await;
-        HASHED.with(|h| h.borrow_mut().clear());
-        let settled = g.manager.project_fingerprint();
-        assert!(settled.starts_with("fp:"), "{settled}");
-        assert_eq!(g.manager.project_fingerprint(), settled);
-        let read = HASHED.with(|h| h.borrow().iter().any(|l| l.contains(":bytes=")));
-        assert!(!read, "a settled file was read");
-        close(g).await;
-    })
-    .unwrap();
-}
-
 /// `campaign-fingerprint-coarse-clock.test.ts:183`: a FIFO just made is fingerprinted by its
 /// stamps and never opened (opening it would block until a writer came).
 #[test]
@@ -2026,46 +1960,6 @@ fn a_fresh_fifo_is_not_opened() {
             .unwrap();
         assert!(made.success());
         assert!(g.manager.project_fingerprint().starts_with("fp:"));
-        close(g).await;
-    })
-    .unwrap();
-}
-
-/// `campaign-manager.test.ts:6001`: no commit without the project write lock.
-#[test]
-fn a_held_write_lock_commits_nothing() {
-    sb_rt::run(async {
-        let (g, _world) = bare(&[["work.cs", "the sprint's work"]], Some(50.0));
-        for args in [
-            &["init", "-q"][..],
-            &[
-                "-c",
-                "user.email=a@b",
-                "-c",
-                "user.name=t",
-                "commit",
-                "-qm",
-                "first",
-                "--allow-empty",
-            ],
-        ] {
-            git(&g.project, args).unwrap();
-        }
-        // Another writer's lock, fresh: written by hand, as the original's case does.
-        let held = format!("{}/.strada/locks/project-write.lock", g.project);
-        std::fs::create_dir_all(&held).unwrap();
-        let owner = r#"{"token":"someone-else"}"#;
-        std::fs::write(format!("{held}/owner"), owner).unwrap();
-        let note = g
-            .manager
-            .commit_milestone_work(&g.cell, "m1")
-            .await
-            .unwrap();
-        assert!(note.to_string_lossy().contains("SKIPPED"), "{note:?}");
-        let status = git(&g.project, &["status", "--porcelain"]).unwrap();
-        assert!(status.contains("work.cs"), "{status}");
-        let log = git(&g.project, &["log", "--oneline"]).unwrap();
-        assert_eq!(log.trim().lines().count(), 1, "{log}");
         close(g).await;
     })
     .unwrap();

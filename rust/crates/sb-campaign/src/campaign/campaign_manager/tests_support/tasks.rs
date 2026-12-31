@@ -318,6 +318,11 @@ impl FakeTasks {
         Some(task)
     }
 
+    /// Every listener still attached.
+    pub(crate) fn listeners(&self) -> usize {
+        self.state.borrow().listeners.len()
+    }
+
     pub(crate) fn listener_count(&self, event: &str) -> usize {
         let state = self.state.borrow();
         state.listeners.iter().filter(|l| l.1 == event).count()
