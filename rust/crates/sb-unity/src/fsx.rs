@@ -14,9 +14,31 @@ fn at(error: &io::Error, call: &str, path: &str) -> FsError {
     FsError::new(error, &format!("{call} '{path}'"))
 }
 
+/// Whether an open was refused only because it named a directory, which Windows does; libuv
+/// takes a directory for reading and fails the read, and reads the write's refusal as `EISDIR`.
+fn refused_as_directory(error: &io::Error, path: &str) -> bool {
+    cfg!(windows)
+        && error.kind() == io::ErrorKind::PermissionDenied
+        && fs::metadata(path).is_ok_and(|found| found.is_dir())
+}
+
+fn open_failed(error: &io::Error, path: &str) -> FsError {
+    if refused_as_directory(error, path) {
+        at(&sb_log::node_fs::node_error("EISDIR"), "open", path)
+    } else {
+        at(error, "open", path)
+    }
+}
+
 /// `readFileSync(path)`.
 pub(crate) fn read(path: &str) -> Result<Vec<u8>, FsError> {
-    let mut file = fs::File::open(path).map_err(|e| at(&e, "open", path))?;
+    let mut file = fs::File::open(path).map_err(|e| {
+        if refused_as_directory(&e, path) {
+            FsError::new(&sb_log::node_fs::node_error("EISDIR"), "read")
+        } else {
+            at(&e, "open", path)
+        }
+    })?;
     let mut bytes = Vec::new();
     io::Read::read_to_end(&mut file, &mut bytes).map_err(|e| {
         let reason = sb_log::node_fs::reason(&e);
@@ -36,7 +58,7 @@ pub(crate) fn read_text(path: &str) -> Result<String, FsError> {
 
 /// `writeFileSync(path, data)`.
 pub(crate) fn write(path: &str, data: &[u8]) -> Result<(), FsError> {
-    let mut file = fs::File::create(path).map_err(|e| at(&e, "open", path))?;
+    let mut file = fs::File::create(path).map_err(|e| open_failed(&e, path))?;
     file.write_all(data).map_err(|e| FsError::new(&e, "write"))
 }
 
@@ -48,7 +70,7 @@ pub(crate) fn write_mode(path: &str, data: &[u8], mode: u32) -> Result<(), FsErr
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, mode);
     #[cfg(windows)]
     sb_log::node_fs::create_mode(&mut options, mode);
-    let mut file = options.open(path).map_err(|e| at(&e, "open", path))?;
+    let mut file = options.open(path).map_err(|e| open_failed(&e, path))?;
     file.write_all(data).map_err(|e| FsError::new(&e, "write"))
 }
 

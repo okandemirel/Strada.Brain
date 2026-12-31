@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+mod windows_paths;
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -94,12 +95,12 @@ fn error(name: &str, message: &str) -> Value {
 
 fn masked(value: &Value, root: &str) -> Value {
     let mut out = json::stringify(value).unwrap().to_string();
-    let real = std::fs::canonicalize(root)
+    let real = sb_log::node_fs::canonicalize(root)
         .unwrap()
         .to_string_lossy()
         .into_owned();
     for spelled in [real.as_str(), root] {
-        out = out.replace(spelled, "$T");
+        out = sb_replay::mask_root(&out, spelled, "$T");
     }
     let mut stamp = sb_js::Regex::new(r"Analyzed: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d", "g").unwrap();
     let out = stamp.replace(&out, "Analyzed: $$NOW").unwrap();
@@ -671,6 +672,6 @@ fn recorded_cases_replay() {
     }
     files.extend(std::env::var_os("SB_HELD_OUT").map(Into::into));
     for file in files {
-        sb_replay::assert_replay(&file, run);
+        sb_replay::assert_replay(&file, |case| windows_paths::as_recorded(case, run(case)));
     }
 }

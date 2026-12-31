@@ -768,7 +768,12 @@ fn a_batch_job_is_aimed_at_the_placeholders_path() {
         r#"{"batch":[{"name":"Waystone"},{"name":"Waterskin"}]}"#,
     );
     assert!(!is_error(&r), "{}", said(&r));
-    let aimed = aimed.borrow();
+    // Written with the system's separator.
+    let aimed: Vec<String> = aimed
+        .borrow()
+        .iter()
+        .map(|p| p.replace('\\', "/"))
+        .collect();
     assert_eq!(aimed.len(), 2);
     assert!(aimed[0].ends_with("/Assets/Art/Props/Waystone.png"));
     assert!(aimed[1].ends_with("/Assets/Art/Generated/Waterskin.png"));

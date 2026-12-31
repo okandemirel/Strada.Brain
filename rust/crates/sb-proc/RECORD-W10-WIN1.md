@@ -209,6 +209,7 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-extensions/tests/replay.rs | cases answered by the `/bin/sh` `git` and `which` (`gates` naming `sb-yes`; scenarios with a git log or `bins:`), and `hashes` (where a limit stops the walk depends on `readdir` order, sorted on Unix only); `skill_gating_test`, `skill_installer_test`, `skill_pin_git_test` and `skill_trust_test` cover them | see the test |
 | sb-extensions/tests/w7_ext2_replay.rs | `gh` and `df` cases answered by a `/bin/sh` stand-in, and `create-225` (below a file Windows says `ENOENT`, so Node names the file); `create_skill_test` covers creation; nothing else covers the recorded `gh` and `df` answers on Windows | see the test |
 | sb-extensions/tests/f1_diff_skill_config.rs | `file/sub`, `file/a/b` (`ENOENT` below a file, so Node names the file) and the two long names (no `ENAMETOOLONG`); `skill_config_test` covers the write failures | 4 of 12 |
+| sb-unity/tests/replay_w7_uni3.rs | `path #74` (`\` in a given path is a separator) and `home store #426` (the app home is under `AppData`); `unity_mesh` and `unity_link` cover the tools | 2 |
 
 Recordings read back differently on Windows, where libuv or the file system answers otherwise:
 

@@ -355,7 +355,8 @@ fn the_package_lands_in_the_cache_layout() {
     assert_ne!(r.is_error, Some(true), "{}", content(&r));
     let expected = cache.join("Tollgate Tools/3D Props/Brass Gear Kit.unitypackage");
     assert_eq!(std::fs::read(&expected).unwrap(), PKG);
-    assert!(content(&r).contains(&expected));
+    // The tool says the path `join` gave it.
+    assert!(content(&r).contains(&sb_js::path::join(&[&expected])));
     assert!(content(&r).contains("unity_import_asset_package"));
     assert!(!Path::new(&format!("{expected}.part-{}", std::process::id())).exists());
 }

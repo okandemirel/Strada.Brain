@@ -261,7 +261,8 @@ fn a_missing_prefab_is_quoted_unit_for_unit() {
 fn the_cli_is_looked_for_under_the_users_home() {
     assert_eq!(
         resolve_unity_cli_path_in(&[], "/home/ci"),
-        "/home/ci/.unity/bin/unity"
+        // `join(home, ".unity", "bin", "unity")`, the system's separator.
+        sb_js::path::join(&["/home/ci", ".unity", "bin", "unity"])
     );
     let env = [(
         "STRADA_UNITY_CLI".to_owned(),

@@ -46,8 +46,14 @@ impl Drop for Dir {
     }
 }
 
+/// `join(dir, rel)` as the product writes it: with `\\` on Windows.
 pub fn join(dir: &str, rel: &str) -> String {
-    format!("{dir}/{rel}")
+    let joined = format!("{dir}/{rel}");
+    if cfg!(windows) {
+        joined.replace('/', "\\")
+    } else {
+        joined
+    }
 }
 
 pub fn exists(path: &str) -> bool {
@@ -98,6 +104,11 @@ pub fn environment(root: &str, home: &str, more: &[(&str, &str)]) {
             std::env::temp_dir().to_str().unwrap().to_owned(),
         ),
     ];
+    // Node asks `TEMP` for the temporary folder on Windows, `TMPDIR` elsewhere.
+    if cfg!(windows) {
+        let temp = std::env::temp_dir().to_str().unwrap().to_owned();
+        vars.push(("TEMP".to_owned(), temp));
+    }
     if let Ok(path) = std::env::var("PATH") {
         vars.push(("PATH".to_owned(), path));
     }
