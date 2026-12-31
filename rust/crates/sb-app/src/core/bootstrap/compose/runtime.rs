@@ -59,7 +59,7 @@ use sb_values::common::capability_contract::BootReport;
 use sb_web::dashboard::monitor_bridge::Broadcast;
 
 /// How long after setup the first delivery waits.
-const POST_SETUP_BOOTSTRAP_DELAY_MS: f64 = 750.0;
+const POST_SETUP_BOOTSTRAP_DELAY_MS: f64 = 1200.0;
 
 fn meta<const N: usize>(pairs: [(&str, Value); N]) -> Option<Meta> {
     Some(pairs.into_iter().collect())
@@ -570,10 +570,7 @@ pub async fn compose_runtime(
             provider_router: run.intelligence.provider_router.clone(),
         },
         &DashboardPostBootStageDeps {
-            flatten_config: Some(Box::new({
-                let host = host.clone();
-                move |config| (host.config_object)(config)
-            })),
+            flatten_config: None,
         },
     )?;
 
@@ -757,15 +754,17 @@ fn shutdown_options(
         registry.shutdown().map_err(|e| e.message)
     }));
     let connections = tools.mcp_connections.clone();
-    o.mcp_connections = Some(async_step(move || {
-        let connections = connections.clone();
-        async move {
-            for connection in connections {
-                let _ = start(async move { connection.close().await }).await;
+    if !connections.is_empty() {
+        o.mcp_connections = Some(async_step(move || {
+            let connections = connections.clone();
+            async move {
+                for connection in connections {
+                    let _ = start(async move { connection.close().await }).await;
+                }
+                Ok(())
             }
-            Ok(())
-        }
-    }));
+        }));
+    }
     if let Some(service) = run.intelligence.model_intelligence.clone() {
         o.model_intelligence = Some(sync_step(move || {
             service.shutdown();

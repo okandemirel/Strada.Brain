@@ -233,7 +233,9 @@ pub async fn compose_tools(
             Ok(())
         }),
     );
-    skill_manager.set_app_config(Some((host.config_object)(config)));
+    if let Some(members) = config.to_value().as_object() {
+        skill_manager.set_app_config(Some(members.clone()));
+    }
     let loading = skill_manager.clone();
     let root = config.unity_project_path.clone();
     if let Err(error) =
