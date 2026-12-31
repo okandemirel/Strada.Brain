@@ -1,0 +1,8 @@
+{"cases":[
+{"name":"signatureFile 178","op":"signatureFile","in":{"value":"/proj/Assets/..\\..a/@scope/proj\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","root":"/proj"},"ok":"..a/@scope/proj/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+{"name":"signatureFile 238","op":"signatureFile","in":{"value":"//Enemy.cs/.","root":"/"},"ok":{"$js":"undefined"}},
+{"name":"signatureFile 616","op":"signatureFile","in":{"value":"d:/-/-/./proj","root":"/"},"ok":"-/-/proj"},
+{"name":"signatureFile 625","op":"signatureFile","in":{"value":"\\a..","root":"/"},"ok":"a.."},
+{"name":"toErrorSignature 812","op":"toErrorSignature","in":{"input":{"category":"logic","code":"CS０246","file":"\\@scope/-//./xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","line":"12","message":"{😀 "},"root":"/"},"ok":{"category":"logic","file":"@scope/-/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},
+{"name":"toSignatureErrorDetails 813","op":"toSignatureErrorDetails","in":{"input":{"category":"logic","code":"CS０246","file":"\\@scope/-//./xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","line":"12","message":"{😀 "},"root":"/"},"ok":{"category":"logic","file":"@scope/-/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","message":"logic error"}}
+]}
