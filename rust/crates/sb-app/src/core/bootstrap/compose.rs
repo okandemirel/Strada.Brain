@@ -5,6 +5,7 @@ pub mod daemon;
 pub mod host;
 pub mod intelligence;
 pub mod placeholder_store;
+pub mod product;
 pub mod providers;
 pub mod runtime;
 pub mod tasks;
