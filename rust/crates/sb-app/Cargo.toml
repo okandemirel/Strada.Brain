@@ -73,6 +73,8 @@ tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "sign
 sb-app = { path = ".", features = ["test-hooks"] }
 libc.workspace = true
 sb-replay.workspace = true
+# The scripted providers of the usage-ledger harness.
+sb-testkit = { path = "../sb-testkit" }
 # The dashboard server's collaborators, which a test of the boot builds.
 sb-extensions = { path = "../sb-extensions" }
 sb-daemon = { path = "../sb-daemon" }

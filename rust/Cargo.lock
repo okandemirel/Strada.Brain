@@ -2076,6 +2076,7 @@ dependencies = [
  "sb-speech",
  "sb-sqlite",
  "sb-tasks",
+ "sb-testkit",
  "sb-tools",
  "sb-toolset",
  "sb-turn",
