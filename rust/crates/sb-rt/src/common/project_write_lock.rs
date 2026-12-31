@@ -16,7 +16,7 @@ use sb_js::json::{self, Object, Value};
 use sb_js::{date, path};
 use sb_log::node_process::{host_name, process_is_alive};
 use sb_log::runtime_paths::safe_current_working_directory;
-use sb_log::{Meta, MetaValue, get_logger_safe, node_fs};
+use sb_log::{Meta, MetaValue, get_logger_safe, node_fs, node_fs::named};
 
 use super::rename::{self, FsError};
 use crate::core::process_start_time::start_mark;
@@ -68,7 +68,7 @@ fn random_uuid() -> String {
 
 /// The owner file, when it is an object with a text `token`.
 fn read_owner(lock: &str) -> Option<Value> {
-    let bytes = std::fs::read(path::join(&[lock, "owner"])).ok()?;
+    let bytes = std::fs::read(named(&path::join(&[lock, "owner"]))).ok()?;
     let parsed = json::parse(&String::from_utf8_lossy(&bytes)).ok()?;
     parsed.get("token").and_then(Value::as_str)?;
     Some(parsed)
@@ -121,7 +121,7 @@ fn lock_path(project_root: &str) -> (String, String) {
 }
 
 fn try_take_lock(lock: &str, token: &str) -> bool {
-    if std::fs::create_dir(lock).is_err() {
+    if std::fs::create_dir(named(lock)).is_err() {
         return false;
     }
     // Metadata is best-effort; the directory is the lock. Without it the holder cannot be
@@ -144,13 +144,13 @@ fn write_owner(lock: &str, token: &str) {
         owner.insert("started", started);
     }
     if let Ok(written) = json::stringify(&Value::Object(owner)) {
-        let _ = std::fs::write(path::join(&[lock, "owner"]), written);
+        let _ = std::fs::write(named(&path::join(&[lock, "owner"])), written);
     }
 }
 
 /// `statSync(path).mtimeMs`.
 fn mtime_ms(path: &str) -> io::Result<f64> {
-    let metadata = std::fs::metadata(path)?;
+    let metadata = std::fs::metadata(named(path))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -165,11 +165,11 @@ fn mtime_ms(path: &str) -> io::Result<f64> {
 
 /// `rmSync(path, { recursive: true, force: true })`.
 fn remove_all(path: &str) -> Result<(), FsError> {
-    let removed = std::fs::symlink_metadata(path).and_then(|found| {
+    let removed = std::fs::symlink_metadata(named(path)).and_then(|found| {
         if found.is_dir() {
-            std::fs::remove_dir_all(path)
+            std::fs::remove_dir_all(named(path))
         } else {
-            std::fs::remove_file(path)
+            sb_log::node_fs::remove_file(path)
         }
     });
     match removed {
@@ -184,7 +184,7 @@ fn remove_all(path: &str) -> Result<(), FsError> {
 /// same observation. Acquirers do not compete for this.
 fn take_reclaim_marker(lock: &str) -> bool {
     let marker = format!("{lock}.reclaiming");
-    if std::fs::create_dir(&marker).is_ok() {
+    if std::fs::create_dir(named(&marker)).is_ok() {
         return true;
     }
     // Another reclaimer holds the decision, unless it died holding it.
@@ -193,7 +193,7 @@ fn take_reclaim_marker(lock: &str) -> bool {
     };
     date_now() - at > RECLAIM_MARKER_STALE_MS
         && remove_all(&marker).is_ok()
-        && std::fs::create_dir(&marker).is_ok()
+        && std::fs::create_dir(named(&marker)).is_ok()
 }
 
 struct Marker<'a>(&'a str);

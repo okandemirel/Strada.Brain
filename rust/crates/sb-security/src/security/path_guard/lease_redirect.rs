@@ -63,7 +63,7 @@ pub(super) fn cached_owners() -> usize {
 fn read_owner(file: &str) -> Option<String> {
     #[cfg(any(test, feature = "test-hooks"))]
     observers::count_read();
-    let bytes = fs::read(file).ok()?;
+    let bytes = fs::read(sb_log::node_fs::named(file)).ok()?;
     let parsed = json::parse(&String::from_utf8_lossy(&bytes)).ok()?;
     let Value::Object(object) = &parsed else {
         return None;
@@ -80,7 +80,7 @@ pub fn lease_owner_root_of(project_root: &str) -> Option<String> {
     let file = path::join(&[project_root, LEASE_OWNER_FILE]);
     // Taken before the stat, so a write that lands during this call counts as fresh.
     let started_ns = date_now() as i128 * 1_000_000;
-    let stat = fs::metadata(&file).ok()?;
+    let stat = fs::metadata(sb_log::node_fs::named(&file)).ok()?;
     let (mtime, ctime) = sb_log::node_fs::times_ns(&stat, &file).ok()?;
     let (_, ino) = sb_log::node_fs::identity(&stat, &file).ok()?;
     #[cfg(any(test, feature = "test-hooks"))]

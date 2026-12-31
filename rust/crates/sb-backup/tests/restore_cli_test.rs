@@ -555,3 +555,15 @@ fn unpacks_with_the_tar_of_the_path() {
     let output = String::from_utf8(child.stdout).unwrap();
     assert!(output.contains("restore: extracted "), "{output}");
 }
+
+/// Node asks Windows for `toNamespacedPath(p)`, in which `a.` is a file beside `a`.
+#[cfg(windows)]
+#[test]
+fn a_name_that_ends_in_a_dot_is_a_file_of_its_own_on_windows() {
+    let t = Install::new();
+    let (plain, dotted) = (format!("{}\\a", t.root), format!("{}\\a.", t.root));
+    fs::write(&plain, "a").unwrap();
+    assert!(sb_backup::fs_safety::exists(&plain));
+    assert!(!sb_backup::fs_safety::exists(&dotted));
+    assert!(file_sha256(&dotted).is_err());
+}

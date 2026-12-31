@@ -138,11 +138,11 @@ fn read_text(file: &str) -> Ready<Result<String, String>> {
         }
         let code = |e: std::io::Error| FsError::new(&e, "").code;
         let mut bytes = Vec::new();
-        let mut handle = std::fs::File::open(file).map_err(|e| {
+        let mut handle = std::fs::File::open(sb_log::node_fs::named(file)).map_err(|e| {
             // Windows refuses to open a directory; Node opens it and its read fails with `EISDIR`.
             if cfg!(windows)
                 && e.kind() == std::io::ErrorKind::PermissionDenied
-                && std::fs::metadata(file).is_ok_and(|m| m.is_dir())
+                && std::fs::metadata(sb_log::node_fs::named(file)).is_ok_and(|m| m.is_dir())
             {
                 "EISDIR".to_owned()
             } else {

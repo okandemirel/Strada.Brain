@@ -45,7 +45,7 @@ pub fn reload_env_after_setup(options: ReloadEnvOptions<'_>) -> Result<(), Encry
         None => file.to_owned(),
     };
     // What cannot be read or parsed changes nothing: dotenv returns the error, nobody reads it.
-    let Ok(bytes) = std::fs::read(file) else {
+    let Ok(bytes) = std::fs::read(sb_log::node_fs::named(&file)) else {
         return Ok(());
     };
     let Ok(parsed) = parse(&String::from_utf8_lossy(&bytes)) else {

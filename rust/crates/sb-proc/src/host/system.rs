@@ -50,7 +50,14 @@ impl Host for SystemHost {
     }
 
     fn exists(&self, path: &str) -> bool {
-        std::path::Path::new(path).exists()
+        // libuv on Windows asks for the attributes of the path itself: a link that leads nowhere
+        // exists there.
+        let path = sb_js::path::named(path);
+        if cfg!(windows) {
+            std::fs::symlink_metadata(path).is_ok()
+        } else {
+            std::fs::metadata(path).is_ok()
+        }
     }
 
     fn now(&self) -> f64 {

@@ -50,25 +50,20 @@ pub(crate) fn leaves(relative: &str) -> bool {
 
 /// `existsSync(p)`: links followed.
 pub fn exists(p: &str) -> bool {
-    // libuv's `access` on Windows asks for the attributes of the path itself: a link that leads
-    // nowhere exists there.
-    if cfg!(windows) {
-        return fs::symlink_metadata(p).is_ok();
-    }
-    Path::new(p).exists()
+    sb_log::node_fs::exists(p)
 }
 
 pub(crate) fn stat(p: &str) -> Result<Metadata, Error> {
-    fs::metadata(p).map_err(|e| on_path(&e, "stat", p))
+    fs::metadata(sb_log::node_fs::named(p)).map_err(|e| on_path(&e, "stat", p))
 }
 
 pub(crate) fn is_file(p: &str) -> bool {
-    fs::metadata(p).is_ok_and(|m| m.is_file())
+    fs::metadata(sb_log::node_fs::named(p)).is_ok_and(|m| m.is_file())
 }
 
 /// `lstatSync(p, { throwIfNoEntry: false })`: only a missing entry is no error.
 pub(crate) fn lstat(p: &str) -> Result<Option<Metadata>, Error> {
-    match fs::symlink_metadata(p) {
+    match fs::symlink_metadata(sb_log::node_fs::named(p)) {
         Ok(found) => Ok(Some(found)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(on_path(&e, "lstat", p)),
@@ -79,7 +74,7 @@ pub(crate) fn lstat(p: &str) -> Result<Option<Metadata>, Error> {
 pub(crate) fn read_dir(p: &str) -> Result<Vec<(String, fs::FileType)>, Error> {
     let fail = |e: io::Error| on_path(&e, "scandir", p);
     let mut entries = Vec::new();
-    for entry in fs::read_dir(p).map_err(fail)? {
+    for entry in fs::read_dir(sb_log::node_fs::named(p)).map_err(fail)? {
         let entry = entry.map_err(fail)?;
         entries.push((entry.file_name(), entry.file_type().map_err(fail)?));
     }
@@ -120,7 +115,7 @@ pub(crate) fn symlink(target: &str, link: &str) -> Result<(), Error> {
 /// `rmSync(p, { force: true })`.
 pub(crate) fn remove(p: &str) -> Result<(), Error> {
     let gone = |e: &io::Error| e.kind() == io::ErrorKind::NotFound;
-    match fs::symlink_metadata(p) {
+    match fs::symlink_metadata(sb_log::node_fs::named(p)) {
         Err(e) if gone(&e) => return Ok(()),
         Err(e) => return Err(on_path(&e, "lstat", p)),
         Ok(found) if found.is_dir() => {
@@ -138,14 +133,14 @@ pub(crate) fn remove(p: &str) -> Result<(), Error> {
 }
 
 pub(crate) fn write(p: &str, content: &str) -> Result<(), Error> {
-    let mut file = File::create(p).map_err(|e| on_path(&e, "open", p))?;
+    let mut file = sb_log::node_fs::create(p).map_err(|e| on_path(&e, "open", p))?;
     file.write_all(content.as_bytes())
         .map_err(|e| Error::system(&e, "write"))
 }
 
 /// `readFileSync(p)`.
 pub(crate) fn read(p: &str) -> Result<Vec<u8>, Error> {
-    let mut file = File::open(p).map_err(|e| on_path(&e, "open", p))?;
+    let mut file = File::open(sb_log::node_fs::named(p)).map_err(|e| on_path(&e, "open", p))?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
         .map_err(|e| Error::system(&e, "read"))?;
@@ -154,7 +149,8 @@ pub(crate) fn read(p: &str) -> Result<Vec<u8>, Error> {
 
 /// `fileSha256(file)`, read in chunks.
 pub fn file_sha256(file: &str) -> Result<String, Error> {
-    let mut opened = File::open(file).map_err(|e| on_path(&e, "open", file))?;
+    let mut opened =
+        File::open(sb_log::node_fs::named(file)).map_err(|e| on_path(&e, "open", file))?;
     let mut hash = Sha256::new();
     let mut buffer = vec![0u8; 1024 * 1024];
     loop {
@@ -258,7 +254,7 @@ pub(crate) fn directory_is_case_insensitive(dir: &str) -> Result<bool, Error> {
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(true);
     sb_log::node_fs::create_mode(&mut options, 0o600);
-    let written = options.open(&probe);
+    let written = options.open(sb_log::node_fs::named(&probe));
     let answer = match written {
         Ok(_) => exists(&path::join(&[
             &existing,

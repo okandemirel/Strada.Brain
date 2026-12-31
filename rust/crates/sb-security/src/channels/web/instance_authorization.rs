@@ -149,10 +149,12 @@ fn stat(path: &str) -> Result<(), String> {
     if path.contains('\0') {
         return Err("ERR_INVALID_ARG_VALUE".to_owned());
     }
-    std::fs::metadata(path).map(drop).map_err(|error| {
-        let reason = sb_log::node_fs::reason(&error);
-        reason.split(':').next().unwrap_or_default().to_owned()
-    })
+    std::fs::metadata(sb_log::node_fs::named(path))
+        .map(drop)
+        .map_err(|error| {
+            let reason = sb_log::node_fs::reason(&error);
+            reason.split(':').next().unwrap_or_default().to_owned()
+        })
 }
 
 fn database() -> Result<Db, DbError> {

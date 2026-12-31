@@ -202,7 +202,7 @@ impl WebIdentityStore {
     fn initialize(&self) -> Result<(), DbError> {
         if self.db_path != ":memory:" {
             let dir = sb_js::path::dirname(&self.db_path);
-            if !dir.is_empty() && dir != "." && !std::path::Path::new(&dir).exists() {
+            if !dir.is_empty() && dir != "." && !sb_log::node_fs::exists(&dir) {
                 sb_sqlite::make_dirs(&dir)?;
             }
         }

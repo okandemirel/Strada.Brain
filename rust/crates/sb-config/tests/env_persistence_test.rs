@@ -825,3 +825,16 @@ fn a_merge_reads_a_quoted_value_ending_in_a_backslash_as_one_line() {
         ])
     );
 }
+
+/// Node asks Windows for `toNamespacedPath(p)`, in which `.env.` is a file beside `.env`.
+#[cfg(windows)]
+#[test]
+fn a_name_that_ends_in_a_dot_is_a_file_of_its_own_on_windows() {
+    let dir = TempDir::new().unwrap();
+    let (plain, dotted) = (dir.join(".env"), dir.join(".env."));
+    fs::write(&plain, "A=1\n").unwrap();
+    save(&dotted, &["C=3"], &PersistSetupOptions::default()).unwrap();
+    assert_eq!(fs::read_to_string(&plain).unwrap(), "A=1\n");
+    let written = fs::read_to_string(sb_log::node_fs::named(&dotted)).unwrap();
+    assert!(written.contains("C=3"), "{written}");
+}

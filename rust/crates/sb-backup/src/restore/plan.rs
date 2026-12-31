@@ -124,7 +124,7 @@ fn unusable_blob(file: &str, recorded: f64, sha256: &str) -> Result<Option<Strin
 fn link_leads_to(link: &str, canonical: &str) -> Result<bool, Error> {
     let mut at = link.to_owned();
     for _ in 0..32 {
-        let Ok(text) = fs::read_link(&at) else {
+        let Ok(text) = fs::read_link(sb_log::node_fs::named(&at)) else {
             return Ok(false);
         };
         let dir = real_path_as_far_as_it_exists(&path::dirname(&at));
@@ -148,7 +148,7 @@ fn link_leads_to(link: &str, canonical: &str) -> Result<bool, Error> {
 /// and the folded path where the filesystem folds case.
 fn destination_keys(target: &str) -> Result<Vec<String>, Error> {
     let mut keys = vec![target.to_owned()];
-    if let Ok(found) = fs::metadata(target)
+    if let Ok(found) = fs::metadata(sb_log::node_fs::named(target))
         && let Ok((dev, ino)) = sb_log::node_fs::identity(&found, target)
     {
         keys.push(format!("inode:{dev}:{ino}"));

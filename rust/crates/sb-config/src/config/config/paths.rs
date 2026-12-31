@@ -43,7 +43,7 @@ pub(super) fn absolute(p: &str, host: &Host) -> String {
 
 /// `existsSync(p)`.
 pub(super) fn exists(p: &str, host: &Host) -> bool {
-    !p.is_empty() && fs::metadata(absolute(p, host)).is_ok()
+    !p.is_empty() && sb_log::node_fs::exists(absolute(p, host))
 }
 
 /// Where the databases live: a named path, else `.strada-memory` under an explicit

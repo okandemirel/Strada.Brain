@@ -1,8 +1,6 @@
 //! Phase three: each live file renamed aside, the staged copy renamed into place, and every
 //! original back if anything fails. The originals are deleted only once all are in place.
 
-use std::path::Path;
-
 use sb_js::path;
 use sb_sqlite::{Db, exec, open_existing_database, pragma};
 
@@ -209,7 +207,7 @@ pub(super) fn swap(
     // An original that cannot be deleted is residue beside a restored database.
     for (_, aside) in log.swaps.iter().flat_map(|s| &s.asides) {
         for suffix in ["", "-wal", "-shm"] {
-            let _ = std::fs::remove_file(Path::new(&format!("{aside}{suffix}")));
+            let _ = sb_log::node_fs::remove_file(format!("{aside}{suffix}"));
         }
     }
     let mut result = RestoreResult::default();

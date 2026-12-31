@@ -182,7 +182,7 @@ fn fold_file_links(files: Vec<RuntimeFile>) -> Vec<RuntimeFile> {
     let mut regular = HashMap::new();
     let mut linked = HashMap::new();
     for (index, file) in files.iter().enumerate() {
-        let Ok(leaf) = fs::symlink_metadata(&file.source) else {
+        let Ok(leaf) = fs::symlink_metadata(sb_log::node_fs::named(&file.source)) else {
             continue;
         };
         if leaf.is_file() {
@@ -190,7 +190,7 @@ fn fold_file_links(files: Vec<RuntimeFile>) -> Vec<RuntimeFile> {
                 regular.insert(key, index);
             }
         } else if leaf.is_symlink()
-            && let Ok(target) = fs::metadata(&file.source)
+            && let Ok(target) = fs::metadata(sb_log::node_fs::named(&file.source))
             && let Some(key) = inode(target, &file.source)
         {
             linked.insert(index, key);

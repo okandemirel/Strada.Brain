@@ -82,7 +82,7 @@ impl DepsHost {
     }
 
     pub(crate) fn exists(&self, p: &str) -> bool {
-        std::fs::metadata(self.fs(p)).is_ok()
+        sb_log::node_fs::exists(self.fs(p))
     }
 
     pub(crate) fn resolve(&self, parts: &[&str]) -> String {

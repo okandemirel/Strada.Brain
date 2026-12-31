@@ -213,7 +213,9 @@ fn find_package(host: &DepsHost, packages_dir: &str, names: &[&str]) -> PackageD
     let mut found = PackageDir::default();
     for name in names {
         let candidate = path::join(&[packages_dir, name]);
-        if !std::fs::metadata(host.fs(&candidate)).is_ok_and(|m| m.is_dir()) {
+        if !std::fs::metadata(sb_log::node_fs::named(&host.fs(&candidate)))
+            .is_ok_and(|m| m.is_dir())
+        {
             continue;
         }
         if is_incomplete_checkout(&candidate, |p| host.exists(p)) {
@@ -336,7 +338,8 @@ pub fn check_strada_deps(
         modules_checkout: modules_checkout.clone(),
         ..StradaDepsStatus::default()
     };
-    if !std::fs::metadata(host.fs(&packages_dir)).is_ok_and(|m| m.is_dir()) {
+    if !std::fs::metadata(sb_log::node_fs::named(&host.fs(&packages_dir))).is_ok_and(|m| m.is_dir())
+    {
         warnings.push("Packages/ directory not found in Unity project".into());
         if invalid_mcp(host) {
             warnings.push(INVALID_MCP_PATH.into());

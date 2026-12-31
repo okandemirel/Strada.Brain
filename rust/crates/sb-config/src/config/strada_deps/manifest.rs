@@ -11,7 +11,7 @@ use crate::config::package_checkout::is_incomplete_checkout;
 
 /// `readFileSync(path, "utf-8")`.
 pub(super) fn read_text(host: &DepsHost, file: &str) -> io::Result<String> {
-    let bytes = std::fs::read(host.fs(file))?;
+    let bytes = std::fs::read(sb_log::node_fs::named(&host.fs(file)))?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
@@ -120,7 +120,7 @@ pub(super) fn check_manifest(host: &DepsHost, packages_dir: &str, names: &[&str]
                 ..ManifestRef::default()
             }
         };
-        return match std::fs::metadata(host.fs(&shown)) {
+        return match std::fs::metadata(sb_log::node_fs::named(&host.fs(&shown))) {
             // A tarball is a file; a directory must be a package.
             Ok(found) if found.is_file() => ManifestRef {
                 installed: true,
@@ -171,7 +171,7 @@ pub(super) fn update_unity_manifest_dependency(
     name: &str,
     reference: &str,
 ) -> Result<(), String> {
-    let parsed = std::fs::File::open(host.fs(file))
+    let parsed = std::fs::File::open(sb_log::node_fs::named(&host.fs(file)))
         .map_err(|e| {
             let at = format!("open '{file}'");
             format!("{}, {}", node_fs::reason(&e), node_fs::call(&at))
@@ -205,7 +205,7 @@ pub(super) fn update_unity_manifest_dependency(
     next.insert("dependencies", Value::Object(sorted));
     let mut text = json::stringify_pretty(&Value::Object(next), "  ").map_err(|e| e.message)?;
     text.push('\n');
-    std::fs::write(host.fs(file), text).map_err(|e| {
+    std::fs::write(sb_log::node_fs::named(&host.fs(file)), text).map_err(|e| {
         let at = format!("open '{file}'");
         format!("{}, {}", node_fs::reason(&e), node_fs::call(&at))
     })

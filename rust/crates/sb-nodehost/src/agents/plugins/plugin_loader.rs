@@ -255,7 +255,7 @@ impl PluginLoader {
 ///. A link to a directory is not one.
 fn subdirectories(dir: &str) -> Result<Vec<String>, PluginError> {
     let failed = |e: std::io::Error| fs_error(&e, "scandir", dir);
-    let mut entries = std::fs::read_dir(dir)
+    let mut entries = std::fs::read_dir(sb_log::node_fs::named(dir))
         .map_err(failed)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(failed)?;
@@ -274,7 +274,7 @@ async fn scan(
     let logger = get_logger_safe();
     let mut all: Vec<Rc<dyn ITool>> = Vec::new();
     for dir in &inner.plugin_dirs {
-        match ready(std::fs::metadata(dir)).await {
+        match ready(std::fs::metadata(sb_log::node_fs::named(dir))).await {
             Ok(stat) if !stat.is_dir() => continue,
             Ok(_) => {}
             Err(_) => {
@@ -336,7 +336,7 @@ async fn load_plugin(
     plugin_path: String,
 ) -> Result<Option<Rc<LoadedPlugin>>, PluginError> {
     let manifest_path = join(&[&plugin_path, "plugin.json"]);
-    let Ok(raw) = ready(std::fs::read(&manifest_path)).await else {
+    let Ok(raw) = ready(std::fs::read(sb_log::node_fs::named(&manifest_path))).await else {
         return Ok(None);
     };
     let manifest = sb_js::json::parse(&String::from_utf8_lossy(&raw))

@@ -1058,13 +1058,19 @@ fn says_no_project_is_configured_instead_of_throwing_the_doctors_report_away() {
 fn a_git_in_the_project_is_the_one_that_is_run() {
     let mut bed = bed();
     // A program that takes any words and leaves with 0.
-    let system = std::env::var("SystemRoot").unwrap();
-    let program = format!("{system}\\System32\\cmd.exe");
-    fs::copy(program, bed.path("git.exe")).unwrap();
+    let said = std::process::Command::new("node")
+        .args(["-p", "process.execPath"])
+        .output()
+        .unwrap();
+    let node = String::from_utf8(said.stdout).unwrap();
+    fs::copy(node.trim(), bed.path("git.exe")).unwrap();
+    fs::write(bed.path("leave.cjs"), "process.exit(0)").unwrap();
+    let options = format!("--require {}", bed.path("leave.cjs").replace('\\', "/"));
     let host = Rc::get_mut(&mut bed.host).unwrap();
     host.env
         .retain(|name, _| !name.eq_ignore_ascii_case("path"));
     host.env.insert("PATH".to_owned(), String::new());
+    host.env.insert("NODE_OPTIONS".to_owned(), options);
     let done = run_install(&bed, FrameworkKind::Core, None);
     let said = done.err().map(|e| e.to_string_lossy()).unwrap_or_default();
     assert!(!said.contains("not a git repository"), "{said}");

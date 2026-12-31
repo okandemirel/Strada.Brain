@@ -162,3 +162,24 @@ fn a_withdrawal_settles_two_ticks_after_the_removal_it_returns() {
     });
     assert_eq!(withdrawn, direct + 2);
 }
+
+/// Node asks Windows for `toNamespacedPath(p)`, in which `op.json.` is not `op.json`.
+#[cfg(windows)]
+#[test]
+fn a_name_that_ends_in_a_dot_is_a_file_of_its_own_on_windows() {
+    let dir = TempDir::new().unwrap();
+    fs::write(dir.join("op.json"), "{").unwrap();
+    let found = block(async move {
+        [
+            read(&dir.join("op.json")).await,
+            read(&dir.join("op.json.")).await,
+        ]
+    });
+    assert_eq!(
+        found,
+        [
+            OperatorCredentialRead::Invalid,
+            OperatorCredentialRead::Missing
+        ]
+    );
+}
