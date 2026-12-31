@@ -53,14 +53,23 @@ impl Project {
     }
 
     async fn lease(&self) -> Rc<dyn WorkspaceLease> {
-        let lease = manager_over(&self.root(), &self.leases.path())
+        let mut options = options(&self.root(), &self.leases.path());
+        // `git add` of the two thousand files some cases make runs past the 30 seconds a git
+        // command is given where the system's file writes are slow, as CI's Windows ones are.
+        if cfg!(windows) {
+            options.worktree_timeout_ms = Some(300_000.0);
+        }
+        let asked = std::time::Instant::now();
+        let lease = WorkspaceLeaseManager::new(options)
+            .unwrap()
             .acquire_lease(WorkspaceLeaseRequest::default())
             .await
             .unwrap();
         assert_eq!(
             lease.kind(),
             WorkspaceLeaseKind::GitWorktree,
-            "these assertions only mean anything on the worktree path"
+            "these assertions only mean anything on the worktree path (after {:?})",
+            asked.elapsed()
         );
         lease
     }
