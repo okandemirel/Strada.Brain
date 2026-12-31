@@ -252,6 +252,12 @@ impl AgentManager {
         *self.background_task_submitter.borrow_mut() = Some(submitter);
     }
 
+    /// For tests: the submitter that was set.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn background_task_submitter(&self) -> Option<BackgroundTaskSubmitter> {
+        self.background_task_submitter.borrow().clone()
+    }
+
     pub fn set_task_manager(&self, task_manager: Rc<dyn AgentTaskView>) {
         *self.task_manager.borrow_mut() = Some(task_manager);
     }

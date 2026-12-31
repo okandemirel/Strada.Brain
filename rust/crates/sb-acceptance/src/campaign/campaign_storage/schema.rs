@@ -106,6 +106,20 @@ impl CampaignStorage {
         })
     }
 
+    /// For tests: the file the store is open on.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn database_file(&self) -> Result<String, StorageError> {
+        Ok(self.db.with(&self.handle, |c| {
+            let rows = sb_sqlite::all(c, "PRAGMA database_list", &[])?;
+            Ok(rows
+                .first()
+                .and_then(|row| row.get("file"))
+                .and_then(sb_js::json::Value::as_str)
+                .map(sb_js::JsString::to_string_lossy)
+                .unwrap_or_default())
+        })?)
+    }
+
     /// Runs `job` with the connection, on the database thread.
     pub(super) fn with<R: Send + 'static>(
         &self,

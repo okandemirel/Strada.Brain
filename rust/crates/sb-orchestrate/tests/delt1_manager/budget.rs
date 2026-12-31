@@ -33,7 +33,7 @@ fn cap(
     (
         Rc::new(move |agent: &str| {
             seen.borrow_mut().push(agent.to_owned());
-            cap
+            Ok(cap)
         }),
         asked,
     )
@@ -88,6 +88,21 @@ fn skips_the_budget_gate_when_the_resolver_returns_undefined_unknown_agent() {
         let result = manager.delegate(review()).await.unwrap();
         assert_eq!(result.content, JsString::from(DONE));
         assert_eq!(*asked.borrow(), [PARENT]);
+    });
+}
+
+#[test]
+fn a_cap_that_cannot_be_read_refuses_the_delegation_with_its_own_error() {
+    run(async || {
+        let w = world();
+        let manager = w.manager(|o| {
+            o.get_agent_budget_cap = Some(Rc::new(|_: &str| {
+                Err(AppError::new("no such table: agents"))
+            }));
+        });
+        let error = refused(manager.delegate(review()).await);
+        assert_eq!(error, "no such table: agents");
+        assert_eq!(w.runs.get(), 0);
     });
 }
 

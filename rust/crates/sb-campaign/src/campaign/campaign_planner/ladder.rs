@@ -72,6 +72,17 @@ pub struct CampaignPlanner {
     health: ProviderHealthRegistry,
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+impl CampaignPlanner {
+    pub fn wired_provider(&self) -> Option<Rc<dyn IAIProvider>> {
+        self.provider.clone()
+    }
+
+    pub fn wired_streaming(&self) -> Option<bool> {
+        self.streaming_enabled
+    }
+}
+
 fn message_of(err: &Error) -> String {
     err.to_string()
 }

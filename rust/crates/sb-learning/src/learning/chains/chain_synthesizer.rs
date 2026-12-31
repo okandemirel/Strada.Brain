@@ -108,6 +108,12 @@ impl ChainSynthesizer {
         *self.0.provider.borrow_mut() = Some(provider);
     }
 
+    /// The provider the boot wired.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn wired_provider(&self) -> Option<Rc<dyn IAIProvider>> {
+        self.0.provider.borrow().clone()
+    }
+
     /// Composite tools for the candidates, up to the cycle's budget and the active cap. A
     /// candidate that fails is passed over.
     pub async fn synthesize(

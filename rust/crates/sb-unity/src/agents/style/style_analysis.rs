@@ -157,6 +157,17 @@ pub struct StyleAnalysis {
     streaming_enabled: Option<bool>,
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+impl StyleAnalysis {
+    pub fn wired_provider(&self) -> Option<Rc<dyn IAIProvider>> {
+        self.provider.clone()
+    }
+
+    pub fn wired_streaming(&self) -> Option<bool> {
+        self.streaming_enabled
+    }
+}
+
 fn warn(message: &str, meta: Option<Meta>) -> Result<(), JsError> {
     get_logger_safe().warn(message, meta)
 }

@@ -16,6 +16,7 @@ path = "src/main.rs"
 test-hooks = ["dep:sb-replay"]
 
 [dependencies]
+flate2.workspace = true
 sb-replay = { workspace = true, optional = true }
 libc.workspace = true
 async-trait = "0.1"
@@ -57,6 +58,11 @@ sb-turn = { path = "../sb-turn" }
 sb-daemon = { path = "../sb-daemon" }
 sb-engine = { path = "../sb-engine" }
 sb-budget = { path = "../sb-budget" }
+sb-agent = { path = "../sb-agent" }
+sb-campaign = { path = "../sb-campaign" }
+sb-codeintel = { path = "../sb-codeintel" }
+sb-unity = { path = "../sb-unity" }
+sb-workspace = { path = "../sb-workspace" }
 sb-log.workspace = true
 sb-values.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "signal", "time"] }
@@ -65,6 +71,8 @@ tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "sign
 sb-app = { path = ".", features = ["test-hooks"] }
 libc.workspace = true
 sb-replay.workspace = true
+# The dashboard server's collaborators, which a test of the boot builds.
+sb-extensions = { path = "../sb-extensions" }
 sb-daemon = { path = "../sb-daemon" }
 
 [lints]
@@ -92,4 +100,33 @@ features = ["test-hooks"]
 
 [dev-dependencies.sb-orchestrate]
 path = "../sb-orchestrate"
+features = ["test-hooks"]
+
+# W10-BOOT3: the registry and the stores the boot stage tests build.
+[dev-dependencies.sb-nodehost]
+path = "../sb-nodehost"
+
+# The test hooks that show what the boot stages built.
+[dev-dependencies.sb-campaign]
+path = "../sb-campaign"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-acceptance]
+path = "../sb-acceptance"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-unity]
+path = "../sb-unity"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-learning]
+path = "../sb-learning"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-web]
+path = "../sb-web"
+features = ["test-hooks"]
+
+[dev-dependencies.sb-records]
+path = "../sb-records"
 features = ["test-hooks"]

@@ -18,6 +18,12 @@ impl ArtifactRepository {
         ArtifactRepository { storage }
     }
 
+    pub(in super::super) fn shared(&self) -> Self {
+        ArtifactRepository {
+            storage: self.storage.clone(),
+        }
+    }
+
     pub(super) fn get(&self, id: &str) -> Result<Option<RuntimeArtifact>> {
         self.storage.get_runtime_artifact(id)
     }

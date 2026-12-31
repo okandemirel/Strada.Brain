@@ -65,7 +65,7 @@ fn db_error(err: DbError) -> AppError {
 
 impl Error {
     /// The thrown value as the contracts carry it.
-    pub(crate) fn into_app(self) -> AppError {
+    pub fn into_app(self) -> AppError {
         match self {
             Error::App(app) => app,
             Error::Js(js) => {
