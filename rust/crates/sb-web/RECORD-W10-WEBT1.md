@@ -104,3 +104,5 @@ not tested here).
   tests that run git (`git_is_asked_what_the_original_asks`, `held_out_cases_do_as_the_original`);
   the whole part passed with the default `TMPDIR`, which is the result above.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+
+- End: Thu Dec 31 03:10:50 UTC 2026
