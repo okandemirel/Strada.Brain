@@ -1858,7 +1858,7 @@
   "node_modules/@huggingface/transformers/package.json": "{\"name\":\"@huggingface/transformers\",\"type\":\"module\",\"main\":\"index.js\"}",
   "node_modules/@huggingface/transformers/index.js": "import { appendFileSync, readFileSync } from \"node:fs\";\nimport { createHash } from \"node:crypto\";\nconst root = new URL(\"../../../\", import.meta.url);\nconst config = () => JSON.parse(readFileSync(new URL(\"config.json\", root), \"utf8\")).transformers;\nconst log = (event) => appendFileSync(new URL(\"events.log\", root), JSON.stringify(event) + \"\\n\");\nif (config().broken) throw new Error(\"broken install\");\nlog([\"import\", \"transformers\"]);\nconst envValues = {};\nexport const env = config().env === \"frozen\" ? Object.freeze({}) : config().env === \"none\" ? undefined : envValues;\nlet loads = 0;\nlet runs = 0;\nconst pipe = async (task, model) => {\n  log([\"pipeline\", task, model, envValues.cacheDir]);\n  const step = config().loads?.[loads++];\n  if (step?.reject) throw new Error(step.reject);\n  if (step?.notAFunction) return { nothing: true };\n  return async (samples) => {\n    const bytes = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);\n    log([\"run\", samples.constructor.name, samples.length, createHash(\"sha256\").update(bytes).digest(\"hex\"), Array.from(samples.slice(0, 8), String)]);\n    const run = config().runs?.[runs++] ?? { ok: { text: \"  heard it  \" } };\n    if (run.reject) throw new Error(run.reject);\n    if (run.rejectValue !== undefined) throw run.rejectValue;\n    if (run.textIsFunction) return { text: () => 1 };\n    return run.ok;\n  };\n};\nexport const pipeline = config().pipeline === \"none\" ? undefined : config().pipeline === \"number\" ? 7 : pipe;\n",
   "node_modules/wavefile/package.json": "{\"name\":\"wavefile\",\"type\":\"module\",\"main\":\"index.js\"}",
-  "node_modules/wavefile/index.js": "import { appendFileSync, readFileSync } from \"node:fs\";\nconst root = new URL(\"../../\", import.meta.url);\nconst config = () => JSON.parse(readFileSync(new URL(\"config.json\", root), \"utf8\")).wavefile;\nconst log = (event) => appendFileSync(new URL(\"events.log\", root), JSON.stringify(event) + \"\\n\");\nif (config().broken) throw new Error(\"broken wavefile\");\nlog([\"import\", \"wavefile\"]);\nconst special = [0, -0, NaN, Infinity, -Infinity, 1e-45, -1.5, 0.1, 1 / 3];\nclass Wave {\n  constructor(buffer) {\n    log([\"open\", buffer.length, buffer.subarray(0, 4).toString(\"latin1\")]);\n    if (config().open === \"throw\") throw new Error(\"not a wav\");\n  }\n  toBitDepth(depth) {\n    log([\"toBitDepth\", depth]);\n    if (config().bitDepth === \"throw\") throw new Error(\"no\");\n  }\n  toSampleRate(rate) {\n    log([\"toSampleRate\", rate]);\n  }\n  getSamples() {\n    const { samples } = config();\n    const Type = samples.type === \"f32\" ? Float32Array : Float64Array;\n    const of = (values) => Type.from(values === \"special\" ? special : values === \"minute\" ? { length: 960000 } : values, values === \"minute\" ? (_, i) => Math.sin(i / 50) : undefined);\n    if (samples.channels) return samples.channels.map(of);\n    return of(samples.values);\n  }\n}\nexport const WaveFile = config().shape === \"default\" || config().shape === \"none\" ? undefined : Wave;\nexport default config().shape === \"default\" ? { WaveFile: Wave } : {};\n"
+  "node_modules/wavefile/index.js": "import { appendFileSync, readFileSync } from \"node:fs\";\nconst root = new URL(\"../../\", import.meta.url);\nconst config = () => JSON.parse(readFileSync(new URL(\"config.json\", root), \"utf8\")).wavefile;\nconst log = (event) => appendFileSync(new URL(\"events.log\", root), JSON.stringify(event) + \"\\n\");\nif (config().broken) throw new Error(\"broken wavefile\");\nlog([\"import\", \"wavefile\"]);\nconst special = [0, -0, NaN, Infinity, -Infinity, 1e-45, -1.5, 0.1, 1 / 3];\nclass Wave {\n  constructor(buffer) {\n    log([\"open\", buffer.length, buffer.subarray(0, 4).toString(\"latin1\")]);\n    if (config().open === \"throw\") throw new Error(\"not a wav\");\n  }\n  toBitDepth(depth) {\n    log([\"toBitDepth\", depth]);\n    if (config().bitDepth === \"throw\") throw new Error(\"no\");\n  }\n  toSampleRate(rate) {\n    log([\"toSampleRate\", rate]);\n  }\n  getSamples() {\n    const { samples } = config();\n    const Type = samples.type === \"f32\" ? Float32Array : Float64Array;\n    const of = (values) => Type.from(values === \"special\" ? special : values === \"minute\" ? { length: 960000 } : values, values === \"minute\" ? (_, i) => ((i * 7919) % 65521) / 65521 - 0.5 : undefined);\n    if (samples.channels) return samples.channels.map(of);\n    return of(samples.values);\n  }\n}\nexport const WaveFile = config().shape === \"default\" || config().shape === \"none\" ? undefined : Wave;\nexport default config().shape === \"default\" ? { WaveFile: Wave } : {};\n"
  },
  "stt": {
   "present": {
@@ -2654,16 +2654,16 @@
       "run",
       "Float64Array",
       960000,
-      "e46d54a7d4c08d7119dcb0aa0a714cf2b0374726b312d0f43037972f4f500467",
+      "ed876a592bdd4abaeb51303a97915de4c52d0670038d6033a15a93a2ec210710",
       [
-       "0",
-       "0.01999866669333308",
-       "0.03998933418663416",
-       "0.059964006479444595",
-       "0.0799146939691727",
-       "0.09983341664682815",
-       "0.11971220728891936",
-       "0.1395431146442365"
+       "-0.5",
+       "-0.3791379862944705",
+       "-0.25827597258894097",
+       "-0.1374139588834114",
+       "-0.016551945177881888",
+       "0.10431006852764757",
+       "0.2251720822331772",
+       "0.3460340959387067"
       ]
      ]
     ],

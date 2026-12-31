@@ -182,7 +182,7 @@ class Wave {
   getSamples() {
     const { samples } = config();
     const Type = samples.type === "f32" ? Float32Array : Float64Array;
-    const of = (values) => Type.from(values === "special" ? special : values === "minute" ? { length: 960000 } : values, values === "minute" ? (_, i) => Math.sin(i / 50) : undefined);
+    const of = (values) => Type.from(values === "special" ? special : values === "minute" ? { length: 960000 } : values, values === "minute" ? (_, i) => ((i * 7919) % 65521) / 65521 - 0.5 : undefined);
     if (samples.channels) return samples.channels.map(of);
     return of(samples.values);
   }
