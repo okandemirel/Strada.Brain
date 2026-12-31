@@ -87,3 +87,20 @@ Only test code has `async` functions.
   `start_streaming_message`, `update_streaming_message` and `handshake`, and one 50 ms
   `sleep` per budget sentence after all expected was seen.
 - `verify_env`: `Ws::open`, `wait_messages`, `until`.
+
+## Last gates
+
+Linux, Node 26.15.0, cargo 1.100.1, git 2.43.0. Base tested: `feat/rust-next` at `8c7e6113`
+(`feat/rust-next` moved while the tests ran; its new commits merge without a conflict and were
+not tested here).
+
+- `cargo fmt --check`: clean.
+- `cargo clippy --all-targets -- -D warnings`: clean.
+- `python3 ci/shard.py 0 4` to `3 4`, with fake `claude`, `codex` and `gh` first on `PATH`:
+  parts 0, 1 and 2 passed (3884, 4815 and 4135 tests). Part 3: 3504 passed and one program
+  failed, `xtask --test fix_guarded_rewrite_test` (its 3 tests), which is known with git
+  older than 2.44.
+- Part 2 failed once with `TMPDIR` set to a session scratch folder, in two `sb-campaign`
+  tests that run git (`git_is_asked_what_the_original_asks`, `held_out_cases_do_as_the_original`);
+  the whole part passed with the default `TMPDIR`, which is the result above.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
