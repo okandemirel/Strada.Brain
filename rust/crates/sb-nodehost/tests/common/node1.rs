@@ -92,8 +92,9 @@ impl Log {
 
     pub fn take(&mut self) -> Vec<Value> {
         let text = std::fs::read_to_string(&self.file).unwrap_or_default();
-        let new = text.get(self.read..).unwrap_or_default();
-        self.read = text.len();
-        new.lines().filter_map(|line| parse(line).ok()).collect()
+        let new = text.lines().skip(self.read);
+        let entries = new.filter_map(|line| parse(line).ok()).collect();
+        self.read = text.lines().count();
+        entries
     }
 }
