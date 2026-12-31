@@ -10,7 +10,6 @@ use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, SkillHotLoadVerdict, SkillStatus as HotLoadStatus, SoulLoaderLike,
     SoulLoaderWithPersistence, ToolContext, ToolExecutionResult, UserProfileStoreLike,
 };
-use sb_contracts::agents::tools::tool_input::summarize_input_value;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::channels::channel_interface::Channel;
 use sb_contracts::dashboard::workspace_events::{
@@ -177,14 +176,12 @@ const FIRST_FIELD_READ: [(&str, &str); 30] = [
     ("vault_write_note", "path"),
 ];
 
-/// What the original's writing tool `name` comes to when the input is no object and `{}` would
-/// not stand for it. `None`: the tool runs.
-fn refused_unread_input(
-    name: &str,
-    input: &Value,
-    context: &ToolContext,
-) -> Option<Result<ToolExecutionResult, AppError>> {
-    if input.as_object().is_some() {
+/// The error the original's writing tool `name` throws on a `null` input. `None`: the tool runs.
+///
+/// A list or a scalar needs no row: only `file_write` and `file_edit` answer one differently
+/// from `{}`, and the write review refuses both before either is called.
+fn refused_null_input(name: &str, input: &Value, context: &ToolContext) -> Option<AppError> {
+    if !matches!(input, Value::Null) {
         return None;
     }
     let (_, field) = FIRST_FIELD_READ.iter().find(|(tool, _)| *tool == name)?;
@@ -192,24 +189,11 @@ fn refused_unread_input(
     if name == "vault_write_note" && context.vault_registry.is_none() {
         return None;
     }
-    if let Value::Null = input {
-        let mut error = AppError::new(format!(
-            "Cannot read properties of null (reading '{field}')"
-        ));
-        error.name = "TypeError".to_owned();
-        return Some(Err(error));
-    }
-    // These two show the input they refuse.
-    if !matches!(name, "file_write" | "file_edit") {
-        return None;
-    }
-    let mut content = JsString::from("Error: 'path' is required. Received input: ");
-    content.push(&summarize_input_value(input));
-    Some(Ok(ToolExecutionResult {
-        content,
-        is_error: Some(true),
-        metadata: None,
-    }))
+    let mut error = AppError::new(format!(
+        "Cannot read properties of null (reading '{field}')"
+    ));
+    error.name = "TypeError".to_owned();
+    Some(error)
 }
 
 fn input_object(input: &Value) -> Object {
@@ -1133,8 +1117,8 @@ impl Orchestrator {
         if let Some(chain) = Self::chain_dispatch_tool(tool.as_ref()) {
             return chain.execute_given(input, context).await;
         }
-        if let Some(answer) = refused_unread_input(name, &input, &context) {
-            return answer;
+        if let Some(error) = refused_null_input(name, &input, &context) {
+            return Err(error);
         }
         tool.execute(input_object(&input), context).await
     }

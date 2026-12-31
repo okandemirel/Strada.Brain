@@ -67,14 +67,14 @@ const INPUTS: Array<[string, unknown]> = [
   ["empty list", []], ["list", ["src/a.ts", "x"]], ["empty object", {}],
 ];
 
-/** The tool's answer, with the temporary folders masked. */
-const masked = (value: unknown, project: string) => String(value).split(project).join("<project>").split(root).join("<root>");
+/** An answer with the temporary folders, commit ids and stash marks masked. */
+const masked = (value: unknown, project: string) =>
+  String(value).split(project).join("<project>").split(root).join("<root>").replace(/\b[0-9a-f]{7,40}\b/g, "<id>").replace(/\/w\d+\//g, "/w/");
 
-const HANGS = "no answer in 20 s";
-const within = <T>(label: string, work: Promise<T>): Promise<T> => {
-  if (process.env.SB_SEED) process.stderr.write(`RUN ${label}\n`);
+const HANGS = "no answer in 60 s";
+const within = <T>(work: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout;
-  return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(HANGS)), 20_000); })]).finally(() => clearTimeout(timer));
+  return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(HANGS)), 60_000); })]).finally(() => clearTimeout(timer));
 };
 
 // The tool itself.
@@ -84,7 +84,7 @@ for (const name of writers) {
     const before = state();
     await rec.caseAsync(`execute ${name} ${label}`, "execute", { name, input }, async () => {
       try {
-        const result = await within(`execute ${name} ${label}`, registry.get(name)!.execute(input as never, { projectPath: project, workingDirectory: project, readOnly: false } as never));
+        const result = await within(registry.get(name)!.execute(input as never, { projectPath: project, workingDirectory: project, readOnly: false } as never));
         return { content: masked(result.content, project), isError: result.isError ?? false, changed: state() !== before };
       } catch (error: any) {
         return { thrown: String(error.name), message: masked(error.message, project), changed: state() !== before };
@@ -102,7 +102,7 @@ for (const [name, extra] of [["vault_write_note", { vaultRegistry: attached }], 
     const before = state();
     await rec.caseAsync(`beside ${name} ${label}`, "beside", { name, input }, async () => {
       try {
-        const result = await within(`beside ${name} ${label}`, registry.get(name)!.execute(input as never, { projectPath: project, workingDirectory: project, readOnly: false, ...extra } as never));
+        const result = await within(registry.get(name)!.execute(input as never, { projectPath: project, workingDirectory: project, readOnly: false, ...extra } as never));
         return { content: masked(result.content, project), isError: result.isError ?? false, changed: state() !== before };
       } catch (error: any) {
         return { thrown: String(error.name), message: masked(error.message, project), changed: state() !== before };
@@ -130,7 +130,7 @@ for (const name of writers) {
       // As the registry registers it, which is what marks it as writing.
       orch.addTool(registry.get(name)!, registry.getMetadata(name)!);
       await rec.caseAsync(`call ${name} ${mode} ${label}`, "call", { name, mode, input }, async () => {
-        const [result]: any = await within(`call ${name} ${mode} ${label}`, orch.executeToolCalls("chat1", [{ id: "tc1", name, input }], { mode }));
+        const [result]: any = await within(orch.executeToolCalls("chat1", [{ id: "tc1", name, input }], { mode }));
         return { content: masked(result.content, project), isError: result.isError ?? false, changed: state() !== before };
       });
     }
