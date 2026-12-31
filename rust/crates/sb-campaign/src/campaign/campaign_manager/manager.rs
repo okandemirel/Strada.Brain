@@ -245,10 +245,13 @@ pub struct CampaignManager {
 #[derive(Default)]
 pub(crate) struct TestProbes {
     /// `measurePlaceholderArt`: `(sprites, placeholders)`.
-    pub(crate) placeholder_art: RefCell<Option<Rc<dyn Fn() -> (f64, f64)>>>,
+    pub(crate) placeholder_art: RefCell<Option<ArtProbe>>,
     /// `measureDeliveryStructure`: the refusal and the lines.
     pub(crate) structure: RefCell<Option<StructureProbe>>,
 }
+
+#[cfg(any(test, feature = "test-hooks"))]
+pub(crate) type ArtProbe = Rc<dyn Fn() -> (f64, f64)>;
 
 #[cfg(any(test, feature = "test-hooks"))]
 pub(crate) type StructureProbe =

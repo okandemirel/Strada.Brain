@@ -36,7 +36,11 @@ fn a_play_through_that_could_not_drive_the_game_says_so_in_its_identity() {
         };
         h.wait_for(|| kinds().is_some()).await;
         let refused_to_start = kinds().unwrap();
-        assert!(refused_to_start.iter().any(|k| k == "playthroughUndriveable"));
+        assert!(
+            refused_to_start
+                .iter()
+                .any(|k| k == "playthroughUndriveable")
+        );
 
         let before = h.submitted();
         write_playthrough_verdict(
@@ -149,7 +153,10 @@ fn to_when_that_retry_started_not_to_when_it_was_noticed() {
         assert_eq!(after.attempt_started_at_ms, Some(retry_started_at));
         // A retry this coordinator cannot read still moves the clock forward.
         h.manager()
-            .adopt_task(&super::CampaignCell::new(h.stored(&campaign)), "task_unknown")
+            .adopt_task(
+                &super::CampaignCell::new(h.stored(&campaign)),
+                "task_unknown",
+            )
             .unwrap();
         let again = h.stored(&campaign).campaign.milestones[0].evidence.clone();
         assert!(again.attempt_started_at_ms.unwrap() > retry_started_at);

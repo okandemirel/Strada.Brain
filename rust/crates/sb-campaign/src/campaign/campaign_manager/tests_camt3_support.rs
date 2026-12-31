@@ -16,8 +16,7 @@ use sb_acceptance::campaign::types::{MilestoneLadder, MilestonePlan, PlannedLadd
 use sb_config::config::scope_gate_mode::ScopeGateMode;
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::{
-    ConversationMessage, ProviderCapabilities, ProviderResponse, StopReason,
-    ToolDefinition,
+    ConversationMessage, ProviderCapabilities, ProviderResponse, StopReason, ToolDefinition,
 };
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
 use sb_contracts::channels::channel_messages_interface::{
@@ -514,11 +513,17 @@ impl CampaignTasks for FakeTasks {
     fn resume_task(&self, task_id: &str) -> Result<Option<Task>, AppError> {
         self.resumed.borrow_mut().push(task_id.to_owned());
         let prompt = format!("resumed:{task_id}");
-        Ok(Some(self.submit_task("cli-local", &prompt.as_str().into(), None)))
+        Ok(Some(self.submit_task(
+            "cli-local",
+            &prompt.as_str().into(),
+            None,
+        )))
     }
 
     fn retry_task(&self, _task_id: &str) -> Result<Option<Task>, AppError> {
-        Err(AppError::new("this.taskManager.retryTask is not a function"))
+        Err(AppError::new(
+            "this.taskManager.retryTask is not a function",
+        ))
     }
 
     fn prior_progress_summary(&self, task_id: &str) -> Result<JsString, AppError> {
@@ -570,9 +575,15 @@ pub(super) fn ladder(milestones: &[(&str, &str)]) -> PlannedLadder {
 /// `LADDER`.
 pub(super) fn default_ladder() -> PlannedLadder {
     ladder(&[
-        ("Sprint A — Foundations", "build the foundations, verify compile"),
+        (
+            "Sprint A — Foundations",
+            "build the foundations, verify compile",
+        ),
         ("Sprint B — Orchards", "build the orchards, PlayMode green"),
-        ("Sprint C — Delivery", "integrate, full suite, DELIVERY REPORT"),
+        (
+            "Sprint C — Delivery",
+            "integrate, full suite, DELIVERY REPORT",
+        ),
     ])
 }
 
@@ -603,9 +614,7 @@ impl FakePlanner {
     pub(super) fn standard() -> Rc<Self> {
         let planner = Self::bare(default_ladder());
         planner.audits(&[]);
-        *planner.resolve.borrow_mut() = Some(Rc::new(|_, reqs| {
-            ready((Vec::new(), reqs.to_vec()))
-        }));
+        *planner.resolve.borrow_mut() = Some(Rc::new(|_, reqs| ready((Vec::new(), reqs.to_vec()))));
         planner
     }
 
