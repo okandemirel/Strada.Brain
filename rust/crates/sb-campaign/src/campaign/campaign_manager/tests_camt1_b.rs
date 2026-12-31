@@ -350,3 +350,410 @@ fn an_executor_cancellation_of_an_exhausted_milestone_still_self_revives() {
         assert!(!last_error.unwrap_or_default().contains("was cancelled"));
     });
 }
+
+fn set_prompt(stored: &mut StoredCampaign, at: usize, prompt: &str) {
+    stored.milestones[at].spec.prompt = js(prompt);
+}
+
+fn forget_owned_tasks(stored: &mut StoredCampaign) {
+    for milestone in &mut stored.milestones {
+        milestone.evidence.task_ids = None;
+    }
+}
+
+/// a milestone that has not run yet is not 'legacy', and a shared preamble is not ownership (Codex 2026-09-12 P#11)
+#[test]
+fn a_milestone_that_has_not_run_yet_is_not_legacy_and_a_shared_preamble_is_not_ownership() {
+    case(async |h| {
+        let id = started(h, "# GDD").await;
+        let mut stored = h.stored(&id);
+        // Real sprint prompts run past 120 characters, and two sprints of one campaign open
+        // the same way.
+        let preamble = "You are continuing the campaign for the game described in the design document docs/Game_GDD.md. Work only inside the project root and ";
+        set_prompt(
+            &mut stored,
+            0,
+            &format!("{preamble}build the foundations, verify compile."),
+        );
+        set_prompt(
+            &mut stored,
+            1,
+            &format!("{preamble}build the orchards, PlayMode green."),
+        );
+        assert!(preamble.len() >= 120);
+
+        // Shares the first 120 characters of a PRE-UPGRADE milestone's prompt, then diverges.
+        let opening: String = prompt_of(&stored, 0).chars().take(120).collect();
+        let shares_preamble = h.tasks.submit_as_case(
+            "cli-local",
+            &format!("{opening}AND SOMETHING ELSE ENTIRELY"),
+        );
+        h.tasks
+            .mark_terminal(&shares_preamble, TaskStatus::Blocked);
+        // Carries the WHOLE prompt of a milestone that has never been submitted.
+        let matches_unsubmitted = h.tasks.submit_as_case(
+            "cli-local",
+            &format!("{}\n\nAND SOMETHING ELSE ENTIRELY", prompt_of(&stored, 1)),
+        );
+        h.tasks
+            .mark_terminal(&matches_unsubmitted, TaskStatus::Blocked);
+
+        stored.milestones[0].evidence.task_ids = None; // ran under the old code
+        stored.milestones[1].evidence.task_id = None; // never submitted
+        stored.milestones[1].evidence.task_ids = None;
+        delivered(&mut stored);
+        h.save(&stored);
+
+        resume_active(h).await;
+
+        assert!(!h.tasks.cancelled(&shares_preamble));
+        assert!(!h.tasks.cancelled(&matches_unsubmitted));
+    });
+}
+
+/// a task that QUOTES a legacy milestone's prompt is not that milestone (Codex 2026-09-12 Q#4)
+#[test]
+fn a_task_that_quotes_a_legacy_milestones_prompt_is_not_that_milestone() {
+    case(async |h| {
+        let id = started(h, "# GDD").await;
+        let mut stored = h.stored(&id);
+        // A question ABOUT the sprint's instructions carries the whole prompt.
+        let quoting = h.tasks.submit_as_case(
+            "cli-local",
+            &format!(
+                "Please explain this earlier instruction, do not execute it:\n\n{}",
+                prompt_of(&stored, 0)
+            ),
+        );
+        h.tasks.mark_terminal(&quoting, TaskStatus::Blocked);
+        // …while the milestone's OWN pre-upgrade task opens with it.
+        let its_own = h.tasks.submit_as_case(
+            "cli-local",
+            &format!("{}\n\nContinue.", prompt_of(&stored, 0)),
+        );
+        h.tasks.mark_terminal(&its_own, TaskStatus::Blocked);
+
+        forget_owned_tasks(&mut stored);
+        stored.milestones[0].evidence.task_id = Some("task_gone".into());
+        delivered(&mut stored);
+        h.save(&stored);
+
+        resume_active(h).await;
+
+        assert!(!h.tasks.cancelled(&quoting));
+        assert!(h.tasks.cancelled(&its_own));
+    });
+}
+
+/// a campaign persisted BEFORE ownership existed still retires its orphans (Codex 2026-09-11 O#11)
+#[test]
+fn a_campaign_persisted_before_ownership_existed_still_retires_its_orphans() {
+    case(async |h| {
+        let id = started(h, "# GDD").await;
+        let mut stored = h.stored(&id);
+        // An orphan carrying the milestone's prompt, and no ownership ledger.
+        let orphan_id = h
+            .tasks
+            .submit_as_case("cli-local", &prompt_of(&stored, 0));
+        h.tasks.mark_terminal(&orphan_id, TaskStatus::Blocked);
+        forget_owned_tasks(&mut stored);
+        stored.milestones[0].evidence.task_id = Some("task_gone".into());
+        delivered(&mut stored);
+        h.save(&stored);
+
+        resume_active(h).await;
+
+        assert!(h.tasks.cancelled(&orphan_id));
+    });
+}
+
+/// does NOT retire another mission that merely shares an opening (Codex 2026-09-11 L#4)
+#[test]
+fn does_not_retire_another_mission_that_merely_shares_an_opening() {
+    case(async |h| {
+        let id = started(h, "# GDD").await;
+        let mut stored = h.stored(&id);
+        let stranger = h.tasks.submit_as_case(
+            "cli-local",
+            &format!("{}\n\nAND SOMETHING ELSE ENTIRELY", prompt_of(&stored, 0)),
+        );
+        h.tasks.mark_terminal(&stranger, TaskStatus::Blocked);
+        delivered(&mut stored);
+        h.save(&stored);
+
+        resume_active(h).await;
+
+        assert!(!h.tasks.cancelled(&stranger));
+        assert_eq!(h.tasks.cancel_reason(&stranger), None);
+    });
+}
+
+/// cancels an ABANDONED mission the campaign no longer points at (Codex 2026-09-11 L#4)
+#[test]
+fn cancels_an_abandoned_mission_the_campaign_no_longer_points_at() {
+    case(async |h| {
+        // Measured live 2026-09-03: two orphan roots kept reviving after delivery.
+        let id = started(h, "# GDD").await;
+        let mut stored = h.stored(&id);
+        // The campaign's OWN first task, abandoned when the milestone was re-pointed.
+        let orphan_id = task_of(&stored, 0).unwrap();
+        assert!(
+            stored.milestones[0]
+                .evidence
+                .task_ids
+                .as_ref()
+                .unwrap()
+                .contains(&orphan_id)
+        );
+        h.tasks.mark_terminal(&orphan_id, TaskStatus::Blocked);
+        stored.milestones[0].evidence.task_id = Some("task_gone".into());
+        delivered(&mut stored);
+        h.save(&stored);
+
+        resume_active(h).await;
+
+        assert!(h.tasks.cancelled(&orphan_id));
+    });
+}
+
+/// retires the lineage ROOT so future children inherit the cancel
+#[test]
+fn retires_the_lineage_root_so_future_children_inherit_the_cancel() {
+    case(async |h| {
+        // Measured live 2026-09-03 11:04: cancelling only the live end retires nothing.
+        let id = started(h, "# GDD").await;
+        let mut stored = h.stored(&id);
+        let root_id = task_of(&stored, 0).unwrap();
+        let child_id = h.tasks.add_retry(&root_id, TaskStatus::Blocked);
+        h.tasks.mark_terminal(&root_id, TaskStatus::Blocked);
+        stored.milestones[0].evidence.task_id = Some("task_gone".into());
+        delivered(&mut stored);
+        h.save(&stored);
+
+        resume_active(h).await;
+
+        assert!(h.tasks.cancelled(&child_id));
+        assert!(h.tasks.cancelled(&root_id));
+    });
+}
+
+/// cancels a delivered campaign's stragglers at boot, not only on delivery
+#[test]
+fn cancels_a_delivered_campaigns_stragglers_at_boot_not_only_on_delivery() {
+    case(async |h| {
+        // Measured live 2026-09-03: minutes after delivery the keep-alive revived a blocked
+        // pre-delivery task against a game that had already shipped.
+        let id = started(h, "# GDD").await;
+        change(h, &id, delivered);
+        // The old lineage is alive again (a keep-alive retry under a new id).
+        let retry_id = h.tasks.add_retry("task_1", TaskStatus::Executing);
+
+        resume_active(h).await;
+
+        assert!(h.tasks.cancelled(&retry_id));
+    });
+}
+
+const BUILD_SETTINGS_ONE_GAME_SCENE: &str =
+    "EditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Scenes/Game.unity";
+
+/// A project whose one shipped scene renders nothing while a prefab does.
+fn write_empty_scene_project(h: &H) {
+    h.write_project(
+        "Assets/Scenes/Game.unity",
+        "GameObject:\n  m_Name: Root",
+    );
+    h.write_project(
+        "Assets/Prefabs/Seed.prefab",
+        "MeshRenderer:\n  m_Materials: []",
+    );
+    h.write_project(
+        "ProjectSettings/EditorBuildSettings.asset",
+        BUILD_SETTINGS_ONE_GAME_SCENE,
+    );
+}
+
+/// The two earlier sprints done and the final one submitted.
+async fn reach_final_sprint(h: &H, gdd: &str) -> String {
+    let id = started(h, gdd).await;
+    h.settle("sprint A done");
+    h.submitted(2).await;
+    h.settle("sprint B done");
+    h.submitted(3).await;
+    id
+}
+
+fn last_milestone(stored: &StoredCampaign) -> usize {
+    stored.milestones.len() - 1
+}
+
+/// The stored campaign stopped with the final sprint's budget spent, then revived.
+async fn revive_the_final_sprint(h: &H, mut stored: StoredCampaign) -> String {
+    let final_index = last_milestone(&stored);
+    stored.state = CampaignState::Failed;
+    stored.milestones[final_index].budgets.attempts = 2.0;
+    h.save(&stored);
+    h.tasks.mark_terminal("task_3", TaskStatus::Blocked);
+
+    assert!(revive(h).await);
+    h.submitted(4).await;
+    h.tasks.prompt(3)
+}
+
+/// names the structural problem while the test gate is still bouncing
+#[test]
+fn names_the_structural_problem_while_the_test_gate_is_still_bouncing() {
+    case(async |h| {
+        *h.ctl.run_record.borrow_mut() = None; // this sprint leaves no NUnit record
+        // Measured live 2026-09-04 04:05: bounced for a missing verdict, the sprint never
+        // learned its scenes render nothing.
+        write_empty_scene_project(h);
+
+        reach_final_sprint(h, "# GDD").await;
+
+        // Final sprint completes with NO test verdict → the test gate bounces.
+        h.tasks
+            .emit("task:completed", "task_3", Some("shipping it"));
+        h.submitted(4).await;
+
+        let prompt = h.tasks.prompt(3);
+        assert!(prompt.contains("DELIVERY VERIFICATION REQUIRED"));
+        // The structural verdict lives in ONE place, the <<MEASURED NOW>> block, never as a
+        // second sentence inside the gate.
+        assert!(!prompt.contains("ALREADY MEASURED"));
+        assert!(prompt.contains("<<MEASURED NOW"));
+        assert_eq!(
+            prompt.find("<<MEASURED NOW"),
+            prompt.rfind("<<MEASURED NOW")
+        );
+    });
+}
+
+/// a legacy 'ALSO, ALREADY MEASURED' paragraph is removed when the final sprint is resubmitted
+#[test]
+fn a_legacy_also_already_measured_paragraph_is_removed_when_the_final_sprint_is_resubmitted() {
+    case(async |h| {
+        write_empty_scene_project(h);
+        let id = reach_final_sprint(h, "# GDD").await;
+
+        // A gate block written before 2026-09-08 left this paragraph in the persisted prompt.
+        let mut stored = h.stored(&id);
+        let final_index = last_milestone(&stored);
+        let prompt = format!(
+            "{}\n\nALSO, ALREADY MEASURED: The shipped scenes render NOTHING: bind them in the scene.\nDeterministic path: unity_bind_sprite.",
+            prompt_of(&stored, final_index)
+        );
+        set_prompt(&mut stored, final_index, &prompt);
+
+        let prompt = revive_the_final_sprint(h, stored).await;
+        assert!(!prompt.contains("ALREADY MEASURED"));
+        assert!(!prompt.contains("render NOTHING: bind them"));
+        assert!(!prompt.contains("Deterministic path: unity_bind_sprite."));
+        assert!(prompt.contains("<<MEASURED NOW"));
+    });
+}
+
+/// `prompt.replace(/\n\nBUILD HYGIENE \(final sprint\):[\s\S]*$/, with)` on the final sprint.
+fn replace_hygiene_block(stored: &mut StoredCampaign, with: &str) {
+    let final_index = last_milestone(stored);
+    let mut prompt = prompt_of(stored, final_index);
+    if let Some(at) = prompt.find("\n\nBUILD HYGIENE (final sprint):") {
+        prompt.truncate(at);
+        prompt.push_str(with);
+    }
+    set_prompt(stored, final_index, &prompt);
+}
+
+/// the planner's BUILD HYGIENE bullet mid-list is replaced too, not kept beside nothing (Codex review 2026-09-08)
+#[test]
+fn the_planners_build_hygiene_bullet_mid_list_is_replaced_too_not_kept_beside_nothing() {
+    case(async |h| {
+        let id = reach_final_sprint(h, "# GDD").await;
+        let mut stored = h.stored(&id);
+        replace_hygiene_block(
+            &mut stored,
+            "\n\nDeliverables:\n- Wire the HUD.\n- BUILD HYGIENE: old wording — scenes must be deleted or disabled.\n- Ship it.",
+        );
+
+        let prompt = revive_the_final_sprint(h, stored).await;
+        assert!(!prompt.contains("old wording"));
+        assert!(prompt.contains("- Wire the HUD.\n- Ship it."));
+        assert!(prompt.contains(
+            "BUILD HYGIENE (final sprint): when you are done, the FIRST enabled scene in Build Settings"
+        ));
+        assert_eq!(prompt.find("BUILD HYGIENE"), prompt.rfind("BUILD HYGIENE"));
+    });
+}
+
+/// a bounce's stale DELIVERY REFUSED paragraph is dropped when the measurement is refreshed (Codex review 2026-09-08)
+#[test]
+fn a_bounces_stale_delivery_refused_paragraph_is_dropped_when_the_measurement_is_refreshed() {
+    case(async |h| {
+        let id = reach_final_sprint(h, "# GDD").await;
+        let mut stored = h.stored(&id);
+        let final_index = last_milestone(&stored);
+        let prompt = format!(
+            "{}\n\nDELIVERY REFUSED — THE GAME IS NOT BUILT AS THE GDD SPECIFIES: OLD: the scenes render NOTHING\nFix the game, not the report: place the project's own prefabs in the scenes the build ships.\nDO NOT AUDIT: counting what exists is not the task — binding it into the shipped scenes is.",
+            prompt_of(&stored, final_index)
+        );
+        set_prompt(&mut stored, final_index, &prompt);
+
+        let prompt = revive_the_final_sprint(h, stored).await;
+        assert!(!prompt.contains("OLD: the scenes render NOTHING"));
+        // Either the gate passes now (paragraph gone) or it names the CURRENT refusal.
+        let marker = "DELIVERY REFUSED — THE GAME IS NOT BUILT AS THE GDD SPECIFIES:";
+        if prompt.contains(marker) {
+            let measured = prompt
+                .split("REFUSED: ")
+                .skip(1)
+                .map(|rest| rest.split('\n').next().unwrap_or(""))
+                .find(|line| !line.is_empty());
+            assert!(measured.is_some());
+            assert!(prompt.contains(&format!("{marker} {}", measured.unwrap())));
+        }
+    });
+}
+
+/// an older BUILD HYGIENE paragraph in the persisted prompt is replaced by the current wording
+#[test]
+fn an_older_build_hygiene_paragraph_in_the_persisted_prompt_is_replaced_by_the_current_wording() {
+    case(async |h| {
+        let id = reach_final_sprint(h, "# GDD").await;
+        let mut stored = h.stored(&id);
+        // The planner's own heading form carried the old wording too.
+        replace_hygiene_block(
+            &mut stored,
+            "\n\nBUILD HYGIENE: old wording — must be deleted or disabled in Build Settings.",
+        );
+
+        let prompt = revive_the_final_sprint(h, stored).await;
+        assert!(!prompt.contains("old wording"));
+        assert!(prompt.contains("must be DISABLED in Build Settings"));
+        assert_eq!(prompt.find("BUILD HYGIENE"), prompt.rfind("BUILD HYGIENE"));
+    });
+}
+
+/// a hygiene line the planner wrote in ITS OWN CASE is replaced too (Codex 2026-09-12 U#F9)
+#[test]
+fn a_hygiene_line_the_planner_wrote_in_its_own_case_is_replaced_too() {
+    case(async |h| {
+        // Both strips matched only the shouted form.
+        let id = reach_final_sprint(h, "# GDD").await;
+        let mut stored = h.stored(&id);
+        replace_hygiene_block(
+            &mut stored,
+            "\n\nDeliverables:\n- Wire the HUD.\n- Build hygiene: leave EXACTLY ONE entry scene enabled in Build Settings.\n- Ship it.",
+        );
+
+        let prompt = revive_the_final_sprint(h, stored).await;
+        assert!(
+            !prompt
+                .to_ascii_lowercase()
+                .contains("exactly one entry scene")
+        );
+        assert!(prompt.contains("every scene enabled after it must be one the game itself loads"));
+        // The rest of the deliverables list is untouched.
+        assert!(prompt.contains("Wire the HUD"));
+        assert!(prompt.contains("Ship it"));
+    });
+}
