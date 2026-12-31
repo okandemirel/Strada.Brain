@@ -138,6 +138,10 @@ impl<M: AdaptedMemory> IMemoryManager for AgentDbAdapter<M> {
         Ok(self.agentdb.get_stats()?.base)
     }
 
+    fn get_stats_view(&self) -> Result<Object, AppError> {
+        Ok(self.agentdb.get_stats()?.to_object())
+    }
+
     fn get_health(&self) -> Result<MemoryHealth, AppError> {
         health::health(&self.agentdb)
     }

@@ -9,16 +9,16 @@
 | bootstrap-providers.ts | 642 | bootstrap_providers.rs | 923 |
 | bootstrap-memory.ts | 334 | bootstrap_memory.rs | 531 |
 | bootstrap-docrag.ts | 50 | bootstrap_docrag.rs | 73 |
-| bootstrap-channels.ts | 200 | bootstrap_channels.rs | 310 |
+| bootstrap-channels.ts | 200 | bootstrap_channels.rs | 315 |
 | bootstrap-profile-flush.ts | 28 | bootstrap_profile_flush.rs | 70 |
 | bootstrap-spend-counters.ts | 53 | bootstrap_spend_counters.rs | 140 |
 | framework-store-handoff.ts | 46 | framework_store_handoff.rs | 77 |
-| runtime-unity-project.ts | 163 | runtime_unity_project.rs | 172 |
-| model-selection-boot.ts | 133 | model_selection_boot.rs | 329 |
+| runtime-unity-project.ts | 163 | runtime_unity_project.rs | 173 |
+| model-selection-boot.ts | 133 | model_selection_boot.rs | 326 |
 | bootstrap-stages.ts, bootstrap-stages/index.ts | 11 | bootstrap_stages/{mod,index}.rs | 17 |
 | bootstrap-stages/bootstrap-stages-types.ts | 575 | bootstrap_stages/bootstrap_stages_types.rs | 604 |
-| bootstrap-stages/stage-providers.ts | 190 | bootstrap_stages/stage_providers.rs | 304 |
-| bootstrap-stages/stage-knowledge.ts | 358 | bootstrap_stages/stage_knowledge/{mod,vaults}.rs | 646 |
+| bootstrap-stages/stage-providers.ts | 190 | bootstrap_stages/stage_providers.rs | 302 |
+| bootstrap-stages/stage-knowledge.ts | 358 | bootstrap_stages/stage_knowledge/{mod,vaults}.rs | 652 |
 | bootstrap-stages/stage-goals.ts | 234 | bootstrap_stages/stage_goals.rs | 363 |
 | bootstrap-stages/stage-supervisor.ts | 312 | bootstrap_stages/stage_supervisor.rs | 380 |
 
@@ -33,13 +33,29 @@ later) and `app_error.rs`.
   `ToolRegistryOptions`, `is_dotnet_cli_available` from `tool_registry`.
 - `sb-web`: `channels/web/channel/hub_member.rs`, `HubMember` for `WebChannel`.
   `set_build_status_provider` downcasts to `BuildStatusProvider`, so that is what a caller passes.
-
 - `sb-agent` and `sb-orchestrate`: two test-only doors (`planning_provider_for_tests`,
   `sub_agent_providers_for_tests`) behind `test-hooks`; `sb-orchestrate` gains that feature.
-- `ChannelHost` (this crate) takes `hub_owners`; the product passes `OwnerStoreOption::Default`.
+- `sb-retrieval`: `NativeBackend::following`, the native watcher with `chokidar`'s default
+  `followSymlinks` and with `depth: 0`. The vault's watcher keeps its own.
+- `sb-contracts`, `sb-memory`: `IMemoryManager::get_stats_view` (with a default), the whole
+  object `getStats()` answers. AgentDB's has more members than `MemoryStats`.
+
+## Lower crates, not additive: porting errors found by the check
+
+Both change a public signature.
+
+- `sb-web` (W10-WEB3): the dashboard server's `get_memory_stats` hands on the whole statistics
+  object instead of two figures, which dropped the other members. Test: the statistics case of
+  `sb-app/tests/w10_boot1_check_boot.rs`. `sb-web/tests/w10_web3_held_out.rs` follows the type.
+- `sb-providers`: `FormatRefused` and `note_response_format_refused` return a `Result`, so a
+  roster that cannot be written breaks the provider's call, as in the original. Tests:
+  `sb-providers/tests/w3_prv4_probe_test.rs` and the roster case of `w10_boot1_check_boot.rs`.
+  `sb-providers/tests/replay.rs` follows the type.
+
+`ChannelHost` (this crate) takes `hub_owners`; the product passes `OwnerStoreOption::Default`.
 
 Merged into the base for this unit: `claude/dashboard-server-rust-port-3ua5o3` (W10-WEB3) and
-`claude/background-executor-rust-itv1so` (W8-TSK2). Neither was changed.
+`claude/background-executor-rust-itv1so` (W8-TSK2). Changes to W10-WEB3 are named above.
 
 ## Left out
 
@@ -58,7 +74,6 @@ Merged into the base for this unit: `claude/dashboard-server-rust-port-3ua5o3` (
 - The supervisor stage asks the primary provider's capabilities where the original does, but the
   port's `DecompositionContext` has no context window to put it in.
 - `onDegraded` cannot throw.
-- The web socket server's `get_memory_stats` answers nothing when reading the figures fails.
 - W10-31 (owner list): the plugin count is never filled; `get_plugins_stats: None` is marked in
   `stage_knowledge/mod.rs`.
 - A configuration naming Teams is refused at channel start: the channel is not ported.
@@ -72,7 +87,8 @@ Merged into the base for this unit: `claude/dashboard-server-rust-port-3ua5o3` (
   file memory. Legacy migration and hash re-embedding are started and not awaited.
 - `trigger_legacy_migration`: the migration. `initialize_file_memory`: opening the store.
 - `index_framework_docs`: the pipeline's `initialize`, then each package.
-- `initialize_channel`: each member of a list. `initialize_dashboard`: the server's `start`.
+- `initialize_channel`: each member of a list; for Slack and Teams one tick for the original's
+  `import`. `initialize_dashboard`: the server's `start`.
 - `initialize_provider_runtime_stage`: embeddings, verification, then provider, memory and
   channel started in that order and awaited together; on failure memory's shutdown, then the
   channel's disconnect.
@@ -90,7 +106,21 @@ Merged into the base for this unit: `claude/dashboard-server-rust-port-3ua5o3` (
 
 `fixtures/sb-app/W10-BOOT1/ported-tests.txt` lists every original case. `boot.json` there holds
 cases recorded from the original by `record.ts`, replayed by `tests/w10_boot1_replay.rs`.
+`check.json` holds more, recorded by `record-check.ts`: links under the file watcher, the turns
+of the stages' disposals, process tables, memory statistics and a roster that cannot be written.
+`tests/w10_boot1_check_links.rs` and `tests/w10_boot1_check_boot.rs` replay it.
 The "reads each seat's own model" free-seats case, left by W8-SUP1, is ported here.
+
+## Not done, and limits of the tests
+
+- `chokidar` polls binary files at 300 ms; the port polls every file at 100 ms.
+- A linked file changed through another hard link is not noticed.
+- The dashboards' `get_memory_stats` answers nothing where the original's `getStats()` would
+  throw (an indexed AgentDB chunk without its text).
+- Nothing was run on macOS; the link-following code for kqueue has not been exercised.
+- The self-link case runs on Linux only. The polling test has a 150 s bound.
+- A 5 ms delay before a notified folder is read stands in for `chokidar`'s several turns, so a
+  new file is reported as added, not changed. The link test fails without it.
 
 ## Wiring left to the unit that writes the bootstrap
 

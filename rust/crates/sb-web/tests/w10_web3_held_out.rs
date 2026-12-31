@@ -285,16 +285,12 @@ fn build(setup: &Value, root: &TempDir, index: usize) -> Built {
         let _ = goals.set(Rc::new(storage));
     });
 
-    let stats = get(setup, "memoryStats");
-    let stats = stats.map(|s| {
-        let entries = number(s, "totalEntries").unwrap();
-        (entries, flag(s, "hasAnalysisCache"))
-    });
+    let stats = get(setup, "memoryStats").cloned();
     let home = ("STRADA_HOME".to_owned(), root.join("home"));
     let server = DashboardServer::new(DashboardServerOptions {
         port: 0,
         metrics: metrics_of(setup),
-        get_memory_stats: Rc::new(move || stats),
+        get_memory_stats: Rc::new(move || stats.clone()),
         trusted_browser_ports: Vec::new(),
         bind_host: Some("127.0.0.1".to_owned()),
         allowed_hosts: Some(Vec::new()),

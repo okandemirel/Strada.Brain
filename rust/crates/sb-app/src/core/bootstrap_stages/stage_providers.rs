@@ -17,11 +17,10 @@ use sb_retrieval::rag::embeddings::embedding_cache::CachedEmbeddingProvider;
 use sb_rt::start;
 
 use super::bootstrap_stages_types::{
-    BootstrapEmbeddingStatus, EmbeddingState, ProviderInitResult, ProviderRuntimeStageDeps,
-    ProviderRuntimeStageResult,
+    BootstrapEmbeddingStatus, EmbeddingState, ProviderRuntimeStageDeps, ProviderRuntimeStageResult,
 };
 use crate::core::bootstrap_memory::BootMemory;
-use crate::core::promise::started;
+use crate::core::promise::{Started, all_settled, started};
 
 /// The embedder the startup check talks to.
 pub trait VerifiedEmbedder: IEmbeddingProvider {
@@ -195,21 +194,20 @@ where
 
     // Each of these takes hold of files, databases or sockets, so none may be left behind
     // when a sibling fails: all three settle before anything is thrown.
-    let provider = started((deps.initialize_ai_provider)(config.clone()));
-    let memory = started((deps.initialize_memory)(
+    let provider = Started::new((deps.initialize_ai_provider)(config.clone()));
+    let memory = Started::new((deps.initialize_memory)(
         config.clone(),
         verified.cached_embedding_provider.clone(),
     ));
-    let channel = started((deps.initialize_channel)(
+    let channel = Started::new((deps.initialize_channel)(
         channel_type,
         config.clone(),
         auth,
     ));
-    let provider: Result<ProviderInitResult<M>, AppError> = provider.await;
-    let memory = memory.await;
-    let channel = channel.await;
 
-    let (provider_init, memory_manager, channel) = match (provider, memory, channel) {
+    let (provider_init, memory_manager, channel) = match all_settled(provider, memory, channel)
+        .await
+    {
         (Ok(provider), Ok(memory), Ok(channel)) => (provider, memory, channel),
         (provider, memory, channel) => {
             let (provider, first) = split(provider, None);

@@ -8,7 +8,10 @@ use sb_daemon::daemon::triggers::file_watch_trigger::{
 use sb_retrieval::vault::watcher::{self as native, NativeBackend, WatchBackend};
 use sb_rt::Task;
 
-/// `chokidar.watch` for the trigger.
+/// `chokidar`'s own `interval`, which counts when `CHOKIDAR_USEPOLLING` asks for polling.
+const POLL_MS: f64 = 100.0;
+
+/// `chokidar.watch` for the trigger, whose options leave `followSymlinks` at its default.
 #[derive(Default)]
 pub struct NativeFileWatchBackend;
 
@@ -20,39 +23,15 @@ impl FileWatch for Handle {
     }
 }
 
-fn resolve(path: &str) -> String {
-    sb_js::path::resolve(&[path], || {
-        std::env::current_dir()
-            .map(|dir| dir.to_string_lossy().into_owned())
-            .unwrap_or_default()
-    })
-}
-
-/// What `depth: 0` leaves out: every directory below the root, and everything inside one.
-fn below_the_root(root: &str, path: &str, is_file: Option<bool>) -> bool {
-    let path = resolve(path);
-    match path.strip_prefix(root) {
-        None => false,
-        Some(rest) => {
-            let rest = rest.trim_start_matches(std::path::MAIN_SEPARATOR);
-            !rest.is_empty() && (rest.contains(std::path::MAIN_SEPARATOR) || is_file == Some(false))
-        }
-    }
-}
-
 impl FileWatchBackend for NativeFileWatchBackend {
     fn watch(&self, root: &str, options: WatchOptions, sink: EventSink) -> Rc<dyn FileWatch> {
         let WatchOptions { ignored, depth } = options;
-        let base = resolve(root);
-        let shallow = depth == Some(0);
-        let watching = NativeBackend::new().watch(
+        let watching = NativeBackend::following(depth == Some(0)).watch(
             root,
             native::WatchOptions {
                 use_polling: false,
-                interval: None,
-                ignored: Rc::new(move |path, is_file| {
-                    ignored(path) || (shallow && below_the_root(&base, path, is_file))
-                }),
+                interval: Some(POLL_MS),
+                ignored: Rc::new(move |path, _| ignored(path)),
             },
             Rc::new(move |event| {
                 sink(match event {
