@@ -62,11 +62,18 @@ Then:
 ## Left out
 
 - W10-06, the DI container. `grep -rnE "container\.(resolve|get)\b|\.container\b" src
-  --include=*.ts | grep -v "test\|di-container.ts"` reads no registered service.
+  --include=*.ts | grep -v "test\|di-container.ts"` was run again and prints nothing: no
+  production code reads a registered service.
 - W10-24, the task planner and error-recovery engine of `initializeLearning`.
   `grep -rnE "learningResult\.(taskPlanner|errorRecovery)" src` finds nothing. The engine's
   `enableLearning` also turned the error-learning hooks on; that call is kept.
-- W10-19 and W10-21: proofs not run again against the composition.
+- W10-19, proofs run again. `grep -rn "frameworkSync" src/config`: one hit, the type.
+  `grep -rnw "createChecklistTrigger\|flattenConfig\|createProviderAssigner" src`: their types and
+  the calls with a `??` fallback only. `sed -n 131,140p src/core/runtime-unity-project.ts`: the
+  empty-list check.
+- W10-21, proofs run again. `grep -rnw "getChannel\|getRestartCount\|formatMetricsJson\|_resetWeakIdentityLog"
+  src`: each definition, the tests of three of them and one README line; no production caller.
+  `grep -rn "channels/web/index" src` and `grep -rn "workspace/diff" web-portal/src`: nothing.
 
 ## Await points
 
