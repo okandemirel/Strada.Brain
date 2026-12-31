@@ -77,6 +77,9 @@ pub struct SupervisorResult {
     pub verification: Option<VerificationReport>,
 }
 
+/// `onGoalDecomposed`: what it throws stops the run that decomposed.
+pub type OnGoalDecomposed = Rc<dyn Fn(GoalTree) -> Result<(), AppError>>;
+
 pub type ReportUpdate = Rc<dyn Fn(JsString) -> Option<LocalFuture<'static, Result<(), AppError>>>>;
 
 /// The execution envelope, with what a supervisor run adds (its `userContent` is the
@@ -87,7 +90,7 @@ pub struct SupervisorContext {
     pub signal: Option<AbortSignal>,
     pub planning_prompt: Option<JsString>,
     pub goal_tree: Option<GoalTree>,
-    pub on_goal_decomposed: Option<Rc<dyn Fn(GoalTree)>>,
+    pub on_goal_decomposed: Option<OnGoalDecomposed>,
     pub on_planning_usage: Option<ServedUsageSink>,
     pub report_update: Option<ReportUpdate>,
     pub on_liveness: Option<Rc<dyn Fn()>>,

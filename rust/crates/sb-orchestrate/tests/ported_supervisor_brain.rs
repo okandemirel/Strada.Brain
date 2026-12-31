@@ -666,7 +666,10 @@ fn uses_planning_prompt_for_decomposition_while_keeping_the_visible_task_stable(
         let cancel = AbortController::new();
         let mut context = chat("test");
         context.planning_prompt = Some(js(planning));
-        context.on_goal_decomposed = Some(Rc::new(move |tree| published.borrow_mut().push(tree)));
+        context.on_goal_decomposed = Some(Rc::new(move |tree| {
+            published.borrow_mut().push(tree);
+            Ok(())
+        }));
         // The port hands planning the run's own signal; the original's brain had one of its own.
         context.signal = Some(cancel.signal().clone());
 

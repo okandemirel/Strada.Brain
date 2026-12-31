@@ -42,6 +42,7 @@ pub(super) fn row_to_task(row: &Object, progress: Vec<ProgressEntry>) -> Task {
     let text = |key: &str| string(row, key).unwrap_or_default();
     let word = |key: &str| string(row, key);
     Task {
+        estimated_cost_usd: None,
         id: text("id"),
         chat_id: text("chat_id"),
         channel_type: text("channel_type"),

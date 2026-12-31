@@ -158,6 +158,7 @@ impl Project {
         let now = sb_rt::date_now();
         self.storage
             .save(&Task {
+                estimated_cost_usd: None,
                 id: id.to_owned(),
                 chat_id: CHAT.to_owned(),
                 channel_type: "telegram".to_owned(),

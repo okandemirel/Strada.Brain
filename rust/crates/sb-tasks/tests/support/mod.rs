@@ -188,6 +188,7 @@ pub fn string(text: Option<&JsString>) -> String {
 pub fn task(id: &str) -> Task {
     let now = date_now();
     Task {
+        estimated_cost_usd: None,
         id: id.to_owned(),
         chat_id: "chat-1".to_owned(),
         channel_type: "cli".to_owned(),

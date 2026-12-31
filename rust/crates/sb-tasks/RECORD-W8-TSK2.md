@@ -42,19 +42,14 @@ dev-dependencies with that feature.
 | W8-17 | `hasRichInput` and its arm | the orchestrator always builds its `taskClassifier`; length alone still does not start the supervisor |
 | W8-20 | one worker-run parameter struct plus `workspace_lease_retained` | `executeWorkerRun(` has one caller |
 
-`isConversationPaused` exists only to satisfy the Rust trait. A task's `estimatedCostUsd` is not
-read: the Rust `Task` has no such field, and only `background-executor.test.ts` writes it.
+`isConversationPaused` exists only to satisfy the Rust trait. (A task's `estimatedCostUsd` is read
+since the follow-up.)
 
 ## Where the port differs
 
 - A failure of `recordCost` inside a usage sink: the original throws into the caller of
   `onUsage`; the Rust sink (`sb-engine`, `sb-agent`) returns nothing, so the port logs
   `A run's cost could not be recorded` and goes on.
-- A failure inside `onGoalDecomposed` (the goal root could not be attached to its task): the
-  original throws into `SupervisorBrain.execute`, which stops before any node runs and answers a
-  partial result, `Task execution failed: ...`. The Rust sink (`Rc<dyn Fn(GoalTree)>` in
-  `sb-contracts`) returns nothing, so the nodes run and then the run fails with that error.
-  Its type would have to change in three lower crates.
 
 ## Await points
 
@@ -101,16 +96,15 @@ Killed before and after each, and recovered by either side: the same rows.
   `orchestrator-integration.test.ts` were already ported by W8-AG2.
 - `fixtures/sb-tasks/W8-TSK2/record-world.ts` drives the original executor behind its real task
   manager and stores; `tests/executor_replay.rs` plays the same operations on the port:
-  96 scenarios. The engine is replaced at the runner seam, so there is no provider sink (the
+  102 scenarios. The engine is replaced at the runner seam, so there is no provider sink (the
   executor makes no provider call of its own), and the wallet, leases, monitor and buses are
   scripted and record every call; one
   scenario has the real wallet and daemon budget. Two timers due in the same millisecond fire
   in the order they were set in the recorder and in the order of Node's timer lists in `sb-rt`,
-  so no scenario depends on such a pair. Nor does one restart with a run in flight:
-  the recorder drops every timer there, the port's side only the executor's own.
+  so no scenario depends on such a pair.
   The recordings were made again under load and came out byte for byte the same.
 - Held-out inputs of the independent check: 190 of 193 written scenarios equal (the other three
-  are the `onGoalDecomposed` item above); 670 of 690 random ones, and each of the other 20 is a
+  were the goal root item, closed in the follow-up); 670 of 690 random ones, and each of the other 20 is a
   same-millisecond timer pair or one of the two harness limits just named. The `resultLength` log field is dropped in the scenarios that
   remove a lease folder (it measures this machine's temp path; the text itself is compared).
 - `tests/executor_faults.rs`: cancel, reap and shutdown after each of 40 microtasks at three
@@ -141,3 +135,42 @@ An earlier run had one failure each in `tree_change_index_tripwire` (it named
 last run).
 
 - End: Wed Dec 30 23:35:09 UTC 2026
+
+## Follow-up
+
+Base: `feat/rust-next` with W8-TSK2 merged, merged once at the start. Linux, Node 26.15.0.
+
+Closed, each recorded from the original and seen failing first:
+
+- A goal root that cannot be attached stops the supervisor run before any node
+  (`record-goal-attach.ts`, `goal-attach.json`, `sb-orchestrate/tests/goal_root_attach_failure.rs`,
+  three scenarios).
+- A task's own `estimatedCostUsd` is what its run reserves
+  (`tests/ported_executor_task_estimate.rs`, two scenarios).
+- A head that git answers with nothing before delivered branches are merged: `silent-head/`, a
+  fake `git` and a recording the replay runs in its own process. It fails with an empty-string
+  check added to the port.
+- A restart while runs are in progress: one scenario. The test-only `abandon_timers` now drops the
+  run watchdogs too.
+
+Changes to lower crates, not additive:
+
+- `sb-contracts`: `OnGoalDecomposed` returns `Result<(), AppError>` (was `Fn(GoalTree)`);
+  `Task` has a new field `estimated_cost_usd: Option<f64>`, so every `Task` literal names it.
+- `sb-agent` (`supervisor_admission`) and `sb-orchestrate` (`supervisor_brain/pipeline.rs`) follow
+  the callback type.
+
+Open: the `recordCost` item under "Where the port differs". The sink types that would have to
+return the error are declared in `sb-turn` and `sb-kernel`, outside the crates the follow-up may
+change; the estimate is 300 to 450 changed lines, counted and not compiled. The original's
+behaviour is recorded in `fixtures/sb-tasks/W8-TSK2/unrecorded-cost/`. No test runs it: the port
+fails it. To see the difference:
+`SB_FIXTURE_DIR=$PWD/fixtures/sb-tasks/W8-TSK2/unrecorded-cost cargo test -p sb-tasks --test
+executor_replay the_executor_does` (from `rust/`).
+
+Checks: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: pass. Workspace tests in
+four shards (`ci/shard.py`), all pass: 1338 suites, 15673 passed, 0 failed, 13 ignored. The key
+test passes. After those runs only the recording switch for a failing `recordCost` and the
+`unrecorded-cost/` files were added; fmt, clippy of `sb-tasks` and the replay pass with them.
+
+Follow-up end: Thu Dec 31 01:07:23 UTC 2026
