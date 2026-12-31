@@ -6,6 +6,7 @@ pub mod api_key_redaction;
 pub mod logger;
 pub mod node_fs;
 pub mod node_process;
+pub mod patient;
 pub mod runtime_paths;
 pub mod secret_patterns;
 pub mod secret_sanitizer;

@@ -483,7 +483,7 @@ impl Shape {
         DashboardServer::new(DashboardServerOptions {
             port: self.port,
             metrics: Rc::new(MetricsCollector::new()),
-            get_memory_stats: Rc::new(|| None),
+            get_memory_stats: Rc::new(|| Ok(None)),
             trusted_browser_ports: self.ports,
             bind_host: Some("127.0.0.1".to_owned()),
             allowed_hosts: Some(self.hosts),

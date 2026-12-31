@@ -13,6 +13,7 @@ use std::rc::Rc;
 use hashlink::LinkedHashMap;
 use sb_config::config::bind_host::resolve_bind_host;
 use sb_config::config::config::ConfigError;
+use sb_contracts::AppError;
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_js::trim;
@@ -48,7 +49,8 @@ const DEFAULT_AUTH_LOCKOUT_MS: f64 = 5.0 * 60.0 * 1_000.0;
 const MAX_PAYLOAD: u64 = 1024 * 1024;
 
 /// `getMemoryStats`: the stats object as it goes into the frame; `None` is `undefined`.
-pub type GetMemoryStats = Rc<dyn Fn() -> Option<Value>>;
+/// `getMemoryStats()`: `Err` is what it throws.
+pub type GetMemoryStats = Rc<dyn Fn() -> Result<Option<Value>, AppError>>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StartError {
@@ -609,7 +611,11 @@ impl WebSocketDashboardServer {
         if self.get_authenticated_client_count() == 0 {
             return;
         }
-        let memory = (self.0.get_memory_stats)();
+        let memory = match (self.0.get_memory_stats)() {
+            Ok(memory) => memory,
+            // Thrown in the interval's callback: `uncaughtException`, and the interval goes on.
+            Err(error) => return uncaught(Thrown(error.message)),
+        };
         let mut snapshot = self.0.metrics.get_snapshot(None).to_value();
         let Value::Object(payload) = &mut snapshot else {
             return;

@@ -56,6 +56,7 @@ use sb_providers::agents::providers::selection::probe_seats::{ConfiguredSeat, Pr
 use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult};
 use sb_records::dashboard::metrics::MetricsCollector;
 use sb_replay::{Case, Outcome};
+use sb_retrieval::rag::hnsw::hnsw_vector_store::create_hnsw_vector_store;
 use sb_rt::{Task, start, yield_now};
 use sb_security::security::auth::{AuthManager, AuthOptions};
 use sb_sqlite::Db;
@@ -551,7 +552,7 @@ fn both_dashboards_show_every_member_of_the_memory_s_statistics() {
             let other = quiet.clone();
             let servers = OpsServers {
                 web_socket: Box::new(move |options| {
-                    *kept.borrow_mut() = (options.get_memory_stats)();
+                    *kept.borrow_mut() = (options.get_memory_stats)().unwrap();
                     Ok(quiet.clone() as Rc<dyn OpsServer>)
                 }),
                 prometheus: Box::new(move |_| Ok(other.clone() as Rc<dyn OpsServer>)),
@@ -716,4 +717,56 @@ fn a_slack_or_teams_channel_is_refused_a_turn_after_the_call() {
         });
         assert_eq!(refused, Some(true), "{kind}");
     }
+}
+
+// ---- statistics that throw ------------------------------------------------------------------
+
+/// An AgentDB memory whose index holds a chunk without its text, so `getStats()` throws.
+async fn broken_statistics(home: &TempDir) -> Rc<dyn IMemoryManager> {
+    let index = home.join("index");
+    std::fs::create_dir_all(&index).unwrap();
+    std::fs::write(
+        Path::new(&index).join("chunks.json"),
+        r#"[{"id":"a","filePath":"a.ts"}]"#,
+    )
+    .unwrap();
+    std::fs::write(Path::new(&index).join("vectors.bin"), [0_u8; 48]).unwrap();
+    let mut settings = sb_js::json::Object::new();
+    settings.insert("dimensions", 12.0);
+    let store = create_hnsw_vector_store(&index, &settings).await.unwrap();
+    assert!(store.get_hnsw_stats().is_err(), "the chunk has a text");
+
+    let mut settings = default_memory_config();
+    settings.db_path = home.join("memory");
+    settings.dimensions = 12.0;
+    let memory = AgentDbMemory::new(settings, Db::spawn().unwrap());
+    memory.set_store(Some(Rc::new(store)));
+    Rc::new(AgentDbAdapter::new(memory))
+}
+
+#[test]
+fn a_memory_that_cannot_count_itself_fails_the_dashboard_s_requests() {
+    run(async {
+        let home = TempDir::new().unwrap();
+        let memory = broken_statistics(&home).await;
+        let mut c = config(&[]);
+        c.bind_host = "127.0.0.1".to_owned();
+        c.dashboard.enabled = true;
+        c.dashboard.port = 0.0;
+        let metrics = Rc::new(MetricsCollector::new());
+        let host = dashboard_host(&home.path());
+        let dashboard = initialize_dashboard(&c, metrics, Some(memory), &host, logger())
+            .await
+            .unwrap()
+            .unwrap();
+        for path in ["/api/memory", "/api/metrics", "/api/tools"] {
+            let answer = get(dashboard.port(), path).await;
+            assert_eq!(
+                stringify(&answer).unwrap(),
+                r#"{"error":"Internal Server Error"}"#,
+                "{path}"
+            );
+        }
+        StoppableServer::stop(dashboard).await.unwrap();
+    });
 }

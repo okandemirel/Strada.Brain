@@ -59,7 +59,7 @@ pub(super) fn safe(level: Level, message: &str, fields: Fields<'_>) {
         format!("{message} {{ {} }}", shown.join(", "))
     };
     match level {
-        Level::Error | Level::Warn => eprintln!("{line}"),
-        _ => println!("{line}"),
+        Level::Error | Level::Warn => sb_log::patient::console_error(&line),
+        _ => sb_log::patient::console_log(&line),
     }
 }

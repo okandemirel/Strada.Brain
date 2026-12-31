@@ -45,7 +45,6 @@ sb-learning = { path = "../sb-learning" }
 sb-records = { path = "../sb-records" }
 sb-web = { path = "../sb-web" }
 sb-js.workspace = true
-sb-verify = { path = "../sb-verify" }
 sb-toolset = { path = "../sb-toolset" }
 sb-tools = { path = "../sb-tools" }
 sb-tasks = { path = "../sb-tasks" }
@@ -63,6 +62,7 @@ sb-campaign = { path = "../sb-campaign" }
 sb-codeintel = { path = "../sb-codeintel" }
 sb-unity = { path = "../sb-unity" }
 sb-workspace = { path = "../sb-workspace" }
+sb-verify = { path = "../sb-verify" }
 sb-log.workspace = true
 sb-values.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "signal", "time"] }

@@ -1,11 +1,12 @@
 # The Rust workspace on Windows, where the launchers and installers ship too. For now it only
-# compiles: the list of what does not build there is the work order; tests follow when it is empty.
+# compiles; the tests of the crates named in rust/ci/windows-crates.txt follow once it does.
 name: Rust on Windows
 
 on:
   push:
     branches:
       - feat/rust-windows
+      - "claude/*windows*"
   workflow_dispatch:
 
 permissions:
@@ -20,6 +21,8 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
   CARGO_TERM_COLOR: never
+  # Git Bash finds its own Perl first, which cannot configure OpenSSL for MSVC.
+  OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
 
 jobs:
   build:
@@ -50,3 +53,8 @@ jobs:
           grep -E '^error: could not compile' check.log | sort | uniq -c
           grep -E '^error(\[E[0-9]+\])?:' check.log | sort | uniq -c | sort -rn | head -80
           grep -E '^ +--> ' check.log | sed -E 's/:[0-9]+:[0-9]+$//' | sort | uniq -c | sort -rn | head -200
+      - name: Tests of the crates that are done
+        working-directory: rust
+        run: |
+          crates=$(tr -d '\r' < ci/windows-crates.txt | grep -v '^#' | sed '/^$/d; s/^/-p /' | tr '\n' ' ')
+          [ -z "$crates" ] || cargo test --no-fail-fast $crates
