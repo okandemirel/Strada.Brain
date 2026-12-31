@@ -116,9 +116,9 @@ Dynamic imports are a yield each.
 - "daemon event bus missing" guards an `Option` the daemon mode always fills: unreachable.
 - Order of concurrent lines: the provider's start against the memory's, and the vaults'
   opening and indexing against the boot, interleave differently. `w10_boot2_boot.rs` compares
-  each such strand apart from the boot's own order. After a mid-boot failure the original's
-  detached framework knowledge sync had finished before the teardown; here it is still running
-  and warns "Framework knowledge sync failed".
+  each such strand apart from the boot's own order. The teardown of a failed boot does not wait
+  for the detached framework knowledge sync: one still running then warns "Framework knowledge
+  sync failed". The failure test leaves its lines out.
 
 ## What the boot comparison leaves out
 
@@ -134,8 +134,17 @@ terminal's text, the requests to the provider and the bodies of the chat ones, e
 some 40 dashboard routes, the WebSocket frames, the files left behind and the rows of the
 databases.
 
+Differences that stay, none of them this unit's:
+
+- The `canvas:save` and `code:request_file` warnings of the web channel: W10-11 left them out.
+- `/metrics`: the `nodejs_*` series and the heap and memory values of `strada_memory_usage_bytes`.
+- The original leaves `web-identities.db-wal` and `-shm`: the second connection to that store
+  (`instance-authorization.ts`) is closed by no shutdown step on either side; the original ends
+  by `process.exit`, the check's Rust child by returning.
+- A failed boot aborts a model probe on its way: how far the request got depends on the moment.
+
 - Channels: CLI, web, web with CLI, web with Telegram up to the connection (made to fail there).
-- Settings: daemon on and off; agents and delegation on and off; dashboard, WebSocket dashboard
+- Settings: the three legal flag sets; daemon on and off; agents and delegation on and off; dashboard, WebSocket dashboard
   and Prometheus on, with and without a token; nearly every optional part on, nearly every one
   off; RAG over a project with a framework package and a store of other dimensions; an MCP
   server, one that does not start, a plugin; the post-setup greeting; heartbeat triggers, a
@@ -156,8 +165,8 @@ Repaired, each with a test that fails without it:
   `.strada-memory` removed from the repository root before each. The sync no longer ends last,
   so its lines are compared as a strand of their own.
 
-Found and left: `compose/product/watch.rs` has no caller but its test, because W10-19 took out
-the one call. `FrameworkSyncPipeline::new` (sb-codeintel) requires a watcher, so taking it out
+Found and left: `compose/product/watch.rs` is built and handed to the sync pipeline, but nothing
+asks it to watch: W10-19 took out the one call. `FrameworkSyncPipeline::new` (sb-codeintel) requires a watcher, so taking it out
 changes that crate's signature.
 
 Not compared: Telegram, Discord, Slack and Teams once connected; the
