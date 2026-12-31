@@ -263,15 +263,6 @@ fn product_boot() -> start::Boot {
     })
 }
 
-/// Windows has neither the signals nor the process commands of this port yet.
-#[cfg(not(unix))]
-pub fn run(_install_root: &str, _args: &[String], _widths: Widths) -> u8 {
-    StdOutput.error(
-        "STRADA_ENGINE=rust is available only on Unix so far; unset it to run Strada on Node.",
-    );
-    1
-}
-
 /// Until the runtime installs its own handlers, a rejection is reported and survived.
 fn startup_rejections(cli: &Rc<Cli>) {
     let output = cli.output.clone();

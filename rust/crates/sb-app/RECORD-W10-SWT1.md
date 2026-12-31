@@ -39,8 +39,9 @@ Recordings: `rust/fixtures/sb-app/W10-SWT1/` (`record.ts` → `root.json`, 155 c
 - The Node version guard (lines 9-18): there is no Node process to guard. The launcher's own check
   still runs through `prepare_for`.
 - [W10-34] updater construction (lines 395-396, 398-401, 403): one `create_cli_auto_updater` for
-  `update`, `version-info`, `status`, `kill`, `restart` and `start`. Proof rerun as given in the
-  task: the lines still differ only in the arguments kept.
+  `update`, `version-info`, `status`, `kill`, `restart` and `start`. Proof rerun: lines 299-307
+  and 395-403 are the same construction. The other lines it prints are the install request check
+  (`setup-wizard.ts`) and the process check (`auto-updater.ts`), neither ported by this unit.
 - `uninstall` as the first argument never reaches `index.ts`, in the original or here: the launcher
   takes it. Its cases are recorded through `scripts/source-launcher.mjs`.
 
@@ -64,8 +65,10 @@ Recordings: `rust/fixtures/sb-app/W10-SWT1/` (`record.ts` → `root.json`, 155 c
 
 ## Windows
 
-`STRADA_ENGINE=rust` is refused on Windows with a message, and the door cannot yet start Node
-there either. All process behaviour on Windows waits.
+The root commands are not built into Windows yet: `STRADA_ENGINE=rust` changes nothing there.
+`preset` runs in Rust through the door as before, and the door cannot yet start Node, so no
+fallback to Node is promised. All process behaviour on Windows waits, and nothing of this unit
+has been compiled for Windows.
 
 ## Await points
 

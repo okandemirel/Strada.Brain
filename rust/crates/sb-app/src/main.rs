@@ -14,6 +14,8 @@ use sb_values::cli::Widths;
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let root = install_root();
+    // Unix only: elsewhere `rust` changes nothing about what the door does.
+    #[cfg(unix)]
     if std::env::var_os("STRADA_ENGINE").is_some_and(|engine| engine == "rust") {
         return rust_engine(&root, &args);
     }
@@ -24,6 +26,7 @@ fn main() -> ExitCode {
 }
 
 /// The root commands in this process.
+#[cfg(unix)]
 fn rust_engine(root: &str, args: &[OsString]) -> ExitCode {
     ignore_file_size_signal();
     let args: Vec<String> = args
