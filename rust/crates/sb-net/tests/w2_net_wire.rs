@@ -451,6 +451,18 @@ fn replay_side_by_side(certificates: &Certificates, cases: &[Case]) -> Vec<Value
         .collect()
 }
 
+/// `ECONNREFUSED` as libuv numbers it on Windows.
+fn as_windows_errno(case: &mut Case) {
+    let Outcome::Ok(recorded) = &case.expect else {
+        return;
+    };
+    let text = sb_js::json::stringify(recorded).unwrap();
+    if text.contains("\"errno\":-111") {
+        let text = text.replace("\"errno\":-111", "\"errno\":-4078");
+        case.expect = Outcome::Ok(sb_js::json::parse(&text).unwrap());
+    }
+}
+
 #[test]
 fn replays_the_recorded_wire_cases() {
     let certificates = Certificates::new();
@@ -474,6 +486,10 @@ fn replays_the_recorded_wire_cases() {
         // do: these were recorded with nothing there, and the pinned address is 127.0.0.1.
         if cfg!(windows) && std::net::TcpStream::connect("127.0.0.1:80").is_ok() {
             cases.retain(|case| !asks_port_80(&case.input));
+        }
+        // A refused connection's `errno` is this system's: Node on Windows gives libuv's own.
+        if cfg!(windows) {
+            cases.iter_mut().for_each(as_windows_errno);
         }
         assert!(!cases.is_empty(), "{}: no cases", file.display());
         let mut answers = replay_side_by_side(&certificates, &cases).into_iter();

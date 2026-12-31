@@ -122,12 +122,49 @@ fn errno_name(error: &io::Error) -> String {
     reason.split(':').next().unwrap_or_default().to_owned()
 }
 
+/// What Node's error carries as `errno`: the system's number, negated.
+#[cfg(not(windows))]
+fn errno_number(error: &io::Error) -> Option<f64> {
+    error.raw_os_error().map(|n| -f64::from(n))
+}
+
+/// What Node's error carries as `errno`: on Windows libuv's own number for the name, not
+/// Winsock's (`ECONNREFUSED` is -4078 there, not -10061).
+#[cfg(windows)]
+fn errno_number(error: &io::Error) -> Option<f64> {
+    error.raw_os_error()?;
+    let number = match errno_name(error).as_str() {
+        "EACCES" => -4092,
+        "EADDRINUSE" => -4091,
+        "EADDRNOTAVAIL" => -4090,
+        "EAFNOSUPPORT" => -4089,
+        "EAGAIN" => -4088,
+        "ECONNABORTED" => -4079,
+        "ECONNREFUSED" => -4078,
+        "ECONNRESET" => -4077,
+        "EHOSTUNREACH" => -4073,
+        "EINVAL" => -4071,
+        "EMFILE" => -4066,
+        "ENETDOWN" => -4063,
+        "ENETUNREACH" => -4062,
+        "ENOBUFS" => -4060,
+        "ENOMEM" => -4057,
+        "ENOTCONN" => -4053,
+        "EPERM" => -4048,
+        "EPIPE" => -4047,
+        "ETIMEDOUT" => -4039,
+        "EOF" => -4095,
+        _ => -4094,
+    };
+    Some(f64::from(number))
+}
+
 fn system_error(error: &io::Error, syscall: &str, message: String) -> Thrown {
     Thrown::from(ErrorInfo {
         name: "Error".to_owned(),
         message: message.into(),
         code: Some(Value::from(errno_name(error))),
-        errno: error.raw_os_error().map(|n| -f64::from(n)),
+        errno: errno_number(error),
         syscall: Some(syscall.into()),
         ..ErrorInfo::default()
     })
