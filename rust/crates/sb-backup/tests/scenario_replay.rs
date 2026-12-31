@@ -29,7 +29,55 @@ fn run(case: &Case) -> Outcome {
     unsafe {
         libc::umask(0o022);
     }
-    Outcome::Ok(Value::from(seen))
+    let seen = Value::from(seen);
+    Outcome::Ok(if cfg!(windows) {
+        without_tar_words(&seen)
+    } else {
+        seen
+    })
+}
+
+/// What `tar` itself says is its own: the recording holds GNU tar's words, Windows has bsdtar's.
+/// The words of the port before them are still compared.
+fn without_tar_words(value: &Value) -> Value {
+    const BEFORE: &str = "-C $WORK\n";
+    match value {
+        Value::String(text) => {
+            let text = text.to_string_lossy();
+            match text.split_once(BEFORE) {
+                Some((head, _)) if head.contains("Command failed: tar ") => {
+                    Value::from(format!("{head}{BEFORE}<tar>\n").as_str())
+                }
+                _ => value.clone(),
+            }
+        }
+        Value::Array(items) => {
+            Value::from(items.iter().map(without_tar_words).collect::<Vec<_>>())
+        }
+        Value::Object(members) => Value::from(
+            members
+                .iter()
+                .map(|(k, v)| (k.clone(), without_tar_words(v)))
+                .collect::<json::Object>(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// On Windows a failed copy through a link that led nowhere leaves the file it made: libuv's
+/// `access` says the link exists, so the copy is not taken for a new file, and SQLite there names
+/// it by the link, not by what it leads to.
+fn as_windows_keeps_the_copy(case: &mut Case) {
+    if case.name != "a copy that fails through a link" {
+        return;
+    }
+    let Outcome::Ok(lines) = &case.expect else {
+        return;
+    };
+    let mut lines = lines.as_array().unwrap().to_vec();
+    let left = r#"[["aside/x.db","666",{"text":""}]]"#;
+    *lines.last_mut().unwrap() = json::parse(left).unwrap();
+    case.expect = Outcome::Ok(Value::from(lines));
 }
 
 /// Windows settles at the making of a link whether it is one to a folder, so a folder that a
@@ -112,6 +160,12 @@ fn every_recorded_scenario_plays_the_same() {
         if cfg!(windows) {
             cases.retain(|case| !UNIX_ONLY.contains(&case.name.as_str()));
             cases.iter_mut().for_each(as_windows_modes);
+            cases.iter_mut().for_each(as_windows_keeps_the_copy);
+            for case in &mut cases {
+                if let Outcome::Ok(lines) = &case.expect {
+                    case.expect = Outcome::Ok(without_tar_words(lines));
+                }
+            }
         }
         assert!(!cases.is_empty());
         let report = replay(&cases, run);

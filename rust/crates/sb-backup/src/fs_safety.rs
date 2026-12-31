@@ -50,6 +50,11 @@ pub(crate) fn leaves(relative: &str) -> bool {
 
 /// `existsSync(p)`: links followed.
 pub fn exists(p: &str) -> bool {
+    // libuv's `access` on Windows asks for the attributes of the path itself: a link that leads
+    // nowhere exists there.
+    if cfg!(windows) {
+        return fs::symlink_metadata(p).is_ok();
+    }
     Path::new(p).exists()
 }
 
