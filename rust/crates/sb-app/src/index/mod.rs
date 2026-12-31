@@ -252,6 +252,7 @@ fn product_boot() -> start::Boot {
                 ]),
                 cwd: modules::current_dir(),
                 process: cli.process.clone(),
+                http: Rc::new(sb_net::net::Client::global()),
                 tool_modules: Rc::new(NoToolModules),
                 stt_modules: Rc::new(NoSttModules),
             })?;
