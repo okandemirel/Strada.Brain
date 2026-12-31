@@ -105,7 +105,7 @@ the envelope hands a supervisor node's budget slice to its run	ported_executor_m
 the envelope still leases a run without the policy	ported_executor_main_settle::the_envelope_still_leases_a_run_without_the_policy
 a direct worker for a policy-none task never acquires a lease and the admission carries the policy	ported_executor_main_settle::a_direct_worker_for_a_policy_none_task_never_acquires_a_lease_and_the_admission_carries_the_policy
 (c) a run reserves at start, charges every booked cost, and releases on completion	ported_executor_main_settle::c_a_run_reserves_at_start_charges_every_booked_cost_and_releases_on_completion
-(c) a task's own estimate wins over the configured default, and an agent task reserves on the agent	ported_executor_main_settle::c_a_tasks_own_estimate_wins_over_the_configured_default_and_an_agent_task_reserves_on_the_agent (ignored: waits for the W8-TSK2 repair of estimatedCostUsd)
+(c) a task's own estimate wins over the configured default, and an agent task reserves on the agent	ported_executor_main_settle::c_a_tasks_own_estimate_wins_over_the_configured_default_and_an_agent_task_reserves_on_the_agent
 (c) released when the run FAILS (thrown) — the keep-alive gate ignores the run's own reservation	ported_executor_main_settle::c_released_when_the_run_fails_thrown_the_keep_alive_gate_ignores_the_runs_own_reservation
 (c) released when the worker comes back BLOCKED	ported_executor_main_settle::c_released_when_the_worker_comes_back_blocked
 (c) a CANCELLED run releases immediately, before the runner unwinds	ported_executor_main_settle::c_a_cancelled_run_releases_immediately_before_the_runner_unwinds

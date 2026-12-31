@@ -328,7 +328,6 @@ fn usage(provider: &str, input: f64, output: f64) -> WorkerUsageEvent {
 // The original gives the task `estimatedCostUsd: 1.5`. A `Task` has no such field here yet, so
 // the case reserves the configured default and waits; the repair gives the task its estimate.
 #[test]
-#[ignore = "waits for the W8-TSK2 repair of estimatedCostUsd"]
 fn c_a_tasks_own_estimate_wins_over_the_configured_default_and_an_agent_task_reserves_on_the_agent()
 {
     virtual_run(async {
@@ -339,6 +338,7 @@ fn c_a_tasks_own_estimate_wins_over_the_configured_default_and_an_agent_task_res
             task_with(|t| {
                 t.id = "task_res_est".into();
                 t.agent_id = Some("agent_9".into());
+                t.estimated_cost_usd = Some(1.5);
             }),
         );
         wait_for("complete", || manager.count("complete") > 0).await;

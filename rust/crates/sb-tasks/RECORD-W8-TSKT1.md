@@ -29,21 +29,11 @@ owner only` run the executor together with the monitor bridge and a `WebChannel`
 `sb-web`, which this crate may not depend on. They wait with W10-WEB1 and W10-WEB2; the
 `ported-tests.txt` of both, and W8-TSK2's, list them as left.
 
-## Waiting for a W8-TSK2 repair
+## Waited for a W8-TSK2 repair
 
 `(c) a task's own estimate wins over the configured default, and an agent task reserves on the
-agent` is written and `#[ignore]`d: the executor does not read a task's `estimatedCostUsd`, and a
-`Task` has no field for it. W8-TSK2's session repairs that. The repair then gives the case's task
-`estimated_cost_usd` 1.5 and drops the `ignore`. No case fails for the other three repairs that
-session has open (a failed attach of the goal root, a failed cost record, the empty-string check
-after branch merges).
-
-The repair reached `feat/rust-next` while this unit's last gates ran, as `Task::estimated_cost_usd`
-(conflict-free with this branch). On a trial merge with `8e459f9a`, adding
-`t.estimated_cost_usd = Some(1.5);` and dropping the `ignore` makes the case pass, and the other
-cases of the five binaries pass too. The trial is not committed. The repair brings its own port of
-the same case, `tests/ported_executor_task_estimate.rs`, so after the merge this unit's ignored one
-can be enabled or removed.
+agent` was `#[ignore]`d until W8-TSK2 read a task's `estimatedCostUsd`. Both are merged, the case
+has its 1.5 and runs.
 
 ## Changes to the product code
 
