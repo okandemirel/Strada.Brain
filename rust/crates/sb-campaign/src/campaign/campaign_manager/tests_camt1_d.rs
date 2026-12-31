@@ -976,17 +976,13 @@ fn a_stop_during_a_full_provider_outage_arms_self_revival_and_revives() {
         assert_eq!(h.tasks.submitted(), 1);
         let parked = h.stored(&id);
         assert!(parked.auto_revive_at.unwrap() > date_now());
-        // The state is persisted before the message goes out.
-        wait_for("the armed message", || {
-            h.ctl.last_message().contains("Self-revival armed")
-        })
-        .await;
+        assert!(h.ctl.last_message().contains("Self-revival armed"));
 
         h.health.clear_provider_state("claude");
         h.manager.schedule_auto_revive(&id, 20.0, None);
         h.state(&id, CampaignState::Executing).await;
         assert_eq!(h.stored(&id).auto_revive_at, None);
-        wait_for("the resubmission", || h.tasks.submitted() >= 2).await;
+        assert!(h.tasks.submitted() >= 2);
 
         set_live_chain_member_names(&[]);
         h.health.clear_provider_state("claude");
@@ -1451,15 +1447,11 @@ fn judges_a_receipt_a_producer_actually_stamped() {
                 .all(|r| r.refusal.as_deref() != Some("EVIDENCE_MISSING"))
         );
         assert!(decisions(&builds).contains(&"admitted".to_owned()));
-        // The report goes out after `done` is persisted.
-        wait_for("the admitted build in the report", || {
-            line_has(
-                &h.ctl.all_messages(),
-                "player-build receipt",
-                "admitted (run ",
-            )
-        })
-        .await;
+        assert!(line_has(
+            &h.ctl.all_messages(),
+            "player-build receipt",
+            "admitted (run "
+        ));
     });
 }
 
@@ -1755,6 +1747,11 @@ fn a_project_with_no_repository_is_not_a_dirty_one() {
 fn the_compile_dispatch_runs_under_a_ticket_and_either_producer_may_answer_it() {
     case(async |h| {
         let campaign = campaign_of(h, "c_compile", &["m_editor", "m_compiler", "m_player"]);
+        campaign.with(|c| {
+            for milestone in &mut c.milestones {
+                milestone.spec.title = js("Sprint");
+            }
+        });
         h.planner = planner_without_resolve();
 
         let measure = async |medium: &'static str, exit_code: Option<f64>, milestone: &str| {
@@ -1938,11 +1935,7 @@ mod probes {
             write(&format!("{dir}/real"), real.to_str().unwrap());
             write(&format!("{dir}/root"), &h.project_root);
             h.settle("sprint A done");
-            let deadline = date_now() + 60_000.0;
-            while calls(&dir).0.is_empty() {
-                assert!(date_now() < deadline, "no probe ever seen running");
-                sleep(5.0).await;
-            }
+            wait_for("a probe running", || !calls(&dir).0.is_empty()).await;
             assert!(!calls(&dir).0.is_empty());
             h.manager.dispose().unwrap().await;
             assert_eq!(calls(&dir).0, Vec::<String>::new());
