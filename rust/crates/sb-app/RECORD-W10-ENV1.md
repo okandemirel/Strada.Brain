@@ -9,7 +9,9 @@ The original's `dotenv.config` writes `process.env`, so every reader and every c
 environment, in `sb_log::runtime_paths`. The process's own environment is never changed
 (`rust/clippy.toml` bans `set_var`): readers ask `env_var`, `env_var_os`, `env_vars`,
 `process_env` or `home_dir`; a child that inherits is given the difference by `apply_env`.
-`sb-js`, which is below `sb-log`, is told a `.env`'s `TZ` by `set_process_tz`.
+`sb-js`, which is below `sb-log`, is told a `.env`'s `TZ` by `set_process_tz`, again at a reload.
+Once a `.env` was laid `sb-config` loads none of its own (`loaded_env`): the original resolves the
+path and asks for `DOTENV_KEY` once, before the file is read.
 
 Where Node reads a variable itself while it starts, before any `.env`, the reader asks
 `startup_env_var_os`: `NODE_EXTRA_CA_CERTS` (`sb-net`, the Telegram and Slack TLS set-up), the
@@ -22,9 +24,11 @@ raised. It is not for a command handed to Node with `exec`, which must keep the 
 The original loads a `.env` a second time, when the setup wizard has saved one
 (`reloadEnvAfterSetup` in `index.ts`): `environment::reload`. Three values are read as their
 module is imported and keep the first load: `PROVIDER_MIN_REQUEST_INTERVAL_MS` (the limiter asks
-`loaded_env_var_os`), and `OPENCODE_MAX_TOKENS` and `OPENCODE_CONTEXT_WINDOW`, which
-`sb-providers` takes from the map its caller gives: after a reload that map holds the new values.
-That difference is not ported.
+`loaded_env_var_os`), and `OPENCODE_MAX_TOKENS` and `OPENCODE_CONTEXT_WINDOW` (`opencode.rs` asks
+`loaded_env`, and the map its caller gives where nothing was laid).
+
+Playwright runs in the original's process and in the port in one of its own. `sb-browser` starts
+that driver itself, with `apply_env`: `PlaywrightServer::launch` takes no environment.
 
 ## Lines the other units add
 
@@ -52,17 +56,21 @@ else from this unit. Until `main` has these lines the program behaves as before.
 - `rust/crates/sb-app/src/environment.rs`: 98 lines
 - `rust/crates/sb-app/tests/w10_env1_replay.rs`: 260 lines
 - `rust/crates/sb-app/tests/w10_env1_process.rs`: 53 lines
-- `rust/crates/sb-app/tests/w10_env1_reads.rs`: 174 lines
+- `rust/crates/sb-app/tests/w10_env1_reads.rs`: 181 lines
 - `rust/fixtures/sb-app/W10-ENV1/record.ts`: 193 lines
 - `rust/fixtures/sb-app/W10-ENV1/env.json`: 14 lines
 - `rust/fixtures/sb-app/W10-ENV1/ported-tests.txt`: 19 lines
-- `rust/crates/sb-log/src/runtime_paths.rs`: 393 lines
+- `rust/crates/sb-app/tests/w10_env1_heldout.rs`, `rust/fixtures/sb-app/W10-ENV1/heldout.ts` and
+  `heldout.json`: 30 cases of the independent check, a `.env` of any shape and reloads
+- `rust/crates/sb-browser/tests/driver_environment.rs`,
+  `rust/crates/sb-providers/tests/opencode_after_reload.rs`
+- `rust/crates/sb-log/src/runtime_paths.rs`: 411 lines
 - `sb-app/src/lib.rs`: `prepare_environment`; `prepare` calls it.
 
 ## Changes in other crates
 
 Additive: `sb-log/src/runtime_paths.rs` (`lay_env`, `env_var`, `env_var_os`, `env_vars`,
-`apply_env`, `startup_env_var_os`, `loaded_env_var_os`; `process_env` and `home_dir` answer from
+`apply_env`, `startup_env_var_os`, `loaded_env_var_os`, `loaded_env`; `process_env` and `home_dir` answer from
 what was laid), `sb-js/src/date` (`set_process_tz`), `sb-proc/Cargo.toml` (needs `sb-log`).
 
 Environment reads only, now through those lookups: `sb-retrieval` (`env_helpers`, the vault
@@ -100,7 +108,16 @@ beside the names.
   `.env` value.
 - A library that asks the process itself (a TLS root folder, a proxy variable) does not see a
   `.env` value; which of the dependencies do so was not searched.
-- `sb-js` keeps the zone it reads first, so `adopt` has to come before the first date.
+- A date written before `adopt` has the zone the program was started with; `adopt` has to come
+  before the first one. A logger keeps the zone it was made with.
+- The Node helper and the Playwright driver stand for code that the original runs in its own
+  process. Node reads `NODE_OPTIONS` or `NODE_EXTRA_CA_CERTS` of a `.env` when they start; in the
+  original it had started before the `.env` was loaded.
+- SQLite asks the process itself for `SQLITE_TMPDIR` and `TMPDIR`. The databases keep their
+  temporary data in memory (`temp_store = memory`), so only one that sets no such pragma differs.
+- A name of the process's environment that is not UTF-8, or that stands there twice, was compared
+  by hand only: `tsx` ends on the first. A reader gets the first value of a name; a child of Node
+  gets both entries, one of the port may get one.
 - The recorded case `what a child is left` (`w10_env1_process.rs`) depends on the system's limit
   calls; it asks only whether descriptor 5 is closed and the limit raised.
 - Windows: names are compared as written; nothing was run there.
