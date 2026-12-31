@@ -107,7 +107,7 @@ fn maps_a_real_form_absolute_path_to_a_project_relative_one() {
             &f.root,
             &native(&format!("{}/Assets/Scripts/Old.cs", f.real))
         ),
-        Ok("Assets/Scripts/Old.cs".to_owned())
+        Ok(native("Assets/Scripts/Old.cs"))
     );
     assert_eq!(normalize(&f.root, &f.real), Ok(".".to_owned()));
 }

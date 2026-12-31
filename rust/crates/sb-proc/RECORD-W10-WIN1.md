@@ -152,7 +152,6 @@ Each is `#[cfg(unix)]` on the test itself; no test file is switched off whole. P
 | sb-retrieval/tests/w4_vault_obsidian_test.rs | `a_sync_that_cannot_read_a_note_keeps_its_rows`, `a_sync_whose_walk_cannot_read_a_directory_does_not_prune_the_notes_under_it` | reason: needs mode 000 |
 | sb-retrieval/tests/w4_vault_self_test.rs | `a_sync_does_not_prune_the_files_under_a_directory_it_could_not_read` | reason: needs mode 000 |
 | sb-retrieval/tests/w4_vault_unity_test.rs | `a_file_whose_read_fails_keeps_its_rows_and_reindex_file_rejects`, `a_file_whose_lstat_fails_keeps_its_rows_and_reindex_file_rejects`, `a_sync_whose_walk_cannot_read_a_directory_does_not_prune_the_files_under_it`, `a_sync_names_the_file_it_could_not_read_as_failed` | reason: needs mode bits that deny reads |
-| sb-replay/tests/shadow.rs | the planted `mode` effect of the shadow run | Windows has no mode bits |
 | sb-rt/tests/process_start_time_test.rs | `reads_a_start_time_whatever_language_the_shell_speaks` | The environment is the process's: each language is a child of this test's own binary |
 | sb-rt/tests/strada_home_entry_test.rs | `hands_back_a_strada_entry_it_cannot_inspect_so_the_callers_own_read_fails_closed` | As the original, not run by the administrator, whom no mode keeps out |
 | sb-security/src/security/browser_security/system_lookup.rs | `codes_have_their_libuv_names` | the numbers of POSIX getaddrinfo |
@@ -194,7 +193,8 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-rt/tests/w1_replay.rs | home cases with `STRADA_HOME` absent or blank (the default home is under `%LOCALAPPDATA%`); atomic cases that write or move onto a folder or below a file (`EPERM`, `ENOENT` for `EISDIR`, `ENOTDIR`); mode bits of the atomic cases are not compared | see `answers_by_the_system` |
 | sb-log/tests/logger_replay.rs | broken cases lying in a file or a link to one, and names ending "name too long" (Windows says `ENOENT`) | see the test |
 | sb-log/tests/paths_replay.rs | `a checkout that is a file`, `a home at 9` to `a home at 12`; separators and the current drive are folded on both sides | 5 |
-| sb-security/tests/replay.rs | answers that depend on the system (`answered_by_the_system`): `ENOTDIR`; `ftruncate` refusals; `userpaths` messages with `file:`, `:/` or `\`; paths with `\`; lease root `$W/rootowner` (owner checkout `/`); `open`, `write`, `open-inside` answers with `EISDIR`; `lease` of `Scripts`. Separators and drive letters are folded on both sides | see the test |
+| sb-replay/tests/shadow.rs | the planted `mode` effect of the shadow run (Windows has no mode bits) | 1 plant |
+| sb-security/tests/replay.rs | answers that depend on the system (`answered_by_the_system`): `ENOTDIR`; `ftruncate` refusals; `userpaths` messages with `file:`, `:/` or `\`; paths with `\`; lease root `$W/rootowner` (owner checkout `/`); `open`, `write`, `open-inside` answers with `EISDIR` (undetermined: what Node on Windows says of a folder opened with these flags is not recorded); `lease` of `Scripts`. Separators and drive letters are folded on both sides | see the test |
 | sb-security/tests/w2_sec3_replay.rs | `tls` answers with `ENOTDIR` (a path below a file; Windows says `ENOENT`) | see the test |
 | sb-security/tests/w2_sec2_replay.rs | the `corrupted-after` and `deleted-after` worlds (Windows lets nobody overwrite or delete the open database); `w2_sec2_instance_authorization.rs` checks an unreadable database there | see the test |
 
