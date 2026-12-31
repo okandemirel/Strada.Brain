@@ -82,7 +82,17 @@ fn private(options: &mut OpenOptions) -> &mut OpenOptions {
 /// `open(file, "wx", 0o600)`.
 pub(super) fn open_exclusive(file: &str) -> Ready<io::Result<File>> {
     let mut options = OpenOptions::new();
-    ready(private(options.write(true).create_new(true)).open(file))
+    let opened = private(options.write(true).create_new(true)).open(file);
+    // Windows refuses a folder here with `EPERM`; libuv, which may open one, says it exists.
+    #[cfg(windows)]
+    let opened = opened.map_err(|error| {
+        if error.kind() == io::ErrorKind::PermissionDenied && std::path::Path::new(file).is_dir() {
+            io::Error::from(io::ErrorKind::AlreadyExists)
+        } else {
+            error
+        }
+    });
+    ready(opened)
 }
 
 /// `handle.writeFile(content)`.

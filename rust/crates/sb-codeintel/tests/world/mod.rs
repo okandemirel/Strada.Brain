@@ -168,7 +168,8 @@ fn in_any_order(value: &Value) -> Value {
     }
 }
 
-/// `realpath` below a file: `ENOTDIR` on Linux, and `ENOENT` from libuv on Windows.
+/// What the recording says as Windows words it: `realpath` below a file is `ENOTDIR` on Linux
+/// and `ENOENT` from libuv there.
 fn as_windows_errors(value: &Value) -> Value {
     const LINUX: &str = "ENOTDIR: not a directory, realpath";
     match value {
@@ -178,6 +179,12 @@ fn as_windows_errors(value: &Value) -> Value {
                 .replace(LINUX, "ENOENT: no such file or directory, realpath")
                 .as_str(),
         ),
+        // The logged name is `path.relative`'s, with the separator of the system.
+        Value::String(s) if s.to_string_lossy().starts_with("Skipping ") => {
+            let line = s.to_string_lossy();
+            let (name, why) = line.split_once(": ").unwrap_or((&line, ""));
+            Value::from(format!("{}: {why}", name.replace('/', "\\")).as_str())
+        }
         Value::Array(items) => Value::Array(items.iter().map(as_windows_errors).collect()),
         Value::Object(o) => Value::Object(
             o.iter()

@@ -33,10 +33,29 @@ fn check(path: &Path) {
     if cfg!(windows) {
         let file = path.file_name().unwrap().to_string_lossy();
         cases.retain(|case| !LINUX_ONLY.contains(&(&file, case.name.as_str())));
+        cases.retain(|case| !stands_on_this_drive(case));
     }
     assert!(!cases.is_empty());
     let report = sb_replay::replay(&cases, run::run);
     assert_eq!(report.failed, 0, "{}: {report}", path.display());
+}
+
+/// A `win32` root with no drive takes the drive the process is on, and holds a candidate that
+/// names it; the recording was made where there is none.
+fn stands_on_this_drive(case: &sb_replay::Case) -> bool {
+    let input = case.input.as_array().and_then(|a| a.first());
+    let field = |name: &str| {
+        input
+            .and_then(|i| i.get(name))
+            .and_then(sb_js::json::Value::as_str)
+    };
+    let (Some(root), Some(cand)) = (field("root"), field("cand")) else {
+        return false;
+    };
+    let here = std::env::current_dir().unwrap();
+    case.op == "paths"
+        && root.to_string_lossy().starts_with('/')
+        && cand.to_string_lossy().get(..2) == here.to_str().unwrap().get(..2)
 }
 
 #[test]

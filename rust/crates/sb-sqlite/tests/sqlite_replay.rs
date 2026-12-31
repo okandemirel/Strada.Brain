@@ -213,7 +213,9 @@ fn busy(root: &Root) -> Value {
 
 fn open(db: &Db, root: &Root, case: &Case) -> Value {
     fs::write(root.0.join("plain"), "not a database ".repeat(20)).unwrap();
-    fs::create_dir_all(root.0.join("dir/a: b")).unwrap();
+    // A name with a colon is none Windows can make; its case is left out there.
+    let colon = if cfg!(windows) { "dir" } else { "dir/a: b" };
+    fs::create_dir_all(root.0.join(colon)).unwrap();
     let given = utf8(&argument(case, 0)).replace("$T", root.0.path());
     let opened = root.attempt(db.open(&given).map(|handle| {
         db.close(&handle).unwrap();

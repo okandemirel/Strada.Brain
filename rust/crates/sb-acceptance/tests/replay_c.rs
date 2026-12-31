@@ -211,8 +211,7 @@ fn world(steps: &Value) -> TempDir {
         std::fs::create_dir_all(Path::new(&at).parent().unwrap()).unwrap();
         match kind.as_str() {
             "dir" => std::fs::create_dir_all(&at).unwrap(),
-            #[cfg(unix)]
-            "link" => std::os::unix::fs::symlink(body, &at).unwrap(),
+            "link" => sb_log::node_fs::symlink(&body, &at).unwrap(),
             _ => std::fs::write(&at, body).unwrap(),
         }
     }
@@ -294,11 +293,12 @@ fn run(case: &Case) -> Outcome {
                 &root.join(&text(arg(1))),
                 read_file_utf8,
             ));
-            let masked = found
-                .as_object()
-                .unwrap()
-                .iter()
-                .map(|(k, v)| (k.clone(), s(&slashed::path(&text(v).replace(&root.path(), "$T")))));
+            let masked = found.as_object().unwrap().iter().map(|(k, v)| {
+                (
+                    k.clone(),
+                    s(&slashed::path(&text(v).replace(&root.path(), "$T"))),
+                )
+            });
             Value::Object(masked.collect::<Object>())
         }
         "git" => {

@@ -314,8 +314,7 @@ fn build(root: &str, entries: &[Value]) {
         match kind.as_str() {
             "dir" => std::fs::create_dir_all(&full).unwrap(),
             "link" => {
-                #[cfg(unix)]
-                let _ = std::os::unix::fs::symlink(content, &full);
+                let _ = sb_log::node_fs::symlink(&content, &full);
             }
             _ => std::fs::write(&full, content).unwrap(),
         }

@@ -1204,7 +1204,8 @@ async fn pipeline(input: Value) -> Value {
             PackageRoot {
                 path: match str_of(p, "path") {
                     Some(path) => format!("{root}/{path}"),
-                    None => format!("{root}/pkg/{name}"),
+                    // The recorder's `join(root, "pkg", name)`.
+                    None => sb_js::path::join(&[&root, "pkg", &name]),
                 },
                 version: str_of(p, "version").unwrap(),
                 name,

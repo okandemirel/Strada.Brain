@@ -180,7 +180,7 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-acceptance/tests/replay_files.rs | tree cases with a file or folder Windows cannot make (`a[1] *?\b`) | 17 |
 | sb-acceptance/tests/replay_c.rs | `disk-parent-is-a-file` (`ENOENT` on Windows, `ENOTDIR` on Linux) | 1 |
 | sb-acceptance/tests/replay_view.rs | `frame` cases whose newest frames share a time and sort differently without case, which NTFS does; `visual_conformance.rs` checks the choice of a frame, not the tie | 4 |
-| sb-acceptance/tests/replay_w6b.rs | `verdict 30`, `66`, `57`, `129` (`saves\slot.bin` names the save on Windows) and `paths 32` (`path.win32` resolves `/` onto a drive); `w6b_verdict.rs::inside_root_accepts_windows_paths` checks the Windows rules | 5 |
+| sb-acceptance/tests/replay_w6b.rs | `verdict 30`, `66`, `57`, `129` (`saves\slot.bin` names the save on Windows), `paths 32` (`path.win32` resolves `/` onto a drive), and `paths` cases whose root has no drive and whose candidate names the drive the run is on (inside there, for the original too); `w6b_verdict.rs::inside_root_accepts_windows_paths` checks the Windows rules | 5, and by the drive (6 on `D:`) |
 | sb-config/tests/w2_cfg2_replay.rs | "world" cases (`git`, `npm`, `which`) | 415 of 417 |
 | sb-devtools/tests/recorded_tools_test.rs | boot and acceptance cases (signals, modes, `npm`) | 13 of 24 boot, all but 5 acceptance |
 | sb-backup/tests/scenario_replay.rs | `manifest relative climbs by backslash` (`\` is a separator), `a database still open` (no rename over an open file), `a full disk under the manifest` (`/dev/full`), `random 3` (ENOTDIR below a file); `restore_cli_test` checks the open database on Windows | 4 of 157 |
@@ -188,7 +188,7 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-providers/tests/w3_prv4_checker_replay.rs | `process` cases of `checker.json` that run a `bash` script (signals, traps), and `not a program`, `a file as directory`, whose recorded wording is Unix's. `tests/w3_prv4_codex_test.rs` covers which program Windows starts and its quoting; a real child's output and deadline are covered nowhere on Windows | 10 of 722 |
 | sb-proc/tests/scenario_replay.rs | cases that run a real command | see the test |
 | sb-records/tests/checkpoint_replay.rs | `path is a directory` (SQLite's Windows layer says `SQLITE_CANTOPEN_ISDIR`), `trailing space` (Windows drops it from a file name); `checkpoint_store_test` covers the store | 2 of 519 |
-| sb-verify/tests/replay.rs | worlds that call `judge`: the `git` calls are written down by a `/bin/sh` stand-in; `write_judge.rs` covers the judge. Also `world-1` and `world-14` of `cases.json`, which ask for `docs/design.md` where `Docs/` is (a Windows folder finds it) | 62 of 2393, 60 of 2387 |
+| sb-verify/tests/replay.rs | worlds that call `judge`: the `git` calls are written down by a `/bin/sh` stand-in; `write_judge.rs` covers the judge. Also the worlds that ask for `docs/design.md` where `Docs/` is, which a Windows folder finds: `world-1`, `-11`, `-14`, `-20`, `-22`, `-25` of `cases.json`, `world-13`, `-17`, `-30` of `heldout.json` | 66 of 2393, 63 of 2387 |
 | sb-retrieval/tests/replay_pure.rs | 13 file-pattern cases with `\` in the pattern: on Windows it separates (the original's answers there match the port's); `file_pattern_test` covers the filter | 13 of 3243 |
 | sb-retrieval/tests/vault_replay_world.rs | `file-32` (`ENOENT`, not `ENOTDIR`), `file-39` (no `ENAMETOOLONG`), 4 `allowed` cases of the root `/` (one drive only on Windows); `vault_path_policy_test` covers the policy | 6 of 389 |
 | sb-retrieval/tests/w4_ret2_replay.rs | `cache-dir-in-the-way` (`ENOENT`, not `ENOTDIR`, of which the cache logs nothing) | 1 of 463 |
@@ -201,7 +201,7 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-sqlite/tests/sqlite_replay.rs | `open "$T"`, `open "$T/dir/a: b"`, `open with nul "$T/\u0000"` (SQLite on Windows says a folder is `SQLITE_CANTOPEN_ISDIR`), `lock 22`, `lock 24` (pids `1` and `-1` are no process there) | 5 |
 | sb-rt/tests/w1_replay.rs | home cases with `STRADA_HOME` absent or blank (the default home is under `%LOCALAPPDATA%`); atomic cases that write or move onto a folder or below a file (`EPERM`, `ENOENT` for `EISDIR`, `ENOTDIR`); mode bits of the atomic cases are not compared | see `answers_by_the_system` |
 | sb-log/tests/logger_replay.rs | broken cases lying in a file or a link to one, and names ending "name too long" (Windows says `ENOENT`) | see the test |
-| sb-log/tests/paths_replay.rs | `a checkout that is a file`, `a home at 9` to `a home at 12`; separators and the current drive are folded on both sides | 5 |
+| sb-log/tests/paths_replay.rs | `a checkout that is a file`, `a home at 9` to `a home at 12`, `install root from nul/a/b` (`nul` is a device there, no folder); separators and the current drive are folded on both sides | 6 |
 | sb-replay/tests/shadow.rs | the planted `mode` effect of the shadow run (Windows has no mode bits) | 1 plant |
 | sb-security/tests/replay.rs | answers that depend on the system (`answered_by_the_system`): `ENOTDIR`; `ftruncate` refusals; `userpaths` messages with `file:`, `:/` or `\`; paths with `\`; lease root `$W/rootowner` (owner checkout `/`); `open`, `write`, `open-inside` answers with `EISDIR` (undetermined: what Node on Windows says of a folder opened with these flags is not recorded); `lease` of `Scripts`. Separators and drive letters are folded on both sides | see the test |
 | sb-security/tests/w2_sec3_replay.rs | `tls` answers with `ENOTDIR` (a path below a file; Windows says `ENOENT`) | see the test |
@@ -223,6 +223,15 @@ Recordings read back differently on Windows, where libuv or the file system answ
 - sb-codeintel `replay_framework.rs`, `odd TypeScript`: classes from folders named outside ASCII
   are listed in another order, so it is compared with the classes and the prompt's lines sorted
   and without the content hash. Exact order and hash are checked on Linux and macOS only.
+- sb-codeintel replays: the name in a `Skipping …` line is `path.relative`'s, read with `\`.
+- sb-retrieval `w4_ret2_replay.rs`, `s-composite`: an example is titled
+  `filePath.split("/").pop()`, so by its whole path on Windows; that one title is read so.
+- sb-devtools `recorded_tools_test.rs`, boot `health-500`: what is left in the temporary folder is
+  not compared. The killed daemon may still hold it when it is removed, as under the original.
+- sb-devtools `original_cases_test.rs` puts the `tar` of Windows first on `PATH` there: the one of
+  Git's shell takes `C:` for a host.
+- sb-config `interop.rs`, saves of both at once: Windows refuses (`EPERM`) a rename over a file
+  somebody has open and neither side tries again, so only the saves reported done must be there.
 - sb-values `tests/replay/mod.rs`, `guidance`: compared with `\` read as `/`.
 - sb-acceptance replays: a path under the case's folder is compared with `\` read as `/`
   (`tests/slashed/mod.rs`), and `replay_files.rs` reads every recorded mode as a new file's.

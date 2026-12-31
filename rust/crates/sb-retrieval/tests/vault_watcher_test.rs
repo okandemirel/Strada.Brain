@@ -613,7 +613,12 @@ fn what_takes_the_place_of_a_linked_root_is_not_read() {
                 let watcher = VaultWatcher::new(opts);
                 watcher.start().await;
                 sleep(300.0).await;
-                fs::remove_file(&root).unwrap();
+                // A link to a folder is itself a folder to Windows.
+                if cfg!(windows) {
+                    fs::remove_dir(&root).unwrap();
+                } else {
+                    fs::remove_file(&root).unwrap();
+                }
                 fs::create_dir(&root).unwrap();
                 fs::write(format!("{root}/q.md"), "q").unwrap();
                 sleep(700.0).await;

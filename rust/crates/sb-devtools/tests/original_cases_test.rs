@@ -541,7 +541,13 @@ fn resolve(
     fixtures: &Path,
     pack_spec: &dyn Fn(&str, &str) -> Result<PackedRelease, String>,
 ) -> PreviousRelease {
-    let env = Env::new();
+    let mut env = Env::new();
+    // The `tar` of Windows reads `C:\…`; the one of Git's shell, ahead of it on a `bash` `PATH`,
+    // takes `C:` for a host, under the original as here.
+    if cfg!(windows) {
+        let system = std::env::var("SystemRoot").unwrap();
+        env.insert("PATH".into(), format!("{system}\\System32"));
+    }
     let cwd = fixtures.parent().unwrap().to_str().unwrap();
     resolve_previous_release(
         &PreviousOptions {

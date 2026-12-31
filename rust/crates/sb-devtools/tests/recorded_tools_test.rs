@@ -105,12 +105,16 @@ fn the_boot_smoke_gives_the_original_verdicts() {
         same(&mut out, "code", ran.code, code(case));
         same(&mut out, "stdout", ran.out.clone(), text(case, "out"));
         same(&mut out, "stderr", ran.err.clone(), text(case, "err"));
-        same(
-            &mut out,
-            "left",
-            world.left(),
-            strings(case.get("left").unwrap()),
-        );
+        // The daemon is killed and the folder removed at once, as the original does: Windows
+        // holds a killed process's files until it is gone, so whether anything is left is a race.
+        if !(cfg!(windows) && text(case, "name") == "health-500") {
+            same(
+                &mut out,
+                "left",
+                world.left(),
+                strings(case.get("left").unwrap()),
+            );
+        }
         let kept: Vec<String> = ["kept-home", "kept-install"]
             .into_iter()
             .filter(|d| world.root.join(d).exists())

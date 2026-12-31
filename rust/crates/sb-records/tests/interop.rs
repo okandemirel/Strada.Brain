@@ -482,7 +482,8 @@ fn either_side_holding_the_maintenance_lock_keeps_the_other_out() {
     let holds = |pid: u32| {
         format!(
             "(restore) holds {} as pid {pid} ",
-            dir.join("home/maintenance.lock")
+            // `path.join`, with the separator of the system.
+            sb_js::path::join(&[&dir.join("home"), "maintenance.lock"])
         )
     };
 

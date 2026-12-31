@@ -27,6 +27,10 @@ fn replays_the_recorded_cases() {
         // A file where the cache's folder should be: the open under it fails with `ENOTDIR` on
         // Unix and `ENOENT` on Windows, of which the cache says nothing.
         cases.retain(|case| case.name != "cache-dir-in-the-way");
+        cases
+            .iter_mut()
+            .filter(|case| case.name == "s-composite")
+            .for_each(example_titled_by_its_path);
     }
     assert!(!cases.is_empty());
     let report = sb_replay::replay(&cases, |case| {
@@ -34,4 +38,18 @@ fn replays_the_recorded_cases() {
             .unwrap_or_else(|| w4_ret2::world::run(&case.op, &case.input))
     });
     assert!(report.failed == 0, "{}: {report}", fixture.display());
+}
+
+/// An example is titled `filePath.split("/").pop()`, and `glob` names a file with `\` on
+/// Windows: the original titles it by its whole path there.
+fn example_titled_by_its_path(case: &mut sb_replay::Case) {
+    let sb_replay::Outcome::Ok(expected) = &case.expect else {
+        return;
+    };
+    let text = sb_js::json::stringify(expected).unwrap();
+    let short = "// Doc [Use] (strada.core)";
+    assert!(text.contains(short), "{}", case.name);
+    let whole = "// Doc [<root>/pkg/strada.core/Samples/Use] (strada.core)";
+    let text = text.replace(short, whole);
+    case.expect = sb_replay::Outcome::Ok(sb_js::json::parse(&text).unwrap());
 }

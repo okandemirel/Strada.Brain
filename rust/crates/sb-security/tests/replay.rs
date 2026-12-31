@@ -284,6 +284,15 @@ fn shown(path: &str) -> String {
         .replace(&fold(&home_dir()), "$HOME")
 }
 
+/// `/a/b` is a place nobody has. Resolved on Windows it takes the drive, where `$UP2` can be a
+/// folder as near the top as `D:\a` (CI's) and take its first name for itself.
+fn unplaced(target: &str, resolved: String) -> String {
+    if cfg!(windows) && target.starts_with('/') && resolved.as_bytes().get(1) == Some(&b':') {
+        return resolved.chars().skip(2).collect();
+    }
+    resolved
+}
+
 // ── Limits ─────────────────────────────────────────────────────────────────
 
 /// Moves the virtual clock to `at`, forwards only.
@@ -733,7 +742,10 @@ impl Replay {
                         Value::Bool(user_paths::is_user_authorized_path(&target, None)),
                         Value::Bool(user_paths::is_user_authorized_path(&target, Some(&[]))),
                         Value::Bool(user_paths::is_user_authorized_path(&target, Some(&known))),
-                        s(shown(&user_paths::resolve_user_named_path(&target))),
+                        s(shown(&unplaced(
+                            &target,
+                            user_paths::resolve_user_named_path(&target),
+                        ))),
                     ],
                     |v| v,
                 )

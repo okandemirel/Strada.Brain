@@ -283,16 +283,7 @@ fn build(dir: &str, kind: &str, path: &str, content: &str) {
     let _ = match kind {
         "dir" => std::fs::create_dir_all(&full),
         "bytes" => std::fs::write(&full, from_hex(content)),
-        "link" => {
-            #[cfg(unix)]
-            {
-                std::os::unix::fs::symlink(content, &full)
-            }
-            #[cfg(not(unix))]
-            {
-                Ok(())
-            }
-        }
+        "link" => sb_log::node_fs::symlink(content, &full),
         _ => std::fs::write(&full, content),
     };
 }

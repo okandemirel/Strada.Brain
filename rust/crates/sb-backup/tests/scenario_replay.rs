@@ -17,8 +17,11 @@ fn run(case: &Case) -> Outcome {
     // The original's restore runs in the scenario's folder: a relative root starts there.
     std::env::set_current_dir(&world.root).unwrap();
     let mut seen = Vec::new();
-    for step in case.input.as_array().unwrap() {
-        seen.extend(world.step(step.as_array().unwrap()));
+    let steps = case.input.as_array().unwrap();
+    for (at, step) in steps.iter().enumerate() {
+        let step = step.as_array().unwrap();
+        folder_before_its_link(&world, step, &steps[at + 1..]);
+        seen.extend(world.step(step));
     }
     // SAFETY: `umask` cannot fail.
     #[cfg(unix)] // Windows has no umask.
@@ -27,6 +30,23 @@ fn run(case: &Case) -> Outcome {
         libc::umask(0o022);
     }
     Outcome::Ok(Value::from(seen))
+}
+
+/// Windows settles at the making of a link whether it is one to a folder, so a folder that a
+/// later step writes into is made before the link to it.
+fn folder_before_its_link(world: &World, step: &[Value], later: &[Value]) {
+    let word = |step: &[Value], i: usize| step.get(i).and_then(Value::as_str).cloned();
+    if !cfg!(windows) || word(step, 0) != Some("link".into()) {
+        return;
+    }
+    let target = word(step, 2).unwrap().to_string_lossy();
+    let below = format!("{target}/");
+    if later.iter().any(|next| {
+        word(next.as_array().unwrap(), 1)
+            .is_some_and(|path| path.to_string_lossy().starts_with(&below))
+    }) {
+        std::fs::create_dir_all(world.at(&target)).unwrap();
+    }
 }
 
 /// macOS has no `/dev/full`, and whether a file may be made there is refused with EPERM (27, where
@@ -95,6 +115,14 @@ fn every_recorded_scenario_plays_the_same() {
         }
         assert!(!cases.is_empty());
         let report = replay(&cases, run);
-        assert!(report.failed == 0, "{}: {report}", fixture.display());
+        if report.failed > 0 {
+            // The report shows the first difference; every case that differs is named.
+            let differ: Vec<&str> = cases
+                .iter()
+                .filter(|case| replay(std::slice::from_ref(case), run).failed > 0)
+                .map(|case| case.name.as_str())
+                .collect();
+            panic!("{}: {report}\ndiffer: {differ:?}", fixture.display());
+        }
     }
 }
