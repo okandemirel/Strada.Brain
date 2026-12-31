@@ -130,3 +130,8 @@ features = ["test-hooks"]
 [dev-dependencies.sb-records]
 path = "../sb-records"
 features = ["test-hooks"]
+
+# W10-ITG3: the chat-confirmation cases read the run scopes and drop process-wide state.
+[dev-dependencies.sb-turn]
+path = "../sb-turn"
+features = ["test-hooks"]

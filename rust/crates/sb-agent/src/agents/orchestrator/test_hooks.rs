@@ -74,6 +74,16 @@ impl super::Orchestrator {
         self.is_write_operation(tool_name)
     }
 
+    /// `activeRunScopes.size`.
+    pub fn active_run_scope_count_for_tests(&self) -> usize {
+        self.active_run_scopes.borrow().len()
+    }
+
+    /// Whether `sessionManager.sessionLocks` holds a lock for this chat.
+    pub fn session_locked_for_tests(&self, chat_id: &str) -> bool {
+        self.session_manager.session_locks.borrow().contains_key(chat_id)
+    }
+
     /// The `commandGate` field.
     pub fn command_gate_for_tests(&self) -> Option<Rc<dyn sb_contracts::traits::CommandGate>> {
         self.command_gate.borrow().clone()
