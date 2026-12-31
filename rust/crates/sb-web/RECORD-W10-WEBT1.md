@@ -2,14 +2,19 @@
 
 - Start: Wed Dec 30 22:10:17 UTC 2026
 
+- Continued: Thu Dec 31 2026, by a second session on `claude/channel-tests-rust-port-cpv8ib`.
+
 ## What the unit did
 
 W10-WEB1 and W10-WEB2 had already ported most cases of the six web channel test files.
 This unit checked that every case has a counterpart that asserts what the original asserts
 (all 173 names of `npx vitest list`), and ported what was left. The porter changed no
-product code; the check below repaired one line. W10-WEB3 was merged from its branch and is unchanged.
+product code; the check below repaired one line. W10-WEB3 is on the base (`feat/rust-next`) and is unchanged.
 
 `rust/fixtures/sb-web/W10-WEBT1/ported-tests.txt` lists every case: 171 ported, 2 left.
+The unit's description counts 160 cases; `it.each` makes them 173 (proxy-trusted-origin 10 for 6,
+`channel.test.ts` 151 for 142). Every line that another unit's `ported-tests.txt` marks as left
+for these six files has its row here.
 
 ## Files (lines)
 
@@ -38,6 +43,9 @@ product code; the check below repaired one line. W10-WEB3 was merged from its br
 tests compare frame for frame, text for text, and status and body with `cases.json`. It
 listens on loopback, so it is not run through `record.mjs`, which refuses listening. Nothing
 in it depends on the platform.
+
+Both recorders were run again with Node 26.15.0, once quietly and twice under load (load average
+up to 44 on 4 cores): every run gave the committed JSON byte for byte.
 
 ## Independent check
 
