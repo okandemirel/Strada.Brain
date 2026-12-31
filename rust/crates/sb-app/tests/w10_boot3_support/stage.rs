@@ -29,6 +29,7 @@ use sb_log::runtime_paths::Env;
 use sb_proc::host::SystemHost;
 use sb_records::tasks::chat_work_store::ChatWorkStore;
 use sb_sqlite::Db;
+use sb_tasks::tasks::command_handler::ProviderRouterRef;
 use sb_turn::agents::orchestrator_write_gate::ChatWork;
 
 use super::providers::{Providers, providers};
@@ -113,6 +114,7 @@ pub struct Boot<'a> {
     pub channel: Option<Rc<dyn HubMember>>,
     pub activity: Option<Rc<ChannelActivityRegistry>>,
     pub identity: Option<SharedIdentity>,
+    pub router: Option<Rc<dyn ProviderRouterRef>>,
 }
 
 /// What the stage built, and what it was built with.
@@ -228,7 +230,7 @@ pub async fn boot(options: Boot<'_>) -> Booted {
             goal_decomposer: None,
             goal_storage: None,
             identity_manager: options.identity,
-            provider_router: None,
+            provider_router: options.router,
             startup_notices: Vec::new(),
             metrics: None,
             tools: options.tools,

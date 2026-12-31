@@ -196,7 +196,11 @@ impl WorkDir {
     /// `mkdtempSync(path.join(tmpdir(), "strada-restore-"))`.
     fn make() -> Result<WorkDir, Error> {
         use std::os::unix::fs::DirBuilderExt;
-        let given = |name: &&str| std::env::var(name).ok().filter(|t| !t.is_empty());
+        // `scripts/restore.mjs` loads no `.env`.
+        let given = |name: &&str| {
+            let value = sb_log::runtime_paths::startup_env_var_os(name)?;
+            value.into_string().ok().filter(|t| !t.is_empty())
+        };
         let tmp = ["TMPDIR", "TMP", "TEMP"].iter().find_map(given);
         let prefix = path::join(&[tmp.as_deref().unwrap_or("/tmp"), "strada-restore-"]);
         let dir = format!("{prefix}{}", fs_safety::random_hex(3));

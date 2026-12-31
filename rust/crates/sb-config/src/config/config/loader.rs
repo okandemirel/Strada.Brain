@@ -111,8 +111,14 @@ pub fn load_dotenv_overlay(
 }
 
 /// What the `.env` adds to this process, read the first time, as the module's import does.
+/// Nothing when the program has laid its `.env` already: the original loads it once, and what it
+/// says of `STRADA_HOME` or `DOTENV_KEY` finds no other file.
 fn dotenv_file() -> &'static Result<Env, EncryptedVault> {
     static DOTENV: OnceLock<Result<Env, EncryptedVault>> = OnceLock::new();
+    static LAID: OnceLock<Result<Env, EncryptedVault>> = OnceLock::new();
+    if runtime_paths::loaded_env().is_some() {
+        return LAID.get_or_init(|| Ok(Env::new()));
+    }
     DOTENV.get_or_init(|| {
         let before = runtime_paths::process_env();
         let mut after = before.clone();

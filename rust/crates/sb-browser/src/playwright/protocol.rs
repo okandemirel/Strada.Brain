@@ -306,7 +306,7 @@ fn call_log(log: Option<&Value>) -> String {
     if lines.iter().all(String::is_empty) {
         return String::new();
     }
-    let colors = std::env::var_os("FORCE_COLOR").is_none_or(|v| v != "0");
+    let colors = sb_log::runtime_paths::env_var_os("FORCE_COLOR").is_none_or(|v| v != "0");
     format!("\nCall log:\n{}\n", dim(&lines.join("\n"), colors))
 }
 

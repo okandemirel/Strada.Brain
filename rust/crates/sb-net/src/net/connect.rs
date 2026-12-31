@@ -215,7 +215,7 @@ impl TlsTrust {
     pub(crate) fn config(&self) -> Result<Arc<rustls::ClientConfig>, Thrown> {
         let mut roots = rustls::RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let from_environment = std::env::var_os("NODE_EXTRA_CA_CERTS")
+        let from_environment = sb_log::runtime_paths::startup_env_var_os("NODE_EXTRA_CA_CERTS")
             .filter(|path| !path.is_empty())
             .and_then(|path| CertificateDer::pem_file_iter(path).ok())
             .into_iter()

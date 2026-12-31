@@ -24,7 +24,7 @@ fn home_dir() -> String {
 fn tmp_dir() -> String {
     let dir = ["TMPDIR", "TMP", "TEMP"]
         .iter()
-        .find_map(|name| std::env::var_os(name).filter(|v| !v.is_empty()))
+        .find_map(|name| sb_log::runtime_paths::env_var_os(name).filter(|v| !v.is_empty()))
         .map_or_else(|| "/tmp".to_owned(), |v| v.to_string_lossy().into_owned());
     match dir.strip_suffix('/') {
         Some(cut) if !cut.is_empty() => cut.to_owned(),

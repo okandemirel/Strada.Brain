@@ -20,7 +20,7 @@ const TOOL_CRATES: [&str; 2] = ["sb-devtools", "sb-replay"];
 const READ_PATTERN: &str = r#"\b\w*[eE]nv\[\s*["'`]([A-Z][A-Z0-9_]*)["'`]\s*\]|\b\w*[eE]nv\.([A-Z][A-Z0-9_]*)\b|\bconst\s+\w+_(?:ENV|VAR)\s*=\s*["']([A-Z][A-Z0-9_]*)["']"#;
 
 /// The same reads as Rust writes them.
-const RUST_READ_PATTERN: &str = r#"\b\w*(?:env|Env|ENV)\w*(?:\(\))?\s*\.get\(\s*"([A-Z][A-Z0-9_]*)"|\benv::var(?:_os)?\(\s*"([A-Z][A-Z0-9_]*)"|\b\w*(?:env|ENV)\w*\[\s*"([A-Z][A-Z0-9_]*)"\s*\]|\b\w+\(\s*&?(?:self\.)?\w*env\w*(?:\(\))?,\s*"([A-Z][A-Z0-9_]*)"|\bconst\s+\w+_(?:ENV|VAR)\s*:\s*&(?:'static\s+)?str\s*=\s*"([A-Z][A-Z0-9_]*)""#;
+const RUST_READ_PATTERN: &str = r#"\b\w*(?:env|Env|ENV)\w*(?:\(\))?\s*\.get\(\s*"([A-Z][A-Z0-9_]*)"|\benv::var(?:_os)?\(\s*"([A-Z][A-Z0-9_]*)"|\b(?:startup_)?env_var(?:_os)?\(\s*"([A-Z][A-Z0-9_]*)"|\b\w*(?:env|ENV)\w*\[\s*"([A-Z][A-Z0-9_]*)"\s*\]|\b\w+\(\s*&?(?:self\.)?\w*env\w*(?:\(\))?,\s*"([A-Z][A-Z0-9_]*)"|\bconst\s+\w+_(?:ENV|VAR)\s*:\s*&(?:'static\s+)?str\s*=\s*"([A-Z][A-Z0-9_]*)""#;
 
 /// Families read through a computed name: the name a documented variable has to match, and the
 /// text some source has to hold for it to count as read.

@@ -26,7 +26,8 @@ pub const ARCHIVE_KEEP_DAYS: f64 = 14.0;
 fn tmp_dir() -> String {
     let given = ["TMPDIR", "TMP", "TEMP"]
         .iter()
-        .filter_map(std::env::var_os)
+        .copied()
+        .filter_map(sb_log::runtime_paths::env_var_os)
         .map(|v| v.to_string_lossy().into_owned())
         .find(|v| !v.is_empty())
         .unwrap_or_else(|| "/tmp".to_owned());

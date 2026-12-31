@@ -59,6 +59,7 @@ pub(crate) fn git_sync(args: &[&str], call: &GitCall<'_>) -> Result<String, Stri
     };
     let deadline = Instant::now() + Duration::from_millis(call.timeout_ms);
     let mut command = Command::new("git");
+    sb_log::runtime_paths::apply_env(&mut command);
     command
         .args(args)
         .stdin(Stdio::null())

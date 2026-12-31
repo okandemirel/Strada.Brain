@@ -16,7 +16,6 @@ mod verify_runner;
 #[cfg(any(test, feature = "test-hooks"))]
 pub use test_hooks::TestListener;
 
-use super::node_bytes::byte_len;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -163,6 +162,18 @@ struct SettledConfirmation {
     expires_at: f64,
 }
 
+/// `os.tmpdir()`.
+fn tmpdir(env: &Env) -> String {
+    let dir = ["TMPDIR", "TMP", "TEMP"]
+        .iter()
+        .find_map(|name| env.get(*name).filter(|dir| !dir.is_empty()))
+        .map_or("/tmp", String::as_str);
+    match dir.strip_suffix('/') {
+        Some(cut) if !cut.is_empty() => cut.to_owned(),
+        _ => dir.to_owned(),
+    }
+}
+
 /// `map.set(key, value)`: an existing key keeps its place.
 fn map_set<V>(map: &mut LinkedHashMap<String, V>, key: &str, value: V) {
     match map.get_mut(key) {
@@ -307,18 +318,7 @@ impl WebChannel {
             .unwrap_or_else(|| resolve_allowed_hosts(|name| env.get(name).cloned()));
         let identity_store =
             WebIdentityStore::new(db.clone(), options.identity_db_path.as_deref(), None)?;
-        // `os.tmpdir()`.
-        let tmp_dir = env
-            .get("TMPDIR")
-            .filter(|dir| !dir.is_empty())
-            .map_or("/tmp", |dir| {
-                if byte_len(dir) > 1 {
-                    dir.strip_suffix('/').unwrap_or(dir)
-                } else {
-                    dir
-                }
-            })
-            .to_owned();
+        let tmp_dir = tmpdir(&env);
         let attachment_store = WebAttachmentStore::new(
             db,
             AttachmentStoreOptions {
@@ -728,5 +728,23 @@ impl IChannelAdapter for WebChannel {
 
     fn instance_standing_of(&self, caller: &ChatCaller) -> Option<InstanceStanding> {
         self.standing_of(caller)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Env, tmpdir};
+
+    #[test]
+    fn the_temporary_folder_is_the_first_name_that_says_one() {
+        let of = |entries: &[(&str, &str)]| {
+            let pair = |(name, dir): &(&str, &str)| ((*name).to_owned(), (*dir).to_owned());
+            tmpdir(&entries.iter().map(pair).collect::<Env>())
+        };
+        assert_eq!(of(&[]), "/tmp");
+        assert_eq!(of(&[("TMPDIR", "/x/"), ("TMP", "/y")]), "/x");
+        assert_eq!(of(&[("TMPDIR", ""), ("TMP", "/y"), ("TEMP", "/z")]), "/y");
+        assert_eq!(of(&[("TEMP", "/z")]), "/z");
+        assert_eq!(of(&[("TMPDIR", "/")]), "/");
     }
 }

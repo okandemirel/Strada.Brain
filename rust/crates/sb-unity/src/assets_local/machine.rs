@@ -31,7 +31,8 @@ pub(crate) fn env() -> Vec<(String, String)> {
     if let Some(vars) = VARS.with_borrow(Clone::clone) {
         return vars;
     }
-    std::env::vars_os()
+    sb_log::runtime_paths::env_vars()
+        .into_iter()
         .map(|(key, value)| {
             (
                 key.to_string_lossy().into_owned(),

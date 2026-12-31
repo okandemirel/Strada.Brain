@@ -5,7 +5,7 @@ use sb_js::number::parse_int;
 /// `process.env[name]` as a positive integer, `default` when it is unset, blank, not a number or
 /// not positive. A fraction is cut off (`"3.7"` is 3).
 pub fn parse_positive_int_env(name: &str, default: f64) -> f64 {
-    let raw = std::env::var_os(name);
+    let raw = sb_log::runtime_paths::env_var_os(name);
     positive_int_or(
         raw.as_deref().map(|v| v.to_string_lossy()).as_deref(),
         default,

@@ -9,7 +9,7 @@ use sb_contracts::agents::providers::provider_core_interface::{
 use sb_js::JsString;
 use sb_js::json::Object;
 use sb_js::number::to_number;
-use sb_log::runtime_paths::Env;
+use sb_log::runtime_paths::{self, Env};
 
 use super::chat_scope::{chat_session_id, current_chat_id};
 use super::openai::{
@@ -21,7 +21,8 @@ use super::uuid::random_uuid;
 pub const OPENCODE_ZEN_BASE_URL: &str = "https://opencode.ai/zen/v1";
 pub const OPENCODE_GO_BASE_URL: &str = "https://opencode.ai/zen/go/v1";
 
-/// What the original computes once, when the module loads.
+/// What the original computes once, when the module loads: right after the first `.env`, so that
+/// a reload does not change it.
 struct Loaded {
     max_tokens: f64,
     context_window: f64,
@@ -33,9 +34,13 @@ fn number_of(env: &Env, name: &str) -> f64 {
 
 fn loaded(env: &Env) -> &'static Loaded {
     static LOADED: OnceLock<Loaded> = OnceLock::new();
-    LOADED.get_or_init(|| Loaded {
-        max_tokens: max_tokens_from(env),
-        context_window: context_window_from(env),
+    LOADED.get_or_init(|| {
+        let first = runtime_paths::loaded_env();
+        let env = first.as_ref().unwrap_or(env);
+        Loaded {
+            max_tokens: max_tokens_from(env),
+            context_window: context_window_from(env),
+        }
     })
 }
 
