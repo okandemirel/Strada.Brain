@@ -290,7 +290,7 @@ fn build(setup: &Value, root: &TempDir, index: usize) -> Built {
     let server = DashboardServer::new(DashboardServerOptions {
         port: 0,
         metrics: metrics_of(setup),
-        get_memory_stats: Rc::new(move || stats.clone()),
+        get_memory_stats: Rc::new(move || Ok(stats.clone())),
         trusted_browser_ports: Vec::new(),
         bind_host: Some("127.0.0.1".to_owned()),
         allowed_hosts: Some(Vec::new()),

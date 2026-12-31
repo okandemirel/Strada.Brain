@@ -8,7 +8,8 @@ use sb_daemon::daemon::triggers::file_watch_trigger::{
 use sb_retrieval::vault::watcher::{self as native, NativeBackend, WatchBackend};
 use sb_rt::Task;
 
-/// `chokidar`'s own `interval`, which counts when `CHOKIDAR_USEPOLLING` asks for polling.
+/// `chokidar`'s own `interval`, which counts when `CHOKIDAR_USEPOLLING` asks for polling. Binary
+/// paths keep its `binaryInterval`, which [`NativeBackend::following`] has.
 const POLL_MS: f64 = 100.0;
 
 /// `chokidar.watch` for the trigger, whose options leave `followSymlinks` at its default.

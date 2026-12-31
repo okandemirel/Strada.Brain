@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::io::{Read, Write};
 use std::rc::Rc;
 
+use sb_log::patient::Patient;
 use sb_rt::{date_now, set_immediate, start};
 use tokio::sync::mpsc;
 
@@ -41,7 +42,7 @@ impl Readline for Handle {
 
     fn prompt(&self) {
         if !self.0.closed.get() {
-            print(&mut std::io::stdout(), &self.0.prompt.borrow());
+            print(&mut Patient(std::io::stdout()), &self.0.prompt.borrow());
         }
     }
 
@@ -130,15 +131,15 @@ fn read_stdin() -> mpsc::UnboundedReceiver<Vec<u8>> {
 
 impl Terminal for StdTerminal {
     fn log(&self, text: &str) {
-        print(&mut std::io::stdout(), &format!("{text}\n"));
+        print(&mut Patient(std::io::stdout()), &format!("{text}\n"));
     }
 
     fn error(&self, text: &str) {
-        print(&mut std::io::stderr(), &format!("{text}\n"));
+        print(&mut Patient(std::io::stderr()), &format!("{text}\n"));
     }
 
     fn write(&self, text: &str) {
-        print(&mut std::io::stdout(), text);
+        print(&mut Patient(std::io::stdout()), text);
     }
 
     fn create_interface(&self, events: ReadlineEvents) -> Rc<dyn Readline> {

@@ -73,9 +73,9 @@ fn say(level: &str, message: &str, fields: &[(&str, Value)]) {
     }
     let line = format!("{message} {}", inspect_object(fields));
     if level == "info" {
-        println!("{line}");
+        sb_log::patient::console_log(&line);
     } else {
-        eprintln!("{line}");
+        sb_log::patient::console_error(&line);
     }
 }
 

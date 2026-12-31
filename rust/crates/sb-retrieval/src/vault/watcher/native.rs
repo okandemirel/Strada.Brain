@@ -16,11 +16,15 @@ use notify::{Event, EventKind, RecursiveMode};
 use sb_rt::{Task, set_immediate, set_interval, sleep, start};
 
 use super::super::node;
+use super::binary_paths::is_binary_path;
 use super::gate::Gate;
 use super::{EventSink, Ignored, WatchBackend, WatchEvent, WatchHandle, WatchOptions};
 
 /// `fs.watchFile`'s interval when none is given.
 const DEFAULT_POLL_MS: f64 = 5007.0;
+
+/// `chokidar`'s default `binaryInterval`, which `CHOKIDAR_INTERVAL` leaves as it is.
+const BINARY_POLL_MS: f64 = 300.0;
 /// macOS watches each file beside its directory, and a notice names the watched object itself.
 /// Elsewhere the watch of a directory names what happened in it.
 const PER_FILE: bool = cfg!(target_os = "macos");
@@ -102,6 +106,8 @@ pub struct NativeBackend {
     follow: bool,
     /// `depth: 0`.
     shallow: bool,
+    /// `binaryInterval`, when binary paths are polled apart from the rest.
+    binary_interval: Option<f64>,
     #[cfg(any(test, feature = "test-hooks"))]
     refuse: Option<(String, String)>,
 }
@@ -116,6 +122,7 @@ impl NativeBackend {
         NativeBackend {
             follow: true,
             shallow,
+            binary_interval: Some(BINARY_POLL_MS),
             #[cfg(any(test, feature = "test-hooks"))]
             refuse: None,
         }
@@ -304,7 +311,8 @@ struct Source {
     /// read (`chokidar` watches a link through the directory the link is in).
     linked: Cell<bool>,
     live: Cell<bool>,
-    ticker: RefCell<Option<sb_rt::TimerHandle>>,
+    /// One timer, or one for binary paths and one for the rest.
+    tickers: RefCell<Vec<sb_rt::TimerHandle>>,
 }
 
 impl Source {
@@ -992,11 +1000,15 @@ impl Source {
 
     /// One round of polling. A directory is read again only when it changed itself, and each
     /// file that was tracked before that reading is looked at on its own.
-    fn poll(&self) {
+    /// `binary` narrows the round to the paths of that kind.
+    fn poll(&self, binary: Option<bool>) {
         if self.lost.get() {
             return;
         }
-        self.refresh_root(false);
+        let due = |path: &str| binary.is_none_or(|binary| is_binary_path(path) == binary);
+        if due(&self.root) {
+            self.refresh_root(false);
+        }
         let mut tracked: Vec<String> = self.dirs.borrow().keys().cloned().collect();
         if self.follow {
             // What a link leads to goes before the folder the link is in is read.
@@ -1007,15 +1019,16 @@ impl Source {
             let Some(entries) = self.dirs.borrow().get(&dir).cloned() else {
                 continue;
             };
-            let now = std::fs::metadata(&dir).map_or(Stamp::default(), |m| stamp(&m));
-            let before = self
-                .polled
-                .borrow_mut()
-                .insert(dir.clone(), now)
-                .unwrap_or_default();
+            // The folder itself, when it is its turn: what it looked like and looks like now.
+            let looked = due(&dir).then(|| {
+                let now = std::fs::metadata(&dir).map_or(Stamp::default(), |m| stamp(&m));
+                let before = self.polled.borrow_mut().insert(dir.clone(), now);
+                (before.unwrap_or_default(), now)
+            });
             // A link is watched before the folder it is in, so its target goes before the folder
             // is read.
-            let (links, entries): (Vec<_>, Vec<_>) = entries.into_iter().partition(|(_, entry)| {
+            let due_entries = entries.into_iter().filter(|(name, _)| due(name));
+            let (links, entries): (Vec<_>, Vec<_>) = due_entries.partition(|(_, entry)| {
                 self.follow && matches!(entry, Entry::File { link: Some(_), .. })
             });
             for (name, entry) in links {
@@ -1023,7 +1036,7 @@ impl Source {
                     self.poll_file(&dir, &name, stamp);
                 }
             }
-            if poll_reports(before, now) && now.mtime != 0.0 {
+            if looked.is_some_and(|(before, now)| poll_reports(before, now) && now.mtime != 0.0) {
                 self.scan(&dir, &[], &mut found);
             }
             for (name, entry) in entries {
@@ -1151,7 +1164,7 @@ impl WatchHandle for Handle {
     fn close(&self) -> Task<()> {
         let source = &self.0;
         source.gate.close();
-        if let Some(ticker) = source.ticker.borrow_mut().take() {
+        for ticker in source.tickers.take() {
             ticker.clear();
         }
         let watcher = source.watcher.borrow_mut().take();
@@ -1198,9 +1211,10 @@ impl WatchBackend for NativeBackend {
             began: Cell::new(false),
             linked: Cell::new(false),
             live: Cell::new(false),
-            ticker: RefCell::new(None),
+            tickers: RefCell::default(),
         });
         let begin = source.clone();
+        let apart = self.binary_interval;
         drop(start(async move {
             set_immediate().await;
             if begin.gate.is_closed() {
@@ -1224,15 +1238,24 @@ impl WatchBackend for NativeBackend {
                     begin.watch(&node::dirname(&begin.root), RecursiveMode::NonRecursive);
                 }
             } else {
-                let weak = Rc::downgrade(&begin);
                 let every = interval.unwrap_or(DEFAULT_POLL_MS);
-                *begin.ticker.borrow_mut() = Some(set_interval(every, move || {
-                    if let Some(source) = weak.upgrade()
-                        && source.live.get()
-                    {
-                        source.poll();
+                let rounds = match apart {
+                    Some(binary) if binary != every => {
+                        vec![(every, Some(false)), (binary, Some(true))]
                     }
-                }));
+                    _ => vec![(every, None)],
+                };
+                for (every, binary) in rounds {
+                    let weak = Rc::downgrade(&begin);
+                    let ticker = set_interval(every, move || {
+                        if let Some(source) = weak.upgrade()
+                            && source.live.get()
+                        {
+                            source.poll(binary);
+                        }
+                    });
+                    begin.tickers.borrow_mut().push(ticker);
+                }
                 // A root whose folder is missing as well is not waited for.
                 if !is_dir && std::fs::metadata(node::dirname(&begin.root)).is_err() {
                     begin.lost.set(true);

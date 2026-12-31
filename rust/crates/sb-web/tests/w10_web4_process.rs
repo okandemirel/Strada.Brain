@@ -41,7 +41,7 @@ fn dashboard(port: f64) -> WebSocketDashboardServer {
             bind_host: Some("127.0.0.1".into()),
             auth_token: None,
             metrics: Rc::new(MetricsCollector::new()),
-            get_memory_stats: Rc::new(|| None),
+            get_memory_stats: Rc::new(|| Ok(None)),
             get_plugins_stats: None,
             allowed_origins: None,
             allowed_hosts: None,

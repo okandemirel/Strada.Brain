@@ -81,6 +81,8 @@ mod tests_camt3_d;
 #[cfg(test)]
 mod tests_camt3_support;
 #[cfg(test)]
+mod tests_camt4;
+#[cfg(test)]
 mod tests_manager;
 #[cfg(test)]
 mod tests_modules;
