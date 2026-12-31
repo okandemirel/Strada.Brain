@@ -3,7 +3,7 @@
 //! vault registry and in `learning.db`. A child of this test binary runs each, with its own
 //! environment; the provider is a local sink.
 
-#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
+#![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
 
 use std::io::{Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
