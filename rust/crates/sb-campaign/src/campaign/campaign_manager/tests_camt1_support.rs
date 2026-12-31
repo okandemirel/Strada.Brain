@@ -105,7 +105,7 @@ pub(super) struct TaskState {
     pub(super) submitted: Vec<Submitted>,
     pub(super) resumed: Vec<String>,
     counter: usize,
-    statuses: Vec<(String, TaskStatus)>,
+    pub(super) statuses: Vec<(String, TaskStatus)>,
     parents: Vec<(String, String)>,
     results: HashMap<String, JsString>,
     prompts: HashMap<String, JsString>,
@@ -578,8 +578,9 @@ pub(super) fn planned(milestones: &[(&str, &str)]) -> PlannedLadder {
         },
         uncovered_sections: Vec::new(),
         total_sections: 0.0,
-        min_milestones: 0.0,
-        max_milestones: 0.0,
+        // Absent in the original's mock, where the manager reads the ladder's own length.
+        min_milestones: milestones.len() as f64,
+        max_milestones: milestones.len() as f64,
     }
 }
 
@@ -596,8 +597,6 @@ pub(super) struct FakePlanner {
     pub(super) audit: RefCell<Audit>,
     pub(super) audit_once: RefCell<VecDeque<Result<Vec<JsString>, Error>>>,
     pub(super) resolve: RefCell<Resolve>,
-    /// The gdd text of each `planMilestones` call.
-    pub(super) plan_calls: RefCell<Vec<String>>,
     /// The milestones of each `auditCoverage` call.
     pub(super) audit_calls: RefCell<Vec<Vec<CoverageMilestone>>>,
     /// The requirements of each `resolveCoverageGaps` call.
@@ -618,7 +617,6 @@ impl Default for FakePlanner {
                     unasked: Vec::new(),
                 })
             })),
-            plan_calls: RefCell::default(),
             audit_calls: RefCell::default(),
             resolve_calls: RefCell::default(),
         }
@@ -629,14 +627,11 @@ impl Default for FakePlanner {
 impl CampaignPlanning for FakePlanner {
     async fn plan_milestones(
         &self,
-        gdd_text: &JsString,
+        _gdd_text: &JsString,
         _gdd_path: Option<&JsString>,
         _style_note: Option<&JsString>,
         _scope_gate: Option<ScopeGateMode>,
     ) -> Result<PlannedLadder, Error> {
-        self.plan_calls
-            .borrow_mut()
-            .push(gdd_text.to_string_lossy());
         if let Some(said) = self.plan_once.borrow_mut().pop_front() {
             return said;
         }

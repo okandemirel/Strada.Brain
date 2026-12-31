@@ -67,6 +67,8 @@ mod tests_camt1_c;
 #[cfg(test)]
 mod tests_camt1_d;
 #[cfg(test)]
+mod tests_camt1_heldout;
+#[cfg(test)]
 mod tests_camt1_support;
 #[cfg(test)]
 mod tests_manager;
