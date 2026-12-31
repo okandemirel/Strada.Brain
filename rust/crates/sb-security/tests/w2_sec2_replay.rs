@@ -1051,7 +1051,12 @@ fn closed_store_case(db: &Db, op: &str) -> Result<Value, DbError> {
 
 fn masked(value: &Value, folder: &str) -> Value {
     let text = json::stringify(value).expect("JSON");
-    json::parse(&text.replace(folder, "$D")).expect("JSON")
+    if !cfg!(windows) {
+        return json::parse(&text.replace(folder, "$D")).expect("JSON");
+    }
+    // As JSON writes it, each `\` twice; the recording's separator is `/`.
+    let text = text.replace("\\\\", "/");
+    json::parse(&text.replace(&folder.replace('\\', "/"), "$D")).expect("JSON")
 }
 
 fn broken_store_case(db: &Db, fault: &str, folder: &str) -> Value {
@@ -1459,10 +1464,25 @@ fn replay(path: &Path) {
         root: TempDir::new().expect("a temporary folder"),
         folders: 0,
     };
-    sb_replay::assert_replay(path, |case| match world.run(case) {
+    let mut run = |case: &Case| match world.run(case) {
         Ok(value) => Outcome::Ok(value),
         Err(thrown) => thrown,
+    };
+    if !cfg!(windows) {
+        sb_replay::assert_replay(path, run);
+        return;
+    }
+    // Left out on Windows: the worlds that overwrite or delete the database while it is open,
+    // which Windows allows neither. Listed in sb-proc/RECORD-W10-WIN1.md.
+    let mut cases = sb_replay::load_here(path).expect("the fixture");
+    cases.retain(|case| {
+        !matches!(
+            case.input.get("world").map(text).as_deref(),
+            Some("corrupted-after" | "deleted-after")
+        )
     });
+    let report = sb_replay::replay(&cases, &mut run);
+    assert!(report.failed == 0, "{}: {report}", path.display());
 }
 
 #[test]

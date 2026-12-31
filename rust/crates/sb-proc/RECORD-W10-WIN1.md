@@ -152,6 +152,7 @@ Each is `#[cfg(unix)]` on the test itself; no test file is switched off whole. P
 | sb-retrieval/tests/w4_vault_obsidian_test.rs | `a_sync_that_cannot_read_a_note_keeps_its_rows`, `a_sync_whose_walk_cannot_read_a_directory_does_not_prune_the_notes_under_it` | reason: needs mode 000 |
 | sb-retrieval/tests/w4_vault_self_test.rs | `a_sync_does_not_prune_the_files_under_a_directory_it_could_not_read` | reason: needs mode 000 |
 | sb-retrieval/tests/w4_vault_unity_test.rs | `a_file_whose_read_fails_keeps_its_rows_and_reindex_file_rejects`, `a_file_whose_lstat_fails_keeps_its_rows_and_reindex_file_rejects`, `a_sync_whose_walk_cannot_read_a_directory_does_not_prune_the_files_under_it`, `a_sync_names_the_file_it_could_not_read_as_failed` | reason: needs mode bits that deny reads |
+| sb-replay/tests/shadow.rs | the planted `mode` effect of the shadow run | Windows has no mode bits |
 | sb-rt/tests/process_start_time_test.rs | `reads_a_start_time_whatever_language_the_shell_speaks` | The environment is the process's: each language is a child of this test's own binary |
 | sb-rt/tests/strada_home_entry_test.rs | `hands_back_a_strada_entry_it_cannot_inspect_so_the_callers_own_read_fails_closed` | As the original, not run by the administrator, whom no mode keeps out |
 | sb-security/src/security/browser_security/system_lookup.rs | `codes_have_their_libuv_names` | the numbers of POSIX getaddrinfo |
@@ -176,6 +177,10 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-speech/tests/replay.rs | `local`, `incoming`, `ticks` | 612 |
 | sb-unity/tests/replay_w7_uni2.rs | `setup` | 36 |
 | sb-unity/tests/replay_w7_uni3.rs | `prerender` | 32 |
+| sb-acceptance/tests/replay_files.rs | tree cases with a file or folder Windows cannot make (`a[1] *?\b`) | 17 |
+| sb-acceptance/tests/replay_c.rs | `disk-parent-is-a-file` (`ENOENT` on Windows, `ENOTDIR` on Linux) | 1 |
+| sb-acceptance/tests/replay_view.rs | `frame` cases whose newest frames share a time and sort differently without case, which NTFS does; `visual_conformance.rs` checks the choice of a frame, not the tie | 4 |
+| sb-acceptance/tests/replay_w6b.rs | `verdict 30`, `66`, `57`, `129` (`saves\slot.bin` names the save on Windows) and `paths 32` (`path.win32` resolves `/` onto a drive); `w6b_verdict.rs::inside_root_accepts_windows_paths` checks the Windows rules | 5 |
 | sb-config/tests/w2_cfg2_replay.rs | "world" cases (`git`, `npm`, `which`) | 415 of 417 |
 | sb-devtools/tests/recorded_tools_test.rs | boot and acceptance cases (signals, modes, `npm`) | 13 of 24 boot, all but 5 acceptance |
 | sb-backup/tests/scenario_replay.rs | `manifest relative climbs by backslash` (`\` is a separator), `a database still open` (no rename over an open file), `a full disk under the manifest` (`/dev/full`), `random 3` (ENOTDIR below a file); `restore_cli_test` checks the open database on Windows | 4 of 157 |
@@ -185,6 +190,13 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-config/tests/replay.rs | persist cases that record mode bits, or a lock held by pid `-1` (no such process id on Windows); the other persist and lock cases run | 4 of 4607 |
 | sb-codeintel/tests/replay_{framework,pipeline,sync}.rs | worlds answered by the `/bin/sh` fake git (a `.githash` file, a clone, git fallback on); the worlds without one and `drift.json` run, as do `sync_pipeline_test.rs` and `framework_store_test.rs`; nothing covers the git commit, clone and fallback paths on Windows | world 14 of 14, check_world 14 of 54, pipeline 11 of 15, check_pipeline 14 of 21, sync 6 of 8, check_sync 15 of 19 |
 | sb-codeintel/tests/replay_fs.rs | the step of `guid` on a file named with a backslash (`Assets\t.png`), a separator on Windows; the rest of the case runs | 1 step |
+| sb-sqlite/tests/sqlite_replay.rs | `open "$T"`, `open "$T/dir/a: b"`, `open with nul "$T/\u0000"` (SQLite on Windows says a folder is `SQLITE_CANTOPEN_ISDIR`), `lock 22`, `lock 24` (pids `1` and `-1` are no process there) | 5 |
+| sb-rt/tests/w1_replay.rs | home cases with `STRADA_HOME` absent or blank (the default home is under `%LOCALAPPDATA%`); atomic cases that write or move onto a folder or below a file (`EPERM`, `ENOENT` for `EISDIR`, `ENOTDIR`); mode bits of the atomic cases are not compared | see `answers_by_the_system` |
+| sb-log/tests/logger_replay.rs | broken cases lying in a file or a link to one, and names ending "name too long" (Windows says `ENOENT`) | see the test |
+| sb-log/tests/paths_replay.rs | `a checkout that is a file`, `a home at 9` to `a home at 12`; separators and the current drive are folded on both sides | 5 |
+| sb-security/tests/replay.rs | answers that depend on the system (`answered_by_the_system`): `ENOTDIR`; `ftruncate` refusals; `userpaths` messages with `file:`, `:/` or `\`; paths with `\`; lease root `$W/rootowner` (owner checkout `/`); `open`, `write`, `open-inside` answers with `EISDIR`; `lease` of `Scripts`. Separators and drive letters are folded on both sides | see the test |
+| sb-security/tests/w2_sec3_replay.rs | `tls` answers with `ENOTDIR` (a path below a file; Windows says `ENOENT`) | see the test |
+| sb-security/tests/w2_sec2_replay.rs | the `corrupted-after` and `deleted-after` worlds (Windows lets nobody overwrite or delete the open database); `w2_sec2_instance_authorization.rs` checks an unreadable database there | see the test |
 
 Recordings read back differently on Windows, where libuv or the file system answers otherwise:
 
@@ -198,3 +210,10 @@ Recordings read back differently on Windows, where libuv or the file system answ
 - sb-codeintel `replay_framework.rs`, `odd TypeScript`: classes from folders named outside ASCII
   are listed in another order, so it is compared with the classes and the prompt's lines sorted
   and without the content hash. Exact order and hash are checked on Linux and macOS only.
+- sb-values `tests/replay/mod.rs`, `guidance`: compared with `\` read as `/`.
+- sb-acceptance replays: a path under the case's folder is compared with `\` read as `/`
+  (`tests/slashed/mod.rs`), and `replay_files.rs` reads every recorded mode as a new file's.
+- sb-acceptance `replay_w6a.rs`, `controls` cases whose file names sort differently without case:
+  NTFS order decides which files are read, so `calls` is not compared; what they found is.
+- sb-acceptance `replay_author.rs`, such `checkout` cases: the calls to the code index are compared
+  in either order.

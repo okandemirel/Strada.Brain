@@ -111,9 +111,13 @@ fn read_file(path: &str) -> Result<Vec<u8>, FsError> {
             message: node_fs::null_byte_path("path", path),
         });
     }
-    fs::read(path).map_err(|error| {
+    fs::read(path).map_err(|mut error| {
+        // Windows refuses `std`'s open of a directory, where Node's takes it.
+        if cfg!(windows) && fs::metadata(path).is_ok_and(|found| found.is_dir()) {
+            error = node_fs::node_error("EISDIR");
+        }
         // A directory opens; it is the read that fails, and Node names no path then.
-        if error.kind() == std::io::ErrorKind::IsADirectory {
+        if node_fs::code(&error) == "EISDIR" {
             FsError::new(&error, "read")
         } else {
             FsError::new(&error, &format!("open '{path}'"))

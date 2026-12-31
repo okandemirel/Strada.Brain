@@ -14,7 +14,9 @@ use std::sync::{Mutex, PoisonError};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_log::Meta;
-use sb_replay::{Case, Outcome, TempDir, assert_replay, number, object, to_number};
+use sb_replay::{
+    Case, Outcome, TempDir, assert_replay, load_here, number, object, replay, to_number,
+};
 use sb_security::Error;
 use sb_security::security::auth_hardened::{
     self as auth, AuthConfigPatch, AuthResult, AuthUser, BruteForceOptions, BruteForceProtection,
@@ -861,6 +863,8 @@ fn tls(case: &Case) -> Value {
         })
     });
     let written = sb_js::json::stringify(&out).expect("json");
+    // As JSON writes it, each `\` twice.
+    let root_text = root_text.replace('\\', "\\\\");
     sb_js::json::parse(&written.replace(&root_text, "$D")).expect("json")
 }
 
@@ -1053,7 +1057,21 @@ static ONE_FILE: Mutex<()> = Mutex::new(());
 fn replay_file(path: PathBuf) {
     let _turn = ONE_FILE.lock().unwrap_or_else(PoisonError::into_inner);
     pin_world();
-    assert_replay(&path, run);
+    if !cfg!(windows) {
+        assert_replay(&path, run);
+        return;
+    }
+    // Left out on Windows: the recorded answers with `ENOTDIR`, a path below a file. Windows says
+    // `ENOENT` there, to Node too. Listed in sb-proc/RECORD-W10-WIN1.md.
+    let mut cases = load_here(&path).expect("the fixture");
+    cases.retain(|case| match &case.expect {
+        Outcome::Ok(value) => !sb_js::json::stringify(value)
+            .expect("json")
+            .contains("ENOTDIR"),
+        Outcome::Err { message, .. } => !message.contains("ENOTDIR"),
+    });
+    let report = replay(&cases, run);
+    assert!(report.failed == 0, "{}: {report}", path.display());
 }
 
 fn fixture(name: &str) -> PathBuf {
