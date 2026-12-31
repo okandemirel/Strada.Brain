@@ -215,3 +215,5 @@ new module, `mod` lines and imports in every program, for about 0.3% of the test
 - The six play-through cases that part 2 removed ran under the manager's own tickets; their
   recorded twins do not. A ticket that refuses the second round of a catalogue walk failed no
   test any more. `tests_part3` now replays those six under the manager's own tickets too.
+- Repaired: `sb-providers/tests/w3_prv2_wire.rs` skipped a fixture it could not read, so packing
+  had taken its 2137 cases out of the run without a word. It now counts what it played.
