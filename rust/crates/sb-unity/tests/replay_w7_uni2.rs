@@ -2,13 +2,11 @@
 //! `heldout.json` of another seed, recorded after the port matched. `SB_HELD_OUT` names one more.
 //! A PNG the call wrote is compared by what it holds, not by its compressed bytes (`picture`).
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::io::Read as _;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -716,7 +714,7 @@ fn setup_case(input: &Value) -> Value {
     let bin = TempDir::new().unwrap();
     let python = bin.join("python3");
     std::fs::write(&python, "#!/bin/sh\necho 'no venv here' >&2\nexit 1\n").unwrap();
-    std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(&python, 0o755).unwrap();
     set_env(env_of(&[
         ("PATH", &format!("{}:/usr/bin:/bin", bin.path())),
         ("STRADA_ASSETS_LOCAL_ROOT", &world.root),
@@ -1102,6 +1100,9 @@ fn recorded_cases_replay() {
             let expect = read(case.expect.clone(), &inputs(case));
             case.expect = expect;
         }
+        // Left out on Windows, not run: `setup` runs a `#!/bin/sh` fake of `python3`, and must
+        // never reach a real one.
+        cases.retain(|case| !(cfg!(windows) && case.op == "setup"));
         assert!(!cases.is_empty(), "{}: no cases", file.display());
         let report = sb_replay::replay(&cases, |case| read(run(case, &blobs), &inputs(case)));
         assert!(report.failed == 0, "{}: {report}", file.display());

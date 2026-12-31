@@ -1,6 +1,5 @@
 //! `generator-auto-provider.test.ts`.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 #[path = "uni3_common/refusing.rs"]

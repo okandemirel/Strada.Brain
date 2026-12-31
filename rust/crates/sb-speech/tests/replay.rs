@@ -1,6 +1,5 @@
 //! The cases recorded from the original (`rust/fixtures/sb-speech/W7-SPCH/record.ts`), replayed:
 //! results, error text and the order of collaborator calls, log lines among them.
-#![cfg(unix)]
 // Byte offsets into recorded JSON, at ASCII marks.
 #![allow(
     clippy::unwrap_used,
@@ -12,6 +11,8 @@
 mod support;
 
 use std::fs;
+// Unix only: the mode bit of the fakes.
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::rc::Rc;
@@ -46,27 +47,31 @@ fn set_up(home: &str) {
     for dir in ["proj/sub", "proj/folder.ogg", "fake-bin"] {
         fs::create_dir_all(format!("{home}/{dir}")).unwrap();
     }
-    let fake = format!("{home}/fake-bin");
-    let program = |name: &str, body: String| {
-        let path = format!("{fake}/{name}");
-        write(&path, format!("#!/bin/sh\n{body}").as_bytes());
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-    };
-    program(
-        "which",
-        format!("cat \"{fake}/which.out\"\nexit $(cat \"{fake}/which.code\")\n"),
-    );
-    program(
-        "ffmpeg",
-        format!(
-            "for a; do echo \"$a\" >> \"{fake}/ffmpeg.args\"; if [ \"$p\" = \"-i\" ]; then cp \
-             \"$a\" \"{fake}/ffmpeg.in\"; fi; p=$a; done\ncase $(cat \"{fake}/ffmpeg.mode\") in\n  \
-             fail) echo boom >&2; exit 1;;\n  lines) printf 'one\\n\\ntwo  \\n' >&2; exit 3;;\n  \
-             signal) kill -9 $$;;\n  flood) head -c 1200000 /dev/zero | tr '\\0' x >&2; exit 1;;\n  \
-             silent) exit 0;;\nesac\ncp \"{fake}/ffmpeg.out\" \
-             \"$p\"\n"
-        ),
-    );
+    // Unix only: `which` and `ffmpeg` are `#!/bin/sh` fakes.
+    #[cfg(unix)]
+    {
+        let fake = format!("{home}/fake-bin");
+        let program = |name: &str, body: String| {
+            let path = format!("{fake}/{name}");
+            write(&path, format!("#!/bin/sh\n{body}").as_bytes());
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        program(
+            "which",
+            format!("cat \"{fake}/which.out\"\nexit $(cat \"{fake}/which.code\")\n"),
+        );
+        program(
+            "ffmpeg",
+            format!(
+                "for a; do echo \"$a\" >> \"{fake}/ffmpeg.args\"; if [ \"$p\" = \"-i\" ]; then cp \
+                 \"$a\" \"{fake}/ffmpeg.in\"; fi; p=$a; done\ncase $(cat \"{fake}/ffmpeg.mode\") in\n  \
+                 fail) echo boom >&2; exit 1;;\n  lines) printf 'one\\n\\ntwo  \\n' >&2; exit 3;;\n  \
+                 signal) kill -9 $$;;\n  flood) head -c 1200000 /dev/zero | tr '\\0' x >&2; exit 1;;\n  \
+                 silent) exit 0;;\nesac\ncp \"{fake}/ffmpeg.out\" \
+                 \"$p\"\n"
+            ),
+        );
+    }
     for (file, content) in [
         ("a.ogg", "ogg-bytes"),
         ("sub/b.MP3", "mp3-bytes"),
@@ -462,11 +467,18 @@ fn replay(file: &str) {
         marks: std::cell::Cell::new(0),
         home,
     };
-    sb_replay::assert_replay(&path, |case| match case.op.as_str() {
+    let mut cases = sb_replay::load_here(&path).unwrap();
+    // Left out on Windows, not run: these ops run the `/bin/sh` fakes of `which` and `ffmpeg`.
+    cases.retain(|case| {
+        !(cfg!(windows) && matches!(case.op.as_str(), "local" | "incoming" | "ticks"))
+    });
+    assert!(!cases.is_empty(), "{}: no cases", path.display());
+    let report = sb_replay::replay(&cases, |case| match case.op.as_str() {
         // This process has a logger: tests/no_logger.rs replays these.
         "noLogger" => case.expect.clone(),
         _ => world.run(case),
     });
+    assert!(report.failed == 0, "{}: {report}", path.display());
 }
 
 #[test]

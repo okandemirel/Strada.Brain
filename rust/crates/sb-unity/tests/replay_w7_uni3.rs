@@ -1,14 +1,12 @@
 //! Cases recorded from the original (`fixtures/sb-unity/W7-UNI3/record.ts`): `cases.json`, and
 //! `heldout.json` of another seed, recorded after the port matched. `SB_HELD_OUT` names one more.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::future::Future;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -836,7 +834,7 @@ fn prerender_case(case: &Value) -> Value {
     let editor = format!("{}/unity", world.root);
     let holds_editor = std::fs::read(&editor).is_ok_and(|bytes| bytes.starts_with(b"#!"));
     if holds_editor {
-        std::fs::set_permissions(&editor, std::fs::Permissions::from_mode(0o755)).unwrap();
+        sb_log::node_fs::set_mode(&editor, 0o755).unwrap();
     }
     world.home(&[(
         "STRADA_UNITY_CLI".to_owned(),
@@ -887,6 +885,12 @@ fn recorded_cases_replay() {
     }
     files.extend(std::env::var_os("SB_HELD_OUT").map(Into::into));
     for file in files {
-        sb_replay::assert_replay(&file, run);
+        let mut cases = sb_replay::load_here(&file).unwrap();
+        // Left out on Windows, not run: the recorded editor of `prerender` is a `#!/bin/sh`
+        // stand-in.
+        cases.retain(|case| !(cfg!(windows) && case.op == "prerender"));
+        assert!(!cases.is_empty(), "{}: no cases", file.display());
+        let report = sb_replay::replay(&cases, run);
+        assert!(report.failed == 0, "{}: {report}", file.display());
     }
 }
