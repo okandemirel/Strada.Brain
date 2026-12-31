@@ -19,7 +19,7 @@ tests calls it yet.
 
 W10-33: the message handler has one implementation, with the routing step passed in.
 
-Lines: the originals 2806, 639, 145 and 274 (`di-container.ts`, left out). Rust: `bootstrap_wiring` 925, `shutdown_handlers` 485, `bootstrap.rs` and `bootstrap/` 6629, of which `compose/product/` 421; this unit's tests 7853.
+Lines: the originals 2806, 639, 145 and 274 (`di-container.ts`, left out). Rust: `bootstrap_wiring` 925, `shutdown_handlers` 485, `bootstrap.rs` and `bootstrap/` 6633, of which `compose/product/` 430; this unit's tests 8964.
 
 ## The composition
 
@@ -37,13 +37,21 @@ Lines: the originals 2806, 639, 145 and 274 (`di-container.ts`, left out). Rust:
 
 ## Not done
 
+- `get_framework_knowledge`: a `buildFrameworkKnowledgeSection()` that throws (the knowledge
+  database failing to read) reaches the planning call in the original; here the section is
+  absent. The change that closes it: `sb_goals`' `Section` has to be able to fail. That is not
+  additive.
+- `bootstrap` hands its result over one turn sooner than the original, whose `return await
+  bootstrapImpl(...)` (`bootstrap.ts` 562) adds one; the same before the teardown of a failed
+  boot. Not repaired, no test.
 - No start path calls `bootstrap`.
 - The boot recordings cover the CLI, the daemon, the daemon with agents and delegation, and a
   mid-boot failure. Other channels: only in the check below, whose inputs are not kept.
 - Cases: `ported-tests.txt`. Every row is mapped to a Rust test or says why it is left out
-  (the DI container's, and one that checks the TypeScript test's own fixture). A few
-  assertions of the mapped rows are read from the Rust source, where no running boot answers
-  them back.
+  (the DI container's, one that checks the TypeScript test's own fixture, the dropped
+  `setTierRouter` assertion, and cases other units deferred that are not the composition
+  root's). Where the original case itself reads the TypeScript source, its Rust test reads the
+  Rust source (`w10_boot2_source_wiring.rs`, one test of `w10_boot2_stages.rs`).
 - No test: `hooks.enable()` in `initialize_learning`, the delegated-task orchestrator lookup of
   `compose/daemon.rs`, `ManagerFeed`, a second `close_shared`.
 - Windows: the IPC channel of the shutdown handlers does nothing there; the signal and
@@ -69,18 +77,46 @@ Lines: the originals 2806, 639, 145 and 274 (`di-container.ts`, left out). Rust:
 
 ## Await points
 
-`initialize_rag`: one yield in the dimension-mismatch branch (`await import`), the pipeline's
-`initialize`. Indexing is started and not awaited.
-`initialize_learning`: one yield before the intervention engine.
-`create_supervisor_execute_node_bridge`: the worker run.
-`initialize_workspace_runtime`: none.
-`start_framework_sync`: detached; the module import, then `boot_sync`.
-The `compose_*` functions: placed by reading the original, not checked against a recording.
-Dynamic imports are a yield each.
-`BootstrapDisposables::teardown`: each disposer in turn.
-`create_shutdown_handler`: the steps in the original's order, raced against 60 s.
-`setup_shutdown_handlers`: the shutdown step, then the after step.
-`wire_message_handler`'s handler: transcription, pre-route (multi-agent), routing.
+`bootstrap.ts` line numbers in brackets. Verified by listing every `.await` and `yield_now` of
+these functions and every `await` of `bootstrapImpl`, and pairing them by reading. Turn counts
+in a running test (`w10_boot2_project_vault.rs`) cover two places only: `compose_vaults` with
+the vaults off and no project (12), and the session and intelligence stages of
+`compose_run_dependencies`. The rest is not checked against a recording. A dynamic import is a
+yield; an `await` of an async function is one turn after its end.
+
+- `bootstrap`: `compose_all` (562, one turn short, see "Not done"); the teardown (564).
+  `compose_all` awaits the `compose_*` functions directly: they are one function there.
+- `compose_providers`: provider runtime stage (738); knowledge stage (782); [RAG] the DocRAG
+  import (815); ops monitoring stage (859). The framework sync is started, not awaited.
+- `start_framework_sync` (detached): the module import (669); `boot_sync` (690). The watcher
+  start (717) is left out with its option (W10-19).
+- `compose_vaults`: the registry import (937); [no embedder] the `path` import (946) and the
+  fallback's `initialize` (950); in `build_vaults`, the Unity vault import (1009); [vaults on]
+  import (1036) and discovery (1037); self vault (1053, 1060, 1061); Obsidian (1073, 1074);
+  `register_project`, the path-policy import (1096) and [not covered] `basename` (1105),
+  `create` (1108), the stage import (1118); framework vaults (1148, 1149, 1155, 1166);
+  `register_knowledge` [project] (1192, 1193, 1195, 1196, 1204); [knowledge vault] the writer
+  import (1285).
+- `compose_tools`: tool registry stage (1294); the skill manager import (1313); `load_all`
+  (1355); `connect_external_servers` [servers] the import (1369), the connections (1370).
+- `compose_run_dependencies`: session runtime stage (1411); runtime intelligence stage (1425).
+- `compose_orchestrator`: tool chain stage (1642).
+- `compose_tasks`: task runtime stage (1669); `open_checkpoints`, two imports (1726, 1727);
+  [note writer] its import (1838). The checkpoint lookup (1753) is the handler's, not the boot's.
+- `compose_daemon` (daemon only): `start_agent_core`, five imports (1916, 1917, 1918, 1920,
+  1921); multi-agent stage (2012); [delegation with model intelligence] two imports (2066,
+  2067); consolidation stage (2114); deployment stage (2127).
+- `compose_runtime`: finalization stage (2376). The post-setup handler awaits its delay and
+  delivery (2318, 2322) when a channel calls it.
+- Disposers await when the teardown runs them, not during the boot.
+
+Outside `compose_*`: `initialize_rag` has one yield in the dimension-mismatch branch and the
+pipeline's `initialize` (indexing is started, not awaited); `initialize_learning` one yield
+before the intervention engine; `create_supervisor_execute_node_bridge` the worker run;
+`initialize_workspace_runtime` none; `BootstrapDisposables::teardown` each disposer in turn;
+`create_shutdown_handler` the steps in the original's order, raced against 60 s;
+`setup_shutdown_handlers` the shutdown step, then the after step; `wire_message_handler`'s
+handler transcription, pre-route (multi-agent), routing.
 
 ## Changes outside this unit
 
@@ -102,6 +138,8 @@ Dynamic imports are a yield each.
 - `sb-web`, not additive: the dashboard holds the identity manager as
   `Rc<RefCell<IdentityStateManager>>`, the one the boot changes (one test helper follows).
   Additive: `DaemonContext` is `Clone`; `DashboardServer::has_identity_manager`.
+- `sb-tasks`, additive, test builds only: `CampaignStatusSource::layer_for_tests`; the
+  `test-hooks` feature of `sb-app` turns that of `sb-tasks` on.
 
 ## The composition against the original: what was settled
 
@@ -140,9 +178,8 @@ Differences that stay, none of them this unit's:
 
 - The `canvas:save` and `code:request_file` warnings of the web channel: W10-11 left them out.
 - `/metrics`: the `nodejs_*` series and the heap and memory values of `strada_memory_usage_bytes`.
-- The original leaves `web-identities.db-wal` and `-shm`: the second connection to that store
-  (`instance-authorization.ts`) is closed by no shutdown step on either side; the original ends
-  by `process.exit`, the check's Rust child by returning.
+- After the shutdown the original leaves `web-identities.db-wal` and `web-identities.db-shm`
+  behind; the check's Rust child does not.
 - A failed boot aborts a model probe on its way: how far the request got depends on the moment.
 
 - Channels: CLI, web, web with CLI, web with Telegram up to the connection (made to fail there).
@@ -165,7 +202,15 @@ Repaired, each with a test that fails without it:
 - The boot recordings and their test cloned the framework packages from GitHub. `fake-git.sh`
   answers the clone with an invented package; the recordings were made again, with `.strada` and
   `.strada-memory` removed from the repository root before each. The sync no longer ends last,
-  so its lines are compared as a strand of their own.
+  so its lines are compared as a strand of their own: both, in order.
+- Other tests cloned too (`w10_boot2_project_vault.rs`), and the updater of the boot tests ran
+  `git fetch` in the checkout. The fake now answers these and both use it. Checked with a git
+  shim on `PATH` over every `w10_boot*` binary.
+- Speech, the updater and Slack read the process environment, not the launcher's
+  (`w10_boot2_host.rs`).
+- The vault range took one turn more than the original's inline code, and the session and
+  intelligence stages one turn less each (`w10_boot2_project_vault.rs`).
+- The skill load was awaited through a second task, one turn more. No test of its own.
 
 Found and left: `compose/product/watch.rs` is built and handed to the sync pipeline, but nothing
 asks it to watch: W10-19 took out the one call. `FrameworkSyncPipeline::new` (sb-codeintel) requires a watcher, so taking it out
@@ -181,9 +226,6 @@ git is 2.43: `xtask --test fix_guarded_rewrite_test` (3 tests) and
 
 ## Differences left, found by reading
 
-- `get_framework_knowledge`: `buildFrameworkKnowledgeSection()` throwing (the knowledge
-  database failing to read) reaches the planning call in the original; here the section is
-  absent, because `sb_goals`' `Section` cannot fail. Changing it is not additive.
 - Not reachable: a failing MCP `close()` (the original's catches its own), a throwing
   `registerVaultRegistry` (nothing to subscribe before the WebSocket server is set), and an
   agent without an orchestrator of its own.
@@ -202,5 +244,7 @@ Tested base: `origin/feat/rust-next` at 96f0889c, merged. Node 26.15.0; `claude`
 - `cargo test -p sb-app` under a CPU load of three busy loops per core: one failure,
   `w10_boot1_check_links::links_are_followed_as_the_original_s_trigger_follows_them` (another
   unit's file watch test), which passes without the load. `w10_boot2_boot` under the load: 5 of 5.
-
-- End: Thu Dec 31 14:03:00 UTC 2026
+- After the last changes: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass;
+  `cargo test -p sb-app -p sb-tasks`: 1458 passed, none failed. The shards above were not run
+  again. Under `strace`, no `w10_boot*` binary ran a real `git` `clone`, `fetch`, `pull` or
+  `ls-remote`, or connected to an address other than loopback.
