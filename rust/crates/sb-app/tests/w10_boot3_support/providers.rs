@@ -47,6 +47,8 @@ pub struct Wire {
     pub asked: RefCell<Vec<String>>,
     /// The model each request named.
     pub models: RefCell<Vec<String>>,
+    /// The body of each request, as sent.
+    pub bodies: RefCell<Vec<String>>,
     /// The tokens a reply reports, in and out; 10 and 5 unless set.
     pub usage: Cell<Option<(u32, u32)>>,
 }
@@ -63,6 +65,9 @@ impl Fetch for Wire {
         }
         .unwrap_or_default();
         self.models.borrow_mut().push(model.clone());
+        if let Some(FetchBody::Text(text)) = &init.body {
+            self.bodies.borrow_mut().push(text.to_string());
+        }
         let (input, output) = self.usage.get().unwrap_or((10, 5));
         let response = if url.contains("/messages") {
             reply(

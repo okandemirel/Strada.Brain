@@ -1,5 +1,7 @@
 //! The `BootHost` of a real process, built without starting anything.
 
+#![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
+
 use std::cell::RefCell;
 use std::io::{Read as _, Write as _};
 use std::rc::Rc;
@@ -29,6 +31,7 @@ fn options(home: &str) -> HostOptions {
         module_dir: format!("{home}/dist/core"),
         nodehost_script: format!("{home}/host.mjs"),
         cwd: home.to_owned(),
+        http: Rc::new(Client::global()),
         tool_modules: Rc::new(NoToolModules),
         stt_modules: Rc::new(NoSttModules),
     }
