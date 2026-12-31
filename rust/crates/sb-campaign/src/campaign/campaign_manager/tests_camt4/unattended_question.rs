@@ -11,7 +11,12 @@ use super::{CampaignManager, Rig, js, plan, run_test, wait_for, write};
 async fn prompts_after_blocking(result: &str) -> (String, String) {
     let rig = Rig::new("");
     write(rig.path("docs/Orchard_GDD.md"), "# Orchard GDD");
-    rig.planner.ladder.borrow_mut().push(plan("A", "build"));
+    rig.planner
+        .ladder
+        .borrow_mut()
+        .ladder
+        .milestones
+        .push(plan("A", "build"));
     let mut options = rig.options();
     options.retry_adoption_grace_ms = Some(5.0);
     let manager = CampaignManager::new(options);
@@ -27,10 +32,8 @@ async fn prompts_after_blocking(result: &str) -> (String, String) {
         .unwrap();
     let tasks = rig.tasks.clone();
     wait_for("the sprint", || tasks.submitted() == 1).await;
-    tasks.update("task_1", |t| {
-        t.status = TaskStatus::Blocked;
-        t.result = Some(js(result));
-    });
+    tasks.mark_terminal("task_1", TaskStatus::Blocked);
+    tasks.set_result("task_1", result);
     tasks.emit("task:blocked", "task_1", result);
     wait_for("the resubmit", || tasks.submitted() == 2).await;
     let prompts = (tasks.prompt(0), tasks.prompt(1));

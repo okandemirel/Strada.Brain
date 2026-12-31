@@ -65,8 +65,7 @@ fn nudges_a_blocked_sprint_with_the_autonomous_mandate_instead_of_waiting_on_a_p
         h.start_gdd("# GDD");
         h.submitted(1).await;
 
-        h.tasks
-            .emit("task:blocked", "task_1", Some("blocked:ask_user"));
+        h.tasks.emit("task:blocked", "task_1", "blocked:ask_user");
         h.submitted(2).await;
         assert!(h.tasks.prompt(1).contains("do not ask the user"));
     });
@@ -80,11 +79,8 @@ fn re_drafts_when_a_completed_draft_never_wrote_the_gdd_file() {
         let campaign = h.start_idea("a puzzle game");
         assert_eq!(campaign.with(|c| c.state), CampaignState::DraftingGdd);
 
-        h.tasks.emit(
-            "task:completed",
-            "task_1",
-            Some("I described the GDD in chat"),
-        );
+        h.tasks
+            .emit("task:completed", "task_1", "I described the GDD in chat");
         h.submitted(2).await;
         assert!(h.tasks.prompt(1).contains("never wrote the GDD file"));
     });
@@ -115,7 +111,7 @@ fn adopts_the_executors_own_retry_instead_of_resubmitting_and_burning_an_attempt
         h.tasks.emit(
             "task:blocked",
             "task_1",
-            Some("Transient failure — provider cooldown. Auto-retry 1/10 in ~30s."),
+            "Transient failure — provider cooldown. Auto-retry 1/10 in ~30s.",
         );
 
         // After the grace window the campaign adopts the retry: no resubmission.
@@ -128,7 +124,7 @@ fn adopts_the_executors_own_retry_instead_of_resubmitting_and_burning_an_attempt
 
         // The adopted retry completing walks the ladder normally.
         h.tasks
-            .emit("task:completed", &retry_id, Some("sprint A done via retry"));
+            .emit("task:completed", &retry_id, "sprint A done via retry");
         h.submitted(2).await;
     });
 }
@@ -146,7 +142,7 @@ fn resumes_a_paused_startup_recovered_gdd_draft_instead_of_wedging_forever() {
         h.tasks.mark_terminal("task_1", TaskStatus::Paused);
 
         resume_active(h).await;
-        assert!(h.tasks.resumed("task_1"));
+        assert!(h.tasks.was_resumed("task_1"));
         wait_for("a new draft task", || {
             h.stored(&id).draft_task_id.as_deref() != Some("task_1")
         })
@@ -169,8 +165,8 @@ fn a_paused_sprint_is_resubmitted_with_the_milestones_current_prompt_not_replaye
         h.tasks.mark_terminal("task_1", TaskStatus::Paused);
 
         resume_active(h).await;
-        assert!(!h.tasks.resumed("task_1"));
-        assert!(h.tasks.cancelled("task_1"));
+        assert!(!h.tasks.was_resumed("task_1"));
+        assert!(h.tasks.was_cancelled("task_1"));
         h.submitted(2).await;
         let fresh = h.stored(&id);
         assert_eq!(fresh.milestones[0].budgets.attempts, 1.0);
@@ -191,7 +187,7 @@ fn revival_cancels_the_old_lineages_live_tip_before_resubmitting() {
         h.tasks.mark_terminal("task_1", TaskStatus::Blocked);
 
         assert!(revive(h).await);
-        assert!(h.tasks.cancelled("task_1"));
+        assert!(h.tasks.was_cancelled("task_1"));
         // A supersession: the resubmitted attempt is task_1's child, and the keep-alive
         // must not read the cancel as a stop order (measured 2026-09-08 15:19).
         assert_eq!(
@@ -209,7 +205,7 @@ fn a_retirement_the_campaign_can_come_back_from_is_a_supersession_not_a_stop_ord
         let id = started(h, "# GDD").await;
         h.fail_until_stopped(&id, "compile error CS0246").await;
         assert_eq!(h.stored(&id).state, CampaignState::Failed);
-        for task in h.tasks.all_cancelled() {
+        for task in h.tasks.cancelled() {
             assert_eq!(
                 h.tasks.cancel_reason(&task),
                 Some(TaskCancelReason::Superseded)
@@ -234,7 +230,7 @@ fn a_third_time_box_overrun_charges_an_attempt_instead_of_running_unbounded() {
         h.tasks.emit(
             "task:blocked",
             "task_1",
-            Some("Transient failure — provider hiccup"),
+            "Transient failure — provider hiccup",
         );
         h.submitted(2).await;
 
@@ -270,7 +266,7 @@ fn a_time_box_that_outlives_the_attempt_budget_still_gets_the_bounded_recovery()
             h.tasks.emit(
                 "task:blocked",
                 &format!("task_{}", h.tasks.submitted()),
-                Some("Transient failure — provider hiccup"),
+                "Transient failure — provider hiccup",
             );
         };
         overrun(h);
@@ -324,10 +320,10 @@ fn cancels_the_abandoned_lineage_on_every_resubmit_not_only_on_revive() {
         h.tasks
             .set_updated_at(&retry_id, sb_rt::date_now() - 30.0 * 60_000.0);
         h.tasks
-            .emit("task:failed", "task_1", Some("the sprint failed outright"));
+            .emit("task:failed", "task_1", "the sprint failed outright");
         h.submitted(2).await;
 
-        assert!(h.tasks.cancelled(&retry_id));
+        assert!(h.tasks.was_cancelled(&retry_id));
     });
 }
 
@@ -345,7 +341,7 @@ fn an_executor_cancellation_of_an_exhausted_milestone_still_self_revives() {
         h.save(&staged);
         let before = h.tasks.submitted();
         CampaignTasks::cancel(&*h.tasks, &task_id, None).unwrap();
-        h.tasks.emit("task:cancelled", &task_id, None);
+        h.tasks.emit("task:cancelled", &task_id, "");
 
         wait_for("a revival armed or a resubmission", || {
             h.stored(&id).auto_revive_at.is_some() || h.tasks.submitted() > before
@@ -411,8 +407,8 @@ fn a_milestone_that_has_not_run_yet_is_not_legacy_and_a_shared_preamble_is_not_o
 
         resume_active(h).await;
 
-        assert!(!h.tasks.cancelled(&shares_preamble));
-        assert!(!h.tasks.cancelled(&matches_unsubmitted));
+        assert!(!h.tasks.was_cancelled(&shares_preamble));
+        assert!(!h.tasks.was_cancelled(&matches_unsubmitted));
     });
 }
 
@@ -445,8 +441,8 @@ fn a_task_that_quotes_a_legacy_milestones_prompt_is_not_that_milestone() {
 
         resume_active(h).await;
 
-        assert!(!h.tasks.cancelled(&quoting));
-        assert!(h.tasks.cancelled(&its_own));
+        assert!(!h.tasks.was_cancelled(&quoting));
+        assert!(h.tasks.was_cancelled(&its_own));
     });
 }
 
@@ -466,7 +462,7 @@ fn a_campaign_persisted_before_ownership_existed_still_retires_its_orphans() {
 
         resume_active(h).await;
 
-        assert!(h.tasks.cancelled(&orphan_id));
+        assert!(h.tasks.was_cancelled(&orphan_id));
     });
 }
 
@@ -486,7 +482,7 @@ fn does_not_retire_another_mission_that_merely_shares_an_opening() {
 
         resume_active(h).await;
 
-        assert!(!h.tasks.cancelled(&stranger));
+        assert!(!h.tasks.was_cancelled(&stranger));
         assert_eq!(h.tasks.cancel_reason(&stranger), None);
     });
 }
@@ -515,7 +511,7 @@ fn cancels_an_abandoned_mission_the_campaign_no_longer_points_at() {
 
         resume_active(h).await;
 
-        assert!(h.tasks.cancelled(&orphan_id));
+        assert!(h.tasks.was_cancelled(&orphan_id));
     });
 }
 
@@ -535,8 +531,8 @@ fn retires_the_lineage_root_so_future_children_inherit_the_cancel() {
 
         resume_active(h).await;
 
-        assert!(h.tasks.cancelled(&child_id));
-        assert!(h.tasks.cancelled(&root_id));
+        assert!(h.tasks.was_cancelled(&child_id));
+        assert!(h.tasks.was_cancelled(&root_id));
     });
 }
 
@@ -553,7 +549,7 @@ fn cancels_a_delivered_campaigns_stragglers_at_boot_not_only_on_delivery() {
 
         resume_active(h).await;
 
-        assert!(h.tasks.cancelled(&retry_id));
+        assert!(h.tasks.was_cancelled(&retry_id));
     });
 }
 
@@ -612,8 +608,7 @@ fn names_the_structural_problem_while_the_test_gate_is_still_bouncing() {
         reach_final_sprint(h, "# GDD").await;
 
         // Final sprint completes with NO test verdict → the test gate bounces.
-        h.tasks
-            .emit("task:completed", "task_3", Some("shipping it"));
+        h.tasks.emit("task:completed", "task_3", "shipping it");
         h.submitted(4).await;
 
         let prompt = h.tasks.prompt(3);
@@ -783,7 +778,7 @@ fn verdict(detail: &str, unfiltered: bool) -> TaskTestVerdict {
 fn complete_green(h: &H, task: &str, said: &str) {
     h.tasks
         .set_verification(task, verdict(PLAYMODE_GREEN, true));
-    h.tasks.emit("task:completed", task, Some(said));
+    h.tasks.emit("task:completed", task, said);
 }
 
 /// `state === "done"`, then the delivery message: `done` is persisted before the report is sent.
@@ -822,8 +817,7 @@ fn refuses_delivery_on_a_filtered_green_the_whole_suite_must_be_seen() {
                 false,
             ),
         );
-        h.tasks
-            .emit("task:completed", "task_3", Some("green, shipping"));
+        h.tasks.emit("task:completed", "task_3", "green, shipping");
         h.submitted(4).await;
 
         assert_eq!(h.stored(&id).state, CampaignState::Executing);
@@ -849,8 +843,7 @@ fn names_the_tests_that_were_red_on_the_way_in_the_delivery_report() {
                 ..verdict(SUITE_GREEN, true)
             },
         );
-        h.tasks
-            .emit("task:completed", "task_3", Some("green, shipping"));
+        h.tasks.emit("task:completed", "task_3", "green, shipping");
         delivery(h, &id).await;
 
         let report = h
@@ -864,7 +857,7 @@ fn names_the_tests_that_were_red_on_the_way_in_the_delivery_report() {
         assert!(report.contains("SlowCooling_KeepsGlazeIntact"));
         assert!(report.contains("+3 more"));
         // A DELIVERED campaign is not recoverable: whatever it retired was hard cancelled.
-        for task in h.tasks.all_cancelled() {
+        for task in h.tasks.cancelled() {
             assert_eq!(h.tasks.cancel_reason(&task), None);
         }
     });
@@ -1071,13 +1064,9 @@ fn does_not_build_while_earlier_proofs_are_missing_and_says_so_instead_of_passin
         };
         *h.ctl.build_verdict.borrow_mut() = original.clone();
         // Its planner has no `resolveCoverageGaps`.
-        let planner = FakePlanner::default();
-        *planner.resolve.borrow_mut() = Rc::new(|_| {
-            Err(crate::Error::new(
-                "this.planner.resolveCoverageGaps is not a function",
-            ))
-        });
-        let planner: Rc<dyn CampaignPlanning> = Rc::new(planner);
+        let planner = FakePlanner::standard();
+        *planner.resolve.borrow_mut() = None;
+        let planner: Rc<dyn CampaignPlanning> = planner;
         let counted = builds.clone();
         // The first manager stays attached, as in the original.
         h.manager = h.new_manager(|options| {
@@ -1098,8 +1087,7 @@ fn does_not_build_while_earlier_proofs_are_missing_and_says_so_instead_of_passin
         let id = reach_final_sprint(h, "# GDD").await;
         h.tasks
             .set_verification("task_3", verdict(SUITE_GREEN, true));
-        h.tasks
-            .emit("task:completed", "task_3", Some("green, shipping"));
+        h.tasks.emit("task:completed", "task_3", "green, shipping");
         h.submitted(4).await;
         assert_eq!(
             builds.get(),

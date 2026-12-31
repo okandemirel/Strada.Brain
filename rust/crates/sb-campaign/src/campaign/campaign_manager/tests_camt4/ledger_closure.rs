@@ -27,10 +27,10 @@ use sb_js::JsString;
 
 use super::super::delivery::{Cam4Parts, LedgerRead, RepoState, set_cam4_parts};
 use super::super::ledger_sync::closing_ledger;
-use super::{CampaignCell, CampaignManager, Rig, js, lossy, milestone, run_test};
+use super::{CampaignCell, CampaignManager, Rig, gaps, js, lossy, milestone, run_test};
 use crate::Error;
 use crate::campaign::campaign_planner::{
-    CampaignPlanner, CoverageGaps, EvidenceBearingMilestone, closing_fact, quotable_facts_of,
+    CampaignPlanner, EvidenceBearingMilestone, closing_fact, quotable_facts_of,
 };
 
 const REV_NOW: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -265,14 +265,11 @@ fn paths(mode: Option<ScopeGateMode>, dirty: bool) -> Paths {
     let rig = Rig::new("project");
     let asked: Rc<RefCell<Vec<Vec<JsString>>>> = Rc::default();
     let seen = asked.clone();
-    *rig.planner.resolve.borrow_mut() = Some(Box::new(move |_, requirements| {
-        seen.borrow_mut().push(requirements.to_vec());
-        Ok(CoverageGaps {
-            closed: requirements.to_vec(),
-            open: Vec::new(),
-            unasked: Vec::new(),
-        })
-    }));
+    rig.planner.set_resolve(move |requirements| {
+        seen.borrow_mut()
+            .push(requirements.iter().map(|r| js(r)).collect());
+        gaps(requirements, &[], &[])
+    });
     let mut options = rig.options();
     options.scope_gate_mode = mode;
     let manager = CampaignManager::new(options);

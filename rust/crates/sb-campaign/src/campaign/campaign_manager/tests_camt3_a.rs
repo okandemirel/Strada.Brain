@@ -141,16 +141,14 @@ fn to_when_that_retry_started_not_to_when_it_was_noticed() {
         let campaign = h.start("# GDD").with(|c| c.id.clone());
         h.wait_submitted(1).await;
         let retry_started_at = now_ms() - 60_000.0;
-        let retry = h
-            .tasks()
-            .submit_task("cli-local", &"the retry".into(), Some("task_1"));
-        h.tasks().set_created_at(&retry.id, retry_started_at);
+        let retry = h.tasks().submit_retry("cli-local", "the retry", "task_1");
+        h.tasks().set_created_at(&retry, retry_started_at);
 
         h.manager()
-            .adopt_task(&super::CampaignCell::new(h.stored(&campaign)), &retry.id)
+            .adopt_task(&super::CampaignCell::new(h.stored(&campaign)), &retry)
             .unwrap();
         let after = h.stored(&campaign).campaign.milestones[0].evidence.clone();
-        assert_eq!(after.task_id.as_deref(), Some(retry.id.as_str()));
+        assert_eq!(after.task_id.as_deref(), Some(retry.as_str()));
         assert_eq!(after.attempt_started_at_ms, Some(retry_started_at));
         // A retry this coordinator cannot read still moves the clock forward.
         h.manager()

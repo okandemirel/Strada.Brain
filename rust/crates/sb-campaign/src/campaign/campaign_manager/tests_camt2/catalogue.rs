@@ -71,7 +71,7 @@ fn runs(
 }
 
 fn player_manager(fx: &Fx, run: RunPlayer) -> Rc<CampaignManager> {
-    let mut options = fx.options(Planner::new());
+    let mut options = fx.options(FakePlanner::auditing(&[]));
     options.run_player = Some(run);
     fx.build(options)
 }

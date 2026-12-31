@@ -53,13 +53,12 @@ fn retries_a_failed_milestone_with_the_failure_appended_then_fails_loudly() {
         let id = h.id(&h.start_gdd("# GDD"));
         h.submitted(1).await;
 
-        h.tasks
-            .emit("task:failed", "task_1", Some("compile exploded"));
+        h.tasks.emit("task:failed", "task_1", "compile exploded");
         h.submitted(2).await;
         assert!(h.tasks.prompt(1).contains("compile exploded"));
 
         h.tasks
-            .emit("task:failed", "task_2", Some("compile exploded again"));
+            .emit("task:failed", "task_2", "compile exploded again");
         wait_for("the changed approach", || {
             h.ctl.told("Retrying with a changed approach")
         })
@@ -89,7 +88,7 @@ fn idea_mode_drafts_the_gdd_gates_on_approval_builds_after_evet() {
         assert!(h.tasks.prompt(0).contains("pears ripen in winter"));
 
         h.tasks
-            .emit("task:completed", "task_1", Some("wrote docs/Game_GDD.md"));
+            .emit("task:completed", "task_1", "wrote docs/Game_GDD.md");
         h.state(&id, CampaignState::AwaitingApproval).await;
         assert!(h.ctl.last_message().contains("Game_GDD.md"));
 
@@ -109,7 +108,7 @@ fn idea_mode_drafts_the_gdd_gates_on_approval_builds_after_evet() {
         assert!(h.tasks.prompt(1).contains("daha fazla bölüm ekle"));
 
         h.tasks
-            .emit("task:completed", "task_2", Some("revised GDD written"));
+            .emit("task:completed", "task_2", "revised GDD written");
         h.state(&id, CampaignState::AwaitingApproval).await;
         assert!(answer("cli-local", "evet").await);
         h.submitted(3).await;

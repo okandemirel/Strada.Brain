@@ -26,8 +26,8 @@ fn bounces_a_remediation_sprint_once_when_the_placeholder_art_count_did_not_drop
  {
     case(async |fx| {
         fx.fresh("campaigns-art-gate.db");
-        let planner =
-            Planner::new().audits(&["Blossom sprites: the flowering stage has no sprite sheet"]);
+        let planner = FakePlanner::auditing(&[])
+            .with_audit(&["Blossom sprites: the flowering stage has no sprite sheet"]);
         fx.start(fx.gated_options(planner));
         *fx.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
 
@@ -151,7 +151,7 @@ fn the_envelope_does_not_commit_without_the_project_write_lock() {
                 "--allow-empty",
             ],
         );
-        write(&join(&[&repo, "work.cs"]), "the sprint's work");
+        write(join(&[&repo, "work.cs"]), "the sprint's work");
         let held = join(&[&repo, ".strada", "locks", "project-write.lock"]);
         mkdirs(&held);
         let owner = format!(
@@ -160,9 +160,9 @@ fn the_envelope_does_not_commit_without_the_project_write_lock() {
             sb_log::node_process::host_name(),
             iso(now())
         );
-        write(&join(&[&held, "owner"]), &owner);
+        write(join(&[&held, "owner"]), &owner);
 
-        let mut options = fx.options(Planner::new());
+        let mut options = fx.options(FakePlanner::auditing(&[]));
         options.project_root = repo.clone();
         options.project_lock_timeout_ms = Some(50.0);
         let manager = fx.build(options);
@@ -212,7 +212,7 @@ fn only_a_host_incapability_exempts_the_player_run_a_broken_bundle_still_blocks(
 /// The managers these cases build: the timed one with the suite, a green compile and a
 /// resume delay of 20 ms.
 fn lane(fx: &Fx, run: RunPlayer) -> CampaignManagerOptions {
-    let mut options = fx.timed_options(Planner::new());
+    let mut options = fx.timed_options(FakePlanner::auditing(&[]));
     options.delivery_resume_delay_ms = Some(20.0);
     options.run_playmode_suite = Some(fx.suite_runner());
     options.verify_compile = Some(fx.clean_compiler());
@@ -604,7 +604,7 @@ fn a_run_that_wrote_a_green_verdict_and_then_failed_is_a_missing_proof_not_a_pas
     case(async |fx| {
         let throw_after_write = Rc::new(Cell::new(false));
         let throws = throw_after_write.clone();
-        let mut options = fx.options(Planner::new());
+        let mut options = fx.options(FakePlanner::auditing(&[]));
         options.run_player = Some(player(move |root, _, _| {
             write_player_verdict(root, true, &one_session());
             throws
@@ -652,7 +652,7 @@ fn a_red_verdict_after_a_reported_failure_does_not_feed_the_coverage_and_a_forei
             "the player adapter timed out after 30000ms".to_owned(),
         ));
         let (ok, fail) = (verdict_ok.clone(), fail_with.clone());
-        let mut options = fx.options(Planner::new());
+        let mut options = fx.options(FakePlanner::auditing(&[]));
         options.run_player = Some(player(move |root, _, _| {
             write_player_verdict(root, ok.get(), &one_session());
             Some(fail.borrow().clone())
@@ -804,7 +804,7 @@ fn a_target_this_machine_cannot_run_is_pending_not_waived() {
                 break;
             }
             let task = stored.milestones[2].evidence.task_id.clone().unwrap();
-            fx.tasks().set_verification(
+            fx.tasks().set_green_run(
                 &task,
                 "PlayMode verification passed: 42 of 42 tests passed (unfiltered — the whole PlayMode suite)",
                 true,

@@ -23,10 +23,9 @@ use sb_values::tasks::interruption::SYSTEM_INTERRUPTION_MARKER;
 use sha2::{Digest, Sha256};
 
 use super::manager::{PlayerFailure, RunAnswer};
-use super::tests_camt1_support::{FakePlanner, FakeTasks, H, case, js, wait_for, write};
+use super::tests_camt1_support::{FakePlanner, H, case, gaps, js, settling_in, wait_for, write};
+use super::tests_support::git;
 use super::{CampaignCell, CampaignManagerOptions};
-use crate::Error;
-use crate::campaign::campaign_planner::CoverageGaps;
 use crate::re::{Rx, js_regex};
 
 js_regex!(
@@ -58,10 +57,6 @@ fn git_with(root: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, S
     } else {
         Err(String::from_utf8_lossy(&out.stderr).into_owned())
     }
-}
-
-fn git(root: &str, args: &[&str]) -> String {
-    git_with(root, args, &[]).unwrap_or_else(|error| panic!("git {args:?}: {error}"))
 }
 
 /// `git init` and the identity of the case.
@@ -190,13 +185,9 @@ fn bare(options: &mut CampaignManagerOptions) {
 
 /// `planner: { planMilestones, auditCoverage }`: there is no `resolveCoverageGaps`.
 fn planner_without_resolve() -> Rc<FakePlanner> {
-    let planner = FakePlanner::default();
-    *planner.resolve.borrow_mut() = Rc::new(|_| {
-        Err(Error::new(
-            "this.planner.resolveCoverageGaps is not a function",
-        ))
-    });
-    Rc::new(planner)
+    let planner = FakePlanner::standard();
+    *planner.resolve.borrow_mut() = None;
+    planner
 }
 
 /// A campaign literal of a case, with the milestones the case passes beside it.
@@ -531,12 +522,11 @@ fn a_milestone_retry_carries_the_previous_attempts_progress_without_persisting_i
         let id = h.id(&h.start_gdd("# GDD"));
         h.submitted(1).await;
 
-        h.tasks.state.borrow_mut().progress_blocks.insert(
-            "task_1".into(),
+        h.tasks.set_progress_block(
+            "task_1",
             js("\n\nPREVIOUS ATTEMPT PROGRESS (verify before redoing any of it):\n- Assets/Scripts/Grove.cs"),
         );
-        h.tasks
-            .emit("task:failed", "task_1", Some("compile exploded"));
+        h.tasks.emit("task:failed", "task_1", "compile exploded");
         h.submitted(2).await;
 
         assert!(h.tasks.prompt(1).contains("PREVIOUS ATTEMPT PROGRESS"));
@@ -562,7 +552,7 @@ fn strips_retry_machinery_noise_from_the_failure_tail_and_keeps_only_one_tail() 
         h.tasks.emit(
             "task:failed",
             "task_1",
-            Some("Transient failure — worker crashed mid-epoch. Grove.cs does not compile"),
+            "Transient failure — worker crashed mid-epoch. Grove.cs does not compile",
         );
         h.submitted(2).await;
         let prompt = h.stored(&id).milestones[0].spec.prompt.to_string_lossy();
@@ -613,8 +603,7 @@ fn time_box_forces_scope_narrowing_when_a_sprint_spins_past_its_budget() {
         h.submitted(1).await;
 
         backdate(h, &id, 3.0);
-        h.tasks
-            .emit("task:failed", "task_1", Some("compile still red"));
+        h.tasks.emit("task:failed", "task_1", "compile still red");
         h.submitted(2).await;
 
         let fresh = h.stored(&id);
@@ -625,8 +614,7 @@ fn time_box_forces_scope_narrowing_when_a_sprint_spins_past_its_budget() {
 
         // A second overrun replaces the directive instead of stacking it.
         backdate(h, &id, 3.0);
-        h.tasks
-            .emit("task:failed", "task_2", Some("compile still red"));
+        h.tasks.emit("task:failed", "task_2", "compile still red");
         h.submitted(3).await;
         let prompt = h.tasks.prompt(2);
         assert_eq!(prompt.matches("TIME BOX (").count(), 1);
@@ -665,7 +653,7 @@ fn the_time_box_does_not_supersede_an_attempt_that_finished_while_it_warned() {
 
         assert!(escalated);
         assert_eq!(h.tasks.submitted(), 1);
-        assert!(!h.tasks.cancelled("task_1"));
+        assert!(!h.tasks.was_cancelled("task_1"));
     });
 }
 
@@ -681,7 +669,7 @@ fn the_time_box_binds_the_adoption_path_too() {
         h.tasks.emit(
             "task:blocked",
             "task_1",
-            Some("Reaped: no progress signal for 60 minutes."),
+            "Reaped: no progress signal for 60 minutes.",
         );
 
         h.submitted(2).await;
@@ -709,7 +697,7 @@ fn an_outage_caused_settle_parks_the_campaign_without_charging_an_attempt() {
         h.tasks.emit(
             "task:failed",
             "task_1",
-            Some("Task execution failed: All providers are in cooldown. Auto-retry 1/10 in ~30s."),
+            "Task execution failed: All providers are in cooldown. Auto-retry 1/10 in ~30s.",
         );
         h.state(&id, CampaignState::Failed).await;
         assert_eq!(h.tasks.submitted(), 1);
@@ -734,9 +722,7 @@ fn does_not_wait_for_a_retry_nobody_promised_when_the_chain_is_healthy() {
         h.tasks.emit(
             "task:blocked",
             "task_1",
-            Some(
-                "Completed:\nI got stuck on this task after multiple approaches.\n\nBlocked:\n[goal_x] provider_unavailable",
-            ),
+            "Completed:\nI got stuck on this task after multiple approaches.\n\nBlocked:\n[goal_x] provider_unavailable",
         );
         h.submitted(2).await;
         assert_eq!(
@@ -760,8 +746,7 @@ fn a_graceful_shutdown_does_not_charge_the_milestone_an_attempt() {
         h.submitted(1).await;
         h.tasks
             .set_updated_at("task_1", date_now() - 30.0 * 60_000.0);
-        h.tasks
-            .emit("task:blocked", "task_1", Some(&shutdown_message()));
+        h.tasks.emit("task:blocked", "task_1", &shutdown_message());
         h.submitted(2).await;
 
         assert_eq!(h.stored(&id).milestones[0].budgets.attempts, 1.0);
@@ -780,7 +765,7 @@ fn a_game_defect_that_mentions_shutdown_is_charged_like_any_other_failure() {
         h.tasks.emit(
             "task:blocked",
             "task_1",
-            Some("The shutdown menu does not save progress."),
+            "The shutdown menu does not save progress.",
         );
         h.submitted(2).await;
         assert_eq!(
@@ -796,9 +781,7 @@ fn a_game_defect_that_mentions_shutdown_is_charged_like_any_other_failure() {
         h.tasks.emit(
             "task:blocked",
             "task_2",
-            Some(&format!(
-                "The log said {SYSTEM_INTERRUPTION_MARKER} but the sprint simply failed."
-            )),
+            &format!("The log said {SYSTEM_INTERRUPTION_MARKER} but the sprint simply failed."),
         );
         h.submitted(3).await;
         assert_eq!(
@@ -820,8 +803,7 @@ fn a_shutdown_never_ends_a_sprint_even_at_its_last_attempt() {
         h.tasks
             .set_updated_at("task_1", date_now() - 30.0 * 60_000.0);
 
-        h.tasks
-            .emit("task:blocked", "task_1", Some(&shutdown_message()));
+        h.tasks.emit("task:blocked", "task_1", &shutdown_message());
         h.submitted(2).await;
 
         let after = h.stored(&id);
@@ -846,7 +828,7 @@ fn a_blocked_outage_settle_also_parks_without_charging_an_attempt() {
         h.tasks.emit(
             "task:blocked",
             "task_1",
-            Some("Blocked:\n[goal_1] blocked:provider_unavailable. Auto-retry 2/10 in ~30s."),
+            "Blocked:\n[goal_1] blocked:provider_unavailable. Auto-retry 2/10 in ~30s.",
         );
         h.state(&id, CampaignState::Failed).await;
         assert_eq!(h.tasks.submitted(), 1);
@@ -872,7 +854,7 @@ fn a_dead_retry_promise_stops_the_deferral_loop() {
         h.tasks.emit(
             "task:blocked",
             "task_1",
-            Some("Transient failure — worker crashed. Auto-retry 1/10 in ~1s."),
+            "Transient failure — worker crashed. Auto-retry 1/10 in ~1s.",
         );
         h.submitted(2).await;
         assert_eq!(h.stored(&id).milestones[0].status, MilestoneStatus::Running);
@@ -887,8 +869,8 @@ fn doubled_settle_emissions_cannot_consume_the_deferral_and_burn_an_attempt() {
         h.submitted(1).await;
 
         let park = "Transient failure — All providers are in cooldown. Auto-retry 2/10 in ~4105s.";
-        h.tasks.emit("task:blocked", "task_1", Some(park));
-        h.tasks.emit("task:blocked", "task_1", Some(park));
+        h.tasks.emit("task:blocked", "task_1", park);
+        h.tasks.emit("task:blocked", "task_1", park);
 
         sleep(250.0).await;
         assert_eq!(h.tasks.submitted(), 1);
@@ -919,7 +901,7 @@ fn a_stop_during_a_full_provider_outage_arms_self_revival_and_revives() {
         h.tasks.emit(
             "task:failed",
             "task_1",
-            Some("2 fresh plans produced nothing new"),
+            "2 fresh plans produced nothing new",
         );
 
         h.state(&id, CampaignState::Failed).await;
@@ -943,7 +925,7 @@ fn a_stop_during_a_full_provider_outage_arms_self_revival_and_revives() {
 async fn stopped_campaign(h: &H) -> String {
     let id = h.id(&h.start_gdd("# GDD"));
     h.submitted(1).await;
-    h.tasks.emit("task:failed", "task_1", Some("boom"));
+    h.tasks.emit("task:failed", "task_1", "boom");
     h.submitted(2).await;
     h.fail_until_stopped(&id, "boom again").await;
     id
@@ -1038,8 +1020,7 @@ fn commits_the_working_tree_when_a_milestone_goes_green() {
         h.submitted(1).await;
 
         h.write_project("SprintWork.cs", "class SprintWork {}");
-        h.tasks
-            .emit("task:completed", "task_1", Some("sprint A done"));
+        h.tasks.emit("task:completed", "task_1", "sprint A done");
         h.submitted(2).await;
 
         // Recordings/ and .strada/ are Strada's own and never committed.
@@ -1073,8 +1054,7 @@ fn keeps_recordings_and_strada_out_of_the_envelope_and_untracks_what_was_swept_i
         h.submitted(1).await;
         h.write_project("SprintWork.cs", "class SprintWork {}");
         h.write_project("Recordings/this-run/frame_0.png", "y");
-        h.tasks
-            .emit("task:completed", "task_1", Some("sprint A done"));
+        h.tasks.emit("task:completed", "task_1", "sprint A done");
         h.submitted(2).await;
 
         let root = &h.project_root;
@@ -1275,19 +1255,13 @@ fn commits_the_sprints_work_whatever_the_project_ignores() {
 #[test]
 fn appends_a_coverage_remediation_sprint_when_the_audit_finds_gdd_gaps() {
     case(async |h| {
-        h.tasks = FakeTasks::settling_in(&h.ctl);
+        h.tasks = settling_in(&h.ctl);
         h.fresh_storage("campaigns-coverage.db");
         h.planner
             .audit_once
             .borrow_mut()
             .push_back(Ok(vec![js("Frost night: no milestone implemented it")]));
-        *h.planner.resolve.borrow_mut() = Rc::new(|reqs| {
-            Ok(CoverageGaps {
-                closed: reqs.to_vec(),
-                open: Vec::new(),
-                unasked: Vec::new(),
-            })
-        });
+        h.planner.set_resolve(|reqs| gaps(reqs, &[], &[]));
         let manager = h.new_manager(|o| {
             o.implementation_revive_delay_ms = None;
             o.vision_provider = None;
@@ -1346,7 +1320,7 @@ fn issues_a_ticket_for_every_producer_dispatch_and_discloses_its_receipt() {
 #[test]
 fn judges_a_receipt_a_producer_actually_stamped() {
     case(async |h| {
-        h.tasks = FakeTasks::settling_in(&h.ctl);
+        h.tasks = settling_in(&h.ctl);
         let name = format!("campaigns-receipt-{}.db", h.ctl.messages.borrow().len());
         h.fresh_storage(&name);
         h.planner = planner_without_resolve();
@@ -1420,7 +1394,7 @@ async fn did_work(h: &H, n: u32) {
 #[test]
 fn admits_a_complete_play_through_receipt_through_the_production_path() {
     case(async |h| {
-        h.tasks = FakeTasks::settling_in(&h.ctl);
+        h.tasks = settling_in(&h.ctl);
         let name = format!("campaigns-admit-{}.db", h.ctl.messages.borrow().len());
         h.fresh_storage(&name);
         let artifact = put_artifact(h);
@@ -1804,7 +1778,7 @@ fn a_verdict_that_is_not_the_file_the_producer_wrote_is_not_measured() {
                 let said = answer(receipt(fields, dispatch.target.as_deref()));
                 // Something replaces the verdict between the run and the read.
                 if tampering.get() {
-                    write(&path, &bytes.replacen("\"ok\":true", "\"ok\":false", 1));
+                    write(&path, bytes.replacen("\"ok\":true", "\"ok\":false", 1));
                 }
                 Box::pin(async move { Ok(said) })
             }),
@@ -1882,8 +1856,8 @@ mod probes {
 
             // From here on the calls in the project are written down.
             let real = std::fs::canonicalize(&h.project_root).unwrap();
-            write(&format!("{dir}/real"), real.to_str().unwrap());
-            write(&format!("{dir}/root"), &h.project_root);
+            write(format!("{dir}/real"), real.to_str().unwrap());
+            write(format!("{dir}/root"), &h.project_root);
             h.settle("sprint A done");
             wait_for("a probe running", || !calls(&dir).0.is_empty()).await;
             assert!(!calls(&dir).0.is_empty());

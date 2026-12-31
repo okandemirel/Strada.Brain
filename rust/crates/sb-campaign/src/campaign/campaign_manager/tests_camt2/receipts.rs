@@ -71,7 +71,7 @@ fn receipt(receipt: String) -> Result<Option<RunAnswer>, PlayerFailure> {
 }
 
 fn player_manager(fx: &Fx, run_player: RunPlayer) -> Rc<CampaignManager> {
-    let mut options = fx.options(Planner::new());
+    let mut options = fx.options(FakePlanner::auditing(&[]));
     options.run_player = Some(run_player);
     fx.build(options)
 }
@@ -139,7 +139,7 @@ fn a_receipt_that_measured_another_file_authenticates_nothing() {
                 write_player_verdict(&root, true, &[]);
                 // A decoy the producer chose, hashed truthfully.
                 let decoy = r#"{"ok":true,"decoy":true}"#;
-                write(&join(&[&root, "Recordings/decoy.json"]), decoy);
+                write(join(&[&root, "Recordings/decoy.json"]), decoy);
                 let payload = format!(
                     r#"{{"verdictPath":"Recordings/decoy.json","verdictSha256":"{}"}}"#,
                     sha256(decoy)
@@ -229,7 +229,7 @@ fn when_this_deployments_producers_emit_receipts_a_producer_that_returns_none_is
     case(async |fx| {
         let artifact = the_artifact(&fx);
         let campaign = cell(a_campaign(&fx, "c_no_receipt"));
-        let mut options = fx.options(Planner::new());
+        let mut options = fx.options(FakePlanner::auditing(&[]));
         options.receipts_expected = Some(true);
         options.run_player = Some(Rc::new(|root, _, _, _| {
             Box::pin(async move {
@@ -278,7 +278,7 @@ fn a_refused_build_receipt_ships_no_artifact_and_a_refused_compile_receipt_measu
             1.0,
         )];
         let campaign = cell(row);
-        let mut options = fx.options(Planner::new());
+        let mut options = fx.options(FakePlanner::auditing(&[]));
         let (kind, rev, built) = (build_kind.clone(), revision.clone(), artifact.clone());
         let build_player: BuildPlayer = Rc::new(move |_, target, run_id| {
             let (kind, rev, built) = (*kind.borrow(), rev.clone(), built.clone());

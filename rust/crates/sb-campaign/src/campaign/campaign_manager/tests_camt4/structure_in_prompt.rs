@@ -17,7 +17,7 @@ fn empty_game_project(rig: &Rig) {
         write(rig.path(rel), content);
         write(
             rig.path(&format!("{rel}.meta")),
-            &format!("fileFormatVersion: 2\nguid: {guid}\n"),
+            format!("fileFormatVersion: 2\nguid: {guid}\n"),
         );
     };
     asset(
