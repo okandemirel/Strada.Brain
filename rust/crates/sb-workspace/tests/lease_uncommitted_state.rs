@@ -11,6 +11,8 @@ use common::Slashed as _;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use sb_workspace::agents::multi::workspace_change_review::default_runner;
+
 use common::{TempDir, run};
 use support::*;
 
@@ -59,6 +61,26 @@ impl Project {
         if cfg!(windows) {
             options.worktree_timeout_ms = Some(300_000.0);
         }
+        // What git refused, for the assertion below to show.
+        let refused = Rc::new(RefCell::new(Vec::new()));
+        let (runner, seen) = (default_runner(), refused.clone());
+        options.command_runner = Some(Rc::new(move |spec: WorkspaceCommandParams| {
+            let command = spec.args.join(" ");
+            let (running, seen) = (runner(spec), seen.clone());
+            Box::pin(async move {
+                let result = running.await;
+                if let Ok(done) = &result
+                    && done.exit_code != 0
+                {
+                    let last: Vec<&str> = done.stderr.lines().rev().take(4).collect();
+                    seen.borrow_mut().push(format!(
+                        "{command}: {} timed out: {} {last:?}",
+                        done.exit_code, done.timed_out
+                    ));
+                }
+                result
+            })
+        }));
         let asked = std::time::Instant::now();
         let lease = WorkspaceLeaseManager::new(options)
             .unwrap()
@@ -68,8 +90,9 @@ impl Project {
         assert_eq!(
             lease.kind(),
             WorkspaceLeaseKind::GitWorktree,
-            "these assertions only mean anything on the worktree path (after {:?})",
-            asked.elapsed()
+            "these assertions only mean anything on the worktree path (after {:?}; {:?})",
+            asked.elapsed(),
+            refused.borrow()
         );
         lease
     }
