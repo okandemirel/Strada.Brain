@@ -285,3 +285,14 @@ Cases left out on Windows (played everywhere else):
 | sb-instance/tests/replay.rs | runtimes matched by `cwd` to `//r/.` | a network share there | 6 |
 | sb-instance/tests/replay.rs | port probe `probe 2` | a wildcard listen succeeds beside a listener on `127.0.0.1` | 1 |
 | sb-launcher/tests/replay_test.rs | a POSIX install finding its folder on a `PATH` | `split(":")` cuts at the drive's colon | 13 |
+
+## Merge of origin/feat/rust-next
+
+- The helper's printed streams, which the base now pipes and relays, are relayed on Windows too
+  (`sb-nodehost/src/helper/client.rs`).
+- `system-info` needed a Windows `SystemMachine`: `GetTickCount64`, zero load average, the
+  registry's processor names, `GlobalMemoryStatusEx` and `GetAdaptersAddresses`, as libuv reads
+  them (`sb-extensions/src/skills/bundled/system_info/machine_windows.rs`).
+- `w10_node1_lifecycle_test`: the comparison of the two streams' device and inode is Unix only,
+  as Windows gives a pipe no number of its own. That a skill's output comes out of this process
+  is checked on both.
