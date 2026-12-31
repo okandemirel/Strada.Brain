@@ -154,8 +154,23 @@ impl Install {
 
 #[test]
 fn every_recorded_command_says_what_the_original_said() {
-    let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/W10-SWT1/root.json");
+    replay("root.json");
+}
+
+/// What these print is the machine's own: its memory and its processor. Recorded on Linux x64.
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "recorded on Linux x64; the text is the machine's own"
+)]
+fn the_commands_that_describe_the_machine_say_what_the_original_said() {
+    replay("machine.json");
+}
+
+fn replay(name: &str) {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/sb-app/W10-SWT1")
+        .join(name);
     let cases = load_here(&fixture).unwrap();
     let only = std::env::var("SWT1_CASE").ok();
     let install = Install::new();

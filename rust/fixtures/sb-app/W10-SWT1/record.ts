@@ -2,6 +2,9 @@
 // invented values, a fake `git`, `npm`, `ps` and `lsof` first on PATH and no network, and what
 // it wrote and how it left is kept.
 //
+// `record-machine.ts` records `machine.json`, the cases whose text is the machine's own (its
+// memory, its processor).
+//
 // `<home>` stands for the case's folder, `<install>` for the install it runs from, `<time>` for a
 // time of day and `<version>` for the version in the install's `package.json`.
 import { spawn } from "node:child_process";
@@ -58,6 +61,8 @@ const FAKES: Record<string, string> = {
   npm: "#!/bin/sh\nexit 0\n",
   ps: "#!/bin/sh\nexit 0\n",
   lsof: "#!/bin/sh\nexit 1\n",
+  // A bundled skill asks only whether there is one.
+  gh: "#!/bin/sh\nexit 1\n",
 };
 
 /** The least a configuration needs. The key is built from two pieces: it is nobody's. */
@@ -193,9 +198,10 @@ add(["sync", "--core-pat", "x"]);
 add(["setup", "--web", "--terminal"]);
 add(["metrics", "--session"]);
 add(["assets-local-setup", "--model"]);
-add(["assets-local-setup", "--model", "no-such-model"]);
 add(["unity-link"], { files: { ".strada/unity-asset-store.json": '{"accessToken":"a","refreshToken":"b","expiresAt":9999999999999}' } });
 add(["uninstall"]);
+add(["--web", "uninstall", "--help"]);
+add(["--web", "uninstall", "--bogus"]);
 add(["status"]);
 add(["--web", "status"]);
 add(["status"], { files: CONFIGURED, loopback: true });
@@ -237,6 +243,11 @@ add([]);
 add(["bogus"]);
 add(["statu"]);
 add(["--terminal"]);
+
+if ((globalThis as { swt1Machine?: boolean }).swt1Machine) {
+  cases.length = 0;
+  add(["assets-local-setup", "--model", "no-such-model"]);
+}
 
 const names = new Map<string, number>();
 for (const setup of cases) {
