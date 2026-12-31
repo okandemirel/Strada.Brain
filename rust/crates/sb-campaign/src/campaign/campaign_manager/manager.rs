@@ -34,10 +34,12 @@ use sb_unity::agents::style::style_analysis::StyleAnalysis;
 use super::planning::CampaignPlanning;
 use super::project_repo::same_project_root;
 use super::scope_service::CompileVerdict;
+use super::settle::budget_tasks;
 use super::tasks::SETTLE_EVENTS;
 use super::tasks::Tasks;
 use super::{CampaignCell, CampaignMessenger};
 use crate::Error;
+use crate::campaign::campaign_budget_wait::BudgetTasks;
 
 /// `verifyCompile(projectRoot, evidenceRunId?)`.
 pub type VerifyCompile =
@@ -189,6 +191,8 @@ pub struct CampaignManager {
     pub(crate) planner: Rc<dyn CampaignPlanning>,
     pub(crate) vision_provider: Option<VisionProvider>,
     pub(crate) task_manager: Tasks,
+    /// The task manager as `holdForBudget` reads it.
+    pub(crate) budget_tasks: Rc<dyn BudgetTasks>,
     pub(crate) messenger: CampaignMessenger,
     pub(crate) project_root: String,
     pub(crate) verify_compile: Option<VerifyCompile>,
@@ -242,6 +246,7 @@ impl CampaignManager {
             storage: options.storage,
             planner: options.planner,
             vision_provider: options.vision_provider,
+            budget_tasks: budget_tasks(&options.task_manager),
             task_manager: options.task_manager,
             messenger: options.messenger,
             project_root: options.project_root,

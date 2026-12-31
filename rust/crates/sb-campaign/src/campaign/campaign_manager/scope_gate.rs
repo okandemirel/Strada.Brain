@@ -57,6 +57,7 @@ pub(crate) struct TimeBoxParts {
 }
 
 /// What `reviewAsGate` answers.
+#[derive(Clone)]
 pub(crate) struct ReviewAsGate {
     pub changed: f64,
     pub proof: Option<JsString>,
