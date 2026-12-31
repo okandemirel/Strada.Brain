@@ -44,8 +44,7 @@ manager then uses the ladder's length); four waits the original does not have we
 helpers were merged into the support file; an unneeded `dead_code` allowance and an unread record were
 removed.
 
-Not checked: macOS, a case-folding file system. The git steps read the machine's global git
-configuration.
+Not checked: macOS, a case-folding file system.
 
 ## Await points
 
@@ -67,12 +66,15 @@ Nothing.
 
 On the tree with `feat/rust-next` at `cdc11496d` merged, and W9-CAM3 as its branch stood when merged
 (`claude/campaign-manager-rust-port-p2sduq`; it was not yet on `feat/rust-next` then). Both moved
-while the gates ran; `git merge-tree` shows no conflict of this branch with `feat/rust-next`.
+while the gates ran; `git merge-tree` shows no conflict of this branch with `feat/rust-next`. A trial merge of
+`feat/rust-next` at `9707a58b1` (not committed) passed clippy and the tests of `sb-campaign`.
 
 - `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`: clean.
 - `python3 ci/shard.py N 4`: 3817, 4541, 3924 and 3908 tests passed, none failed. Part 4 ran with git
   2.47.1 on `PATH`: with this machine's git 2.43 the three cases of
   `xtask/tests/fix_guarded_rewrite_test.rs` fail, as `rust/xtask/RECORD-W11-GATE1.md` states of the original.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: passed.
+- With `TMPDIR` behind a link and no global git configuration: the `camt1` tests passed.
 - Under heavy load: `held-out.json` recorded again with the same bytes; the `camt1` tests passed.
 
+- End: Thu Dec 31 02:40:59 UTC 2026
