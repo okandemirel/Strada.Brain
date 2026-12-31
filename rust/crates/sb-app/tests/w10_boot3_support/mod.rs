@@ -253,7 +253,8 @@ pub fn tool_registry() -> Rc<ToolRegistry> {
     let off = || AppError::new("not part of this test");
     let host = ToolHost {
         plugins: Rc::new(NoPlugins),
-        strada_mcp: Rc::new(|_| unreachable!("no test loads Strada.MCP")),
+        // None is installed where a test lives.
+        strada_mcp: Rc::new(|_| Box::pin(std::future::ready(Ok(None)))),
         browser: Rc::new(move || Err(off())),
         speech: Rc::new(move || Err(off())),
         create_skill: Rc::new(move || {

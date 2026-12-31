@@ -1,5 +1,5 @@
 # W10-BOOT2. One line per original case. Rust paths are under rust/crates/sb-app/tests/.
-# LEFT = not ported. The unit is not finished; see RECORD-W10-BOOT2.md.
+# A row without `::` after the arrow names why there is no Rust test.
 
 src/core/bootstrap-wiring.test.ts :: persists active task failures before closing storage -> w10_boot2_wiring.rs::persists_active_task_failures_before_closing_storage
 src/core/bootstrap-wiring.test.ts :: stops the guardian and the campaign before the executor and task failures (COR-9) -> w10_boot2_wiring.rs::stops_the_guardian_and_the_campaign_before_the_executor_and_task_failures
@@ -82,103 +82,103 @@ src/core/bootstrap-supervisor.test.ts :: shows the question of a run tagged plai
 src/core/bootstrap-supervisor.test.ts :: keeps a tag the supervisor matches on ahead of the words -> w10_boot2_bridge.rs::a_stopped_step_is_summarised_with_its_question_and_a_silent_one_says_how_it_ended
 src/core/bootstrap-supervisor.test.ts :: carries the failure report of a failed run, not 'terminal-failure' -> w10_boot2_bridge.rs::a_stopped_step_says_what_its_worker_said
 src/core/bootstrap-supervisor.test.ts :: says how it ended, not the stock notice -> w10_boot2_bridge.rs::a_stopped_step_is_summarised_with_its_question_and_a_silent_one_says_how_it_ended
-src/core/bootstrap.test.ts :: should return undefined when memory is disabled -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should create AgentDBMemory + AgentDBAdapter when backend is 'agentdb' -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should create FileMemoryManager when backend is 'file' -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should not re-run an identical AgentDB init after a failure -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should fall back to FileMemoryManager when AgentDB init fails -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should pass correct config values to AgentDBMemory constructor -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should log hash-based embedding warning when RAG is not enabled -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should return undefined when FileMemoryManager init fails on file backend -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: keeps embeddings active for memory when RAG is disabled -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: disables embeddings only when both RAG and memory are disabled -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: reports an actionable notice when the response chain has no embedding-capable provider -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: reports which credential is missing when the chain includes an embedding-capable provider -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should call runAutomaticMigration after successful AgentDB init -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should skip migration when it returns null (marker exists or no memory.json) -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should not block agent startup when migration fails -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should not call migration on file backend -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: should not run migration when AgentDB init fails and memory falls back -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: treats network-style startup failures as transient -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: does not treat auth and configuration failures as transient -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: rejects configured providers that do not have usable credentials -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: rejects configured providers that fail preflight instead of silently falling back -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap.test.ts :: auto-appends additional providers with valid keys as silent fallbacks -> LEFT: not mapped; several may be covered by W10-BOOT1 tests of the same functions
-src/core/bootstrap-stages.test.ts :: opens its stage databases inside the run's temp root, not the checkout -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: keeps live embeddings active for transient verification failures -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: adopts the size the provider's vectors really have and says so -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: falls back to hash embeddings for non-transient verification failures -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: aggregates rag and learning notices in the knowledge stage -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: runs channel handoff before connect and emits a boot report -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: puts a refused Strada.MCP and the Strada.Modules state into the boot report -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: is handed the Strada.MCP load failure and the dependency scan by bootstrap -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: says multi-agent was skipped when the daemon-off boot never built it -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: names each retired setting the environment still sets -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: initializes runtime state and wires learning context -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: builds goal context, crash context, and executor config from shared inputs -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: hands a failed goal-tree detection to the crash context as unmeasured, not as zero trees -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: hands STREAMING_ENABLED=false to the goal decomposer it builds -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: forwards shared dependencies into tool registry initialization -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: initializes soul/session runtime around an AgentDB-backed memory manager -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: initializes task runtime, updater, and message routing from shared dependencies -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: builds a command handler that asks the channel how a caller stands -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: loads heartbeat triggers into the shared trigger registry and tracks webhook triggers -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: finds the heartbeat and watch paths inside a root given with a trailing separator, and still refuses an escape -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: initializes daemon heartbeat wiring and binds the command handler -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: initializes multi-agent delegation and wires daemon context/dashboard state -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: wires memory consolidation without an embedding provider, but hands it no stand-in embedder (memory-rag#2) -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: embeds consolidation summaries with the embedding provider when there is one -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: offers undo for merges an earlier version made on histogram vectors, and undoes none itself (memory-rag#2) -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: initializes deployment wiring and preserves warning-only script validation -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: initializes runtime intelligence, routing, and consensus services -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: initializes tool chain synthesis and wires runtime feedback -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: registers dashboard post-boot integrations from shared services -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
-src/core/bootstrap-stages.test.ts :: names the default-on start when the daemon was explicitly stopped before the crash -> LEFT: not mapped against the W10-BOOT1/BOOT3 tests of the stages
+src/core/bootstrap.test.ts :: should return undefined when memory is disabled -> w10_boot1_bootstrap_memory.rs::initialize_memory_returns_undefined_when_memory_is_disabled
+src/core/bootstrap.test.ts :: should create AgentDBMemory + AgentDBAdapter when backend is 'agentdb' -> w10_boot1_bootstrap_memory.rs::initialize_memory_initializes_agent_db_successfully_on_first_attempt
+src/core/bootstrap.test.ts :: should create FileMemoryManager when backend is 'file' -> w10_boot1_bootstrap_memory.rs::initialize_memory_uses_file_memory_manager_directly_when_backend_is_file
+src/core/bootstrap.test.ts :: should not re-run an identical AgentDB init after a failure -> w10_boot1_bootstrap_memory.rs::initialize_memory_does_not_re_run_an_identical_agent_db_init_after_a_failure_x_3
+src/core/bootstrap.test.ts :: should fall back to FileMemoryManager when AgentDB init fails -> w10_boot1_bootstrap_memory.rs::initialize_memory_falls_back_to_file_memory_manager_after_agent_db_init_failure
+src/core/bootstrap.test.ts :: should pass correct config values to AgentDBMemory constructor -> w10_boot2_bootstrap.rs::passes_the_configured_values_to_the_agent_db_it_builds
+src/core/bootstrap.test.ts :: should log hash-based embedding warning when RAG is not enabled -> w10_boot1_bootstrap_memory.rs::initialize_memory_warns_when_no_embedding_provider_is_available
+src/core/bootstrap.test.ts :: should return undefined when FileMemoryManager init fails on file backend -> w10_boot2_bootstrap.rs::a_file_memory_that_cannot_initialize_leaves_the_boot_without_memory
+src/core/bootstrap.test.ts :: keeps embeddings active for memory when RAG is disabled -> w10_boot2_bootstrap.rs::keeps_embeddings_active_for_memory_when_rag_is_disabled
+src/core/bootstrap.test.ts :: disables embeddings only when both RAG and memory are disabled -> w10_boot2_bootstrap.rs::disables_embeddings_only_when_both_rag_and_memory_are_disabled
+src/core/bootstrap.test.ts :: reports an actionable notice when the response chain has no embedding-capable provider -> w10_boot2_bootstrap.rs::says_what_to_configure_when_the_chain_has_no_embedding_provider
+src/core/bootstrap.test.ts :: reports which credential is missing when the chain includes an embedding-capable provider -> w10_boot2_bootstrap.rs::names_the_missing_credential_of_an_embedding_provider_in_the_chain
+src/core/bootstrap.test.ts :: should call runAutomaticMigration after successful AgentDB init -> w10_boot2_bootstrap.rs::migrates_the_legacy_memory_from_the_memory_path_after_agent_db_starts
+src/core/bootstrap.test.ts :: should skip migration when it returns null (marker exists or no memory.json) -> w10_boot2_bootstrap.rs::a_migration_with_nothing_to_move_is_not_reported
+src/core/bootstrap.test.ts :: should not block agent startup when migration fails -> w10_boot2_bootstrap.rs::a_failed_migration_does_not_block_the_memory_boot
+src/core/bootstrap.test.ts :: should not call migration on file backend -> w10_boot2_bootstrap.rs::the_file_backend_migrates_nothing
+src/core/bootstrap.test.ts :: should not run migration when AgentDB init fails and memory falls back -> w10_boot2_bootstrap.rs::a_fallback_to_the_file_memory_migrates_nothing
+src/core/bootstrap.test.ts :: treats network-style startup failures as transient -> w10_boot2_bootstrap.rs::the_original_s_network_messages_are_transient
+src/core/bootstrap.test.ts :: does not treat auth and configuration failures as transient -> w10_boot2_bootstrap.rs::the_original_s_auth_and_model_messages_are_not_transient
+src/core/bootstrap.test.ts :: rejects configured providers that do not have usable credentials -> w10_boot2_bootstrap.rs::rejects_a_chain_with_a_member_that_has_no_credential
+src/core/bootstrap.test.ts :: rejects configured providers that fail preflight instead of silently falling back -> w10_boot2_bootstrap.rs::rejects_a_chain_that_fails_preflight_instead_of_falling_back_silently
+src/core/bootstrap.test.ts :: auto-appends additional providers with valid keys as silent fallbacks -> w10_boot2_bootstrap.rs::appends_the_other_keyed_providers_as_fallbacks
+src/core/bootstrap-stages.test.ts :: opens its stage databases inside the run's temp root, not the checkout -> left out: checks where the TypeScript test's own fixture config points its databases, not product behaviour
+src/core/bootstrap-stages.test.ts :: keeps live embeddings active for transient verification failures -> w10_boot2_stages.rs::a_transient_verification_failure_keeps_live_embeddings
+src/core/bootstrap-stages.test.ts :: adopts the size the provider's vectors really have and says so -> w10_boot2_stages.rs::the_size_the_vectors_really_have_is_adopted_and_said
+src/core/bootstrap-stages.test.ts :: falls back to hash embeddings for non-transient verification failures -> w10_boot2_stages.rs::a_refused_key_falls_back_to_hash_embeddings
+src/core/bootstrap-stages.test.ts :: aggregates rag and learning notices in the knowledge stage -> w10_boot2_stages.rs::the_knowledge_stage_gathers_the_rag_and_learning_notices
+src/core/bootstrap-stages.test.ts :: runs channel handoff before connect and emits a boot report -> w10_boot2_stages.rs::the_handoff_runs_before_the_connect_and_the_boot_report_is_logged
+src/core/bootstrap-stages.test.ts :: puts a refused Strada.MCP and the Strada.Modules state into the boot report -> w10_boot2_stages.rs::a_refused_strada_mcp_and_the_modules_state_are_in_the_boot_report
+src/core/bootstrap-stages.test.ts :: is handed the Strada.MCP load failure and the dependency scan by bootstrap -> w10_boot2_stages.rs::bootstrap_hands_the_boot_report_the_load_failure_and_the_scan
+src/core/bootstrap-stages.test.ts :: says multi-agent was skipped when the daemon-off boot never built it -> w10_boot2_stages.rs::a_daemon_off_boot_says_multi_agent_was_skipped
+src/core/bootstrap-stages.test.ts :: names each retired setting the environment still sets -> w10_boot2_stages.rs::each_retired_setting_still_set_is_named
+src/core/bootstrap-stages.test.ts :: initializes runtime state and wires learning context -> w10_boot2_stages.rs::the_runtime_state_stage_records_the_boot_and_scopes_the_pipeline_before_it_evolves
+src/core/bootstrap-stages.test.ts :: builds goal context, crash context, and executor config from shared inputs -> w10_boot2_stages.rs::the_goal_context_is_built_from_the_shared_inputs
+src/core/bootstrap-stages.test.ts :: hands a failed goal-tree detection to the crash context as unmeasured, not as zero trees -> w10_boot2_stages.rs::a_failed_goal_tree_detection_reaches_the_crash_context_as_unmeasured
+src/core/bootstrap-stages.test.ts :: hands STREAMING_ENABLED=false to the goal decomposer it builds -> w10_boot2_stages.rs::the_decomposer_the_stage_builds_does_not_stream_when_streaming_is_off
+src/core/bootstrap-stages.test.ts :: forwards shared dependencies into tool registry initialization -> w10_boot2_stages_runtime.rs::the_tool_registry_stage_hands_over_the_shared_dependencies
+src/core/bootstrap-stages.test.ts :: initializes soul/session runtime around an AgentDB-backed memory manager -> w10_boot2_stages.rs::the_session_runtime_is_built_around_an_agentdb_backed_memory
+src/core/bootstrap-stages.test.ts :: initializes task runtime, updater, and message routing from shared dependencies -> w10_boot2_stages_runtime.rs::the_task_runtime_wires_the_updater_and_the_routing_from_the_shared_dependencies; the calls no running boot answers back are read from the source by w10_boot2_stages_runtime.rs::the_task_runtime_stage_tells_the_executor_the_router_and_the_handler_once_each, and the campaign design docs hand-off by w10_boot3_conformance_design_doc.rs
+src/core/bootstrap-stages.test.ts :: builds a command handler that asks the channel how a caller stands -> w10_boot2_stages_runtime.rs::the_command_handler_the_stage_builds_asks_the_channel_how_a_caller_stands
+src/core/bootstrap-stages.test.ts :: loads heartbeat triggers into the shared trigger registry and tracks webhook triggers -> w10_boot2_stages_runtime.rs::the_heartbeat_triggers_load_into_the_registry_and_webhooks_are_tracked
+src/core/bootstrap-stages.test.ts :: finds the heartbeat and watch paths inside a root given with a trailing separator, and still refuses an escape -> w10_boot2_stages_runtime.rs::a_root_with_a_trailing_separator_holds_its_heartbeat_and_watch_paths_and_refuses_an_escape
+src/core/bootstrap-stages.test.ts :: initializes daemon heartbeat wiring and binds the command handler -> w10_boot2_stages_runtime.rs::the_daemon_heartbeat_is_bound_to_the_command_handler; storage, the running loop, the webhook and the start line: w10_boot3_daemon_heartbeat.rs::starts_the_heartbeat_after_a_crash_and_says_the_flag_did_not_decide_it
+src/core/bootstrap-stages.test.ts :: initializes multi-agent delegation and wires daemon context/dashboard state -> w10_boot2_stages_runtime.rs::delegation_wires_the_daemon_context_and_the_dashboard_and_hands_the_factories_the_shared_parts; providerRouter.setTierRouter is left out, the call is not in the Rust (RECORD-W10-BOOT3.md, W5-20)
+src/core/bootstrap-stages.test.ts :: wires memory consolidation without an embedding provider, but hands it no stand-in embedder (memory-rag#2) -> w10_boot2_stages_runtime.rs::consolidation_without_an_embedding_provider_is_wired_and_given_no_stand_in_embedder
+src/core/bootstrap-stages.test.ts :: embeds consolidation summaries with the embedding provider when there is one -> w10_boot2_stages_runtime.rs::consolidation_summaries_are_embedded_with_the_embedding_provider_when_there_is_one
+src/core/bootstrap-stages.test.ts :: offers undo for merges an earlier version made on histogram vectors, and undoes none itself (memory-rag#2) -> w10_boot2_stages_runtime.rs::undo_is_offered_for_the_merges_an_earlier_version_made_and_none_is_undone
+src/core/bootstrap-stages.test.ts :: initializes deployment wiring and preserves warning-only script validation -> w10_boot2_stages_runtime.rs::deployment_is_wired_into_the_daemon_context_and_a_script_that_cannot_run_only_warns
+src/core/bootstrap-stages.test.ts :: initializes runtime intelligence, routing, and consensus services -> w10_boot2_stages_runtime.rs::runtime_intelligence_routing_and_consensus_come_up_with_the_catalog_set
+src/core/bootstrap-stages.test.ts :: initializes tool chain synthesis and wires runtime feedback -> w10_boot2_stages_runtime.rs::tool_chain_synthesis_is_started_and_takes_the_runtime_feedback
+src/core/bootstrap-stages.test.ts :: registers dashboard post-boot integrations from shared services -> w10_boot2_stages_runtime.rs::delegation_wires_the_daemon_context_and_the_dashboard_and_hands_the_factories_the_shared_parts
+src/core/bootstrap-stages.test.ts :: names the default-on start when the daemon was explicitly stopped before the crash -> w10_boot3_daemon_heartbeat.rs::names_the_default_on_start_when_the_daemon_was_explicitly_stopped_before_the_crash
 src/core/bootstrap-dashboard-auth.test.ts :: refuses an unauthenticated /api read as soon as it returns -> LEFT: needs compose
 src/core/bootstrap-dashboard-auth.test.ts :: refuses a mutation that carries only a forged loopback Origin -> LEFT: needs compose
 src/core/bootstrap-dashboard-auth.test.ts :: does not log that it started without a token when one is configured -> LEFT: needs compose
 src/core/bootstrap-dashboard-auth.test.ts :: still serves tokenless and says so when no token is configured -> LEFT: needs compose
-src/core/bootstrap-failure-cleanup.test.ts :: rethrows the original bootstrap error -> LEFT: needs compose
-src/core/bootstrap-failure-cleanup.test.ts :: tears down resources allocated before the throw (no fd/timer/port leak) -> LEFT: needs compose
+src/core/bootstrap-failure-cleanup.test.ts :: rethrows the original bootstrap error -> w10_boot2_boot.rs::a_failure_in_the_middle_of_the_boot_tears_down_like_the_original
+src/core/bootstrap-failure-cleanup.test.ts :: tears down resources allocated before the throw (no fd/timer/port leak) -> w10_boot2_boot.rs::a_failure_in_the_middle_of_the_boot_tears_down_like_the_original
 src/core/bootstrap-learning-seeds.test.ts :: Modules and MCP seeds land in learning.db when the project has those packages -> LEFT: needs compose
 src/core/bootstrap-project-vault.test.ts :: indexes the project with the default vault config, though SelfVault registered first -> LEFT: needs compose
 src/core/bootstrap-project-vault.test.ts :: indexes a project Unity discovery rejected (vault.enabled=true, not scaffolded yet) -> LEFT: needs compose
 src/core/bootstrap-project-vault.test.ts :: adds no second vault over a project Unity discovery already indexed -> LEFT: needs compose
 src/core/bootstrap-project-vault.test.ts :: adds no second whole-tree vault when the self vault is rooted at the project -> LEFT: needs compose
 src/core/bootstrap-project-vault.test.ts :: tracks the init of every vault it indexes in the background, so 'still indexing' is reported -> LEFT: needs compose
-src/core/di-container.test.ts :: creates a new instance on every resolve -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: returns the same instance on every resolve -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: calls the factory only once and caches the result -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: returns the exact pre-built instance -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: resolves an instance-only registration without a class registration -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: returns a falsy registered singleton instance without re-creating it -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: preserves an empty-string singleton across resolves and scopes -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: is one instance across the root and its scopes whichever resolves it first -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: keeps scoped services per scope -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: throws ServiceNotFoundError for unregistered service -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: ServiceNotFoundError exposes the service name -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: returns undefined for unregistered service -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: returns the instance for a registered service -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: returns true for registered services -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: returns false for unregistered services -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: returns names of all registered services -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: removes all registrations and singletons -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: throws CircularDependencyError for self-referencing factory -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: CircularDependencyError exposes service name and chain in message -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: resolution stack is cleaned up after error -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: creates separate instances per scope -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: returns the same instance for repeated resolves within one scope -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: child scope shares singleton instances from parent -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: child scope copies registrations from parent -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: registerTransient returns the container for chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: registerSingleton returns the container for chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: registerSingletonFactory returns the container for chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: registerScoped returns the container for chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: registerInstance returns the container for chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: supports full chaining -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: getContainer returns a singleton global container -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: resetContainer clears the global container -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
-src/core/di-container.test.ts :: createContainer returns a fresh container -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
+src/core/di-container.test.ts :: creates a new instance on every resolve -> left out: a transient registration builds anew on each resolve; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: returns the same instance on every resolve -> left out: a singleton registration answers one instance; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: calls the factory only once and caches the result -> left out: a singleton factory runs once; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: returns the exact pre-built instance -> left out: registerInstance answers the object it was given; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: resolves an instance-only registration without a class registration -> left out: resolving a name registered by instance alone; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: returns a falsy registered singleton instance without re-creating it -> left out: a falsy singleton value is kept, not rebuilt; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: preserves an empty-string singleton across resolves and scopes -> left out: an empty-string singleton is kept across scopes; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: is one instance across the root and its scopes whichever resolves it first -> left out: a singleton is shared by the root and its scopes in either order; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: keeps scoped services per scope -> left out: a scoped service differs between scopes; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: throws ServiceNotFoundError for unregistered service -> left out: the error of resolving an unregistered name; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: ServiceNotFoundError exposes the service name -> left out: the name member of ServiceNotFoundError; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: returns undefined for unregistered service -> left out: tryResolve of an unregistered name; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: returns the instance for a registered service -> left out: tryResolve of a registered name; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: returns true for registered services -> left out: has() of a registered name; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: returns false for unregistered services -> left out: has() of an unregistered name; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: returns names of all registered services -> left out: the list of registered names; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: removes all registrations and singletons -> left out: clear() of the container; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: throws CircularDependencyError for self-referencing factory -> left out: detection of a factory that resolves itself; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: CircularDependencyError exposes service name and chain in message -> left out: the members and message of CircularDependencyError; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: resolution stack is cleaned up after error -> left out: the container's resolution stack after a failed resolve; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: creates separate instances per scope -> left out: registerScoped builds one instance for each scope; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: returns the same instance for repeated resolves within one scope -> left out: registerScoped reuses its instance inside one scope; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: child scope shares singleton instances from parent -> left out: createScope shares the parent's singletons; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: child scope copies registrations from parent -> left out: createScope copies the parent's registrations; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: registerTransient returns the container for chaining -> left out: the return value of registerTransient; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: registerSingleton returns the container for chaining -> left out: the return value of registerSingleton; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: registerSingletonFactory returns the container for chaining -> left out: the return value of registerSingletonFactory; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: registerScoped returns the container for chaining -> left out: the return value of registerScoped; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: registerInstance returns the container for chaining -> left out: the return value of registerInstance; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: supports full chaining -> left out: chaining every registration call; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: getContainer returns a singleton global container -> left out: the process-wide container of getContainer(); DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: resetContainer clears the global container -> left out: resetContainer() of the process-wide container; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
+src/core/di-container.test.ts :: createContainer returns a fresh container -> left out: createContainer() builds a new container; DIContainer is not ported (W10-06: no production code reads a registered service, proof in RECORD-W10-BOOT2.md)
 src/tasks/background-executor.lost-node-workspace.test.ts :: reports the node failed with the reap reason, not ok with artifacts that never landed -> LEFT: needs the real BackgroundExecutor and runner; HostOrchestrator is not run by any test
 src/tasks/background-executor.lost-node-workspace.test.ts :: fails the node when its workspace is gone at commit, with no reap having happened -> LEFT: needs the real BackgroundExecutor and runner; HostOrchestrator is not run by any test
 src/core/framework-store-handoff.test.ts :: is what bootstrap actually uses — the wiring is gated on settlement, not on the store object -> w10_boot2_framework.rs::the_generator_is_wired_only_once_the_sync_has_settled

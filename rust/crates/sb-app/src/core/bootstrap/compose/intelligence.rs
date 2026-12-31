@@ -12,19 +12,22 @@ use sb_goals::goals::decompose::prompt::Section;
 use sb_js::JsString;
 use sb_log::logger::Logger;
 use sb_orchestrate::agents::multi::shared_orchestrator_deps::SharedOrchestratorDeps;
+use sb_providers::agents::providers::model_intelligence::{
+    ModelIntelligenceService, ModelIntelligenceServiceOptions,
+};
 use sb_rt::Emit;
 use sb_rt::TimerHandle;
 use sb_verify::agents::autonomy::project_inventory::describe_project_inventory;
 
 use super::host::BootHost;
 use super::providers::ProvidersPhase;
-use super::tools::{AgentCoreSetup, ToolsPhase, with_skills};
+use super::tools::{ToolsPhase, resolve_agent_core, with_skills};
 use crate::core::bootstrap::framework_sync::PromptGeneratorSlot;
 use crate::core::bootstrap_profile_flush::{
     ClosedPersistence, FlushedProfiles, keep_profiles_flushed,
 };
 use crate::core::bootstrap_stages::bootstrap_stages_types::{
-    RuntimeIntelligenceStageResult, SessionRuntimeStageResult,
+    RuntimeIntelligenceStageDeps, RuntimeIntelligenceStageResult, SessionRuntimeStageResult,
 };
 use crate::core::bootstrap_stages::stage_finalization::{
     RuntimeIntelligenceParams, initialize_runtime_intelligence_stage,
@@ -63,7 +66,6 @@ pub struct RunDependencies {
 pub async fn compose_run_dependencies(
     phase: &ProvidersPhase,
     tools: &ToolsPhase,
-    agent_core: AgentCoreSetup,
     host: &Rc<BootHost>,
     disposables: &Rc<BootstrapDisposables>,
     framework: LateGenerator,
@@ -103,7 +105,10 @@ pub async fn compose_run_dependencies(
             db: host.db.clone(),
             provider_health: host.provider_health.clone(),
         },
-        &Default::default(),
+        &RuntimeIntelligenceStageDeps {
+            create_model_intelligence_service: Some(model_intelligence(host)),
+            ..Default::default()
+        },
     )
     .await;
     if let Some(service) = intelligence.model_intelligence.clone() {
@@ -154,6 +159,8 @@ pub async fn compose_run_dependencies(
         },
         &Default::default(),
     );
+
+    let agent_core = resolve_agent_core(&host.env, &phase.tool_registry, logger)?;
 
     let learning = &phase.learning;
     let deps = SharedOrchestratorDeps {
@@ -213,5 +220,21 @@ pub async fn compose_run_dependencies(
         dynamic_profiles_flush,
         supervisor,
         shared,
+    })
+}
+
+type MakeService = Box<dyn Fn(f64, &str) -> Rc<ModelIntelligenceService>>;
+
+/// The service over the host's `fetch`.
+fn model_intelligence(host: &Rc<BootHost>) -> MakeService {
+    let http = host.http.clone();
+    let db = host.db.clone();
+    Box::new(move |refresh_hours, provider_sources_path| {
+        ModelIntelligenceService::new(ModelIntelligenceServiceOptions {
+            refresh_hours: Some(refresh_hours),
+            provider_sources_path: Some(provider_sources_path.to_owned()),
+            http: Some(http.clone()),
+            db: Some(db.clone()),
+        })
     })
 }

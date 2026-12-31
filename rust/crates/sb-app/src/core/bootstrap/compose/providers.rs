@@ -120,18 +120,12 @@ impl NamedPackage for Root {
     }
 }
 
-thread_local! {
-    static SANITIZED: RefCell<Option<Rc<MetricsCollector>>> = const { RefCell::new(None) };
-}
-
-fn count_sanitized_secrets(metrics: Rc<MetricsCollector>) {
-    SANITIZED.set(Some(metrics));
-    sb_log::set_sanitization_callback(Some(std::sync::Arc::new(|count| {
-        SANITIZED.with_borrow(|metrics| {
-            if let Some(metrics) = metrics {
-                metrics.record_secret_sanitized(Some(count as f64));
-            }
-        });
+/// `setSanitizationCallback((count) => metrics.recordSecretSanitized(count))`, for a redaction
+/// on whatever thread it happens.
+pub fn count_sanitized_secrets(metrics: &MetricsCollector) {
+    let counter = metrics.sanitized_counter();
+    sb_log::set_sanitization_callback(Some(std::sync::Arc::new(move |count| {
+        counter.fetch_add(count as u64, std::sync::atomic::Ordering::Relaxed);
     })));
 }
 
@@ -414,7 +408,7 @@ pub async fn compose_providers(
     }
 
     let metrics = Rc::new(MetricsCollector::new());
-    count_sanitized_secrets(metrics.clone());
+    count_sanitized_secrets(&metrics);
     let ops = started(initialize_ops_monitoring_stage(
         OpsMonitoringParams {
             config: config.clone(),

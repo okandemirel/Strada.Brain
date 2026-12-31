@@ -7,6 +7,7 @@ use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
 
 use sb_app::core::auto_updater::Machine;
+use sb_app::core::bootstrap_stages::bootstrap_stages_types::SharedIdentity;
 use sb_app::core::bootstrap_stages::bootstrap_stages_types::{
     CampaignBuilt, TaskRuntimeStageDeps, TaskRuntimeStageResult,
 };
@@ -16,6 +17,7 @@ use sb_app::core::bootstrap_stages::stage_runtime::task_runtime::{
 };
 use sb_app::core::bootstrap_stages::stage_runtime::tools::StageTools;
 use sb_app::core::channel_activity_registry::ChannelActivityRegistry;
+use sb_channels::channels::hub::hub_channel::HubMember;
 use sb_config::config::config::{load_config, reset_config_cache};
 use sb_config::config::config_types::Config;
 use sb_contracts::AppError;
@@ -27,6 +29,7 @@ use sb_log::runtime_paths::Env;
 use sb_proc::host::SystemHost;
 use sb_records::tasks::chat_work_store::ChatWorkStore;
 use sb_sqlite::Db;
+use sb_tasks::tasks::command_handler::ProviderRouterRef;
 use sb_turn::agents::orchestrator_write_gate::ChatWork;
 
 use super::providers::{Providers, providers};
@@ -106,6 +109,12 @@ pub struct Boot<'a> {
     pub code_index: Option<sb_workspace::agents::multi::lease_code_index::CodeIndex>,
     pub configure: Option<Configure>,
     pub deps: TaskRuntimeStageDeps,
+    /// Stand-ins for what the stage is handed; each has a default here.
+    pub orchestrator: Option<Rc<dyn TaskOrchestrator>>,
+    pub channel: Option<Rc<dyn HubMember>>,
+    pub activity: Option<Rc<ChannelActivityRegistry>>,
+    pub identity: Option<SharedIdentity>,
+    pub router: Option<Rc<dyn ProviderRouterRef>>,
 }
 
 /// What the stage built, and what it was built with.
@@ -201,9 +210,13 @@ pub async fn boot(options: Boot<'_>) -> Booted {
             daemon_mode: false,
             config: config.clone(),
             logger,
-            orchestrator: Rc::new(Orchestration),
+            orchestrator: options
+                .orchestrator
+                .unwrap_or_else(|| Rc::new(Orchestration)),
             provider_manager: providers.manager.clone(),
-            channel: Rc::new(Channel_::named("invented")),
+            channel: options
+                .channel
+                .unwrap_or_else(|| Rc::new(Channel_::named("invented"))),
             dm_policy: Rc::new(sb_security::security::dm_policy::DMPolicy::new()),
             user_profile_store: None,
             soul_loader: sb_prompt::agents::soul::soul_loader::SoulLoader::new(
@@ -211,11 +224,13 @@ pub async fn boot(options: Boot<'_>) -> Booted {
                 Default::default(),
             ),
             runtime_artifact_manager: None,
-            activity_registry: Rc::new(ChannelActivityRegistry::new(None, None, None)),
+            activity_registry: options
+                .activity
+                .unwrap_or_else(|| Rc::new(ChannelActivityRegistry::new(None, None, None))),
             goal_decomposer: None,
             goal_storage: None,
-            identity_manager: None,
-            provider_router: None,
+            identity_manager: options.identity,
+            provider_router: options.router,
             startup_notices: Vec::new(),
             metrics: None,
             tools: options.tools,
