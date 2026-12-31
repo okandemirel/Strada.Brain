@@ -305,7 +305,7 @@ fn review_task(kind: &str) -> ReviewTask {
 
 fn build(root: &str, entries: &[Value]) {
     std::fs::create_dir_all(root).unwrap();
-    for entry in entries {
+    for (at, entry) in entries.iter().enumerate() {
         let entry = list(entry);
         let (kind, path) = (text(&entry[0]), text(&entry[1]));
         let content = entry.get(2).map(text).unwrap_or_default();
@@ -314,6 +314,17 @@ fn build(root: &str, entries: &[Value]) {
         match kind.as_str() {
             "dir" => std::fs::create_dir_all(&full).unwrap(),
             "link" => {
+                // Windows settles at the making of a link whether it is one to a folder, so a
+                // folder that a later entry writes into is made before the link to it.
+                let below = format!("{content}/");
+                if cfg!(windows)
+                    && entries[at + 1..]
+                        .iter()
+                        .any(|next| text(&list(next)[1]).starts_with(&below))
+                {
+                    let beside = Path::new(&full).parent().unwrap().join(&content);
+                    std::fs::create_dir_all(beside).unwrap();
+                }
                 let _ = sb_log::node_fs::symlink(&content, &full);
             }
             _ => std::fs::write(&full, content).unwrap(),

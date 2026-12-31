@@ -678,16 +678,34 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// On Windows a recorded path's own `\` (one a step gave as it is) is read as the answer is,
+/// which [`slashed`] wrote with `/`.
+fn assert_recorded(path: &Path) {
+    if !cfg!(windows) {
+        sb_replay::assert_replay(path, run);
+        return;
+    }
+    let mut cases = sb_replay::load_here(path).unwrap();
+    assert!(!cases.is_empty(), "{}: no cases", path.display());
+    for case in &mut cases {
+        if let Outcome::Ok(recorded) = &mut case.expect {
+            *recorded = slashed(recorded);
+        }
+    }
+    let report = sb_replay::replay(&cases, run);
+    assert!(report.failed == 0, "{}: {report}", path.display());
+}
+
 #[test]
 fn recorded_cases_replay() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-verify/W4-VER2");
-    sb_replay::assert_replay(&fixtures.join("cases.json"), run);
+    assert_recorded(&fixtures.join("cases.json"));
     let held_out = fixtures.join("heldout.json");
     if held_out.exists() {
-        sb_replay::assert_replay(&held_out, run);
+        assert_recorded(&held_out);
     }
-    sb_replay::assert_replay(&fixtures.join("review.json"), run);
+    assert_recorded(&fixtures.join("review.json"));
     if let Ok(more) = std::env::var("SB_HELD_OUT") {
-        sb_replay::assert_replay(Path::new(&more), run);
+        assert_recorded(Path::new(&more));
     }
 }
