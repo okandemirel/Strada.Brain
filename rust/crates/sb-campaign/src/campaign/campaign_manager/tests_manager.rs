@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -77,18 +78,30 @@ fn list(value: &Value, key: &str) -> Vec<JsString> {
         .collect()
 }
 
+/// What a message with these words in it sets off: some SQL, and a change of a task.
+type OnTell = (String, String, Option<(String, Value)>);
+
 /// What the scenario tells the fakes to do, and what they were asked.
 #[derive(Default)]
 pub(super) struct World {
     pub(super) log: RefCell<Vec<Value>>,
     script: RefCell<Object>,
+    /// How often each method was asked since the script was last set.
+    calls: RefCell<BTreeMap<String, usize>>,
     pub(super) tasks: RefCell<Vec<Task>>,
     deliberate: RefCell<Vec<String>>,
     next_task: Cell<usize>,
-    on_tell: RefCell<Option<(String, String)>>,
+    on_tell: RefCell<Option<OnTell>>,
     manager: RefCell<std::rc::Weak<CampaignManager>>,
     pub(super) listeners: RefCell<Vec<Listening>>,
     next_listener: Cell<u64>,
+    /// The option "lineage": a submitted task hangs under the one it names.
+    lineage: Cell<bool>,
+    project: RefCell<String>,
+    /// The commits of the scenario's repository, in order.
+    revisions: RefCell<Vec<String>>,
+    /// The fingerprints of a project outside git, as they appear.
+    trees: RefCell<Vec<String>>,
 }
 
 /// One `on`: its id, the event and the listener.
@@ -117,7 +130,12 @@ impl World {
     fn up(&self, method: &str) -> Result<(), AppError> {
         let throws = self.scripted("throws");
         let throws = throws.as_ref().and_then(Value::as_array);
-        if throws.is_some_and(|all| all.iter().any(|v| string(v) == method)) {
+        let mut calls = self.calls.borrow_mut();
+        let call = calls.entry(method.to_owned()).or_insert(0);
+        *call += 1;
+        let this_call = format!("{method}#{call}");
+        let named = |v: &Value| string(v) == method || string(v) == this_call;
+        if throws.is_some_and(|all| all.iter().any(named)) {
             return Err(AppError::new(format!("{method} is down")));
         }
         Ok(())
@@ -125,6 +143,15 @@ impl World {
 
     fn task(&self, id: &str) -> Option<Task> {
         self.tasks.borrow().iter().find(|t| t.id == id).cloned()
+    }
+
+    /// A second task of an id takes the place of the first.
+    fn keep(&self, task: Task) {
+        let mut tasks = self.tasks.borrow_mut();
+        match tasks.iter().position(|t| t.id == task.id) {
+            Some(at) => tasks[at] = task,
+            None => tasks.push(task),
+        }
     }
 
     fn note(&self) -> Option<JsString> {
@@ -184,8 +211,7 @@ impl CampaignTasks for Fake {
         let id = format!("t{}", world.next_task.get());
         let mut task = world.new_task(&id, chat_id);
         task.prompt = prompt.clone();
-        world.tasks.borrow_mut().push(task.clone());
-        world.log([
+        let mut entry: Vec<Value> = vec![
             "submit".into(),
             id.into(),
             chat_id.into(),
@@ -193,7 +219,14 @@ impl CampaignTasks for Fake {
             prompt.clone().into(),
             or_null(options.campaign_id),
             or_null(options.user_id),
-        ]);
+        ];
+        if world.lineage.get() {
+            task.parent_id = options.parent_id.clone();
+            entry.push(or_null(options.parent_id));
+            entry.push(or_null(options.conversation_id));
+        }
+        world.keep(task.clone());
+        world.log.borrow_mut().push(Value::Array(entry));
         Ok(task)
     }
 
@@ -233,8 +266,13 @@ impl CampaignTasks for Fake {
         Ok(task.map(|t| t.id))
     }
 
-    fn is_in_lineage(&self, _root_id: &str, _task_id: &str) -> Result<bool, AppError> {
-        Ok(false)
+    fn is_in_lineage(&self, root_id: &str, task_id: &str) -> Result<bool, AppError> {
+        self.0.up("isInLineage")?;
+        let mut task = self.0.task(task_id);
+        while let Some(at) = task.as_ref().filter(|t| t.id != root_id) {
+            task = at.parent_id.as_deref().and_then(|id| self.0.task(id));
+        }
+        Ok(task.is_some())
     }
 
     fn lineage_has_deliberate_stop(&self, task_id: &str) -> Result<bool, AppError> {
@@ -296,12 +334,24 @@ impl CampaignTasks for Fake {
         })
     }
 
-    fn retry_task(&self, _task_id: &str) -> Result<Option<Task>, AppError> {
-        Ok(None)
+    fn retry_task(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        self.0.up("retryTask")?;
+        let Some(id) = self.0.scripted("retry") else {
+            return Ok(None);
+        };
+        self.0.log(["retry".into(), task_id.into()]);
+        let task = Task {
+            parent_id: Some(task_id.to_owned()),
+            ..self.0.new_task(&string(&id), "c1")
+        };
+        self.0.keep(task.clone());
+        Ok(Some(task))
     }
 
     fn prior_progress_summary(&self, _task_id: &str) -> Result<JsString, AppError> {
-        Ok(JsString::new())
+        self.0.up("priorProgressSummary")?;
+        let said = self.0.scripted("progress");
+        Ok(said.and_then(|v| v.as_str().cloned()).unwrap_or_default())
     }
 
     fn on(&self, event: &'static str, listener: SettleListener) -> u64 {
@@ -371,21 +421,21 @@ impl CampaignPlanning for Fake {
 
     async fn resolve_coverage_gaps(
         &self,
-        _gdd_text: &JsString,
-        _requirements: &[JsString],
-        _milestones: &[CoverageMilestone],
-        _options: Option<&CoverageResolutionOptions>,
+        gdd_text: &JsString,
+        requirements: &[JsString],
+        milestones: &[CoverageMilestone],
+        options: Option<&CoverageResolutionOptions>,
     ) -> Result<CoverageGaps, Error> {
-        Err(Error::new("not scripted"))
+        held_out::resolve(&self.0, gdd_text, requirements, milestones, options)
     }
 
     async fn audit_coverage(
         &self,
-        _gdd_text: &JsString,
-        _milestones: &[CoverageMilestone],
-        _options: &CoverageIdentityOptions,
+        gdd_text: &JsString,
+        milestones: &[CoverageMilestone],
+        options: &CoverageIdentityOptions,
     ) -> Result<Vec<JsString>, Error> {
-        Err(Error::new("not scripted"))
+        held_out::audit(&self.0, gdd_text, milestones, options)
     }
 }
 
@@ -610,6 +660,7 @@ impl OtherParts for Fake {
 struct Side {
     db: Db,
     handle: Handle,
+    base: f64,
 }
 
 impl Side {
@@ -631,11 +682,33 @@ impl Side {
             .collect()
     }
 
+    /// The stored delivery packages; none before the table is made with the first one.
+    fn packages(&self) -> Vec<Value> {
+        self.db
+            .with(&self.handle, |c| {
+                sb_sqlite::all(
+                    c,
+                    "SELECT campaign_id, revision, task_id, campaign_state, document_json FROM delivery_packages ORDER BY rowid",
+                    &[],
+                )
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .map(Value::Object)
+            .collect()
+    }
+
     fn fill(&self, sql: &str) -> String {
         let mut out = sql.to_owned();
         for (i, row) in self.rows().iter().enumerate() {
             let id = get(row, "id").map(string).unwrap_or_default();
             out = out.replace(&format!("{{id{}}}", i + 1), &id);
+        }
+        // A time, as an offset from the start.
+        while let Some((before, rest)) = out.split_once("{@") {
+            let (offset, after) = rest.split_once('}').unwrap();
+            let at = self.base + offset.parse::<f64>().unwrap();
+            out = format!("{before}{at}{after}");
         }
         out
     }
@@ -651,6 +724,7 @@ struct Run {
     health: ProviderHealthRegistry,
     /// One sequence for the whole scenario, as the recorder has one.
     random: Rc<Cell<u32>>,
+    whole: bool,
 }
 
 impl Run {
@@ -680,9 +754,12 @@ impl Run {
                     .on_tell
                     .borrow()
                     .as_ref()
-                    .is_some_and(|(part, _)| markdown.to_string_lossy().contains(part));
-                if hit && let Some((_, sql)) = world.on_tell.borrow_mut().take() {
+                    .is_some_and(|(part, ..)| markdown.to_string_lossy().contains(part));
+                if hit && let Some((_, sql, task)) = world.on_tell.borrow_mut().take() {
                     side.exec(&sql);
+                    if let Some((id, patch)) = task {
+                        change_task(&world, &id, &patch);
+                    }
                 }
                 if world.truthy("tellFails") {
                     return Err(AppError::new("channel down"));
@@ -720,6 +797,7 @@ impl Run {
             device_installer: None,
             attach: None,
             independent_reviewer: None,
+            max_requirement_rows: number("maxRequirementRows"),
             max_milestone_attempts: number("maxMilestoneAttempts"),
             max_draft_attempts: number("maxDraftAttempts"),
             retry_adoption_grace_ms: None,
@@ -734,11 +812,16 @@ impl Run {
                     .into_iter()
                     .find(|m| m.as_str() == mode)
             }),
-            max_requirement_rows: None,
         };
+        if self.whole {
+            settle::fakes(&mut options, &self.world, &self.options);
+            held_out::fakes(&mut options, &self.world, &self.options, &self.side);
+        }
         change(&mut options);
         let manager = CampaignManager::new(options);
-        manager.set_other_parts(Rc::new(Fake(self.world.clone())));
+        if !self.whole {
+            manager.set_other_parts(Rc::new(Fake(self.world.clone())));
+        }
         let world = self.world.clone();
         *manager.project_history.borrow_mut() = Some(Rc::new(move |input| {
             world.log([
@@ -839,7 +922,15 @@ fn masked(value: &Value, base: f64, root: &str) -> Value {
         Value::Array(all) => Value::Array(all.iter().map(|v| masked(v, base, root)).collect()),
         Value::Object(all) => Value::Object(
             all.iter()
-                .map(|(k, v)| (k.to_string_lossy(), masked(v, base, root)))
+                .map(|(k, v)| {
+                    let key = k.to_string_lossy();
+                    let v = if key == "documentSha256" {
+                        "<sha>".into()
+                    } else {
+                        masked(v, base, root)
+                    };
+                    (key, v)
+                })
                 .collect(),
         ),
         other => other.clone(),
@@ -848,10 +939,12 @@ fn masked(value: &Value, base: f64, root: &str) -> Value {
 
 js_regex!(CLOCK, r"\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?", "g");
 js_regex!(ISO, r"\d{4}-\d\d-\d\dT[\d:.]+Z", "g");
+js_regex!(DELIVERY, r"(:delivery:\d+:)[0-9a-f]{64}", "g");
 js_regex!(DAY, r", \d{4}-\d\d-\d\d\)", "g");
 
 fn mask_text(text: &str, base: f64) -> String {
     let units: Vec<u16> = text.encode_utf16().collect();
+    let units = DELIVERY.sub(&units, "$1<sha>").unwrap();
     let units = CLOCK.sub(&units, "<clock>").unwrap();
     let units = ISO.sub(&units, "<iso>").unwrap();
     let out = String::from_utf16_lossy(&DAY.sub(&units, ", <day>)").unwrap());
@@ -890,6 +983,20 @@ pub(super) fn mulberry32(state: &Cell<u32>) -> f64 {
     f64::from(t ^ (t >> 14)) / 4_294_967_296.0
 }
 
+/// A file of the project, stamped with the scenario's clock.
+fn write_at(path: &std::path::Path, body: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let iso = sb_js::date::to_iso_string(sb_rt::date_now()).unwrap();
+    std::fs::write(path, body.replace("{now}", &iso)).unwrap();
+    stamp(path);
+}
+
+fn stamp(path: &std::path::Path) {
+    let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(sb_rt::date_now() as u64);
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(at).unwrap();
+}
+
 fn decode_base64(text: &str) -> Vec<u8> {
     let (mut out, mut bits, mut held) = (Vec::new(), 0_u32, 0_u32);
     for c in text.bytes().filter(|c| *c != b'=') {
@@ -910,8 +1017,11 @@ fn decode_base64(text: &str) -> Vec<u8> {
     out
 }
 
-async fn play(scenario: Value) -> Value {
+/// `whole`: no part of the manager is stood in for (the W9-CAM3 recording).
+async fn play(scenario: Value, whole: bool) -> Value {
     sb_rt::use_virtual_time();
+    // The recorder starts on a whole second, and a commit's time is one.
+    sb_rt::sleep(1000.0 - sb_rt::date_now() % 1000.0).await;
     let base = sb_rt::date_now();
     let root = TempDir::new().unwrap();
     std::fs::create_dir_all(std::path::Path::new(&root.path()).join("project")).unwrap();
@@ -926,12 +1036,16 @@ async fn play(scenario: Value) -> Value {
         side: Side {
             db: db.clone(),
             handle,
+            base,
         },
         db,
         root,
+        whole,
         options: get(&scenario, "options").cloned().unwrap_or(Value::Null),
     };
     let world = run.world.clone();
+    world.lineage.set(get(&run.options, "lineage").is_some());
+    *world.project.borrow_mut() = run.project();
     let mut manager = run.manager();
     let mut held: Option<CampaignCell> = None;
     let stored = |manager: &CampaignManager, id: &str| -> CampaignCell {
@@ -968,8 +1082,14 @@ async fn play(scenario: Value) -> Value {
                 let path = std::path::Path::new(&run.root.path())
                     .join("project")
                     .join(word(1));
+                write_at(&path, &word(2));
+                Ok(Value::Null)
+            }
+            "file64" => {
+                let path = std::path::Path::new(&run.project()).join(word(1));
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                std::fs::write(path, word(2)).unwrap();
+                std::fs::write(&path, decode_base64(&word(2))).unwrap();
+                stamp(&path);
                 Ok(Value::Null)
             }
             "remove" => {
@@ -980,8 +1100,14 @@ async fn play(scenario: Value) -> Value {
                 );
                 Ok(Value::Null)
             }
+            "git" => {
+                let args: Vec<String> = step[1..].iter().map(string).collect();
+                held_out::git(&world, &run.project(), &args);
+                Ok(Value::Null)
+            }
             "set" => {
                 world.script.borrow_mut().insert(word(1), arg(2));
+                world.calls.borrow_mut().clear();
                 Ok(Value::Null)
             }
             "quota" => {
@@ -995,11 +1121,19 @@ async fn play(scenario: Value) -> Value {
                 Ok(Value::Null)
             }
             "onTell" => {
-                *world.on_tell.borrow_mut() = Some((word(1), run.side.fill(&word(2))));
+                *world.on_tell.borrow_mut() = Some((
+                    word(1),
+                    run.side.fill(&word(2)),
+                    step.get(4).map(|patch| (word(3), patch.clone())),
+                ));
                 Ok(Value::Null)
             }
             "task" => {
-                set_task(&world, &word(1), &arg(2));
+                if whole {
+                    change_task(&world, &word(1), &arg(2));
+                } else {
+                    set_task(&world, &word(1), &arg(2));
+                }
                 Ok(Value::Null)
             }
             "advance" => {
@@ -1124,12 +1258,21 @@ async fn play(scenario: Value) -> Value {
             other => panic!("unknown step {other}"),
         };
         let result = result.unwrap_or_else(|e| object([("thrown", e.message().into())]));
-        sb_rt::idle().await;
+        if whole {
+            sb_rt::sleep(2.0).await;
+        } else {
+            sb_rt::idle().await;
+        }
         let now = object([
             ("result", result),
             ("log", Value::Array(world.log.borrow().clone())),
             ("rows", Value::Array(run.side.rows())),
         ]);
+        let mut now = now;
+        if whole && let Value::Object(now) = &mut now {
+            now.insert("packages", Value::Array(run.side.packages()));
+        }
+        let now = held_out::revisions_masked(&world, now);
         steps.push(masked(&now, base, &run.root.path().to_string()));
     }
     Value::Array(steps)
@@ -1205,6 +1348,14 @@ fn save_held(
     }))
 }
 
+/// [`set_task`], stamped as the recorder stamps each change of a task.
+fn change_task(world: &World, id: &str, patch: &Value) {
+    set_task(world, id, patch);
+    if let Some(task) = world.tasks.borrow_mut().iter_mut().find(|t| t.id == id) {
+        task.updated_at = sb_rt::date_now();
+    }
+}
+
 pub(super) fn set_task(world: &World, id: &str, patch: &Value) {
     if world.task(id).is_none() {
         let task = world.new_task(id, "c1");
@@ -1228,6 +1379,23 @@ pub(super) fn set_task(world: &World, id: &str, patch: &Value) {
             _ => TaskStatus::Pending,
         };
     }
+    if let Some(said) = get(patch, "verification") {
+        task.verification = Some(sb_contracts::tasks::test_verdict::TaskTestVerdict {
+            tests_green: get(said, "testsGreen").and_then(Value::as_bool),
+            detail: text(said, "detail").unwrap_or_default(),
+            unfiltered: get(said, "unfiltered").and_then(Value::as_bool),
+            failed_tests: get(said, "failedTests").map(|_| {
+                list(said, "failedTests")
+                    .iter()
+                    .map(JsString::to_string_lossy)
+                    .collect()
+            }),
+            failed_tests_omitted: get(said, "failedTestsOmitted").and_then(Value::as_number),
+            asset_sourcing_blind: text(said, "assetSourcingBlind"),
+            run_integrity: get(said, "runIntegrity")
+                .and_then(sb_records::tasks::test_verdict::parse_run_integrity),
+        });
+    }
     if let Some(prompt) = text(patch, "prompt") {
         task.prompt = prompt;
     }
@@ -1243,7 +1411,7 @@ pub(super) fn set_task(world: &World, id: &str, patch: &Value) {
 
 fn run(case: &Case) -> Outcome {
     let scenario = case.input.clone();
-    Outcome::Ok(sb_rt::run(play(scenario)).unwrap())
+    Outcome::Ok(sb_rt::run(play(scenario, false)).unwrap())
 }
 
 #[test]
@@ -1252,6 +1420,12 @@ fn the_manager_does_as_the_original() {
         .join("../../fixtures/sb-campaign/W9-CAM2/manager.json");
     assert_replay(&path, run);
 }
+
+#[path = "tests_held_out.rs"]
+mod held_out;
+
+#[path = "tests_settle.rs"]
+mod settle;
 
 #[path = "tests_ported.rs"]
 mod ported;
