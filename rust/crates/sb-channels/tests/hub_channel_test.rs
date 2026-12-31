@@ -298,8 +298,14 @@ fn test<F: Future<Output = ()> + 'static>(body: impl FnOnce() -> F + 'static) {
 
 /// The default store's place under the fake home.
 fn default_db() -> PathBuf {
-    PathBuf::from(std::env::var("HOME").unwrap())
-        .join(".strada")
+    // Windows keeps the Strada home under the local application data.
+    let (under, strada) = if cfg!(windows) {
+        ("LOCALAPPDATA", "Strada")
+    } else {
+        ("HOME", ".strada")
+    };
+    PathBuf::from(std::env::var(under).unwrap())
+        .join(strada)
         .join(HUB_OWNERS_DB_FILE)
 }
 

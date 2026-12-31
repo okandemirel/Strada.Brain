@@ -575,9 +575,14 @@ fn replay(file: &str) {
     let mut got = HashMap::new();
     let mut left = load_here(&path).unwrap();
     for _ in 0..5 {
-        // All of them each time: one case holds what the others left unhandled. A step that
-        // finds nothing to answer yet panics, and that run counts for none.
-        let cases = load_here(&path).unwrap();
+        // All of them while the case that holds what the others left unhandled is open, else
+        // only those still open, so that a slow neighbour cannot make them late again. A step
+        // that finds nothing to answer yet panics, and that run counts for none.
+        let mut cases = load_here(&path).unwrap();
+        let open = |name: &str| left.iter().any(|case| case.name == name);
+        if !got.is_empty() && !open("rejections nobody handles") {
+            cases.retain(|case| open(&case.name));
+        }
         if let Ok(played) = std::panic::catch_unwind(|| run_all(cases)) {
             let open = |name: &String| left.iter().any(|case| case.name == *name);
             got.extend(played.into_iter().filter(|(name, _)| open(name)));
