@@ -19,7 +19,7 @@ pub fn fixture() -> Value {
 
 pub fn recording(name: &str) -> Value {
     let root = env!("CARGO_MANIFEST_DIR");
-    let text = std::fs::read_to_string(format!("{root}/../../fixtures/sb-web/W10-WEB4/{name}"));
+    let text = sb_replay::read_to_string(format!("{root}/../../fixtures/sb-web/W10-WEB4/{name}"));
     serde_json::from_str(&text.unwrap()).unwrap()
 }
 

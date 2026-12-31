@@ -90,9 +90,7 @@ fn npm_gets_the_variables_the_original_gives_it() {
 }
 
 async fn check() {
-    let cases: Value = serde_json::from_str(include_str!(
-        "../../../fixtures/sb-web/W10-WEBT1/held-out.json"
-    ))
+    let cases: Value = serde_json::from_str(sb_replay::fixture_str!("sb-web/W10-WEBT1/held-out.json"))
     .unwrap();
     let cases = cases["environment"].as_array().unwrap();
     assert_eq!(cases.len(), 2);

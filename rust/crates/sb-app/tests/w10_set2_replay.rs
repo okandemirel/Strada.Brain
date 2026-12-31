@@ -522,14 +522,12 @@ mod unix {
         }
 
         let (mut run, mut failed) = (0, 0);
-        let mut files: Vec<PathBuf> = fs::read_dir(&fixtures)
+        let files = sb_replay::list(&fixtures)
             .unwrap()
-            .map(|e| e.unwrap().path())
-            .filter(|p| p.extension().is_some_and(|e| e == "json"))
-            .collect();
-        files.sort();
+            .into_iter()
+            .filter(|p| p.extension().is_some_and(|e| e == "json"));
         for file in files {
-            let fixture = json::parse(&fs::read_to_string(&file).unwrap()).unwrap();
+            let fixture = json::parse(&sb_replay::read_to_string(&file).unwrap()).unwrap();
             for case in fixture.get("cases").and_then(Value::as_array).unwrap() {
                 let name = text(case.get("name").unwrap());
                 if filter.as_ref().is_some_and(|f| !name.contains(f.as_str())) {

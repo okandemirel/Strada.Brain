@@ -707,7 +707,7 @@ fn checker_storage_cases() {
 #[test]
 fn held_out_storage_cases() {
     let path = fixture("heldout-s.json");
-    if path.exists() {
+    if sb_replay::exists(&path) {
         check(&path);
     }
     if let Some(extra) = std::env::var_os("SB_HELD_OUT_STORAGE") {

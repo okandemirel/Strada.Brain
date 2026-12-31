@@ -635,7 +635,7 @@ fn replays_the_recorded_cases() {
     assert_file(&dir.join("cases.json"));
     // Cases of other seeds that once differed (recovery: the ticks of the learning chain).
     assert_file(&dir.join("regressions.json"));
-    if dir.join("heldout.json").exists() {
+    if sb_replay::exists(&dir.join("heldout.json")) {
         assert_file(&dir.join("heldout.json"));
     }
     if let Some(more) = std::env::var_os("SB_HELD_OUT") {

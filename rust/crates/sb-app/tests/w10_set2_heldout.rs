@@ -18,7 +18,7 @@ use sb_js::json::{self, Value};
 use sb_js::number::{number_to_string, to_number};
 use sb_rt::Task;
 
-const RECORDED: &str = include_str!("../../../fixtures/sb-app/W10-SET2/pure/heldout.json");
+const RECORDED: &str = sb_replay::fixture_str!("sb-app/W10-SET2/pure/heldout.json");
 
 fn cases(key: &str) -> Vec<Value> {
     list(&json::parse(RECORDED).unwrap(), key)

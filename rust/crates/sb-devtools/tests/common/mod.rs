@@ -21,7 +21,7 @@ pub fn repository() -> PathBuf {
 pub fn recorded() -> Value {
     let path = std::env::var_os("SB_DEVTOOLS_FIXTURE")
         .map_or_else(|| fixtures().join("cases.json"), PathBuf::from);
-    parse(&std::fs::read_to_string(path).unwrap()).unwrap()
+    parse(&sb_replay::read_to_string(path).unwrap()).unwrap()
 }
 
 pub fn cases<'a>(recorded: &'a Value, kind: &str) -> Vec<&'a Value> {

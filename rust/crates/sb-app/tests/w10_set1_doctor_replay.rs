@@ -37,7 +37,7 @@ fn every_recorded_diagnosis() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-app/W10-SET1/doctor.json"
     );
-    let fixture = json::parse(&fs::read_to_string(fixture).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(fixture).unwrap()).unwrap();
     for case in items(get(&fixture, "cases")) {
         let name = text(get(case, "name"));
         let mut world = World::new();

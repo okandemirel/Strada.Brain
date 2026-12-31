@@ -1977,7 +1977,7 @@ fn replays_the_recorded_cases() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-testkit/W8-KIT1");
     for name in ["cases.json", "heldout.json"] {
         let path = fixtures.join(name);
-        if name == "cases.json" || path.exists() {
+        if name == "cases.json" || sb_replay::exists(&path) {
             if std::env::var_os("SB_DIFFS").is_some() {
                 for case in sb_replay::load(&path).unwrap() {
                     let report = sb_replay::replay(std::slice::from_ref(&case), run_case);

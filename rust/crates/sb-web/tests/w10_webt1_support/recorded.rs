@@ -5,9 +5,7 @@ use serde_json::Value;
 
 /// One scenario of the recording.
 pub fn recorded(scenario: &str) -> Value {
-    let cases: Value = serde_json::from_str(include_str!(
-        "../../../../fixtures/sb-web/W10-WEBT1/cases.json"
-    ))
+    let cases: Value = serde_json::from_str(sb_replay::fixture_str!("sb-web/W10-WEBT1/cases.json"))
     .unwrap();
     cases[scenario].clone()
 }

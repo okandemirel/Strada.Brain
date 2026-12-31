@@ -920,7 +920,7 @@ fn recorded_cases_replay() {
     replay(&fixtures.join("cases.json"));
     replay(&fixtures.join("check.json"));
     let held_out = fixtures.join("heldout.json");
-    if held_out.exists() {
+    if sb_replay::exists(&held_out) {
         replay(&held_out);
     }
     if let Ok(path) = std::env::var("SB_HELD_OUT") {

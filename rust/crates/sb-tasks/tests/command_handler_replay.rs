@@ -59,7 +59,7 @@ fn the_command_handler_does_what_the_original_does() {
 /// No command is without a recorded case, from an owner and from a guest.
 #[test]
 fn every_command_has_a_recorded_case() {
-    let text = std::fs::read_to_string(
+    let text = sb_replay::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../fixtures/sb-tasks/W8-TSK3/scenarios.json"),
     )

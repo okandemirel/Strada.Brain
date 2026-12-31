@@ -205,7 +205,7 @@ fn every_recorded_case_plays_the_same() {
         |other| vec![other],
     );
     let only = std::env::var("SB_CASE").ok();
-    for fixture in fixtures.iter().filter(|f| f.exists()) {
+    for fixture in fixtures.iter().filter(|f| sb_replay::exists(f)) {
         let cases: Vec<Case> = load_here(fixture)
             .unwrap()
             .into_iter()

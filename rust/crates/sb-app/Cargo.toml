@@ -16,7 +16,8 @@ path = "src/main.rs"
 test-hooks = ["dep:sb-replay"]
 
 [dependencies]
-sb-replay = { workspace = true, optional = true }
+# Without `fixtures`: the crash points link no decompressor (development dependencies take it).
+sb-replay = { path = "../sb-replay", optional = true }
 libc.workspace = true
 async-trait = "0.1"
 getrandom.workspace = true

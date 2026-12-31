@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { createLogger, getLogRingBuffer, getLogger } from "../../../../src/utils/logger.js";
+import { readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -906,7 +907,7 @@ await scenario("exports", {}, [["lists"], ["tls"], ["ws"]], ([what]) => {
 
 // ── Certificate chains ─────────────────────────────────────────────────────
 const certs: Record<string, string> = JSON.parse(
-  fs.readFileSync(fileURLToPath(new URL("./certs.json", import.meta.url)), "utf8"),
+  readFixtureText(new URL("./certs.json", import.meta.url)),
 );
 const names = Object.keys(certs);
 const der = (name: string) => new crypto.X509Certificate(certs[name]!).raw;

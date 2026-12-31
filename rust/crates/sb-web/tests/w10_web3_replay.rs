@@ -340,7 +340,7 @@ fn the_server_answers_as_the_original_does() {
             "/dev/null",
             Box::new(std::io::sink()),
         );
-        let fixture = include_str!("../../../fixtures/sb-web/W10-WEB3/cases.json");
+        let fixture = sb_replay::fixture_str!("sb-web/W10-WEB3/cases.json");
         let fixture = json::parse(fixture).expect("fixture");
         let token = text(&fixture, "token");
         let root = TempDir::new("sb-web3-");

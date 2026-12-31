@@ -73,9 +73,7 @@ fn resolver(names: Value) -> TargetResolver {
 
 /// Plays the cases that `wanted` takes.
 fn same(wanted: impl Fn(&Value) -> bool + 'static) {
-    let cases: Vec<Value> = serde_json::from_str(include_str!(
-        "../../../fixtures/sb-channels/F1-DIFF/discord-route.json"
-    ))
+    let cases: Vec<Value> = serde_json::from_str(sb_replay::fixture_str!("sb-channels/F1-DIFF/discord-route.json"))
     .unwrap();
     let cases: Vec<Value> = cases.into_iter().filter(wanted).collect();
     assert!(!cases.is_empty());

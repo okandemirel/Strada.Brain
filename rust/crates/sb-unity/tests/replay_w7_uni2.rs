@@ -1070,7 +1070,7 @@ fn recorded_cases_replay() {
     sb_log::create_logger("debug", &logs.join("log.txt")).unwrap();
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-unity/W7-UNI2");
     let mut files = vec![dir.join("cases.json")];
-    if dir.join("heldout.json").exists() {
+    if sb_replay::exists(&dir.join("heldout.json")) {
         files.push(dir.join("heldout.json"));
     }
     files.extend(std::env::var_os("SB_HELD_OUT").map(Into::into));

@@ -834,7 +834,7 @@ fn play(name: &str) {
         "/../../fixtures/sb-channels/W3-CH2"
     );
     let read = |name: &str| -> Value {
-        let text = std::fs::read_to_string(format!("{folder}/{name}")).unwrap();
+        let text = sb_replay::read_to_string(format!("{folder}/{name}")).unwrap();
         serde_json::from_str(&text).unwrap()
     };
     let script = read(&format!("{name}.steps.json"));

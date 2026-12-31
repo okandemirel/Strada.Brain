@@ -17,7 +17,7 @@ use stub::{on_real_timers, settled};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-const FIXTURE: &str = include_str!("../../../fixtures/sb-net/F1-DIFF/node-env-proxy.json");
+const FIXTURE: &str = sb_replay::fixture_str!("sb-net/F1-DIFF/node-env-proxy.json");
 
 type Seen = Rc<RefCell<Vec<String>>>;
 

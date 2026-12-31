@@ -20,7 +20,7 @@ fn recorded() -> Value {
         },
         PathBuf::from,
     );
-    parse(&fs::read_to_string(file).unwrap())
+    parse(&sb_replay::read_to_string(file).unwrap())
         .unwrap()
         .get("functions")
         .unwrap()

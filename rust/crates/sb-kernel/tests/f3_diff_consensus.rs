@@ -28,7 +28,7 @@ fn a_call_reaches_the_reviewer_with_its_arguments_as_they_are() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-kernel/F3-DIFF/cases.json"
     );
-    let fixture = json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(path).unwrap()).unwrap();
     for case in fixture.get("cases").unwrap().as_array().unwrap() {
         let name = text(case, "name");
         let input = case.get("in").unwrap().get("input").cloned();

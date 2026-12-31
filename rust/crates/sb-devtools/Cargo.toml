@@ -26,12 +26,14 @@ sb-js.workspace = true
 sha2.workspace = true
 sb-log.workspace = true
 sb-sqlite.workspace = true
-sb-replay.workspace = true
+# The sink only, without `fixtures`: its reading of packed files is for tests.
+sb-replay = { path = "../sb-replay" }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
 [dev-dependencies]
+sb-replay.workspace = true
 sb-config.workspace = true
 async-trait = "0.1"
 

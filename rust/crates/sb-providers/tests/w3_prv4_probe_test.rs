@@ -546,9 +546,7 @@ fn constructs(schema: &Value, found: &mut BTreeSet<String>) {
 
 #[test]
 fn covers_every_json_schema_construct_the_built_in_tools_use() {
-    let recorded = json::parse(include_str!(
-        "../../../fixtures/sb-providers/W3-PRV4/tool-constructs.json"
-    ))
+    let recorded = json::parse(sb_replay::fixture_str!("sb-providers/W3-PRV4/tool-constructs.json"))
     .unwrap();
     assert!(recorded.get("tools").and_then(Value::as_number).unwrap() > 30.0);
     let used: Vec<String> = recorded

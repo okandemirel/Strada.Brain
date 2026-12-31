@@ -324,7 +324,7 @@ fn the_port_answers_as_the_original_did() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-acceptance/W6-ACC1");
     sb_replay::assert_replay(&fixtures.join("cases-c.json"), run);
     let held_out = fixtures.join("heldout-c.json");
-    if held_out.exists() {
+    if sb_replay::exists(&held_out) {
         sb_replay::assert_replay(&held_out, run);
     }
     if let Ok(more) = std::env::var("SB_HELD_OUT_C") {

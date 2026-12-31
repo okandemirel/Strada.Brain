@@ -7,7 +7,7 @@
 // followed by one millisecond. An operation with `ticks` runs beside a chain of that many microtasks,
 // each recorded with the number of log lines so far, so that the recording shows on which microtask
 // everything else happened.
-import { readFileSync, mkdtempSync, rmSync, copyFileSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, copyFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -28,6 +28,7 @@ import { GoalStorage } from "../../../../src/goals/goal-storage.js";
 import { chatWorkStore } from "../../../../src/tasks/chat-work-store.js";
 import { DMPolicy } from "../../../../src/security/dm-policy.js";
 import { UserProfileStore } from "../../../../src/memory/unified/user-profile-store.js";
+import { existsFixture, readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = dirname(process.env.SB_REPLAY_OUT!);
@@ -546,10 +547,10 @@ function normalize(value: any, start: number): any {
 }
 
 const heldOut = join(outDir, "scenarios.json");
-const scenarioFile = existsSync(heldOut) ? heldOut : join(here, "scenarios.json");
-if (existsSync(scenarioFile)) {
+const scenarioFile = existsFixture(heldOut) ? heldOut : join(here, "scenarios.json");
+if (existsFixture(scenarioFile)) {
   const r = recorder("W8-TSK1");
-  for (const scenario of JSON.parse(readFileSync(scenarioFile, "utf8"))) {
+  for (const scenario of JSON.parse(readFixtureText(scenarioFile))) {
     await r.caseAsync(scenario.name, "world", scenario, () => play(scenario));
   }
   r.write();

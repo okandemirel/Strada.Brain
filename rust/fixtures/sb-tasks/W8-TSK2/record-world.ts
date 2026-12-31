@@ -6,13 +6,14 @@
 //
 // The engine is replaced at the runner seam (`selectAgentRunner`): a scripted runner answers each
 // run. The clock is a fake, timers and intervals included.
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdtempSync, rmSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { registerHooks } from "node:module";
 import { execFileSync } from "node:child_process";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { existsFixture, readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = dirname(process.env.SB_REPLAY_OUT!);
@@ -605,9 +606,9 @@ function normalize(value: any, start: number, dir: string, root = dir): any {
 
 const Database = (await import("better-sqlite3")).default;
 const heldOut = join(outDir, "scenarios.json");
-const scenarioFile = existsSync(heldOut) ? heldOut : join(here, "scenarios.json");
+const scenarioFile = existsFixture(heldOut) ? heldOut : join(here, "scenarios.json");
 const r = recorder("W8-TSK2");
-for (const scenario of JSON.parse(readFileSync(scenarioFile, "utf8"))) {
+for (const scenario of JSON.parse(readFixtureText(scenarioFile))) {
   await r.caseAsync(scenario.name, "world", scenario, () => play(scenario));
 }
 r.write();
