@@ -47,10 +47,20 @@ impl Recovering for Silent {
 
 fn no_emit(_: &str, _: &ToolCall, _: &ToolResult, _: Option<&ErrorSignature>) {}
 
+thread_local! {
+    /// Where a test's failed calls are archived, as vitest's temp root holds the originals'.
+    static ARCHIVE: sb_replay::TempDir = sb_replay::TempDir::new().unwrap();
+}
+
 fn orchestrator(tools: Vec<Rc<dyn ITool>>, project: &str) -> Rc<Orchestrator> {
     let model = Model::new(queued(Vec::new(), None));
     let channel = Rc::new(Chan::default());
-    Orchestrator::new(options(&model, tools, &channel, project)).unwrap()
+    let mut options = options(&model, tools, &channel, project);
+    options.env = Some(Rc::new(sb_log::runtime_paths::Env::from([(
+        "STRADA_TOOL_FAILURE_DIR".to_owned(),
+        ARCHIVE.with(sb_replay::TempDir::path),
+    )])));
+    Orchestrator::new(options).unwrap()
 }
 
 fn call_of(id: &str, name: &str, input: Value) -> ToolCall {
@@ -347,6 +357,10 @@ async fn run_batch(paths: &[&str]) -> ToolResult {
     input.insert("stopOnError", false);
     let calls = vec![call_of("tc-batch", "batch_execute", Value::Object(input))];
     let mut results = execute(&orch, "chat-batch", calls.clone()).await;
+    if results[0].is_error == Some(true) {
+        let archived = ARCHIVE.with(|dir| std::fs::read_dir(dir.path()).unwrap().count());
+        assert_eq!(archived, 1, "the failure is kept in the test's own folder");
+    }
     // What the agent loop does next: error recovery may append guidance.
     let mut planner = TaskPlanner::new(TaskPlannerOptions::default());
     let mut verification = SelfVerification::new();

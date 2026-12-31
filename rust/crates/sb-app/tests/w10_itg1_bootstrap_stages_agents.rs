@@ -65,7 +65,7 @@ use sb_memory::memory::unified::consolidation_engine::ConsolidationEngineOptions
 use sb_orchestrate::agents::multi::agent_budget_tracker::AgentBudgetTracker;
 use sb_orchestrate::agents::multi::agent_manager::{AgentManager, AgentOrchestrator};
 use sb_orchestrate::agents::multi::agent_registry::AgentRegistry;
-use sb_orchestrate::agents::multi::delegation::delegation_log::DelegationLog;
+use sb_orchestrate::agents::multi::delegation::delegation_log::{DelegationLog, DelegationStart};
 use sb_orchestrate::agents::multi::delegation::delegation_manager::DelegationManager;
 use sb_orchestrate::agents::multi::delegation::delegation_tool::create_delegation_tools;
 use sb_orchestrate::agents::multi::delegation::tier_router::TierRouter;
@@ -452,8 +452,27 @@ fn initializes_multi_agent_delegation_and_wires_daemon_context_and_dashboard_sta
             bare.get_type_effective_tier("code_review", ModelTier::Cheap),
             ModelTier::Cheap
         );
-        let wired = dashboard.wired_services_for_tests();
-        assert!(wired.contains(&"delegationLog") && wired.contains(&"delegationManager"));
+        // The dashboard reads the stage's own log and manager.
+        let (shown_log, shown_manager) = dashboard.wired_delegation_for_tests().unwrap();
+        assert!(shown_log.get_history(None).unwrap().is_empty());
+        log.start(&DelegationStart {
+            parent_agent_id: "agent-123".to_owned(),
+            sub_agent_id: "sub-1".to_owned(),
+            r#type: "delegate_task".to_owned(),
+            model: "d-chat".to_owned(),
+            tier: "cheap".to_owned(),
+            depth: 0.0,
+        })
+        .unwrap();
+        let history = shown_log.get_history(None).unwrap();
+        assert_eq!(history.len(), 1);
+        assert_eq!(history[0].get("subAgentId"), Some(&Value::from("sub-1")));
+        assert!(
+            shown_manager
+                .get_active_delegations(None)
+                .unwrap()
+                .is_empty()
+        );
         {
             let context = agents.daemon_context.borrow();
             assert!(same(context.agent_manager.as_ref().unwrap(), &manager));

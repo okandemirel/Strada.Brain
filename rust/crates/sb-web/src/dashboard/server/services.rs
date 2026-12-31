@@ -293,6 +293,18 @@ impl DashboardServer {
         self.0.services.borrow().task_manager.clone()
     }
 
+    /// The delegation log and manager a registration gave.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn wired_delegation_for_tests(
+        &self,
+    ) -> Option<(
+        Rc<dyn DashboardDelegationLog>,
+        Rc<dyn DashboardDelegationManager>,
+    )> {
+        let s = self.0.services.borrow();
+        s.delegation_log.clone().zip(s.delegation_manager.clone())
+    }
+
     pub fn set_provider_router(&self, router: Rc<dyn DashboardProviderRouter>) {
         self.0.services.borrow_mut().provider_router = Some(router);
     }

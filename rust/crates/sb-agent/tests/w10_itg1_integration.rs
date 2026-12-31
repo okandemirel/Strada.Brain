@@ -78,6 +78,7 @@ fn handles_tool_call_round_trip_user_provider_tool_provider_channel() {
             Value::Object(read.runs.borrow()[0].clone()),
             object(&[("path", "test.cs")])
         );
+        assert_eq!(*read.projects.borrow(), ["/test/project"]);
         let asked = model.asked.borrow();
         let results = tool_results(&asked.last().unwrap().messages);
         assert!(!results.is_empty());

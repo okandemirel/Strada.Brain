@@ -90,6 +90,7 @@ impl IChannelAdapter for Line {}
 #[derive(Default)]
 struct Case {
     configure: Option<fn(&mut Config)>,
+    provider_healthy: Option<bool>,
     before_connect: bool,
     daemon_mode: bool,
     strada_mcp_load_failure: Option<StradaMcpLoadFailure>,
@@ -141,7 +142,7 @@ fn finalize(case: Case) -> Finalized {
             config: Rc::new(config),
             channel_type: "web".to_owned(),
             daemon_mode: case.daemon_mode,
-            provider_healthy: Some(true),
+            provider_healthy: case.provider_healthy,
             embedding_status: BootstrapEmbeddingStatus {
                 state: EmbeddingState::Active,
                 rag_enabled: true,
@@ -188,6 +189,7 @@ fn capability<'a>(report: &'a BootReport, id: &str) -> &'a CapabilityDescriptor 
 #[test]
 fn runs_channel_handoff_before_connect_and_emits_a_boot_report() {
     let done = finalize(Case {
+        provider_healthy: Some(true),
         before_connect: true,
         startup_notices: vec!["provider warning".to_owned()],
         ..Case::default()
@@ -216,6 +218,7 @@ fn runs_channel_handoff_before_connect_and_emits_a_boot_report() {
 #[test]
 fn puts_a_refused_strada_mcp_and_the_strada_modules_state_into_the_boot_report() {
     let done = finalize(Case {
+        provider_healthy: Some(true),
         strada_mcp_load_failure: Some(StradaMcpLoadFailure {
             refused: true,
             detail: "inside the Unity project; set STRADA_MCP_ALLOW_PROJECT_LOCAL=true".into(),

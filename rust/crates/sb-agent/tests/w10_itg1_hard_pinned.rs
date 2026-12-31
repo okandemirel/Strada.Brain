@@ -98,15 +98,25 @@ fn seat_health(health: &ProviderHealthRegistry) -> (bool, f64) {
     )
 }
 
+/// The non-streaming call resolves although the seat refuses: an empty answer that says why.
+async fn unanswered(orch: &Rc<Orchestrator>, seat: &Rc<Model>) {
+    let answer = orch
+        .clone()
+        .silent_stream_fallback_for_tests(args(seat))
+        .await
+        .unwrap();
+    assert!(answer.text.units().is_empty());
+    let meta = answer.meta.unwrap();
+    assert_eq!(meta.empty, Some(true));
+    assert_eq!(meta.reason.as_deref(), Some("provider_failure"));
+}
+
 #[test]
 fn non_streaming_call_the_seat_keeps_its_health() {
     run(async {
         let (seat, health) = (pinned_seat(MODEL_ERROR), health());
         let orch = orchestrator(&seat, &health);
-        let _ = orch
-            .clone()
-            .silent_stream_fallback_for_tests(args(&seat))
-            .await;
+        unanswered(&orch, &seat).await;
         assert!(seat.calls() > 0);
         assert_eq!(seat_health(&health), (true, 0.0));
         orch.dispose();
@@ -130,10 +140,7 @@ fn a_key_the_gateway_refuses_is_still_benched_on_both_paths() {
     run(async {
         let (seat, first) = (pinned_seat(KEY_ERROR), health());
         let orch = orchestrator(&seat, &first);
-        let _ = orch
-            .clone()
-            .silent_stream_fallback_for_tests(args(&seat))
-            .await;
+        unanswered(&orch, &seat).await;
         assert!(!seat_health(&first).0);
         orch.dispose();
 
