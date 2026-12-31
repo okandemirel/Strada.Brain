@@ -245,6 +245,8 @@ fn does_not_ask_about_handing_work_to_a_sub_agent_also_after_a_no() {
             0.0,
             3.0,
         ));
+        assert_eq!(single.name(), "delegate_code_review");
+        assert_eq!(swarm.name(), "swarm_tasks");
         delete(&r, "notes/a.txt", Extra::default()).await;
         r.call_with(single, input(&[("task", "review")]), Extra::default())
             .await;
