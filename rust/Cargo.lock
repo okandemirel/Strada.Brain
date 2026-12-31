@@ -3067,6 +3067,7 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "sb-sqlite",
+ "sb-tasks",
  "sb-testkit",
  "sb-tools",
  "sb-values",
