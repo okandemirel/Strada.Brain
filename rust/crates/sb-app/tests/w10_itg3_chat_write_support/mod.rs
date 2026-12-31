@@ -625,8 +625,6 @@ pub fn setup(options: Setup) -> Run {
     orch_options.memory_db_path = Some(sb_js::path::join(&[&dir, "memory"]));
     orch_options.user_profile_store = profiles.clone();
     orch_options.chat_work = Some(chat_work.clone());
-    // The stand-in provider has no stream.
-    orch_options.streaming_enabled = Some(false);
     let switch = Rc::new(Switch::default());
     if options.supervisor {
         orch_options.supervisor_brain = Some(switch.clone());
