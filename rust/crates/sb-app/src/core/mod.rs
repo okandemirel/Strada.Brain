@@ -14,6 +14,7 @@ pub mod channel_activity_registry;
 pub(crate) mod crash;
 pub mod file_watch_backend;
 pub mod framework_store_handoff;
+pub mod gate_liveness;
 pub mod launcher;
 pub mod model_selection_boot;
 pub(crate) mod promise;

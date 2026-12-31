@@ -16,6 +16,7 @@ path = "src/main.rs"
 test-hooks = ["dep:sb-replay"]
 
 [dependencies]
+flate2.workspace = true
 sb-replay = { workspace = true, optional = true }
 libc.workspace = true
 async-trait = "0.1"
