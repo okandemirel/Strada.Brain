@@ -5,6 +5,7 @@
 mod support;
 mod cancel;
 mod catalogue;
+mod closure;
 mod coverage;
 mod gdd;
 mod intake;
