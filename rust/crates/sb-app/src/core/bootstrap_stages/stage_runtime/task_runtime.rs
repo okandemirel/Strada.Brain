@@ -952,6 +952,7 @@ pub async fn initialize_task_runtime_stage(
         command_handler,
         message_router,
         progress_reporter,
+        campaign: campaign_manager.clone(),
         campaign_manager: campaign_manager
             .map(|m| m as Rc<dyn sb_contracts::traits::CampaignControl>),
         real_tree_guardian,
