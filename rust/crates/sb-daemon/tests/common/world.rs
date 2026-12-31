@@ -239,7 +239,7 @@ impl Tasks {
     }
 }
 
-fn task(id: String, status: TaskStatus, origin: Option<TaskOrigin>) -> Task {
+pub fn task(id: String, status: TaskStatus, origin: Option<TaskOrigin>) -> Task {
     Task {
         id,
         chat_id: "daemon".to_owned(),
