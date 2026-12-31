@@ -148,3 +148,15 @@ to the unit that ports `bootstrap.ts`.
 
 A real device install (Xcode, a device on a cable). Everything else of the installer runs over
 fake tools. The recorded player verdicts name their platform, so they do not depend on the host.
+
+## Gates
+
+On `feat/rust-next` at `d10be27d`, on Linux with Node 26.15.0:
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
+- The four parts of `ci/shard.py`: 4,052, 4,469, 4,512 and 4,019 tests passed, none run again.
+  git 2.50.1 was first on `PATH`: three cases of `xtask fix_guarded_rewrite_test` need git 2.44 or
+  newer, and the machine's own is 2.43.
+- `provider-key-literals.test.ts`: passed.
+- The four recordings, made again under load: the same.
+
