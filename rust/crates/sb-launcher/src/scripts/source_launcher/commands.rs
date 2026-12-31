@@ -492,6 +492,20 @@ pub fn requires_prepared_source_checkout(args: &[String]) -> bool {
     }
 }
 
+/// What `main` readies before it runs the app with `user`, for a caller that is the app itself:
+/// a source checkout with its dependencies, and a build where the command needs one.
+///
+/// # Errors
+///
+/// `npm` is missing, or the preparation left with a code of its own.
+pub fn prepare_for(launcher: &Launcher, user: &[String]) -> Result<(), LauncherError> {
+    if !should_run_from_source(user) || requires_prepared_source_checkout(user) {
+        supervise::ensure_prepared(launcher)
+    } else {
+        supervise::ensure_source_checkout(launcher)
+    }
+}
+
 struct CliArgs<'a> {
     wrapper_kind: Option<&'a str>,
     wrapper_path: Option<&'a str>,
@@ -580,11 +594,7 @@ fn dispatch(launcher: &Launcher, argv: &[String]) -> Result<i32, LauncherError> 
 
     let root = &launcher.root_dir;
     let from_source = should_run_from_source(user);
-    if !from_source || requires_prepared_source_checkout(user) {
-        supervise::ensure_prepared(launcher)?;
-    } else {
-        supervise::ensure_source_checkout(launcher)?;
-    }
+    prepare_for(launcher, user)?;
     let mut args: Vec<String> = if from_source {
         vec![
             "--import".to_owned(),

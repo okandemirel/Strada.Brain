@@ -11,6 +11,7 @@ pub mod command_io;
 pub mod core;
 pub mod daemon;
 pub mod gateway;
+pub mod index;
 pub mod learning;
 pub mod metrics;
 #[cfg(unix)]
