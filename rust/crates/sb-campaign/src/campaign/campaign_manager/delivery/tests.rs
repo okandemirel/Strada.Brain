@@ -851,7 +851,7 @@ impl Run {
             "next" => {
                 let id = self.milestone(&arg(1)).spec.id;
                 self.held
-                    .with(|c| manager.next_outstanding_milestone(&mut c.campaign, &id))
+                    .with(|c| manager.next_outstanding_milestone(c, &id))
                     .into()
             }
             "open" => {

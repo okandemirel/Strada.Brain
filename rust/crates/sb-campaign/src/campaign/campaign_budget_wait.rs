@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use sb_acceptance::campaign::types::{BudgetWait, CampaignMilestone};
+use sb_contracts::AppError;
 use sb_contracts::tasks::types::{Task, TaskStatus};
 use sb_js::JsString;
 use sb_tasks::tasks::budget_wait::BUDGET_WAIT_MARKER;
@@ -17,7 +18,7 @@ pub const BUDGET_RECHECK_HORIZON_MS: f64 = 75.0 * 60_000.0;
 
 /// The part of the task manager a budget wait reads.
 pub trait BudgetTasks {
-    fn find_latest_lineage_task(&self, task_id: &str) -> Option<Task>;
+    fn find_latest_lineage_task(&self, task_id: &str) -> Result<Option<Task>, AppError>;
 }
 
 type Pending = Vec<(String, f64)>;
@@ -41,9 +42,12 @@ pub struct BudgetHold<'a> {
 }
 
 /// True when the settle was a budget wait, and it has been dealt with.
-pub fn hold_for_budget(hold: BudgetHold<'_>, now: f64) -> bool {
+///
+/// # Errors
+/// What the task store says when the lineage cannot be read.
+pub fn hold_for_budget(hold: BudgetHold<'_>, now: f64) -> Result<bool, AppError> {
     if hold.status != TaskStatus::Blocked && hold.status != TaskStatus::Failed {
-        return false;
+        return Ok(false);
     }
     if crate::units::index_of(
         hold.output.units(),
@@ -52,13 +56,13 @@ pub fn hold_for_budget(hold: BudgetHold<'_>, now: f64) -> bool {
     )
     .is_none()
     {
-        return false;
+        return Ok(false);
     }
     let Some(task_id) = hold.task_id else {
-        return false;
+        return Ok(false);
     };
-    let Some(parked) = hold.tasks.find_latest_lineage_task(task_id) else {
-        return false;
+    let Some(parked) = hold.tasks.find_latest_lineage_task(task_id)? else {
+        return Ok(false);
     };
     let stale_at = parked.updated_at + BUDGET_RECHECK_HORIZON_MS;
     if let Some(milestone) = hold.milestone {
@@ -66,12 +70,12 @@ pub fn hold_for_budget(hold: BudgetHold<'_>, now: f64) -> bool {
     }
     if now >= stale_at {
         (hold.resubmit)(&parked);
-        return true;
+        return Ok(true);
     }
     if let Some(wait_ms) = arm(&hold.tasks, &parked.id, stale_at, now) {
         (hold.recheck)(wait_ms);
     }
-    true
+    Ok(true)
 }
 
 /// The wait of the re-check to arm, or `None` when one is still pending.
