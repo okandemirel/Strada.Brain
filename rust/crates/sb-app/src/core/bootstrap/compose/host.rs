@@ -22,6 +22,8 @@ use crate::core::bootstrap_stages::stage_knowledge::OpsServers;
 use crate::core::runtime_unity_project::RuntimeUnityProjectDeps;
 
 pub struct BootHost {
+    /// The folder the original module is in, `dist/core` of the install.
+    pub module_dir: String,
     /// The `.env` laid over the process environment.
     pub env: Rc<Env>,
     pub deps_host: DepsHost,

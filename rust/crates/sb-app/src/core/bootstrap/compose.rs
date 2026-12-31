@@ -1,6 +1,7 @@
 //! `bootstrapImpl`, one module per line range of `bootstrap.ts`.
 
 pub mod host;
+pub mod intelligence;
 pub mod placeholder_store;
 pub mod providers;
 pub mod tools;

@@ -1,7 +1,6 @@
 //! `bootstrap.ts` 1195-1560: the tool registry, skills, MCP servers, the Agent Core flags and
 //! the dependencies every orchestrator is given.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_agent::agents::orchestrator::{SkillLoadVerdict, SkillLoader};
@@ -53,11 +52,7 @@ fn text(value: &str) -> Value {
     Value::from(value)
 }
 
-/// The notices the boot report ends with; later ranges and detached work add to them.
-pub type Notices = Rc<RefCell<Vec<String>>>;
-
 pub struct ToolsPhase {
-    pub startup_notices: Notices,
     pub skill_manager: SkillManager,
     /// The connected MCP servers, closed at shutdown.
     pub mcp_connections: Vec<McpConnection>,
@@ -180,7 +175,8 @@ async fn connect_external_servers(
         Box::new(move || {
             start(async move {
                 for connection in held {
-                    connection.close().await;
+                    // The result of closing one connection is not read.
+                    let _ = start(async move { connection.close().await }).await;
                 }
                 Ok(())
             })
@@ -199,8 +195,7 @@ pub async fn compose_tools(
     logger: &'static Logger,
 ) -> Result<ToolsPhase, AppError> {
     let config = &phase.config;
-    let notices: Notices = Rc::new(RefCell::new(phase.startup_notices.clone()));
-    let degraded = notices.clone();
+    let degraded = phase.startup_notices.clone();
     let identity = phase.runtime_state.identity_manager.clone();
     started(initialize_tool_registry_stage(
         ToolRegistryParams {
@@ -239,9 +234,10 @@ pub async fn compose_tools(
         }),
     );
     skill_manager.set_app_config(Some((host.config_object)(config)));
-    if let Err(error) = skill_manager
-        .load_all(Some(config.unity_project_path.clone()), None)
-        .await
+    let loading = skill_manager.clone();
+    let root = config.unity_project_path.clone();
+    if let Err(error) =
+        start(async move { loading.load_all(Some(root), None).await.map(drop) }).await
     {
         let _ = logger.warn(
             "Skill loading failed (non-fatal)",
@@ -273,7 +269,6 @@ pub async fn compose_tools(
     }
 
     Ok(ToolsPhase {
-        startup_notices: notices,
         skill_manager,
         mcp_connections,
         goals,

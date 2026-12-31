@@ -27,6 +27,7 @@ use sb_rt::{Task, start};
 use sb_toolset::core::tool_registry::ToolRegistry;
 
 use super::host::BootHost;
+use crate::core::bootstrap::framework_sync::StartupNotices;
 use crate::core::bootstrap::framework_sync::{
     FrameworkSync, FrameworkSyncParams, start_framework_sync,
 };
@@ -75,7 +76,8 @@ pub struct ProvidersPhase {
     pub channel: Rc<dyn sb_channels::channels::hub::hub_channel::HubMember>,
     pub cached_embedding_provider: Option<Rc<CachedEmbeddingProvider>>,
     pub embedding_status: BootstrapEmbeddingStatus,
-    pub startup_notices: Vec<String>,
+    /// The one list of the boot report; detached work adds to it late.
+    pub startup_notices: StartupNotices,
     pub activity_registry: Rc<ChannelActivityRegistry>,
     pub learning: Rc<LearningResult>,
     pub rag_pipeline: Option<Rc<dyn IRAGPipeline>>,
@@ -498,7 +500,7 @@ pub async fn compose_providers(
         channel,
         cached_embedding_provider: cached,
         embedding_status: stage.embedding_status,
-        startup_notices: knowledge.startup_notices,
+        startup_notices: std::rc::Rc::new(std::cell::RefCell::new(knowledge.startup_notices)),
         activity_registry,
         learning,
         rag_pipeline,
