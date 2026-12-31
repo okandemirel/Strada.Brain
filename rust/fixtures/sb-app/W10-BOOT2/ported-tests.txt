@@ -181,3 +181,4 @@ src/core/di-container.test.ts :: resetContainer clears the global container -> L
 src/core/di-container.test.ts :: createContainer returns a fresh container -> LEFT: not checked case by case; DIContainer itself is left out (W10-06)
 src/tasks/background-executor.lost-node-workspace.test.ts :: reports the node failed with the reap reason, not ok with artifacts that never landed -> LEFT: needs the real BackgroundExecutor and runner; HostOrchestrator is not run by any test
 src/tasks/background-executor.lost-node-workspace.test.ts :: fails the node when its workspace is gone at commit, with no reap having happened -> LEFT: needs the real BackgroundExecutor and runner; HostOrchestrator is not run by any test
+src/core/framework-store-handoff.test.ts :: is what bootstrap actually uses — the wiring is gated on settlement, not on the store object -> w10_boot2_framework.rs::the_generator_is_wired_only_once_the_sync_has_settled
