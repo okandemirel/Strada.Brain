@@ -218,7 +218,10 @@ fn one_hundred_fifty_one_correct_requirements_without_git_close_across_passes_th
         assert_eq!(*seen.borrow(), [["Req151: absent"]]);
         assert_eq!(second, Vec::<String>::new());
         // A tree that changed under the closures is re-judged.
-        write(&join(&[&dir.path(), "Game.cs"]), "class Game { /* edited */ }");
+        write(
+            &join(&[&dir.path(), "Game.cs"]),
+            "class Game { /* edited */ }",
+        );
         seen.borrow_mut().clear();
         open(&manager, &campaign).await;
         assert!(flat(&seen).len() > 1);
@@ -227,7 +230,7 @@ fn one_hundred_fifty_one_correct_requirements_without_git_close_across_passes_th
 
 fn is_fingerprint(print: &str) -> bool {
     print.strip_prefix("fp:").is_some_and(|hex| {
-        hex.len() == 64 && hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        hex.chars().count() == 64 && hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
     })
 }
 

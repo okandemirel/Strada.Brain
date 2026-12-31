@@ -158,7 +158,10 @@ fn approval_freezes_the_document_on_disk_at_that_moment_an_intake_path_cannot_le
         assert_eq!(path_of(&dangling), None);
         // A dangling link whose target is inside the project is legitimate.
         mkdirs(&fx.path(&["design"]));
-        symlink("../design/Inside_GDD.md", &fx.path(&["docs", "Inside_GDD.md"]));
+        symlink(
+            "../design/Inside_GDD.md",
+            &fx.path(&["docs", "Inside_GDD.md"]),
+        );
         let inside = fx.start_gdd_in(
             "chat-inside",
             "# GDD\n\nThrough a contained link.",
@@ -170,7 +173,10 @@ fn approval_freezes_the_document_on_disk_at_that_moment_an_intake_path_cannot_le
             "# GDD\n\nThrough a contained link."
         );
         // A chain of contained links is followed too.
-        symlink("../docs/Inside_GDD.md", &fx.path(&["design", "Chained_GDD.md"]));
+        symlink(
+            "../docs/Inside_GDD.md",
+            &fx.path(&["design", "Chained_GDD.md"]),
+        );
         let chained = fx.start_gdd_in(
             "chat-chained",
             "# GDD\n\nChained.",

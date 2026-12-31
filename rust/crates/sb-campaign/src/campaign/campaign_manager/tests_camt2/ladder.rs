@@ -75,7 +75,11 @@ async fn gives_up(fx: &Fx, task: &str) {
 
 fn ids_of(fx: &Fx, id: &str) -> Vec<String> {
     let stored = fx.get(id);
-    stored.milestones.iter().map(|m| m.spec.id.clone()).collect()
+    stored
+        .milestones
+        .iter()
+        .map(|m| m.spec.id.clone())
+        .collect()
 }
 
 fn current_of(fx: &Fx, id: &str) -> CampaignMilestone {
@@ -114,8 +118,7 @@ fn titles_holding(rows: &[CampaignMilestone], part: &str) -> usize {
 }
 
 #[test]
-fn a_failed_gap_sprint_does_not_count_the_requirement_as_covered_and_identity_is_the_whole_text()
-{
+fn a_failed_gap_sprint_does_not_count_the_requirement_as_covered_and_identity_is_the_whole_text() {
     case(async |fx| {
         fx.fresh("campaigns-gap-identity.db");
         const LONG: &str =
@@ -204,7 +207,15 @@ fn a_pending_final_proof_sprint_is_run_not_stepped_over() {
                     Some("task_9"),
                     Some("Audio: absent"),
                 ),
-                Row("mfinal-9", PROOFS, "prove it again", Pending, 0.0, None, None),
+                Row(
+                    "mfinal-9",
+                    PROOFS,
+                    "prove it again",
+                    Pending,
+                    0.0,
+                    None,
+                    None,
+                ),
             ],
             2,
             Some(None),
@@ -277,7 +288,15 @@ fn outstanding_sprints_come_before_the_final_proof_and_an_old_final_never_rewind
                     Some("task_s9"),
                     Some("X: absent"),
                 ),
-                Row("mfinal-new", PROOFS, "prove it again", Pending, 0.0, None, None),
+                Row(
+                    "mfinal-new",
+                    PROOFS,
+                    "prove it again",
+                    Pending,
+                    0.0,
+                    None,
+                    None,
+                ),
             ],
             2,
             None,
@@ -313,7 +332,12 @@ fn an_exhausted_final_proof_is_not_a_delivery_and_the_final_runs_last() {
         fx.fail("task_x1", "gap sprint gave up");
         leaves_executing(&fx, &id).await;
         assert_ne!(fx.state(&id), CampaignState::Done);
-        let error = fx.get(&id).last_error.as_ref().map(text).unwrap_or_default();
+        let error = fx
+            .get(&id)
+            .last_error
+            .as_ref()
+            .map(text)
+            .unwrap_or_default();
         assert!(error.contains("never passed the delivery gate"), "{error}");
     });
 }
@@ -454,7 +478,15 @@ fn an_old_green_final_sprint_does_not_rewind_the_ladder_or_satisfy_the_proofs() 
                     Some("task_3"),
                     Some("Audio: absent"),
                 ),
-                Row("mfinal-new", PROOFS, "prove it again", Pending, 0.0, None, None),
+                Row(
+                    "mfinal-new",
+                    PROOFS,
+                    "prove it again",
+                    Pending,
+                    0.0,
+                    None,
+                    None,
+                ),
             ]
             .iter()
             .map(built),
@@ -536,7 +568,10 @@ fn a_repeated_audit_entry_gets_one_sprint() {
 
 fn proofs_of(fx: &Fx, id: &str) -> String {
     let stored = fx.get(id);
-    let proofs = stored.milestones[2].evidence.delivery_proofs_missing.clone();
+    let proofs = stored.milestones[2]
+        .evidence
+        .delivery_proofs_missing
+        .clone();
     proofs
         .unwrap()
         .iter()
@@ -593,19 +628,23 @@ fn delivery_rounds_that_keep_ending_with_the_same_proofs_missing_stop_and_progre
             let before = fx.submitted();
             // The measurements move every round while the missing proof does not.
             let reason = if i % 2 == 0 {
-                format!("session 1 never ended after {} actions (phases seen: Playing)", 60 + i)
+                format!(
+                    "session 1 never ended after {} actions (phases seen: Playing)",
+                    60 + i
+                )
             } else {
-                format!("every frame is flat after {} actions (no motion at all)", 60 + i)
+                format!(
+                    "every frame is flat after {} actions (no motion at all)",
+                    60 + i
+                )
             };
             let moved = extra(&format!(
                 r#"{{"reasons":["{reason}"],"record":{{"scene":"Entry","session":1,"autoStarted":false,"actions":{},"outcome":"None","reachedOutcome":false}},"frames":{{"count":{},"flat":0,"maxMotionShare":0.4}}}}"#,
                 60 + i,
                 100 + i
             ));
-            let moved: Vec<(&str, sb_js::json::Value)> = moved
-                .iter()
-                .map(|(k, v)| (k.as_str(), v.clone()))
-                .collect();
+            let moved: Vec<(&str, sb_js::json::Value)> =
+                moved.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
             fx.write_playthrough_verdict(false, &moved);
             fx.settle(&format!("shipping it (round {i})"));
             wait!(fx.submitted() > before || stopped_for_good(&fx, &id));
@@ -617,7 +656,10 @@ fn delivery_rounds_that_keep_ending_with_the_same_proofs_missing_stop_and_progre
         assert!(error.contains("NOT DELIVERED"));
         // Three rounds allowed, the fourth stops.
         assert_eq!(stopped.delivery.delivery_revives, Some(4.0));
-        wait!(fx.last_message().contains("ended with exactly the same proofs missing"));
+        wait!(
+            fx.last_message()
+                .contains("ended with exactly the same proofs missing")
+        );
         wait!(
             !fx.storage()
                 .list_unreported_deliveries()

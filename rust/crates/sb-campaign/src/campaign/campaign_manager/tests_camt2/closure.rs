@@ -14,6 +14,9 @@ use super::support::*;
 use crate::campaign::campaign_manager::CampaignCell;
 use crate::campaign::campaign_planner::CoverageGaps;
 
+/// The store and campaign an audit acts on while it is in flight, once the case names them.
+type Target = Rc<RefCell<Option<(Rc<CampaignStorage>, String)>>>;
+
 const RUNS: &str = "all 42 tests pass, frames captured";
 
 /// A captured frame of the running game.
@@ -139,7 +142,11 @@ fn schedules_one_gap_sprint_per_audit_finding_art_first_and_moves_past_a_spent_o
         fx.wait_submitted(4).await;
 
         let stored = fx.get(&id);
-        let ids: Vec<&str> = stored.milestones.iter().map(|m| m.spec.id.as_str()).collect();
+        let ids: Vec<&str> = stored
+            .milestones
+            .iter()
+            .map(|m| m.spec.id.as_str())
+            .collect();
         assert_eq!(ids, ["m1", "m2", "m3", "mcov1", "mcov1-2", "mcov1-3"]);
         let first = &stored.milestones[3].spec;
         assert!(text(&first.title).contains("Blossom sprites"));
@@ -270,7 +277,10 @@ fn a_spent_coverage_remediation_sprint_does_not_deliver_by_itself() {
         assert_eq!(stopped.milestones[n - 1].status, MilestoneStatus::Green);
         assert_eq!(stopped.milestones[n - 2].status, MilestoneStatus::Failed);
         assert!(last_error(&fx, &id).contains("Frost night"));
-        let kinds = stopped.milestones[n - 1].evidence.delivery_failure_kinds.clone();
+        let kinds = stopped.milestones[n - 1]
+            .evidence
+            .delivery_failure_kinds
+            .clone();
         assert!(kinds.unwrap().contains(&"unclosedGaps".to_owned()));
 
         wait!(fx.last_message().contains("NOT DELIVERED"));
@@ -337,7 +347,7 @@ fn a_stored_closure_from_another_revision_is_judged_again() {
                     .find(|m| is_repair_of_frost(m))
                     .unwrap();
                 repair.evidence.coverage_closed = Some(true);
-                repair.evidence.coverage_closed_revision = Some("0".repeat(40).into());
+                repair.evidence.coverage_closed_revision = Some("0".repeat(40));
                 fx.save(&live);
             },
         )
@@ -403,7 +413,12 @@ fn restore(fx: &Fx, id: &str, repairs: Vec<CampaignMilestone>, current: usize) {
 
 const BOSS_PROMPT: &str = "Implement the boss.\n- Boss: absent\n";
 
-fn boss_row(id: &str, round: &str, status: MilestoneStatus, task: Option<&str>) -> CampaignMilestone {
+fn boss_row(
+    id: &str,
+    round: &str,
+    status: MilestoneStatus,
+    task: Option<&str>,
+) -> CampaignMilestone {
     let title = format!("Coverage completion {round} — Boss");
     row(id, &title, Some("Boss: absent"), BOSS_PROMPT, status, task)
 }
@@ -427,7 +442,12 @@ fn the_partial_delivery_path_answers_for_the_requirements_nobody_closed() {
         restore(
             &fx,
             &id,
-            vec![boss_row("mcov1", "1.1", MilestoneStatus::Running, Some("task_1"))],
+            vec![boss_row(
+                "mcov1",
+                "1.1",
+                MilestoneStatus::Running,
+                Some("task_1"),
+            )],
             1,
         );
         fx.fail("task_1", "the boss scene will not compile");
@@ -537,7 +557,9 @@ fn a_sibling_rows_stale_closure_is_withdrawn_with_its_requirement() {
         .await;
         // The cached row's closure names this revision, so it would hold.
         let mut seeded = fx.get(&id);
-        seeded.campaign.milestones[2].evidence.coverage_closed_revision = Some(head.into());
+        seeded.campaign.milestones[2]
+            .evidence
+            .coverage_closed_revision = Some(head);
         fx.save(&seeded);
 
         fx.fail("task_1", "the boss scene will not compile");
@@ -712,7 +734,7 @@ fn request_stop(storage: &CampaignStorage, id: &str) {
 fn a_save_from_an_earlier_generation_is_refused() {
     case(async |fx| {
         let revived = Rc::new(Cell::new(false));
-        let target: Rc<RefCell<Option<(Rc<CampaignStorage>, String)>>> = Rc::default();
+        let target: Target = Rc::default();
         let (during, marked) = (target.clone(), revived.clone());
         let arm = target.clone();
         run_to_spent_remediation(
@@ -748,7 +770,7 @@ fn a_save_from_an_earlier_generation_is_refused() {
 #[test]
 fn a_stop_recorded_during_the_coverage_audit_is_not_lost_on_either_terminal_path() {
     case(async |fx| {
-        let target: Rc<RefCell<Option<(Rc<CampaignStorage>, String)>>> = Rc::default();
+        let target: Target = Rc::default();
         let (during, arm) = (target.clone(), target.clone());
         let id = run_to_spent_remediation(
             &fx,
@@ -770,7 +792,7 @@ fn a_stop_recorded_during_the_coverage_audit_is_not_lost_on_either_terminal_path
 
         // The partial-delivery path.
         fx.fresh("campaigns-stop-partial.db");
-        let target: Rc<RefCell<Option<(Rc<CampaignStorage>, String)>>> = Rc::default();
+        let target: Target = Rc::default();
         let during = target.clone();
         let planner = Planner::new().resolves(move |reqs| {
             if let Some((storage, id)) = during.borrow().as_ref() {
@@ -788,7 +810,12 @@ fn a_stop_recorded_during_the_coverage_audit_is_not_lost_on_either_terminal_path
         restore(
             &fx,
             &partial,
-            vec![boss_row("mcov1", "1.1", MilestoneStatus::Running, Some("task_1"))],
+            vec![boss_row(
+                "mcov1",
+                "1.1",
+                MilestoneStatus::Running,
+                Some("task_1"),
+            )],
             1,
         );
         fx.fail("task_1", "the boss scene will not compile");

@@ -52,11 +52,17 @@ fn builds_from_the_gdd_the_message_named_not_the_newest_one() {
     case(async |fx| {
         write(
             &fx.path(&["docs", "Space_GDD.md"]),
-            &format!("# Space\n\nThe game the message asked for.\n{}", "x".repeat(400)),
+            &format!(
+                "# Space\n\nThe game the message asked for.\n{}",
+                "x".repeat(400)
+            ),
         );
         write(
             &fx.path(&["docs", "Game_GDD.md"]),
-            &format!("# Other\n\nA newer document nobody asked for.\n{}", "y".repeat(400)),
+            &format!(
+                "# Other\n\nA newer document nobody asked for.\n{}",
+                "y".repeat(400)
+            ),
         );
         let from_docs = |chat: &str, preferred: Option<&str>| {
             fx.manager()
@@ -133,7 +139,10 @@ fn a_message_naming_a_gdd_that_cannot_be_read_gets_told_so_and_no_other_design_i
     case(async |fx| {
         write(
             &fx.path(&["docs", "Game_GDD.md"]),
-            &format!("# Other\n\nA newer document nobody asked for.\n{}", "y".repeat(400)),
+            &format!(
+                "# Other\n\nA newer document nobody asked for.\n{}",
+                "y".repeat(400)
+            ),
         );
         let before = fx.submitted();
         let msg = message(

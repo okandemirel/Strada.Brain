@@ -9,12 +9,12 @@ use sb_acceptance::campaign::types::PlayerBuildEvidence;
 use sb_js::json::Value;
 
 use super::support::*;
+use crate::campaign::campaign_manager::CampaignCell;
 use crate::campaign::campaign_manager::manager::{
     BuildPlayer, CampaignManager, PlayerDispatch, PlayerFailure, RunAnswer, RunPlayer,
     VerifyCompile,
 };
 use crate::campaign::campaign_manager::scope_service::CompileVerdict;
-use crate::campaign::campaign_manager::CampaignCell;
 
 pub(super) fn sha256(text: &str) -> String {
     use sha2::{Digest, Sha256};
@@ -62,6 +62,7 @@ fn receipt_for(
 const COMPLETED: &str = r#"{"completed":true,"exitCode":0,"timedOut":false}"#;
 const VERDICT_REL: &str = "Recordings/player-playthrough/playthrough-verdict.json";
 
+#[allow(clippy::result_large_err)] // The product's own failure type.
 fn receipt(receipt: String) -> Result<Option<RunAnswer>, PlayerFailure> {
     Ok(Some(RunAnswer {
         receipt: Some(js(&receipt)),
@@ -104,9 +105,9 @@ fn binding_fixture(
     let produce = Rc::new(produce);
     let run_player: RunPlayer = Rc::new(move |root, played, _, dispatch| {
         let (produce, revision) = (produce.clone(), revision.clone());
-        Box::pin(async move {
-            receipt(produce(&root, dispatch.as_ref(), &text(&played), &revision))
-        })
+        Box::pin(
+            async move { receipt(produce(&root, dispatch.as_ref(), &text(&played), &revision)) },
+        )
     });
     let manager = player_manager(fx, run_player);
     let build = build_of(&artifact, "StandaloneOSX");
@@ -153,7 +154,12 @@ fn a_receipt_that_measured_another_file_authenticates_nothing() {
             })
         });
         let manager = player_manager(&fx, run_player);
-        let measured = measure!(manager, campaign, build_of(&artifact, "StandaloneOSX"), "m_decoy");
+        let measured = measure!(
+            manager,
+            campaign,
+            build_of(&artifact, "StandaloneOSX"),
+            "m_decoy"
+        );
 
         assert!(!measured.verdict.found);
         assert!(missing(&measured.missing_runner).contains("are not the bytes being judged"));
@@ -192,15 +198,22 @@ fn a_refused_receipt_beside_a_green_verdict_is_a_missing_proof_and_a_valid_retry
     case(async |fx| {
         let completed = Rc::new(Cell::new(false));
         let now_completed = completed.clone();
-        let (manager, campaign, build) = binding_fixture(&fx, move |root, dispatch, played, rev| {
-            write_player_verdict(root, true, &run_id_of(dispatch));
-            let done = now_completed.get();
-            let execution = format!(
-                r#"{{"completed":{done},"exitCode":{},"timedOut":false}}"#,
-                if done { "0" } else { "null" }
-            );
-            receipt_for(dispatch, played, rev, &execution, Some(&verdict_payload(root)))
-        });
+        let (manager, campaign, build) =
+            binding_fixture(&fx, move |root, dispatch, played, rev| {
+                write_player_verdict(root, true, &run_id_of(dispatch));
+                let done = now_completed.get();
+                let execution = format!(
+                    r#"{{"completed":{done},"exitCode":{},"timedOut":false}}"#,
+                    if done { "0" } else { "null" }
+                );
+                receipt_for(
+                    dispatch,
+                    played,
+                    rev,
+                    &execution,
+                    Some(&verdict_payload(root)),
+                )
+            });
         let refused = measure!(manager, campaign, build, "m_refused");
         assert!(!refused.verdict.found);
         assert!(missing(&refused.missing_runner).contains("refused (PROCESS_INCOMPLETE)"));
@@ -225,7 +238,12 @@ fn when_this_deployments_producers_emit_receipts_a_producer_that_returns_none_is
             })
         }));
         let strict = fx.build(options);
-        let measured = measure!(strict, campaign, build_of(&artifact, "StandaloneOSX"), "m_none");
+        let measured = measure!(
+            strict,
+            campaign,
+            build_of(&artifact, "StandaloneOSX"),
+            "m_none"
+        );
         assert!(!measured.verdict.found);
         assert!(missing(&measured.missing_runner).contains("returned no receipt"));
     });
@@ -265,9 +283,9 @@ fn a_refused_build_receipt_ships_no_artifact_and_a_refused_compile_receipt_measu
         let build_player: BuildPlayer = Rc::new(move |_, target, run_id| {
             let (kind, rev, built) = (*kind.borrow(), rev.clone(), built.clone());
             Box::pin(async move {
-                let target_field = target.as_deref().map_or_else(String::new, |t| {
-                    format!(r#""target":{},"#, quoted(t))
-                });
+                let target_field = target
+                    .as_deref()
+                    .map_or_else(String::new, |t| format!(r#""target":{},"#, quoted(t)));
                 let run = run_id.as_deref().map_or_else(|| "null".into(), quoted);
                 let receipt = format!(
                     r#"{{"schemaVersion":1,"runId":{run},"kind":"{kind}","medium":"builder","revision":"{rev}",{target_field}"artifactSha256":"{}","execution":{COMPLETED}}}"#,
@@ -314,7 +332,10 @@ fn a_refused_build_receipt_ships_no_artifact_and_a_refused_compile_receipt_measu
         // The same producers, answering for the work they were asked for, are admitted.
         *build_kind.borrow_mut() = "player-build";
         *compile_kind.borrow_mut() = "compile";
-        assert_eq!(gated.measure_build(Some(&campaign)).await.unwrap().ok, Some(true));
+        assert_eq!(
+            gated.measure_build(Some(&campaign)).await.unwrap().ok,
+            Some(true)
+        );
         assert!(gated.measure_compile(Some(&campaign), Some("m1")).await.ok);
         // A ledger that cannot record the ticket is an explicit failure.
         ledger_sql(
@@ -346,15 +367,22 @@ fn the_run_id_the_producer_stamps_is_the_id_it_was_given_the_tickets_one_namespa
     case(async |fx| {
         let foreign = Rc::new(Cell::new(false));
         let stamp = foreign.clone();
-        let (manager, campaign, build) = binding_fixture(&fx, move |root, dispatch, played, rev| {
-            let run_id = if stamp.get() {
-                vec![("runId".to_owned(), Value::from("another-run"))]
-            } else {
-                run_id_of(dispatch)
-            };
-            write_player_verdict(root, true, &run_id);
-            receipt_for(dispatch, played, rev, COMPLETED, Some(&verdict_payload(root)))
-        });
+        let (manager, campaign, build) =
+            binding_fixture(&fx, move |root, dispatch, played, rev| {
+                let run_id = if stamp.get() {
+                    vec![("runId".to_owned(), Value::from("another-run"))]
+                } else {
+                    run_id_of(dispatch)
+                };
+                write_player_verdict(root, true, &run_id);
+                receipt_for(
+                    dispatch,
+                    played,
+                    rev,
+                    COMPLETED,
+                    Some(&verdict_payload(root)),
+                )
+            });
         // A producer that echoes the ticket's run id is this run's proof.
         let honest = measure!(manager, campaign, build, "m_ticket_id");
         assert!(honest.verdict.found);

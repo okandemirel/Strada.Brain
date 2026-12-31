@@ -14,11 +14,13 @@ use sb_acceptance::campaign::model::{
     AttemptEvidence, Campaign, CampaignMilestone, CampaignState, DeliveryState, GateBudgets,
     MilestoneSpec, MilestoneStatus,
 };
-use sb_acceptance::campaign::types::{MilestoneLadder, MilestonePlan, PlannedLadder, PlayerBuildEvidence};
+use sb_acceptance::campaign::types::{
+    MilestoneLadder, MilestonePlan, PlannedLadder, PlayerBuildEvidence,
+};
 use sb_config::config::scope_gate_mode::ScopeGateMode;
+use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::{
-    ConversationMessage, ProviderCapabilities, ProviderResponse, StopReason,
-    ToolDefinition,
+    ConversationMessage, ProviderCapabilities, ProviderResponse, StopReason, ToolDefinition,
 };
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
 use sb_contracts::channels::channel_messages_interface::{
@@ -26,7 +28,6 @@ use sb_contracts::channels::channel_messages_interface::{
 };
 use sb_contracts::tasks::test_verdict::TaskTestVerdict;
 use sb_contracts::tasks::types::{Task, TaskCancelReason, TaskStatus};
-use sb_contracts::AppError;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_providers::agents::providers::provider_health::{
@@ -316,7 +317,12 @@ impl FakeTasks {
     }
 
     pub(super) fn cancel_reason(&self, id: &str) -> Option<TaskCancelReason> {
-        self.state.borrow().cancel_reasons.get(id).copied().flatten()
+        self.state
+            .borrow()
+            .cancel_reasons
+            .get(id)
+            .copied()
+            .flatten()
     }
 
     pub(super) fn parent_of(&self, id: &str) -> Option<String> {
@@ -439,7 +445,9 @@ impl FakeTasks {
             parent_id: Some(parent.to_owned()),
             ..SubmitOptions::default()
         };
-        self.submit(chat_id, "cli", &js(prompt), options).unwrap().id
+        self.submit(chat_id, "cli", &js(prompt), options)
+            .unwrap()
+            .id
     }
 }
 
@@ -554,7 +562,9 @@ impl CampaignTasks for FakeTasks {
     }
 
     fn retry_task(&self, _task_id: &str) -> Result<Option<Task>, AppError> {
-        Err(AppError::new("this.taskManager.retryTask is not a function"))
+        Err(AppError::new(
+            "this.taskManager.retryTask is not a function",
+        ))
     }
 
     fn prior_progress_summary(&self, _task_id: &str) -> Result<JsString, AppError> {
@@ -766,6 +776,9 @@ impl IAIProvider for Vision {
 
 type Hook = Rc<dyn Fn()>;
 
+/// The verdict a player run writes: `ok` and the members laid over it.
+type NextVerdict = (bool, Vec<(String, Value)>);
+
 /// The variables of the `describe` block.
 pub(super) struct Fx {
     pub(super) dir: TempDir,
@@ -783,7 +796,7 @@ pub(super) struct Fx {
     pub(super) build_targets_asked: RefCell<Vec<Option<String>>>,
     pub(super) build_verdict: RefCell<PlayerBuildEvidence>,
     pub(super) player_runs: RefCell<Vec<String>>,
-    pub(super) player_verdict_on_run: RefCell<Option<(bool, Vec<(String, Value)>)>>,
+    pub(super) player_verdict_on_run: RefCell<Option<NextVerdict>>,
     pub(super) after_player_run: RefCell<Option<Hook>>,
     /// `runRecordOnSettle`, a JSON object.
     pub(super) run_record_on_settle: RefCell<Option<String>>,
@@ -1169,7 +1182,8 @@ impl Fx {
 
     /// `manager.startFromGdd(ctx, gdd, path)`: the campaign's id.
     pub(super) fn start_gdd(&self, gdd: &str, path: Option<&str>) -> String {
-        self.start_gdd_in("cli-local", gdd, path).with(|c| c.id.clone())
+        self.start_gdd_in("cli-local", gdd, path)
+            .with(|c| c.id.clone())
     }
 
     pub(super) fn start_gdd_in(&self, chat: &str, gdd: &str, path: Option<&str>) -> CampaignCell {
@@ -1265,12 +1279,7 @@ fn write_suite_record(root: &str, record: &str, run_id: Option<&str>) {
     );
 }
 
-fn verdict_body(
-    ok: bool,
-    record: &str,
-    perf: Option<&str>,
-    extra: &[(String, Value)],
-) -> String {
+fn verdict_body(ok: bool, record: &str, perf: Option<&str>, extra: &[(String, Value)]) -> String {
     let reasons = if ok {
         ""
     } else {

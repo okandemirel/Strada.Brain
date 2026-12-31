@@ -10,9 +10,10 @@ use sb_contracts::core::bootstrap_stages::stage_runtime::PlayerRunSpec;
 use super::receipts::digest;
 use super::support::*;
 use crate::campaign::campaign_manager::CampaignCell;
-use crate::campaign::campaign_manager::manager::{
-    CampaignManager, PlayerFailure, RunPlayer,
-};
+use crate::campaign::campaign_manager::manager::{CampaignManager, PlayerFailure, RunPlayer};
+
+/// Each run's artifact and the sessions it was asked for.
+type Asked = Rc<RefCell<Vec<(String, Option<String>)>>>;
 
 const GDD: &str = "# GDD\n\nThe game ships 13 levels. You win a level by clearing it.";
 
@@ -53,7 +54,7 @@ fn record(indices: &[u32], catalogue: u32) -> String {
 /// A player that writes what `verdict(artifact, sessions)` says and notes what it was asked.
 fn runs(
     verdict: impl Fn(&str, Option<&str>) -> (bool, String) + 'static,
-    asked: Rc<RefCell<Vec<(String, Option<String>)>>>,
+    asked: Asked,
 ) -> RunPlayer {
     Rc::new(move |root, artifact, spec: Option<PlayerRunSpec>, _| {
         let sessions = spec.and_then(|s| s.sessions);
@@ -128,7 +129,7 @@ fn a_13_level_game_the_gate_asks_for_session_13_itself_and_the_whole_catalogue_i
         let artifact = fx.path(&["Builds", "gate", "Game.app"]);
         mkdirs(&fx.path(&["Builds", "gate"]));
         write(&artifact, "the bytes that were built");
-        let asked: Rc<RefCell<Vec<(String, Option<String>)>>> = Rc::default();
+        let asked: Asked = Rc::default();
         let manager = player_manager(
             &fx,
             runs(
@@ -208,7 +209,12 @@ fn a_red_round_feeds_no_coverage_and_the_claims_see_the_worst_rounds_timing() {
         assert_eq!(perf.avg_fps, Some(10.0));
         assert_eq!(perf.worst_frame_ms, Some(200.0));
         // Every round's sessions survive, and play time is the longest round's.
-        let indices: Vec<f64> = green.sessions.iter().flatten().filter_map(|s| s.index).collect();
+        let indices: Vec<f64> = green
+            .sessions
+            .iter()
+            .flatten()
+            .filter_map(|s| s.index)
+            .collect();
         assert_eq!(indices, whole());
         assert_eq!(perf.play_seconds, 10.0);
         // The worst timing is remembered against the artifact across gates.
@@ -238,7 +244,7 @@ fn two_artifacts(fx: &Fx, folder: &str) -> (String, String) {
 fn a_secondary_target_walks_its_own_catalogue_and_answers_for_its_own_coverage() {
     case(async |fx| {
         let (a, b) = two_artifacts(&fx, "sec");
-        let asked: Rc<RefCell<Vec<(String, Option<String>)>>> = Rc::default();
+        let asked: Asked = Rc::default();
         let manager = player_manager(
             &fx,
             runs(

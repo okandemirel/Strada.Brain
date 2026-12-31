@@ -4,9 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use sb_acceptance::campaign::model::{
-    CampaignState, MilestoneStatus, PlayerRun, VerifiedSessions,
-};
+use sb_acceptance::campaign::model::{CampaignState, MilestoneStatus, PlayerRun, VerifiedSessions};
 use sb_acceptance::campaign::types::{PlayerBuildEvidence, PlaythroughEvidence};
 use sb_contracts::AppError;
 use sb_contracts::core::bootstrap_stages::stage_runtime::PlayerRunSpec;
@@ -30,8 +28,8 @@ fn bounces_a_remediation_sprint_once_when_the_placeholder_art_count_did_not_drop
  {
     case(async |fx| {
         fx.fresh("campaigns-art-gate.db");
-        let planner = Planner::new()
-            .audits(&["Blossom sprites: the flowering stage has no sprite sheet"]);
+        let planner =
+            Planner::new().audits(&["Blossom sprites: the flowering stage has no sprite sheet"]);
         PLACEHOLDER_ART_STAND_IN.set(Some((100.0, 95.0)));
         fx.start(fx.gated_options(planner));
 
@@ -342,8 +340,7 @@ fn the_player_run_is_allowed_what_the_document_asks_for() {
                 .iter()
                 .enumerate()
                 .map(|(i, (found, count))| {
-                    let mut m =
-                        milestone(&format!("m{i}"), "t", "p", MilestoneStatus::Green, 1.0);
+                    let mut m = milestone(&format!("m{i}"), "t", "p", MilestoneStatus::Green, 1.0);
                     m.evidence.player_playthrough = Some(PlaythroughEvidence {
                         found: *found,
                         ok: Some(true),

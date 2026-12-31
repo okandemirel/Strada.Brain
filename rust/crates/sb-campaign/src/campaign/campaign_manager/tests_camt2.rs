@@ -2,7 +2,6 @@
 
 #![allow(clippy::unwrap_used)]
 
-mod support;
 mod cancel;
 mod catalogue;
 mod closure;
@@ -14,3 +13,4 @@ mod ladder;
 mod players;
 mod receipts;
 mod report;
+mod support;

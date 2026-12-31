@@ -48,7 +48,10 @@ async fn rounds(fx: &Fx, id: &str, limit: usize, say: impl Fn(usize) -> String) 
 
 fn proofs_of(fx: &Fx, id: &str) -> String {
     let stored = fx.get(id);
-    let proofs = stored.milestones[2].evidence.delivery_proofs_missing.clone();
+    let proofs = stored.milestones[2]
+        .evidence
+        .delivery_proofs_missing
+        .clone();
     proofs
         .unwrap()
         .iter()
@@ -94,8 +97,7 @@ fn gated(fx: &Fx, planner: Rc<Planner>) -> CampaignManagerOptions {
 
 fn stopped_for_good(fx: &Fx, id: &str) -> bool {
     let stored = fx.get(id);
-    stored.state == CampaignState::Failed
-        && stored.auto_revive_at.is_none_or(|at| at == 0.0)
+    stored.state == CampaignState::Failed && stored.auto_revive_at.is_none_or(|at| at == 0.0)
 }
 
 /// The final sprint completes green until `rounds` pass or the campaign stops.
@@ -331,11 +333,7 @@ async fn leaves_settled(fx: &Fx, id: &str) {
 const TWO_PLATFORMS: &str = "# GDD\n\nShips on Steam for Windows and later on iOS. Target 60 fps.";
 const PLATFORMS: &str = "Ships on Steam for Windows and later on iOS.";
 
-async fn measured_by(
-    fx: &Fx,
-    builder: Option<BuildPlayer>,
-    gdd: &str,
-) -> PlayerBuildEvidence {
+async fn measured_by(fx: &Fx, builder: Option<BuildPlayer>, gdd: &str) -> PlayerBuildEvidence {
     let mut options = fx.options(Planner::new());
     options.build_player = builder;
     let manager = fx.build(options);
@@ -391,12 +389,18 @@ fn a_two_platform_gdd_builds_both_and_a_build_of_another_platform_proves_neither
             Rc::new(|_, _, _| Box::pin(async { Err(AppError::new("SDK missing")) }));
         let threw = measured_by(&fx, Some(throwing), PLATFORMS).await;
         assert!(!threw.ran);
-        assert_eq!(threw.requested_target.as_ref().map(text).as_deref(), Some("windows"));
+        assert_eq!(
+            threw.requested_target.as_ref().map(text).as_deref(),
+            Some("windows")
+        );
         assert_eq!(named(&threw.unbuilt_targets), both_names);
 
         // With no builder at all the requested platforms are still named.
         let none = measured_by(&fx, None, PLATFORMS).await;
-        assert_eq!(none.requested_target.as_ref().map(text).as_deref(), Some("windows"));
+        assert_eq!(
+            none.requested_target.as_ref().map(text).as_deref(),
+            Some("windows")
+        );
         assert_eq!(named(&none.unbuilt_targets), Some(vec!["ios".to_owned()]));
 
         // A verdict persisted before the field existed still shows it.
