@@ -118,7 +118,6 @@ async fn run_sync(
     );
 
     let max_drift_score = config.max_drift_score;
-    let watch_enabled = config.watch_enabled;
     let pipeline = FrameworkSyncPipeline::new(
         store.clone(),
         config,
@@ -187,9 +186,6 @@ async fn run_sync(
         store: Some(store),
         failure: None,
     });
-    if watch_enabled {
-        start(pipeline.start_watcher()).await;
-    }
     Ok(())
 }
 
