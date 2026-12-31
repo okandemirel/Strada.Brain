@@ -2,9 +2,9 @@
 
 - Start: Thu Dec 31 03:03:30 UTC 2026
 
-**The unit is not finished. `bootstrap` is written and compiles, but nothing builds the platform
-objects it takes (`compose/host.rs`, `BootHost`), no start path calls it and no test runs it.
-The application does not start in Rust yet.** There is no End line.
+`bootstrap` runs over the platform objects of `compose/product` (`product_host`):
+`w10_boot2_boot.rs` boots it, sends a message and shuts it down. No start path outside the
+tests calls it yet. There is no End line.
 
 ## Ported and tested
 
@@ -19,7 +19,7 @@ The application does not start in Rust yet.** There is no End line.
 
 W10-33: the message handler has one implementation, with the routing step passed in.
 
-## Ported, compiles, no test runs it
+## The composition
 
 | `bootstrap.ts` | Rust (`src/core/`) |
 | --- | --- |
@@ -34,25 +34,13 @@ W10-33: the message handler has one implementation, with the routing step passed
 
 ## Not done
 
-Production platform objects the composition needs and no crate provides. Earlier records leave
-some of them to a later unit:
-
-- `ToolModuleImporter` (W7-EXT1, W7-EXT2): no skill's tools load, bundled or installed. An
-  installed skill is JavaScript, and the Node helper's plugin import does not hand out tools.
-- `RegistryFetch` (W7-EXT1), and the web-search skill's `ResponseReading` and `PlainFetch`.
-- `WatchFactory` and its `PackageWatcher` (framework sync).
-- `ProcessSignals` (CLI channel).
-- `SttModules` (local speech-to-text imports two npm packages).
-- A constructor of `BootHost` from the environment and the configuration.
-
-Then:
-
-- `record.ts` and `boot-cli.json` record one CLI boot and shutdown of the original. No Rust
-  test reads them, so nothing was compared. Not recorded: a chat message, a failure in the
-  middle of boot, the other channels, the daemon.
+- No start path calls `bootstrap`.
+- The boot recordings cover the CLI, the daemon and a mid-boot failure; not the other channels.
 - No held-out inputs and no independent checker.
-- Cases: `ported-tests.txt`. Leftovers that earlier units assigned to the start-up units are
-  not closed.
+- Cases: `ported-tests.txt`. Every row is mapped to a Rust test or says why it is left out
+  (the DI container's, and one that checks the TypeScript test's own fixture). A few
+  assertions of the mapped rows are read from the Rust source, where no running boot answers
+  them back.
 - No test: `hooks.enable()` in `initialize_learning`, the delegated-task orchestrator lookup of
   `compose/daemon.rs`, `ManagerFeed`, a second `close_shared`.
 - Windows: the IPC channel of the shutdown handlers does nothing there, and signal behaviour
