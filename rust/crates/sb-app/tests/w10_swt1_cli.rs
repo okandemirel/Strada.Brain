@@ -94,6 +94,61 @@ fn the_version_is_printed_as_package_json_has_it() {
     }
 }
 
+/// Makes `install` one that boots to the end, with an invented provider key.
+fn bootable(install: &Install, home: &Home, web: u16, dashboard: u16) {
+    let root = &install.root;
+    let repository = repository();
+    // The boot fetches the framework with git where the project has none.
+    home.program("git", "exit 1");
+    fs::create_dir_all(format!("{root}/.git")).unwrap();
+    fs::remove_dir(format!("{root}/node_modules")).unwrap();
+    symlink(
+        repository.join("node_modules"),
+        format!("{root}/node_modules"),
+    )
+    .unwrap();
+    fs::create_dir_all(format!("{root}/rust/crates/sb-nodehost")).unwrap();
+    symlink(
+        repository.join("rust/crates/sb-nodehost/nodehost"),
+        format!("{root}/rust/crates/sb-nodehost/nodehost"),
+    )
+    .unwrap();
+    fs::write(
+        format!("{root}/.env"),
+        format!(
+            // Built from two pieces: it is nobody's.
+            "ANTHROPIC_API_KEY=sk-ant-{}\nUNITY_PROJECT_PATH={}\nWEB_CHANNEL_PORT={web}\n\
+             DASHBOARD_PORT={dashboard}\nLOG_FILE={}\n",
+            "invented-key-for-a-test",
+            home.at("project"),
+            home.at("strada.log"),
+        ),
+    )
+    .unwrap();
+}
+
+/// The Teams channel is not ported: the boot of a `start` that names it says so.
+#[test]
+fn a_start_on_the_teams_channel_is_refused() {
+    let (install, home) = (Install::new(), Home::new());
+    bootable(&install, &home, free_port(), free_port());
+    let mut command = home.command(&install, Some("rust"), &["start", "--channel", "teams"]);
+    command
+        .env("STRADA_SOURCE_CHECKOUT", "true")
+        .env("TEAMS_APP_ID", "invented-app")
+        .env("TEAMS_APP_PASSWORD", "invented-password")
+        .env("HTTPS_PROXY", "http://127.0.0.1:9")
+        .env("HTTP_PROXY", "http://127.0.0.1:9")
+        .env("NO_PROXY", "127.0.0.1,localhost");
+    let (code, out, err) = said(command.output().unwrap());
+    assert_eq!(code, 1, "{out}{err}");
+    let said = format!("{out}{err}");
+    assert!(
+        said.contains("The Teams channel is not available in this build of Strada.Brain"),
+        "{said}"
+    );
+}
+
 #[test]
 fn surfaces_lifecycle_commands_in_the_root_help_output() {
     let (install, home) = (Install::new(), Home::new());
@@ -216,34 +271,8 @@ fn wait_for(what: &str, mut reached: impl FnMut() -> bool) {
 #[test]
 fn kill_stops_a_supervisor_and_the_runtime_it_started() {
     let (install, home) = (Install::new(), Home::new());
-    let root = &install.root;
-    let repository = repository();
-    fs::create_dir_all(format!("{root}/.git")).unwrap();
-    fs::remove_dir(format!("{root}/node_modules")).unwrap();
-    symlink(
-        repository.join("node_modules"),
-        format!("{root}/node_modules"),
-    )
-    .unwrap();
-    fs::create_dir_all(format!("{root}/rust/crates/sb-nodehost")).unwrap();
-    symlink(
-        repository.join("rust/crates/sb-nodehost/nodehost"),
-        format!("{root}/rust/crates/sb-nodehost/nodehost"),
-    )
-    .unwrap();
     let (web, dashboard) = (free_port(), free_port());
-    fs::write(
-        format!("{root}/.env"),
-        format!(
-            // Built from two pieces: it is nobody's.
-            "ANTHROPIC_API_KEY=sk-ant-{}\nUNITY_PROJECT_PATH={}\nWEB_CHANNEL_PORT={web}\n\
-             DASHBOARD_PORT={dashboard}\nLOG_FILE={}\n",
-            "invented-key-for-a-test",
-            home.at("project"),
-            home.at("strada.log"),
-        ),
-    )
-    .unwrap();
+    bootable(&install, &home, web, dashboard);
     let command = |args: &[&str]| {
         let mut command = home.command(&install, Some("rust"), args);
         command

@@ -51,7 +51,6 @@ Recordings: `rust/fixtures/sb-app/W10-SWT1/` (`record.ts` → `root.json`, 155 c
 
 ## Differences from the original
 
-- Skill and tool modules are not imported (`NoToolModules`, `NoSttModules`): W10-BOOT2's own gap.
 - Failure log lines carry no stack; `error.context` is not logged.
 - The environment the setup wizard reloads stays in the program's own map; programs started later
   get it from there, `std::env` keeps the values of the start.

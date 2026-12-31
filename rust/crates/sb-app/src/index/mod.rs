@@ -237,24 +237,17 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
 /// `bootstrap` over the product's host.
 #[cfg(unix)]
 fn product_boot() -> start::Boot {
-    use crate::core::bootstrap::compose::product::{
-        HostOptions, NoSttModules, NoToolModules, product_host,
-    };
+    use crate::core::bootstrap::compose::product::{HostOptions, product_host};
     Rc::new(|cli, options| {
         sb_rt::start(async move {
             let host = product_host(HostOptions {
                 env: cli.env(),
                 install_root: cli.paths.install_root.clone(),
                 module_dir: cli.module_dir.clone(),
-                nodehost_script: sb_js::path::join(&[
-                    &cli.paths.install_root,
-                    "rust/crates/sb-nodehost/nodehost/host.mjs",
-                ]),
+                nodehost_script: modules::nodehost_script(&cli),
                 cwd: modules::current_dir(),
                 process: cli.process.clone(),
                 http: Rc::new(sb_net::net::Client::global()),
-                tool_modules: Rc::new(NoToolModules),
-                stt_modules: Rc::new(NoSttModules),
             })?;
             let app = crate::core::bootstrap::bootstrap(options, Rc::new(host)).await?;
             Ok(start::Running {

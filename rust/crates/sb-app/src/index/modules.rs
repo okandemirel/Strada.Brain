@@ -1,5 +1,6 @@
 //! `src/index.ts`, lines 62-496: the actions that load a module and run it.
 
+use sb_nodehost::helper::{Helper, HelperSpec, NodeToolModuleImporter};
 use std::io::{self, Write};
 use std::rc::Rc;
 
@@ -14,7 +15,7 @@ use sb_sqlite::Db;
 use sb_values::cli::Stream;
 
 use super::{Cli, Leave};
-use crate::core::bootstrap::compose::product::{NoToolModules, ProductRegistryFetch};
+use crate::core::bootstrap::compose::product::ProductRegistryFetch;
 
 /// What `commander` wrote before it ended the process.
 pub fn write_exit(stream: Stream, text: &str, code: u8) -> u8 {
@@ -109,6 +110,21 @@ pub async fn run(cli: Rc<Cli>, name: &'static str, argv: Vec<String>) -> Result<
             let process_env =
                 ProcessEnv::from_entries(env.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
             let built = sb_js::path::dirname(&cli.module_dir);
+            let bundled_dir = sb_js::path::join(&[&built, "skills", "bundled"]);
+            let helper = Helper::new(HelperSpec {
+                node: env
+                    .get("STRADA_NODE_PATH")
+                    .filter(|path| !path.is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| "node".to_owned()),
+                script: nodehost_script(&cli),
+                cwd: None,
+            });
+            let importer = NodeToolModuleImporter::new(
+                helper,
+                &bundled_dir,
+                EnvHost::system(process_env.clone()),
+            );
             let deps = crate::skills::skill_cli::SkillCliDeps {
                 loader: LoaderWorld {
                     world: World {
@@ -116,8 +132,8 @@ pub async fn run(cli: Rc<Cli>, name: &'static str, argv: Vec<String>) -> Result<
                         env: process_env,
                         db: Db::spawn().map_err(Leave::thrown)?,
                     },
-                    bundled_dir: sb_js::path::join(&[&built, "skills", "bundled"]),
-                    importer: Rc::new(NoToolModules),
+                    bundled_dir,
+                    importer: Rc::new(importer),
                 },
                 fetch: Rc::new(ProductRegistryFetch(Client::global())),
             };
@@ -125,6 +141,14 @@ pub async fn run(cli: Rc<Cli>, name: &'static str, argv: Vec<String>) -> Result<
         }
     };
     finished(i32::from(code))
+}
+
+/// The Node helper's script in this install.
+pub(super) fn nodehost_script(cli: &Cli) -> String {
+    sb_js::path::join(&[
+        &cli.paths.install_root,
+        "rust/crates/sb-nodehost/nodehost/host.mjs",
+    ])
 }
 
 /// `undici.fetch` with an agent of its own, which follows no proxy.
