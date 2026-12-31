@@ -22,6 +22,8 @@ pub enum StepRun {
 }
 
 pub type Step = Box<dyn Fn() -> StepRun>;
+/// `taskManager.failActiveTasksOnShutdown`.
+pub type FailTasks = Box<dyn Fn(&JsString) -> Result<(), String>>;
 
 /// A step that runs to completion at the call.
 pub fn sync_step(run: impl Fn() -> Result<(), String> + 'static) -> Step {
@@ -87,7 +89,7 @@ pub struct ShutdownOptions {
     pub campaign_manager: Option<Step>,
     pub background_executor: Option<Step>,
     /// `taskManager.failActiveTasksOnShutdown(reason)`.
-    pub task_manager: Option<Box<dyn Fn(&JsString) -> Result<(), String>>>,
+    pub task_manager: Option<FailTasks>,
     pub task_storage: Option<Rc<dyn ShutdownTaskStorage>>,
     /// The workspace bridges and listeners, stopped together.
     pub stoppable_servers: Vec<Step>,
@@ -312,7 +314,10 @@ async fn graceful_shutdown(logger: &'static Logger, o: Rc<ShutdownOptions>) -> R
         run_step(logger, "taskStorage", StepRun::Done(storage.close())).await;
     }
     optional_step(logger, "providerManager", o.provider_manager.as_ref()).await;
-    let registry = o.tool_registry.as_ref().map_or(StepRun::Done(Ok(())), |s| s());
+    let registry = o
+        .tool_registry
+        .as_ref()
+        .map_or(StepRun::Done(Ok(())), |s| s());
     run_step(logger, "toolRegistry", registry).await;
     optional_step(logger, "mcpConnections", o.mcp_connections.as_ref()).await;
     optional_step(logger, "modelIntelligence", o.model_intelligence.as_ref()).await;

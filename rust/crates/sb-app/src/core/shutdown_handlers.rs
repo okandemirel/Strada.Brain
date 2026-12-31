@@ -12,8 +12,8 @@ use std::rc::Rc;
 
 use sb_instance::core::shutdown_exit_code::shutdown_exit_code;
 use sb_js::json::{Value, parse};
-use sb_log::secret_patterns::sanitize_secrets_quiet;
 use sb_log::logger::{Meta, MetaValue, get_logger};
+use sb_log::secret_patterns::sanitize_secrets_quiet;
 use sb_rt::{Task, date_now, start, yield_now};
 
 use crate::gateway::daemon::SHUTDOWN_IPC_MESSAGE;
@@ -243,9 +243,9 @@ impl Handlers {
             describe_failure(reason),
         );
         if count >= MAX_REJECTIONS_PER_WINDOW {
-            self.options.out.error(
-                "Unhandled-rejection storm detected — shutting down before the log floods.",
-            );
+            self.options
+                .out
+                .error("Unhandled-rejection storm detected — shutting down before the log floods.");
             self.handle_shutdown("unhandled-rejection-storm");
         }
     }
