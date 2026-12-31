@@ -633,7 +633,11 @@ fn names_the_structural_problem_while_the_test_gate_is_still_bouncing() {
 #[test]
 fn a_legacy_also_already_measured_paragraph_is_removed_when_the_final_sprint_is_resubmitted() {
     case(async |h| {
-        write_empty_scene_project(h);
+        h.write_project("Assets/Scenes/Game.unity", "GameObject:\n  m_Name: Root");
+        h.write_project(
+            "ProjectSettings/EditorBuildSettings.asset",
+            BUILD_SETTINGS_ONE_GAME_SCENE,
+        );
         let id = reach_final_sprint(h, "# GDD").await;
 
         // A gate block written before 2026-09-08 left this paragraph in the persisted prompt.
