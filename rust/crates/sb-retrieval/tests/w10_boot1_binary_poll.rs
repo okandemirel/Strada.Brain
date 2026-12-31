@@ -1,6 +1,8 @@
 //! W10-BOOT1 follow-up: when polling, `chokidar` looks at a path with a binary extension every
 //! `binaryInterval` (300 ms) and at every other path every `interval`. On virtual time.
 
+#![allow(clippy::unwrap_used)]
+
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
