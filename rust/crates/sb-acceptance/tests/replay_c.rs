@@ -293,12 +293,11 @@ fn run(case: &Case) -> Outcome {
                 &root.join(&text(arg(1))),
                 read_file_utf8,
             ));
-            let masked = found.as_object().unwrap().iter().map(|(k, v)| {
-                (
-                    k.clone(),
-                    s(&slashed::path(&text(v).replace(&root.path(), "$T"))),
-                )
-            });
+            let masked = found
+                .as_object()
+                .unwrap()
+                .iter()
+                .map(|(k, v)| (k.clone(), s(&slashed::path(&text(v).replace(&root.path(), "$T")))));
             Value::Object(masked.collect::<Object>())
         }
         "git" => {

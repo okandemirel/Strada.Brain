@@ -203,7 +203,7 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-log/tests/logger_replay.rs | broken cases lying in a file or a link to one, and names ending "name too long" (Windows says `ENOENT`) | see the test |
 | sb-log/tests/paths_replay.rs | `a checkout that is a file`, `a home at 9` to `a home at 12`, `install root from nul/a/b` (`nul` is a device there, no folder); separators and the current drive are folded on both sides | 6 |
 | sb-replay/tests/shadow.rs | the planted `mode` effect of the shadow run (Windows has no mode bits) | 1 plant |
-| sb-security/tests/replay.rs | answers that depend on the system (`answered_by_the_system`): `ENOTDIR`; `ftruncate` refusals; `userpaths` messages with `file:`, `:/` or `\`; paths with `\`; lease root `$W/rootowner` (owner checkout `/`); `open`, `write`, `open-inside` answers with `EISDIR` (undetermined: what Node on Windows says of a folder opened with these flags is not recorded); `lease` of `Scripts`. Separators and drive letters are folded on both sides | see the test |
+| sb-security/tests/replay.rs | answers that depend on the system (`answered_by_the_system`): `ENOTDIR`; `ftruncate` refusals; `userpaths` messages with `file:`, `:/` or `\`; paths with `\`; lease root `$W/rootowner` (owner checkout `/`); `open`, `write`, `open-inside` answers with `EISDIR` (undetermined: what Node on Windows says of a folder opened with these flags is not recorded); `lease` of `Scripts` and `Scripts/keys/../.` (the checkout has `scripts`, whose spelling a Windows folder answers with, as `realpathSync.native` does); Separators and drive letters are folded on both sides | see the test |
 | sb-security/tests/w2_sec3_replay.rs | `tls` answers with `ENOTDIR` (a path below a file; Windows says `ENOENT`) | see the test |
 | sb-security/tests/w2_sec2_replay.rs | the `corrupted-after` and `deleted-after` worlds (Windows lets nobody overwrite or delete the open database); `w2_sec2_instance_authorization.rs` checks an unreadable database there | see the test |
 | sb-extensions/tests/replay.rs | cases answered by the `/bin/sh` `git` and `which` (`gates` naming `sb-yes`; scenarios with a git log or `bins:`), and `hashes` (where a limit stops the walk depends on `readdir` order, sorted on Unix only); `skill_gating_test`, `skill_installer_test`, `skill_pin_git_test` and `skill_trust_test` cover them | see the test |
@@ -227,9 +227,13 @@ Recordings read back differently on Windows, where libuv or the file system answ
 - sb-retrieval `w4_ret2_replay.rs`, `s-composite`: an example is titled
   `filePath.split("/").pop()`, so by its whole path on Windows; that one title is read so.
 - sb-devtools `recorded_tools_test.rs`, boot `health-500`: what is left in the temporary folder is
-  not compared. The killed daemon may still hold it when it is removed, as under the original.
+  not compared. The daemon is killed and the folder removed at once, as in the original, and
+  Windows may still hold its files then. The original's `rmSync` would throw there, where the
+  port passes over it; neither was measured.
 - sb-devtools `original_cases_test.rs` puts the `tar` of Windows first on `PATH` there: the one of
   Git's shell takes `C:` for a host.
+- sb-backup `scenario_replay.rs` makes a folder before the link to it when a later step writes
+  below it: Windows settles at the making of a link whether it is a folder's.
 - sb-config `interop.rs`, saves of both at once: Windows refuses (`EPERM`) a rename over a file
   somebody has open and neither side tries again, so only the saves reported done must be there.
 - sb-values `tests/replay/mod.rs`, `guidance`: compared with `\` read as `/`.

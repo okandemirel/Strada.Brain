@@ -543,7 +543,7 @@ fn resolve(
 ) -> PreviousRelease {
     let mut env = Env::new();
     // The `tar` of Windows reads `C:\…`; the one of Git's shell, ahead of it on a `bash` `PATH`,
-    // takes `C:` for a host, under the original as here.
+    // takes `C:` for a host.
     if cfg!(windows) {
         let system = std::env::var("SystemRoot").unwrap();
         env.insert("PATH".into(), format!("{system}\\System32"));

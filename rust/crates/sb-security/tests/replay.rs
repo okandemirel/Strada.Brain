@@ -874,7 +874,10 @@ impl Replay {
                     [
                         opt(owner, |o| s(tree.out(&o))),
                         opt(rel, |r| s(tree.out(&r))),
-                        s(shown(&tree.out(&canonical_vault_path(&path_of("p"))))),
+                        s(shown(&tree.out(&unplaced(
+                            &path_of("p"),
+                            canonical_vault_path(&path_of("p")),
+                        )))),
                     ],
                     |v| v,
                 )
@@ -1086,8 +1089,20 @@ fn replay(path: &Path) {
     for case in &mut cases {
         case.expect = folded_outcome(&case.expect);
     }
-    let report = sb_replay::replay(&cases, |case| folded_outcome(&replay.run(case)));
-    assert!(report.failed == 0, "{}: {report}", path.display());
+    // The report shows the first difference; every case that differs is named.
+    let mut differ = Vec::new();
+    let report = sb_replay::replay(&cases, |case| {
+        let got = folded_outcome(&replay.run(case));
+        if got != case.expect {
+            differ.push(case.name.clone());
+        }
+        got
+    });
+    assert!(
+        report.failed == 0,
+        "{}: {report}\ndiffer: {differ:?}",
+        path.display()
+    );
 }
 
 /// The recorded answers that depend on the system, left out on Windows: a path below a file is
@@ -1106,7 +1121,7 @@ fn answered_by_the_system(case: &Case) -> bool {
             && recorded.contains("EISDIR"))
         || input("root") == "$W/rootowner"
         // The repository has `scripts/`: without regard to case, `Scripts` names it.
-        || (case.op == "lease" && input("p") == "Scripts")
+        || (case.op == "lease" && ["Scripts", "Scripts/keys/../."].contains(&input("p").as_str()))
         || (case.op == "userpaths"
             && ["file:", ":/", "\\"]
                 .iter()
