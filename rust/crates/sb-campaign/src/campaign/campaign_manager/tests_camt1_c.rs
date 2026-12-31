@@ -218,9 +218,7 @@ fn hands_the_newest_gameplay_frame_to_the_chat_with_the_delivery_report() {
 #[test]
 fn never_hands_over_a_frame_an_earlier_run_captured_as_this_deliverys_picture() {
     case(async |h| {
-        // Recordings/ keeps every earlier run's frames. With no frame from the
-        // final sprint, the newest file anywhere under it went out right after
-        // the report, uncaptioned, as "the game the sentences describe".
+        // An earlier run's frame must not go out as this delivery's picture.
         let stale = h.path("Recordings/old-campaign/frame_00001.png");
         write_png(&stale);
         set_mtime(&stale, sb_rt::date_now() - 60.0 * 60_000.0);
@@ -236,8 +234,7 @@ fn never_hands_over_a_frame_an_earlier_run_captured_as_this_deliverys_picture() 
             h.stored(&id).delivery.delivery_reported == Some(true)
         })
         .await;
-        // The handler's own attachment has no signal of its own to wait on, so
-        // the same call is awaited here against the delivered row.
+        // The handler's own attachment has no signal to wait on: the same call, awaited.
         let delivered = h.stored(&id);
         let milestone = delivered.milestones[2].spec.id.clone();
         let cell = CampaignCell::new(delivered);
@@ -263,8 +260,7 @@ fn never_hands_over_a_frame_an_earlier_run_captured_as_this_deliverys_picture() 
 fn plays_the_built_player_at_delivery_its_frame_rate_answers_the_gdd_and_a_failed_run_bounces() {
     case(async |h| {
         let gdd = "# GDD\n\nHold 53 fps in the orchard view. Ships on Android.";
-        // The campaign builds for the platform the GDD names, so the frame rate
-        // it measures answers the claim (Codex 2026-09-11 B#11).
+        // The build is for the platform the GDD names.
         *h.ctl.build_verdict.borrow_mut() = PlayerBuildEvidence {
             ran: true,
             ok: Some(true),
@@ -416,8 +412,7 @@ fn a_verdict_earned_before_a_delivery_bounce_is_stale_for_the_attempt_after_it()
         h.tasks.on_task_completed(|| {});
         h.ctl.write_playthrough_verdict(true, &Value::Null);
         let id = reach_final_sprint(h, "# GDD\n\nA small game.").await;
-        // A verdict earned during the FIRST attempt at the final sprint: written
-        // one millisecond after that attempt began, and never renewed.
+        // A verdict from the first attempt, never renewed.
         let first = h.stored(&id).milestones[2]
             .evidence
             .attempt_started_at_ms
@@ -426,9 +421,7 @@ fn a_verdict_earned_before_a_delivery_bounce_is_stale_for_the_attempt_after_it()
         let path = h.ctl.write_playthrough_verdict(true, &Value::Null);
         let earned = first + 1.0;
         set_mtime(&path, earned);
-        // A real bounce comes minutes after the verdict (a player build and run);
-        // here it can come within the file-clock allowance, which would read the
-        // old verdict as a tick-late fresh one. Let the clock pass the allowance.
+        // Let the clock pass the file-time allowance, or the old verdict reads as fresh.
         let past_allowance = earned + FILE_MTIME_TOLERANCE_MS + 10.0 - sb_rt::date_now();
         if past_allowance > 0.0 {
             sb_rt::sleep(past_allowance).await;
@@ -438,8 +431,7 @@ fn a_verdict_earned_before_a_delivery_bounce_is_stale_for_the_attempt_after_it()
         complete(h, "task_3", green, "green, shipping");
         h.submitted(4).await;
 
-        // Second attempt: the game was NOT replayed, and the old verdict no longer
-        // counts — the attempt clock moved even though the milestone clock did not.
+        // Not replayed: the old verdict no longer counts.
         let second = h.stored(&id).milestones[2]
             .evidence
             .attempt_started_at_ms
@@ -650,10 +642,7 @@ fn the_nunit_run_record_outranks_the_tools_prose() {
 /// a record the reader calls RED for any reason stops the sprint (Codex 2026-09-12 V)
 #[test]
 fn a_record_the_reader_calls_red_for_any_reason_stops_the_sprint() {
-    // The gate asked only whether `failed > 0`, so a run whose own result was
-    // "Failed", or that threw, or whose counts did not add up, advanced the
-    // ladder as green. And a malformed failure name threw inside the reader,
-    // where a best-effort catch swallowed the whole red record.
+    // Every kind of red record, not only `failed > 0`.
     case(async |h| {
         let reds = [
             // The runner's own verdict is a failure while every counter looks fine.
@@ -781,14 +770,11 @@ fn a_vision_models_explicit_no_bounces_the_final_sprint_once_a_yes_delivers() {
             Some(1.0)
         );
 
-        // The retry captures its OWN frame: the judgement is of the game as it is
-        // now, not of the screenshot the bounced attempt left (Codex 2026-09-11 C#28).
+        // The retry captures its own frame.
         write_png(&h.path("Recordings/playthrough/frame_00041.png"));
         complete(h, "task_4", FINAL_GREEN, "look fixed, shipping");
         h.state(&id, CampaignState::Done).await;
-        // The REPORT, not the state: `done` is persisted before the report is
-        // gathered and sent, so asserting on the state alone races the delivery
-        // message (green locally, red in CI).
+        // The report, not the state: `done` is saved before the report is sent.
         wait_for("the match in the report", || {
             h.ctl.all_messages().contains(
                 "MATCH — Matte papier-mache trees on an autumn orchard grid, as described.",
@@ -839,13 +825,10 @@ fn the_final_sprint_is_told_which_scene_opens_the_game_and_to_disable_scaffoldin
         assert!(!h.tasks.prompt(0).contains("BUILD HYGIENE"));
         let prompt = h.tasks.prompt(2);
         assert!(prompt.contains("BUILD HYGIENE"));
-        // A boot/menu/level build needs several enabled scenes; what matters is
-        // which one is FIRST and that scaffolding is disabled.
+        // Several scenes may be enabled; the first one is what counts.
         assert!(prompt.contains("the FIRST enabled scene in Build Settings"));
         assert!(!prompt.contains("EXACTLY ONE"));
-        // The write-back declines deletions of files the system did not write
-        // (measured 2026-09-08: the scene deletes asked for, none applied), so the
-        // instruction is to disable, and says why deleting is wasted.
+        // Deletions are declined by the write-back, so: disable.
         assert!(prompt.contains("must be DISABLED in Build Settings"));
         assert!(prompt.contains("Do NOT delete scene files that existed before this sprint"));
         assert!(!prompt.contains("deleted or disabled"));
@@ -857,10 +840,7 @@ fn the_final_sprint_is_told_which_scene_opens_the_game_and_to_disable_scaffoldin
 #[test]
 fn the_final_sprint_carries_the_current_structural_measurement_not_just_a_gate_bounce() {
     case(async |h| {
-        // Measured live 2026-09-04 10:32: the refusal was computed only inside
-        // the delivery-gate bounce, so the persisted final-sprint prompt held no "render
-        // NOTHING", no unbound-art list and no CreatePrimitive line. Every sprint
-        // resubmitted by an outage, a revival or a restart ran blind.
+        // The refusal is in the sprint's prompt itself, not only in a gate bounce.
         build_settings(h, &[("Assets/Scenes/Main.unity", 1)], &[]);
         h.write_project(
             "Assets/Prefabs/Sapling.prefab",
@@ -891,11 +871,9 @@ fn delivers_an_untidy_delivered_shape_and_discloses_every_enabled_scene() {
 
         h.settle("green, shipping");
         h.state(&id, CampaignState::Done).await;
-        // `done` is persisted BEFORE the report is gathered and sent, so waiting
-        // on the state alone races the delivery message (green locally, red in CI).
+        // `done` is saved before the report is sent.
         let report = delivery_report(h).await;
-        // The build's FIRST enabled scene is what a person opens; the richest is
-        // named beside it (Codex 2026-09-11 C#26).
+        // The first enabled scene is named, and the richest beside it.
         assert!(report.contains("FIRST enabled scene"), "{report}");
         assert!(report.contains("WholeOrchard.unity"), "{report}");
         assert!(report.contains("7 other scenes are enabled"), "{report}");
@@ -903,8 +881,7 @@ fn delivers_an_untidy_delivered_shape_and_discloses_every_enabled_scene() {
         assert!(report.contains("RootstockSandbox.unity"), "{report}");
         // The two that match neither rule are NOT called scaffolding.
         assert!(report.contains("2 match neither rule"), "{report}");
-        // Untidy is disclosed, never refused — deleting a user's scenes is not
-        // this system's call.
+        // Untidy is disclosed, never refused.
         assert_eq!(
             h.stored(&id).milestones[2]
                 .evidence
@@ -923,8 +900,7 @@ fn a_clean_single_scene_build_discloses_no_scaffolding_at_all() {
 
         h.settle("green, shipping");
         h.state(&id, CampaignState::Done).await;
-        // `done` is persisted BEFORE the report is gathered and sent, so waiting
-        // on the state alone races the delivery message (green locally, red in CI).
+        // `done` is saved before the report is sent.
         let report = delivery_report(h).await;
         assert!(report.contains("Assets/Scenes/Main.unity"), "{report}");
         assert!(!report.contains("scaffolding"), "{report}");
@@ -957,11 +933,7 @@ fn refuses_delivery_when_the_build_has_no_enabled_scene_at_all() {
 #[test]
 fn a_build_with_no_scene_a_person_can_open_is_not_delivered() {
     case(async |h| {
-        // This used to deliver with the refusal as a footnote: "🏁 Campaign
-        // delivery" above "NO scene a person can open". The gate's own sentence is
-        // "a delivery nobody can open is not a delivery", and the campaign is held
-        // to it — the same rule the structural check and the compiler get. It is
-        // not a wedge: the campaign revives its final sprint by itself.
+        // A delivery nobody can open is not a delivery.
         build_settings(h, &[], &["Assets/Scenes/Main.unity"]);
         let id = reach_final_sprint(h, "# GDD").await;
 
@@ -990,9 +962,6 @@ fn writes_how_to_run_md_from_measured_facts_and_links_it_from_the_report() {
             h,
             r#"{"total":83,"passed":83,"failed":0,"skipped":0,"unfiltered":true}"#,
         );
-        // Measured 2026-09-03: the delivered project had no README at all, and
-        // the report — a chat message — was the only thing that ever named the
-        // entry scene.
         build_settings(h, UNTIDY_DELIVERED_BUILD, &[]);
         h.write_project(
             "ProjectSettings/ProjectVersion.txt",
@@ -1005,7 +974,6 @@ fn writes_how_to_run_md_from_measured_facts_and_links_it_from_the_report() {
         let id = reach_final_sprint(h, gdd).await;
         complete(h, "task_3", FINAL_GREEN, "green, shipping");
         h.state(&id, CampaignState::Done).await;
-        let report = delivery_report(h).await;
 
         let readme = read_project(h, "HOW_TO_RUN.md");
         assert!(readme.contains("6000.2.41f1"), "{readme}");
@@ -1022,6 +990,7 @@ fn writes_how_to_run_md_from_measured_facts_and_links_it_from_the_report() {
         assert!(readme.contains("RootstockSandbox.unity"), "{readme}");
         assert!(!readme.contains("Unknown"), "{readme}");
 
+        let report = delivery_report(h).await;
         assert!(report.contains("HOW_TO_RUN.md"), "{report}");
     });
 }
@@ -1045,9 +1014,6 @@ fn array(value: Option<&Value>) -> Vec<Value> {
 #[test]
 fn stores_a_delivery_package_a_later_process_reads() {
     case(async |h| {
-        // plan 6.1. Everything a reviewer needs lived in one chat message: after a
-        // restart, or in another browser, the portal had milestone titles and
-        // nothing else. The package is a row keyed by the campaign.
         run_record(
             h,
             r#"{"total":83,"passed":83,"failed":0,"skipped":0,"unfiltered":true}"#,
@@ -1105,6 +1071,7 @@ fn stores_a_delivery_package_a_later_process_reads() {
         assert!(!array(field(piece("checklist"), "items")).is_empty());
         // Nothing here claims a cost the budget ledger cannot key to this work.
         assert!(string(field(piece("cost"), "summary")).contains("cost NOT MEASURED"));
+        store.close().unwrap();
 
         // …and what the portal is served is that row, not what a page assembled.
         let view = h.manager.describe_delivery_packages(None, None);
@@ -1141,11 +1108,10 @@ fn never_serves_another_campaigns_package_for_the_campaign_the_card_is_showing()
         store
             .put(&assemble_delivery_package(&facts).unwrap(), None)
             .unwrap();
-        drop(store);
+        store.close().unwrap();
 
         let view = h.manager.describe_delivery_packages(None, None);
-        // The card shows THIS campaign's ladder, so it is told this campaign has no
-        // package — not handed the other one, which would need an explanation.
+        // Told that this campaign has no package, not handed the other one.
         assert!(view.latest.is_none());
         let note = view.note.clone().unwrap();
         assert!(note.contains(&id), "{note}");
@@ -1167,9 +1133,7 @@ fn how_to_run_md_says_unknown_with_the_reason_for_what_nothing_measured() {
             h,
             r#"{"total":83,"passed":83,"failed":0,"skipped":0,"unfiltered":true}"#,
         );
-        // No ProjectVersion.txt, no core-mechanic field in the GDD, and a final
-        // sprint whose verdict named no suite: three unmeasured fields that must
-        // read as unmeasured, not be quietly dropped.
+        // Nothing measured the version, the core mechanic or the suite.
         build_settings(h, &[("Assets/Scenes/Main.unity", 9)], &[]);
         let id = reach_final_sprint(h, "# GDD").await;
         complete(
@@ -1179,7 +1143,6 @@ fn how_to_run_md_says_unknown_with_the_reason_for_what_nothing_measured() {
             "green, shipping",
         );
         h.state(&id, CampaignState::Done).await;
-        delivery_report(h).await;
 
         let readme = read_project(h, "HOW_TO_RUN.md");
         assert!(
@@ -1187,10 +1150,6 @@ fn how_to_run_md_says_unknown_with_the_reason_for_what_nothing_measured() {
             "{readme}"
         );
         assert!(readme.contains("names no core-mechanic field"), "{readme}");
-        // (A delivered campaign now always carries an unfiltered run record, so the
-        // "which suite ran" field can no longer be Unknown at delivery — Codex
-        // 2026-09-11 D#13.)
-        // What WAS measured is still stated.
         assert!(readme.contains("Assets/Scenes/Main.unity"), "{readme}");
         // The record is the source of the suite line now (Codex 2026-09-11 D#13).
         assert!(readme.contains("83 of 83 tests passed"), "{readme}");
@@ -1202,9 +1161,6 @@ fn how_to_run_md_says_unknown_with_the_reason_for_what_nothing_measured() {
 fn keeps_refusing_delivery_while_the_final_sprint_has_attempts_left() {
     case(async |h| {
         *h.ctl.run_record.borrow_mut() = None; // this sprint leaves no NUnit record
-        // Measured live 2026-09-03 08:33: the gate bounced once, the second
-        // attempt also ran no tests, the single bounce was spent, and the ladder
-        // delivered a game whose suite was never seen to pass.
         let id = reach_final_sprint(h, "# GDD").await;
 
         // Final sprint completes with NO test verdict — twice.
@@ -1213,8 +1169,7 @@ fn keeps_refusing_delivery_while_the_final_sprint_has_attempts_left() {
         h.submitted(4).await;
         assert!(h.tasks.prompt(3).contains("DELIVERY VERIFICATION REQUIRED"));
 
-        // Other gates (visual evidence, no-work) can bounce a settle first, so
-        // keep settling until the delivery gate has spent its budget.
+        // Other gates can bounce first: settle until the delivery gate has spent its budget.
         let mut task_no = 4;
         while h.stored(&id).milestones[2]
             .budgets
@@ -1250,9 +1205,6 @@ fn keeps_refusing_delivery_while_the_final_sprint_has_attempts_left() {
 fn refuses_delivery_when_the_final_sprint_never_ran_its_tests() {
     case(async |h| {
         *h.ctl.run_record.borrow_mut() = None; // this sprint leaves no NUnit record
-        // Audited 2026-09-01: "full unfiltered suite" was only prose in the
-        // planner prompt — a final sprint whose task printed no test result
-        // carried no verdict and delivery was declared anyway.
         let id = reach_final_sprint(h, "# GDD").await;
 
         // Final sprint completes with NO observed test verdict.
@@ -1273,15 +1225,11 @@ fn refuses_delivery_when_the_final_sprint_never_ran_its_tests() {
 #[test]
 fn tells_the_channel_once_when_the_unity_link_is_dead_and_the_report_carries_it() {
     case(async |h| {
-        // Audited 2026-09-06: three dead-link failures in one campaign, zero words
-        // to the person who alone can re-link. The purchased library is the only
-        // real-art source; its death is news.
         let dead = "The Unity account link expired or was revoked — re-run the Unity Link step. Detail: token refresh returned HTTP 412";
         let id = h.id(&h.start_gdd("# GDD"));
         h.submitted(1).await;
 
-        // settle() overwrites the verification with its own green; set ours and
-        // emit directly, green AND blind, so the ladder still walks.
+        // Set the verdict and emit directly, green and blind.
         let blind = || TaskTestVerdict {
             asset_sourcing_blind: Some(js(dead)),
             ..verdict(ALL_42, true)
@@ -1329,8 +1277,7 @@ fn tells_the_channel_once_when_the_unity_link_is_dead_and_the_report_carries_it(
         };
         complete(h, "task_3", FINAL_GREEN, "shipping it");
         h.state(&id, CampaignState::Done).await;
-        // `done` is persisted BEFORE the report is gathered and sent, so waiting
-        // on the state alone races the delivery message (green locally, red in CI).
+        // `done` is saved before the report is sent.
         let report = delivery_report(h).await;
         assert!(report.contains("asset sourcing BLIND"), "{report}");
         assert_eq!(
@@ -1345,11 +1292,6 @@ fn tells_the_channel_once_when_the_unity_link_is_dead_and_the_report_carries_it(
 #[test]
 fn refuses_to_deliver_a_tree_that_does_not_compile_and_says_so_first() {
     case(async |h| {
-        // Measured live 2026-09-04 21:37: the final sprint was committed green
-        // and the campaign delivered while the tree carried dozens of compile
-        // errors — found seconds later by the real-tree guardian, and by no gate
-        // at all. Every other gate reads what a run REPORTED; none asked
-        // the compiler.
         let id = reach_final_sprint(h, "# GDD").await;
 
         *h.ctl.compile_verdict.borrow_mut() = CompileVerdict {
@@ -1360,8 +1302,7 @@ fn refuses_to_deliver_a_tree_that_does_not_compile_and_says_so_first() {
             detail: Some("Headless compile failed with 47 error(s).".into()),
             refused: None,
         };
-        // An UNFILTERED green — the strongest evidence a sprint can bring. It is
-        // still not delivery while the project does not build.
+        // An unfiltered green is still not delivery while the project does not build.
         complete(h, "task_3", FINAL_GREEN, "shipping it");
 
         h.submitted(4).await;
@@ -1394,8 +1335,7 @@ fn delivers_on_an_unfiltered_green_once_the_project_compiles() {
         complete(h, "task_3", FINAL_GREEN, "shipping it");
 
         h.state(&id, CampaignState::Done).await;
-        // `done` is persisted BEFORE the report is gathered and sent, so waiting
-        // on the state alone races the delivery message (green locally, red in CI).
+        // `done` is saved before the report is sent.
         let report = delivery_report(h).await;
         assert!(report.contains("compiles"), "{report}");
     });
@@ -1416,9 +1356,7 @@ fn gap_sprints(h: &H, id: &str, tool: &str) -> usize {
 #[test]
 fn a_sprint_that_failed_still_records_the_gap_it_reported() {
     case(async |h| {
-        // The gap was recorded beside each excerpt, and the paths that return
-        // early never reached one: a sprint could fail with a capability marker in
-        // its output and leave nothing for the delivery gate to see.
+        // A failed sprint records its gap too.
         let id = reach_final_sprint(h, "# GDD").await;
         let failing = h.stored(&id).milestones[2]
             .evidence
@@ -1447,9 +1385,7 @@ fn a_sprint_that_failed_still_records_the_gap_it_reported() {
 #[test]
 fn a_capability_gap_is_this_runs_not_a_permanent_mark() {
     case(async |h| {
-        // Merging the new gap with the old made it permanent, and the delivery
-        // gate scans every milestone: one report of a missing tool meant the
-        // campaign could never deliver again, however many clean runs followed.
+        // A gap belongs to the run that reported it.
         let id = reach_final_sprint(h, "# GDD").await;
         // The final sprint reports a gap and bounces…
         h.settle(&format!(
@@ -1463,9 +1399,7 @@ fn a_capability_gap_is_this_runs_not_a_permanent_mark() {
         })
         .await;
 
-        // …a sprint is scheduled for the work, and the next attempt of the sprint
-        // that reported it starts with NO gap: the tool may be back by then, and
-        // the old mark must not decide for it.
+        // The next attempt starts with no gap.
         more_than(h, 3).await;
         h.settle("the scene is built now, all 42 tests pass");
 
@@ -1490,15 +1424,7 @@ fn a_capability_gap_is_this_runs_not_a_permanent_mark() {
 #[test]
 fn a_capability_gap_its_repair_closed_is_not_scheduled_again() {
     case(async |h| {
-        // Scheduling the gap as work made it satisfiable (T#2), but nothing ever
-        // cleared the field on the sprint that reported it — and capability work
-        // reopens completed sprints, because a fresh audit outranks a finished
-        // one. So a SUCCESSFUL repair was scheduled again on every settlement:
-        // an endless series of coverage sprints instead of a delivery.
-        // Since 2026-09-17 every coverage sprint is asked about at closure (audit
-        // 06.1), this one included: the audit says the repaired capability IS
-        // delivered, so the campaign delivers. (A green sprint's own word is not
-        // evidence; the audit's answer is.)
+        // The audit says the repaired capability is delivered.
         *h.planner.resolve.borrow_mut() = Rc::new(|reqs| {
             Ok(crate::campaign::campaign_planner::CoverageGaps {
                 closed: reqs.to_vec(),
@@ -1508,8 +1434,7 @@ fn a_capability_gap_its_repair_closed_is_not_scheduled_again() {
         });
         let id = h.id(&h.start_gdd("# GDD"));
         h.submitted(1).await;
-        // The FIRST sprint reports the gap — a historical mark on a milestone the
-        // ladder never revisits, unlike the final sprint's own per-attempt read.
+        // The first sprint reports the gap.
         h.settle(&format!("{NO_AUDIO_GAP}\n\nsprint A done"));
         h.submitted(2).await;
         wait_for("the gap", || {
@@ -1527,11 +1452,7 @@ fn a_capability_gap_its_repair_closed_is_not_scheduled_again() {
         h.submitted(4).await;
         assert!(gap_sprints(h, &id, "unity_generate_audio") > 0);
 
-        // …the repair succeeds, and the campaign DELIVERS: no second round for
-        // work that is done, and the mark it closed is gone.
-        // …the repair succeeds, and every sprint after it reports success too. A
-        // bounded walk: the defect is unbounded, so running out of settles IS the
-        // failure this test is looking for.
+        // Bounded walk: the defect would repeat the repair without end.
         for _ in 0..12 {
             if !executing(h, &id) {
                 break;
@@ -1555,11 +1476,7 @@ fn a_capability_gap_its_repair_closed_is_not_scheduled_again() {
 #[test]
 fn a_capability_requirement_is_repaired_twice_then_reported() {
     case(async |h| {
-        // Capability work reopens completed sprints, and every round minted a new
-        // sprint identity with a fresh attempt budget for the same requirement —
-        // while this path returns before any delivery counter is charged. Codex
-        // ran twenty cycles: twenty-three sprints, forty submissions, all three
-        // revival counters still at zero, campaign still `executing`.
+        // Repairs of one requirement are limited.
         let id = h.id(&h.start_gdd("# GDD"));
         h.submitted(1).await;
         h.settle(&format!("{NO_AUDIO_GAP}\n\nsprint A done"));
@@ -1569,8 +1486,7 @@ fn a_capability_requirement_is_repaired_twice_then_reported() {
         h.settle("integrated, all 42 tests pass");
         h.submitted(4).await;
 
-        // Every repair for it fails; every other sprint reports success. The walk
-        // is bounded, so a ladder that keeps growing IS the failure here.
+        // Every repair fails, every other sprint succeeds.
         for _ in 0..40 {
             if !executing(h, &id) {
                 break;
@@ -1607,10 +1523,7 @@ fn a_capability_requirement_is_repaired_twice_then_reported() {
 #[test]
 fn a_green_repair_that_still_reports_the_gap_closes_nothing_and_the_budget_still_stops() {
     case(async |h| {
-        // A milestone can go green and carry a fresh capability gap of its own,
-        // and reconciliation treated every green repair as closure — so the
-        // repair reconciled the very gap it was reporting, both marks vanished,
-        // and the campaign delivered with the work never done.
+        // A green repair that reports the gap again closes nothing.
         let id = h.id(&h.start_gdd("# GDD"));
         h.submitted(1).await;
         h.settle(&format!("{NO_AUDIO_GAP}\n\nsprint A done"));
@@ -1620,8 +1533,7 @@ fn a_green_repair_that_still_reports_the_gap_closes_nothing_and_the_budget_still
         h.settle("integrated, all 42 tests pass");
         h.submitted(4).await;
 
-        // Every repair reports SUCCESS and reports the missing tool in the same
-        // breath — the exact shape that erased both marks.
+        // Every repair reports success and the missing tool.
         for _ in 0..40 {
             if !executing(h, &id) {
                 break;
@@ -1647,8 +1559,7 @@ fn a_green_repair_that_still_reports_the_gap_closes_nothing_and_the_budget_still
             error.contains("unity_generate_audio") || error.contains("no sprint closed"),
             "{error}"
         );
-        // The mark on the sprint that reported it is still there: nothing proved
-        // the work.
+        // The mark stays: nothing proved the work.
         assert!(has_gap(
             end.milestones[0].evidence.capability_gap.as_ref(),
             "unity_generate_audio"
@@ -1660,9 +1571,7 @@ fn a_green_repair_that_still_reports_the_gap_closes_nothing_and_the_budget_still
 #[test]
 fn the_capability_gap_survives_a_long_report() {
     case(async |h| {
-        // The gap is reported at the TOP of a node's output and the milestone
-        // keeps the last 500 characters, so a long report pushed it out of the
-        // excerpt and the delivery gate found nothing to block on.
+        // The gap is at the top, past the 500 characters the excerpt keeps.
         let id = reach_final_sprint(h, "# GDD").await;
         h.settle(&format!(
             "{NO_SCENE_TOOL}That work is NOT done.\n\n{}\nintegrated, all 42 tests pass",
@@ -1689,9 +1598,6 @@ fn the_capability_gap_survives_a_long_report() {
 #[test]
 fn a_sprint_with_no_tool_for_part_of_its_work_blocks_delivery() {
     case(async |h| {
-        // Measured live 2026-09-12: the Unity Editor was down, unity_create_scene
-        // was hidden, and the node reported the gap. Delivery may not step over a
-        // piece of work nothing in the run could even attempt.
         let id = reach_final_sprint(h, "# GDD").await;
         h.settle(&format!(
             "{NO_SCENE_TOOL}That work is NOT done and nothing in this report should be read as proof of it.\n\nintegrated, all 42 tests pass"
@@ -1701,15 +1607,13 @@ fn a_sprint_with_no_tool_for_part_of_its_work_blocks_delivery() {
 
         let after = h.stored(&id);
         assert_ne!(after.state, CampaignState::Done);
-        // The work nothing could attempt is SCHEDULED, not marked forever: a
-        // sprint carries it, and delivery waits for that sprint.
+        // Scheduled as a sprint of its own.
         let gap_sprint = after
             .milestones
             .iter()
             .find(|m| has_gap(m.spec.coverage_gap.as_ref(), "unity_create_scene"))
             .unwrap();
-        // Scheduled, and possibly already picked up — either way delivery waits
-        // for it. (CI caught this as "running" where the local run saw "pending".)
+        // Possibly picked up already.
         assert!(matches!(
             gap_sprint.status,
             MilestoneStatus::Pending | MilestoneStatus::Running
