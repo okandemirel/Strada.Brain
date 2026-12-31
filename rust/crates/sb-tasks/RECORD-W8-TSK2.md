@@ -255,3 +255,10 @@ Test files of other units, changed so they compile: `sb-tasks` `ported_executor_
 (W8-TSKT1, for the second follow-up's worker sink), `sb-agent` `ported_admission.rs`,
 `replay_admission.rs`, `replay_goals.rs`, `sb-budget` `replay.rs`, `sb-goals`
 `goal_decomposer_usage_test.rs`. The `W6-GOAL` recorder and player were extended.
+
+Checks on `420e1455`: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass;
+the four test shards ran 16451 tests with no failure but the known one, the three cases of
+`xtask` `fix_guarded_rewrite_test` on this machine's old git (shard 3, both runs); the key test
+passes (3 of 3).
+
+Third follow-up end: Thu Dec 31 04:34:38 UTC 2026
