@@ -122,8 +122,7 @@ Dynamic imports are a yield each.
 
 `STRADA_VAULT_SELF_ENABLED=false` on both sides. The Rust host's install root is a folder
 holding only `package.json`, so the framework vault of this system's own tree does not index
-the checkout (minutes in a debug build). Skill modules are stood in for by modules with no
-tools (W10-NODE1). The fetch of every host is answered by the sink.
+the checkout (minutes in a debug build). The fetch of every host is answered by the sink.
 
 ## Known on this machine
 
