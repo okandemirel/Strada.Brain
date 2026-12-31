@@ -134,10 +134,10 @@ src/core/bootstrap-stages.test.ts :: initializes runtime intelligence, routing, 
 src/core/bootstrap-stages.test.ts :: initializes tool chain synthesis and wires runtime feedback -> w10_boot2_stages_runtime.rs::tool_chain_synthesis_is_started_and_takes_the_runtime_feedback
 src/core/bootstrap-stages.test.ts :: registers dashboard post-boot integrations from shared services -> w10_boot2_stages_runtime.rs::delegation_wires_the_daemon_context_and_the_dashboard_and_hands_the_factories_the_shared_parts
 src/core/bootstrap-stages.test.ts :: names the default-on start when the daemon was explicitly stopped before the crash -> w10_boot3_daemon_heartbeat.rs::names_the_default_on_start_when_the_daemon_was_explicitly_stopped_before_the_crash
-src/core/bootstrap-dashboard-auth.test.ts :: refuses an unauthenticated /api read as soon as it returns -> LEFT: needs compose
-src/core/bootstrap-dashboard-auth.test.ts :: refuses a mutation that carries only a forged loopback Origin -> LEFT: needs compose
-src/core/bootstrap-dashboard-auth.test.ts :: does not log that it started without a token when one is configured -> LEFT: needs compose
-src/core/bootstrap-dashboard-auth.test.ts :: still serves tokenless and says so when no token is configured -> LEFT: needs compose
+src/core/bootstrap-dashboard-auth.test.ts :: refuses an unauthenticated /api read as soon as it returns -> w10_boot2_dashboard_auth.rs::refuses_an_unauthenticated_api_read_as_soon_as_it_returns
+src/core/bootstrap-dashboard-auth.test.ts :: refuses a mutation that carries only a forged loopback Origin -> w10_boot2_dashboard_auth.rs::refuses_a_mutation_that_carries_only_a_forged_loopback_origin
+src/core/bootstrap-dashboard-auth.test.ts :: does not log that it started without a token when one is configured -> w10_boot2_dashboard_auth.rs::does_not_log_that_it_started_without_a_token_when_one_is_configured
+src/core/bootstrap-dashboard-auth.test.ts :: still serves tokenless and says so when no token is configured -> w10_boot2_dashboard_auth.rs::still_serves_tokenless_and_says_so_when_no_token_is_configured
 src/core/bootstrap-failure-cleanup.test.ts :: rethrows the original bootstrap error -> w10_boot2_boot.rs::a_failure_in_the_middle_of_the_boot_tears_down_like_the_original
 src/core/bootstrap-failure-cleanup.test.ts :: tears down resources allocated before the throw (no fd/timer/port leak) -> w10_boot2_boot.rs::a_failure_in_the_middle_of_the_boot_tears_down_like_the_original
 src/core/bootstrap-learning-seeds.test.ts :: Modules and MCP seeds land in learning.db when the project has those packages -> LEFT: needs compose
