@@ -117,13 +117,20 @@ fn keeps_the_count_and_the_names_agreeing() {
     assert_eq!(result.skipped, 3);
 }
 
+/// The `file:` URL of an absolute path without characters that would need escaping.
+fn file_url(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    let slash = if path.starts_with('/') { "" } else { "/" };
+    format!("file://{slash}{path}")
+}
+
 /// A helper that writes down every specifier `tsImport` is handed, on the way to the real tsx.
 fn recording_helper(temp: &TempDir) -> (HelperSpec, String) {
     let log = temp.at("specifiers");
-    let real = format!(
-        "file://{}/../../../node_modules/tsx/dist/esm/api/index.mjs",
+    let real = file_url(&format!(
+        "{}/../../../node_modules/tsx/dist/esm/api/index.mjs",
         env!("CARGO_MANIFEST_DIR")
-    );
+    ));
     let quoted = |text: &str| sb_js::json::stringify(&Value::from(text)).unwrap();
     let wrapper = temp.write(
         "tsx-api.mjs",
@@ -133,13 +140,13 @@ fn recording_helper(temp: &TempDir) -> (HelperSpec, String) {
             log = quoted(&log),
         ),
     );
-    let host = format!("file://{}/nodehost/host.mjs", env!("CARGO_MANIFEST_DIR"));
+    let host = format!("{}/nodehost/host.mjs", env!("CARGO_MANIFEST_DIR"));
     let script = temp.write(
         "host.mjs",
         &format!(
             "import {{ registerHooks }} from \"node:module\";\nregisterHooks({{\n  resolve(specifier, context, next) {{\n    if (specifier === \"tsx/esm/api\") return {{ url: {wrapper}, shortCircuit: true }};\n    return next(specifier, context);\n  }},\n}});\nawait import({host});\n",
-            wrapper = quoted(&format!("file://{wrapper}")),
-            host = quoted(&host),
+            wrapper = quoted(&file_url(&wrapper)),
+            host = quoted(&file_url(&host)),
         ),
     );
     let spec = HelperSpec {
@@ -377,8 +384,14 @@ fn run_leased(input: &[(&str, Value)]) -> (ToolExecutionResult, Rc<FakeTool>) {
     .unwrap()
 }
 
+/// `path.resolve`: on Windows a rooted path takes the drive of the working directory.
 fn resolved(path: &str) -> String {
-    sb_js::path::resolve(&[path], || "/".to_owned())
+    sb_js::path::resolve(&[path], || {
+        std::env::current_dir()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    })
 }
 
 #[test]

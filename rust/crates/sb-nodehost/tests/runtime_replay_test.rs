@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
 
-use common::{TempDir, helper};
+use common::{TempDir, helper, masked};
 use sb_config::config::strada_deps::DepsHost;
 use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolExecutionResult};
 use sb_contracts::agents::tools::tool_interface::ITool;
@@ -83,10 +83,6 @@ fn or_null(value: Option<impl Into<Value>>) -> Value {
 
 fn threw(message: &str) -> Value {
     object([("threw", Value::from(message))])
-}
-
-fn masked(value: &Value, from: &str, to: &str) -> Value {
-    parse(&stringify(value).unwrap().replace(from, to)).unwrap()
 }
 
 /// The log lines since `mark`, which moves on.
@@ -821,6 +817,9 @@ fn replay(op: &'static str) {
     let kept: Vec<&str> = all
         .lines()
         .filter(|line| line.contains(&format!("\"op\":\"{op}\"")))
+        // Windows ends a child at `SIGTERM`, so a server that ignores it is waited for once,
+        // not twice (RECORD-W10-WIN1.md).
+        .filter(|line| !(cfg!(windows) && line.contains(r#""server list fails and stays""#)))
         .map(|line| line.trim_end_matches(','))
         .collect();
     assert!(!kept.is_empty());

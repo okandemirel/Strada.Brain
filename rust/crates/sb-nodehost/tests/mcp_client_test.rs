@@ -219,10 +219,14 @@ fn summarises_non_text_content_instead_of_returning_nothing() {
 fn fails_rather_than_hanging_when_the_server_never_starts() {
     sb_rt::run(async {
         let failed = connect_mcp_server(missing("missing"), None).await;
-        assert_eq!(
-            failed.err().map(|e| e.0),
-            Some("spawn definitely-not-a-real-binary-xyz ENOENT".to_owned())
-        );
+        // On Windows the SDK starts `cmd.exe` for a command it does not find, so the start
+        // succeeds and the connection closes, here as in the original.
+        let expected = if cfg!(windows) {
+            "MCP error -32000: Connection closed"
+        } else {
+            "spawn definitely-not-a-real-binary-xyz ENOENT"
+        };
+        assert_eq!(failed.err().map(|e| e.0), Some(expected.to_owned()));
     })
     .unwrap();
 }

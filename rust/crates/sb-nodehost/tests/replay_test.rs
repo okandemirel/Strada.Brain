@@ -242,12 +242,27 @@ async fn adapter(input: Value) -> Value {
             ])
         })
         .collect();
-    object([
+    let out = object([
         ("result", result),
         ("metadata", metadata),
         ("said", Value::Object(shown)),
         ("calls", Value::from(calls)),
-    ])
+    ]);
+    if !cfg!(windows) {
+        return out;
+    }
+    // `path.resolve` gives the recorded paths the drive and the separators of this system.
+    let cwd = || {
+        std::env::current_dir()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    };
+    let here = sb_js::path::resolve(&["/nonexistent-sb"], cwd);
+    // Also as it is spelled in the input that a refusal quotes.
+    let quoted = here.replace('\\', "\\\\");
+    let out = common::masked(&out, &quoted, "/nonexistent-sb");
+    common::masked(&out, &here, "/nonexistent-sb")
 }
 
 /// What `connect_mcp_server` of the fake server gives, and what it did.
@@ -393,6 +408,9 @@ async fn plugins(input: Value, temp: Rc<TempDir>, folder: String) -> Value {
         ),
     ]);
     host.stop();
+    if cfg!(windows) {
+        return common::masked(&out, &root, "<root>");
+    }
     out
 }
 

@@ -12,7 +12,9 @@ import { pathToFileURL } from "node:url";
 const at = process.env.SB_NODEHOST_PIPE;
 delete process.env.SB_NODEHOST_PIPE;
 const pipe = at ? connect(`${at}-in`) : new Socket({ fd: 3, readable: true, writable: true });
-const out = at ? connect(`${at}-out`) : pipe;
+// The outbound pipe is write-only, so Node sees its readable side end at once; without
+// `allowHalfOpen` it would then refuse every write.
+const out = at ? connect({ path: `${at}-out`, allowHalfOpen: true }) : pipe;
 out.on("error", () => process.exit(1));
 /** Objects by the handle the Rust side chose. */
 const held = new Map();
