@@ -73,11 +73,12 @@ was changed. Each recording is in `fixtures/sb-app/W10-ITG3/` with its replay:
   (sb-app `tests/w10_itg3_guardian_held_out.rs`).
 
 Tests made stricter: the scope-report replay compares every table that holds rows, not only the
-recorded ones; it masks only times of its own run; a refused waiver and a rejudge must leave the
-store exactly as it was. The builders of `scope-report.ts` moved to `scope-world.ts`; its fixture
+recorded ones; it masks only times and days of its own run; a refused waiver and a rejudge must
+leave the store exactly as it was. `scope-held-out` also records the rows the manager judges, and
+those that must still pass, before and after each waiver. The builders of `scope-report.ts` moved to `scope-world.ts`; its fixture
 is unchanged.
 
-Product code was broken on purpose in ten places of this behaviour and restored: each break fails a
+Product code was broken on purpose in thirteen places of this behaviour and restored: each break fails a
 test.
 
 All five recordings give the same bytes on a second run and at a load of about 50 on 3 cores, and

@@ -27,6 +27,7 @@ function harbour(root: string, extra: Any = {}): Any {
       ...(i % 7 === 5 && i % 2 === 0 ? {} : status === "waived" ? { waiver: { userId: `u${i % 2}`, atMs: 86_400_000 * i, reason: `reason ${i} ${"so ".repeat(60)}` } } : {}),
       ...(status === "excluded" && i % 2 === 0 ? { excludedBecause: "a wish, not a rule" } : {}),
       ...(i % 4 === 1 ? { last: { revision: REV, atMs: 5, outcome: i % 8 === 1 ? "fail" : "not-run", detail: `seen ${i}: ${"tide ".repeat(40)}` } } : {}),
+      ...(i % 8 === 2 ? { last: { revision: REV, atMs: 5, outcome: "pass", detail: "it held", passedWith: "d".repeat(64) } } : {}),
       ...(i % 4 === 2 ? {
         checks: [
           { kind: "test", testName: `Harbour.Old_${i}`, path: "a.cs", bodySha: "c".repeat(64), supersededAtMs: 3 },
@@ -50,6 +51,7 @@ function harbour(root: string, extra: Any = {}): Any {
         parked: { atMs: 11, queued: ["har-1-x", "har-2-x"], reasons: [1, 2, 3, 4].map((n) => reason("row-failing", `buoy ${n}`)) },
       },
       { id: "s5", title: "Nets", prompt: "p", status: "green", attempts: 1, judgementBasis: "typed", scopeVerdict: verdict({ green: true, mode: "shadow", basis: "vacuous", caveats: ["owns no row", "x".repeat(320)] }) },
+      { id: "mcov1", title: "Coverage", prompt: "p", status: "pending", attempts: 0, requirementIds: ["har-10-x", "har-18-x", "har-5-x"], coverageGap: rows[42].encoded },
     ],
     requirements: ledger(rows, {
       overflow: { count: 1, sections: [] },
@@ -66,6 +68,14 @@ const store = (w: World, say: Say) => {
   const now = JSON.stringify(dump(w));
   say("store", now === last.get(w) ? "same" : JSON.parse(now));
   last.set(w, now);
+};
+/** For each milestone, the rows its checks are written for and the ones that must still pass. */
+const judged = (w: World, say: Say) => {
+  const campaign = w.storage.get(ID)!;
+  say("judged", campaign.milestones.map((m: Any) => {
+    const own = w.manager.scopeRowsOf(campaign, m).map((r: Any) => r.rid);
+    return [m.id, own, w.manager.regressionRowsFor(campaign, new Set(own)).map((r: Any) => r.rid)];
+  }));
 };
 const rows = (w: World, say: Say, id: string | null) => say("rows", [id, w.manager.describeRows("chat-1", id ?? undefined)]);
 const waive = async (w: World, say: Say, chat: string, user: string, target: string, why: string) => {
@@ -84,6 +94,7 @@ for (const mode of [undefined, "shadow", "on"]) {
     w.storage.putAcceptance(ID, { ...acceptanceSource("s4", "different-model"), tests: [{ rid: "har-1-x", testName: "Harbour.T", bodySha: "b".repeat(64), writer: { provider: "other", model: "m2", independence: "same-model" } }] }, 3);
     say("saved", dump(w));
     say("report", report(w, ID));
+    judged(w, say);
     for (const id of mode ? ["s4"] : [null, "s1", " S2 ", "s3", "s4", "queued", "QUEUED", "s9", " "]) rows(w, say, id);
     rejudge(w, say, "chat-1", null);
   });
@@ -94,12 +105,13 @@ for (const mode of [undefined, "shadow", "on"]) {
     await waive(w, say, "chat-1", "u1", "TD_001", "never built");
   });
 }
-await scenario("harbour: one waiver after another", {}, async (w, say) => {
+await scenario("harbour: one waiver after another", { scopeGateMode: "on" }, async (w, say) => {
   saved(w, say, harbour(w.dir));
   for (const [user, target, why] of [
     ["u1", "td 1", "never\n  built"],
     ["u1", "TD-0001", "again"],
     ["u1", "HAR-2-X", "by its id"],
+    ["u1", "har-10-x", "carried by the coverage sprint"],
     ["u1", "dk.001.2", "two padded numbers"],
     ["u1", "§ 2.", "the quay is cut"],
     ["u1", "§2.", "the quay is cut again"],
@@ -111,7 +123,10 @@ await scenario("harbour: one waiver after another", {}, async (w, say) => {
     ["u1", "har-6-x", "excluded by the plan"],
     ["u1", "har-8-x", "queued"],
     ["u1", "§1", `long ${"reason ".repeat(50)}`],
-  ]) await waive(w, say, "chat-1", user, target, why);
+  ]) {
+    await waive(w, say, "chat-1", user, target, why);
+    judged(w, say);
+  }
   say("report", report(w, ID));
   rows(w, say, null);
 });

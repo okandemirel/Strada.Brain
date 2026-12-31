@@ -2,9 +2,11 @@
 //! not make (`fixtures/sb-app/W10-ITG3/scope-held-out.ts`): each step's words and store are
 //! the original's.
 
+use sb_acceptance::campaign::scope_types::RequirementRow;
 use sb_js::JsString;
 use sb_js::json::Value;
 
+use super::super::CampaignCell;
 use super::super::tests_camt4::{lossy, run_test};
 use super::scope_report::{World, dateless, recorded_cases, string};
 
@@ -19,6 +21,27 @@ fn says(w: &World, at: &str, ours: Option<&JsString>, theirs: &Value) {
     assert_eq!(ours, theirs, "{at}");
 }
 
+/// For each milestone, the rows its checks are written for and the ones that must still pass.
+fn judged(w: &World) -> Vec<Value> {
+    let ids = |rows: &[RequirementRow]| {
+        Value::Array(rows.iter().map(|r| r.rid.as_str().into()).collect())
+    };
+    let stored = w.stored();
+    let milestones: Vec<String> = stored
+        .milestones
+        .iter()
+        .map(|m| m.spec.id.clone())
+        .collect();
+    let campaign = CampaignCell::new(stored);
+    let judged = milestones.iter().map(|id| {
+        let own = w.manager.scope_rows_of(&campaign, id).unwrap();
+        let own_ids = own.iter().map(|r| r.rid.clone()).collect();
+        let regression = w.manager.regression_rows_for(&campaign, &own_ids);
+        Value::Array(vec![id.as_str().into(), ids(&own), ids(&regression)])
+    });
+    judged.collect()
+}
+
 async fn step(w: &mut World, at: &str, op: &str, value: &Value) {
     let given = value.as_array().unwrap_or_default();
     match op {
@@ -31,6 +54,10 @@ async fn step(w: &mut World, at: &str, op: &str, value: &Value) {
             let milestone = given[0].as_str();
             let text = w.manager.describe_rows(Some("chat-1"), milestone).unwrap();
             says(w, at, text.as_ref(), &given[1]);
+        }
+        "judged" => {
+            let ours = Value::Array(judged(w));
+            assert_eq!(&ours, value, "{at}");
         }
         "rejudge" => {
             let (chat, id) = (string(&given[0]), optional(&given[1]));

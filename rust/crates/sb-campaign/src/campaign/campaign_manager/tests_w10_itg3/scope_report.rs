@@ -68,12 +68,19 @@ fn timeless(value: &str, since: f64) -> String {
     masked
 }
 
-/// The day a waiver was made on is the machine's (the recording pins another clock).
+/// The day a waiver was made on in the recording, or by this test's run, as one word; a day
+/// that was there before must still be the same.
 pub(super) fn dateless(text: &str) -> String {
-    sb_js::Regex::new(r"\(u1, 20[0-9]{2}-[0-9]{2}-[0-9]{2}\)", "g")
-        .unwrap()
-        .replace(text, "(u1, DAY)")
-        .unwrap()
+    let now = sb_rt::date_now();
+    // A run may pass midnight.
+    let own = [now - 600_000.0, now].map(|at| sb_js::date::to_iso_string(at).unwrap());
+    let days = own
+        .iter()
+        .map(|at| at.split_once('T').unwrap().0)
+        .chain(["2027-01-15"]);
+    days.fold(text.to_owned(), |text, day| {
+        text.replace(&format!("(u1, {day})"), "(u1, DAY)")
+    })
 }
 
 pub(super) struct World {
