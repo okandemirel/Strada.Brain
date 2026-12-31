@@ -90,15 +90,17 @@ Cases earlier units left for these files: W8-DEL1's slot cases, closed in
 
 ## Gates
 
-On the tree with feat/rust-next merged up to 7e4a4fb7c:
+On the tree with feat/rust-next merged up to 215fbcb19:
 
 - `cargo fmt --all --check`: pass.
 - `cargo clippy --all-targets -- -D warnings`: pass.
-- `cargo test --no-fail-fast`: 15278 passed, 0 failed, 13 ignored.
+- `cargo test --no-fail-fast`: 15780 passed, 0 failed, 13 ignored.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
-- Under load (50 busy loops on 4 cores, before the last two merges): the six
+- Under load (50 busy loops on 4 cores, before the later merges): the six
   delegation test targets three times, 110 passed each time; the slot cases, 3
   passed; the six original files, 119 passed.
 
-Not run: macOS. feat/rust-next moved again during the last gate run; that later
-part is not merged here.
+Not run: macOS. feat/rust-next moved again during the last gate run; the commits after
+215fbcb19 are not merged here.
+
+- End: Thu Dec 31 00:39:42 UTC 2026
