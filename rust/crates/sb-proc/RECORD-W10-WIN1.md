@@ -296,3 +296,37 @@ Cases left out on Windows (played everywhere else):
 - `w10_node1_lifecycle_test`: the comparison of the two streams' device and inode is Unix only,
   as Windows gives a pipe no number of its own. That a skill's output comes out of this process
   is checked on both.
+
+## The failures of the Windows CI run at 8da831ce
+
+Product changes: `exists` in `sb-backup/src/fs_safety.rs` and the exists check of
+`create_skill` ask of a link itself, as libuv's `access` does; a refused connection carries
+libuv's `errno` (`sb-net`); the launcher's purge unlinks a link to a folder, as `rm` does.
+
+Test changes, each on Windows only. None has run on real Windows yet.
+
+- `sb-nodehost` (`unmask_recorded`): the recorded joined paths have `\`, and a root inside a JSON
+  text is escaped as JSON writes it; a module's `function <path>` reads as recorded.
+- `sb-backup` `scenario_replay`: `tar`'s own words are left out of both sides, and the case of a
+  copy that fails through a link expects the copy Windows keeps (reasoned, not seen).
+- `sb-config` `replay`: the count of cases asserted no longer counts those left out.
+- `sb-sqlite` `sqlite_replay`: NTFS takes `a: b.db` for the stream ` b.db` of a file `a`.
+- `sb-net` `w2_net_wire`: the recorded `errno` -111 is libuv's -4078.
+- `sb-instance`: a link's relative target is stored with `\` (Node turns the `/`).
+- `sb-acceptance` `replay_c`: a path through a file is `ENOENT`, not `ENOTDIR`.
+- `sb-extensions` trust tests: a module is named by a `file:///C:/` URL, and `node` is given
+  `SystemRoot`, without which it cannot seed its random numbers.
+- `sb-extensions` `replay`: found paths are compared with `/`.
+- `sb-extensions` `w7_ext2_replay`: a name with a newline is no Windows name (`files-1729`);
+  `mkdir` names the file in the way, and a path through a file is `ENOENT`.
+- `sb-verify` `w4ver2_replay`: recorded paths are compared with `/`. `w4ver3_replay`: a link's
+  target folder is made first, so that the link is one to a folder.
+- `sb-security` `replay`: Win32 takes `..` away before it follows a link.
+- `sb-unity` and `sb-workspace` `replay`: `%SystemRoot%` stands in for `/usr` as a folder outside.
+  `sb-workspace` also reads an absolute target `$T/../x`, which Node stores resolved.
+- `sb-workspace` `lease_acceptance`: a link to a folder is taken away by `unlink`.
+- `sb-workspace` `lease_uncommitted_state`: git commands get 300 s, on the supposition that
+  `git add` of 2,100 files ran past the 30 s default. The assertion now shows what git refused.
+
+Still open: in `w7_ext2_replay` two `create` cases and one `files` case that CI counted are not
+identified (the test now lists every differing case).
