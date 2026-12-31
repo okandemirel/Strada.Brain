@@ -13,6 +13,7 @@ use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::tasks::types::{Task, TaskStatus};
 use sb_js::json::Value;
 use sb_rt::AbortSignal;
+use sb_tasks::tasks::autonomous_command::{AutonomousCommandDeps, run_autonomous_command};
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
     ToolExecutionMode, ToolExecutionOptions,
 };
@@ -118,6 +119,29 @@ pub fn gate(options: GateOptions) -> Gate {
     Gate { run, task_run_id }
 }
 
+/// `/autonomous` with these arguments: every text it sends.
+pub async fn autonomous(r: &Gate, args: Vec<String>, user: String) -> Vec<String> {
+    let before = r.channel.sent_text.borrow().len();
+    let deps = AutonomousCommandDeps {
+        channel: r.channel.clone(),
+        dm_policy: None,
+        user_profile_store: None,
+        identity_key: "key".to_owned(),
+        default_enabled: false,
+        default_hours: 24.0,
+        heartbeat_loop: None,
+        chat_work: r.chat_work.clone(),
+    };
+    run_autonomous_command(Rc::new(deps), CHAT.to_owned(), args, Some(user))
+        .await
+        .unwrap();
+    let sent = r.channel.sent_text.borrow();
+    sent[before..]
+        .iter()
+        .map(|(_, said)| said.clone())
+        .collect()
+}
+
 pub fn answered(answer: &str) -> Setup {
     Setup {
         answer: Some(answering(answer)),
@@ -214,7 +238,8 @@ impl Gate {
         self.invoke(&name, input, extra).await
     }
 
-    async fn invoke(&self, name: &str, input: Value, extra: Extra) -> ToolResult {
+    /// A call of a tool the run already holds.
+    pub async fn invoke(&self, name: &str, input: Value, extra: Extra) -> ToolResult {
         let context = TaskExecutionContext {
             chat_id: CHAT.to_owned(),
             task_run_id: Some(extra.run_id.unwrap_or_else(|| self.task_run_id.clone())),

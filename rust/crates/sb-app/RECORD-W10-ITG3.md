@@ -54,3 +54,31 @@ No async function of the product was added or changed.
 
 feat/rust-next with claude/rust-composition-root-avtnql (W10-BOOT2, unfinished) merged; nothing of
 that unit was changed here.
+
+## Independent check
+
+Both sides ran on inputs the ported tests do not have; no difference was found and no product code
+was changed. Each recording is in `fixtures/sb-app/W10-ITG3/` with its replay:
+
+- `chat-write-held-out`: other tools, paths, answers, batches, large changes and trust counts, at
+  the gate and over the whole route; questions, refusals and the five chat tables
+  (sb-app `tests/w10_itg3_chat_write_held_out.rs`).
+- `scope-held-out`: other ledgers, every row status and kind, waivers by label, id and section one
+  after another, refused waivers, rejudged verdicts that do and do not agree; words and stored rows
+  (sb-campaign `tests_w10_itg3/scope_held_out.rs`).
+- `learning-scope-held-out`: drawn instincts with owners, ages and several scopes; what the scope
+  queries return, in order, the age notices, the matcher's scores and merges
+  (sb-learning `tests/w10_itg3_scope_held_out.rs`).
+- `guardian-held-out`: 64 tool answers for the compile rung
+  (sb-app `tests/w10_itg3_guardian_held_out.rs`).
+
+Tests made stricter: the scope-report replay compares every table that holds rows, not only the
+recorded ones; it masks only times of its own run; a refused waiver and a rejudge must leave the
+store exactly as it was. The builders of `scope-report.ts` moved to `scope-world.ts`; its fixture
+is unchanged.
+
+Product code was broken on purpose in ten places of this behaviour and restored: each break fails a
+test.
+
+All five recordings give the same bytes on a second run and at a load of about 50 on 3 cores, and
+hold no folder of the recording machine.

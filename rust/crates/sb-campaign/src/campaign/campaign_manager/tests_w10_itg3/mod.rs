@@ -4,4 +4,5 @@
 #![allow(clippy::unwrap_used)]
 
 mod code_index;
+mod scope_held_out;
 mod scope_report;

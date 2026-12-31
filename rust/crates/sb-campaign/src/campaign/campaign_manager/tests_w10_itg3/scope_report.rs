@@ -23,16 +23,15 @@ use sb_sqlite::{Param, all, open_database, run, run_bound};
 use super::super::tests_camt4::{Rig, lossy, run_test};
 use super::super::{CampaignCell, CampaignManager};
 
-const ID: &str = "campaign_scope_1";
+pub(super) const ID: &str = "campaign_scope_1";
 
-fn case(name: &str) -> (Value, Vec<Value>, Vec<String>) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-app/W10-ITG3/scope-report.json");
-    let found = sb_replay::load(&path)
-        .unwrap()
-        .into_iter()
-        .find(|c| c.name == name)
-        .unwrap();
+pub(super) fn recorded_cases(file: &str) -> Vec<sb_replay::Case> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/W10-ITG3");
+    sb_replay::load(&path.join(file)).unwrap()
+}
+
+fn taken(found: sb_replay::Case) -> (Value, Vec<Value>, Vec<String>) {
+    let name = found.name;
     let sb_replay::Outcome::Ok(out) = found.expect else {
         panic!("{name} threw in the original");
     };
@@ -42,52 +41,75 @@ fn case(name: &str) -> (Value, Vec<Value>, Vec<String>) {
     (found.input, steps, told)
 }
 
-fn string(value: &Value) -> String {
+pub(super) fn string(value: &Value) -> String {
     value.as_str().unwrap().to_string_lossy()
 }
 
-/// Numbers that are a time of the machine's clock, in stored rows.
-fn timeless(value: &str) -> String {
-    sb_js::Regex::new(r"\b1[0-9]{12}\b", "g")
-        .unwrap()
-        .replace(value, "NOW")
-        .unwrap()
-        .to_string()
+/// Stored rows with a time of this test's own run written as the recording's, and no
+/// other: a time that was there before must still be the same.
+fn timeless(value: &str, since: f64) -> String {
+    let own = since..=sb_rt::date_now();
+    let mut masked = String::new();
+    let mut digits = String::new();
+    for c in value.chars().chain(['\n']) {
+        if c.is_ascii_digit() {
+            digits.push(c);
+            continue;
+        }
+        let at: f64 = digits.parse().unwrap_or(0.0);
+        if own.contains(&at) {
+            masked.push_str("1800000000000");
+        } else {
+            masked.push_str(&digits);
+        }
+        digits.clear();
+        masked.push(c);
+    }
+    masked
 }
 
 /// The day a waiver was made on is the machine's (the recording pins another clock).
-fn dateless(text: &str) -> String {
+pub(super) fn dateless(text: &str) -> String {
     sb_js::Regex::new(r"\(u1, 20[0-9]{2}-[0-9]{2}-[0-9]{2}\)", "g")
         .unwrap()
         .replace(text, "(u1, DAY)")
         .unwrap()
 }
 
-struct World {
-    rig: Rig,
-    manager: Rc<CampaignManager>,
-    steps: std::vec::IntoIter<Value>,
+pub(super) struct World {
+    pub(super) rig: Rig,
+    pub(super) manager: Rc<CampaignManager>,
+    pub(super) steps: std::vec::IntoIter<Value>,
     told: Vec<String>,
+    since: f64,
+    /// The store as `load` left it.
+    loaded: String,
 }
 
 impl World {
     fn new(name: &str) -> World {
-        let (input, steps, told) = case(name);
+        let mut cases = recorded_cases("scope-report.json").into_iter();
+        World::of(cases.find(|c| c.name == name).unwrap())
+    }
+
+    pub(super) fn of(case: sb_replay::Case) -> World {
+        let (input, steps, told) = taken(case);
         let rig = Rig::new("project");
         let mut options = rig.options();
-        if input
-            .get("extra")
-            .and_then(|e| e.get("scopeGateMode"))
-            .is_some()
-        {
-            options.scope_gate_mode = Some(ScopeGateMode::Shadow);
-        }
+        let mode = input.get("extra").and_then(|e| e.get("scopeGateMode"));
+        options.scope_gate_mode = mode.map(|mode| match string(mode).as_str() {
+            "shadow" => ScopeGateMode::Shadow,
+            "on" => ScopeGateMode::On,
+            other => panic!("mode {other}"),
+        });
         let manager = CampaignManager::new(options);
         World {
             rig,
             manager,
             steps: steps.into_iter(),
             told,
+            since: sb_rt::date_now(),
+            loaded: String::new(),
         }
     }
 
@@ -112,7 +134,11 @@ impl World {
     /// Puts the recorded rows in the store.
     fn load(&mut self) {
         let dump = self.next("saved");
-        let dump = self.recorded(&dump);
+        self.fill(&dump);
+    }
+
+    pub(super) fn fill(&mut self, dump: &Value) {
+        let dump = self.recorded(dump);
         let db = open_database(&self.database()).unwrap();
         for table in dump.as_array().unwrap() {
             let table = table.as_array().unwrap();
@@ -138,28 +164,54 @@ impl World {
                 run_bound(&db, &sql, &params).unwrap();
             }
         }
+        self.loaded = self.dump();
+    }
+
+    /// Every row of every table that has one, as the recording writes them.
+    pub(super) fn dump(&self) -> String {
+        let db = open_database(&self.database()).unwrap();
+        let named = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name";
+        let mut out = Vec::new();
+        for table in all(&db, named, &[]).unwrap() {
+            let name = table.get("name").unwrap();
+            let sql = format!("SELECT * FROM \"{}\"", string(name));
+            let rows = all(&db, &sql, &[]).unwrap();
+            if !rows.is_empty() {
+                let rows = rows.into_iter().map(Value::Object).collect();
+                out.push(Value::Array(vec![name.clone(), Value::Array(rows)]));
+            }
+        }
+        let text = sb_js::json::stringify(&Value::Array(out)).unwrap();
+        text.replace(&self.rig.project, "<project>")
+    }
+
+    /// Nothing was written since [`World::fill`]: not a row, not a time.
+    pub(super) fn is_untouched(&self) {
+        assert_eq!(self.dump(), self.loaded);
     }
 
     /// The store holds what the original's held.
     fn same_store(&mut self) {
         let dump = self.next("store");
-        let db = open_database(&self.database()).unwrap();
-        for table in dump.as_array().unwrap() {
-            let table = table.as_array().unwrap();
-            let name = string(&table[0]);
-            let rows = all(&db, &format!("SELECT * FROM \"{name}\""), &[]).unwrap();
-            let ours = Value::Array(rows.into_iter().map(Value::Object).collect());
-            let ours = sb_js::json::stringify(&ours).unwrap();
-            let theirs = sb_js::json::stringify(&table[1]).unwrap();
-            assert_eq!(
-                timeless(&ours.replace(&self.rig.project, "<project>")),
-                timeless(&theirs),
-                "table {name}"
-            );
-        }
+        self.holds(&dump);
     }
 
-    fn masked(&self, text: &JsString) -> String {
+    pub(super) fn holds(&self, dump: &Value) {
+        let ours = sb_js::json::parse(&timeless(&self.dump(), self.since)).unwrap();
+        let theirs = sb_js::json::stringify(dump).unwrap();
+        let theirs = sb_js::json::parse(&timeless(&theirs, self.since)).unwrap();
+        for (ours, theirs) in ours
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(theirs.as_array().unwrap())
+        {
+            assert_eq!(ours, theirs);
+        }
+        assert_eq!(ours, theirs, "the tables that hold rows");
+    }
+
+    pub(super) fn masked(&self, text: &JsString) -> String {
         lossy(text).replace(&self.rig.project, "<project>")
     }
 
@@ -171,11 +223,11 @@ impl World {
         text
     }
 
-    fn stored(&self) -> sb_acceptance::campaign::campaign_storage::StoredCampaign {
+    pub(super) fn stored(&self) -> sb_acceptance::campaign::campaign_storage::StoredCampaign {
         self.rig.get(ID)
     }
 
-    async fn report(
+    pub(super) async fn report(
         &self,
         campaign: sb_acceptance::campaign::campaign_storage::StoredCampaign,
     ) -> JsString {
@@ -393,6 +445,9 @@ async fn waive_once(name: &str, answer: bool) {
     w.load();
     assert_eq!(w.waive().await, answer);
     w.same_store();
+    if !answer {
+        w.is_untouched();
+    }
 }
 
 #[test]
@@ -568,6 +623,7 @@ fn on_a_campaign_that_went_green_on_prose_none_of_the_stored_greens_stands_and_t
             assert!(line.contains("stored green → NOT green"), "{line}");
         }
         w.same_store();
+        w.is_untouched();
         assert!(w.rig.storage.list_judgements(&id, None).unwrap().is_empty());
     });
 }

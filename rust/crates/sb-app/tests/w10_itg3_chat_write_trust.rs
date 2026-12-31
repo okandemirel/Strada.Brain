@@ -26,7 +26,6 @@ use sb_orchestrate::agents::multi::delegation::delegation_tool::{
 use sb_orchestrate::agents::multi::delegation::swarm_tool::SwarmTool;
 use sb_records::checkpoint_store::{Checkpoint, TaskCheckpointStore};
 use sb_rt::{AbortController, AbortReason};
-use sb_tasks::tasks::autonomous_command::{AutonomousCommandDeps, run_autonomous_command};
 use sb_tasks::tasks::task_manager::SubmitOptions;
 use sb_tasks::tasks::task_manager::TaskEvent;
 use sb_turn::agents::orchestrator_write_gate::{forget_questions, note_waiting_person};
@@ -689,27 +688,8 @@ fn asks_its_sender_after_a_yes() {
 // `/autonomous trust`.
 
 async fn command(r: &Gate, args: &[&str]) -> String {
-    let before = r.channel.sent_text.borrow().len();
-    let deps = AutonomousCommandDeps {
-        channel: r.channel.clone(),
-        dm_policy: None,
-        user_profile_store: None,
-        identity_key: "key".to_owned(),
-        default_enabled: false,
-        default_hours: 24.0,
-        heartbeat_loop: None,
-        chat_work: r.chat_work.clone(),
-    };
     let args = args.iter().map(|arg| (*arg).to_owned()).collect();
-    run_autonomous_command(
-        Rc::new(deps),
-        CHAT.to_owned(),
-        args,
-        Some(SENDER.to_owned()),
-    )
-    .await
-    .unwrap();
-    r.channel.sent_text.borrow()[before].1.clone()
+    autonomous(r, args, SENDER.to_owned()).await[0].clone()
 }
 
 #[test]

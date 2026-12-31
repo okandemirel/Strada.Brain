@@ -696,13 +696,17 @@ impl Run {
     }
 
     pub async fn send(&self) {
+        self.send_text("delete the old notes").await;
+    }
+
+    pub async fn send_text(&self, said: &str) {
         let message = IncomingMessage {
             channel_type: ChannelType::from("telegram"),
             chat_id: CHAT.to_owned(),
             conversation_id: None,
             monitor_scope: None,
             user_id: SENDER.to_owned(),
-            text: js("delete the old notes"),
+            text: js(said),
             attachments: None,
             reply_to: None,
             reply_token: None,
