@@ -215,7 +215,9 @@ async fn play(case: Value) {
 
 /// Plays the cases of the recording that `wanted` names.
 fn same(wanted: &[&str]) {
-    let recorded: Vec<Value> = serde_json::from_str(sb_replay::fixture_str!("sb-channels/F1-DIFF/discord-rest.json"))
+    let recorded: Vec<Value> = serde_json::from_str(sb_replay::fixture_str!(
+        "sb-channels/F1-DIFF/discord-rest.json"
+    ))
     .unwrap();
     let wanted: Vec<Value> = wanted
         .iter()

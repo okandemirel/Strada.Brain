@@ -473,8 +473,7 @@ fn replay(file: &str) {
 fn replays_the_recorded_cases() {
     replay("cases.json");
     if sb_replay::exists(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../fixtures/sb-speech/W7-SPCH/heldout.json"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-speech/W7-SPCH/heldout.json"),
     ) {
         replay("heldout.json");
     }

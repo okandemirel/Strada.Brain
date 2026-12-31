@@ -17,7 +17,9 @@ use stub::{on_real_timers, settled};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-const FIXTURE: &str = sb_replay::fixture_str!("sb-net/F1-DIFF/node-env-proxy.json");
+fn fixture() -> &'static str {
+    sb_replay::fixture_str!("sb-net/F1-DIFF/node-env-proxy.json")
+}
 
 type Seen = Rc<RefCell<Vec<String>>>;
 
@@ -89,7 +91,7 @@ fn fetch_goes_where_node_sent_it() {
                 .fold(t, |t, (name, port)| t.replace(name, &port.to_string()))
         };
         let client = Client::global_with(Default::default(), Some(resolver()));
-        let cases = parse(FIXTURE).unwrap();
+        let cases = parse(fixture()).unwrap();
         let mut wrong = Vec::new();
         for case in cases.as_array().unwrap() {
             let vars: Vec<(String, String)> = case

@@ -70,8 +70,7 @@ fn said(error: &Thrown) -> (String, Option<(String, bool)>) {
 
 #[test]
 fn a_hang_up_is_worded_by_when_it_is_seen() {
-    let cases = json::parse(sb_replay::fixture_str!("sb-net/F1-DIFF/hang-up.json"))
-    .unwrap();
+    let cases = json::parse(sb_replay::fixture_str!("sb-net/F1-DIFF/hang-up.json")).unwrap();
     for case in cases.as_array().unwrap() {
         let text = |key| {
             case.get(key)

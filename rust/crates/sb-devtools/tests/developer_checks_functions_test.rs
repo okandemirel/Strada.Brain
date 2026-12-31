@@ -4,7 +4,6 @@
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
-use std::fs;
 use std::path::PathBuf;
 
 use sb_devtools::scripts::ci::live_verify_providers as providers;

@@ -7,7 +7,6 @@
 mod w10_set1_world;
 
 use std::cell::RefCell;
-use std::fs;
 use std::rc::Rc;
 
 use sb_app::core::chain_readiness::evaluate_chain_readiness;

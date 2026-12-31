@@ -62,8 +62,8 @@ const A: &str = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B: &str = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 fn held_out(scenario: &str) -> Vec<Value> {
-    let cases: Value = serde_json::from_str(sb_replay::fixture_str!("sb-web/W10-WEBT1/held-out.json"))
-    .unwrap();
+    let cases: Value =
+        serde_json::from_str(sb_replay::fixture_str!("sb-web/W10-WEBT1/held-out.json")).unwrap();
     cases[scenario].as_array().unwrap().clone()
 }
 

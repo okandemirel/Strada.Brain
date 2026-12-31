@@ -20,7 +20,9 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 
 fn recorded() -> Value {
-    serde_json::from_str(sb_replay::fixture_str!("sb-channels/F1-DIFF/slack-http.json"))
+    serde_json::from_str(sb_replay::fixture_str!(
+        "sb-channels/F1-DIFF/slack-http.json"
+    ))
     .unwrap()
 }
 

@@ -94,6 +94,10 @@ pub fn leaked(path: &str) -> &'static str {
 #[macro_export]
 macro_rules! fixture_str {
     ($path:literal) => {
-        $crate::leaked(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/", $path))
+        $crate::leaked(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/",
+            $path
+        ))
     };
 }

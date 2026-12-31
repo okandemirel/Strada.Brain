@@ -13,8 +13,7 @@ use sb_net::net::{Client, Fetch, RequestInit, Thrown};
 
 #[test]
 fn a_damaged_body_fails_as_zlib_words_it() {
-    let cases = json::parse(sb_replay::fixture_str!("sb-net/F1-DIFF/inflate.json"))
-    .unwrap();
+    let cases = json::parse(sb_replay::fixture_str!("sb-net/F1-DIFF/inflate.json")).unwrap();
     let cases = cases.as_array().unwrap().to_vec();
     let text = |case: &Value, key| {
         case.get(key)

@@ -66,8 +66,7 @@ fn item(log: &Log, i: usize, awaits: u32, fails: bool) -> Work {
 fn a_failed_item_costs_the_turns_it_costs_the_original() {
     let file = std::env::temp_dir().join(format!("sb-learning-f1-{}.log", std::process::id()));
     create_logger("debug", file.to_str().unwrap()).unwrap();
-    let cases = json::parse(sb_replay::fixture_str!("sb-learning/F1-DIFF/queue.json"))
-    .unwrap();
+    let cases = json::parse(sb_replay::fixture_str!("sb-learning/F1-DIFF/queue.json")).unwrap();
     for case in cases.as_array().unwrap() {
         let scenario = case.get("scenario").unwrap().clone();
         let wanted: Vec<String> = case

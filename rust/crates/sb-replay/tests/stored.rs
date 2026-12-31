@@ -2,6 +2,9 @@
 //! packs the same bytes to the same file, and the loader reads what it packs. Needs `node` with
 //! zstd in `node:zlib`.
 
+// Helpers of a test file are test code, which may unwrap.
+#![allow(clippy::unwrap_used)]
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -56,7 +59,8 @@ fn every_fixture_lies_there_in_the_form_its_size_asks_for() {
 #[test]
 fn a_fixture_over_the_limit_that_lies_there_unpacked_is_found() {
     let folder = TempDir::new().unwrap();
-    let root = Path::new(folder.path());
+    let root = PathBuf::from(folder.path());
+    let root = root.as_path();
     let limit = usize::try_from(PACK_OVER).unwrap();
     std::fs::write(root.join("at.json"), vec![b' '; limit]).unwrap();
     assert!(misplaced(root).is_empty());
@@ -66,11 +70,7 @@ fn a_fixture_over_the_limit_that_lies_there_unpacked_is_found() {
 
 fn pack(path: &Path) {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("node/pack.mjs");
-    let run = Command::new("node")
-        .arg(script)
-        .arg(path)
-        .output()
-        .unwrap();
+    let run = Command::new("node").arg(script).arg(path).output().unwrap();
     assert!(
         run.status.success(),
         "{}",
@@ -81,12 +81,14 @@ fn pack(path: &Path) {
 #[test]
 fn packing_is_the_same_twice_and_the_loader_reads_it() {
     let folder = TempDir::new().unwrap();
-    let root = Path::new(folder.path());
+    let root = PathBuf::from(folder.path());
+    let root = root.as_path();
     let limit = usize::try_from(PACK_OVER).unwrap();
     let case = r#"{"name":"a","op":"f","in":1,"ok":2}"#;
     let text = |length: usize| {
         let lead = format!(r#"{{"unit":"u","cases":[{case}]}}"#);
-        format!("{lead}{}", " ".repeat(length - lead.len()))
+        let spaces = length - lead.chars().count();
+        lead + &" ".repeat(spaces)
     };
     let (small, large) = (root.join("small.json"), root.join("large.json"));
     std::fs::write(&small, text(limit)).unwrap();

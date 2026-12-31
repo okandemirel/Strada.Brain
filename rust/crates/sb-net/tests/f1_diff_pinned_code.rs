@@ -21,8 +21,7 @@ fn a_stopped_request_keeps_its_numeric_code() {
         "http://pinned.test:{}/",
         listener.local_addr().unwrap().port()
     );
-    let cases = json::parse(sb_replay::fixture_str!("sb-net/F1-DIFF/pinned-code.json"))
-    .unwrap();
+    let cases = json::parse(sb_replay::fixture_str!("sb-net/F1-DIFF/pinned-code.json")).unwrap();
     for case in cases.as_array().unwrap() {
         let text = |key| {
             case.get(key)
