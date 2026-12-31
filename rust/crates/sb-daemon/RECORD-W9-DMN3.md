@@ -102,3 +102,5 @@ at `submit`, one missing await around the notifier's `send_text`, and the git re
 flag one microtask early. Not checked: the adapters over the real `ProviderManager`,
 `BudgetTracker` and `TriggerRegistry` beyond reading them; the microtask count of the original's
 `import()` under plain Node (the port keeps the documented count under tsx).
+
+- End: Thu Dec 31 00:25:38 UTC 2026
