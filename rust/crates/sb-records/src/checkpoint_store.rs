@@ -398,6 +398,14 @@ impl TaskCheckpointStore {
     }
 
     /// Closes the database. Closing twice does nothing.
+    /// [`TaskCheckpointStore::close`] for a holder that shares the store, as the boot does.
+    pub fn close_shared(&self) -> Result<(), DbError> {
+        match &self.connection {
+            Some(connection) => self.db.close(connection),
+            None => Ok(()),
+        }
+    }
+
     pub fn close(&mut self) -> Result<(), DbError> {
         self.statements.clear();
         match self.connection.take() {

@@ -22,6 +22,8 @@ use crate::core::bootstrap_stages::stage_knowledge::OpsServers;
 use crate::core::runtime_unity_project::RuntimeUnityProjectDeps;
 
 pub struct BootHost {
+    /// What the task runtime takes from the process.
+    pub machine: Rc<dyn Fn() -> crate::core::auto_updater::Machine>,
     /// The folder the original module is in, `dist/core` of the install.
     pub module_dir: String,
     /// The `.env` laid over the process environment.
