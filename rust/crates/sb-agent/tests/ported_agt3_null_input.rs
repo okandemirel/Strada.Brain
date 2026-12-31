@@ -6,11 +6,18 @@
 mod ag2_gates_support;
 mod common;
 
+use std::rc::Rc;
+
 use ag2_gates_support::{
     Mock, background, call, content, held, host, host_with, interactive, is_error, one, run,
 };
 use sb_contracts::agents::agent_state::create_initial_state;
-use sb_js::json::Value;
+use sb_contracts::agents::tools::tool_core_interface::{
+    IToolBase, ToolContext, ToolExecutionResult,
+};
+use sb_contracts::agents::tools::tool_interface::{ITool, namespace_runtime_tool};
+use sb_contracts::{AppError, LocalFuture};
+use sb_js::json::{Object, Value};
 use sb_retrieval::vault::vault_registry::VaultRegistry;
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::ToolExecutionOptions;
 
@@ -37,6 +44,67 @@ fn the_write_review_and_the_plan_review_fail_at_their_first_read() {
             assert!(is_error(&result), "{tool}");
             assert_eq!(mock.calls(), 0, "{tool}");
         }
+    });
+}
+
+/// A tool of a skill, whose JavaScript is what answers `null`.
+struct OfASkill(Rc<Mock>);
+
+#[async_trait::async_trait(?Send)]
+impl IToolBase for OfASkill {
+    fn name(&self) -> String {
+        self.0.name()
+    }
+    fn description(&self) -> String {
+        self.0.description()
+    }
+    fn input_schema(&self) -> Object {
+        self.0.input_schema()
+    }
+    async fn execute(
+        &self,
+        input: Object,
+        context: ToolContext,
+    ) -> Result<ToolExecutionResult, AppError> {
+        self.0.execute(input, context).await
+    }
+}
+
+impl ITool for OfASkill {
+    fn execute_null(
+        &self,
+        _context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        Some(Box::pin(async {
+            Err(AppError::new(
+                "Cannot read properties of null (reading 'title')",
+            ))
+        }))
+    }
+}
+
+#[test]
+fn the_tool_of_a_skill_is_handed_the_null_itself() {
+    run(async {
+        let mock = Mock::answering("note", "ran");
+        let tool = namespace_runtime_tool(Rc::new(OfASkill(mock.clone())), "skill_demo_note");
+        let h = host_with(vec![tool], "/tmp/test-project", |_| {});
+        let result = one(
+            &h.orch,
+            "chat",
+            "skill_demo_note",
+            Value::Null,
+            interactive(),
+        )
+        .await;
+        assert_eq!(content(&result), told("title"));
+        assert!(is_error(&result));
+        assert_eq!(mock.calls(), 0);
+        // A list has no such answer: it is `{}`.
+        let list = Value::Array(Vec::new());
+        let result = one(&h.orch, "chat", "skill_demo_note", list, interactive()).await;
+        assert!(!is_error(&result), "{}", content(&result));
+        assert_eq!(*mock.ran.borrow(), [Object::new()]);
     });
 }
 
