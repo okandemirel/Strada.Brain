@@ -13,7 +13,7 @@ use sb_js::json::{Object, Value, stringify};
 use sb_rt::{Task, start};
 
 use super::client::Helper;
-use super::strada::{execute_in_helper, execute_members};
+use super::strada::{execute_in_helper, execute_members, handed};
 use crate::agents::plugins::plugin_loader::{ExportedTool, PluginHost, PluginModule, rejected};
 use crate::core::strada_mcp_tool_loader::{McpThrown, truthy};
 
@@ -48,7 +48,7 @@ struct RawTool {
     read_only_undeclared: bool,
 }
 
-fn text(object: &Object, key: &str) -> Option<String> {
+pub(super) fn text(object: &Object, key: &str) -> Option<String> {
     object
         .get(key)
         .and_then(Value::as_str)
@@ -66,7 +66,7 @@ fn texts(object: &Object, key: &str) -> Option<Vec<String>> {
 
 /// A declared `metadata` object, read as far as the registry's type holds it. What it leaves out
 /// reads as the falsy value `undefined` is.
-fn metadata_of(value: &Object) -> ToolMetadata {
+pub(super) fn metadata_of(value: &Object) -> ToolMetadata {
     let flag = |key: &str| value.get(key).is_some_and(truthy);
     ToolMetadata {
         name: text(value, "name").unwrap_or_default(),
@@ -88,7 +88,7 @@ fn metadata_of(value: &Object) -> ToolMetadata {
 }
 
 /// What a plugin tool resolved to.
-fn result_of(value: Value) -> ToolExecutionResult {
+pub(super) fn result_of(value: Value) -> ToolExecutionResult {
     let mut value = value;
     let Value::Object(result) = &mut value else {
         return ToolExecutionResult::default();
@@ -146,9 +146,8 @@ impl IToolBase for RawTool {
             "pluginExecute",
             self.handle,
             self.index,
-            input,
+            handed(input, members),
             &context,
-            members,
         );
         reply.await.map(result_of).map_err(|e| rejected(&e))
     }

@@ -1,0 +1,2900 @@
+{
+ "skills": {
+  "environment": {
+   "files": {
+    "index.js": "const atLoad = process.env.DEMO_KEY;\nprocess.env.DEMO_OWN = \"set by the module\";\nexport default [{ name: \"env\", description: \"Tool env\", inputSchema: { type: \"object\" }, execute: async () => ({ content: JSON.stringify([atLoad ?? null, process.env.DEMO_KEY ?? null, process.env.DEMO_OTHER ?? null, process.env.DEMO_OWN ?? null, \"DEMO_OTHER\" in process.env]) }) }];"
+   },
+   "steps": [
+    {
+     "op": "env",
+     "set": {
+      "DEMO_KEY": "one"
+     },
+     "remove": []
+    },
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_env"
+    },
+    {
+     "op": "env",
+     "set": {
+      "DEMO_KEY": "two é",
+      "DEMO_OTHER": ""
+     },
+     "remove": []
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_env"
+    },
+    {
+     "op": "env",
+     "set": {},
+     "remove": [
+      "DEMO_KEY",
+      "DEMO_OTHER"
+     ]
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_env"
+    },
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_env"
+    },
+    {
+     "op": "env",
+     "set": {
+      "DEMO_OWN": "set outside"
+     },
+     "remove": []
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_env"
+    }
+   ],
+   "expected": {
+    "results": [
+     {},
+     {
+      "tools": [
+       {
+        "name": "skill_demo_env",
+        "description": "Tool env",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "[\"one\",\"one\",null,\"set by the module\",false]"
+      }
+     },
+     {},
+     {
+      "result": {
+       "content": "[\"one\",\"two é\",\"\",\"set by the module\",true]"
+      }
+     },
+     {},
+     {
+      "result": {
+       "content": "[\"one\",null,null,\"set by the module\",false]"
+      }
+     },
+     {
+      "tools": [
+       {
+        "name": "skill_demo_env",
+        "description": "Tool env",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "[null,null,null,\"set by the module\",false]"
+      }
+     },
+     {},
+     {
+      "result": {
+       "content": "[null,null,null,\"set outside\",false]"
+      }
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "abort_reasons": {
+   "files": {
+    "index.js": "const wait = async (input, signal) => {\n  if (signal.aborted) return;\n  const { writeFileSync } = await import(\"node:fs\");\n  const heard = new Promise((r) => signal.addEventListener(\"abort\", r, { once: true }));\n  writeFileSync(input.dir + \"/\" + input.mark, \"\");\n  await heard;\n};\nconst show = (reason) => (reason instanceof Error ? reason.name + \": \" + reason.message : JSON.stringify(reason));\nexport default [\n{ name: \"tells\", description: \"Tool tells\", inputSchema: { type: \"object\" }, execute: async (input, { signal }) => { await wait(input, signal); return { content: show(signal.reason) }; } },\n{ name: \"throws\", description: \"Tool throws\", inputSchema: { type: \"object\" }, execute: async (input, { signal }) => { await wait(input, signal); signal.throwIfAborted(); } }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_tells",
+     "input": {
+      "dir": "<root>",
+      "mark": "tells-none"
+     },
+     "abortAfter": "tells-none"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_tells",
+     "signal": "aborted"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_tells",
+     "input": {
+      "dir": "<root>",
+      "mark": "tells-cancel"
+     },
+     "abortAfter": "tells-cancel",
+     "reason": {
+      "value": {
+       "kind": "parent-cancelled",
+       "rootCause": {
+        "kind": "hard-timeout",
+        "scope": "task"
+       }
+      }
+     }
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_tells",
+     "signal": "aborted",
+     "reason": {
+      "value": {
+       "kind": "parent-cancelled",
+       "rootCause": {
+        "kind": "hard-timeout",
+        "scope": "task"
+       }
+      }
+     }
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_tells",
+     "input": {
+      "dir": "<root>",
+      "mark": "tells-reaped"
+     },
+     "abortAfter": "tells-reaped",
+     "reason": {
+      "error": "Reaped: no progress."
+     }
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_tells",
+     "signal": "aborted",
+     "reason": {
+      "error": "Reaped: no progress."
+     }
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_throws",
+     "input": {
+      "dir": "<root>",
+      "mark": "throws-none"
+     },
+     "abortAfter": "throws-none"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_throws",
+     "signal": "aborted"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_throws",
+     "input": {
+      "dir": "<root>",
+      "mark": "throws-cancel"
+     },
+     "abortAfter": "throws-cancel",
+     "reason": {
+      "value": {
+       "kind": "parent-cancelled",
+       "rootCause": {
+        "kind": "hard-timeout",
+        "scope": "task"
+       }
+      }
+     }
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_throws",
+     "signal": "aborted",
+     "reason": {
+      "value": {
+       "kind": "parent-cancelled",
+       "rootCause": {
+        "kind": "hard-timeout",
+        "scope": "task"
+       }
+      }
+     }
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_throws",
+     "input": {
+      "dir": "<root>",
+      "mark": "throws-reaped"
+     },
+     "abortAfter": "throws-reaped",
+     "reason": {
+      "error": "Reaped: no progress."
+     }
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_throws",
+     "signal": "aborted",
+     "reason": {
+      "error": "Reaped: no progress."
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_tells",
+        "description": "Tool tells",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_throws",
+        "description": "Tool throws",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "AbortError: This operation was aborted"
+      }
+     },
+     {
+      "result": {
+       "content": "AbortError: This operation was aborted"
+      }
+     },
+     {
+      "result": {
+       "content": "{\"kind\":\"parent-cancelled\",\"rootCause\":{\"kind\":\"hard-timeout\",\"scope\":\"task\"}}"
+      }
+     },
+     {
+      "result": {
+       "content": "{\"kind\":\"parent-cancelled\",\"rootCause\":{\"kind\":\"hard-timeout\",\"scope\":\"task\"}}"
+      }
+     },
+     {
+      "result": {
+       "content": "Error: Reaped: no progress."
+      }
+     },
+     {
+      "result": {
+       "content": "Error: Reaped: no progress."
+      }
+     },
+     {
+      "thrown": {
+       "message": "This operation was aborted",
+       "name": "AbortError",
+       "code": "20"
+      }
+     },
+     {
+      "thrown": {
+       "message": "This operation was aborted",
+       "name": "AbortError",
+       "code": "20"
+      }
+     },
+     {
+      "thrown": {
+       "message": "[object Object]",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "[object Object]",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "Reaped: no progress.",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "Reaped: no progress.",
+       "name": "Error"
+      }
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "results_that_are_not_plain_data": {
+   "files": {
+    "index.js": "class Result { #text = \"from a getter\"; get content() { return this.#text; } get isError() { return true; } }\nconst round = { content: \"refers to itself\" };\nround.self = round;\nexport default [\n{ name: \"accessors\", description: \"Tool accessors\", inputSchema: { type: \"object\" }, execute: async () => new Result() },\n{ name: \"round\", description: \"Tool round\", inputSchema: { type: \"object\" }, execute: async () => round },\n{ name: \"big\", description: \"Tool big\", inputSchema: { type: \"object\" }, execute: async () => ({ content: \"beside a big number\", extra: 5n }) },\n{ name: \"to_json\", description: \"Tool to_json\", inputSchema: { type: \"object\" }, execute: async () => ({ content: \"as it is\", toJSON: () => ({ content: \"as JSON\" }) }) },\n{ name: \"inherited\", description: \"Tool inherited\", inputSchema: { type: \"object\" }, execute: async () => Object.create({ content: \"from the prototype\", isError: false }) },\n{ name: \"throwing\", description: \"Tool throwing\", inputSchema: { type: \"object\" }, execute: async () => ({ get isError() { throw new RangeError(\"no flag\"); }, content: \"c\" }) },\n{ name: \"list\", description: \"Tool list\", inputSchema: { type: \"object\" }, execute: async () => [\"a\"] },\n{ name: \"number\", description: \"Tool number\", inputSchema: { type: \"object\" }, execute: async () => 7 }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_accessors"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_round"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_big"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_to_json"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_inherited"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_throwing"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_list"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_number"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_accessors",
+        "description": "Tool accessors",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_round",
+        "description": "Tool round",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_big",
+        "description": "Tool big",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_to_json",
+        "description": "Tool to_json",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_inherited",
+        "description": "Tool inherited",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_throwing",
+        "description": "Tool throwing",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_list",
+        "description": "Tool list",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_number",
+        "description": "Tool number",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "from a getter",
+       "isError": true
+      }
+     },
+     {
+      "result": {
+       "content": "refers to itself"
+      }
+     },
+     {
+      "result": {
+       "content": "beside a big number"
+      }
+     },
+     {
+      "result": {
+       "content": "as it is"
+      }
+     },
+     {
+      "result": {
+       "content": "from the prototype",
+       "isError": false
+      }
+     },
+     {
+      "thrown": {
+       "message": "no flag",
+       "name": "RangeError"
+      }
+     },
+     {
+      "result": {}
+     },
+     {
+      "result": {}
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "error_flags": {
+   "files": {
+    "index.js": "export default [\n{ name: \"zero\", description: \"Tool zero\", inputSchema: { type: \"object\" }, execute: async () => ({ content: \"\", isError: 0 }) },\n{ name: \"empty\", description: \"Tool empty\", inputSchema: { type: \"object\" }, execute: async () => ({ content: \"\", isError: \"\" }) },\n{ name: \"null\", description: \"Tool null\", inputSchema: { type: \"object\" }, execute: async () => ({ content: \"\", isError: null }) },\n{ name: \"text\", description: \"Tool text\", inputSchema: { type: \"object\" }, execute: async () => ({ content: \"\", isError: \"false\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_zero"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_empty"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_null"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_text"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_zero",
+        "description": "Tool zero",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_empty",
+        "description": "Tool empty",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_null",
+        "description": "Tool null",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_text",
+        "description": "Tool text",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "",
+       "isError": 0
+      }
+     },
+     {
+      "result": {
+       "content": "",
+       "isError": ""
+      }
+     },
+     {
+      "result": {
+       "content": "",
+       "isError": null
+      }
+     },
+     {
+      "result": {
+       "content": "",
+       "isError": "false"
+      }
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "null_input": {
+   "files": {
+    "index.js": "import { existsSync, writeFileSync } from \"node:fs\";\nexport default [\n{ name: \"write_note\", description: \"Tool write_note\", inputSchema: { type: \"object\" }, execute: async (input, context) => { writeFileSync(context.projectPath + \"/\" + input.path, \"x\"); return { content: \"written\" }; } },\n{ name: \"unread\", description: \"Tool unread\", inputSchema: { type: \"object\" }, execute: async (input) => ({ content: JSON.stringify(input) }) },\n{ name: \"spread\", description: \"Tool spread\", inputSchema: { type: \"object\" }, execute: async ({ path = \"p\" }) => ({ content: path }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_write_note",
+     "input": null
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_unread",
+     "input": null
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_spread",
+     "input": null
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_unread"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_write_note",
+        "description": "Tool write_note",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_unread",
+        "description": "Tool unread",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_spread",
+        "description": "Tool spread",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "thrown": {
+       "message": "Cannot read properties of null (reading 'path')",
+       "name": "TypeError"
+      }
+     },
+     {
+      "result": {
+       "content": "null"
+      }
+     },
+     {
+      "thrown": {
+       "message": "Cannot read properties of null (reading 'path')",
+       "name": "TypeError"
+      }
+     },
+     {
+      "result": {
+       "content": "{}"
+      }
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "odd_inputs": {
+   "files": {
+    "index.js": "export default [{ name: \"echo\", description: \"Tool echo\", inputSchema: { type: \"object\" }, execute: async (input) => ({ content: JSON.stringify([input, Object.getPrototypeOf(input) === Object.prototype, Object.is(input.zero, -0)]) }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_echo",
+     "input": {
+      "2": "x",
+      "b": 1,
+      "a": 1e+21,
+      "small": 5e-324,
+      "text": "😀   \u0000",
+      "": [
+       [],
+       {}
+      ]
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_echo",
+        "description": "Tool echo",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "[{\"2\":\"x\",\"b\":1,\"a\":1e+21,\"small\":5e-324,\"text\":\"😀   \\u0000\",\"\":[[],{}]},true,false]"
+      }
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "thrown_values": {
+   "files": {
+    "index.js": "class Own extends Error { get name() { return \"Own\"; } }\nexport default [\n{ name: \"own\", description: \"Tool own\", inputSchema: { type: \"object\" }, execute: async () => { throw new Own(\"mine\"); } },\n{ name: \"aggregate\", description: \"Tool aggregate\", inputSchema: { type: \"object\" }, execute: async () => { throw new AggregateError([new Error(\"inner\")], \"several\"); } },\n{ name: \"cause\", description: \"Tool cause\", inputSchema: { type: \"object\" }, execute: async () => { throw new Error(\"outer\", { cause: new Error(\"inner\") }); } },\n{ name: \"empty\", description: \"Tool empty\", inputSchema: { type: \"object\" }, execute: async () => { throw new Error(); } },\n{ name: \"object\", description: \"Tool object\", inputSchema: { type: \"object\" }, execute: async () => { throw { message: \"not read\" }; } },\n{ name: \"printed\", description: \"Tool printed\", inputSchema: { type: \"object\" }, execute: async () => { throw { toString: () => \"printed\" }; } },\n{ name: \"symbol\", description: \"Tool symbol\", inputSchema: { type: \"object\" }, execute: async () => { throw Symbol(\"s\"); } },\n{ name: \"zero\", description: \"Tool zero\", inputSchema: { type: \"object\" }, execute: async () => { throw 0; } },\n{ name: \"missing_file\", description: \"Tool missing_file\", inputSchema: { type: \"object\" }, execute: async () => (await import(\"node:fs\")).readFileSync(\"/nowhere/at/all.txt\") },\n{ name: \"null_read\", description: \"Tool null_read\", inputSchema: { type: \"object\" }, execute: async () => null.path },\n{ name: \"lines\", description: \"Tool lines\", inputSchema: { type: \"object\" }, execute: async () => { throw new Error(\"one\\ntwo\\ttab\"); } }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_own"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_aggregate"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_cause"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_empty"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_object"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_printed"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_symbol"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_zero"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_missing_file"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_null_read"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_lines"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_own",
+        "description": "Tool own",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_aggregate",
+        "description": "Tool aggregate",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_cause",
+        "description": "Tool cause",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_empty",
+        "description": "Tool empty",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_object",
+        "description": "Tool object",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_printed",
+        "description": "Tool printed",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_symbol",
+        "description": "Tool symbol",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_zero",
+        "description": "Tool zero",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_missing_file",
+        "description": "Tool missing_file",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_null_read",
+        "description": "Tool null_read",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_lines",
+        "description": "Tool lines",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "thrown": {
+       "message": "mine",
+       "name": "Own"
+      }
+     },
+     {
+      "thrown": {
+       "message": "several",
+       "name": "AggregateError"
+      }
+     },
+     {
+      "thrown": {
+       "message": "outer",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "[object Object]",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "printed",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "Symbol(s)",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "0",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "ENOENT: no such file or directory, open '/nowhere/at/all.txt'",
+       "name": "Error",
+       "code": "ENOENT"
+      }
+     },
+     {
+      "thrown": {
+       "message": "Cannot read properties of null (reading 'path')",
+       "name": "TypeError"
+      }
+     },
+     {
+      "thrown": {
+       "message": "one\ntwo\ttab",
+       "name": "Error"
+      }
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "state_between_calls": {
+   "files": {
+    "index.js": "class Counter { #count = 0; name = \"count\"; description = \"counts\"; inputSchema = {}; async execute() { this.#count += 1; return { content: String(this.#count) }; } }\nexport default Object.freeze([Object.freeze(new Counter())]);"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_count"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_count"
+    },
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_count"
+    },
+    {
+     "op": "oldCall",
+     "tool": "skill_demo_count"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_count",
+        "description": "counts",
+        "inputSchema": {},
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "1"
+      }
+     },
+     {
+      "result": {
+       "content": "2"
+      }
+     },
+     {
+      "tools": [
+       {
+        "name": "skill_demo_count",
+        "description": "counts",
+        "inputSchema": {},
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "1"
+      }
+     },
+     {
+      "result": {
+       "content": "3"
+      }
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "declared_metadata": {
+   "files": {
+    "index.js": "class Meta { constructor(value) { this.category = \"file\"; Object.defineProperty(this, \"hidden\", { value }); } get isReadOnly() { return this.hidden; } }\nexport default [\n{ name: \"reads\", description: \"Tool reads\", inputSchema: { type: \"object\" }, metadata: new Meta(true), execute: async () => ({ content: \"\" }) },\n{ name: \"writes\", description: \"Tool writes\", inputSchema: { type: \"object\" }, metadata: new Meta(false), execute: async () => ({ content: \"\" }) },\n{ name: \"text\", description: \"Tool text\", inputSchema: { type: \"object\" }, metadata: \"declared\", execute: async () => ({ content: \"\" }) },\n{ name: \"function\", description: \"Tool function\", inputSchema: { type: \"object\" }, metadata: Object.assign(() => 1, { isReadOnly: true }), execute: async () => ({ content: \"\" }) },\n{ name: \"number_flag\", description: \"Tool number_flag\", inputSchema: { type: \"object\" }, metadata: { isReadOnly: 1 }, execute: async () => ({ content: \"\" }) },\n{ name: \"falsy\", description: \"Tool falsy\", inputSchema: { type: \"object\" }, metadata: 0, getMetadata: () => ({ isReadOnly: true }), execute: async () => ({ content: \"\" }) },\n{ name: \"promise\", description: \"Tool promise\", inputSchema: { type: \"object\" }, getMetadata: async () => ({ isReadOnly: true }), execute: async () => ({ content: \"\" }) },\n{ name: \"throws\", description: \"Tool throws\", inputSchema: { type: \"object\" }, getMetadata: () => { throw new Error(\"no\"); }, execute: async () => ({ content: \"\" }) },\n{ name: \"none\", description: \"Tool none\", inputSchema: { type: \"object\" }, execute: async () => ({ content: \"\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "declared": true,
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_reads",
+        "description": "Tool reads",
+        "inputSchema": {
+         "type": "object"
+        },
+        "metadata": {
+         "category": "file"
+        },
+        "isPlugin": true,
+        "declaredReadOnly": true
+       },
+       {
+        "name": "skill_demo_writes",
+        "description": "Tool writes",
+        "inputSchema": {
+         "type": "object"
+        },
+        "metadata": {
+         "category": "file"
+        },
+        "isPlugin": true,
+        "declaredReadOnly": false
+       },
+       {
+        "name": "skill_demo_text",
+        "description": "Tool text",
+        "inputSchema": {
+         "type": "object"
+        },
+        "metadata": "declared",
+        "isPlugin": true,
+        "declaredReadOnly": null
+       },
+       {
+        "name": "skill_demo_function",
+        "description": "Tool function",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true,
+        "declaredReadOnly": true
+       },
+       {
+        "name": "skill_demo_number_flag",
+        "description": "Tool number_flag",
+        "inputSchema": {
+         "type": "object"
+        },
+        "metadata": {
+         "isReadOnly": 1
+        },
+        "isPlugin": true,
+        "declaredReadOnly": null
+       },
+       {
+        "name": "skill_demo_falsy",
+        "description": "Tool falsy",
+        "inputSchema": {
+         "type": "object"
+        },
+        "metadata": {
+         "isReadOnly": true
+        },
+        "isPlugin": true,
+        "declaredReadOnly": true
+       },
+       {
+        "name": "skill_demo_promise",
+        "description": "Tool promise",
+        "inputSchema": {
+         "type": "object"
+        },
+        "metadata": {},
+        "isPlugin": true,
+        "declaredReadOnly": null
+       },
+       {
+        "name": "skill_demo_throws",
+        "description": "Tool throws",
+        "inputSchema": {
+         "type": "object"
+        },
+        "metadata": {
+         "name": "skill_demo_throws",
+         "description": "Tool throws",
+         "category": "custom",
+         "riskLevel": "dangerous",
+         "isReadOnly": false,
+         "requiresConfirmation": true
+        },
+        "isPlugin": true,
+        "declaredReadOnly": false
+       },
+       {
+        "name": "skill_demo_none",
+        "description": "Tool none",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true,
+        "declaredReadOnly": null
+       }
+      ]
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "no_metadata_and_no_description": {
+   "files": {
+    "index.js": "class T { name = \"t\"; inputSchema = {}; get description() { throw new Error(\"no description\"); } getMetadata() { throw new Error(\"no metadata\"); } async execute() { return { content: \"\" }; } }\nexport default [new T()];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "no description"
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "commonjs": {
+   "files": {
+    "index.js": "module.exports = [{ name: \"c\", description: \"Tool c\", inputSchema: { type: \"object\" }, execute: async () => ({ content: typeof require + \" \" + __filename.split(\"/\").pop() }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_c"
+    },
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_c"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_c",
+        "description": "Tool c",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "function index.js"
+      }
+     },
+     {
+      "tools": [
+       {
+        "name": "skill_demo_c",
+        "description": "Tool c",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "function index.js"
+      }
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "waits_at_the_top": {
+   "files": {
+    "index.js": "const text = await new Promise((r) => setTimeout(() => r(\"waited\"), 20));\nexport const tools = [{ name: \"w\", description: \"Tool w\", inputSchema: { type: \"object\" }, execute: async () => ({ content: text }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_w"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_w",
+        "description": "Tool w",
+        "inputSchema": {
+         "type": "object"
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "waited"
+      }
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "rejects_at_the_top": {
+   "files": {
+    "index.js": "await Promise.reject(new TypeError(\"rejected at the top\"));\nexport default [];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "rejected at the top"
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "typescript_import": {
+   "files": {
+    "index.ts": "import { helper, type Shape } from \"./helper.ts\";\nexport const tools = [helper satisfies Shape];",
+    "helper.ts": "export type Shape = { name: string };\nexport const helper = { name: \"h\", description: \"h\", inputSchema: {}, async execute(input: unknown) { return { content: typeof input }; } };"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_h"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_h",
+        "description": "h",
+        "inputSchema": {},
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "object"
+      }
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  },
+  "typescript_without_extension": {
+   "files": {
+    "index.ts": "import { a } from \"./helper\";\nexport default [a];",
+    "helper.ts": "export const a = 1;"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "Cannot find module '<root>/demo/helper' imported from <root>/demo/index.ts"
+     }
+    ],
+    "logs": [],
+    "events": []
+   }
+  }
+ },
+ "standIns": {
+  "node_modules/@huggingface/transformers/package.json": "{\"name\":\"@huggingface/transformers\",\"type\":\"module\",\"main\":\"index.js\"}",
+  "node_modules/@huggingface/transformers/index.js": "import { appendFileSync, readFileSync } from \"node:fs\";\nconst root = new URL(\"../../../\", import.meta.url);\nconst config = JSON.parse(readFileSync(new URL(\"config.json\", root), \"utf8\")).transformers;\nconst log = (event) => appendFileSync(new URL(\"events.log\", root), JSON.stringify(event) + \"\\n\");\nlog([\"import\", \"transformers\"]);\nexport const env = (0, eval)(config.env ?? \"({})\");\nlet runs = 0;\nexport const pipeline = async (...given) => {\n  log([\"pipeline\", ...given, env?.cacheDir]);\n  return async (...samples) => {\n    log([\"run\", samples.length, samples[0].constructor.name, Array.from(samples[0], String)]);\n    return (0, eval)(config.results?.[runs++] ?? \"({ text: 'heard' })\");\n  };\n};\n",
+  "node_modules/wavefile/package.json": "{\"name\":\"wavefile\",\"type\":\"module\",\"main\":\"index.js\"}",
+  "node_modules/wavefile/index.js": "import { appendFileSync, readFileSync } from \"node:fs\";\nconst root = new URL(\"../../\", import.meta.url);\nconst config = JSON.parse(readFileSync(new URL(\"config.json\", root), \"utf8\")).wavefile;\nconst log = (event) => appendFileSync(new URL(\"events.log\", root), JSON.stringify(event) + \"\\n\");\nlog([\"import\", \"wavefile\"]);\nclass Wave {\n  constructor(...given) { log([\"open\", given.length, Buffer.isBuffer(given[0]), given[0].toString(\"latin1\")]); }\n  toBitDepth(...given) { log([\"toBitDepth\", ...given]); }\n  toSampleRate(...given) { log([\"toSampleRate\", ...given]); if (config.rate === \"throw\") throw new Error(\"no rate\"); }\n  getSamples(...given) { log([\"getSamples\", ...given]); return (0, eval)(config.samples ?? \"Float64Array.of(0.5)\"); }\n}\nexport const WaveFile = (0, eval)(config.waveFile ?? \"undefined\") ?? Wave;\n"
+ },
+ "stt": {
+  "env_sealed": {
+   "config": {
+    "transformers": {
+     "env": "Object.seal({})"
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "@huggingface/transformers not installed — local STT disabled"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ]
+    ]
+   }
+  },
+  "env_sealed_with_the_key": {
+   "config": {
+    "transformers": {
+     "env": "Object.seal({ cacheDir: 'before' })"
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     "heard"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ]
+    ]
+   }
+  },
+  "env_key_without_setter": {
+   "config": {
+    "transformers": {
+     "env": "({ get cacheDir() { return 'fixed'; } })"
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "@huggingface/transformers not installed — local STT disabled"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ]
+    ]
+   }
+  },
+  "env_key_inherited_without_setter": {
+   "config": {
+    "transformers": {
+     "env": "Object.create({ get cacheDir() { return 'fixed'; } })"
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "@huggingface/transformers not installed — local STT disabled"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ]
+    ]
+   }
+  },
+  "env_key_inherited_read_only": {
+   "config": {
+    "transformers": {
+     "env": "Object.create(Object.freeze({ cacheDir: 'fixed' }))"
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "@huggingface/transformers not installed — local STT disabled"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ]
+    ]
+   }
+  },
+  "env_setter_throws": {
+   "config": {
+    "transformers": {
+     "env": "({ set cacheDir(dir) { throw new Error('refused ' + dir); } })"
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {},
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null,
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "@huggingface/transformers not installed — local STT disabled"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ]
+    ]
+   }
+  },
+  "env_setter": {
+   "config": {
+    "transformers": {
+     "env": "({ set cacheDir(dir) { this.dir = dir; }, get cacheDir() { return 'set to ' + this.dir; } })"
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     "heard"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "set to <root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ]
+    ]
+   }
+  },
+  "env_is_a_function": {
+   "config": {
+    "transformers": {
+     "env": "(() => 1)"
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     "heard"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ]
+    ]
+   }
+  },
+  "env_is_text": {
+   "config": {
+    "transformers": {
+     "env": "'text'"
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "@huggingface/transformers not installed — local STT disabled"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ]
+    ]
+   }
+  },
+  "stereo_of_two_kinds": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": "[Float32Array.of(0.1, 0.2), Float64Array.of(0.3, 0.4)]"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     "heard"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float32Array",
+      [
+       "0.20000000298023224",
+       "0.30000001192092896"
+      ]
+     ]
+    ]
+   }
+  },
+  "stereo_of_two_kinds_turned": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": "[Float64Array.of(0.1, 0.2), Float32Array.of(0.3, 0.4)]"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     "heard"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.20000000596046447",
+       "0.3000000029802322"
+      ]
+     ]
+    ]
+   }
+  },
+  "three_channels": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": "[Float64Array.of(1, 1), Float64Array.of(0, 3), Float64Array.of(9, 9)]"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     "heard"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5",
+       "2"
+      ]
+     ]
+    ]
+   }
+  },
+  "second_channel_longer": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": "[Float64Array.of(1), Float64Array.of(2, 3)]"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     "heard"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "1.5"
+      ]
+     ]
+    ]
+   }
+  },
+  "second_channel_empty": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": "[Float32Array.of(1, 2), Float32Array.of()]"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     "heard"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float32Array",
+      [
+       "0.5",
+       "1"
+      ]
+     ]
+    ]
+   }
+  },
+  "second_channel_missing": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": "[Float32Array.of(1, 2), null]"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     "heard"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float32Array",
+      [
+       "1",
+       "2"
+      ]
+     ]
+    ]
+   }
+  },
+  "first_channel_missing": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": "[null, Float32Array.of(1, 2)]"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ]
+    ]
+   }
+  },
+  "part_of_a_buffer": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": "Float64Array.of(1, 2, 3, 4).subarray(1, 3)"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     "heard"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "2",
+       "3"
+      ]
+     ]
+    ]
+   }
+  },
+  "no_samples_at_all": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": "undefined"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ]
+    ]
+   }
+  },
+  "rate_throws": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "rate": "throw"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ]
+    ]
+   }
+  },
+  "wave_file_is_no_class": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "waveFile": "(() => 1)"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ]
+    ]
+   }
+  },
+  "texts": {
+   "config": {
+    "transformers": {
+     "results": [
+      "({ text: '\\u00a0\\ufeff\\u2003' })",
+      "({ text: '\\ufeff 😀 ok\\u00a0' })",
+      "({ get text() { return ' got '; } })",
+      "[{ text: 'in a list' }]",
+      "({ text: '\\u200b' })",
+      "({ text: new String(' boxed ') })",
+      "undefined",
+      "0"
+     ]
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null,
+     "😀 ok",
+     "got",
+     null,
+     "​",
+     "boxed",
+     null,
+     null
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "chars": 3,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "chars": 1,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ]
+    ]
+   }
+  },
+  "text_getter_throws": {
+   "config": {
+    "transformers": {
+     "results": [
+      "({ get text() { throw new Error('no text'); } })"
+     ]
+    },
+    "wavefile": {}
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_CACHE_DIR": "<root>/models"
+   },
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "error": "no text",
+      "level": "warn",
+      "message": "Local STT transcription failed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      1,
+      true,
+      "RIFF invented audio"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "getSamples"
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<root>/models"
+     ],
+     [
+      "run",
+      1,
+      "Float64Array",
+      [
+       "0.5"
+      ]
+     ]
+    ]
+   }
+  }
+ }
+}

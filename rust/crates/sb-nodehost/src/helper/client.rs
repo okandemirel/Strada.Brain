@@ -14,9 +14,12 @@ use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::rc::{Rc, Weak};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
 
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
+use sb_log::patient::Patient;
 use sb_rt::{Task, Thrown, TimerHandle, date_now, detach, set_timeout, start};
 use tokio::io::Interest;
 
@@ -47,7 +50,50 @@ type Listener = Rc<dyn Fn(&Object)>;
 /// A call a new helper is given: its key, the operation and the arguments.
 type Setup = (Option<String>, String, Value);
 
+/// How long a lost helper's last output is waited for. A process it left behind may hold the
+/// pipe for good.
+const DRAIN: Duration = Duration::from_millis(500);
+
+/// Writes what the helper's modules print to this process's own stream. The helper has a pipe of
+/// its own for it: a Node child that shares a stream turns blocking off for everyone who holds it
+/// (see `sb_log::patient`). A thread does it, as the spine may be blocked in a call while the
+/// helper waits for room to print.
+fn relay<T>(mut from: impl Read + Send + 'static, to: fn() -> T) -> Receiver<()>
+where
+    T: Write + std::os::fd::AsFd + 'static,
+{
+    let (done, drained) = channel();
+    std::thread::spawn(move || {
+        let mut buffer = [0_u8; 8192];
+        loop {
+            match from.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(n) => {
+                    let mut out = Patient(to());
+                    let _ = out.write_all(buffer.get(..n).unwrap_or_default());
+                    let _ = out.flush();
+                }
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
+        }
+        let _ = done.send(());
+    });
+    drained
+}
+
+/// Ends the process, and waits for what it last printed.
+fn end(mut connection: Connection) {
+    let _ = connection.stream.shutdown(std::net::Shutdown::Both);
+    let _ = connection.child.kill();
+    let _ = connection.child.wait();
+    for drained in &connection.printed {
+        let _ = drained.recv_timeout(DRAIN);
+    }
+}
+
 struct Connection {
+    printed: Vec<Receiver<()>>,
     stream: Rc<UnixStream>,
     child: Child,
     generation: u64,
@@ -78,10 +124,8 @@ struct Inner {
 
 impl Drop for Inner {
     fn drop(&mut self) {
-        if let Some(mut connection) = self.connection.get_mut().take() {
-            let _ = connection.stream.shutdown(std::net::Shutdown::Both);
-            let _ = connection.child.kill();
-            let _ = connection.child.wait();
+        if let Some(connection) = self.connection.get_mut().take() {
+            end(connection);
         }
     }
 }
@@ -110,8 +154,8 @@ fn spawn(spec: &HelperSpec) -> io::Result<(UnixStream, Child)> {
     command
         .arg(&spec.script)
         .stdin(Stdio::null())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit());
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     if let Some(cwd) = &spec.cwd {
         command.current_dir(cwd);
     }
@@ -161,6 +205,12 @@ impl Helper {
         self.0.connection.borrow().as_ref().map(|c| c.child.id())
     }
 
+    /// How many calls a helper started later is given.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn setup_len(&self) -> usize {
+        self.0.setup.borrow().len()
+    }
+
     pub fn stop(&self) {
         self.0.stopped.set(true);
         if let Some(timer) = self.0.restart.borrow_mut().take() {
@@ -184,12 +234,10 @@ impl Helper {
     }
 
     fn disconnect(&self) -> Option<f64> {
-        let connection = self.0.connection.borrow_mut().take();
-        let mut connection = connection?;
-        let _ = connection.stream.shutdown(std::net::Shutdown::Both);
-        let _ = connection.child.kill();
-        let _ = connection.child.wait();
-        Some(connection.started_at)
+        let connection = self.0.connection.borrow_mut().take()?;
+        let started_at = connection.started_at;
+        end(connection);
+        Some(started_at)
     }
 
     /// Starts the helper if none runs and none is waiting for its delay.
@@ -206,7 +254,14 @@ impl Helper {
     }
 
     fn connect(&self) -> io::Result<()> {
-        let (stream, child) = spawn(&self.0.spec)?;
+        let (stream, mut child) = spawn(&self.0.spec)?;
+        let printed = child
+            .stdout
+            .take()
+            .map(|out| relay(out, io::stdout))
+            .into_iter()
+            .chain(child.stderr.take().map(|err| relay(err, io::stderr)))
+            .collect();
         stream.set_nonblocking(true)?;
         let watched = tokio::net::UnixStream::from_std(stream.try_clone()?)?;
         let stream = Rc::new(stream);
@@ -216,6 +271,7 @@ impl Helper {
         *self.0.connection.borrow_mut() = Some(Connection {
             stream: stream.clone(),
             child,
+            printed,
             generation,
             started_at: date_now(),
         });
@@ -467,6 +523,12 @@ impl Helper {
             Some(slot) => *slot = entry,
             None => setup.push(entry),
         }
+    }
+
+    /// Takes back what [`remember`](Self::remember) was given under this key.
+    pub(super) fn forget(&self, key: &str) {
+        let mut setup = self.0.setup.borrow_mut();
+        setup.retain(|(k, _, _)| k.as_deref() != Some(key));
     }
 
     /// Sends now, as a call to an `async` function starts at the call.
