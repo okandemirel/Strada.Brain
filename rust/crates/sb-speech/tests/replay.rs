@@ -89,7 +89,8 @@ fn set_up(home: &str) {
 impl World {
     fn mark(&self) -> String {
         self.marks.set(self.marks.get() + 1);
-        let line = format!("--- case {}", self.marks.get());
+        // The folder too: each file's run counts from one again, and the log keeps them all.
+        let line = format!("--- case {} of {}", self.marks.get(), self.home);
         self.logger.error(line.clone(), None).unwrap();
         line
     }
@@ -127,10 +128,20 @@ impl World {
             let end = at + "/strada-stt-".len() + 6;
             shown.replace_range(from..end, "<stt>");
         }
-        let shown = shown
-            .replace(home.as_str(), "<home>")
-            .replace(&home.to_lowercase(), "<home-lower>")
-            .replace(&cwd, "<cwd>");
+        // As a JSON text spells them: a Windows path has its `\` doubled there.
+        let spelled = |path: &str| path.replace('\\', "\\\\");
+        let mut shown = shown
+            .replace(&spelled(home), "<home>")
+            .replace(&spelled(&home.to_lowercase()), "<home-lower>")
+            .replace(&spelled(&cwd), "<cwd>");
+        if cfg!(windows) {
+            shown = with_slashes(&shown);
+            // `path.resolve` of the case's invented project folder, as `util.inspect` shows it in
+            // a JSON text: the working directory's drive, and each `\` doubled twice.
+            let drive: String = cwd.chars().take(2).collect();
+            let resolved = format!(r"{drive}\\\\invented\\\\proj\\\\");
+            shown = shown.replace(&resolved, "/invented/proj/");
+        }
         sb_js::json::parse(&shown).unwrap()
     }
 
@@ -454,13 +465,41 @@ async fn count_ticks(engine: LocalSttEngine, script: Rc<Script>, project: String
     script.count(None);
 }
 
+/// The recording writes what is under `<home>` or `<cwd>` with `/`; `path` joins it with this
+/// system's separator.
+fn with_slashes(json: &str) -> String {
+    let mut parts = json.split('<');
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let marked = ["home>", "home-lower>", "cwd>"];
+        out.push('<');
+        if marked.iter().any(|m| part.starts_with(m)) {
+            let mut pieces = part.splitn(2, '"');
+            let path = pieces.next().unwrap_or_default();
+            out.push_str(&path.replace("\\\\", "/"));
+            if let Some(rest) = pieces.next() {
+                out.push('"');
+                out.push_str(rest);
+            }
+        } else {
+            out.push_str(part);
+        }
+    }
+    out
+}
+
+fn cut_path(value: &Value) -> bool {
+    let shown = stringify_value(value);
+    shown.contains("without null bytes") && shown.contains("...\"")
+}
+
 fn replay(file: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-speech/W7-SPCH")
         .join(file);
     let dir = TempDir::new().unwrap();
     // A capital, so that the lower-cased path differs, as the recording's does.
-    let home = format!("{}/Home", dir.path());
+    let home = sb_js::path::join(&[&dir.path(), "Home"]);
     set_up(&home);
     let world = World {
         logger: create_logger("debug", &format!("{}/log.txt", dir.path())).unwrap(),
@@ -473,6 +512,27 @@ fn replay(file: &str) {
         !(cfg!(windows) && matches!(case.op.as_str(), "local" | "incoming" | "ticks"))
     });
     assert!(!cases.is_empty(), "{}: no cases", path.display());
+    if cfg!(windows) {
+        // Left out on Windows: `util.inspect` cut the path in the message at a length that this
+        // system's drive and `\` count against.
+        cases.retain(|case| !matches!(&case.expect, Outcome::Ok(value) if cut_path(value)));
+        // A path through a file, or a name too long, is `ENOENT` to `stat` there, under Node too.
+        for case in &mut cases {
+            if let Outcome::Ok(value) = &mut case.expect {
+                let shown = stringify_value(value)
+                    .replace(
+                        "ENOTDIR: not a directory, stat",
+                        "ENOENT: no such file or directory, stat",
+                    )
+                    .replace(
+                        "ENAMETOOLONG: name too long, stat",
+                        "ENOENT: no such file or directory, stat",
+                    );
+                // A `\` in a name given to `path.resolve` is a separator there too.
+                *value = sb_js::json::parse(&with_slashes(&shown)).unwrap();
+            }
+        }
+    }
     let report = sb_replay::replay(&cases, |case| match case.op.as_str() {
         // This process has a logger: tests/no_logger.rs replays these.
         "noLogger" => case.expect.clone(),

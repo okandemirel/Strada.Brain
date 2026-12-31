@@ -11,11 +11,17 @@ use super::*;
 /// Every string with the case's folders masked, the inner one first.
 fn masked(value: &Value, root: &str, base: &str) -> Value {
     match value {
-        Value::String(s) => s
-            .to_string_lossy()
-            .replace(root, "<root>")
-            .replace(base, "<base>")
-            .into(),
+        Value::String(s) => {
+            let mut text = s
+                .to_string_lossy()
+                .replace(root, "<root>")
+                .replace(base, "<base>");
+            // The recording writes what is under them with `/`, `path.join` as the system does.
+            if cfg!(windows) && (text.contains("<root>") || text.contains("<base>")) {
+                text = text.replace('\\', "/");
+            }
+            text.into()
+        }
         Value::Array(items) => list(items.iter().map(|v| masked(v, root, base)).collect()),
         Value::Object(o) => Value::Object(
             o.iter()
@@ -28,7 +34,7 @@ fn masked(value: &Value, root: &str, base: &str) -> Value {
 
 pub fn run(input: &Value) -> Result<Value, PromptError> {
     let dir = TempDir::new().unwrap();
-    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let base = sb_log::node_fs::canonicalize(dir.path()).unwrap();
     let root = base.join("project");
     std::fs::create_dir(&root).unwrap();
     std::fs::write(base.join("outside.md"), "outside").unwrap();

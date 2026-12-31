@@ -482,9 +482,14 @@ impl SpeechToTextTool {
         if size > MAX_BYTES {
             return Err(SpeechError::TooLargeBytes(number_to_string(size)));
         }
-        let mut file = io(File::open(&resolved))
-            .await
-            .map_err(|e| fs_error(e, &format!("open '{resolved}'")))?;
+        let mut file = io(File::open(&resolved)).await.map_err(|e| {
+            // Windows refuses to open a directory; Node opens it and its read fails with `EISDIR`.
+            if cfg!(windows) && e.kind() == std::io::ErrorKind::PermissionDenied && info.is_dir() {
+                fs_error(sb_log::node_fs::node_error("EISDIR"), "read")
+            } else {
+                fs_error(e, &format!("open '{resolved}'"))
+            }
+        })?;
         let mut data = Vec::new();
         file.read_to_end(&mut data)
             .map_err(|e| fs_error(e, "read"))?;

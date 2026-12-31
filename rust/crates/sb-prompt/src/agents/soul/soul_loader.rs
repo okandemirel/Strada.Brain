@@ -3,6 +3,7 @@
 //! Hot-reloads on file change with a debounce and supports channel-specific overrides, with path
 //! traversal protection, symlink resolution and a size limit.
 
+use std::io::Write;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::future::ready;
@@ -414,8 +415,11 @@ impl SoulLoader {
         };
 
         let written = match make_dirs(Path::new(&self.custom_profiles_dir)) {
-            Ok(()) => ready(std::fs::write(&valid, content.to_string_lossy()))
-                .await
+            Ok(()) => ready(
+                sb_log::node_fs::create(&valid)
+                    .and_then(|mut file| file.write_all(content.to_string_lossy().as_bytes())),
+            )
+            .await
                 .map_err(|e| format!("Error: {}, open '{valid}'", reason(&e))),
             Err(e) => Err(format!(
                 "Error: {}, mkdir '{}'",
