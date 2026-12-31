@@ -27,9 +27,25 @@ pub enum RepoState {
     Unknown,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// A virtual clock runs out a child's timeout at once: with this, git is waited for on the spot.
+    pub(crate) static GIT_ON_THE_SPOT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// `execFileAsync("git", args, { cwd?, encoding: "utf8", timeout })`: stdout, or nothing where
 /// the promise rejects. The child is started when this is first polled.
 async fn exec_git(args: Vec<String>, cwd: Option<String>, timeout: f64) -> Option<String> {
+    #[cfg(test)]
+    if GIT_ON_THE_SPOT.get() {
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let call = GitCall {
+            cwd: cwd.as_deref(),
+            timeout_ms: timeout as u64,
+            ..GitCall::default()
+        };
+        return git_sync(&args, &call).ok();
+    }
     let done: Task<Option<String>> = Task::pending();
     let settle = done.clone();
     let options = ExecFileOptions {

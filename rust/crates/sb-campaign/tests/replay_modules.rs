@@ -360,8 +360,8 @@ async fn ticket(input: Value) -> Value {
 struct Parked(RefCell<Option<(String, f64)>>);
 
 impl BudgetTasks for Parked {
-    fn find_latest_lineage_task(&self, _: &str) -> Option<Task> {
-        self.0.borrow().as_ref().map(|(id, updated_at)| Task {
+    fn find_latest_lineage_task(&self, _: &str) -> Result<Option<Task>, AppError> {
+        Ok(self.0.borrow().as_ref().map(|(id, updated_at)| Task {
             estimated_cost_usd: None,
             id: id.clone(),
             chat_id: String::new(),
@@ -393,7 +393,7 @@ impl BudgetTasks for Parked {
             user_content: None,
             attachments: None,
             orchestrator: None,
-        })
+        }))
     }
 }
 
@@ -442,7 +442,8 @@ fn budget(input: &Value) -> Value {
                 },
             },
             now,
-        );
+        )
+        .unwrap();
         let wait = kept.budgets.budget_wait.as_ref().map_or(Value::Null, |w| {
             object([
                 ("clock", Value::Number(w.clock)),
