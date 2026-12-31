@@ -59,6 +59,7 @@ impl TaskManager {
         let now = date_now();
 
         let task = Task {
+            estimated_cost_usd: None,
             id: generate_task_id().map_err(|e| Error::Id(e.to_string()))?,
             chat_id: chat_id.to_owned(),
             channel_type: channel_type.to_owned(),

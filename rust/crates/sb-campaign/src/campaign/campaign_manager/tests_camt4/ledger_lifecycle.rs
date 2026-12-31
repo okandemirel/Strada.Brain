@@ -225,6 +225,7 @@ fn task(id: &str, status: TaskStatus) -> Task {
         user_content: None,
         attachments: None,
         orchestrator: None,
+        estimated_cost_usd: None,
     }
 }
 

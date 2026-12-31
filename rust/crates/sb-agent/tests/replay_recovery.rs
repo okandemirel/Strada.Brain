@@ -567,6 +567,7 @@ impl TaskControl for Tasks {
             return Ok(None);
         };
         Ok(Some(Task {
+            estimated_cost_usd: None,
             id: text(t, "id").unwrap(),
             chat_id: text(t, "chatId").unwrap(),
             channel_type: text(t, "channelType").unwrap(),

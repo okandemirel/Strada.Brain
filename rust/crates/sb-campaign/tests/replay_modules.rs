@@ -362,6 +362,7 @@ struct Parked(RefCell<Option<(String, f64)>>);
 impl BudgetTasks for Parked {
     fn find_latest_lineage_task(&self, _: &str) -> Result<Option<Task>, AppError> {
         Ok(self.0.borrow().as_ref().map(|(id, updated_at)| Task {
+            estimated_cost_usd: None,
             id: id.clone(),
             chat_id: String::new(),
             channel_type: String::new(),

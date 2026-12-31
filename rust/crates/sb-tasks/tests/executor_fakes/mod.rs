@@ -99,6 +99,7 @@ pub fn bare_not_cooling(manager: Rc<dyn ExecutorTasks>) -> BackgroundExecutor {
 /// A row of a person's mission in the CLI, blocked, with the prompt "sprint".
 pub fn task(id: &str) -> Task {
     Task {
+        estimated_cost_usd: None,
         id: id.to_owned(),
         chat_id: "cli-local".to_owned(),
         channel_type: "cli".to_owned(),
@@ -281,6 +282,10 @@ impl ExecutorTasks for Fake {
     fn block(&self, id: &str, reason: &JsString) -> Result<(), AppError> {
         self.record("block", id, reason.to_string_lossy());
         self.write(id, TaskStatus::Blocked, Some(reason));
+        Ok(())
+    }
+    fn touch(&self, id: &str) -> Result<(), AppError> {
+        self.record("touch", id, String::new());
         Ok(())
     }
     fn append_task_notice(&self, id: &str, notice: &JsString) -> Result<(), AppError> {

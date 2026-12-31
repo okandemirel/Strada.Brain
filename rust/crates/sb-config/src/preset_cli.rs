@@ -10,6 +10,7 @@ use crate::env_file::{PersistSetupOptions, persist_setup};
 use crate::presets::{ModelOption, PROVIDER_MODEL_OPTIONS, SystemPreset, get_preset, list_presets};
 
 const JSON: &[Flag] = &[Flag {
+    value: None,
     long: "--json",
     description: "Output as JSON",
 }];
@@ -78,7 +79,7 @@ impl<'a> Console<'a> {
         }
     }
 
-    fn log(&mut self, line: &str) {
+    pub fn log(&mut self, line: &str) {
         // A stream that failed takes nothing more.
         if self.lost.is_none() {
             let written = self.out.write_all(format!("{line}\n").as_bytes());
@@ -86,13 +87,13 @@ impl<'a> Console<'a> {
         }
     }
 
-    fn error(&mut self, line: &str) {
+    pub fn error(&mut self, line: &str) {
         // Nothing can be said about a standard error that takes nothing.
         let _ = writeln!(self.err, "{line}");
     }
 
     /// Commander's own writes, whose process leaves before a failure is noticed.
-    fn write(&mut self, stream: Stream, text: &str) {
+    pub fn write(&mut self, stream: Stream, text: &str) {
         let target = match stream {
             Stream::Stdout => &mut self.out,
             Stream::Stderr => &mut self.err,
@@ -102,7 +103,7 @@ impl<'a> Console<'a> {
 
     /// The end of a command that returned: what is still queued is written, and a standard
     /// output that failed ends the process with the failure.
-    fn finish(&mut self, code: u8) -> u8 {
+    pub fn finish(&mut self, code: u8) -> u8 {
         if let Err(e) = self.out.flush() {
             self.lost.get_or_insert(e.to_string());
         }
@@ -129,6 +130,7 @@ pub async fn run(argv: &[String], env_path: &str, widths: Widths, console: &mut 
                 command,
                 arguments,
                 flags,
+                ..
             } => (command, arguments, flags),
         };
     let json = flags.contains(&"--json");

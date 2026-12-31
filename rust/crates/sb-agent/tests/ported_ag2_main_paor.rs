@@ -231,13 +231,25 @@ fn errors(content: &str) -> Effect {
     })
 }
 
-fn empty() -> Answer {
-    says("")
+/// `{ content, isError: false }`.
+fn succeeds(content: &str) -> Effect {
+    let content = content.to_owned();
+    Rc::new(move |_, _| {
+        let mut done = result(&content);
+        done.is_error = Some(false);
+        Ok(done)
+    })
 }
 
-fn stops(text: &str, stop_reason: StopReason) -> Answer {
-    let mut answer: ProviderResponse = response(text, Vec::new());
-    answer.stop_reason = stop_reason;
+/// `{ text: "", toolCalls: [], usage: 0/0/0 }`.
+fn empty() -> Answer {
+    answers(response_using("", Vec::new(), 0.0, 0.0))
+}
+
+/// An answer cut off by the output limit.
+fn truncated(text: &str) -> Answer {
+    let mut answer: ProviderResponse = response_using(text, Vec::new(), 100.0, 4096.0);
+    answer.stop_reason = StopReason::MaxTokens;
     answers(answer)
 }
 
@@ -348,7 +360,7 @@ fn does_not_allow_reflection_to_finish_while_failures_remain_unverified() {
         let fx = Fixture::new();
         let build_tool = MockTool::new("dotnet_build");
         build_tool.once(errors("Build failed: error CS0103"));
-        build_tool.returns("Build succeeded");
+        build_tool.always(succeeds("Build succeeded"));
         fx.provider
             .once(says("Plan: 1. Reproduce 2. Fix 3. Verify"))
             .once(uses(
@@ -517,18 +529,24 @@ fn does_not_fail_without_a_metrics_recorder() {
 fn ends_the_task_metric_after_an_unexpected_error() {
     run(|| async {
         let fx = Fixture::new();
-        fx.provider.always(fails("API down"));
+        let bad = Provider::named("bad");
+        bad.always(fails("API down"));
+        *fx.manager.primary.borrow_mut() = bad.clone();
+        *fx.manager.active.borrow_mut() = ("bad".to_owned(), "default".to_owned());
         let (metrics, written) = recorder();
         let mut options = unconfirmed(&fx, read_only_tools(&fx));
         options.metrics_recorder = Some(metrics);
         say(&build(options), "metrics-error", "Hello").await;
 
-        assert!(fx.provider.chat_count() >= 1);
+        assert!(bad.chat_count() >= 1);
         assert!(written.only().paor_iterations.is_finite());
     });
 }
 
 // ── memory re-retrieval ───────────────────────────────────────────────────
+
+/// `tc-${Date.now()}` under the original's stopped clock: every call of a script has one id.
+const ONE_ID: &str = "tc-0";
 
 /// re-retrieval triggers after N iterations in interactive loop
 #[test]
@@ -538,9 +556,9 @@ fn re_retrieves_after_n_iterations_in_the_interactive_loop() {
         let memory = finding("refreshed memory");
         fx.provider
             .once(says("Plan: read file"))
-            .once(reads("tc-1", "Reading the file."))
-            .once(reads("tc-2", "CONTINUE - next step"))
-            .once(reads("tc-3", "CONTINUE - another step"))
+            .once(reads(ONE_ID, "Reading the file."))
+            .once(reads(ONE_ID, "CONTINUE - next step"))
+            .once(reads(ONE_ID, "CONTINUE - another step"))
             .always(says("Done!"));
         let mut options = remembering(&fx, &memory, re_retrieval(2.0));
         options.rag_pipeline = Some(Rc::new(Rag));
@@ -558,9 +576,9 @@ fn re_retrieves_in_the_background_task_loop() {
         let stage = r#"{"status":"clean","summary":"No issues found."}"#;
         fx.provider
             .once(says("Plan: run the three read steps."))
-            .once(reads("tc-1", "Step 1"))
-            .once(reads("tc-2", "Step 2"))
-            .once(reads("tc-3", "Step 3"))
+            .once(reads(ONE_ID, "Step 1"))
+            .once(reads(ONE_ID, "Step 2"))
+            .once(reads(ONE_ID, "Step 3"))
             .once(says("All steps succeeded.\n**DONE**"))
             .once(says(stage))
             .once(says(stage))
@@ -587,12 +605,14 @@ fn a_failed_re_retrieval_does_not_break_the_loop() {
             ..Memory::default()
         });
         fx.provider
-            .once(reads("tc-1", "Plan"))
+            .once(reads(ONE_ID, "Plan"))
             .always(says("Done!"));
         let orch = build(remembering(&fx, &memory, re_retrieval(1.0)));
         orch.handle_message(message("rr-fail-test", "Test failure recovery"))
             .await
             .unwrap();
+        // The failing re-retrieval was made.
+        assert!(memory.retrieved.get() > 1, "{}", memory.retrieved.get());
     });
 }
 
@@ -629,8 +649,8 @@ fn a_topic_shift_triggers_an_early_re_retrieval() {
         let memory = finding("topic memory");
         let embedding = Rc::new(Embedding::default());
         fx.provider
-            .once(reads("tc-1", "Plan"))
-            .once(reads("tc-2", "Step 2"))
+            .once(reads(ONE_ID, "Plan"))
+            .once(reads(ONE_ID, "Step 2"))
             .always(says("Done!"));
         let mut config = re_retrieval(100.0);
         config.topic_shift_enabled = true;
@@ -648,8 +668,8 @@ fn content_deduplication_prevents_duplicate_injection() {
         let fx = Fixture::new();
         let memory = finding("same content");
         fx.provider
-            .once(reads("tc-1", "Step"))
-            .once(reads("tc-2", "Step"))
+            .once(reads(ONE_ID, "Step"))
+            .once(reads(ONE_ID, "Step"))
             .always(says("Done!"));
         say(
             &build(remembering(&fx, &memory, re_retrieval(1.0))),
@@ -715,7 +735,7 @@ fn a_tool_failure_mid_loop_is_recovered_from() {
     run(|| async {
         let fx = Fixture::new();
         let build_tool = MockTool::new("dotnet_build");
-        build_tool.returns("Build succeeded");
+        build_tool.always(succeeds("Build succeeded"));
         fx.read.once(errors("Error: file not found"));
         fx.read.returns("file content here");
         fx.provider
@@ -870,13 +890,15 @@ fn a_background_task_continues_after_max_tokens() {
         let fx = Fixture::new();
         fx.provider
             .once(says("Plan: analyze level generation."))
-            .once(stops(
+            .once(truncated(
                 "## Analysis Report\n\nHere is the first half of the analysis that got cut off mid-sen",
-                StopReason::MaxTokens,
             ))
-            .once(says(
+            .once(answers(response_using(
                 "tence. And here is the complete second half with conclusion.",
-            ));
+                Vec::new(),
+                200.0,
+                500.0,
+            )));
         let mut options = unconfirmed(&fx, read_only_tools(&fx));
         options.task_config = Some(tasks(10.0, DEFAULT_TASK_CONFIG.background_auto_continue));
         let text = background(
@@ -899,11 +921,15 @@ fn the_interactive_loop_continues_after_max_tokens() {
         let fx = Fixture::new();
         fx.provider
             .once(says("Plan: produce the detailed analysis."))
-            .once(stops(
+            .once(truncated(
                 "Here is part one of my answer that was truncated mid-",
-                StopReason::MaxTokens,
             ))
-            .once(says("way through. Here is the complete answer."));
+            .once(answers(response_using(
+                "way through. Here is the complete answer.",
+                Vec::new(),
+                200.0,
+                500.0,
+            )));
         say(
             &fx.orch(),
             "interactive-max-tokens",
@@ -954,16 +980,19 @@ fn a_premature_done_after_a_failed_step_is_overridden() {
 fn a_throwing_chat_stream_is_handled() {
     run(|| async {
         let fx = Fixture::new();
-        fx.provider
+        let provider = Provider::named("mock-stream");
+        provider
             .always(says("Fallback"))
             .always_stream(fails("Stream connection failed"));
+        *fx.manager.primary.borrow_mut() = provider.clone();
+        *fx.manager.active.borrow_mut() = ("mock-stream".to_owned(), "default".to_owned());
         let channel: Rc<dyn OrchestratorChannel> = Rc::new(Streaming(fx.channel.clone()));
         let mut options = unconfirmed(&fx, read_only_tools(&fx));
         options.channel = channel;
         options.streaming_enabled = Some(true);
         say(&build(options), "paor-e2e-stream-err", "Test streaming").await;
 
-        assert!(fx.provider.chat_count() >= 1);
+        assert!(provider.chat_count() >= 1);
         assert!(markdown(&fx, "paor-e2e-stream-err").contains(&"Fallback".to_owned()));
     });
 }
@@ -1118,7 +1147,7 @@ fn hands_workspace_policy_none_to_the_supervisor_context() {
         let decision = orch
             .clone()
             .evaluate_supervisor_admission(request(
-                "The REAL project tree does not compile. Fix the root cause directly on this tree and verify.\
+                "The REAL project tree does not compile. Fix the root cause directly on this tree and verify. \
                  It spans the authentication module, the database schema and the end to end checks.",
                 Some(WorkspacePolicy::None),
             ))

@@ -167,6 +167,8 @@ pub struct Task {
     pub user_content: Option<UserContent>,
     pub attachments: Option<Vec<Attachment>>,
     pub orchestrator: Option<Rc<dyn IOrchestrator>>,
+    /// What a run of this task reserves, when it says so. No product code sets it.
+    pub estimated_cost_usd: Option<f64>,
 }
 
 str_union!(TaskCommand {

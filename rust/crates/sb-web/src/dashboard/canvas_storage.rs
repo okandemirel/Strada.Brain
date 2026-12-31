@@ -134,7 +134,36 @@ const UPSERT_VERSIONED: &str = "
       WHERE id = ?1 AND version = ?8
       RETURNING version
     ";
+const DELETE: &str = "DELETE FROM canvas_states WHERE session_id = ?";
+
+fn by_session() -> String {
+    format!("SELECT {COLUMNS} FROM canvas_states WHERE session_id = ?")
+}
+
+fn by_project() -> String {
+    format!(
+        "SELECT {COLUMNS} FROM canvas_states WHERE project_fingerprint = ? ORDER BY updated_at DESC LIMIT 100"
+    )
+}
+
 const VERSION_BY_SESSION: &str = "SELECT id, version FROM canvas_states WHERE session_id = ?";
+
+/// The bytes of a column that held a blob: the only object a row gives back.
+pub(super) fn blob_bytes(value: &Value) -> Option<Vec<u8>> {
+    let data = value.as_object()?.get("data")?.as_array()?;
+    let bytes = data.iter().filter_map(Value::as_number);
+    Some(bytes.map(|byte| byte as u8).collect())
+}
+
+/// `sql` for a row whose `id`, its `?1`, may be a blob. A blob is no value to bind here, so it
+/// is written into the statement and nothing is bound in its place.
+fn by_id(sql: &str, id: &Value) -> (String, Value) {
+    let Some(bytes) = blob_bytes(id) else {
+        return (sql.to_owned(), id.clone());
+    };
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    (sql.replace("?1", &format!("x'{hex}'")), Value::Null)
+}
 
 /// better-sqlite3 binds numbers, strings and null; the rest it refuses.
 fn bindable(value: Value) -> Result<Value, DbError> {
@@ -154,9 +183,9 @@ fn optional(value: Option<&Value>) -> Value {
 }
 
 /// The values of `INSERT` and `UPSERT`.
-fn all_params(state: &CanvasSave) -> Result<Vec<Value>, DbError> {
+fn all_params(state: &CanvasSave, id: Value) -> Result<Vec<Value>, DbError> {
     [
-        state.id.clone(),
+        id,
         state.session_id.clone().into(),
         state.user_id.clone().map_or(Value::Null, Value::from),
         optional(state.project_fingerprint.as_ref()),
@@ -171,8 +200,13 @@ fn all_params(state: &CanvasSave) -> Result<Vec<Value>, DbError> {
     .collect()
 }
 
+/// The version of the row written, if one was. One that is NULL is NaN, which JSON writes as
+/// `null` too.
 fn written_version(row: Option<Object>) -> Option<f64> {
-    row.and_then(|row| row.get("version").and_then(Value::as_number))
+    row.map(|row| {
+        let version = row.get("version").and_then(Value::as_number);
+        version.unwrap_or(f64::NAN)
+    })
 }
 
 fn save_in_transaction(c: &Connection, state: &CanvasSave) -> Result<CanvasSaveOutcome, DbError> {
@@ -181,10 +215,11 @@ fn save_in_transaction(c: &Connection, state: &CanvasSave) -> Result<CanvasSaveO
     let session = [Value::from(state.session_id.clone())];
     let exists = || sb_sqlite::get(c, VERSION_BY_SESSION, &session).map(|row| row.is_some());
     let insert = || -> Result<Option<f64>, DbError> {
+        let (sql, id) = by_id(INSERT, &state.id);
         Ok(written_version(sb_sqlite::get(
             c,
-            INSERT,
-            &all_params(state)?,
+            &sql,
+            &all_params(state, id)?,
         )?))
     };
 
@@ -198,8 +233,9 @@ fn save_in_transaction(c: &Connection, state: &CanvasSave) -> Result<CanvasSaveO
 
     // "I am replacing exactly this version."
     if let Some(version) = state.version {
+        let (sql, id) = by_id(UPSERT_VERSIONED, &state.id);
         let params = [
-            state.id.clone(),
+            id,
             state.user_id.clone().map_or(Value::Null, Value::from),
             optional(state.project_fingerprint.as_ref()),
             state.shapes.clone().into(),
@@ -211,7 +247,7 @@ fn save_in_transaction(c: &Connection, state: &CanvasSave) -> Result<CanvasSaveO
         .into_iter()
         .map(bindable)
         .collect::<Result<Vec<_>, _>>()?;
-        if let Some(version) = written_version(sb_sqlite::get(c, UPSERT_VERSIONED, &params)?) {
+        if let Some(version) = written_version(sb_sqlite::get(c, &sql, &params)?) {
             return Ok(CanvasSaveOutcome::Ok(version));
         }
         // Another writer moved the version on, or the row this client held one for is gone.
@@ -222,7 +258,8 @@ fn save_in_transaction(c: &Connection, state: &CanvasSave) -> Result<CanvasSaveO
     }
 
     // No precondition: unconditional upsert.
-    let written = written_version(sb_sqlite::get(c, UPSERT, &all_params(state)?)?);
+    let (sql, id) = by_id(UPSERT, &state.id);
+    let written = written_version(sb_sqlite::get(c, &sql, &all_params(state, id)?)?);
     Ok(written.map_or(Refused(VersionConflict), CanvasSaveOutcome::Ok))
 }
 
@@ -259,7 +296,20 @@ fn initialize(c: &Connection) -> Result<(), DbError> {
     sb_sqlite::exec(
         c,
         "CREATE INDEX IF NOT EXISTS idx_canvas_project ON canvas_states(project_fingerprint)",
-    )
+    )?;
+    // The original prepares every statement here, so a table that cannot take them opens no store.
+    for sql in [
+        &by_session(),
+        VERSION_BY_SESSION,
+        INSERT,
+        UPSERT,
+        UPSERT_VERSIONED,
+        DELETE,
+        &by_project(),
+    ] {
+        sb_sqlite::check(c, sql)?;
+    }
+    Ok(())
 }
 
 pub struct CanvasStorage {
@@ -283,8 +333,7 @@ impl CanvasStorage {
     pub fn get_by_session(&self, session_id: &str) -> Result<Option<CanvasState>, DbError> {
         let params = [Value::from(session_id)];
         let row = self.db.with(&self.handle, move |c| {
-            let sql = format!("SELECT {COLUMNS} FROM canvas_states WHERE session_id = ?");
-            sb_sqlite::get(c, &sql, &params)
+            sb_sqlite::get(c, &by_session(), &params)
         })?;
         Ok(row.as_ref().map(CanvasState::from_row))
     }
@@ -314,19 +363,16 @@ impl CanvasStorage {
 
     pub fn delete(&self, session_id: &str) -> Result<bool, DbError> {
         let params = [Value::from(session_id)];
-        let changes = self.db.with(&self.handle, move |c| {
-            sb_sqlite::run(c, "DELETE FROM canvas_states WHERE session_id = ?", &params)
-        })?;
+        let changes = self
+            .db
+            .with(&self.handle, move |c| sb_sqlite::run(c, DELETE, &params))?;
         Ok(changes > 0)
     }
 
     pub fn list_by_project(&self, fingerprint: &str) -> Result<Vec<CanvasState>, DbError> {
         let params = [Value::from(fingerprint)];
         let rows = self.db.with(&self.handle, move |c| {
-            let sql = format!(
-                "SELECT {COLUMNS} FROM canvas_states WHERE project_fingerprint = ? ORDER BY updated_at DESC LIMIT 100"
-            );
-            sb_sqlite::all(c, &sql, &params)
+            sb_sqlite::all(c, &by_project(), &params)
         })?;
         Ok(rows.iter().map(CanvasState::from_row).collect())
     }

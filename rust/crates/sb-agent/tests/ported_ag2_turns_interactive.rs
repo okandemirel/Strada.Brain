@@ -418,6 +418,7 @@ impl TaskControl for Submitted {
     ) -> Result<Task, AppError> {
         self.0.borrow_mut().push(chat_id.clone());
         Ok(Task {
+            estimated_cost_usd: None,
             id: "task-1".to_owned(),
             chat_id,
             channel_type,

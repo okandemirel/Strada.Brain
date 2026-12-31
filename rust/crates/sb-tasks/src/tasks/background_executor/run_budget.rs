@@ -105,7 +105,7 @@ impl BackgroundExecutor {
         if !wallet.can_reserve() {
             return Some(Reserved::Refused);
         }
-        let reserved = run_estimate_usd(wallet.as_ref()).and_then(|estimate| {
+        let reserved = run_estimate_usd(wallet.as_ref(), task).and_then(|estimate| {
             wallet.reserve_if_affordable(estimate, budget_source_of(task), task.agent_id.as_deref())
         });
         Some(match reserved {
@@ -146,7 +146,7 @@ impl BackgroundExecutor {
             return Ok(false);
         }
         let can_spend = wallet.can_spend(
-            run_estimate_usd(wallet.as_ref())?,
+            run_estimate_usd(wallet.as_ref(), task)?,
             budget_source_of(task),
             task.agent_id.as_deref(),
         )?;
@@ -176,9 +176,12 @@ impl BackgroundExecutor {
     }
 }
 
-/// The configured default: no product code gives a task an estimate of its own.
-fn run_estimate_usd(wallet: &dyn RunWallet) -> Result<f64, AppError> {
-    wallet.get_task_reservation_usd()
+/// What a run of this task reserves: its own estimate, else the configured default.
+fn run_estimate_usd(wallet: &dyn RunWallet, task: &Task) -> Result<f64, AppError> {
+    match task.estimated_cost_usd {
+        Some(own) if own.is_finite() && own > 0.0 => Ok(own),
+        _ => wallet.get_task_reservation_usd(),
+    }
 }
 
 /// The sink returns nothing, so what a record throws ends here.

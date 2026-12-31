@@ -266,6 +266,7 @@ impl Tasks {
             user_content: None,
             attachments: None,
             orchestrator: None,
+            estimated_cost_usd: None,
         };
         self.rows.borrow_mut().push(task.clone());
         self.prompts.borrow_mut().push(prompt.clone());

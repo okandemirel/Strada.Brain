@@ -190,7 +190,7 @@ mod the_record_for_one_piece_of_guidance {
                     .iter()
                     .any(|s| s.project_path == "/proj")
             );
-            assert_eq!(entry.evidence.r#for, 3.0);
+            assert_eq!(entry.evidence.r#for, 3.0.into());
             assert_eq!(entry.evidence.against, 2.0);
             assert!(!entry.evidence.unmeasured);
             assert_eq!(entry.evidence.first_negative_at, Some(T0 + 2.0 * HOUR));

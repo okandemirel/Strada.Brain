@@ -167,6 +167,26 @@ scenario("a decomposable prompt asks for admission", [sub(LONG), adv(20), sub(LO
 for method, calls in [("complete", 2), ("complete", 6), ("fail", 1), ("block", 1), ("updateStatus", 1), ("appendTaskNotice", 1), ("announceBlockedOnce", 1)]:
     scenario(f"{method} throws {calls} times", [sub("[a] ok"), adv(20), sub("[f] bad", origin="user"), adv(20), sub("[t] plain", "c2"), adv(20), adv(400000)],
         faults={method: [1] * calls}, monitor=True, runs={"[a]": [{"wait": 1}], "[f]": [{**fail, "wait": 2}, {"wait": 3}], "[t]": [{"throws": "no"}]})
+# A task's own estimate, the values the condition refuses, and the walled retry that asks again.
+scenario("a task's own estimate is reserved", [sub("[a] one"), adv(20), sub("[b] zero", "c2", agentId="g"), adv(20), sub("[c] minus", "c3"), adv(20),
+    sub("[d] nan", "c4"), adv(20), sub("[e] endless", "c5"), adv(20), sub("[h] own", "c6", agentId="g", origin="user"), adv(20)],
+    estimates={"[a]": 2.5, "[b]": 0, "[c]": -2, "[d]": "NaN", "[e]": "Infinity", "[h]": 0.25}, wallet={},
+    runs={"[a]": [{}], "[b]": [{}], "[c]": [{}], "[d]": [{}], "[e]": [{}], "[h]": [{}]})
+scenario("a task's own estimate is asked about while it waits for the budget", [sub("[w] walled", origin="user"), adv(20),
+    on("wallet", set={"canSpend": False}), adv(3700000), on("wallet", set={"canSpend": True}), adv(3700000)],
+    estimates={"[w]": 3}, wallet={"refuse": 1}, runs={"[w]": [{"wait": 1}]})
+# The process ends under running work: the parked runs hold no timer of their own.
+scenario("restart while runs are in progress", [
+    sub("[h] mission", "c1", origin="user"), adv(13), sub("[h] plain", "c2"), adv(13), sub("[h] third", "c3", origin="user"), adv(13),
+    sub("[h] queued behind them", "c4", origin="user"), adv(13), sub("[g] goal", "c5", **MISSION), adv(13), {"op": "restart"},
+    adv(90000), adv(45000), adv(45000), adv(700000), adv(1900000)],
+    runs={"[h]": [{"hang": True}, {"hang": True}, {"hang": True}, {"wait": 7}]},
+    admission={"[g]": [sup(success=True, output="built", wait=17, tree={"root": "goal_r", "task": "Build", "nodes": [{"id": "n1", "task": "one"}]})]},
+    leases={}, monitor=True, bus=True)
+# The goal root cannot be attached: the admission's callback fails.
+for calls in (1, 2, 6):
+    S.append({"name": f"attaching the goal root throws {calls} times", "setup": {'faults': None, 'monitor': True, 'bus': True, 'admission': {'[g]': [{'supervisor': {'partial': True, 'succeeded': 1, 'failed': 1, 'output': 'half', 'tree': {'root': 'goal_h', 'task': 'Build the harbour', 'nodes': [{'id': 'n1', 'task': 'lay the pier'}, {'id': 'n2', 'task': 'raise the crane', 'dependsOn': ['n1']}, {'id': 'n3', 'task': 'paint', 'dependsOn': ['n2'], 'depth': 1}]}, 'nodes': [{'id': 'n1'}, {'id': 'n2', 'status': 'failed'}], 'wait': 1}}]}, 'runs': {'[a]': [{'wait': 1}], '[f]': [{'status': 'failed', 'reason': 'provider blew up', 'wait': 1}, {'wait': 2}], '[t]': [{'throws': 'no'}], '[q]': [{'status': 'blocked', 'reason': 'blocked:ask_user', 'text': 'Which?', 'wait': 1}]}} | {"faults": {"attachGoalRoot": [1] * calls}},
+        "ops": [{'op': 'submit', 'prompt': '[a] ok', 'chat': 'c1'}, {'op': 'advance', 'ms': 20}, {'op': 'submit', 'prompt': '[f] bad', 'chat': 'c1', 'options': {'origin': 'user'}}, {'op': 'advance', 'ms': 20}, {'op': 'submit', 'prompt': '[t] plain', 'chat': 'c2'}, {'op': 'advance', 'ms': 20}, {'op': 'submit', 'prompt': '[q] ask', 'chat': 'c3', 'options': {'origin': 'user'}}, {'op': 'advance', 'ms': 20}, {'op': 'submit', 'prompt': '[g] goal', 'chat': 'c4', 'options': {'origin': 'user', 'forceSharedPlanning': True}}, {'op': 'advance', 'ms': 20}, {'op': 'advance', 'ms': 400000}, {'op': 'advance', 'ms': 400000}]})
 for method in ["retryTask", "listTasks", "findLatestLineageTask", "listRecoverableTasks"]:
     scenario(f"{method} throws while missions recover", [sub("[f] bad", origin="user"), adv(20), on("restart"), adv(20)] + [adv(700000)] * 3,
         faults={method: [1, 1, 0, 1]}, runs={"[f]": [{**fail, "wait": 1}, {**fail, "wait": 2}, {"wait": 3}]})
