@@ -1,3 +1,59 @@
-# Port record W9-CAMT1
+# Port record: W9-CAMT1 (`campaign-manager.test.ts`, first third)
 
 - Start: Thu Dec 31 00:03:46 UTC 2026
+
+Ported: lines 1-4004 of `src/campaign/campaign-manager.test.ts` (111 declarations, 121 cases with the
+11 layouts) onto the manager in `sb_campaign::campaign::campaign_manager`. No product code changed:
+no case showed a porting error.
+
+## Files (lines at the time of writing), under `src/campaign/campaign_manager/`
+
+| file | lines | what |
+|---|---|---|
+| `tests_camt1_support.rs` | 1252 | the original's lines 1-460: fake task manager, planner, outside world, waits |
+| `tests_camt1_a.rs` | 118 | cases 1-3 and 5 of the suite |
+| `tests_camt1_b.rs` | 1260 | case 4, and lines 570-1499 |
+| `tests_camt1_c.rs` | 1582 | lines 1500-2673 |
+| `tests_camt1_d.rs` | 1945 | lines 2674-4004 |
+| `tests_camt1_heldout.rs` | 505 | the checker's 17 campaigns |
+
+Fixtures, under `rust/fixtures/sb-campaign/W9-CAMT1/`: `ported-tests.txt`, `record-held-out.ts`
+(its header says how to run it) and `held-out.json`. Units that port the other thirds take
+`tests_camt1_support.rs`. `mod.rs` gained the module lines.
+
+The clock is the real one, as in the original; a case waits for a state (up to 60 s).
+
+## Cases
+
+None is left and none needs the evidence builder of the boot stage. The 11 envelope-commit layouts
+were already replayed by W9-CAM4 (`part3.json`, "git: test: the envelope commit, ..."). Compared with
+the original, that replay does not assert that the capture frame was never hashed, that the one commit
+is `HEAD`, or that the ledger and old frame stay on disk, so the case is also ported here.
+
+Platform: `dispose() resolves once the git probes ...` is `cfg(unix)` (module `probes` of
+`tests_camt1_d.rs`). The original patches Node's process start; here a recording `git` script stands
+first on `PATH` and the test runs itself again in a child. `held-out.json` is read with
+`sb_replay::load_here`; it runs a real `git`.
+
+## Independent check
+
+A checker that did not write the port read it against the original and ran 17 campaigns of its own on
+both sides: all equal. 15 temporary breaks of the product were each undone again; the expected ported
+case caught 10, and the held-out campaigns catch the others but one (the hygiene-paragraph rule, which
+the line rule covers). Repairs, all in test code: the fake planner reported a ladder range of 0-0 where
+the original's mock leaves it out (the manager then uses the ladder's length); four waits the original
+does not have were removed; duplicate helpers were merged into the support file; an unneeded
+`dead_code` allowance and an unread record were removed.
+
+Not checked: macOS, a case-folding file system. The git steps read the machine's global git
+configuration.
+
+## Await points
+
+No async function of the product was ported or changed. The async helpers of the test code await only
+the state they wait for (`wait_for`, a 50 ms sleep between looks, one yield once it holds) and
+`dispose` of each manager when a case ends; the fake planner's async methods await nothing.
+
+## Left out, with the proof
+
+Nothing.
