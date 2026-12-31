@@ -53,7 +53,13 @@ fn does_what_node_path_win32_does() {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-js/path-win32.json");
     let report = assert_replay(&fixture, |case| {
-        let args = texts(case);
+        let mut args = texts(case);
+        // `process.cwd()` on Windows is written with `\`, and `resolve` hands it back as it is
+        // there where elsewhere it turns the `/`: the recording is of the latter.
+        if cfg!(windows) && matches!(case.op.as_str(), "parts" | "rel") && args[0].starts_with('/')
+        {
+            args[0] = args[0].replace('/', "\\");
+        }
         let list = |values: Vec<Value>| Outcome::Ok(Value::Array(values));
         match (case.op.as_str(), args.as_slice()) {
             ("one", [p]) => list(vec![

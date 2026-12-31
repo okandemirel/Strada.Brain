@@ -22,11 +22,11 @@ pub struct Win32;
 
 impl PathRules for Posix {
     fn is_absolute(&self, p: &str) -> bool {
-        path::is_absolute(p)
+        path::posix::is_absolute(p)
     }
 
     fn relative(&self, from: &str, to: &str) -> String {
-        path::relative(from, to, cwd)
+        path::posix::relative(from, to, cwd)
     }
 }
 

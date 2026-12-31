@@ -79,7 +79,14 @@ pub fn resolve_posix(parts: &[&str], cwd: impl FnOnce() -> String) -> String {
         }
     }
     if !absolute {
-        let cwd = cwd();
+        let mut cwd = cwd();
+        // `path.posix` on Windows: the current folder with `/`, without its drive.
+        if cfg!(windows) {
+            cwd = cwd.replace('\\', "/");
+            if let Some(root) = cwd.find('/') {
+                cwd.drain(..root);
+            }
+        }
         if !cwd.is_empty() {
             resolved = format!("{cwd}/{resolved}");
             absolute = is_absolute_posix(&cwd);
