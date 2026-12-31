@@ -15,6 +15,19 @@ libc.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["net", "process", "rt"] }
 
+[target.'cfg(windows)'.dependencies]
+sb-log.workspace = true
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Environment",
+    "Win32_System_JobObjects",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
 [dev-dependencies]
 libc.workspace = true
 sb-replay.workspace = true

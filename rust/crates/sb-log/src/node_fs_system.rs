@@ -49,6 +49,8 @@ pub fn realpath_js(p: &str) -> io::Result<String> {
 ///
 /// What the system refused.
 #[cfg(windows)]
+// The lengths here are byte indexes into the path.
+#[allow(clippy::disallowed_methods)]
 pub fn realpath_js(p: &str) -> io::Result<String> {
     use sb_js::path::win32;
 
@@ -62,11 +64,9 @@ pub fn realpath_js(p: &str) -> io::Result<String> {
     'walk: loop {
         let mut at = root_length(&path);
         fs::symlink_metadata(path.get(..at).unwrap_or_default())?;
-        while at < path.as_bytes().len() {
+        while at < path.len() {
             let rest = path.get(at..).unwrap_or_default();
-            let end = rest
-                .find(['\\', '/'])
-                .map_or(path.as_bytes().len(), |i| at + i);
+            let end = rest.find(['\\', '/']).map_or(path.len(), |i| at + i);
             let base = path.get(..end).unwrap_or_default().to_owned();
             if fs::symlink_metadata(&base)?.is_symlink() {
                 links += 1;

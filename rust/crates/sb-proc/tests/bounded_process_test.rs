@@ -5,14 +5,21 @@
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
+#[cfg(unix)]
 use std::cell::RefCell;
+#[cfg(unix)]
 use std::rc::Rc;
+#[cfg(unix)]
 use std::time::Instant;
 
+use sb_proc::daemon::deployment::bounded_process::resolve_node_cli_command;
+#[cfg(unix)]
 use sb_proc::daemon::deployment::bounded_process::{
-    BoundedProcessOptions, BoundedProcessResult, resolve_node_cli_command, run_bounded_process,
+    BoundedProcessOptions, BoundedProcessResult, run_bounded_process,
 };
+#[cfg(unix)]
 use sb_proc::host::Child;
+#[cfg(unix)]
 use sb_replay::TempDir;
 
 #[cfg(unix)]
@@ -65,6 +72,7 @@ fn stop(pid: i32) {
     }
 }
 
+#[cfg(unix)]
 fn options(command: String, dir: &str, timeout_ms: f64) -> BoundedProcessOptions {
     BoundedProcessOptions {
         command,
@@ -78,11 +86,13 @@ fn options(command: String, dir: &str, timeout_ms: f64) -> BoundedProcessOptions
     }
 }
 
+#[cfg(unix)]
 fn run(options: BoundedProcessOptions) -> BoundedProcessResult {
     sb_rt::run(async move { run_bounded_process(options).await.unwrap() }).unwrap()
 }
 
 /// `DeploymentExecutor`'s `success`.
+#[cfg(unix)]
 fn succeeded(result: &BoundedProcessResult) -> bool {
     result.error.is_none()
         && !result.timed_out

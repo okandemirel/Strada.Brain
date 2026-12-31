@@ -231,7 +231,6 @@ fn deep(value: &Value, change: &dyn Fn(&str) -> String) -> Value {
 
 /// A real command, in a folder of its own.
 pub async fn run_real(scenario: Value) -> Value {
-    use std::os::unix::fs::PermissionsExt;
     let dir = TempDir::new().unwrap();
     for file in scenario.get("files").map(list).unwrap_or_default() {
         let file = list(file);
@@ -241,8 +240,13 @@ pub async fn run_real(scenario: Value) -> Value {
         } else {
             std::fs::write(&path, text(&file[1])).unwrap();
         }
-        let mode = to_number(&file[2]) as u32;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        // A mode means nothing where there are no modes: the real commands run on POSIX only.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = to_number(&file[2]) as u32;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
     }
     let at = dir.path();
     let scenario = deep(&scenario, &|s| s.replace("$T", &at));

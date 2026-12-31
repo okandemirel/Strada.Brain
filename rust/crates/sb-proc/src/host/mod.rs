@@ -5,6 +5,10 @@ mod decoder;
 mod exec_file;
 mod system;
 mod win_path;
+#[cfg(any(windows, test))]
+mod win_spawn;
+#[cfg(windows)]
+mod windows;
 
 use std::rc::Rc;
 
@@ -233,7 +237,7 @@ fn env_pairs(host: &dyn Host, env: &ChildEnv) -> Result<Option<Vec<(String, Stri
         // Names are case-insensitive there: the first in sorted order stays.
         env.sort_by(|a, b| sb_js::cmp16(&a.0, &b.0));
         let mut seen = std::collections::HashSet::new();
-        env.retain(|(key, _)| seen.insert(key.to_uppercase()));
+        env.retain(|(key, _)| seen.insert(sb_js::to_upper_case(key)));
     }
     let mut pairs = Vec::new();
     for (key, value) in env {

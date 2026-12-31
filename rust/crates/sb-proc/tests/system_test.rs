@@ -4,15 +4,23 @@
 // Test code may unwrap; it changes the limits and the user of a process of its own.
 #![allow(clippy::unwrap_used, unsafe_code)]
 
+#[cfg(unix)]
 use std::cell::RefCell;
+#[cfg(unix)]
 use std::process::Command;
+#[cfg(unix)]
 use std::rc::Rc;
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
+#[cfg(unix)]
 use sb_proc::daemon::deployment::bounded_process::{BoundedProcessOptions, run_bounded_process};
+#[cfg(unix)]
 use sb_proc::utils::execFileNoThrow::exec_file_no_throw;
 use sb_proc::utils::process_runner::{RunOptions, run_process};
-use sb_rt::{AbortController, AbortReason, Hooks, Thrown};
+use sb_rt::{AbortController, AbortReason};
+#[cfg(unix)]
+use sb_rt::{Hooks, Thrown};
 
 fn command(command: &str, args: &[&str], timeout_ms: f64) -> RunOptions {
     RunOptions {
@@ -26,6 +34,7 @@ fn command(command: &str, args: &[&str], timeout_ms: f64) -> RunOptions {
     }
 }
 
+#[cfg(unix)]
 fn bounded(options: RunOptions) -> BoundedProcessOptions {
     BoundedProcessOptions {
         command: options.command,
@@ -39,6 +48,7 @@ fn bounded(options: RunOptions) -> BoundedProcessOptions {
     }
 }
 
+#[cfg(unix)]
 /// True in a process of its own that runs only the test of this name; elsewhere it starts that
 /// process and waits for it.
 fn alone(test: &str, prepare: impl FnOnce(&mut Command)) -> bool {
@@ -60,6 +70,7 @@ fn alone(test: &str, prepare: impl FnOnce(&mut Command)) -> bool {
 }
 
 #[test]
+#[cfg(unix)] // /bin/sh and yes; windows_spawn_test has the machine's own commands
 fn a_command_that_writes_without_end_waits_to_be_heard() {
     sb_rt::run(async {
         let started = Instant::now();
@@ -104,6 +115,7 @@ fn a_cancel_among_the_microtasks_comes_before_a_failed_start() {
 }
 
 #[test]
+#[cfg(unix)] // bytes that are no UTF-8 and /usr/bin/env; on Windows see windows_spawn_test
 fn the_environment_reaches_the_child_as_process_env_holds_it() {
     use std::os::unix::ffi::OsStrExt;
     let test = "the_environment_reaches_the_child_as_process_env_holds_it";
@@ -143,6 +155,7 @@ fn the_environment_reaches_the_child_as_process_env_holds_it() {
 }
 
 #[test]
+#[cfg(unix)] // a descriptor limit, which Windows has not
 fn a_run_without_descriptors_rejects_and_its_error_is_not_heard() {
     let test = "a_run_without_descriptors_rejects_and_its_error_is_not_heard";
     if !alone(test, |_| {}) {
@@ -192,6 +205,7 @@ fn a_run_without_descriptors_rejects_and_its_error_is_not_heard() {
 }
 
 #[test]
+#[cfg(unix)] // /bin/sh, head and /dev/zero
 fn nothing_hears_the_child_of_an_on_spawn_that_throws() {
     let uncaught = Rc::new(RefCell::new(Vec::new()));
     let heard = uncaught.clone();
