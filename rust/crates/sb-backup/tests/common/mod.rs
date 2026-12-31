@@ -68,7 +68,10 @@ impl World {
         // Windows writes `\\`, doubled inside JSON: one spelling is compared.
         let slashes = |s: &str| {
             if cfg!(windows) {
-                s.replace("\\\\", "/").replace('\\', "/")
+                // `\x00` is how Node words a NUL, not a separator.
+                s.replace("\\\\", "/")
+                    .replace('\\', "/")
+                    .replace("/x00", "\\x00")
             } else {
                 s.to_owned()
             }
@@ -206,7 +209,14 @@ impl World {
     fn edit(&self, relative: &str, path: &[Value], value: Option<&Value>) {
         let file = format!("{}/databases.manifest.json", self.at(relative));
         let mut manifest = json::parse(&fs::read_to_string(&file).unwrap()).unwrap();
-        let value = value.map(|v| json::parse(&self.real(&json::stringify(v).unwrap())).unwrap());
+        // Inside JSON the backslashes of a Windows root are written twice.
+        let quoted = json::stringify(&self.root.as_str().into()).unwrap();
+        let value = value.map(|v| {
+            let text = json::stringify(v)
+                .unwrap()
+                .replace("$T", quoted.trim_matches('"'));
+            json::parse(&self.real(&text)).unwrap()
+        });
         set(&mut manifest, path, value);
         fs::write(&file, json::stringify(&manifest).unwrap()).unwrap();
     }
