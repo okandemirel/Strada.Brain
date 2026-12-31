@@ -1,0 +1,104 @@
+# sb-app port record: W10-BOOT1, boot stages I
+
+- Start: Wed Dec 30 22:08:28 UTC 2026
+
+## Files
+
+| TypeScript (`src/core/`) | lines | Rust (`src/core/`) | lines |
+|---|---|---|---|
+| bootstrap-providers.ts | 642 | bootstrap_providers.rs | 923 |
+| bootstrap-memory.ts | 334 | bootstrap_memory.rs | 531 |
+| bootstrap-docrag.ts | 50 | bootstrap_docrag.rs | 73 |
+| bootstrap-channels.ts | 200 | bootstrap_channels.rs | 310 |
+| bootstrap-profile-flush.ts | 28 | bootstrap_profile_flush.rs | 70 |
+| bootstrap-spend-counters.ts | 53 | bootstrap_spend_counters.rs | 140 |
+| framework-store-handoff.ts | 46 | framework_store_handoff.rs | 77 |
+| runtime-unity-project.ts | 163 | runtime_unity_project.rs | 172 |
+| model-selection-boot.ts | 133 | model_selection_boot.rs | 329 |
+| bootstrap-stages.ts, bootstrap-stages/index.ts | 11 | bootstrap_stages/{mod,index}.rs | 17 |
+| bootstrap-stages/bootstrap-stages-types.ts | 575 | bootstrap_stages/bootstrap_stages_types.rs | 604 |
+| bootstrap-stages/stage-providers.ts | 190 | bootstrap_stages/stage_providers.rs | 304 |
+| bootstrap-stages/stage-knowledge.ts | 358 | bootstrap_stages/stage_knowledge/{mod,vaults}.rs | 646 |
+| bootstrap-stages/stage-goals.ts | 234 | bootstrap_stages/stage_goals.rs | 363 |
+| bootstrap-stages/stage-supervisor.ts | 312 | bootstrap_stages/stage_supervisor.rs | 380 |
+
+Beside them: `file_watch_backend.rs` (the production `FileWatchBackend` of the daemon's file
+watcher, left to this unit by W9-DMN1), and two private helpers, `promise.rs` (start now, read
+later) and `app_error.rs`.
+
+## Lower crates, additive
+
+- `sb-contracts`: `core/bootstrap_disposables.rs`, the services the boot wiring disposes.
+- `sb-toolset`: re-exports `DaemonStatusSource`, `DegradedSink`, `IdentityStateSource`,
+  `ToolRegistryOptions`, `is_dotnet_cli_available` from `tool_registry`.
+- `sb-web`: `channels/web/channel/hub_member.rs`, `HubMember` for `WebChannel`.
+  `set_build_status_provider` downcasts to `BuildStatusProvider`, so that is what a caller passes.
+
+- `sb-agent` and `sb-orchestrate`: two test-only doors (`planning_provider_for_tests`,
+  `sub_agent_providers_for_tests`) behind `test-hooks`; `sb-orchestrate` gains that feature.
+- `ChannelHost` (this crate) takes `hub_owners`; the product passes `OwnerStoreOption::Default`.
+
+Merged into the base for this unit: `claude/dashboard-server-rust-port-3ua5o3` (W10-WEB3) and
+`claude/background-executor-rust-itv1so` (W8-TSK2). Neither was changed.
+
+## Left out
+
+- W10-19: the `frameworkSync` option, `createChecklistTrigger`, `flattenConfig`,
+  `createProviderAssigner`, and the empty-list check in `runtime-unity-project.ts`. Proof run
+  again: `frameworkSync` has one hit in `src/config`, its type; the three factory names have
+  their types and the `??` fallbacks only.
+- W10-21: `_resetWeakIdentityLog`. The "logs once" behaviour is tested in a binary of its own.
+- W10-24: the task planner and error-recovery engine of the learning result.
+
+## Choices a reader should know
+
+- `verify_embedding_provider_connection` hands the transient check the message only, which is all
+  the original's check reads.
+- A cached embedding provider's model is read from its name after the first `:`.
+- The supervisor stage asks the primary provider's capabilities where the original does, but the
+  port's `DecompositionContext` has no context window to put it in.
+- `onDegraded` cannot throw.
+- The web socket server's `get_memory_stats` answers nothing when reading the figures fails.
+- W10-31 (owner list): the plugin count is never filled; `get_plugins_stats: None` is marked in
+  `stage_knowledge/mod.rs`.
+- A configuration naming Teams is refused at channel start: the channel is not ported.
+
+## Await points
+
+- `initialize_ai_provider`: each preflight (configured, additional, detected chain), the health
+  check, then the model catalog's creation. The catalog refresh is started and not awaited.
+- `resolve_and_cache_embeddings`: resolving, then the cache's `initialize`.
+- `initialize_memory`: the store's `initialize` and finalization; on failure its `shutdown`, then
+  file memory. Legacy migration and hash re-embedding are started and not awaited.
+- `trigger_legacy_migration`: the migration. `initialize_file_memory`: opening the store.
+- `index_framework_docs`: the pipeline's `initialize`, then each package.
+- `initialize_channel`: each member of a list. `initialize_dashboard`: the server's `start`.
+- `initialize_provider_runtime_stage`: embeddings, verification, then provider, memory and
+  channel started in that order and awaited together; on failure memory's shutdown, then the
+  channel's disconnect.
+- `initialize_knowledge_stage`: retrieval, then learning.
+- `initialize_ops_monitoring_stage`: the dashboard; for each enabled listener one tick for the
+  original's `import`, then its `start`; on failure the stop of all started, together.
+- `initialize_tool_registry_stage`: the registry's creation and initialization.
+- `initialize_tool_chain_stage`: the chain manager's start, then one tick.
+- `init_vaults_from_bootstrap`: root discovery. `index_in_background` (started): `init`, then
+  `afterInit`, or one tick without it.
+- `initialize_goal_context_stage`, `initialize_supervisor_stage`, `start_model_selection`, the
+  framework, self and Obsidian vault functions: none, as in the original.
+
+## Tests
+
+`fixtures/sb-app/W10-BOOT1/ported-tests.txt` lists every original case. `boot.json` there holds
+cases recorded from the original by `record.ts`, replayed by `tests/w10_boot1_replay.rs`.
+The "reads each seat's own model" free-seats case, left by W8-SUP1, is ported here.
+
+## Wiring left to the unit that writes the bootstrap
+
+Nothing here is wired into the binary. It has to:
+
+- pass `NativeFileWatchBackend` to the daemon's `FileWatchTrigger`;
+- give the notification router the channel's name, give the guardian a `TaskControl` that reaches
+  the task manager, and unsubscribe the guardian before `stop()` (W9-DMN2);
+- wire the deployment stage of the daemon start (W9-DMN4).
+
+The last two are built by `bootstrap.ts` and the daemon stage, which are not files of this unit.

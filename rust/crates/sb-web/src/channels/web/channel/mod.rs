@@ -3,6 +3,7 @@
 
 mod confirmations;
 mod delivery;
+mod hub_member;
 mod http;
 mod inbound;
 mod monitor_cache;
