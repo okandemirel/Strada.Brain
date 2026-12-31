@@ -640,3 +640,9 @@ pub struct ToolChainStageDeps {
         >,
     >,
 }
+
+/// What a caller of `registerDashboardPostBootStage` may put in place of its own.
+#[derive(Default)]
+pub struct DashboardPostBootStageDeps {
+    pub flatten_config: Option<Box<dyn Fn(&Config) -> sb_js::json::Object>>,
+}

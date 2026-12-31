@@ -14,6 +14,7 @@ use sb_contracts::AppError;
 use sb_contracts::agent_core::routing::routing_types::RoutingPreset;
 use sb_contracts::agents::providers::provider_source_registry::ProviderOfficialSnapshot;
 use sb_contracts::agents::providers::provider_types::ProviderCatalogHealth;
+use sb_contracts::channels::channel_interface::IChannelAdapter;
 use sb_contracts::learning::types::Trajectory;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
@@ -59,8 +60,8 @@ use crate::core::boot_report::{
     build_boot_report, summarize_boot_report,
 };
 use crate::core::bootstrap_stages::bootstrap_stages_types::{
-    BootstrapEmbeddingStatus, EmbeddingState, RuntimeIntelligenceStageDeps,
-    RuntimeIntelligenceStageResult,
+    BootstrapEmbeddingStatus, DashboardPostBootStageDeps, EmbeddingState,
+    RuntimeIntelligenceStageDeps, RuntimeIntelligenceStageResult,
 };
 use crate::core::gate_liveness::{probe_gate_liveness, summarize_gate_liveness};
 
@@ -206,7 +207,8 @@ pub async fn initialize_runtime_intelligence_stage(
             .clone()
             .map(|persistence| persistence as Rc<dyn ProfilePersist>),
     ));
-    dynamic_profiles.initialize().await;
+    let profiles = dynamic_profiles.clone();
+    start(async move { profiles.initialize().await }).await;
 
     yield_now().await;
     yield_now().await;
@@ -335,7 +337,10 @@ pub fn flatten_config(value: &Value) -> Object {
     out
 }
 
-pub fn register_dashboard_post_boot_stage(params: DashboardPostBootParams) -> Result<(), AppError> {
+pub fn register_dashboard_post_boot_stage(
+    params: DashboardPostBootParams,
+    deps: &DashboardPostBootStageDeps,
+) -> Result<(), AppError> {
     let Some(dashboard) = params.dashboard else {
         return Ok(());
     };
@@ -364,7 +369,10 @@ pub fn register_dashboard_post_boot_stage(params: DashboardPostBootParams) -> Re
         });
     }
 
-    let flat = flatten_config(&params.config.to_value());
+    let flat = match &deps.flatten_config {
+        Some(flatten) => flatten(&params.config),
+        None => flatten_config(&params.config.to_value()),
+    };
 
     let providers: Rc<ProviderManager> = params.provider_manager.clone();
     let llm_provider = chosen_provider(
@@ -393,16 +401,12 @@ pub fn register_dashboard_post_boot_stage(params: DashboardPostBootParams) -> Re
     Ok(())
 }
 
-/// The channel as the start stage drives it.
-pub trait StartingChannel {
-    fn connect(&self) -> sb_contracts::LocalFuture<'static, Result<(), AppError>>;
-    fn is_healthy(&self) -> bool;
-}
+pub type BeforeConnect =
+    Box<dyn FnOnce() -> sb_contracts::LocalFuture<'static, Result<(), AppError>>>;
 
 pub struct ChannelStartupParams {
-    pub before_channel_connect:
-        Option<Box<dyn FnOnce() -> sb_contracts::LocalFuture<'static, Result<(), AppError>>>>,
-    pub channel: Rc<dyn StartingChannel>,
+    pub before_channel_connect: Option<BeforeConnect>,
+    pub channel: Rc<dyn IChannelAdapter>,
     pub logger: &'static Logger,
     pub config: Rc<Config>,
     pub channel_type: String,
@@ -435,10 +439,12 @@ pub async fn finalize_channel_startup_stage(
     mut params: ChannelStartupParams,
 ) -> Result<BootReport, AppError> {
     let logger = params.logger;
-    if let Some(before) = params.before_channel_connect.take() {
-        before().await?;
+    match params.before_channel_connect.take() {
+        Some(before) => start(before()).await?,
+        None => yield_now().await,
     }
-    params.channel.connect().await?;
+    let channel = params.channel.clone();
+    start(async move { channel.connect().await }).await?;
     let _ = logger.info("Strada Brain is running!", None);
 
     // Prove the gates fire before trusting them for a whole campaign.

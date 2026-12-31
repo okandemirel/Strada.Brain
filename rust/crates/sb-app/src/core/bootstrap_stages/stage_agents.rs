@@ -217,6 +217,11 @@ impl DashboardDelegationManager for ManagerView {
     }
 }
 
+/// The orchestrator an agent's tasks run on.
+pub type TaskRunner = Rc<dyn Fn(Rc<dyn AgentOrchestrator>) -> Rc<dyn IOrchestrator>>;
+type ToolsOf = Rc<dyn Fn(&DelegationParent, f64) -> Vec<Rc<dyn ITool>>>;
+pub type OnDegraded = Rc<dyn Fn(&str)>;
+
 /// The root orchestrator as the delegation stage wires it.
 pub trait DelegatingOrchestrator {
     fn authorization_store(
@@ -235,7 +240,7 @@ pub struct MultiAgentDelegationParams {
     pub task_manager: Rc<TaskManager>,
     pub orchestrator: Rc<dyn DelegatingOrchestrator>,
     /// The orchestrator an agent runs on, as a background task takes it.
-    pub task_runner: Rc<dyn Fn(Rc<dyn AgentOrchestrator>) -> Rc<dyn IOrchestrator>>,
+    pub task_runner: TaskRunner,
     pub learning_event_bus: Rc<dyn sb_rt::Emit<sb_contracts::core::event_bus::LearningEvent>>,
     pub provider_manager: Rc<ProviderManager>,
     pub tool_registry: Rc<sb_toolset::core::tool_registry::ToolRegistry>,
@@ -549,7 +554,7 @@ pub async fn initialize_multi_agent_delegation_stage(
         let max_depth = config.delegation.max_depth;
         let max_concurrent = config.delegation.max_concurrent_per_parent;
         let delegator: Rc<dyn Delegator> = manager.clone();
-        let tools_of: Rc<dyn Fn(&DelegationParent, f64) -> Vec<Rc<dyn ITool>>> = {
+        let tools_of: ToolsOf = {
             let types = delegation_types.clone();
             let delegator = delegator.clone();
             let custom: Vec<Vec<Rc<dyn ITool>>> = Vec::new();
@@ -690,7 +695,7 @@ pub struct MemoryConsolidationParams {
     /// Resolves `memory.consolidation.modelTier` to a "provider:model" spec.
     pub tier_router: Option<Rc<TierRouter>>,
     /// Receives a startup notice the operator must act on.
-    pub on_degraded: Option<Rc<dyn Fn(&str)>>,
+    pub on_degraded: Option<OnDegraded>,
     pub env: Env,
 }
 

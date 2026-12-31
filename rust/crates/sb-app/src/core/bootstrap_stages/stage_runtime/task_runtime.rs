@@ -948,10 +948,7 @@ fn status_provider(
                             .map_err(sb_campaign::Error::into_app)?,
                         None => None,
                     },
-                    guardian: match &guardian {
-                        Some(guardian) => Some(guardian.snapshot()),
-                        None => None,
-                    },
+                    guardian: guardian.as_ref().map(|guardian| guardian.snapshot()),
                     project_root: Some(project_root),
                     measure,
                     // Read from its row on every status, so a restarted daemon serves the same

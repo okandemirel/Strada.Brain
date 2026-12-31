@@ -414,7 +414,7 @@ impl ToolRegistry {
 
     /// Calls `listener` with the metadata map now and after every change of it, for a
     /// holder that reads the registry's map live.
-    pub fn on_metadata(&self, listener: Rc<dyn Fn(&[(String, ToolMetadata)])>) {
+    pub fn on_metadata(&self, listener: MetadataListener) {
         listener(&self.inner.metadata.borrow());
         self.inner.metadata_listeners.borrow_mut().push(listener);
     }

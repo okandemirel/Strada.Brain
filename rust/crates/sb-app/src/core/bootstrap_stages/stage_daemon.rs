@@ -67,6 +67,8 @@ fn at_or_inside(root: &str, candidate: &str) -> bool {
     is_at_or_inside(root, candidate, rules)
 }
 
+type ToolLookup = Box<dyn Fn(&str) -> Option<bool>>;
+
 pub struct DaemonTriggersParams<'a> {
     pub config: &'a Config,
     pub logger: &'static Logger,
@@ -374,7 +376,7 @@ pub fn initialize_daemon_heartbeat_stage(
         )),
     };
     let registry = params.tool_registry.clone();
-    let lookup: Box<dyn Fn(&str) -> Option<bool>> =
+    let lookup: ToolLookup =
         Box::new(move |name| registry.get_metadata(name).map(|tool| tool.read_only));
     let auto_approve: Vec<String> = daemon.security.auto_approve_tools.clone();
     let security_policy = match &deps.create_security_policy {

@@ -40,7 +40,9 @@ fn put(root: &str, rel: &str, body: &[u8], guid: Option<&str>) -> Result<(), Thr
     let abs = path::join(&[root, rel]);
     let failed =
         |error: std::io::Error| format!("{}, open '{abs}'", sb_log::node_fs::reason(&error));
-    sb_log::node_fs::make_dirs(std::path::Path::new(&path::dirname(&abs))).map_err(failed)?;
+    let dir = path::dirname(&abs);
+    sb_log::node_fs::make_dirs(std::path::Path::new(&dir))
+        .map_err(|error| format!("{}, mkdir '{dir}'", sb_log::node_fs::reason(&error)))?;
     std::fs::write(&abs, body).map_err(failed)?;
     if let Some(guid) = guid {
         std::fs::write(
@@ -159,7 +161,10 @@ fn make_root(env: &Env) -> Result<String, Thrown> {
     loop {
         let mut bytes = [0_u8; 16];
         getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
-        let root = format!("{prefix}{}", &sb_js::uuid_v4(bytes)[..6]);
+        let root = format!(
+            "{prefix}{}",
+            sb_js::uuid_v4(bytes).chars().take(6).collect::<String>()
+        );
         match std::fs::create_dir(&root) {
             Ok(()) => return Ok(root),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
@@ -315,7 +320,7 @@ fn scheduled_elements(root: &str) -> Result<String, Thrown> {
     must(doc.as_deref() == Some(expected.as_str()), || {
         format!(
             "findDesignDoc returned {}",
-            doc.as_deref().unwrap_or("undefined")
+            doc.as_deref().unwrap_or("null")
         )
     })?;
     let scope = assess_spec_scope(root, None, None, None).map_err(|e| e.message)?;

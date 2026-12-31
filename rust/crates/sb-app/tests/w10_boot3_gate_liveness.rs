@@ -8,7 +8,7 @@ use sb_log::runtime_paths;
 use sb_unity::assets_local::model_catalog::DeviceCapability;
 
 #[test]
-fn every_probed_gate_fires_on_its_own_fixture_on_this_machine() {
+fn every_gate_fires_on_its_own_fixture_in_this_process() {
     let probes = probe_gate_liveness(&runtime_paths::process_env()).unwrap();
     let dead: Vec<&GateProbe> = probes.iter().filter(|p| !p.ok).collect();
     assert_eq!(dead, Vec::<&GateProbe>::new());

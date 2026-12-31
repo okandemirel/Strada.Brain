@@ -48,9 +48,12 @@ impl HoldTarget for RegisteredTools {
     }
 }
 
+/// A tool and the one that wraps it with the owner's limits.
+type Limited = (Weak<dyn ITool>, Weak<dyn ITool>);
+
 thread_local! {
     /// Tools already held, each with its wrapper: a second call adds no second wrapper.
-    static HELD: RefCell<Vec<(Weak<dyn ITool>, Weak<dyn ITool>)>> = RefCell::default();
+    static HELD: RefCell<Vec<Limited>> = RefCell::default();
 }
 
 fn same(weak: &Weak<dyn ITool>, tool: &Rc<dyn ITool>) -> bool {
