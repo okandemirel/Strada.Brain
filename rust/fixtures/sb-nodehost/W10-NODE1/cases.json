@@ -1,0 +1,4234 @@
+{
+ "bundled": [
+  [
+   {
+    "name": "skill_file-utils_file_stats",
+    "description": "Get file statistics: line count, word count, character count, and file size.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "path": {
+       "type": "string",
+       "description": "Path to the file to analyze, relative to the project root (an absolute path must be inside the project)"
+      }
+     },
+     "required": [
+      "path"
+     ]
+    },
+    "isPlugin": true
+   },
+   {
+    "name": "skill_file-utils_file_find_large",
+    "description": "Find files larger than a given threshold in a project directory. Returns up to 20 results sorted by size (largest first).",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "directory": {
+       "type": "string",
+       "description": "Root directory to search, relative to the project root (an absolute path must be inside the project)"
+      },
+      "minSizeKb": {
+       "type": "number",
+       "description": "Minimum file size in KB (default: 1024 = 1MB)"
+      }
+     },
+     "required": [
+      "directory"
+     ]
+    },
+    "isPlugin": true
+   },
+   {
+    "name": "skill_file-utils_file_line_search",
+    "description": "Search for a regex pattern in files within a project directory. Returns matching file:line pairs (max 50 results).",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "directory": {
+       "type": "string",
+       "description": "Root directory to search, relative to the project root (an absolute path must be inside the project)"
+      },
+      "pattern": {
+       "type": "string",
+       "description": "Regex pattern to search for"
+      }
+     },
+     "required": [
+      "directory",
+      "pattern"
+     ]
+    },
+    "isPlugin": true
+   }
+  ],
+  [
+   {
+    "name": "skill_github-utils_gh_pr_status",
+    "description": "Show the status of pull requests related to the current branch of the project using the GitHub CLI.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "args": {
+       "type": "string",
+       "description": "Optional extra flags for `gh pr status`: --json, --jq, --template, --conflict-status"
+      }
+     },
+     "required": []
+    },
+    "isPlugin": true
+   },
+   {
+    "name": "skill_github-utils_gh_issue_list",
+    "description": "List open issues for the project's repository using the GitHub CLI.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "args": {
+       "type": "string",
+       "description": "Optional extra flags for `gh issue list`: --limit, --state, --label, --assignee, --author, --mention, --milestone, --search, --json, --jq, --template"
+      }
+     },
+     "required": []
+    },
+    "isPlugin": true
+   },
+   {
+    "name": "skill_github-utils_gh_repo_view",
+    "description": "View repository information for the project's repository using the GitHub CLI.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "args": {
+       "type": "string",
+       "description": "Optional extra flags for `gh repo view`: --branch, --json, --jq, --template"
+      }
+     },
+     "required": []
+    },
+    "isPlugin": true
+   }
+  ],
+  [
+   {
+    "name": "skill_hello-world_echo",
+    "description": "Echo back the provided message (test skill).",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "message": {
+       "type": "string",
+       "description": "The message to echo back"
+      }
+     },
+     "required": [
+      "message"
+     ]
+    },
+    "isPlugin": true
+   }
+  ],
+  [
+   {
+    "name": "skill_json-utils_json_format",
+    "description": "Pretty-print or minify a JSON string.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "json": {
+       "type": "string",
+       "description": "The JSON string to format"
+      },
+      "minify": {
+       "type": "boolean",
+       "description": "If true, minify instead of pretty-print (default: false)"
+      }
+     },
+     "required": [
+      "json"
+     ]
+    },
+    "isPlugin": true
+   },
+   {
+    "name": "skill_json-utils_json_query",
+    "description": "Extract a value from JSON at a dot-path (supports bracket notation for arrays, e.g. 'data.users[0].name').",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "json": {
+       "type": "string",
+       "description": "The JSON string to query"
+      },
+      "path": {
+       "type": "string",
+       "description": "Dot-path to the value (e.g. 'data.users[0].name')"
+      }
+     },
+     "required": [
+      "json",
+      "path"
+     ]
+    },
+    "isPlugin": true
+   },
+   {
+    "name": "skill_json-utils_json_diff",
+    "description": "Compare two JSON objects and return a list of differences (added, removed, changed) with paths. Lists at most 1000 differences and compares 50 levels deep; the result says when a limit was reached.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "a": {
+       "type": "string",
+       "description": "First JSON string"
+      },
+      "b": {
+       "type": "string",
+       "description": "Second JSON string"
+      }
+     },
+     "required": [
+      "a",
+      "b"
+     ]
+    },
+    "isPlugin": true
+   }
+  ],
+  [
+   {
+    "name": "skill_system-info_system_uptime",
+    "description": "Returns OS uptime and load averages.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    },
+    "isPlugin": true
+   },
+   {
+    "name": "skill_system-info_system_resources",
+    "description": "Returns CPU count/model, total/free memory (GB), and disk usage.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    },
+    "isPlugin": true
+   },
+   {
+    "name": "skill_system-info_system_network",
+    "description": "Returns network interfaces with IP addresses (excluding loopback/internal).",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    },
+    "isPlugin": true
+   }
+  ],
+  [
+   {
+    "name": "skill_unity-helpers_unity_find_scripts",
+    "description": "Recursively find all C# (.cs) script files in a Unity project directory.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "directory": {
+       "type": "string",
+       "description": "Root directory to search for .cs files, relative to the project root (an absolute path must be inside the project)"
+      }
+     },
+     "required": [
+      "directory"
+     ]
+    },
+    "isPlugin": true
+   },
+   {
+    "name": "skill_unity-helpers_unity_list_scenes",
+    "description": "Recursively find all Unity scene (.unity) files in a project directory.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "directory": {
+       "type": "string",
+       "description": "Root directory to search for .unity scene files, relative to the project root (an absolute path must be inside the project)"
+      }
+     },
+     "required": [
+      "directory"
+     ]
+    },
+    "isPlugin": true
+   }
+  ],
+  [
+   {
+    "name": "skill_web-search_web_fetch_url",
+    "description": "Fetch the text content of a URL. Returns the response body truncated to 8000 characters.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string",
+       "description": "The URL to fetch (must start with http:// or https://)"
+      }
+     },
+     "required": [
+      "url"
+     ]
+    },
+    "isPlugin": true
+   },
+   {
+    "name": "skill_web-search_web_search",
+    "description": "Search the web via DuckDuckGo and return top 5 result snippets.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "query": {
+       "type": "string",
+       "description": "The search query"
+      }
+     },
+     "required": [
+      "query"
+     ]
+    },
+    "isPlugin": true
+   }
+  ]
+ ],
+ "skills": {
+  "default_export": {
+   "files": {
+    "index.js": "export default [{ name: \"a\", description: \"Tool a\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"from default\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_a"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_a",
+        "description": "Tool a",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "from default"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "tools_export": {
+   "files": {
+    "index.js": "export const tools = [{ name: \"b\", description: \"Tool b\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"from tools\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_b"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_b",
+        "description": "Tool b",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "from tools"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "both_exports": {
+   "files": {
+    "index.js": "export default [{ name: \"a\", description: \"Tool a\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"default wins\" }) }];\nexport const tools = [{ name: \"b\", description: \"Tool b\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"tools\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_a"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_a",
+        "description": "Tool a",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "default wins"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "default_not_array": {
+   "files": {
+    "index.js": "export default { a: 1 };\nexport const tools = [{ name: \"b\", description: \"Tool b\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"t\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_b"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_b",
+        "description": "Tool b",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "t"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "neither": {
+   "files": {
+    "index.js": "export const other = 1;"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": []
+     }
+    ],
+    "logs": [
+     {
+      "level": "warn",
+      "message": "Skill \"demo\" does not export a tools array"
+     }
+    ],
+    "events": [],
+    "stdout": "2026-12-31 07:03:35 [\u001b[33mwarn\u001b[39m] Skill \"demo\" does not export a tools array\n",
+    "stderr": ""
+   }
+  },
+  "neither_not_arrays": {
+   "files": {
+    "index.js": "export default \"x\";\nexport const tools = {};"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": []
+     }
+    ],
+    "logs": [
+     {
+      "level": "warn",
+      "message": "Skill \"demo\" does not export a tools array"
+     }
+    ],
+    "events": [],
+    "stdout": "2026-12-31 07:03:35 [\u001b[33mwarn\u001b[39m] Skill \"demo\" does not export a tools array\n",
+    "stderr": ""
+   }
+  },
+  "empty_array": {
+   "files": {
+    "index.js": "export default [];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": []
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "typescript": {
+   "files": {
+    "index.ts": "interface R { content: string }\nconst run = async (): Promise<R> => ({ content: \"typed\" });\nexport default [{ name: \"t\", description: \"Tool t\", inputSchema: { type: \"object\", properties: {} }, execute: run }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_t"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_t",
+        "description": "Tool t",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "typed"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "typescript_enum": {
+   "files": {
+    "index.ts": "enum E { A }\nexport default [E];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "TypeScript enum is not supported in strip-only mode"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "throwing_module": {
+   "files": {
+    "index.js": "throw new Error(\"module exploded é 😀\");"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "module exploded é 😀"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "throwing_non_error": {
+   "files": {
+    "index.js": "throw \"just a string\";"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "just a string"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "syntax_error": {
+   "files": {
+    "index.js": "export default [ {name: \"a\", ;"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "Unexpected token ';'"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "missing_package": {
+   "files": {
+    "index.js": "import \"not-a-package-anywhere\";\nexport default [];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "Cannot find package 'not-a-package-anywhere' imported from <root>/demo/index.js"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "null_element": {
+   "files": {
+    "index.js": "export default [null];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "Cannot read properties of null (reading 'name')"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "undefined_element_after_good": {
+   "files": {
+    "index.js": "export default [{ name: \"a\", description: \"Tool a\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"a\" }) }, undefined];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "Cannot read properties of undefined (reading 'name')"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "hole_first": {
+   "files": {
+    "index.js": "export default [, { name: \"a\", description: \"Tool a\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"a\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "Cannot read properties of undefined (reading 'name')"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "execute_missing": {
+   "files": {
+    "index.js": "export default [{ name: \"a\", description: \"d\", inputSchema: {} }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "Cannot read properties of undefined (reading 'bind')"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "execute_not_function": {
+   "files": {
+    "index.js": "export default [{ name: \"a\", description: \"d\", inputSchema: {}, execute: 5 }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "tool.execute.bind is not a function"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "duplicate_names": {
+   "files": {
+    "index.js": "export default [{ name: \"a\", description: \"Tool a\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"first\" }) }, { name: \"a\", description: \"Tool a\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"second\" }) }, { name: \"b\", description: \"Tool b\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"b\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_a"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_b"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_a",
+        "description": "Tool a",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_b",
+        "description": "Tool b",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "first"
+      }
+     },
+     {
+      "result": {
+       "content": "b"
+      }
+     }
+    ],
+    "logs": [
+     {
+      "level": "warn",
+      "message": "Skill \"demo\": duplicate tool name \"a\" — skipping"
+     }
+    ],
+    "events": [],
+    "stdout": "2026-12-31 07:03:39 [\u001b[33mwarn\u001b[39m] Skill \"demo\": duplicate tool name \"a\" — skipping\n",
+    "stderr": ""
+   }
+  },
+  "duplicate_then_throw": {
+   "files": {
+    "index.js": "export default [{ name: \"a\", description: \"Tool a\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"a\" }) }, { name: \"a\" }, { name: \"b\" }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "Cannot read properties of undefined (reading 'bind')"
+     }
+    ],
+    "logs": [
+     {
+      "level": "warn",
+      "message": "Skill \"demo\": duplicate tool name \"a\" — skipping"
+     }
+    ],
+    "events": [],
+    "stdout": "2026-12-31 07:03:39 [\u001b[33mwarn\u001b[39m] Skill \"demo\": duplicate tool name \"a\" — skipping\n",
+    "stderr": ""
+   }
+  },
+  "bad_duplicate_is_never_read": {
+   "files": {
+    "index.js": "export default [{ name: \"a\", description: \"Tool a\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"a\" }) }, { name: \"a\", get description() { throw new Error(\"read\"); } }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_a",
+        "description": "Tool a",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     }
+    ],
+    "logs": [
+     {
+      "level": "warn",
+      "message": "Skill \"demo\": duplicate tool name \"a\" — skipping"
+     }
+    ],
+    "events": [],
+    "stdout": "2026-12-31 07:03:40 [\u001b[33mwarn\u001b[39m] Skill \"demo\": duplicate tool name \"a\" — skipping\n",
+    "stderr": ""
+   }
+  },
+  "name_not_a_string": {
+   "files": {
+    "index.js": "export default [{ name: 5, description: \"n\", inputSchema: {}, execute: async () => ({ content: \"5\" }) }, { description: \"u\", inputSchema: {}, execute: async () => ({ content: \"u\" }) }, { name: { toString: () => \"obj\" }, description: \"o\", inputSchema: {}, execute: async () => ({ content: \"o\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_5"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_undefined"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_obj"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_5",
+        "description": "n",
+        "inputSchema": {},
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_undefined",
+        "description": "u",
+        "inputSchema": {},
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_obj",
+        "description": "o",
+        "inputSchema": {},
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "5"
+      }
+     },
+     {
+      "result": {
+       "content": "u"
+      }
+     },
+     {
+      "result": {
+       "content": "o"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "name_getter_throws": {
+   "files": {
+    "index.js": "export default [{ get name() { throw new TypeError(\"no name\"); } }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "error": "no name"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "class_tool": {
+   "files": {
+    "index.js": "class T { constructor() { this.name = \"c\"; this.inputSchema = { type: \"object\" }; }\n  get description() { return \"from the prototype\"; }\n  getMetadata() { return { name: \"c\", description: \"d\", category: \"custom\", riskLevel: \"safe\", isReadOnly: true, requiresConfirmation: false }; }\n  async execute() { return { content: this.name + \" ran\" }; } }\nexport default [new T()];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_c"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_c",
+        "inputSchema": {
+         "type": "object"
+        },
+        "metadata": {
+         "name": "c",
+         "description": "d",
+         "category": "custom",
+         "riskLevel": "safe",
+         "isReadOnly": true,
+         "requiresConfirmation": false
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "c ran"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "metadata_property": {
+   "files": {
+    "index.js": "export default [{ name: \"m\", description: \"Tool m\", inputSchema: { type: \"object\", properties: {} }, metadata: { name: \"m\", description: \"d\", category: \"file\", riskLevel: \"caution\", isReadOnly: false, requiresConfirmation: true, tags: [\"x\"], version: \"2\" }, execute: async () => ({ content: \"m\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_m",
+        "description": "Tool m",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "metadata": {
+         "name": "m",
+         "description": "d",
+         "category": "file",
+         "riskLevel": "caution",
+         "isReadOnly": false,
+         "requiresConfirmation": true,
+         "tags": [
+          "x"
+         ],
+         "version": "2"
+        },
+        "isPlugin": true
+       }
+      ]
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "metadata_without_read_only": {
+   "files": {
+    "index.js": "export default [{ name: \"m\", description: \"Tool m\", inputSchema: { type: \"object\", properties: {} }, metadata: { category: \"file\" }, execute: async () => ({ content: \"m\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_m",
+        "description": "Tool m",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "metadata": {
+         "category": "file"
+        },
+        "isPlugin": true
+       }
+      ]
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "metadata_throws": {
+   "files": {
+    "index.js": "export default [{ name: \"m\", description: \"Tool m\", inputSchema: { type: \"object\", properties: {} }, getMetadata() { throw new Error(\"no metadata\"); }, execute: async () => ({ content: \"m\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_m",
+        "description": "Tool m",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "metadata": {
+         "name": "skill_demo_m",
+         "description": "Tool m",
+         "category": "custom",
+         "riskLevel": "dangerous",
+         "isReadOnly": false,
+         "requiresConfirmation": true
+        },
+        "isPlugin": true
+       }
+      ]
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "throwing_tools": {
+   "files": {
+    "index.js": "export default [\n{ name: \"plain\", description: \"Tool plain\", inputSchema: { type: \"object\", properties: {} }, execute: async () => { throw new Error(\"tool broke é\"); } },\n{ name: \"typed\", description: \"Tool typed\", inputSchema: { type: \"object\", properties: {} }, execute: async () => { throw new TypeError(\"bad type\"); } },\n{ name: \"sync\", description: \"Tool sync\", inputSchema: { type: \"object\", properties: {} }, execute: () => { throw new RangeError(\"at once\"); } },\n{ name: \"text\", description: \"Tool text\", inputSchema: { type: \"object\", properties: {} }, execute: async () => { throw \"a string\"; } },\n{ name: \"code\", description: \"Tool code\", inputSchema: { type: \"object\", properties: {} }, execute: async () => { const e = new Error(\"with code\"); e.code = \"E_DEMO\"; throw e; } },\n{ name: \"nothing\", description: \"Tool nothing\", inputSchema: { type: \"object\", properties: {} }, execute: async () => { throw undefined; } }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_plain"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_typed"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_sync"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_text"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_code"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_nothing"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_plain",
+        "description": "Tool plain",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_typed",
+        "description": "Tool typed",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_sync",
+        "description": "Tool sync",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_text",
+        "description": "Tool text",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_code",
+        "description": "Tool code",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_nothing",
+        "description": "Tool nothing",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "thrown": {
+       "message": "tool broke é",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "bad type",
+       "name": "TypeError"
+      }
+     },
+     {
+      "thrown": {
+       "message": "at once",
+       "name": "RangeError"
+      }
+     },
+     {
+      "thrown": {
+       "message": "a string",
+       "name": "Error"
+      }
+     },
+     {
+      "thrown": {
+       "message": "with code",
+       "name": "Error",
+       "code": "E_DEMO"
+      }
+     },
+     {
+      "thrown": {
+       "message": "undefined",
+       "name": "Error"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "odd_values": {
+   "files": {
+    "index.js": "export default [\n{ name: \"undef\", description: \"Tool undef\", inputSchema: { type: \"object\", properties: {} }, execute: async () => undefined },\n{ name: \"nul\", description: \"Tool nul\", inputSchema: { type: \"object\", properties: {} }, execute: async () => null },\n{ name: \"str\", description: \"Tool str\", inputSchema: { type: \"object\", properties: {} }, execute: async () => \"bare\" },\n{ name: \"number_content\", description: \"Tool number_content\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: 5 }) },\n{ name: \"object_content\", description: \"Tool object_content\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: { a: [1] } }) },\n{ name: \"no_content\", description: \"Tool no_content\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ isError: 1 }) },\n{ name: \"error_flag\", description: \"Tool error_flag\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"e\", isError: true, metadata: { executionTimeMs: 3, itemsAffected: 2, filesAffected: [\"a\"], other: { b: 1 } } }) },\n{ name: \"surrogate\", description: \"Tool surrogate\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"\\ud800x\" }) },\n{ name: \"sync_value\", description: \"Tool sync_value\", inputSchema: { type: \"object\", properties: {} }, execute: () => ({ content: \"not a promise\" }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_undef"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_nul"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_str"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_number_content"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_object_content"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_no_content"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_error_flag"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_surrogate"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_sync_value"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_undef",
+        "description": "Tool undef",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_nul",
+        "description": "Tool nul",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_str",
+        "description": "Tool str",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_number_content",
+        "description": "Tool number_content",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_object_content",
+        "description": "Tool object_content",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_no_content",
+        "description": "Tool no_content",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_error_flag",
+        "description": "Tool error_flag",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_surrogate",
+        "description": "Tool surrogate",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_sync_value",
+        "description": "Tool sync_value",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "thrown": {
+       "message": "Cannot read properties of undefined (reading 'content')",
+       "name": "TypeError"
+      }
+     },
+     {
+      "thrown": {
+       "message": "Cannot read properties of null (reading 'content')",
+       "name": "TypeError"
+      }
+     },
+     {
+      "result": {}
+     },
+     {
+      "result": {
+       "content": 5
+      }
+     },
+     {
+      "result": {
+       "content": {
+        "a": [
+         1
+        ]
+       }
+      }
+     },
+     {
+      "result": {
+       "isError": 1
+      }
+     },
+     {
+      "result": {
+       "content": "e",
+       "isError": true,
+       "metadata": {
+        "executionTimeMs": 3,
+        "itemsAffected": 2,
+        "filesAffected": [
+         "a"
+        ],
+        "other": {
+         "b": 1
+        }
+       }
+      }
+     },
+     {
+      "result": {
+       "content": "\ud800x"
+      }
+     },
+     {
+      "result": {
+       "content": "not a promise"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "context_and_input": {
+   "files": {
+    "index.js": "export default [{ name: \"ctx\", description: \"Tool ctx\", inputSchema: { type: \"object\", properties: {} }, execute: async (input, context) => ({ content: JSON.stringify([input, Object.keys(context).sort().map((k) => [k, k === \"signal\" ? typeof context.signal.aborted : context[k]])]) }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_ctx",
+     "input": {
+      "n": 1.5,
+      "s": "x",
+      "deep": [
+       null,
+       {
+        "t": true
+       }
+      ]
+     },
+     "context": {
+      "projectPath": "<root>/project",
+      "sourceProjectPath": "<root>/source",
+      "workingDirectory": "<root>/project",
+      "readOnly": false,
+      "userId": "user-1",
+      "recallUserId": "recall-1",
+      "chatId": "chat-1",
+      "sessionId": "session-1",
+      "userAuthorizedPaths": [
+       "/a/b.txt"
+      ]
+     }
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_ctx",
+     "input": {},
+     "context": {
+      "projectPath": "p",
+      "workingDirectory": "w",
+      "readOnly": true
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_ctx",
+        "description": "Tool ctx",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "[{\"n\":1.5,\"s\":\"x\",\"deep\":[null,{\"t\":true}]},[[\"chatId\",\"chat-1\"],[\"projectPath\",\"<root>/project\"],[\"readOnly\",false],[\"recallUserId\",\"recall-1\"],[\"sessionId\",\"session-1\"],[\"sourceProjectPath\",\"<root>/source\"],[\"userAuthorizedPaths\",[\"/a/b.txt\"]],[\"userId\",\"user-1\"],[\"workingDirectory\",\"<root>/project\"]]]"
+      }
+     },
+     {
+      "result": {
+       "content": "[{},[[\"projectPath\",\"p\"],[\"readOnly\",true],[\"workingDirectory\",\"w\"]]]"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "slow_and_abort": {
+   "files": {
+    "index.js": "import { writeFileSync } from \"node:fs\";\nimport { join } from \"node:path\";\nconst wait = (ms) => new Promise((r) => setTimeout(r, ms));\nexport default [\n{ name: \"slow\", description: \"Tool slow\", inputSchema: { type: \"object\", properties: {} }, execute: async () => { await wait(300); return { content: \"slow done\" }; } },\n{ name: \"until_abort\", description: \"Tool until_abort\", inputSchema: { type: \"object\", properties: {} }, execute: async (input, context) => { writeFileSync(join(input.dir, \"started\"), \"\"); if (!context.signal.aborted) await new Promise((r) => context.signal.addEventListener(\"abort\", r, { once: true })); return { content: \"aborted \" + context.signal.aborted }; } },\n{ name: \"sees\", description: \"Tool sees\", inputSchema: { type: \"object\", properties: {} }, execute: async (input, context) => ({ content: \"aborted \" + context.signal?.aborted }) }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_slow"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_until_abort",
+     "input": {
+      "dir": "<root>"
+     },
+     "abortAfter": "started"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_sees",
+     "signal": "aborted"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_sees",
+     "signal": "open"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_sees"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_slow",
+        "description": "Tool slow",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_until_abort",
+        "description": "Tool until_abort",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_sees",
+        "description": "Tool sees",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "slow done"
+      }
+     },
+     {
+      "result": {
+       "content": "aborted true"
+      }
+     },
+     {
+      "result": {
+       "content": "aborted true"
+      }
+     },
+     {
+      "result": {
+       "content": "aborted false"
+      }
+     },
+     {
+      "result": {
+       "content": "aborted undefined"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "reload": {
+   "files": {
+    "index.js": "import { count } from \"./dep.js\";\nexport default [{ name: \"v\", description: \"Tool v\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"one \" + count + \" \" + new URL(import.meta.url).search.replace(/[0-9]+/, \"N\") }) }];",
+    "dep.js": "globalThis.depRuns = (globalThis.depRuns ?? 0) + 1;\nexport const count = globalThis.depRuns;"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_v"
+    },
+    {
+     "op": "write",
+     "files": {
+      "index.js": "import { count } from \"./dep.js\";\nexport default [{ name: \"v\", description: \"Tool v\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"two \" + count }) }, { name: \"w\", description: \"Tool w\", inputSchema: { type: \"object\", properties: {} }, execute: async () => ({ content: \"new tool\" }) }];",
+      "dep.js": "export const count = \"not read again\";"
+     }
+    },
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_v"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_w"
+    },
+    {
+     "op": "oldCall",
+     "tool": "skill_demo_v"
+    },
+    {
+     "op": "write",
+     "files": {
+      "index.js": "export default [ (;"
+     }
+    },
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_v",
+        "description": "Tool v",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "one 1 ?nonce=N"
+      }
+     },
+     {},
+     {
+      "tools": [
+       {
+        "name": "skill_demo_v",
+        "description": "Tool v",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       },
+       {
+        "name": "skill_demo_w",
+        "description": "Tool w",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "two 1"
+      }
+     },
+     {
+      "result": {
+       "content": "new tool"
+      }
+     },
+     {
+      "result": {
+       "content": "one 1 ?nonce=N"
+      }
+     },
+     {},
+     {
+      "error": "Unexpected token ';'"
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "console_output": {
+   "files": {
+    "index.js": "console.log(\"a skill says hello\");\nconsole.error(\"and on stderr\");\nexport default [{ name: \"p\", description: \"Tool p\", inputSchema: { type: \"object\", properties: {} }, execute: async () => { console.log(\"while running\"); return { content: \"printed\" }; } }];"
+   },
+   "steps": [
+    {
+     "op": "load"
+    },
+    {
+     "op": "call",
+     "tool": "skill_demo_p"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": [
+       {
+        "name": "skill_demo_p",
+        "description": "Tool p",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "isPlugin": true
+       }
+      ]
+     },
+     {
+      "result": {
+       "content": "printed"
+      }
+     }
+    ],
+    "logs": [],
+    "events": [],
+    "stdout": "a skill says hello\nwhile running\n",
+    "stderr": "and on stderr\n"
+   }
+  },
+  "no_entry": {
+   "files": {
+    "notes.txt": "x"
+   },
+   "steps": [
+    {
+     "op": "load"
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "tools": []
+     }
+    ],
+    "logs": [
+     {
+      "level": "warn",
+      "message": "Skill \"demo\" has no entry point (index.ts/index.js)"
+     }
+    ],
+    "events": [],
+    "stdout": "2026-12-31 07:03:44 [\u001b[33mwarn\u001b[39m] Skill \"demo\" has no entry point (index.ts/index.js)\n",
+    "stderr": ""
+   }
+  }
+ },
+ "standIns": {
+  "node_modules/@huggingface/transformers/package.json": "{\"name\":\"@huggingface/transformers\",\"type\":\"module\",\"main\":\"index.js\"}",
+  "node_modules/@huggingface/transformers/index.js": "import { appendFileSync, readFileSync } from \"node:fs\";\nimport { createHash } from \"node:crypto\";\nconst root = new URL(\"../../../\", import.meta.url);\nconst config = () => JSON.parse(readFileSync(new URL(\"config.json\", root), \"utf8\")).transformers;\nconst log = (event) => appendFileSync(new URL(\"events.log\", root), JSON.stringify(event) + \"\\n\");\nif (config().broken) throw new Error(\"broken install\");\nlog([\"import\", \"transformers\"]);\nconst envValues = {};\nexport const env = config().env === \"frozen\" ? Object.freeze({}) : config().env === \"none\" ? undefined : envValues;\nlet loads = 0;\nlet runs = 0;\nconst pipe = async (task, model) => {\n  log([\"pipeline\", task, model, envValues.cacheDir]);\n  const step = config().loads?.[loads++];\n  if (step?.reject) throw new Error(step.reject);\n  if (step?.notAFunction) return { nothing: true };\n  return async (samples) => {\n    const bytes = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);\n    log([\"run\", samples.constructor.name, samples.length, createHash(\"sha256\").update(bytes).digest(\"hex\"), Array.from(samples.slice(0, 8), String)]);\n    const run = config().runs?.[runs++] ?? { ok: { text: \"  heard it  \" } };\n    if (run.reject) throw new Error(run.reject);\n    if (run.rejectValue !== undefined) throw run.rejectValue;\n    if (run.textIsFunction) return { text: () => 1 };\n    return run.ok;\n  };\n};\nexport const pipeline = config().pipeline === \"none\" ? undefined : config().pipeline === \"number\" ? 7 : pipe;\n",
+  "node_modules/wavefile/package.json": "{\"name\":\"wavefile\",\"type\":\"module\",\"main\":\"index.js\"}",
+  "node_modules/wavefile/index.js": "import { appendFileSync, readFileSync } from \"node:fs\";\nconst root = new URL(\"../../\", import.meta.url);\nconst config = () => JSON.parse(readFileSync(new URL(\"config.json\", root), \"utf8\")).wavefile;\nconst log = (event) => appendFileSync(new URL(\"events.log\", root), JSON.stringify(event) + \"\\n\");\nif (config().broken) throw new Error(\"broken wavefile\");\nlog([\"import\", \"wavefile\"]);\nconst special = [0, -0, NaN, Infinity, -Infinity, 1e-45, -1.5, 0.1, 1 / 3];\nclass Wave {\n  constructor(buffer) {\n    log([\"open\", buffer.length, buffer.subarray(0, 4).toString(\"latin1\")]);\n    if (config().open === \"throw\") throw new Error(\"not a wav\");\n  }\n  toBitDepth(depth) {\n    log([\"toBitDepth\", depth]);\n    if (config().bitDepth === \"throw\") throw new Error(\"no\");\n  }\n  toSampleRate(rate) {\n    log([\"toSampleRate\", rate]);\n  }\n  getSamples() {\n    const { samples } = config();\n    const Type = samples.type === \"f32\" ? Float32Array : Float64Array;\n    const of = (values) => Type.from(values === \"special\" ? special : values === \"minute\" ? { length: 960000 } : values, values === \"minute\" ? (_, i) => Math.sin(i / 50) : undefined);\n    if (samples.channels) return samples.channels.map(of);\n    return of(samples.values);\n  }\n}\nexport const WaveFile = config().shape === \"default\" || config().shape === \"none\" ? undefined : Wave;\nexport default config().shape === \"default\" ? { WaveFile: Wave } : {};\n"
+ },
+ "stt": {
+  "present": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {},
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it",
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:44 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:44 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:44 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n2026-12-31 07:03:44 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "float32": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "type": "f32",
+      "values": [
+       0.25,
+       -0.25
+      ]
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float32Array",
+      2,
+      "d5c86aaabcf6420ce8c35f480ad3fc9dda411fb3455a0bc71119a817600618ae",
+      [
+       "0.25",
+       "-0.25"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:44 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:44 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:44 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "special_values_keep_every_bit": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": "special"
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      9,
+      "2093a7e4c820106d01b21724f8da9a28f06e344a11e2b104f52c4e6ae28f2d19",
+      [
+       "0",
+       "0",
+       "NaN",
+       "Infinity",
+       "-Infinity",
+       "1e-45",
+       "-1.5",
+       "0.1"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:45 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:45 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:45 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "special_values_f32": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "type": "f32",
+      "values": "special"
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float32Array",
+      9,
+      "d5274b99ea4d48850da892ddc6a931ab97b468fca60a55489917982424f796f2",
+      [
+       "0",
+       "0",
+       "NaN",
+       "Infinity",
+       "-Infinity",
+       "1.401298464324817e-45",
+       "-1.5",
+       "0.10000000149011612"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:45 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:45 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:45 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "stereo": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "channels": [
+       [
+        1,
+        2,
+        3
+       ],
+       [
+        3,
+        2,
+        1
+       ]
+      ]
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "d8d6f3145190a40bff6084cb196745737fb492eefe5b6d4c7e9b8eb6728eb2d0",
+      [
+       "2",
+       "2",
+       "2"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:45 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:45 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:45 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "stereo_f32": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "type": "f32",
+      "channels": [
+       [
+        0.1,
+        0.5
+       ],
+       [
+        0.2
+       ]
+      ]
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float32Array",
+      2,
+      "47276797c61591fb4803323e325adf11bf51b9faee8386833fd0bab4c37bf014",
+      [
+       "0.15000000596046448",
+       "0.25"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:46 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:46 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:46 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "one_channel_of_an_array": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "channels": [
+       [
+        0.5
+       ]
+      ]
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      1,
+      "4cfa5b42ca669328764e67cd9a34bb8f90b16ed7ca8d85e8443783d7ccce15ed",
+      [
+       "0.5"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:46 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:46 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:46 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "no_channel": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "channels": []
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:46 [\u001b[34mdebug\u001b[39m] Local STT: could not decode audio to PCM {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\"}\n",
+    "stderr": ""
+   }
+  },
+  "empty_samples": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": []
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:47 [\u001b[34mdebug\u001b[39m] Local STT: could not decode audio to PCM {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\"}\n",
+    "stderr": ""
+   }
+  },
+  "a_minute": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": "minute"
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      960000,
+      "e46d54a7d4c08d7119dcb0aa0a714cf2b0374726b312d0f43037972f4f500467",
+      [
+       "0",
+       "0.01999866669333308",
+       "0.03998933418663416",
+       "0.059964006479444595",
+       "0.0799146939691727",
+       "0.09983341664682815",
+       "0.11971220728891936",
+       "0.1395431146442365"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:47 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:47 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:47 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "model_and_cache_from_env": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {
+    "STT_MODEL": "  acme/tiny  ",
+    "STT_CACHE_DIR": "<root>/cache/../models"
+   },
+   "expected": {
+    "results": [
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "acme/tiny"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "acme/tiny"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "acme/tiny",
+      "<root>/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:47 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"acme/tiny\"}\n2026-12-31 07:03:47 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"acme/tiny\"}\n2026-12-31 07:03:47 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "default_export_wave": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     },
+     "shape": "default"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:47 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:47 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:47 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "no_wave_file_export": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     },
+     "shape": "none"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:48 [\u001b[34mdebug\u001b[39m] Local STT: could not decode audio to PCM {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\"}\n",
+    "stderr": ""
+   }
+  },
+  "wave_missing": {
+   "config": {
+    "transformers": {},
+    "wavefile": null
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "wavefile not installed — WAV-only local conversion unavailable"
+     },
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:48 [\u001b[34mdebug\u001b[39m] wavefile not installed — WAV-only local conversion unavailable\n2026-12-31 07:03:48 [\u001b[34mdebug\u001b[39m] Local STT: could not decode audio to PCM {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\"}\n",
+    "stderr": ""
+   }
+  },
+  "wave_broken": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     },
+     "broken": true
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "wavefile not installed — WAV-only local conversion unavailable"
+     },
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:48 [\u001b[34mdebug\u001b[39m] wavefile not installed — WAV-only local conversion unavailable\n2026-12-31 07:03:48 [\u001b[34mdebug\u001b[39m] Local STT: could not decode audio to PCM {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\"}\n",
+    "stderr": ""
+   }
+  },
+  "wave_open_throws": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     },
+     "open": "throw"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:49 [\u001b[34mdebug\u001b[39m] Local STT: could not decode audio to PCM {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\"}\n",
+    "stderr": ""
+   }
+  },
+  "wave_depth_throws": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     },
+     "bitDepth": "throw"
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "Local STT: could not decode audio to PCM",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:49 [\u001b[34mdebug\u001b[39m] Local STT: could not decode audio to PCM {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\"}\n",
+    "stderr": ""
+   }
+  },
+  "transformers_missing": {
+   "config": {
+    "transformers": null,
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {},
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null,
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "@huggingface/transformers not installed — local STT disabled"
+     }
+    ],
+    "events": [],
+    "stdout": "2026-12-31 07:03:49 [\u001b[34mdebug\u001b[39m] @huggingface/transformers not installed — local STT disabled\n",
+    "stderr": ""
+   }
+  },
+  "transformers_broken": {
+   "config": {
+    "transformers": {
+     "broken": true
+    },
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {},
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null,
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "@huggingface/transformers not installed — local STT disabled"
+     }
+    ],
+    "events": [],
+    "stdout": "2026-12-31 07:03:50 [\u001b[34mdebug\u001b[39m] @huggingface/transformers not installed — local STT disabled\n",
+    "stderr": ""
+   }
+  },
+  "no_env": {
+   "config": {
+    "transformers": {
+     "env": "none"
+    },
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      null
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:50 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:50 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:50 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "frozen_env": {
+   "config": {
+    "transformers": {
+     "env": "frozen"
+    },
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {},
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null,
+     null
+    ],
+    "logs": [
+     {
+      "level": "debug",
+      "message": "@huggingface/transformers not installed — local STT disabled"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:50 [\u001b[34mdebug\u001b[39m] @huggingface/transformers not installed — local STT disabled\n",
+    "stderr": ""
+   }
+  },
+  "no_pipeline_export": {
+   "config": {
+    "transformers": {
+     "pipeline": "none"
+    },
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "error": "transformers.js not loaded",
+      "level": "warn",
+      "message": "Local STT transcription failed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:51 [\u001b[33mwarn\u001b[39m] Local STT transcription failed {\"service\":\"strada-brain\",\"error\":\"transformers.js not loaded\",\"mimeType\":\"audio/wav\"}\n",
+    "stderr": ""
+   }
+  },
+  "pipeline_not_a_function": {
+   "config": {
+    "transformers": {
+     "pipeline": "number"
+    },
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "error": "pipelineFactory is not a function",
+      "level": "warn",
+      "message": "Local STT transcription failed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:51 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:51 [\u001b[33mwarn\u001b[39m] Local STT transcription failed {\"service\":\"strada-brain\",\"error\":\"pipelineFactory is not a function\",\"mimeType\":\"audio/wav\"}\n",
+    "stderr": ""
+   }
+  },
+  "pipeline_result_not_a_function": {
+   "config": {
+    "transformers": {
+     "loads": [
+      {
+       "notAFunction": true
+      }
+     ]
+    },
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "error": "pipeline is not a function",
+      "level": "warn",
+      "message": "Local STT transcription failed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:51 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:51 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:51 [\u001b[33mwarn\u001b[39m] Local STT transcription failed {\"service\":\"strada-brain\",\"error\":\"pipeline is not a function\",\"mimeType\":\"audio/wav\"}\n",
+    "stderr": ""
+   }
+  },
+  "load_fails_then_succeeds": {
+   "config": {
+    "transformers": {
+     "loads": [
+      {
+       "reject": "network blip"
+      }
+     ]
+    },
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {},
+    {},
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null,
+     "heard it",
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "error": "network blip",
+      "level": "warn",
+      "message": "Local STT transcription failed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:52 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:52 [\u001b[33mwarn\u001b[39m] Local STT transcription failed {\"service\":\"strada-brain\",\"error\":\"network blip\",\"mimeType\":\"audio/wav\"}\n2026-12-31 07:03:52 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:52 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:52 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n2026-12-31 07:03:52 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  },
+  "run_rejects": {
+   "config": {
+    "transformers": {
+     "runs": [
+      {
+       "reject": "model fell over"
+      },
+      {
+       "rejectValue": "plain"
+      },
+      {
+       "ok": {
+        "text": "again"
+       }
+      }
+     ]
+    },
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {},
+    {},
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null,
+     null,
+     "again"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "error": "model fell over",
+      "level": "warn",
+      "message": "Local STT transcription failed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "error": "plain",
+      "level": "warn",
+      "message": "Local STT transcription failed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "chars": 5,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:52 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:52 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:52 [\u001b[33mwarn\u001b[39m] Local STT transcription failed {\"service\":\"strada-brain\",\"error\":\"model fell over\",\"mimeType\":\"audio/wav\"}\n2026-12-31 07:03:52 [\u001b[33mwarn\u001b[39m] Local STT transcription failed {\"service\":\"strada-brain\",\"error\":\"plain\",\"mimeType\":\"audio/wav\"}\n2026-12-31 07:03:52 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":5}\n",
+    "stderr": ""
+   }
+  },
+  "odd_results": {
+   "config": {
+    "transformers": {
+     "runs": [
+      {
+       "ok": null
+      },
+      {
+       "ok": "a string"
+      },
+      {
+       "ok": {}
+      },
+      {
+       "ok": {
+        "text": null
+       }
+      },
+      {
+       "ok": {
+        "text": 5
+       }
+      },
+      {
+       "textIsFunction": true
+      },
+      {
+       "ok": {
+        "text": "   "
+       }
+      },
+      {
+       "ok": {
+        "text": "\ud800 lone"
+       }
+      },
+      {}
+     ]
+    },
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     "\ud800 lone"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "error": "result?.text?.trim is not a function",
+      "level": "warn",
+      "message": "Local STT transcription failed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "error": "result?.text?.trim is not a function",
+      "level": "warn",
+      "message": "Local STT transcription failed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "chars": 6,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:52 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:52 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:52 [\u001b[33mwarn\u001b[39m] Local STT transcription failed {\"service\":\"strada-brain\",\"error\":\"result?.text?.trim is not a function\",\"mimeType\":\"audio/wav\"}\n2026-12-31 07:03:52 [\u001b[33mwarn\u001b[39m] Local STT transcription failed {\"service\":\"strada-brain\",\"error\":\"result?.text?.trim is not a function\",\"mimeType\":\"audio/wav\"}\n2026-12-31 07:03:52 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":6}\n",
+    "stderr": ""
+   }
+  },
+  "concurrent_calls_share_one_load": {
+   "config": {
+    "transformers": {},
+    "wavefile": {
+     "samples": {
+      "values": [
+       0.1,
+       0.2,
+       0.3
+      ]
+     }
+    }
+   },
+   "calls": [
+    {
+     "together": 3
+    }
+   ],
+   "env": {},
+   "expected": {
+    "results": [
+     "heard it",
+     "heard it",
+     "heard it"
+    ],
+    "logs": [
+     {
+      "level": "info",
+      "message": "Loading local Whisper model (first use may download ~40-150 MB)",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "level": "info",
+      "message": "Local Whisper model ready",
+      "model": "onnx-community/whisper-tiny.en"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     },
+     {
+      "chars": 8,
+      "level": "debug",
+      "message": "Local STT transcription completed",
+      "mimeType": "audio/wav"
+     }
+    ],
+    "events": [
+     [
+      "import",
+      "transformers"
+     ],
+     [
+      "import",
+      "wavefile"
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "open",
+      19,
+      "RIFF"
+     ],
+     [
+      "toBitDepth",
+      "32f"
+     ],
+     [
+      "toSampleRate",
+      16000
+     ],
+     [
+      "pipeline",
+      "automatic-speech-recognition",
+      "onnx-community/whisper-tiny.en",
+      "<home>/h/.strada/models"
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ],
+     [
+      "run",
+      "Float64Array",
+      3,
+      "b36b8c812d94f7f6aea6f78123586b63d2c75b8591533613873bb1fd75140963",
+      [
+       "0.1",
+       "0.2",
+       "0.3"
+      ]
+     ]
+    ],
+    "stdout": "2026-12-31 07:03:52 [\u001b[32minfo\u001b[39m] Loading local Whisper model (first use may download ~40-150 MB) {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:52 [\u001b[32minfo\u001b[39m] Local Whisper model ready {\"service\":\"strada-brain\",\"model\":\"onnx-community/whisper-tiny.en\"}\n2026-12-31 07:03:52 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n2026-12-31 07:03:52 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n2026-12-31 07:03:52 [\u001b[34mdebug\u001b[39m] Local STT transcription completed {\"service\":\"strada-brain\",\"mimeType\":\"audio/wav\",\"chars\":8}\n",
+    "stderr": ""
+   }
+  }
+ }
+}

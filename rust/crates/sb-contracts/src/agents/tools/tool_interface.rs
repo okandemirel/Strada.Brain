@@ -42,6 +42,12 @@ pub trait ITool: IToolBase {
         false
     }
 
+    /// What copying this tool under its registered name throws: a module may export something
+    /// that is no tool.
+    fn load_error(&self) -> Option<AppError> {
+        None
+    }
+
     /// `getMetadata?()`; `Ok(None)` when the tool has none.
     fn get_metadata(&self) -> Result<Option<ToolMetadata>, AppError> {
         Ok(None)

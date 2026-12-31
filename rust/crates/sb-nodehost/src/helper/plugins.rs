@@ -48,7 +48,7 @@ struct RawTool {
     read_only_undeclared: bool,
 }
 
-fn text(object: &Object, key: &str) -> Option<String> {
+pub(super) fn text(object: &Object, key: &str) -> Option<String> {
     object
         .get(key)
         .and_then(Value::as_str)
@@ -66,7 +66,7 @@ fn texts(object: &Object, key: &str) -> Option<Vec<String>> {
 
 /// A declared `metadata` object, read as far as the registry's type holds it. What it leaves out
 /// reads as the falsy value `undefined` is.
-fn metadata_of(value: &Object) -> ToolMetadata {
+pub(super) fn metadata_of(value: &Object) -> ToolMetadata {
     let flag = |key: &str| value.get(key).is_some_and(truthy);
     ToolMetadata {
         name: text(value, "name").unwrap_or_default(),
@@ -88,7 +88,7 @@ fn metadata_of(value: &Object) -> ToolMetadata {
 }
 
 /// What a plugin tool resolved to.
-fn result_of(value: Value) -> ToolExecutionResult {
+pub(super) fn result_of(value: Value) -> ToolExecutionResult {
     let mut value = value;
     let Value::Object(result) = &mut value else {
         return ToolExecutionResult::default();

@@ -271,6 +271,9 @@ pub async fn load_skill_tools(
             );
             continue;
         }
+        if let Some(error) = tool.load_error() {
+            return Err(SkillError::Thrown(error.message));
+        }
         namespaced.push(namespace_runtime_tool(tool, &ns_name));
     }
     Ok(namespaced)

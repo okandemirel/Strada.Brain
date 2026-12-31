@@ -302,6 +302,94 @@ function brainTools(handle, index) {
   return entry.brain.get(index);
 }
 
+/** JSON's reading of a value, or nothing where it has none. */
+function data(value) {
+  try {
+    return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  } catch {
+    return undefined;
+  }
+}
+
+/** One tool of a skill, read and copied as `loadSkillTools` and `namespaceRuntimeTool` do. */
+function skillCopy(tool, name) {
+  let metadata;
+  let failed;
+  try {
+    metadata = tool.metadata ? tool.metadata : typeof tool.getMetadata === "function" ? tool.getMetadata() : undefined;
+  } catch (error) {
+    failed = thrown(error);
+  }
+  const copy = {
+    ...tool,
+    name,
+    execute: tool.execute.bind(tool),
+    isPlugin: true,
+    ...(metadata ? { metadata } : {}),
+  };
+  return { copy, failed };
+}
+
+/** The base64 of a typed array, with the kind of its numbers. */
+function samplesOut(samples) {
+  const array = samples instanceof Float32Array || samples instanceof Float64Array ? samples : Float64Array.from(samples);
+  return {
+    kind: array instanceof Float32Array ? "f32" : "f64",
+    bytes: Buffer.from(array.buffer, array.byteOffset, array.byteLength).toString("base64"),
+  };
+}
+
+function samplesIn(kind, bytes) {
+  const buffer = Buffer.from(bytes, "base64");
+  const own = new Uint8Array(buffer.length);
+  own.set(buffer);
+  return kind === "f32" ? new Float32Array(own.buffer) : new Float64Array(own.buffer);
+}
+
+/** The speech packages, and what they made. */
+let transformers;
+let wavefile;
+const pipelines = new Map();
+const waves = new Map();
+
+async function loadTransformers() {
+  if (transformers) return transformers;
+  // The string concatenation is the original's.
+  const module = await import("@huggingface/transformers" + "");
+  return (transformers = { factory: module["pipeline"], env: module["env"] });
+}
+
+async function loadWavefile() {
+  if (wavefile) return wavefile;
+  const module = await import("wavefile" + "");
+  return (wavefile = { ctor: module["WaveFile"] ?? module["default"]?.["WaveFile"] ?? null });
+}
+
+/** Whether `env.cacheDir = dir` can be done. */
+function takesCacheDir(env) {
+  if (typeof env !== "object" && typeof env !== "function") return false;
+  const own = Object.getOwnPropertyDescriptor(env, "cacheDir");
+  if (!own) return Object.isExtensible(env);
+  return own.writable === true || own.set !== undefined;
+}
+
+async function makePipeline(task, model, cacheDir) {
+  const { factory: pipelineFactory, env } = await loadTransformers();
+  if (env && cacheDir !== undefined) env["cacheDir"] = cacheDir;
+  return await pipelineFactory(task, model);
+}
+
+/** The pipeline a handle stands for; a helper started after the one that made it makes it again. */
+function pipelineOf({ handle, task, model, cacheDir }) {
+  let made = pipelines.get(handle);
+  if (!made) {
+    made = makePipeline(task, model, cacheDir).then((pipeline) => ({ pipeline }));
+    pipelines.set(handle, made);
+    made.catch(() => pipelines.delete(handle));
+  }
+  return made;
+}
+
 let validators;
 
 const operations = {
@@ -409,6 +497,97 @@ const operations = {
     held.get(handle).router.destroy();
   },
 
+  async skillImport({ handle, entryPath, nonce }) {
+    const url = pathToFileURL(entryPath);
+    url.searchParams.set("nonce", String(nonce));
+    const module = await import(url.href);
+    const kind = Array.isArray(module["default"]) ? "default" : Array.isArray(module["tools"]) ? "tools" : null;
+    const copies = [];
+    held.set(handle, { copies });
+    if (kind === null) return { kind };
+    const tools = [];
+    const seen = new Set();
+    let index = 0;
+    for (const tool of module[kind]) {
+      let name;
+      try {
+        name = `${tool.name}`;
+        // A second tool of a name is skipped before anything more of it is read.
+        if (seen.has(name)) {
+          tools.push({ name, skipped: true });
+          index++;
+          continue;
+        }
+        seen.add(name);
+        const { copy, failed } = skillCopy(tool, name);
+        copies[index] = copy;
+        tools.push({
+          name,
+          description: data(copy.description),
+          inputSchema: data(copy.inputSchema),
+          metadata: data(copy.metadata),
+          failed,
+        });
+        index++;
+      } catch (error) {
+        tools.push({ name, error: thrown(error) });
+        break;
+      }
+    }
+    return { kind, tools };
+  },
+  async skillExecute(args, id) {
+    const copy = held.get(args.handle).copies[args.index];
+    try {
+      const result = await copy.execute(args.input, contextFor(id, args));
+      return { result };
+    } catch (error) {
+      const out = { message: messageOf(error) };
+      try {
+        if (error instanceof Error) {
+          out.name = String(error.name);
+          if (error.code !== undefined) out.code = String(error.code);
+        }
+      } catch {
+        // A name or code that cannot be read is left out.
+      }
+      return { thrown: out };
+    }
+  },
+
+  async sttImportTransformers() {
+    const { factory, env } = await loadTransformers();
+    if (env && !takesCacheDir(env)) throw new TypeError("Cannot assign to property 'cacheDir'");
+    return { hasEnv: Boolean(env), hasPipeline: Boolean(factory) };
+  },
+  sttCacheDir({ cacheDir }) {
+    transformers.env["cacheDir"] = cacheDir;
+  },
+  async sttPipeline(args) {
+    await pipelineOf(args);
+  },
+  async sttRun({ kind, bytes, ...args }) {
+    const { pipeline } = await pipelineOf(args);
+    const result = await pipeline(samplesIn(kind, bytes));
+    const text = result?.text;
+    if (text === null || text === undefined) return {};
+    return { text: typeof text.trim === "function" ? text.trim() : 0 };
+  },
+  async sttImportWavefile() {
+    return Boolean((await loadWavefile()).ctor);
+  },
+  async sttWaveOpen({ handle, bytes }) {
+    const { ctor: WaveFileCtor } = await loadWavefile();
+    waves.set(handle, new WaveFileCtor(Buffer.from(bytes, "base64")));
+  },
+  sttWaveStep({ handle, method, argument }) {
+    waves.get(handle)[method](argument);
+  },
+  sttWaveSamples({ handle }) {
+    const raw = waves.get(handle).getSamples();
+    if (Array.isArray(raw)) return { channels: raw.slice(0, 2).map((channel) => (channel ? samplesOut(channel) : null)) };
+    return raw ? { samples: samplesOut(raw) } : {};
+  },
   async pluginImport({ handle, entryPath, nonce }) {
     const url = pathToFileURL(entryPath);
     url.searchParams.set("strada_plugin_nonce", String(nonce));
@@ -466,6 +645,8 @@ function handle(message) {
   const { id, op, args } = message;
   if (id === undefined) {
     if (op === "abort") aborts.get(args.call)?.abort();
+    if (op === "release") held.delete(args.handle);
+    if (op === "waveRelease") waves.delete(args.handle);
     if (op === "brainAnswer") {
       const { resolve, reject } = awaited.get(args.call);
       awaited.delete(args.call);
