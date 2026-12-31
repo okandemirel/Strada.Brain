@@ -92,7 +92,8 @@ fn invocation(command: &str, args: &[&str], shell: bool) -> (String, Vec<String>
         return (command.to_owned(), args);
     }
     if cfg!(windows) {
-        let comspec = std::env::var("comspec").unwrap_or_else(|_| "cmd.exe".to_owned());
+        let comspec =
+            sb_log::runtime_paths::env_var("comspec").unwrap_or_else(|| "cmd.exe".to_owned());
         let mut shelled = vec!["/d".to_owned(), "/s".to_owned(), "/c".to_owned()];
         shelled.push(command.to_owned());
         shelled.extend(args);
@@ -197,7 +198,7 @@ fn launch(file: &str, args: &[String], piped: bool) -> io::Result<(Child, Vec<Ca
     // Named, `PATH` makes the standard library run the program by `execvp`, as libuv does: a
     // script without a `#!` line is then run by `sh`.
     #[cfg(target_os = "linux")]
-    match std::env::var_os("PATH") {
+    match sb_log::runtime_paths::env_var_os("PATH") {
         Some(path) => command.env("PATH", path),
         None => command.env_remove("PATH"),
     };

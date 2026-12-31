@@ -5,7 +5,7 @@ pub type EnvLookup<'a> = dyn Fn(&str) -> Option<String> + 'a;
 
 /// `process.env`, what the original reads when no environment is passed.
 pub fn process_env(name: &str) -> Option<String> {
-    std::env::var_os(name).map(|value| value.to_string_lossy().into_owned())
+    sb_log::runtime_paths::env_var(name)
 }
 
 pub fn should_enable_daemon_mode(

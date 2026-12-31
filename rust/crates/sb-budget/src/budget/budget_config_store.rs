@@ -21,7 +21,7 @@ pub type EnvLookup = Rc<dyn Fn(&str) -> Option<String>>;
 
 /// The environment of this process.
 pub fn process_env() -> EnvLookup {
-    Rc::new(|name| std::env::var_os(name).map(|v| v.to_string_lossy().into_owned()))
+    Rc::new(|name| sb_log::runtime_paths::env_var(name))
 }
 
 /// `Partial<UnifiedBudgetConfig>` with partial sub-limits.

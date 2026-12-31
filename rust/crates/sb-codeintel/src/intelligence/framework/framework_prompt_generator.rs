@@ -16,7 +16,7 @@ use super::framework_types::{FrameworkApiSnapshot, FrameworkSourceBinding};
 
 /// Cap on the section, in UTF-16 units. Read once; floor 2 000, unset 12 000.
 pub static FRAMEWORK_PROMPT_MAX_CHARS: LazyLock<f64> = LazyLock::new(|| {
-    let raw = std::env::var_os("FRAMEWORK_PROMPT_MAX_CHARS")
+    let raw = sb_log::runtime_paths::env_var_os("FRAMEWORK_PROMPT_MAX_CHARS")
         .map_or(f64::NAN, |v| to_number(&v.to_string_lossy()))
         .floor();
     if raw.is_finite() && raw >= 2_000.0 {

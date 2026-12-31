@@ -1,10 +1,11 @@
 //! `common/runtime-paths.ts`: where the install, its configuration and its home are.
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::fmt;
 use std::io;
 use std::path::Path;
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{LazyLock, Mutex, OnceLock, PoisonError};
 
 use sb_js::json::{self, Value};
 use sb_js::path;
@@ -50,21 +51,71 @@ pub struct RuntimePathOptions {
     pub source_checkout: Option<bool>,
 }
 
+/// What was laid over the process environment, and what stood there before.
+struct Laid {
+    set: Env,
+    before: HashMap<String, Option<OsString>>,
+}
+
+static LAID: OnceLock<Laid> = OnceLock::new();
+
+/// From here on [`env_var_os`] answers as `process.env` does after `config.ts` has loaded the
+/// `.env`: with the values of `env`, which the program built over its own environment. Only the
+/// first call counts.
+pub fn lay_env(env: &Env) {
+    let mut set = Env::new();
+    let mut before = HashMap::new();
+    for (key, value) in env {
+        let own = std::env::var_os(key);
+        if own.as_ref().map(|v| v.to_string_lossy()).as_deref() != Some(value.as_str()) {
+            set.insert(key.clone(), value.clone());
+            before.insert(key.clone(), own);
+        }
+    }
+    let _ = LAID.set(Laid { set, before });
+}
+
+/// `process.env[name]`, as the process holds it.
+pub fn env_var_os(name: &str) -> Option<OsString> {
+    match LAID.get().and_then(|laid| laid.set.get(name)) {
+        Some(value) => Some(value.into()),
+        None => std::env::var_os(name),
+    }
+}
+
+/// [`env_var_os`] as text.
+pub fn env_var(name: &str) -> Option<String> {
+    env_var_os(name).map(|v| v.to_string_lossy().into_owned())
+}
+
+/// The value the program was started with, whatever the `.env` says: what Node itself reads
+/// while it starts, and what a script that loads no `.env` sees.
+pub fn startup_env_var_os(name: &str) -> Option<OsString> {
+    match LAID.get().and_then(|laid| laid.before.get(name)) {
+        Some(value) => value.clone(),
+        None => std::env::var_os(name),
+    }
+}
+
 /// `process.env`.
 pub fn process_env() -> Env {
-    std::env::vars_os()
+    let mut env: Env = std::env::vars_os()
         .map(|(k, v)| {
             (
                 k.to_string_lossy().into_owned(),
                 v.to_string_lossy().into_owned(),
             )
         })
-        .collect()
+        .collect();
+    if let Some(laid) = LAID.get() {
+        env.extend(laid.set.clone());
+    }
+    env
 }
 
 /// `os.homedir()`: `HOME` when set, empty or not, else the account's.
 pub fn home_dir() -> String {
-    std::env::var_os("HOME")
+    env_var_os("HOME")
         .map(Into::into)
         .or_else(std::env::home_dir)
         .map(|p: std::path::PathBuf| p.to_string_lossy().into_owned())

@@ -118,9 +118,7 @@ fn poll_interval_variable() -> String {
     if let Some(value) = POLL_VARIABLE.with_borrow(Clone::clone) {
         return value;
     }
-    std::env::var_os("VAULT_WATCH_POLL_INTERVAL_MS")
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_default()
+    sb_log::runtime_paths::env_var("VAULT_WATCH_POLL_INTERVAL_MS").unwrap_or_default()
 }
 
 #[cfg(any(test, feature = "test-hooks"))]

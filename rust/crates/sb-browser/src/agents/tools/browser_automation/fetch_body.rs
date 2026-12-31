@@ -204,7 +204,7 @@ async fn deliver(
             )));
         }
         if spool.is_none() && total > memory_max_bytes {
-            let env = |name: &str| Some(std::env::var_os(name)?.to_string_lossy().into_owned());
+            let env = |name: &str| sb_log::runtime_paths::env_var(name);
             let prefix = path::join(&[&tmpdir(env), SUBRESOURCE_SPOOL_PREFIX]);
             let directory = io(make_temp_dir(&prefix)).await?;
             let file_path = path::join(&[&directory.directory, "body.bin"]);

@@ -10,6 +10,7 @@ use sb_log::runtime_paths::{self, Env, RuntimePathOptions, RuntimePaths, Runtime
 pub mod command_io;
 pub mod core;
 pub mod daemon;
+pub mod environment;
 pub mod gateway;
 pub mod learning;
 pub mod metrics;
@@ -107,14 +108,23 @@ pub enum PrepareError {
 /// Everything before the command: the launcher's variables, the `.env`, and the move to the
 /// configuration root, which is made when it is not a source checkout.
 pub fn prepare(
-    mut env: Env,
+    env: Env,
     install_root: &str,
     args: &[String],
 ) -> Result<RuntimePaths, PrepareError> {
+    Ok(prepare_environment(env, install_root, args)?.0)
+}
+
+/// [`prepare`], with the environment it built: what `process.env` holds in the original from
+/// here on. The program hands it to [`environment::adopt`] and to the composition.
+pub fn prepare_environment(
+    mut env: Env,
+    install_root: &str,
+    args: &[String],
+) -> Result<(RuntimePaths, Env), PrepareError> {
     let cwd = runtime_paths::safe_current_working_directory(install_root);
     launcher_env(&mut env, install_root, args, &cwd);
     overlay_dotenv(&mut env)?;
-    Ok(runtime_paths::initialize_runtime_environment(&options(
-        &env,
-    ))?)
+    let paths = runtime_paths::initialize_runtime_environment(&options(&env))?;
+    Ok((paths, env))
 }

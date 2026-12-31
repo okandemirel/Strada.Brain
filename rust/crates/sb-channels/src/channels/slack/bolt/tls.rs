@@ -9,7 +9,7 @@ use super::SlackError;
 pub fn client_config() -> Result<rustls::ClientConfig, SlackError> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let extra = std::env::var_os("NODE_EXTRA_CA_CERTS")
+    let extra = sb_log::runtime_paths::startup_env_var_os("NODE_EXTRA_CA_CERTS")
         .filter(|path| !path.is_empty())
         .and_then(|path| CertificateDer::pem_file_iter(path).ok());
     for certificate in extra.into_iter().flatten().flatten() {

@@ -73,9 +73,7 @@ pub enum SyncError {
 }
 
 fn env_path(name: &str) -> Option<String> {
-    std::env::var_os(name)
-        .map(|v| v.to_string_lossy().into_owned())
-        .filter(|v| !v.is_empty())
+    sb_log::runtime_paths::env_var(name).filter(|v| !v.is_empty())
 }
 
 fn exists(path: &str) -> bool {
@@ -107,8 +105,7 @@ pub async fn run_sync_command(
     options: SyncOptions,
     console: Rc<dyn Console>,
 ) -> Result<bool, SyncError> {
-    let level = std::env::var_os("LOG_LEVEL")
-        .map_or_else(|| "info".to_owned(), |v| v.to_string_lossy().into_owned());
+    let level = sb_log::runtime_paths::env_var("LOG_LEVEL").unwrap_or_else(|| "info".to_owned());
     create_logger(&level, "strada-brain-sync.log").map_err(|e| SyncError::Logger(e.to_string()))?;
 
     if options
