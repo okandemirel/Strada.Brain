@@ -358,9 +358,18 @@ fn child(case: &str, project: impl FnOnce(&Dirs)) {
         &format!("{}/package.json", dirs.install),
         "{\"name\":\"strada-brain\",\"version\":\"1.0.0\"}\n",
     );
-    for name in ["claude", "codex", "gh", "npm", "dotnet"] {
+    // The framework sync's clone is answered by an invented package, not by the network.
+    let git = include_str!("../../../fixtures/sb-app/W10-BOOT2/fake-git.sh");
+    for name in ["claude", "codex", "gh", "npm", "dotnet", "git"] {
         let fake = at(&format!("fakes/{name}"));
-        put(&fake, "#!/bin/sh\nexit 1\n");
+        put(
+            &fake,
+            if name == "git" {
+                git
+            } else {
+                "#!/bin/sh\nexit 1\n"
+            },
+        );
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;

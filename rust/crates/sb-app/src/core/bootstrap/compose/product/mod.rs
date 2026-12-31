@@ -108,6 +108,12 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let world = World::system(skill_env.clone(), db.clone());
 
     let channel_env = env.clone();
+    // Slack reads `process.env` for itself; `SlackDeps::process` takes this process's own.
+    let slack_env: Rc<std::collections::HashMap<String, String>> = Rc::new(
+        env.iter()
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect(),
+    );
     // `static/` beside the channel, then the two fallbacks of a source checkout.
     let web_static = [
         [&module_dir, "../channels/web/static"],
@@ -119,7 +125,10 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let channel_host = ChannelHost {
         telegram: Rc::new(TelegramDeps::process),
         discord: DiscordDeps::process(None),
-        slack: Rc::new(SlackDeps::process),
+        slack: Rc::new(move || SlackDeps {
+            env: slack_env.clone(),
+            ..SlackDeps::process()
+        }),
         cli: Rc::new(move || {
             (
                 Rc::new(StdTerminal) as Rc<dyn Terminal>,
@@ -177,7 +186,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let importer: Rc<dyn ToolModuleImporter> = Rc::new(NodeToolModuleImporter::new(
         helper.clone(),
         &bundled_dir,
-        EnvHost::system(skill_env),
+        EnvHost::system(skill_env.clone()),
     ));
     let create_skill_manager = Rc::new(move || {
         SkillManager::new(LoaderWorld {
@@ -189,7 +198,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
 
     let audio = AudioServices {
         engine: LocalSttEngine::new(
-            Rc::new(sb_proc::host::SystemHost::default()),
+            EnvHost::system(skill_env.clone()),
             Rc::new(NodeSttModules::new(helper.clone())),
         ),
         net: speech.clone(),
@@ -216,7 +225,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let updater_dir = module_dir.clone();
     let machine = Rc::new(move || crate::core::auto_updater::Machine {
         env: updater_env.clone(),
-        host: Rc::new(sb_proc::host::SystemHost::default()),
+        host: EnvHost::system(skill_env.clone()),
         pid: f64::from(std::process::id()),
         module_dir: updater_dir.clone(),
         terminate_self: Rc::new(|| kill_self("SIGTERM")),

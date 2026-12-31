@@ -70,6 +70,39 @@ fn the_web_channel_takes_the_state_folder_from_strada_home() {
     .unwrap();
 }
 
+/// What the product reads as `process.env` is the launcher's map (the `.env` laid over the
+/// process's own), not this process's environment: local speech, the programs the updater
+/// starts and the Slack channel.
+#[test]
+fn the_platform_objects_read_the_launchers_environment() {
+    let home = sb_replay::TempDir::new().unwrap();
+    let root = home.join("").trim_end_matches('/').to_owned();
+    sb_rt::run(async move {
+        let mut set = options(&root);
+        set.env
+            .insert("STT_MODE".to_owned(), "Invented-Mode".to_owned());
+        let host = product_host(set).unwrap();
+        assert_eq!(host.audio.engine.stt_mode(), "invented-mode");
+        let launchers = [
+            ("HOME".to_owned(), root.clone()),
+            ("STT_MODE".to_owned(), "Invented-Mode".to_owned()),
+        ];
+        let mut updater = (host.machine)().host.env();
+        updater.sort();
+        assert_eq!(updater, launchers);
+        let mut slack: Vec<_> = (host.channel_host.slack)()
+            .env
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        slack.sort();
+        assert_eq!(slack, launchers);
+        Ok::<(), String>(())
+    })
+    .unwrap()
+    .unwrap();
+}
+
 #[test]
 fn the_package_watcher_reports_what_changes_and_stops_when_closed() {
     let folder = sb_replay::TempDir::new().unwrap();
