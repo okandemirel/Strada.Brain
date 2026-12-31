@@ -133,3 +133,48 @@ Base tested: `origin/feat/rust-next` at `39095d39a`.
 Not run: macOS. No recording was made, so none was replayed under load.
 
 - End: Wed Dec 30 22:55:02 UTC 2026
+
+## Follow-up
+
+The four differences listed above as open, with the lower crates allowed to change. Recorded from
+the original first (`fixtures/sb-agent/W8-AGT3/follow-up.{ts,json}`, 651 cases: the judged write,
+a synthesized chain's plan and run, the chain through `executeToolCalls`, the vault-served read)
+and replayed by `tests/ported_agt3_follow_up.rs`. Before the repair 87 of the 291 cases through
+`executeToolCalls` differed. The plan and run cases were added to the replay after it, as the old
+signatures could not take them; with `in` made never to throw, 116 of the 651 differ.
+
+1. Repaired: `null` to a writing tool with no review case. `ChatWriteCall.input` (`sb-turn`),
+   `Operation.input` (`sb-verify`) and `request_write_confirmation` now take the value as sent.
+   The judge and the prompt throw the original's `TypeError` at the first field they read, and the
+   tool does not run. Tools neither reads for (`git_reset`, `rag_index`, background calls) run as
+   before.
+2. Repaired: the two `f64::min` in `vault_file_read` are `js_min`.
+3. **Still open, not started: tools are given an object.** `IToolBase::execute` takes `Object`.
+   Changing it is wide: 79 production implementations in 60 files and 28 test implementations in
+   26 files. A second, defaulted method would not make it narrow, since each tool that reads its
+   input needs its own first-read error for `null`. So a tool handed `null`, a list or a scalar
+   still gets `{}` (the replay says so in `as_given_to_a_tool`).
+4. Repaired: synthesized chains get the value the model sent. `planned_operations` takes a
+   `&Value` and returns a `Result` (one trait, one implementation); `execute_tool`
+   (`tool_execution.rs`) hands a chain the value through `CompositeTool::execute_given`, so
+   `ITool` is unchanged. A `userInput` mapping reads it as `key in userInput` does: it throws on
+   what is no object, at the step that maps it (in a parallel chain that rejects the one branch),
+   and reads indices, `length` and prototype members of a list.
+
+Also: the sentence in `sb-providers/RECORD-W3-PRV2.md` about `{_rawArguments}` is removed (the
+OpenAI, Claude and Ollama readers pass the parsed value on). Tests of `sb-turn`, `sb-verify` and
+`sb-learning` changed only to wrap or unwrap the new types.
+
+### Gates (Linux, Node 26.15.0)
+
+Base tested: `origin/feat/rust-next` at `7e4a4fb7c`, merged once at the start; it has moved since
+and was not merged again. Code tested at `12d20ae66`. macOS not run.
+
+| Command | Result |
+| --- | --- |
+| `cargo fmt --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `python3 ci/shard.py 0 4` to `3 4` (`CARGO_INCREMENTAL=0`, dev and test debug 0) | 15169 passed, 0 failed, 13 ignored |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
+
+Follow-up end: Thu Dec 31 00:58:39 UTC 2026

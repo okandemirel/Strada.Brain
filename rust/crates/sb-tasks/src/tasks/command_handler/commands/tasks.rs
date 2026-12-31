@@ -10,7 +10,7 @@ use sb_contracts::tasks::types::{
     ACTIVE_STATUSES, GOAL_RUN_CHANNEL, Task, TaskCancelReason, TaskStatus,
 };
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_js::number::{number_to_string, round};
 use sb_tools::agents::tools::shell_exec::ShellExecTool;
 use sb_turn::agents::orchestrator_write_gate::{
@@ -315,7 +315,7 @@ impl CommandHandler {
             chat_id,
             user_id,
             "shell_exec",
-            &input,
+            &Value::Object(input.clone()),
             None,
             ConfirmationWait {
                 signal: None,

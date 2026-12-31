@@ -42,7 +42,7 @@ async fn ask(channel: &Rc<Interactive>, tool: &str, input: &str) -> WriteConfirm
         "chat",
         Some("user"),
         tool,
-        &object(input),
+        &sb_js::json::Value::Object(object(input)),
         None,
         ConfirmationWait {
             signal: None,
