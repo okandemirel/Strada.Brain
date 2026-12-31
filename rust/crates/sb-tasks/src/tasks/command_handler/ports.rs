@@ -426,6 +426,11 @@ impl VaultLookup for VaultRegistry {
 /// The slice of `CampaignManager` the channels' status commands need. A `None` is a method the
 /// source does not have.
 pub trait CampaignStatusSource {
+    /// The layer behind this source, so a test can tell which one was wired.
+    #[cfg(any(test, feature = "test-hooks"))]
+    fn layer_for_tests(&self) -> *const () {
+        std::ptr::null()
+    }
     fn describe_status(&self, chat_id: &str) -> Result<Option<CampaignStatusSnapshot>, AppError>;
     /// Revives this chat's newest stopped campaign; the caller must own it.
     fn revive_by_command(
