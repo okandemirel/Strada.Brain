@@ -569,13 +569,6 @@ fn a_duration_table_is_an_allowance_too() {
     });
 }
 
-/// One completed session out of a catalogue of one.
-fn one_session() -> Vec<(String, sb_js::json::Value)> {
-    extra(
-        r#"{"record":{"medium":"player","scene":"Entry","session":1,"autoStarted":false,"actions":12,"outcome":"Won","reachedOutcome":true,"sessionCount":1,"sessions":[{"index":1,"observedIndex":1,"identityVerified":true,"identitySource":"start-acceptance","actions":12,"outcome":"Won","reachedOutcome":true}]}}"#,
-    )
-}
-
 fn build_of(target: &str, artifact: &str, size: f64) -> PlayerBuildEvidence {
     PlayerBuildEvidence {
         ran: true,
