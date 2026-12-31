@@ -5,34 +5,56 @@
 **The unit is not finished. `bootstrap` itself is not ported, so the application does not
 build and start in Rust yet.** There is no End line.
 
-## Ported
+## Ported and tested
 
-| Source | Rust (`src/core/`) | Lines |
-| --- | --- | --- |
-| `bootstrap-wiring.ts` | `bootstrap_wiring.rs`, `bootstrap_wiring/` | 925 |
-| `shutdown-handlers.ts` | `shutdown_handlers.rs`, `shutdown_handlers/` | 480 |
-| `bootstrap.ts`: auth, RAG and learning initializers | `bootstrap/initializers.rs` | 470 |
-| `bootstrap.ts`: `createSupervisorExecuteNodeBridge` | `bootstrap/node_bridge.rs` | 616 |
-| `bootstrap.ts`: `initializeWorkspaceRuntime` | `bootstrap/workspace_runtime.rs` | 192 |
-| new: `IOrchestrator` over the product orchestrator | `bootstrap/host_orchestrator.rs` | 51 |
+| Source | Rust (`src/core/`) |
+| --- | --- |
+| `bootstrap-wiring.ts` | `bootstrap_wiring.rs`, `bootstrap_wiring/` |
+| `shutdown-handlers.ts` | `shutdown_handlers.rs`, `shutdown_handlers/` |
+| `bootstrap.ts`: auth, RAG and learning initializers | `bootstrap/initializers.rs` |
+| `bootstrap.ts`: `createSupervisorExecuteNodeBridge` | `bootstrap/node_bridge.rs` |
+| `bootstrap.ts`: `initializeWorkspaceRuntime` | `bootstrap/workspace_runtime.rs` |
+| `bootstrap.ts`: framework sync and prompt generator wiring | `bootstrap/framework_sync.rs` |
 
 W10-33: the message handler has one implementation, with the routing step passed in.
 
+## Ported, compiles, no test runs it
+
+| `bootstrap.ts` lines | Rust (`src/core/bootstrap/`) |
+| --- | --- |
+| 569-905 | `compose/providers.rs` |
+| 906-1193 | `compose/vaults.rs`; `compose/placeholder_store.rs` (W10-22) |
+| 1195-1560 | `compose/tools.rs` |
+| new: `IOrchestrator` over the product orchestrator | `host_orchestrator.rs` |
+
+In the third range the dependency record for the orchestrators (`sharedOrchestratorDeps`) is
+only begun: `with_skills` fills its two skill fields. The calls between the goal context and
+the flag set (session runtime, runtime intelligence, supervisor stages) are not composed.
+
+`compose/host.rs` (`BootHost`) is what the composition takes from the process. Nothing builds
+a product value of it.
+
 ## Not done
 
-- `bootstrapImpl` (`bootstrap.ts` 569-2544), all five compose ranges, `bootstrap`,
-  `BootstrapOptions` and `BootstrapResult`. With it: the product values of the stage
-  dependencies, `TaskOrchestrator` for the product orchestrator, the orchestrator's
-  construction, the W9-DMN3 wiring, the project history recorder, the usage ledger at boot,
-  the bundled-tools loader, the file-watch adapter, the consolidation service of the daemon
-  context, the W10-22 placeholder store.
-- No start path routes `start` to Rust.
-- No recordings under `rust/fixtures/sb-app/W10-BOOT2/`, so nothing above was compared with a
-  run of the original. No held-out inputs, no independent checker.
-- Cases: `ported-tests.txt` lists what is ported and what is left. The leftovers that earlier
-  units assigned to the start-up units are not closed.
-- `HostOrchestrator` compiles and no test runs it.
-- `hooks.enable()` (see below) has no test: the hooks expose no way to read the flag.
+- `bootstrap.ts` lines 1220-1560 as far as named above, and 1561-2544: the orchestrator,
+  checkpoints, command handler, daemon stores, budgets, daemon, Agent Core (W9-DMN3),
+  notifications, multi-agent, consolidation, deployment, message pipeline, web, shutdown.
+  With them: the project history recorder, the usage ledger at boot, the bundled-tools
+  loader, `TaskOrchestrator` for the product orchestrator.
+- `bootstrap`, `BootstrapOptions`, `BootstrapResult`. The application does not start in Rust,
+  and no start path routes `start` to Rust.
+- W10-BOOT1's wirings: the file-watch backend (`NativeFileWatchBackend` implements the
+  daemon trigger's trait, so it goes to `FileWatchTrigger`; the vaults take their own
+  watcher), the router's channel name, the guardian's task control and unsubscribe, the
+  deployment stage. All four sit in the unported daemon range. The framework handoff case is
+  closed.
+- `record.ts` and `boot-cli.json` record one CLI boot and shutdown of the original. No Rust
+  test reads them, so nothing was compared. Not recorded: a chat message, a failure in the
+  middle of boot, the other channels, the daemon.
+- No held-out inputs and no independent checker.
+- Cases: `ported-tests.txt`. Leftovers that earlier units assigned to the start-up units are
+  not closed.
+- `hooks.enable()` in `initialize_learning` has no test.
 - Windows: the IPC channel of the shutdown handlers does nothing there, and signal behaviour
   is not run.
 
@@ -53,6 +75,9 @@ W10-33: the message handler has one implementation, with the routing step passed
 `initialize_learning`: one yield before the intervention engine.
 `create_supervisor_execute_node_bridge`: the worker run.
 `initialize_workspace_runtime`: none.
+`start_framework_sync`: detached; the module import, then `boot_sync`.
+`compose_providers`, `compose_vaults`, `compose_tools`: the original's awaits, one for one by
+reading; see the last section.
 `BootstrapDisposables::teardown`: each disposer in turn.
 `create_shutdown_handler`: the steps in the original's order, raced against 60 s.
 `setup_shutdown_handlers`: the shutdown step, then the after step.
@@ -63,7 +88,17 @@ W10-33: the message handler has one implementation, with the routing step passed
 - Merged `claude/rust-port-boot-stages-ieh9mi` and `claude/boot-stages-ii-rust-port-c82kpm`.
   Conflicts in `sb-tasks/tests/ported_executor_main_{recovery,routing}.rs` (kept the
   `feat/rust-next` side) and `sb-app/Cargo.toml` (kept the added dev-dependencies).
-- `sb-app/Cargo.toml`: `sb-speech` and `sb-nodehost` are dependencies.
+- `sb-app/Cargo.toml`: `sb-speech` and `sb-nodehost` are dependencies; `sb-verify` is put
+  back, which W10-BOOT1 had dropped as unused.
+- `sb-goals`: `GoalStorage::close_shared`, additive, for a holder that shares the storage.
+
+## Differences in the composition ranges, to settle before they run
+
+- The sanitization counter is reached through a thread local, so a redaction on another
+  thread is not counted.
+- The DocRAG wrapper has no `try`: its Rust constructors cannot fail.
+- The await points of the composition ranges were placed by reading and are not checked
+  against a recording.
 
 ## Known on this machine
 
