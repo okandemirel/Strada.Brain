@@ -601,11 +601,7 @@ fn on_a_campaign_that_went_green_on_prose_none_of_the_stored_greens_stands_and_t
         let mut w = World::new("rejudge: the synthetic campaign");
         for entry in w.next("tasks").as_array().unwrap() {
             let entry = entry.as_array().unwrap();
-            w.rig
-                .tasks
-                .rows
-                .borrow_mut()
-                .push(task(&string(&entry[0]), &entry[1]));
+            w.rig.tasks.give_row(task(&string(&entry[0]), &entry[1]));
         }
         w.load();
         let id = w

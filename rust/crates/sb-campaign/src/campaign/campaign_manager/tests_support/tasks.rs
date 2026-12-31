@@ -18,6 +18,8 @@ type Listening = (u64, &'static str, Rc<SettleListener>);
 /// Maps the original iterates keep their insertion order.
 #[derive(Default)]
 struct State {
+    /// Whole rows a case handed in, answered as they are.
+    given: Vec<Task>,
     /// The chat and prompt of each submit.
     submitted: Vec<(String, JsString)>,
     resumed: Vec<String>,
@@ -300,9 +302,17 @@ impl FakeTasks {
         self.row(&child).unwrap()
     }
 
+    /// `rows.push(task)`: a row the case brings whole, such as one of an export.
+    pub(crate) fn give_row(&self, task: Task) {
+        self.state.borrow_mut().given.push(task);
+    }
+
     /// The row of a task, as `getStatus` answers it.
     pub(crate) fn row(&self, id: &str) -> Option<Task> {
         let state = self.state.borrow();
+        if let Some(task) = state.given.iter().find(|task| task.id == id) {
+            return Some(task.clone());
+        }
         let mut task = blank_task(id, "", state.status(id)?);
         task.result = state.results.get(id).cloned();
         task.created_at = state.created_ats.get(id).copied().unwrap_or_else(now_ms);
