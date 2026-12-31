@@ -4164,6 +4164,134 @@
 ]
 },
 {
+"name": "restart while runs are in progress",
+"setup": {
+"runs": {
+"[h]": [
+{
+"hang": true
+},
+{
+"hang": true
+},
+{
+"hang": true
+},
+{
+"wait": 7
+}
+]
+},
+"admission": {
+"[g]": [
+{
+"supervisor": {
+"success": true,
+"output": "built",
+"wait": 17,
+"tree": {
+"root": "goal_r",
+"task": "Build",
+"nodes": [
+{
+"id": "n1",
+"task": "one"
+}
+]
+}
+}
+}
+]
+},
+"leases": {},
+"monitor": true,
+"bus": true
+},
+"ops": [
+{
+"op": "submit",
+"prompt": "[h] mission",
+"chat": "c1",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 13
+},
+{
+"op": "submit",
+"prompt": "[h] plain",
+"chat": "c2"
+},
+{
+"op": "advance",
+"ms": 13
+},
+{
+"op": "submit",
+"prompt": "[h] third",
+"chat": "c3",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 13
+},
+{
+"op": "submit",
+"prompt": "[h] queued behind them",
+"chat": "c4",
+"options": {
+"origin": "user"
+}
+},
+{
+"op": "advance",
+"ms": 13
+},
+{
+"op": "submit",
+"prompt": "[g] goal",
+"chat": "c5",
+"options": {
+"origin": "user",
+"forceSharedPlanning": true
+}
+},
+{
+"op": "advance",
+"ms": 13
+},
+{
+"op": "restart"
+},
+{
+"op": "advance",
+"ms": 90000
+},
+{
+"op": "advance",
+"ms": 45000
+},
+{
+"op": "advance",
+"ms": 45000
+},
+{
+"op": "advance",
+"ms": 700000
+},
+{
+"op": "advance",
+"ms": 1900000
+}
+]
+},
+{
 "name": "attaching the goal root throws 1 times",
 "setup": {
 "faults": {
