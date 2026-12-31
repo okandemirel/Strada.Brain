@@ -251,8 +251,10 @@ Tested base: `origin/feat/rust-next` at 96f0889c, merged. Node 26.15.0; `claude`
   `w10_boot1_check_links::links_are_followed_as_the_original_s_trigger_follows_them` (another
   unit's file watch test), which passes without the load. `w10_boot2_boot` under the load: 5 of 5.
 - After the last changes: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
-  `cargo check -p sb-app -p sb-tasks` pass; `cargo test -p sb-app -p sb-tasks`: 1458 passed, none
+  `cargo check -p sb-app -p sb-tasks` pass; `cargo test -p sb-app -p sb-tasks`: 1459 passed, none
   failed; the key-literal test 3 of 3. The shards above were not run again. The two turn-count
   tests passed 20 times out of 20 under three busy loops per core. Under `strace`, with the
   proxy variables unset, no `w10_boot*` binary ran a real `git` `clone`, `fetch`, `pull`,
   `push` or `ls-remote`, or connected to an address other than loopback.
+
+- End: Thu Dec 31 15:32:16 UTC 2026
