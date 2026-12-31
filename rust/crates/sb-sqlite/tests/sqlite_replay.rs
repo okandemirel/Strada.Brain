@@ -11,7 +11,7 @@ use std::path::Path;
 
 use common::{TempDir, fixture};
 use sb_js::json::{Object, Value};
-use sb_replay::{Case, Outcome, assert_replay, object, to_number};
+use sb_replay::{Case, Outcome, object, replay, to_number};
 use sb_sqlite::{
     Connection, Db, DbError, MaintenanceExclusion, SqliteProfile, acquire_maintenance_exclusion,
     all, assert_no_maintenance_exclusion, configure_sqlite_pragmas, exec, open_database, pragma,
@@ -46,9 +46,12 @@ struct Root(TempDir);
 
 impl Root {
     fn clean(&self, message: &str) -> String {
-        message
-            .replace(self.0.path(), "$T")
-            .replace(&format!("pid {}", std::process::id()), "pid $PID")
+        let mut message = message.replace(self.0.path(), "$T");
+        // The recording is of a system whose `path.join` writes `/`.
+        if cfg!(windows) && message.contains("$T") {
+            message = message.replace('\\', "/");
+        }
+        message.replace(&format!("pid {}", std::process::id()), "pid $PID")
     }
 
     fn attempt(&self, result: Result<Value, DbError>) -> Value {
@@ -382,12 +385,28 @@ fn repair(root: &Root, case: &Case) -> Value {
     Value::Array(vec![verdict, Value::Array(warnings), after])
 }
 
+/// Cases whose answer is the system's, left out on Windows: SQLite's Windows layer says
+/// `SQLITE_CANTOPEN_ISDIR` of a folder, and no process has pid 1 or -1 there. Listed in
+/// `sb-proc/RECORD-W10-WIN1.md`.
+const ANSWERS_BY_THE_SYSTEM: [&str; 5] = [
+    "open \"$T\"",
+    "open \"$T/dir/a: b\"",
+    "open with nul \"$T/\\u0000\"",
+    "lock 22",
+    "lock 24",
+];
+
 #[test]
 fn cases_recorded_from_the_original_replay_equal() {
     let logs = TempDir::new();
     sb_log::create_logger("warn", &logs.join("test.log")).unwrap();
     let db = Db::spawn().unwrap();
-    let report = assert_replay(&fixture("sqlite.json"), |case| {
+    let mut cases = sb_replay::load(&fixture("sqlite.json")).unwrap();
+    assert!(cases.len() >= 210, "{}", cases.len());
+    if cfg!(windows) {
+        cases.retain(|case| !ANSWERS_BY_THE_SYSTEM.contains(&case.name.as_str()));
+    }
+    let report = replay(&cases, |case| {
         let root = Root(TempDir::new());
         Outcome::Ok(match case.op.as_str() {
             "statements" => statements(&root, case),
@@ -407,5 +426,5 @@ fn cases_recorded_from_the_original_replay_equal() {
             other => panic!("unknown operation {other}"),
         })
     });
-    assert!(report.total >= 210, "{report}");
+    assert!(report.failed == 0, "{report}");
 }

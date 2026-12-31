@@ -2828,6 +2828,7 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-replay",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
