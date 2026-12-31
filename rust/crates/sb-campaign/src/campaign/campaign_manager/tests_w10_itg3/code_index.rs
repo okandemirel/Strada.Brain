@@ -165,7 +165,7 @@ impl World {
         );
         write(
             rig.path(GAME_REL),
-            &cs_class(
+            cs_class(
                 "Harbor",
                 "LighthouseRules",
                 "        // The ferry leaves the harbor on every tide.\n        public const int FerriesPerTide = 2;",
@@ -395,7 +395,7 @@ fn the_gate_s_committed_restore_a_worker_s_edit_of_a_check_no_longer_answers_onc
     run_test(async {
         let w = World::new().await;
         w.check_is_committed();
-        write(w.rig.path(CHECK_REL), &tampered());
+        write(w.rig.path(CHECK_REL), tampered());
         w.full_index().await;
         assert!(w.indexed_text().await.contains("TamperedBeacon"));
 
@@ -426,7 +426,7 @@ fn the_restore_before_the_envelope_commit_a_worker_s_edit_of_a_committed_check_n
                 "campaign: acceptance checks for m1 (system-owned)",
             ],
         );
-        write(w.rig.path(CHECK_REL), &tampered());
+        write(w.rig.path(CHECK_REL), tampered());
         w.full_index().await;
         assert!(w.indexed_text().await.contains("TamperedBeacon"));
 
