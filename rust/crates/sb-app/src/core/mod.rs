@@ -8,6 +8,7 @@ pub mod bootstrap_profile_flush;
 pub mod bootstrap_providers;
 pub mod bootstrap_spend_counters;
 pub mod bootstrap_stages;
+pub mod budget_storage;
 pub mod chain_readiness;
 pub mod channel_activity_registry;
 pub(crate) mod crash;

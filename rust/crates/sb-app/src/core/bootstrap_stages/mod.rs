@@ -5,6 +5,7 @@ pub mod device_installer;
 pub mod index;
 pub mod producer_receipt_text;
 pub mod stage_agents;
+pub mod stage_daemon;
 pub mod stage_goals;
 pub mod stage_knowledge;
 pub mod stage_providers;

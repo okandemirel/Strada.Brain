@@ -454,11 +454,19 @@ pub type CreateCronTrigger = Box<dyn Fn(TriggerMetadata, &str, Option<&str>) -> 
 
 #[derive(Default)]
 pub struct DaemonTriggerStageDeps {
-    pub read_file: Option<Box<dyn Fn(&str) -> Result<String, String>>>,
-    pub parse_heartbeat_file: Option<Box<dyn Fn(&str) -> Vec<HeartbeatTriggerDef>>>,
+    pub read_file: Option<Box<dyn Fn(&str) -> std::io::Result<String>>>,
+    pub parse_heartbeat_file: Option<
+        Box<
+            dyn Fn(
+                &str,
+                sb_daemon::daemon::heartbeat_parser::TimeConfig,
+            ) -> Vec<HeartbeatTriggerDef>,
+        >,
+    >,
     pub create_cron_trigger: Option<CreateCronTrigger>,
     pub create_file_watch_trigger: Option<Box<dyn Fn(&FileWatchTriggerDef) -> Rc<dyn ITrigger>>>,
-    pub create_webhook_trigger: Option<Box<dyn Fn(&str, &str, Option<f64>) -> Rc<WebhookTrigger>>>,
+    pub create_webhook_trigger:
+        Option<Box<dyn Fn(&str, &sb_js::JsString, Option<f64>) -> Rc<WebhookTrigger>>>,
 }
 
 #[derive(Default)]
