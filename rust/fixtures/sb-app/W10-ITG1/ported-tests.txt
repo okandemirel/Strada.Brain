@@ -170,3 +170,36 @@ CampaignManager > the delivered build on a device (unity_install_player) > a pho
 CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > gives the worker the compiler's words when a build the document names fails	sb-campaign campaign_manager::tests_camt3_d_device::tests_camt3_d_failed_builds; the failed build comes from W10-BOOT3's builder
 CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > sends a phone build that fails for the game's own reasons back to work with its errors	sb-campaign campaign_manager::tests_camt3_d_device::tests_camt3_d_failed_builds; the failed build comes from W10-BOOT3's builder
 CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > is not delivered while the phone build keeps failing, and the report says it failed	sb-campaign campaign_manager::tests_camt3_d_device::tests_camt3_d_failed_builds; the failed build comes from W10-BOOT3's builder
+# src/agents/providers/selection/model-selection-e2e.test.ts (the case W10-BOOT1 left)
+finds a model, probes it, tries it, uses it for one kind of work, leaves it when it fails and drops it when it goes	sb-app w10_itg1_model_selection_e2e::the_scripted_run_finds_a_model_probes_it_tries_it_uses_it_for_one_kind_of_work_leaves_it_when_it_fails_and_drops_it_when_it_goes; the explicit factsDb.close() of its teardown is the database thread's on drop
+# src/core/bootstrap-stages.test.ts (the cases no unit owned)
+opens its stage databases inside the run's temp root, not the checkout	sb-app w10_itg1_bootstrap_stages_services::opens_its_stage_databases_inside_the_run_s_temp_root_not_the_checkout
+keeps live embeddings active for transient verification failures	sb-app w10_itg1_bootstrap_stages_providers::keeps_live_embeddings_active_for_transient_verification_failures
+adopts the size the provider's vectors really have and says so	sb-app w10_itg1_bootstrap_stages_providers::adopts_the_size_the_provider_s_vectors_really_have_and_says_so
+falls back to hash embeddings for non-transient verification failures	sb-app w10_itg1_bootstrap_stages_providers::falls_back_to_hash_embeddings_for_non_transient_verification_failures
+aggregates rag and learning notices in the knowledge stage	sb-app w10_itg1_bootstrap_stages_providers::aggregates_rag_and_learning_notices_in_the_knowledge_stage
+runs channel handoff before connect and emits a boot report	sb-app w10_itg1_bootstrap_stages_report::runs_channel_handoff_before_connect_and_emits_a_boot_report
+puts a refused Strada.MCP and the Strada.Modules state into the boot report	sb-app w10_itg1_bootstrap_stages_report::puts_a_refused_strada_mcp_and_the_strada_modules_state_into_the_boot_report
+is handed the Strada.MCP load failure and the dependency scan by bootstrap	sb-app w10_itg1_bootstrap_stages_report::is_handed_the_strada_mcp_load_failure_and_the_dependency_scan_by_bootstrap
+says multi-agent was skipped when the daemon-off boot never built it	sb-app w10_itg1_bootstrap_stages_report::says_multi_agent_was_skipped_when_the_daemon_off_boot_never_built_it
+names each retired setting the environment still sets	sb-app w10_itg1_bootstrap_stages_report::names_each_retired_setting_the_environment_still_sets
+initializes runtime state and wires learning context	sb-app w10_itg1_bootstrap_stages_runtime::initializes_runtime_state_and_wires_learning_context
+builds goal context, crash context, and executor config from shared inputs	sb-app w10_itg1_bootstrap_stages_runtime::builds_goal_context_crash_context_and_executor_config_from_shared_inputs
+hands a failed goal-tree detection to the crash context as unmeasured, not as zero trees	sb-app w10_itg1_bootstrap_stages_runtime::hands_a_failed_goal_tree_detection_to_the_crash_context_as_unmeasured_not_as_zero_trees
+hands STREAMING_ENABLED=false to the goal decomposer it builds	sb-app w10_itg1_bootstrap_stages_runtime::hands_streaming_enabled_false_to_the_goal_decomposer_it_builds
+forwards shared dependencies into tool registry initialization	sb-app w10_itg1_bootstrap_stages_runtime::forwards_shared_dependencies_into_tool_registry_initialization
+initializes soul/session runtime around an AgentDB-backed memory manager	sb-app w10_itg1_bootstrap_stages_runtime::initializes_soul_session_runtime_around_an_agent_db_backed_memory_manager
+initializes task runtime, updater, and message routing from shared dependencies	sb-app w10_itg1_bootstrap_stages_task::initializes_task_runtime_updater_and_message_routing_from_shared_dependencies
+builds a command handler that asks the channel how a caller stands	sb-app w10_itg1_bootstrap_stages_task::builds_a_command_handler_that_asks_the_channel_how_a_caller_stands
+loads heartbeat triggers into the shared trigger registry and tracks webhook triggers	sb-app w10_itg1_bootstrap_stages_daemon::loads_heartbeat_triggers_into_the_shared_trigger_registry_and_tracks_webhook_triggers
+finds the heartbeat and watch paths inside a root given with a trailing separator, and still refuses an escape	sb-app w10_itg1_bootstrap_stages_daemon::finds_the_heartbeat_and_watch_paths_inside_a_root_given_with_a_trailing_separator
+initializes daemon heartbeat wiring and binds the command handler	sb-app w10_itg1_bootstrap_stages_daemon::initializes_daemon_heartbeat_wiring_and_binds_the_command_handler
+initializes multi-agent delegation and wires daemon context/dashboard state	sb-app w10_itg1_bootstrap_stages_agents::initializes_multi_agent_delegation_and_wires_daemon_context_and_dashboard_state
+wires memory consolidation without an embedding provider, but hands it no stand-in embedder (memory-rag#2)	sb-app w10_itg1_bootstrap_stages_agents::wires_memory_consolidation_without_an_embedding_provider_but_hands_it_no_stand_in_embedder
+embeds consolidation summaries with the embedding provider when there is one	sb-app w10_itg1_bootstrap_stages_agents::embeds_consolidation_summaries_with_the_embedding_provider_when_there_is_one
+offers undo for merges an earlier version made on histogram vectors, and undoes none itself (memory-rag#2)	sb-app w10_itg1_bootstrap_stages_agents::offers_undo_for_merges_made_on_histogram_vectors_and_undoes_none_itself
+initializes deployment wiring and preserves warning-only script validation	sb-app w10_itg1_bootstrap_stages_agents::initializes_deployment_wiring_and_preserves_warning_only_script_validation
+initializes runtime intelligence, routing, and consensus services	sb-app w10_itg1_bootstrap_stages_services::initializes_runtime_intelligence_routing_and_consensus_services
+initializes tool chain synthesis and wires runtime feedback	sb-app w10_itg1_bootstrap_stages_services::initializes_tool_chain_synthesis_and_wires_runtime_feedback
+registers dashboard post-boot integrations from shared services	sb-app w10_itg1_bootstrap_stages_agents::registers_dashboard_post_boot_integrations_from_shared_services
+names the default-on start when the daemon was explicitly stopped before the crash	sb-app w10_itg1_bootstrap_stages_daemon::names_the_default_on_start_when_the_daemon_was_explicitly_stopped_before_the_crash

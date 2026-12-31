@@ -56,6 +56,9 @@ pub(in super::super) struct Wired {
     pub(in super::super) project_path: Option<String>,
     pub(in super::super) campaign: Option<Rc<dyn CampaignStatusSource>>,
     pub(in super::super) guardian: Option<Rc<dyn GuardianStatusSource>>,
+    /// How often `set_campaign_manager` and `set_real_tree_guardian` were called.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub(in super::super) wirings: (u32, u32),
     pub(in super::super) measurer: Option<DeliveryMeasurer>,
 }
 
@@ -112,6 +115,30 @@ impl CommandHandler {
         read(&self.wired.borrow())
     }
 
+    /// The router `/routing` works on.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn provider_router_for_tests(&self) -> Option<Rc<dyn ProviderRouterRef>> {
+        self.wired.borrow().provider_router.clone()
+    }
+
+    /// The campaign layer `/campaign` works on.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn campaign_source_for_tests(&self) -> Option<Rc<dyn CampaignStatusSource>> {
+        self.wired.borrow().campaign.clone()
+    }
+
+    /// How often the campaign layer and the guardian were wired in.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn wirings_for_tests(&self) -> (u32, u32) {
+        self.wired.borrow().wirings
+    }
+
+    /// The heartbeat loop `/daemon` and `/autonomous` work on.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn heartbeat_loop_for_tests(&self) -> Option<Rc<dyn HeartbeatLoopRef>> {
+        self.wired.borrow().heartbeat_loop.clone()
+    }
+
     pub fn set_heartbeat_loop(&self, heartbeat_loop: Rc<dyn HeartbeatLoopRef>) {
         self.wired.borrow_mut().heartbeat_loop = Some(heartbeat_loop);
     }
@@ -144,6 +171,10 @@ impl CommandHandler {
 
     /// Wires the campaign layer so `/campaign` can read and revive it.
     pub fn set_campaign_manager(self: &Rc<Self>, source: Option<Rc<dyn CampaignStatusSource>>) {
+        #[cfg(any(test, feature = "test-hooks"))]
+        {
+            self.wired.borrow_mut().wirings.0 += 1;
+        }
         self.wired.borrow_mut().campaign = source.clone();
         if let Some(source) = source {
             source.set_command_gate(self.command_gate_of());
@@ -161,6 +192,10 @@ impl CommandHandler {
     }
 
     pub fn set_real_tree_guardian(&self, source: Option<Rc<dyn GuardianStatusSource>>) {
+        #[cfg(any(test, feature = "test-hooks"))]
+        {
+            self.wired.borrow_mut().wirings.1 += 1;
+        }
         self.wired.borrow_mut().guardian = source;
     }
 
