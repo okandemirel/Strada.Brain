@@ -30,7 +30,8 @@ fn a_file_or_a_dangling_link_in_the_way_and_the_root() {
     assert_eq!(code(&at("dangle/a/b")), "ENOENT");
     assert_eq!(code(&at("nope/..")), "ok");
     assert_eq!(code(&at("x/y/z")), "ok");
-    assert_eq!(code("/"), "ok");
+    // The root of a drive is refused to every `mkdir`, and Node passes that on.
+    assert_eq!(code("/"), if cfg!(windows) { "EPERM" } else { "ok" });
     fs::remove_dir_all(&dir).expect("removed");
 }
 
@@ -57,7 +58,11 @@ fn the_asynchronous_call_names_where_it_stopped() {
 
     for (path, refused) in [
         ("f", Some(("EEXIST", "f"))),
-        ("f/a/b", Some(("ENOTDIR", "f/a/b"))),
+        // Below a file Windows says `ENOENT`, so the walk goes up to the file and stops there.
+        (
+            "f/a/b",
+            Some(("ENOTDIR", if cfg!(windows) { "f" } else { "f/a/b" })),
+        ),
         ("dangle", Some(("ENOENT", "dangle"))),
         ("dangle/a/b", Some(("ENOTDIR", "dangle"))),
         ("loop", Some(("ELOOP", "loop"))),

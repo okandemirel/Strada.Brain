@@ -117,7 +117,7 @@ impl RotatingFile {
 
 fn compress(live: &Path, archive: &Path) -> Result<(), LoggerError> {
     let mut input = File::open(live).map_err(failed("open", live))?;
-    let output = File::create(archive).map_err(failed("open", archive))?;
+    let output = node_fs::create(archive).map_err(failed("open", archive))?;
     let mut zipped = GzEncoder::new(output, Compression::default());
     io::copy(&mut input, &mut zipped)
         .and_then(|_| zipped.finish())

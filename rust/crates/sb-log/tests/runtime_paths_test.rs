@@ -29,6 +29,14 @@ fn env(entries: &[(&str, &str)]) -> Option<Env> {
     )
 }
 
+/// `process.cwd()`, for `path.resolve`: on Windows it gives the drive.
+fn current() -> String {
+    std::env::current_dir()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
+}
+
 fn repo_root() -> String {
     let manifest = env!("CARGO_MANIFEST_DIR");
     path::resolve(&[manifest, "..", "..", ".."], String::new)
@@ -120,7 +128,7 @@ fn honors_strada_home_overrides_for_packaged_installs() {
     let paths = resolve_runtime_paths(&packaged(&[("STRADA_HOME", "portable-strada-home")]));
     assert_eq!(
         paths.config_root,
-        "/Users/tester/projects/portable-strada-home"
+        path::resolve(&["/Users/tester/projects", "portable-strada-home"], current)
     );
 }
 
@@ -136,7 +144,10 @@ fn prefers_the_launcher_provided_launch_cwd_for_relative_strada_home_overrides()
     });
     assert_eq!(
         paths.config_root,
-        "/Users/tester/original-launch-dir/portable-strada-home"
+        path::resolve(
+            &["/Users/tester/original-launch-dir", "portable-strada-home"],
+            current
+        )
     );
 }
 
@@ -200,8 +211,11 @@ fn false_moves_the_config_root_into_the_app_home_even_inside_a_checkout() {
     let options = in_repo(&[("STRADA_SOURCE_CHECKOUT", "false")]);
     let paths = resolve_runtime_paths(&options);
     assert!(!paths.source_checkout);
-    assert_eq!(paths.config_root, "/Users/tester/.strada");
-    assert_eq!(resolve_dotenv_path(&options), "/Users/tester/.strada/.env");
+    assert_eq!(paths.config_root, path::join(&["/Users/tester", ".strada"]));
+    assert_eq!(
+        resolve_dotenv_path(&options),
+        path::join(&["/Users/tester", ".strada", ".env"])
+    );
 }
 
 #[test]

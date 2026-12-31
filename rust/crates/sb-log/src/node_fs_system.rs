@@ -426,6 +426,26 @@ pub fn symlink(target: &str, link: &str) -> io::Result<()> {
     }
 }
 
+/// `openSync(p, "w")`. Of a directory Node says `EISDIR` on every system: libuv reads Windows'
+/// own refusal so.
+///
+/// # Errors
+///
+/// What the system refused.
+pub fn create(p: impl AsRef<Path>) -> io::Result<File> {
+    let p = p.as_ref();
+    let made = File::create(p);
+    #[cfg(windows)]
+    let made = made.map_err(|refused| {
+        if fs::metadata(p).is_ok_and(|found| found.is_dir()) {
+            super::node_fs::node_error("EISDIR")
+        } else {
+            refused
+        }
+    });
+    made
+}
+
 /// `renameSync(from, to)`: `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING` on Windows, which
 /// refuses a target that is read-only or held open (`EPERM`, `EBUSY`).
 ///
