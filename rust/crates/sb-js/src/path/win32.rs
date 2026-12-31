@@ -1,5 +1,5 @@
-//! `path.win32`: `isAbsolute`, `resolve` and `relative`, which compare names without case and
-//! take both separators.
+//! `path.win32` of Node's `lib/path.js`: names are compared without case and both separators
+//! are taken.
 
 fn is_separator(c: u16) -> bool {
     c == u16::from(b'/') || c == u16::from(b'\\')
@@ -73,12 +73,16 @@ fn root(path: &[u16]) -> (Vec<u16>, usize, bool) {
     (none, 0, false)
 }
 
+fn at(s: &[u16], i: usize) -> u16 {
+    s.get(i).copied().unwrap_or(0)
+}
+
 fn text(units: &[u16]) -> String {
     String::from_utf16_lossy(units)
 }
 
 fn lower(units: &[u16]) -> Vec<u16> {
-    text(units).to_lowercase().encode_utf16().collect()
+    crate::to_lower_case(&text(units)).encode_utf16().collect()
 }
 
 /// `path.win32.resolve(...parts)` for a process standing in `cwd()`. Windows' own current
@@ -280,7 +284,7 @@ fn relative_by_names(from: &str, to: &str) -> String {
     let i = from_names
         .iter()
         .zip(&to_names)
-        .take_while(|(a, b)| a.to_lowercase() == b.to_lowercase())
+        .take_while(|(a, b)| crate::to_lower_case(a) == crate::to_lower_case(b))
         .count();
     let tail = || to_names.get(i..).unwrap_or_default().join("\\");
     let up = |n: usize| "..\\".repeat(n);
@@ -390,4 +394,180 @@ pub fn normalize(p: &str) -> String {
     } else {
         format!("{device}{tail}")
     }
+}
+
+/// `path.win32.join(...parts)`.
+pub fn join(parts: &[&str]) -> String {
+    let parts: Vec<Vec<u16>> = parts
+        .iter()
+        .filter(|p| !p.is_empty())
+        .map(|p| p.encode_utf16().collect())
+        .collect();
+    let Some(first) = parts.first() else {
+        return ".".to_owned();
+    };
+    let mut joined = parts.join(&BACKSLASH);
+
+    // Two leading separators would read as a UNC path, unless the first part is one.
+    let mut needs_replace = true;
+    let mut slashes = 0;
+    if is_separator(at(first, 0)) {
+        slashes += 1;
+        if first.len() > 1 && is_separator(at(first, 1)) {
+            slashes += 1;
+            if first.len() > 2 {
+                if is_separator(at(first, 2)) {
+                    slashes += 1;
+                } else {
+                    needs_replace = false;
+                }
+            }
+        }
+    }
+    if needs_replace {
+        while slashes < joined.len() && is_separator(at(&joined, slashes)) {
+            slashes += 1;
+        }
+        if slashes >= 2 {
+            let mut replaced = vec![BACKSLASH];
+            replaced.extend_from_slice(joined.get(slashes..).unwrap_or_default());
+            joined = replaced;
+        }
+    }
+
+    // A reserved device name skips the normalisation.
+    let reserved = joined
+        .split(|u| *u == BACKSLASH)
+        .filter(|part| !part.is_empty())
+        .any(|part| {
+            part.iter()
+                .position(|&c| c == COLON)
+                .is_some_and(|colon| is_reserved_name(part, Some(colon)))
+        });
+    if reserved {
+        let replaced: Vec<u16> = joined
+            .iter()
+            .map(|&u| if u == u16::from(b'/') { BACKSLASH } else { u })
+            .collect();
+        return text(&replaced);
+    }
+    normalize(&text(&joined))
+}
+
+/// `path.win32.dirname(path)`.
+pub fn dirname(path: &str) -> String {
+    let path_units: Vec<u16> = path.encode_utf16().collect();
+    let p = &path_units[..];
+    let len = p.len();
+    if len == 0 {
+        return ".".to_owned();
+    }
+    let mut root_end: Option<usize> = None;
+    let mut offset = 0;
+    let code = at(p, 0);
+    if len == 1 {
+        return if is_separator(code) {
+            path.to_owned()
+        } else {
+            ".".to_owned()
+        };
+    }
+    if is_separator(code) {
+        root_end = Some(1);
+        offset = 1;
+        if is_separator(at(p, 1)) {
+            let mut j = 2;
+            let mut last = j;
+            while j < len && !is_separator(at(p, j)) {
+                j += 1;
+            }
+            if j < len && j != last {
+                last = j;
+                while j < len && is_separator(at(p, j)) {
+                    j += 1;
+                }
+                if j < len && j != last {
+                    last = j;
+                    while j < len && !is_separator(at(p, j)) {
+                        j += 1;
+                    }
+                    if j == len {
+                        return path.to_owned();
+                    }
+                    if j != last {
+                        root_end = Some(j + 1);
+                        offset = j + 1;
+                    }
+                }
+            }
+        }
+    } else if is_letter(code) && at(p, 1) == COLON {
+        let end = if len > 2 && is_separator(at(p, 2)) {
+            3
+        } else {
+            2
+        };
+        root_end = Some(end);
+        offset = end;
+    }
+
+    let mut end = None;
+    let mut matched_slash = true;
+    for i in (offset..len).rev() {
+        if is_separator(at(p, i)) {
+            if !matched_slash {
+                end = Some(i);
+                break;
+            }
+        } else {
+            matched_slash = false;
+        }
+    }
+    match end.or(root_end) {
+        Some(end) => text(p.get(..end).unwrap_or_default()),
+        None => ".".to_owned(),
+    }
+}
+
+/// `path.win32.basename(path)`, without a suffix argument.
+pub fn basename(path: &str) -> &str {
+    let drive = match path.as_bytes() {
+        [letter, b':', ..] if letter.is_ascii_alphabetic() => 2,
+        _ => 0,
+    };
+    let rest = path.get(drive..).unwrap_or_default();
+    let trimmed = rest.trim_end_matches(['/', '\\']);
+    trimmed.rsplit(['/', '\\']).next().unwrap_or(trimmed)
+}
+
+/// `path.win32.extname(path)`: from the last dot of the last name, unless that dot starts the
+/// name, and nothing for `..`.
+pub fn extname(path: &str) -> &str {
+    let name = basename(path);
+    match name.rfind('.') {
+        Some(at) if at > 0 && name != ".." => name.get(at..).unwrap_or_default(),
+        _ => "",
+    }
+}
+
+/// `path.win32.toNamespacedPath(path)`, which Node's `fs` calls apply to every path.
+pub fn to_namespaced_path(path: &str, cwd: impl Fn() -> String) -> String {
+    if path.is_empty() {
+        return String::new();
+    }
+    let resolved = resolve(&[path], cwd);
+    let units: Vec<u16> = resolved.encode_utf16().collect();
+    if units.len() <= 2 {
+        return path.to_owned();
+    }
+    if at(&units, 0) == BACKSLASH {
+        if at(&units, 1) == BACKSLASH
+            && ![u16::from(b'?'), u16::from(b'.')].contains(&at(&units, 2))
+        {
+            return format!("\\\\?\\UNC\\{}", resolved.get(2..).unwrap_or_default());
+        }
+    } else if is_letter(at(&units, 0)) && at(&units, 1) == COLON && at(&units, 2) == BACKSLASH {
+        return format!("\\\\?\\{resolved}");
+    }
+    resolved
 }
