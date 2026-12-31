@@ -58,7 +58,7 @@ pub fn is_under_unreadable(rel_path: &str, unreadable: &[String]) -> bool {
     })
 }
 
-/// `readdir(dir, { withFileTypes: true })`, in the order libuv gives: by the bytes of the name.
+/// `readdir(dir, { withFileTypes: true })`, in the order libuv gives.
 pub(crate) fn read_dir(dir: &str) -> Result<Vec<(String, Option<fs::FileType>)>, VaultError> {
     let failed = |error: std::io::Error| VaultError::fs(&error, &format!("scandir '{dir}'"));
     let mut entries = Vec::new();
@@ -66,7 +66,7 @@ pub(crate) fn read_dir(dir: &str) -> Result<Vec<(String, Option<fs::FileType>)>,
         let entry = entry.map_err(failed)?;
         entries.push((entry.file_name(), entry.file_type().ok()));
     }
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    sb_js::dir::libuv_order(&mut entries, |entry| entry.0.clone());
     Ok(entries
         .into_iter()
         .map(|(name, kind)| (name.to_string_lossy().into_owned(), kind))

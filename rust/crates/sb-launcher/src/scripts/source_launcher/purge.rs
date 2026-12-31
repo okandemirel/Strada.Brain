@@ -101,7 +101,7 @@ pub(crate) fn read_names(dir: &str) -> io::Result<Vec<String>> {
     let mut names = fs::read_dir(dir)?
         .map(|entry| entry.map(|e| e.file_name()))
         .collect::<io::Result<Vec<_>>>()?;
-    names.sort();
+    sb_js::dir::libuv_order(&mut names, Clone::clone);
     Ok(names
         .iter()
         .map(|name| name.to_string_lossy().into_owned())

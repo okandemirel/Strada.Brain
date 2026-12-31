@@ -242,7 +242,7 @@ fn has_file_newer_than(dir: &str, threshold: f64) -> bool {
         return false;
     };
     let mut entries: Vec<_> = entries.filter_map(Result::ok).collect();
-    entries.sort_by_key(fs::DirEntry::file_name);
+    sb_js::dir::libuv_order(&mut entries, fs::DirEntry::file_name);
     for entry in entries {
         let name = entry.file_name();
         let name = name.to_string_lossy();

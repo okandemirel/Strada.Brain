@@ -251,15 +251,15 @@ impl PluginLoader {
     }
 }
 
-/// The names of `readdir(dir, { withFileTypes: true })` that are directories, in libuv's order
-/// (by bytes). A link to a directory is not one.
+/// The names of `readdir(dir, { withFileTypes: true })` that are directories, in libuv's order.
+///. A link to a directory is not one.
 fn subdirectories(dir: &str) -> Result<Vec<String>, PluginError> {
     let failed = |e: std::io::Error| fs_error(&e, "scandir", dir);
     let mut entries = std::fs::read_dir(dir)
         .map_err(failed)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(failed)?;
-    entries.sort_by_key(std::fs::DirEntry::file_name);
+    sb_js::dir::libuv_order(&mut entries, std::fs::DirEntry::file_name);
     Ok(entries
         .into_iter()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))

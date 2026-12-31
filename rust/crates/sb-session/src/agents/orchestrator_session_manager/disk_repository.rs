@@ -173,7 +173,7 @@ impl SessionManager {
         let Ok(mut entries) = listed else {
             return log::debug("Session cleanup failed", [field("dir", dir)]);
         };
-        entries.sort_by_key(fs::DirEntry::file_name);
+        sb_js::dir::libuv_order(&mut entries, fs::DirEntry::file_name);
         for entry in entries {
             let file = entry.file_name().to_string_lossy().into_owned();
             if !file.ends_with(".json") && !file.ends_with(".tmp") {

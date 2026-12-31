@@ -82,7 +82,7 @@ pub(crate) fn lstat(p: &str) -> Result<Option<Metadata>, Error> {
     }
 }
 
-/// The names in a directory, in the byte order libuv hands them over.
+/// The names in a directory, in the order libuv hands them over.
 pub(crate) fn read_dir(p: &str) -> Result<Vec<(String, fs::FileType)>, Error> {
     let fail = |e: io::Error| on_path(&e, "scandir", p);
     let mut entries = Vec::new();
@@ -90,7 +90,7 @@ pub(crate) fn read_dir(p: &str) -> Result<Vec<(String, fs::FileType)>, Error> {
         let entry = entry.map_err(fail)?;
         entries.push((entry.file_name(), entry.file_type().map_err(fail)?));
     }
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    sb_js::dir::libuv_order(&mut entries, |entry| entry.0.clone());
     Ok(entries
         .into_iter()
         .map(|(name, kind)| (name.to_string_lossy().into_owned(), kind))
