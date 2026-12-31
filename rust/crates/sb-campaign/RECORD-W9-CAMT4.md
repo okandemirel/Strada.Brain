@@ -70,3 +70,19 @@ None: every expected value is the one the original test states.
 No product function was added or changed. The tests await where the originals do; `vi.waitFor` is
 `wait_for` (a state, up to 60 s) and `vi.advanceTimersByTimeAsync` is `advance` on `sb_rt`'s
 virtual time.
+
+## Independent check
+
+A second writer compared the tests with the 21 originals and ran inputs of its own through both
+sides (228 scenarios, no difference). No porting error; two cases were strengthened (the dispose
+digest is cut in mid-read, the ownership-ledger case of `prose-only` now runs here).
+
+## Gates
+
+Linux, Node 26.15.0, on `feat/rust-next` at 2275a9d5 merged in, with the W9-CAM3 branch
+(not yet on `feat/rust-next` at that commit): `python3 ci/shard.py 0..3 4` all pass,
+`cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean,
+`src/tests/provider-key-literals.test.ts` passes. The unit's tests also passed repeatedly under a
+load average of 19 to 52 on 4 cores. Not run on macOS.
+
+- End: Thu Dec 31 02:22:10 UTC 2026
