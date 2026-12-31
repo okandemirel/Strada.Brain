@@ -32,7 +32,30 @@ const CAMERA_DOC: &str = "--- !u!20 &900\nCamera:\n  m_Enabled: 1\n  orthographi
 const GREEN_DETAIL_83: &str =
     "PlayMode verification passed: 83 of 83 tests passed (unfiltered — the whole PlayMode suite)";
 
-impl Harness {
+/// What this part adds to the harness; a trait, so that the names stay this file's own.
+trait PartB {
+    fn campaign(&self, id: &str) -> Campaign;
+    fn state(&self, id: &str) -> CampaignState;
+    fn error(&self, id: &str) -> String;
+    fn milestone(&self, id: &str, i: usize) -> CampaignMilestone;
+    fn edit(&self, id: &str, change: impl FnOnce(&mut Campaign));
+    fn begin(&self, gdd: &str) -> String;
+    fn idea(&self, text: &str) -> String;
+    async fn wait_state(&self, id: &str, state: CampaignState);
+    async fn to_final_sprint(&self);
+    fn prompt_of(&self, i: usize) -> String;
+    fn first_text(&self, part: &str) -> String;
+    fn count_told(&self, part: &str) -> usize;
+    async fn revive(&self) -> bool;
+    fn with_gate(&self, o: &mut CampaignManagerOptions);
+    fn with_slow_messenger(&self, o: &mut CampaignManagerOptions);
+    fn put_asset(&self, rel: &str, body: &str, guid: Option<&str>);
+    fn write_slop_project(&self);
+    fn write_built_project(&self);
+    async fn run_ladder_to_delivery(&self) -> String;
+}
+
+impl PartB for Harness {
     /// `storage.get(id)!`.
     fn campaign(&self, id: &str) -> Campaign {
         self.stored(id).campaign
@@ -345,8 +368,12 @@ fn an_upgraded_signature_format_is_not_progress() {
     let before: String = head[head.len() - 900..].iter().collect();
     assert!(before.contains("(found.structure_refused, \"structureRefused\")"));
     assert!(before.contains("(found.unclosed, \"unclosedGaps\")"));
-    assert!(source.contains("milestone.evidence.structure_refused == Some(true)"));
-    assert!(source.contains("unclosed: !unclosed.is_empty(),"));
+    let read_at = source
+        .find("milestone.evidence.structure_refused == Some(true)")
+        .unwrap();
+    let unclosed_at = source.find("unclosed: !unclosed.is_empty(),").unwrap();
+    assert!(read_at < kinds_at);
+    assert!(unclosed_at < kinds_at);
 }
 
 /// CampaignManager > at the final sprint a record with no timestamp of its own is not proof (Codex 2026-09-11 G#4)
