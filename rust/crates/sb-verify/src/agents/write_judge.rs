@@ -579,8 +579,8 @@ impl Judge {
                 let kept = start(self.clone().remove(text(input, "old_path")?)).await;
                 let same = match (&from, &to) {
                     (Some(from), Some(to)) => {
-                        let first = stat(&from.file).await.map(|m| inode(&m));
-                        let second = stat(&to.file).await.map(|m| inode(&m));
+                        let first = stat(&from.file).await.and_then(|m| inode(&m, &from.file));
+                        let second = stat(&to.file).await.and_then(|m| inode(&m, &to.file));
                         first == second
                     }
                     _ => false,
@@ -651,14 +651,11 @@ impl Judge {
     }
 }
 
-#[cfg(unix)]
-fn inode(metadata: &fs::Metadata) -> u64 {
-    std::os::unix::fs::MetadataExt::ino(metadata)
-}
-
-#[cfg(not(unix))]
-fn inode(_: &fs::Metadata) -> u64 {
-    0
+/// `stat.ino`: the inode, on Windows the file's index.
+fn inode(metadata: &fs::Metadata, path: &str) -> Option<u64> {
+    sb_log::node_fs::identity(metadata, path)
+        .ok()
+        .map(|(_, ino)| ino)
 }
 
 /// Judge the operations of one write call. `ledger` is read as it is at each step, as the other

@@ -30,6 +30,7 @@ const PATIENCE: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Whether a child process of this one (a `git` of the judge) is still there. The `ps` that looks
 /// is one itself.
+#[cfg(not(windows))]
 fn has_children() -> bool {
     let ps = std::process::Command::new("ps")
         .args(["-A", "-o", "ppid=", "-o", "pid="])
@@ -43,6 +44,38 @@ fn has_children() -> bool {
         let mut ids = line.split_whitespace();
         ids.next() == Some(me.as_str()) && ids.next() != Some(looking.as_str())
     })
+}
+
+/// Whether a child process of this one (a `git` of the judge) is still there, from a snapshot of
+/// the processes: Windows has no `ps`.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn has_children() -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+
+    // SAFETY: no pointers; the handle is checked and closed below.
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+    assert!(snapshot != INVALID_HANDLE_VALUE, "no process snapshot");
+    let mut entry = PROCESSENTRY32W {
+        dwSize: u32::try_from(std::mem::size_of::<PROCESSENTRY32W>()).unwrap(),
+        ..PROCESSENTRY32W::default()
+    };
+    let me = std::process::id();
+    let mut found = false;
+    // SAFETY: `snapshot` is open and `entry` says its own size.
+    let mut more = unsafe { Process32FirstW(snapshot, &raw mut entry) };
+    while more != 0 && !found {
+        found = entry.th32ParentProcessID == me;
+        // SAFETY: as above.
+        more = unsafe { Process32NextW(snapshot, &raw mut entry) };
+    }
+    // SAFETY: opened above and closed once.
+    unsafe { CloseHandle(snapshot) };
+    found
 }
 
 type Out = Result<Option<ChatWriteRuling>, AppError>;
@@ -80,7 +113,7 @@ impl Shared {
         self.masks
             .iter()
             .fold(line.to_owned(), |line, (name, path)| {
-                line.replace(path, name)
+                sb_replay::mask_root(&line, path, name)
             })
     }
 
@@ -492,9 +525,10 @@ pub async fn run_world(spec: Value, log_dir: String) -> Value {
     sb_log::create_logger("debug", &format!("{log_dir}/gate.log")).unwrap();
     let temp = TempDir::new().unwrap();
     let base = temp.path();
-    let root = format!("{base}/project");
+    // As the gate's `realpath` names it, with the system's separator.
+    let root = sb_js::path::join(&[&base, "project"]);
     std::fs::create_dir(&root).unwrap();
-    let alias = format!("{base}/link");
+    let alias = sb_js::path::join(&[&base, "link"]);
     sb_log::node_fs::symlink(&root, &alias).unwrap();
     let shared = Rc::new(Shared {
         trace: RefCell::default(),

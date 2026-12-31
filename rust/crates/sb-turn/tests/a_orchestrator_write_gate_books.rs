@@ -77,7 +77,7 @@ fn chat_project(name: &str) -> Rc<Project> {
         std::env::temp_dir().join(format!("strada-gate-books-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
-    let root = std::fs::canonicalize(root).unwrap();
+    let root = sb_log::node_fs::canonicalize(root).unwrap();
     let dir = root.to_str().unwrap().to_owned();
     let db = sb_sqlite::Db::spawn().unwrap();
     let storage = TaskStorage::new(db.clone(), format!("{dir}/tasks.db"))

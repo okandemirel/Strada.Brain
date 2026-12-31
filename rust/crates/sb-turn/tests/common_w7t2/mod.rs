@@ -221,8 +221,8 @@ impl Trace {
     }
 
     pub fn mask(&self, line: &str) -> String {
-        line.replace(&self.project, "<root>")
-            .replace(&self.kiln, "<kiln>")
+        let line = sb_replay::mask_root(line, &self.project, "<root>");
+        sb_replay::mask_root(&line, &self.kiln, "<kiln>")
     }
 
     pub fn push(&self, line: &str) {
