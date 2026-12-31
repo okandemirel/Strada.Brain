@@ -93,8 +93,8 @@ const PAIRED: &[&str] = &[
 ];
 
 const ALONE: &[&str] = &[
-    "mkdir", "mkdirp", "unlink", "realpath", "native", "stat", "lstat", "times", "ltimes",
-    "readonly", "writable", "create",
+    "exists", "mkdir", "mkdirp", "unlink", "realpath", "native", "stat", "lstat", "times",
+    "ltimes", "readonly", "writable", "create",
 ];
 
 const PAIRS: &[&str] = &["rename", "copy", "symlink"];
@@ -108,6 +108,7 @@ const ops = {
   mkdir: (a) => { fs.mkdirSync(a, { recursive: true }); },
   mkdirp: (a) => fsp.mkdir(a, { recursive: true }).then(() => {}),
   unlink: (a) => fs.unlinkSync(a),
+  exists: (a) => fs.existsSync(a),
   realpath: (a) => fs.realpathSync(a),
   native: (a) => fs.realpathSync.native(a),
   stat: (a) => about(fs.statSync(a, big)),
@@ -223,6 +224,7 @@ fn ours(op: &str, paths: &[String]) -> Value {
             .map(|()| Value::Null)
             .or_else(|(error, at)| Ok(format!("{}, mkdir '{at}'", node_fs::reason(&error)).into())),
         "unlink" => node_fs::remove_file(a).map(|()| Value::Null),
+        "exists" => Ok(node_fs::exists(a).into()),
         "realpath" => node_fs::realpath_js(a).map(Value::from),
         "native" => node_fs::canonicalize(a).map(|p| p.to_string_lossy().into_owned().into()),
         "stat" => fs::metadata(node_fs::named(a)).and_then(|found| numbers(a, &found)),
