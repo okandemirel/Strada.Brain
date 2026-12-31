@@ -470,6 +470,8 @@ fn run_script(program: Option<&Path>, args: &[&str], extra: &[(&str, &str)]) -> 
         // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
         .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
         .env("TMPDIR", &root)
+        // Node asks `TEMP` for the temporary folder on Windows.
+        .env("TEMP", &root)
         .env("STRADA_DEV_REPO_ROOT", &root)
         .env("GITHUB_ACTIONS", "true")
         .env("GITHUB_STEP_SUMMARY", &summary)

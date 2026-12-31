@@ -13,6 +13,16 @@ use sb_log::runtime_paths::Env;
 
 /// `os.tmpdir()`.
 pub(crate) fn tmp_dir(env: &Env) -> String {
+    // Node's `os.tmpdir()` on Windows: `TEMP`, `TMP`, else the system folder's, and never
+    // `TMPDIR`. An environment that names none leaves it to this process's.
+    if cfg!(windows) {
+        return sb_log::node_process::windows_tmpdir(|name| {
+            env.get(name)
+                .filter(|value| !value.is_empty())
+                .cloned()
+                .or_else(|| std::env::var(name).ok())
+        });
+    }
     let given = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|name| env.get(*name).filter(|d| !d.is_empty()));

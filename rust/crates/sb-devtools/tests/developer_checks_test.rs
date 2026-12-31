@@ -142,6 +142,12 @@ impl World {
         env: &[(String, String)],
     ) -> (Option<i32>, String, String) {
         let root = &self.root;
+        // Node asks `TEMP` for the temporary folder on Windows, `TMPDIR` elsewhere.
+        let temp = env
+            .iter()
+            .find(|(name, _)| name == "TMPDIR")
+            .map_or("<ROOT>/tmp", |(_, value)| value.as_str());
+        let windows_temp = cfg!(windows).then(|| ("TEMP", temp.replace("<ROOT>", root)));
         let ran = Command::new(env!("CARGO_BIN_EXE_strada-dev"))
             .arg(command)
             .args(args.iter().map(|a| a.replace("<ROOT>", root)))
@@ -155,6 +161,7 @@ impl World {
             .env("STRADA_DEV_REPO_ROOT", root)
             .envs(libuv_env())
             .envs(env.iter().map(|(k, v)| (k, v.replace("<ROOT>", root))))
+            .envs(windows_temp)
             .output()
             .unwrap();
         (

@@ -83,6 +83,8 @@ impl World {
             .env("PATH", format!("{root}/bin:/usr/bin:/bin"))
             .env("HOME", format!("{root}/home"))
             .env("TMPDIR", format!("{root}/tmp"))
+            // Node asks `TEMP` for the temporary folder on Windows.
+            .env("TEMP", format!("{root}/tmp"))
             .env("STRADA_DEV_REPO_ROOT", root);
         command
     }
