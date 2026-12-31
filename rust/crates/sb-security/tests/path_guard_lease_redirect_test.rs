@@ -37,7 +37,7 @@ fn rewrites_an_absolute_path_under_the_owner_checkout_into_the_lease() {
     let named = format!("{owner}/Assets/Scenes/Observatory.unity");
     assert_eq!(
         redirect_real_checkout_path(&lease, &named).as_deref(),
-        Some("Assets/Scenes/Observatory.unity")
+        Some(native("Assets/Scenes/Observatory.unity").as_str())
     );
     assert_eq!(
         redirect_real_checkout_path(&lease, &owner).as_deref(),

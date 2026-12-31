@@ -46,12 +46,18 @@ fn names_the_new_checkout_when_rewritten_at_the_same_size_inside_one_tick() {
     let (_dir, root, file) = lease();
     pin(now_ns());
     write(&file, &owner_record(GAME_A));
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_A));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_A).as_str())
+    );
     write(&file, &owner_record(GAME_B));
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_B));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_B).as_str())
+    );
     assert_eq!(
         redirect_real_checkout_path(&root, &format!("{GAME_B}/Assets/a.cs")).as_deref(),
-        Some("Assets/a.cs")
+        Some(native("Assets/a.cs").as_str())
     );
     assert_eq!(
         redirect_real_checkout_path(&root, &format!("{GAME_A}/Assets/a.cs")),
@@ -65,10 +71,16 @@ fn reads_a_settled_owner_file_again_when_its_ctime_moved() {
     let old = now_ns() - 7200 * SECOND_NS;
     pin(old);
     write(&file, &owner_record(GAME_A));
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_A));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_A).as_str())
+    );
     write(&file, &owner_record(GAME_B));
     pin_owner_times(Some((old, old + 3600 * SECOND_NS)));
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_B));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_B).as_str())
+    );
 }
 
 #[test]
@@ -77,9 +89,15 @@ fn judges_a_copied_owner_file_by_its_ctime() {
     let (_dir, root, file) = lease();
     pin_owner_times(Some((now_ns() - 7200 * SECOND_NS, now_ns())));
     write(&file, &owner_record(GAME_A));
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_A));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_A).as_str())
+    );
     write(&file, &owner_record(GAME_B));
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_B));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_B).as_str())
+    );
 }
 
 #[test]
@@ -87,10 +105,16 @@ fn reads_a_settled_owner_file_again_when_its_size_changed() {
     let (_dir, root, file) = lease();
     pin(now_ns() - 7200 * SECOND_NS);
     write(&file, &owner_record(GAME_A));
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_A));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_A).as_str())
+    );
     let longer = "/Users/x/GameA-next";
     write(&file, &owner_record(longer));
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(longer));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(longer).as_str())
+    );
 }
 
 #[test]
@@ -98,11 +122,17 @@ fn reads_a_settled_owner_file_again_when_another_file_replaced_it() {
     let (_dir, root, file) = lease();
     pin(now_ns() - 7200 * SECOND_NS);
     write(&file, &owner_record(GAME_A));
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_A));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_A).as_str())
+    );
     let next = format!("{file}.tmp");
     write(&next, &owner_record(GAME_B));
     fs::rename(&next, &file).unwrap();
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_B));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_B).as_str())
+    );
 }
 
 #[test]
@@ -110,12 +140,18 @@ fn still_serves_a_settled_unchanged_owner_file_from_memory() {
     let (_dir, root, file) = lease();
     pin(now_ns() - 3600 * SECOND_NS);
     write(&file, &owner_record(GAME_A));
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_A));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_A).as_str())
+    );
     let reads = owner_reads();
-    assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_A));
+    assert_eq!(
+        lease_owner_root_of(&root).as_deref(),
+        Some(resolved(GAME_A).as_str())
+    );
     assert_eq!(
         redirect_real_checkout_path(&root, &format!("{GAME_A}/Assets/a.cs")).as_deref(),
-        Some("Assets/a.cs")
+        Some(native("Assets/a.cs").as_str())
     );
     assert_eq!(owner_reads(), reads);
 }
@@ -128,7 +164,10 @@ fn remembers_settled_owners_and_no_more_than_the_bound() {
         let root = lease.join(&format!("task-{i:x}"));
         mkdirs(&root);
         write(&format!("{root}/{OWNER}"), &owner_record(GAME_A));
-        assert_eq!(lease_owner_root_of(&root).as_deref(), Some(GAME_A));
+        assert_eq!(
+            lease_owner_root_of(&root).as_deref(),
+            Some(resolved(GAME_A).as_str())
+        );
     }
     assert_eq!(owners_held(), PATH_GUARD_CACHE_MAX_ROOTS);
 }

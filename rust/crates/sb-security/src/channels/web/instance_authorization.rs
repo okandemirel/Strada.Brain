@@ -141,7 +141,7 @@ fn stat(path: &str) -> Result<(), String> {
     if hooks::HOOKS.with(|h| {
         h.borrow().untraversable.as_deref().is_some_and(|dir| {
             path.strip_prefix(dir)
-                .is_some_and(|rest| rest.starts_with('/'))
+                .is_some_and(|rest| rest.starts_with(sb_js::path::SEP))
         })
     }) {
         return Err("EACCES".to_owned());
