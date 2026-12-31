@@ -237,3 +237,40 @@ git 2.44 or newer (`xtask/RECORD-W11-GATE1.md`) and this container has 2.43. The
 cases of `src/tests/fix-guarded.test.ts` fail here too. That crate is untouched by this branch.
 
 Second follow-up end: Thu Dec 31 02:39:58 UTC 2026
+
+## Third follow-up
+
+`dotnet_build` and `dotnet_test` are registered read-only in the original but throw on `null`,
+so the port now does not run them either. This replaces the second "Not covered" item of "Second
+follow-up".
+
+Every tool the original registers as read-only was run on `null` and on `{}`
+(`fixtures/sb-agent/W8-AGT3/third-follow-up.ts`, `.json`; a fake `dotnet` and a logging `git`
+in front of the real one, everything in a temporary folder).
+
+| Tool | On `null` in the original | On `{}` |
+| --- | --- | --- |
+| `dotnet_build` | throws at `project` | starts `dotnet` |
+| `dotnet_test` | throws at `project` | starts `dotnet` |
+| `git_diff` | throws at `staged` | starts `git` |
+| `git_log` | throws at `count` | starts `git` |
+
+These four are now in the table in `tool_execution.rs`. `git_status` and `git_branch_list` read no
+field and run `git` on `null` in the original too, so they stay as they were. No read-only tool
+wrote a file.
+
+Test: `tests/ported_agt3_read_only_programs.rs`; before the repair 8 of its 24 cases differed.
+
+### Gates (Linux, Node 26.15.0, fake `gh`, `claude` and `codex` first on `PATH`)
+
+Base: `origin/feat/rust-next` at `2275a9d50`, not merged again. Code tested at `4bcda29bd`. macOS not
+run. No real `dotnet` was started (none is installed).
+
+| Command | Result |
+| --- | --- |
+| `cargo fmt --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test -p sb-agent` | 459 passed, 0 failed |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
+
+Third follow-up end: Thu Dec 31 03:05:00 UTC 2026
