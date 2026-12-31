@@ -600,8 +600,7 @@ impl Orchestrator {
     ) -> SupervisorContext {
         let this = self.clone();
         let record: RecordProviderUsage = Rc::new(move |provider, usage, on_usage, model| {
-            // The original's sink would throw into the served call; a sink answers nothing here.
-            let _ = this.record_provider_usage(provider, usage, on_usage.as_ref(), model);
+            this.record_provider_usage(provider, usage, on_usage.as_ref(), model)
         });
         let on_usage = params.on_usage.clone().map(|sink| {
             Rc::new(move |usage: WorkerUsageEvent| {

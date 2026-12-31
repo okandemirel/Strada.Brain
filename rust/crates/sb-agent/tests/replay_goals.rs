@@ -412,6 +412,7 @@ async fn decomposition(op: String, input: Value, home: String) -> Value {
                 model.map_or(Value::Null, s),
                 Value::from(passed),
             ]));
+            Ok(())
         }),
     };
     mark();

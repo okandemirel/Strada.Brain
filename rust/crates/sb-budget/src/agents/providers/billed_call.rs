@@ -59,16 +59,9 @@ pub fn report_served_usage(
     response: ServedReply<'_>,
     provider_name: &str,
     asked: Option<&AskedModel>,
-) -> Option<UnmeasuredUsage> {
-    let mut forward = |served| {
-        if let Some(sink) = sink {
-            sink(served);
-        }
-        Ok(())
-    };
+) -> Result<Option<UnmeasuredUsage>, AppError> {
+    let mut forward = |served| sink.map_or(Ok(()), |sink| sink(served));
     report_served_into(&mut forward, response, provider_name, asked)
-        .ok()
-        .flatten()
 }
 
 /// Bill what a call that threw had already spent. False: the spend was not measured.
@@ -77,14 +70,9 @@ pub fn report_failed_call_usage(
     err: &AppError,
     provider_name: &str,
     asked: Option<&AskedModel>,
-) -> bool {
-    let mut forward = |served| {
-        if let Some(sink) = sink {
-            sink(served);
-        }
-        Ok(())
-    };
-    report_failed_into(&mut forward, err, provider_name, asked).unwrap_or(true)
+) -> Result<bool, AppError> {
+    let mut forward = |served| sink.map_or(Ok(()), |sink| sink(served));
+    report_failed_into(&mut forward, err, provider_name, asked)
 }
 
 /// A sink that can throw, as the process ledger can.

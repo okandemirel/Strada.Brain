@@ -9,4 +9,5 @@ pub struct ServedUsage {
     pub usage: TokenUsage,
 }
 
-pub type ServedUsageSink = std::rc::Rc<dyn Fn(ServedUsage)>;
+/// Fails when the cost cannot be recorded, as the original's sink throws.
+pub type ServedUsageSink = std::rc::Rc<dyn Fn(ServedUsage) -> Result<(), crate::error::AppError>>;
