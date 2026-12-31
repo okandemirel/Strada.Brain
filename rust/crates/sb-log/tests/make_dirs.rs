@@ -74,7 +74,12 @@ fn the_asynchronous_call_names_where_it_stopped() {
             let code = reason(&e).split(':').next().unwrap_or_default().to_owned();
             (code, stopped)
         });
-        let refused = refused.map(|(code, stopped)| (code.to_owned(), at(stopped)));
+        // On Windows Node names the folder as it asked the system for it.
+        let shown = |stopped: &str| match cfg!(windows) {
+            true => at(stopped).replace('/', "\\"),
+            false => at(stopped),
+        };
+        let refused = refused.map(|(code, stopped)| (code.to_owned(), shown(stopped)));
         assert_eq!(stopped, refused);
     }
     fs::remove_dir_all(&dir).expect("removed");

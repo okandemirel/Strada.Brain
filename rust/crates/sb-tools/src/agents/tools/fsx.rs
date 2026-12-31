@@ -51,7 +51,7 @@ pub fn set_file_id(path: &str, id: (u64, u64)) {
 }
 
 pub fn stat(path: &str) -> Result<Stats, FsError> {
-    let found = fs::metadata(checked(path)?).map_err(failed("stat", path))?;
+    let found = fs::metadata(node_fs::named(checked(path)?)).map_err(failed("stat", path))?;
     #[cfg(unix)]
     let (mtime_ms, dev, ino) = {
         use std::os::unix::fs::MetadataExt;
@@ -62,15 +62,13 @@ pub fn stat(path: &str) -> Result<Stats, FsError> {
         )
     };
     #[cfg(not(unix))]
-    let (mtime_ms, dev, ino) = (
-        found
-            .modified()
-            .ok()
-            .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0.0, |since| since.as_secs_f64() * 1e3),
-        0,
-        0,
-    );
+    let (dev, ino) = node_fs::identity(&found, path).map_err(failed("stat", path))?;
+    #[cfg(not(unix))]
+    let mtime_ms = found
+        .modified()
+        .ok()
+        .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0.0, |since| since.as_secs_f64() * 1e3);
     #[cfg(any(test, feature = "test-hooks"))]
     let (dev, ino) = FILE_IDS
         .with_borrow(|ids| ids.get(path).copied())
@@ -87,7 +85,8 @@ pub fn stat(path: &str) -> Result<Stats, FsError> {
 
 /// `readFile(path)`.
 pub fn read(path: &str) -> Result<Vec<u8>, FsError> {
-    let mut opened = fs::File::open(checked(path)?).map_err(failed("open", path))?;
+    let mut opened =
+        fs::File::open(node_fs::named(checked(path)?)).map_err(failed("open", path))?;
     let size = opened
         .metadata()
         .map_or(0, |m| if m.is_file() { m.len() } else { 0 });
@@ -118,7 +117,7 @@ pub fn read_utf8(path: &str) -> Result<String, FsError> {
 }
 
 pub fn real_path(path: &str) -> Result<String, FsError> {
-    fs::canonicalize(checked(path)?)
+    node_fs::canonicalize(checked(path)?)
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(failed("realpath", path))
 }
@@ -129,7 +128,7 @@ pub fn make_dirs(path: &str) -> Result<(), FsError> {
 }
 
 pub fn unlink(path: &str) -> Result<(), FsError> {
-    fs::remove_file(checked(path)?).map_err(failed("unlink", path))
+    node_fs::remove_file(checked(path)?).map_err(failed("unlink", path))
 }
 
 /// `readdir(path, { withFileTypes: true })`, and without the types: the names are sorted.

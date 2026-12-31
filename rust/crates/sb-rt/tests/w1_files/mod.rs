@@ -446,6 +446,11 @@ pub fn atomic(spec: &Value) -> Vec<String> {
                                     .to_string()
                                     .replace(&root.replace('\\', "\\\\"), "$T")
                                     .replace(&root, "$T");
+                                // There Node names a file by what it asked the system for.
+                                let message = match cfg!(windows) {
+                                    true => message.replace('\\', "/"),
+                                    false => message,
+                                };
                                 format!("error {code} {}", untemp(&message))
                             }
                         },

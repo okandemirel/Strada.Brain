@@ -21,7 +21,7 @@ impl FsError {
         let code = reason.split(':').next().unwrap_or_default().to_owned();
         FsError {
             code,
-            message: format!("{reason}, {at}"),
+            message: format!("{reason}, {}", node_fs::call(at)),
         }
     }
 }

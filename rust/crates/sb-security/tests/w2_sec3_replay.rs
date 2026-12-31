@@ -865,6 +865,11 @@ fn tls(case: &Case) -> Value {
     let written = sb_js::json::stringify(&out).expect("json");
     // As JSON writes it, each `\` twice.
     let root_text = root_text.replace('\\', "\\\\");
+    // Node on Windows names a file by what it asked the system for.
+    let written = match cfg!(windows) {
+        true => written.replace(&format!("{root_text}\\\\"), "$D/"),
+        false => written,
+    };
     sb_js::json::parse(&written.replace(&root_text, "$D")).expect("json")
 }
 

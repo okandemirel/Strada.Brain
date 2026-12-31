@@ -40,7 +40,7 @@ fn executable(path: &str) -> bool {
 
 #[cfg(not(unix))]
 fn executable(path: &str) -> bool {
-    std::fs::metadata(path).is_ok()
+    std::fs::metadata(sb_log::node_fs::named(path)).is_ok()
 }
 
 /// The resolved, link-free path of a script inside `project_root` that may be executed.

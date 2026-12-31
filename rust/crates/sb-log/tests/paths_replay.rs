@@ -152,11 +152,9 @@ fn build(tree: &str, entries: &Value) {
         let [path, content] = entry.as_array().unwrap() else {
             panic!("{entry:?}");
         };
-        // `nul` is a device to Windows, not a folder's name; its case is left out there.
-        if cfg!(windows) && utf8(path).starts_with("nul/") {
-            continue;
-        }
+        // `nul` is a folder's name to Node on Windows too.
         let full = Path::new(tree).join(utf8(path));
+        let full = sb_log::node_fs::named(&full);
         match content.as_str() {
             None => std::fs::create_dir_all(full).unwrap(),
             Some(text) => {
@@ -168,9 +166,8 @@ fn build(tree: &str, entries: &Value) {
 }
 
 /// Windows' `chdir` says `ENOENT` of a file, its current folder keeps the link it was entered
-/// by, it says `ENOENT` of a name that is too long, and `nul` names a device there. Listed in `sb-proc/RECORD-W10-WIN1.md`.
-const ANSWERS_BY_THE_SYSTEM: [&str; 6] = [
-    "install root from nul/a/b",
+/// by, and it says `ENOENT` of a name that is too long there. Listed in `sb-proc/RECORD-W10-WIN1.md`.
+const ANSWERS_BY_THE_SYSTEM: [&str; 5] = [
     "a checkout that is a file",
     "a home at 9",
     "a home at 10",

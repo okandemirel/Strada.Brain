@@ -48,7 +48,7 @@ pub fn libuv_order<T>(items: &mut [T], name: impl FnMut(&T) -> std::ffi::OsStrin
 /// `readdirSync(dir, { withFileTypes: true })`, and the promise form.
 pub fn read_dir_sorted(dir: impl AsRef<Path>) -> io::Result<Vec<DirEntry>> {
     let mut entries = Vec::new();
-    for entry in fs::read_dir(dir)? {
+    for entry in fs::read_dir(crate::path::named(&dir))? {
         let entry = entry?;
         let os_name = entry.file_name();
         entries.push(DirEntry {
@@ -88,7 +88,8 @@ pub fn read_dir_recursive(dir: impl AsRef<Path>) -> io::Result<Vec<Found>> {
             let relative = under.join(&entry.os_name);
             let descend = entry.kind == Kind::Directory
                 || entry.kind == Kind::Symlink
-                    && fs::metadata(root.join(&relative)).is_ok_and(|m| m.is_dir());
+                    && fs::metadata(crate::path::named(&root.join(&relative)))
+                        .is_ok_and(|m| m.is_dir());
             if descend {
                 pending.push_back(relative.clone());
             }

@@ -172,7 +172,10 @@ pub(super) fn update_unity_manifest_dependency(
     reference: &str,
 ) -> Result<(), String> {
     let parsed = std::fs::File::open(host.fs(file))
-        .map_err(|e| format!("{}, open '{file}'", node_fs::reason(&e)))
+        .map_err(|e| {
+            let at = format!("open '{file}'");
+            format!("{}, {}", node_fs::reason(&e), node_fs::call(&at))
+        })
         .and_then(|mut opened| {
             let mut bytes = Vec::new();
             io::Read::read_to_end(&mut opened, &mut bytes)
@@ -202,6 +205,8 @@ pub(super) fn update_unity_manifest_dependency(
     next.insert("dependencies", Value::Object(sorted));
     let mut text = json::stringify_pretty(&Value::Object(next), "  ").map_err(|e| e.message)?;
     text.push('\n');
-    std::fs::write(host.fs(file), text)
-        .map_err(|e| format!("{}, open '{file}'", node_fs::reason(&e)))
+    std::fs::write(host.fs(file), text).map_err(|e| {
+        let at = format!("open '{file}'");
+        format!("{}, {}", node_fs::reason(&e), node_fs::call(&at))
+    })
 }

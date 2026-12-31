@@ -79,7 +79,7 @@ const JOIN_DEPTH: usize = 4_400;
 
 /// `at` is what follows Node's comma: `open '/x'`.
 fn system(error: &io::Error, at: &str) -> EnvFileError {
-    EnvFileError::System(format!("{}, {at}", node_fs::reason(error)))
+    EnvFileError::System(format!("{}, {}", node_fs::reason(error), node_fs::call(at)))
 }
 
 /// What `readFile` throws.

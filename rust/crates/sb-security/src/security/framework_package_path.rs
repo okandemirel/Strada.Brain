@@ -152,7 +152,7 @@ pub async fn manifest_write_refusal(
         Some(before) => Some(before),
         None => {
             read = ready(
-                std::fs::read(full_path)
+                std::fs::read(sb_log::node_fs::named(full_path))
                     .ok()
                     .map(|bytes| String::from_utf8_lossy(&bytes).into_owned()),
             )

@@ -99,7 +99,7 @@ pub fn resolve_launch_cwd(env: &Env, home_dir: &str) -> String {
 const PACKAGE_NAME: &str = "strada-brain";
 
 fn is_strada_package_root(dir: &str) -> bool {
-    let Ok(bytes) = std::fs::read(path::join(&[dir, "package.json"])) else {
+    let Ok(bytes) = std::fs::read(path::named(&path::join(&[dir, "package.json"]))) else {
         return false;
     };
     json::parse(&String::from_utf8_lossy(&bytes)).is_ok_and(|pkg| {
@@ -199,7 +199,7 @@ pub fn resolve_runtime_paths(options: &RuntimePathOptions) -> RuntimePaths {
     let source_checkout = options
         .source_checkout
         .or_else(|| explicit_source_checkout(env))
-        .unwrap_or_else(|| Path::new(&path::join(&[&install_root, ".git"])).exists());
+        .unwrap_or_else(|| path::named(&path::join(&[&install_root, ".git"])).exists());
     let config_root = if source_checkout {
         install_root.clone()
     } else {
@@ -239,7 +239,8 @@ impl fmt::Display for RuntimePathsError {
                 write!(f, "Source checkout runtime root does not exist: {root}")
             }
             RuntimePathsError::Mkdir { path, source } => {
-                write!(f, "{}, mkdir '{path}'", node_fs::reason(source))
+                let at = format!("mkdir '{path}'");
+                write!(f, "{}, {}", node_fs::reason(source), node_fs::call(&at))
             }
             RuntimePathsError::Chdir { from, to, source } => {
                 write!(f, "{}, chdir '{from}' -> '{to}'", node_fs::reason(source))
@@ -258,7 +259,7 @@ pub fn initialize_runtime_environment(
     let root = runtime.config_root.clone();
     let launch_cwd = safe_current_working_directory(&root);
 
-    if runtime.source_checkout && !Path::new(&root).exists() {
+    if runtime.source_checkout && !path::named(&root).exists() {
         return Err(RuntimePathsError::MissingRoot(root));
     }
     if !runtime.source_checkout {

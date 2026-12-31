@@ -125,7 +125,7 @@ fn open(full_path: &str, flags: i32, mode: u32) -> Result<File, Error> {
     }
     options.truncate(flags & libc::O_TRUNC != 0);
     options
-        .open(full_path)
+        .open(node_fs::named(full_path))
         .map_err(|e| failed(&e, &format!("open '{full_path}'")))
 }
 
@@ -138,7 +138,7 @@ pub async fn open_no_follow(
     mode: Option<u32>,
 ) -> Result<Rc<File>, Error> {
     let full_path = full_path.as_str();
-    let before = ready(fs::symlink_metadata(full_path).ok()).await;
+    let before = ready(fs::symlink_metadata(node_fs::named(full_path)).ok()).await;
     if before.is_some_and(|m| m.is_symlink()) {
         return Err(refused(full_path));
     }
@@ -157,7 +157,7 @@ pub async fn open_no_follow(
     let checked = async {
         let (opened, at_path) = ready((
             handle.metadata().map_err(|e| failed(&e, "fstat")),
-            fs::symlink_metadata(full_path)
+            fs::symlink_metadata(node_fs::named(full_path))
                 .map_err(|e| failed(&e, &format!("lstat '{full_path}'"))),
         ))
         .await;

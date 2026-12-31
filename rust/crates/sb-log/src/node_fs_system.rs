@@ -6,13 +6,15 @@ use std::fs::{self, File, Metadata, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub use sb_js::path::named;
+
 /// `fs.realpathSync.native(p)`, which `fs/promises` `realpath` is too.
 ///
 /// # Errors
 ///
 /// What the system refused.
 pub fn canonicalize(p: impl AsRef<Path>) -> io::Result<PathBuf> {
-    let real = fs::canonicalize(p)?;
+    let real = fs::canonicalize(named(&p))?;
     #[cfg(windows)]
     let real = plain(real);
     Ok(real)
@@ -20,7 +22,7 @@ pub fn canonicalize(p: impl AsRef<Path>) -> io::Result<PathBuf> {
 
 /// The path without `\\?\`, as libuv hands it over.
 #[cfg(windows)]
-fn plain(real: PathBuf) -> PathBuf {
+pub(crate) fn plain(real: PathBuf) -> PathBuf {
     let text = real.to_string_lossy();
     if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
         PathBuf::from(format!(r"\\{share}"))
@@ -63,17 +65,17 @@ pub fn realpath_js(p: &str) -> io::Result<String> {
     let mut links = 0;
     'walk: loop {
         let mut at = root_length(&path);
-        fs::symlink_metadata(path.get(..at).unwrap_or_default())?;
+        fs::symlink_metadata(named(path.get(..at).unwrap_or_default()))?;
         while at < path.len() {
             let rest = path.get(at..).unwrap_or_default();
             let end = rest.find(['\\', '/']).map_or(path.len(), |i| at + i);
             let base = path.get(..end).unwrap_or_default().to_owned();
-            if fs::symlink_metadata(&base)?.is_symlink() {
+            if fs::symlink_metadata(named(&base))?.is_symlink() {
                 links += 1;
                 if links > 32 {
                     return Err(super::node_fs::node_error("ELOOP"));
                 }
-                let target = fs::read_link(&base)?;
+                let target = fs::read_link(named(&base))?;
                 let target = plain(target).to_string_lossy().into_owned();
                 let previous = win32::dirname(&base);
                 let resolved = win32::resolve(&[&previous, &target], cwd);
@@ -211,7 +213,7 @@ fn information_at(path: &Path, link: bool) -> io::Result<Information> {
     let file = OpenOptions::new()
         .access_mode(0)
         .custom_flags(flags)
-        .open(path)?;
+        .open(named(&path))?;
     information(&file)
 }
 
@@ -269,7 +271,7 @@ pub fn times_ns(found: &Metadata, path: impl AsRef<Path>) -> io::Result<(i128, i
     let file = OpenOptions::new()
         .access_mode(0)
         .custom_flags(flags)
-        .open(path)?;
+        .open(named(&path))?;
     // SAFETY: the structure is plain numbers, its size is given, and the handle is open.
     let mut basic: FILE_BASIC_INFO = unsafe { std::mem::zeroed() };
     let done = unsafe {
@@ -376,8 +378,9 @@ pub fn set_mode(p: impl AsRef<Path>, mode: u32) -> io::Result<()> {
 /// What the system refused.
 #[cfg(not(unix))]
 pub fn set_mode(p: impl AsRef<Path>, mode: u32) -> io::Result<()> {
-    let p = p.as_ref();
-    let mut permissions = fs::metadata(p)?.permissions();
+    let p = &named(&p);
+    // Of a link it is the link's own.
+    let mut permissions = fs::symlink_metadata(p)?.permissions();
     permissions.set_readonly(mode & 0o200 == 0);
     fs::set_permissions(p, permissions)
 }
@@ -417,8 +420,12 @@ pub fn symlink(target: &str, link: &str) -> io::Result<()> {
                 .map(|d| d.to_string_lossy().into_owned())
                 .unwrap_or_default()
         });
-        let target = target.replace('/', "\\");
-        if fs::metadata(named).is_ok_and(|m| m.is_dir()) {
+        let target = match sb_js::path::win32::is_absolute(target) {
+            true => self::named(target),
+            false => PathBuf::from(target.replace('/', "\\")),
+        };
+        let link = self::named(link);
+        if fs::metadata(self::named(&named)).is_ok_and(|m| m.is_dir()) {
             std::os::windows::fs::symlink_dir(target, link)
         } else {
             std::os::windows::fs::symlink_file(target, link)
@@ -433,7 +440,7 @@ pub fn symlink(target: &str, link: &str) -> io::Result<()> {
 ///
 /// What the system refused.
 pub fn create(p: impl AsRef<Path>) -> io::Result<File> {
-    let p = p.as_ref();
+    let p = &named(&p);
     let made = File::create(p);
     #[cfg(windows)]
     let made = made.map_err(|refused| {
@@ -482,15 +489,7 @@ pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
 fn wide(p: &Path) -> io::Result<Vec<u16>> {
     use std::os::windows::ffi::OsStrExt;
 
-    let named = match p.to_str() {
-        Some(text) => PathBuf::from(sb_js::path::win32::to_namespaced_path(text, || {
-            std::env::current_dir()
-                .map(|d| d.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        })),
-        None => p.to_owned(),
-    };
-    let mut wide: Vec<u16> = named.as_os_str().encode_wide().collect();
+    let mut wide: Vec<u16> = named(p).as_os_str().encode_wide().collect();
     if wide.contains(&0) {
         return Err(super::node_fs::node_error("EINVAL"));
     }
@@ -505,7 +504,7 @@ fn wide(p: &Path) -> io::Result<Vec<u16>> {
 ///
 /// What the system refused.
 pub fn remove_file(p: impl AsRef<Path>) -> io::Result<()> {
-    let p = p.as_ref();
+    let p = &named(&p);
     let removed = fs::remove_file(p);
     #[cfg(windows)]
     let removed = removed.or_else(|refused| {

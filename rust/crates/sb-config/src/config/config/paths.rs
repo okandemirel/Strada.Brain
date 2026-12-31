@@ -102,7 +102,8 @@ pub fn resolve_mcp_config_path(env: &Env, host: &Host) -> String {
 }
 
 fn failed(e: &io::Error, syscall: &str, path: &str) -> String {
-    format!("{}, {syscall} '{path}'", node_fs::reason(e))
+    let at = format!("{syscall} '{path}'");
+    format!("{}, {}", node_fs::reason(e), node_fs::call(&at))
 }
 
 #[cfg(unix)]
@@ -129,15 +130,6 @@ pub fn realpath_sync(p: &str, cwd: &str) -> Result<String, String> {
 #[cfg(windows)]
 fn realpath_sync_windows(p: &str, cwd: &str) -> Result<String, String> {
     let full = path::resolve(&[cwd, p], || cwd.to_owned());
-    // Node asks by the namespaced name (`\\?\C:\…`), under which a part that ends in a space
-    // or a dot is not there.
-    if let ("lstat", at) = failing_part(&full)
-        && std::path::Path::new(&at)
-            .file_name()
-            .is_some_and(|name| name.to_string_lossy().ends_with([' ', '.']))
-    {
-        return Err(failed(&node_fs::node_error("ENOENT"), "lstat", &at));
-    }
     sb_log::node_fs::realpath_js(&full).map_err(|e| {
         let (call, at) = failing_part(&full);
         failed(&e, call, &at)
@@ -152,14 +144,11 @@ fn failing_part(full: &str) -> (&'static str, String) {
     parts.reverse();
     for part in parts {
         let at = part.to_string_lossy().into_owned();
-        let named = if at.as_bytes().get(1) == Some(&b':') {
-            std::path::PathBuf::from(format!(r"\\?\{at}"))
-        } else {
-            part.to_path_buf()
-        };
-        match fs::symlink_metadata(named) {
+        match fs::symlink_metadata(node_fs::named(part)) {
             Err(_) => return ("lstat", at),
-            Ok(found) if found.is_symlink() && fs::metadata(part).is_err() => return ("stat", at),
+            Ok(found) if found.is_symlink() && fs::metadata(node_fs::named(part)).is_err() => {
+                return ("stat", at);
+            }
             Ok(_) => {}
         }
     }
@@ -227,7 +216,8 @@ pub fn validate_project_path(project_path: &str, host: &Host) -> Result<String, 
     let missing =
         |message: &str| format!("UNITY_PROJECT_PATH does not exist: {project_path} ({message})");
     let real = realpath_sync(project_path, &host.cwd).map_err(|m| missing(&m))?;
-    let stats = fs::metadata(&real).map_err(|e| missing(&failed(&e, "stat", &real)))?;
+    let stats =
+        fs::metadata(node_fs::named(&real)).map_err(|e| missing(&failed(&e, "stat", &real)))?;
     if !stats.is_dir() {
         return Err(format!(
             "UNITY_PROJECT_PATH is not a directory: {project_path}"

@@ -7,7 +7,7 @@ use std::path::Path;
 
 pub use crate::node_fs_system::{
     atime, canonicalize, create, create_mode, file_identity, identity, links, mode_of, mtime,
-    realpath_js, remove_file, rename, set_mode, symlink, times_ns,
+    named, realpath_js, remove_file, rename, set_mode, symlink, times_ns,
 };
 
 /// The start of a Node system error, `ENOENT: no such file or directory`.
@@ -224,6 +224,36 @@ pub fn code_of_win32(error: i32) -> &'static str {
     }
 }
 
+/// A failed call as Node's message ends, given as the caller wrote the paths: `open 'a/b'`. On
+/// Windows Node names a path by what it asked the system for, so `open 'C:\here\a\b'`; only
+/// `scandir` keeps a separator at the end, and `mkdtemp` the path as it was given.
+#[cfg(not(windows))]
+pub fn call(at: &str) -> std::borrow::Cow<'_, str> {
+    at.into()
+}
+
+/// A failed call as Node's message ends, given as the caller wrote the paths: `open 'a/b'`. On
+/// Windows Node names a path by what it asked the system for, so `open 'C:\here\a\b'`; only
+/// `scandir` keeps a separator at the end, and `mkdtemp` the path as it was given.
+#[cfg(windows)]
+pub fn call(at: &str) -> std::borrow::Cow<'_, str> {
+    let quoted = at
+        .split_once(" '")
+        .and_then(|(name, rest)| Some((name, rest.strip_suffix('\'')?)));
+    let Some((name, paths)) = quoted.filter(|(name, _)| *name != "mkdtemp") else {
+        return at.into();
+    };
+    let shown = |path: &str| {
+        let asked = crate::node_fs_system::plain(named(path))
+            .to_string_lossy()
+            .into_owned();
+        let open = name == "scandir" && path.ends_with(['/', '\\']) && !asked.ends_with('\\');
+        if open { asked + "\\" } else { asked }
+    };
+    let paths: Vec<String> = paths.split("' -> '").map(shown).collect();
+    format!("{name} '{}'", paths.join("' -> '")).into()
+}
+
 /// What Node's `fs` says of a path with a NUL in it, before it asks the system. `argument` is
 /// what Node calls the parameter.
 pub fn null_byte_path(argument: &str, path: &str) -> String {
@@ -256,13 +286,19 @@ pub fn make_dirs_with_mode(dir: &Path, mode: u32) -> io::Result<()> {
 /// `mkdir(dir, { recursive: true, mode })` of `fs/promises`, Node's `MKDirpAsync`. Its error
 /// names the directory it stopped at, and a parent that is a link to nothing is `ENOTDIR`.
 pub fn make_dirs_promised(dir: &str, mode: u32) -> Result<(), (io::Error, String)> {
-    walk(Path::new(dir), mode, true)
-        .map_err(|(error, at)| (error, String::from_utf8_lossy(&at).into_owned()))
+    walk(Path::new(dir), mode, true).map_err(|(error, at)| {
+        let at = String::from_utf8_lossy(&at).into_owned();
+        #[cfg(windows)]
+        let at = crate::node_fs_system::plain(at.into())
+            .to_string_lossy()
+            .into_owned();
+        (error, at)
+    })
 }
 
 /// The error comes with the directory it is about.
 fn walk(dir: &Path, mode: u32, promised: bool) -> Result<(), (io::Error, Vec<u8>)> {
-    let mut pending = vec![dir.as_os_str().as_encoded_bytes().to_vec()];
+    let mut pending = vec![named(dir).as_os_str().as_encoded_bytes().to_vec()];
     // Those whose parent has been asked for: each only once, so the loop ends.
     let mut asked: Vec<Vec<u8>> = Vec::new();
     while let Some(next) = pending.pop() {
@@ -358,15 +394,18 @@ pub fn copy_file(from: &str, to: &str) -> io::Result<()> {
     // libuv copies with `CopyFileW` there, which keeps attributes and times itself; a file that
     // is busy because it is the source is left alone.
     #[cfg(windows)]
-    return fs::copy(from, to).map(drop).or_else(|refused| {
-        let same = || -> io::Result<bool> {
-            Ok(file_identity(&File::open(from)?)? == file_identity(&File::open(to)?)?)
-        };
-        match code(&refused) == "EBUSY" && same().unwrap_or(false) {
-            true => Ok(()),
-            false => Err(refused),
-        }
-    });
+    return fs::copy(named(from), named(to))
+        .map(drop)
+        .or_else(|refused| {
+            let same = || -> io::Result<bool> {
+                Ok(file_identity(&File::open(named(from))?)?
+                    == file_identity(&File::open(named(to))?)?)
+            };
+            match code(&refused) == "EBUSY" && same().unwrap_or(false) {
+                true => Ok(()),
+                false => Err(refused),
+            }
+        });
     #[cfg(not(windows))]
     copy_file_bytes(from, to)
 }

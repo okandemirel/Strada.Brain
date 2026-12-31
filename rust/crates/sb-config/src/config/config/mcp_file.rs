@@ -20,11 +20,12 @@ const NAME_DEPTH: usize = 4_400;
 /// `readFileSync(path, "utf8")`, the error being Node's message.
 fn read_text(path: &str, host: &Host) -> Result<String, String> {
     let at = absolute(path, host);
-    let mut file = File::open(&at).map_err(|e| {
+    let mut file = File::open(node_fs::named(&at)).map_err(|e| {
         if is_directory_refusal(&e, &at) {
             format!("{}, read", node_fs::reason(&node_fs::node_error("EISDIR")))
         } else {
-            format!("{}, open '{path}'", node_fs::reason(&e))
+            let at = format!("open '{path}'");
+            format!("{}, {}", node_fs::reason(&e), node_fs::call(&at))
         }
     })?;
     let mut bytes = Vec::new();

@@ -78,7 +78,7 @@ fn realpath(p: &str) -> Option<String> {
 
 /// `await readFile(p, "utf-8")`.
 fn read_utf8(p: &str) -> Option<String> {
-    std::fs::read(p)
+    std::fs::read(sb_log::node_fs::named(p))
         .ok()
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
@@ -118,7 +118,7 @@ enum Seen {
 #[cfg(unix)]
 fn seen(file: &str) -> Seen {
     use std::os::unix::fs::MetadataExt;
-    match std::fs::metadata(file) {
+    match std::fs::metadata(sb_log::node_fs::named(file)) {
         Ok(m) => Seen::File([
             i128::from(m.mtime()) * 1_000_000_000 + i128::from(m.mtime_nsec()),
             i128::from(m.ctime()) * 1_000_000_000 + i128::from(m.ctime_nsec()),
@@ -135,7 +135,7 @@ fn seen(file: &str) -> Seen {
 
 #[cfg(not(unix))]
 fn seen(file: &str) -> Seen {
-    match std::fs::metadata(file) {
+    match std::fs::metadata(sb_log::node_fs::named(file)) {
         Ok(m) => {
             let modified = m
                 .modified()
@@ -479,7 +479,7 @@ impl SoulLoader {
             return Ok(false);
         };
 
-        match ready(std::fs::remove_file(&valid)).await {
+        match ready(sb_log::node_fs::remove_file(&valid)).await {
             Ok(()) => {
                 let was_active = {
                     let mut state = self.state.borrow_mut();

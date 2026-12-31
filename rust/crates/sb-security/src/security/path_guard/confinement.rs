@@ -252,7 +252,7 @@ fn realpath_of_nearest(p: &str) -> String {
 /// The real path of the root, cached while the root names the same directory. `None` where
 /// the original throws: the root does not exist.
 async fn resolve_real_root(project_root: String) -> Option<String> {
-    let current = ready(fs::metadata(&project_root)).await;
+    let current = ready(fs::metadata(sb_log::node_fs::named(&project_root))).await;
     let Ok(current) = current else {
         REAL_ROOTS.with_borrow_mut(|cache| cache.0.remove(&project_root));
         return None;

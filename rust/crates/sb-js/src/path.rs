@@ -193,3 +193,27 @@ pub fn extname_posix(p: &str) -> &str {
         _ => "",
     }
 }
+
+/// `p` as Node hands it to the system. On Windows that is `path.toNamespacedPath(p)`: `a.` and
+/// `a ` are names of their own there and not other ways to write `a`, `nul` is no device, and a
+/// separator at the end says nothing.
+#[cfg(not(windows))]
+pub fn named(p: &(impl AsRef<std::path::Path> + ?Sized)) -> &std::path::Path {
+    p.as_ref()
+}
+
+/// `p` as Node hands it to the system. On Windows that is `path.toNamespacedPath(p)`: `a.` and
+/// `a ` are names of their own there and not other ways to write `a`, `nul` is no device, and a
+/// separator at the end says nothing.
+#[cfg(windows)]
+pub fn named(p: &(impl AsRef<std::path::Path> + ?Sized)) -> std::path::PathBuf {
+    let p = p.as_ref();
+    let Some(text) = p.to_str() else {
+        return p.to_owned();
+    };
+    std::path::PathBuf::from(win32::to_namespaced_path(text, || {
+        std::env::current_dir()
+            .map(|d| d.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }))
+}
