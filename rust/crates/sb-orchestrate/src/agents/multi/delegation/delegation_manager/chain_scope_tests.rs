@@ -207,7 +207,14 @@ pub(super) fn quiet_logger() {
     LOGGER.call_once(|| {
         if sb_log::logger::get_logger().is_err() {
             let file = std::env::temp_dir().join(format!("chain-scope-{}.log", std::process::id()));
-            sb_log::logger::create_logger("error", &file.to_string_lossy()).unwrap();
+            // One logger per process, made by whichever test comes first: at "info", as the
+            // agent manager's cases read info lines.
+            sb_log::logger::create_logger_with_console(
+                "info",
+                &file.to_string_lossy(),
+                Box::new(std::io::sink()),
+            )
+            .unwrap();
         }
     });
 }
