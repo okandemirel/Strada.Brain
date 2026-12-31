@@ -15,7 +15,7 @@ use sb_contracts::learning::chains::chain_types::{
 };
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_rt::Emit;
 
 use super::executor;
@@ -119,6 +119,17 @@ impl ChainToolShape for CompositeTool {
     }
 }
 
+impl CompositeTool {
+    /// `execute` over the value the model sent, which need not be an object.
+    pub async fn execute_given(
+        &self,
+        input: Value,
+        context: ToolContext,
+    ) -> Result<ToolExecutionResult, AppError> {
+        executor::execute(self.0.clone(), input, context).await
+    }
+}
+
 #[async_trait::async_trait(?Send)]
 impl IToolBase for CompositeTool {
     fn name(&self) -> String {
@@ -138,7 +149,7 @@ impl IToolBase for CompositeTool {
         input: Object,
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
-        executor::execute(self.0.clone(), input, context).await
+        self.execute_given(Value::Object(input), context).await
     }
 }
 

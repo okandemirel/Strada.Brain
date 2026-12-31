@@ -306,7 +306,7 @@ impl Orchestrator {
                 self.normalize_interactive_text(fields.get(name).unwrap_or(&Value::Undefined))
             };
             // What decides the review is what a tool dispatches, not what it is called.
-            if let Some(chain) = self.chain_operations(&tool_name, fields)? {
+            if let Some(chain) = self.chain_operations(&tool_name, &input)? {
                 return match chain {
                     BatchParse::Unreviewable { reason } => Ok(refused(format!(
                         "chain cannot be reviewed: {reason}; run its steps as separate calls"
@@ -514,8 +514,7 @@ impl Orchestrator {
         if BATCH_DISPATCH_TOOLS.contains(&tool_name) {
             return Ok(Some(self.batch_operations(input)?));
         }
-        let empty = Object::new();
-        self.chain_operations(tool_name, input.as_object().unwrap_or(&empty))
+        self.chain_operations(tool_name, input)
     }
 
     /// A batch's operations, with a dispatcher among them refused as a nested batch is.
@@ -532,7 +531,7 @@ impl Orchestrator {
     fn chain_operations(
         &self,
         tool_name: &str,
-        input: &Object,
+        input: &Value,
     ) -> Result<Option<BatchParse>, AppError> {
         struct Judge<'a>(&'a Orchestrator);
         impl ChainJudge for Judge<'_> {
@@ -549,7 +548,7 @@ impl Orchestrator {
         let Some(chain) = Self::chain_dispatch_tool(tool.as_ref()) else {
             return Ok(None);
         };
-        let parsed = parse_chain_operations(&chain.planned_operations(input), &Judge(self));
+        let parsed = parse_chain_operations(&chain.planned_operations(input)?, &Judge(self));
         Ok(Some(self.held_operations_only(parsed, |index, step| {
             format!("step {} runs {step}", index + 1)
         })))
