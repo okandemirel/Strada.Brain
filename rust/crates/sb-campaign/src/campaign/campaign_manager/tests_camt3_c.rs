@@ -1,6 +1,7 @@
 //! `campaign-manager.test.ts`, lines 9825 to 10829: the third part of this unit's cases.
 
 #![allow(clippy::unwrap_used)]
+#![deny(dead_code)]
 
 use std::rc::Rc;
 
@@ -213,6 +214,7 @@ fn a_persons_revival_of_a_failed_revision_reopens_the_gate() {
         let before = h.submitted();
 
         assert!(revive(&h, "cli-local").await);
+        h.wait_last("never approved").await;
         sleep(100.0).await;
         expect_back_at_the_gate(&h, &id, before);
 
@@ -238,6 +240,7 @@ fn a_campaign_cancelled_for_its_revision_budget_revives_with_a_fresh_budget() {
         assert_eq!(state(&h, &id), CampaignState::Cancelled);
 
         assert!(revive(&h, "cli-local").await);
+        h.wait_last("never approved").await;
         sleep(100.0).await;
         expect_back_at_the_gate(&h, &id, 1);
         assert_eq!(h.stored(&id).campaign.draft_attempts, 0.0);
@@ -257,6 +260,7 @@ fn an_outage_self_revival_of_a_revision_reopens_the_gate() {
 
         h.manager().schedule_auto_revive(&id, 20.0, None);
         wait_state(&h, &id, CampaignState::AwaitingApproval).await;
+        h.wait_last("never approved").await;
         sleep(50.0).await;
         expect_back_at_the_gate(&h, &id, before);
         assert_eq!(h.stored(&id).campaign.auto_revive_at, None);
@@ -280,6 +284,7 @@ fn planning_refuses_an_idea_mode_campaign_nobody_approved() {
         planning.campaign.state = CampaignState::Planning;
         h.save(&planning);
         h.manager().resume_active().await.unwrap();
+        wait_state(&h, &id, CampaignState::AwaitingApproval).await;
         sleep(50.0).await;
         assert_eq!(state(&h, &id), CampaignState::AwaitingApproval);
         assert_eq!(plan_calls(&h), 0);
@@ -335,7 +340,7 @@ fn a_stop_recorded_before_a_restart_lands_the_campaign_failed_and_revivable() {
                 .map(|c| c.campaign.id),
             Some(id.clone())
         );
-        assert!(h.last_text().contains("was cancelled"));
+        h.wait_last("was cancelled").await;
 
         // …and "kampanya devam" brings it back.
         assert!(revive(&h, "cli-local").await);
@@ -373,7 +378,7 @@ fn the_submission_guard_carries_a_recorded_stop_out() {
         wait_state(&h, &id, CampaignState::Failed).await;
         assert_eq!(h.submitted(), 1);
         assert!(cancelled(&h, "task_1")); // its live work is retired
-        assert!(h.last_text().contains("kampanya devam"));
+        h.wait_last("kampanya devam").await;
     });
 }
 
@@ -427,7 +432,7 @@ async fn at_the_gate(h: &Harness) -> String {
     h.tasks()
         .emit("task:completed", "task_1", "wrote docs/Game_GDD.md");
     wait_state(h, &id, CampaignState::AwaitingApproval).await;
-    assert!(h.last_text().contains("revise:"));
+    h.wait_last("revise:").await;
     id
 }
 
@@ -491,7 +496,7 @@ fn an_unanswered_gate_expires_and_revives_onto_the_same_draft() {
         let id = at_the_gate(&h).await;
         wait_state(&h, &id, CampaignState::Cancelled).await;
         assert!(last_error(&h, &id).contains("approval gate expired"));
-        assert!(h.last_text().contains("kampanya devam"));
+        h.wait_last("kampanya devam").await;
         assert!(
             !h.storage()
                 .list_active()
@@ -718,6 +723,7 @@ fn a_persons_stop_of_the_gdd_draft_stops_the_campaign() {
         user_cancel(&h, "task_1");
         h.tasks().emit("task:cancelled", "task_1", "");
         draft_moved(&h, &id).await;
+        h.wait_last("GDD draft was cancelled").await;
         sleep(100.0).await;
         let after = h.stored(&id).campaign;
         assert_eq!(after.state, CampaignState::Failed);
@@ -799,6 +805,7 @@ fn a_stop_recorded_before_a_restart_is_carried_out_without_a_delivery_report() {
         let said = h.texts().len();
         h.manager().resume_active().await.unwrap();
         wait_state(&h, &id, CampaignState::Failed).await;
+        h.wait_last("was cancelled").await;
         h.manager().resume_active().await.unwrap();
         let told = h.texts().split_off(said);
         assert_eq!(told.len(), 1);
@@ -813,7 +820,7 @@ fn a_plain_stop_whose_notice_landed_is_not_re_sent_at_boot() {
         let landed = start_gdd(&h, "# GDD");
         h.wait_submitted(1).await;
         h.fail_until_stopped(&landed, "compile exploded").await;
-        assert!(h.last_text().contains("Campaign stopped"));
+        h.wait_last("Campaign stopped").await;
         assert!(!unreported(&h).contains(&landed));
 
         // The opposite direction: a stop line the messenger never delivered is still owed.

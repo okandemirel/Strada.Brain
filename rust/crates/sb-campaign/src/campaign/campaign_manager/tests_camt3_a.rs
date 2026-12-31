@@ -63,11 +63,11 @@ fn alternating_defects_cannot_bounce_for_ever() {
     run_case(|h| async move {
         *h.settling.run_record.borrow_mut() = None;
         h.fresh("campaigns-total-budget.db");
+        h.set_planner(FakePlanner::auditing(&[]));
         h.build(|o| {
             h.with_suite(o);
             h.with_compile(o);
             h.with_builder(o);
-            h.planner().audits(&[]);
             o.delivery_resume_delay_ms = Some(20.0);
             o.implementation_revive_delay_ms = Some(10.0);
         })

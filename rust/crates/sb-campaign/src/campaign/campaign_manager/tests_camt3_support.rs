@@ -1,8 +1,12 @@
 //! The world of `campaign-manager.test.ts` (lines 1-251 and its `beforeEach`): the fake task
 //! manager, the fake planner and the collaborators the tests hand the manager, which is the
 //! whole manager with no part stood in for. Times are real ones, as the original's are.
+//!
+//! What only the other cases of the original's file set (a vision answer, a hook inside a send)
+//! has its unset value here.
 
-#![allow(clippy::unwrap_used, clippy::type_complexity, dead_code)]
+#![allow(clippy::unwrap_used, clippy::type_complexity)]
+#![deny(dead_code)]
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -19,9 +23,7 @@ use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, ProviderCapabilities, ProviderResponse, StopReason, ToolDefinition,
 };
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
-use sb_contracts::channels::channel_messages_interface::{
-    Attachment, ChannelType, IncomingMessage,
-};
+use sb_contracts::channels::channel_messages_interface::{ChannelType, IncomingMessage};
 use sb_contracts::tasks::test_verdict::TaskTestVerdict;
 use sb_contracts::tasks::types::{Task, TaskCancelReason, TaskStatus};
 use sb_js::JsString;
@@ -154,15 +156,10 @@ pub(super) struct Settling {
     /// `runRecordOnSettle`: an object's JSON text; `None` = the sprint ran no suite.
     pub(super) run_record: RefCell<Option<String>>,
     pub(super) project_root: RefCell<String>,
-    /// `onTaskCompleted = undefined`.
-    pub(super) off: Cell<bool>,
 }
 
 impl Settling {
     fn on_task_completed(&self) {
-        if self.off.get() {
-            return;
-        }
         let root = self.project_root.borrow().clone();
         let verdict = format!("{root}/Recordings/playthrough/playthrough-verdict.json");
         if Path::new(&verdict).exists() {
@@ -198,16 +195,10 @@ fn get<V: Clone>(map: &Ordered<V>, key: &str) -> Option<V> {
         .map(|(_, v)| v.clone())
 }
 
-#[derive(Clone, Debug)]
-pub(super) struct Submitted {
-    pub(super) chat_id: String,
-    pub(super) prompt: String,
-}
-
 #[derive(Default)]
 pub(super) struct FakeTasks {
-    pub(super) submitted: RefCell<Vec<Submitted>>,
-    pub(super) resumed: RefCell<Vec<String>>,
+    /// The prompt of each submit.
+    pub(super) submitted: RefCell<Vec<String>>,
     counter: Cell<usize>,
     statuses: Ordered<TaskStatus>,
     parents: Ordered<String>,
@@ -218,7 +209,6 @@ pub(super) struct FakeTasks {
     verifications: Ordered<TaskTestVerdict>,
     pub(super) cancelled: RefCell<Vec<String>>,
     cancel_reasons: Ordered<Option<TaskCancelReason>>,
-    pub(super) progress_blocks: Ordered<JsString>,
     listeners: RefCell<Vec<Listening>>,
     next_listener: Cell<u64>,
     pub(super) settling: Rc<Settling>,
@@ -287,10 +277,7 @@ impl FakeTasks {
         parent_id: Option<&str>,
     ) -> Task {
         let id = self.next_id();
-        self.submitted.borrow_mut().push(Submitted {
-            chat_id: chat_id.to_owned(),
-            prompt: prompt.to_string_lossy(),
-        });
+        self.submitted.borrow_mut().push(prompt.to_string_lossy());
         set(&self.prompts, &id, prompt.clone());
         set(&self.statuses, &id, TaskStatus::Executing);
         set(&self.created_ats, &id, now_ms());
@@ -309,7 +296,7 @@ impl FakeTasks {
 
     /// `tasks.submitted[i].prompt`.
     pub(super) fn prompt(&self, i: usize) -> String {
-        self.submitted.borrow()[i].prompt.clone()
+        self.submitted.borrow()[i].clone()
     }
 
     pub(super) fn set_created_at(&self, id: &str, at: f64) {
@@ -324,16 +311,8 @@ impl FakeTasks {
         set(&self.verifications, id, v);
     }
 
-    pub(super) fn cancel_reason(&self, id: &str) -> Option<TaskCancelReason> {
+    fn cancel_reason(&self, id: &str) -> Option<TaskCancelReason> {
         get(&self.cancel_reasons, id).flatten()
-    }
-
-    pub(super) fn set_cancel_reason(&self, id: &str, reason: Option<TaskCancelReason>) {
-        set(&self.cancel_reasons, id, reason);
-    }
-
-    pub(super) fn status_of(&self, id: &str) -> Option<TaskStatus> {
-        get(&self.statuses, id)
     }
 
     pub(super) fn mark_terminal(&self, id: &str, status: TaskStatus, result: Option<&str>) {
@@ -341,10 +320,6 @@ impl FakeTasks {
         if let Some(result) = result {
             set(&self.results, id, result.into());
         }
-    }
-
-    pub(super) fn set_status(&self, id: &str, status: TaskStatus) {
-        set(&self.statuses, id, status);
     }
 
     /// `addRetry(parentId, status)`.
@@ -499,19 +474,18 @@ impl CampaignTasks for FakeTasks {
                 && self.cancel_reason(task_id) == Some(TaskCancelReason::Superseded)
                 && reason == Some(TaskCancelReason::User)
             {
-                self.set_cancel_reason(task_id, reason);
+                set(&self.cancel_reasons, task_id, reason);
                 self.cancelled.borrow_mut().push(task_id.to_owned());
             }
             return Ok(false);
         }
         self.cancelled.borrow_mut().push(task_id.to_owned());
-        self.set_cancel_reason(task_id, reason);
+        set(&self.cancel_reasons, task_id, reason);
         set(&self.statuses, task_id, TaskStatus::Cancelled);
         Ok(true)
     }
 
     fn resume_task(&self, task_id: &str) -> Result<Option<Task>, AppError> {
-        self.resumed.borrow_mut().push(task_id.to_owned());
         let prompt = format!("resumed:{task_id}");
         Ok(Some(self.submit_task(
             "cli-local",
@@ -526,8 +500,8 @@ impl CampaignTasks for FakeTasks {
         ))
     }
 
-    fn prior_progress_summary(&self, task_id: &str) -> Result<JsString, AppError> {
-        Ok(get(&self.progress_blocks, task_id).unwrap_or_default())
+    fn prior_progress_summary(&self, _task_id: &str) -> Result<JsString, AppError> {
+        Ok(JsString::new())
     }
 
     fn on(&self, event: &'static str, listener: SettleListener) -> u64 {
@@ -551,6 +525,8 @@ impl CampaignTasks for FakeTasks {
 // ---------------------------------------------------------------- fake planner
 
 /// A ladder of `(title, prompt)`, as `planMilestones` answers it.
+/// They name no size, so the manager takes the number of milestones for both bounds; the port's
+/// ladder always carries them.
 pub(super) fn ladder(milestones: &[(&str, &str)]) -> PlannedLadder {
     PlannedLadder {
         ladder: MilestoneLadder {
@@ -567,8 +543,8 @@ pub(super) fn ladder(milestones: &[(&str, &str)]) -> PlannedLadder {
         },
         uncovered_sections: Vec::new(),
         total_sections: 0.0,
-        min_milestones: 0.0,
-        max_milestones: 0.0,
+        min_milestones: milestones.len() as f64,
+        max_milestones: milestones.len() as f64,
     }
 }
 
@@ -603,10 +579,8 @@ pub(super) struct FakePlanner {
     /// Each `planMilestones` call's GDD text.
     pub(super) plan_calls: RefCell<Vec<String>>,
     pub(super) audit: RefCell<Option<Rc<dyn Fn(&str, &[CoverageMilestone]) -> Audited>>>,
-    pub(super) audit_calls: Cell<usize>,
     /// `(gdd, requirements)`.
     pub(super) resolve: RefCell<Option<Rc<dyn Fn(&str, &[String]) -> Resolved>>>,
-    pub(super) resolve_calls: RefCell<Vec<Vec<String>>>,
 }
 
 impl FakePlanner {
@@ -624,9 +598,7 @@ impl FakePlanner {
             plan: RefCell::new(Rc::new(move |_| ready(planned.clone()))),
             plan_calls: RefCell::default(),
             audit: RefCell::default(),
-            audit_calls: Cell::new(0),
             resolve: RefCell::default(),
-            resolve_calls: RefCell::default(),
         })
     }
 
@@ -674,7 +646,6 @@ impl CampaignPlanning for FakePlanner {
         _options: Option<&CoverageResolutionOptions>,
     ) -> Result<CoverageGaps, Error> {
         let reqs: Vec<String> = requirements.iter().map(JsString::to_string_lossy).collect();
-        self.resolve_calls.borrow_mut().push(reqs.clone());
         let resolve = self.resolve.borrow().clone();
         let Some(resolve) = resolve else {
             return Err(Error::new(
@@ -695,7 +666,6 @@ impl CampaignPlanning for FakePlanner {
         milestones: &[CoverageMilestone],
         _options: &CoverageIdentityOptions,
     ) -> Result<Vec<JsString>, Error> {
-        self.audit_calls.set(self.audit_calls.get() + 1);
         let audit = self.audit.borrow().clone();
         let Some(audit) = audit else {
             return Err(Error::new("this.planner.auditCoverage is not a function"));
@@ -713,29 +683,12 @@ pub(super) struct Told {
     pub(super) text: String,
 }
 
-#[derive(Clone, Debug)]
-pub(super) struct Attached {
-    pub(super) chat_id: String,
-    pub(super) name: String,
-    pub(super) url: Option<String>,
-    pub(super) kind: String,
-}
-
 /// What the `let`s of the `describe` hold.
 pub(super) struct Knobs {
     pub(super) messages: RefCell<Vec<Told>>,
     /// `messengerDownFor`: the send throws when this answers true.
     pub(super) messenger_down_for: RefCell<Option<Rc<dyn Fn(&str) -> bool>>>,
-    pub(super) messenger_hook: RefCell<Option<Rc<dyn Fn()>>>,
     pub(super) compile_verdict: RefCell<CompileVerdict>,
-    /// `visionChat`'s answer text; `None` = the empty answer.
-    pub(super) vision_chat: RefCell<Option<Rc<dyn Fn() -> String>>>,
-    pub(super) player_runs: RefCell<Vec<String>>,
-    /// `playerVerdictOnRun`: `(ok, extra object text)`.
-    pub(super) player_verdict_on_run: RefCell<Option<(bool, String)>>,
-    pub(super) after_player_run: RefCell<Option<Rc<dyn Fn()>>>,
-    pub(super) attached: RefCell<Vec<Attached>>,
-    pub(super) build_targets_asked: RefCell<Vec<Option<String>>>,
     pub(super) build_verdict: RefCell<PlayerBuildEvidence>,
 }
 
@@ -756,14 +709,7 @@ impl Default for Knobs {
         Self {
             messages: RefCell::default(),
             messenger_down_for: RefCell::default(),
-            messenger_hook: RefCell::default(),
             compile_verdict: RefCell::new(compile(true, true)),
-            vision_chat: RefCell::default(),
-            player_runs: RefCell::default(),
-            player_verdict_on_run: RefCell::new(Some((true, "{}".to_owned()))),
-            after_player_run: RefCell::default(),
-            attached: RefCell::default(),
-            build_targets_asked: RefCell::default(),
             build_verdict: RefCell::new(PlayerBuildEvidence {
                 ran: true,
                 ok: Some(true),
@@ -778,7 +724,8 @@ impl Default for Knobs {
     }
 }
 
-struct Vision(Rc<Knobs>);
+/// The harness's vision provider with `visionChat` unset: it answers the empty text.
+struct Vision;
 
 #[async_trait::async_trait(?Send)]
 impl IAIProvider for Vision {
@@ -800,9 +747,8 @@ impl IAIProvider for Vision {
         _: Vec<ToolDefinition>,
         _: Option<ProviderCallOptions>,
     ) -> Result<ProviderResponse, AppError> {
-        let said = self.0.vision_chat.borrow().clone();
         Ok(ProviderResponse {
-            text: said.map_or_else(JsString::new, |said| said().as_str().into()),
+            text: JsString::new(),
             tool_calls: Vec::new(),
             stop_reason: StopReason::EndTurn,
             usage: None,
@@ -861,11 +807,8 @@ fn open_storage(db: &Db, path: &str) -> Rc<CampaignStorage> {
 pub(super) fn run_case<F: std::future::Future<Output = ()> + 'static>(
     body: impl FnOnce(Rc<Harness>) -> F + 'static,
 ) {
-    let hooks = sb_rt::Hooks {
-        rejection: Box::new(|_, _| {}),
-        ..sb_rt::Hooks::default()
-    };
-    sb_rt::run_with(hooks, async move {
+    // With no hooks of its own a rejection nobody awaits ends the run, as it fails vitest's.
+    sb_rt::run(async move {
         let harness = Harness::new();
         body(harness.clone()).await;
         harness.tear_down().await;
@@ -919,11 +862,13 @@ impl Harness {
     }
 
     async fn tear_down(&self) {
+        // The hook runs after the test's own promise jobs: a plan just started is launched by then.
+        sleep(0.0).await;
         let live = std::mem::take(&mut *self.live.borrow_mut());
         for manager in live {
-            let _ = manager.dispose().unwrap().await;
+            manager.dispose().unwrap().await;
         }
-        let _ = self.storage().close();
+        self.storage().close().unwrap();
     }
 
     pub(super) fn storage(&self) -> Rc<CampaignStorage> {
@@ -952,7 +897,7 @@ impl Harness {
     }
 
     pub(super) fn reopen_storage(&self, db_name: &str) {
-        let _ = self.storage().close();
+        self.storage().close().unwrap();
         let storage = open_storage(&self.db, &format!("{}/{db_name}", self.dir.path()));
         *self.storage.borrow_mut() = storage;
     }
@@ -976,10 +921,6 @@ impl Harness {
                 let down = knobs.messenger_down_for.borrow().clone();
                 if down.is_some_and(|down| down(&text)) {
                     return Err(AppError::new("messenger unavailable"));
-                }
-                let hook = knobs.messenger_hook.borrow().clone();
-                if let Some(hook) = hook {
-                    hook();
                 }
                 knobs.messages.borrow_mut().push(Told { chat_id, text });
                 Ok(())
@@ -1056,57 +997,34 @@ impl Harness {
         }));
     }
 
-    /// `buildPlayer`: notes the target and answers `buildVerdict`.
+    /// `buildPlayer`: answers `buildVerdict`.
     pub(super) fn with_builder(&self, o: &mut CampaignManagerOptions) {
         let knobs = self.knobs.clone();
-        o.build_player = Some(Rc::new(move |_, target, _| {
-            knobs.build_targets_asked.borrow_mut().push(target);
+        o.build_player = Some(Rc::new(move |_, _, _| {
             let verdict = knobs.build_verdict.borrow().clone();
             Box::pin(async move { Ok(verdict) })
         }));
     }
 
-    /// The fake `runPlayer`.
+    /// The fake `runPlayer`: the game is played and won.
     pub(super) fn with_player(&self, o: &mut CampaignManagerOptions) {
-        let knobs = self.knobs.clone();
-        o.run_player = Some(Rc::new(move |root, artifact, _, _| {
-            let knobs = knobs.clone();
+        o.run_player = Some(Rc::new(|root, _, _, _| {
             Box::pin(async move {
-                knobs
-                    .player_runs
-                    .borrow_mut()
-                    .push(artifact.to_string_lossy());
-                let verdict = knobs.player_verdict_on_run.borrow().clone();
-                if let Some((ok, extra)) = verdict {
-                    write_player_verdict(&root, ok, &extra);
-                }
-                let after = knobs.after_player_run.borrow().clone();
-                if let Some(after) = after {
-                    after();
-                }
+                write_player_verdict(&root, true, "{}");
                 Ok::<_, PlayerFailure>(None)
             })
         }));
     }
 
-    pub(super) fn with_vision(&self, o: &mut CampaignManagerOptions) {
+    fn with_vision(&self, o: &mut CampaignManagerOptions) {
         o.vision_provider = Some(VisionProvider {
-            provider: Rc::new(Vision(self.knobs.clone())),
+            provider: Rc::new(Vision),
             name: "vision".to_owned(),
         });
     }
 
-    pub(super) fn with_attach(&self, o: &mut CampaignManagerOptions) {
-        let knobs = self.knobs.clone();
-        o.attach = Some(Rc::new(move |chat_id, a: Attachment| {
-            knobs.attached.borrow_mut().push(Attached {
-                chat_id,
-                name: a.name.clone(),
-                url: a.url.clone(),
-                kind: format!("{:?}", a.r#type).to_lowercase(),
-            });
-            Box::pin(async move { Ok(()) })
-        }));
+    fn with_attach(&self, o: &mut CampaignManagerOptions) {
+        o.attach = Some(Rc::new(|_, _| Box::pin(async { Ok(()) })));
     }
 
     pub(super) fn stored(&self, id: &str) -> StoredCampaign {
@@ -1149,6 +1067,15 @@ impl Harness {
 
     pub(super) fn last_text(&self) -> String {
         self.texts().pop().unwrap_or_default()
+    }
+
+    /// Waits for the newest message to say `part`: a state is stored before its message is sent.
+    #[track_caller]
+    pub(super) fn wait_last<'a>(
+        &'a self,
+        part: &'a str,
+    ) -> impl std::future::Future<Output = ()> + 'a {
+        self.wait_for(move || self.last_text().contains(part))
     }
 
     /// `vi.waitFor`: polls every 50 ms until true, for 60 s.

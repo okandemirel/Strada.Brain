@@ -1,6 +1,7 @@
 //! `campaign-manager.test.ts`, lines 8145 to 9822 (8246 and 8257 are in part a).
 
 #![allow(clippy::unwrap_used)]
+#![deny(dead_code)]
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -43,7 +44,7 @@ trait PartB {
     async fn wait_state(&self, id: &str, state: CampaignState);
     async fn to_final_sprint(&self);
     fn prompt_of(&self, i: usize) -> String;
-    fn first_text(&self, part: &str) -> String;
+    async fn first_text(&self, part: &str) -> String;
     fn count_told(&self, part: &str) -> usize;
     async fn revive(&self) -> bool;
     fn with_gate(&self, o: &mut CampaignManagerOptions);
@@ -106,8 +107,10 @@ impl PartB for Harness {
         self.tasks().prompt(i)
     }
 
-    /// The first message that includes `part`.
-    fn first_text(&self, part: &str) -> String {
+    /// The first message that includes `part`, once there is one: a state is stored before its
+    /// message is sent.
+    async fn first_text(&self, part: &str) -> String {
+        self.wait_for(|| self.told(part)).await;
         self.texts().into_iter().find(|t| t.contains(part)).unwrap()
     }
 
@@ -209,14 +212,6 @@ impl PartB for Harness {
         let id = self.begin("# GDD");
         self.to_final_sprint().await;
         id
-    }
-}
-
-/// `vi.waitFor(..).catch(() => undefined)`: gives up after 60 s without failing.
-async fn wait_quietly(what: impl Fn() -> bool) {
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
-    while !what() && std::time::Instant::now() < until {
-        sleep(50.0).await;
     }
 }
 
@@ -455,6 +450,7 @@ fn a_cancelled_coverage_sprint_does_not_start_a_final_proof_sprint() {
         // A person stops it: no new sprint is started on that.
         h.tasks()
             .emit("task:cancelled", "task_5", "stopped by the operator");
+        h.wait_state(&campaign, CampaignState::Failed).await;
         sleep(300.0).await;
         assert_eq!(h.submitted(), 5);
         assert!(
@@ -630,6 +626,9 @@ fn withholds_the_report_when_the_campaign_moves_on_while_the_review_is_gathered(
         let before = h.texts().len();
         h.settle("final report");
 
+        // The reviewer was asked, and then nothing more is said.
+        h.wait_for(|| h.campaign(&campaign).stop_generation.is_some())
+            .await;
         sleep(1500.0).await;
         assert_eq!(h.campaign(&campaign).stop_generation, Some(1.0));
         assert!(
@@ -703,7 +702,7 @@ fn a_spent_coverage_remediation_sprint_is_not_a_delivery_when_the_tree_is_refuse
                 .contains("do not render the project's own art")
         );
         assert!(delivered.auto_revive_at.unwrap() > now_ms());
-        let report = h.first_text("NOT DELIVERED");
+        let report = h.first_text("NOT DELIVERED").await;
         assert!(report.contains("NOT DELIVERED"));
         assert!(report.contains("121 of them placeholder-grade"));
     });
@@ -851,6 +850,7 @@ fn a_doubled_settle_cannot_judge_the_final_sprint_twice() {
         }
 
         h.wait_state(&campaign, CampaignState::Done).await;
+        h.wait_for(|| h.told("Campaign delivery")).await;
         sleep(120.0).await;
         assert_eq!(audit_calls.get(), 1);
         assert_eq!(h.count_told("Campaign delivery"), 1);
@@ -896,7 +896,7 @@ fn proofs_still_missing_after_the_bounce_budget_are_not_delivered() {
                 .to_string_lossy()
                 .starts_with("play-through: NOT observed")
         );
-        let report = h.first_text("NOT DELIVERED");
+        let report = h.first_text("NOT DELIVERED").await;
         assert!(report.split('\n').next().unwrap().contains(
             "NOT DELIVERED — the final sprint's proofs are missing: play-through: NOT observed"
         ));
@@ -929,7 +929,7 @@ fn a_final_sprint_that_never_ran_a_test_is_not_delivered() {
         }
         assert_eq!(h.state(&campaign), CampaignState::Failed);
         assert!(h.error(&campaign).contains("no test run was observed"));
-        let report = h.first_text("NOT DELIVERED");
+        let report = h.first_text("NOT DELIVERED").await;
         assert!(report.contains("no test run was observed"));
         assert!(report.contains("NO observed test run"));
     });
@@ -1057,7 +1057,7 @@ fn a_provider_outage_during_planning_parks_and_replans_on_recovery() {
                 .iter()
                 .any(|c| c.id == campaign)
         );
-        assert!(h.last_text().contains("Self-revival armed"));
+        h.wait_last("Self-revival armed").await;
         assert_eq!(h.submitted(), 0);
 
         // The chain recovers; the appointment fires and must REPLAN, then start sprint 1.
@@ -1118,7 +1118,7 @@ fn an_outage_caused_draft_settle_parks_with_self_revival() {
         assert_eq!(h.submitted(), 1); // no redraft into the cooling chain
         assert_eq!(parked.draft_attempts, 0.0); // outage charges no revision round
         assert!(parked.auto_revive_at.unwrap() > now_ms());
-        assert!(h.last_text().contains("Self-revival armed"));
+        h.wait_last("Self-revival armed").await;
         drop(chain);
     });
 }
@@ -1178,7 +1178,7 @@ fn a_gdd_draft_that_completed_while_down_is_judged_on_restart() {
             h.campaign(&campaign).gdd_path.as_deref(),
             Some("docs/Game_GDD.md")
         );
-        assert!(h.last_text().contains("GDD drafted"));
+        h.wait_last("GDD drafted").await;
     });
 }
 
@@ -1231,7 +1231,7 @@ fn a_draft_that_keeps_completing_without_a_gdd_is_bounded() {
             h.error(&campaign)
                 .contains("no *GDD*.md was found under docs/ (searched recursively)")
         );
-        assert!(h.last_text().contains("kampanya devam"));
+        h.wait_last("kampanya devam").await;
     });
 }
 
@@ -1293,6 +1293,7 @@ fn a_double_tapped_approval_plans_one_ladder_and_starts_one_sprint() {
 
         let consumed = both(&h, "evet", "evet").await;
         h.wait_state(&campaign, CampaignState::Executing).await;
+        h.wait_submitted(2).await;
         sleep(60.0).await;
 
         assert_eq!(consumed.iter().filter(|c| **c).count(), 1);
@@ -1450,7 +1451,8 @@ fn every_gap_the_audit_named_gets_a_sprint_past_the_round_budget() {
         while i < 20 && h.state(&campaign) == CampaignState::Executing {
             let before = h.submitted();
             h.settle(&format!("gap {i} implemented, all 42 tests pass"));
-            wait_quietly(|| h.submitted() > before).await;
+            h.wait_for(|| h.submitted() > before || h.state(&campaign) != CampaignState::Executing)
+                .await;
             if h.submitted() == before {
                 break;
             }
@@ -1498,7 +1500,7 @@ fn a_clean_coverage_verdict_from_a_windowed_audit_is_caveated() {
 
         let note = h.campaign(&campaign).delivery.coverage_audit_note.unwrap();
         assert!(note.to_string_lossy().contains("WINDOWED GDD"));
-        assert!(h.last_text().contains("WINDOWED GDD"));
+        h.wait_last("WINDOWED GDD").await;
     });
 }
 
@@ -1522,7 +1524,8 @@ fn a_green_whose_visual_gate_never_ran_says_so() {
             .map(|m| m.evidence.visual_evidence)
             .collect();
         assert_eq!(seen, vec![Some(VisualEvidence::NoneGateNotDemanded); 3]);
-        let report = h.last_text();
+        let report = h.first_text("Campaign delivery").await;
+        assert_eq!(report, h.last_text());
         // `/A — .*B/`: both on one line, in that order.
         let line_with = |head: &str, tail: &str| {
             report
@@ -1550,10 +1553,17 @@ fn a_delivery_report_lost_in_the_crash_window_is_re_sent_once() {
         let campaign = h.begin("# GDD text");
         h.to_final_sprint().await;
 
-        *h.knobs.messenger_down_for.borrow_mut() =
-            Some(Rc::new(|text: &str| text.contains("Campaign delivery")));
+        let refused: Rc<Cell<bool>> = Rc::default();
+        let send = refused.clone();
+        *h.knobs.messenger_down_for.borrow_mut() = Some(Rc::new(move |text: &str| {
+            let down = text.contains("Campaign delivery");
+            send.set(send.get() || down);
+            down
+        }));
         h.settle("final sprint done, all tests green");
         h.wait_state(&campaign, CampaignState::Done).await;
+        // The messenger comes back only after the send it lost.
+        h.wait_for(|| refused.get()).await;
         assert!(!h.told("Campaign delivery"));
         assert_eq!(
             h.campaign(&campaign).delivery.delivery_reported,
@@ -1564,7 +1574,8 @@ fn a_delivery_report_lost_in_the_crash_window_is_re_sent_once() {
         *h.knobs.messenger_down_for.borrow_mut() = None;
         h.manager().resume_active().await.unwrap();
         h.wait_for(|| h.count_told("Campaign delivery") == 1).await;
-        assert_eq!(h.campaign(&campaign).delivery.delivery_reported, Some(true));
+        h.wait_for(|| h.campaign(&campaign).delivery.delivery_reported == Some(true))
+            .await;
 
         // And only once — a later boot must not re-announce a delivered game.
         h.manager().resume_active().await.unwrap();
@@ -1601,7 +1612,7 @@ fn a_boot_that_finds_a_failed_tip_past_its_time_box_escalates() {
                 .to_string_lossy()
                 .contains("NARROW THE SCOPE NOW")
         );
-        assert!(h.last_text().contains("narrowing scope"));
+        h.wait_last("narrowing scope").await;
     });
 }
 
@@ -1633,7 +1644,7 @@ fn a_boot_that_finds_a_failed_tip_charges_the_attempt() {
         h.fail_until_stopped(&campaign, "compile error CS0246 again")
             .await;
         assert_eq!(h.state(&campaign), CampaignState::Failed);
-        assert!(h.last_text().contains("Campaign stopped"));
+        h.wait_last("Campaign stopped").await;
     });
 }
 
@@ -1807,7 +1818,7 @@ fn a_structural_bounce_followed_by_a_passing_tree_delivers() {
             h.milestone(&campaign, 2).evidence.structure_refused,
             Some(false)
         );
-        let report = h.first_text("Campaign delivery");
+        let report = h.first_text("Campaign delivery").await;
         assert!(!report.split('\n').next().unwrap().contains("NOT DELIVERED"));
     });
 }
@@ -1826,7 +1837,7 @@ fn a_terminal_failure_that_merely_mentions_a_provider_stops() {
         // It self-revives with a CHANGED APPROACH, a bounded number of times.
         h.fail_until_stopped(&campaign, FAILURE).await;
         assert_eq!(h.campaign(&campaign).auto_revive_at, None);
-        assert!(h.last_text().contains("Campaign stopped"));
+        h.wait_last("Campaign stopped").await;
         assert!(!h.told("Self-revival armed"));
         assert!(!h.told("paused by a provider outage"));
         // Bounded: exactly the revive budget, not a round per failure forever.
@@ -1862,7 +1873,7 @@ fn a_tree_that_still_does_not_compile_after_the_bounces_is_not_delivered() {
             .await;
         assert_eq!(h.state(&campaign), CampaignState::Failed);
         assert!(h.error(&campaign).contains("does not compile"));
-        let report = h.first_text("NOT DELIVERED");
+        let report = h.first_text("NOT DELIVERED").await;
         let headline = report.split('\n').next().unwrap();
         assert!(headline.contains("does not compile"));
         assert!(headline.contains("47 error(s)"));
@@ -1941,7 +1952,7 @@ fn an_audio_remediation_sprint_is_not_judged_by_the_sprite_count() {
                 .submitted
                 .borrow()
                 .iter()
-                .any(|t| t.prompt.contains("ART NOT PRODUCED"))
+                .any(|prompt| prompt.contains("ART NOT PRODUCED"))
         );
     });
 }
@@ -2009,7 +2020,7 @@ fn a_campaign_started_while_every_provider_is_cooling_parks() {
         h.wait_state(&campaign, CampaignState::Failed).await;
         assert_eq!(h.submitted(), 0);
         assert!(h.campaign(&campaign).auto_revive_at.unwrap() > now_ms());
-        assert!(h.last_text().contains("every provider is in cooldown"));
+        h.wait_last("every provider is in cooldown").await;
         h.health.clear_provider_state("cm-start");
         h.manager().schedule_auto_revive(&campaign, 20.0, None);
         h.wait_submitted(1).await;

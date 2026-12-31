@@ -2,8 +2,7 @@
 //! build is installed, launched and watched. What the game did goes back into work; what the
 //! machine could not do is said and does not stop the delivery.
 //!
-//! The cases that build their failed builds with `buildEvidenceFromToolResult` of the boot
-//! stage are not here.
+//! The cases of a phone build that failed are in `failed_builds`.
 
 #![allow(clippy::unwrap_used)]
 
@@ -21,6 +20,9 @@ use sb_js::JsString;
 use super::super::manager::{BuildPlayer, PlayerFailure, RunAnswer, RunPlayer};
 use super::super::tests_camt3_support::*;
 use super::text_of;
+
+#[path = "tests_camt3_d_failed_builds.rs"]
+mod failed_builds;
 
 const CRASH: &str = "E AndroidRuntime: FATAL EXCEPTION: UnityMain";
 
@@ -729,11 +731,11 @@ fn phone(root: &str, platform: &str, sdk: Option<&str>) -> PlayerBuildEvidence {
     }
 }
 
-/// `answers`: what one platform's build says, `(platform, sdk)`; `None` = the usual build.
-type Answers = Rc<dyn Fn(&str, Option<&str>) -> Option<PlayerBuildEvidence>>;
+/// `answers`: what one platform's build says, `(platform, sdk, runId)`; `None` = the usual build.
+type Answers = Rc<dyn Fn(&str, Option<&str>, &str) -> Option<PlayerBuildEvidence>>;
 
 fn usual() -> Answers {
-    Rc::new(|_, _| None)
+    Rc::new(|_, _, _| None)
 }
 
 #[derive(Default)]
@@ -754,8 +756,8 @@ async fn phone_route(h: &Harness, gdd: &str, answers: Answers, opts: Route) -> R
     let root = h.project_root.clone();
     let answer = {
         let root = root.clone();
-        Rc::new(move |platform: &str, sdk: Option<&str>| {
-            answers(platform, sdk).unwrap_or_else(|| {
+        Rc::new(move |platform: &str, sdk: Option<&str>, run_id: &str| {
+            answers(platform, sdk, run_id).unwrap_or_else(|| {
                 if platform == "macos" {
                     desktop(&root)
                 } else {
@@ -770,13 +772,13 @@ async fn phone_route(h: &Harness, gdd: &str, answers: Answers, opts: Route) -> R
     });
     let build_of: BuildOf = {
         let (asked, answer) = (asked.clone(), answer.clone());
-        Rc::new(move |target, _, _| {
+        Rc::new(move |target, _, run_id| {
             asked
                 .borrow_mut()
                 .push(target.unwrap_or("project").to_owned());
             match target {
                 None => project(),
-                Some(target) => answer(target, None),
+                Some(target) => answer(target, None, run_id.unwrap()),
             }
         })
     };
@@ -784,9 +786,9 @@ async fn phone_route(h: &Harness, gdd: &str, answers: Answers, opts: Route) -> R
         let (asked, answer) = (asked.clone(), answer.clone());
         Rc::new(move || {
             let (asked, answer) = (asked.clone(), answer.clone());
-            SimulatorExport::Build(Rc::new(move |_| {
+            SimulatorExport::Build(Rc::new(move |run_id| {
                 asked.borrow_mut().push("ios-simulator".to_owned());
-                let evidence = answer("ios", Some("simulator"));
+                let evidence = answer("ios", Some("simulator"), &run_id);
                 sb_rt::start(async move { Ok(evidence) })
             }))
         })
@@ -887,7 +889,7 @@ fn makes_the_ordinary_ios_build_when_the_owner_named_a_device() {
 #[test]
 fn delivers_when_the_phone_build_could_not_run_here_at_all() {
     run_case(|h| async move {
-        let answers: Answers = Rc::new(|platform, _| {
+        let answers: Answers = Rc::new(|platform, _, _| {
             (platform == "ios").then(|| PlayerBuildEvidence {
                 ran: false,
                 detail: Some("Error: no Unity editor found for this project.".into()),
@@ -907,7 +909,7 @@ fn delivers_when_the_phone_build_could_not_run_here_at_all() {
 fn does_not_install_a_phone_build_whose_receipt_is_refused() {
     run_case(|h| async move {
         let root = h.project_root.clone();
-        let answers: Answers = Rc::new(move |platform, sdk| {
+        let answers: Answers = Rc::new(move |platform, sdk, _| {
             (platform == "ios").then(|| PlayerBuildEvidence {
                 receipt: Some(
                     r#"{"schemaVersion":1,"runId":"another run","kind":"player-build","medium":"builder","revision":"","target":"ios","execution":{"completed":true,"exitCode":0,"timedOut":false}}"#.into(),
@@ -930,7 +932,7 @@ fn does_not_take_a_build_of_another_platform_for_a_phone_build() {
     run_case(|h| async move {
         let root = h.project_root.clone();
         let answers: Answers =
-            Rc::new(move |platform, _| (platform == "ios").then(|| desktop(&root)));
+            Rc::new(move |platform, _, _| (platform == "ios").then(|| desktop(&root)));
         let r = phone_route(&h, IOS_ONLY, answers, Route::default()).await;
         settle_final(&h, &r.w.id).await;
         h.wait_submitted(4).await;
@@ -952,7 +954,7 @@ fn still_asks_for_the_projects_own_target_after_a_phone_build_switched_the_edito
         let crashing = Rc::new(Cell::new(true));
         let answers: Answers = {
             let (root, editor) = (h.project_root.clone(), editor_on.clone());
-            Rc::new(move |platform, sdk| match platform {
+            Rc::new(move |platform, sdk, _| match platform {
                 "ios" => {
                     editor.set("ios");
                     Some(phone(&root, "ios", sdk))

@@ -3,6 +3,7 @@
 //! sprint's suite run. The device stage is in `tests_camt3_d_device.rs`.
 
 #![allow(clippy::unwrap_used)]
+#![deny(dead_code)]
 
 use std::cell::{Cell, RefCell};
 use std::path::Path;
@@ -666,7 +667,7 @@ fn a_revision_written_beside_the_old_draft_is_the_one_presented() {
         h.wait_for(|| state_of(&h, &id) == CampaignState::AwaitingApproval)
             .await;
         assert_eq!(gdd_path_of(&h, &id).as_deref(), Some("docs/Pear_GDD_v2.md"));
-        assert!(h.last_text().contains("docs/Pear_GDD_v2.md"));
+        h.wait_last("docs/Pear_GDD_v2.md").await;
     });
 }
 
