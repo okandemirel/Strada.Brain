@@ -4,7 +4,7 @@
 
 `bootstrap` runs over the platform objects of `compose/product` (`product_host`):
 `w10_boot2_boot.rs` boots it, sends a message and shuts it down. No start path outside the
-tests calls it yet. There is no End line.
+tests calls it yet.
 
 ## Ported and tested
 
@@ -19,6 +19,8 @@ tests calls it yet. There is no End line.
 
 W10-33: the message handler has one implementation, with the routing step passed in.
 
+Lines: the originals 2806, 639, 145 and 274 (`di-container.ts`, left out). Rust: `bootstrap_wiring` 925, `shutdown_handlers` 485, `bootstrap.rs` and `bootstrap/` 6629, of which `compose/product/` 421; this unit's tests 7853.
+
 ## The composition
 
 | `bootstrap.ts` | Rust (`src/core/`) |
@@ -31,6 +33,7 @@ W10-33: the message handler has one implementation, with the routing step passed
 | 1924-2105 | `compose/daemon.rs` |
 | 2110-2545 | `compose/runtime.rs` |
 | new adapters | `bootstrap/host_orchestrator.rs`, `bootstrap/task_feed.rs` |
+| `product_host`, the platform objects | `bootstrap/compose/product/`, `compose/host.rs` |
 
 ## Not done
 
@@ -43,9 +46,8 @@ W10-33: the message handler has one implementation, with the routing step passed
   them back.
 - No test: `hooks.enable()` in `initialize_learning`, the delegated-task orchestrator lookup of
   `compose/daemon.rs`, `ManagerFeed`, a second `close_shared`.
-- Windows: the IPC channel of the shutdown handlers does nothing there, and signal behaviour
-  is not run.
-- The four-part test run and the workspace clippy were last run before the later ranges.
+- Windows: the IPC channel of the shutdown handlers does nothing there; the signal and
+  job-object proof waits for a Windows machine.
 
 ## Left out
 
@@ -185,3 +187,20 @@ git is 2.43: `xtask --test fix_guarded_rewrite_test` (3 tests) and
 - Not reachable: a failing MCP `close()` (the original's catches its own), a throwing
   `registerVaultRegistry` (nothing to subscribe before the WebSocket server is set), and an
   agent without an orchestrator of its own.
+
+## Gates
+
+Tested base: `origin/feat/rust-next` at 96f0889c, merged. Node 26.15.0; `claude`, `codex` and
+`gh` faked first on `PATH`; no incremental builds or debug info.
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: pass.
+- `python3 ci/shard.py 0 4` to `3 4`: 3860, 4602, 4177 and 4866 tests passed. Failed: the three
+  of `xtask --test fix_guarded_rewrite_test` (git, above), and two of `sb-campaign --lib`
+  because the run's `TMPDIR` had a long digit run in it, which their path mask takes for a
+  commit id. `cargo test -p sb-campaign` with the default `TMPDIR`: all pass.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 of 3.
+- `cargo test -p sb-app` under a CPU load of three busy loops per core: one failure,
+  `w10_boot1_check_links::links_are_followed_as_the_original_s_trigger_follows_them` (another
+  unit's file watch test), which passes without the load. `w10_boot2_boot` under the load: 5 of 5.
+
+- End: Thu Dec 31 14:03:00 UTC 2026
