@@ -34,6 +34,14 @@ fn make_dirs(dir: &str) -> Ready<Result<(), AppError>> {
 
 fn write_file(file: &str, text: &str) -> Ready<Result<(), AppError>> {
     let write = || {
+        // Windows refuses to create over a directory with `EPERM`; libuv says `EISDIR`.
+        if cfg!(windows) && std::path::Path::new(file).is_dir() {
+            let mut refused = AppError::new(format!(
+                "EISDIR: illegal operation on a directory, open '{file}'"
+            ));
+            refused.code = Some("EISDIR".to_owned());
+            return Err(refused);
+        }
         let mut opened =
             std::fs::File::create(file).map_err(|e| failed(&e, &format!("open '{file}'")))?;
         opened

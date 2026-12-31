@@ -129,10 +129,14 @@ fn a_refresh_started_from_within_fetch_gives_way_to_the_one_that_fetched() {
 fn a_models_cache_path_with_a_nul_is_refused_as_node_refuses_it() {
     let error = read_codex_cache_models(Some("a\0b/auth.json")).unwrap_err();
     assert_eq!(error.name, "TypeError");
+    // `path.join` writes the separator of the system, and Node's inspect doubles a backslash.
+    let separator = if cfg!(windows) { r"\\" } else { "/" };
     assert_eq!(
         error.message,
-        "The argument 'path' must be a string, Uint8Array, or URL without null bytes. \
-         Received 'a\\x00b/models_cache.json'"
+        format!(
+            "The argument 'path' must be a string, Uint8Array, or URL without null bytes. \
+             Received 'a\\x00b{separator}models_cache.json'"
+        )
     );
 }
 

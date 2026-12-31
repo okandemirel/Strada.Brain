@@ -247,7 +247,12 @@ impl SpawnSync for SystemSpawnSync {
             Ok(launched) => launched,
             Err(error) => {
                 let reason = node_fs::reason(&error);
-                let code = reason.split(':').next().unwrap_or("UNKNOWN");
+                let mut code = reason.split(':').next().unwrap_or("UNKNOWN");
+                // Windows: a program on no search path is refused by the standard library, with
+                // no error of the system's to read; libuv says `ENOENT`.
+                if cfg!(windows) && error.kind() == io::ErrorKind::NotFound {
+                    code = "ENOENT";
+                }
                 return Ok(SyncResult {
                     error: Some(sync_failure(&file, code)),
                     ..SyncResult::default()

@@ -83,7 +83,15 @@ impl World {
 
     fn text(&self, text: &str) -> String {
         let folder = self.folder.to_string_lossy();
-        let masked = text.replace(folder.as_ref(), "<W>");
+        let mut masked = text.replace(folder.as_ref(), "<W>");
+        // Windows: a path through the folder is written with either separator.
+        if cfg!(windows) {
+            let native = text.replace('/', "\\");
+            let folder = folder.replace('/', "\\");
+            if native.contains(&folder) {
+                masked = native.replace(&folder, "<W>").replace('\\', "/");
+            }
+        }
         if masked.len() == 13
             && masked.starts_with('1')
             && masked.bytes().all(|b| b.is_ascii_digit())
@@ -993,9 +1001,36 @@ async fn store_error_case(w: World, input: Value) -> Outcome {
     });
     let result = catalog.refresh(RefreshOptions::default()).await;
     let store = ProviderModelCatalogStore::new(&file);
+    // A file renamed onto a folder: libuv answers `EPERM` on Windows, `EISDIR` where the cases
+    // were recorded. There, the one is read as the other.
+    let folder_in_the_way = cfg!(windows) && kind == "target-is-a-folder";
+    let recorded = |value: Value| match value {
+        Value::Array(ref items) if folder_in_the_way => Value::Array(
+            items
+                .iter()
+                .cloned()
+                .map(|item| match item.as_str() {
+                    Some(text) => s(text.to_string_lossy().replace(
+                        "EPERM: operation not permitted, rename",
+                        "EISDIR: illegal operation on a directory, rename",
+                    )),
+                    None => item,
+                })
+                .collect(),
+        ),
+        other => other,
+    };
     match CatalogPersist::load(&store).await {
         Ok(loaded) => Outcome::ok(w.plain(&obj(vec![
-            ("result", refresh_value(&result)),
+            ("result", {
+                let mut result = refresh_value(&result);
+                if let Value::Object(fields) = &mut result
+                    && let Some(errors) = fields.get("errors").cloned()
+                {
+                    fields.insert("errors", recorded(errors));
+                }
+                result
+            }),
             ("loaded", loaded.unwrap_or(Value::Null)),
         ]))),
         Err(e) => thrown(e),
@@ -1473,7 +1508,11 @@ async fn service_case(w: World, input: Value) -> Outcome {
         ]));
     }
     service.shutdown();
-    let tables = if !blocked && Path::new(&db_path).exists() {
+    // `existsSync` keeps a name's last space on Windows (Node asks under `\\?\`), where the
+    // standard library drops it and would find the database better-sqlite3 made of the trimmed
+    // name.
+    let kept = !(cfg!(windows) && db_path.ends_with(' '));
+    let tables = if !blocked && kept && Path::new(&db_path).exists() {
         dump(&w, Path::new(&db_path), &TABLES)
     } else {
         Value::Null
@@ -1653,11 +1692,17 @@ async fn run_case(
         "store-error" => store_error_case(w, input).await,
         "catalog-path" => {
             let path = opt_text(&input, "dbPath");
-            match opt_text(&input, "env") {
+            let found = match opt_text(&input, "env") {
                 // The port reads the variable from the process: a process of its own has it.
-                Some(env) if path.is_none() => Outcome::ok(s(path_in_a_child(&env))),
-                _ => Outcome::ok(s(resolve_provider_model_catalog_path(path.as_deref()))),
-            }
+                Some(env) if path.is_none() => path_in_a_child(&env),
+                _ => resolve_provider_model_catalog_path(path.as_deref()),
+            };
+            // `path.join` writes the system's separator; the cases were recorded with `/`.
+            Outcome::ok(s(if cfg!(windows) {
+                found.replace('\\', "/")
+            } else {
+                found
+            }))
         }
         "profiles" => profiles_case(w, input).await,
         "service" => service_case(w, input).await,

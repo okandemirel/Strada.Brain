@@ -1088,7 +1088,10 @@ async fn review(input: &Value) -> Value {
     at(START);
     let temp = sb_replay::TempDir::new().unwrap();
     let env = input.get("env").unwrap();
-    let env = std::iter::once(("TMPDIR".to_owned(), temp.path()))
+    // Windows asks `TEMP` for the temporary folder; `TMPDIR` answers elsewhere.
+    let env = ["TMPDIR", "TEMP"]
+        .into_iter()
+        .map(|name| (name.to_owned(), temp.path()))
         .chain(
             ["STRADA_CODEX_MODEL", "STRADA_CODEX_EFFORT"]
                 .into_iter()
@@ -1508,7 +1511,11 @@ pub fn run_checker(name: &str) {
         .join(name);
     logger();
     std::thread::spawn(move || {
-        let cases = sb_replay::load(&path).unwrap();
+        #[cfg_attr(not(windows), allow(unused_mut))]
+        let mut cases = sb_replay::load(&path).unwrap();
+        // `process` starts real `bash` scripts (signals, traps, file modes): Unix only.
+        #[cfg(windows)]
+        cases.retain(|case| case.op != "process");
         assert!(!cases.is_empty());
         let temp = sb_replay::TempDir::new().unwrap();
         let dir = PathBuf::from(temp.path());

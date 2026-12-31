@@ -7,7 +7,7 @@ use std::fs;
 use std::rc::Rc;
 
 use common::{Reply, jwt};
-use sb_js::json;
+use sb_js::{json, path};
 use sb_log::runtime_paths::{Env, home_dir};
 use sb_providers::common::openai_subscription_auth::*;
 use sb_replay::TempDir;
@@ -37,10 +37,7 @@ fn uses_the_windows_user_profile_when_home_is_unset() {
 #[test]
 fn falls_back_to_the_os_home_instead_of_the_filesystem_root() {
     let expanded = expand_home_path("~/.codex/auth.json", Some(&Env::new()), Some("linux"));
-    assert_eq!(
-        expanded,
-        format!("{}/.codex/auth.json", home_dir().trim_end_matches('/'))
-    );
+    assert_eq!(expanded, path::join(&[&home_dir(), ".codex/auth.json"]));
 }
 
 #[test]
@@ -50,19 +47,31 @@ fn accepts_a_backslash_after_the_tilde() {
         Some(&env(&[("HOME", "/home/u")])),
         Some("linux"),
     );
-    assert_eq!(expanded, "/home/u/auth.json");
+    assert_eq!(expanded, path::join(&["/home/u", "auth.json"]));
 }
 
 #[test]
 fn follows_codex_home_for_the_default_auth_file_only() {
     let env = env(&[("HOME", "/home/u"), ("CODEX_HOME", "/srv/codex")]);
+    // CODEX_HOME is resolved: on Windows "/srv/codex" is on the current drive.
+    let codex_home = if cfg!(windows) {
+        path::win32::resolve(&["/srv/codex"], || {
+            std::env::current_dir()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_owned()
+        })
+    } else {
+        "/srv/codex".to_owned()
+    };
     assert_eq!(
         expand_home_path(OPENAI_CHATGPT_AUTH_DEFAULT_FILE, Some(&env), Some("linux")),
-        "/srv/codex/auth.json"
+        path::join(&[&codex_home, "auth.json"])
     );
     assert_eq!(
         expand_home_path("~/elsewhere/auth.json", Some(&env), Some("linux")),
-        "/home/u/elsewhere/auth.json"
+        path::join(&["/home/u", "elsewhere/auth.json"])
     );
 }
 

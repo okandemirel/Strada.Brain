@@ -566,7 +566,8 @@ impl Folder {
 
     /// Canonical, as the recorder's is.
     fn path(&self) -> String {
-        fs::canonicalize(self.root.path())
+        // Without the `\\?\` Windows answers with, as `realpathSync` has it.
+        sb_log::node_fs::canonicalize(self.root.path())
             .unwrap()
             .to_str()
             .unwrap()
@@ -641,11 +642,18 @@ fn cli_version(input: &Value) -> Value {
     } else {
         Value::Null
     };
-    replace_in(
-        &arr(vec![s(&first), second, arr(spawn.calls.take())]),
-        &dir,
-        "<DIR>",
-    )
+    // The original locates with `where` on Windows and `which` elsewhere, where these were
+    // recorded: there, `where` is read as the recorded `which`.
+    let calls = spawn.calls.take();
+    let calls = if cfg!(windows) {
+        calls
+            .iter()
+            .map(|call| replace_in(call, "where", "which"))
+            .collect()
+    } else {
+        calls
+    };
+    replace_in(&arr(vec![s(&first), second, arr(calls)]), &dir, "<DIR>")
 }
 
 fn models(input: &Value) -> Value {
@@ -660,7 +668,7 @@ fn models(input: &Value) -> Value {
     }
     let found = read_codex_cache_models(Some(&format!("{dir}/auth.json")))
         .map(|slugs| arr(slugs.into_iter().map(js).collect()));
-    replace_in(&attempt(found), &dir, "<DIR>")
+    as_recorded(replace_in(&attempt(found), &dir, "<DIR>"))
 }
 
 // ─── the CLI logins ──────────────────────────────────────────────────────────
@@ -999,7 +1007,24 @@ fn refresh_result(r: OpenAiSubscriptionRefreshResult) -> Value {
     ])
 }
 
+/// `path.join` writes the system's separator; the cases were recorded with `/`.
+fn as_recorded(shown: Value) -> Value {
+    if cfg!(windows) {
+        replace_in(&shown, "<DIR>\\", "<DIR>/")
+    } else {
+        shown
+    }
+}
+
 async fn openai_steps(input: Value, dir: String) -> Value {
+    // The cases name the file both as `~/auth.json` and as `<DIR>/auth.json`, and refreshes are
+    // shared by the path's text: on Windows the second is written as `path.join` writes the
+    // first.
+    let input = if cfg!(windows) {
+        replace_in(&input, "<DIR>/", "<DIR>\\")
+    } else {
+        input
+    };
     let concrete = replace_in(&input, "<DIR>", &dir);
     let file = format!("{dir}/auth.json");
     let events: Events = Rc::default();
@@ -1088,7 +1113,8 @@ async fn openai_steps(input: Value, dir: String) -> Value {
         settle().await;
     }
     files(&events);
-    replace_in(&arr(events.take()), &dir, "<DIR>")
+    let events = replace_in(&arr(events.take()), &dir, "<DIR>");
+    as_recorded(events)
 }
 
 fn openai(input: &Value) -> Value {
@@ -1557,6 +1583,22 @@ fn chat_scope(tree: &Value) -> Value {
 
 // ─── the replay ──────────────────────────────────────────────────────────────
 
+/// The recorded file modes as Node reads them back on Windows.
+fn windows_modes(v: &Value) -> Value {
+    match v {
+        Value::String(t) if matches!(t.to_string_lossy().as_str(), "600" | "644") => s("666"),
+        Value::Array(items) => arr(items.iter().map(windows_modes).collect()),
+        Value::Object(o) => {
+            let mut out = o.clone();
+            for (key, x) in o.iter() {
+                out.insert(key.clone(), windows_modes(x));
+            }
+            Value::Object(out)
+        }
+        other => other.clone(),
+    }
+}
+
 fn replay_file(name: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-providers/W3-PRV1")
@@ -1564,7 +1606,14 @@ fn replay_file(name: &str) {
     let mut cases = sb_replay::load(&path).unwrap();
     for case in &mut cases {
         if let Outcome::Ok(value) = &case.expect {
-            case.expect = Outcome::Ok(normal(value));
+            let value = normal(value);
+            // Windows knows no mode bits: Node says 666 of every file that can be written.
+            let value = if cfg!(windows) && case.op == "openai" {
+                windows_modes(&value)
+            } else {
+                value
+            };
+            case.expect = Outcome::Ok(value);
         }
     }
     let db = Db::spawn().unwrap();

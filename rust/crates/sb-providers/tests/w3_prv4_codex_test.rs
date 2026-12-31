@@ -39,7 +39,10 @@ impl Host for Machine {
         self.platform.to_owned()
     }
     fn env(&self) -> Vec<(String, String)> {
-        vec![("TMPDIR".to_owned(), self.tmp.clone())]
+        // Windows asks `TEMP` for the temporary folder; `TMPDIR` answers elsewhere.
+        ["TMPDIR", "TEMP"]
+            .map(|name| (name.to_owned(), self.tmp.clone()))
+            .to_vec()
     }
     fn exec_path(&self) -> String {
         self.exec_path.to_owned()
