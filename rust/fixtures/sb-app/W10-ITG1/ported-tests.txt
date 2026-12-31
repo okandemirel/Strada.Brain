@@ -1,0 +1,172 @@
+# W10-ITG1: every case of the files of this unit.
+# Row: `it` title, tab, then crate, test binary::function. A row from an earlier list keeps its words.
+# No recorded case was needed: each case states its own expected values.
+
+# src/agents/providers/chain-served-model.test.ts
+a %s member with no configured model names the model it runs	sb-providers w10_itg1_providers::a_member_with_no_configured_model_names_the_model_it_runs
+# src/agents/providers/empty-response-retry.test.ts
+asks again instead of declaring every provider dead	sb-providers w10_itg1_providers::asks_again_instead_of_declaring_every_provider_dead
+gives up when the second ask is empty too	sb-providers w10_itg1_providers::gives_up_when_the_second_ask_is_empty_too
+still prefers a different provider over asking the same one twice	sb-providers w10_itg1_providers::still_prefers_a_different_provider_over_asking_the_same_one_twice
+does not retry a provider that threw a real error	sb-providers w10_itg1_providers::does_not_retry_a_provider_that_threw_a_real_error
+counts %s as empty and falls over to the sibling	sb-providers w10_itg1_providers::counts_a_reasoning_only_answer_as_empty_and_falls_over_to_the_sibling
+keeps an answer whose visible text follows the reasoning	sb-providers w10_itg1_providers::keeps_an_answer_whose_visible_text_follows_the_reasoning
+# src/agents/providers/selection/newcomer-member.test.ts
+finishes the same call on the configured model after %s	sb-providers w10_itg1_providers::finishes_the_same_call_on_the_configured_model_after_a_newcomers_failure
+has its list read again only when the model is not served	sb-providers w10_itg1_providers::has_its_list_read_again_only_when_the_model_is_not_served
+has the list read again when the seat's own model is not served either	sb-providers w10_itg1_providers::has_the_list_read_again_when_the_seats_own_model_is_not_served_either
+is benched by the third empty or broken answer in a row, not the first	sb-providers w10_itg1_providers::is_benched_by_the_third_empty_or_broken_answer_in_a_row_not_the_first
+starts its strikes over once it answers	sb-providers w10_itg1_providers::starts_its_strikes_over_once_it_answers
+neither records nor clears the configured model's failures	sb-providers w10_itg1_providers::neither_records_nor_clears_the_configured_models_failures
+never counts toward demoting the global default when it stays silent	sb-providers w10_itg1_providers::never_counts_toward_demoting_the_global_default_when_it_stays_silent
+neither applies nor changes thinking suppression	sb-providers w10_itg1_providers::neither_applies_nor_changes_thinking_suppression
+tells whoever holds the pick, for itself and for a configured member	sb-providers w10_itg1_providers::tells_whoever_holds_the_pick_for_itself_and_for_a_configured_member
+is asked only after the seat's configured model answered the probe	sb-providers w10_itg1_providers::a_recovering_seats_newcomer_is_asked_only_after_the_configured_model_answered_the_probe
+is not asked when the probe fails	sb-providers w10_itg1_providers::a_recovering_seats_newcomer_is_not_asked_when_the_probe_fails
+is not asked at all when the chain holds no configured model of that seat	sb-providers w10_itg1_providers::a_recovering_seats_newcomer_is_not_asked_with_no_configured_model_of_that_seat
+sends a subscription's picked model only for the member picked from its list	sb-providers w10_itg1_providers::sends_a_subscriptions_picked_model_only_for_the_member_picked_from_its_list
+asks one seat for two models, and a refused newcomer leaves the call to the configured one	sb-providers w10_itg1_providers::asks_one_seat_for_two_models_and_a_refused_newcomer_leaves_the_call_to_the_configured_one
+# src/agents/hard-pinned-model-rejection.test.ts
+non-streaming call: the seat keeps its health	sb-agent w10_itg1_hard_pinned::non_streaming_call_the_seat_keeps_its_health
+streaming refusal: the seat keeps its health	sb-agent w10_itg1_hard_pinned::streaming_refusal_the_seat_keeps_its_health
+a key the gateway refuses is still benched on both paths	sb-agent w10_itg1_hard_pinned::a_key_the_gateway_refuses_is_still_benched_on_both_paths
+# src/agents/batch-result-tracking.test.ts
+is cut for the model and still shows the trackers every operation	sb-agent w10_itg1_tool_results::is_cut_for_the_model_and_still_shows_the_trackers_every_operation
+# src/agents/batch-file-content-fidelity.test.ts
+shows the file as it is on disk	sb-agent w10_itg1_tool_results::file_read_inside_batch_execute_shows_the_file_as_it_is_on_disk
+still shows it when another operation in the batch failed	sb-agent w10_itg1_tool_results::file_read_inside_batch_execute_still_shows_it_when_another_operation_failed
+# src/agents/file-content-fidelity.test.ts
+file_read keeps the CR line endings, full-width text, base64 and C# that reads like a directive	sb-agent w10_itg1_tool_results::file_read_keeps_line_endings_full_width_text_base64_and_csharp_that_reads_like_a_directive
+grep_search hits keep the matched line's text	sb-agent w10_itg1_tool_results::grep_search_hits_keep_the_matched_lines_text
+a multi-line edit copied from that read lands, and the file keeps CRLF and every byte around it	sb-agent w10_itg1_tool_results::a_multi_line_edit_copied_from_that_read_lands_and_the_file_keeps_crlf
+# src/integration.test.ts
+handles tool call round-trip: user -> provider -> tool -> provider -> channel	sb-agent w10_itg1_integration::handles_tool_call_round_trip_user_provider_tool_provider_channel
+handles simple text response without tool calls	sb-agent w10_itg1_integration::handles_simple_text_response_without_tool_calls
+does not leak provider reasoning blocks to the CLI-visible response	sb-agent w10_itg1_integration::does_not_leak_provider_reasoning_blocks_to_the_cli_visible_response
+handles unknown tool call by sending error result back to provider	sb-agent w10_itg1_integration::handles_unknown_tool_call_by_sending_error_result_back_to_provider
+# tests/vault/vault-ws.test.ts
+broadcasts when a vault emits update	sb-web w10_itg1_vault_ws::broadcasts_when_a_vault_emits_update
+returns an unsubscribe function	sb-web w10_itg1_vault_ws::returns_an_unsubscribe_function
+subscribes to vaults registered after wiring	sb-web w10_itg1_vault_ws::subscribes_to_vaults_registered_after_wiring
+# src/agents/providers/credential-bench-event.test.ts
+announces a refused key once, with the seat, the reason, the bench length and who carries on	sb-app w10_itg1_credential_bench::announces_a_refused_key_once_with_the_seat_the_reason_the_length_and_who_carries_on
+says nothing when the seat is already benched: the user is told once per session	sb-app w10_itg1_credential_bench::says_nothing_when_the_seat_is_already_benched
+announces nothing for a cooldown that heals on its own	sb-app w10_itg1_credential_bench::announces_nothing_for_a_cooldown_that_heals_on_its_own
+carries a known 'nobody left' as null, and masks secrets in the reason	sb-app w10_itg1_credential_bench::carries_a_known_nobody_left_as_null_and_masks_secrets_in_the_reason
+a listener that throws never stops the bench, and a later listener still hears it	sb-app w10_itg1_credential_bench::a_listener_that_throws_never_stops_the_bench_and_a_later_listener_still_hears_it
+stops announcing to a listener that unsubscribed	sb-app w10_itg1_credential_bench::stops_announcing_to_a_listener_that_unsubscribed
+liveSuccessor takes the next available seat after the refused one, then wraps, else null	sb-app w10_itg1_credential_bench::live_successor_takes_the_next_available_seat_after_the_refused_one_then_wraps_else_null
+a recovery probe answered with 401 names the healthy sibling that carries on	sb-app w10_itg1_credential_bench::a_recovery_probe_answered_with_401_names_the_healthy_sibling_that_carries_on
+a bare provider's 401 with a healthy sibling elsewhere never claims 'no other provider is left'	sb-app w10_itg1_credential_bench::a_bare_providers_401_with_a_healthy_sibling_elsewhere_never_claims_nobody_is_left
+# src/agents/ask-user-block-scope.test.ts (ported by W8-AG2)
+a run that ended holding two blocks does not spend the next run's budget	sb-agent ported_ag2_gates_run::ask_user_block_scope::a_run_that_ended_holding_two_blocks_does_not_spend_the_next_runs_budget
+two interleaved runs on one chat each get their own two blocks	sb-agent ported_ag2_gates_run::ask_user_block_scope::two_interleaved_runs_on_one_chat_each_get_their_own_two_blocks
+the breaker still fires on the third block inside one run	sb-agent ported_ag2_gates_run::ask_user_block_scope::the_breaker_still_fires_on_the_third_block_inside_one_run
+an expired session takes its run-scoped counters with it	sb-agent ported_ag2_gates_run::ask_user_block_scope::an_expired_session_takes_its_run_scoped_counters_with_it
+a run that ends releases its counters (ORC-18)	sb-agent ported_ag2_gates_run::ask_user_block_scope::a_run_that_ends_releases_its_counters
+outside a run the counter is still the conversation's	sb-agent ported_ag2_gates_run::ask_user_block_scope::outside_a_run_the_counter_is_still_the_conversations
+# src/agents/goal-tree-discard.test.ts (ported by W8-AG2)
+removes the tree from goal storage so it is not detected again	sb-agent ported_ag2_turns_messages::removes_the_tree_from_goal_storage_so_it_is_not_detected_again
+says how many trees were removed	sb-agent ported_ag2_turns_messages::says_how_many_trees_were_removed
+persists the reset so a crash mid-resume does not re-resume stale rows	sb-agent ported_ag2_turns_messages::persists_the_reset_so_a_crash_mid_resume_does_not_re_resume_stale_rows
+keeps the offer alive: the tree is still resumable on a later 'resume', and the person is told once	sb-agent ported_ag2_turns_messages::keeps_the_offer_alive_and_the_person_is_told_once
+takes 'Resume.' with a full stop as 'resume'	sb-agent ported_ag2_turns_messages::takes_resume_with_a_full_stop_as_resume
+resumes that tree only, without a model turn, and keeps the other on offer	sb-agent ported_ag2_turns_messages::resumes_that_tree_only_without_a_model_turn_and_keeps_the_other_on_offer
+a number that is not on offer resumes nothing and says so	sb-agent ported_ag2_turns_messages::a_number_that_is_not_on_offer_resumes_nothing_and_says_so
+# src/agents/provider-failure-notice.test.ts (ported by W8-AG2)
+the notice is not taken for the user's last message	sb-session write_rejection_test::a_failure_notice_is_not_the_users_last_message
+repeated failures leave one redacted, bounded notice on the session	sb-agent ported_ag2_turns_stream::repeated_failures_leave_one_redacted_bounded_notice_on_the_session
+# src/agents/tool-circuit-breaker-scope.test.ts (ported by W8-AG2 and W8-AG1)
+a background run leaves no breaker or artifact-match entries behind	sb-agent ported_surfaces::a_background_run_leaves_no_breaker_or_artifact_match_entries_behind
+a nested scope for the same run does not release the outer run's state	sb-agent ported_surfaces::a_nested_scope_for_the_same_run_does_not_release_the_outer_runs_state
+a successful call does not create a breaker scope	sb-agent ported_surfaces::a_successful_call_does_not_create_a_breaker_scope
+one node's misses do not disable the tool for a sibling node on the same chatId	sb-agent ported_ag2_gates_run::tool_circuit_breaker_scope::one_nodes_misses_do_not_disable_the_tool_for_a_sibling_node_on_the_same_chat_id
+the refusal names the count, the target, the run scope and the retry window	sb-agent ported_ag2_gates_run::tool_circuit_breaker_scope::the_refusal_names_the_count_the_target_the_run_scope_and_the_retry_window
+outside a run the scope named is the conversation	sb-agent ported_ag2_gates_run::tool_circuit_breaker_scope::outside_a_run_the_scope_named_is_the_conversation
+session cleanup drops stale profile-touch stamps	sb-agent ported_ag2_gates_run::tool_circuit_breaker_scope::session_cleanup_drops_stale_profile_touch_stamps
+# src/agents/verification-tool-breaker.test.ts (ported by W8-AG2)
+keeps shell_exec available when the shell RAN the tests and they were red (Codex 2026-09-17)	sb-agent ported_ag2_gates_run::verification_tool_breaker::keeps_shell_exec_available_when_the_shell_ran_the_tests_and_they_were_red
+…and a verifier that could not START is a broken tool, not a verdict (Codex 2026-09-17 #3)	sb-agent ported_ag2_gates_run::verification_tool_breaker::and_a_verifier_that_could_not_start_is_a_broken_tool_not_a_verdict
+…and a red suite whose OUTPUT mentions a missing file is still a verdict (Codex 2026-09-17 round 2 #3)	sb-agent ported_ag2_gates_run::verification_tool_breaker::and_a_red_suite_whose_output_mentions_a_missing_file_is_still_a_verdict
+…but a shell command that is not a verifier still trips it	sb-agent ported_ag2_gates_run::verification_tool_breaker::but_a_shell_command_that_is_not_a_verifier_still_trips_it
+keeps a verification tool available however often it reports failure	sb-agent ported_ag2_gates_run::verification_tool_breaker::keeps_a_verification_tool_available_however_often_it_reports_failure
+still disables an ordinary tool that keeps failing	sb-agent ported_ag2_gates_run::verification_tool_breaker::still_disables_an_ordinary_tool_that_keeps_failing
+# src/agents/worker-tool-offer.test.ts (ported by W8-AG1)
+gains a tool when its bridge connects after the orchestrator was built	sb-agent ported_surfaces::gains_a_tool_when_its_bridge_connects_after_the_orchestrator_was_built
+loses a tool when its bridge drops	sb-agent ported_surfaces::loses_a_tool_when_its_bridge_drops
+# src/channels/slack/__tests__/app.attachments.test.ts (ported by W3-CH3)
+a plain-text GDD arrives with its bytes and is the document the campaign builds	sb-channels ported_w3_ch3::a_plain_text_gdd_arrives_with_its_bytes_and_is_the_document_the_campaign_builds; detectCampaignIntent belongs to the campaign unit: the attachment it reads (name, type, bytes) is asserted instead
+a .docx GDD the validator refuses is reported to the user and the caption is not forwarded	sb-channels ported_w3_ch3::a_docx_gdd_the_validator_refuses_is_reported_to_the_user_and_the_caption_is_not_forwarded
+a document whose download fails is reported, not forwarded without its bytes	sb-channels ported_w3_ch3::a_document_whose_download_fails_is_reported_not_forwarded_without_its_bytes
+a file-only message whose file is refused gets a reply instead of silence	sb-channels ported_w3_ch3::a_file_only_message_whose_file_is_refused_gets_a_reply_instead_of_silence
+the reply stays in the thread the file was shared in	sb-channels ported_w3_ch3::the_reply_stays_in_the_thread_the_file_was_shared_in
+# src/channels/slack/__tests__/app.test.ts (ported by W3-CH3)
+should create channel with config	sb-channels ported_w3_ch3::should_create_channel_with_config
+should connect successfully	sb-channels ported_w3_ch3::should_connect_successfully
+should handle connection errors	sb-channels ported_w3_ch3::should_handle_connection_errors
+should disconnect cleanly	sb-channels ported_w3_ch3::should_disconnect_cleanly
+should handle disconnect without connection	sb-channels ported_w3_ch3::should_handle_disconnect_without_connection
+should register message handler	sb-channels ported_w3_ch3::should_register_message_handler
+should throw if not connected	sb-channels ported_w3_ch3::should_throw_if_not_connected_send_text
+should send text message when connected	sb-channels ported_w3_ch3::should_send_text_message_when_connected
+should truncate long messages	sb-channels ported_w3_ch3::should_truncate_long_messages
+should throw if not connected	sb-channels ported_w3_ch3::should_throw_if_not_connected_send_markdown
+should send markdown message when connected	sb-channels ported_w3_ch3::should_send_markdown_message_when_connected
+should throw if not connected	sb-channels left out (A5: the method is left out)
+should send block message when connected	sb-channels left out (A5: the method is left out)
+should throw if not connected	sb-channels left out (A5: the method is left out)
+should send ephemeral message when connected	sb-channels left out (A5: the method is left out)
+should throw if not connected	sb-channels left out (A5: the method is left out)
+should send thread reply when connected	sb-channels left out (A5: the method is left out)
+should send typing indicator	sb-channels ported_w3_ch3::should_send_typing_indicator
+should throw if not connected	sb-channels ported_w3_ch3::should_throw_if_not_connected_open_modal
+should open modal when connected	sb-channels ported_w3_ch3::should_open_modal_when_connected
+should throw if not connected	sb-channels ported_w3_ch3::should_throw_if_not_connected_upload_file
+should upload file when connected	sb-channels ported_w3_ch3::should_upload_file_when_connected
+should start streaming message	sb-channels ported_w3_ch3::should_start_streaming_message
+should throw when starting stream if not connected	sb-channels ported_w3_ch3::should_throw_when_starting_stream_if_not_connected
+should update streaming message	sb-channels ported_w3_ch3::should_update_streaming_message
+should finalize streaming message	sb-channels ported_w3_ch3::should_finalize_streaming_message
+cleans up and keeps posting chunks when a thread post fails (L6)	sb-channels ported_w3_ch3::cleans_up_and_keeps_posting_chunks_when_a_thread_post_fails_l6; the private map is read through a later update doing nothing
+splits oversized text into multiple postMessage calls instead of truncating	sb-channels ported_w3_ch3::splits_oversized_text_into_multiple_post_message_calls_instead_of_truncating; through sendText instead of the private processQueuedMessage
+should throw if not connected	sb-channels ported_w3_ch3::should_throw_if_not_connected_request_confirmation
+should send confirmation request when connected	sb-channels ported_w3_ch3::should_send_confirmation_request_when_connected
+binds confirmation buttons to the original requester when userId is provided	sb-channels ported_w3_ch3::binds_confirmation_buttons_to_the_original_requester_when_user_id_is_provided
+resolves with the exact option label the user selected (honors req.options)	sb-channels ported_w3_ch3::resolves_with_the_exact_option_label_the_user_selected_honors_req_options
+CHN-7: a click naming no option is ignored, never read as the first option	sb-channels ported_w3_ch3::chn_7_a_click_naming_no_option_is_ignored_never_read_as_the_first_option
+refuses a click from outside the allowlists, even on a prompt that pins no requester	sb-channels ported_w3_ch3::refuses_a_click_from_outside_the_allowlists_even_on_a_prompt_that_pins_no_requester
+clears the timeout timer when the confirmation is answered (no leak)	sb-channels ported_w3_ch3::clears_the_timeout_timer_when_the_confirmation_is_answered_no_leak; the clearTimeout spy is replaced by no timer being waited for
+should return false when not connected	sb-channels ported_w3_ch3::should_return_false_when_not_connected
+should return true when connected	sb-channels ported_w3_ch3::should_return_true_when_connected
+should return false after disconnect	sb-channels ported_w3_ch3::should_return_false_after_disconnect
+treats two threads in one channel as two conversations and replies inside each thread	sb-channels ported_w3_ch3::treats_two_threads_in_one_channel_as_two_conversations_and_replies_inside_each_thread
+should check workspace authorization	sb-channels ported_w3_ch3::should_check_workspace_authorization
+should check user authorization	sb-channels ported_w3_ch3::should_check_user_authorization
+denies inbound Slack messages when no workspace or user allowlists are configured (closed by default)	sb-channels ported_w3_ch3::denies_inbound_slack_messages_when_no_workspace_or_user_allowlists_are_configured_closed_by_default
+rejects Slack messages from unauthorized workspaces	sb-channels ported_w3_ch3::rejects_slack_messages_from_unauthorized_workspaces
+should extract image files from message events	sb-channels ported_w3_ch3::should_extract_image_files_from_message_events
+should classify video, audio, and document types correctly	sb-channels ported_w3_ch3::should_classify_video_audio_and_document_types_correctly; media validation is not mocked, so each download has a real file header
+should route audio-only file messages without text	sb-channels ported_w3_ch3::should_route_audio_only_file_messages_without_text
+should use downloadMedia with Bearer token auth	sb-channels ported_w3_ch3::should_use_download_media_with_bearer_token_auth
+should handle download failures gracefully	sb-channels ported_w3_ch3::should_handle_download_failures_gracefully
+ignores edited messages (subtype message_changed) instead of processing them as new	sb-channels ported_w3_ch3::ignores_edited_messages_subtype_message_changed_instead_of_processing_them_as_new
+ignores messages carrying a bot_id (other bots) even without the bot_message subtype	sb-channels ported_w3_ch3::ignores_messages_carrying_a_bot_id_other_bots_even_without_the_bot_message_subtype
+refuses a message whose files Slack did not describe, and names them	sb-channels ported_w3_ch3::refuses_a_message_whose_files_slack_did_not_describe_and_names_them
+advances past backed-off heads to process ready messages behind them	sb-channels ported_w3_ch3::advances_past_backed_off_heads_to_process_ready_messages_behind_them; the heads are backed off by failed sends and the ready one is an upload, instead of entries pushed by hand over a stubbed worker
+records a final response under the bare channel id and the posted ts	sb-channels ported_w3_ch3::records_a_final_response_under_the_bare_channel_id_and_the_posted_ts; through sendMarkdown
+reports a thumbs reaction by the reacted-to message's ts	sb-channels ported_w3_ch3::reports_a_thumbs_reaction_by_the_reacted_to_messages_ts
+counts a reaction only from someone the channel takes messages from	sb-channels ported_w3_ch3::counts_a_reaction_only_from_someone_the_channel_takes_messages_from
+# src/supervisor/supervisor-triage-usage.test.ts (ported by W8-SUP1)
+the triage call's tokens reach the onUsage handed in the context, once, and the counters	sb-orchestrate rust/crates/sb-orchestrate/tests/ported_supervisor_triage_usage.rs::the_triage_calls_tokens_reach_the_on_usage_handed_in_the_context_once_and_the_counters
+# src/agents/orchestrator.test.ts (the web channel half sb-agent's W8-AGT2 left)
+keeps one portal identity's tool output, files and commands from another	sb-app w10_itg1_portal_identity::keeps_one_portal_identitys_tool_output_files_and_commands_from_another
+# src/tasks/background-executor.test.ts (the board cases sb-tasks left)
+draws the board and its completion for the owner only	sb-app w10_itg1_board::draws_the_board_and_its_completion_for_the_owner_only
+draws a failed board for the owner only	sb-app w10_itg1_board::draws_a_failed_board_for_the_owner_only
+# src/campaign/campaign-manager.test.ts (phone builds sb-campaign's W9-CAMT3 left; closed by W10-BOOT3, commit 9d6371e0)
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > falls back to the ordinary build when the simulator export states no SDK (an older Strada.Core)	sb-campaign campaign_manager::tests_camt3_d_device::tests_camt3_d_failed_builds; the failed build comes from W10-BOOT3's builder
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > tries the other phone platform when the Editor has no module for the first	sb-campaign campaign_manager::tests_camt3_d_device::tests_camt3_d_failed_builds; the failed build comes from W10-BOOT3's builder
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > delivers, saying which phone build was not made and how to get it, when neither module is there	sb-campaign campaign_manager::tests_camt3_d_device::tests_camt3_d_failed_builds; the failed build comes from W10-BOOT3's builder
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > gives the worker the compiler's words when a build the document names fails	sb-campaign campaign_manager::tests_camt3_d_device::tests_camt3_d_failed_builds; the failed build comes from W10-BOOT3's builder
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > sends a phone build that fails for the game's own reasons back to work with its errors	sb-campaign campaign_manager::tests_camt3_d_device::tests_camt3_d_failed_builds; the failed build comes from W10-BOOT3's builder
+CampaignManager > the delivered build on a device (unity_install_player) > a phone design that names no system > is not delivered while the phone build keeps failing, and the report says it failed	sb-campaign campaign_manager::tests_camt3_d_device::tests_camt3_d_failed_builds; the failed build comes from W10-BOOT3's builder
