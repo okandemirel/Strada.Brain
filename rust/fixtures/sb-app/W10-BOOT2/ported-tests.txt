@@ -138,8 +138,8 @@ src/core/bootstrap-dashboard-auth.test.ts :: refuses an unauthenticated /api rea
 src/core/bootstrap-dashboard-auth.test.ts :: refuses a mutation that carries only a forged loopback Origin -> LEFT: needs compose
 src/core/bootstrap-dashboard-auth.test.ts :: does not log that it started without a token when one is configured -> LEFT: needs compose
 src/core/bootstrap-dashboard-auth.test.ts :: still serves tokenless and says so when no token is configured -> LEFT: needs compose
-src/core/bootstrap-failure-cleanup.test.ts :: rethrows the original bootstrap error -> LEFT: needs compose
-src/core/bootstrap-failure-cleanup.test.ts :: tears down resources allocated before the throw (no fd/timer/port leak) -> LEFT: needs compose
+src/core/bootstrap-failure-cleanup.test.ts :: rethrows the original bootstrap error -> w10_boot2_boot.rs::a_failure_in_the_middle_of_the_boot_tears_down_like_the_original
+src/core/bootstrap-failure-cleanup.test.ts :: tears down resources allocated before the throw (no fd/timer/port leak) -> w10_boot2_boot.rs::a_failure_in_the_middle_of_the_boot_tears_down_like_the_original
 src/core/bootstrap-learning-seeds.test.ts :: Modules and MCP seeds land in learning.db when the project has those packages -> LEFT: needs compose
 src/core/bootstrap-project-vault.test.ts :: indexes the project with the default vault config, though SelfVault registered first -> LEFT: needs compose
 src/core/bootstrap-project-vault.test.ts :: indexes a project Unity discovery rejected (vault.enabled=true, not scaffolded yet) -> LEFT: needs compose

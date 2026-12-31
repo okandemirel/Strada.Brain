@@ -1,7 +1,9 @@
 // Boots the original with a temporary home, an invented project and a provider answered by a
 // local sink, then records the boot log in order, one chat message, and the shutdown.
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// The fixture's name picks the run: boot-cli, boot-daemon, or boot-failure.
+import { chmodSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, delimiter, join } from "node:path";
+import { PassThrough } from "node:stream";
 import Transport from "winston-transport";
 
 const home = realpathSync(process.env["HOME"]!);
@@ -9,6 +11,27 @@ const project = join(home, "InventedGame");
 mkdirSync(join(project, "Assets"), { recursive: true });
 mkdirSync(join(project, "ProjectSettings"), { recursive: true });
 writeFileSync(join(project, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.0.1f1\n");
+
+const run = basename(process.env["SB_REPLAY_OUT"]!, ".json").replace(/^boot-/, "");
+// No program that signs in, installs or publishes is ever the real one.
+const fakes = join(home, "fakes");
+mkdirSync(fakes);
+for (const name of ["claude", "codex", "gh", "npm", "dotnet"]) {
+  writeFileSync(join(fakes, name), "#!/bin/sh\nexit 1\n");
+  chmodSync(join(fakes, name), 0o755);
+}
+process.env["PATH"] = `${fakes}${delimiter}${process.env["PATH"]}`;
+
+// The CLI channel reads its lines from here and writes to the console kept below.
+const input = new PassThrough();
+Object.defineProperty(process, "stdin", { configurable: true, value: input });
+const printed: string[] = [];
+process.stdout.write = ((chunk: unknown, ...rest: unknown[]) => {
+  printed.push(String(chunk));
+  const done = rest.find((r) => typeof r === "function") as (() => void) | undefined;
+  done?.();
+  return true;
+}) as typeof process.stdout.write;
 
 const calls: string[] = [];
 // The sandbox refuses sockets, so the sink answers `fetch` itself.
@@ -32,7 +55,12 @@ Object.assign(process.env, {
   RAG_ENABLED: "false",
   DASHBOARD_ENABLED: "false",
   LOG_LEVEL: "info",
+  MEMORY_DB_PATH: join(home, "memory"),
+  // The self vault indexes the checkout, whose content is not the recording's.
+  STRADA_VAULT_SELF_ENABLED: "false",
 });
+// A folder where a database belongs: the session stage cannot open it.
+if (run === "failure") mkdirSync(join(home, "memory", "tasks.db"), { recursive: true });
 
 const lines: unknown[] = [];
 const { createLogger } = await import("../../../../src/utils/logger.js");
@@ -50,12 +78,34 @@ logger.add(new Keep());
 const { loadConfig } = await import("../../../../src/config/config.js");
 const { bootstrap } = await import("../../../../src/core/bootstrap.js");
 const config = loadConfig();
-const app = await bootstrap({ channelType: process.env["SB_CHANNEL"] ?? "cli", config, daemonMode: process.env["SB_DAEMON"] === "1" });
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const until = async (done: () => boolean) => {
+  for (let waited = 0; !done() && waited < 60_000; waited += 20) await pause(20);
+};
+const finish = (error?: string) => {
+  const text = JSON.stringify({ lines, calls, printed: printed.join(""), error }, null, 1);
+  writeFileSync(process.env["SB_REPLAY_OUT"]!, text.replaceAll(home, "<home>"));
+  process.exit(0);
+};
+let app;
+try {
+  app = await bootstrap({ channelType: "cli", config, daemonMode: run === "daemon" });
+} catch (error) {
+  await pause(1000);
+  finish(error instanceof Error ? error.message : String(error));
+}
 // The last line the detached start-up work writes.
 const settled = () => lines.some((l) => (l as string[])[1] === "Framework knowledge section trimmed to fit the prompt budget");
-for (let waited = 0; !settled() && waited < 60_000; waited += 20) await new Promise((done) => setTimeout(done, 20));
-await new Promise((done) => setTimeout(done, 1000));
+await until(settled);
+await pause(1000);
+lines.push(["mark", "message"]);
+input.write("What does this project hold?\n");
+await until(() => printed.join("").includes("Recorded reply."));
+// Until the turn's after-work has written its last line.
+for (let count = -1; count !== lines.length; ) {
+  count = lines.length;
+  await pause(2000);
+}
 lines.push(["mark", "shutdown"]);
-await app.shutdown();
-writeFileSync(process.env["SB_REPLAY_OUT"]!, JSON.stringify({ lines, calls }, null, 1));
-process.exit(0);
+await app!.shutdown();
+finish();
