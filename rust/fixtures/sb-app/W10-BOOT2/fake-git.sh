@@ -1,9 +1,9 @@
 #!/bin/sh
 # First on PATH in the boot recordings and in the tests that boot: the framework sync's clone
-# gives an invented package, and what else would ask a remote (the updater's fetch in the
-# checkout) is answered with nothing. The rest goes to the git behind this one.
+# gives an invented package, and what else would ask a remote or change the checkout (the
+# updater's fetch, stash and pull) is answered with nothing. The rest goes to the real git.
 for word; do
-  case "$word" in fetch | pull | push | ls-remote) exit 0 ;; esac
+  case "$word" in fetch | pull | push | ls-remote | stash | reset | merge) exit 0 ;; esac
 done
 if [ "$1" = clone ]; then
   for into; do :; done

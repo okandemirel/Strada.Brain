@@ -203,14 +203,23 @@ Repaired, each with a test that fails without it:
   answers the clone with an invented package; the recordings were made again, with `.strada` and
   `.strada-memory` removed from the repository root before each. The sync no longer ends last,
   so its lines are compared as a strand of their own: both, in order.
+
+Repaired later, found by reading and by a logging `git` rather than by the side-by-side boot:
+
 - Other tests cloned too (`w10_boot2_project_vault.rs`), and the updater of the boot tests ran
-  `git fetch` in the checkout. The fake now answers these and both use it. Checked with a git
-  shim on `PATH` over every `w10_boot*` binary.
-- Speech, the updater and Slack read the process environment, not the launcher's
-  (`w10_boot2_host.rs`).
-- The vault range took one turn more than the original's inline code, and the session and
-  intelligence stages one turn less each (`w10_boot2_project_vault.rs`).
+  `git fetch` in the checkout. The fake now answers these, and `stash`, `reset` and `merge`, so
+  an update the updater queues cannot change the checkout; both test files use it. Checked with
+  a logging `git` on `PATH` and under `strace`.
+- Speech, the updater and Slack read the process environment, not the launcher's. Test:
+  `w10_boot2_host.rs`; it covers what the platform objects hand on.
+- The vault range took one turn more than the original's inline code. Test: the turn count in
+  `w10_boot2_project_vault.rs`.
+- The session and intelligence stages took one turn less each. Test: the same file.
 - The skill load was awaited through a second task, one turn more. No test of its own.
+
+The recordings were made once more after the fake learned `fetch`, and not committed: they
+differ from the committed ones in the order of concurrent lines and one chunker warning, and
+`w10_boot2_boot.rs` passed against them as it does against the committed ones.
 
 Found and left: `compose/product/watch.rs` is built and handed to the sync pipeline, but nothing
 asks it to watch: W10-19 took out the one call. `FrameworkSyncPipeline::new` (sb-codeintel) requires a watcher, so taking it out
@@ -244,7 +253,9 @@ Tested base: `origin/feat/rust-next` at 96f0889c, merged. Node 26.15.0; `claude`
 - `cargo test -p sb-app` under a CPU load of three busy loops per core: one failure,
   `w10_boot1_check_links::links_are_followed_as_the_original_s_trigger_follows_them` (another
   unit's file watch test), which passes without the load. `w10_boot2_boot` under the load: 5 of 5.
-- After the last changes: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass;
-  `cargo test -p sb-app -p sb-tasks`: 1458 passed, none failed. The shards above were not run
-  again. Under `strace`, no `w10_boot*` binary ran a real `git` `clone`, `fetch`, `pull` or
-  `ls-remote`, or connected to an address other than loopback.
+- After the last changes: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
+  `cargo check -p sb-app -p sb-tasks` pass; `cargo test -p sb-app -p sb-tasks`: 1458 passed, none
+  failed; the key-literal test 3 of 3. The shards above were not run again. The two turn-count
+  tests passed 20 times out of 20 under three busy loops per core. Under `strace`, with the
+  proxy variables unset, no `w10_boot*` binary ran a real `git` `clone`, `fetch`, `pull`,
+  `push` or `ls-remote`, or connected to an address other than loopback.
