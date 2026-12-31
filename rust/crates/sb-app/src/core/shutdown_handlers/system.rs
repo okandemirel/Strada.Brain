@@ -40,6 +40,16 @@ impl SystemProcess {
         }
     }
 
+    /// `process.listenerCount(event)`.
+    pub fn listener_count(&self, event: &str) -> usize {
+        self.listeners.borrow().get(event).map_or(0, Vec::len)
+    }
+
+    /// `process.emit(event, event)` of a signal.
+    pub fn emit(&self, event: &str) -> bool {
+        dispatch(&self.listeners, event, &ProcEvent::Signal)
+    }
+
     /// Node's `uncaughtException` and `unhandledRejection`. With no handler registered yet the
     /// failure ends the run, as it ends a Node process.
     pub fn hooks(&self) -> Hooks {
