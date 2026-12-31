@@ -613,7 +613,7 @@ async fn parents(chats: &[&str]) -> (HashMap<String, AgentId>, Option<f64>) {
             kept.borrow_mut().clone_from(&options.get_agent_budget_cap);
             DelegationManager::new(options)
         })),
-        create_delegation_tools: Some(Box::new(
+        create_delegation_tools: Some(Rc::new(
             move |types, _, parent: &DelegationParent, depth, max| {
                 let delegator: Rc<dyn Delegator> = recording.clone();
                 create_delegation_tools(types, &delegator, parent, depth, max)
@@ -652,7 +652,7 @@ async fn parents(chats: &[&str]) -> (HashMap<String, AgentId>, Option<f64>) {
         first.get_or_insert_with(|| parent.clone());
         seen.insert((*chat).to_owned(), parent);
     }
-    let cap = cap.borrow().as_ref().unwrap()(&first.unwrap());
+    let cap = cap.borrow().as_ref().unwrap()(&first.unwrap()).unwrap();
     close(&result, agents).await;
     (seen, cap)
 }
@@ -668,6 +668,75 @@ fn books_each_chat_s_delegations_under_one_parent_id_that_survives_a_restart_und
         assert_ne!(first["chat-B"], first["chat-A"]);
         assert_eq!(cap, Some(5.0));
     });
+}
+
+#[test]
+fn a_cap_that_cannot_be_read_is_an_error_not_a_parent_without_a_cap() {
+    let cap: Rc<RefCell<Option<AgentBudgetCap>>> = Rc::default();
+    let kept = cap.clone();
+    let deps = MultiAgentDelegationStageDeps {
+        create_delegation_manager: Some(Box::new(move |options| {
+            kept.borrow_mut().clone_from(&options.get_agent_budget_cap);
+            DelegationManager::new(options)
+        })),
+        ..MultiAgentDelegationStageDeps::default()
+    };
+    staged(
+        |config, _| with_delegation(config),
+        |_| {},
+        deps,
+        async move |_, agents| {
+            let cap = cap.borrow_mut().take().unwrap();
+            assert_eq!(cap("agent_unknown").unwrap(), None);
+            let db = sb_sqlite::Db::spawn().unwrap();
+            let handle = db.open(&format!("{}/daemon.db", agents.root)).unwrap();
+            db.with(&handle, |c| Ok(c.execute_batch("DROP TABLE agents")?))
+                .unwrap();
+            let error = cap("agent_unknown").unwrap_err();
+            assert_eq!(error.message, "no such table: agents");
+        },
+    );
+}
+
+#[test]
+fn an_agent_gets_the_delegation_tools_of_the_given_creator() {
+    let made: Rc<RefCell<Vec<Option<String>>>> = Rc::default();
+    let seen = made.clone();
+    let deps = MultiAgentDelegationStageDeps {
+        create_delegation_tools: Some(Rc::new(move |_, _, parent: &DelegationParent, _, _| {
+            seen.borrow_mut().push(match parent {
+                DelegationParent::Id(id) => Some(id.clone()),
+                DelegationParent::PerCall(_) => None,
+            });
+            Vec::new()
+        })),
+        ..MultiAgentDelegationStageDeps::default()
+    };
+    staged(
+        |config, _| with_delegation(config),
+        |params| params.create_agent_orchestrator = Rc::new(|_| Ok(Rc::new(Live))),
+        deps,
+        async move |result, _| {
+            // The root orchestrator's tools, booked per chat.
+            assert_eq!(*made.borrow(), [None]);
+            let manager = result.agent_manager.clone().unwrap();
+            let message = IncomingMessage {
+                channel_type: ChannelType::Cli,
+                chat_id: "c1".to_owned(),
+                conversation_id: None,
+                monitor_scope: None,
+                user_id: "u1".to_owned(),
+                text: "do it".into(),
+                attachments: None,
+                reply_to: None,
+                reply_token: None,
+                timestamp: 0.0,
+            };
+            manager.clone().route_message(message).await.unwrap();
+            let agent = manager.get_all_agents().unwrap()[0].id.to_string();
+            assert_eq!(*made.borrow(), [None, Some(agent)]);
+        },
+    );
 }
 
 // ── memory consolidation ───────────────────────────────────────────────────

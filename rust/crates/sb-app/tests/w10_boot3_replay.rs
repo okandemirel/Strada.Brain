@@ -1,8 +1,12 @@
 //! Delivery evidence and update notices against cases recorded from the original
-//! (`fixtures/sb-app/W10-BOOT3/record.ts`).
+//! (`fixtures/sb-app/W10-BOOT3/record.ts`), and against the checker's drawn ones, which add the
+//! guardian's rungs, the device installer and the heartbeat file (`heldout.ts`).
 
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)]
+
+#[path = "w10_boot3_support/heldout.rs"]
+mod heldout;
 
 use std::cell::RefCell;
 use std::os::unix::fs::PermissionsExt;
@@ -332,6 +336,15 @@ fn notices(case: &Case) -> Outcome {
 
 #[test]
 fn evidence_verdicts_and_update_notices_match_the_original() {
+    replays("verdicts.json");
+}
+
+#[test]
+fn drawn_answers_artifacts_devices_and_heartbeat_files_match_the_original() {
+    replays("heldout.json");
+}
+
+fn replays(fixture: &str) {
     let dir = TempDir::new().unwrap();
     let base = std::fs::canonicalize(dir.path())
         .unwrap()
@@ -345,8 +358,9 @@ fn evidence_verdicts_and_update_notices_match_the_original() {
         materialize(&root, files);
         root
     };
-    let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/W10-BOOT3/verdicts.json");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/sb-app/W10-BOOT3")
+        .join(fixture);
     sb_replay::assert_replay(&fixture, |case| match case.op.as_str() {
         "looksLikePlayer" => {
             let root = folder(case.input.get("files").unwrap());
@@ -386,6 +400,6 @@ fn evidence_verdicts_and_update_notices_match_the_original() {
         "runPlaymodeSuite" => playmode_suite(case),
         "runPlayer" => player_run(case),
         "selectUpdateNoticeChats" => notices(case),
-        other => panic!("unknown op {other}"),
+        _ => heldout::run(case, &folder(&Value::Array(Vec::new()))),
     });
 }

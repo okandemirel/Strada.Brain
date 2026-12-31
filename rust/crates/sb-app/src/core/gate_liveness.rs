@@ -38,18 +38,17 @@ type Thrown = String;
 
 fn put(root: &str, rel: &str, body: &[u8], guid: Option<&str>) -> Result<(), Thrown> {
     let abs = path::join(&[root, rel]);
-    let failed =
-        |error: std::io::Error| format!("{}, open '{abs}'", sb_log::node_fs::reason(&error));
+    let write = |file: &str, body: &[u8]| {
+        std::fs::write(file, body)
+            .map_err(|error| format!("{}, open '{file}'", sb_log::node_fs::reason(&error)))
+    };
     let dir = path::dirname(&abs);
     sb_log::node_fs::make_dirs(std::path::Path::new(&dir))
         .map_err(|error| format!("{}, mkdir '{dir}'", sb_log::node_fs::reason(&error)))?;
-    std::fs::write(&abs, body).map_err(failed)?;
+    write(&abs, body)?;
     if let Some(guid) = guid {
-        std::fs::write(
-            format!("{abs}.meta"),
-            format!("fileFormatVersion: 2\nguid: {guid}\n"),
-        )
-        .map_err(failed)?;
+        let meta = format!("fileFormatVersion: 2\nguid: {guid}\n");
+        write(&format!("{abs}.meta"), meta.as_bytes())?;
     }
     Ok(())
 }
@@ -479,5 +478,22 @@ pub fn summarize_gate_liveness(probes: &[GateProbe]) -> GateSummary {
             probes.len()
         ),
         dead,
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::put;
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn a_meta_file_that_cannot_be_written_is_the_one_named() {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(format!("{root}/a.png.meta")).unwrap();
+        assert_eq!(
+            put(&root, "a.png", b"x", Some("11")).unwrap_err(),
+            format!("EISDIR: illegal operation on a directory, open '{root}/a.png.meta'")
+        );
     }
 }

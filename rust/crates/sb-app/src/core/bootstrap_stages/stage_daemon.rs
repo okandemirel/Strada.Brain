@@ -124,13 +124,13 @@ pub fn load_daemon_triggers_stage(
         Err(error) => {
             let reason = sb_log::node_fs::reason(&error);
             // A directory opens and fails at the read; the rest fail at the open.
-            return Err(AppError::new(
-                if error.kind() == std::io::ErrorKind::IsADirectory {
-                    format!("{reason}, read")
-                } else {
-                    format!("{reason}, open '{heartbeat_path}'")
-                },
-            ));
+            let mut failure = AppError::new(if error.kind() == std::io::ErrorKind::IsADirectory {
+                format!("{reason}, read")
+            } else {
+                format!("{reason}, open '{heartbeat_path}'")
+            });
+            failure.code = reason.split_once(':').map(|(code, _)| code.to_owned());
+            return Err(failure);
         }
     };
     if let Some(content) = content {

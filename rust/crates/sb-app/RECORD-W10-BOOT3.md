@@ -49,6 +49,19 @@ bridge, readiness checker and deployment executor.
 - `sb-app`: dependencies `flate2`, `getrandom`, `sb-agent`, `sb-campaign`, `sb-codeintel`,
   `sb-unity`, `sb-workspace`.
 
+Not additive: `sb-orchestrate`'s `AgentBudgetCap` answers a `Result`. A cap that cannot be read
+refuses the delegation, as the original's throw does.
+
+## Compared by the checker
+
+`heldout.ts` draws tool answers, player artifacts, the guardian's rungs, the installer and the
+owner's limits over a fake registry, and heartbeat files; `record-finalization.ts` draws starts of
+the channel. `SB_SEED` draws others. An error text that a cut leaves with half a surrogate pair
+holds U+FFFD in Rust, whose error texts are UTF-8.
+
+`w10_boot3_daemon_heartbeat.rs` starts the daemon stage on the real collaborators: the two cases
+of `src/core/bootstrap-stages.test.ts` about it. That file's other cases are not ported one by one.
+
 ## W10-BOOT1 types repaired to fit the collaborators (`bootstrap_stages_types.rs`)
 
 The stubs did not fit the ported classes these stages build. `SharedIdentity` is

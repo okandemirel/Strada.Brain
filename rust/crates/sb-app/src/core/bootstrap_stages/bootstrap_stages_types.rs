@@ -568,7 +568,7 @@ pub type CreateTierRouter = Box<
     ) -> Result<Rc<TierRouter>, AppError>,
 >;
 
-pub type CreateDelegationTools = Box<
+pub type CreateDelegationTools = Rc<
     dyn Fn(
         &[sb_contracts::config::subsystem_config_types::DelegationTypeConfig],
         &Rc<dyn Delegator>,

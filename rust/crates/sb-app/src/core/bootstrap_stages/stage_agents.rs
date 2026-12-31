@@ -531,11 +531,11 @@ pub async fn initialize_multi_agent_delegation_stage(
             // The live cap of the parent, so a runtime change counts; the root's per-chat
             // parents run under the default agent cap.
             get_agent_budget_cap: Some(Rc::new(move |agent_id: &str| {
-                match cap_registry.get_by_id(agent_id).ok().flatten() {
-                    Some(agent) => Some(agent.budget_cap_usd),
+                match cap_registry.get_by_id(agent_id)? {
+                    Some(agent) => Ok(Some(agent.budget_cap_usd)),
                     None => is_root_delegation_parent_id(agent_id)
-                        .then(|| cap_manager.get_default_agent_cap_usd().ok())
-                        .flatten(),
+                        .then(|| cap_manager.get_default_agent_cap_usd())
+                        .transpose(),
                 }
             })),
             env: params.env.clone(),
@@ -557,18 +557,14 @@ pub async fn initialize_multi_agent_delegation_stage(
         let tools_of: ToolsOf = {
             let types = delegation_types.clone();
             let delegator = delegator.clone();
-            let custom: Vec<Vec<Rc<dyn ITool>>> = Vec::new();
-            drop(custom);
-            Rc::new(move |parent, depth| {
-                create_delegation_tools(&types, &delegator, parent, depth, max_depth)
+            let create = deps.create_delegation_tools.clone();
+            Rc::new(move |parent, depth| match &create {
+                Some(create) => create(&types, &delegator, parent, depth, max_depth),
+                None => create_delegation_tools(&types, &delegator, parent, depth, max_depth)
                     .into_iter()
                     .map(|tool| tool as Rc<dyn ITool>)
-                    .collect()
+                    .collect(),
             })
-        };
-        let make = |parent: &DelegationParent, depth: f64| match &deps.create_delegation_tools {
-            Some(create) => create(&delegation_types, &delegator, parent, depth, max_depth),
-            None => tools_of(parent, depth),
         };
         {
             let types = delegation_types.clone();
@@ -598,7 +594,7 @@ pub async fn initialize_multi_agent_delegation_stage(
 
         // The root orchestrator's delegations are booked per chat.
         let root = DelegationParent::PerCall(Rc::new(root_delegation_parent_id));
-        for tool in make(&root, 0.0) {
+        for tool in tools_of(&root, 0.0) {
             params.orchestrator.add_tool(tool)?;
         }
         for tool in create_swarm_tool(
