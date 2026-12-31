@@ -291,7 +291,10 @@ impl Watched {
         let root = TempDir::new().unwrap();
         build(&root);
         let events = Events::default();
-        let (log, prefix) = (events.clone(), format!("{}/", root.path()));
+        let (log, prefix) = (
+            events.clone(),
+            format!("{}{}", root.path(), sb_js::path::SEP),
+        );
         let sink: EventSink = Rc::new(move |event| {
             let (kind, path) = match event {
                 WatchEvent::Add(path) => ("add", path),
@@ -300,7 +303,11 @@ impl Watched {
                 WatchEvent::Ready => ("ready", String::new()),
                 WatchEvent::Error { message, .. } => ("error", message),
             };
-            let line = format!("{kind} {}", path.replace(&prefix, ""));
+            let mut below = path.replace(&prefix, "");
+            if cfg!(windows) {
+                below = below.replace('\\', "/");
+            }
+            let line = format!("{kind} {below}");
             log.borrow_mut().push(line.trim_end().to_owned());
         });
         let options = WatchOptions {
@@ -595,7 +602,7 @@ fn what_takes_the_place_of_a_linked_root_is_not_read() {
         for poll in [None, Some(POLL_MS)] {
             for to in ["d", "."] {
                 let base = TempDir::new().unwrap();
-                let dir = fs::canonicalize(base.path()).unwrap();
+                let dir = sb_log::node_fs::canonicalize(base.path()).unwrap();
                 let dir = dir.to_str().unwrap();
                 fs::create_dir(format!("{dir}/d")).unwrap();
                 let root = format!("{dir}/l");

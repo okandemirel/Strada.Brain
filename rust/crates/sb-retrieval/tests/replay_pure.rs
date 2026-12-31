@@ -174,7 +174,32 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// Recorded on Unix, where `\\` in a path is a character of a name. On Windows it separates, and
+/// the original answers otherwise: left out there.
+const UNIX_ANSWERS: [&str; 13] = [
+    "filter-9",
+    "filter-10",
+    "filter-41",
+    "filter-57",
+    "filter-235",
+    "filter-312",
+    "filter-351",
+    "filter-364",
+    "filter-383",
+    "filter-403",
+    "filter-441",
+    "filter-542",
+    "filter-602",
+];
+
 #[test]
 fn replays_the_recorded_cases() {
-    sb_replay::assert_replay(&fixture("pure.json"), run);
+    let path = fixture("pure.json");
+    let mut cases = sb_replay::load_here(&path).unwrap();
+    if cfg!(windows) {
+        cases.retain(|case| !UNIX_ANSWERS.contains(&case.name.as_str()));
+    }
+    assert!(!cases.is_empty());
+    let report = sb_replay::replay(&cases, run);
+    assert!(report.failed == 0, "{}: {report}", path.display());
 }

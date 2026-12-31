@@ -324,7 +324,7 @@ fn build(root: &str, entries: &[Value]) {
 
 fn world() -> (TempDir, String) {
     let temp = TempDir::new().unwrap();
-    let real = std::fs::canonicalize(temp.path()).unwrap();
+    let real = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     let real = real.to_string_lossy().into_owned();
     // A second spelling of the project's folder.
     #[cfg(unix)]

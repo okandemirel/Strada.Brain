@@ -295,7 +295,13 @@ fn clean(root: &str, value: &Value) -> Value {
                 }
                 parts.drain(at - 3..at);
             }
-            str_value(&parts.join("."))
+            let joined = parts.join(".");
+            // The original names a file under the folder with `path.join`: `\\` on Windows.
+            if cfg!(windows) && joined.contains("<W>") {
+                str_value(&joined.replace('\\', "/"))
+            } else {
+                str_value(&joined)
+            }
         }
         Value::Array(items) => Value::Array(items.iter().map(|v| clean(root, v)).collect()),
         Value::Object(o) => Value::Object(
@@ -393,6 +399,9 @@ fn query_of(value: &Value) -> VaultQuery {
 
 /// `path.join(root, rel)`, which is how the recorder names what the watcher reports.
 fn joined(root: &str, rel: &str) -> String {
+    if cfg!(windows) {
+        return sb_js::path::join(&[root, rel]);
+    }
     let mut parts: Vec<&str> = Vec::new();
     for part in root.split('/').chain(rel.split('/')) {
         match part {
@@ -561,7 +570,9 @@ async fn step(
                 .running
                 .borrow()
                 .iter()
-                .find(|(_, at, _)| *at == target || target.starts_with(&format!("{at}/")))
+                .find(|(_, at, _)| {
+                    *at == target || target.starts_with(&format!("{at}{}", sb_js::path::SEP))
+                })
                 .map(|w| w.2.clone());
             let found = sink.is_some();
             if let Some(sink) = sink {
@@ -764,7 +775,7 @@ async fn scenario(input: Value, root: String, db: sb_sqlite::Db) -> Value {
 
 fn run(case: &Case) -> Value {
     let dir = TempDir::new().unwrap();
-    let root = fs::canonicalize(dir.path())
+    let root = sb_log::node_fs::canonicalize(dir.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();

@@ -168,7 +168,7 @@ struct Ctx {
 
 impl Ctx {
     fn at(&self, rel: &str) -> String {
-        format!("{}/{rel}", self.checkout)
+        sb_js::path::join(&[&self.checkout, rel])
     }
 
     fn put(&self, rel: &str, body: &str) {

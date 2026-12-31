@@ -29,7 +29,7 @@ impl Node {
     /// With `home` as its Strada home, a throwaway `HOME` and no network.
     fn start(dir: &TempDir) -> Self {
         let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-        let repository = fs::canonicalize(repository).unwrap();
+        let repository = sb_log::node_fs::canonicalize(repository).unwrap();
         let sandbox = repository.join("rust/crates/sb-replay/node/sandbox.mjs");
         let own_home = dir.join("node-home");
         fs::create_dir_all(&own_home).unwrap();

@@ -4,7 +4,7 @@ pub mod docs;
 pub mod embeddings;
 mod error;
 pub mod file_pattern;
-mod fsx;
+pub(crate) mod fsx;
 pub mod hnsw;
 pub mod rag_pipeline;
 pub mod reranker;

@@ -79,9 +79,11 @@ fn matrix(plant: &str, point: &str, nth: u32) -> Matrix {
     let bench = Bench::new()
         .unwrap()
         .with_databases(Box::new(|file| Ok(dump(file))));
+    let file = format!("{}/home/.strada/task-checkpoints.db", bench.root());
+    // As JSON, which a Windows path needs: its `\` starts an escape.
     let init = format!(
-        "[\"init\",\"{}/home/.strada/task-checkpoints.db\"]\n",
-        bench.root()
+        "[\"init\",{}]\n",
+        json::stringify(&Value::from(file)).unwrap()
     );
     let save = |task: &str| {
         format!(

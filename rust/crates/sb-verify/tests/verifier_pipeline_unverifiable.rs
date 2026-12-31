@@ -1935,9 +1935,10 @@ mod measureprojectchecks_none_is_said_only_of_a_whole_tree {
     fn a_directory_it_cannot_read_leaves_the_scan_incomplete() {
         let sandbox = Sandbox::new();
         let root = sandbox.root_with(&[("app/", "")]);
-        // EACCES is 13 on Linux and macOS.
-        let refused = || std::io::Error::from_raw_os_error(13);
-        let app = format!("{root}/app");
+        // EACCES is 13 on Linux and macOS; `ERROR_CANT_ACCESS_FILE` is what libuv calls so.
+        let code = if cfg!(windows) { 1920 } else { 13 };
+        let refused = || std::io::Error::from_raw_os_error(code);
+        let app = sb_js::path::join(&[&root, "app"]);
         let read = |dir: &str| {
             if dir == app {
                 Err(refused())

@@ -94,7 +94,8 @@ fn input(quantization: &str) -> Value {
 /// Runs the original on `dir` and returns what it saw.
 fn original(work: &str, kind: &str, op: &str, dir: &str, quantization: &str) -> Value {
     let repository =
-        fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap();
+        sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+            .unwrap();
     let sandbox = repository.join("rust/crates/sb-replay/node/sandbox.mjs");
     let (given, got) = (format!("{work}/input.json"), format!("{work}/output.json"));
     fs::write(&given, stringify(&input(quantization)).unwrap()).unwrap();

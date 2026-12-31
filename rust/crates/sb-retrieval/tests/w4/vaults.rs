@@ -186,7 +186,7 @@ pub struct Folder {
 impl Folder {
     pub fn new() -> Self {
         let dir = TempDir::new().expect("a temporary folder");
-        let root = fs::canonicalize(dir.path())
+        let root = sb_log::node_fs::canonicalize(dir.path())
             .expect("its real path")
             .to_string_lossy()
             .into_owned();

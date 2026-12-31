@@ -213,7 +213,7 @@ fn resolve_vault_for_path_picks_the_longest_matching_root() {
 fn create_and_register_enforces_the_allow_list() {
     run(async {
         let allowed = TempDir::new().unwrap();
-        let project = allowed.join("proj");
+        let project = sb_js::path::join(&[&allowed.path(), "proj"]);
         fs::create_dir(&project).unwrap();
         let outside = TempDir::new().unwrap();
 
@@ -377,7 +377,10 @@ fn set_up() -> (TempDir, String, String) {
     let long = base.join("project-with-a-long-name");
     fs::create_dir_all(format!("{long}/src")).unwrap();
     let short = base.join("PROJEC~1");
-    symlink(&long, &short).unwrap();
+    // Windows may have given the folder this short name itself, which is then the real thing.
+    if !cfg!(windows) || !std::path::Path::new(&short).exists() {
+        symlink(&long, &short).unwrap();
+    }
     (base, short, long)
 }
 

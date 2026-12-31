@@ -27,7 +27,7 @@ fn unity_mini() -> String {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-retrieval/W10-VLT1/unity-mini"
     );
-    std::fs::canonicalize(at)
+    sb_log::node_fs::canonicalize(at)
         .unwrap()
         .to_str()
         .unwrap()

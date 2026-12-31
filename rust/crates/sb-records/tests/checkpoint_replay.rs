@@ -15,7 +15,7 @@ use common::{TempDir, dump, fixture, ready};
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsString, len16, slice16};
 use sb_records::checkpoint_store::{Checkpoint, CheckpointStage, TaskCheckpointStore};
-use sb_replay::{Outcome, assert_replay, object, to_number};
+use sb_replay::{Outcome, load_here, object, replay, to_number};
 use sb_sqlite::{Db, DbError};
 
 /// An input as the recording script held it: `{"$js": ...}` back to its value.
@@ -254,9 +254,15 @@ impl Session {
     }
 
     fn clean(&self, message: &str) -> String {
-        message
+        let out = message
             .replace(self.root.path(), "$T")
-            .replace(&format!("pid {}", std::process::id()), "pid $PID")
+            .replace(&format!("pid {}", std::process::id()), "pid $PID");
+        // The original's `path.join` gives `\` on Windows; the recording's is `/`.
+        if cfg!(windows) {
+            out.replace("$T\\home\\maintenance.lock", "$T/home/maintenance.lock")
+        } else {
+            out
+        }
     }
 }
 
@@ -289,9 +295,16 @@ fn session(db: &Db, input: &Value) -> Value {
 #[test]
 fn sessions_recorded_from_the_original_replay_equal() {
     let db = Db::spawn().unwrap();
-    let report = assert_replay(&fixture("checkpoint.json"), |case| {
-        Outcome::Ok(session(&db, &case.input))
-    });
+    let path = fixture("checkpoint.json");
+    let mut cases = load_here(&path).unwrap();
+    if cfg!(windows) {
+        // The recording is a Unix one. SQLite's Windows layer refuses a directory with
+        // `SQLITE_CANTOPEN_ISDIR`, and Windows drops the trailing space of a file name.
+        cases.retain(|case| !["path is a directory", "trailing space"].contains(&&*case.name));
+    }
+    let report = replay(&cases, |case| Outcome::Ok(session(&db, &case.input)));
+    assert!(report.failed == 0, "{}: {report}", path.display());
     // 519 recorded, and 200 more when the recorder ran with `SB_SEED`, the held-out procedure.
-    assert!(matches!(report.total, 519 | 719), "{report}");
+    let left_out = if cfg!(windows) { 2 } else { 0 };
+    assert!(matches!(report.total + left_out, 519 | 719), "{report}");
 }

@@ -275,10 +275,9 @@ fn recorded_store_scenarios_replay() {
 
 /// Applies operations to `db` in a Node process, with the original.
 fn node_ops(dir: &Path, db: &str, ops: &[Value]) -> Value {
-    let repository = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
-        .canonicalize()
-        .unwrap();
+    let repository =
+        sb_log::node_fs::canonicalize(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+            .unwrap();
     let sandbox = repository.join("rust/crates/sb-replay/node/sandbox.mjs");
     let (given, got) = (dir.join("ops.json"), dir.join("out.json"));
     std::fs::write(&given, stringify(&Value::Array(ops.to_vec())).unwrap()).unwrap();

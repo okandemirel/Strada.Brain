@@ -160,7 +160,13 @@ pub(crate) fn lower_extname(p: &str) -> String {
 /// `readFile(file)` and `readFileSync(file)`.
 pub(crate) fn read_file(file: &str) -> Result<Vec<u8>, VaultError> {
     use std::io::Read;
-    let mut handle = fs::File::open(checked(file)?).map_err(fail(file, "open"))?;
+    let mut handle = fs::File::open(checked(file)?).map_err(|error| {
+        if crate::rag::fsx::is_directory_refusal(&error, file) {
+            VaultError::fs(&sb_log::node_fs::node_error("EISDIR"), "read")
+        } else {
+            fail(file, "open")(error)
+        }
+    })?;
     let mut bytes = Vec::new();
     handle
         .read_to_end(&mut bytes)

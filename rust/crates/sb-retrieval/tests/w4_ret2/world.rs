@@ -132,9 +132,30 @@ impl Logs {
 fn mask(value: &str, root: &str) -> String {
     if root.is_empty() {
         value.to_owned()
+    } else if cfg!(windows) {
+        // A logged path is JSON, where its `\\` is doubled.
+        let masked = value
+            .replace(&root.replace('\\', "\\\\"), "<root>")
+            .replace(root, "<root>");
+        slashed_after_root(&masked)
     } else {
         value.replace(root, "<root>")
     }
+}
+
+/// What follows each `<root>`, with the recording's `/` for the `\\` of `path.join`.
+fn slashed_after_root(masked: &str) -> String {
+    let mut parts = masked.split("<root>");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (path, rest) = part
+            .split_at_checked(part.find('"').unwrap_or(usize::MAX))
+            .unwrap_or((part, ""));
+        out.push_str("<root>");
+        out.push_str(&path.replace("\\\\", "/").replace('\\', "/"));
+        out.push_str(rest);
+    }
+    out
 }
 
 /// `mask` of text that may hold a lone surrogate.
@@ -404,7 +425,7 @@ impl IEmbeddingProvider for Stub {
 
 async fn cache(input: Value) -> Value {
     let temp = TempDir::new().unwrap();
-    let root = fs::canonicalize(temp.path())
+    let root = sb_log::node_fs::canonicalize(temp.path())
         .unwrap()
         .to_str()
         .unwrap()
@@ -530,7 +551,7 @@ fn put(root: &str, rel: &str, content: &str) {
 
 fn versions(input: &Value) -> Value {
     let temp = TempDir::new().unwrap();
-    let root = fs::canonicalize(temp.path())
+    let root = sb_log::node_fs::canonicalize(temp.path())
         .unwrap()
         .to_str()
         .unwrap()
@@ -1142,7 +1163,12 @@ fn link(target: &str, at: &str) {
 
 async fn pipeline(input: Value) -> Value {
     let temp = TempDir::new().unwrap();
-    let root = pinned(fs::canonicalize(temp.path()).unwrap().to_str().unwrap());
+    let root = pinned(
+        sb_log::node_fs::canonicalize(temp.path())
+            .unwrap()
+            .to_str()
+            .unwrap(),
+    );
     let mut logs = Logs::new(&root);
     let events: Events = Rc::default();
     fs::create_dir_all(format!("{root}/project")).unwrap();

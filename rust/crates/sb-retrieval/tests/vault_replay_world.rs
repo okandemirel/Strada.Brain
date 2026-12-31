@@ -95,7 +95,29 @@ fn map_text(value: &Value, from: &str, to: &str) -> Value {
 }
 
 fn mask(root: &str, value: &Value) -> Value {
-    map_text(value, root, "<W>")
+    let masked = map_text(value, root, "<W>");
+    if cfg!(windows) {
+        // What the product joined is `\\` throughout.
+        slashed(&map_text(&masked, &sb_js::path::join(&[root]), "<W>"))
+    } else {
+        masked
+    }
+}
+
+/// The paths under the world with the recording's `/`: the original names them with `path.join`.
+fn slashed(value: &Value) -> Value {
+    match value {
+        Value::String(s) if s.to_string_lossy().contains("<W>") => {
+            Value::from(s.to_string_lossy().replace('\\', "/").as_str())
+        }
+        Value::Array(items) => Value::Array(items.iter().map(slashed).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| (k.clone(), slashed(v)))
+                .collect::<Object>(),
+        ),
+        other => other.clone(),
+    }
 }
 
 fn place(root: &str, p: &str) -> String {
@@ -1037,7 +1059,7 @@ fn run(case: &Case) -> Outcome {
 
 fn compared(case: &Case) -> Outcome {
     let dir = TempDir::new().unwrap();
-    let top = fs::canonicalize(dir.path())
+    let top = sb_log::node_fs::canonicalize(dir.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();
