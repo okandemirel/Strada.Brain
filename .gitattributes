@@ -5,3 +5,5 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
 *.bat text eol=crlf
+# Recorded fixtures over 100 KB are stored as zstd (rust/crates/sb-replay/node/pack.mjs).
+*.json.zst binary
