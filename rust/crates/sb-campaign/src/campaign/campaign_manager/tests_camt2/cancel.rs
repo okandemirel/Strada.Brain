@@ -15,10 +15,6 @@ async fn started(fx: &Fx) -> String {
     id
 }
 
-fn last_error(fx: &Fx, id: &str) -> String {
-    fx.get(id).last_error.as_ref().map(text).unwrap_or_default()
-}
-
 fn set_task(fx: &Fx, id: &str, task: &str) {
     let mut stored = fx.get(id);
     stored.campaign.milestones[0].evidence.task_id = Some(task.to_owned());
@@ -57,7 +53,7 @@ fn a_supersession_event_does_not_stop_the_replacement_it_made_way_for() {
         tasks.emit("task:cancelled", "task_1", "cancelled");
         sleep(200.0).await;
 
-        assert!(!last_error(&fx, &id).contains("was cancelled"));
+        assert!(!fx.last_error(&id).contains("was cancelled"));
         assert_ne!(fx.state(&id), CampaignState::Failed);
     });
 }
@@ -82,7 +78,7 @@ fn a_stop_order_in_the_middle_of_the_lineage_is_found() {
         tasks.emit("task:blocked", &tip, "still stuck");
 
         fx.wait_state(&id, CampaignState::Failed).await;
-        assert!(last_error(&fx, &id).contains("NOT DELIVERED"));
+        assert!(fx.last_error(&id).contains("NOT DELIVERED"));
     });
 }
 
@@ -121,7 +117,7 @@ fn a_cancelled_task_under_a_live_child_still_stops_the_campaign() {
         tasks.emit("task:cancelled", "task_1", "cancelled");
 
         fx.wait_state(&id, CampaignState::Failed).await;
-        assert!(last_error(&fx, &id).contains("NOT DELIVERED"));
+        assert!(fx.last_error(&id).contains("NOT DELIVERED"));
         wait!(fx.tasks().cancelled().contains(&child));
     });
 }
@@ -139,7 +135,7 @@ fn a_cancel_on_an_adopted_lineages_ancestor_still_reaches_the_campaign() {
         tasks.emit("task:cancelled", "task_1", "cancelled");
 
         fx.wait_state(&id, CampaignState::Failed).await;
-        assert!(last_error(&fx, &id).contains("NOT DELIVERED"));
+        assert!(fx.last_error(&id).contains("NOT DELIVERED"));
     });
 }
 
@@ -168,7 +164,7 @@ fn a_sprint_cancelled_on_purpose_stops_the_campaign_instead_of_continuing_its_wo
         let after = fx.get(&id);
         assert_eq!(fx.submitted(), 1);
         assert_eq!(after.auto_revive_at, None);
-        assert!(last_error(&fx, &id).contains("NOT DELIVERED"));
+        assert!(fx.last_error(&id).contains("NOT DELIVERED"));
     });
 }
 
@@ -179,7 +175,7 @@ fn an_executor_cancellation_is_not_a_persons_stop_order() {
         fx.tasks().cancel_task("task_1", None);
         fx.tasks().emit("task:cancelled", "task_1", "cancelled");
         sleep(250.0).await;
-        assert!(!last_error(&fx, &id).contains("was cancelled"));
+        assert!(!fx.last_error(&id).contains("was cancelled"));
         assert!(!fx.messages_text(" ").contains("the campaign stops here"));
     });
 }
@@ -191,7 +187,7 @@ fn the_campaigns_own_supersession_is_not_a_stop_order() {
         fx.tasks().cancel_task("task_1", SUPERSEDED);
         fx.tasks().emit("task:cancelled", "task_1", "cancelled");
         sleep(200.0).await;
-        assert!(!last_error(&fx, &id).contains("was cancelled"));
+        assert!(!fx.last_error(&id).contains("was cancelled"));
         assert!(!fx.messages_text(" ").contains("the campaign stops here"));
     });
 }
@@ -277,7 +273,10 @@ fn a_cancel_during_the_revival_pause_cancels_the_revival() {
         wait!(fx.get(&id).auto_revive_at.is_none());
         sleep(200.0).await;
         assert_eq!(fx.submitted(), before);
-        assert!(last_error(&fx, &id).contains("cancelled while its retry was pending"));
+        assert!(
+            fx.last_error(&id)
+                .contains("cancelled while its retry was pending")
+        );
     });
 }
 
@@ -357,7 +356,7 @@ fn a_siblings_cancellation_event_reaches_the_campaign() {
         tasks.emit("task:cancelled", &sibling_a, "");
 
         fx.wait_state(&id, CampaignState::Failed).await;
-        assert!(last_error(&fx, &id).contains("cancelled"));
+        assert!(fx.last_error(&id).contains("cancelled"));
     });
 }
 

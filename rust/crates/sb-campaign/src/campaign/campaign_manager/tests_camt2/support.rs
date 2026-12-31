@@ -1072,6 +1072,12 @@ impl Fx {
         })
     }
 
+    /// `verifyCompile: async () => ({ ok: true, ran: true, errors: 0 })`.
+    pub(super) fn clean_compiler(&self) -> VerifyCompile {
+        self.compile_verdict.borrow_mut().errors = Some(0.0);
+        self.compiler()
+    }
+
     pub(super) fn builder(&self) -> BuildPlayer {
         let fx = self.rc();
         Rc::new(move |_, target, _| {
@@ -1133,18 +1139,6 @@ impl Fx {
             .collect();
         write(&path, &verdict_body(ok, &record, None, &extra));
         path
-    }
-
-    /// `frames` of the running game that a proof sprint captured.
-    pub(super) fn write_frame(&self) {
-        mkdirs(&self.path(&["Recordings", "playthrough"]));
-        let mut bytes = vec![0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-        bytes.extend(std::iter::repeat_n(7_u8, 4096));
-        std::fs::write(
-            self.path(&["Recordings", "playthrough", "frame_00099.png"]),
-            bytes,
-        )
-        .unwrap();
     }
 
     // ---- driving a campaign --------------------------------------------------------------
@@ -1227,24 +1221,21 @@ impl Fx {
         id
     }
 
-    /// Until a new task is submitted or the campaign leaves `executing`.
-    pub(super) async fn wait_moved(&self, id: &str, before: usize) {
-        wait_for("a new task, or the campaign left executing", || {
-            self.submitted() > before || self.state(id) != CampaignState::Executing
-        })
-        .await;
-    }
-
-    /// Settle the newest task with `result` until the campaign stops executing.
-    pub(super) async fn drive(&self, id: &str, result: &str, rounds: usize) {
-        for _ in 0..rounds {
+    /// Every sprint reports success until the campaign leaves `executing` or `limit` rounds pass.
+    pub(super) async fn rounds(&self, id: &str, limit: usize, say: impl Fn(usize) -> String) {
+        for i in 0..limit {
             if self.state(id) != CampaignState::Executing {
                 break;
             }
             let before = self.submitted();
-            self.settle(result);
-            self.wait_moved(id, before).await;
+            self.settle(&say(i));
+            wait!(self.submitted() > before || self.state(id) != CampaignState::Executing);
         }
+    }
+
+    pub(super) fn last_error(&self, id: &str) -> String {
+        let stored = self.get(id);
+        stored.last_error.as_ref().map(text).unwrap_or_default()
     }
 
     pub(super) async fn wait_state(&self, id: &str, state: CampaignState) {

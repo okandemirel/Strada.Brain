@@ -16,7 +16,6 @@ use crate::campaign::campaign_manager::manager::{
     BuildPlayer, CampaignManagerOptions, PlayerFailure, RunPlayer,
 };
 use crate::campaign::campaign_manager::player_verification::{unmeasurable_proof, unrunnable_here};
-use crate::campaign::campaign_manager::scope_service::CompileVerdict;
 use crate::campaign::campaign_manager::settle::classify::{
     has_unmeasurable_proof, proofs_span_two_revisions,
 };
@@ -218,15 +217,7 @@ fn lane(fx: &Fx, run: RunPlayer) -> CampaignManagerOptions {
     let mut options = fx.timed_options(Planner::new());
     options.delivery_resume_delay_ms = Some(20.0);
     options.run_playmode_suite = Some(fx.suite_runner());
-    *fx.compile_verdict.borrow_mut() = CompileVerdict {
-        ok: true,
-        ran: true,
-        errors: Some(0.0),
-        detail: None,
-        receipt: None,
-        refused: None,
-    };
-    options.verify_compile = Some(fx.compiler());
+    options.verify_compile = Some(fx.clean_compiler());
     options.build_player = Some(fx.builder());
     options.run_player = Some(run);
     options
@@ -259,31 +250,6 @@ fn green_player() -> RunPlayer {
     })
 }
 
-async fn to_the_proofs(fx: &Fx, gdd: &str) -> String {
-    let id = fx.start_gdd(gdd, Some("docs/Game_GDD.md"));
-    fx.wait_submitted(1).await;
-    fx.settle("sprint A done");
-    fx.wait_submitted(2).await;
-    fx.settle("sprint B done");
-    fx.wait_submitted(3).await;
-    id
-}
-
-async fn drive_to_the_end(fx: &Fx, id: &str, result: &str) {
-    for _ in 0..12 {
-        if fx.state(id) != CampaignState::Executing {
-            break;
-        }
-        let before = fx.submitted();
-        fx.settle(result);
-        wait!(fx.submitted() > before || fx.state(id) != CampaignState::Executing);
-    }
-}
-
-fn last_error(fx: &Fx, id: &str) -> String {
-    fx.get(id).last_error.as_ref().map(text).unwrap_or_default()
-}
-
 fn runs_of(fx: &Fx, id: &str) -> Vec<PlayerRun> {
     let stored = fx.get(id);
     let runs = stored.milestones[2].evidence.player_runs_by_target.clone();
@@ -305,7 +271,7 @@ fn the_player_run_is_allowed_what_the_document_asks_for() {
             }),
         ));
         let gdd = "# GDD\n\nThe game ships 3 levels. A round lasts 60-90 seconds. It loads in under 4 seconds. Up to 40 taps per session.";
-        to_the_proofs(&fx, gdd).await;
+        fx.to_final(gdd).await;
         fx.settle(PASSES);
         wait!(!specs.borrow().is_empty());
 
@@ -334,7 +300,7 @@ fn the_player_run_is_allowed_what_the_document_asks_for() {
         assert_eq!(with_win.outcome_required, Some(true));
 
         // Only a catalogue a run reported changes the request.
-        let runs_row = |gdd: &str, runs: &[(bool, Option<f64>)]| {
+        let runs_row = |gdd: &str, ok: Option<bool>, runs: &[(bool, Option<f64>)]| {
             let mut row = row_of(gdd);
             row.milestones = runs
                 .iter()
@@ -343,7 +309,7 @@ fn the_player_run_is_allowed_what_the_document_asks_for() {
                     let mut m = milestone(&format!("m{i}"), "t", "p", MilestoneStatus::Green, 1.0);
                     m.evidence.player_playthrough = Some(PlaythroughEvidence {
                         found: *found,
-                        ok: Some(true),
+                        ok,
                         session_count: *count,
                         ..PlaythroughEvidence::default()
                     });
@@ -355,7 +321,7 @@ fn the_player_run_is_allowed_what_the_document_asks_for() {
         let asked_for = |count: Option<f64>| {
             let runs: Vec<(bool, Option<f64>)> =
                 count.map(|c| vec![(true, Some(c))]).unwrap_or_default();
-            spec_of(runs_row(gdd, &runs)).sessions.unwrap()
+            spec_of(runs_row(gdd, Some(true), &runs)).sessions.unwrap()
         };
         assert_eq!(asked_for(None), "1");
         assert_eq!(asked_for(Some(3.0)), "1-3");
@@ -372,6 +338,7 @@ fn the_player_run_is_allowed_what_the_document_asks_for() {
         // …and never more levels than the game has.
         let four = spec_of(runs_row(
             "# G\nThe game ships 4 levels. Each round lasts 260 seconds.",
+            Some(true),
             &[(true, Some(4.0))],
         ));
         assert_eq!(four.sessions.as_deref(), Some("1-4"));
@@ -382,7 +349,7 @@ fn the_player_run_is_allowed_what_the_document_asks_for() {
         write(&artifact, "the bytes that were built");
         let digest = digest(&artifact);
         let cursor_for = |verified: Option<(String, Vec<u32>)>| {
-            let mut row = runs_row(gdd, &[(true, Some(13.0))]);
+            let mut row = runs_row(gdd, Some(true), &[(true, Some(13.0))]);
             row.milestones[0].evidence.build_verdict = Some(PlayerBuildEvidence {
                 ran: true,
                 ok: Some(true),
@@ -410,7 +377,8 @@ fn the_player_run_is_allowed_what_the_document_asks_for() {
         assert_eq!(cursor_for(Some((digest, (1..=13).collect()))), "1-12");
 
         // The latest measurement that reports a catalogue is the one that counts.
-        let asked = |runs: &[(bool, Option<f64>)]| spec_of(runs_row(gdd, runs)).sessions.unwrap();
+        let asked =
+            |runs: &[(bool, Option<f64>)]| spec_of(runs_row(gdd, None, runs)).sessions.unwrap();
         assert_eq!(asked(&[(true, Some(13.0)), (true, Some(0.0))]), "1-12");
         assert_eq!(asked(&[(true, Some(3.0)), (true, Some(13.0))]), "1-12");
         assert_eq!(asked(&[(true, Some(13.0)), (true, Some(3.0))]), "1-3");
@@ -438,12 +406,14 @@ fn a_verdict_file_that_cannot_be_cleared_stops_the_run_rather_than_measuring_the
         // The verdict path is a directory: it cannot be removed as a file.
         mkdirs(&verdict_path(&fx));
 
-        let id = to_the_proofs(&fx, "# GDD\n\nRelease on macOS. The game ships 3 levels.").await;
+        let id = fx
+            .to_final("# GDD\n\nRelease on macOS. The game ships 3 levels.")
+            .await;
         fx.settle(PASSES);
-        drive_to_the_end(&fx, &id, PASSES).await;
+        fx.rounds(&id, 12, |_| PASSES.into()).await;
         assert_eq!(fx.player_runs.borrow().len(), 0);
         assert_ne!(fx.state(&id), CampaignState::Done);
-        assert!(last_error(&fx, &id).contains("the player was not run"));
+        assert!(fx.last_error(&id).contains("the player was not run"));
         remove_tree(&verdict_path(&fx));
     });
 }
@@ -493,12 +463,12 @@ fn the_gdds_numbers_are_held_against_every_target_that_ran() {
         options.build_player = Some(two_targets(LINUX, WINDOWS));
         fx.start(options);
         let gdd = "# GDD\n\nRelease on Windows and Linux. Target 60 fps. The game ships 3 levels.";
-        let id = to_the_proofs(&fx, gdd).await;
+        let id = fx.to_final(gdd).await;
         fx.settle(PASSES);
-        drive_to_the_end(&fx, &id, PASSES).await;
+        fx.rounds(&id, 12, |_| PASSES.into()).await;
 
         assert_ne!(fx.state(&id), CampaignState::Done);
-        let error = last_error(&fx, &id);
+        let error = fx.last_error(&id);
         assert!(error.contains("in the built player for"), "{error}");
         assert!(error.contains("frame rate"));
         // The secondary's own evidence is kept.
@@ -522,11 +492,9 @@ fn two_targets_cannot_own_one_artifact() {
             "/tmp/Builds/shared/Game",
         ));
         fx.start(options);
-        let id = to_the_proofs(
-            &fx,
-            "# GDD\n\nRelease on Windows and Linux. The game ships 3 levels.",
-        )
-        .await;
+        let id = fx
+            .to_final("# GDD\n\nRelease on Windows and Linux. The game ships 3 levels.")
+            .await;
         fx.settle(PASSES);
 
         wait!(!fx.player_runs.borrow().is_empty());
@@ -552,7 +520,9 @@ fn a_per_target_result_from_a_previous_round_does_not_survive_a_round_without_it
         fx.player_verdict_on_run
             .borrow_mut()
             .replace((true, Vec::new()));
-        let id = to_the_proofs(&fx, "# GDD\n\nRelease on macOS. The game ships 3 levels.").await;
+        let id = fx
+            .to_final("# GDD\n\nRelease on macOS. The game ships 3 levels.")
+            .await;
 
         let mut seeded = fx.get(&id);
         seeded.campaign.milestones[2].evidence.player_runs_by_target = Some(vec![PlayerRun {
@@ -600,7 +570,7 @@ fn a_duration_table_is_an_allowance_too() {
             "about 5 min, and up to 8 min when a storm arrives",
         ]
         .join("\n");
-        let id = to_the_proofs(&fx, &gdd).await;
+        let id = fx.to_final(&gdd).await;
         fx.settle(PASSES);
 
         wait!(!specs.borrow().is_empty());
@@ -743,11 +713,9 @@ fn and_a_secondary_target_that_wrote_green_and_then_failed_is_not_ok_either() {
         );
         options.build_player = Some(two_targets(LINUX, WINDOWS));
         fx.start(options);
-        let id = to_the_proofs(
-            &fx,
-            "# GDD\n\nRelease on Windows and Linux. The game ships 3 levels.",
-        )
-        .await;
+        let id = fx
+            .to_final("# GDD\n\nRelease on Windows and Linux. The game ships 3 levels.")
+            .await;
         fx.settle(PASSES);
         wait!(runs_of(&fx, &id).len() == 2);
         let runs = runs_of(&fx, &id);
@@ -778,7 +746,7 @@ fn every_target_the_build_produced_is_played_not_just_the_first() {
         options.build_player = Some(two_targets(LINUX, WINDOWS));
         fx.start(options);
         let gdd = "# GDD\n\nRelease on Windows and Linux. The game ships 3 levels.";
-        let id = to_the_proofs(&fx, gdd).await;
+        let id = fx.to_final(gdd).await;
         fx.settle(PASSES);
 
         wait!(played.borrow().len() > 1);
@@ -787,9 +755,10 @@ fn every_target_the_build_produced_is_played_not_just_the_first() {
         // The second target's failure is recorded per target…
         wait!(runs_of(&fx, &id).len() == 2);
         // …and it keeps the campaign from delivering.
-        drive_to_the_end(&fx, &id, "everything is green now").await;
+        fx.rounds(&id, 12, |_| "everything is green now".into())
+            .await;
         assert_ne!(fx.state(&id), CampaignState::Done);
-        assert!(last_error(&fx, &id).contains("built player for"));
+        assert!(fx.last_error(&id).contains("built player for"));
         let runs = runs_of(&fx, &id);
         assert_eq!(runs.len(), 2);
         assert!(runs[0].ok);
@@ -829,7 +798,7 @@ fn a_target_this_machine_cannot_run_is_pending_not_waived() {
         };
         options.build_player = Some(fx.builder());
         fx.start(options);
-        let id = to_the_proofs(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
 
         for _ in 0..12 {
             let stored = fx.get(&id);

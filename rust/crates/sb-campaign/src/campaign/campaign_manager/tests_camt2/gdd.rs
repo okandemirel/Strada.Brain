@@ -71,7 +71,7 @@ fn intake_fixes_the_hash_an_edit_on_disk_is_a_named_drift_until_the_amendment_is
     case(async |fx| {
         let gdd = "# GDD\n\nThe game ships 3 levels.";
         write(&fx.path(&["docs", "Game_GDD.md"]), gdd);
-        let campaign = fx.start_gdd_in("chat1", gdd, Some("docs/Game_GDD.md"));
+        let campaign = fx.start_gdd_in("cli-local", gdd, Some("docs/Game_GDD.md"));
         let id = id_of(&campaign);
         assert_eq!(campaign.with(|c| c.gdd_sha256.clone()), Some(sha(gdd)));
         assert_eq!(sha_of(&fx, &id), Some(sha(gdd)));
@@ -135,8 +135,7 @@ fn approval_freezes_the_document_on_disk_at_that_moment_an_intake_path_cannot_le
             Some("# GDD\n\nEscape.")
         );
         // A leaf that is a symlink out of the project is not written through.
-        let elsewhere = sb_replay::TempDir::new().unwrap();
-        let victim = join(&[&elsewhere.path(), "victim.md"]);
+        let victim = join(&[&fx.dir.path(), "victim.md"]);
         write(&victim, "untouched");
         symlink(&victim, &fx.path(&["docs", "Linked_GDD.md"]));
         let linked = fx.start_gdd_in(
@@ -147,7 +146,7 @@ fn approval_freezes_the_document_on_disk_at_that_moment_an_intake_path_cannot_le
         assert_eq!(read(&victim), "untouched");
         assert_eq!(path_of(&linked), None);
         // A dangling symlink out of the project is not "missing".
-        let absent = join(&[&elsewhere.path(), "absent-victim.md"]);
+        let absent = join(&[&fx.dir.path(), "absent-victim.md"]);
         symlink(&absent, &fx.path(&["docs", "Dangling_GDD.md"]));
         let dangling = fx.start_gdd_in(
             "chat-dangling",
@@ -248,10 +247,9 @@ fn a_row_from_before_the_hash_takes_the_text_it_holds_as_approved_and_a_text_onl
     case(async |fx| {
         let gdd = "# GDD\n\nThe game ships 2 levels.";
         write(&fx.path(&["docs", "Old_GDD.md"]), gdd);
-        let started = fx.start_gdd_in("chat1", gdd, Some("docs/Old_GDD.md"));
+        let started = fx.start_gdd_in("cli-local", gdd, Some("docs/Old_GDD.md"));
         let id = id_of(&started);
-        fx.wait_submitted(1).await;
-        let mut old = fx.get(&id);
+        let mut old = started.with(|c| c.clone());
         old.campaign.gdd_sha256 = None;
         let old = CampaignCell::new(old);
         assert_eq!(drift_of(&fx, &old), None);
@@ -261,7 +259,7 @@ fn a_row_from_before_the_hash_takes_the_text_it_holds_as_approved_and_a_text_onl
         write(&fx.path(&["docs", "Old_GDD.md"]), &format!("{gdd} Edited."));
         assert!(is_drift(drift_of(&fx, &old)));
         // No file: nothing to drift from; the intake text is the document.
-        let text_only = fx.start_gdd_in("chat1", "# GDD\n\nText only.", None);
+        let text_only = fx.start_gdd_in("cli-local", "# GDD\n\nText only.", None);
         assert_eq!(
             text_only.with(|c| c.gdd_sha256.clone()),
             Some(sha("# GDD\n\nText only."))
@@ -318,8 +316,7 @@ fn a_shared_gdd_that_could_not_be_saved_is_never_given_another_documents_path_no
         fx.save(&first);
 
         // 2. docs/ is a link out of the project: nothing is written there.
-        let elsewhere = sb_replay::TempDir::new().unwrap();
-        let outside = join(&[&elsewhere.path(), "outside-docs"]);
+        let outside = join(&[&fx.dir.path(), "outside-docs"]);
         mkdirs(&outside);
         remove_tree(&fx.path(&["docs"]));
         symlink(&outside, &fx.path(&["docs"]));
@@ -396,7 +393,7 @@ fn a_named_path_whose_write_fails_is_not_kept_the_row_is_text_only() {
     case(async |fx| {
         let gdd = "# GDD\n\nSquatted: the game ships 2 levels.";
         mkdirs(&fx.path(&["docs", "Squat_GDD.md"]));
-        let campaign = fx.start_gdd_in("chat1", gdd, Some("docs/Squat_GDD.md"));
+        let campaign = fx.start_gdd_in("cli-local", gdd, Some("docs/Squat_GDD.md"));
         assert_eq!(path_of(&campaign), None);
         assert_eq!(
             campaign.with(|c| c.gdd_text.as_ref().map(text)).as_deref(),

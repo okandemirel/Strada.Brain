@@ -13,37 +13,13 @@ use sb_contracts::tasks::types::TaskCancelReason;
 use super::closure::{leaves_executing, run_to_spent_remediation};
 use super::support::*;
 use crate::campaign::campaign_manager::manager::{BuildPlayer, CampaignManagerOptions};
-use crate::campaign::campaign_manager::scope_service::CompileVerdict;
 
 const GREEN: &str =
     "PlayMode verification passed: 42 of 42 tests passed (unfiltered — the whole PlayMode suite)";
 
-/// The design, two sprints green, the final sprint submitted.
-async fn to_the_final(fx: &Fx, gdd: &str) -> String {
-    let id = fx.start_gdd(gdd, Some("docs/Game_GDD.md"));
-    fx.wait_submitted(1).await;
-    fx.settle("sprint A done");
-    fx.wait_submitted(2).await;
-    fx.settle("sprint B done");
-    fx.wait_submitted(3).await;
-    id
-}
-
 fn complete(fx: &Fx, task: &str, detail: &str) {
     fx.tasks().set_verification(task, detail, true);
     fx.tasks().emit("task:completed", task, "green, shipping");
-}
-
-/// Rounds of `settle` until the campaign leaves `executing` or the limit is reached.
-async fn rounds(fx: &Fx, id: &str, limit: usize, say: impl Fn(usize) -> String) {
-    for i in 0..limit {
-        if fx.state(id) != CampaignState::Executing {
-            break;
-        }
-        let before = fx.submitted();
-        fx.settle(&say(i));
-        wait!(fx.submitted() > before || fx.state(id) != CampaignState::Executing);
-    }
 }
 
 fn proofs_of(fx: &Fx, id: &str) -> String {
@@ -75,15 +51,7 @@ fn resuming(fx: &Fx, planner: Rc<Planner>) -> CampaignManagerOptions {
 fn verifying(fx: &Fx, planner: Rc<Planner>) -> CampaignManagerOptions {
     let mut options = resuming(fx, planner);
     options.run_playmode_suite = Some(fx.suite_runner());
-    *fx.compile_verdict.borrow_mut() = CompileVerdict {
-        ok: true,
-        ran: true,
-        errors: Some(0.0),
-        detail: None,
-        receipt: None,
-        refused: None,
-    };
-    options.verify_compile = Some(fx.compiler());
+    options.verify_compile = Some(fx.clean_compiler());
     options
 }
 
@@ -119,7 +87,7 @@ fn an_audit_that_could_not_run_is_not_an_audit_that_passed() {
         fx.fresh("campaigns-audit-down.db");
         let planner = Planner::new().audit_fails("All providers are in cooldown");
         fx.start(verifying(&fx, planner));
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         complete_final_until(&fx, &id, || fx.state(&id) != CampaignState::Executing).await;
         assert_ne!(fx.state(&id), CampaignState::Done);
         wait!(said(&fx, "coverage audit did not run"));
@@ -133,7 +101,7 @@ fn a_proof_this_machine_cannot_produce_stops_the_campaign_and_asks_a_person_inst
         fx.fresh("campaigns-unmeasurable.db");
         // No compile verifier at all.
         fx.start(resuming(&fx, Planner::new()));
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         complete_final_until(&fx, &id, || stopped_for_good(&fx, &id)).await;
         let stopped = fx.get(&id);
         assert_eq!(stopped.state, CampaignState::Failed);
@@ -164,7 +132,7 @@ fn at_the_final_sprint_the_record_is_the_proof_green_prose_with_no_record_does_n
         const PASSED: &str = "PlayMode verification passed: 76 of 76 tests passed (unfiltered — the whole PlayMode suite)";
         // No record at all, but the sprint reports a green unfiltered suite.
         *fx.run_record_on_settle.borrow_mut() = None;
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         complete(&fx, "task_3", PASSED);
         fx.wait_submitted(4).await;
         let unrecorded = |fx: &Fx| {
@@ -194,14 +162,15 @@ fn at_the_final_sprint_the_record_is_the_proof_green_prose_with_no_record_does_n
 #[test]
 fn a_delivery_cannot_claim_the_document_was_implemented_when_the_document_is_gone() {
     case(async |fx| {
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         // The document disappears before the final sprint settles.
         remove_tree(&fx.path(&["docs", "Game_GDD.md"]));
         let mut stored = fx.get(&id);
         stored.campaign.gdd_text = None;
         fx.save(&stored);
 
-        rounds(&fx, &id, 8, |i| format!("shipping it (round {i})")).await;
+        fx.rounds(&id, 8, |i| format!("shipping it (round {i})"))
+            .await;
         assert_ne!(fx.state(&id), CampaignState::Done);
         assert!(proofs_of(&fx, &id).contains("the GDD could not be read at delivery"));
     });
@@ -222,7 +191,7 @@ fn a_queued_gdd_requirement_blocks_delivery_and_survives_the_final_proof_sprint(
             .collect();
         let named: Vec<&str> = gaps.iter().map(String::as_str).collect();
         fx.start(gated(&fx, Planner::new().audits_once(&named)));
-        let id = to_the_final(&fx, "# GDD text").await;
+        let id = fx.to_final("# GDD text").await;
         fx.settle("final report");
         fx.wait_submitted(4).await;
         assert_eq!(queued(&fx, &id).len(), 2);
@@ -354,7 +323,7 @@ fn describes_ios(build: &PlayerBuildEvidence) -> bool {
 fn a_two_platform_gdd_builds_both_and_a_build_of_another_platform_proves_neither() {
     case(async |fx| {
         write(&fx.path(&["docs", "Game_GDD.md"]), TWO_PLATFORMS);
-        let id = to_the_final(&fx, TWO_PLATFORMS).await;
+        let id = fx.to_final(TWO_PLATFORMS).await;
         fx.settle("green, shipping");
         wait!(fx.get(&id).milestones[2].evidence.build_verdict.is_some());
 

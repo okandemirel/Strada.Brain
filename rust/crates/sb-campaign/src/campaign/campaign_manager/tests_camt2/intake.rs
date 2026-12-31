@@ -32,10 +32,11 @@ fn an_audit_that_ran_discharges_the_unreadable_queue_flag() {
         live.campaign.delivery.coverage_queue_unreadable = Some(true);
         fx.save(&live);
 
-        // The flag is derived at load: the case sets it on the copy it hands over.
-        let mut carrying = fx.get(&id);
-        carrying.campaign.delivery.coverage_queue_unreadable = Some(true);
-        let carrying = crate::campaign::campaign_manager::CampaignCell::new(carrying);
+        let carrying = crate::campaign::campaign_manager::CampaignCell::new(fx.get(&id));
+        assert_eq!(
+            carrying.with(|c| c.delivery.coverage_queue_unreadable),
+            Some(true)
+        );
         fx.manager()
             .build_coverage_remediation(&carrying)
             .await

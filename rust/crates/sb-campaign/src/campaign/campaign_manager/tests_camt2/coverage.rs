@@ -259,8 +259,6 @@ fn the_fingerprint_sees_a_same_length_rewrite_walks_a_symlink_cycle_once_and_ski
         assert_ne!(source_changed, first);
         // A same-length rewrite with its mtime restored still moves the fingerprint.
         let before = std::fs::metadata(at("Assets/Game.cs")).unwrap();
-        // The change time has the file system's grain: the rewrite has to fall in a later one.
-        sleep(20.0).await;
         write(&at("Assets/Game.cs"), "class Game { int x = 2; }");
         std::fs::File::options()
             .write(true)

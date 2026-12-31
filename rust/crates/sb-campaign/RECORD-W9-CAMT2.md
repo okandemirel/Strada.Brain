@@ -9,18 +9,18 @@ skipped. The port found no porting error in product code.
 | file | lines |
 |---|---|
 | `tests_camt2.rs` | 16 |
-| `tests_camt2/cancel.rs` | 377 |
-| `tests_camt2/catalogue.rs` | 317 |
-| `tests_camt2/closure.rs` | 828 |
-| `tests_camt2/coverage.rs` | 293 |
-| `tests_camt2/delivery.rs` | 461 |
-| `tests_camt2/gdd.rs` | 477 |
-| `tests_camt2/intake.rs` | 200 |
-| `tests_camt2/ladder.rs` | 713 |
-| `tests_camt2/players.rs` | 860 |
+| `tests_camt2/cancel.rs` | 376 |
+| `tests_camt2/catalogue.rs` | 316 |
+| `tests_camt2/closure.rs` | 792 |
+| `tests_camt2/coverage.rs` | 291 |
+| `tests_camt2/delivery.rs` | 430 |
+| `tests_camt2/gdd.rs` | 474 |
+| `tests_camt2/intake.rs` | 201 |
+| `tests_camt2/ladder.rs` | 692 |
+| `tests_camt2/players.rs` | 829 |
 | `tests_camt2/receipts.rs` | 394 |
 | `tests_camt2/report.rs` | 69 |
-| `tests_camt2/support.rs` | 1422 |
+| `tests_camt2/support.rs` | 1413 |
 
 The original range is 4045 lines. `support.rs` holds the helpers of lines 1-251 and the fakes; it is
 this unit's own, as the units ran at the same time and none had merged a support module.
@@ -46,6 +46,31 @@ this unit's own, as the units ran at the same time and none had merged a support
 - Cases that wait in the original for a fixed time wait for the state instead (up to 60 s). The one
   negative check that sleeps 400 ms also awaits the settlement task.
 - The title's "31" and "151" are words in the function names.
+
+## Check of the port
+
+Every case was read beside its original. These assertions or inputs were weaker than, or different
+from, the original's and now agree with it; none needed a change in product code:
+
+- `intake.rs`: the unreadable-queue case asserts that the saved flag survives a reload.
+- `closure.rs`: the case that ends "and delivers" asserts `delivery_reported`; two managers use the
+  original's compile answer (`errors: 0`).
+- `catalogue.rs`: session specs, session indices and artifact paths are compared whole, absent values
+  included; the fake player answers with an empty result, not with none.
+- `players.rs`: a row the original leaves without `ok` has none.
+- `coverage.rs`: a sleep the original does not have is gone from the fingerprint case.
+- `gdd.rs`: the original's chat id, one temporary folder, and the campaign as intake returned it.
+- Repeated driving helpers are one each in `support.rs`; three unused ones are gone.
+
+Held-out inputs, run through both sides with drivers that are not kept: 41 whole campaigns (coverage
+rounds, resolver answers, missing or failing tools, red and foreign players, targets, test records,
+cancellations, chat commands, document changes, git trees) and 534 single calls (requirement keys,
+proof wording, player run specs, session batches, gap sprints, structure, reports, intake paths).
+Prompts, messages, call order, cancellations, database rows and files were equal in both, leaving
+out clock readings, random ids, digests of files that hold a clock reading, and commit hashes. The
+fake builder on both sides answers with its fields in the production builder's order.
+
+Product mutations were tried one at a time and restored; the suite fails under nine of them.
 
 ## Cases an earlier unit had ported
 
@@ -78,9 +103,7 @@ first appearance (`wait!` is the 60 s state wait):
 - `measure`: measure_player_run
 
 `closure.rs`
-- `to_the_audit`: wait_submitted
-- `drain`: wait!
-- `run_to_spent_remediation`: to_the_audit → wait_submitted
+- `run_to_spent_remediation`: to_final → wait_submitted
 - `leaves_executing`: wait! → settling
 - `on_a_clean_checkout`: wait_submitted
 
@@ -88,25 +111,18 @@ first appearance (`wait!` is the 60 s state wait):
 - `open`: open_requirements
 
 `delivery.rs`
-- `to_the_final`: wait_submitted
-- `rounds`: wait!
 - `complete_final_until`: wait!
 - `leaves_settled`: leaves_executing
+- `measured_by`: measure_build
 
 `ladder.rs`
-- `to_the_final`: wait_submitted
 - `gives_up`: wait!
-
-`players.rs`
-- `to_the_proofs`: wait_submitted
-- `drive_to_the_end`: wait!
 
 `support.rs`
 - `wait_for`: sleep
 - `sleep`: sleep
 - `to_final`: wait_submitted
-- `wait_moved`: submitted
-- `drive`: wait_moved
+- `rounds`: wait!
 
 ## Times
 

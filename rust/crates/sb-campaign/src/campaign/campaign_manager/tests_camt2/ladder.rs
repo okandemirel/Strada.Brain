@@ -8,16 +8,6 @@ use super::closure::leaves_executing;
 use super::support::*;
 use crate::campaign::campaign_manager::manager::CampaignManagerOptions;
 
-async fn to_the_final(fx: &Fx, gdd: &str) -> String {
-    let id = fx.start_gdd(gdd, Some("docs/Game_GDD.md"));
-    fx.wait_submitted(1).await;
-    fx.settle("sprint A done");
-    fx.wait_submitted(2).await;
-    fx.settle("sprint B done");
-    fx.wait_submitted(3).await;
-    id
-}
-
 /// A row as these cases write one.
 struct Row(
     &'static str,
@@ -129,7 +119,7 @@ fn a_failed_gap_sprint_does_not_count_the_requirement_as_covered_and_identity_is
             .audits_once(&[LONG])
             .audits_once(&[LONG, SHARES]);
         fx.start(gated(&fx, planner));
-        let id = to_the_final(&fx, "# GDD text").await;
+        let id = fx.to_final("# GDD text").await;
         fx.settle("final report");
         fx.wait_submitted(4).await;
 
@@ -164,7 +154,7 @@ fn a_failed_gap_sprint_does_not_count_the_requirement_as_covered_and_identity_is
 #[test]
 fn a_pending_final_proof_sprint_is_run_not_stepped_over() {
     case(async |fx| {
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         // A spent gap sprint, and a final proof sprint that has never run.
         stage(
             &fx,
@@ -229,7 +219,7 @@ fn a_pending_final_proof_sprint_is_run_not_stepped_over() {
 #[test]
 fn outstanding_sprints_come_before_the_final_proof_and_an_old_final_never_rewinds_the_ladder() {
     case(async |fx| {
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         // A pending sprint still sits ahead of the final.
         stage(
             &fx,
@@ -309,7 +299,7 @@ fn outstanding_sprints_come_before_the_final_proof_and_an_old_final_never_rewind
 #[test]
 fn an_exhausted_final_proof_is_not_a_delivery_and_the_final_runs_last() {
     case(async |fx| {
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         stage(
             &fx,
             &id,
@@ -332,12 +322,7 @@ fn an_exhausted_final_proof_is_not_a_delivery_and_the_final_runs_last() {
         fx.fail("task_x1", "gap sprint gave up");
         leaves_executing(&fx, &id).await;
         assert_ne!(fx.state(&id), CampaignState::Done);
-        let error = fx
-            .get(&id)
-            .last_error
-            .as_ref()
-            .map(text)
-            .unwrap_or_default();
+        let error = fx.last_error(&id);
         assert!(error.contains("never passed the delivery gate"), "{error}");
     });
 }
@@ -345,7 +330,7 @@ fn an_exhausted_final_proof_is_not_a_delivery_and_the_final_runs_last() {
 #[test]
 fn a_final_proof_selected_for_a_rerun_is_moved_to_the_end_of_the_ladder() {
     case(async |fx| {
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         // The final sits before the exhausted gap.
         stage(
             &fx,
@@ -377,7 +362,7 @@ fn a_final_proof_selected_for_a_rerun_is_moved_to_the_end_of_the_ladder() {
 #[test]
 fn work_scheduled_after_a_green_final_invalidates_its_proof_instead_of_riding_on_it() {
     case(async |fx| {
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         // A green final, a spent gap sprint, and a requirement still queued.
         stage(
             &fx,
@@ -418,7 +403,7 @@ fn work_scheduled_after_a_green_final_invalidates_its_proof_instead_of_riding_on
 #[test]
 fn a_gap_sprint_that_ran_after_a_green_final_does_not_deliver_on_that_finals_proof() {
     case(async |fx| {
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         stage(
             &fx,
             &id,
@@ -453,7 +438,7 @@ fn last_gap(ids: &[String]) -> usize {
 #[test]
 fn an_old_green_final_sprint_does_not_rewind_the_ladder_or_satisfy_the_proofs() {
     case(async |fx| {
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         let mut staged = fx.get(&id);
         let mut rows = vec![staged.milestones[0].clone()];
         rows[0].status = Green;
@@ -509,7 +494,7 @@ fn an_old_green_final_sprint_does_not_rewind_the_ladder_or_satisfy_the_proofs() 
 #[test]
 fn a_drained_gap_is_inserted_before_the_final_proof_sprint() {
     case(async |fx| {
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         stage(
             &fx,
             &id,
@@ -555,7 +540,7 @@ fn a_repeated_audit_entry_gets_one_sprint() {
             "Save: absent",
         ]);
         fx.start(gated(&fx, planner));
-        let id = to_the_final(&fx, "# GDD text").await;
+        let id = fx.to_final("# GDD text").await;
         fx.settle("final report");
         fx.wait_submitted(4).await;
 
@@ -589,16 +574,10 @@ fn with_no_player_runner_configured_the_game_is_not_delivered() {
         // This deployment configured none.
         options.run_player = None;
         fx.start(options);
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
         // Every bounce completes green, and none of them plays the game.
-        for i in 0..12 {
-            if fx.state(&id) != CampaignState::Executing {
-                break;
-            }
-            let before = fx.submitted();
-            fx.settle(&format!("green, shipping (round {i})"));
-            wait!(fx.submitted() > before || fx.state(&id) != CampaignState::Executing);
-        }
+        fx.rounds(&id, 12, |i| format!("green, shipping (round {i})"))
+            .await;
         assert_ne!(fx.state(&id), CampaignState::Done);
         assert!(proofs_of(&fx, &id).contains("no player runner is configured"));
     });
@@ -619,7 +598,7 @@ fn delivery_rounds_that_keep_ending_with_the_same_proofs_missing_stop_and_progre
         let mut options = gated(&fx, Planner::new());
         options.delivery_resume_delay_ms = Some(20.0);
         fx.start(options);
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
 
         for i in 0..30 {
             if stopped_for_good(&fx, &id) {
@@ -681,7 +660,7 @@ fn an_absent_and_a_stale_play_through_are_the_same_unmet_proof_and_the_budget_ch
         options.delivery_resume_delay_ms = Some(20.0);
         options.run_player = None;
         fx.start(options);
-        let id = to_the_final(&fx, "# GDD").await;
+        let id = fx.to_final("# GDD").await;
 
         let folder = fx.path(&["Recordings", "playthrough"]);
         let verdict = fx.playthrough_path();

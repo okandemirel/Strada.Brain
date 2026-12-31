@@ -31,29 +31,6 @@ fn capture_frame(fx: &Fx) {
     .unwrap();
 }
 
-/// The fixture's design, two sprints and the final report.
-async fn to_the_audit(fx: &Fx, gdd: &str) -> String {
-    let id = fx.start_gdd(gdd, Some("docs/Game_GDD.md"));
-    fx.wait_submitted(1).await;
-    fx.settle("sprint A done");
-    fx.wait_submitted(2).await;
-    fx.settle("sprint B done");
-    fx.wait_submitted(3).await;
-    id
-}
-
-/// Every sprint reports success until the campaign leaves `executing` or `rounds` pass.
-async fn drain(fx: &Fx, id: &str, rounds: usize) {
-    for _ in 0..rounds {
-        if fx.state(id) != CampaignState::Executing {
-            break;
-        }
-        let before = fx.submitted();
-        fx.settle(RUNS);
-        wait!(fx.submitted() > before || fx.state(id) != CampaignState::Executing);
-    }
-}
-
 #[test]
 fn a_green_repair_does_not_erase_the_requirement_it_did_not_implement() {
     case(async |fx| {
@@ -63,17 +40,12 @@ fn a_green_repair_does_not_erase_the_requirement_it_did_not_implement() {
             .all_open();
         fx.start(fx.gated_options(planner));
 
-        let id = fx.start_gdd("# GDD text", Some("docs/Game_GDD.md"));
-        fx.wait_submitted(1).await;
-        fx.settle("sprint A done");
-        fx.wait_submitted(2).await;
-        fx.settle("sprint B done");
-        fx.wait_submitted(3).await;
+        let id = fx.to_final("# GDD text").await;
         capture_frame(&fx);
         fx.settle("final report"); // the audit finds Save missing: a repair sprint
 
         // Every repair reports success without the feature.
-        drain(&fx, &id, 10).await;
+        fx.rounds(&id, 10, |_| RUNS.into()).await;
         assert_ne!(fx.state(&id), CampaignState::Done);
         assert!(
             fx.messages_text("\n")
@@ -103,16 +75,11 @@ fn a_queued_repair_that_went_green_without_its_requirement_is_still_asked_at_clo
             });
         fx.start(fx.gated_options(planner));
 
-        let id = fx.start_gdd("# GDD text", Some("docs/Game_GDD.md"));
-        fx.wait_submitted(1).await;
-        fx.settle("sprint A done");
-        fx.wait_submitted(2).await;
-        fx.settle("sprint B done");
-        fx.wait_submitted(3).await;
+        let id = fx.to_final("# GDD text").await;
         capture_frame(&fx);
         fx.settle("final report"); // five gaps: four sprints, one queued
 
-        drain(&fx, &id, 14).await;
+        fx.rounds(&id, 14, |_| RUNS.into()).await;
         // The queued gap got its own sprint, with no audit mark.
         let stored = fx.get(&id);
         let drained = stored
@@ -137,7 +104,7 @@ fn schedules_one_gap_sprint_per_audit_finding_art_first_and_moves_past_a_spent_o
         ]);
         fx.start(fx.gated_options(planner));
 
-        let id = to_the_audit(&fx, "# GDD text").await;
+        let id = fx.to_final("# GDD text").await;
         fx.settle("final report");
         fx.wait_submitted(4).await;
 
@@ -190,7 +157,7 @@ pub(super) async fn run_to_spent_remediation(
         .resolves(move |reqs| resolve(reqs));
     fx.start(fx.gated_options(planner));
 
-    let id = to_the_audit(fx, "# GDD text").await;
+    let id = fx.to_final("# GDD text").await;
     fx.settle("final report"); // the audit finds the gap: mcov1 appended
     fx.wait_submitted(4).await;
 
@@ -276,7 +243,7 @@ fn a_spent_coverage_remediation_sprint_does_not_deliver_by_itself() {
         let n = stopped.milestones.len();
         assert_eq!(stopped.milestones[n - 1].status, MilestoneStatus::Green);
         assert_eq!(stopped.milestones[n - 2].status, MilestoneStatus::Failed);
-        assert!(last_error(&fx, &id).contains("Frost night"));
+        assert!(fx.last_error(&id).contains("Frost night"));
         let kinds = stopped.milestones[n - 1]
             .evidence
             .delivery_failure_kinds
@@ -296,10 +263,6 @@ fn a_spent_coverage_remediation_sprint_does_not_deliver_by_itself() {
     });
 }
 
-fn last_error(fx: &Fx, id: &str) -> String {
-    fx.get(id).last_error.as_ref().map(text).unwrap_or_default()
-}
-
 #[test]
 fn and_delivers_when_the_evidence_audit_finds_the_unclosed_requirement_delivered_after_all() {
     case(async |fx| {
@@ -312,6 +275,7 @@ fn and_delivers_when_the_evidence_audit_finds_the_unclosed_requirement_delivered
         assert_eq!(repair.coverage_closed, Some(true));
         // With the revision it was read on beside it: empty, without git.
         assert!(repair.coverage_closed_revision.is_some());
+        assert_eq!(delivered.delivery.delivery_reported, Some(true));
         let report = fx.last_message();
         assert!(report.contains("Campaign delivery"));
         assert!(report.contains("requirement found delivered by the evidence audit"));
@@ -359,7 +323,7 @@ fn a_stored_closure_from_another_revision_is_judged_again() {
         wait!(fx.last_message().contains("NOT DELIVERED"));
         let after = fx.get(&id);
         assert_ne!(after.state, CampaignState::Done);
-        assert!(last_error(&fx, &id).contains("Frost night"));
+        assert!(fx.last_error(&id).contains("Frost night"));
         // The closure the audit has just withdrawn is gone.
         let repair = after
             .milestones
@@ -454,7 +418,7 @@ fn the_partial_delivery_path_answers_for_the_requirements_nobody_closed() {
         leaves_executing(&fx, &id).await;
         wait!(fx.last_message().contains("NOT DELIVERED"));
         assert_eq!(fx.state(&id), CampaignState::Failed);
-        assert!(last_error(&fx, &id).contains("Boss: absent"));
+        assert!(fx.last_error(&id).contains("Boss: absent"));
     });
 }
 
@@ -519,7 +483,7 @@ async fn on_a_clean_checkout(
     let mut options = fx.timed_options(planner);
     options.project_root = repo.clone();
     options.run_playmode_suite = Some(fx.suite_runner());
-    options.verify_compile = Some(fx.compiler());
+    options.verify_compile = Some(fx.clean_compiler());
     fx.start(options);
     let id = fx.start_gdd("# GDD\n\nThe game ships a boss.", Some("docs/Game_GDD.md"));
     fx.wait_submitted(1).await;
@@ -618,7 +582,7 @@ fn a_tree_edited_during_the_audit_closes_nothing() {
         // The tree the audit judged is not the tree in front of us.
         assert_eq!(closed_of(&fx, &id, "mcov1"), None);
         assert_ne!(fx.state(&id), CampaignState::Done);
-        assert!(last_error(&fx, &id).contains("Boss: absent"));
+        assert!(fx.last_error(&id).contains("Boss: absent"));
     });
 }
 
@@ -682,7 +646,7 @@ fn a_requirement_that_differs_only_in_case_is_its_own_requirement() {
         assert_eq!(closed_of(&fx, &id, "mcov1"), Some(true));
         assert_eq!(closed_of(&fx, &id, "mcov2"), None);
         assert_eq!(closed_of(&fx, &id, "mcov3"), None);
-        let error = last_error(&fx, &id);
+        let error = fx.last_error(&id);
         assert!(error.contains("Boss"));
         assert_ne!(fx.state(&id), CampaignState::Done);
         assert!(error.contains("boss: ABSENT"));
@@ -759,7 +723,7 @@ fn a_save_from_an_earlier_generation_is_refused() {
         let after = fx.get(&id);
         assert_eq!(after.stop_generation, Some(1.0));
         assert_eq!(after.state, CampaignState::Planning);
-        assert_eq!(last_error(&fx, &id), "revived by a person");
+        assert_eq!(fx.last_error(&id), "revived by a person");
         assert_ne!(after.delivery.delivery_reported, Some(true));
         // It announces nothing and submits no work.
         assert!(!fx.messages_text("\n").contains("game build complete"));
@@ -788,7 +752,7 @@ fn a_stop_recorded_during_the_coverage_audit_is_not_lost_on_either_terminal_path
         let after = fx.get(&id);
         assert!(after.stop_requested_at.is_some());
         assert_ne!(after.state, CampaignState::Done);
-        assert!(last_error(&fx, &id).contains("stopped"));
+        assert!(fx.last_error(&id).contains("stopped"));
 
         // The partial-delivery path.
         fx.fresh("campaigns-stop-partial.db");
@@ -802,7 +766,7 @@ fn a_stop_recorded_during_the_coverage_audit_is_not_lost_on_either_terminal_path
         });
         let mut options = fx.timed_options(planner);
         options.run_playmode_suite = Some(fx.suite_runner());
-        options.verify_compile = Some(fx.compiler());
+        options.verify_compile = Some(fx.clean_compiler());
         fx.start(options);
         let partial = fx.start_gdd("# GDD", Some("docs/Game_GDD.md"));
         *target.borrow_mut() = Some((fx.storage(), partial.clone()));
@@ -823,6 +787,6 @@ fn a_stop_recorded_during_the_coverage_audit_is_not_lost_on_either_terminal_path
         let after = fx.get(&partial);
         assert!(after.stop_requested_at.is_some());
         assert_ne!(after.state, CampaignState::Done);
-        assert!(last_error(&fx, &partial).contains("stopped"));
+        assert!(fx.last_error(&partial).contains("stopped"));
     });
 }
