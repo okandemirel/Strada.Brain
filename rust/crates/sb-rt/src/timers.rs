@@ -100,6 +100,12 @@ impl Timers {
         }
     }
 
+    /// The timers armed, `unref`ed ones too.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub(crate) fn len(&self) -> usize {
+        self.lists.values().map(|list| list.items.len()).sum()
+    }
+
     /// A timer that was not `unref`ed is pending.
     pub(crate) fn has_ref(&self) -> bool {
         self.lists

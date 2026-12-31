@@ -74,7 +74,6 @@ Merged into the base for this unit: `claude/dashboard-server-rust-port-3ua5o3` (
 - The supervisor stage asks the primary provider's capabilities where the original does, but the
   port's `DecompositionContext` has no context window to put it in.
 - `onDegraded` cannot throw.
-- The web socket server's `get_memory_stats` answers nothing when reading the figures fails.
 - W10-31 (owner list): the plugin count is never filled; `get_plugins_stats: None` is marked in
   `stage_knowledge/mod.rs`.
 - A configuration naming Teams is refused at channel start: the channel is not ported.

@@ -1,0 +1,151 @@
+# Cases that read a member left out by W9-05 (isTickInFlight, getDeferredCount, getRuntimeOverrides)
+# observe the same behaviour through the calls the loop goes on to make.
+# src/agent-core/agent-core-delivery.test.ts
+notify goes to the chat the user last wrote from, never to the unowned 'agent-core' id	agent_core_delivery_test::notify_goes_to_the_chat_the_user_last_wrote_from_never_to_the_unowned_agent_core_id
+escalate goes to the operator's chat with its prefix	agent_core_delivery_test::escalate_goes_to_the_operators_chat_with_its_prefix
+with no chat known yet the question is held, not sent into the void, and delivered once one is	agent_core_delivery_test::with_no_chat_known_yet_the_question_is_held_not_sent_into_the_void_and_delivered_once_one_is
+defer keeps every actionable observation collected with the top one	agent_core_delivery_test::defer_keeps_every_actionable_observation_collected_with_the_top_one	getDeferredCount is left out (W9-05): seen in what the engine hands back once the deferral lapses
+a notify put off for a foreground task keeps the rest of the batch too	agent_core_delivery_test::a_notify_put_off_for_a_foreground_task_keeps_the_rest_of_the_batch_too	getDeferredCount is left out (W9-05): seen in what the engine hands back once the deferral lapses
+an escalate put off for a foreground task keeps the rest of the batch too	agent_core_delivery_test::an_escalate_put_off_for_a_foreground_task_keeps_the_rest_of_the_batch_too	getDeferredCount is left out (W9-05): seen in what the engine hands back once the deferral lapses
+every message ingress hands the heartbeat the chat it came from	left: reads the two message ingresses of core/bootstrap.ts and core/bootstrap-wiring.ts, which are not on this base; the loop's side of the call is ported above, the heartbeat's in W9-DMN2
+a message after an idle spell is seen as the user returning	agent_core_delivery_test::a_message_after_an_idle_spell_is_seen_as_the_user_returning
+# src/agent-core/agent-core-integration.test.ts
+full tick: observe -> orient -> decide -> act (execute)	agent_core_integration_test::full_tick_observe_orient_decide_act_execute
+skips tick when budget floor reached (pct >= 0.90)	agent_core_integration_test::skips_tick_when_budget_floor_reached_pct_at_or_above_090
+skips tick within rate-limiting window	agent_core_integration_test::skips_tick_within_rate_limiting_window
+skips tick when top observation priority is below threshold	agent_core_integration_test::skips_tick_when_top_observation_priority_is_below_threshold
+second tick returns immediately when first tick is in flight	agent_core_integration_test::second_tick_returns_immediately_when_first_tick_is_in_flight	isTickInFlight is left out (W9-05): seen in the provider calls
+action execute -> taskManager.submit called	agent_core_integration_test::action_execute_calls_submit
+action wait -> no side effects	agent_core_integration_test::action_wait_has_no_side_effects
+action notify -> channel.sendText called on the operator's chat	agent_core_integration_test::action_notify_sends_on_the_operators_chat
+action escalate -> channel.sendText called with question prefix on the operator's chat	agent_core_integration_test::action_escalate_sends_the_question_with_its_prefix_on_the_operators_chat
+suppresses notify while a foreground user task is active and defers the observation	agent_core_integration_test::suppresses_notify_while_a_foreground_user_task_is_active_and_defers_the_observation
+suppresses escalate while a foreground user task is active and defers the observation	agent_core_integration_test::suppresses_escalate_while_a_foreground_user_task_is_active_and_defers_the_observation
+instinct insights appear in the prompt passed to provider.chat	agent_core_integration_test::instinct_insights_appear_in_the_prompt_passed_to_provider_chat
+returns without calling provider when observations are empty	agent_core_integration_test::returns_without_calling_provider_when_observations_are_empty
+ObservationEngine.inject adds synthetic observation to next collect	agent_core_integration_test::observation_engine_inject_adds_synthetic_observation_to_next_collect
+checkCompletedTasks injects outcome observation when tracked task completes	agent_core_integration_test::check_completed_tasks_injects_outcome_observation_when_tracked_task_completes
+checkCompletedTasks records failure when tracked task fails	agent_core_integration_test::check_completed_tasks_records_failure_when_tracked_task_fails
+action batch -> submits compound goal with matched observation context	agent_core_integration_test::does_not_call_record_outcome_when_no_instincts_were_matched
+a goal for ONE failure does not acknowledge the others (Codex 2026-09-11 M#3)	agent_core_integration_test::action_batch_submits_compound_goal_with_matched_observation_context
+…and a decision that NAMES its observation consumes only that one (Codex 2026-09-11 O#19)	agent_core_integration_test::a_goal_for_one_failure_does_not_acknowledge_the_others
+a decision that cannot be carried out is charged, not celebrated (Codex 2026-09-11 O#20)	agent_core_integration_test::and_a_decision_that_names_its_observation_consumes_only_that_one
+action defer -> observation deferred and re-appears after timeout	agent_core_integration_test::a_decision_that_cannot_be_carried_out_is_charged_not_celebrated
+action adjust -> changes runtime priority threshold and reasoning interval	agent_core_integration_test::action_defer_defers_the_observation_and_it_re_appears_after_timeout
+adjust priorityThreshold:100 is capped — a failed task outcome (scored 80) still reaches the LLM	agent_core_integration_test::action_adjust_changes_runtime_priority_threshold_and_reasoning_interval
+an LLM-raised threshold expires, and the actionable batch it dropped comes back instead of being destroyed	agent_core_integration_test::adjust_priority_threshold_100_is_capped_a_failed_task_outcome_still_reaches_the_llm
+an LLM-set negative sourceBoost expires, and the observation it demoted comes back instead of being destroyed	agent_core_integration_test::an_llm_raised_threshold_expires_and_the_actionable_batch_it_dropped_comes_back
+a submitted goal that matched no instinct (no retriever wired) still yields a task-outcome observation when it fails	agent_core_integration_test::an_llm_set_negative_source_boost_expires_and_the_observation_it_demoted_comes_back
+a batch goal with an empty instinct match is followed up when the task is blocked	agent_core_integration_test::a_submitted_goal_that_matched_no_instinct_still_yields_a_task_outcome_observation_when_it_fails
+does not call recordOutcome when no instincts were matched	agent_core_integration_test::a_batch_goal_with_an_empty_instinct_match_is_followed_up_when_the_task_is_blocked
+an approval-only deploy fire answered with 'execute' submits nothing	agent_core_integration_test::an_approval_only_deploy_fire_answered_with_execute_submits_nothing
+a fire whose task is already running, NAMED by 'execute' or 'batch', submits nothing	agent_core_integration_test::a_fire_whose_task_is_already_running_named_by_execute_or_batch_submits_nothing
+the prompt says which observation is informational, and real work beside a fire is still done	agent_core_integration_test::the_prompt_says_which_observation_is_informational_and_real_work_beside_a_fire_is_still_done
+…but a goal naming only the fire is refused, and the failure beside it comes back	agent_core_integration_test::but_a_goal_naming_only_the_fire_is_refused_and_the_failure_beside_it_comes_back
+a goal that names nothing in a batch holding a fire and a real failure is refused, and only the failure comes back	agent_core_integration_test::a_goal_that_names_nothing_in_a_batch_holding_a_fire_and_a_real_failure_is_refused
+…and still refused when the fire scores under $way	agent_core_integration_test::and_still_refused_when_the_fire_scores_under_the_threshold
+'%s' naming only ids outside the batch answers nothing in it	agent_core_integration_test::naming_only_ids_outside_the_batch_answers_nothing_in_it
+beside even a quiet informational report, a goal names what it answers or waits one round for the report to drop	agent_core_integration_test::beside_even_a_quiet_informational_report_a_goal_names_what_it_answers_or_waits_one_round
+parses valid JSON block with execute action	agent_core_integration_test::parses_valid_json_block_with_execute_action
+returns wait on malformed JSON	agent_core_integration_test::returns_wait_on_malformed_json
+returns wait on null input	agent_core_integration_test::returns_wait_on_null_input
+returns wait on empty string	agent_core_integration_test::returns_wait_on_empty_string
+returns wait on unknown action type	agent_core_integration_test::returns_wait_on_unknown_action_type
+parses bare JSON (no code fence)	agent_core_integration_test::parses_bare_json_no_code_fence
+# src/agent-core/agent-core-usage.test.ts
+one tick's reasoning reply reaches the counters and books one ledger row under daemon	agent_core_usage_test::one_ticks_reasoning_reply_reaches_the_counters_and_books_one_ledger_row_under_daemon
+# src/agent-core/agent-core.test.ts
+provider throws after a latching observer reported the broken build → the observation comes back on a later tick	agent_core_test::provider_throws_after_a_latching_observer_reported_the_broken_build_it_comes_back_later
+a git observation's goal is submitted with workspacePolicy 'none'; a build observation's goal keeps the lease	agent_core_test::a_git_observations_goal_is_submitted_with_workspace_policy_none_a_build_goal_keeps_the_lease
+skips tick when no observations	agent_core_test::skips_tick_when_no_observations
+skips tick when budget floor reached	agent_core_test::skips_tick_when_budget_floor_reached
+skips tick while every provider is cooling down, keeping the observations	agent_core_test::skips_tick_while_every_provider_is_cooling_down_keeping_the_observations
+skips tick when rate limited	agent_core_test::skips_tick_when_rate_limited
+prevents concurrent ticks	agent_core_test::prevents_concurrent_ticks	isTickInFlight is left out (W9-05): seen in the provider calls
+submits goal on execute decision	agent_core_test::submits_goal_on_execute_decision
+parses json block response	agent_core_test::parses_json_block_response
+parses bare json response	agent_core_test::parses_bare_json_response
+returns wait on null input	agent_core_test::returns_wait_on_null_input
+returns wait on unparseable input	agent_core_test::returns_wait_on_unparseable_input
+returns wait on unknown action	agent_core_test::returns_wait_on_unknown_action
+handles all 7 action types	agent_core_test::handles_all_7_action_types
+parses batch action with batchObservationIds	agent_core_test::parses_batch_action_with_batch_observation_ids
+clamps batchObservationIds to max 20	agent_core_test::clamps_batch_observation_ids_to_max_20
+parses defer action with deferMinutes	agent_core_test::parses_defer_action_with_defer_minutes
+clamps deferMinutes 0 -> 1	agent_core_test::clamps_defer_minutes_0_to_1
+clamps deferMinutes 999 -> 120	agent_core_test::clamps_defer_minutes_999_to_120
+parses adjust action with adjustments	agent_core_test::parses_adjust_action_with_adjustments
+clamps priorityThreshold 200 -> 100	agent_core_test::clamps_priority_threshold_200_to_100
+clamps reasoningIntervalMs 100 -> 5000	agent_core_test::clamps_reasoning_interval_ms_100_to_5000
+includes observations in prompt	agent_core_test::includes_observations_in_prompt
+includes learned insights	agent_core_test::includes_learned_insights
+deduplicates recently acted observations (0-60s band)	agent_core_test::deduplicates_recently_acted_observations_0_to_60s_band
+sorts by priority descending	agent_core_test::sorts_by_priority_descending
+source severity: build gets boosted more than file-watch	agent_core_test::source_severity_build_gets_boosted_more_than_file_watch
+graduated recency: 0-60s = -30, 60-180s = -20, 180-300s = -10	agent_core_test::graduated_recency_0_60s_minus_30_60_180s_minus_20_180_300s_minus_10
+instinct match count: 1 = +8, 2 = +12, 3+ = +15	agent_core_test::instinct_match_count_1_plus_8_2_plus_12_3_or_more_plus_15
+actionability: actionable high-priority gets +5, non-actionable does not	agent_core_test::actionability_actionable_high_priority_gets_plus_5_non_actionable_does_not
+actionability: no boost when priority <= 50	agent_core_test::actionability_no_boost_when_priority_at_most_50
+runs in the REAL tree for anything that describes the tree's state	agent_core_test::runs_in_the_real_tree_for_anything_that_describes_the_trees_state
+a goal that says it changes nothing, or that OPENS with a describing verb, reads the real tree (Codex 2026-09-11 I#14)	agent_core_test::a_goal_that_says_it_changes_nothing_or_opens_with_a_describing_verb_reads_the_real_tree
+keeps the lease when the goal BUILDS something, whatever else it says	agent_core_test::keeps_the_lease_when_the_goal_builds_something_whatever_else_it_says
+a tree word used as a NOUN PHRASE is a feature name, not the tree	agent_core_test::a_tree_word_used_as_a_noun_phrase_is_a_feature_name_not_the_tree
+leaves every other goal alone	agent_core_test::leaves_every_other_goal_alone
+separates a malformed answer from a deliberate wait	agent_core_test::separates_a_malformed_answer_from_a_deliberate_wait
+puts the observations back rather than consuming them on an unreadable reply	agent_core_test::puts_the_observations_back_rather_than_consuming_them_on_an_unreadable_reply
+flags an empty object, an array and a missing action	agent_core_test::flags_an_empty_object_an_array_and_a_missing_action
+stops requeueing after a few rounds and says so once	agent_core_test::stops_requeueing_after_a_few_rounds_and_says_so_once
+# src/agent-core/agent-notifier.test.ts
+sends high-urgency action notifications	agent_notifier_test::sends_high_urgency_action_notifications
+suppresses low and medium notifications in silent-first mode	agent_notifier_test::suppresses_low_and_medium_notifications_in_silent_first_mode
+rate limits notifications	agent_notifier_test::rate_limits_notifications
+bypasses silence and rate limits for hard blockers	agent_notifier_test::bypasses_silence_and_rate_limits_for_hard_blockers
+handles channel errors gracefully	agent_notifier_test::handles_channel_errors_gracefully
+# src/agent-core/observation-engine.test.ts
+collects from registered observers	observation_engine_test::collects_from_registered_observers
+sorts by priority descending	observation_engine_test::sorts_by_priority_descending
+deduplicates same source+summary within window	observation_engine_test::deduplicates_same_source_summary_within_window
+allows same observation after dedup window expires	observation_engine_test::allows_same_observation_after_dedup_window_expires
+handles observer failures gracefully	observation_engine_test::handles_observer_failures_gracefully
+maintains observation history	observation_engine_test::maintains_observation_history
+starts and stops all observers	observation_engine_test::starts_and_stops_all_observers
+returns empty array when no observers registered	observation_engine_test::returns_empty_array_when_no_observers_registered
+getObserverCount returns correct count	observation_engine_test::get_observer_count_returns_correct_count
+inject() adds synthetic observation to next collect	observation_engine_test::inject_adds_synthetic_observation_to_next_collect
+inject() observations merge with observer observations and sort by priority	observation_engine_test::inject_observations_merge_with_observer_observations_and_sort_by_priority
+defer() suppresses observation and re-injects after timeout	observation_engine_test::defer_suppresses_observation_and_re_injects_after_timeout
+getDeferredCount() returns accurate count	observation_engine_test::get_deferred_count_returns_accurate_count
+creates observation with defaults	observation_engine_test::creates_observation_with_defaults
+creates observation with custom values	observation_engine_test::creates_observation_with_custom_values
+# src/agent-core/observers/observers.test.ts
+reports a trigger the heartbeat fired, once	agent_core_observers_test::reports_a_trigger_the_heartbeat_fired_once
+returns empty when no trigger fired, whatever the triggers' states	agent_core_observers_test::returns_empty_when_no_trigger_fired_whatever_the_triggers_states
+stops listening when stopped	agent_core_observers_test::stops_listening_when_stopped
+reports idle state change	agent_core_observers_test::reports_idle_state_change
+reports return from idle	agent_core_observers_test::reports_return_from_idle
+reports build failure	agent_core_observers_test::reports_build_failure
+hands the repair to the guardian instead of becoming a second owner	agent_core_observers_test::hands_the_repair_to_the_guardian_instead_of_becoming_a_second_owner
+is ordinary actionable work when no guardian owns it	agent_core_observers_test::is_ordinary_actionable_work_when_no_guardian_owns_it
+a failure with nothing pending is reported but NOT actionable	agent_core_observers_test::a_failure_with_nothing_pending_is_reported_but_not_actionable
+only reports state changes	agent_core_observers_test::only_reports_state_changes
+re-reports a still-failing build once it becomes actionable	agent_core_observers_test::re_reports_a_still_failing_build_once_it_becomes_actionable
+has correct name and rate limits checks	agent_core_observers_test::has_correct_name_and_rate_limits_checks
+counts Strada's own output apart, classifies the rest, and names the top directories	agent_core_observers_test::counts_stradas_own_output_apart_classifies_the_rest_and_names_the_top_directories
+reports the first non-zero count, then only meaningful growth — the daemon's own captures never re-fire it	agent_core_observers_test::reports_the_first_non_zero_count_then_only_meaningful_growth
+the first porcelain line keeps its leading status space, so Strada output on line one is not read as user work (Codex 2026-09-11 #11)	agent_core_observers_test::the_first_porcelain_line_keeps_its_leading_status_space
+a clean tree resets the baseline: the next dirty episode is reported from its first files (Codex 2026-09-11 #10)	agent_core_observers_test::a_clean_tree_resets_the_baseline
+growth rule: 25 files or 10%, whichever is larger	agent_core_observers_test::growth_rule_25_files_or_10_percent_whichever_is_larger
+collects buffered file events	agent_core_observers_test::collects_buffered_file_events
+drains buffer on collect	agent_core_observers_test::drains_buffer_on_collect
+returns empty when no events	agent_core_observers_test::returns_empty_when_no_events
+caps buffer at MAX_BUFFER	agent_core_observers_test::caps_buffer_at_max_buffer
+assigns higher priority for deletions	agent_core_observers_test::assigns_higher_priority_for_deletions
+reports test failures	agent_core_observers_test::reports_test_failures
+reports all tests passed with low priority	agent_core_observers_test::reports_all_tests_passed_with_low_priority
+only reports once per result	agent_core_observers_test::only_reports_once_per_result
+reports again after new result pushed	agent_core_observers_test::reports_again_after_new_result_pushed
+# src/agents/autonomy/global-build-state.test.ts
+stops preferring a failing state once it is older than the staleness window	agent_core_observers_test::stops_preferring_a_failing_state_once_it_is_older_than_the_staleness_window
+still lets a fresh failure win over a newer clean state	agent_core_observers_test::still_lets_a_fresh_failure_win_over_a_newer_clean_state
+dispose() retires a verifier's published state immediately	agent_core_observers_test::dispose_retires_a_verifiers_published_state_immediately
+lets the observer report a recovery after the dead failing publisher ages out	agent_core_observers_test::lets_the_observer_report_a_recovery_after_the_dead_failing_publisher_ages_out

@@ -1,0 +1,91 @@
+Tests of the change gates and their counterparts (`it` title, then test binary::function).
+# src/test-integrity.test.ts
+reads the shapes it counts, and not prose that merely mentions them	test_integrity_test::reads_the_shapes_it_counts_and_not_prose_that_merely_mentions_them
+names a removed case and a removed assertion	test_integrity_test::names_a_removed_case_and_a_removed_assertion
+names an added skip and a commented-out case, even when the case count holds	test_integrity_test::names_an_added_skip_and_a_commented_out_case_even_when_the_case_count_holds
+names a deleted test file and a new one that ships skipped	test_integrity_test::names_a_deleted_test_file_and_a_new_one_that_ships_skipped
+names an assertion rewritten by a commit that changes no source — and not one that follows a source change	test_integrity_test::names_an_assertion_rewritten_by_a_commit_that_changes_no_source_and_not_one_that_follows_a_source_change
+passes a commit that only adds tests	test_integrity_test::passes_a_commit_that_only_adds_tests
+accepts a weakening only with its own Test-Weakened sentence	test_integrity_test::accepts_a_weakening_only_with_its_own_test_weakened_sentence
+reads Test-Weakened: only in the trailer block, not on a body line	test_integrity_test::reads_test_weakened_only_in_the_trailer_block_not_on_a_body_line
+names every loosened pin, and no tightened one	test_integrity_test::names_every_loosened_pin_and_no_tightened_one
+treats a new or raised wall-clock-frozen mark like a raised wall-clock baseline line	test_integrity_test::treats_a_new_or_raised_wall_clock_frozen_mark_like_a_raised_wall_clock_baseline_line
+can read every pin it guards from the tree as it is	test_integrity_test::can_read_every_pin_it_guards_from_the_tree_as_it_is
+no test file holds a commented-out case or assertion	test_integrity_test::no_test_file_holds_a_commented_out_case_or_assertion
+no file gained a skip marker	test_integrity_test::no_file_gained_a_skip_marker
+the skip baseline is lowered as soon as a skip goes away	test_integrity_test::the_skip_baseline_is_lowered_as_soon_as_a_skip_goes_away
+CI and the pre-push hook both run the commit layer	test_integrity_test::ci_and_the_pre_push_hook_both_run_the_commit_layer
+# src/tests/fix-guarded.test.ts
+reads every conventional spelling of a fix subject, and nothing else	fix_guarded_test::reads_every_conventional_spelling_of_a_fix_subject_and_nothing_else
+sorts paths into tests, source, docs and config, and leaves the web portal to its own runner	fix_guarded_test::sorts_paths_into_tests_source_docs_and_config_and_leaves_the_web_portal_to_its_own_runner
+asks a fix whose only test is the web portal's for a test vitest runs, and counts a deleted test as no test	fix_guarded_test::asks_a_fix_whose_only_test_is_the_web_portals_for_a_test_vitest_runs_and_counts_a_deleted_test_as_no_test
+does not revert a deleted source file, whose return alone restores a module nothing imports	fix_guarded_test::does_not_revert_a_deleted_source_file_whose_return_alone_restores_a_module_nothing_imports
+sees through types and comments: the same emitted code is no change a test could see	fix_guarded_test::sees_through_types_and_comments_the_same_emitted_code_is_no_change_a_test_could_see
+hands the child vitest the CPU budget and no git or parent-vitest variables	fix_guarded_test::hands_the_child_vitest_the_cpu_budget_and_no_git_or_parent_vitest_variables
+passes a fix whose test turns red when the fix is put back	fix_guarded_test::passes_a_fix_whose_test_turns_red_when_the_fix_is_put_back
+names the file when the commit's test stays green with the fix undone (#38)	fix_guarded_test::names_the_file_when_the_commits_test_stays_green_with_the_fix_undone_38
+reverts file by file: of two fixed files, names only the one no test depends on (#56)	fix_guarded_test::reverts_file_by_file_of_two_fixed_files_names_only_the_one_no_test_depends_on_56
+names a fix that touches no test file	fix_guarded_test::names_a_fix_that_touches_no_test_file
+names a fix whose own test fails with the fix in place, since no revert can then be judged	fix_guarded_test::names_a_fix_whose_own_test_fails_with_the_fix_in_place_since_no_revert_can_then_be_judged
+exempts by rule a fix that changes no source code: types or comments only, docs only, config only, tests only	fix_guarded_test::exempts_by_rule_a_fix_that_changes_no_source_code_types_or_comments_only_docs_only_config_only_tests_only
+exempts a fix that says why in a Fix-Unguarded: sentence, and not one that says a word	fix_guarded_test::exempts_a_fix_that_says_why_in_a_fix_unguarded_sentence_and_not_one_that_says_a_word
+reads Fix-Unguarded: only as a trailer of the message's last paragraph, never from a line of the body	fix_guarded_test::reads_fix_unguarded_only_as_a_trailer_of_the_messages_last_paragraph_never_from_a_line_of_the_body
+does not judge a commit that is not a fix	fix_guarded_test::does_not_judge_a_commit_that_is_not_a_fix
+fails the command over a range with an unguarded fix, naming it, and passes a range with none	fix_guarded_test::fails_the_command_over_a_range_with_an_unguarded_fix_naming_it_and_passes_a_range_with_none
+judges each fix commit by itself: a test in a later commit clears nothing, and the rewrite the message prints does	fix_guarded_rewrite_test::judges_each_fix_commit_by_itself_a_test_in_a_later_commit_clears_nothing_and_the_rewrite_the_message_prints_does
+keeps a branch that merged main as it is when the printed rewrite runs: main's commits are not copied onto it	fix_guarded_rewrite_test::keeps_a_branch_that_merged_main_as_it_is_when_the_printed_rewrite_runs_mains_commits_are_not_copied_onto_it
+prints the rewrites of two unguarded fixes newest first, so running them in the order printed clears both	fix_guarded_rewrite_test::prints_the_rewrites_of_two_unguarded_fixes_newest_first_so_running_them_in_the_order_printed_clears_both
+gates.mjs runs this script over the branch, and a change to the script is governed	fix_guarded_test::gates_mjs_runs_this_script_over_the_branch_and_a_change_to_the_script_is_governed
+# src/tests/unit/audit-gate.test.ts
+passes an advisory an exception covers at the exact install path	audit_gate_test::passes_an_advisory_an_exception_covers_at_the_exact_install_path
+fails the same advisory at a path the exception does not name — our own copy	audit_gate_test::fails_the_same_advisory_at_a_path_the_exception_does_not_name_our_own_copy
+fails once the exception has expired	audit_gate_test::fails_once_the_exception_has_expired
+does not let one project's exception cover another project	audit_gate_test::does_not_let_one_projects_exception_cover_another_project
+judges the advisory, not the packages that merely depend on it	audit_gate_test::judges_the_advisory_not_the_packages_that_merely_depend_on_it
+ignores advisories below high, as npm audit --audit-level=high does	audit_gate_test::ignores_advisories_below_high_as_npm_audit_audit_level_high_does
+reports an exception the audit no longer needs	audit_gate_test::reports_an_exception_the_audit_no_longer_needs
+refuses an exception without a reason, an expiry or the paths it covers	audit_gate_test::refuses_an_exception_without_a_reason_an_expiry_or_the_paths_it_covers
+names an advisory by its GHSA id	audit_gate_test::names_an_advisory_by_its_ghsa_id
+the repository's own exceptions file is well formed and every entry expires	audit_gate_test::the_repositorys_own_exceptions_file_is_well_formed_and_every_entry_expires
+# src/tests/unit/gates-dist-build.test.ts
+finds the tests in this repo that fail asking for npm run build, and not this one	gates_dist_build_test::finds_the_tests_in_this_repo_that_fail_asking_for_npm_run_build_and_not_this_one
+counts the test with the message, not its neighbour	gates_dist_build_test::counts_the_test_with_the_message_not_its_neighbour
+is missing when there is no dist/	gates_dist_build_test::is_missing_when_there_is_no_dist
+is fresh when it was built after the newest source	gates_dist_build_test::is_fresh_when_it_was_built_after_the_newest_source
+is stale when a source changed after the build, and names that source	gates_dist_build_test::is_stale_when_a_source_changed_after_the_build_and_names_that_source
+is stale when tsconfig.json changed after the build	gates_dist_build_test::is_stale_when_tsconfig_json_changed_after_the_build
+dates the build by its oldest output, so a file left from an earlier build makes it stale	gates_dist_build_test::dates_the_build_by_its_oldest_output_so_a_file_left_from_an_earlier_build_makes_it_stale
+stays fresh when only a test file changed: tests are not built into dist/	gates_dist_build_test::stays_fresh_when_only_a_test_file_changed_tests_are_not_built_into_dist
+builds when a selected test reads dist/ and dist/ is missing, as CI's backend-only builds do	gates_dist_build_test::builds_when_a_selected_test_reads_dist_and_dist_is_missing_as_cis_backend_only_builds_do
+rebuilds a stale dist/ and says which source made it stale	gates_dist_build_test::rebuilds_a_stale_dist_and_says_which_source_made_it_stale
+skips a dist/ that is up to date, and says so	gates_dist_build_test::skips_a_dist_that_is_up_to_date_and_says_so
+skips when no selected test reads dist/, even with no dist/ at all	gates_dist_build_test::skips_when_no_selected_test_reads_dist_even_with_no_dist_at_all
+builds for a contract detector that reads dist/ without asking vitest	gates_dist_build_test::builds_for_a_contract_detector_that_reads_dist_without_asking_vitest
+assumes every reader is selected when vitest cannot say, rather than skip the build	gates_dist_build_test::assumes_every_reader_is_selected_when_vitest_cannot_say_rather_than_skip_the_build
+turns red on a failed build and shows the build's own output	gates_dist_build_test::turns_red_on_a_failed_build_and_shows_the_builds_own_output
+selects the reader that imports a changed module and leaves the one that does not	gates_dist_build_test::selects_the_reader_that_imports_a_changed_module_and_leaves_the_one_that_does_not
+selects nothing from no candidates: to vitest an empty filter means every test file	gates_dist_build_test::selects_nothing_from_no_candidates_to_vitest_an_empty_filter_means_every_test_file
+runs the build gate before its vitest gates and judges it by what its run() returns	gates_dist_build_test::runs_the_build_gate_before_its_vitest_gates_and_judges_it_by_what_its_run_returns
+# src/tests/unit/publish-lock-guard.test.ts
+lets a package without overrides publish with no shrinkwrap	publish_lock_test::lets_a_package_without_overrides_publish_with_no_shrinkwrap
+refuses to publish overrides without an npm-shrinkwrap.json and names them	publish_lock_test::refuses_to_publish_overrides_without_an_npm_shrinkwrap_json_and_names_them
+refuses a shrinkwrap written for another version	publish_lock_test::refuses_a_shrinkwrap_written_for_another_version
+accepts a shrinkwrap that matches this release	publish_lock_test::accepts_a_shrinkwrap_that_matches_this_release
+left	is wired as this package's prepublishOnly step	reads package.json, whose prepublishOnly still names the node script (not this unit's file); a crate publish has no prepublishOnly, so nothing in Rust calls `cargo xtask check-publish-lock` yet
+# src/tests/unit/verify-installed-shrinkwrap.test.ts
+passes a tree that matches every pinned runtime package	shrinkwrap_test::passes_a_tree_that_matches_every_pinned_runtime_package
+names a package the install resolved past the shrinkwrap (the dropped-override case)	shrinkwrap_test::names_a_package_the_install_resolved_past_the_shrinkwrap_the_dropped_override_case
+names a pinned runtime package that is missing	shrinkwrap_test::names_a_pinned_runtime_package_that_is_missing
+skips dev entries and tolerates absent optional ones, but checks an optional one that is present	shrinkwrap_test::skips_dev_entries_and_tolerates_absent_optional_ones_but_checks_an_optional_one_that_is_present
+# src/tests/unit/vitest-batch-policy.test.ts
+runs every batch after a failure and exits with the first failing code	batch_policy_test::runs_every_batch_after_a_failure_and_exits_with_the_first_failing_code
+exits 0 and says so when every batch passes	batch_policy_test::exits_0_and_says_so_when_every_batch_passes
+a batch killed by a signal is a failure, and the batches after it still run	batch_policy_test::a_batch_killed_by_a_signal_is_a_failure_and_the_batches_after_it_still_run
+lists every failing test of every batch at the end, grouped by file	batch_policy_test::lists_every_failing_test_of_every_batch_at_the_end_grouped_by_file
+caps the list and says how many it left out	batch_policy_test::caps_the_list_and_says_how_many_it_left_out
+reads failures from a vitest JSON report with platform-neutral paths	batch_policy_test::reads_failures_from_a_vitest_json_report_with_platform_neutral_paths
+the runner delegates to the policy and keeps forwarded arguments as a single run	batch_policy_test::the_runner_delegates_to_the_policy_and_keeps_forwarded_arguments_as_a_single_run
+# src/tests/integration/entry-guard-symlink.test.ts (left as not ported by W2-KIT: rust/fixtures/sb-launcher/ported-tests.txt)
+scripts/ci/check-publish-lock.mjs runs when started by a symlinked path	publish_lock_test::check_publish_lock_runs_when_started_by_a_symlinked_path
+left	scripts/build-package.mjs runs when started by a symlinked path	retired with the TypeScript build; not one of the gates
+left	scripts/repo-map-doctor.mjs runs when started by a symlinked path	retired with the TypeScript tree; the gate runner starts the script as it is

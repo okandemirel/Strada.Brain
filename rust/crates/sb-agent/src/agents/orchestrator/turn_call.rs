@@ -135,7 +135,7 @@ impl Orchestrator {
     }
 
     /// Whether a streaming error means this provider will refuse the next call too.
-    fn is_provider_refusal(message: &str) -> Result<bool, AppError> {
+    pub(crate) fn is_provider_refusal(message: &str) -> Result<bool, AppError> {
         let refused = js(RegExp::new(
             JsString::from(r"\b(?:401|403|429)\b").units(),
             "",

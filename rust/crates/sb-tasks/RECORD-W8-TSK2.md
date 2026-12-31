@@ -120,13 +120,24 @@ Killed before and after each, and recovered by either side: the same rows.
   task runs, and taken over by both. Needs `node` 26 on `PATH`.
 
 The git scenarios need `git` and use folders under `/tmp`, which they remove. They have run on
-Linux only; on macOS `/tmp` is a link and git answers with `/private/tmp`.
+Linux only. Because `/tmp` is a link on macOS, the replay was also run twice with each project
+folder a link to another place: it passed.
 
-## Checks, on the merged base
+## Checks
 
-`cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass. `cargo test` of the
-workspace (without debug info, for disk): 607 suites, 7419 passed, 8 ignored, one failure,
-`tree_change_index_tripwire`, which named `integrate_milestone_branches`. The index update is
-back inside that function; the tripwire and the `sb-tasks` suites passed again. Replay, fault
-injection and a new recording (identical) also passed with 50 busy processes.
-`src/tests/provider-key-literals.test.ts` passes. `src/` and `scripts/` are unchanged.
+Base: `feat/rust-next` at `f9d40ec3`, merged in `978b8840`. Linux, Node 26.15.0, without debug
+info (for disk).
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: pass.
+- `cargo test --no-fail-fast`, whole workspace, crash matrix included: 1315 suites, 15263 passed,
+  0 failed, 13 ignored.
+- `src/tests/provider-key-literals.test.ts`: passes. `src/` and `scripts/` are unchanged.
+- With 50 busy processes, on the base before the last merge (the port's sources are the same):
+  replay and fault injection pass, and a new recording came out identical.
+
+An earlier run had one failure each in `tree_change_index_tripwire` (it named
+`integrate_milestone_branches`; the index update is back inside that function) and in `sb-app`
+`front_door` (`Text file busy` on starting a copied program; passed three times alone and in the
+last run).
+
+- End: Wed Dec 30 23:35:09 UTC 2026
