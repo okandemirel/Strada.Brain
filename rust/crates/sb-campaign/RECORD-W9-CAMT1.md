@@ -57,3 +57,16 @@ the state they wait for (`wait_for`, a 50 ms sleep between looks, one yield once
 ## Left out, with the proof
 
 Nothing.
+
+## Gates
+
+On the tree with `feat/rust-next` at `cdc11496d` merged (which holds no newer state of W9-CAM3 than
+the branch `claude/campaign-manager-rust-port-p2sduq`, merged here too):
+
+- `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `python3 ci/shard.py N 4`: 3817, 4541, 3924 and 3908 tests passed, none failed. Part 4 ran with git
+  2.47.1 on `PATH`: with this machine's git 2.43 the three cases of
+  `xtask/tests/fix_guarded_rewrite_test.rs` fail, as `rust/xtask/RECORD.md` states of the original.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: passed.
+- Under heavy load: `held-out.json` recorded again with the same bytes; the `camt1` tests passed.
+
