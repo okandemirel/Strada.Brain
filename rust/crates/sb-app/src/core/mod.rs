@@ -1,6 +1,7 @@
 pub(crate) mod app_error;
 pub mod auto_updater;
 pub mod boot_report;
+pub mod bootstrap;
 pub mod bootstrap_channels;
 pub mod bootstrap_docrag;
 pub mod bootstrap_memory;
