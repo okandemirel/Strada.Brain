@@ -8,7 +8,7 @@ use sb_contracts::LocalFuture;
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLease;
 use sb_contracts::agents::providers::provider_core_interface::UserContent;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
-use sb_contracts::agents::supervisor::supervisor_types::WorkerUsageEvent;
+use sb_contracts::agents::supervisor::supervisor_types::OnWorkerUsage;
 use sb_contracts::channels::channel_messages_interface::Attachment;
 use sb_contracts::tasks::types::{GoalContext, TaskWorkspacePolicy};
 use sb_js::JsString;
@@ -41,7 +41,7 @@ pub struct AgentRunSetupInput {
     pub assigned_model: Option<String>,
     pub task_run_id: Option<String>,
     pub parent_metric_id: Option<String>,
-    pub on_usage: Option<Rc<dyn Fn(WorkerUsageEvent)>>,
+    pub on_usage: Option<OnWorkerUsage>,
     pub workspace_lease: Option<Rc<dyn WorkspaceLease>>,
     pub workspace_lease_retained: Option<bool>,
     /// "none": a repair of the real tree, with no lease.

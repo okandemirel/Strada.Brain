@@ -94,6 +94,8 @@ pub struct World {
     waiting: RefCell<Vec<(&'static str, Task<()>)>>,
     held: RefCell<Held>,
     orchestrators: RefCell<Vec<Built>>,
+    /// The usage each request reports before it ends.
+    reports: RefCell<Option<TaskUsageEvent>>,
     send_fails: Cell<bool>,
     list_throws: Cell<bool>,
     tasks: RefCell<Vec<Value>>,
@@ -103,7 +105,7 @@ pub struct World {
 }
 
 struct Built {
-    on_usage: Rc<dyn Fn(TaskUsageEvent)>,
+    on_usage: Rc<dyn Fn(TaskUsageEvent) -> Result<(), sb_contracts::AppError>>,
     memory: Rc<dyn IMemoryManager>,
 }
 
@@ -323,10 +325,17 @@ impl AgentOrchestrator for Stand {
             quoted(&msg.text)
         ));
         let gate = self.world.hold("handle");
+        let reports = self.world.reports.borrow().clone();
+        let on_usage = self.world.orchestrators.borrow()[self.n - 1]
+            .on_usage
+            .clone();
         Box::pin(async move {
             match gate {
                 Some(gate) => gate.await,
                 None => yield_now().await,
+            }
+            if let Some(reports) = reports {
+                on_usage(reports)?;
             }
             Ok(())
         })
@@ -945,6 +954,21 @@ pub async fn scenario(input: Value, scratch: String) -> Value {
                 .unwrap();
         } else if let Some(cap) = num_of(step, "raiseCapWhenExceeded") {
             world.raise_cap_to.set(Some(cap));
+        } else if let Some(usage) = field(step, "reports") {
+            world.reports.replace(Some(TaskUsageEvent {
+                provider: text_of(usage, "provider").unwrap(),
+                model: text_of(usage, "model"),
+                input_tokens: num_of(usage, "input").unwrap(),
+                output_tokens: num_of(usage, "output").unwrap(),
+                cache_creation_input_tokens: None,
+                cache_read_input_tokens: None,
+            }));
+        } else if field(step, "ledgerRefuses").is_some() {
+            daemon_db
+                .with(&storage.get_database().unwrap(), |c| {
+                    sb_sqlite::exec(c, "CREATE TRIGGER ledger_refuses BEFORE INSERT ON budget_entries BEGIN SELECT RAISE(ABORT, 'database is locked'); END")
+                })
+                .unwrap();
         } else if let Some(usage) = field(step, "usage") {
             let n = num_of(usage, "orch").unwrap() as usize;
             let on_usage = world.orchestrators.borrow()[n - 1].on_usage.clone();
@@ -955,7 +979,8 @@ pub async fn scenario(input: Value, scratch: String) -> Value {
                 output_tokens: num_of(usage, "output").unwrap(),
                 cache_creation_input_tokens: None,
                 cache_read_input_tokens: None,
-            });
+            })
+            .unwrap();
         } else if let Some(unified) = field(step, "unified") {
             let unified_manager = Rc::new(UnifiedBudgetManager::new(
                 budget.clone(),

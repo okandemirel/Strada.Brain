@@ -417,6 +417,9 @@ async function play(scenario: any): Promise<any> {
         };
       },
     }));
+    if (setup.ledgerRefuses) {
+      daemon!.getDatabase()!.exec("CREATE TRIGGER ledger_refuses BEFORE INSERT ON budget_entries BEGIN SELECT RAISE(ABORT, 'database is locked'); END");
+    }
     if (setup.tracker) {
       executor.setDaemonBudgetTracker(new BudgetTracker(daemon as any, { dailyBudgetUsd: 1, warnPct: 0.8 } as any));
     }

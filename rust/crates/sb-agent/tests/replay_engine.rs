@@ -374,7 +374,10 @@ fn sink() -> (Rc<RefCell<Vec<Value>>>, UsageHandler) {
     let seen = used.clone();
     (
         used,
-        Rc::new(move |event| seen.borrow_mut().push(usage_event(&event))),
+        Rc::new(move |event| {
+            seen.borrow_mut().push(usage_event(&event));
+            Ok(())
+        }),
     )
 }
 

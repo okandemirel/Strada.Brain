@@ -34,16 +34,19 @@ pub(super) struct Billing {
 }
 
 impl Billing {
-    pub(super) fn on_usage(&self, provider: &str, usage: CacheableTokenUsage) {
+    pub(super) fn on_usage(
+        &self,
+        provider: &str,
+        usage: CacheableTokenUsage,
+    ) -> Result<(), AppError> {
         self.usage_events.set(self.usage_events.get() + 1);
         let cost_usd = estimate_cost_with_cache(&usage, provider);
         self.measured_cost_usd
             .set(self.measured_cost_usd.get() + cost_usd);
         if cost_usd <= 0.0 {
-            return; // flat-fee or local provider: nothing to charge
+            return Ok(()); // flat-fee or local provider: nothing to charge
         }
-        // A usage sink here returns nothing: a ledger failure is not reported to the run.
-        let _ = self.tracker.record_cost(
+        self.tracker.record_cost(
             &self.parent_agent_id,
             cost_usd,
             Some(&CostOptions {
@@ -53,7 +56,7 @@ impl Billing {
                 trigger_name: None,
                 reservation_id: self.reservation_id.clone(),
             }),
-        );
+        )
     }
 
     /// The cost to report: measured when any usage arrived, else the tier estimate, recorded

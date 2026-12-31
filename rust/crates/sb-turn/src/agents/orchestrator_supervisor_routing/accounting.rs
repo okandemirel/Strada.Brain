@@ -43,7 +43,7 @@ pub fn record_provider_usage(
     rate_limiter: Option<&dyn UsageRateLimiter>,
     provider_name: &str,
     usage: Option<&TokenUsage>,
-    on_usage: Option<&dyn Fn(TaskUsageEvent)>,
+    on_usage: Option<&dyn Fn(TaskUsageEvent) -> Result<(), sb_contracts::AppError>>,
     model_id: Option<&str>,
 ) -> Result<(), AppError> {
     let input_tokens = usage.map_or(0.0, |u| u.input_tokens);
@@ -74,7 +74,7 @@ pub fn record_provider_usage(
             output_tokens,
             cache_creation_input_tokens: cache_creation,
             cache_read_input_tokens: cache_read,
-        });
+        })?;
     }
     Ok(())
 }

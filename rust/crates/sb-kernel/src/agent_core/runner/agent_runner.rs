@@ -10,7 +10,7 @@ use sb_contracts::agent_core::events::agent_event::ProgressInput;
 use sb_contracts::agents::agent_state::AgentState;
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLease;
 use sb_contracts::agents::providers::provider_core_interface::UserContent;
-use sb_contracts::agents::supervisor::supervisor_types::{WorkerRunMode, WorkerUsageEvent};
+use sb_contracts::agents::supervisor::supervisor_types::{OnWorkerUsage, WorkerRunMode};
 use sb_contracts::channels::channel_messages_interface::Attachment;
 use sb_contracts::tasks::types::{
     GoalContext, SupervisorMode, TaskProgressUpdate, TaskWorkspacePolicy,
@@ -92,7 +92,7 @@ pub struct AgentRunRequest {
     /// Whole-goal monitor scope; monitor events only.
     pub monitor_scope: Option<String>,
     pub worker_mode: Option<WorkerRunMode>,
-    pub on_usage: Option<Rc<dyn Fn(WorkerUsageEvent)>>,
+    pub on_usage: Option<OnWorkerUsage>,
     /// The live session of an interactive run.
     pub interactive_session: Option<Rc<dyn Any>>,
     pub max_epochs: Option<f64>,
