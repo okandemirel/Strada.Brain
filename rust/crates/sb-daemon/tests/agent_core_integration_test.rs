@@ -431,32 +431,32 @@ fn action_defer_defers_the_observation_and_it_re_appears_after_timeout() {
 #[test]
 fn action_adjust_changes_runtime_priority_threshold_and_reasoning_interval() {
     run(async {
-        let rig = mock(
-            build(80.0),
+        let rig = Rig::with(
+            once(build(80.0)),
             r#"{"action":"adjust","adjustments":{"priorityThreshold":50,"reasoningIntervalMs":15000},"reasoning":"tuning parameters"}"#,
         );
         rig.tick().await;
+        assert_eq!(rig.llm.calls(), 1);
         rig.llm.says(WAIT);
+
+        // The new threshold: 45 is over the configured 30 and under the model's 50.
         advance_ms(61_000);
-        // Under the new threshold (45 scores 45), over the configured one.
         rig.engine.inject(obs(S::FileWatch, "a small thing", 45.0));
-        let held = rig.llm.calls();
         rig.tick().await;
-        assert_eq!(
-            rig.llm.calls(),
-            held + 1,
-            "the build observation still reaches the model"
-        );
+        assert_eq!(rig.llm.calls(), 1);
+        rig.engine.inject(obs(S::FileWatch, "a larger thing", 50.0));
+        rig.tick().await;
+        assert_eq!(rig.llm.calls(), 2);
 
         // The new interval: nothing before 15 s have passed.
         advance_ms(14_999);
         rig.engine.inject(obs(S::Git, "something new", 80.0));
         rig.tick().await;
-        assert_eq!(rig.llm.calls(), held + 1);
+        assert_eq!(rig.llm.calls(), 2);
         advance_ms(1);
         rig.engine.inject(obs(S::Git, "something else", 80.0));
         rig.tick().await;
-        assert_eq!(rig.llm.calls(), held + 2);
+        assert_eq!(rig.llm.calls(), 3);
     });
 }
 

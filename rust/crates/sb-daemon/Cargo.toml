@@ -37,7 +37,6 @@ sb-testkit = { path = "../sb-testkit" }
 sb-net.workspace = true
 sb-values.workspace = true
 sb-security.workspace = true
-sb-tasks = { path = "../sb-tasks" }
 sb-channels = { path = "../sb-channels" }
 sb-turn = { path = "../sb-turn" }
 sb-records = { path = "../sb-records", features = ["test-hooks"] }

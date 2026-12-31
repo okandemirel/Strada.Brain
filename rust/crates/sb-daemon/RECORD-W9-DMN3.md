@@ -16,11 +16,11 @@ Under `rust/crates/sb-daemon/src/agent_core/`, one per original of the same name
 | priority-scorer.ts | 91 | priority_scorer.rs | 125 |
 | reasoning-prompt.ts | 233 | reasoning_prompt.rs | 286 |
 | observers/build-state-observer.ts | 113 | observers/build_state_observer.rs | 137 |
-| observers/git-state-observer.ts | 185 | observers/git_state_observer.rs | 380 |
+| observers/git-state-observer.ts | 185 | observers/git_state_observer.rs | 382 |
 | observers/trigger-observer.ts | 73 | observers/trigger_observer.rs | 133 |
 | observers/user-activity-observer.ts | 55 | observers/user_activity_observer.rs | 82 |
 | observers/index.ts | 8 | observers/index.rs | 10 |
-| agent-notifier.ts (W9-03) | 107 | agent_notifier.rs | 117 |
+| agent-notifier.ts (W9-03) | 107 | agent_notifier.rs | 119 |
 | observers/file-watch-observer.ts (W9-03) | 57 | observers/file_watch_observer.rs | 115 |
 | observers/test-result-observer.ts (W9-03) | 52 | observers/test_result_observer.rs | 109 |
 

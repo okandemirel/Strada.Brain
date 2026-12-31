@@ -634,6 +634,18 @@ fn the_default_runner_asks_git_about_the_project() {
         .status()
         .unwrap();
     assert!(made.success());
+    // The repository's own setting wins over whatever the machine's git config says.
+    let set = std::process::Command::new("git")
+        .args([
+            "-C",
+            &project,
+            "config",
+            "status.showUntrackedFiles",
+            "normal",
+        ])
+        .status()
+        .unwrap();
+    assert!(set.success());
     std::fs::write(dir.join("new file.cs"), "x").unwrap();
     sb_rt::run(async move {
         let observer = GitStateObserver::new(project, Some(0.0), None);
