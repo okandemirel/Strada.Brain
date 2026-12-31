@@ -236,11 +236,10 @@ pub async fn compose_tools(
     if let Some(members) = config.to_value().as_object() {
         skill_manager.set_app_config(Some(members.clone()));
     }
-    let loading = skill_manager.clone();
+    // `load_all` is already under way when it answers: awaited itself, it costs the one turn
+    // of the original's `await`.
     let root = config.unity_project_path.clone();
-    if let Err(error) =
-        start(async move { loading.load_all(Some(root), None).await.map(drop) }).await
-    {
+    if let Err(error) = skill_manager.load_all(Some(root), None).await {
         let _ = logger.warn(
             "Skill loading failed (non-fatal)",
             meta([("error", text(&error.to_string()))]),
