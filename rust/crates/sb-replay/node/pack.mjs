@@ -8,7 +8,7 @@
 //   node rust/crates/sb-replay/node/pack.mjs --list                the hash and case count of the
 //                                                                unpacked bytes of every file
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { constants, zstdCompressSync, zstdDecompressSync } from "node:zlib";
@@ -94,7 +94,9 @@ function list(root) {
   });
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Real paths: a checkout reached through a link (`/tmp` of macOS) is still this script.
+const here = realpathSync(fileURLToPath(import.meta.url));
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === here) {
   const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
   const [first, ...rest] = process.argv.slice(2);
   if (first === "--list") {

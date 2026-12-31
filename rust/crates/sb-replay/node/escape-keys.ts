@@ -3,7 +3,7 @@
 // every reader of the JSON still gets the same text. record.mjs runs it on what it recorded.
 //
 //   node --import tsx rust/crates/sb-replay/node/escape-keys.ts <fixture.json>...
-import { readFixtureText, writeFixture } from "./pack.mjs";
+import { readFixtureText, settle, writeFixture } from "./pack.mjs";
 import { DEFAULT_SECRET_PATTERNS } from "../../../../src/security/secret-patterns.js";
 
 /** The generic shapes, no vendor's key (NOT_PROVIDER_KEY_PATTERNS of the contract's detector). */
@@ -41,6 +41,8 @@ export function escapeKeys(line: string): string {
 
 for (const name of process.argv.slice(2)) {
   const file = name.replace(/\.zst$/, "");
+  // A recording made again lies beside the packed one it replaces.
+  settle(file);
   const text = readFixtureText(file);
   const escaped = text.split("\n").map(escapeKeys).join("\n");
   if (JSON.stringify(JSON.parse(escaped)) !== JSON.stringify(JSON.parse(text))) throw new Error(`${file}: the content changed`);

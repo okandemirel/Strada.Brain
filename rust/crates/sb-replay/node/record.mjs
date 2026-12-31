@@ -5,7 +5,7 @@
 //
 //   node rust/crates/sb-replay/node/record.mjs <script.ts> <fixture.json> [--tz <zone>]
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -44,7 +44,10 @@ try {
   const escape = fileURLToPath(new URL("./escape-keys.ts", import.meta.url));
   const keys = run.status === 0 ? spawnSync(process.execPath, ["--import", "tsx", escape, out], { cwd: repository, stdio: "inherit" }) : run;
   // Some scripts write a sibling too (`<name>.linux.json`): in the fixtures, the whole folder.
-  if (keys.status === 0) settle(out.startsWith(join(repository, "rust", "fixtures", sep)) ? dirname(out) : out);
+  if (keys.status === 0) {
+    const folder = realpathSync(dirname(out)) + sep;
+    settle(folder.startsWith(realpathSync(join(repository, "rust", "fixtures")) + sep) ? folder : out);
+  }
   process.exitCode = keys.status ?? 1;
 } finally {
   rmSync(home, { recursive: true, force: true });

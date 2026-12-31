@@ -122,3 +122,69 @@ fn packing_is_the_same_twice_and_the_loader_reads_it() {
     pack(root);
     assert!(large.exists() && !root.join("large.json.zst").exists());
 }
+
+/// `pack.mjs` reached through a link (`/tmp` of macOS is one) packs, rather than doing nothing.
+#[cfg(unix)]
+#[test]
+fn the_pack_command_works_through_a_link() {
+    let folder = TempDir::new().unwrap();
+    let root = PathBuf::from(folder.path());
+    let node = Path::new(env!("CARGO_MANIFEST_DIR")).join("node");
+    std::os::unix::fs::symlink(node, root.join("linked")).unwrap();
+    let large = root.join("large.json");
+    std::fs::write(&large, vec![b' '; usize::try_from(PACK_OVER).unwrap() + 1]).unwrap();
+    let run = Command::new("node")
+        .arg(root.join("linked/pack.mjs"))
+        .arg(&large)
+        .output()
+        .unwrap();
+    assert!(run.status.success());
+    assert!(!large.exists() && root.join("large.json.zst").exists());
+}
+
+/// A fixture that lies there packed is recorded again: the new recording replaces it, in the form
+/// its size asks for, with its keys escaped.
+#[cfg(unix)]
+#[test]
+fn recording_again_replaces_the_packed_fixture() {
+    let folder = TempDir::new().unwrap();
+    let root = PathBuf::from(folder.path());
+    let node = Path::new(env!("CARGO_MANIFEST_DIR")).join("node");
+    let script = root.join("script.mjs");
+    let out = root.join("cases.json");
+    let packed = root.join("cases.json.zst");
+    let record = |count: usize| {
+        // The key is built from two pieces: none may stand in a committed file.
+        let body = format!(
+            r#"import {{ recorder }} from "{}/recorder.mjs";
+const r = recorder("again");
+for (let i = 0; i < {count}; i++) r.case("c" + i, "f", "sk-" + "abcdefghijklmnopqrstuvwxyz0123456789", () => i);
+r.write();
+"#,
+            node.display()
+        );
+        std::fs::write(&script, body).unwrap();
+        let run = Command::new("node")
+            .arg(node.join("record.mjs"))
+            .args([&script, &out])
+            .output()
+            .unwrap();
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let text = sb_replay::read_to_string(&out).unwrap();
+        assert!(
+            !text.contains(concat!("sk-", "abcdef")),
+            "a key in one piece"
+        );
+        assert_eq!(sb_replay::load(&out).unwrap().len(), count);
+    };
+    record(3000);
+    assert!(packed.exists() && !out.exists());
+    record(2500);
+    assert!(packed.exists() && !out.exists());
+    record(3);
+    assert!(out.exists() && !packed.exists());
+}
