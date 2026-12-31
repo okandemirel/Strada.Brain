@@ -50,7 +50,7 @@ Lines: the originals 2806, 639, 145 and 274 (`di-container.ts`, left out). Rust:
   root's). Where the original case itself reads the TypeScript source, its Rust test reads the
   Rust source (`w10_boot2_source_wiring.rs`, one test of `w10_boot2_stages.rs`).
 - No test: `hooks.enable()` in `initialize_learning`, the delegated-task orchestrator lookup of
-  `compose/daemon.rs`, `ManagerFeed`, a second `close_shared`.
+  `compose/daemon.rs`, `ManagerFeed`, a second `close_shared`, the turn count of the skill load.
 - Windows: the IPC channel of the shutdown handlers does nothing there; the signal and
   job-object proof waits for a Windows machine.
 
@@ -81,7 +81,7 @@ the vaults off and no project (12), and the session and intelligence stages of
 `compose_run_dependencies`. The rest is not checked against a recording. A dynamic import is a
 yield; an `await` of an async function is one turn after its end.
 
-- `bootstrap`: `compose_all` (562, one turn short, see "Not done"); the teardown (564).
+- `bootstrap`: `compose_all` and the turn of `return await` (562); the teardown (564).
   `compose_all` awaits the `compose_*` functions directly: they are one function there.
 - `compose_providers`: provider runtime stage (738); knowledge stage (782); [RAG] the DocRAG
   import (815); ops monitoring stage (859). The framework sync is started, not awaited.
@@ -256,5 +256,13 @@ Tested base: `origin/feat/rust-next` at 96f0889c, merged. Node 26.15.0; `claude`
   tests passed 20 times out of 20 under three busy loops per core. Under `strace`, with the
   proxy variables unset, no `w10_boot*` binary ran a real `git` `clone`, `fetch`, `pull`,
   `push` or `ls-remote`, or connected to an address other than loopback.
+- The shards ran at 59ac3a97. Of the crates, only `sb-app` and test-only code of `sb-tasks`
+  changed after it.
+- The four boot recordings were made again with the final `fake-git.sh`: only the order of
+  concurrent lines differs, and the chunker's cap warning (from the checkout the original
+  indexes; the test leaves that line out). `w10_boot2_boot`, 5 of 5. Under three busy loops per
+  core: it, `w10_boot2_stages_runtime`, `w10_boot2_project_vault` and the library tests pass.
+- The updater takes its root from the module folder, as `import.meta.url` gives it, so a boot
+  with updates on asks `git` in the checkout; the fake answers it.
 
-- End: Thu Dec 31 15:32:16 UTC 2026
+- End: Thu Dec 31 17:04:18 UTC 2026
