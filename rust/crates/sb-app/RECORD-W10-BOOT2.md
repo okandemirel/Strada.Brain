@@ -41,9 +41,6 @@ Lines: the originals 2806, 639, 145 and 274 (`di-container.ts`, left out). Rust:
   database failing to read) reaches the planning call in the original; here the section is
   absent. The change that closes it: `sb_goals`' `Section` has to be able to fail. That is not
   additive.
-- `bootstrap` hands its result over one turn sooner than the original, whose `return await
-  bootstrapImpl(...)` (`bootstrap.ts` 562) adds one; the same before the teardown of a failed
-  boot. Not repaired, no test.
 - No start path calls `bootstrap`.
 - The boot recordings cover the CLI, the daemon, the daemon with agents and delegation, and a
   mid-boot failure. Other channels: only in the check below, whose inputs are not kept.
