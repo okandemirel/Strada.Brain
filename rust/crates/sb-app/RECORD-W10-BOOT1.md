@@ -115,7 +115,19 @@ The "reads each seat's own model" free-seats case, left by W8-SUP1, is ported he
 
 `feat/rust-next` at f89ce76c did not pass clippy: two cases in
 `sb-tasks/tests/ported_executor_main_{recovery,routing}.rs` ignored the `Result` that
-`OnGoalDecomposed` returns. Each now unwraps it.
+`OnGoalDecomposed` returns. The base has since fixed both, and the two lines here now read as its
+fix does, so that they merge without a conflict.
+
+## Gates
+
+Linux, Node 26.15.0, on the branch with `feat/rust-next` at f89ce76c merged in. The base moved on
+while they ran and was not merged again.
+
+- `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `ci/shard.py 0..3 4`: 4127, 4237, 4091 and 4158 tests passed, none failed for good.
+  `sb-app`'s `front_door` failed once beside others ("Text file busy") and passed alone.
+- `src/tests/provider-key-literals.test.ts`: 3 passed.
+- `record.ts` and `record-check.ts` re-recorded under heavy load: identical to the fixtures.
 
 ## Gate notes
 
