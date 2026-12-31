@@ -143,3 +143,13 @@ original uses `void` or `.then`.
 - `fixtures/sb-config/W2-CFG1/ported-tests.txt`: the two cases closed.
 
 `DaemonConsolidation` has no implementation here: what builds the daemon context gives it.
+
+## Gates
+
+On base `feat/rust-next` `f9d40ec3`, merged into this branch: `cargo fmt --check` clean,
+`cargo clippy --all-targets -- -D warnings` clean, `cargo test --no-fail-fast` (whole
+workspace) 15563 passed, 0 failed, 13 ignored; `provider-key-literals.test.ts` and the two
+`dashboard.js` test files pass. Linux only; the `w10_web3` tests were also run with the
+processors overloaded, before the last merges. Not run on macOS.
+
+- End: Wed Dec 30 23:11:00 UTC 2026
