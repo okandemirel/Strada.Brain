@@ -229,10 +229,7 @@ fn carries_the_workers_tool_evidence_into_node_result_tool_results() {
         assert!(text(&result.tool_results[0].content).contains("3 of 40 tests failed"));
         let metadata = result.tool_results[0].metadata.as_ref().unwrap();
         assert_eq!(
-            metadata
-                .get("toolName")
-                .and_then(|v| v.as_str())
-                .map(|s| text(s)),
+            metadata.get("toolName").and_then(|v| v.as_str()).map(text),
             Some("unity_playmode_verify".to_owned())
         );
     });
