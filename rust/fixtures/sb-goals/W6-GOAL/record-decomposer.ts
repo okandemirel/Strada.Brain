@@ -238,6 +238,7 @@ const REFUSALS: [string, any][] = [
   ["a failed attempt's cost after the cancel", refused([failed("terminated", { abort: true })], [0], { signal: "live" })],
   ["the superseded attempts' cost ends the reporting", refused([reply(0, { auxiliary: used }), reply()], [0])],
   ["words of an outage reach the caller", refused([reply()], [0], { refuse: { at: [0], message: OUTAGE_WORDS } })],
+  ["a failed attempt's cost in the words of an outage reaches the caller", refused([failed("HTTP 503 Service Unavailable"), reply()], [0], { refuse: { at: [0], message: OUTAGE_WORDS } })],
   ["a sub-goal's cost leaves it unexpanded", refused([reply(2), reply(), reply()], [1], { maxDepth: 3 })],
   ["a sub-goal's cost in the words of an outage ends the expanding", refused([reply(2), reply(), reply()], [1], { maxDepth: 3, refuse: { at: [1], message: OUTAGE_WORDS } })],
   ["a replan's cost", refused([reply()], [0], { kind: "reactive", maxDepth: 3, tree: reactiveTree, failing: "k0", reflection: "compile error: CS0103" })],

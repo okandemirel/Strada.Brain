@@ -237,7 +237,8 @@ past it, as `GoalDecompositionProviderError`. Then, by caller:
 
 Recorded: eleven fixed cases after the seeded ones in `W6-GOAL` `decomposer.json`; the 411
 earlier cases are unchanged. With the port still ignoring the error those eleven failed and the
-others passed.
+others passed. A twelfth was added after the checks: outage words on a failed attempt's cost (585),
+which had been recorded for a reply's cost only.
 
 Changed: `ServedUsageSink` returns `Result<(), AppError>`; `report_served_usage`,
 `report_failed_call_usage` and `RecordProviderUsage` hand the failure on. The line
@@ -261,4 +262,6 @@ the four test shards ran 16451 tests with no failure but the known one, the thre
 `xtask` `fix_guarded_rewrite_test` on this machine's old git (shard 3, both runs); the key test
 passes (3 of 3).
 
-Third follow-up end: Thu Dec 31 04:34:38 UTC 2026
+After adding the twelfth case (423 cases in all): the `sb-goals` tests pass.
+
+Third follow-up end: Thu Dec 31 04:37:04 UTC 2026
