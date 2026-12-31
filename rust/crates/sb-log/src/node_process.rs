@@ -21,6 +21,23 @@ pub fn process_is_alive(_pid: f64) -> bool {
     true
 }
 
+/// `os.tmpdir()` of Node on Windows, `env` asking `process.env`: `TEMP`, `TMP`, else the system
+/// folder's, without a trailing backslash unless it names a drive's root.
+pub fn windows_tmpdir(env: impl Fn(&str) -> Option<String>) -> String {
+    let given = |name| env(name).filter(|value| !value.is_empty());
+    let mut path = given("TEMP").or_else(|| given("TMP")).unwrap_or_else(|| {
+        let root = given("SystemRoot").or_else(|| env("windir"));
+        format!("{}\\temp", root.unwrap_or_else(|| "undefined".to_owned()))
+    });
+    if let Some(cut) = path.strip_suffix('\\')
+        && !cut.is_empty()
+        && !cut.ends_with(':')
+    {
+        path.pop();
+    }
+    path
+}
+
 /// `os.hostname()`.
 #[cfg(unix)]
 pub fn host_name() -> String {
@@ -38,4 +55,23 @@ pub fn host_name() -> String {
 #[cfg(not(unix))]
 pub fn host_name() -> String {
     std::env::var("COMPUTERNAME").unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn tmpdir_as_node_on_windows() {
+        let tmp = |pairs: &[(&str, &str)]| {
+            super::windows_tmpdir(|name| {
+                pairs
+                    .iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| (*value).to_owned())
+            })
+        };
+        assert_eq!(tmp(&[("TEMP", "C:\\t\\"), ("TMP", "D:\\u")]), "C:\\t");
+        assert_eq!(tmp(&[("TEMP", ""), ("TMP", "D:\\")]), "D:\\");
+        assert_eq!(tmp(&[("SystemRoot", "C:\\Windows")]), "C:\\Windows\\temp");
+        assert_eq!(tmp(&[("windir", "C:\\W")]), "C:\\W\\temp");
+    }
 }

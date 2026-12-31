@@ -230,6 +230,64 @@ fn information(file: &File) -> io::Result<Information> {
     Ok(information)
 }
 
+/// `stat.mtimeNs` and `stat.ctimeNs` of the entry `found` was read from at `path`. On Windows
+/// the second is the change time of the volume, which `std` does not give.
+///
+/// # Errors
+///
+/// On Windows, where it is asked of the file: what the system refused.
+#[cfg(unix)]
+pub fn times_ns(found: &Metadata, _path: impl AsRef<Path>) -> io::Result<(i128, i128)> {
+    use std::os::unix::fs::MetadataExt;
+    let ns = |seconds: i64, nanos: i64| i128::from(seconds) * 1_000_000_000 + i128::from(nanos);
+    Ok((
+        ns(found.mtime(), found.mtime_nsec()),
+        ns(found.ctime(), found.ctime_nsec()),
+    ))
+}
+
+/// `stat.mtimeNs` and `stat.ctimeNs` of the entry `found` was read from at `path`. On Windows
+/// the second is the change time of the volume, which `std` does not give.
+///
+/// # Errors
+///
+/// On Windows, where it is asked of the file: what the system refused.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub fn times_ns(found: &Metadata, path: impl AsRef<Path>) -> io::Result<(i128, i128)> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FileBasicInfo,
+        GetFileInformationByHandleEx,
+    };
+
+    let mut flags = FILE_FLAG_BACKUP_SEMANTICS;
+    if found.is_symlink() {
+        flags |= FILE_FLAG_OPEN_REPARSE_POINT;
+    }
+    let file = OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(flags)
+        .open(path)?;
+    // SAFETY: the structure is plain numbers, its size is given, and the handle is open.
+    let mut basic: FILE_BASIC_INFO = unsafe { std::mem::zeroed() };
+    let done = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FileBasicInfo,
+            (&raw mut basic).cast(),
+            size_of::<FILE_BASIC_INFO>() as u32,
+        )
+    };
+    if done == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // 100 ns since 1601, taken to the Unix epoch.
+    let ns = |ticks: i64| (i128::from(ticks) - 116_444_736_000_000_000) * 100;
+    Ok((ns(basic.LastWriteTime), ns(basic.ChangeTime)))
+}
+
 /// `stat.mode`. Windows has the read-only attribute alone.
 #[cfg(unix)]
 pub fn mode_of(found: &Metadata) -> u32 {

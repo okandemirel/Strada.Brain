@@ -3,7 +3,6 @@
 use std::cell::RefCell;
 use std::fs;
 use std::future::ready;
-use std::os::unix::fs::MetadataExt;
 
 use sb_js::path::{self, win32};
 use sb_js::{JsError, trim_start};
@@ -41,6 +40,17 @@ pub enum PathApi {
     Win32,
 }
 
+impl PathApi {
+    /// `path` itself, the rules of the system this runs on.
+    pub fn native() -> Self {
+        if cfg!(windows) {
+            PathApi::Win32
+        } else {
+            PathApi::Posix
+        }
+    }
+}
+
 /// The relative path, or why there is none.
 pub type NormalizedPath = Result<String, &'static str>;
 
@@ -70,7 +80,7 @@ fn relative(from: &str, to: &str) -> String {
 
 /// The native `realpath`; nothing where it throws.
 pub(crate) fn real_path(of: &str) -> Option<String> {
-    fs::canonicalize(of)
+    sb_log::node_fs::canonicalize(of)
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
 }
@@ -90,12 +100,12 @@ pub fn normalize_tool_path_input(
 ) -> NormalizedPath {
     let posix = path_api == PathApi::Posix;
     let cleaned = if posix {
-        path::normalize(raw_input)
+        path::posix::normalize(raw_input)
     } else {
         win32::normalize(raw_input)
     };
     let absolute = if posix {
-        path::is_absolute(&cleaned)
+        path::posix::is_absolute(&cleaned)
     } else {
         win32::is_absolute(&cleaned)
     };
@@ -104,12 +114,12 @@ pub fn normalize_tool_path_input(
     }
     let relative_inside = |root: &str, target: &str| {
         let inside = if posix {
-            relative(root, target)
+            path::posix::relative(root, target, current_dir)
         } else {
             win32::relative(root, target, current_dir)
         };
         let outside = if posix {
-            leaves(&inside, '/') || path::is_absolute(&inside)
+            leaves(&inside, '/') || path::posix::is_absolute(&inside)
         } else {
             leaves(&inside, '\\') || win32::is_absolute(&inside)
         };
@@ -117,7 +127,7 @@ pub fn normalize_tool_path_input(
     };
     let whole = |p: &str| {
         if posix {
-            resolve(&[p])
+            path::posix::resolve(&[p], current_dir)
         } else {
             win32::resolve(&[p], current_dir)
         }
@@ -125,7 +135,7 @@ pub fn normalize_tool_path_input(
     // Then in the real form, on this platform's own paths only: realpath cannot read a win32
     // path here.
     let inside = relative_inside(&whole(project_path), &whole(&cleaned)).or_else(|| {
-        posix
+        (path_api == PathApi::native())
             .then(|| {
                 relative_inside(
                     &realpath_of_nearest(project_path),
@@ -215,8 +225,8 @@ pub fn project_relative_target(project_root: &str, raw_path: &str) -> Option<Str
     ];
     forms.iter().find_map(|(root, full)| {
         let rel = relative(root, full);
-        let inside = !rel.is_empty() && !leaves(&rel, '/') && !path::is_absolute(&rel);
-        inside.then_some(rel)
+        let inside = !rel.is_empty() && !leaves(&rel, path::SEP) && !path::is_absolute(&rel);
+        inside.then(|| rel.replace(path::SEP, "/"))
     })
 }
 
@@ -247,7 +257,10 @@ async fn resolve_real_root(project_root: String) -> Option<String> {
         REAL_ROOTS.with_borrow_mut(|cache| cache.0.remove(&project_root));
         return None;
     };
-    let (dev, ino) = (current.dev(), current.ino());
+    let Ok((dev, ino)) = sb_log::node_fs::identity(&current, &project_root) else {
+        REAL_ROOTS.with_borrow_mut(|cache| cache.0.remove(&project_root));
+        return None;
+    };
     if let Some(cached) = REAL_ROOTS.with_borrow_mut(|cache| cache.get(&project_root))
         && cached.dev == dev
         && cached.ino == ino
@@ -267,10 +280,10 @@ async fn resolve_real_root(project_root: String) -> Option<String> {
 /// `candidate` is `root` or under it; a root that ends in the separator included.
 fn is_inside_or_equal(root: &str, candidate: &str) -> bool {
     candidate == root
-        || if root.ends_with('/') {
+        || if root.ends_with(path::SEP) {
             candidate.starts_with(root)
         } else {
-            candidate.starts_with(&format!("{root}/"))
+            candidate.starts_with(&format!("{root}{}", path::SEP))
         }
 }
 
@@ -335,7 +348,7 @@ pub async fn validate_path(
             match ready(real_path(&parent_dir)).await {
                 Some(real_parent) => {
                     if real_parent != real_root
-                        && !real_parent.starts_with(&format!("{real_root}/"))
+                        && !real_parent.starts_with(&format!("{real_root}{}", path::SEP))
                     {
                         let error = outside_project_error(project_root);
                         return Ok(refused(raw_full_path, error));

@@ -62,9 +62,10 @@ pub fn process_env() -> Env {
         .collect()
 }
 
-/// `os.homedir()`: `HOME` when set, empty or not, else the account's.
+/// `os.homedir()`: `HOME` when set, empty or not, else the account's. On Windows it is
+/// `USERPROFILE` that counts.
 pub fn home_dir() -> String {
-    std::env::var_os("HOME")
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(Into::into)
         .or_else(std::env::home_dir)
         .map(|p: std::path::PathBuf| p.to_string_lossy().into_owned())

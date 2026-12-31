@@ -22,6 +22,9 @@ fn home_dir() -> String {
 }
 
 fn tmp_dir() -> String {
+    if cfg!(windows) {
+        return sb_log::node_process::windows_tmpdir(|name| std::env::var(name).ok());
+    }
     let dir = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|name| std::env::var_os(name).filter(|v| !v.is_empty()))

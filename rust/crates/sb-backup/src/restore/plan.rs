@@ -2,7 +2,6 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::os::unix::fs::MetadataExt;
 
 use sb_js::path;
 use sb_sqlite::{Db, open_existing_database};
@@ -149,11 +148,13 @@ fn link_leads_to(link: &str, canonical: &str) -> Result<bool, Error> {
 /// and the folded path where the filesystem folds case.
 fn destination_keys(target: &str) -> Result<Vec<String>, Error> {
     let mut keys = vec![target.to_owned()];
-    if let Ok(found) = fs::metadata(target) {
-        keys.push(format!("inode:{}:{}", found.dev(), found.ino()));
+    if let Ok(found) = fs::metadata(target)
+        && let Ok((dev, ino)) = sb_log::node_fs::identity(&found, target)
+    {
+        keys.push(format!("inode:{dev}:{ino}"));
     }
     if directory_is_case_insensitive(&path::dirname(target))? {
-        keys.push(format!("folded:{}", target.to_lowercase()));
+        keys.push(format!("folded:{}", sb_js::to_lower_case(target)));
     }
     Ok(keys)
 }

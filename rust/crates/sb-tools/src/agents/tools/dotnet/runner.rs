@@ -95,11 +95,14 @@ pub(crate) async fn project_and_configuration(
     };
     if truthy(input.get("project")) {
         let project = Carried::new(&js::string_member(input, "project", "")?);
-        let relative =
-            match normalize_tool_path_input(&context.project_path, &project.text, PathApi::Posix) {
-                Ok(relative) => relative,
-                Err(error) => return Ok(Err(fail(format!("Error: {error}").as_str()))),
-            };
+        let relative = match normalize_tool_path_input(
+            &context.project_path,
+            &project.text,
+            PathApi::native(),
+        ) {
+            Ok(relative) => relative,
+            Err(error) => return Ok(Err(fail(format!("Error: {error}").as_str()))),
+        };
         let check = js::validate(
             &context.project_path,
             &project.for_system(&relative),

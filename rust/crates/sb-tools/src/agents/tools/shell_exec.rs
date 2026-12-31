@@ -313,7 +313,7 @@ impl IToolBase for ShellExecTool {
             &requested_wd.text,
             context.source_project_path.as_deref(),
             &context.project_path,
-            PathApi::Posix,
+            PathApi::native(),
         );
         let mut cwd = context.project_path.clone();
         if !rel_wd.is_empty() {

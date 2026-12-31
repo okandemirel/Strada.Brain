@@ -3,10 +3,9 @@
 
 use std::collections::HashMap;
 use std::collections::hash_map::RandomState;
-use std::fs::{self, File, Metadata, OpenOptions, Permissions};
+use std::fs::{self, File, Metadata, OpenOptions};
 use std::hash::BuildHasher;
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
@@ -41,18 +40,7 @@ pub fn resolve(p: &str) -> String {
 
 /// `path.relative(from, to)`.
 pub fn relative(from: &str, to: &str) -> String {
-    let (from, to) = (resolve(from), resolve(to));
-    let split = |p: &str| -> Vec<String> {
-        p.split('/')
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-            .collect()
-    };
-    let (from, to) = (split(&from), split(&to));
-    let shared = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
-    let mut out: Vec<&str> = from.iter().skip(shared).map(|_| "..").collect();
-    out.extend(to.iter().skip(shared).map(String::as_str));
-    out.join("/")
+    path::relative(from, to, cwd)
 }
 
 /// The test every containment check makes of a relative path: does it leave?
@@ -98,7 +86,7 @@ pub(crate) fn read_dir(p: &str) -> Result<Vec<(String, fs::FileType)>, Error> {
 }
 
 pub(crate) fn realpath(p: &str) -> Result<String, Error> {
-    fs::canonicalize(p)
+    sb_log::node_fs::canonicalize(p)
         .map(|real| real.to_string_lossy().into_owned())
         .map_err(|e| on_path(&e, "realpath", p))
 }
@@ -110,7 +98,7 @@ pub(crate) fn make_dirs_with_mode(dir: &str, mode: u32) -> Result<(), Error> {
 }
 
 pub(crate) fn chmod(p: &str, mode: u32) -> Result<(), Error> {
-    fs::set_permissions(p, Permissions::from_mode(mode)).map_err(|e| on_path(&e, "chmod", p))
+    sb_log::node_fs::set_mode(p, mode).map_err(|e| on_path(&e, "chmod", p))
 }
 
 /// `copyFileSync(from, to)`.
@@ -119,11 +107,11 @@ pub(crate) fn copy_file(from: &str, to: &str) -> Result<(), Error> {
 }
 
 pub(crate) fn rename(from: &str, to: &str) -> Result<(), Error> {
-    fs::rename(from, to).map_err(|e| on_two(&e, "rename", from, to))
+    sb_log::node_fs::rename(from, to).map_err(|e| on_two(&e, "rename", from, to))
 }
 
 pub(crate) fn symlink(target: &str, link: &str) -> Result<(), Error> {
-    std::os::unix::fs::symlink(target, link).map_err(|e| on_two(&e, "symlink", target, link))
+    sb_log::node_fs::symlink(target, link).map_err(|e| on_two(&e, "symlink", target, link))
 }
 
 /// `rmSync(p, { force: true })`.
@@ -140,7 +128,7 @@ pub(crate) fn remove(p: &str) -> Result<(), Error> {
         }
         Ok(_) => {}
     }
-    match fs::remove_file(p) {
+    match sb_log::node_fs::remove_file(p) {
         Err(e) if !gone(&e) => Err(on_path(&e, "unlink", p)),
         _ => Ok(()),
     }
@@ -264,16 +252,14 @@ pub(crate) fn directory_is_case_insensitive(dir: &str) -> Result<bool, Error> {
     }
     let token = format!("strada-case-probe-{}", random_hex(6));
     let probe = path::join(&[&existing, &format!(".{token}")]);
-    let written = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&probe);
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    sb_log::node_fs::create_mode(&mut options, 0o600);
+    let written = options.open(&probe);
     let answer = match written {
         Ok(_) => exists(&path::join(&[
             &existing,
-            &format!(".{}", token.to_uppercase()),
+            &format!(".{}", sb_js::to_upper_case(&token)),
         ])),
         Err(_) => true,
     };

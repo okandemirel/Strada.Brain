@@ -173,6 +173,9 @@ async fn exec_file_async(
 
 /// `os.tmpdir()`.
 fn tmpdir(env: &runtime_paths::Env) -> String {
+    if cfg!(windows) {
+        return sb_log::node_process::windows_tmpdir(|name| env.get(name).cloned());
+    }
     let set = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|name| env.get(*name).filter(|v| !v.is_empty()));

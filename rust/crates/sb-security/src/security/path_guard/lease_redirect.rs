@@ -2,7 +2,6 @@
 
 use std::cell::RefCell;
 use std::fs;
-use std::os::unix::fs::MetadataExt;
 
 use sb_js::json::{self, Value};
 use sb_js::path;
@@ -82,12 +81,11 @@ pub fn lease_owner_root_of(project_root: &str) -> Option<String> {
     // Taken before the stat, so a write that lands during this call counts as fresh.
     let started_ns = date_now() as i128 * 1_000_000;
     let stat = fs::metadata(&file).ok()?;
-    let ns = |seconds: i64, nanos: i64| i128::from(seconds) * 1_000_000_000 + i128::from(nanos);
-    let mtime = ns(stat.mtime(), stat.mtime_nsec());
-    let ctime = ns(stat.ctime(), stat.ctime_nsec());
+    let (mtime, ctime) = sb_log::node_fs::times_ns(&stat, &file).ok()?;
+    let (_, ino) = sb_log::node_fs::identity(&stat, &file).ok()?;
     #[cfg(any(test, feature = "test-hooks"))]
     let (mtime, ctime) = observers::times((mtime, ctime));
-    let stamp = format!("{}:{mtime}:{ctime}:{}", stat.size(), stat.ino());
+    let stamp = format!("{}:{mtime}:{ctime}:{ino}", stat.len());
     if let Some(cached) = OWNERS.with_borrow_mut(|cache| cache.get(project_root))
         && cached.stamp == stamp
     {
@@ -113,10 +111,10 @@ pub fn redirect_real_checkout_path(project_root: &str, absolute_path: &str) -> O
     let owner = lease_owner_root_of(project_root)?;
     let target = path::resolve(&[absolute_path], current_dir);
     // An owner that is the root already ends in the separator.
-    let prefix = if owner.ends_with('/') {
+    let prefix = if owner.ends_with(path::SEP) {
         owner.clone()
     } else {
-        format!("{owner}/")
+        format!("{owner}{}", path::SEP)
     };
     if target != owner && !target.starts_with(&prefix) {
         return None;

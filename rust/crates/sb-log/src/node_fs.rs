@@ -7,7 +7,7 @@ use std::path::Path;
 
 pub use crate::node_fs_system::{
     canonicalize, create_mode, file_identity, identity, links, mode_of, realpath_js, remove_file,
-    rename, set_mode, symlink,
+    rename, set_mode, symlink, times_ns,
 };
 
 /// The start of a Node system error, `ENOENT: no such file or directory`.

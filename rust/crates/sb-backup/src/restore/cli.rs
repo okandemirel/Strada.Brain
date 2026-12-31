@@ -195,13 +195,21 @@ struct WorkDir(String);
 impl WorkDir {
     /// `mkdtempSync(path.join(tmpdir(), "strada-restore-"))`.
     fn make() -> Result<WorkDir, Error> {
-        use std::os::unix::fs::DirBuilderExt;
         let given = |name: &&str| std::env::var(name).ok().filter(|t| !t.is_empty());
-        let tmp = ["TMPDIR", "TMP", "TEMP"].iter().find_map(given);
+        let tmp = if cfg!(windows) {
+            Some(sb_log::node_process::windows_tmpdir(|name| {
+                std::env::var(name).ok()
+            }))
+        } else {
+            ["TMPDIR", "TMP", "TEMP"].iter().find_map(given)
+        };
         let prefix = path::join(&[tmp.as_deref().unwrap_or("/tmp"), "strada-restore-"]);
         let dir = format!("{prefix}{}", fs_safety::random_hex(3));
-        std::fs::DirBuilder::new()
-            .mode(0o700)
+        #[cfg_attr(not(unix), allow(unused_mut))]
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        builder
             .create(&dir)
             .map_err(|e| Error::system(&e, &format!("mkdtemp '{prefix}XXXXXX'")))?;
         Ok(WorkDir(dir))

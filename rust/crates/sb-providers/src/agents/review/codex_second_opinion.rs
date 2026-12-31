@@ -314,6 +314,14 @@ fn one_spaced(text: &JsString) -> JsString {
 /// `os.tmpdir()`.
 fn tmpdir(host: &dyn Host) -> String {
     let env = host.env();
+    if cfg!(windows) {
+        // `process.env` takes a name without its case there.
+        return sb_log::node_process::windows_tmpdir(|name| {
+            env.iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                .map(|(_, value)| value.clone())
+        });
+    }
     let dir = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|name| {

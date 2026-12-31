@@ -24,6 +24,9 @@ pub const ARCHIVE_KEEP_DAYS: f64 = 14.0;
 
 /// `os.tmpdir()`.
 fn tmp_dir() -> String {
+    if cfg!(windows) {
+        return sb_log::node_process::windows_tmpdir(|name| std::env::var(name).ok());
+    }
     let given = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .filter_map(std::env::var_os)

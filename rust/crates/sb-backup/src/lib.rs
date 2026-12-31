@@ -3,8 +3,6 @@
 //! manifest; a restore stages every replacement before it moves a live file, and keeps an undo
 //! log while it does.
 //!
-//! POSIX only, as `sb_js::path` is.
-#![cfg(unix)]
 
 pub mod fs_safety;
 pub mod inventory;

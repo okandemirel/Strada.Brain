@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::os::unix::fs::MetadataExt;
 
 use sb_js::path;
 use sb_values::spool::{PENDING_ATTACHMENT_DIR, RETAINED_ATTACHMENT_DIR};
@@ -179,7 +178,7 @@ pub fn inventory_runtime_databases(
 
 /// A link to a listed file is carried by that file's entry, not by one of its own.
 fn fold_file_links(files: Vec<RuntimeFile>) -> Vec<RuntimeFile> {
-    let inode = |m: fs::Metadata| (m.dev(), m.ino());
+    let inode = |m: fs::Metadata, at: &str| sb_log::node_fs::identity(&m, at).ok();
     let mut regular = HashMap::new();
     let mut linked = HashMap::new();
     for (index, file) in files.iter().enumerate() {
@@ -187,11 +186,14 @@ fn fold_file_links(files: Vec<RuntimeFile>) -> Vec<RuntimeFile> {
             continue;
         };
         if leaf.is_file() {
-            regular.insert(inode(leaf), index);
+            if let Some(key) = inode(leaf, &file.source) {
+                regular.insert(key, index);
+            }
         } else if leaf.is_symlink()
             && let Ok(target) = fs::metadata(&file.source)
+            && let Some(key) = inode(target, &file.source)
         {
-            linked.insert(index, inode(target));
+            linked.insert(index, key);
         }
     }
     let folded: HashMap<usize, usize> = linked
