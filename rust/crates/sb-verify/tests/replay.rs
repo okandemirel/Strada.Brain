@@ -865,7 +865,13 @@ fn recorded_cases_replay() {
 fn replay_file(path: &Path) {
     let mut cases = sb_replay::load_here(path).unwrap();
     if cfg!(windows) {
-        cases.retain(|case| !asks_the_judge(case));
+        // These two worlds hold `Docs/design.md` and are asked for `docs/design.md`, which a
+        // Windows folder finds, for the original too.
+        let found_in_any_case = path.ends_with("cases.json");
+        cases.retain(|case| {
+            !asks_the_judge(case)
+                && !(found_in_any_case && ["world-1", "world-14"].contains(&case.name.as_str()))
+        });
     }
     assert!(!cases.is_empty(), "{}: no cases", path.display());
     let report = sb_replay::replay(&cases, run);
