@@ -41,7 +41,12 @@ async fn find_large(world: &Project, directory: &str, min_kb: Option<f64>) -> (S
     if let Some(min_kb) = min_kb {
         input.insert("minSizeKb", Value::Number(min_kb));
     }
-    call(&file_tool("file_find_large"), input, world.context()).await
+    let (content, error) = call(&file_tool("file_find_large"), input, world.context()).await;
+    // `path.relative` gives `\\` on Windows; the list is compared with `/`.
+    if cfg!(windows) {
+        return (content.replace('\\', "/"), error);
+    }
+    (content, error)
 }
 
 #[test]

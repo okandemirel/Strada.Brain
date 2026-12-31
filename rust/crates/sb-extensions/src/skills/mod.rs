@@ -49,10 +49,10 @@ impl World {
     /// `resolveStradaHomeEntry(name)` as `process.env` stands.
     pub fn strada_home_entry(&self, name: &str) -> String {
         let env: runtime_paths::Env = self.env.entries().into_iter().collect();
+        // `os.homedir()`: `process.env.USERPROFILE` on Windows, `HOME` elsewhere.
         let home = self
             .env
-            .get("HOME")
-            .filter(|_| cfg!(unix))
+            .get(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
             .unwrap_or_else(runtime_paths::home_dir);
         resolve_strada_home_entry_in(&env, &home, &[name])
     }
@@ -61,7 +61,17 @@ impl World {
 /// `readFile(path, "utf-8")`, failing as Node words it.
 pub(crate) fn read_text(path: &str) -> Result<String, SkillError> {
     use std::io::Read;
-    let mut file = std::fs::File::open(path).map_err(|e| SkillError::fs(&e, "open", Some(path)))?;
+    let mut file = std::fs::File::open(path).map_err(|e| {
+        // Windows refuses to open a directory; Node opens it and its read fails with `EISDIR`.
+        if cfg!(windows)
+            && e.kind() == std::io::ErrorKind::PermissionDenied
+            && std::fs::metadata(path).is_ok_and(|m| m.is_dir())
+        {
+            SkillError::fs(&sb_log::node_fs::node_error("EISDIR"), "read", None)
+        } else {
+            SkillError::fs(&e, "open", Some(path))
+        }
+    })?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
         .map_err(|e| SkillError::fs(&e, "read", None))?;
@@ -88,7 +98,7 @@ pub(crate) fn make_dirs_async(dir: &str) -> Result<(), SkillError> {
 pub(crate) fn write_text(path: &str, data: &str) -> Result<(), SkillError> {
     use std::io::Write;
     let mut file =
-        std::fs::File::create(path).map_err(|e| SkillError::fs(&e, "open", Some(path)))?;
+        sb_log::node_fs::create(path).map_err(|e| SkillError::fs(&e, "open", Some(path)))?;
     file.write_all(data.as_bytes())
         .map_err(|e| SkillError::fs(&e, "write", None))
 }

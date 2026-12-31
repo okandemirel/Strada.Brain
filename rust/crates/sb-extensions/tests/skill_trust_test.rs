@@ -139,11 +139,11 @@ impl Fx {
     }
 
     fn in_project(&self, rel: &str) -> String {
-        join(&self.project, rel)
+        sb_js::path::join(&[&self.project, rel])
     }
 
     fn in_home(&self, rel: &str) -> String {
-        join(&self.home, rel)
+        sb_js::path::join(&[&self.home, rel])
     }
 
     fn db_path(&self) -> String {
@@ -926,7 +926,14 @@ fn lock_line(pid: u32) -> String {
 
 /// A pid that no longer exists: a child that has already exited.
 fn dead_pid() -> u32 {
-    let mut child = Command::new("true").spawn().unwrap();
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("cmd");
+        command.args(["/c", "exit"]);
+        command
+    } else {
+        Command::new("true")
+    };
+    let mut child = command.spawn().unwrap();
     let pid = child.id();
     child.wait().unwrap();
     pid
@@ -977,8 +984,10 @@ fn imports_the_legacy_json_once_and_never_resurrects_a_revocation() {
         mkdir(&fx.in_home(".strada"));
         let json_path = fx.json_path();
         let zeros = "0".repeat(64);
+        // A Windows path's `\\` is escaped in JSON.
+        let project_key = project_id.replace('\\', r"\\");
         let legacy = format!(
-            "{{\"version\":1,\"projects\":{{\"{project_id}\":{{\"skills/carried\":{{\"sha256\":\"{sha}\",\"fileCount\":1,\"approvedAtIso\":\"2026-01-01T00:00:00.000Z\"}}}},\"/somewhere/else\":{{\"skills/old\":{{\"sha256\":\"{zeros}\"}}}}}}}}"
+            "{{\"version\":1,\"projects\":{{\"{project_key}\":{{\"skills/carried\":{{\"sha256\":\"{sha}\",\"fileCount\":1,\"approvedAtIso\":\"2026-01-01T00:00:00.000Z\"}}}},\"/somewhere/else\":{{\"skills/old\":{{\"sha256\":\"{zeros}\"}}}}}}}}"
         );
         write(&json_path, &legacy);
         write(&format!("{json_path}.lock"), lock_line(std::process::id()));
@@ -1262,6 +1271,7 @@ fn node(fx: &Fx, args: &[&str], input: &str) -> Option<std::process::Output> {
     let mut child = Command::new("node")
         .args(args)
         .env("HOME", &fx.home)
+        .env("USERPROFILE", &fx.home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

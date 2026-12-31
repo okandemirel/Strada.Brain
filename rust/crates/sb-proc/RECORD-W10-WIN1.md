@@ -130,6 +130,7 @@ Each is `#[cfg(unix)]` on the test itself; no test file is switched off whole. P
 | sb-extensions/tests/bundled_files_test.rs | `a_bundled_program_sees_the_process_environment_only` | runs a /bin/sh script |
 | sb-extensions/tests/file_utils_test.rs | `names_the_files_it_could_not_read_or_that_were_over_the_size_limit`, `says_no_file_was_searched_when_every_file_was_skipped`, `never_opens_a_fifo_in_the_project` | reason: needs mode 000; reason: needs a FIFO |
 | sb-extensions/tests/project_files_test.rs | `yields_regular_files_only_never_through_symlinks_never_sensitive_entries`, `reads_a_regular_file_up_to_the_limit_and_refuses_anything_else` | reason: needs a FIFO |
+| sb-extensions/tests/skill_installer_test.rs | `says_the_clone_is_still_there_when_it_cannot_be_removed_after_the_enable_failed` | reason: below a file Windows says `ENOENT`, which `rm` with `force` takes for removed, so the clone is reported gone there; the other removal and cleanup tests run |
 | sb-goals/tests/decomposition_failure_archive_test.rs | `an_empty_home_is_the_home` | The test runs itself again in a process whose `HOME` is empty |
 | sb-instance/tests/runtime_lifecycle_test.rs | `a_live_runtime_that_chdird_to_its_config_root_is_found_and_stopped_whatever_language_its_user_speaks` | Unix only: start times are read under a Unix locale, and the holder is ended with `kill -9` |
 | sb-js/tests/dir.rs | `lists_as_node_lists` | The names are not ones a file system would fold, but links need a system that has them |
@@ -205,6 +206,9 @@ Played everywhere else; left out of the list on Windows because they run a `/bin
 | sb-security/tests/replay.rs | answers that depend on the system (`answered_by_the_system`): `ENOTDIR`; `ftruncate` refusals; `userpaths` messages with `file:`, `:/` or `\`; paths with `\`; lease root `$W/rootowner` (owner checkout `/`); `open`, `write`, `open-inside` answers with `EISDIR` (undetermined: what Node on Windows says of a folder opened with these flags is not recorded); `lease` of `Scripts`. Separators and drive letters are folded on both sides | see the test |
 | sb-security/tests/w2_sec3_replay.rs | `tls` answers with `ENOTDIR` (a path below a file; Windows says `ENOENT`) | see the test |
 | sb-security/tests/w2_sec2_replay.rs | the `corrupted-after` and `deleted-after` worlds (Windows lets nobody overwrite or delete the open database); `w2_sec2_instance_authorization.rs` checks an unreadable database there | see the test |
+| sb-extensions/tests/replay.rs | cases answered by the `/bin/sh` `git` and `which` (`gates` naming `sb-yes`; scenarios with a git log or `bins:`), and `hashes` (where a limit stops the walk depends on `readdir` order, sorted on Unix only); `skill_gating_test`, `skill_installer_test`, `skill_pin_git_test` and `skill_trust_test` cover them | see the test |
+| sb-extensions/tests/w7_ext2_replay.rs | `gh` and `df` cases answered by a `/bin/sh` stand-in, and `create-225` (below a file Windows says `ENOENT`, so Node names the file); `create_skill_test` covers creation; nothing else covers the recorded `gh` and `df` answers on Windows | see the test |
+| sb-extensions/tests/f1_diff_skill_config.rs | `file/sub`, `file/a/b` (`ENOENT` below a file, so Node names the file) and the two long names (no `ENAMETOOLONG`); `skill_config_test` covers the write failures | 4 of 12 |
 
 Recordings read back differently on Windows, where libuv or the file system answers otherwise:
 

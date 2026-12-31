@@ -49,6 +49,49 @@ fn unordered(value: &Value) -> Value {
     Value::Object(out)
 }
 
+/// On Windows `path.relative` lists with `\\`; the recording has `/`.
+fn slashed_listing(value: &Value) -> Value {
+    let Some(content) = value.get("content").and_then(Value::as_str) else {
+        return value.clone();
+    };
+    let content = content.to_string_lossy();
+    let lists = content.starts_with("Found ") || content.starts_with("No files were searched");
+    if !cfg!(windows) || !lists {
+        return value.clone();
+    }
+    // The first line repeats the pattern, and a match line its text after `:`: only the
+    // paths are rewritten.
+    let lines: Vec<String> = content
+        .split('\n')
+        .enumerate()
+        .map(|(at, line)| {
+            let slashed = |part: &str| part.replace('\\', "/");
+            match line.split_once(':').filter(|_| line.contains(": ")) {
+                _ if at == 0 => line.to_owned(),
+                Some((path, text)) if !line.starts_with('[') => {
+                    format!("{}:{text}", slashed(path))
+                }
+                _ => slashed(line),
+            }
+        })
+        .collect();
+    let mut out = value.as_object().unwrap().clone();
+    out.insert("content", Value::from(lines.join("\n").as_str()));
+    Value::Object(out)
+}
+
+/// Whether a case cannot be played on Windows: `gh` and `df` are `/bin/sh` stand-ins, and in
+/// `create-225` a file stands where a folder goes, which Windows calls `ENOENT`, so Node names
+/// another path.
+fn unix_only(case: &Case) -> bool {
+    let stands_in = |name| case.input.get(name).is_some_and(|v| *v != Value::Null);
+    match case.op.as_str() {
+        "gh" => stands_in("gh"),
+        "system" => stands_in("df"),
+        _ => case.name == "create-225",
+    }
+}
+
 /// An input with the values JSON cannot hold in place of their `$js` marks.
 fn decoded(value: &Value) -> Value {
     match value {
@@ -101,7 +144,7 @@ async fn play(op: &str, case: &Value) -> Value {
             };
             let input = ext2::members(&folder.placed(get("input")));
             let result = ext2::execute(ext2::file_tool(&tool), input, context).await;
-            folder.mask(&result)
+            slashed_listing(&folder.mask(&result))
         }
         "gh" => {
             let folder = Folder::new(files);
@@ -210,6 +253,7 @@ fn every_recorded_case_plays_the_same() {
             .unwrap()
             .into_iter()
             .filter(|c| only.as_ref().is_none_or(|o| c.name.starts_with(o)))
+            .filter(|c| !(cfg!(windows) && unix_only(c)))
             .map(normalised)
             .collect();
         assert!(only.is_some() || !cases.is_empty());

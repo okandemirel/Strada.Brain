@@ -85,7 +85,7 @@ pub struct Folder {
 impl Folder {
     pub fn new(files: &Value) -> Self {
         let dir = TempDir::new().unwrap();
-        let t = std::fs::canonicalize(dir.path())
+        let t = sb_log::node_fs::canonicalize(dir.path())
             .unwrap()
             .to_str()
             .unwrap()
@@ -140,10 +140,9 @@ impl Folder {
     /// The value with this folder and the process's folder masked.
     pub fn mask(&self, value: &Value) -> Value {
         let here = std::env::current_dir().unwrap();
-        let written = json::stringify(value)
-            .unwrap()
-            .replace(&self.t, "$T")
-            .replace(here.to_str().unwrap(), "$CWD");
+        let written = json::stringify(value).unwrap().to_string();
+        let written = sb_replay::mask_root(&written, &self.t, "$T");
+        let written = sb_replay::mask_root(&written, here.to_str().unwrap(), "$CWD");
         json::parse(&written).unwrap()
     }
 
@@ -612,6 +611,7 @@ pub fn plain_tool(name: &str) -> Rc<dyn ITool> {
 pub fn skills_world(folder: &Folder) -> World {
     let env = ProcessEnv::from_entries(vec![
         ("HOME".into(), folder.path("home")),
+        ("USERPROFILE".into(), folder.path("home")),
         ("STRADA_HOME".into(), folder.path("home/.strada")),
     ]);
     World {
@@ -748,7 +748,8 @@ impl Project {
     }
 
     pub fn put_at(&self, root: &str, rel: &str, content: impl AsRef<[u8]>) -> String {
-        let full = format!("{root}/{rel}");
+        // As the tools name it, with the system's separator.
+        let full = sb_js::path::join(&[root, rel]);
         std::fs::create_dir_all(Path::new(&full).parent().unwrap()).unwrap();
         std::fs::write(&full, content).unwrap();
         full

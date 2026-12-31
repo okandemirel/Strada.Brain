@@ -34,6 +34,11 @@ fn a_folder_that_cannot_be_made_is_worded_as_the_original_words_it() {
                 .map(|s| s.to_string_lossy())
         };
         let home = text("home").unwrap();
+        // Recorded on Linux. Below a file Windows says `ENOENT`, not `ENOTDIR`, so Node climbs
+        // to the file and names it; and it has no `ENAMETOOLONG`.
+        if cfg!(windows) && (home.starts_with("file/") || home.contains("xxxxxxxx")) {
+            continue;
+        }
         let wanted = text("error");
         let s = Sandbox::new(&json::parse("[]").unwrap());
         let root = format!("{}/mk", s.t);
@@ -50,10 +55,8 @@ fn a_folder_that_cannot_be_made_is_worded_as_the_original_words_it() {
                 .map(|e| e.to_string())
         })
         .unwrap();
-        assert_eq!(
-            got.map(|e| e.replace(&root, "<T>")).as_deref(),
-            wanted.as_deref(),
-            "{home}"
-        );
+        // On Windows `path.join` writes the folder with `\\`.
+        let got = got.map(|e| sb_replay::mask_root(&e, &sb_js::path::join(&[&root]), "<T>"));
+        assert_eq!(got.as_deref(), wanted.as_deref(), "{home}");
     }
 }

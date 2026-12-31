@@ -278,7 +278,7 @@ fn config(input: &Value) -> Outcome {
         ("written", or_null(written)),
         (
             "refused",
-            or_null(refused.map(|m| m.replace(&sandbox.t, "$T"))),
+            or_null(refused.map(|m| sb_replay::mask_root(&m, &sandbox.t, "$T"))),
         ),
     ]))
 }
@@ -810,6 +810,25 @@ fn scenario(case: &Case) -> Outcome {
     Outcome::Ok(results)
 }
 
+/// Whether a case was answered by the `/bin/sh` stand-in for `git` or `which`, which Windows
+/// cannot run; `hashes` stops at a limit in the walk's order, which is Unix's (`readdir` sorts
+/// there only).
+fn needs_a_shell_stand_in(case: &Case) -> bool {
+    let input = json::stringify(&case.input).unwrap_or_default();
+    match case.op.as_str() {
+        "gates" => input.contains("\"sb-yes\""),
+        "scenario" => {
+            let ran_git = matches!(&case.expect, Outcome::Ok(Value::Array(steps))
+                if steps.iter().any(|step| step
+                    .get("git")
+                    .and_then(Value::as_str)
+                    .is_some_and(|log| !log.to_string_lossy().is_empty())));
+            ran_git || input.contains("bins:") || case.name == "hashes"
+        }
+        _ => false,
+    }
+}
+
 #[test]
 fn every_recorded_case_plays_the_same() {
     // Another fixture, for inputs made after the port was written.
@@ -840,6 +859,10 @@ fn every_recorded_case_plays_the_same() {
         let cases: Vec<Case> = cases
             .into_iter()
             .filter(|c| only.as_ref().is_none_or(|o| c.name.starts_with(o)))
+            .collect();
+        let cases: Vec<Case> = cases
+            .into_iter()
+            .filter(|c| !(cfg!(windows) && needs_a_shell_stand_in(c)))
             .collect();
         let report = replay(&cases, |case| match case.op.as_str() {
             "scenario" => scenario(case),

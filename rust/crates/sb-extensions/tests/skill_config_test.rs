@@ -21,7 +21,7 @@ fn sandbox() -> Sandbox {
 }
 
 fn target(s: &Sandbox) -> String {
-    format!("{}/home/skills.json", s.t)
+    sb_js::path::join(&[&s.t, "home/skills.json"])
 }
 
 fn seed(s: &Sandbox, text: &str) {
@@ -194,7 +194,9 @@ fn never_truncates_skills_json_in_place_and_removes_its_temp_file_when_the_renam
     let s = sandbox();
     block_rename(&s);
     let message = write(&s, SkillConfig::default()).unwrap_err();
-    assert!(message.contains("EISDIR"), "{message}");
+    // Windows refuses a rename onto a directory with `EPERM`, in Node too.
+    let code = if cfg!(windows) { "EPERM" } else { "EISDIR" };
+    assert!(message.contains(code), "{message}");
     let (temp, to) = renamed(&message);
     assert_ne!(temp, to);
     assert!(!Path::new(&temp).exists());
@@ -302,8 +304,9 @@ fn refuses_a_toggle_over_a_file_it_cannot_read_naming_that_file_rather_than_an_e
     let home = format!("{}/someone", s.t);
     let app = format!("{}/app", s.t);
     s.world.env.set("HOME", &home);
+    s.world.env.set("USERPROFILE", &home);
     s.world.env.set("STRADA_HOME", &app);
-    let legacy = format!("{home}/.strada/skills.json");
+    let legacy = sb_js::path::join(&[&home, ".strada/skills.json"]);
     std::fs::create_dir_all(&legacy).unwrap();
 
     let why = read(&s).unreadable.unwrap().to_string_lossy();

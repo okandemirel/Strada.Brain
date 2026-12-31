@@ -27,6 +27,7 @@ fn node(sandbox: &Sandbox, args: &[&str]) -> Value {
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap())
         .env("HOME", format!("{}/home", sandbox.t))
+        .env("USERPROFILE", format!("{}/home", sandbox.t))
         .env("STRADA_HOME", format!("{}/home", sandbox.t))
         .env("TMPDIR", &sandbox.t)
         .env("TSX_DISABLE_CACHE", "1")

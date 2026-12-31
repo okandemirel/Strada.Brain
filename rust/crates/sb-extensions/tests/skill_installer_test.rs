@@ -196,7 +196,7 @@ impl Install {
 
     /// `<app home>/skills/<name>`.
     fn dir(&self, name: &str) -> String {
-        format!("{}/home/skills/{name}", self.sandbox.t)
+        sb_js::path::join(&[&self.sandbox.t, "home/skills", name])
     }
 
     fn config(&self) -> String {
@@ -404,6 +404,8 @@ fn reports_failure_and_removes_the_clone_when_the_skill_cannot_be_enabled() {
     assert!(!exists(&i.dir("my-skill")));
 }
 
+// Unix only: below a file, Windows says `ENOENT`, which `rm` with `force` takes for removed.
+#[cfg(not(windows))]
 #[test]
 fn says_the_clone_is_still_there_when_it_cannot_be_removed_after_the_enable_failed() {
     let i = Install::new();

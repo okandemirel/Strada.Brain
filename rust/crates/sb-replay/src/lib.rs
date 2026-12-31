@@ -7,6 +7,7 @@
 
 pub mod crash;
 mod diff;
+mod root_mask;
 pub mod schema;
 pub mod shadow;
 pub mod sink;
@@ -18,6 +19,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
 pub use diff::{Difference, first_difference};
+pub use root_mask::mask_root;
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
 pub use temp::TempDir;

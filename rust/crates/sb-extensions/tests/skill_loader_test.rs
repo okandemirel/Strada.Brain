@@ -56,7 +56,7 @@ impl Tree {
     }
 
     fn at(&self, rel: &str) -> String {
-        format!("{}/{rel}", self.sandbox.t)
+        sb_js::path::join(&[&self.sandbox.t, rel])
     }
 
     fn put(&self, rel: &str, content: &str) {
@@ -221,7 +221,10 @@ fn namespaces_tools_correctly_with_skill_prefix() {
     let dir = tree.at("skills/gmail");
     let _ = tree.load(skill("gmail", "Gmail", dir.clone()));
     // Only the listed entry point was taken, never a name the listing lacks.
-    assert_eq!(*tree.importer.asked.borrow(), [format!("{dir}/index.js")]);
+    assert_eq!(
+        *tree.importer.asked.borrow(),
+        [sb_js::path::join(&[&dir, "index.js"])]
+    );
 }
 
 #[test]

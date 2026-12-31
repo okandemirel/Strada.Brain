@@ -79,8 +79,16 @@ pub struct Importer {
 
 impl ToolModuleImporter for Importer {
     fn import(&self, entry_path: &str, _nonce: u64) -> Task<Result<ToolModule, SkillError>> {
-        let result = if let Some(rest) = entry_path.strip_prefix(&format!("{}/", self.bundled_dir))
-        {
+        // Compared with `/`: on Windows the loader joins with `\`.
+        let slashed = |p: &str| {
+            if cfg!(windows) {
+                p.replace('\\', "/")
+            } else {
+                p.to_owned()
+            }
+        };
+        let prefix = format!("{}/", slashed(&self.bundled_dir));
+        let result = if let Some(rest) = slashed(entry_path).strip_prefix(&prefix) {
             let name = rest.split('/').next().unwrap();
             Ok(ToolModule {
                 default: None,
@@ -112,7 +120,7 @@ pub fn text(value: &Value) -> String {
 }
 
 pub fn repo() -> String {
-    std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+    sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
         .unwrap()
         .to_str()
         .unwrap()
@@ -130,7 +138,7 @@ pub struct Sandbox {
 impl Sandbox {
     pub fn new(files: &Value) -> Self {
         let dir = TempDir::new().unwrap();
-        let t = std::fs::canonicalize(dir.path())
+        let t = sb_log::node_fs::canonicalize(dir.path())
             .unwrap()
             .to_str()
             .unwrap()
@@ -161,6 +169,7 @@ impl Sandbox {
                 format!("{bin}:{}", std::env::var("PATH").unwrap()),
             ),
             ("HOME".into(), format!("{t}/home")),
+            ("USERPROFILE".into(), format!("{t}/home")),
             ("STRADA_HOME".into(), format!("{t}/home")),
             ("SB_LOG".into(), format!("{t}/git.log")),
         ]);
@@ -183,10 +192,10 @@ impl Sandbox {
 
     /// The value with the world's folder, the bundled folder and the clock's stamps masked.
     pub fn mask(&self, value: &Value) -> Value {
-        let written = json::stringify(value)
-            .unwrap()
-            .replace(&self.t, "$T")
-            .replace(&format!("{}/src/skills/bundled", repo()), "$BUNDLED");
+        let written = json::stringify(value).unwrap().to_string();
+        let written = sb_replay::mask_root(&written, &self.t, "$T");
+        let bundled = format!("{}/src/skills/bundled", repo());
+        let written = sb_replay::mask_root(&written, &sb_js::path::join(&[&bundled]), "$BUNDLED");
         let units = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
         let mut stamp =
             RegExp::new(&units(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"), "g").unwrap();
