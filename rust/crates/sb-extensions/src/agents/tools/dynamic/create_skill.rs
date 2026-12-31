@@ -299,7 +299,14 @@ impl IToolBase for CreateSkillTool {
         let skills_dir = path::resolve(&[&context.project_path, "skills", &name], cwd);
         let file_path = path::join(&[&skills_dir, "SKILL.md"]);
 
-        let exists = ready(std::fs::metadata(&file_path)).await.is_ok();
+        // `access`: libuv on Windows asks for the attributes of the path itself, so a link that
+        // leads nowhere, or to itself, exists there.
+        let found = if cfg!(windows) {
+            std::fs::symlink_metadata(&file_path)
+        } else {
+            std::fs::metadata(&file_path)
+        };
+        let exists = ready(found).await.is_ok();
         if exists {
             return Ok(fail(format!(
                 "Skill '{name}' already exists at {file_path}. Remove it first to replace."

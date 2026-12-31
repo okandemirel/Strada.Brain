@@ -80,16 +80,43 @@ fn slashed_listing(value: &Value) -> Value {
     Value::Object(out)
 }
 
-/// Whether a case cannot be played on Windows: `gh` and `df` are `/bin/sh` stand-ins, and in
+/// Whether a case cannot be played on Windows: `gh` and `df` are `/bin/sh` stand-ins; in
 /// `create-225` a file stands where a folder goes, which Windows calls `ENOENT`, so Node names
-/// another path.
+/// another path; and `files-1729` holds a newline in a file's name, which Windows has none of.
 fn unix_only(case: &Case) -> bool {
     let stands_in = |name| case.input.get(name).is_some_and(|v| *v != Value::Null);
     match case.op.as_str() {
         "gh" => stands_in("gh"),
         "system" => stands_in("df"),
-        _ => case.name == "create-225",
+        _ => case.name == "create-225" || case.name == "files-1729",
     }
+}
+
+/// What Node on Windows says where the recording holds Linux's answer: the promised recursive
+/// `mkdir` names the file in the way, a name too long is `ENOENT`, and `access` of a link to
+/// itself succeeds, so the skill is taken to be there.
+fn as_on_windows(case: &mut Case) {
+    let (from, to) = match case.name.as_str() {
+        "create-2032" | "create-2033" => ("mkdir '$T/a-file/skills/k'", "mkdir '$T/a-file'"),
+        "create-2074" => ("mkdir '$T/project/skills/k'", "mkdir '$T/project/skills'"),
+        "create-1984" => (
+            "ENAMETOOLONG: name too long",
+            "ENOENT: no such file or directory",
+        ),
+        "create-2048" | "create-2049" => (
+            "Failed to write skill: ELOOP: too many symbolic links encountered, open \
+             '$T/project/skills/k/SKILL.md'",
+            "Skill 'k' already exists at $T/project/skills/k/SKILL.md. Remove it first to \
+             replace.",
+        ),
+        _ => return,
+    };
+    let Outcome::Ok(recorded) = &case.expect else {
+        return;
+    };
+    let text = sb_js::json::stringify(recorded).unwrap();
+    assert!(text.contains(from), "{}: {text}", case.name);
+    case.expect = Outcome::Ok(sb_js::json::parse(&text.replace(from, to)).unwrap());
 }
 
 /// An input with the values JSON cannot hold in place of their `$js` marks.
@@ -254,6 +281,12 @@ fn every_recorded_case_plays_the_same() {
             .into_iter()
             .filter(|c| only.as_ref().is_none_or(|o| c.name.starts_with(o)))
             .filter(|c| !(cfg!(windows) && unix_only(c)))
+            .map(|mut c| {
+                if cfg!(windows) {
+                    as_on_windows(&mut c);
+                }
+                c
+            })
             .map(normalised)
             .collect();
         assert!(only.is_some() || !cases.is_empty());
@@ -261,6 +294,22 @@ fn every_recorded_case_plays_the_same() {
             Outcome::Ok(value) if case.op == "files" => Outcome::Ok(unordered(&value)),
             outcome => outcome,
         });
-        assert!(report.failed == 0, "{}: {report}", fixture.display());
+        if report.failed > 0 {
+            // The report shows the first difference; every case that differs is named.
+            let differ: Vec<&str> = cases
+                .iter()
+                .filter(|c| {
+                    let alone = replay(std::slice::from_ref(*c), |case| match run(case) {
+                        Outcome::Ok(value) if case.op == "files" => {
+                            Outcome::Ok(unordered(&value))
+                        }
+                        outcome => outcome,
+                    });
+                    alone.failed > 0
+                })
+                .map(|c| c.name.as_str())
+                .collect();
+            panic!("{}: {report}\ndiffer: {differ:?}", fixture.display());
+        }
     }
 }
