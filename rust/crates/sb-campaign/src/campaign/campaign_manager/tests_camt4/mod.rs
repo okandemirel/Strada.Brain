@@ -354,8 +354,8 @@ impl CampaignTasks for Tasks {
         Ok(None)
     }
 
-    fn retry_task(&self, _task_id: &str) -> Result<Option<Task>, AppError> {
-        Ok(None)
+    fn retry_task(&self, task_id: &str) -> Result<Option<Task>, AppError> {
+        Ok(Some(self.retry(task_id)))
     }
 
     fn prior_progress_summary(&self, _task_id: &str) -> Result<JsString, AppError> {
