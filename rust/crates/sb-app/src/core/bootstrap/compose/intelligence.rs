@@ -40,6 +40,7 @@ use crate::core::bootstrap_stages::stage_supervisor::{
 };
 use crate::core::bootstrap_wiring::BootstrapDisposables;
 use crate::core::promise::resolved;
+use sb_rt::yield_now;
 
 /// The framework prompt generator as the stages built before it ask for it.
 pub type LateGenerator = Rc<RefCell<Option<PromptGeneratorSlot>>>;
@@ -87,6 +88,8 @@ pub async fn compose_run_dependencies(
         &Default::default(),
     )
     .await?;
+    // The caller hears of an async stage's end one turn after it.
+    yield_now().await;
     let soul = session.soul_loader.clone();
     disposables.push(
         "soulLoader",
@@ -111,6 +114,7 @@ pub async fn compose_run_dependencies(
         },
     )
     .await;
+    yield_now().await;
     if let Some(service) = intelligence.model_intelligence.clone() {
         disposables.push(
             "modelIntelligence",

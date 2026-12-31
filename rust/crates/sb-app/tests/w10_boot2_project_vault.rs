@@ -13,9 +13,18 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use sb_app::core::bootstrap::compose::host::BootHost;
+use sb_app::core::bootstrap::compose::intelligence::compose_run_dependencies;
 use sb_app::core::bootstrap::compose::product::{HostOptions, product_host};
 use sb_app::core::bootstrap::compose::providers::{ProvidersPhase, compose_providers};
+use sb_app::core::bootstrap::compose::tools::compose_tools;
 use sb_app::core::bootstrap::compose::vaults::{VaultsPhase, compose_vaults};
+use sb_app::core::bootstrap_stages::bootstrap_stages_types::RuntimeIntelligenceStageDeps;
+use sb_app::core::bootstrap_stages::stage_finalization::{
+    RuntimeIntelligenceParams, initialize_runtime_intelligence_stage,
+};
+use sb_app::core::bootstrap_stages::stage_runtime::runtime_state::{
+    SessionMemory, SessionRuntimeParams, initialize_session_runtime_stage,
+};
 use sb_app::core::bootstrap_wiring::BootstrapDisposables;
 use sb_app::core::shutdown_handlers::system::SystemProcess;
 use sb_contracts::traits::VaultDirectory;
@@ -125,6 +134,22 @@ async fn providers(
     (phase, host, disposables)
 }
 
+/// The answer of a future, and how many turns it gave up before it was there.
+async fn counting_turns<T>(future: impl Future<Output = T>) -> (T, u32) {
+    let turns = Rc::new(std::cell::Cell::new(0_u32));
+    let over = Rc::new(std::cell::Cell::new(false));
+    let (counted, ended) = (turns.clone(), over.clone());
+    drop(sb_rt::start(async move {
+        while !ended.get() {
+            sb_rt::yield_now().await;
+            counted.set(counted.get() + 1);
+        }
+    }));
+    let answer = future.await;
+    over.set(true);
+    (answer, turns.get())
+}
+
 /// The boot through its vault range, where the dashboard is handed the registry.
 async fn vaults(dirs: &Dirs, enabled: bool, self_enabled: bool) -> VaultsPhase {
     let (phase, host, disposables) = providers(dirs, |config| {
@@ -228,21 +253,76 @@ async fn case(case: &str, dirs: &Dirs) {
                 Default::default(),
             )));
             let logger = sb_log::logger::get_logger().unwrap();
-            // A task that counts one for each turn the range gives up.
-            let turns = Rc::new(std::cell::Cell::new(0_u32));
-            let over = Rc::new(std::cell::Cell::new(false));
-            let (counted, ended) = (turns.clone(), over.clone());
-            drop(sb_rt::start(async move {
-                while !ended.get() {
-                    sb_rt::yield_now().await;
-                    counted.set(counted.get() + 1);
-                }
-            }));
-            compose_vaults(&phase, &host, &disposables, logger).await;
-            over.set(true);
+            let (_, turns) =
+                counting_turns(compose_vaults(&phase, &host, &disposables, logger)).await;
             // The awaits of `bootstrap.ts` on this path: the imports and calls at lines 937,
             // 1009, 1053, 1060, 1061, 1073, 1074, 1096, 1148, 1149, 1155 and 1166.
-            assert_eq!(turns.get(), 12);
+            assert_eq!(turns, 12);
+        }
+        "stage_turns" => {
+            let (phase, host, disposables) = providers(dirs, |config| {
+                config.vault.enabled = false;
+                config.vault.self_vault.enabled = false;
+                config.model_intelligence.enabled = false;
+                config.unity_project_path = String::new();
+            })
+            .await;
+            let logger = sb_log::logger::get_logger().unwrap();
+            let vaults = compose_vaults(&phase, &host, &disposables, logger).await;
+            let tools = compose_tools(
+                &phase,
+                &vaults,
+                &host,
+                &disposables,
+                Rc::new(|| Ok(None)),
+                logger,
+            )
+            .await
+            .unwrap();
+            // The two stage calls of the range, each on its own.
+            let session_deps = Default::default();
+            let session = initialize_session_runtime_stage(
+                SessionRuntimeParams {
+                    config: phase.config.clone(),
+                    logger,
+                    memory_manager: phase
+                        .memory
+                        .clone()
+                        .map(|memory| memory as Rc<dyn SessionMemory>),
+                    providers: phase.provider_init.manager.clone(),
+                    env: (*host.env).clone(),
+                    module_dir: host.module_dir.clone(),
+                },
+                &session_deps,
+            );
+            let (session, of_session) = counting_turns(session).await;
+            assert!(session.is_ok());
+            let deps = RuntimeIntelligenceStageDeps::default();
+            let intelligence = initialize_runtime_intelligence_stage(
+                RuntimeIntelligenceParams {
+                    config: phase.config.clone(),
+                    logger,
+                    provider_manager: phase.provider_init.manager.clone(),
+                    learning_storage: phase.learning.storage.clone(),
+                    db: host.db.clone(),
+                    provider_health: host.provider_health.clone(),
+                },
+                &deps,
+            );
+            let (_, of_intelligence) = counting_turns(intelligence).await;
+            let (run, of_range) = counting_turns(compose_run_dependencies(
+                &phase,
+                &tools,
+                &host,
+                &disposables,
+                Default::default(),
+                logger,
+            ))
+            .await;
+            assert!(run.is_ok());
+            // `bootstrap.ts` 1411 and 1425 await an async function each: the end of each is
+            // heard one turn after it.
+            assert_eq!(of_range, of_session + of_intelligence + 2);
         }
         "learning_seeds" => {
             let (phase, ..) = providers(dirs, |_| {}).await;
@@ -455,6 +535,11 @@ fn indexes_the_project_with_the_default_vault_config_though_the_self_vault_regis
 #[test]
 fn the_vault_range_gives_up_one_turn_for_each_await_of_the_original() {
     child("turns", |_| {});
+}
+
+#[test]
+fn the_session_and_intelligence_stages_are_each_awaited() {
+    child("stage_turns", |_| {});
 }
 
 #[test]

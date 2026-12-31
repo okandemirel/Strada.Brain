@@ -4,7 +4,7 @@
 
 mod w10_boot1b_support;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use sb_app::core::bootstrap::framework_sync::*;
@@ -23,6 +23,35 @@ struct NoWatch;
 impl WatchFactory for NoWatch {
     fn watch(&self, _: &[String], _: fn(&str) -> bool, _: bool, _: bool) -> Rc<dyn PackageWatcher> {
         unreachable!("the watcher is off")
+    }
+}
+
+/// Keeps what the watcher was asked for, and whether it was closed.
+#[derive(Clone, Default)]
+struct KeptWatch {
+    asked: Rc<RefCell<Vec<String>>>,
+    closed: Rc<Cell<bool>>,
+}
+
+impl PackageWatcher for KeptWatch {
+    fn on(&self, _: &str, _: Rc<dyn Fn(&str)>) {}
+
+    fn close(&self) -> sb_rt::Task<()> {
+        self.closed.set(true);
+        sb_rt::start(async {})
+    }
+}
+
+impl WatchFactory for KeptWatch {
+    fn watch(
+        &self,
+        paths: &[String],
+        _: fn(&str) -> bool,
+        _: bool,
+        _: bool,
+    ) -> Rc<dyn PackageWatcher> {
+        self.asked.borrow_mut().extend_from_slice(paths);
+        Rc::new(self.clone())
     }
 }
 
@@ -95,6 +124,52 @@ fn run(block_the_database: bool) -> (usize, Vec<String>, usize) {
         (wired.get(), notices.borrow().clone(), registered)
     })
     .unwrap()
+}
+
+/// `bootstrap.ts` 716-718: once the sync has settled, the watcher of a configuration that asks
+/// for one is started, on the package sources.
+#[test]
+fn a_configuration_that_asks_for_the_watcher_gets_it_after_the_sync() {
+    let log = logger();
+    let home = TempDir::new().unwrap();
+    let mut c = configured(&home);
+    c.strada.framework_sync.as_mut().unwrap().watch_enabled = Some(true);
+    let source = home.join("mcp-source");
+    std::fs::create_dir_all(&source).unwrap();
+    let cache = home.join("cache");
+    let watch = KeptWatch::default();
+    let kept = watch.clone();
+    let asked = source.clone();
+    sb_rt::run(async move {
+        let mut strada_deps = check_strada_deps(
+            &DepsHost::process(sb_log::runtime_paths::Env::new()),
+            &c.unity_project_path,
+            None,
+            None,
+        );
+        strada_deps.mcp_path = Some(asked);
+        let disposables = Rc::new(BootstrapDisposables::new());
+        let sync = start_framework_sync(FrameworkSyncParams {
+            config: Rc::new(c),
+            strada_deps,
+            db: Db::spawn().unwrap(),
+            default_git_cache_dir: cache,
+            watch: Rc::new(watch.clone()),
+            disposables: disposables.clone(),
+            logger: log,
+        });
+        for _ in 0..3000 {
+            if !watch.asked.borrow().is_empty() {
+                break;
+            }
+            sb_rt::sleep(10.0).await;
+        }
+        assert!(sync.handoff.settled());
+        disposables.teardown().await;
+    })
+    .unwrap();
+    assert_eq!(*kept.asked.borrow(), [source]);
+    assert!(kept.closed.get(), "the teardown left the watcher open");
 }
 
 #[test]
