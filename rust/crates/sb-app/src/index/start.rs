@@ -40,6 +40,34 @@ use crate::core::terminal_wizard::{SetupMethod, TerminalWizardDeps, run_terminal
 
 const MAX_WIZARD_ATTEMPTS: u32 = 3;
 
+/// `error instanceof AppError`: the names of `common/errors.ts`'s classes.
+const APP_ERRORS: [&str; 24] = [
+    "AppError",
+    "ValidationError",
+    "SecurityError",
+    "UnauthorizedError",
+    "ForbiddenError",
+    "RateLimitError",
+    "ConfigError",
+    "MissingConfigError",
+    "ToolExecutionError",
+    "ToolNotFoundError",
+    "ProviderError",
+    "ProviderTimeoutError",
+    "ChannelError",
+    "MemoryError",
+    "StorageError",
+    "RAGError",
+    "EmbeddingError",
+    "VectorStoreError",
+    "NotFoundError",
+    "FileNotFoundError",
+    "FileSystemError",
+    "PathValidationError",
+    "NetworkError",
+    "TimeoutError",
+];
+
 /// What `startApp` keeps of the application `bootstrap` built.
 #[derive(Clone)]
 pub struct Running {
@@ -272,7 +300,7 @@ async fn run(
             .map_err(Leave::thrown)?;
     }
     let mut meta = Meta::new();
-    if error.name == "AppError" {
+    if APP_ERRORS.contains(&error.name.as_str()) {
         if let Some(code) = &error.code {
             meta.insert("code", code.as_str());
         }
