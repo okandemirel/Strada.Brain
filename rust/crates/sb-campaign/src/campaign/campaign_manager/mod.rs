@@ -65,6 +65,8 @@ mod tests_camt3_b;
 #[cfg(test)]
 mod tests_camt3_c;
 #[cfg(test)]
+mod tests_camt3_d;
+#[cfg(test)]
 mod tests_camt3_support;
 #[cfg(test)]
 mod tests_manager;
