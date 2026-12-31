@@ -13,6 +13,39 @@ use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_replay::object;
 
+/// `text` with the folder `root` written `$T`. The recordings are Linux's, where `join` writes
+/// `/`: on Windows the separators of a path that starts at `$T`, or at one of `relative`, are
+/// read back as `/`, and every other backslash is compared as it is.
+pub fn masked(text: &str, root: &str, relative: &[&str]) -> String {
+    if !cfg!(windows) {
+        return text.replace(root, "$T");
+    }
+    // A text that is JSON itself holds the folder with its backslashes doubled.
+    let mut text = text
+        .replace(&root.replace('\\', "\\\\"), "$T")
+        .replace(root, "$T");
+    for marker in ["$T"].iter().chain(relative) {
+        let mut parts = text.split(marker);
+        let mut out = parts.next().unwrap_or_default().to_owned();
+        for part in parts {
+            out.push_str(marker);
+            // After a relative start only a separator makes it a path.
+            if *marker != "$T" && !part.starts_with('\\') {
+                out.push_str(part);
+                continue;
+            }
+            let (path, rest) = match part.find(['"', '\'', '\n']) {
+                Some(end) => part.split_at(end),
+                None => (part, ""),
+            };
+            out.push_str(&path.replace("\\\\", "/").replace('\\', "/"));
+            out.push_str(rest);
+        }
+        text = out;
+    }
+    text
+}
+
 pub fn s(text: &str) -> Value {
     Value::from(text)
 }

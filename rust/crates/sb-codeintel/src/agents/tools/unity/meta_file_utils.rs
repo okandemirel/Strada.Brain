@@ -97,7 +97,18 @@ fn write_text(file: &str, text: &[u16]) -> Result<(), MetaError> {
     let bytes = String::from_utf16_lossy(text);
     let failed =
         |e: io::Error, at: String| MetaError::Write(format!("{}, {at}", node_fs::reason(&e)));
-    let mut open = fs::File::create(file).map_err(|e| failed(e, format!("open '{file}'")))?;
+    let mut open = fs::File::create(file).map_err(|e| {
+        // Windows refuses a folder here with an access error; Node's `open` calls it `EISDIR`.
+        let e = if cfg!(windows)
+            && e.kind() == io::ErrorKind::PermissionDenied
+            && fs::metadata(file).is_ok_and(|m| m.is_dir())
+        {
+            node_fs::node_error("EISDIR")
+        } else {
+            e
+        };
+        failed(e, format!("open '{file}'"))
+    })?;
     io::Write::write_all(&mut open, bytes.as_bytes()).map_err(|e| failed(e, "write".to_owned()))
 }
 

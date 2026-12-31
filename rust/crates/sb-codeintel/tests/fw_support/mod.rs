@@ -87,10 +87,7 @@ pub fn run(body: impl Future<Output = ()> + 'static) {
 }
 
 pub fn real_root(dir: &TempDir) -> String {
-    std::fs::canonicalize(dir.path())
-        .unwrap()
-        .to_string_lossy()
-        .into_owned()
+    dir.path()
 }
 
 pub fn write(path: &str, content: &str) {

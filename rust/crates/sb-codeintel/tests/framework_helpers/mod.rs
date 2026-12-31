@@ -17,6 +17,11 @@ pub fn open_store(path: &str) -> FrameworkKnowledgeStore {
     store
 }
 
+/// `join(dir, name)`: the platform's own separators, as the original's tests build paths.
+pub fn under(dir: &sb_replay::TempDir, name: &str) -> String {
+    sb_js::path::join(&[&dir.path(), name])
+}
+
 pub fn js(text: &str) -> JsString {
     JsString::from(text)
 }

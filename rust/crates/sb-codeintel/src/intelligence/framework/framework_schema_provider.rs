@@ -195,13 +195,26 @@ fn lower_case_units(units: &[u16]) -> JsString {
     JsString::from_units(out)
 }
 
+/// The provider a thread holds. It may be the last owner of the store, whose drop waits for the
+/// database thread to end. Windows ends no thread while this one runs its thread-local drops, so
+/// there the provider is left to the process's end, as the original's singleton is.
+struct Slot(RefCell<Option<Rc<FrameworkSchemaProvider>>>);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        if cfg!(windows) {
+            std::mem::forget(self.0.get_mut().take());
+        }
+    }
+}
+
 thread_local! {
-    static PROVIDER: RefCell<Option<Rc<FrameworkSchemaProvider>>> = const { RefCell::new(None) };
+    static PROVIDER: Slot = const { Slot(RefCell::new(None)) };
 }
 
 /// The provider of the process, once one was made.
 pub fn get_framework_schema_provider() -> Option<Rc<FrameworkSchemaProvider>> {
-    PROVIDER.with_borrow(Clone::clone)
+    PROVIDER.with(|slot| slot.0.borrow().clone())
 }
 
 /// Makes the provider of the process. Called at boot.
@@ -209,8 +222,8 @@ pub fn initialize_framework_schema_provider(
     store: Rc<FrameworkKnowledgeStore>,
     source_binding: Option<FrameworkSourceBinding>,
 ) {
-    PROVIDER.set(Some(Rc::new(FrameworkSchemaProvider::new(
-        store,
-        source_binding,
-    ))));
+    let provider = Rc::new(FrameworkSchemaProvider::new(store, source_binding));
+    let previous = PROVIDER.with(|slot| slot.0.replace(Some(provider)));
+    // Outside the borrow: the last owner of another store waits for its thread here.
+    drop(previous);
 }

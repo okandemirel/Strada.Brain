@@ -115,6 +115,65 @@ pub fn write_tree(root: &str, files: &Value) {
     }
 }
 
+/// Whether a world is answered by the `/bin/sh` fake git: a commit of a `.githash` file, or a
+/// clone. Windows runs no such script, and a real git would go to the network.
+fn needs_fake_git(case: &sb_replay::Case) -> bool {
+    let input = sb_js::json::stringify(&case.input).unwrap();
+    [
+        ".githash",
+        "\"repos/",
+        "\"gitFallback\":true",
+        "\"gitFallbackEnabled\":true",
+    ]
+    .iter()
+    .any(|mark| input.contains(mark))
+}
+
+/// The content hash is over the files in the order the file system lists them, and NTFS does
+/// not list this world's by their bytes as the recorded walk did.
+fn hashes_in_walk_order(case: &sb_replay::Case) -> bool {
+    case.name == "odd TypeScript"
+}
+
+/// `realpath` below a file: `ENOTDIR` on Linux, and `ENOENT` from libuv on Windows.
+fn as_windows_errors(value: &Value) -> Value {
+    const LINUX: &str = "ENOTDIR: not a directory, realpath";
+    match value {
+        // Any other text is kept as it is: a lone surrogate would not live through the copy.
+        Value::String(s) if s.to_string_lossy().contains(LINUX) => Value::from(
+            s.to_string_lossy()
+                .replace(LINUX, "ENOENT: no such file or directory, realpath")
+                .as_str(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(as_windows_errors).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| (k.clone(), as_windows_errors(v)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// `assert_replay`, less the worlds of the fake git on Windows.
+pub fn replay_worlds(
+    path: &std::path::Path,
+    run: impl FnMut(&sb_replay::Case) -> sb_replay::Outcome,
+) {
+    let mut cases = sb_replay::load_here(path).unwrap();
+    assert!(!cases.is_empty(), "{}: no cases", path.display());
+    if cfg!(windows) {
+        cases.retain(|case| !needs_fake_git(case) && !hashes_in_walk_order(case));
+        for case in &mut cases {
+            if let sb_replay::Outcome::Ok(expected) = &mut case.expect {
+                *expected = as_windows_errors(expected);
+            }
+        }
+    }
+    let report = sb_replay::replay(&cases, run);
+    assert!(report.failed == 0, "{}: {report}", path.display());
+}
+
 /// The disk steps both recorders take; `false` for any other step.
 pub fn disk(root: &str, op: &str, a: &[Value]) -> bool {
     match op {

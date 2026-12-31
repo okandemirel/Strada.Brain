@@ -140,7 +140,7 @@ impl Setup {
     fn new() -> Self {
         let dir = TempDir::new().unwrap();
         let tmp = real_root(&dir);
-        let core = format!("{tmp}/Strada.Core");
+        let core = sb_js::path::join(&[&tmp, "Strada.Core"]);
         write_core(&core, CORE_ONE_BASE);
         let store = open_store(&format!("{tmp}/fw.db"));
         Self {
@@ -153,7 +153,7 @@ impl Setup {
     }
 
     fn source(&self) -> String {
-        format!("{}/Runtime/SystemBase.cs", self.core)
+        sb_js::path::join(&[&self.core, "Runtime/SystemBase.cs"])
     }
 
     fn pipeline(&self, watch_enabled: bool) -> FrameworkSyncPipeline {
@@ -462,7 +462,7 @@ fn an_added_runtime_file_and_an_unlinked_one_each_re_extract_the_package_audit_u
         pipeline.clone().start_watcher().await;
 
         // The watcher's own handler marks the package; the flush is driven here.
-        let added = format!("{}/Runtime/RenderSystemBase.cs", setup.core);
+        let added = sb_js::path::join(&[&setup.core, "Runtime/RenderSystemBase.cs"]);
         write(
             &added,
             "
@@ -571,7 +571,7 @@ fn nothing_is_synced_for(events: &'static [(&'static str, &'static str)]) {
         pipeline.clone().start_watcher().await;
 
         for (event, file) in events {
-            let path = format!("{}/Elsewhere/{file}", setup.tmp);
+            let path = sb_js::path::join(&[&setup.tmp, "Elsewhere", file]);
             setup.watch.first().emit(event, &path);
         }
         sleep(200.0).await;

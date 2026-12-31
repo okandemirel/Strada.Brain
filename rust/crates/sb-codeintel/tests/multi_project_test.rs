@@ -192,9 +192,11 @@ fn two_projects(case: impl AsyncFnOnce(TwoProjects) + 'static) {
     logging();
     sb_rt::run(async move {
         let tmp = TempDir::new().unwrap();
-        let project_a = write_core_package(&tmp.join("project-a/Packages/Strada.Core"), ONE_BASE);
-        let project_b = write_core_package(&tmp.join("project-b/Packages/Strada.Core"), TWO_BASES);
-        let db = tmp.join("framework-knowledge.db");
+        let project_a =
+            write_core_package(&under(&tmp, "project-a/Packages/Strada.Core"), ONE_BASE);
+        let project_b =
+            write_core_package(&under(&tmp, "project-b/Packages/Strada.Core"), TWO_BASES);
+        let db = under(&tmp, "framework-knowledge.db");
         let store = Rc::new(open_store(&db));
         case(TwoProjects {
             project_a,
@@ -293,7 +295,7 @@ fn guard_a_package_this_project_has_no_source_for_is_still_served_from_a_clone_l
             resources: vec![],
             prompts: vec![],
             extracted_at: sb_rt::date_now(),
-            source_path: t.tmp.join("cache/modules"),
+            source_path: under(&t.tmp, "cache/modules"),
             source_origin: "cached".to_owned(),
             source_language: "csharp".to_owned(),
             file_count: 3.0,
@@ -368,7 +370,7 @@ fn one_store(case: impl AsyncFnOnce(OneStore) + 'static) {
     logging();
     sb_rt::run(async move {
         let tmp = TempDir::new().unwrap();
-        let db = tmp.join("framework-knowledge.db");
+        let db = under(&tmp, "framework-knowledge.db");
         let store = Rc::new(open_store(&db));
         case(OneStore { store, db, tmp }).await;
     })
@@ -389,7 +391,7 @@ fn project_view(
 fn promotes_a_cached_source_to_the_installation_when_the_project_now_resolves_it_with_no_content_change()
  {
     one_store(async |t| {
-        let core_path = write_core_package(&t.tmp.join("Strada.Core"), ONE_BASE);
+        let core_path = write_core_package(&under(&t.tmp, "Strada.Core"), ONE_BASE);
         let p = pipeline(&t.store, make_config(), Some(&core_path), None);
         boot(&p).await;
 
@@ -432,11 +434,11 @@ fn promotes_a_cached_source_to_the_installation_when_the_project_now_resolves_it
 #[test]
 fn corrects_a_legacy_row_wrongly_stamped_local_back_to_the_cache_it_really_is() {
     one_store(async |t| {
-        let cache_root = t.tmp.join("cache");
-        let cached_core = write_core_package(&format!("{cache_root}/core"), ONE_BASE);
+        let cache_root = under(&t.tmp, "cache");
+        let cached_core = write_core_package(&sb_js::path::join(&[&cache_root, "core"]), ONE_BASE);
         // Fresh cache dirs for the other packages too: the fallback reuses them.
-        write_core_package(&format!("{cache_root}/modules"), ONE_BASE);
-        write_core_package(&format!("{cache_root}/mcp"), ONE_BASE);
+        write_core_package(&sb_js::path::join(&[&cache_root, "modules"]), ONE_BASE);
+        write_core_package(&sb_js::path::join(&[&cache_root, "mcp"]), ONE_BASE);
         let p = pipeline(&t.store, fallback_config(&cache_root), None, None);
         boot(&p).await;
         let latest = t
@@ -481,7 +483,7 @@ fn corrects_a_legacy_row_wrongly_stamped_local_back_to_the_cache_it_really_is() 
 #[test]
 fn guard_an_unchanged_source_whose_origin_is_already_right_is_left_alone_and_still_skipped() {
     one_store(async |t| {
-        let core_path = write_core_package(&t.tmp.join("Strada.Core"), ONE_BASE);
+        let core_path = write_core_package(&under(&t.tmp, "Strada.Core"), ONE_BASE);
         let p = pipeline(&t.store, make_config(), Some(&core_path), None);
         boot(&p).await;
         let before = t
@@ -552,16 +554,16 @@ fn shared(case: impl AsyncFnOnce(Shared) + 'static) {
     sb_rt::run(async move {
         let tmp = TempDir::new().unwrap();
         // The shared framework cache: one physical directory.
-        let cache_dir = tmp.join("framework-cache");
-        let core = write_core_package(&format!("{cache_dir}/core"), ONE_BASE);
+        let cache_dir = under(&tmp, "framework-cache");
+        let core = write_core_package(&sb_js::path::join(&[&cache_dir, "core"]), ONE_BASE);
         // The other packages too, so the git fallback never reaches for the network.
-        write_core_package(&format!("{cache_dir}/modules"), ONE_BASE);
-        write_core_package(&format!("{cache_dir}/mcp"), ONE_BASE);
-        let project_a_root = tmp.join("project-a");
-        let project_b_root = tmp.join("project-b");
+        write_core_package(&sb_js::path::join(&[&cache_dir, "modules"]), ONE_BASE);
+        write_core_package(&sb_js::path::join(&[&cache_dir, "mcp"]), ONE_BASE);
+        let project_a_root = under(&tmp, "project-a");
+        let project_b_root = under(&tmp, "project-b");
         std::fs::create_dir_all(&project_a_root).unwrap();
         std::fs::create_dir_all(&project_b_root).unwrap();
-        let db = tmp.join("framework-knowledge.db");
+        let db = under(&tmp, "framework-knowledge.db");
         let store = Rc::new(open_store(&db));
         case(Shared {
             cache_dir,
