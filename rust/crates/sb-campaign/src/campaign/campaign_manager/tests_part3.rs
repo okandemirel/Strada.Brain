@@ -48,7 +48,7 @@ use super::fingerprint::HASHED;
 use super::manager::{
     Attach, BuildPlayer, CampaignManager, CampaignManagerOptions, RunAnswer, RunPlayer,
 };
-use super::part3_calls::{Part3Others, TicketBinding, TreeForClosure, set_part3_others};
+use super::part3_calls::{Part3Others, TicketBinding, TreeForClosure};
 use super::parts::{OtherParts, SettleWork};
 use super::repo::RepoState;
 use super::scope_gate::ScopeContext;
@@ -947,7 +947,7 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
         max_requirement_rows: get(setup, "maxRows").and_then(Value::as_number),
     });
     manager.set_other_parts(script.clone());
-    set_part3_others(Some(script.clone()));
+    manager.set_part3_others(Some(script.clone()));
     let cell = CampaignCell::new(storage.get("c1").unwrap().unwrap());
     Ground {
         _root: root,
@@ -1757,7 +1757,7 @@ async fn play(input: Value, pinned: bool) -> Value {
         results.push(Value::Object(result));
     }
     BUILDS.with(|b| *b.borrow_mut() = None);
-    set_part3_others(None);
+    g.manager.set_part3_others(None);
     g.manager.dispose().unwrap().await;
     Value::Array(results)
 }
@@ -1944,7 +1944,7 @@ fn bare(files: &[[&str; 2]], lock_timeout_ms: Option<f64>) -> (Ground, Rc<World>
 }
 
 async fn close(g: Ground) {
-    set_part3_others(None);
+    g.manager.set_part3_others(None);
     g.manager.dispose().unwrap().await;
 }
 

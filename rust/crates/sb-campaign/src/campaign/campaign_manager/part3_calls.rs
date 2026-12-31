@@ -52,29 +52,23 @@ pub trait Part3Others {
     ) -> Result<ReviewGateOutcome, Error>;
 }
 
-#[cfg(any(test, feature = "test-hooks"))]
-thread_local! {
-    static STAND_IN: std::cell::RefCell<Option<std::rc::Rc<dyn Part3Others>>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-#[cfg(any(test, feature = "test-hooks"))]
-pub fn set_part3_others(others: Option<std::rc::Rc<dyn Part3Others>>) {
-    STAND_IN.with(|s| *s.borrow_mut() = others);
-}
-
-#[cfg(any(test, feature = "test-hooks"))]
-fn others() -> Option<std::rc::Rc<dyn Part3Others>> {
-    STAND_IN.with(|s| s.borrow().clone())
-}
-
 impl CampaignManager {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn set_part3_others(&self, others: Option<std::rc::Rc<dyn Part3Others>>) {
+        *self.hooks.part3.borrow_mut() = others;
+    }
+
+    #[cfg(any(test, feature = "test-hooks"))]
+    fn part3_stand_in(&self) -> Option<std::rc::Rc<dyn Part3Others>> {
+        self.hooks.part3.borrow().clone()
+    }
+
     pub(crate) fn call_gdd_text_of(
         &self,
         campaign: Option<&CampaignCell>,
     ) -> Result<Option<JsString>, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(others) = others() {
+        if let Some(others) = self.part3_stand_in() {
             return others.gdd_text_of(campaign);
         }
         let snapshot = campaign.map(|cell| cell.with(|c| c.campaign.clone()));
@@ -83,7 +77,7 @@ impl CampaignManager {
 
     pub(crate) async fn call_tree_for_closure(&self) -> Result<TreeForClosure, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(others) = others() {
+        if let Some(others) = self.part3_stand_in() {
             return Ok(others.tree_for_closure().await);
         }
         self.tree_for_closure().await
@@ -91,7 +85,7 @@ impl CampaignManager {
 
     pub(crate) fn call_changed_only_prose(&self, milestone: &CampaignMilestone) -> bool {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(others) = others() {
+        if let Some(others) = self.part3_stand_in() {
             return others.changed_only_prose(milestone);
         }
         self.changed_only_prose(milestone)
@@ -106,7 +100,7 @@ impl CampaignManager {
         on_decision: DecisionSink,
     ) -> Result<T, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(others) = others() {
+        if let Some(others) = self.part3_stand_in() {
             let done = if campaign.is_none() {
                 run(String::new()).await
             } else {
@@ -134,7 +128,7 @@ impl CampaignManager {
         campaign: &CampaignCell,
     ) -> Result<ReviewGateOutcome, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(others) = others() {
+        if let Some(others) = self.part3_stand_in() {
             return others.gather_independent_review(campaign).await;
         }
         self.gather_independent_review(campaign).await

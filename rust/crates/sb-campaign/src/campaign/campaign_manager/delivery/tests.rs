@@ -41,7 +41,7 @@ use super::super::stubs_cam5::{Amended, NamedGdd};
 use super::super::tasks::{CampaignTasks, SettleListener};
 use super::super::{CampaignCell, CampaignManager, CampaignManagerOptions};
 use super::history::HowToRun;
-use super::{Cam4Parts, LedgerRead, RepoState, set_cam4_parts, set_run_ids};
+use super::{Cam4Parts, LedgerRead, RepoState, set_run_ids};
 use crate::Error;
 use crate::campaign::campaign_planner::{
     CoverageGaps, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
@@ -1219,10 +1219,6 @@ async fn play(scenario: Value) -> Value {
         base,
         manager: RefCell::default(),
     });
-    // `realParts`: part 3 answers for itself, over the scenario's own repository.
-    if flag(&options, "realParts") != Some(true) {
-        set_cam4_parts(Some(Rc::new(Fake(world.clone()))));
-    }
     let runs = Rc::new(Cell::new(0_u32));
     set_run_ids(Some(Box::new(move || {
         runs.set(runs.get() + 1);
@@ -1350,6 +1346,10 @@ async fn play(scenario: Value) -> Value {
     });
     *world.manager.borrow_mut() = Rc::downgrade(&manager);
     manager.set_other_parts(Rc::new(Fake(world.clone())));
+    // `realParts`: part 3 answers for itself, over the scenario's own repository.
+    if flag(&options, "realParts") != Some(true) {
+        manager.set_cam4_parts(Some(Rc::new(Fake(world.clone()))));
+    }
     if flag(&options, "history") == Some(true) {
         let world = world.clone();
         manager.set_project_history_recorder(Rc::new(move |input| {
@@ -1404,7 +1404,6 @@ async fn play(scenario: Value) -> Value {
         sb_rt::idle().await;
         steps.push(run.observed(result));
     }
-    set_cam4_parts(None);
     set_run_ids(None);
 
     let mut hashes = Vec::new();
@@ -1449,7 +1448,7 @@ pub(super) fn fixed_tree(manager: &Rc<CampaignManager>, revision: &str) {
         base: 0.0,
         manager: RefCell::new(Rc::downgrade(manager)),
     });
-    set_cam4_parts(Some(Rc::new(Fake(world.clone()))));
+    manager.set_cam4_parts(Some(Rc::new(Fake(world.clone()))));
     manager.set_other_parts(Rc::new(Fake(world)));
 }
 

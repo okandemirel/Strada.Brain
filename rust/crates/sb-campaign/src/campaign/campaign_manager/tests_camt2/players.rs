@@ -29,7 +29,7 @@ fn bounces_a_remediation_sprint_once_when_the_placeholder_art_count_did_not_drop
         let planner = FakePlanner::auditing(&[])
             .with_audit(&["Blossom sprites: the flowering stage has no sprite sheet"]);
         fx.start(fx.gated_options(planner));
-        *fx.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
+        *fx.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
 
         let id = fx.start_gdd("# GDD text", Some("docs/Game_GDD.md"));
         fx.wait_submitted(1).await;
@@ -66,7 +66,7 @@ fn bounces_a_remediation_sprint_once_when_the_placeholder_art_count_did_not_drop
         assert_eq!(bounced.budgets.attempts, 1.0); // a bounce is not a spent attempt
 
         // Eight real sprites added under new names; placeholders untouched.
-        *fx.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (103.0, 95.0)));
+        *fx.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(|| (103.0, 95.0)));
         let mcov1 = || {
             let stored = fx.get(&id);
             let found = stored.milestones.iter().find(|m| m.spec.id == "mcov1");

@@ -491,7 +491,7 @@ fn the_art_bounce_does_not_fight_a_gdd_that_asked_for_flat_art() {
         );
         without_flat.gdd_text = Some(painted.as_str().into());
         // The art did NOT drop, so the gate would fire on its own terms.
-        *h.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (20.0, 19.0)));
+        *h.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(|| (20.0, 19.0)));
         let bounce = |c: &Campaign| h.manager().placeholder_art_gate(c, &milestone).unwrap();
         // The pixels are identical; only the document differs.
         assert_eq!(bounce(&with_flat), None);
@@ -510,7 +510,7 @@ fn a_failed_remediation_attempt_retries_with_the_art_directive() {
             FakePlanner::auditing(&["Blossom sprites: the flowering stage has no sprite sheet"]),
             |_| {},
         );
-        *h.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
+        *h.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
         h.manager().attach_events();
 
         let campaign = h.begin("# GDD text");
@@ -542,7 +542,7 @@ fn real_sprites_added_under_new_names_satisfy_the_art_gate() {
         );
         let art = Rc::new(Cell::new((100.0, 95.0)));
         let read = art.clone();
-        *h.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(move || read.get()));
+        *h.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(move || read.get()));
         h.manager().attach_events();
 
         h.begin("# GDD text");
@@ -652,7 +652,7 @@ fn a_spent_coverage_remediation_sprint_is_not_a_delivery_when_the_tree_is_refuse
         );
         // The planned ladder passes its own delivery gate; the tree is refused only when
         // measured again at the partial delivery.
-        *h.manager().probes.structure.borrow_mut() = Some(Rc::new(|c: &Campaign| {
+        *h.manager().hooks.structure.borrow_mut() = Some(Rc::new(|c: &Campaign| {
             if c.milestones.iter().any(|m| m.spec.id.starts_with("mcov")) {
                 (
                     Some("The shipped scenes render NOTHING: 0 renderer components".to_owned()),
@@ -1915,7 +1915,7 @@ fn an_audio_remediation_sprint_is_not_judged_by_the_sprite_count() {
             ]),
             |_| {},
         );
-        *h.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
+        *h.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
         h.manager().attach_events();
         let campaign = h.begin("# GDD text");
         h.to_final_sprint().await;

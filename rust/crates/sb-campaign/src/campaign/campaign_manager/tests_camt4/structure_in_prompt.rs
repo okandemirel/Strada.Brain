@@ -146,7 +146,7 @@ fn keeps_a_tail_appended_after_the_block_and_re_measures_around_it() {
 fn attach_measured(prompt: &str, over: impl FnOnce(&mut Campaign), lines: Vec<String>) -> String {
     let rig = game();
     let manager = CampaignManager::new(rig.options());
-    *manager.probes.structure.borrow_mut() = Some(Rc::new(move |_| {
+    *manager.hooks.structure.borrow_mut() = Some(Rc::new(move |_| {
         (Some("the scenes render NOTHING".to_owned()), lines.clone())
     }));
     attach_with(&manager, &rig, prompt, over)

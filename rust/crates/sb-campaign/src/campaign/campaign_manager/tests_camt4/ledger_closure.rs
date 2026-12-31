@@ -25,7 +25,7 @@ use sb_contracts::agents::providers::provider_core_interface::{
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
 use sb_js::JsString;
 
-use super::super::delivery::{Cam4Parts, LedgerRead, RepoState, set_cam4_parts};
+use super::super::delivery::{Cam4Parts, LedgerRead, RepoState};
 use super::super::ledger_sync::closing_ledger;
 use super::{CampaignCell, CampaignManager, Rig, gaps, js, lossy, milestone, run_test};
 use crate::Error;
@@ -261,7 +261,6 @@ struct Paths {
 }
 
 fn paths(mode: Option<ScopeGateMode>, dirty: bool) -> Paths {
-    set_cam4_parts(Some(Rc::new(Tree { dirty })));
     let rig = Rig::new("project");
     let asked: Rc<RefCell<Vec<Vec<JsString>>>> = Rc::default();
     let seen = asked.clone();
@@ -273,6 +272,7 @@ fn paths(mode: Option<ScopeGateMode>, dirty: bool) -> Paths {
     let mut options = rig.options();
     options.scope_gate_mode = mode;
     let manager = CampaignManager::new(options);
+    manager.set_cam4_parts(Some(Rc::new(Tree { dirty })));
     Paths {
         rig,
         manager,
@@ -319,7 +319,6 @@ fn a_row_that_passed_on_the_current_revision_closes_with_no_resolver_call() {
         );
 
         let result = paths.manager.open_requirements(&campaign).await.unwrap();
-        set_cam4_parts(None);
 
         assert!(paths.asked.borrow().is_empty());
         assert!(result.open.is_empty());
@@ -409,6 +408,7 @@ fn a_failing_row_stays_open_although_a_landed_line_satisfies_the_word_match() {
             paths.rig.health.clone(),
         ));
         let manager = CampaignManager::new(options);
+        manager.set_cam4_parts(Some(Rc::new(Tree { dirty: false })));
         let campaign = campaign_with(
             &paths,
             Some(ledger_of(vec![refill.clone()])),
@@ -424,7 +424,6 @@ fn a_failing_row_stays_open_although_a_landed_line_satisfies_the_word_match() {
         );
 
         let result = manager.open_requirements(&campaign).await.unwrap();
-        set_cam4_parts(None);
 
         assert_eq!(chats.get(), 0);
         assert_eq!(result.open, [refill.encoded]);
@@ -472,7 +471,6 @@ fn a_pass_on_another_revision_a_superseded_check_or_a_weak_one_closes_nothing() 
         );
 
         let result = paths.manager.open_requirements(&campaign).await.unwrap();
-        set_cam4_parts(None);
 
         assert!(paths.asked.borrow().is_empty());
         assert_eq!(result.open, [old.encoded, superseded.encoded, weak.encoded]);
@@ -534,7 +532,6 @@ fn holds_every_blocking_row_not_only_those_a_coverage_sprint_carries() {
         let campaign = campaign_with(&paths, Some(ledger_of(rows)), vec![built()], None);
 
         let result = paths.manager.open_requirements(&campaign).await.unwrap();
-        set_cam4_parts(None);
 
         let open: Vec<String> = result
             .open
@@ -570,7 +567,6 @@ fn a_coverage_sprint_that_carries_no_row_still_goes_to_the_resolver_and_only_tha
         );
 
         let result = paths.manager.open_requirements(&campaign).await.unwrap();
-        set_cam4_parts(None);
 
         assert_eq!(paths.asked.borrow().concat(), [capability]);
         assert_eq!(result.open, [refill.encoded]);
@@ -603,7 +599,6 @@ fn binds_a_sprint_to_its_row_by_the_rows_lineage() {
         );
 
         let result = paths.manager.open_requirements(&campaign).await.unwrap();
-        set_cam4_parts(None);
 
         assert!(paths.asked.borrow().is_empty());
         assert_eq!(result.open, [current.encoded]);
@@ -623,7 +618,6 @@ fn on_a_tree_with_uncommitted_changes_no_row_closes_and_the_reason_is_given() {
         );
 
         let result = paths.manager.open_requirements(&campaign).await.unwrap();
-        set_cam4_parts(None);
 
         assert_eq!(result.open, [refill.encoded]);
         assert!(lossy(&result.audit_failed.unwrap()).contains("uncommitted changes"));
@@ -650,7 +644,6 @@ fn the_resolver_decides(mode: Option<ScopeGateMode>, with_ledger: bool, unreadab
         }
 
         let result = paths.manager.open_requirements(&campaign).await.unwrap();
-        set_cam4_parts(None);
 
         assert_eq!(paths.asked.borrow().len(), 1);
         assert!(result.open.is_empty());
@@ -712,7 +705,6 @@ fn a_coverage_sprint_for_a_row_records_the_row_and_shows_its_words_check_and_las
                     .gap_sprint(&c.campaign, 1.0, 0, &refill.encoded)
             })
             .unwrap();
-        set_cam4_parts(None);
 
         assert_eq!(sprint.spec.requirement_ids, Some(vec![refill.rid.clone()]));
         assert_eq!(sprint.spec.coverage_gap, Some(refill.encoded.clone()));
@@ -738,7 +730,6 @@ fn a_requirement_that_is_not_a_ledger_row_gets_the_same_sprint_as_before() {
 
         let with_ledger = sprint(Some(ledger_of(Vec::new())));
         let without = sprint(None);
-        set_cam4_parts(None);
 
         assert_eq!(with_ledger.spec.requirement_ids, None);
         assert_eq!(with_ledger, without);
