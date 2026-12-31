@@ -63,6 +63,7 @@ sb-campaign = { path = "../sb-campaign" }
 sb-codeintel = { path = "../sb-codeintel" }
 sb-unity = { path = "../sb-unity" }
 sb-workspace = { path = "../sb-workspace" }
+sb-speech = { path = "../sb-speech" }
 sb-log.workspace = true
 sb-values.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "signal", "time"] }
