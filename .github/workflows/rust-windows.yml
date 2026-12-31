@@ -1,5 +1,5 @@
-# The Rust workspace on Windows, where the launchers and installers ship too. For now it only
-# compiles; the tests of the crates named in rust/ci/windows-crates.txt follow once it does.
+# The Rust workspace on Windows, where the launchers and installers ship too: it compiles, then
+# runs the tests of the crates named in rust/ci/windows-crates.txt.
 name: Rust on Windows
 
 on:
@@ -34,18 +34,26 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 26.15.0
           cache: npm
       # The grammars are built from the npm packages' sources.
       - run: npm ci
-      - name: Check every target
+      # Every library and binary; test targets for the crates below the line W10-WIN2 takes
+      # over (those above still use std::os::unix in their tests).
+      - name: Check
         working-directory: rust
         run: |
           rustup show active-toolchain || rustup toolchain install
           set -o pipefail
-          cargo check --workspace --all-targets --keep-going 2>&1 | tee check.log
+          crates=$(tr -d '\r' < ci/windows-crates.txt | grep -v '^#' | sed '/^$/d; s/^/-p /' | tr '\n' ' ')
+          status=0
+          cargo check --workspace --keep-going 2>&1 | tee check.log || status=1
+          cargo check --all-targets --keep-going $crates 2>&1 | tee -a check.log || status=1
+          exit $status
       - name: What does not build
         if: failure()
         working-directory: rust
