@@ -3,6 +3,8 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use sb_js::json::{Object, Value};
 use sb_js::{JsError, JsString};
@@ -163,6 +165,8 @@ pub struct MetricsCollector {
     provider_name: RefCell<String>,
     read_only_mode: Cell<bool>,
     secrets_sanitized: Cell<f64>,
+    /// Redactions counted from any thread: see [`MetricsCollector::sanitized_counter`].
+    sanitized_elsewhere: Arc<AtomicU64>,
     tools_blocked: Cell<f64>,
     recent_token_usage: RefCell<Vec<TokenUsage>>,
     tool_call_counts: RefCell<Vec<(String, f64)>>,
@@ -208,6 +212,7 @@ impl MetricsCollector {
             provider_name: RefCell::new("unknown".to_owned()),
             read_only_mode: Cell::new(false),
             secrets_sanitized: Cell::new(0.0),
+            sanitized_elsewhere: Arc::default(),
             tools_blocked: Cell::new(0.0),
             recent_token_usage: RefCell::default(),
             tool_call_counts: RefCell::default(),
@@ -327,6 +332,12 @@ impl MetricsCollector {
         add(&self.secrets_sanitized, count.unwrap_or(1.0));
     }
 
+    /// The count of `recordSecretSanitized` for a redaction on a thread that does not hold this
+    /// collector: what is added here is in [`MetricsCollector::get_snapshot`].
+    pub fn sanitized_counter(&self) -> Arc<AtomicU64> {
+        self.sanitized_elsewhere.clone()
+    }
+
     pub fn record_tool_blocked(&self) {
         add(&self.tools_blocked, 1.0);
     }
@@ -348,7 +359,8 @@ impl MetricsCollector {
             memory_stats,
             read_only_mode: self.read_only_mode.get(),
             security_stats: Some(SecurityStats {
-                secrets_sanitized: self.secrets_sanitized.get(),
+                secrets_sanitized: self.secrets_sanitized.get()
+                    + self.sanitized_elsewhere.load(Ordering::Relaxed) as f64,
                 tools_blocked: self.tools_blocked.get(),
             }),
         }
