@@ -152,6 +152,8 @@ pub(super) struct Inner {
     /// The verdicts of settled runs, for events that arrive late.
     pub(super) settled_runs: RefCell<LinkedHashMap<String, SettledRun>>,
     pub(super) settlement_barrier: RefCell<Option<SettlementBarrier>>,
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub(super) evolution_ticks: RefCell<Vec<(Option<String>, f64)>>,
 }
 
 /// `LearningPipeline`. A clone is the same pipeline.
@@ -252,6 +254,8 @@ impl LearningPipeline {
             bayesian,
             auto_evolve_bar,
             event_bus,
+            #[cfg(any(test, feature = "test-hooks"))]
+            evolution_ticks: RefCell::default(),
             feedback_handler: std::cell::OnceCell::new(),
             embedding_queue,
             evolution_timer: RefCell::default(),
@@ -398,6 +402,11 @@ impl LearningPipeline {
 
     /// Evolution tick with error isolation: the next tick retries.
     pub fn tick_evolution(&self) {
+        #[cfg(any(test, feature = "test-hooks"))]
+        self.inner.evolution_ticks.borrow_mut().push((
+            self.inner.project_path.borrow().clone(),
+            self.inner.promotion_threshold.get(),
+        ));
         let _ = self.run_evolution();
     }
 
@@ -452,6 +461,11 @@ impl LearningPipeline {
 /// What the pipeline's tests reach into.
 #[cfg(any(test, feature = "test-hooks"))]
 impl LearningPipeline {
+    /// The project path and promotion threshold each evolution tick ran under.
+    pub fn evolution_ticks_for_tests(&self) -> Vec<(Option<String>, f64)> {
+        self.inner.evolution_ticks.borrow().clone()
+    }
+
     /// The matcher the pipeline built.
     pub fn matcher(&self) -> &PatternMatcher {
         &self.inner.matcher

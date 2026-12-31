@@ -1,6 +1,7 @@
 //! What the ported tests of the original reach on a prototype-built executor: its private
 //! methods, its mission fields, and the methods they replace on the instance. Tests only.
 
+use super::ports::ExecutorTasks;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -149,6 +150,23 @@ impl BackgroundExecutor {
 
     pub fn mission_retries_len_for_tests(&self) -> usize {
         self.mission.mission_retries.borrow().len()
+    }
+
+    /// The tracker `set_daemon_budget_tracker` was given.
+    pub fn daemon_budget_tracker_for_tests(
+        &self,
+    ) -> Option<std::rc::Rc<sb_budget::daemon::budget::budget_tracker::BudgetTracker>> {
+        self.daemon_budget_tracker.borrow().clone()
+    }
+
+    /// The manager `set_task_manager` was given.
+    pub fn task_manager_for_tests(&self) -> Option<Rc<dyn ExecutorTasks>> {
+        self.task_manager.borrow().clone()
+    }
+
+    /// Whether the campaign layer's design documents are wired.
+    pub fn has_campaign_design_docs_for_tests(&self) -> bool {
+        self.campaign_design_docs.borrow().is_some()
     }
 
     pub fn set_mission_retries_for_tests(&self, key: &str, spent: f64) {

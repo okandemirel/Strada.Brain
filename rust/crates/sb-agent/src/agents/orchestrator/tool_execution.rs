@@ -1124,6 +1124,11 @@ impl Orchestrator {
         if let Some(error) = refused_null_input(name, &input, &context) {
             return Err(error);
         }
+        if matches!(input, Value::Null)
+            && let Some(answer) = tool.execute_null(&context)
+        {
+            return answer.await;
+        }
         tool.execute(input_object(&input), context).await
     }
 

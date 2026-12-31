@@ -163,3 +163,16 @@ impl TierRouter {
         Ok(())
     }
 }
+
+impl sb_kernel::agent_core::routing::provider_router::TierRouterRef for TierRouter {
+    fn tier_provider(&self, tier: ModelTier) -> Result<(String, String), AppError> {
+        self.resolve_provider_config(tier)
+            .map(|config| (config.name, config.model))
+    }
+    fn escalation_tier(&self, tier: ModelTier) -> Option<ModelTier> {
+        self.get_escalation_tier(tier)
+    }
+    fn type_effective_tier(&self, r#type: &str, default_tier: ModelTier) -> ModelTier {
+        self.get_type_effective_tier(r#type, default_tier)
+    }
+}

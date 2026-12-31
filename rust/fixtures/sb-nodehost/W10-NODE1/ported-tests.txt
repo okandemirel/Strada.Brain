@@ -1,0 +1,13 @@
+The cases of the two test files whose counterpart so far stood in for `import()` or for the two
+packages, run here against the real helper (`it` title, then test binary::function). The other
+cases of both files have their counterparts in the fixtures of W7-EXT1 and W7-SPCH.
+
+# src/skills/skill-loader.test.ts
+namespaces tools correctly with skill_ prefix	w10_node1_skills_test::every_recorded_skill_loads_and_runs_as_it_did
+returns empty array when no entry point exists	w10_node1_skills_test::every_recorded_skill_loads_and_runs_as_it_did
+keeps metadata a class tool declares through getMetadata()	w10_node1_skills_test::every_recorded_skill_loads_and_runs_as_it_did
+
+# src/core/local-stt-engine.test.ts
+returns null when @huggingface/transformers is not installed	w10_node1_stt_test::every_recorded_speech_case_goes_as_it_did
+retries the model load after a transient failure instead of caching it	w10_node1_stt_test::every_recorded_speech_case_goes_as_it_did
+does not throw when called with no active pipeline	left out: it calls only disposeLocalStt, which has no caller in src (W7-13c)

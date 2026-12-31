@@ -132,7 +132,20 @@ features = ["test-hooks"]
 path = "../sb-records"
 features = ["test-hooks"]
 
-# The reaper's tick, driven by hand.
+# W10-ITG1: the portal tests reach the socket support of sb-web and the stand-ins of sb-agent.
+[dev-dependencies.serde_json]
+workspace = true
+[dev-dependencies.tempfile]
+version = "3"
+
+# W10-ITG1: the executor the board cases drive.
 [dev-dependencies.sb-tasks]
 path = "../sb-tasks"
 features = ["test-hooks"]
+
+# W10-ITG1: the model selection run moves the wall clock and answers the probe as the helper does.
+[dev-dependencies.sb-rt]
+workspace = true
+features = ["test-hooks"]
+[dev-dependencies.sb-testkit]
+path = "../sb-testkit"
