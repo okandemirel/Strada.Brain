@@ -47,4 +47,8 @@ pub struct BootHost {
     pub create_skill_manager: Rc<dyn Fn() -> SkillManager>,
     /// The configuration as the object the skill gates read their dot paths from.
     pub config_object: Rc<dyn Fn(&Config) -> Object>,
+    /// What the voice transcription reaches by import.
+    pub audio: sb_speech::core::incoming_audio_transcription::AudioServices,
+    /// `process.exit`.
+    pub exit: Rc<dyn Fn(i32)>,
 }

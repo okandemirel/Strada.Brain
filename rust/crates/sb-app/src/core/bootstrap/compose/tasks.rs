@@ -43,6 +43,7 @@ use crate::core::bootstrap_providers::apply_flat_fee_rates;
 use crate::core::bootstrap_spend_counters::{
     BudgetLedger, SpendCountersParams, StoredRateLimits, wire_spend_counters,
 };
+use crate::core::bootstrap_stages::bootstrap_stages_types::StoppableServer;
 use crate::core::bootstrap_stages::bootstrap_stages_types::TaskRuntimeStageResult;
 use crate::core::bootstrap_stages::device_installer::{HoldTarget, RegisteredTools};
 use crate::core::bootstrap_stages::stage_runtime::task_runtime::{
@@ -54,6 +55,7 @@ use crate::core::model_selection_boot::{
     ModelSelection, ModelSelectionParams, SelectionServed, start_model_selection,
 };
 use crate::core::promise::{resolved, started};
+use sb_rt::Task;
 
 fn meta<const N: usize>(pairs: [(&str, Value); N]) -> Option<Meta> {
     Some(pairs.into_iter().collect())
@@ -108,6 +110,15 @@ pub struct TasksPhase {
     pub budget: Rc<UnifiedBudgetManager>,
     pub project_history: ProjectHistoryRecorder,
     pub model_selection: Option<Rc<ModelSelection>>,
+}
+
+struct SelectionStop(Rc<ModelSelection>);
+
+impl StoppableServer for SelectionStop {
+    fn stop(self: Rc<Self>) -> Task<Result<(), String>> {
+        self.0.stop();
+        resolved(Ok(()))
+    }
 }
 
 /// Runs from the task runtime stage to model selection.
@@ -491,6 +502,10 @@ fn select_models(
         db: host.db.clone(),
         health: host.provider_health.clone(),
     })?);
+    phase
+        .stoppable_servers
+        .borrow_mut()
+        .push(Rc::new(SelectionStop(selection.clone())));
     let stopping = selection.clone();
     disposables.push(
         "modelSelection",

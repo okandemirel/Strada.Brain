@@ -84,7 +84,8 @@ pub struct ProvidersPhase {
     pub tool_registry: Rc<ToolRegistry>,
     pub metrics: Rc<MetricsCollector>,
     pub dashboard: Option<Rc<sb_web::dashboard::server::DashboardServer>>,
-    pub stoppable_servers: Vec<Rc<dyn StoppableServer>>,
+    /// Shared: later ranges add servers that the teardown of this boot stops too.
+    pub stoppable_servers: Rc<std::cell::RefCell<Vec<Rc<dyn StoppableServer>>>>,
     pub rate_limiter: Option<Rc<sb_security::security::rate_limiter::RateLimiter>>,
     pub metrics_storage: Option<Rc<MetricsStorage>>,
     pub metrics_recorder: Option<Rc<MetricsRecorder>>,
@@ -433,12 +434,14 @@ pub async fn compose_providers(
             Box::new(move || start(async move { dashboard.stop().await })),
         );
     }
+    let stoppable_servers = Rc::new(std::cell::RefCell::new(ops.stoppable_servers));
     {
-        let servers = ops.stoppable_servers.clone();
+        let servers = stoppable_servers.clone();
         disposables.push(
             "stoppableServers",
             Box::new(move || {
-                let stopping: Vec<_> = servers.iter().map(|s| s.clone().stop()).collect();
+                let held = servers.borrow().clone();
+                let stopping: Vec<_> = held.into_iter().map(|s| s.stop()).collect();
                 start(async move {
                     for server in stopping {
                         server.await?;
@@ -507,7 +510,7 @@ pub async fn compose_providers(
         tool_registry,
         metrics,
         dashboard: ops.dashboard,
-        stoppable_servers: ops.stoppable_servers,
+        stoppable_servers,
         rate_limiter: ops.rate_limiter,
         metrics_storage: ops.metrics_storage,
         metrics_recorder: ops.metrics_recorder,

@@ -329,6 +329,11 @@ impl DashboardServer {
         self.0.services.borrow_mut().workspace_bus = Some(bus);
     }
 
+    /// `dashboard["identityManager"]` is set.
+    pub fn has_identity_manager(&self) -> bool {
+        self.0.services.borrow().identity_manager.is_some()
+    }
+
     pub fn set_canvas_storage(&self, storage: Rc<CanvasStorage>) {
         self.0.services.borrow_mut().canvas_storage = Some(storage);
     }

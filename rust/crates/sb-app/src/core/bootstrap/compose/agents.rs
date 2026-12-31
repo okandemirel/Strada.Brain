@@ -117,6 +117,7 @@ impl ChainToolHost for ChainHost {
 }
 
 pub struct OrchestratorPhase {
+    pub chain_manager: Option<Rc<sb_learning::learning::chains::chain_manager::ChainManager>>,
     pub orchestrator: Rc<Orchestrator>,
     pub chat_work: ChatWork,
 }
@@ -217,7 +218,8 @@ pub async fn compose_orchestrator(
     let chains =
         started(async move { initialize_tool_chain_stage(params, &Default::default()).await })
             .await;
-    if let Some(manager) = chains.chain_manager {
+    let chain_manager = chains.chain_manager;
+    if let Some(manager) = chain_manager.clone() {
         disposables.push(
             "chainManager",
             Box::new(move || {
@@ -228,6 +230,7 @@ pub async fn compose_orchestrator(
     }
 
     Ok(OrchestratorPhase {
+        chain_manager,
         orchestrator,
         chat_work,
     })
