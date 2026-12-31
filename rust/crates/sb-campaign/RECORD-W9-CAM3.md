@@ -47,8 +47,8 @@ git in step with their clock).
 
 For `compileVerdict` and a device run's `note` the codec picks the key's place from the wording of the
 stored text. A hand-edited milestone without `attempts` is read differently (the type requires it).
-`timeBoxSplitFrom` and `acceptanceFile` are not written ([W6-22]); the held-out recorder drops
-`timeBoxSplitFrom`.
+`timeBoxSplitFrom` and `acceptanceFile` are not written ([W6-22]); both recorders drop
+`timeBoxSplitFrom` from the rows.
 
 Not run on a Mac. Recording with the platform set to darwin, and through a linked temporary folder,
 gave the same output.
@@ -63,6 +63,9 @@ gave the same output.
   `pub(crate) use claims::Claims`. `scope_gate.rs`: `Clone` on `ReviewAsGate`.
 - `tests_manager.rs`: the replay has a second mode that stands in for no part of the manager;
   `is_in_lineage` of its fake task system follows the parent chain. `tests_ported.rs`: the new field.
+- From the independent check, in `sb-acceptance`, not additive (stored key order):
+  `campaign_storage/codec/{evidence,merge,milestone}.rs`, and one expected literal in
+  `tests/codec_w6.rs`.
 - The branch of W9-CAM5 was merged here before that unit reached `feat/rust-next`.
 
 ## Left out, with the proof run again
@@ -88,6 +91,9 @@ gave the same output.
 `fixtures/sb-campaign/W9-CAM3/ported-tests.txt` lists the 748 cases earlier units left for these lines.
 None was ported here: each drives the TypeScript manager and needs that driver written in Rust.
 
+`mod.rs` still allows dead code. Without that line clippy names two functions, both in other parts'
+files: `set_part3_others` (`part3_calls.rs`) and `get` (`scope_gate.rs`); nothing in `settle/`.
+
 ## Await points
 
 Each line names, in order, the calls the function waits for (a call reached on several branches is
@@ -112,6 +118,11 @@ named once).
 - `measure_delivery` (`final_gate.rs`): `measure_build`, `measure_player_run`, `run_device_stage`, `start_revision`
 - `on_milestone_outcome` (`outcome.rs`): `call_ensure_ledger`, `tell`, `settle_completed`, `settle_unfinished`
 - `restore_acceptance` (`outcome.rs`): `restore_committed_acceptance`
+- `submit_current_milestone` (`submit.rs`): none (a recorded stop is landed detached)
+- `enqueue_settle` (`reconcile.rs`): the campaign's previous settle, or one yield when there is none;
+  then the work
+- `schedule_reconcile` (`reconcile.rs`): none itself; its timer enqueues
+  `reconcile_milestone_after_settle`
 - `handle_task_settled` (`reconcile.rs`): none
 - `land_queued_stop` (`reconcile.rs`): `land_cancelled_sprint`
 - `land_cancelled_sprint` (`reconcile.rs`): `tell`
