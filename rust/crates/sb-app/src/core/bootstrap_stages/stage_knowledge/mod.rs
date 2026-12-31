@@ -15,7 +15,7 @@ use sb_log::runtime_paths::Env;
 use sb_records::dashboard::metrics::{MemoryStats as PrometheusMemoryStats, MetricsCollector};
 use sb_records::metrics::metrics_recorder::MetricsRecorder;
 use sb_records::metrics::metrics_storage::MetricsStorage;
-use sb_rt::{Task, start, yield_now};
+use sb_rt::{Task, all, start, yield_now};
 use sb_sqlite::Db;
 use sb_web::dashboard::prometheus::{PrometheusMetrics, PrometheusOptions};
 use sb_web::dashboard::server::DashboardServer;
@@ -29,7 +29,6 @@ use super::bootstrap_stages_types::{
     KnowledgeStageDeps, KnowledgeStageResult, OpsMonitoringStageDeps, OpsMonitoringStageResult,
     StoppableServer,
 };
-use crate::core::bootstrap_channels::memory_stats_value;
 use crate::core::bootstrap_memory::BootMemory;
 use crate::core::promise::started;
 
@@ -198,8 +197,8 @@ pub async fn initialize_ops_monitoring_stage<Mem: StatsMemory + ?Sized + 'static
                 allowed_origins: config.websocket_dashboard.allowed_origins.clone(),
                 metrics: metrics.clone(),
                 get_memory_stats: Rc::new(move || {
-                    let stats = stats.as_ref()?.get_stats().ok()?;
-                    Some(memory_stats_value(&stats))
+                    let stats = stats.as_ref()?.get_stats_view().ok()?;
+                    Some(Value::Object(stats))
                 }),
                 get_plugins_stats: None,
                 allowed_hosts: None,
@@ -259,13 +258,20 @@ pub async fn initialize_ops_monitoring_stage<Mem: StatsMemory + ?Sized + 'static
     if let Err(error) = listening {
         // A listener that fails to start aborts boot, and the servers started before it are
         // not on the teardown stack yet.
-        let mut stops: Vec<_> = stoppable.iter().map(|s| s.clone().stop()).collect();
+        // `async (server) => server.stop()`: an answer that is a promise itself is taken over in
+        // a turn of its own.
+        let stop = |server: Rc<dyn StoppableServer>| {
+            start(async move {
+                let stopping = server.stop();
+                yield_now().await;
+                stopping.await
+            })
+        };
+        let mut stops: Vec<_> = stoppable.iter().map(|s| stop(s.clone())).collect();
         if let Some(dashboard) = &dashboard {
-            stops.push(StoppableServer::stop(dashboard.clone()));
+            stops.push(stop(dashboard.clone()));
         }
-        for stop in stops {
-            let _ = stop.await;
-        }
+        all(stops).await;
         return Err(error);
     }
 

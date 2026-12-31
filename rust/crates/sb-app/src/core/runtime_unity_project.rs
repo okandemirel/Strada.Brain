@@ -94,11 +94,12 @@ fn unity_command_lines(platform: &str, spawn_sync: &dyn SpawnSync) -> Vec<String
         timeout: 0.0,
     };
     match spawn_sync.spawn_sync(command, args, options) {
+        // The last piece ends at no line feed, so its carriage return stays.
         Ok(result) if result.error.is_none() && result.status == Some(0) => result
             .stdout
             .unwrap_or_default()
+            .replace("\r\n", "\n")
             .split('\n')
-            .map(|line| line.strip_suffix('\r').unwrap_or(line))
             .filter(|line| !line.is_empty())
             .map(str::to_owned)
             .collect(),

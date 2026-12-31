@@ -283,10 +283,7 @@ pub fn start_model_selection(params: ModelSelectionParams) -> Option<ModelSelect
         let refused = roster.clone();
         uninstall.push(install_probed_shape(
             Rc::new(move |seat, model| asked.response_format(seat, model)),
-            Rc::new(move |seat, model| {
-                // The roster write is the only thing this can fail at.
-                let _ = refused.set_response_format(seat, model, false);
-            }),
+            Rc::new(move |seat, model| refused.set_response_format(seat, model, false)),
         ));
         scheduler.start(None);
         let served_of = catalog.clone();

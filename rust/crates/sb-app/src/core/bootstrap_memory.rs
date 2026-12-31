@@ -359,7 +359,7 @@ pub async fn initialize_memory(
         Err(error) => {
             // A failure after initialize() must shut the instance down before the fallback
             // opens the same directory. Abandoning it anyway: the fallback must still run.
-            let _ = agentdb.shutdown().await;
+            start(async move { drop(agentdb.shutdown().await) }).await;
             let _ = logger.warn(
                 "AgentDB initialization failed, falling back to FileMemoryManager",
                 meta([("error", error.message.as_str().into())]),

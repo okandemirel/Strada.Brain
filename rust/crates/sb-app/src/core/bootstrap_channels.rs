@@ -13,10 +13,9 @@ use sb_channels::channels::slack::app::{
 use sb_channels::channels::telegram::channel::{TelegramChannel, TelegramDeps, TelegramRateLimit};
 use sb_config::config::config_types::Config;
 use sb_contracts::AppError;
-use sb_contracts::memory::manager::MemoryStats;
 use sb_contracts::memory::memory_interface::IMemoryManager;
 use sb_instance::core::operator_credential::operator_credential_path;
-use sb_js::json::{Object, Value};
+use sb_js::json::Value;
 use sb_log::runtime_paths::{Env, RuntimePaths};
 use sb_log::{Meta, logger::Logger};
 use sb_records::dashboard::metrics::MetricsCollector;
@@ -69,6 +68,10 @@ pub fn initialize_channel<'a>(
             let kinds = members.iter().map(|m| m.as_str());
             let hub = build_hub(kinds, config, auth, host).await?;
             return Ok(Rc::new(hub) as Rc<dyn HubMember>);
+        }
+        if matches!(channel_type, "slack" | "teams") {
+            // `await import(...)`.
+            sb_rt::yield_now().await;
         }
         build_channel(channel_type, config, auth, host)
     })
@@ -213,31 +216,6 @@ pub struct DashboardHost {
     pub machine: Rc<dyn Fn() -> Machine>,
 }
 
-/// The `MemoryStats` object, members in the order the interface declares them.
-pub(crate) fn memory_stats_value(stats: &MemoryStats) -> Value {
-    let mut out = Object::new();
-    out.insert("totalEntries", stats.total_entries);
-    out.insert(
-        "entriesByType",
-        Value::Object(stats.entries_by_type.clone()),
-    );
-    out.insert(
-        "entriesByImportance",
-        Value::Object(stats.entries_by_importance.clone()),
-    );
-    out.insert("conversationCount", stats.conversation_count);
-    out.insert("noteCount", stats.note_count);
-    out.insert("errorCount", stats.error_count);
-    out.insert("archivedCount", stats.archived_count);
-    out.insert("hasAnalysisCache", stats.has_analysis_cache);
-    out.insert("storageSizeBytes", stats.storage_size_bytes);
-    if let Some(at) = stats.last_compacted_at {
-        out.insert("lastCompactedAt", at);
-    }
-    out.insert("averageQueryTimeMs", stats.average_query_time_ms);
-    Value::Object(out)
-}
-
 pub async fn initialize_dashboard(
     config: &Config,
     metrics: Rc<MetricsCollector>,
@@ -255,8 +233,8 @@ pub async fn initialize_dashboard(
             port: config.dashboard.port as u16,
             metrics,
             get_memory_stats: Rc::new(move || {
-                let stats = memory_manager.as_ref()?.get_stats().ok()?;
-                Some((stats.total_entries, stats.has_analysis_cache))
+                let stats = memory_manager.as_ref()?.get_stats_view().ok()?;
+                Some(Value::Object(stats))
             }),
             // The portal proxies browser mutations here and forwards their `Origin`, so its
             // port is the one foreign loopback port the same-origin gate may trust.
