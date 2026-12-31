@@ -45,6 +45,31 @@ fn builds_from_the_environment_and_the_install_folder() {
     .unwrap();
 }
 
+/// The web channel looks for the maintenance lock where the other stores do: a lock in a
+/// `~/.strada` that `STRADA_HOME` moved away from is not its concern.
+#[test]
+fn the_web_channel_takes_the_state_folder_from_strada_home() {
+    let home = sb_replay::TempDir::new().unwrap();
+    let root = home.join("").trim_end_matches('/').to_owned();
+    sb_rt::run(async move {
+        let plain = product_host(options(&root)).unwrap();
+        #[cfg(not(windows))]
+        assert_eq!(
+            plain.channel_host.web.strada_home,
+            format!("{root}/.strada")
+        );
+        let mut moved = options(&root);
+        let state = format!("{root}/state");
+        moved.env.insert("STRADA_HOME".to_owned(), state.clone());
+        let host = product_host(moved).unwrap();
+        assert_eq!(host.channel_host.web.strada_home, state);
+        drop(plain);
+        Ok::<(), String>(())
+    })
+    .unwrap()
+    .unwrap();
+}
+
 #[test]
 fn the_package_watcher_reports_what_changes_and_stops_when_closed() {
     let folder = sb_replay::TempDir::new().unwrap();

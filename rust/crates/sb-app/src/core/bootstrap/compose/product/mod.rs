@@ -86,6 +86,13 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         .filter(|_| cfg!(unix))
         .cloned()
         .unwrap_or_else(sb_log::runtime_paths::home_dir);
+    let launch_cwd = sb_log::runtime_paths::resolve_launch_cwd(&env, &home);
+    let strada_home = sb_log::runtime_paths::resolve_strada_home(
+        &env,
+        &home,
+        &launch_cwd,
+        sb_log::runtime_paths::Platform::current(),
+    );
     let fetch = Client::global();
     let pinned = Rc::new(SocketTransport::new(TlsTrust::default()));
     let speech = SpeechNet {
@@ -123,7 +130,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
             db.clone(),
             channel_env.clone(),
             web_static.to_vec(),
-            sb_js::path::join(&[&home, ".strada"]),
+            strada_home,
         ),
         env: channel_env,
         hub_owners: Rc::new(|| OwnerStoreOption::Default),
