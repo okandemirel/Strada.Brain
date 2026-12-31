@@ -3,6 +3,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod acceptance_in_prompt;
 mod attached_design;
 mod budget_wait;
 mod coarse_clock;
@@ -11,9 +12,14 @@ mod design_doc;
 mod dispose;
 mod entry_point;
 mod gdd_discovery;
+mod ledger_closure;
+mod ledger_lifecycle;
+mod prose_only;
 mod reconnect;
 mod repository_probes;
+mod review_gate;
 mod revive_words;
+mod structure_in_prompt;
 mod unattended_question;
 
 use std::cell::{Cell, RefCell};

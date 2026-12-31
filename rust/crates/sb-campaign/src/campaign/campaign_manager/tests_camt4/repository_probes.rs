@@ -1,12 +1,14 @@
 //! `src/campaign/campaign-repository-probes.test.ts`: a project with no repository costs no git
 //! process. The git commands asked are those of a recording `git` first on `PATH`; the case runs
-//! again in a child process for that, so that no other test is touched.
+//! again in a child process for that, so that no other test is touched. The third case is W9-CAM4's
+//! (`part3.json`).
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::process::Command;
 
 use sb_replay::TempDir;
 
+use super::super::repo::RepoState;
 use super::{CampaignManager, Rig, run_test, write};
 
 const ASKED: &str = "CAMT4_GIT_ASKED";
@@ -90,8 +92,6 @@ fn answers_every_probe_without_starting_git() {
     });
 }
 
-use super::super::repo::RepoState;
-
 #[test]
 fn still_asks_git_when_git_dir_points_it_at_a_repository_elsewhere() {
     let elsewhere = TempDir::new().unwrap();
@@ -113,44 +113,5 @@ fn still_asks_git_when_git_dir_points_it_at_a_repository_elsewhere() {
         );
         manager(&rig).project_revision_async().await;
         assert!(asked() > 0);
-    });
-}
-
-#[test]
-fn still_asks_git_and_reads_the_revision_once_the_project_is_a_repository() {
-    if in_a_child(
-        "still_asks_git_and_reads_the_revision_once_the_project_is_a_repository",
-        &[],
-    ) {
-        return;
-    }
-    run_test(async {
-        let rig = project();
-        let git = |args: &[&str]| {
-            let out = Command::new("git")
-                .arg("-C")
-                .arg(&rig.project)
-                .args(["-c", "user.email=t@example.invalid", "-c", "user.name=t"])
-                .args(args)
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .output()
-                .unwrap();
-            assert!(out.status.success(), "git {args:?}");
-            String::from_utf8(out.stdout).unwrap().trim().to_owned()
-        };
-        git(&["init", "-q"]);
-        git(&["add", "-A"]);
-        git(&["commit", "-q", "-m", "first"]);
-        let head = git(&["rev-parse", "HEAD"]);
-        let before = asked();
-
-        let manager = manager(&rig);
-        assert_eq!(manager.project_revision_async().await, head);
-        assert_eq!(
-            manager.project_repo_state_async().await,
-            RepoState::Revision
-        );
-        assert!(asked() > before);
     });
 }

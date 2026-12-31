@@ -84,6 +84,13 @@ pub(crate) struct Structure {
     pub lines: Vec<JsString>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The measurement a test gives in place of the project's.
+    pub(crate) static MEASURED_STRUCTURE: std::cell::RefCell<Option<Structure>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 /// `{ run, missing? }` of the campaign's own run of the suite.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct SuiteMeasurement {
@@ -632,6 +639,10 @@ impl CampaignManager {
         &self,
         campaign: &Campaign,
     ) -> Result<Structure, Error> {
+        #[cfg(test)]
+        if let Some(given) = MEASURED_STRUCTURE.with_borrow(Clone::clone) {
+            return Ok(given);
+        }
         match self.structure_of(campaign) {
             Ok(structure) => Ok(structure),
             Err(error) => {
