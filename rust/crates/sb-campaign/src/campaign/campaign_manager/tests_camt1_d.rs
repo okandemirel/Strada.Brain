@@ -1,7 +1,7 @@
 //! `campaign-manager.test.ts`, the cases starting in lines 2674-4004 (`W9-CAMT1`).
 //!
 //! The `it.each` at line 3349 (the envelope commit, eleven layouts) is replayed by
-//! `tests_part3.rs`.
+//! `tests_part3.rs`; three layouts run here too.
 
 #![allow(clippy::unwrap_used)]
 
@@ -32,6 +32,11 @@ use crate::re::{Rx, js_regex};
 js_regex!(
     COMMIT_NOTE_RE,
     r"Committed \d+ file\(s\) as `[0-9a-f]+`:",
+    ""
+);
+js_regex!(
+    ENVELOPE_NOTE_RE,
+    r"^ Committed \d+ file\(s\) as `[0-9a-f]+`: .*SprintWork\.cs",
     ""
 );
 
@@ -1062,6 +1067,101 @@ fn keeps_recordings_and_strada_out_of_the_envelope_and_untracks_what_was_swept_i
         assert!(std::path::Path::new(&h.path("Recordings/old-run/frame_0.png")).exists());
         assert_eq!(h.stored(&id).state, CampaignState::Executing);
     });
+}
+
+/// Only the layouts whose seed commit tracks a capture. All eleven are replayed by
+/// `tests_part3.rs`, from a project that holds none.
+struct Layout {
+    name: &'static str,
+    ignore: &'static str,
+    info_exclude: Option<&'static str>,
+}
+
+const LAYOUTS: [Layout; 3] = [
+    Layout {
+        name: ".strada/ ignored, Recordings/ not",
+        ignore: ".strada/\n",
+        info_exclude: None,
+    },
+    Layout {
+        name: ".strada/ ignored through .git/info/exclude, not .gitignore",
+        ignore: "",
+        info_exclude: Some(".strada/\n"),
+    },
+    Layout {
+        name: "nothing ignored",
+        ignore: "",
+        info_exclude: None,
+    },
+];
+
+async fn envelope_commit(h: &mut H, layout: &Layout) {
+    let name = layout.name;
+    let root = h.project_root.clone();
+    let ledger = h.path(".strada/ledger.json");
+    init_repo(&root, "test@test.local", "Test");
+    if let Some(exclude) = layout.info_exclude {
+        h.write_project(".git/info/exclude", exclude);
+    }
+    h.write_project(".gitignore", layout.ignore);
+    commit_all(&root, "seed");
+    // The seed swept the harness's own verdict in: the envelope has to untrack it.
+    assert_ne!(git(&root, &["ls-files", "--", "Recordings"]), "", "{name}");
+
+    h.write_project("SprintWork.cs", "class SprintWork {}");
+    write(&ledger, "{\"v\":2}");
+    h.write_project("Recordings/this-run/frame_0.png", "y");
+
+    let campaign = campaign_of(h, "c1", &["m1"]);
+    campaign.with(|c| c.milestones[0].spec.title = js("Sprint one"));
+    let note = h
+        .manager
+        .commit_milestone_work(&campaign, "m1")
+        .await
+        .unwrap()
+        .to_string_lossy();
+
+    assert!(matches(&ENVELOPE_NOTE_RE, &note), "{name}: {note}");
+    assert!(
+        git(&root, &["log", "-1", "--pretty=%s"]).contains("milestone green"),
+        "{name}"
+    );
+    assert!(
+        git(&root, &["show", "--name-only", "--format=", "HEAD"]).contains("SprintWork.cs"),
+        "{name}"
+    );
+    assert_eq!(
+        git(&root, &["ls-files", "--", ".strada", "Recordings"]).trim(),
+        "",
+        "{name}"
+    );
+    assert_eq!(
+        campaign.with(|c| c.milestones[0].evidence.commits.clone()),
+        Some(vec![git(&root, &["rev-parse", "HEAD"]).trim().to_owned()]),
+        "{name}"
+    );
+    // Excluded or ignored, a capture frame is never even hashed.
+    let blob = git(
+        &root,
+        &["hash-object", "--", "Recordings/this-run/frame_0.png"],
+    );
+    assert!(
+        git_with(&root, &["cat-file", "-e", blob.trim()], &[]).is_err(),
+        "{name}"
+    );
+}
+
+/// commits the sprint's work: %s
+///
+/// commits the sprint's work: .strada/ ignored, Recordings/ not
+/// commits the sprint's work: .strada/ ignored through .git/info/exclude, not .gitignore
+/// commits the sprint's work: nothing ignored
+#[test]
+fn commits_the_sprints_work_whatever_the_project_ignores() {
+    for layout in &LAYOUTS {
+        println!("layout: {}", layout.name);
+        case(async move |h| envelope_commit(h, layout).await);
+    }
 }
 
 // ---- coverage and receipts ----
