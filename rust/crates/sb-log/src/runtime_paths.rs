@@ -70,11 +70,6 @@ fn laid() -> RwLockReadGuard<'static, Laid> {
     LAID.read().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// What `setenv` takes.
-fn takes(name: &str, value: &str) -> bool {
-    !name.is_empty() && !name.contains(['=', '\0']) && !value.contains('\0')
-}
-
 /// From here on the process environment is `env`, which the program built over its own: what
 /// `process.env` holds in the original once a `.env` was loaded. `removed` are the names that
 /// were deleted from it.
@@ -83,15 +78,13 @@ pub fn lay_env(env: &Env, removed: &[String]) {
         .iter()
         .filter(|(name, value)| {
             let own = std::env::var_os(name);
-            takes(name, value)
-                && own.as_ref().map(|v| v.to_string_lossy()).as_deref() != Some(value.as_str())
+            own.as_ref().map(|v| v.to_string_lossy()).as_deref() != Some(value.as_str())
         })
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
     let mut laid = LAID.write().unwrap_or_else(PoisonError::into_inner);
     laid.set = set;
-    laid.removed
-        .extend(removed.iter().filter(|name| takes(name, "")).cloned());
+    laid.removed.extend(removed.iter().cloned());
     laid.removed.retain(|name| !env.contains_key(name));
     if laid.loaded.is_none() {
         let loaded = text_env(vars_of(&laid));
@@ -115,15 +108,14 @@ fn vars_of(laid: &Laid) -> Vec<(OsString, OsString)> {
     vars
 }
 
+/// A name that stands there twice has its first value.
 fn text_env(vars: Vec<(OsString, OsString)>) -> Env {
-    vars.into_iter()
-        .map(|(k, v)| {
-            (
-                k.to_string_lossy().into_owned(),
-                v.to_string_lossy().into_owned(),
-            )
-        })
-        .collect()
+    let mut env = Env::new();
+    for (name, value) in vars {
+        env.entry(name.to_string_lossy().into_owned())
+            .or_insert_with(|| value.to_string_lossy().into_owned());
+    }
+    env
 }
 
 /// `process.env` as a list, for a child or a store that takes all of it.
@@ -137,8 +129,15 @@ pub fn process_env() -> Env {
 }
 
 /// Gives a child that inherits this process's environment what `process.env` differs in. Call it
-/// before the variables a site sets itself.
+/// before the variables a site sets itself. Node hands the environment on as text: bytes that
+/// are not UTF-8 become U+FFFD.
 pub fn apply_env(command: &mut Command) {
+    for (name, value) in std::env::vars_os() {
+        if name.to_str().is_none() || value.to_str().is_none() {
+            command.env_remove(&name);
+            command.env(&*name.to_string_lossy(), &*value.to_string_lossy());
+        }
+    }
     let laid = laid();
     command.envs(&laid.set);
     for name in &laid.removed {
@@ -176,6 +175,12 @@ pub fn loaded_env_var_os(name: &str) -> Option<OsString> {
         Some(loaded) => loaded.get(name).map(Into::into),
         None => std::env::var_os(name),
     }
+}
+
+/// The whole environment right after the first `.env` was loaded, once one was laid: from then on
+/// no `.env` is to be read again but by the reload after the setup.
+pub fn loaded_env() -> Option<Env> {
+    laid().loaded.clone()
 }
 
 /// `os.homedir()`: `HOME` when set, empty or not, else the account's.
@@ -390,4 +395,17 @@ pub fn initialize_runtime_environment(
         })?;
     }
     Ok(runtime)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::text_env;
+
+    /// As `process.env` of a Node started with `ZZ_A=1` and `ZZ_A=2`.
+    #[test]
+    fn a_name_that_stands_twice_has_its_first_value() {
+        let vars = ["1", "2"].map(|value| ("ZZ_A".into(), value.into()));
+        let env = text_env(vars.into());
+        assert_eq!(env.get("ZZ_A").map(String::as_str), Some("1"));
+    }
 }

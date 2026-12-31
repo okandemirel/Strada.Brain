@@ -17,3 +17,35 @@ removed keys are dropped, a named one comes back	w10_env1_replay::every_reader_s
 what a child is left	w10_env1_process::a_child_is_left_what_node_leaves_it
 #
 # Cases earlier units left for these files: none found in `rust/fixtures/**/ported-tests.txt`.
+#
+# Recorded by `heldout.ts`.
+quotes, comments and blanks	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+several lines in one value	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+export, colon and odd names	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+a name given twice	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+line ends and a byte order mark	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+bytes that are no text	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+NUL in a value and beside a name	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+a value of the process that is no text	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+a value of the process that is the replacement character	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+empty in the process, given in .env	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+empty in .env	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+no .env	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+.env is a folder	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+.env is a link to nothing	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+.env is a link	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+.env moves the home folder of Strada	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+.env moves the home folder of Strada, then a reload	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+.env moves HOME, under which the folder is	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+.env gives a DOTENV_KEY, no vault	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+.env gives a DOTENV_KEY, a vault stands beside it	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+DOTENV_KEY in the process, no vault	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+an empty DOTENV_KEY in the process	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+zone: only in .env	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+zone: a reload gives one	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+zone: a reload gives another than .env	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+zone: a reload gives another than the process	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+three reloads	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+a reload over values that are no text	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+a reload with NUL	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it
+a reload of home and temporary folder	w10_env1_heldout::a_dotenv_of_any_shape_is_laid_as_the_original_lays_it

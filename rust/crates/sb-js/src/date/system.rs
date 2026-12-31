@@ -7,7 +7,7 @@
 //! POSIX zone string, else UTC.
 
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, PoisonError, RwLock};
 
 use super::tz::Zone;
 use super::zone_ids::RESOLVED;
@@ -21,21 +21,28 @@ pub struct SystemZone {
     pub zone: Zone,
 }
 
-static GIVEN_TZ: OnceLock<String> = OnceLock::new();
+/// The `TZ` that was given last, and its zone.
+static GIVEN: RwLock<Option<(String, &'static SystemZone)>> = RwLock::new(None);
 
-/// The `TZ` of `process.env` when a `.env` gave one the process was not started with. It has to
-/// be said before the zone is first asked for.
+/// The `TZ` of `process.env` when a `.env` was loaded: from here on it is the process's zone, as
+/// setting `process.env.TZ` makes it in Node.
 pub fn set_process_tz(tz: &str) {
-    let _ = GIVEN_TZ.set(tz.to_owned());
+    let mut given = GIVEN.write().unwrap_or_else(PoisonError::into_inner);
+    if given.as_ref().is_none_or(|(before, _)| before != tz) {
+        // Kept for good, as the zones handed out are: a program loads a `.env` a few times.
+        let zone = Box::leak(Box::new(host_zone(Some(tz))));
+        *given = Some((tz.to_owned(), zone));
+    }
 }
 
-/// The process's zone, read once: the app never changes `TZ`.
+/// The process's zone: the one given last, else the one it was started with, read once.
 pub fn system_zone() -> (Option<&'static str>, &'static Zone) {
-    static SYSTEM: OnceLock<SystemZone> = OnceLock::new();
-    let system = SYSTEM.get_or_init(|| {
-        let tz = GIVEN_TZ.get().cloned().or_else(|| std::env::var("TZ").ok());
-        host_zone(tz.as_deref())
-    });
+    static OWN: OnceLock<SystemZone> = OnceLock::new();
+    let given = GIVEN.read().unwrap_or_else(PoisonError::into_inner);
+    let system = match &*given {
+        Some((_, zone)) => zone,
+        None => OWN.get_or_init(|| host_zone(std::env::var("TZ").ok().as_deref())),
+    };
     (system.id.as_deref(), &system.zone)
 }
 
