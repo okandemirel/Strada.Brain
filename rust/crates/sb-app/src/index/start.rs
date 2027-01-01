@@ -4,7 +4,6 @@ use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 
-use sb_config::core::setup_env_reload::{ReloadEnvOptions, reload_env_after_setup};
 use sb_contracts::AppError;
 use sb_instance::core::daemon_mode::should_enable_daemon_mode;
 use sb_instance::core::runtime_lifecycle::{
@@ -37,6 +36,7 @@ use crate::core::shutdown_handlers::{
     Failure, ShutdownHandlerOptions, ShutdownStep, StdConsole, setup_shutdown_handlers,
 };
 use crate::core::terminal_wizard::{SetupMethod, TerminalWizardDeps, run_terminal_wizard};
+use crate::environment;
 
 const MAX_WIZARD_ATTEMPTS: u32 = 3;
 
@@ -132,14 +132,9 @@ fn reload_env(cli: &Cli, wizard: &SetupWizard) -> Result<(), Leave> {
         env: Some(env.clone()),
         ..RuntimePathOptions::default()
     });
-    reload_env_after_setup(ReloadEnvOptions {
-        path: &file,
-        env: &mut env,
-        process_env: None,
-        removed_keys: &removed,
-        home_dir: &runtime_paths::home_dir(),
-    })
-    .map_err(Leave::thrown)?;
+    environment::reload(&mut env, &file, &removed).map_err(Leave::thrown)?;
+    // It serves on until the app has started, and reads `process.env` at each request.
+    wizard.set_env(env.clone());
     sb_config::config::config::reset_config_cache();
     Ok(())
 }

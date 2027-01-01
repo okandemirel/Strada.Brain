@@ -65,6 +65,8 @@ pub fn launcher_env(env: &mut Env, install_root: &str, args: &[String], cwd: &st
 fn options(env: &Env) -> RuntimePathOptions {
     RuntimePathOptions {
         env: Some(env.clone()),
+        // `os.homedir()` asks `process.env`, where the `.env` may have named it.
+        home_dir: env.get("HOME").filter(|_| !cfg!(windows)).cloned(),
         ..RuntimePathOptions::default()
     }
 }
@@ -107,17 +109,9 @@ pub enum PrepareError {
 }
 
 /// Everything before the command: the launcher's variables, the `.env`, and the move to the
-/// configuration root, which is made when it is not a source checkout.
-pub fn prepare(
-    env: Env,
-    install_root: &str,
-    args: &[String],
-) -> Result<RuntimePaths, PrepareError> {
-    Ok(prepare_environment(env, install_root, args)?.0)
-}
-
-/// [`prepare`], with the environment it built: what `process.env` holds in the original from
-/// here on. The program hands it to [`environment::adopt`] and to the composition.
+/// configuration root, which is made when it is not a source checkout. The environment it
+/// returns is what `process.env` holds in the original from here on: the program hands it to
+/// [`environment::adopt`] and to the composition.
 pub fn prepare_environment(
     mut env: Env,
     install_root: &str,
