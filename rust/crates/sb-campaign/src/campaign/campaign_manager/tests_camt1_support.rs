@@ -327,7 +327,7 @@ impl H {
     }
 
     pub(super) fn path(&self, relative: &str) -> String {
-        format!("{}/{relative}", self.project_root)
+        sb_js::path::join(&[&self.project_root, relative])
     }
 
     pub(super) fn write_project(&self, relative: &str, body: &str) {

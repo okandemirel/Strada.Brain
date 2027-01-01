@@ -76,12 +76,13 @@ struct Dirs {
 
 impl Dirs {
     fn of(root: &str, case: &str) -> Self {
-        let project = format!("{root}/Game");
+        // As `path.join` writes it, which is how a vault's root is named.
+        let project = sb_js::path::join(&[root, "Game"]);
         // Pointing this system at its own checkout: the project is the install root.
         let install = if case == "self_rooted_at_the_project" {
             project.clone()
         } else {
-            format!("{root}/brain")
+            sb_js::path::join(&[root, "brain"])
         };
         Self {
             root: root.to_owned(),

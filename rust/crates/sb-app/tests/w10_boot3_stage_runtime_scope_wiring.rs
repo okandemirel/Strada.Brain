@@ -305,7 +305,7 @@ fn the_stored_checks_and_verdicts_live_in_the_campaign_store_under_the_memory_di
         let storage = &w.booted.built().storage;
         assert_eq!(
             storage.database_file().unwrap(),
-            format!("{}/campaigns.db", w.booted.config.memory.db_path)
+            sb_js::path::join(&[&w.booted.config.memory.db_path, "campaigns.db"])
         );
         assert!(
             storage

@@ -701,7 +701,8 @@ fn a_root_with_a_trailing_separator_holds_its_heartbeat_and_watch_paths_and_refu
         load("HEARTBEAT.md", &seen).unwrap(),
         sb_js::path::join(&[&project, "HEARTBEAT.md"])
     );
-    assert_eq!(*seen.watched.borrow(), [format!("{project}/Assets")]);
+    let assets = sb_js::path::join(&[&project, "Assets"]);
+    assert_eq!(*seen.watched.borrow(), [assets]);
     for escape in ["../HEARTBEAT.md".to_owned(), format!("{root}/HEARTBEAT.md")] {
         let refused = load(&escape, &Rc::default()).unwrap_err();
         assert!(

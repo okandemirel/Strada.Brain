@@ -107,7 +107,7 @@ impl Rig {
     }
 
     pub(super) fn path(&self, rel: &str) -> String {
-        format!("{}/{rel}", self.project)
+        sb_js::path::join(&[&self.project, rel])
     }
 
     pub(super) fn said(&self) -> String {

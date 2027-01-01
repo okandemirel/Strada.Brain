@@ -44,7 +44,7 @@ pub(super) fn text(value: &JsString) -> String {
 
 /// `join(...)`.
 pub(super) fn join(parts: &[&str]) -> String {
-    parts.join("/")
+    sb_js::path::join(parts)
 }
 
 pub(super) fn mkdirs(path: &str) {
@@ -63,7 +63,8 @@ pub(super) fn remove_tree(path: &str) {
     let found = std::fs::symlink_metadata(path);
     match found {
         Ok(meta) if meta.is_dir() => std::fs::remove_dir_all(path).unwrap(),
-        Ok(_) => std::fs::remove_file(path).unwrap(),
+        // A link to a folder is not a file to Windows.
+        Ok(_) => sb_log::node_fs::remove_file(path).unwrap(),
         Err(_) => {}
     }
 }

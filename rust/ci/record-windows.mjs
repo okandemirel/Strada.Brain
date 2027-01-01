@@ -98,7 +98,8 @@ if (windows) {
   }
   const root = process.env.SystemRoot;
   const system = root === undefined ? [] : [join(root, "System32"), root];
-  setEnv("PATH", [stubs, dirname(process.execPath), git, ...system].filter(Boolean).join(delimiter));
+  const tools = git === undefined ? undefined : join(git, "..", "usr", "bin");
+  setEnv("PATH", [stubs, dirname(process.execPath), git, ...system, tools].filter(Boolean).join(delimiter));
   setEnv("TEMP", temp);
   setEnv("TMP", temp);
   // The worlds that work in `/tmp`, which a drive does not have of its own.
@@ -195,6 +196,11 @@ function differing(full, base, to) {
   }
   say(`  ${before.size} cases recorded on Linux, ${kept.length} differ here`);
   if (leaked.length > 0) say(`  LEFT OUT, naming a folder or drive of this machine: ${leaked.map(([name]) => name).join(" ")}`);
+  // Where: what stands around the first drive-rooted path, which a runner's log may show.
+  for (const [name, line] of leaked.slice(0, 2)) {
+    const at = line.search(/(?<![a-zA-Z])[a-zA-Z]:[\\/]/);
+    say(`    ${name}: ${at < 0 ? "a machine folder without a drive" : line.slice(Math.max(0, at - 80), at + 120)}`);
+  }
   const here = lines(text);
   const missing = [...before.keys()].filter((name) => !here.has(name));
   if (missing.length > 0) say(`  not recorded here: ${missing.join(" ")}`);

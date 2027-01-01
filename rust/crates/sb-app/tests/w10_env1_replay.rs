@@ -254,6 +254,7 @@ fn every_reader_sees_what_the_original_sees() {
         let Outcome::Ok(expected) = &case.expect else {
             panic!("{}: not a value", case.name)
         };
+        let expected = &on_windows(expected);
         if written(expected) != written(&got) {
             wrong.push(format!(
                 "{}:\n original {}\n rust     {}",
@@ -264,4 +265,21 @@ fn every_reader_sees_what_the_original_sees() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// What the original answers otherwise on Windows, where these were recorded on Linux:
+/// `os.tmpdir()` with neither `TEMP` nor `TMP`, and the separator of `path.join`.
+fn on_windows(expected: &Value) -> Value {
+    let Some(root) = std::env::var("SystemRoot").ok().filter(|_| cfg!(windows)) else {
+        return expected.clone();
+    };
+    let mut windows = expected.clone();
+    if let Value::Object(answers) = &mut windows {
+        answers.insert("tmpdir", Value::from(format!(r"{root}\temp").as_str()));
+        if let Some(catalog) = answers.get("catalog").and_then(Value::as_str) {
+            let catalog = catalog.to_string_lossy().replace('/', r"\");
+            answers.insert("catalog", Value::from(catalog.as_str()));
+        }
+    }
+    windows
 }

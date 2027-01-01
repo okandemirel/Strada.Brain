@@ -308,9 +308,15 @@ fn trust(argv: &[&str], launched: &str, before: &[&[&str]]) -> (Ran, bool) {
     more.push(("before", before.into()));
     let mut trusted = false;
     let result = observe(&setup(&full, &more), |home| {
-        let env = ProcessEnv::from_entries(vec![("HOME".to_owned(), home.to_owned())]);
-        let project = format!("{home}/work/project");
-        let skill = format!("{project}/skills/demo");
+        // The homes of the run, as `observe` names them on each system.
+        let mut names = vec![("HOME".to_owned(), home.to_owned())];
+        if cfg!(windows) {
+            names.push(("USERPROFILE".to_owned(), home.to_owned()));
+            names.push(("STRADA_HOME".to_owned(), format!("{home}/.strada")));
+        }
+        let env = ProcessEnv::from_entries(names);
+        let project = sb_js::path::join(&[home, "work/project"]);
+        let skill = sb_js::path::join(&[&project, "skills/demo"]);
         trusted = sb_rt::run(async move {
             let world = World {
                 host: EnvHost::system(env.clone()),
