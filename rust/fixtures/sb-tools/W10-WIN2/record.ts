@@ -35,6 +35,9 @@ const PATHS = [
   "Docs/a*b.md", "Docs/a|b.md", "Docs/a?b.md", "Docs/a\"b.md", "Docs\\", "Docs/", "Docs", "DOCS", "Docs.", ".", "missing\\x.md", "Docs/readme.md/x.md", "Docs/readme.md\\", "Assets\\Player.prefab",
   "assets/player.PREFAB", "Docs/tab\tx.md",
 ];
+/** `$V:` is the drive of the project on Windows, so that `$V:x` is beside it on every machine. */
+const drive = process.platform === "win32" ? tmpdir().slice(0, 2) : "C:";
+const beside = (text: string): string => text.replaceAll(`${drive}Docs`, "$V:Docs").replaceAll(`${drive}sub`, "$V:sub");
 const inDrive = <T>(value: T, change: (text: string) => string): T => JSON.parse(JSON.stringify(value), (_, v) => (typeof v === "string" ? change(v) : v));
 const call = (name: string, scenario: Scenario) =>
   r.caseAsync(name, "call", scenario, async () => inDrive(await run(inDrive(scenario, (v) => v.replaceAll("$V:", () => drive))), beside));
@@ -115,9 +118,6 @@ for (const file of [".env", "Keys/server.pem", ".git/config", "sub/a.cs", "sub/.
   mkdirSync(dirname(at), { recursive: true });
   writeFileSync(at, "x\n");
 }
-/** `$V:` is the drive of the project on Windows, so that `$V:x` is beside it on every machine. */
-const drive = process.platform === "win32" ? project.slice(0, 2) : "C:";
-const beside = (text: string): string => text.replaceAll(`${drive}Docs`, "$V:Docs").replaceAll(`${drive}sub`, "$V:sub");
 const here = <T>(value: T): T => JSON.parse(JSON.stringify(value), (_, v) => (typeof v === "string" ? v.replaceAll("$V:", () => drive).replaceAll("$T", () => project).replaceAll("$B", () => base) : v));
 const masked = (value: unknown): unknown => JSON.parse(JSON.stringify(value), (_, v) => (typeof v === "string" ? beside(maskDir(maskDir(v, project), base, "$B")) : v));
 
