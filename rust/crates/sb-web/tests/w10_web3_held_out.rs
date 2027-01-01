@@ -535,8 +535,17 @@ fn the_server_answers_and_calls_its_services_as_the_original_does() {
             "/dev/null",
             Box::new(std::io::sink()),
         );
-        let fixture = sb_replay::fixture_str!("sb-web/W10-WEB3/held-out.json");
-        let fixture = json::parse(fixture).unwrap();
+        // Windows' own recording, where there is one: paths and modes are the system's.
+        let windows = std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/sb-web/W10-WEB3/held-out.windows.json"
+        ));
+        let fixture = if cfg!(windows) && sb_replay::exists(windows) {
+            sb_replay::read_to_string(windows).unwrap()
+        } else {
+            sb_replay::fixture_str!("sb-web/W10-WEB3/held-out.json").to_owned()
+        };
+        let fixture = json::parse(&fixture).unwrap();
         let root = TempDir::new("sb-web3-");
         let mut clock = number(&fixture, "clock").unwrap();
         let mut wrong = Vec::new();

@@ -21,7 +21,10 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { existsFixture, readFixtureText, writeFixture } from "../crates/sb-replay/node/pack.mjs";
 
-/** Fixture folder, recording script, fixture name, seed of the held-out inputs. */
+/**
+ * Fixture folder, recording script, fixture name, seed of the held-out inputs, and `whole` where
+ * the fixture is not one case a line: then all of it is laid beside, not the differing cases.
+ */
 const RECORDERS = [
   ["sb-workspace/W4-WS1", "record.ts", "cases"],
   ["sb-workspace/W4-WS1", "record.ts", "heldout", "90210"],
@@ -42,6 +45,8 @@ const RECORDERS = [
   ["sb-tools/W6-TOOL2/shell-dotnet", "record.ts", "scenarios"],
   ["sb-tools/W6-TOOL2/vault", "record.ts", "scenarios"],
   ["sb-tools/W6-TOOL2/vault", "record-heldout.ts", "heldout"],
+  ["sb-web/W10-WEB3", "record-held-out.ts", "held-out", undefined, "whole"],
+  ["sb-web/W10-WEBT3", "record-held-out.ts", "held-out", undefined, "whole"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 240_000;
@@ -188,8 +193,16 @@ function differing(full, base, to) {
   if (unknown.length > 0) say(`  not in the fixture: ${unknown.join(" ")}`);
 }
 
+/** All of `full` to `to`, unless it names a folder of this machine. */
+function whole(full, to) {
+  const text = readFixtureText(full);
+  const named = machine.filter((dir) => plain(text).includes(dir));
+  if (named.length > 0) say(`  LEFT OUT, naming a folder of this machine: ${named.join(" ")}`);
+  else writeFixture(to, text);
+}
+
 if (!windows || linksWork()) {
-  for (const [unit, script, name, seed] of RECORDERS) {
+  for (const [unit, script, name, seed, how] of RECORDERS) {
     try {
       const fixtures = join(repository, "rust/fixtures", unit);
       const to = join(out, "rust/fixtures", unit);
@@ -203,7 +216,8 @@ if (!windows || linksWork()) {
       say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
       const full = join(to, `${name}.full.json`);
       if (code === 0) cpSync(aside, to, { recursive: true });
-      if (code === 0 && existsFixture(full)) differing(full, join(fixtures, `${name}.json`), join(to, `${name}.windows.json`));
+      if (code === 0 && existsFixture(full) && how === "whole") whole(full, join(to, `${name}.windows.json`));
+      else if (code === 0 && existsFixture(full)) differing(full, join(fixtures, `${name}.json`), join(to, `${name}.windows.json`));
       else console.log(readFixtureText(log).split("\n").slice(-30).join("\n"));
     } catch (error) {
       say(`${unit}/${name}: ${error.message}`);

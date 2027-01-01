@@ -710,8 +710,17 @@ fn replay(credential: bool) {
             Box::new(std::io::sink()),
         )
         .unwrap();
-        let fixture = sb_replay::fixture_str!("sb-web/W10-WEBT3/held-out.json");
-        let fixture = json::parse(fixture).unwrap();
+        // Windows' own recording, where there is one: paths and modes are the system's.
+        let windows = std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/sb-web/W10-WEBT3/held-out.windows.json"
+        ));
+        let fixture = if cfg!(windows) && sb_replay::exists(windows) {
+            sb_replay::read_to_string(windows).unwrap()
+        } else {
+            sb_replay::fixture_str!("sb-web/W10-WEBT3/held-out.json").to_owned()
+        };
+        let fixture = json::parse(&fixture).unwrap();
         let mut clock = number(&fixture, "clock").unwrap();
         let mut wrong = Vec::new();
         let mut ran = 0;
