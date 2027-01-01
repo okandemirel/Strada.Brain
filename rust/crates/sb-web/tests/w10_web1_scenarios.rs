@@ -1179,7 +1179,10 @@ fn the_scenarios_of_the_original_run_the_same_on_the_port() {
         .flat_map(|fixture| sb_replay::load(std::path::Path::new(fixture)).unwrap());
     let root = std::env::temp_dir().join(format!("sb-web-replay-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
-    let root = sb_log::node_fs::canonicalize(&root).unwrap().to_string_lossy().into_owned();
+    let root = sb_log::node_fs::canonicalize(&root)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
     create_logger("debug", &format!("{root}/test.log")).unwrap();
     let before = std::env::current_dir().unwrap();
     let only = std::env::var("SB_ONLY").ok();

@@ -6,7 +6,6 @@
 
 mod support;
 
-use std::fs;
 use std::rc::Rc;
 
 use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolExecutionResult};
@@ -23,7 +22,11 @@ use sb_tools::agents::tools::file_read::{
 use support::*;
 
 fn real(at: &str) -> String {
-    sb_log::node_fs::canonicalize(at).unwrap().to_str().unwrap().to_owned()
+    sb_log::node_fs::canonicalize(at)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_owned()
 }
 
 struct Zero;

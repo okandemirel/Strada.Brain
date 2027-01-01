@@ -26,7 +26,13 @@ impl TempDir {
         ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        Self(sb_log::node_fs::canonicalize(dir).unwrap().to_str().unwrap().to_owned())
+        Self(
+            sb_log::node_fs::canonicalize(dir)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_owned(),
+        )
     }
 
     pub fn join(&self, parts: &[&str]) -> String {

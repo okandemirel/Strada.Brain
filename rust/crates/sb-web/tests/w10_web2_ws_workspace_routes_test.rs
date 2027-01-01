@@ -215,7 +215,10 @@ fn rejects_paths_outside_project_path() {
 #[test]
 fn rejects_symlinks_pointing_outside_project_path() {
     let root = unit_project();
-    link(std::env::temp_dir().to_str().unwrap(), &root.join("Assets/escape-link"));
+    link(
+        std::env::temp_dir().to_str().unwrap(),
+        &root.join("Assets/escape-link"),
+    );
     // The check is lexical and passes: the endpoint decides on the resolved path.
     assert!(safe("Assets/escape-link", &root.path()).safe);
 }

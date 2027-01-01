@@ -12,8 +12,8 @@ use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
 use common::TempDir;
-use sb_log::node_fs::symlink;
 use rusqlite::Connection;
+use sb_log::node_fs::symlink;
 use sb_rt::sleep;
 use sb_sqlite::Db;
 use sb_web::channels::web::web_attachment_store::{

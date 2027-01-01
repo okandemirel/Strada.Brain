@@ -6,9 +6,8 @@
 
 mod common;
 
-
-use sb_log::node_fs::symlink;
 use common::TempDir;
+use sb_log::node_fs::symlink;
 use sb_security::security::open_no_follow::observers;
 use sb_sqlite::Db;
 use sb_web::channels::web::web_attachment_store::{

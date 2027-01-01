@@ -418,7 +418,10 @@ fn modules(dir: &std::path::Path, root: &std::path::Path, out: &mut Vec<(String,
             modules(&path, root, out);
         } else if path.extension().is_some_and(|e| e == "rs") {
             let name = path.strip_prefix(root).unwrap().to_str().unwrap();
-            out.push((name.replace('\\', "/"), std::fs::read_to_string(&path).unwrap()));
+            out.push((
+                name.replace('\\', "/"),
+                std::fs::read_to_string(&path).unwrap(),
+            ));
         }
     }
 }
