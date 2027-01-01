@@ -93,7 +93,7 @@ pub const RULES: &[Rule] = &[
     ),
     rule(
         "owner-host",
-        r"^'[^']*'(?= \| <owner-pid> \| )",
+        r"^'[^']*'(?= \| <(?:owner-)?pid> \| )",
         false,
     ),
     // A day's note is named with a hash of the random run it tells of, and its chunks with a
