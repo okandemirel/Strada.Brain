@@ -212,9 +212,11 @@ impl HubOwnerStore {
         let message = |e: DbError| e.message().to_owned();
         if self.db_path != ":memory:" {
             let dir = path::dirname(&self.db_path);
-            if !dir.is_empty() && dir != "." && !Path::new(&dir).exists() {
-                node_fs::make_dirs(Path::new(&dir))
-                    .map_err(|e| format!("{}, mkdir '{dir}'", node_fs::reason(&e)))?;
+            if !dir.is_empty() && dir != "." && !node_fs::exists(&dir) {
+                node_fs::make_dirs(Path::new(&dir)).map_err(|e| {
+                    let at = format!("mkdir '{dir}'");
+                    format!("{}, {}", node_fs::reason(&e), node_fs::call(&at))
+                })?;
             }
         }
         let db = Db::spawn().map_err(message)?;
@@ -241,7 +243,7 @@ impl HubOwnerStore {
             return;
         }
         let legacy_path = path::join(&[&path::dirname(&self.db_path), HUB_OWNERS_LEGACY_FILE]);
-        let raw = match std::fs::read(&legacy_path) {
+        let raw = match std::fs::read(node_fs::named(&legacy_path)) {
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(error) => {
                 if error.kind() != std::io::ErrorKind::NotFound {
@@ -295,10 +297,8 @@ impl HubOwnerStore {
             .map_err(|e| e.message().to_owned())
             .and_then(|()| {
                 sb_log::node_fs::rename(&legacy_path, &migrated_path).map_err(|e| {
-                    format!(
-                        "{}, rename '{legacy_path}' -> '{migrated_path}'",
-                        node_fs::reason(&e)
-                    )
+                    let at = format!("rename '{legacy_path}' -> '{migrated_path}'");
+                    format!("{}, {}", node_fs::reason(&e), node_fs::call(&at))
                 })
             });
         match inserted {
@@ -343,11 +343,14 @@ fn transaction<T>(
 /// What `readFileSync` says of a file it cannot read.
 fn read_error(error: &std::io::Error, path: &str) -> String {
     let reason = node_fs::reason(error);
-    // A directory opens and fails at the read, which names no path.
+    // A directory opens and fails at the read, which names no path. Windows itself refuses to
+    // open one; Node does open it.
     if error.kind() == std::io::ErrorKind::IsADirectory {
         format!("{reason}, read")
+    } else if cfg!(windows) && std::fs::metadata(node_fs::named(path)).is_ok_and(|m| m.is_dir()) {
+        format!("{}, read", node_fs::reason(&node_fs::node_error("EISDIR")))
     } else {
-        format!("{reason}, open '{path}'")
+        format!("{reason}, {}", node_fs::call(&format!("open '{path}'")))
     }
 }
 
@@ -377,4 +380,22 @@ fn legacy_entries(raw: &str) -> Result<Vec<(Value, Value)>, String> {
         _ => {}
     }
     Ok(entries)
+}
+
+#[cfg(all(test, windows))]
+#[allow(clippy::unwrap_used)]
+mod windows_tests {
+    use super::read_error;
+
+    #[test]
+    fn a_legacy_file_that_cannot_be_read_is_told_as_node_tells_it() {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let path = dir.path();
+        let error = std::fs::read(&path).unwrap_err();
+        let told = "EISDIR: illegal operation on a directory, read";
+        assert_eq!(read_error(&error, &path), told);
+        let error = std::fs::read(format!("{path}\\no")).unwrap_err();
+        let told = format!("ENOENT: no such file or directory, open '{path}\\no'");
+        assert_eq!(read_error(&error, &format!("{path}/no")), told);
+    }
 }

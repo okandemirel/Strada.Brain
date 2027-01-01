@@ -341,6 +341,17 @@ fn returns_error_when_skill_directory_already_exists() {
     assert!(error(&i.install("my-skill", URL)).contains("already installed"));
 }
 
+/// `my-skill.` is a name of its own to Node; the system alone looks for `my-skill`.
+#[cfg(windows)]
+#[test]
+fn a_skill_directory_is_looked_for_under_the_name_node_gives_it() {
+    let i = Install::new();
+    let dir = i.dir("my-skill.");
+    sb_log::node_fs::make_dirs(std::path::Path::new(&dir)).unwrap();
+    i.script(vec![i.version()]);
+    assert!(error(&i.install("my-skill.", URL)).contains("already installed"));
+}
+
 #[test]
 fn returns_error_and_cleans_up_on_git_clone_failure() {
     let i = Install::new();

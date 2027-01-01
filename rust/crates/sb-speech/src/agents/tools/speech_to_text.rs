@@ -13,7 +13,7 @@ use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::json::{Object, Value, parse};
 use sb_js::number::{number_to_string, parse_int};
 use sb_js::{DepthGuard, JsError, JsString, template_string, to_lower_case, trim_units};
-use sb_log::node_fs::{null_byte_path, reason};
+use sb_log::node_fs::{named, null_byte_path, reason};
 use sb_log::{Logger, Meta, get_logger, sanitize_secrets};
 use sb_net::common::fetch_with_retry::{FetchWithRetryOptions, fetch_with_retry};
 use sb_net::net::{Fetch, RequestInit, Response, Thrown};
@@ -475,14 +475,14 @@ impl SpeechToTextTool {
         let fs_error = |error: std::io::Error, call: &str| {
             SpeechError::thrown("Error", format!("{}, {call}", reason(&error)))
         };
-        let info = io(std::fs::metadata(&resolved))
+        let info = io(std::fs::metadata(named(&resolved)))
             .await
             .map_err(|e| fs_error(e, &format!("stat '{resolved}'")))?;
         let size = info.len() as f64;
         if size > MAX_BYTES {
             return Err(SpeechError::TooLargeBytes(number_to_string(size)));
         }
-        let mut file = io(File::open(&resolved)).await.map_err(|e| {
+        let mut file = io(File::open(named(&resolved))).await.map_err(|e| {
             // Windows refuses to open a directory; Node opens it and its read fails with `EISDIR`.
             if cfg!(windows) && e.kind() == std::io::ErrorKind::PermissionDenied && info.is_dir() {
                 fs_error(sb_log::node_fs::node_error("EISDIR"), "read")

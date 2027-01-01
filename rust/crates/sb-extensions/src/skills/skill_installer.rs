@@ -3,6 +3,7 @@
 use std::future::ready;
 
 use sb_js::{JsString, Regex, path, whatwg_url::parse_url};
+use sb_log::node_fs::named;
 use sb_proc::utils::execFileNoThrow::exec_file_no_throw_with;
 use sb_rt::start;
 
@@ -67,7 +68,7 @@ pub async fn install_skill_from_repo(
     // The managed directory is resolved as a whole: the loader scans one directory.
     let target_dir = path::join(&[&world.strada_home_entry("skills"), &name]);
 
-    if ready(std::fs::metadata(&target_dir))
+    if ready(std::fs::metadata(named(&target_dir)))
         .await
         .is_ok_and(|s| s.is_dir())
     {
@@ -99,9 +100,12 @@ pub async fn install_skill_from_repo(
     }
 
     // A repository without SKILL.md is not a skill, and could never load.
-    if ready(std::fs::metadata(path::join(&[&target_dir, "SKILL.md"])))
-        .await
-        .is_err()
+    if ready(std::fs::metadata(named(&path::join(&[
+        &target_dir,
+        "SKILL.md",
+    ]))))
+    .await
+    .is_err()
     {
         let _ = ready(remove_all(&target_dir)).await;
         return refused(

@@ -12,6 +12,7 @@ use sb_js::json::Value;
 use sb_js::number::number_to_string;
 use sb_js::{JsString, path};
 use sb_log::get_logger_safe;
+use sb_log::node_fs::named;
 use sb_rt::{Task, start};
 
 use super::frontmatter_parser::parse_frontmatter;
@@ -112,7 +113,7 @@ pub async fn discover_skills(
     }
 
     for (tier, dir) in scan_list {
-        let Ok(found) = ready(std::fs::metadata(&dir)).await else {
+        let Ok(found) = ready(std::fs::metadata(named(&dir))).await else {
             continue;
         };
         if !found.is_dir() {
@@ -124,7 +125,7 @@ pub async fn discover_skills(
         for entry in entries {
             let skill_dir = path::join(&[&dir, &entry]);
             let stat = ready(
-                std::fs::symlink_metadata(&skill_dir)
+                std::fs::symlink_metadata(named(&skill_dir))
                     .map_err(|e| SkillError::fs(&e, "lstat", Some(&skill_dir))),
             )
             .await;
@@ -301,6 +302,6 @@ async fn resolve_entry_point(skill_dir: String) -> Result<Option<String>, SkillE
         )));
     }
     let candidate = path::join(&[&skill_dir, &entry.name]);
-    let found = ready(std::fs::metadata(&candidate)).await;
+    let found = ready(std::fs::metadata(named(&candidate))).await;
     Ok(found.is_ok_and(|s| s.is_file()).then_some(candidate))
 }

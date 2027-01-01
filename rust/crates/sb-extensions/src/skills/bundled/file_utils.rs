@@ -13,6 +13,7 @@ use sb_js::json::{Object, Value};
 use sb_js::jsre::RegExp;
 use sb_js::number::{number_to_string, to_fixed};
 use sb_js::{JsString, is_js_space, len16};
+use sb_log::node_fs::named;
 use sb_rt::start;
 
 use super::common::{concat, fail, join_with, ok, rejected, string_input, tool_declaration};
@@ -49,7 +50,7 @@ async fn find_files_with_sizes(
     let mut files = ProjectFiles::new(&dir, None);
     while let Some(file) = files.next(&mut walk).await? {
         // A file that vanished or cannot be read is skipped.
-        if let Ok(st) = ready(std::fs::symlink_metadata(&file.full_path)).await
+        if let Ok(st) = ready(std::fs::symlink_metadata(named(&file.full_path))).await
             && st.is_file()
             && st.len() as f64 >= min_size_bytes
         {

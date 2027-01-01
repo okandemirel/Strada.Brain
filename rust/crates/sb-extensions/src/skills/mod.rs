@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::rc::Rc;
 
+use sb_log::node_fs::named;
 use sb_log::runtime_paths;
 use sb_proc::host::Host;
 use sb_rt::common::strada_home_entry::resolve_strada_home_entry_in;
@@ -61,11 +62,11 @@ impl World {
 /// `readFile(path, "utf-8")`, failing as Node words it.
 pub(crate) fn read_text(path: &str) -> Result<String, SkillError> {
     use std::io::Read;
-    let mut file = std::fs::File::open(path).map_err(|e| {
+    let mut file = std::fs::File::open(named(path)).map_err(|e| {
         // Windows refuses to open a directory; Node opens it and its read fails with `EISDIR`.
         if cfg!(windows)
             && e.kind() == std::io::ErrorKind::PermissionDenied
-            && std::fs::metadata(path).is_ok_and(|m| m.is_dir())
+            && std::fs::metadata(named(path)).is_ok_and(|m| m.is_dir())
         {
             SkillError::fs(&sb_log::node_fs::node_error("EISDIR"), "read", None)
         } else {
@@ -105,13 +106,13 @@ pub(crate) fn write_text(path: &str, data: &str) -> Result<(), SkillError> {
 
 /// `rm(path, { recursive: true, force: true })`.
 pub(crate) fn remove_all(path: &str) -> Result<(), SkillError> {
-    let removed = match std::fs::symlink_metadata(path) {
-        Ok(found) if found.is_dir() => std::fs::remove_dir_all(path),
-        Ok(_) => std::fs::remove_file(path),
+    let removed = match std::fs::symlink_metadata(named(path)) {
+        Ok(found) if found.is_dir() => std::fs::remove_dir_all(named(path)),
+        Ok(_) => std::fs::remove_file(named(path)),
         Err(e) => Err(e),
     };
     match removed {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+        Err(e) if sb_log::node_fs::code(&e) != "ENOENT" => {
             Err(SkillError::fs(&e, "rm", Some(path)))
         }
         _ => Ok(()),
@@ -120,4 +121,27 @@ pub(crate) fn remove_all(path: &str) -> Result<(), SkillError> {
 
 pub(crate) fn to_iso_now() -> String {
     sb_js::date::to_iso_string(sb_rt::date_now()).unwrap_or_default()
+}
+
+#[cfg(all(test, windows))]
+#[allow(clippy::unwrap_used)]
+mod windows_tests {
+    use super::{read_text, remove_all, write_text};
+
+    #[test]
+    fn a_file_is_named_as_node_names_it() {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let of = |name: &str| format!("{}\\{name}", dir.path());
+        write_text(&of("a."), "dot").unwrap();
+        write_text(&of("a"), "plain").unwrap();
+        assert_eq!(read_text(&of("a.")).unwrap(), "dot");
+        remove_all(&of("a.")).unwrap();
+        assert_eq!(read_text(&of("a")).unwrap(), "plain");
+        // `rm` with `force` of a name that cannot be: Node's code for it is `ENOENT`.
+        remove_all(&of("a*")).unwrap();
+        // The path is told as the system was asked for it.
+        let told = read_text(&of("no/./b")).unwrap_err().to_string();
+        let end = format!("ENOENT: no such file or directory, open '{}'", of("no\\b"));
+        assert_eq!(told, end);
+    }
 }

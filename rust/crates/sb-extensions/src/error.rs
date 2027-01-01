@@ -56,7 +56,10 @@ impl SkillError {
         let reason = sb_log::node_fs::reason(error);
         let code = reason.split(':').next().unwrap_or_default().to_owned();
         let message = match path {
-            Some(path) => format!("{reason}, {call} '{path}'"),
+            Some(path) => {
+                let at = format!("{call} '{path}'");
+                format!("{reason}, {}", sb_log::node_fs::call(&at))
+            }
             None => format!("{reason}, {call}"),
         };
         SkillError::Fs { message, code }

@@ -334,7 +334,7 @@ impl FileFrames {
     /// The file as it is on disk; a turn of the loop passes first, as a read's does.
     async fn read(&self) -> Option<JsString> {
         set_immediate().await;
-        std::fs::read(&self.absolute)
+        std::fs::read(sb_js::path::named(&self.absolute))
             .ok()
             .map(|bytes| JsString::from(String::from_utf8_lossy(&bytes).as_ref()))
     }
@@ -454,4 +454,30 @@ fn mode_suggest(mode: &str, reason: String, conversation_id: Option<String>) -> 
         reason: JsString::from(reason),
         conversation_id,
     })
+}
+
+#[cfg(all(test, windows))]
+#[allow(clippy::unwrap_used)]
+mod windows_tests {
+    use super::{FileFrames, WorkspaceBus};
+
+    /// `a.` is a name of its own to Node; the system alone reads `a` under it.
+    #[test]
+    fn a_frame_reads_the_file_node_would() {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let absolute = format!("{}\\a.", dir.path());
+        std::fs::write(sb_js::path::named(&absolute), "dot").unwrap();
+        std::fs::write(format!("{}\\a", dir.path()), "plain").unwrap();
+        let read = sb_rt::run(async move {
+            let frames = FileFrames {
+                bus: WorkspaceBus::new(|_| {}, sb_rt::date_now),
+                path: "a.".to_owned(),
+                absolute,
+                output: "".into(),
+                conversation_id: None,
+            };
+            frames.read().await.unwrap().to_string_lossy()
+        });
+        assert_eq!(read.unwrap(), "dot");
+    }
 }

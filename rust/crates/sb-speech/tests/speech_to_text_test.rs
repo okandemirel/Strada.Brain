@@ -14,11 +14,15 @@ use support::run::{calls, fetched, key, script};
 use support::{Script, net};
 
 fn download(script: &Rc<Script>, url: &str) -> ToolExecutionResult {
+    transcribe(script, url, "/tmp/project")
+}
+
+fn transcribe(script: &Rc<Script>, url: &str, project: &str) -> ToolExecutionResult {
     let tool = SpeechToTextTool::new(net(script), key("sk"));
     let mut input = Object::new();
     input.insert("audio_url", url);
     let context = ToolContext {
-        project_path: "/tmp/project".to_owned(),
+        project_path: project.to_owned(),
         ..ToolContext::default()
     };
     sb_rt::run(async move { tool.execute(input, context).await })
@@ -62,4 +66,19 @@ fn refuses_a_body_past_the_size_cap_even_when_content_length_is_absent() {
     assert!(result.content.to_string_lossy().contains("exceeds 25MB"));
     assert_eq!(calls(&huge, "dispose").len(), 1);
     assert!(fetched(&huge).is_empty());
+}
+
+/// `d.` is a folder of its own to Node; the system alone looks into `d`.
+#[cfg(windows)]
+#[test]
+fn a_local_clip_is_found_under_the_name_node_gives_it() {
+    let dir = sb_replay::TempDir::new().unwrap();
+    let project = dir.path();
+    let folder = format!("{project}\\d.");
+    std::fs::create_dir(sb_js::path::named(&folder)).unwrap();
+    std::fs::write(sb_js::path::named(&format!("{folder}\\v.ogg")), "clip").unwrap();
+    let told = script(r#"{"fetch":[{"body":"{\"text\":\"hello\"}"}]}"#);
+    let result = transcribe(&told, "d./v.ogg", &project);
+    assert_ne!(result.is_error, Some(true), "{:?}", result.content);
+    assert_eq!(fetched(&told).len(), 1);
 }

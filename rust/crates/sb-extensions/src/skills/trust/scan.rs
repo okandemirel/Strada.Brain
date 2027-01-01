@@ -10,6 +10,7 @@ use std::pin::Pin;
 use std::rc::Rc;
 
 use sb_js::{cmp16, path, to_lower_case};
+use sb_log::node_fs::named;
 use sb_rt::start;
 use sha2::{Digest, Sha256};
 
@@ -214,7 +215,8 @@ pub async fn scan_skill_content(
         let mut held = Vec::new();
         let mut file_bytes = 0_usize;
         let mut handle =
-            ready(File::open(full).map_err(|e| SkillError::fs(&e, "open", Some(full)))).await?;
+            ready(File::open(named(full)).map_err(|e| SkillError::fs(&e, "open", Some(full))))
+                .await?;
         loop {
             let read = ready(
                 handle
