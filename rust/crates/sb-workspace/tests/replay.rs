@@ -1209,8 +1209,15 @@ fn only_unix(case: &sb_replay::Case) -> bool {
 }
 
 /// What Node on Windows says where Linux says otherwise: a folder cannot be made below a file and
-/// the error names the file; and a rename is refused with other codes.
-const WINDOWS_WORDS: [(&str, &str); 5] = [
+/// the error names the file; a rename is refused with other codes; and `rmSync` words a loop of links
+/// as the system does.
+const WINDOWS_WORDS: [(&str, &str); 6] = [
+    // A link that leads to itself: `rmSync` words the system's own message, here
+    // `ERROR_CANT_RESOLVE_FILENAME`.
+    (
+        "Too many levels of symbolic links",
+        "The name of the file cannot be resolved by the system.",
+    ),
     ("mkdir '$T/f/x'", "mkdir '$T/f'"),
     ("staging/$U')", "staging')"),
     (

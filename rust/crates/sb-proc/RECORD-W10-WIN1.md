@@ -348,8 +348,10 @@ fixture, which `sb_replay::load_here` reads there only):
 | sb-verify `w4ver2_replay`, `review.windows.json` (7 cases) | reads and lists in NTFS order | the original, recorded on Linux with its listings sorted as NTFS sorts them |
 | sb-verify `w4ver2_replay` `set_age` | opens a folder to age it | test world only |
 | sb-verify `w4ver3_replay`, `cases.windows.json` (`pipeline-177`), `heldout.windows.json` (`pipeline-118`) | the walk meets the linked folder first | the same kind of recording |
-| the same, `check.windows.json` (`path-7`, `-10`, `-31`, `-34`) | `\` separates; `blockedBy` has `\` | recorded from the original with Node 26 under wine |
+| the same, `check.windows.json` (13 `path-` cases) | `\` separates; `blockedBy` has `\` | recorded from the original with Node 26 under wine, which makes no links: `$T/link` was a copy of `$T/p`, and the world's folder, left unmasked in 5 strings, was written back as `$T` |
+| sb-verify `w4ver3_replay` `world` | `$T/link` is made on Windows too | test world only: the Unix-only link left every `link` project without one |
 | sb-workspace `replay`, `WINDOWS_WORDS` | `mkdir`, `staging` and four `rename` error words | libuv's Windows codes and the names Node gives |
+| the same, `odd-discard-1` | `rmSync` through a link to itself: "The name of the file cannot be resolved by the system." | inferred from Win32 error 1921 and `rmSync`'s wording of it; not verified, wine makes no links |
 | the same, `cases.windows.json` (31), `heldout.windows.json` (35) | `odd-undo` outcomes with a separator at the end | the original, recorded on Linux with that separator taken off every `node:fs` call; not recorded on Windows |
 
 Not verified. The tests list every differing case by name.
@@ -358,7 +360,14 @@ Not verified. The tests list every differing case by name.
   `heldout.json` and `checker.json` files, which the failed run did not reach.
 - The order of the runner's `PATH`, and port 0 on Node on Windows.
 - `w2_net_wire`: CI counted seven edge cases; three are port 0, four are not identified.
-- `sb-workspace` `odd-discard-1` (a lease link that leads to itself) is not covered.
+- `sb-extensions` under wine still differs from `heldout.json` (`gates-1589`, `-1591`, `-1671`,
+  `-1681`) and `checker.json` (`cycle-and-missing`, `variables-the-system-refuses`) of W7-EXT1;
+  these were taken for wine's own (`where`, loading a bundled skill), not proved. The failed run did
+  not reach either file.
+- `files-1731` and `projectFiles` follow from NTFS order; the original was not recorded there.
+- `sb-backup` was not run under wine.
+- Seen, not changed: Node words an `rmSync` refusal with its own text (`Permission denied` for
+  access denied, under wine), where `fsx::rm_error` gives the system's.
 
 ## Lower crates, after the check
 

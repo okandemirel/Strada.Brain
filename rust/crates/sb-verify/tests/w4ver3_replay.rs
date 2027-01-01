@@ -339,6 +339,9 @@ fn world() -> (TempDir, String) {
     // A second spelling of the project's folder.
     #[cfg(unix)]
     std::os::unix::fs::symlink("p", format!("{real}/link")).unwrap();
+    // `p` is built after: the link is told to be one to a folder, as Node finds it then.
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_dir("p", format!("{real}\\link")).unwrap();
     (temp, real)
 }
 
