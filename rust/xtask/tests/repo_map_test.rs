@@ -994,3 +994,20 @@ fn the_command_line_exits_1_on_drift_0_when_clean_and_routes() {
     assert!(out.contains("1 hop:      delta"), "{out}");
     assert_eq!(f.run(&["--route", "xyzzy"]).0, 1);
 }
+
+/// Left by the gates' port while the doctor was not ported: started through a link, it still runs.
+#[cfg(unix)]
+#[test]
+fn the_command_runs_when_started_by_a_symlinked_path() {
+    let f = Fixture::new();
+    f.write_map(&exact_map());
+    let link = f.root().join("linked-xtask");
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_xtask"), &link).unwrap();
+    let out = std::process::Command::new(link)
+        .args(["repo-map", "--root"])
+        .arg(f.root())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    assert!(String::from_utf8_lossy(&out.stdout).contains("repo-map: clean — 4 modules"));
+}

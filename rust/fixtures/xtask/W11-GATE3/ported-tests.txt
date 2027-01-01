@@ -1,0 +1,167 @@
+The original cases of unit W11-GATE3 (`it` title, then test binary::function, or `left` with the reason).
+# src/contracts.test.ts
+every contract has the fixed anatomy	contracts_test::every_contract_has_the_fixed_anatomy
+every rule is keyed by content, appears on its Don't line, and has a live detector that names it back	contracts_test::every_rule_is_keyed_by_content_appears_on_its_dont_line_and_has_a_live_detector_that_names_it_back
+every rule's detector is one the gates run (DETECTORS in scripts/ci/gates.mjs)	contracts_test::every_rules_detector_is_one_the_gates_run_detectors_in_scripts_ci_gates_mjs
+every declared single producer exists and exports what it promises	contracts_test::every_declared_single_producer_exists_and_exports_what_it_promises
+the index lists every contract and nothing else	contracts_test::the_index_lists_every_contract_and_nothing_else
+the AGENTS.md router points at the index and only at contracts that exist	contracts_test::the_agents_md_router_points_at_the_index_and_only_at_contracts_that_exist
+the number of rules that gate is pinned	contracts_test::the_number_of_rules_that_gate_is_pinned
+# src/file-size-ratchet.test.ts
+no file outside the baseline is over 1000 lines	file_size_ratchet_test::no_file_outside_the_baseline_is_over_1000_lines
+no baselined file grew	file_size_ratchet_test::no_baselined_file_grew
+a baselined file that shrank by 100+ lines has its line lowered	file_size_ratchet_test::a_baselined_file_that_shrank_by_100_lines_has_its_line_lowered
+counts lines the way this file measures them	file_size_ratchet_test::counts_lines_the_way_this_file_measures_them
+names a baselined file that is one line longer, under its line, and no file that shrank or vanished	file_size_ratchet_test::names_a_baselined_file_that_is_one_line_longer_under_its_line_and_no_file_that_shrank_or_vanished
+still names a raised or added SIZE_BASELINE line as a loosened pin	file_size_ratchet_test::still_names_a_raised_or_added_size_baseline_line_as_a_loosened_pin
+does not count a shrink on main, after the branch left it, as the branch's growth	file_size_ratchet_test::does_not_count_a_shrink_on_main_after_the_branch_left_it_as_the_branchs_growth
+does not take a Test-Weakened line on a commit that leaves the grown file alone as its reason	file_size_ratchet_test::does_not_take_a_test_weakened_line_on_a_commit_that_leaves_the_grown_file_alone_as_its_reason
+refuses one line added to a baselined file under its line, and passes it with a Test-Weakened line	file_size_ratchet_test::refuses_one_line_added_to_a_baselined_file_under_its_line_and_passes_it_with_a_test_weakened_line
+passes an extraction and a later addition that leave the file no longer than it began	file_size_ratchet_test::passes_an_extraction_and_a_later_addition_that_leave_the_file_no_longer_than_it_began
+still refuses a raised SIZE_BASELINE line that has no Test-Weakened line	file_size_ratchet_test::still_refuses_a_raised_size_baseline_line_that_has_no_test_weakened_line
+# src/governance.test.ts
+governs the checker itself, the hooks, the installer, the workflows, the contracts and their checker	governance_test::governs_the_checker_itself_the_hooks_the_installer_the_workflows_the_contracts_and_their_checker
+governs the repo-map doctor, which decides what the map may claim	governance_test::governs_the_repo_map_doctor_which_decides_what_the_map_may_claim
+does not govern records: the contracts' index, team memory, the repo map's cards, ordinary source	governance_test::does_not_govern_records_the_contracts_index_team_memory_the_repo_maps_cards_ordinary_source
+names the governed files a commit changed, and accepts only a sentence of reason	governance_test::names_the_governed_files_a_commit_changed_and_accepts_only_a_sentence_of_reason
+reads Governance-Change: only in the trailer block, not on a body line	governance_test::reads_governance_change_only_in_the_trailer_block_not_on_a_body_line
+CI judges a push with the checker from its base commit, not from the push	governance_test::ci_judges_a_push_with_the_checker_from_its_base_commit_not_from_the_push
+the pre-push hook runs the remote's copy of the checker too	governance_test::the_pre_push_hook_runs_the_remotes_copy_of_the_checker_too
+# src/no-require-in-esm.test.ts
+every src/**/*.ts is free of require( outside comments and createRequire	no_require_in_esm_test::every_src_ts_is_free_of_require_outside_comments_and_create_require
+# src/path-containment-ratchet.test.ts
+no file outside the baseline hand-rolls a containment check	path_containment_ratchet_test::no_file_outside_the_baseline_hand_rolls_a_containment_check
+no baselined file gained one	path_containment_ratchet_test::no_baselined_file_gained_one
+the baseline is lowered as soon as a file is migrated	path_containment_ratchet_test::the_baseline_is_lowered_as_soon_as_a_file_is_migrated
+# src/repo-map.test.ts
+every src/ module has a card, and every card matches its imports, files and contracts	repo_map_test::every_src_module_has_a_card_and_every_card_matches_its_imports_files_and_contracts
+AGENTS.md tells every agent to route through the map before it searches	repo_map_test::agents_md_tells_every_agent_to_route_through_the_map_before_it_searches
+the pre-push gates run the doctor, so a stale map is caught before CI	repo_map_test::the_pre_push_gates_run_the_doctor_so_a_stale_map_is_caught_before_ci
+every foundation module exists, so the violation rule never names a module that is gone	repo_map_test::every_foundation_module_exists_so_the_violation_rule_never_names_a_module_that_is_gone
+routes a task phrase an agent quotes as one argument	repo_map_test::routes_a_task_phrase_an_agent_quotes_as_one_argument
+routes a natural sentence by its meaningful words, never by filler or a piece of a word	repo_map_test::routes_a_natural_sentence_by_its_meaningful_words_never_by_filler_or_a_piece_of_a_word
+routes every module's own name to its card first, even when that name is a word of another card's name	repo_map_test::routes_every_module_s_own_name_to_its_card_first_even_when_that_name_is_a_word_of_another_card_s_name
+routes every class an entrypoint exports to its card: never a miss, the owner in the top 3 or sent there by one of them	repo_map_test::routes_every_class_an_entrypoint_exports_to_its_card	entry points of the Rust crates: `pub struct` and `pub trait` stand for the exported classes
+routes C#, the language this product writes, though it is one letter and a sign	repo_map_test::routes_c_sharp_the_language_this_product_writes_though_it_is_one_letter_and_a_sign	on the Rust map the card is codeintel
+routes every mixed-case word a card writes when it is asked lower-cased, to a card that writes it	repo_map_test::routes_every_mixed_case_word_a_card_writes_when_it_is_asked_lower_cased_to_a_card_that_writes_it
+routes an -ies or -es plural to the cards of its singular, and the plural of a word ending in e too	repo_map_test::routes_an_ies_or_es_plural_to_the_cards_of_its_singular_and_the_plural_of_a_word_ending_in_e_too
+derives edges from static, type-only, re-exported and dynamic imports, require() and a module's directory, and nothing else	repo_map_test::derives_edges_from_runtime_and_build_dependencies_and_nothing_else	an edge of the Rust tree is a Cargo dependency: runtime and build tables, not dev, comment, foreign crate or itself
+accepts a map whose cards match the code	repo_map_test::accepts_a_map_whose_cards_match_the_code
+reports an import the card omits, with the file that makes it	repo_map_test::reports_an_import_the_card_omits_with_the_file_that_makes_it
+reports an edge the code no longer has	repo_map_test::reports_an_edge_the_code_no_longer_has
+reports a module without a card and a card without a module	repo_map_test::reports_a_module_without_a_card_and_a_card_without_a_module
+reports cards whose fields point at nothing	repo_map_test::reports_cards_whose_fields_point_at_nothing
+reports a line it cannot read instead of skipping it	repo_map_test::reports_a_line_it_cannot_read_instead_of_skipping_it
+--write sets every depends_on from the imports, adds a card per new module, and changes nothing else	repo_map_test::write_sets_every_depends_on_from_the_imports_adds_a_card_per_new_module_and_changes_nothing_else
+--route ranks the cards a task's words match, the name first	repo_map_test::route_ranks_the_cards_a_task_s_words_match_the_name_first
+reads a quoted phrase as its words, on the command line too	repo_map_test::reads_a_quoted_phrase_as_its_words_on_the_command_line_too
+drops filler words, so a sentence whose meaningful words match no card is a miss, on the command line too	repo_map_test::drops_filler_words_so_a_sentence_whose_meaningful_words_match_no_card_is_a_miss_on_the_command_line_too
+tells a query with no meaningful word from a miss, and never asks to fix the map for it	repo_map_test::tells_a_query_with_no_meaningful_word_from_a_miss_and_never_asks_to_fix_the_map_for_it
+drops the clitic of a possessive or a negation, so its letter matches no card that has one	repo_map_test::drops_the_clitic_of_a_possessive_or_a_negation_so_its_letter_matches_no_card_that_has_one
+keeps C# and F# as one word each, so the language routes while the letter alone does not	repo_map_test::keeps_c_sharp_and_f_sharp_as_one_word_each_so_the_language_routes_while_the_letter_alone_does_not
+splits a symbol into the words its file and the cards spell, on both sides	repo_map_test::splits_a_symbol_into_the_words_its_file_and_the_cards_spell_on_both_sides
+keeps a symbol whole beside its words, so a card that writes SQLite is found by sqlite, and the other way round	repo_map_test::keeps_a_symbol_whole_beside_its_words_so_a_card_that_writes_sqlite_is_found_by_sqlite
+matches whole words: a plural, and from five letters the start of a longer word, never a piece of one	repo_map_test::matches_whole_words_a_plural_and_from_five_letters_the_start_of_a_longer_word_never_a_piece_of_one
+folds a plural onto its singular however English spells it, and leaves a word that ends in s whole	repo_map_test::folds_a_plural_onto_its_singular_however_english_spells_it_and_leaves_a_word_that_ends_in_s_whole
+routes a plural and its singular to the same cards when one card writes the plural and another the singular	repo_map_test::routes_a_plural_and_its_singular_to_the_same_cards_when_one_card_writes_each
+puts the card a query names in full before a card whose name it only shares a word with	repo_map_test::puts_the_card_a_query_names_in_full_before_a_card_whose_name_it_only_shares_a_word_with
+reports a value on the key's line with items below it, instead of merging the two	repo_map_test::reports_a_value_on_the_key_s_line_with_items_below_it_instead_of_merging_the_two
+reports a field a card sets twice	repo_map_test::reports_a_field_a_card_sets_twice
+reports an entry a list holds twice	repo_map_test::reports_an_entry_a_list_holds_twice
+--write replaces a depends_on together with the items below it, so the fix it names works	repo_map_test::write_replaces_a_depends_on_together_with_the_items_below_it_so_the_fix_it_names_works
+is demanded for each such edge, and for no other	repo_map_test::is_demanded_for_each_such_edge_and_for_no_other
+is accepted once recorded with its follow-up ticket	repo_map_test::is_accepted_once_recorded_with_its_follow_up_ticket
+needs a ticket, and cannot be recorded where the rule does not apply	repo_map_test::needs_a_ticket_and_cannot_be_recorded_where_the_rule_does_not_apply
+--write starts a map its own parser reads where there is none, or none with a nodes: key	repo_map_test::write_starts_a_map_its_own_parser_reads_where_there_is_none_or_none_with_a_nodes_key
+the command line exits 1 on drift, 0 when clean, and routes	repo_map_test::the_command_line_exits_1_on_drift_0_when_clean_and_routes
+# src/security/no-tracked-secrets.test.ts
+finds no live-looking key in any tracked file	no_tracked_secrets_test::finds_no_live_looking_key_in_any_tracked_file
+tracks no env file except the example	no_tracked_secrets_test::tracks_no_env_file_except_the_example
+would have caught the backups that leaked	no_tracked_secrets_test::would_have_caught_the_backups_that_leaked
+does not fail on a fixture that needs a key-shaped string	no_tracked_secrets_test::does_not_fail_on_a_fixture_that_needs_a_key_shaped_string
+# src/team-memory.test.ts
+every entry is valid and both derived files match what the entries produce	memory_index_test::every_entry_is_valid_and_both_derived_files_match_what_the_entries_produce
+CORE.md stays within 40 lines	memory_index_test::core_md_stays_within_40_lines
+AGENTS.md tells every agent to read CORE.md and points at the policy	memory_index_test::agents_md_tells_every_agent_to_read_core_md_and_points_at_the_policy
+accepts a well-formed entry	memory_index_test::accepts_a_well_formed_entry
+refuses an entry whose rejected alternatives are empty — that section is the point	memory_index_test::refuses_an_entry_whose_rejected_alternatives_are_empty_that_section_is_the_point
+refuses an unregistered topic, a tier-0 entry with no reason, and a misnamed file	memory_index_test::refuses_an_unregistered_topic_a_tier_0_entry_with_no_reason_and_a_misnamed_file
+refuses a contradiction recorded on one side only — no silent conflicts	memory_index_test::refuses_a_contradiction_recorded_on_one_side_only_no_silent_conflicts
+# src/tests/clean-checkout.test.ts
+fails, naming the path it wrote under either root, while the files that keep to their own folder pass	clean_checkout_test::fails_naming_the_path_it_wrote_under_either_root_while_the_files_that_keep_to_their_own_folder_pass
+are the .strada… entries at the top of a directory and everything inside them	w10_itg2_checkout_entries::are_the_strada_entries_at_the_top_of_a_directory_and_everything_inside_them	ported by W10-ITG2
+that are new are named by their deepest path, and an entry already there is not new	w10_itg2_checkout_entries::that_are_new_are_named_by_their_deepest_path_and_an_entry_already_there_is_not_new	ported by W10-ITG2
+opens a database at a relative default	clean_checkout_test::fails_naming_the_path_it_wrote_under_either_root_while_the_files_that_keep_to_their_own_folder_pass	one of the four probe files that case runs
+builds its vault from the install root	clean_checkout_test::fails_naming_the_path_it_wrote_under_either_root_while_the_files_that_keep_to_their_own_folder_pass	one of the four probe files that case runs
+opens a database in its own temp folder	clean_checkout_test::fails_naming_the_path_it_wrote_under_either_root_while_the_files_that_keep_to_their_own_folder_pass	one of the four probe files that case runs
+writes a lock it removes again	clean_checkout_test::fails_naming_the_path_it_wrote_under_either_root_while_the_files_that_keep_to_their_own_folder_pass	one of the four probe files that case runs
+# src/tests/hermetic-roots.test.ts
+left	has a per-run temp root to resolve into	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+left	does not treat the checkout as a source-checkout config root	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+left	reads and writes the .env inside the run's temp root, not the developer's	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+left	takes install locks and keeps the app home inside the run's temp root	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+left	gives each worker its own home, so parallel test files share nothing through it	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+left	opens the default memory and model-intelligence databases inside the worker's home, not the checkout	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+left	toggles a skill in the app home, never in the user's own ~/.strada	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+left	answers os.homedir() with an empty directory inside the run root, so nothing reaches the user's own ~/.strada	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+left	spells the decoy home as the filesystem does when the run root is spelled through an alias	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+left	still answers a HOME a test points elsewhere	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+has no production module that builds homedir()/.strada itself instead of asking the app home	hermetic_roots_test::has_no_production_module_that_builds_homedir_strada_itself_instead_of_asking_the_app_home
+left	takes the supervisor-death marker from the run's config root, never the checkout's	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+left	does not inherit a launcher's or daemon's process markers	about the vitest run's own setup (per-run and per-worker roots set by src/tests setup files); cargo has no suite setup, and the port passes every test its own Env map and temp folder
+# src/tests/provider-key-literals.test.ts
+classifies every sanitizer pattern as a provider key or not, once, by a name that exists	provider_key_literals_test::classifies_every_sanitizer_pattern_as_a_provider_key_or_not_once_by_a_name_that_exists
+finds a key written whole and passes the same key built with fakeKey()	provider_key_literals_test::finds_a_key_written_whole_and_passes_the_same_key_built_with_fake_key
+finds a key inside a packed file	provider_key_literals_test::finds_a_key_inside_a_packed_file
+no publishable file holds a line a provider key pattern matches	provider_key_literals_test::no_publishable_file_holds_a_line_a_provider_key_pattern_matches
+# src/tests/tmp-root.test.ts
+left	os.tmpdir() inside a worker is the per-run root the global setup created	about the vitest global setup; no cargo counterpart exists
+# src/tests/wall-clock-assertions.test.ts
+no test file gained a wall-clock bound	wall_clock_assertions_test::no_test_file_gained_a_wall_clock_bound
+the baseline is lowered as soon as a bound goes away	wall_clock_assertions_test::the_baseline_is_lowered_as_soon_as_a_bound_goes_away
+every wall-clock-frozen mark gives its reason, sits on a counted assertion, and is pinned here	wall_clock_assertions_test::every_wall_clock_frozen_mark_gives_its_reason_sits_on_a_counted_assertion_and_is_pinned_here
+counts an ordering assertion with a clock-tainted side, whatever its direction or arrangement	wall_clock_assertions_test::counts_an_ordering_assertion_with_a_clock_tainted_side_whatever_its_direction_or_arrangement
+counts an assertion under a fake clock too, frozen or not: whether it holds still is not read from the source	wall_clock_assertions_test::counts_an_assertion_under_a_fake_clock_too_frozen_or_not_whether_it_holds_still_is_not_read_from_the_source
+leaves out an assertion with no clock in it, and one under a wall-clock-frozen mark that gives its reason	wall_clock_assertions_test::leaves_out_an_assertion_with_no_clock_in_it_and_one_under_a_wall_clock_frozen_mark_that_gives_its_reason
+cannot see a clock read through what the contract lists under 'What it cannot see'	wall_clock_assertions_test::cannot_see_a_clock_read_through_what_the_contract_lists_under_what_it_cannot_see
+counts too much where the contract says it errs toward counting	wall_clock_assertions_test::counts_too_much_where_the_contract_says_it_errs_toward_counting
+turns red on a new expect(Date.now() - t).toBeLessThan(500), and green once the baseline holds it	wall_clock_assertions_test::turns_red_on_a_new_expect_date_now_t_to_be_less_than_500_and_green_once_the_baseline_holds_it
+gates.mjs runs this detector	wall_clock_assertions_test::gates_mjs_runs_this_detector
+left	every test of a gates detector that walks the tree in its body carries a limit	about vitest's per-test time limit (rule repo-scan-carries-its-limit); cargo test has no per-test limit
+left	names a walk with no limit, directly or through the file's own functions, and passes the ones that carry one	about vitest's per-test time limit (rule repo-scan-carries-its-limit); cargo test has no per-test limit
+# src/universality.test.ts
+across a JSDoc block	universality_test::across_each_wrapping_form	one row of its list
+across line comments	universality_test::across_each_wrapping_form	one row of its list
+across hash comments	universality_test::across_each_wrapping_form	one row of its list
+across string concatenation	universality_test::across_each_wrapping_form	one row of its list
+across a list joined into one text	universality_test::across_each_wrapping_form	one row of its list
+across joined template literals	universality_test::across_each_wrapping_form	one row of its list
+across a newline escape	universality_test::across_each_wrapping_form	one row of its list
+across a backslash line continuation	universality_test::across_each_wrapping_form	one row of its list
+names the line the passage starts on	universality_test::names_the_line_the_passage_starts_on
+does not join the same words in another order into the passage	universality_test::does_not_join_the_same_words_in_another_order_into_the_passage
+QuillBright	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+quillBright	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+quill_bright	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+QUILL_BRIGHT	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+quill-bright	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+quillbright	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+the Quill Bright banner	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+MarrowFen	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+marrowFen	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+Marrow_Fen	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+MARROW_FEN	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+marrow-fen	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+SaltWake	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+salt_reach	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+saltwake	universality_test::a_local_term_is_found_in_every_spelling	one row of its list
+across a wrapped comment and a string joint, on the line the name starts	universality_test::across_a_wrapped_comment_and_a_string_joint_on_the_line_the_name_starts
+not in the quill is bright	universality_test::not_in_text_that_only_looks_alike	one row of its list
+not in const kind = "quill";\nbright = true;	universality_test::not_in_text_that_only_looks_alike	one row of its list
+not in marrow fence	universality_test::not_in_text_that_only_looks_alike	one row of its list
+not in Marrow_Fence	universality_test::not_in_text_that_only_looks_alike	one row of its list
+not in marrowfens	universality_test::not_in_text_that_only_looks_alike	one row of its list
+not in salt water	universality_test::not_in_text_that_only_looks_alike	one row of its list
+not in SaltWater	universality_test::not_in_text_that_only_looks_alike	one row of its list
+# scripts/repo-map-doctor.mjs, left by W11-GATE1 ("runs when started by a symlinked path")
+scripts/repo-map-doctor.mjs runs when started by a symlinked path	repo_map_test::the_command_runs_when_started_by_a_symlinked_path	unix
