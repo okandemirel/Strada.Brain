@@ -33,6 +33,7 @@ fn main() {
     run::chat_turn();
     run::chat_turn_on_a_written_home();
     run::chat_turn_on_a_strada_project();
+    run::task_cancelled_while_the_provider_thinks();
 }
 
 #[cfg(not(unix))]
@@ -40,6 +41,9 @@ fn main() {}
 
 #[cfg(unix)]
 mod run {
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::time::Duration;
+
     use sb_js::JsString;
     use sb_js::json::Value;
     use sb_replay::shadow::{Bench, Effects, Seed, Side};
@@ -48,6 +52,9 @@ mod run {
 
     use super::script::Web;
     use super::world;
+
+    /// The longest a held answer waits for its script.
+    const HELD: Duration = Duration::from_secs(120);
 
     pub fn bench() -> Bench {
         Bench::new().unwrap().with_databases(Box::new(|file| {
@@ -133,6 +140,50 @@ mod run {
             let effects = bench.drive(&side, &input, |running| {
                 running.wait_for("the boot's detached work", |r| ready(&r.stdout()))?;
                 frames = one_turn(running, web, text, "m1")?;
+                Ok(())
+            });
+            (effects.unwrap_or_else(|e| panic!("{e}")), frames)
+        });
+    }
+
+    /// A message whose answer the provider holds back, then `/cancel`, then the late answer.
+    pub fn task_cancelled_while_the_provider_thinks() {
+        // Whether the held request has arrived, and whether its answer may go out.
+        let held = Arc::new((Mutex::new((false, false)), Condvar::new()));
+        let gate = Arc::clone(&held);
+        let answers = world::answers(|_| Some("Recorded reply.".to_owned()));
+        let bench = bench()
+            .with_sink(move || {
+                let (mut answer, mut first) = (answers(), true);
+                let gate = Arc::clone(&gate);
+                Box::new(move |request| {
+                    if request.target.contains("chat") && std::mem::take(&mut first) {
+                        let (state, turned) = &*gate;
+                        let mut now = state.lock().unwrap();
+                        now.0 = true;
+                        drop(turned.wait_timeout_while(now, HELD, |now| !now.1));
+                    }
+                    answer(request)
+                })
+            })
+            .unwrap();
+        let web = world::free_port();
+        let input = world::input(&bench, web, &[]);
+        compare(&bench, web, "cancel", &super::expected::all(), |side| {
+            *held.0.lock().unwrap() = (false, false);
+            let mut frames = Vec::new();
+            let effects = bench.drive(&side, &input, |running| {
+                let mut client = Web::open(running, web)?;
+                client.rest(running)?;
+                client.say(&"Describe the project.".into(), "m1", running)?;
+                // Not `rest`: the sink answers nothing about its requests while it holds one.
+                running.wait_for("the held request", |_| held.0.lock().unwrap().0)?;
+                client.say(&"/cancel".into(), "m2", running)?;
+                client.until(running, "the cancel's answer", |f| f.contains("ancel"))?;
+                held.0.lock().unwrap().1 = true;
+                held.1.notify_all();
+                client.rest(running)?;
+                frames = client.frames;
                 Ok(())
             });
             (effects.unwrap_or_else(|e| panic!("{e}")), frames)
