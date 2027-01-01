@@ -76,3 +76,17 @@ pub fn new_runtime_entries(dir: &Path, before: &BTreeSet<String>) -> io::Result<
     deepest.sort_by(|a, b| sb_js::cmp16(a, b));
     Ok(deepest)
 }
+
+/// Why a test file fails when it ends with `leaked` (absolute paths) in the checkout.
+pub fn leaked_entries_message(leaked: &[String]) -> String {
+    format!(
+        "This test file left {} in the checkout it runs from; .gitignore hides them from git status. \
+A relative default (.strada-memory/…) resolves against the working directory, and a vault or lock built \
+from the install root lands beside the source: give the test a path inside its own temp folder. \
+Measured: runtime entries that appeared between this file's setup and its end. Not measured: an entry \
+that was already there (delete it after the fix, or this check stays blind to it), and which file wrote \
+it — files in other workers share this checkout, so if this one does not write it, run it alone to \
+confirm. docs/contracts/clean-checkout.md",
+        leaked.join(", ")
+    )
+}

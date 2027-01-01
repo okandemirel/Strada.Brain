@@ -6,7 +6,7 @@ use std::fs::{create_dir, create_dir_all, write};
 use std::path::Path;
 
 use sb_testkit::tests::helpers::checkout_runtime_entries::{
-    new_runtime_entries, runtime_entries_in,
+    leaked_entries_message, new_runtime_entries, runtime_entries_in,
 };
 
 #[test]
@@ -53,4 +53,14 @@ fn that_are_new_are_named_by_their_deepest_path_and_an_entry_already_there_is_no
     );
     let now = runtime_entries_in(dir).unwrap();
     assert!(new_runtime_entries(dir, &now).unwrap().is_empty());
+}
+
+/// The text `leakedEntriesMessage` of the original gives for these two paths.
+#[test]
+fn the_message_of_a_leak_is_the_original_s() {
+    let leaked = ["/work/.strada", "/work/.strada-memory/probe.db"].map(str::to_owned);
+    assert_eq!(
+        leaked_entries_message(&leaked),
+        "This test file left /work/.strada, /work/.strada-memory/probe.db in the checkout it runs from; .gitignore hides them from git status. A relative default (.strada-memory/…) resolves against the working directory, and a vault or lock built from the install root lands beside the source: give the test a path inside its own temp folder. Measured: runtime entries that appeared between this file's setup and its end. Not measured: an entry that was already there (delete it after the fix, or this check stays blind to it), and which file wrote it — files in other workers share this checkout, so if this one does not write it, run it alone to confirm. docs/contracts/clean-checkout.md"
+    );
 }
