@@ -44,6 +44,10 @@ impl Setup {
         let dir = TempDir::new("strada-web");
         let mut env: sb_log::runtime_paths::Env = Default::default();
         env.insert("TMPDIR".to_owned(), dir.path());
+        // Windows' `os.tmpdir()` reads TEMP, not TMPDIR.
+        if cfg!(windows) {
+            env.insert("TEMP".to_owned(), dir.path());
+        }
         for (name, value) in self.env {
             env.insert(name, value);
         }

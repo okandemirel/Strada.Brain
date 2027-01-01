@@ -822,11 +822,11 @@ fn publishes_where_the_exported_contract_says_it_does_so_a_backup_can_find_it() 
             attachment_spool_dir(&db).as_deref(),
             Some(store.spool_dir())
         );
-        assert!(
-            store
-                .spool_dir()
-                .starts_with(&format!("{}/", attachment_spool_root(&db).unwrap()))
-        );
+        assert!(store.spool_dir().starts_with(&format!(
+            "{}{}",
+            attachment_spool_root(&db).unwrap(),
+            sb_js::path::SEP
+        )));
         // ...and it is where the bytes actually are.
         assert_eq!(
             Some(dirname(&get(&store, &token).path.unwrap())),

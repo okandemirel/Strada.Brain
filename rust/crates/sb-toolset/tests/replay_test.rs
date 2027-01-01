@@ -15,7 +15,7 @@ use common::memory::Memory;
 use common::rag::Rag;
 use common::strada_mcp::install;
 use common::values::{
-    entry_value, failure, flag, items, masked, member, metadata_value, or_null, partial_of,
+    entry_value, failure, flag, items, masked, member, metadata_value, named, or_null, partial_of,
     present, strings, text,
 };
 use common::{Choice, Mock, TempDir, config, declares, helper, host};
@@ -354,13 +354,7 @@ async fn scenario(name: String, spec: Value, temp: Rc<TempDir>, stand: Rc<Stand>
         .map(entry_value)
         .collect();
     let as_text = |value: Value| -> Value {
-        Value::from(
-            stringify(&value)
-                .unwrap()
-                .replace(&root, "<root>")
-                .replace(&temp_path, "<temp>")
-                .as_str(),
-        )
+        Value::from(named(&stringify(&value).unwrap(), &root, &temp_path).as_str())
     };
     let mut out = vec![
         ("init", Some(init)),

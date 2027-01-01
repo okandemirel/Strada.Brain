@@ -51,11 +51,18 @@ export function logs(): string[] {
   return fresh.map((e) => `${e.level}|${e.message}|${JSON.stringify(e.meta ?? {})}`);
 }
 
+/** As it stands in a text, in JSON and in JSON inside JSON: Windows' separator is escaped there. */
+const spellings = (path: string): string[] => {
+  const escaped = (s: string) => JSON.stringify(s).slice(1, -1);
+  return [escaped(escaped(path)), escaped(path), path];
+};
+export const named = (text: string, project: string): string =>
+  spellings(project).reduce((out, spelling) => out.split(spelling).join("<project>"), text);
+
 /** Ids, instants and the run's folder differ from run to run. */
 export const mask = (value: unknown, project: string): unknown =>
   JSON.parse(
-    JSON.stringify(value)
-      .split(project).join("<project>")
+    named(JSON.stringify(value), project)
       .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>")
       .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, "<date>")
       .replace(/(?<![\d.])1[6-9]\d{11}(?![\d.])/g, "0")
@@ -63,7 +70,7 @@ export const mask = (value: unknown, project: string): unknown =>
       .replace(/(?<=Chars\\":)\d+/g, "0")
       .replace(/(?<=contextLayerHeads\\":\[)[^\]]*/g, "")
       // Where a failed tool's output is kept: the machine's own folder and clock.
-      .replace(/(?<=archived\\":\\")[^\\]*/g, "<file>"),
+      .replace(/(?<=archived\\":\\")(?:<project>\\+[^"]*?(?=\\*")|[^\\]*)/g, "<file>"),
   );
 
 export async function turns(input: any) {
@@ -93,11 +100,11 @@ export async function turns(input: any) {
       point();
       const sent = JSON.parse(JSON.stringify(messages));
       const names = tools.map((t) => t.name);
-      const prompt = fnv(system.split(project).join("<project>"));
+      const prompt = fnv(named(system, project));
       // A background run makes a hundred calls and more: their messages are kept as a hash.
       if (input.worker || input.compact) {
         for (const message of sent) { delete message.taskTurn; delete message.systemTurn; }
-        const json = JSON.stringify(sent).split(project).join("<project>");
+        const json = named(JSON.stringify(sent), project);
         trace.push([kind, sent.length, fnv(json), names, prompt, json.length]);
       } else trace.push([kind, sent, names, prompt]);
       return replies.shift() ?? { text: "**DONE** nothing left." };

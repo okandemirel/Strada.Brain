@@ -177,7 +177,7 @@ async function gates(input: any) {
     else await run();
   }
   // A kept failure is named after the machine's clock.
-  const out = JSON.parse(JSON.stringify(mask({ trace, results, logs: await lines() }, project)).replace(/(?<=<project>\/failures\/)[^"\\]*/g, "<file>"));
+  const out = JSON.parse(JSON.stringify(mask({ trace, results, logs: await lines() }, project)).replace(/(?<=<project>\/failures\/)[^"\\]*/g, "<file>").replace(/(?<=<project>\\+failures\\+)[^"]*?(?=\\*")/g, "<file>"));
   await orchestrator.dispose();
   rmSync(project, { recursive: true, force: true });
   return out;

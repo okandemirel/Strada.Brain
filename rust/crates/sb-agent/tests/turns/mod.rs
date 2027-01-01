@@ -168,7 +168,7 @@ fn message(message: &ConversationMessage) -> Value {
 
 /// FNV-1a over the UTF-16 units of the masked text.
 fn fnv(text: &str, project: &str) -> f64 {
-    let text = text.replace(project, "<project>");
+    let text = named(&text, project);
     let hash = text.encode_utf16().fold(0x811c_9dc5_u32, |h, unit| {
         (h ^ u32::from(unit)).wrapping_mul(0x0100_0193)
     });
@@ -238,9 +238,7 @@ impl Model {
         let names = strings(tools.into_iter().map(|tool| tool.name));
         let prompt = Value::from(fnv(&system_prompt.to_string_lossy(), &self.project));
         let line = if self.compact {
-            let json = sb_js::json::stringify(&sent)
-                .unwrap()
-                .replace(&self.project, "<project>");
+            let json = named(&sb_js::json::stringify(&sent).unwrap(), &self.project);
             vec![
                 s(kind),
                 Value::from(messages_len),
@@ -865,11 +863,24 @@ async fn work(orchestrator: &Rc<Orchestrator>, input: &Value, points: &Points) {
     trace.borrow_mut().push(line);
 }
 
+/// The run's folder as it stands in a text, in JSON and in JSON inside JSON.
+pub fn named(text: &str, project: &str) -> String {
+    let escaped = |s: &str| {
+        let out = sb_js::json::stringify(&Value::String(s.into())).unwrap_or_default();
+        let out = out.to_string();
+        out[1..out.len() - 1].to_owned()
+    };
+    let once = escaped(project);
+    [escaped(&once), once, project.to_owned()]
+        .iter()
+        .fold(text.to_owned(), |text, spelling| {
+            text.replace(spelling, "<project>")
+        })
+}
+
 /// Ids, instants and the run's folder differ from run to run (as the script masks them).
 pub fn mask(value: Value, project: &str) -> Value {
-    let text = sb_js::json::stringify(&value)
-        .unwrap()
-        .replace(project, "<project>");
+    let text = named(&sb_js::json::stringify(&value).unwrap(), project);
     let patterns = [
         (
             "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
@@ -881,7 +892,10 @@ pub fn mask(value: Value, project: &str) -> Value {
         (r#"(?<=Chars\\":)\d+"#, "0"),
         (r#"(?<=contextLayerHeads\\":\[)[^\]]*"#, ""),
         // Where a failed tool's output is kept: the machine's own folder and clock.
-        (r#"(?<=archived\\":\\")[^\\]*"#, "<file>"),
+        (
+            r#"(?<=archived\\":\\")(?:<project>\\+[^"]*?(?=\\*")|[^\\]*)"#,
+            "<file>",
+        ),
     ];
     let mut text = JsString::from(text.as_str());
     for (pattern, with) in patterns {

@@ -31,7 +31,9 @@ pub fn install(package: &str, mcp: &Value, root: &str) {
     write(
         "scenario.json",
         // `root` stands inside a JSON string.
-        &stringify(mcp).unwrap().replace("<root>", &root.replace('\\', "\\\\")),
+        &stringify(mcp)
+            .unwrap()
+            .replace("<root>", &root.replace('\\', "\\\\")),
     );
     write("trace", "");
     write(

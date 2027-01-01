@@ -49,8 +49,24 @@ pub fn or_null(value: Option<impl Into<Value>>) -> Value {
 }
 
 pub fn masked(value: &Value, root: &str, temp: &str) -> Value {
-    let text = stringify(value).unwrap();
-    parse(&text.replace(root, "<root>").replace(temp, "<temp>")).unwrap()
+    parse(&named(&stringify(value).unwrap(), root, temp)).unwrap()
+}
+
+/// `record.ts`'s `mask`: also as the folders stand in JSON and in JSON inside JSON, where Windows'
+/// separator is escaped.
+pub fn named(text: &str, root: &str, temp: &str) -> String {
+    let escaped = |s: &str| {
+        let out = stringify(&Value::from(s)).unwrap();
+        out[1..out.len() - 1].to_owned()
+    };
+    [(root, "<root>"), (temp, "<temp>")]
+        .into_iter()
+        .fold(text.to_owned(), |text, (path, name)| {
+            let once = escaped(path);
+            [escaped(&once), once, path.to_owned()]
+                .iter()
+                .fold(text, |text, spelling| text.replace(spelling, name))
+        })
 }
 
 pub fn failure(error: &AppError) -> Value {

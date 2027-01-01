@@ -31,6 +31,17 @@ script(dotnetBin, "dotnet", "echo 9.0.100");
 process.env.STRADA_INSTALL_ROOT = join(temp, "none", "Strada.Brain");
 
 let seen = new Set<unknown>(getLogRingBuffer());
+/** Also as it stands in JSON and in JSON inside JSON: Windows' separator is escaped there. */
+const spellings = (path: string): string[] => {
+  const escaped = (s: string) => JSON.stringify(s).slice(1, -1);
+  return [escaped(escaped(path)), escaped(path), path];
+};
+const masking = (root: string) => (text: string) =>
+  [
+    ...spellings(root).map((s) => [s, "<root>"] as const),
+    ...spellings(temp).map((s) => [s, "<temp>"] as const),
+  ].reduce((out, [from, to]) => out.replaceAll(from, to), text);
+
 function logged(mask: (text: string) => string) {
   const out = getLogRingBuffer()
     .filter((entry) => !seen.has(entry))
@@ -49,7 +60,7 @@ function install(pkg: string, mcp: any, root: string) {
   mkdirSync(dirname(pkg), { recursive: true });
   cpSync(join(here, "..", "..", "sb-nodehost", "strada-mcp"), pkg, { recursive: true });
   renameSync(join(pkg, "lib"), join(pkg, "dist"));
-  writeFileSync(join(pkg, "scenario.json"), JSON.stringify(mcp).replaceAll("<root>", root));
+  writeFileSync(join(pkg, "scenario.json"), JSON.stringify(mcp).replaceAll("<root>", JSON.stringify(root).slice(1, -1)));
   writeFileSync(join(pkg, "trace"), "");
   writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "strada-mcp", type: "module", version: "9.0.0" }));
   for (const file of mcp.without ?? []) rmSync(join(pkg, file));
@@ -64,7 +75,7 @@ for (const [name, scenario] of Object.entries(JSON.parse(JSON.stringify(scenario
   await record.caseAsync(`scenario ${name}`, "scenario", scenario, async () => {
     logged((t) => t);
     const root = join(temp, `s${++number}`);
-    const mask = (text: string) => text.replaceAll(root, "<root>").replaceAll(temp, "<temp>");
+    const mask = masking(root);
     const project = join(root, "Game");
     mkdirSync(join(project, "Assets"), { recursive: true });
     const pkg = scenario.inProject ? join(project, "Packages", "Submodules", "Strada.MCP") : join(root, "mcp");
@@ -228,7 +239,7 @@ for (const [name, life] of Object.entries(JSON.parse(JSON.stringify(lives)) as R
   await record.caseAsync(`life ${name}`, "life", life, async () => {
     logged((t) => t);
     const root = join(temp, `l${++number}`);
-    const mask = (text: string) => text.replaceAll(root, "<root>").replaceAll(temp, "<temp>");
+    const mask = masking(root);
     const project = join(root, "Game");
     mkdirSync(join(project, "Assets"), { recursive: true });
     for (const [at, mcp] of Object.entries(life.mcps ?? {})) install(join(root, at), mcp, root);

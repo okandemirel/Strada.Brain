@@ -57,7 +57,7 @@ async function run(scenario: Scenario) {
   if (scenario.timed) clock.install();
   const tool = new BrowserAutomationTool();
   const call = async (step: Exec) => {
-    const input = JSON.parse(JSON.stringify(step.exec).replaceAll("$P", root));
+    const input = JSON.parse(JSON.stringify(step.exec).replaceAll("$P", JSON.stringify(root).slice(1, -1)));
     const got = await tool.execute(input, {
       projectPath: root,
       workingDirectory: root,
@@ -108,6 +108,6 @@ async function run(scenario: Scenario) {
     : { results, logs, files: left };
   here.end();
   // A thrown error's `stack` names this machine's files.
-  const text = JSON.stringify(out, (key, value) => (key === "stack" ? undefined : value)).replaceAll(root, "$P").replace(/strada-browser-[A-Za-z0-9]+/g, "$SPOOL").replace(/screenshot-\d+/g, "screenshot-$T");
+  const text = JSON.stringify(out, (key, value) => (key === "stack" ? undefined : value)).replaceAll(JSON.stringify(root).slice(1, -1), "$P").replace(/strada-browser-[A-Za-z0-9]+/g, "$SPOOL").replace(/screenshot-\d+/g, "screenshot-$T");
   return JSON.parse(text);
 }

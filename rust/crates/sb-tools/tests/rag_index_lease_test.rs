@@ -242,14 +242,10 @@ fn a_full_rag_index_in_a_lease_indexes_the_checkout_it_was_copied_from_and_code_
         );
         assert!(!in_lease.content.contains(&w.lease_root));
         let in_root = w.search(&w.project).await;
-        assert!(
-            in_root
-                .content
-                .contains(&format!(
-                    "### [CLASS] {}:L",
-                    sb_js::path::join(&[&w.project, RULES_REL])
-                ))
-        );
+        assert!(in_root.content.contains(&format!(
+            "### [CLASS] {}:L",
+            sb_js::path::join(&[&w.project, RULES_REL])
+        )));
         assert!(!in_root.content.contains(&w.lease_root));
 
         // Once the lease is gone, every file the index names still exists.
