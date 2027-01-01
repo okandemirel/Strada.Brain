@@ -84,6 +84,18 @@ pub const RULES: &[Rule] = &[
         r"(?<=^\d+ \| '<uuid \d+>' \| '<uuid \d+>' \| '\w+' \| '[^']*' \| '\w+' \| \d+ \| )\d+",
         false,
     ),
+    // Who holds the budget's lock: the host's name and the process, of this run or of the one
+    // that wrote the home.
+    rule(
+        "owner-pid",
+        r"(?<=^'[^']*' \| )\d+(?= \| '<uuid \d+>' \| <epoch-ms> \| \d+ \| <epoch-ms>$)",
+        false,
+    ),
+    rule(
+        "owner-host",
+        r"^'[^']*'(?= \| <owner-pid> \| )",
+        false,
+    ),
     // A day's note is named with a hash of the random run it tells of, and its chunks with a
     // hash of that name.
     rule(
