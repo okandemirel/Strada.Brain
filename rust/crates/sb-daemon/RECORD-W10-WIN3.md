@@ -31,3 +31,22 @@ delegation, campaign, updater, exit-code and link-copy fixtures of these crates;
 ## Changed outside these crates
 
 - `sb-replay/src/shadow/mod.rs`: `PATIENCE` exists on Windows too; the base did not build there.
+- `sb-replay/node/record.mjs`: hands the `sh` shim's path to the recorders.
+
+## Tests that are Unix only (`cfg(unix)` on the test, never on a file)
+
+| Tests | Why | What checks it on Windows |
+|---|---|---|
+| sb-daemon validate_script_path_test (2), readiness_checker_test (1), deployment_executor_realfs_test (3) | a script without the execute bit | the `on_windows_*` tests beside them: a missing bit is accepted, a script that cannot start fails |
+| sb-app w10_swt1_cli `kill_stops_a_supervisor_and_the_runtime_it_started` | `strada kill` is not available on Windows | `status` asserts the warning; w10_win3_supervisor stops the supervisor's child |
+| sb-app w10_env1_process (2) | an inherited descriptor and `ulimit` | nothing: Windows has neither |
+| sb-app w10_cli1_sigint | reads a Unix signal disposition | the `raiseAfterLooks` cases of cli1_replay |
+| sb-app prepare_home_test | a `HOME` in `.env` moves the home folder; Windows reads `USERPROFILE` | w10_env1_heldout without `STRADA_HOME` |
+| sb-app w10_pkg1_install (9) | the package hands a run to the native program, which `scripts/native-binary.mjs` refuses on win32 | the refusal is asserted by `the_package_command_runs_the_program_only_for_the_rust_engine` |
+
+Tests that were Unix only on the base (PTY, `ps`, signal tests) keep their `cfg(unix)`.
+
+## Known
+
+- `xtask --test fix_guarded_rewrite_test` (3 tests) and 3 tests of `src/tests/fix-guarded.test.ts`
+  fail on the Linux machine used, whose git is older than 2.44; not from this unit.
