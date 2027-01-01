@@ -213,7 +213,13 @@ pub fn dispatch(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
 /// them.
 fn checks(ctx: &mut Ctx<'_>) -> Result<i32> {
     let mut words = vec!["test", "-p", "xtask"];
-    for test in CHECK_TESTS {
+    for (package, _) in CRATE_CHECK_TESTS {
+        words.extend(["-p", package]);
+    }
+    for test in CHECK_TESTS
+        .into_iter()
+        .chain(CRATE_CHECK_TESTS.map(|(_, test)| test))
+    {
         words.extend(["--test", test]);
     }
     let status = command("cargo", &ctx.env)
@@ -224,10 +230,11 @@ fn checks(ctx: &mut Ctx<'_>) -> Result<i32> {
     Ok(status.code().unwrap_or(1))
 }
 
-/// The test programs of `cargo xtask checks`.
-pub const CHECK_TESTS: [&str; 13] = [
+/// The test programs of `cargo xtask checks` in this package.
+pub const CHECK_TESTS: [&str; 15] = [
     "contracts_test",
     "file_size_ratchet_test",
+    "fix_guarded_test",
     "governance_test",
     "no_require_in_esm_test",
     "path_containment_ratchet_test",
@@ -238,7 +245,14 @@ pub const CHECK_TESTS: [&str; 13] = [
     "wall_clock_assertions_test",
     "universality_test",
     "no_tracked_secrets_test",
+    "test_integrity_test",
     "ratchet_replay_test",
+];
+
+/// The detectors of a contract that lie in another package, with it.
+pub const CRATE_CHECK_TESTS: [(&str, &str); 2] = [
+    ("sb-goals", "gate_askers_test"),
+    ("sb-budget", "billed_call_tripwire_test"),
 ];
 
 /// `process.argv.indexOf(name)` and the word after it: `None` when the flag is absent,

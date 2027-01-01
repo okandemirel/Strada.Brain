@@ -21,7 +21,11 @@ fn a_planted_home_builder_is_found() {
     let world = World::new();
     world.write(
         "rust/crates/sb-x/src/a.rs",
-        "join(&[&home_dir(), \".strada\", \"x\"]);\nos::home_dir()?.join(\".strada\");\nformat!(\"{}/.strada\", home_dir());\njoin(&[&home_dir(), \".strada-memory\"]);\njoin(&[home, \".strada\"]);\n",
+        "join(&[&home_dir(), \".strada\", \"x\"]);\nos::home_dir()?.join(\".strada\");\nformat!(\"{}/.strada\", home_dir());\njoin(&[&home_dir(), \".strada-memory\"]);\njoin(&[home, \".strada\"]);\nPathBuf::from(home_dir()).join(\".strada\");\nformat!(\"{h}/.strada\", h = homedir());\njoin(&[home_dir().as_str(), \".strada\"]);\nhome_dir().join(\"work\").join(\".strada\");\n",
+    );
+    world.write(
+        "rust/crates/sb-testkit/src/tests/helpers/h.rs",
+        "home_dir().join(\".strada\")\n",
     );
     world.write(
         "rust/crates/sb-x/tests/t.rs",
@@ -30,9 +34,13 @@ fn a_planted_home_builder_is_found() {
     assert_eq!(
         home_builders(&world.root),
         [
+            "rust/crates/sb-testkit/src/tests/helpers/h.rs:1",
             "rust/crates/sb-x/src/a.rs:1",
             "rust/crates/sb-x/src/a.rs:2",
-            "rust/crates/sb-x/src/a.rs:3"
+            "rust/crates/sb-x/src/a.rs:3",
+            "rust/crates/sb-x/src/a.rs:6",
+            "rust/crates/sb-x/src/a.rs:7",
+            "rust/crates/sb-x/src/a.rs:8"
         ]
     );
 }

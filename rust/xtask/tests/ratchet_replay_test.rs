@@ -276,7 +276,10 @@ fn run(case: &Case) -> Outcome {
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
                 std::fs::write(path, "").unwrap();
             }
-            layout.foundation = &["beta", "gamma"];
+            layout.foundation = match list(get(input, "foundation")).len() {
+                0 => &["beta", "gamma"],
+                _ => &["beta", "gamma", "alpha"],
+            };
             let map = parse_map(&layout, &text(get(input, "map")));
             strings(&check_map(
                 &layout,
@@ -290,9 +293,79 @@ fn run(case: &Case) -> Outcome {
             strings(&terms_of(&layout, &words))
         }
         "singulars" => strings(&singulars(&text(get(input, "word")))),
+        "read_bytes" => {
+            let dir = sb_replay::TempDir::new().unwrap();
+            let file = text(get(input, "file"));
+            let hex = text(get(input, "hex"));
+            let bytes: Vec<u8> = hex
+                .as_bytes()
+                .chunks(2)
+                .map(|two| u8::from_str_radix(std::str::from_utf8(two).unwrap(), 16).unwrap())
+                .collect();
+            std::fs::write(dir.join(&file), bytes).unwrap();
+            read_publishable_text(&file, &dir.path())
+                .unwrap()
+                .map_or(Value::Null, |s| string(&s))
+        }
+        "read_missing" => {
+            let dir = sb_replay::TempDir::new().unwrap();
+            let root = dir.path();
+            let file = text(get(input, "file"));
+            let error = read_publishable_text(&file, &root).unwrap_err();
+            string(
+                &error
+                    .to_string()
+                    .replace(&format!("{root}/{file}"), "<file>"),
+            )
+        }
+        "list_outside" => {
+            let dir = sb_replay::TempDir::new().unwrap();
+            publishable_files(&dir.path()).map_or(Value::Null, |f| strings(&f))
+        }
+        "doctor" => doctor(input),
         other => return Outcome::error("Error", format!("unknown op {other}")),
     };
     Outcome::Ok(value)
+}
+
+/// The doctor's command line on a recorded checkout, its modules and imports as recorded.
+fn doctor(input: &Value) -> Value {
+    let dir = sb_replay::TempDir::new().unwrap();
+    let root = PathBuf::from(dir.path());
+    let Value::Object(files) = get(input, "files") else {
+        panic!("no files")
+    };
+    for (rel, body) in files.iter() {
+        let path = root.join(rel.to_string_lossy());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text(body)).unwrap();
+    }
+    let mut args: Vec<String> = list(get(input, "args")).iter().map(text).collect();
+    args.extend(["--root".to_owned(), root.to_string_lossy().into_owned()]);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let layout = Layout::typescript();
+    let status = xtask::ratchets::repo_map::main(
+        &mut xtask::support::Ctx {
+            root: root.clone(),
+            cwd: root.clone(),
+            env: std::collections::BTreeMap::new(),
+            out: &mut out,
+            err: &mut err,
+        },
+        &args,
+        &layout,
+        &|_| Ok(scan_of(get(input, "scan"))),
+    )
+    .unwrap();
+    object(vec![
+        ("status", Value::Number(f64::from(status))),
+        ("stdout", string(&String::from_utf8(out).unwrap())),
+        ("stderr", string(&String::from_utf8(err).unwrap())),
+        (
+            "map",
+            std::fs::read_to_string(root.join(layout.map_path)).map_or(Value::Null, |s| string(&s)),
+        ),
+    ])
 }
 
 fn recorded(name: &str) -> Vec<Case> {
@@ -309,6 +382,14 @@ fn the_port_says_what_the_original_said() {
         .filter(|c| c.op != "tree")
         .collect();
     assert!(cases.len() > 500, "{}", cases.len());
+    let report = replay(&cases, run);
+    assert_eq!(report.failed, 0, "{report:?}");
+}
+
+#[test]
+fn the_port_says_what_the_original_said_on_inputs_written_by_hand() {
+    let cases = recorded("heldout.json");
+    assert!(cases.len() > 1000, "{}", cases.len());
     let report = replay(&cases, run);
     assert_eq!(report.failed, 0, "{report:?}");
 }

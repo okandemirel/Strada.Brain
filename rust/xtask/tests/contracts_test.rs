@@ -38,6 +38,18 @@ fn every_rules_detector_is_one_the_gates_run_detectors_in_scripts_ci_gates_mjs()
         contracts::detectors_the_gates_run(&root, &all).unwrap(),
         Vec::<String>::new()
     );
+    // `cargo xtask checks` runs the Rust detector of every rule.
+    for (rule, detector) in contracts::RUST_DETECTORS {
+        let Some(detector) = detector else { continue };
+        let (package, test) = detector.split_once("/tests/").unwrap();
+        let test = test.trim_end_matches(".rs");
+        let package = package.rsplit('/').next().unwrap();
+        assert!(
+            (package == "xtask" && xtask::support::CHECK_TESTS.contains(&test))
+                || xtask::support::CRATE_CHECK_TESTS.contains(&(package, test)),
+            "{rule}: {detector}"
+        );
+    }
     // The gates' port runs the same list.
     for c in &all {
         let text = std::fs::read_to_string(root.join("docs/contracts").join(&c.file)).unwrap();
@@ -86,6 +98,27 @@ fn the_number_of_rules_that_gate_is_pinned() {
 }
 
 const PLANTED: &str = "---\nid: other\nstatus: retired\nscope: short\nrules:\n  [{\"id\": \"dn-1\", \"severity\": \"info\", \"detector\": {\"kind\": \"vitest\", \"file\": \"src/gone.test.ts\"}}]\nsingle_producer: {\"file\": \"src/p.ts\", \"exports\": [\"gone\"]}\nrelated: [\"nobody\"]\n---\n# planted\n";
+
+#[test]
+fn a_path_of_a_contract_is_joined_below_the_repository() {
+    let world = World::new();
+    world.write(
+        "docs/contracts/planted.md",
+        "---\nid: planted\nrules: [{\"id\": \"planted-rule\", \"severity\": \"error\", \"text\": \"t\", \"detector\": {\"kind\": \"vitest\", \"file\": \"gone/../src/a.test.ts\"}}]\n\
+         single_producer: {\"file\": \"/src/p.ts\", \"exports\": [\"kept\"]}\n---\n\n## Don't\n{#planted-rule}\n",
+    );
+    world.write("src/a.test.ts", "// docs/contracts/planted.md\n");
+    world.write("src/p.ts", "export const kept = 1;\n");
+    let all = contracts::load(&world.root).unwrap();
+    assert_eq!(
+        contracts::rules_and_detectors(&world.root, &all),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        contracts::producers(&world.root, &all),
+        Vec::<String>::new()
+    );
+}
 
 #[test]
 fn a_planted_broken_contract_is_named_by_every_check() {

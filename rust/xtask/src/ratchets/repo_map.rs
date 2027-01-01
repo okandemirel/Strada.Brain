@@ -8,6 +8,8 @@ use std::path::Path;
 use sb_js::json::{Value, parse, stringify};
 use sb_js::jsre::{self, RegExp};
 
+pub use super::crate_edges::scan_crates;
+use super::under;
 use crate::support::{Ctx, Result, entries, join, string_of, text, units};
 
 /// Where a map and its modules are. The original's is [`Layout::typescript`].
@@ -356,15 +358,16 @@ pub fn check_map(
             let e = e.to_string_lossy();
             if !e.starts_with(&home) {
                 problems.push(format!("{at}: entrypoint {e} is not inside {home}"));
-            } else if !root.join(&e).is_file() {
+            } else if !under(root, &[&e]).is_file() {
                 problems.push(format!("{at}: entrypoint {e} does not exist"));
             }
         }
         for c in list_of(field(card, "contracts")) {
-            let there = matches!(c, Value::String(s) if root
-                .join("docs/contracts")
-                .join(format!("{}.md", s.to_string_lossy()))
-                .exists());
+            let there = matches!(c, Value::String(s) if under(
+                root,
+                &["docs", "contracts", &format!("{}.md", s.to_string_lossy())],
+            )
+            .exists());
             if !there {
                 problems.push(format!(
                     "{at}: contract \"{}\" is not a file in docs/contracts/",
@@ -946,52 +949,4 @@ pub fn main(
         )
     });
     Ok(i32::from(!problems.is_empty()))
-}
-
-/// The crates under `rust/crates/` named `sb-*`, and the crates each one's `[dependencies]`
-/// (and `[build-dependencies]`) name: a dev-dependency serves tests, which are no edge.
-pub fn scan_crates(root: &Path) -> Result<Scan> {
-    let crates = root.join("rust/crates");
-    let mut modules: Vec<String> = std::fs::read_dir(&crates)
-        .map_err(|e| crate::support::fs_failure(&e, "scandir", &crates))?
-        .filter_map(std::result::Result::ok)
-        .filter(|e| e.path().join("Cargo.toml").is_file())
-        .filter_map(|e| {
-            e.file_name()
-                .to_string_lossy()
-                .strip_prefix("sb-")
-                .map(str::to_owned)
-        })
-        .collect();
-    modules.sort_by(|a, b| sb_js::cmp16(a, b));
-    let mut scan = Scan {
-        modules: modules.clone(),
-        edges: BTreeMap::new(),
-    };
-    for module in &modules {
-        let manifest = format!("rust/crates/sb-{module}/Cargo.toml");
-        let source = crate::support::read_text(&root.join(&manifest))?;
-        let mut edges: Vec<(String, String)> = Vec::new();
-        let mut table = String::new();
-        for line in source.lines() {
-            let line = line.trim();
-            if line.starts_with('[') {
-                table = line.to_owned();
-                continue;
-            }
-            let runtime = table.ends_with("dependencies]") && !table.contains("dev-dependencies");
-            let Some(rest) = line.strip_prefix("sb-").filter(|_| runtime) else {
-                continue;
-            };
-            let to: String = rest
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
-                .collect();
-            if to != *module && modules.contains(&to) && !edges.iter().any(|(m, _)| *m == to) {
-                edges.push((to.clone(), format!("{manifest} depends on \"sb-{to}\"")));
-            }
-        }
-        scan.edges.insert(module.clone(), edges);
-    }
-    Ok(scan)
 }

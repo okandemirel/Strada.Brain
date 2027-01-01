@@ -13,13 +13,15 @@ use crate::support::units;
 pub const PRODUCER: &str = "rust/crates/sb-rt/src/common/path_containment.rs";
 
 /// The shapes the copies are written in. A line counts once however many it holds.
-pub const IDIOMS: [&str; 7] = [
-    // step.starts_with(".."), step.starts_with("../"), also behind format!
-    r#"(?:starts_with|strip_prefix)\(\s*&?(?:format!\(\s*)?['"]\.\."#,
+pub const IDIOMS: [&str; 8] = [
+    // step.starts_with(".."), step.starts_with("../"), also behind format! and as a raw string
+    r##"(?:starts_with|strip_prefix)\(\s*&?(?:format!\(\s*)?(?:r#*)?['"]\.\."##,
     // x.starts_with(&format!("{root}{SEP}")), x.starts_with(&format!("{root}/"))
     r#"(?:starts_with|strip_prefix)\(\s*&?format!\(\s*"\{[^}]*\}(?:/|\\\\|\{[\w:]*(?:SEP|sep|SEPARATOR)\w*\})""#,
+    // x.starts_with(&format!("{}{}", root, SEP))
+    r#"(?:starts_with|strip_prefix)\(\s*&?format!\(\s*"\{\}\{\}"\s*,[^;]*\b\w*(?:SEP|sep|SEPARATOR)\b"#,
     // x.starts_with(root + sep), x.starts_with(&[root, SEP].concat())
-    r"(?:starts_with|strip_prefix)\(\s*&?(?:\[[^\]]*(?:SEP|sep|SEPARATOR)\w*\]|[\w.()]+\s*\+\s*[\w:]*(?:SEP|sep|SEPARATOR)\b)",
+    r"(?:starts_with|strip_prefix)\(\s*&?(?:\[[^\]]*(?:SEP|sep|SEPARATOR)\w*\]|\(?[\w.()]+\s*\+\s*[\w:]*(?:SEP|sep|SEPARATOR)\b)",
     // if root.ends_with(sep) { root } else { root + sep }
     r#"ends_with\(\s*(?:[\w]+::)*(?:SEP|sep|SEPARATOR|MAIN_SEPARATOR)\w*\s*\)"#,
     // a first-segment climb test
@@ -39,7 +41,7 @@ pub fn measure(root: &Path) -> Vec<(String, usize)> {
     let mut idioms: Vec<_> = IDIOMS.iter().map(|i| jsre::fixed(i, "")).collect();
     let mut counts = Vec::new();
     for file in files_under(root, "rust", &is_rust_source) {
-        if file == PRODUCER || file.starts_with("rust/crates/sb-testkit/src/tests/") {
+        if file == PRODUCER || file.starts_with(super::TEST_HELPERS) {
             continue;
         }
         let mut n = 0;

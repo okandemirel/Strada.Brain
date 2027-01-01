@@ -3,12 +3,13 @@
 
 pub mod clean_checkout;
 pub mod contracts;
+pub mod crate_edges;
 pub mod file_size;
 pub mod hygiene;
 pub mod path_containment;
 pub mod repo_map;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Every file under `<root>/<top>` that `keep` takes, as sorted `/`-separated paths relative to
 /// `root`. Build output and packages are not walked.
@@ -42,16 +43,28 @@ pub fn files_under(root: &Path, top: &str, keep: &dyn Fn(&str) -> bool) -> Vec<S
     found
 }
 
+/// The port of `src/tests/`: helpers of the tests, which the original counts as sources.
+pub const TEST_HELPERS: &str = "rust/crates/sb-testkit/src/tests/";
+
 /// A Rust source that is not a test: the original's `.ts` less `.test.ts`.
 #[must_use]
 pub fn is_rust_source(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     path.ends_with(".rs")
-        && !path.contains("/tests/")
+        && (!path.contains("/tests/") || path.starts_with(TEST_HELPERS))
         && !path.contains("/tests_support/")
         && !name.ends_with("_test.rs")
         && !name.ends_with("_tests.rs")
         && name != "tests.rs"
+}
+
+/// `join(root, ...parts)` as Node's `path` joins: an absolute part goes on below the root, and
+/// `a/..` is gone before the file system is asked.
+#[must_use]
+pub fn under(root: &Path, parts: &[&str]) -> PathBuf {
+    let root = root.to_string_lossy();
+    let all: Vec<&str> = [&*root].into_iter().chain(parts.iter().copied()).collect();
+    PathBuf::from(sb_js::path::join(&all))
 }
 
 /// The file's text, as `readFileSync(file, "utf8")` reads it; empty when it cannot be read.

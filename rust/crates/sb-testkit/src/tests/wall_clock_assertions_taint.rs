@@ -4,12 +4,15 @@
 //! A value is clock-tainted when it comes from a real clock read: `Instant::now()`,
 //! `SystemTime::now()` (also `Utc`, `Local`, `OffsetDateTime`), `.elapsed()`, and a call of
 //! `date_now`, `now_ms`, `now_ns`, `now_iso`, `now_secs`, `performance_now`, `hrtime` or
-//! `uptime` by name or path. A method of another object (`clock.now()`) is an injected clock.
+//! `uptime` by name or path, under the name it is imported as. A method of another object
+//! (`clock.now()`), a type of the crate's own called `Instant` and a function the file declares
+//! are known by what they are: the last by what it returns.
 //! The taint follows what the file itself spells: names (also assigned again, destructured,
 //! bound by `for`, `if let` or `match`), any expression built from a tainted part, the arguments
 //! and the receiver of a call, the parameter of a closure handed to a tainted object, what a
 //! function the file declares returns, the fields of a struct literal, what is written into a
-//! field later, and what is pushed, inserted or extended onto a name.
+//! field later, and what is pushed, inserted, stored or extended onto a name, through a lock or a
+//! clone of its handle too.
 //!
 //! An ordering assertion is an `assert!` or `debug_assert!` whose condition compares with `<`,
 //! `<=`, `>` or `>=`, or asks a range whether it `contains` a value, alone or joined by `&&`,
@@ -23,9 +26,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use proc_macro2::{Span, TokenStream, TokenTree};
 use sb_js::jsre;
 use sb_js::path;
+use sb_log::node_fs::reason;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::visit::Visit;
+
+mod names;
+mod reading;
+mod test_code;
+
+use names::Names;
+use reading::{Analysis, Assertion, Id, Node, Program, Symbol};
+use test_code::{is_test_attribute, whole_file_is_test};
 
 /// A clock-tainted ordering assertion: where it is, how it reads, and which side holds the taint.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,7 +105,7 @@ const CLOCK_FUNCTIONS: [&str; 8] = [
     "uptime",
 ];
 /// Methods that put their arguments into the object they are called on.
-const FILLS: [&str; 10] = [
+const FILLS: [&str; 11] = [
     "push",
     "push_back",
     "push_front",
@@ -104,61 +116,31 @@ const FILLS: [&str; 10] = [
     "set",
     "add",
     "splice",
+    // An atomic's or a cell's assignment.
+    "store",
 ];
 
-type Id = usize;
-
-enum Node {
-    Clock,
-    Any(Vec<Id>),
-    Var(usize),
-    Member(Id, String),
-    Struct(Vec<(String, Id)>, Option<Id>),
-    /// A call of a plain name: its arguments, and what functions of that name return.
-    Call(String, Vec<Id>),
-    /// `.await`, `?`, `&`, parentheses: the same value.
-    Same(Id),
-}
-
-#[derive(Default)]
-struct Symbol {
-    /// What it is declared from.
-    init: Vec<Id>,
-    /// `let R { key, .. } = init`.
-    field_of: Option<(Id, String)>,
-    /// The value of `let x = <init>`, for aliases and `property_of`.
-    declared: Option<Id>,
-    writes: Vec<Id>,
-    keyed: BTreeMap<String, Vec<Id>>,
-}
-
-/// An `assert!` found: its sides, where it is and whether it is test code.
-struct Assertion {
-    left: Vec<Id>,
-    right: Vec<Id>,
-    line: usize,
-    range: std::ops::Range<usize>,
-}
-
-#[derive(Default)]
-struct Program {
-    nodes: Vec<Node>,
-    symbols: Vec<Symbol>,
-    returns: BTreeMap<String, Vec<Id>>,
-    assertions: Vec<Assertion>,
-}
-
-impl Program {
-    fn node(&mut self, node: Node) -> Id {
-        self.nodes.push(node);
-        self.nodes.len() - 1
-    }
-}
+/// Calls that hand out the object they are called on, to write to it.
+const GUARDS: [&str; 9] = [
+    "lock",
+    "write",
+    "borrow_mut",
+    "get_mut",
+    "as_mut",
+    "as_deref_mut",
+    "unwrap",
+    "expect",
+    "blocking_lock",
+];
 
 /// The walk that resolves names in their scopes and records what flows where.
 struct Binder {
     program: Program,
+    /// The functions, types and imports the file spells.
+    names: Names,
     scopes: Vec<BTreeMap<String, usize>>,
+    /// How many of the scopes are modules: a function item sees those and no other.
+    modules: usize,
     /// The functions being walked, for `return`.
     functions: Vec<Vec<Id>>,
     in_test: bool,
@@ -168,20 +150,6 @@ fn ident_of(path: &syn::Path) -> Option<String> {
     (path.segments.len() == 1 && path.leading_colon.is_none())
         .then(|| path.segments.first().map(|s| s.ident.to_string()))
         .flatten()
-}
-
-fn is_test_attribute(attrs: &[syn::Attribute]) -> bool {
-    attrs.iter().any(|a| {
-        let last = a.path().segments.last().map(|s| s.ident.to_string());
-        if last.as_deref() == Some("test") {
-            return true;
-        }
-        last.as_deref() == Some("cfg")
-            && matches!(&a.meta, syn::Meta::List(l) if {
-                let text = l.tokens.to_string();
-                text == "test" || text.starts_with("all (test")
-            })
-    })
 }
 
 fn member_name(member: &syn::Member) -> String {
@@ -261,7 +229,6 @@ impl Binder {
     fn block(&mut self, block: &syn::Block) -> Id {
         self.scoped(|b| {
             let mut tail = None;
-            let mut all = Vec::new();
             for (i, statement) in block.stmts.iter().enumerate() {
                 let last = i + 1 == block.stmts.len();
                 match statement {
@@ -269,14 +236,12 @@ impl Binder {
                     syn::Stmt::Item(item) => b.item(item),
                     syn::Stmt::Expr(e, semi) => {
                         let value = b.expr(e);
-                        all.push(value);
                         if last && semi.is_none() {
                             tail = Some(value);
                         }
                     }
                     syn::Stmt::Macro(m) => {
                         let value = b.macro_call(&m.mac);
-                        all.push(value);
                         if last && m.semi_token.is_none() {
                             tail = Some(value);
                         }
@@ -300,7 +265,7 @@ impl Binder {
 
     fn function(&mut self, name: Option<&str>, signature: &syn::Signature, body: &syn::Block) {
         // A function item captures no local.
-        let outer = self.scopes.split_off(1.min(self.scopes.len()));
+        let outer = self.scopes.split_off(self.modules.min(self.scopes.len()));
         self.functions.push(Vec::new());
         let tail = self.scoped(|b| {
             for input in &signature.inputs {
@@ -323,6 +288,16 @@ impl Binder {
                 .extend(returned);
         }
         self.scopes.extend(outer);
+    }
+
+    /// The items of a file or a module: a constant is seen above its line too.
+    fn items(&mut self, items: &[syn::Item]) {
+        let constant = |i: &&syn::Item| matches!(i, syn::Item::Const(_) | syn::Item::Static(_));
+        items.iter().filter(constant).for_each(|i| self.item(i));
+        items
+            .iter()
+            .filter(|i| !constant(i))
+            .for_each(|i| self.item(i));
     }
 
     fn item(&mut self, item: &syn::Item) {
@@ -351,7 +326,9 @@ impl Binder {
                 let was = self.in_test;
                 self.in_test = was || is_test_attribute(&m.attrs);
                 if let Some((_, items)) = &m.content {
-                    self.scoped(|b| items.iter().for_each(|i| b.item(i)));
+                    self.modules += 1;
+                    self.scoped(|b| b.items(items));
+                    self.modules -= 1;
                 }
                 self.in_test = was;
             }
@@ -360,7 +337,10 @@ impl Binder {
                 self.in_test = was || is_test_attribute(&i.attrs);
                 for member in &i.items {
                     if let syn::ImplItem::Fn(f) = member {
+                        let outside = self.in_test;
+                        self.in_test = outside || is_test_attribute(&f.attrs);
                         self.function(None, &f.sig, &f.block);
+                        self.in_test = outside;
                     }
                 }
                 self.in_test = was;
@@ -407,6 +387,10 @@ impl Binder {
                 }
                 syn::Expr::Paren(p) => e = &p.expr,
                 syn::Expr::Reference(r) => e = &r.expr,
+                // `x.lock().unwrap()` is `x`, as `x!` and `await x` are in the original.
+                syn::Expr::MethodCall(m) if GUARDS.contains(&m.method.to_string().as_str()) => {
+                    e = &m.receiver;
+                }
                 syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => e = &u.expr,
                 syn::Expr::Path(p) => {
                     return self.resolve(&ident_of(&p.path)?).map(|s| (s, key));
@@ -464,7 +448,7 @@ impl Binder {
                     key = Some(k.clone());
                     id = *base;
                 }
-                Node::Same(inner) => id = *inner,
+                Node::Same(inner) | Node::Shared(inner) => id = *inner,
                 _ => return None,
             }
         }
@@ -506,13 +490,13 @@ impl Binder {
                 let name = path.and_then(ident_of);
                 if path.is_some_and(|p| self.reads_clock(p)) {
                     Node::Clock
+                } else if let (Some(p), [shared]) = (path, args.as_slice())
+                    && names::shares(p)
+                {
+                    Node::Shared(*shared)
                 } else if let Some(name) = name {
                     match self.resolve(&name) {
-                        // A closure held in a name: what it returns is what it is declared from.
-                        Some(symbol) => {
-                            let held = self.program.node(Node::Var(symbol));
-                            Node::Any([vec![held], args].concat())
-                        }
+                        Some(symbol) => Node::CallVar(symbol, args),
                         None => Node::Call(name, args),
                     }
                 } else {
@@ -531,6 +515,8 @@ impl Binder {
                 }
                 if name == "elapsed" && args.is_empty() {
                     Node::Clock
+                } else if name == "clone" && args.is_empty() {
+                    Node::Shared(receiver)
                 } else {
                     Node::Any([vec![receiver], args].concat())
                 }
@@ -633,6 +619,10 @@ impl Binder {
                         lit: syn::Lit::Str(s),
                         ..
                     }) => Node::Member(base, s.value()),
+                    Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Int(n),
+                        ..
+                    }) => Node::Member(base, n.base10_digits().to_owned()),
                     _ => Node::Any(vec![base, index]),
                 }
             }
@@ -646,15 +636,17 @@ impl Binder {
     /// the other arguments.
     fn closure(&mut self, closure: &syn::ExprClosure, source: Option<Id>) -> Id {
         self.functions.push(Vec::new());
+        let first = self.program.nodes.len();
         let value = self.scoped(|b| {
             for input in &closure.inputs {
                 b.bind(input, source, false);
             }
             b.expr(&closure.body)
         });
+        let body = first..self.program.nodes.len();
         let mut returned = self.functions.pop().unwrap_or_default();
         returned.push(value);
-        self.program.node(Node::Any(returned))
+        self.program.node(Node::Closure(returned, body))
     }
 
     fn arguments(
@@ -667,30 +659,46 @@ impl Binder {
             .filter(|a| !matches!(a, syn::Expr::Closure(_)))
             .map(|a| self.expr(a))
             .collect();
-        let others: Vec<Id> = receiver.into_iter().chain(out.iter().copied()).collect();
-        let source = self.program.node(Node::Any(others));
-        for a in args {
-            if let syn::Expr::Closure(c) = a {
-                out.push(self.closure(c, Some(source)));
+        let plain: Vec<Id> = receiver.into_iter().chain(out.iter().copied()).collect();
+        // A place for each closure, filled once it is walked: each one's parameters see the others.
+        let closures: Vec<(&syn::ExprClosure, Id)> = args
+            .iter()
+            .filter_map(|a| match a {
+                syn::Expr::Closure(c) => Some((c, self.program.node(Node::Any(Vec::new())))),
+                _ => None,
+            })
+            .collect();
+        for (closure, place) in &closures {
+            let others = closures.iter().map(|(_, p)| *p).filter(|p| p != place);
+            let seen = plain.iter().copied().chain(others).collect();
+            let source = self.program.node(Node::Any(seen));
+            let walked = self.closure(closure, Some(source));
+            if let Some(node) = self.program.nodes.get_mut(*place) {
+                *node = Node::Same(walked);
             }
+            out.push(*place);
         }
         out
     }
 
     fn reads_clock(&self, path: &syn::Path) -> bool {
         let names: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
-        let Some(last) = names.last() else {
-            return false;
-        };
-        if last == "now" {
-            return names
-                .iter()
-                .rev()
-                .nth(1)
-                .is_some_and(|t| CLOCK_TYPES.contains(&t.as_str()));
+        match names.as_slice() {
+            [] => false,
+            // A function the file declares is read by what it returns.
+            [one] => {
+                self.resolve(one).is_none()
+                    && !self.names.functions.contains(one)
+                    && self
+                        .names
+                        .spelled(one)
+                        .iter()
+                        .filter_map(|p| p.last())
+                        .any(|last| CLOCK_FUNCTIONS.contains(&last.as_str()))
+            }
+            [.., of, last] if last == "now" => self.names.clock_type(&names, of),
+            [.., last] => CLOCK_FUNCTIONS.contains(&last.as_str()),
         }
-        CLOCK_FUNCTIONS.contains(&last.as_str())
-            && !(names.len() == 1 && self.resolve(last).is_some())
     }
 
     fn macro_call(&mut self, mac: &syn::Macro) -> Id {
@@ -700,57 +708,92 @@ impl Binder {
             .last()
             .map(|s| s.ident.to_string())
             .unwrap_or_default();
-        if let Ok(args) =
-            Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated.parse2(mac.tokens.clone())
+        if (name == "assert" || name == "debug_assert")
+            && let Ok(args) =
+                Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated.parse2(mac.tokens.clone())
+            && let Some(condition) = args.first()
         {
-            let mut values = Vec::new();
-            if (name == "assert" || name == "debug_assert")
-                && let Some(condition) = args.first()
-            {
-                let (mut left, mut right) = (Vec::new(), Vec::new());
-                self.comparisons(condition, &mut left, &mut right);
-                if self.in_test && (!left.is_empty() || !right.is_empty()) {
-                    let span: Span = mac
-                        .path
-                        .segments
-                        .first()
-                        .map_or_else(Span::call_site, |s| s.ident.span());
-                    let end = mac.delimiter.span().close().byte_range().end;
-                    self.program.assertions.push(Assertion {
-                        left,
-                        right,
-                        line: span.start().line,
-                        range: span.byte_range().start..end,
-                    });
-                }
+            let (mut left, mut right) = (Vec::new(), Vec::new());
+            let found = self.program.assertions.len();
+            self.comparisons(condition, &mut left, &mut right);
+            // An assertion inside the condition is found by the walk of the arguments below.
+            self.program.assertions.truncate(found);
+            if self.in_test && (!left.is_empty() || !right.is_empty()) {
+                let span: Span = mac
+                    .path
+                    .segments
+                    .first()
+                    .map_or_else(Span::call_site, |s| s.ident.span());
+                let end = mac.delimiter.span().close().byte_range().end;
+                self.program.assertions.push(Assertion {
+                    left,
+                    right,
+                    line: span.start().line,
+                    range: span.byte_range().start..end,
+                });
             }
-            for a in &args {
-                values.push(self.expr(a));
-            }
-            return self.program.node(Node::Any(values));
         }
-        if let Ok(statements) = syn::Block::parse_within.parse2(mac.tokens.clone()) {
-            return self.block(&syn::Block {
-                brace_token: Default::default(),
-                stmts: statements,
-            });
-        }
-        // Tokens that are no Rust: every name and clock read they spell.
-        let mut values = Vec::new();
-        self.tokens(mac.tokens.clone(), &mut values);
-        self.program.node(Node::Any(values))
+        self.parts(mac.tokens.clone())
     }
 
-    fn tokens(&mut self, stream: TokenStream, out: &mut Vec<Id>) {
-        for token in stream {
+    /// The value of a macro's arguments: every part of them.
+    fn parts(&mut self, stream: TokenStream) -> Id {
+        let first = self.program.nodes.len();
+        if let Ok(args) =
+            Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated.parse2(stream.clone())
+        {
+            let values = args.iter().map(|a| self.expr(a)).collect();
+            return self.program.node(Node::Any(values));
+        }
+        if let Ok(stmts) = syn::Block::parse_within.parse2(stream.clone()) {
+            self.block(&syn::Block {
+                brace_token: Default::default(),
+                stmts,
+            });
+        } else {
+            self.tokens(stream);
+        }
+        let body = first..self.program.nodes.len();
+        self.program.node(Node::Body(body))
+    }
+
+    /// Tokens that are no Rust as a whole: the macros, names and clock reads they spell, and each
+    /// group read as [`Binder::parts`] reads a macro's.
+    fn tokens(&mut self, stream: TokenStream) {
+        let all: Vec<TokenTree> = stream.into_iter().collect();
+        let mut i = 0;
+        while let Some(token) = all.get(i) {
+            i += 1;
             match token {
-                TokenTree::Group(g) => self.tokens(g.stream(), out),
-                TokenTree::Ident(i) => {
-                    let name = i.to_string();
-                    if name == "elapsed" || CLOCK_FUNCTIONS.contains(&name.as_str()) {
-                        out.push(self.program.node(Node::Clock));
-                    } else if let Some(symbol) = self.resolve(&name) {
-                        out.push(self.program.node(Node::Var(symbol)));
+                TokenTree::Group(g) => {
+                    self.parts(g.stream());
+                }
+                TokenTree::Ident(_) => {
+                    let called = all.get(i - 1..i + 2).unwrap_or_default();
+                    if let Ok(mac) =
+                        syn::parse2::<syn::Macro>(called.iter().cloned().collect::<TokenStream>())
+                    {
+                        i += 2;
+                        self.macro_call(&mac);
+                        continue;
+                    }
+                    // `a::b::c`: a name, two colons, a name.
+                    let colon = |t: Option<&TokenTree>| matches!(t, Some(TokenTree::Punct(p)) if p.as_char() == ':');
+                    let start = i - 1;
+                    while colon(all.get(i))
+                        && colon(all.get(i + 1))
+                        && matches!(all.get(i + 2), Some(TokenTree::Ident(_)))
+                    {
+                        i += 3;
+                    }
+                    let spelled = all.get(start..i).unwrap_or_default().iter().cloned();
+                    let Ok(path) = syn::parse2::<syn::Path>(spelled.collect()) else {
+                        continue;
+                    };
+                    if path.is_ident("elapsed") || self.reads_clock(&path) {
+                        self.program.node(Node::Clock);
+                    } else if let Some(symbol) = ident_of(&path).and_then(|n| self.resolve(&n)) {
+                        self.program.node(Node::Var(symbol));
                     }
                 }
                 _ => {}
@@ -795,183 +838,21 @@ impl Binder {
     }
 }
 
-/// Taint reading for one program; every answer is kept per node or symbol.
-struct Analysis<'a> {
-    program: &'a Program,
-    nodes: Vec<Option<bool>>,
-    symbols: Vec<Option<bool>>,
-}
-
-impl<'a> Analysis<'a> {
-    fn new(program: &'a Program) -> Self {
-        Analysis {
-            program,
-            nodes: vec![None; program.nodes.len()],
-            symbols: vec![None; program.symbols.len()],
-        }
-    }
-
-    fn any(&mut self, ids: &[Id]) -> bool {
-        // Every one is read: the answers kept must not depend on where the first taint was.
-        ids.iter().fold(false, |m, &id| self.tainted(id) | m)
-    }
-
-    /// A name as declared and rebound, without what is written into its fields.
-    fn name(&mut self, symbol: usize) -> bool {
-        if let Some(Some(known)) = self.symbols.get(symbol) {
-            return *known;
-        }
-        if let Some(slot) = self.symbols.get_mut(symbol) {
-            *slot = Some(false);
-        }
-        let program = self.program;
-        let Some(s) = program.symbols.get(symbol) else {
-            return false;
-        };
-        let mut m = self.any(&s.init) | self.any(&s.writes);
-        if let Some((source, key)) = &s.field_of {
-            m |= match self.property_of(*source, key, &mut BTreeSet::new()) {
-                Some(values) => self.any(&values),
-                None => self.tainted(*source),
-            };
-        }
-        if let Some(slot) = self.symbols.get_mut(symbol) {
-            *slot = Some(m);
-        }
-        m
-    }
-
-    fn keyed(&self, symbol: usize, key: Option<&str>) -> Vec<Id> {
-        let Some(s) = self.program.symbols.get(symbol) else {
-            return Vec::new();
-        };
-        match key {
-            None => s.keyed.values().flatten().copied().collect(),
-            Some(key) => [key, ""]
-                .iter()
-                .filter_map(|k| s.keyed.get(*k))
-                .flatten()
-                .copied()
-                .collect(),
-        }
-    }
-
-    /// Field `key` of the struct literals `holder` stands for; `None` when any of them is no
-    /// literal holding it, or the name is rebound later.
-    fn property_of(&mut self, holder: Id, key: &str, seen: &mut BTreeSet<Id>) -> Option<Vec<Id>> {
-        if !seen.insert(holder) {
-            return None;
-        }
-        let program = self.program;
-        match program.nodes.get(holder)? {
-            Node::Same(inner) => self.property_of(*inner, key, seen),
-            Node::Var(symbol) => {
-                let s = program.symbols.get(*symbol)?;
-                let declared = s.declared?;
-                if !s.writes.is_empty() {
-                    return None;
-                }
-                let mut inner = self.property_of(declared, key, seen)?;
-                inner.extend(self.keyed(*symbol, Some(key)));
-                Some(inner)
-            }
-            Node::Call(name, _) => {
-                let returned = program.returns.get(name)?;
-                let mut all = Vec::new();
-                for r in returned {
-                    all.extend(self.property_of(*r, key, seen)?);
-                }
-                (!all.is_empty()).then_some(all)
-            }
-            Node::Struct(fields, _) => fields
-                .iter()
-                .find(|(name, _)| name == key)
-                .map(|(_, value)| vec![*value]),
-            _ => None,
-        }
-    }
-
-    fn tainted(&mut self, id: Id) -> bool {
-        if let Some(Some(known)) = self.nodes.get(id) {
-            return *known;
-        }
-        if let Some(slot) = self.nodes.get_mut(id) {
-            *slot = Some(false);
-        }
-        let program = self.program;
-        let m = match program.nodes.get(id) {
-            None => false,
-            Some(Node::Clock) => true,
-            Some(Node::Any(all)) => self.any(all),
-            Some(Node::Same(inner)) => self.tainted(*inner),
-            Some(Node::Var(symbol)) => {
-                let keyed = self.keyed(*symbol, None);
-                self.name(*symbol) | self.any(&keyed)
-            }
-            Some(Node::Member(base, key)) => {
-                match self.property_of(*base, key, &mut BTreeSet::new()) {
-                    Some(values) => self.any(&values),
-                    None => match program.nodes.get(*base) {
-                        Some(Node::Var(symbol)) => {
-                            let keyed = self.keyed(*symbol, Some(key));
-                            self.name(*symbol) | self.any(&keyed)
-                        }
-                        _ => self.tainted(*base),
-                    },
-                }
-            }
-            Some(Node::Struct(fields, rest)) => {
-                let values: Vec<Id> = fields.iter().map(|(_, v)| *v).chain(*rest).collect();
-                self.any(&values)
-            }
-            Some(Node::Call(name, args)) => {
-                let returned = program.returns.get(name).map_or(&[][..], Vec::as_slice);
-                self.any(returned) | self.any(args)
-            }
-        };
-        if let Some(slot) = self.nodes.get_mut(id) {
-            *slot = Some(m);
-        }
-        m
-    }
-}
-
-/// A test file as a whole: under a `tests/` directory, or named as one.
-fn whole_file_is_test(rel: &str) -> bool {
-    let name = rel.rsplit('/').next().unwrap_or(rel);
-    rel.starts_with("tests/")
-        || rel.contains("/tests/")
-        || rel.contains("/tests_support/")
-        || name.ends_with("_test.rs")
-        || name.ends_with("_tests.rs")
-        || name == "tests.rs"
-}
-
-struct IsTestModule(bool);
-
-impl<'ast> Visit<'ast> for IsTestModule {
-    fn visit_attribute(&mut self, a: &'ast syn::Attribute) {
-        self.0 |= is_test_attribute(std::slice::from_ref(a));
-    }
-}
-
 fn bounds_of(rel: &str, text: &str) -> Result<Vec<Bound>, Error> {
     let file = syn::parse_file(text).map_err(|e| Error::Parse(format!("{rel}: {e}")))?;
-    let whole = whole_file_is_test(rel) || {
-        // `#![cfg(test)]` at the top of a file.
-        let mut seen = IsTestModule(false);
-        file.attrs.iter().for_each(|a| seen.visit_attribute(a));
-        seen.0
-    };
+    // `#![cfg(test)]` at the top of a file.
+    let whole = whole_file_is_test(rel) || is_test_attribute(&file.attrs);
+    let mut names = Names::default();
+    names.visit_file(&file);
     let mut binder = Binder {
         program: Program::default(),
+        names,
         scopes: vec![BTreeMap::new()],
+        modules: 1,
         functions: Vec::new(),
         in_test: whole,
     };
-    for item in &file.items {
-        binder.item(item);
-    }
+    binder.items(&file.items);
     let program = binder.program;
     let mut analysis = Analysis::new(&program);
     let mut bounds = Vec::new();
@@ -1000,7 +881,7 @@ fn bounds_of(rel: &str, text: &str) -> Result<Vec<Bound>, Error> {
             },
         });
     }
-    bounds.sort_by_key(|b| b.line);
+    bounds.sort_by_key(|b: &Bound| b.line);
     Ok(bounds)
 }
 
@@ -1018,7 +899,8 @@ pub fn measure_wall_clock<S: AsRef<str>>(root: &str, rels: &[S]) -> Result<Measu
     for rel in rels {
         let rel = rel.as_ref();
         let full = path::resolve(&[root, rel], || "/".to_owned());
-        let bytes = std::fs::read(&full).map_err(|e| Error::Read(format!("{e}: {full}")))?;
+        let bytes = std::fs::read(&full)
+            .map_err(|e| Error::Read(format!("{}, open '{full}'", reason(&e))))?;
         let text = String::from_utf8_lossy(&bytes);
         let units: Vec<u16> = text.encode_utf16().collect();
         for (i, line) in units.split(|&c| c == u16::from(b'\n')).enumerate() {

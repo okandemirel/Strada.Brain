@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use sb_js::path;
+use sb_log::node_fs::reason;
 
 /// A file of the list that cannot be read.
 #[derive(Debug, thiserror::Error)]
@@ -62,7 +63,8 @@ pub fn publishable_files(root: &str) -> Option<Vec<String>> {
 /// unpacked and its text read.
 pub fn read_publishable_text(file: &str, root: &str) -> Result<Option<String>, ReadError> {
     let full = path::join(&[root, file]);
-    let mut bytes = std::fs::read(&full).map_err(|e| ReadError::Io(format!("{e}: {full}")))?;
+    let mut bytes = std::fs::read(&full)
+        .map_err(|e| ReadError::Io(format!("{}, open '{full}'", reason(&e))))?;
     if file.ends_with(".zst") {
         bytes = zstd::stream::decode_all(bytes.as_slice())
             .map_err(|e| ReadError::Zstd(format!("{e}: {full}")))?;

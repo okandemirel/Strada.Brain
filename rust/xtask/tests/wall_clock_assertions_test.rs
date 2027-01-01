@@ -38,7 +38,7 @@ const WALL_CLOCK_BASELINE: &[(&str, usize)] = &[
         "rust/crates/sb-app/tests/w10_itg1_bootstrap_stages_support/mod.rs",
         1,
     ),
-    ("rust/crates/sb-app/tests/w10_itg2_flows/rag_search.rs", 3),
+    ("rust/crates/sb-app/tests/w10_itg2_flows/rag_search.rs", 4),
     ("rust/crates/sb-app/tests/w10_itg3_campaign_cost.rs", 1),
     (
         "rust/crates/sb-app/tests/w10_itg3_chat_write_support/mod.rs",
@@ -59,6 +59,10 @@ const WALL_CLOCK_BASELINE: &[(&str, usize)] = &[
     (
         "rust/crates/sb-campaign/src/campaign/campaign_manager/tests_camt3_b.rs",
         7,
+    ),
+    (
+        "rust/crates/sb-campaign/src/campaign/campaign_manager/tests_camt3_support.rs",
+        1,
     ),
     (
         "rust/crates/sb-campaign/src/campaign/campaign_manager/tests_camt4/ledger_lifecycle.rs",
@@ -125,7 +129,7 @@ const WALL_CLOCK_BASELINE: &[(&str, usize)] = &[
     ),
     (
         "rust/crates/sb-learning/tests/lrn4_chain_parallel_test.rs",
-        1,
+        2,
     ),
     (
         "rust/crates/sb-memory/tests/agentdb_decay_writes_test.rs",
@@ -155,7 +159,7 @@ const WALL_CLOCK_BASELINE: &[(&str, usize)] = &[
     ),
     (
         "rust/crates/sb-orchestrate/tests/ported_dispatcher_waves.rs",
-        4,
+        5,
     ),
     (
         "rust/crates/sb-orchestrate/tests/ported_verifier_seats.rs",
@@ -604,6 +608,8 @@ fn leaves_out_an_assertion_with_no_clock_in_it_and_one_under_a_wall_clock_frozen
 fn cannot_see_a_clock_read_through_what_the_contract_lists_under_what_it_cannot_see() {
     let body = [
         "use crate::timing::timed;",
+        "struct Stopwatch(f64);",
+        "impl Stopwatch { fn new() -> Self { Self(date_now()) } fn took(&self) -> f64 { date_now() - self.0 } }",
         "#[test]",
         "fn blind() {",
         "    assert!(timed(work) < 5.0);",
@@ -652,6 +658,161 @@ fn counts_too_much_where_the_contract_says_it_errs_toward_counting() {
     ]);
     let (_world, root, rels) = fixture(&[("tests/over_test.rs", body)]);
     assert_eq!(found(&root, &rels), want);
+}
+
+#[test]
+fn knows_a_clock_by_what_it_is_imported_as_and_a_stand_in_by_what_it_is() {
+    let real = "use std::time::{Instant as Tick, SystemTime};\nuse sb_rt::date_now as wall;\n#[test]\nfn f() {\n\
+        let t = Tick::now();\nassert!(Tick::now() - t < LIMIT);\nassert!(wall() < 5.0);\nassert!(std::time::Instant::now() > t);\n\
+        assert!(SystemTime::now() > EPOCH);\n}\n";
+    let fake = "use crate::fake::Instant;\nuse crate::fake::Utc as Local;\nstruct SystemTime;\nconst fn now_ms() -> f64 { 1000.0 }\n#[test]\nfn f() {\n\
+        assert!(Instant::now() - 5 < 5);\nassert!(Local::now() < 5);\nassert!(SystemTime::now() > EPOCH);\nassert!(now_ms() - 5.0 < 5.0);\n\
+        assert!(crate::fake::Instant::now() < 5);\n}\n";
+    let own = "fn now_ms() -> f64 { sb_rt::date_now() }\n#[test]\nfn f() {\nassert!(now_ms() < 5.0);\n}\n";
+    for (body, want) in [
+        (real, &["6 target", "7 target", "8 both", "9 target"][..]),
+        (fake, &[]),
+        (own, &["4 target"]),
+    ] {
+        let (_world, root, rels) = fixture(&[("tests/names_test.rs", body.to_owned())]);
+        assert_eq!(found(&root, &rels), want, "{body}");
+    }
+}
+
+#[test]
+fn follows_what_is_written_through_a_lock_a_cell_or_a_clone_of_a_handle() {
+    let (body, want) = spec(&[
+        ("let start = Instant::now();", ""),
+        ("let laps = Arc::new(Mutex::new(Vec::new()));", ""),
+        ("laps.lock().unwrap().push(start.elapsed());", ""),
+        ("assert!(laps.lock().unwrap()[0] < LIMIT);", "target"),
+        ("let seen = Arc::new(Mutex::new(Vec::new()));", ""),
+        ("let handle = Arc::clone(&seen);", ""),
+        (
+            "spawn(move || handle.lock().unwrap().push(start.elapsed()));",
+            "",
+        ),
+        ("assert!(seen.lock().unwrap().len() < 3);", "target"),
+        ("let took = AtomicU64::new(0);", ""),
+        ("let other = took.clone();", ""),
+        ("other.store(date_now(), Ordering::SeqCst);", ""),
+        ("assert!(took.load(Ordering::SeqCst) < 5);", "target"),
+        ("let cell = RefCell::new(0.0);", ""),
+        ("*cell.borrow_mut() = date_now();", ""),
+        ("assert!(*cell.borrow() < 5.0);", "target"),
+        ("let quiet = Arc::new(Mutex::new(Vec::new()));", ""),
+        ("quiet.lock().unwrap().push(1);", ""),
+        ("assert!(quiet.lock().unwrap().len() < 3);", ""),
+    ]);
+    let (_world, root, rels) = fixture(&[("tests/written_test.rs", body)]);
+    assert_eq!(found(&root, &rels), want);
+}
+
+#[test]
+fn reads_a_closure_by_its_place_and_an_index_by_its_key() {
+    let (body, want) = spec(&[
+        // Handed to a call: any part of it. Called by its name: what it returns.
+        ("let n = run(|| { let s = date_now(); log(s); 5.0 });", ""),
+        ("assert!(n < 9.0);", "target"),
+        ("let quiet = || { let s = date_now(); log(s); 5.0 };", ""),
+        ("assert!(quiet() < 9.0);", ""),
+        ("let made = || Run { ms: date_now(), count: 1.0 };", ""),
+        ("assert!(made().count < 9.0);", ""),
+        ("assert!(made().ms < 9.0);", "target"),
+        // A callback's parameters see the other callbacks of the call.
+        (
+            "found.map_or_else(|| date_now(), |ms| { assert!(ms < 5.0); ms });",
+            "target",
+        ),
+        ("let mut pair = [0.0, 0.0];", ""),
+        ("pair[0] = date_now();", ""),
+        ("assert!(pair[0] < 5.0);", "target"),
+        ("assert!(pair[1] < 5.0);", ""),
+    ]);
+    let (_world, root, rels) = fixture(&[("tests/places_test.rs", body)]);
+    assert_eq!(found(&root, &rels), want);
+}
+
+#[test]
+fn reads_the_arguments_of_a_macro_that_are_no_expressions() {
+    let (body, want) = spec(&[
+        ("let laps = vec![date_now(); 3];", ""),
+        ("assert!(laps[0] < 5.0);", "target"),
+        (
+            "let said = json!({ \"at\": Instant::now(), \"n\": 1 });",
+            "",
+        ),
+        ("assert!(said[\"at\"] < 5);", "target"),
+        (
+            "tokio::select! { ms = lap(date_now()) => { assert!(date_now() < 5.0); } }",
+            "target",
+        ),
+        (
+            "tokio::select! { _ = gone => assert!(date_now() < 6.0), }",
+            "target",
+        ),
+        // Once, though it lies inside another assertion's comparison.
+        (
+            "assert!(run(|| { assert!(date_now() < 7.0); 1 }) < rows.len());",
+            "target",
+        ),
+    ]);
+    let (_world, root, rels) = fixture(&[("tests/macros_test.rs", body)]);
+    let mut want = want;
+    // The outer one holds the clock its closure reads.
+    want.push("9 target".to_owned());
+    assert_eq!(found(&root, &rels), want);
+    let texts: Vec<String> = wall_clock_bounds(&root, &rels)
+        .unwrap()
+        .into_iter()
+        .map(|b| b.text)
+        .collect();
+    assert_eq!(texts.last().unwrap(), "assert!(date_now() < 7.0)");
+}
+
+#[test]
+fn reads_all_test_code_and_no_other() {
+    let helper = "fn held(t: f64) { assert!(date_now() - t < 5.0); }\n";
+    let inside = |attribute: &str| format!("fn f() {{}}\n{attribute}\nmod checks {{ {helper} }}\n");
+    let method = format!("struct S;\nimpl S {{\n#[cfg(test)]\n{helper}\n{helper}}}\n");
+    let constant = "#[cfg(test)]\nmod checks {\nfn f(){ assert!(now < LIMIT + START); }\nstatic START: Lazy<f64> = Lazy::new(|| date_now());\n}\n";
+    let (_world, root, rels) = fixture(&[
+        ("src/a.rs", inside("#[cfg(test)]")),
+        ("src/b.rs", inside("#[cfg(all(unix, test))]")),
+        ("src/c.rs", inside("#[cfg(not(test))]")),
+        ("src/d.rs", inside("#[cfg(all(unix, not(test)))]")),
+        ("src/e.rs", method),
+        ("src/f.rs", constant.to_owned()),
+        ("src/g.rs", helper.to_owned()),
+        ("src/tests_g.rs", helper.to_owned()),
+        ("src/tests_h/part.rs", helper.to_owned()),
+    ]);
+    let at: Vec<String> = wall_clock_bounds(&root, &rels)
+        .unwrap()
+        .iter()
+        .map(|b| format!("{}:{}", b.file, b.line))
+        .collect();
+    assert_eq!(
+        at,
+        [
+            "src/a.rs:3",
+            "src/b.rs:3",
+            "src/e.rs:4",
+            "src/f.rs:3",
+            "src/tests_g.rs:1",
+            "src/tests_h/part.rs:1"
+        ]
+    );
+}
+
+#[test]
+fn says_what_node_says_of_a_file_that_is_gone() {
+    let (_world, root, _) = fixture(&[]);
+    let error = wall_clock_bounds(&root, &["gone.rs"]).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!("ENOENT: no such file or directory, open '{root}/gone.rs'")
+    );
 }
 
 #[test]

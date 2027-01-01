@@ -40,7 +40,9 @@ pub fn bare_requires(root: &Path, files: &[String]) -> Vec<String> {
 }
 
 /// A `.strada` path built from the home directory instead of asking the app home.
-const BUILDS_HOME: &str = r#"\b(?:os::)?home_?dir\(\)\??\s*,\s*"\.strada(?![\w-])|\b(?:os::)?home_?dir\(\)(?:\?|\.unwrap\w*\([^)]*\))*\.join\(\s*"\.strada(?![\w-])|"\{\}[/\\]\.strada(?![\w-])[^;]*home_?dir\(\)"#;
+/// Between the call and the name: `?`, a closing parenthesis (`Path::new(&home_dir())`) or a
+/// conversion (`.unwrap()`, `.as_str()`).
+const BUILDS_HOME: &str = r#"\bhome_?dir\(\)(?:\?|\)|\.(?!join\b)\w+\([^()]*\))*(?:\s*,\s*|\.join\(\s*)"\.strada(?![\w-])|"\{[^{}]*\}[/\\]\.strada(?![\w-])[^;]*\bhome_?dir\(\)"#;
 
 /// `file:line` of every source line that builds `<home>/.strada` itself.
 #[must_use]

@@ -6,18 +6,19 @@
 
 | Original | Lines | Port | Lines |
 | --- | --- | --- | --- |
-| `src/tests/wall-clock-assertions-taint.ts` | 554 | `sb_testkit::tests::wall_clock_assertions_taint` | 1117 |
+| `src/tests/wall-clock-assertions-taint.ts` | 554 | `sb_testkit::tests::wall_clock_assertions_taint` (with `names`, `reading`, `test_code`) | 1353 |
 | `src/tests/helpers/publishable-files.ts` | 52 | `sb_testkit::tests::helpers::publishable_files` | 72 |
 | `src/tests/helpers/universality-scan.ts` | 207 | `sb_testkit::tests::helpers::universality_scan` | 298 |
-| `scripts/repo-map-doctor.mjs` (retired by W11-GATE1) | 461 | `xtask::ratchets::repo_map` | 997 |
+| `scripts/repo-map-doctor.mjs` (retired by W11-GATE1) | 461 | `xtask::ratchets::repo_map` | 1022 |
 | the 14 check test files | | `rust/xtask/src/ratchets/*.rs`, `rust/xtask/tests/*_test.rs` | |
 
 `ratchets/`: `file_size.rs` (with `size_baseline.rs`), `path_containment.rs` (with
-`containment_baseline.rs`), `hygiene.rs`, `clean_checkout.rs` (includes W10-ITG2's
+`containment_baseline.rs`), `hygiene.rs`, `crate_edges.rs` (the repo map's scan of the Cargo manifests), `clean_checkout.rs` (includes W10-ITG2's
 `checkout_runtime_entries.rs` by path, no second copy), `contracts.rs`, `repo_map.rs`.
 `rust/repo_map.yaml` is the Rust tree's map (50 cards, one per `sb-*` crate).
 
-Commands: `cargo xtask checks` (the 13 test programs of `support::CHECK_TESTS`),
+Commands: `cargo xtask checks` (the 15 test programs of `support::CHECK_TESTS` and the two
+detectors in `sb-goals` and `sb-budget`, `support::CRATE_CHECK_TESTS`),
 `cargo xtask repo-map [--write | --route <words>] [--root <dir>]`,
 `cargo xtask clean-checkout -- <program> [args]`.
 
@@ -30,9 +31,9 @@ W10-ITG2; they are listed there and not ported again.
 
 | Check | Scans | Pinned |
 | --- | --- | --- |
-| file size | `.rs` under `rust/`, test files and test folders left out | limit 1000; 40 files in `SIZE_BASELINE` |
+| file size | `.rs` under `rust/`, test files and test folders left out; the port of `src/tests/` in `sb-testkit` is read | limit 1000; 40 files in `SIZE_BASELINE` |
 | path containment | the same files, less the producer `sb-rt/src/common/path_containment.rs` | 45 files, 50 lines |
-| wall-clock bounds | test code of the publishable `.rs` files under `rust/` | 121 files, 218 bounds; 0 marks |
+| wall-clock bounds | test code of the publishable `.rs` files under `rust/` | 122 files, 222 bounds; 0 marks |
 | repo map | `rust/crates/sb-*` and their Cargo dependencies, `rust/repo_map.yaml` | foundation: js log rt values contracts config security sqlite net proc; no violations |
 | contracts | `docs/contracts/` (anatomy, index, router) and the Rust detectors and producers of each rule | 12 contracts, 12 active, 13 rules, 13 error rules |
 | governance | the port of `check-test-integrity` (W11-GATE1) | |
@@ -52,7 +53,10 @@ The originals' findings on the TypeScript tree are the `tree` cases of the fixtu
   `OffsetDateTime::now`, `.elapsed()` and calls of `date_now`, `now_ms`, `now_ns`, `now_iso`,
   `now_secs`, `performance_now`, `hrtime`, `uptime`. An ordering assertion is `assert!` or
   `debug_assert!` with `< <= > >=` or a range's `contains`. An `x.now()` method call is an injected
-  clock. Marks, messages and `judge_bounds` are the original's.
+  clock. A name is read by what it is: an import's own name (`Instant as Tick`), what a function of
+  the file returns, no clock for an `Instant` the crate or the file declares. A write through
+  `.lock()`, `.borrow_mut()` and the like, `.store()`, or a clone of a handle is a write to the
+  name. Marks, messages and `judge_bounds` are the original's.
 - The rule `repo-scan-carries-its-limit` has no Rust detector: `cargo test` has no per-test limit.
   `dist-reader-says-so` has none either (`RUST_DETECTORS` holds `None` for both).
 - `publishable_files` and the tracked-file list run Git without `GIT_*`; the original inherits them.
@@ -99,5 +103,23 @@ Additive only: `sb-testkit` (the three modules; dependencies `syn`, `proc-macro2
 
 `xtask --test fix_guarded_rewrite_test` (3 tests): git here is older than 2.44.
 
+## Independent check
+
+`rust/fixtures/xtask/W11-GATE3/heldout.ts` and `heldout.json` hold 2060 cases written by hand
+(projections, term lists, quotes, unreadable files, verdicts, map lines, the doctor's command
+line), replayed by `ratchet_replay_test`; `record.ts` was recorded and replayed with 12 other seeds
+(7440 cases). The clock analysis and each check were run on planted Rust, kept as tests.
+
+Changed by the check: an empty term match after the last character is on line 1; paths of a map or
+a contract join as Node's `path.join` does; an unreadable file is told in Node's words; the clock
+analysis as listed under Differences, with `cfg(all(…, test))`, `tests_*` files and macro arguments
+that are no expressions read too; `sb-testkit/src/tests/` is a source for the file size and home
+directory checks; `[dependencies.sb-x]` and renamed crates are edges; more spellings of a containment
+check and of `<home>/.strada`. `WALL_CLOCK_BASELINE` holds four more bounds the wider reading finds
+(`rag_search.rs`, `tests_camt3_support.rs`, `lrn4_chain_parallel_test.rs`,
+`ported_dispatcher_waves.rs`); none was added to the tree.
+
 ## Checks
 
+`cargo fmt`, `cargo clippy -p xtask -p sb-testkit --all-targets -- -D warnings` and
+`cargo test -p xtask` (the three cases above aside) on Linux.

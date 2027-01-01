@@ -14,7 +14,6 @@ golden-run = [
     "dep:sb-app",
     "dep:sb-channels",
     "dep:sb-config",
-    "dep:sb-log",
     "dep:sb-orchestrate",
     "dep:sb-providers",
     "dep:sb-sqlite",
@@ -34,7 +33,7 @@ golden-run = [
 sb-app = { path = "../sb-app", optional = true }
 sb-channels = { path = "../sb-channels", optional = true }
 sb-config = { workspace = true, optional = true }
-sb-log = { path = "../sb-log", optional = true }
+sb-log = { path = "../sb-log" }
 sb-orchestrate = { path = "../sb-orchestrate", optional = true }
 sb-toolset = { path = "../sb-toolset", optional = true }
 sb-verify = { path = "../sb-verify", optional = true }

@@ -13,6 +13,7 @@ use std::path::Path;
 use sb_js::json::{Value, parse};
 use sb_js::jsre;
 
+use super::under;
 use crate::support::{Failure, Result, read_text, string_of, text, units};
 
 /// Move these only in the same change that adds, retires or downgrades a rule.
@@ -228,7 +229,7 @@ pub fn rules_and_detectors(repo: &Path, contracts: &[Contract]) -> Vec<String> {
                 continue;
             }
             let named = detector.map(|d| word(&d, "file")).unwrap_or_default();
-            let path = repo.join(&named);
+            let path = under(repo, &[&named]);
             if !path.exists() {
                 problems.push(format!("{at}: detector {named} does not exist"));
                 continue;
@@ -298,7 +299,7 @@ pub fn producers(repo: &Path, contracts: &[Contract]) -> Vec<String> {
         let Some((named, exports)) = producer(c) else {
             continue;
         };
-        let path = repo.join(&named);
+        let path = under(repo, &[&named]);
         if !path.exists() {
             problems.push(format!("{file}: producer {named} does not exist"));
             continue;
@@ -339,7 +340,7 @@ pub fn router(repo: &Path) -> Result<Vec<String>> {
     let link = jsre::fixed(r"docs\/contracts\/([a-z0-9-]+\.md)", "g");
     for m in jsre::match_all(&router, &link).map_err(|e| Failure(e.to_string()))? {
         let named = m.group(&router, 1).map(text).unwrap_or_default();
-        if named != "README.md" && !repo.join("docs/contracts").join(&named).exists() {
+        if named != "README.md" && !under(repo, &["docs", "contracts", &named]).exists() {
             problems.push(named);
         }
     }

@@ -50,11 +50,19 @@ fn a_planted_long_file_is_found() {
     world.write("rust/crates/sb-x/src/lib.rs", &lines_of(1001));
     world.write("rust/crates/sb-x/tests/long_test.rs", &lines_of(2000));
     world.write("rust/crates/sb-x/src/held.rs", &lines_of(1200));
+    // The helpers of `src/tests/` are sources there, and here.
+    world.write(
+        "rust/crates/sb-testkit/src/tests/helpers/long.rs",
+        &lines_of(1002),
+    );
     let measured = file_size::measure(&world.root);
     let baseline: &[(&str, usize)] = &[("rust/crates/sb-x/src/held.rs", 1199)];
     assert_eq!(
         file_size::over(&measured, baseline),
-        ["rust/crates/sb-x/src/lib.rs: 1001"]
+        [
+            "rust/crates/sb-testkit/src/tests/helpers/long.rs: 1002",
+            "rust/crates/sb-x/src/lib.rs: 1001"
+        ]
     );
     assert_eq!(
         file_size::grown(&measured, baseline),

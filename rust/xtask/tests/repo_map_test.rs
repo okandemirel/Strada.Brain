@@ -431,6 +431,27 @@ fn derives_edges_from_runtime_and_build_dependencies_and_nothing_else() {
 }
 
 #[test]
+fn derives_edges_from_every_way_a_manifest_names_a_crate() {
+    let f = Fixture::new();
+    f.world.write(
+        "rust/crates/sb-alpha/Cargo.toml",
+        "[package]\nname = \"sb-alpha\"\n\n[dependencies.sb-beta] # a table of its own\npath = \"../sb-beta\"\n\n\
+         [dev-dependencies.sb-gone]\npath = \"../sb-gone\"\n\n[dependencies]\nother = { package = \"sb-gamma\", path = \"../sb-gamma\" }\n\
+         \"sb-delta\" = { path = \"../sb-delta\" }\n",
+    );
+    f.world.write(
+        "rust/crates/sb-beta/Cargo.toml",
+        "[dev-dependencies.sb-alpha]\npath = \"../sb-alpha\"\n\n[features]\nsb-delta = []\n# x = { package = \"sb-delta\" }\n",
+    );
+    let scan = scan_crates(f.root()).unwrap();
+    let to = |module: &str| -> Vec<String> {
+        scan.edges[module].iter().map(|(m, _)| m.clone()).collect()
+    };
+    assert_eq!(to("alpha"), ["beta", "gamma", "delta"]);
+    assert_eq!(to("beta"), Vec::<String>::new());
+}
+
+#[test]
 fn accepts_a_map_whose_cards_match_the_code() {
     assert_eq!(Fixture::new().check(&exact_map()), Vec::<String>::new());
 }
