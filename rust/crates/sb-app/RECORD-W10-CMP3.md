@@ -54,6 +54,13 @@ pid and host of the run that wrote the home, clone folders, downtime and "N m ag
 The chat fake's confirm ids and command durations are masked, and a typing note said twice in a
 row is kept once. Polls are listed once each, after the other calls.
 
+## `/health` during the first index
+
+W10-CMP1 left open one answer of about 1.2 s on an empty home. Measured again with its
+`boot-time.mjs`, release build, clean copy of the install, 4 cores: Rust 13 runs, slowest answer
+397-601 ms; Node 3 runs, 343-408 ms. The 1.2 s answer did not appear, so nothing was changed for
+it. It is not shown to be repaired: the base of this unit was not measured again on this machine.
+
 ## Await points
 
 - `sb-retrieval` `discovery::answered` (new): one `set_immediate`.
