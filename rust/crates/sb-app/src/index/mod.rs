@@ -123,7 +123,20 @@ fn exit_code(code: i32) -> u8 {
     u8::try_from(code.rem_euclid(256)).unwrap_or(1)
 }
 
-/// Runs `strada <args>` for the install at `install_root` and returns the exit code.
+/// `prepare_environment` for the app as `node dist/index.js` starts it, with no launcher before it.
+fn prepare_app_env(
+    mut env: Env,
+    install_root: &str,
+) -> Result<(RuntimePaths, Env), crate::PrepareError> {
+    crate::overlay_dotenv(&mut env)?;
+    let mut options = crate::options(&env);
+    options.module_dir = Some(sb_js::path::join(&[install_root, "dist"]));
+    let paths = runtime_paths::initialize_runtime_environment(&options)?;
+    Ok((paths, env))
+}
+
+/// Runs `strada <args>` for the install at `install_root` and returns the exit code. Must be
+/// called before the program starts a thread.
 #[cfg(unix)]
 pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
     // The original is a Node process from its first line, and so are the launcher's children.
@@ -140,9 +153,13 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
         node.clone(),
     );
     let wrapper = sb_js::path::join(&[install_root, "strada"]);
-    if args
-        .first()
-        .is_some_and(|first| LAUNCHER_COMMANDS.contains(&first.as_str()))
+    // The npm package's `strada` (`bin/dist/index.js`) is the app itself, not the launcher.
+    let app_entry =
+        runtime_paths::env_var_os("STRADA_NATIVE_ENTRY").is_some_and(|entry| entry == "dist");
+    if !app_entry
+        && args
+            .first()
+            .is_some_and(|first| LAUNCHER_COMMANDS.contains(&first.as_str()))
     {
         let mut all = vec![
             "--wrapper-kind".to_owned(),
@@ -153,7 +170,9 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
         all.extend_from_slice(args);
         return exit_code(sb_launcher::scripts::source_launcher::main(&launcher, &all));
     }
-    if let Err(error) = sb_launcher::scripts::source_launcher::prepare_for(&launcher, args) {
+    if !app_entry
+        && let Err(error) = sb_launcher::scripts::source_launcher::prepare_for(&launcher, args)
+    {
         use sb_launcher::scripts::source_launcher::LauncherError;
         return match error {
             LauncherError::Exit(code) => exit_code(code),
@@ -163,13 +182,20 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
             }
         };
     }
-    let from_source = sb_launcher::scripts::source_launcher::should_run_from_source(args);
+    let from_source =
+        !app_entry && sb_launcher::scripts::source_launcher::should_run_from_source(args);
 
     let mut env = runtime_paths::process_env();
-    // `runNode` sets both over what is there, so a `.env` never decides them.
-    env.insert("STRADA_LAUNCHER_PATH".to_owned(), wrapper);
+    // `runNode` sets both over what is there, so a `.env` never decides them. With no launcher
+    // before it, the app has only the Node that started it.
     env.insert("STRADA_NODE_PATH".to_owned(), node);
-    let (paths, env) = match crate::prepare_environment(env, install_root, args) {
+    let prepared = if app_entry {
+        prepare_app_env(env, install_root)
+    } else {
+        env.insert("STRADA_LAUNCHER_PATH".to_owned(), wrapper);
+        crate::prepare_environment(env, install_root, args)
+    };
+    let (paths, env) = match prepared {
         Ok(prepared) => prepared,
         Err(error) => {
             output.error(&format!("Error: {error}"));

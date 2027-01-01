@@ -1445,6 +1445,32 @@ function runNode(entryArgs, extraEnv = {}) {
 }
 
 export function main(argv = process.argv.slice(2)) {
+  if (process.env.STRADA_ENGINE === "rust") {
+    return mainWithRustEngine(argv);
+  }
+  return runCommand(argv);
+}
+
+/** The native program runs the command when this install has it; Node does otherwise. */
+async function mainWithRustEngine(argv) {
+  const { wrapperPath, userArgs } = parseCliArgs(argv);
+  // The program is kept in node_modules, and a checkout without that folder is one whose
+  // dependencies are not installed yet: nothing may make it before they are.
+  if (!existsSync(path.join(ROOT_DIR, "node_modules"))) {
+    if (["install-command", "refresh-command-bindings", "uninstall-command", "uninstall"].includes(userArgs[0])) {
+      runCommand(argv);
+      return;
+    }
+    ensureSourceCheckout();
+  }
+  const { handOff } = await import("./native-binary.mjs");
+  const launcherEnv = wrapperPath ? { STRADA_LAUNCHER_PATH: process.env.STRADA_LAUNCHER_PATH || wrapperPath } : {};
+  if (!(await handOff(userArgs, launcherEnv))) {
+    runCommand(argv);
+  }
+}
+
+function runCommand(argv) {
   const { wrapperKind, wrapperPath, userArgs } = parseCliArgs(argv);
   const launcherKind = wrapperKind || (isWindows() ? "powershell" : "posix");
   const resolvedLauncherPath = wrapperPath || getDefaultLauncherPath(launcherKind);

@@ -12,6 +12,11 @@ use super::js;
 const RUNTIME_COMMAND: &str =
     r"(?:src[\\/]+index\.ts|dist[\\/]+index\.js)\s+(?:start|cli|supervise)(?:\s|$)";
 
+/// A runtime of an installed native program of any version (W10-PKG1): an update leaves the
+/// running one in its own folder, beside the one that lists it.
+const INSTALLED_COMMAND: &str =
+    r"[\\/]\.strada-native[\\/][^\\/]+[\\/]strada\s+(?:start|cli|supervise)(?:\s|$)";
+
 /// A candidate of the process list.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProcessLine {
@@ -33,13 +38,18 @@ fn runtimes_only(lines: Vec<ProcessLine>) -> Vec<ProcessLine> {
     let Ok(mut runtime) = Regex::new(RUNTIME_COMMAND, "") else {
         return Vec::new();
     };
+    let Ok(mut installed) = Regex::new(INSTALLED_COMMAND, "") else {
+        return Vec::new();
+    };
     let program = std::env::current_exe()
         .map(|exe| exe.to_string_lossy().into_owned())
         .unwrap_or_default();
     lines
         .into_iter()
         .filter(|line| {
-            runtime.test(&line.command).unwrap_or(false) || is_own_runtime(&line.command, &program)
+            runtime.test(&line.command).unwrap_or(false)
+                || is_own_runtime(&line.command, &program)
+                || installed.test(&line.command).unwrap_or(false)
         })
         .collect()
 }
@@ -298,5 +308,16 @@ mod tests {
         ));
         let pids: Vec<f64> = listed.iter().map(|line| line.pid).collect();
         assert_eq!(pids, [7.0, 8.0, 12.0]);
+    }
+
+    #[test]
+    fn an_installed_program_of_another_version_is_a_runtime() {
+        let listed = parse_ps_runtime_processes(
+            "7 /a/node_modules/.strada-native/1.0.0/strada start\n\
+             8 /a/node_modules/.strada-native/1.0.0/strada status\n\
+             9 node /a/bin/dist/index.js start --channel web\n",
+        );
+        let pids: Vec<f64> = listed.iter().map(|line| line.pid).collect();
+        assert_eq!(pids, [7.0, 9.0]);
     }
 }

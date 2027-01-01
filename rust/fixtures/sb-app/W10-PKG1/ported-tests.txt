@@ -1,0 +1,9 @@
+# Unit W10-PKG1. No original test file can run on this unit alone, and no `ported-tests.txt` of an
+# earlier unit left a case for its files: the cases they leave about the wrappers wait for Windows.
+# What is proven here is in rust/crates/sb-app/tests/w10_pkg1_install.rs and w10_pkg1_program.rs.
+#
+# Run unchanged against the edited files, and passing:
+#   src/tests/integration/source-launcher.test.ts
+#   src/tests/unit/npm-package-contract.test.ts
+#   src/tests/unit/workflow-contract.test.ts
+#   src/tests/unit/release-acceptance.test.ts

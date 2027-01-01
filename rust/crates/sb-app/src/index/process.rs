@@ -1,6 +1,7 @@
 //! `src/index.ts`, lines 895-1093: the runtime lock, `status`, `kill`, `restart`, `supervise`
 //! and the channel names.
 
+use std::path::Path;
 use std::rc::Rc;
 
 use sb_contracts::core::auto_updater::RuntimeProcessInfo;
@@ -12,6 +13,7 @@ use sb_instance::core::runtime_lifecycle::{
 use sb_instance::core::runtime_lock::{RuntimeLockHolder, read_runtime_lock_holder};
 use sb_js::{Regex, number, path};
 use sb_log::logger::create_logger;
+use sb_log::runtime_paths::Env;
 use sb_rt::start;
 use sb_values::channels::channel_spec::is_valid_channel_spec;
 use sb_values::common::constants::CHANNEL_DEFAULTS;
@@ -386,6 +388,53 @@ pub async fn supervise(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
     start(run_daemon(cli, channel)).await
 }
 
+/// The supervisor's process. Where the package installed this program, every child is the program
+/// of the version installed then: an update under a running supervisor installs a new one beside it.
+#[cfg(unix)]
+struct Relaunch {
+    inner: crate::gateway::daemon::SystemProcess,
+    root: String,
+    /// Asked at the start: an update of the npm package moves the running program away.
+    installed: bool,
+    node: String,
+}
+
+#[cfg(unix)]
+impl crate::gateway::daemon::DaemonProcess for Relaunch {
+    fn env(&self) -> Env {
+        self.inner.env()
+    }
+
+    fn platform(&self) -> String {
+        self.inner.platform()
+    }
+
+    fn fork(
+        &self,
+        entry_point: &str,
+        args: &[String],
+        env: Env,
+        listener: crate::gateway::daemon::DaemonListener,
+    ) -> Rc<dyn crate::gateway::daemon::DaemonChild> {
+        let (program, mut all) =
+            crate::native::child_program(&self.root, entry_point, self.installed, &self.node);
+        all.extend_from_slice(args);
+        self.inner.fork(&program, &all, env, listener)
+    }
+
+    fn on_signal(&self, signal: &'static str, handler: Rc<dyn Fn()>) {
+        self.inner.on_signal(signal, handler);
+    }
+
+    fn set_exit_code(&self, code: i32) {
+        self.inner.set_exit_code(code);
+    }
+
+    fn exit(&self, code: i32) {
+        self.inner.exit(code);
+    }
+}
+
 /// `new Daemon({ args: ["start", "--channel", channel] })` and `await daemon.start()`, and then
 /// what keeps the original's process alive.
 #[cfg(unix)]
@@ -399,11 +448,18 @@ async fn run_daemon(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
         .into_owned();
     // The child is this program running `start`, as the original's child is the original.
     // `env` puts the program in the child's place, so the command line names it as given.
-    let process = Rc::new(SystemProcess::new(
-        cli.env(),
-        "/usr/bin/env".to_owned(),
-        Vec::new(),
-    ));
+    let env = cli.env();
+    let node = env
+        .get("STRADA_NODE_PATH")
+        .filter(|path| !path.is_empty())
+        .cloned()
+        .unwrap_or_else(|| "node".to_owned());
+    let process = Rc::new(Relaunch {
+        inner: SystemProcess::new(env, "/usr/bin/env".to_owned(), Vec::new()),
+        root: cli.paths.install_root.clone(),
+        installed: crate::native::is_installed(&cli.paths.install_root, Path::new(&program)),
+        node,
+    });
     let marker = supervisor_death_marker_path(&cli.paths.config_root);
     let daemon = Daemon::new(
         DaemonOptions {
@@ -424,7 +480,7 @@ async fn run_daemon(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
         sb_rt::sleep(500.0).await;
     }
     sb_rt::idle().await;
-    match process.exit_code() {
+    match process.inner.exit_code() {
         0 => Ok(()),
         code => Err(Leave::Exit(code)),
     }

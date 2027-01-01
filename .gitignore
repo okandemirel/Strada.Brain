@@ -66,3 +66,4 @@ tests/fixtures/local/
 
 # The portal password nginx asks for: the operator's, never committed.
 nginx/auth/
+!bin/dist/

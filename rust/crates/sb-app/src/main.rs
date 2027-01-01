@@ -13,6 +13,13 @@ use sb_values::cli::Widths;
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if matches!(args.as_slice(), [only] if only == sb_app::native::VERSION_ARGUMENT) {
+        say(
+            &mut io::stdout(),
+            &format!("{}\n", sb_app::native::built_version()),
+        );
+        return ExitCode::SUCCESS;
+    }
     let root = install_root();
     // Unix only: elsewhere `rust` changes nothing about what the door does.
     #[cfg(unix)]
@@ -39,6 +46,9 @@ fn rust_engine(root: &str, args: &[OsString]) -> ExitCode {
 /// The install this program belongs to: the nearest folder above it, links resolved, whose
 /// `package.json` names this package.
 fn install_root() -> String {
+    if let Some(root) = sb_app::native::handed_root() {
+        return root;
+    }
     let program = std::env::current_exe().and_then(std::fs::canonicalize);
     let folder = program
         .ok()

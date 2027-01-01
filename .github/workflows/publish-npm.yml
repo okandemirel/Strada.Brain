@@ -12,6 +12,11 @@ name: Publish to npm
 # bumps only a commit CI verified green, so a publish never ships an unverified
 # tree and never re-runs the 10-minute suite here.
 #
+# Before the package, the native programs of the same version go to the GitHub
+# release v<version> (made here when it is not there yet), one archive per
+# platform and one checksum file: an install fetches them from there
+# (scripts/native-binary.mjs).
+#
 # Needs the repository secret NPM_TOKEN: an npm granular access token with
 # read-and-write access to strada-brain (to "All packages" for the first
 # publish, before the package exists), with 2FA bypass if the npm account
@@ -30,9 +35,70 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: darwin-arm64, runner: macos-15 }
+          - { platform: darwin-x64, runner: macos-15-intel }
+          # The oldest images offered: the program needs their glibc or newer.
+          - { platform: linux-x64, runner: ubuntu-22.04 }
+          - { platform: linux-arm64, runner: ubuntu-22.04-arm }
+          # Does not build yet (.github/workflows/rust-windows.yml): the release
+          # goes without it and an install on Windows keeps running on Node.
+          - { platform: win32-x64, runner: windows-2025-vs2026, optional: true }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    continue-on-error: ${{ matrix.optional == true }}
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      # The grammars are built from the npm packages' sources.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build the native program
+        working-directory: rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          export STRADA_BUILD_VERSION=$(node -p "require('../package.json').version")
+          # Git Bash finds its own Perl first, which cannot configure OpenSSL for MSVC.
+          if [ "$RUNNER_OS" = Windows ]; then export OPENSSL_SRC_PERL=C:/Strawberry/perl/bin/perl.exe; fi
+          cargo build --release -p sb-app --bin strada
+
+      - name: Archive it
+        run: |
+          program=rust/target/release/strada
+          [ -f "$program" ] || program="$program.exe"
+          node rust/ci/package-native.mjs archive "$program" ${{ matrix.platform }} native-dist
+
+      - name: Upload the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.platform }}
+          path: native-dist/
+          if-no-files-found: error
+
   publish:
+    needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write # the GitHub release and its files
+      id-token: write # npm provenance
 
     steps:
       - name: Checkout
@@ -84,6 +150,26 @@ jobs:
         if: steps.plan.outputs.publish == 'true'
         run: npm ci --prefix web-portal
 
+      - name: Download the native programs
+        if: steps.plan.outputs.publish == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          path: native-dist
+          merge-multiple: true
+
+      # Before the package: its install fetches them.
+      - name: Publish the native programs of this version
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          node rust/ci/package-native.mjs sums native-dist
+          gh release view "v$VERSION" >/dev/null 2>&1 ||
+            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes "Native programs of strada-brain $VERSION."
+          gh release upload "v$VERSION" native-dist/* --clobber
+
       # npm drops a published package's `overrides`; npm-shrinkwrap.json carries
       # them into consumers' installs. prepublishOnly refuses a publish without a
       # matching one (scripts/ci/check-publish-lock.mjs).
@@ -122,3 +208,7 @@ jobs:
             exit 1
           fi
           node scripts/release/verify-installed-shrinkwrap.mjs "$PREFIX/lib/node_modules/strada-brain"
+          if [ ! -x "$PREFIX/lib/node_modules/strada-brain/node_modules/.strada-native/$VERSION/strada" ]; then
+            echo "::error::The install did not fetch the native program."
+            exit 1
+          fi
