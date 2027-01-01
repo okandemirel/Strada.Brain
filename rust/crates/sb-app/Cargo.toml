@@ -18,6 +18,7 @@ test-hooks = [
     "sb-tasks/test-hooks",
     "sb-providers/test-hooks",
     "sb-log/test-hooks",
+    "sb-rt/test-hooks",
 ]
 
 [dependencies]
@@ -169,4 +170,9 @@ features = ["test-hooks"]
 # W10-CMP1: the test binary is also the daemon that is compared.
 [[test]]
 name = "w10_cmp1_shadow"
+harness = false
+
+# W10-BACK1: the test binary is also the Rust daemon of the chains.
+[[test]]
+name = "w10_back1"
 harness = false
