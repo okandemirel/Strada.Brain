@@ -858,7 +858,8 @@ fn the_route_probe_answers_as_the_original_does() {
                 Some(Value::Number(length)) => "x".repeat(*length as usize),
                 _ => text(row, "body")
                     .unwrap_or_default()
-                    .replace("<root>", &root.path()),
+                    // Inside a JSON string, where a Windows path's `\` is an escape.
+                    .replace("<root>", &root.path().replace('\\', "\\\\")),
             };
             let (method, url) = (text(row, "method").unwrap(), text(row, "url").unwrap());
             let answer = member(row, "answer").unwrap();

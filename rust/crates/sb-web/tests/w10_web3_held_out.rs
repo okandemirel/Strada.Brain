@@ -133,7 +133,9 @@ fn masked(mut body: String, root: &str) -> String {
         let end = start + 1 + body[start + 1..].find('"').unwrap();
         body.replace_range(start..=end, "<time>");
     }
-    body.replace(root, "<root>")
+    // As JSON writes a Windows path, then as it is.
+    body.replace(&root.replace('\\', "\\\\"), "<root>")
+        .replace(root, "<root>")
 }
 
 /// `[status, content type, body]`, or null when nothing was answered.

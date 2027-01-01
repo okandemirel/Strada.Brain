@@ -816,7 +816,7 @@ fn publishes_where_the_exported_contract_says_it_does_so_a_backup_can_find_it() 
         // What other subsystems are told to look at.
         assert_eq!(
             attachment_spool_root(&db),
-            Some(format!("{}/{RETAINED_ATTACHMENT_DIR}", dirname(&db)))
+            Some(sb_js::path::join(&[&dirname(&db), RETAINED_ATTACHMENT_DIR]))
         );
         assert_eq!(
             attachment_spool_dir(&db).as_deref(),

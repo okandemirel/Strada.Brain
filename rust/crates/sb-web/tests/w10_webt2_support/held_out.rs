@@ -114,7 +114,9 @@ pub fn write_files(project: &str, root: &str, files: &Value) {
             continue;
         };
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, content.to_string_lossy().replace("<root>", root)).unwrap();
+        // Into JSON, where a Windows path's `\` is an escape.
+        let root = root.replace('\\', "\\\\");
+        std::fs::write(file, content.to_string_lossy().replace("<root>", &root)).unwrap();
     }
 }
 
@@ -288,6 +290,7 @@ fn answered(raw: &[u8], root: &str) -> Value {
     }
     let mut body = String::from_utf8(body).unwrap();
     if !root.is_empty() {
+        body = body.replace(&root.replace('\\', "\\\\"), "<root>");
         body = body.replace(root, "<root>");
     }
     Value::Array(vec![
