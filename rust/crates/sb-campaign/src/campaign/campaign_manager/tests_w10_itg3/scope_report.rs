@@ -133,9 +133,7 @@ impl World {
     }
 
     fn recorded(&self, value: &Value) -> Value {
-        let text = sb_js::json::stringify(value).unwrap();
-        let text = text.replace("<project>", &self.rig.project);
-        sb_js::json::parse(&text).unwrap()
+        super::super::tests_support::replace_paths(value, "<project>", &self.rig.project)
     }
 
     /// Puts the recorded rows in the store.

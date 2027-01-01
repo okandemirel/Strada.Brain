@@ -249,7 +249,11 @@ fn every_reader_sees_what_the_original_sees() {
             .unwrap();
         let said = String::from_utf8_lossy(&run.stderr);
         assert!(run.status.success(), "{}: {said}", case.name);
-        let got = std::fs::read_to_string(&out).unwrap().replace(&ca, "<ca>");
+        // As the answers' JSON writes the folder: a backslash is two.
+        let quoted = written(&Value::from(ca.as_str()));
+        let got = std::fs::read_to_string(&out)
+            .unwrap()
+            .replace(quoted.trim_matches('"'), "<ca>");
         let got = json::parse(&got).unwrap();
         let Outcome::Ok(expected) = &case.expect else {
             panic!("{}: not a value", case.name)
@@ -268,7 +272,8 @@ fn every_reader_sees_what_the_original_sees() {
 }
 
 /// What the original answers otherwise on Windows, where these were recorded on Linux:
-/// `os.tmpdir()` with neither `TEMP` nor `TMP`, and the separator of `path.join`.
+/// `os.tmpdir()` with neither `TEMP` nor `TMP`, the separator of `path.join`, and
+/// `os.homedir()`, which reads `USERPROFILE` and never `HOME`.
 fn on_windows(expected: &Value) -> Value {
     let Some(root) = std::env::var("SystemRoot").ok().filter(|_| cfg!(windows)) else {
         return expected.clone();
@@ -276,6 +281,14 @@ fn on_windows(expected: &Value) -> Value {
     let mut windows = expected.clone();
     if let Value::Object(answers) = &mut windows {
         answers.insert("tmpdir", Value::from(format!(r"{root}\temp").as_str()));
+        let invented = answers.get("homedir").and_then(Value::as_str);
+        let profile = std::env::var("USERPROFILE").ok();
+        if let (true, Some(profile)) = (
+            invented.is_some_and(|h| h.to_string_lossy().starts_with("/invented")),
+            profile,
+        ) {
+            answers.insert("homedir", Value::from(profile.as_str()));
+        }
         if let Some(catalog) = answers.get("catalog").and_then(Value::as_str) {
             let catalog = catalog.to_string_lossy().replace('/', r"\");
             answers.insert("catalog", Value::from(catalog.as_str()));

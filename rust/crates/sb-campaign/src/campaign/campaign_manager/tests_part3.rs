@@ -715,10 +715,7 @@ struct Ground {
     cell: CampaignCell,
 }
 
-fn replace(value: &Value, from: &str, to: &str) -> Value {
-    let text = sb_js::json::stringify(value).unwrap();
-    sb_js::json::parse(&text.replace(from, to)).unwrap()
-}
+use super::tests_support::replace_paths as replace;
 
 impl Ground {
     fn mask(&self, value: &Value) -> Value {

@@ -320,3 +320,40 @@ pub(crate) fn write_run_record(root: &str, said: &Object, run_id: Option<&str>) 
         sb_js::json::stringify(&Value::Object(record)).unwrap(),
     );
 }
+
+/// `from` replaced by `to` in every string of `value`, a string that itself holds JSON
+/// (a stored column) included, whatever `from` and `to` need escaped there.
+pub(super) fn replace_paths(value: &Value, from: &str, to: &str) -> Value {
+    let held = |text: &str| {
+        let opens = text.starts_with('{') || text.starts_with('[');
+        opens
+            .then(|| sb_js::json::parse(text).ok())
+            .flatten()
+            .map(|parsed| sb_js::json::stringify(&replace_paths(&parsed, from, to)).unwrap())
+    };
+    match value {
+        Value::String(s) => {
+            let text = s.to_string_lossy();
+            if !text.contains(from) && !text.contains(&from.replace('\\', r"\\")) {
+                return value.clone();
+            }
+            held(&text)
+                .unwrap_or_else(|| text.replace(from, to))
+                .as_str()
+                .into()
+        }
+        Value::Array(items) => {
+            let items: Vec<Value> = items.iter().map(|v| replace_paths(v, from, to)).collect();
+            items.into()
+        }
+        Value::Object(object) => {
+            let mut out = sb_js::json::Object::new();
+            for (key, v) in object.iter() {
+                let key = key.to_string_lossy().replace(from, to);
+                out.insert(key.as_str(), replace_paths(v, from, to));
+            }
+            Value::Object(out)
+        }
+        other => other.clone(),
+    }
+}
