@@ -64,3 +64,89 @@ pub(crate) fn framework_targets(targets: Vec<FrameworkVaultTarget>) -> Vec<Frame
         targets
     }
 }
+
+/// The chat services of the shadow comparison (W10-CMP3): with `SB_FAKE_CHAT`, the port of a
+/// fake server on loopback, the channels talk to it over plain HTTP in place of theirs.
+pub(crate) mod fake_chat {
+    use std::rc::Rc;
+
+    use sb_channels::channels::discord::bot::DiscordDeps;
+    use sb_channels::channels::telegram::channel::TelegramDeps;
+    use sb_channels::channels::telegram::client::HttpBotApi;
+    use sb_contracts::AppError;
+    use sb_net::net::{SocketTransport, TlsTrust};
+    use sb_net::utils::media_processor::{MediaNet, download_media};
+    use sb_rt::{Task, start};
+    use sb_security::security::browser_security::{
+        DispatchAgent, FetchRequest, FetchResponse, PinnedLookup, PinnedTransport,
+        ResolvedAddress, TargetResolver,
+    };
+
+    use crate::core::bootstrap_channels::ChannelHost;
+
+    /// A public address, which the check against private ones passes.
+    const ADDRESS: &str = "93.184.216.34";
+    const HOSTS: [&str; 2] = ["https://api.telegram.org", "https://cdn.discordapp.com"];
+
+    struct Redirected {
+        inner: SocketTransport,
+        fake: String,
+    }
+
+    impl PinnedTransport for Redirected {
+        fn agent(&self, lookup: PinnedLookup) -> Rc<dyn DispatchAgent> {
+            self.inner.agent(lookup)
+        }
+
+        fn fetch(&self, url: &str, request: FetchRequest) -> Task<Result<FetchResponse, AppError>> {
+            let url = HOSTS
+                .iter()
+                .find_map(|host| url.strip_prefix(host))
+                .map_or_else(|| url.to_owned(), |rest| format!("{}{rest}", self.fake));
+            self.inner.fetch(&url, request)
+        }
+    }
+
+    pub(crate) fn replaced(
+        host: ChannelHost,
+        env: &std::collections::HashMap<String, String>,
+    ) -> ChannelHost {
+        let Some(port) = env.get("SB_FAKE_CHAT").cloned() else {
+            return host;
+        };
+        let fake = format!("http://127.0.0.1:{port}");
+        let resolver: TargetResolver = Rc::new(|_| {
+            let found = Task::pending();
+            found.settle(Ok(vec![ResolvedAddress {
+                address: ADDRESS.to_owned(),
+                family: 4,
+            }]));
+            found
+        });
+        let net = MediaNet {
+            transport: Rc::new(Redirected {
+                inner: SocketTransport::new(TlsTrust::default()),
+                fake: fake.clone(),
+            }),
+            resolver: Some(resolver),
+        };
+        ChannelHost {
+            telegram: Rc::new(move |token| {
+                let mut deps = TelegramDeps::process(token)?;
+                deps.api = Rc::new(HttpBotApi::new(token, fake.clone())?);
+                let net = net.clone();
+                deps.download = Rc::new(move |url| {
+                    let net = net.clone();
+                    Box::pin(async move {
+                        start(download_media(net, url, None))
+                            .await
+                            .map_err(|e| AppError::new(e.to_string()))
+                    })
+                });
+                Ok(deps)
+            }),
+            discord: DiscordDeps::process(Some(format!("127.0.0.1:{port}"))),
+            ..host
+        }
+    }
+}

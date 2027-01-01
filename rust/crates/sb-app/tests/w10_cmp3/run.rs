@@ -106,3 +106,12 @@ fn keep(name: &str, side: &str, sections: &anchor::Sections) {
         .unwrap();
     }
 }
+
+/// The expected differences of a start with another channel than the web: the launcher prepares
+/// nothing for one, on either side.
+#[allow(dead_code)]
+pub fn not_web() -> Vec<super::expected::Expected> {
+    let mut out = super::expected::all();
+    out.retain(|(_, line, _)| *line != "Preparing Strada build...");
+    out
+}

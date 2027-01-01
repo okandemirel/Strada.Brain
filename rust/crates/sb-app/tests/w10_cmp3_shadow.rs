@@ -34,10 +34,16 @@ mod run;
 #[cfg(unix)]
 #[path = "w10_cmp3/small_project.rs"]
 mod small_project;
+#[cfg(unix)]
+#[path = "w10_cmp3/telegram.rs"]
+mod telegram;
 
 #[cfg(unix)]
 #[path = "w10_cmp3/campaign.rs"]
 mod campaign;
+#[cfg(unix)]
+#[path = "w10_cmp3/chat.rs"]
+mod chat;
 #[cfg(unix)]
 #[path = "w10_cmp3/goal.rs"]
 mod goal;
@@ -58,6 +64,7 @@ fn main() {
         ("goal", goal::script),
         ("heartbeat", heartbeat::script),
         ("small-project", small_project::script),
+        ("telegram", telegram::script),
     ];
     // Options of the test runner (`--nocapture`) name no script.
     let named: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
