@@ -1,7 +1,7 @@
 //! The soak: a daemon under scripted traffic for a given time, against a test home that the run
 //! makes and removes. Every minute one line of what it holds; at the end a verdict.
 //!
-//! `SB_BACK1=soak SB_SOAK_MINUTES=480 SB_SOAK_OUT=soak.tsv cargo test -p sb-app \
+//! `SB_BACK1=soak SB_SOAK_MINUTES=480 SB_SOAK_OUT=soak.tsv cargo test --release -p sb-app \
 //!  --features test-hooks --test w10_back1`
 //!
 //! `SB_SOAK_ENGINE` is `rust` (default), `node`, or `switch`, which stops the daemon and starts
@@ -20,6 +20,9 @@ use super::world;
 
 /// Between the answer to one message and the next message, unless `SB_SOAK_PAUSE_MS` says.
 const PAUSE_MS: u64 = 2000;
+
+/// How long the reading of the vaults may take.
+const LIMIT: Duration = Duration::from_secs(1800);
 
 /// The chat takes a new identity after this many messages.
 const PER_CHAT: u64 = 20;
@@ -118,11 +121,35 @@ fn start(place: &Place, engine: Engine) -> Running {
     let args = ["start", "--channel", "web", "--daemon"];
     let mut daemon = Process::spawn(place.command(engine, "project", web, &args));
     daemon.up(web);
+    indexed(&daemon);
     Running {
         daemon,
         web,
         chat: Web::connect(web),
     }
+}
+
+/// The daemon reads the install folder into its vault after it has started, for minutes on a busy
+/// machine, and holds more from the moment it is done. The traffic and the figures wait for that.
+fn indexed(daemon: &Process) {
+    let from = Instant::now();
+    loop {
+        let said = daemon.stdout();
+        let count = |what: &str| {
+            said.lines()
+                .filter(|l| l.contains("[vault]") && l.contains(what))
+                .count()
+        };
+        if count("async init complete") >= count("registered ") {
+            break;
+        }
+        assert!(from.elapsed() < LIMIT, "the vaults were not read\n{said}");
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    println!(
+        "start-up indexing done after {} s",
+        from.elapsed().as_secs()
+    );
 }
 
 /// Stops it; what it said at the level of an error. With `SB_SOAK_OUT`, all it said is added to

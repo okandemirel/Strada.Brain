@@ -1,1 +1,190 @@
 - Start: Fri Jan  1 15:42:45 UTC 2027
+
+# W10-BACK1: the way to Rust and back to Node
+
+One set of stores is handed from the Node daemon to the Rust daemon (`STRADA_ENGINE=rust`) and back.
+Nothing of `src/` was ported anew. Two porting errors that broke the way back were found and repaired.
+
+## Runbook
+
+`STRADA_ENGINE` is read from the environment of the process that starts Strada. Only the `strada`
+command hands over to Rust (`scripts/source-launcher.mjs`, `bin/dist/index.js`); `node dist/index.js`
+never does. Where the native program of this version is missing and no install ever tried to fetch it,
+the first start fetches it from the GitHub release; where it cannot be had the command runs Node and
+says so once, so step 4 is not optional. Windows has no Rust engine yet.
+
+The same four steps go both ways; on the way back step 3 is done without `STRADA_ENGINE`
+(or with `STRADA_ENGINE=node`).
+
+1. **Stop** the running Strada, and make sure nothing of it is left: `strada status`.
+2. **Back up** with `scripts/backup.sh`:
+   `BACKUP_DIR=<where> UNITY_PROJECT_PATH=<project> bash scripts/backup.sh`.
+   It needs the built `dist/` (`npm run build` in a checkout). The npm package does not carry the
+   script: run it from a checkout of the same version with
+   `STRADA_INSTALL_ROOT=<folder of the installed package>`.
+   To undo, with Strada stopped and from the same checkout:
+   `npm run restore:db -- --archive <backup>.tar.gz`. Each database goes back to the folder the
+   backup took it from.
+3. **Start** with the other engine (below).
+4. **Check**: `ps -o pid=,command= -p <pid from strada status>`. The Rust daemon reads
+   `strada <install>/dist/index.js start …`; the Node one starts with the path of `node`. Then open
+   the web portal, send one message, and look at the log for `[error]` lines.
+
+### Shell install
+
+1. `strada kill`
+2. as above
+3. `STRADA_ENGINE=rust strada start` (export it in the shell profile to keep it; a line in `.env`
+   is read too late). Back: `strada start` with the variable unset.
+4. as above.
+
+### Service (`strada-brain.service`)
+
+1. `sudo systemctl stop strada-brain`
+2. as above, with the unit's `STRADA_HOME=/var/lib/strada-brain` and `STRADA_SOURCE_CHECKOUT=false`
+   in the environment: where `/opt/strada-brain` is a git checkout, without the second the
+   checkout's `.env` and a `.strada-memory` left in it are taken for the service's. `strada status`
+   in steps 1 and 4 needs both too.
+3. In a drop-in (`sudo systemctl edit strada-brain`), so that the shipped unit is not edited:
+
+   ```
+   [Service]
+   Environment=STRADA_ENGINE=rust
+   ExecStart=
+   ExecStart=/usr/bin/node bin/dist/index.js start --channel web
+   ```
+
+   The program must already be in `node_modules/.strada-native/` (`npm run build` or `npm install`
+   puts it there): the unit cannot write to `/opt`. `sudo systemctl start strada-brain`.
+   Back: remove the drop-in, `sudo systemctl daemon-reload`, start.
+4. as above; `systemctl status strada-brain` lists both the waiting Node process and the program.
+
+### Container
+
+The shipped image is built on Alpine (musl), and no native program is made for it: the container
+runs Node, with or without `STRADA_ENGINE`. There is nothing to switch. A container of your own on a
+glibc base would follow the service's steps: stop it, back up its volumes, start it with
+`STRADA_ENGINE=rust` and `node bin/dist/index.js start --channel web`, check with
+`docker exec <name> ps`.
+
+### pm2
+
+1. `pm2 stop strada-brain`
+2. as above
+3. Start with a copy of `ecosystem.config.cjs`, beside it (its `cwd` is its own folder) and with a
+   name that ends in `.config.cjs`, that has
+   `script: "bin/dist/index.js"` and
+   `env: { NODE_ENV: "production", STRADA_ENGINE: "rust" }`: `pm2 delete strada-brain`, then
+   `pm2 start <file>`. Back: the same with the shipped `ecosystem.config.cjs`.
+4. as above. pm2's `max_memory_restart` then measures the small Node process that waits, not the
+   program; `node_args` apply to that process only.
+
+The service, container and pm2 steps were read from the files that start them and were **not
+executed**: this machine has none of the three. What they rest on (the `bin` entry handing over, and
+stop signals reaching the program) is W10-PKG1's.
+
+## The soak
+
+A test binary's mode; it makes its own home in a temporary folder and never reads a real one.
+
+```
+cd rust
+SB_BACK1=soak SB_SOAK_MINUTES=480 SB_SOAK_OUT=/tmp/soak.tsv \
+  cargo test --release -p sb-app --features test-hooks --test w10_back1
+```
+
+`SB_SOAK_ENGINE=rust|node|switch` (`switch` changes engine on the same home every
+`SB_SOAK_SWITCH_MINUTES`), `SB_SOAK_PAUSE_MS`. Each minute: open files, resident memory, bytes under
+the home, messages answered, tasks by status. `<out>.log` holds all the daemons said. The verdict is
+FAIL when a message is not answered, a task is left not completed, an error line was logged, or (with
+one engine) open files grew by more than 20 or memory by more than half plus 100 MB between the first
+and the last third. The minutes start when the daemon has read its vaults: that takes minutes after a
+start, on either engine, and the Rust daemon holds about 200 MB more from the moment it is done. Build it with `--release`: a debug build spends seconds of CPU a message.
+
+The 10-minute run on Linux x64, release build, Rust engine: PASS. 241 messages, every one answered; open
+files 81 and memory 327588 KB in every minute; start-up indexing took 424 s before the first. The long run,
+`node` and `switch` included, and any run on macOS wait.
+
+## What was found and repaired
+
+1. **The way back broke the learning store.** The port left out `error_patterns_fts` and its triggers.
+   Node adds them on open, the index empty; its next update of a pattern the Rust engine had written
+   fails with `database disk image is malformed`, and the observation stays unprocessed. The port now
+   creates the three statements the original creates (`sb-learning`, `sql.rs`). A store on which an
+   earlier build of the port wrote patterns without the index behaves as the original does on one.
+2. **`status`, `kill` and `restart` of Node did not find a supervised Rust daemon by the process
+   list.** A command that stays up now runs under the name `strada <install>/dist/index.js`
+   (`sb-app/src/main.rs`), which is the line the original looks for. Without it the cell
+   "supervise, by list, Rust daemon, Node command" of the lifecycle test fails.
+
+## How it is run
+
+`SB_BACK1=<mode> cargo test -q --features test-hooks --test w10_back1` from `rust/`.
+
+| Mode | What |
+|---|---|
+| `chain` (default) | Node, Rust, Node and Rust, Node, Rust beside Node alone: the memory folder after each step |
+| `whole` | the five scripts (`SB_BACK1_KINDS`) over the same chains: everything left in the home and the project |
+| `rows` | rows one engine wrote, read and continued by Node |
+| `pending` | budget wait, approvals, campaign revival, cron trigger over the change and the change back |
+| `lock`, `lifecycle` | one daemon at a time; `status`, `kill`, `restart` of each engine against each |
+| `kill`, `kill-last`, `kill-sample` | the kills; `SB_BACK1_POINTS` keeps the points whose name holds a text |
+
+## The independent check
+
+- The sweep knew one file of the Rust daemon, `graph.canvas`: only atomic renames were points. The
+  test binary now stands in front of `open`, `rename`, `link` and `unlink` (`files.rs`; the product
+  has no hook for it), schema statements are points, and a drawn name no longer makes a point
+  unreachable. `points` fails when the vector files raise none.
+- RESULTS
+- `whole` is new: 0 differences in all steps of the five scripts, the vaults, notes and delegates' memories included.
+  Every database is asked for its integrity, its foreign keys and its full-text indexes against
+  their text, in `chain` and `rows` too. None was unsound.
+- The filter for the left-out tables hid any row that said "patterns" or "solutions".
+- `pending` started the same engine a third time; it now changes back.
+- Every `CREATE`, `ALTER` and `PRAGMA` text of the original was held against the port's: only the
+  four left-out tables and their indexes are missing (`solutions`, `evolution_proposals`,
+  `patterns`, `digest_state`). Node makes them on open. Nothing reads rows of them: of the four the
+  original's daemon writes `evolution_proposals` alone, whose rows for artifacts the Rust engine
+  made stay missing (W5-15).
+- The recorded cases were drawn again with three other seeds; the port answered each as recorded.
+
+## Files
+
+| File | Lines added | What |
+|---|---|---|
+| `rust/crates/sb-app/Cargo.toml` | 6 | |
+| `rust/crates/sb-app/src/main.rs` | 31 | |
+| `rust/crates/sb-app/tests/w10_back1.rs` | 74 | |
+| `rust/crates/sb-app/tests/w10_back1/chain.rs` | 126 | |
+| `rust/crates/sb-app/tests/w10_back1/common.rs` | 73 | |
+| `rust/crates/sb-app/tests/w10_back1/compare.rs` | 120 | |
+| `rust/crates/sb-app/tests/w10_back1/daemons.rs` | 417 | |
+| `rust/crates/sb-app/tests/w10_back1/kill.rs` | 345 | |
+| `rust/crates/sb-app/tests/w10_back1/lifecycle.rs` | 197 | |
+| `rust/crates/sb-app/tests/w10_back1/lock.rs` | 212 | |
+| `rust/crates/sb-app/tests/w10_back1/pending.rs` | 350 | |
+| `rust/crates/sb-app/tests/w10_back1/rows.rs` | 269 | |
+| `rust/crates/sb-app/tests/w10_back1/scripts.rs` | 173 | |
+| `rust/crates/sb-app/tests/w10_back1/soak.rs` | 252 | |
+| `rust/crates/sb-app/tests/w10_back1_recorded.rs` | 183 | |
+| `rust/crates/sb-app/tests/w10_cmp1/expected.rs` | 1 | |
+| `rust/crates/sb-app/tests/w10_cmp1/script.rs` | 19 | |
+| `rust/crates/sb-learning/src/learning/storage/learning_storage/sql.rs` | 24 | |
+| `rust/crates/sb-replay/node/crash.mjs` | 7 | |
+| `rust/crates/sb-replay/src/crash.rs` | 22 | |
+| `rust/crates/sb-replay/src/shadow/live.rs` | 18 | |
+| `rust/crates/sb-replay/src/shadow/ws.rs` | 4 | |
+| `rust/fixtures/sb-app/W10-BACK1/cases.json` | 25 | |
+| `rust/fixtures/sb-app/W10-BACK1/record.ts` | 104 | |
+
+Lower crates, additive: `sb-replay` crash trace (`SB_CRASH_TRACE`), points for promised and opened
+writes and names without their drawn part (`crash.mjs`), `Bench::drive_to_crash`, an interrupted socket read treated
+as a timeout; `sb-learning` the full-text index. Of another unit (W10-CMP1): `script.rs` got
+`SB_QUIET_MS` and `Web::open_as`; `expected.rs` lost the lines about the index, which is no longer
+left out.
+
+No product code of this unit has an `async fn`, so there are no await points to list.
+
+W10-CMP1, which this unit needs, is merged, and its record says it is incomplete (five scripts, no
+recordings, no pinned clock, no home with pending items). The five scripts are what the kills run.
