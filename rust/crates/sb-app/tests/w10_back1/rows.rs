@@ -2,7 +2,7 @@
 //! index entry), read and continued by the Node daemon, beside the original alone.
 
 use sb_js::json::Value;
-use sb_replay::shadow::{Bench, Effects, Running, Seed, ShadowError};
+use sb_replay::shadow::{Bench, Effects, Input, Running, Seed, ShadowError};
 use sb_replay::sink::{Reply, Request};
 
 use super::common::{Engine, bench};
@@ -17,7 +17,7 @@ struct Step {
 }
 
 /// A task that reads files: what the learning store makes a workflow rule of.
-const NOTES: &str = "Read the notes of the project.";
+pub const NOTES: &str = "Read the notes of the project.";
 
 /// The author writes in two starts, the second of which learns from the first. The original
 /// then reads, and does the same task again.
@@ -45,7 +45,7 @@ const STEPS: [Step; 4] = [
 ];
 
 /// The sink: the notes task reads two files, one of them not there, then answers.
-fn provider() -> impl Fn() -> sb_replay::sink::Responder {
+pub fn provider() -> impl Fn() -> sb_replay::sink::Responder {
     let answers = world::answers(|_| Some("Recorded reply.".to_owned()));
     move || {
         let mut answer = answers();
@@ -134,15 +134,21 @@ fn oldest_task(bench: &Bench) -> String {
     }
 }
 
-/// The four steps with `author` writing and the original reading.
-fn steps(author: Engine) -> (u16, Bench, Vec<(Effects, Vec<String>)>) {
-    let bench = bench().with_sink(provider()).unwrap();
-    let web = world::free_port();
-    let mut input = world::input(&bench, web, &[]);
+/// The world of a daemon whose project holds the notes the task reads.
+pub fn input(bench: &Bench, web: u16) -> Input {
+    let mut input = world::input(bench, web, &[]);
     input.files.push((
         "project/notes.txt".to_owned(),
         Seed::text("The lantern prefab lives under Assets/Art.\n"),
     ));
+    input
+}
+
+/// The four steps with `author` writing and the original reading.
+fn steps(author: Engine) -> (u16, Bench, Vec<(Effects, Vec<String>)>) {
+    let bench = bench().with_sink(provider()).unwrap();
+    let web = world::free_port();
+    let input = input(&bench, web);
     let mut browser = Browser::default();
     let mut out = Vec::new();
     for (number, step) in STEPS.iter().enumerate() {
@@ -251,7 +257,11 @@ pub fn all() {
     }
     for (step, (node, rust)) in sides[0].1.iter().zip(&sides[1].1).enumerate() {
         let mut stores = compare::differences(node, rust);
-        stores.retain(|d| !compare::of_a_left_out_table(d) && !compare::of_the_vector_index(d));
+        // While the author writes, the two engines' files differ where the port leaves a table
+        // out. Once the original has started on them, nothing may.
+        if step < 2 {
+            stores.retain(|d| !compare::of_a_left_out_table(d) && !compare::of_the_vector_index(d));
+        }
         println!("== step {step}: {} differences of the stores", stores.len());
         wrong.extend(stores);
     }

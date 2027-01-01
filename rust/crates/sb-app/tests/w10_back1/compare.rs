@@ -104,31 +104,12 @@ pub fn differences(a: &Stores, b: &Stores) -> Vec<String> {
 }
 
 /// What the Rust engine leaves out on purpose (`w10_cmp1/expected.rs` says why for each).
-pub const LEFT_OUT: [&str; 6] = [
-    "solutions",
-    "error_patterns_fts",
-    "evolution_proposals",
-    "patterns",
-    "digest_state",
-    "error_patterns_a",
-];
+pub const LEFT_OUT: [&str; 4] = ["solutions", "evolution_proposals", "patterns", "digest_state"];
 
-/// A difference over a table only Node makes. A table, its indexes and triggers all name it,
-/// and `error_patterns` itself is not one of them.
+/// A difference over a table only Node makes. A table and its indexes all name it.
 pub fn of_a_left_out_table(difference: &str) -> bool {
-    let named = difference
-        .replace("error_patterns_fts", "<fts>")
-        .replace("error_patterns_a", "<fts>")
-        .replace("error_patterns", "<kept>");
-    [
-        "<fts>",
-        "solutions",
-        "evolution_proposals",
-        "digest_state",
-        "patterns",
-    ]
-    .iter()
-    .any(|table| named.contains(table))
+    let named = difference.replace("error_patterns", "<kept>");
+    LEFT_OUT.iter().any(|table| named.contains(table))
 }
 
 /// A difference over which index wrote the vector file.
