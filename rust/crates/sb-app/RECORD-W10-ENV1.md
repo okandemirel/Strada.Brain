@@ -65,7 +65,7 @@ else from this unit. Until `main` has these lines the program behaves as before.
 - `rust/crates/sb-browser/tests/driver_environment.rs`,
   `rust/crates/sb-providers/tests/opencode_after_reload.rs`
 - `rust/crates/sb-log/src/runtime_paths.rs`: 411 lines
-- `sb-app/src/lib.rs`: `prepare_environment`; `prepare` calls it.
+- `sb-app/src/lib.rs`: `prepare_environment`.
 
 ## Changes in other crates
 

@@ -171,7 +171,8 @@ pub(super) fn render_setup_status_html(status: &SetupStatusResponse) -> String {
 
 impl SetupWizard {
     pub(super) fn log_lifecycle(&self, event: &str, detail: &[(&str, Detail<'_>)]) {
-        if self.0.deps.env.get("VITEST").is_some_and(|v| v == "true") {
+        let vitest = self.0.deps.env.borrow().get("VITEST").cloned();
+        if vitest.is_some_and(|v| v == "true") {
             return;
         }
         (self.0.deps.log)(&lifecycle_line(event, detail));

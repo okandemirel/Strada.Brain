@@ -361,3 +361,18 @@ fn held_out_commands() {
 fn recorded_commands_with_the_systems_own_answers() {
     replay_file("cli-linux.json");
 }
+
+/// A version manager's `node` is a link to a program of its own, which goes by the name it is
+/// called with: followed, the link would name that program and not the Node it starts. Here it is
+/// `echo`, which answers with the question.
+#[cfg(unix)]
+#[test]
+fn a_node_that_is_a_link_to_another_program_is_asked_its_path() {
+    let dir = sb_replay::TempDir::new().unwrap();
+    std::os::unix::fs::symlink("/bin/echo", dir.join("node")).unwrap();
+    let search = std::ffi::OsString::from(dir.path());
+    assert_eq!(
+        sb_launcher::strada::exec_path("node", Some(&search)),
+        "-p process.execPath"
+    );
+}

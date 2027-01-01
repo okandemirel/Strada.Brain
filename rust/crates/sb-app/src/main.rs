@@ -134,10 +134,15 @@ fn preset(root: &str, args: &[OsString], rest: &[OsString]) -> ExitCode {
     let all: Vec<String> = args.iter().map(text).collect();
     let rest: Vec<String> = rest.iter().map(text).collect();
     let (mut out, mut err) = streams();
-    if let Err(e) = sb_app::prepare(runtime_paths::process_env(), root, &all) {
-        say(&mut err, &format!("Error: {e}\n"));
-        return ExitCode::FAILURE;
-    }
+    let env = match sb_app::prepare_environment(runtime_paths::process_env(), root, &all) {
+        Ok((_, env)) => env,
+        Err(e) => {
+            say(&mut err, &format!("Error: {e}\n"));
+            return ExitCode::FAILURE;
+        }
+    };
+    sb_app::environment::start_as_node();
+    sb_app::environment::adopt(&env);
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .build();

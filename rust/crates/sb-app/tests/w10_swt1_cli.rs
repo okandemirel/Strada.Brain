@@ -8,6 +8,7 @@
 mod w10_swt1_world;
 
 use std::fs;
+use std::io::Write as _;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -151,6 +152,166 @@ fn a_start_on_the_teams_channel_is_refused() {
         said.contains("The Teams channel is not available in this build of Strada.Brain"),
         "{said}"
     );
+}
+
+/// A name that stands only in `.env` is in `process.env`: a lookup of the shared kind finds
+/// `NODE_ENV=test` there, and the Unity sign-in refuses before it starts anything.
+#[test]
+fn a_name_of_the_dotenv_reaches_a_product_lookup() {
+    let (install, home) = (Install::new(), Home::new());
+    // Not a source checkout, so the configuration root is `~/.strada`.
+    fs::write(home.at(".strada/.env"), "NODE_ENV=test\n").unwrap();
+    // Should the name not arrive, what runs is this and nothing of the machine's.
+    home.program("unity", "exit 1");
+    let mut command = home.command(&install, Some("rust"), &["unity-link"]);
+    command.env("STRADA_UNITY_BIN", home.at("bin/unity"));
+    let (code, out, err) = said(command.output().unwrap());
+    assert_eq!(code, 1, "{out}{err}");
+    assert!(out.contains("refused under test"), "{out}{err}");
+}
+
+/// Runs `doctor` with this `.env`. Its `npm root -g` is a child that is given `process.env`, and
+/// the fake `npm` notes its environment.
+fn doctor_with(dotenv: &str) -> (String, String) {
+    let (install, home) = (Install::new(), Home::new());
+    fs::write(home.at(".strada/.env"), dotenv).unwrap();
+    home.program(
+        "npm",
+        "[ \"$1\" = root ] && env > \"$HOME/npm.env\"; exit 0",
+    );
+    home.program("node", NODE);
+    let mut command = home.command(&install, Some("rust"), &["doctor"]);
+    command
+        .env("STRADA_LAUNCHER_PATH", "/of/an/outer/launcher")
+        .env("HTTPS_PROXY", "http://127.0.0.1:9")
+        .env("HTTP_PROXY", "http://127.0.0.1:9")
+        .env("NO_PROXY", "127.0.0.1,localhost");
+    let (_, out, err) = said(command.output().unwrap());
+    let seen = fs::read_to_string(home.at("npm.env")).unwrap_or_default();
+    assert!(
+        seen.contains(&format!(
+            "STRADA_LAUNCHER_PATH={}/strada\n",
+            fs::canonicalize(&install.root).unwrap().display()
+        )),
+        "{seen}{out}{err}"
+    );
+    (format!("{out}{err}"), seen)
+}
+
+/// A Node that says where it is, and that an unknown `NODE_OPTIONS` stops, as Node's own does.
+const NODE: &str = "[ -n \"$NODE_OPTIONS\" ] && exit 9\n\
+                    [ \"$1\" = -p ] && { echo /the/real/node; exit 0; }\n\
+                    echo v22.12.0";
+
+/// ... and in the environment of a program that inherits this one's: `sync` asks `git` for the
+/// source's commit and hands it no environment of its own.
+#[test]
+fn a_name_of_the_dotenv_reaches_a_child() {
+    let (install, home) = (Install::new(), Home::new());
+    fs::write(home.at(".strada/.env"), "STRADA_PROBE=from-the-dotenv\n").unwrap();
+    home.program("git", "env > \"$HOME/git.env\"");
+    let core = home.at("core");
+    fs::create_dir_all(&core).unwrap();
+    let (_, out, err) = home.run(
+        &install,
+        Some("rust"),
+        &["sync", "--core-path", &core, "--dry-run"],
+    );
+    let seen = fs::read_to_string(home.at("git.env")).unwrap_or_default();
+    assert!(
+        seen.contains("STRADA_PROBE=from-the-dotenv\n"),
+        "{seen}{out}{err}"
+    );
+}
+
+/// The launcher names the Node it runs on before the `.env` is loaded, over what was there, so a
+/// `.env` cannot name another.
+#[test]
+fn the_dotenv_does_not_choose_the_node() {
+    let (said, seen) = doctor_with("STRADA_NODE_PATH=/no/such/node\n");
+    assert!(
+        seen.contains("STRADA_NODE_PATH=/the/real/node\n"),
+        "{seen}{said}"
+    );
+}
+
+/// `process.versions.node` is of a Node that started before the `.env` was loaded.
+#[test]
+fn the_dotenv_does_not_reach_the_node_that_says_its_version() {
+    let (install, home) = (Install::new(), Home::new());
+    fs::write(home.at(".strada/.env"), "NODE_OPTIONS=--no-such-option\n").unwrap();
+    let node = home.at("bin/node");
+    home.program("node", &NODE.replace("/the/real/node", &node));
+    let (_, out, err) = home.run(&install, Some("rust"), &["doctor"]);
+    assert!(out.contains("Detected Node.js 22.12.0."), "{out}{err}");
+}
+
+/// ... and in the Node helper's, where a skill of the user's is imported by a start. The helper is
+/// handed `process.env` with each import, and is started with it too, which Linux lets the skill
+/// read back.
+#[test]
+fn a_name_of_the_dotenv_reaches_the_node_helper() {
+    let (install, home) = (Install::new(), Home::new());
+    let (web, dashboard) = (free_port(), free_port());
+    bootable(&install, &home, web, dashboard);
+    let mut dotenv = fs::OpenOptions::new()
+        .append(true)
+        .open(format!("{}/.env", install.root))
+        .unwrap();
+    writeln!(dotenv, "STRADA_PROBE=from-the-dotenv").unwrap();
+    let skill = home.at(".strada/skills/probe-skill");
+    fs::create_dir_all(&skill).unwrap();
+    fs::write(
+        format!("{skill}/SKILL.md"),
+        "---\nname: probe-skill\nversion: 1.0.0\ndescription: An invented skill\n---\nBody.\n",
+    )
+    .unwrap();
+    fs::write(
+        format!("{skill}/index.js"),
+        "import { readFileSync, writeFileSync } from 'node:fs';\n\
+         let started = [];\n\
+         try { started = readFileSync('/proc/self/environ', 'utf8').split('\\0'); } catch {}\n\
+         const at = started.find((entry) => entry.startsWith('STRADA_PROBE='));\n\
+         writeFileSync(process.env.PROBE_FILE,\n\
+           `now=${process.env.STRADA_PROBE}\\nstarted=${at?.slice(13)}\\nend\\n`);\n\
+         export default [];\n",
+    )
+    .unwrap();
+    let mut command = home.command(&install, Some("rust"), &["start", "--channel", "web"]);
+    command
+        .env("STRADA_SOURCE_CHECKOUT", "true")
+        .env("STRADA_NODE_PATH", which("node"))
+        .env("PROBE_FILE", home.at("helper.probe"))
+        .env("HTTPS_PROXY", "http://127.0.0.1:9")
+        .env("HTTP_PROXY", "http://127.0.0.1:9")
+        .env("NO_PROXY", "127.0.0.1,localhost")
+        .stdout(fs::File::create(home.at("start.out")).unwrap())
+        .stderr(Stdio::null());
+    let mut app = command.spawn().unwrap();
+    let probe = || fs::read_to_string(home.at("helper.probe")).unwrap_or_default();
+    let started = Instant::now();
+    while !probe().ends_with("end\n")
+        && app.try_wait().unwrap().is_none()
+        && started.elapsed() < Duration::from_secs(60)
+    {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let seen = probe();
+    let _ = app.kill();
+    let _ = app.wait();
+    let said = fs::read_to_string(home.at("start.out")).unwrap_or_default();
+    assert!(seen.contains("now=from-the-dotenv\n"), "{seen}{said}");
+    if cfg!(target_os = "linux") {
+        assert!(seen.contains("started=from-the-dotenv\n"), "{seen}{said}");
+    }
+}
+
+/// The first `name` on the test's own `PATH`.
+fn which(name: &str) -> std::path::PathBuf {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .map(|dir| dir.join(name))
+        .find(|file| file.is_file())
+        .unwrap()
 }
 
 #[test]

@@ -52,8 +52,6 @@ Recordings: `rust/fixtures/sb-app/W10-SWT1/` (`record.ts` → `root.json`, 155 c
 ## Differences from the original
 
 - Failure log lines carry no stack; `error.context` is not logged.
-- The environment the setup wizard reloads stays in the program's own map; programs started later
-  get it from there, `std::env` keeps the values of the start.
 - The supervisor starts its child through `/usr/bin/env`, so the command line names this program.
 - Runtimes of the two engines: a Node-engine command finds a Rust runtime only through the runtime
   lock, not in the process list. A Rust runtime started by a relative path is found the same way.
@@ -132,3 +130,62 @@ Every `await` of the original is a `.await` of a started task, or `yield_now` fo
   `runUnityLink`. `run` (command groups): the group's own `run`.
 
 - End: Thu Dec 31 12:42:37 UTC 2026
+
+## Follow-up: W10-ENV1's environment wired
+
+- Start: Fri Jan  1 00:23:37 UTC 2027
+
+`index::run` does `environment::start_as_node()` first, as Node does before the launcher's own
+steps start a child, and `environment::adopt` right after `prepare_environment`. `main.rs` does
+both for `preset` on the route that does not go to Node. `start.rs` reloads with
+`environment::reload`. `publish()`, its `set_var` and the second copy of the preparation
+(`prepare_env`) are gone. `Cli::env` is the map that is laid.
+
+The difference listed above until now, a reloaded environment that only this program's map
+held, is gone.
+
+Tests, each failing without its wiring:
+- `tests/w10_swt1_cli.rs`: `a_name_of_the_dotenv_reaches_a_product_lookup`,
+  `..._reaches_a_child`, `..._reaches_the_node_helper`. The helper is also handed the map with
+  each skill import, so only what it was started with shows the wiring: the skill reads
+  `/proc/self/environ`, on Linux only.
+- `tests/w10_swt1_reload.rs`: a save through the real wizard, then a shared lookup and a child.
+
+### Independent check of the follow-up
+
+Both programs started through the real launcher, the children's environments noted by fake
+programs: `doctor`, `status`, `version-info`, `update --check`, `unity-link`, `skill`, `metrics`,
+`preset` on its three routes, a refused `start` with proxies, zones and repeated names in `.env`,
+`supervise` (its child's environment and open-file limit), and a `start` through the setup wizard
+with a key removed that the shell had too, a zone added to the file, a start that failed and one
+that came up. Porting errors, repaired with tests that fail without the repair:
+
+- The launcher's `STRADA_NODE_PATH` was never set, so a `.env` chose the Node of `doctor`, the
+  updater and the helper, and children did not get it; a `STRADA_LAUNCHER_PATH` from outside was
+  kept. `runNode` sets both. The value is `process.execPath`, as `sb-launcher` finds it.
+- `doctor` gave its `node --version` the `.env`: a `NODE_OPTIONS` there made the Node check fail.
+  It has the environment of the start now, as `process.versions.node` is of a Node that runs.
+  `a_name_of_the_dotenv_reaches_a_child` measured this child; it asks `npm root -g` now.
+- The wizard read the environment it was made with after a reload. A wizard that serves on after
+  a failed start listed the providers of before the save. `SetupWizard::set_env`.
+- A `HOME` that only the `.env` names did not move the configuration folder.
+
+`sb_app::prepare` is gone: only a test called it.
+
+Changes outside this unit's files, not only additive: `sb_launcher::strada::exec_path` is `pub`
+and asks a Node linked under another name for its path; `WizardDeps::env` is shared and can be
+replaced (`setup_wizard/*`, `terminal_wizard/*`); `RECORD-W10-ENV1.md` and `RECORD-W2-LAUNCH.md`
+follow these two.
+
+The child test asks `git` of `sync` now: `npm root -g` is handed the map, and passed without
+`adopt`. With `adopt` out, the three `..._reaches_...` tests fail; with the old reload,
+`w10_swt1_reload` fails.
+
+Gates. At 5d3612d3, on a clean build: `cargo fmt --check`, workspace clippy with
+`--all-targets -D warnings`, the provider-key test and the tests of sb-app, sb-log, sb-launcher,
+sb-nodehost, sb-browser and sb-config passed; of the four shards, 0, 2 and 3 passed and 1 failed
+only in `fix_guarded_rewrite_test` (3 tests, git older than 2.44). After that came a merge of
+`feat/rust-next` (one test line), its rustfmt and the child test: `w10_swt1_cli`, clippy of sb-app
+and fmt ran again.
+
+- End: Fri Jan  1 02:49:07 UTC 2027
