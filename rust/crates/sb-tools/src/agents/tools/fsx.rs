@@ -87,8 +87,14 @@ pub fn stat(path: &str) -> Result<Stats, FsError> {
 
 /// `readFile(path)`.
 pub fn read(path: &str) -> Result<Vec<u8>, FsError> {
-    let mut opened =
-        fs::File::open(node_fs::named(checked(path)?)).map_err(failed("open", path))?;
+    let mut opened = fs::File::open(node_fs::named(checked(path)?)).map_err(|e| {
+        // Windows refuses to open a directory; Node opens it and its read fails with `EISDIR`.
+        if cfg!(windows) && fs::metadata(node_fs::named(path)).is_ok_and(|m| m.is_dir()) {
+            FsError::new(&node_fs::node_error("EISDIR"), "read")
+        } else {
+            failed("open", path)(e)
+        }
+    })?;
     let size = opened
         .metadata()
         .map_or(0, |m| if m.is_file() { m.len() } else { 0 });

@@ -545,8 +545,7 @@ pub fn build(places: &Places, entries: &[Value]) {
         if get_bool(entry, "dir") {
             fs::create_dir_all(&at).unwrap();
         } else if let Some(link) = get_str(entry, "link") {
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(places.here(&link), &at).unwrap();
+            sb_log::node_fs::symlink(&places.here(&link), &at).unwrap();
         } else {
             fs::write(&at, get_str(entry, "text").unwrap_or_default()).unwrap();
         }

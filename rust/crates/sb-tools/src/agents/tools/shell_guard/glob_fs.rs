@@ -17,7 +17,7 @@ fn resolve(p: &str) -> String {
 fn is_dir(at: &str, entry: &DirEntry) -> bool {
     match entry.kind {
         Kind::Directory => true,
-        Kind::Symlink => fs::metadata(at).is_ok_and(|m| m.is_dir()),
+        Kind::Symlink => fs::metadata(path::named(at)).is_ok_and(|m| m.is_dir()),
         _ => false,
     }
 }
@@ -30,8 +30,9 @@ fn is_text(part: &Part) -> bool {
 /// conservatively.
 pub(crate) fn expand_glob(p: &Pattern, scope: &Scope<'_>) -> Result<Option<Vec<String>>, JsError> {
     // `scope.cmd || sep === "\\"`: Windows' own separator splits there whichever reading.
-    let is_sep =
-        |u: u16| u == u16::from(b'/') || ((scope.cmd || path::SEP == '\\') && u == u16::from(b'\\'));
+    let is_sep = |u: u16| {
+        u == u16::from(b'/') || ((scope.cmd || path::SEP == '\\') && u == u16::from(b'\\'))
+    };
     let mut segments: Vec<Vec<Part>> = vec![Vec::new()];
     for part in p {
         let Part::Text(text) = part else {
@@ -81,7 +82,7 @@ pub(crate) fn expand_glob(p: &Pattern, scope: &Scope<'_>) -> Result<Option<Vec<S
                 .map(|dir| path::join(&[dir, &name]))
                 .collect();
             if globbed {
-                current.retain(|at| fs::symlink_metadata(at).is_ok());
+                current.retain(|at| fs::symlink_metadata(path::named(at)).is_ok());
             }
             continue;
         }

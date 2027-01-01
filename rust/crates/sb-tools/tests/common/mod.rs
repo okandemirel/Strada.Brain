@@ -156,7 +156,10 @@ fn unhex(s: &str) -> Vec<u8> {
 
 pub fn set_time(file: &Path) {
     let at = UNIX_EPOCH + Duration::from_secs(MTIME);
-    let handle = fs::File::options().write(true).open(file).unwrap();
+    let handle = fs::File::options()
+        .write(true)
+        .open(path::named(file))
+        .unwrap();
     handle
         .set_times(fs::FileTimes::new().set_accessed(at).set_modified(at))
         .unwrap();
@@ -165,12 +168,11 @@ pub fn set_time(file: &Path) {
 fn build(places: &Places, entries: &[Value]) {
     for entry in entries {
         let at = path::join(&[&places.root, &get_str(entry, "path").unwrap()]);
-        fs::create_dir_all(path::dirname(&at)).unwrap();
+        fs::create_dir_all(path::named(&path::dirname(&at))).unwrap();
         if get_bool(entry, "dir") {
-            fs::create_dir_all(&at).unwrap();
+            fs::create_dir_all(path::named(&at)).unwrap();
         } else if let Some(link) = get_str(entry, "link") {
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(places.here(&link), &at).unwrap();
+            sb_log::node_fs::symlink(&places.here(&link), &at).unwrap();
         } else {
             let body = match get_str(entry, "hex") {
                 Some(hex) => unhex(&hex),
@@ -179,7 +181,7 @@ fn build(places: &Places, entries: &[Value]) {
                     .repeat(get_num(entry, "repeat").unwrap_or(1.0) as usize)
                     .into_bytes(),
             };
-            fs::write(&at, body).unwrap();
+            fs::write(path::named(&at), body).unwrap();
             set_time(Path::new(&at));
         }
     }
@@ -187,7 +189,7 @@ fn build(places: &Places, entries: &[Value]) {
 
 /// Every path under `dir`, in code-unit order, with what a file holds.
 fn tree(root: &str, under: &str, out: &mut Vec<Value>) {
-    let mut names: Vec<String> = fs::read_dir(path::join(&[root, under]))
+    let mut names: Vec<String> = fs::read_dir(path::named(&path::join(&[root, under])))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
@@ -199,14 +201,14 @@ fn tree(root: &str, under: &str, out: &mut Vec<Value>) {
             format!("{under}/{name}")
         };
         let at = path::join(&[root, &rel]);
-        let meta = fs::symlink_metadata(&at).unwrap();
+        let meta = fs::symlink_metadata(path::named(&at)).unwrap();
         if meta.file_type().is_symlink() {
             out.push(array(vec![text(&rel), text("link")]));
         } else if meta.is_dir() {
             out.push(array(vec![text(&rel), text("dir")]));
             tree(root, &rel, out);
         } else {
-            let bytes = fs::read(&at).unwrap();
+            let bytes = fs::read(path::named(&at)).unwrap();
             let body = match std::str::from_utf8(&bytes) {
                 Ok(s) => s.to_owned(),
                 Err(_) => format!(
@@ -793,7 +795,7 @@ pub fn tool_for(name: &str, mocks: &Value, log: &Log) -> Box<dyn ITool> {
     }
 }
 
-fn result_value(result: ToolExecutionResult) -> Value {
+pub fn result_value(result: ToolExecutionResult) -> Value {
     let metadata = result.metadata.map_or(Value::Undefined, |m| {
         let mut all = Object::new();
         if let Some(ms) = m.execution_time_ms {
