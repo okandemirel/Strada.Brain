@@ -195,12 +195,13 @@ pub(crate) fn copy_file(from: &str, to: &str) -> Result<(), FsError> {
 
 /// `rmSync(target, { recursive: true, force: true })`, which words its failures its own way.
 pub(crate) fn remove_tree(target: &str) -> Result<(), FsError> {
-    // A folder on the way that is a file leaves nothing there to remove.
+    // A folder on the way that is a file leaves nothing there to remove. Nor, on Windows, does
+    // a link on the way that never ends (`ERROR_CANT_RESOLVE_FILENAME`).
     let gone = |e: &io::Error| {
         matches!(
             e.kind(),
             io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-        )
+        ) || (cfg!(windows) && e.raw_os_error() == Some(1921))
     };
     let removed = fs::symlink_metadata(node_fs::named(target)).and_then(|found| {
         if found.is_dir() {

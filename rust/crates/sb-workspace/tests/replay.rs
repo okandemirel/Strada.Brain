@@ -1182,42 +1182,14 @@ fn holds_system_words(case: &sb_replay::Case) -> bool {
     case.op == "root-git" || format!("{:?}", case.expect).contains("without null bytes")
 }
 
-/// Cases whose recorded answers only a Unix system gives, the original being asked: each is
-/// listed in `sb-proc/RECORD-W10-WIN1.md`.
+/// A file name with a newline in it, which Windows refuses: nothing records the case there.
 fn only_unix(case: &sb_replay::Case) -> bool {
-    let recorded = match &case.expect {
-        Outcome::Ok(v) => json::stringify(v).unwrap().to_string(),
-        _ => String::new(),
-    };
-    // A file name with a newline in it, which Windows refuses.
     case.name == "root-git-changed"
-        // A folder's size is 4096 bytes there and none on Windows.
-        || recorded.contains(r#""bytes":4096"#)
-        // Windows refuses to copy a folder with `EPERM`.
-        || recorded.contains("EISDIR: illegal operation on a directory, copyfile")
-        // The seed's names have `/`, which nothing compares equal to where `sep` is `\`.
-        || (case.op == "seeded-revision" && recorded.contains(r#".cs",-1,-1,"NaN""#))
-        // A `\` in a name is a separator there.
-        || (case.op == "deletion"
-            && case.input.as_array().is_some_and(|args| {
-                args.get(1)
-                    .and_then(Value::as_array)
-                    .and_then(|call| call.first())
-                    .and_then(Value::as_str)
-                    .is_some_and(|path| path.to_string_lossy().contains('\\'))
-            }))
 }
 
 /// What Node on Windows says where Linux says otherwise: a folder cannot be made below a file and
-/// the error names the file; a rename is refused with other codes; and `rmSync` words a loop of links
-/// as the system does.
-const WINDOWS_WORDS: [(&str, &str); 6] = [
-    // A link that leads to itself: `rmSync` words the system's own message, here
-    // `ERROR_CANT_RESOLVE_FILENAME`.
-    (
-        "Too many levels of symbolic links",
-        "The name of the file cannot be resolved by the system.",
-    ),
+/// the error names the file; and a rename is refused with other codes.
+const WINDOWS_WORDS: [(&str, &str); 5] = [
     ("mkdir '$T/f/x'", "mkdir '$T/f'"),
     ("staging/$U')", "staging')"),
     (

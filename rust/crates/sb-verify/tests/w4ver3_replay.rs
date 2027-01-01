@@ -397,19 +397,19 @@ fn pipeline(input: &[Value]) -> Result<Value, JsError> {
                 if p.is_empty() {
                     p
                 } else {
-                    format!("{dir}/{p}")
+                    sb_js::path::join(&[&dir, &p])
                 }
             })
         };
         let tools_root = opt_text(field(c, "toolsRoot")).map(|kind| {
             if kind == "root" {
                 ToolsRoot {
-                    path: format!("{dir}/p"),
+                    path: sb_js::path::join(&[&dir, "p"]),
                     source: ToolsRootSource::ProjectRoot,
                 }
             } else {
                 ToolsRoot {
-                    path: format!("{dir}/{}", if kind == "bare" { "bare" } else { "lease" }),
+                    path: sb_js::path::join(&[&dir, if kind == "bare" { "bare" } else { "lease" }]),
                     source: ToolsRootSource::Lease,
                 }
             }
@@ -848,7 +848,7 @@ fn call(op: &str, input: &[Value]) -> Result<Value, JsError> {
                 if r.is_empty() {
                     r
                 } else {
-                    format!("{dir}/{r}")
+                    sb_js::path::join(&[&dir, &r])
                 }
             });
             let target = text(a(2)).replacen("$T", &dir, 1);

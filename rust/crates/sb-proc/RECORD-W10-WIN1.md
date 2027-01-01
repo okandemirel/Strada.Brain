@@ -296,11 +296,7 @@ Cases left out on Windows (played everywhere else):
 
 | Test | Cases | Reason | Cases |
 |---|---|---|---|
-| sb-workspace/tests/replay.rs (`only_unix`) | `deletion` of a name with `\` | it separates there | 23 |
-| sb-workspace/tests/replay.rs | answers with `EISDIR … copyfile` | Windows says `EPERM` for copying a folder | 18 |
-| sb-workspace/tests/replay.rs | answers with `"bytes":4096` | a folder has no size there | 8 |
-| sb-workspace/tests/replay.rs | `seeded-revision` over `/` names | they never equal names made with `sep` | 7 |
-| sb-workspace/tests/replay.rs | `root-git-changed` | a file name with a newline | 2 |
+| sb-workspace/tests/replay.rs (`only_unix`) | `root-git-changed` | a file name with a newline | 2 |
 | sb-memory/tests/w5_mem3_replay.rs | four renames onto a directory, in both files | Windows says `EPERM`, not `EISDIR` | 8 |
 | sb-memory/tests/agentdb_memory_check_replay.rs | `no database` | SQLite takes a 1-byte file for empty on Unix only | 1 |
 
@@ -448,3 +444,22 @@ from SQLite's `winFullPathname`; CI had only the name), `g-414`'s count and the 
 other cases (wine makes no links). The `path-` values are derived, not recorded: under wine they pass
 with the project named directly. `scenario_replay` now prints every differing case's own difference.
 - `sb-config` `interop`, `saves_of_both_at_once_lose_nothing` (Windows only): a save may also fail with `EPERM` on opening `.env.lock` while the other side's removal of it is pending. The original throws every code but `EEXIST` from that open, so the save fails there too.
+
+## The original recorded on the real Windows
+
+The run of `2a54734e` (the first clean one: 1004 test programs, 11462 passed, 0 failed, 7
+ignored) also recorded W4-WS1, W4-VER2 and W4-VER3 from the original on the runner
+(`rust/ci/record-windows.mjs`). Those files replace the ones made under Linux and Wine.
+
+What the real recordings corrected:
+
+- `sb-workspace`, `remove_tree`: `rmSync` with `force` says nothing of a path through a link that
+  never ends. The port threw "The name of the file cannot be resolved by the system", as the
+  Wine recording did (`odd-discard-1`, which covers it).
+- `sb-verify/tests/w4ver3_replay.rs` joins the world's paths as the recorder does (`path.join`).
+- `sb-workspace/tests/replay.rs` no longer leaves out `deletion` of a name with `\`, the
+  `copyfile` and `"bytes":4096` answers, or `seeded-revision` over `/` names: the recording
+  holds Windows' own answers for them.
+
+Not recorded on Windows: W4-VER2 `heldout.json` (its seed is not written down) and
+`root-git-changed`.
