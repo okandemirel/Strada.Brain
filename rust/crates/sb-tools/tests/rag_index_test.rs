@@ -80,7 +80,7 @@ fn single_file_indexing_returns_chunk_count() {
     assert_eq!(run.result.is_error, None);
     let asked = vec![
         text("indexFile"),
-        text(format!("{}/Assets/Player.cs", run.root)),
+        text(sb_js::path::join(&[&run.root, "Assets/Player.cs"])),
         text("public class Foo {}"),
     ];
     assert_eq!(run.calls, [array(asked)]);

@@ -212,7 +212,8 @@ impl IRAGPipeline for StandInRag {
         _: Option<IndexProjectOptions>,
     ) -> Result<IndexingStats, AppError> {
         let mut files = Vec::new();
-        sources(Path::new(project_path), &mut files);
+        // As glob's `absolute: true` answers: normalised, with the system's separator.
+        sources(Path::new(&sb_js::path::join(&[project_path])), &mut files);
         let mut changed = 0.0;
         for file in &files {
             let content = fs::read_to_string(file).map_err(failed)?;

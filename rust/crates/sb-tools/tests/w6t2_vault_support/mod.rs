@@ -533,7 +533,7 @@ pub fn places() -> (TempDir, Places) {
         .unwrap()
         .to_string_lossy()
         .into_owned();
-    let root = format!("{base}/p");
+    let root = path::join(&[&base, "p"]);
     fs::create_dir(&root).unwrap();
     (dir, Places { root, base })
 }

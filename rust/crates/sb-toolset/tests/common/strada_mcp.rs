@@ -30,7 +30,8 @@ pub fn install(package: &str, mcp: &Value, root: &str) {
     fs::rename(format!("{package}/lib"), format!("{package}/dist")).unwrap();
     write(
         "scenario.json",
-        &stringify(mcp).unwrap().replace("<root>", root),
+        // `root` stands inside a JSON string.
+        &stringify(mcp).unwrap().replace("<root>", &root.replace('\\', "\\\\")),
     );
     write("trace", "");
     write(

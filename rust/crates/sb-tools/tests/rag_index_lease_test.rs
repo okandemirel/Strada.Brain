@@ -110,14 +110,15 @@ impl World {
     fn checkout_paths(&self, rels: &[&str]) -> Vec<String> {
         let mut paths: Vec<String> = rels
             .iter()
-            .map(|rel| format!("{}/{rel}", self.project))
+            .map(|rel| sb_js::path::join(&[&self.project, rel]))
             .collect();
         paths.sort();
         paths
     }
 
     fn under_lease(&self, path: &str) -> bool {
-        path.starts_with(&format!("{}/", self.lease_root))
+        let root = sb_js::path::join(&[&self.lease_root]);
+        path.starts_with(&format!("{root}{}", sb_js::path::SEP))
     }
 
     async fn indexed_text(&self) -> String {
@@ -244,7 +245,10 @@ fn a_full_rag_index_in_a_lease_indexes_the_checkout_it_was_copied_from_and_code_
         assert!(
             in_root
                 .content
-                .contains(&format!("### [CLASS] {}/{RULES_REL}:L", w.project))
+                .contains(&format!(
+                    "### [CLASS] {}:L",
+                    sb_js::path::join(&[&w.project, RULES_REL])
+                ))
         );
         assert!(!in_root.content.contains(&w.lease_root));
 

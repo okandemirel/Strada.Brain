@@ -62,6 +62,11 @@ async fn edit(project: &str, old: &str, new: &str) -> ToolExecutionResult {
     .await
 }
 
+/// A project-relative path as `path.relative` answers it.
+fn native(rel: &str) -> String {
+    sb_js::path::join(&[rel])
+}
+
 #[test]
 fn file_write_that_adds_a_strada_package_line_is_refused_naming_the_installer() {
     let project = setup();
@@ -258,10 +263,10 @@ fn the_package_is_quarantined_and_so_is_the_manifest_line_that_would_point_at_it
 
         assert_eq!(read(&join(&source, &[MANIFEST])), ORIGINAL);
         assert!(!exists(&join(&source, &[MODULES_FILE])));
-        assert_eq!(result.written, ["Assets/Scripts/Weathervane.cs"]);
+        assert_eq!(result.written, [native("Assets/Scripts/Weathervane.cs")]);
         let mut refused = result.refused_framework_package.unwrap_or_default();
         refused.sort();
-        assert_eq!(refused, [MODULES_FILE, MANIFEST]);
+        assert_eq!(refused, [native(MODULES_FILE), native(MANIFEST)]);
         let kept = result.conflicts_quarantined_under.unwrap();
         assert_eq!(read(&join(&kept, &[MANIFEST])), with_modules());
     })
@@ -285,7 +290,7 @@ fn a_manifest_change_that_leaves_the_strada_lines_alone_is_published_guard() {
         let result = lease.commit().await.unwrap();
         lease.release().await.unwrap();
 
-        assert_eq!(result.written, [MANIFEST]);
+        assert_eq!(result.written, [native(MANIFEST)]);
         assert_eq!(read(&join(&source, &[MANIFEST])), bumped);
     })
     .unwrap();
