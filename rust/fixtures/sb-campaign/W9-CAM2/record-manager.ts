@@ -263,12 +263,13 @@ async function play(scenario: any): Promise<unknown[]> {
   const near = (n: number) => Math.abs(n - T0) < 1e10;
   const masked = (v: any): any =>
     typeof v === "number" ? (near(v) ? `@${v - T0}` : v)
-    : typeof v === "string" ? v.split(root).join("<root>").replace(/\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?/g, "<clock>").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "<iso>").replace(/, \d{4}-\d\d-\d\d\)/g, ", <day>)").replace(/(?<!\d)1[78]\d{11}(?!\d)/g, (n) => (near(Number(n)) ? `@${Number(n) - T0}` : n))
+    : typeof v === "string" ? v.split(JSON.stringify(root).slice(1, -1)).join("<root>").split(root).join("<root>").replace(/\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?/g, "<clock>").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "<iso>").replace(/, \d{4}-\d\d-\d\d\)/g, ", <day>)").replace(/(?<!\d)1[78]\d{11}(?!\d)/g, (n) => (near(Number(n)) ? `@${Number(n) - T0}` : n))
     : Array.isArray(v) ? v.map(masked)
     : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, masked(x)]))
     : v;
   const out = masked(JSON.parse(JSON.stringify(steps)));
-  rmSync(root, { recursive: true, force: true });
+  // Windows removes no folder a store still holds open; the recorder's own folder goes with it.
+  try { rmSync(root, { recursive: true, force: true }); } catch { /* left behind */ }
   return out;
 }
 

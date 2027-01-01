@@ -175,7 +175,8 @@ const onDisk = (call: (root: string, fill: (s: string) => string) => unknown) =>
     return JSON.parse(JSON.stringify(call(root, fill)).split(root).join("<root>"));
   } finally {
     process.env.HOME = home;
-    rmSync(root, { recursive: true, force: true });
+    // Windows removes no folder a store still holds open; the recorder's own folder goes with it.
+  try { rmSync(root, { recursive: true, force: true }); } catch { /* left behind */ }
   }
 };
 const after = (path: string) => {

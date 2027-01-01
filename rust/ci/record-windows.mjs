@@ -117,7 +117,8 @@ if (windows) {
   }
   const root = process.env.SystemRoot;
   const system = root === undefined ? [] : [join(root, "System32"), root];
-  const tools = git === undefined ? undefined : join(git, "..", "usr", "bin");
+  // Git's own tools: beside `cmd` or `bin`, or two levels up from `mingw64/bin`.
+  const tools = git === undefined ? undefined : [join(git, "..", "usr", "bin"), join(git, "..", "..", "usr", "bin")].find((dir) => existsSync(join(dir, "sh.exe")));
   // The shim a recorder lays beside a `sh` stand-in, as the ports' tests do.
   if (tools !== undefined) {
     const named = join(temp, "sh.path");

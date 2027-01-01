@@ -320,7 +320,8 @@ async function play(steps: Step[]): Promise<unknown> {
     await manager.dispose();
     db.close();
     storage.close();
-    rmSync(dir, { recursive: true, force: true });
+    // Windows removes no folder a store still holds open; the recorder's own folder goes with it.
+  try { rmSync(dir, { recursive: true, force: true }); } catch { /* left behind */ }
   }
 }
 

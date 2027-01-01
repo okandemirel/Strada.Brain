@@ -281,7 +281,7 @@ async function play(scenario: any, input: any): Promise<unknown[]> {
   const masked = (v: any): any => {
     if (typeof v === "number") return near(v) ? `@${v - T0}` : v;
     if (typeof v === "string") {
-      let s = v.split(big).join("<big>").split(project).join("<root>");
+      let s = v.split(big).join("<big>").split(JSON.stringify(project).slice(1, -1)).join("<root>").split(project).join("<root>");
       for (const [hash, name] of hashes) s = s.split(hash).join(name);
       return s
         .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, (iso) => (near(Date.parse(iso)) ? `<iso@${Date.parse(iso) - T0}>` : iso))
@@ -301,14 +301,15 @@ async function play(scenario: any, input: any): Promise<unknown[]> {
         k,
         Buffer.isBuffer(v) ? { blob: v.toString("utf8") }
         : typeof v === "number" ? (near(v) ? `@${v - T0}@` : v)
-        : typeof v === "string" ? v.split(big).join("<big>").split(project).join("<root>").replace(/(?<!\d)1(79|80)\d{10}(?!\d)/g, (n) => (near(Number(n)) ? `@${Number(n) - T0}@` : n))
+        : typeof v === "string" ? v.split(big).join("<big>").split(JSON.stringify(project).slice(1, -1)).join("<root>").split(project).join("<root>").replace(/(?<!\d)1(79|80)\d{10}(?!\d)/g, (n) => (near(Number(n)) ? `@${Number(n) - T0}@` : n))
         : v,
       ]),
     );
   input.row = stored(input.row);
   input.assumptionRows = input.assumptionRows.map(stored);
   input.acceptanceRows = input.acceptanceRows.map(stored);
-  rmSync(root, { recursive: true, force: true });
+  // Windows removes no folder a store still holds open; the recorder's own folder goes with it.
+  try { rmSync(root, { recursive: true, force: true }); } catch { /* left behind */ }
   return out;
 }
 

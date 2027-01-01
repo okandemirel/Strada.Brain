@@ -380,12 +380,13 @@ async function play(scenario: any): Promise<unknown[]> {
   const near = (n: number) => Math.abs(n - T0) < 1e10;
   const masked = (v: any): any =>
     typeof v === "number" ? (near(v) ? `@${v - T0}` : v)
-    : typeof v === "string" ? revisions.reduce((t, sha, i) => t.split(sha).join(`<revision ${i + 1}>`).split(sha.slice(0, 12)).join(`<rev ${i + 1}>`).split(sha.slice(0, 8)).join(`<re${i + 1}>`).split(sha.slice(0, 7)).join(`<r${i + 1}>`), v.split(root).join("<root>").replace(/fp:[0-9a-f]{64}/g, tree).replace(/fp:[0-9a-f]{5}/g, "<tree>")).replace(/(:delivery:\d+:)[0-9a-f]{64}/g, "$1<sha>").replace(/\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?/g, "<clock>").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "<iso>").replace(/, \d{4}-\d\d-\d\d\)/g, ", <day>)").replace(/(?<!\d)1[78]\d{11}(?!\d)/g, (n) => (near(Number(n)) ? `@${Number(n) - T0}` : n))
+    : typeof v === "string" ? revisions.reduce((t, sha, i) => t.split(sha).join(`<revision ${i + 1}>`).split(sha.slice(0, 12)).join(`<rev ${i + 1}>`).split(sha.slice(0, 8)).join(`<re${i + 1}>`).split(sha.slice(0, 7)).join(`<r${i + 1}>`), v.split(JSON.stringify(root).slice(1, -1)).join("<root>").split(root).join("<root>").replace(/fp:[0-9a-f]{64}/g, tree).replace(/fp:[0-9a-f]{5}/g, "<tree>")).replace(/(:delivery:\d+:)[0-9a-f]{64}/g, "$1<sha>").replace(/\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?/g, "<clock>").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "<iso>").replace(/, \d{4}-\d\d-\d\d\)/g, ", <day>)").replace(/(?<!\d)1[78]\d{11}(?!\d)/g, (n) => (near(Number(n)) ? `@${Number(n) - T0}` : n))
     : Array.isArray(v) ? v.map(masked)
     : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "documentSha256" ? "<sha>" : masked(x)]))
     : v;
   const out = masked(JSON.parse(JSON.stringify(steps)));
-  rmSync(root, { recursive: true, force: true });
+  // Windows removes no folder a store still holds open; the recorder's own folder goes with it.
+  try { rmSync(root, { recursive: true, force: true }); } catch { /* left behind */ }
   return (globalThis as any).cam3Held ? changesOf(out) : out;
 }
 
