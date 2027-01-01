@@ -209,7 +209,7 @@ fn retry(side: Side, bench: &Bench, web: u16, plan: &Shared, way: Way) -> Record
 
 /// A long run that saves a checkpoint as it rolls into its next epoch, held mid-way and left
 /// there by a restart, which resumes it 90 s on.
-fn resume(side: Side, bench: &Bench, web: u16, plan: &Shared, _way: Way) -> Record {
+fn resume(side: Side, bench: &Bench, web: u16, plan: &Shared, way: Way) -> Record {
     let input = home::input(bench, web, &[("TASK_BACKGROUND_EPOCH_MAX_ITERATIONS", "2")]);
     let mut stage = Stage::new(bench, side, input, web);
     done(stage.life(|life| {
@@ -231,12 +231,21 @@ fn resume(side: Side, bench: &Bench, web: u16, plan: &Shared, _way: Way) -> Reco
     let effects = done(stage.life(|life| {
         life.open()?;
         life.step("boot")?;
-        life.after(70_000)?;
-        life.step("before the sweep")?;
-        life.after(100_000)?;
-        life.step("the sweep")?;
+        if way == Way::Far {
+            leap(life)?;
+        } else {
+            life.after(70_000)?;
+            life.step("before the sweep")?;
+            life.after(100_000)?;
+            life.step("the sweep")?;
+        }
         // Past the wait the sweep's keep-alive set: the task runs again.
-        life.after(160_000)?;
+        if way == Way::Far {
+            let now = life.time();
+            life.to(now + 160_000)?;
+        } else {
+            life.after(160_000)?;
+        }
         life.step("the resumed run")?;
         Ok(())
     }));
@@ -405,6 +414,7 @@ const SCENARIOS: &[(&str, Scenario, Way)] = &[
     ("retry_restarted", retry, Way::Restarted),
     ("retry_far", retry, Way::Far),
     ("resume", resume, Way::Restarted),
+    ("resume_far", resume, Way::Far),
     ("held", held, Way::Near),
 ];
 
@@ -642,6 +652,7 @@ fn measured(line: &str) -> String {
     // temporary folder's path is.
     let mut cut = sb_js::Regex::new(r"(?<=anchor: root=)/[^ |]*\.\.\.", "g").unwrap();
     let line = cut.replace_with(&line, |_| "<cut>".to_owned()).unwrap();
+    let line = prompt_lengths(&line);
     // W4-RET1: the port's exact index scores in doubles, hnswlib in floats, which hold six
     // places.
     let line = rounded(&line, r#""avgSimilarity":(\d+(?:\.\d+)?)"#, 5);
@@ -652,8 +663,19 @@ fn measured(line: &str) -> String {
     )
 }
 
+/// The lengths of a prompt that names the run's folder, whose path is longer or shorter with the
+/// number of the test's process. The prompt itself is compared in the requests.
+fn prompt_lengths(line: &str) -> String {
+    let mut chars = sb_js::Regex::new(
+        r#"(?<="(?:baseChars|contextLayersChars|totalChars|promptChars|turnContextChars)":|## (?:Project/World|Task Execution) Memory=)\d+"#,
+        "g",
+    )
+    .unwrap();
+    chars.replace_with(line, |_| "<chars>".to_owned()).unwrap()
+}
+
 fn sections(name: &str, record: &Record, bench: &Bench, web: u16) -> Vec<(String, Vec<String>)> {
-    let resumed = name == "resume";
+    let resumed = name.starts_with("resume");
     let mut out = record.steps.clone();
     out.extend(
         normal::sections(&record.effects, &[], stage::places(bench, web))
@@ -764,7 +786,14 @@ fn compare(name: &str, scenario: Scenario, way: Way) -> Vec<String> {
     let mut first = if record || itself || set("SB_CMP2_LIVE") {
         run(stage::original(&bench), false)
     } else {
-        recorded::read(name)
+        let mut read = recorded::read(name);
+        // A recording may hold them as they were.
+        for (_, lines) in &mut read {
+            for line in lines {
+                *line = prompt_lengths(line);
+            }
+        }
+        read
     };
     // The original against itself: what differs there is no difference of the port.
     let mut second = run(
@@ -775,7 +804,7 @@ fn compare(name: &str, scenario: Scenario, way: Way) -> Vec<String> {
         },
         true,
     );
-    let (lives, logs) = lives(name, way == Way::Restarted);
+    let (lives, logs) = lives(name, way == Way::Restarted || name.starts_with("resume"));
     // Of the original against itself nothing is expected.
     let expected = if record || itself {
         Vec::new()

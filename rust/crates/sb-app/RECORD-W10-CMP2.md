@@ -45,10 +45,10 @@ sleep on timers while they boot, and would not come up.
 
 Two porting errors of the product were found by leaps of the clock, and repaired:
 
-- `sb-net` (unit W9-DMN4): the limits of a request (headers, body, connect) were ordinary timers. undici counts
+- `sb-net` (`net/fetch.rs`, which RECORD-F1-DIFF speaks of): the limits of a request (headers, body, connect) were ordinary timers. undici counts
   ticks of its own (`fast_timer.rs`), so a leap does not use them up. Scenario `held`, and the
   test in that file.
-- `sb-app` (unit W10-BOOT2), `status_provider`: the promise the original's arrow function returns is taken up a
+- `sb-app` (unit W10-BOOT3), `status_provider`: the promise the original's arrow function returns is taken up a
   tick later; the build status was sent before the cancelled task. Scenario `revival`, last step.
 
 One difference came from the hook itself: `sb-log`
@@ -95,7 +95,7 @@ Every rule names its place. Those for values that differ between two runs of the
   resumed run ends. The rows at the end compare it exactly.
 
 Those that let a recording be replayed elsewhere: host name, the sink's port, the hash in a
-vault's id (it hashes the folder), a folder cut short by a summary, the folder names in `projectWorldFingerprint`, `content-length` (the body is
+vault's id (it hashes the folder), a folder cut short by a summary, the folder names in `projectWorldFingerprint`, the character counts of a prompt that names the folder (`baseChars`, `contextLayersChars`, `totalChars`, `promptChars`, `turnContextChars`, two memory sections; the prompt itself is compared in the requests), `content-length` (the body is
 compared). And W4-RET1: `avgSimilarity` and one score to 5 places (double here, float there).
 
 ## Await points
