@@ -40,6 +40,7 @@ const RECORDERS = [
   ["sb-agent/W8-AG2", "held.ts", "held"],
   ["sb-browser/W6-BRW", "record.ts", "scenarios"],
   ["sb-browser/W6-BRW", "record-heldout.ts", "heldout"],
+  ["sb-browser/W6-BRW", "record-timed.ts", "timed"],
   ["sb-toolset/W7-SET", "record.ts", "cases"],
   ["sb-tools/W6-TOOL1", "record.ts", "scenarios"],
   ["sb-tools/W6-TOOL1", "record-heldout.ts", "heldout"],

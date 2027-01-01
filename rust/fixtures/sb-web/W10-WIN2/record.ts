@@ -34,7 +34,7 @@ symlinkSync(join(root, ".env"), join(root, "plain.txt"), "file");
 /** `$V` is the drive of the project on Windows, so that `$V:x` is beside it on every machine. */
 const drive = process.platform === "win32" ? root.slice(0, 1) : "C";
 const here = (text: string): string => text.replaceAll("$V", () => drive).replaceAll("$T", () => root).replaceAll("$B", () => base);
-const masked = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null), (_, v) => (typeof v === "string" ? maskDir(maskDir(v, root), base, "$B") : v));
+const masked = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null), (_, v) => (typeof v === "string" ? maskDir(maskDir(v, root), base, "$B").replaceAll(`"path":"${drive}:`, '"path":"$V:') : v));
 
 /** A response that keeps the status, the content type and the body. */
 class Kept extends Writable {

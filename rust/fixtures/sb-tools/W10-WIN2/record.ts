@@ -30,12 +30,14 @@ const FILES: Entry[] = [
 const PATHS = [
   "Docs\\readme.md", "Docs/readme.md", "docs/README.MD", "DOCS\\Deep\\N.TXT", "Docs/readme.md.", "Docs/readme.md. .", "Docs/readme.md ./x",
   "Docs/readme.md::$DATA", "Docs/readme.md:s", "Docs./readme.md", "Docs /readme.md", "Docs/./Deep\\..\\readme.md", "..\\project\\Docs\\readme.md", "..\\x.md",
-  ".ENV", ".env.", ".env::$DATA", "Docs\\..\\.env", ".GIT\\config", ".git./config", "C:Docs/readme.md", "C:\\elsewhere\\x.md", "c:/elsewhere/x.md",
+  ".ENV", ".env.", ".env::$DATA", "Docs\\..\\.env", ".GIT\\config", ".git./config", "$V:Docs/readme.md", "Q:Docs/readme.md", "C:\\elsewhere\\x.md", "c:/elsewhere/x.md",
   "$T\\Docs\\readme.md", "$T/Docs/readme.md", "$T\\", "\\\\?\\$T\\Docs\\readme.md", "/Docs/readme.md", "\\Docs\\readme.md", "nul", "NUL.md", "Docs/con", "Docs/aux.md", "Docs/a<b.md",
   "Docs/a*b.md", "Docs/a|b.md", "Docs/a?b.md", "Docs/a\"b.md", "Docs\\", "Docs/", "Docs", "DOCS", "Docs.", ".", "missing\\x.md", "Docs/readme.md/x.md", "Docs/readme.md\\", "Assets\\Player.prefab",
   "assets/player.PREFAB", "Docs/tab\tx.md",
 ];
-const call = (name: string, scenario: Scenario) => r.caseAsync(name, "call", scenario, () => run(scenario));
+const inDrive = <T>(value: T, change: (text: string) => string): T => JSON.parse(JSON.stringify(value), (_, v) => (typeof v === "string" ? change(v) : v));
+const call = (name: string, scenario: Scenario) =>
+  r.caseAsync(name, "call", scenario, async () => inDrive(await run(inDrive(scenario, (v) => v.replaceAll("$V:", () => drive))), beside));
 for (const path of PATHS) {
   const of = (tool: string, input: Record<string, unknown>) => call(`${tool} ${path}`, { tool, input, files: FILES });
   await of("file_read", { path });
@@ -113,8 +115,11 @@ for (const file of [".env", "Keys/server.pem", ".git/config", "sub/a.cs", "sub/.
   mkdirSync(dirname(at), { recursive: true });
   writeFileSync(at, "x\n");
 }
-const here = <T>(value: T): T => JSON.parse(JSON.stringify(value), (_, v) => (typeof v === "string" ? v.replaceAll("$T", () => project).replaceAll("$B", () => base) : v));
-const masked = (value: unknown): unknown => JSON.parse(JSON.stringify(value), (_, v) => (typeof v === "string" ? maskDir(maskDir(v, project), base, "$B") : v));
+/** `$V:` is the drive of the project on Windows, so that `$V:x` is beside it on every machine. */
+const drive = process.platform === "win32" ? project.slice(0, 2) : "C:";
+const beside = (text: string): string => text.replaceAll(`${drive}Docs`, "$V:Docs").replaceAll(`${drive}sub`, "$V:sub");
+const here = <T>(value: T): T => JSON.parse(JSON.stringify(value), (_, v) => (typeof v === "string" ? v.replaceAll("$V:", () => drive).replaceAll("$T", () => project).replaceAll("$B", () => base) : v));
+const masked = (value: unknown): unknown => JSON.parse(JSON.stringify(value), (_, v) => (typeof v === "string" ? beside(maskDir(maskDir(v, project), base, "$B")) : v));
 
 LINES.forEach((line, i) => {
   const input = { line, cwd: i % 7 === 6 ? "$T\\sub" : "$T", env: ENVS[i % ENVS.length]! };
@@ -140,7 +145,7 @@ for (const command of [
   "echo %NO_SUCH_W10%", "echo $NO_SUCH_W10.", "echo 100%", "nosuch-command-w10", "node -p 1+1", "node -p \"'a b'\"", "node -e \"process.exit(1)\"", "node -p process.argv.length \"a b\" 'c d'", "echo one\necho two", "  echo trimmed  ", "node nosuch-w10.js 2>nul && echo ok",
   "reboot", "HALT.EXE /r", "C:\\tools\\poweroff.exe -f", "type .env", "type .ENV", "type sub\\.env.", "more < .env", "node -p \"process.cwd().slice(-3)\"",
 ]) await exec(JSON.stringify(command), { command });
-for (const working_directory of ["sub", "sub\\", "sub/", "SUB", "sub.", "sub ", "sub\\deep", "$T\\sub", "$T/sub", "C:sub", "C:\\", "..\\home", "nosuch", "README.md", "a b", "sub:x", "nul", ".git", "\\", "/"]) {
+for (const working_directory of ["sub", "sub\\", "sub/", "SUB", "sub.", "sub ", "sub\\deep", "$T\\sub", "$T/sub", "$V:sub", "Q:sub", "C:\\", "..\\home", "nosuch", "README.md", "a b", "sub:x", "nul", ".git", "\\", "/"]) {
   await exec(`in ${working_directory}`, { command: "node -p \"process.cwd().slice(-3)\"", working_directory });
 }
 for (const command of ["echo $B\\source\\x", "echo $B/source/x", "echo \"$B\\source\"", "cd /d $B\\source && echo in", "echo $B\\sourceful"]) {

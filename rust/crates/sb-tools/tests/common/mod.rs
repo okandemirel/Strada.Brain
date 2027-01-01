@@ -96,8 +96,18 @@ pub struct Places {
 }
 
 impl Places {
+    /// The drive of the project on Windows, as `record.ts` has it.
+    pub fn drive(&self) -> String {
+        match self.root.chars().next() {
+            Some(first) if cfg!(windows) => format!("{first}:"),
+            _ => "C:".to_owned(),
+        }
+    }
+
     fn here(&self, s: &str) -> String {
-        s.replace("$T", &self.root).replace("$B", &self.base)
+        s.replace("$V:", &self.drive())
+            .replace("$T", &self.root)
+            .replace("$B", &self.base)
     }
 
     pub fn unmask(&self, value: &Value) -> Value {
@@ -126,11 +136,16 @@ impl Places {
     pub fn mask(&self, value: &Value) -> Value {
         match value {
             Value::String(s) => Value::String(match s.to_utf8() {
-                Some(s) => JsString::from(
-                    s.replace(&self.root, "$T")
-                        .replace(&self.base, "$B")
-                        .as_str(),
-                ),
+                Some(s) => {
+                    let drive = self.drive();
+                    JsString::from(
+                        s.replace(&self.root, "$T")
+                            .replace(&self.base, "$B")
+                            .replace(&format!("{drive}Docs"), "$V:Docs")
+                            .replace(&format!("{drive}sub"), "$V:sub")
+                            .as_str(),
+                    )
+                }
                 None => s.clone(),
             }),
             Value::Array(all) => array(all.iter().map(|v| self.mask(v)).collect()),

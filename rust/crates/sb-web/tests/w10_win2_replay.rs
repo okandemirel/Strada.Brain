@@ -109,7 +109,12 @@ impl Places {
     }
 
     fn masked(&self, text: &str) -> Value {
+        let drive = match self.root.chars().next() {
+            Some(first) if cfg!(windows) => first.to_string(),
+            _ => "C".to_owned(),
+        };
         mask_dir(&mask_dir(text, &self.root, "$T"), &self.base, "$B")
+            .replace(&format!("\"path\":\"{drive}:"), "\"path\":\"$V:")
             .as_str()
             .into()
     }

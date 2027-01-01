@@ -172,9 +172,9 @@ async fn scenario(name: String, spec: Value, temp: Rc<TempDir>, stand: Rc<Stand>
     temp.dir(&format!("{at}/Game/Assets"));
     let in_project = flag(&spec, "inProject") == Some(true);
     let package = if in_project {
-        format!("{project}/Packages/Submodules/Strada.MCP")
+        sb_js::path::join(&[&project, "Packages/Submodules/Strada.MCP"])
     } else {
-        format!("{root}/mcp")
+        sb_js::path::join(&[&root, "mcp"])
     };
     let mcp = member(&spec, "mcp");
     if mcp.as_object().is_some() {
@@ -182,7 +182,7 @@ async fn scenario(name: String, spec: Value, temp: Rc<TempDir>, stand: Rc<Stand>
     }
     let mut plugin_dirs: Vec<String> = Vec::new();
     if let Some(plugins) = member(&spec, "plugins").as_object() {
-        let dir = format!("{root}/plugins");
+        let dir = sb_js::path::join(&[&root, "plugins"]);
         if flag(&spec, "noFolder") != Some(true) {
             temp.dir(&format!("{at}/plugins"));
             for (file, content) in plugins.iter() {
@@ -661,7 +661,7 @@ async fn life(spec: Value, temp: Rc<TempDir>, stand: Rc<Stand>) -> Value {
         config.log_level = sb_config::config::config_types::types::providers::LogLevel::Debug;
         config.strada.mcp_path = member(&on, "mcp")
             .as_str()
-            .map(|name| format!("{root}/{}", name.to_string_lossy()));
+            .map(|name| sb_js::path::join(&[&root, &name.to_string_lossy()]));
         config.strada.unity_bridge_port = 7691.0;
         config.strada.unity_bridge_auto_connect = false;
         config.strada.unity_bridge_timeout = 5_000.0;

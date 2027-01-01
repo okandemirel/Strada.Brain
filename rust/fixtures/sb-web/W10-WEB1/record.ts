@@ -14,6 +14,7 @@ import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { fence } from "../../../crates/sb-replay/node/fence.mjs";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { createHash } from "node:crypto";
@@ -492,7 +493,7 @@ function mask(transcript: unknown[], vars: Record<string, string>): unknown[] {
   return walk(JSON.parse(JSON.stringify(transcript)));
 }
 
-const { scenarios } = await import(resolve(repository, process.argv[3] ?? "rust/fixtures/sb-web/W10-WEB1/scenarios.ts"));
+const { scenarios } = await import(pathToFileURL(resolve(repository, process.argv[3] ?? "rust/fixtures/sb-web/W10-WEB1/scenarios.ts")).href);
 const record = recorder("sb-web/W10-WEB1");
 for (const scenario of scenarios) {
   const transcript = await run(scenario);

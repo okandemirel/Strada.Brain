@@ -106,7 +106,12 @@ fn masked(places: &Places, value: &Value) -> Value {
     match value {
         Value::String(s) => {
             let inner = mask_dir(&s.to_string_lossy(), &places.root, "$T");
-            text(mask_dir(&inner, &places.base, "$B"))
+            let drive = places.drive();
+            text(
+                mask_dir(&inner, &places.base, "$B")
+                    .replace(&format!("{drive}Docs"), "$V:Docs")
+                    .replace(&format!("{drive}sub"), "$V:sub"),
+            )
         }
         Value::Array(all) => Value::Array(all.iter().map(|v| masked(places, v)).collect()),
         Value::Object(all) => {
