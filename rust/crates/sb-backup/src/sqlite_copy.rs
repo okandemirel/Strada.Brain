@@ -8,7 +8,7 @@ use sb_js::json::Value;
 use sb_sqlite::{Connection, Db, open_backup_destination, open_existing_database, pragma};
 
 use crate::Error;
-use crate::fs_safety::{self, exists, stat};
+use crate::fs_safety::{self, stat};
 
 /// Runs `job` on the database thread, where every connection lives.
 pub(crate) fn on_db<R: Send + 'static>(
