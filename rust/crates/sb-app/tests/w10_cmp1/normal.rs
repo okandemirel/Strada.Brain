@@ -28,7 +28,7 @@ pub const RULES: &[Rule] = &[
     // Before the clock's: a blob's digits may read as a time.
     rule(
         "fts-segment",
-        r"(?<=^(?:137438953473|549755813889) \| )X'[0-9A-F]+'",
+        r"(?<=^(?:137438953473|549755813889|824633720833|2336462209025) \| )X'[0-9A-F]+'",
         false,
     ),
     // The clock of neither side is pinned.
@@ -127,6 +127,7 @@ pub const RULES: &[Rule] = &[
         false,
     ),
     // What is measured from the clock of the run that made the home.
+    rule("elapsed", r#"(?<="(?:elapsed|duration)":)\d+"#, false),
     rule("downtime", r#"(?<="downtimeMs":)\d+"#, false),
     rule("ago", r"\d+(?=m (?:ago|elapsed))", false),
     rule(

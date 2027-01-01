@@ -12,7 +12,7 @@ scripts. Without `SB_CMP3_LIVE=1` the port is compared with the recording; with 
 | script | what happens |
 |---|---|
 | heartbeat | `--daemon`, a file-watch trigger fires on a new note |
-| goal | `/goal` with a plan of two dependent nodes |
+| goal | `/goal` rated complex: the supervisor runs a plan of two dependent nodes in two waves (the first fails on the recorded answer, the second is skipped, on both sides) |
 | campaign | a campaign from a design file: plan, first milestone, `/campaign` |
 | small-project | the small Strada project on which the trimmed-framework line differed |
 | telegram, discord, slack | message in, answer out, a file, a refused user, a dropped connection, the approval buttons of `/run`, a refused press |
