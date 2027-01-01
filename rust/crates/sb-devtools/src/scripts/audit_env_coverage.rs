@@ -94,7 +94,7 @@ pub const NOT_FOR_ENV_FILE: [(&str, &str); 34] = [
 
 /// Names only the Rust sources read, which the TypeScript scan never sees: what the runtime,
 /// the libraries and the launcher script read for the original.
-pub const RUST_ONLY_NOT_FOR_ENV_FILE: [(&str, &str); 18] = [
+pub const RUST_ONLY_NOT_FOR_ENV_FILE: [(&str, &str); 19] = [
     (
         "NODE_CHANNEL_FD",
         "set by a Node parent that forks with an IPC channel; Node reads it in the original",
@@ -116,6 +116,10 @@ pub const RUST_ONLY_NOT_FOR_ENV_FILE: [(&str, &str); 18] = [
         "read by the Node runtime in the original",
     ),
     ("PWD", "shell"),
+    (
+        "SB_FAKE_CHAT",
+        "read by a test build only (feature test-hooks of sb-app)",
+    ),
     (
         "STRADA_ENGINE",
         "chooses the Rust or the Node program while both exist",

@@ -49,6 +49,7 @@ Found by the independent check, on inputs that are not committed:
 | W3-CH2 Discord (`sb-channels`) | the reply to an interaction was edited under `@original`, discord.js writes `%40original` | written so |
 | W3-CH1, W3-CH2, W3-CH3 (`sb-channels`) | `Accept-Encoding` to Telegram and Slack was reqwest's; Discord's `User-Agent` did not name discord.js | as node-fetch, axios and the discord.js client send them. An answer packed by `compress`, which axios offers to take, is not unpacked |
 | W10-BOOT (`sb-app`) | with a task in flight at the stop the memory was closed before the task's episode ended, and the log's order differed | each shutdown step costs the ticks it has under Node (`bootstrap_wiring/shutdown.rs`) |
+| `sb-devtools` | the audit of the environment variables named `SB_FAKE_CHAT`, which only a test build reads, so two of its tests failed | listed with its reason |
 
 The file calls of the Obsidian write-back, of its index and of the watcher were changed with the
 vaults' and have no test of their own.
