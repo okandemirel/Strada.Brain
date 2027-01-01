@@ -236,6 +236,7 @@ impl HttpBotApi {
             .header("content-type", "application/json")
             .header("connection", "keep-alive")
             .header("accept", "*/*")
+            .header("accept-encoding", "gzip,deflate")
             .body(body)
             .send()
             .await

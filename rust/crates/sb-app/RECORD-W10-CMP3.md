@@ -47,6 +47,7 @@ Found by the independent check, on inputs that are not committed:
 | lock files (`sb-instance`, `sb-config`) | the daemon's stop ended before Telegram's last poll (`getUpdates` with `limit` 1, which confirms the last update) was sent: the calls on the lock file did not wait for the system | each awaits a turn of the loop (`runtime_lock/disk.rs`, `env_file/disk.rs`) |
 | vaults, embedding cache (`sb-retrieval`) | the other file calls that the original awaits ended in microtasks | each awaits a turn of the loop |
 | W3-CH2 Discord (`sb-channels`) | the reply to an interaction was edited under `@original`, discord.js writes `%40original` | written so |
+| W3-CH1, W3-CH2, W3-CH3 (`sb-channels`) | `Accept-Encoding` to Telegram and Slack was reqwest's; Discord's `User-Agent` did not name discord.js | as node-fetch, axios and the discord.js client send them. An answer packed by `compress`, which axios offers to take, is not unpacked |
 | W10-BOOT (`sb-app`) | with a task in flight at the stop the memory was closed before the task's episode ended, and the log's order differed | each shutdown step costs the ticks it has under Node (`bootstrap_wiring/shutdown.rs`) |
 
 The file calls of the Obsidian write-back, of its index and of the watcher were changed with the
@@ -76,10 +77,9 @@ W10-CMP1's rules (`tests/w10_cmp1/normal.rs`):
 The second line of a failed clone and an empty log line belong to the sync's strand.
 In the calls to the chat fake, confirm ids and command durations are masked, and a typing note
 said twice in a row is kept once. Polls are listed once each, after the other calls. The
-comparison does not look at the headers or query strings of those calls: the `User-Agent` names no
-Node version (records W3-CH2 and W3-CH3), and `Accept-Encoding` lists other encodings than the
-original's (`gzip,deflate,br`; the original `gzip,deflate` to Telegram and
-`gzip, compress, deflate, br` to Slack).
+comparison does not look at the headers or query strings of those calls. The check looked at the
+headers once, outside it: what is left is that the `User-Agent` of Discord and of Slack names no
+Node version and no operating system (records W3-CH2 and W3-CH3).
 
 ## `/health` during the first index
 

@@ -53,6 +53,7 @@ fn a_call_is_a_json_post_to_the_method_of_the_bot() {
         assert_eq!(request.target, "/bot123:T/sendMessage");
         assert_eq!(request.header("content-type"), Some("application/json"));
         assert_eq!(request.header("accept"), Some("*/*"));
+        assert_eq!(request.header("accept-encoding"), Some("gzip,deflate"));
         assert_eq!(
             request.header("user-agent"),
             Some("node-fetch/1.0 (+https://github.com/bitinn/node-fetch)")

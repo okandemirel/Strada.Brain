@@ -137,8 +137,17 @@ impl reqwest::dns::Resolve for Names {
     }
 }
 
+/// What axios takes.
+const ACCEPT_ENCODING: &str = "gzip, compress, deflate, br";
+
 fn builder() -> Result<reqwest::ClientBuilder, SlackError> {
+    let encodings = reqwest::header::HeaderValue::from_static(ACCEPT_ENCODING);
     Ok(reqwest::Client::builder()
+        .default_headers(
+            [(reqwest::header::ACCEPT_ENCODING, encodings)]
+                .into_iter()
+                .collect(),
+        )
         .tls_backend_preconfigured(super::tls::client_config()?)
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none()))
