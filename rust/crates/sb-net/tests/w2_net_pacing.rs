@@ -114,7 +114,7 @@ fn replays_the_recorded_pacing() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-net/pacing.json"
     );
-    let fixture = json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(path).unwrap()).unwrap();
     let cases = items(fixture.get("cases").unwrap());
     assert!(cases.len() >= 12);
     for case in cases {

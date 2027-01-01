@@ -1,0 +1,241 @@
+Every case of the seven test files of W10-ITG3, by the name `npx vitest list` prints, and its Rust
+counterpart (test binary or module::function). It closes the `left` lines that earlier units wrote for
+these files (W9-CAM2..CAM5, W6-ACC4). No case depends on the platform.
+
+# src/agents/multi/workspace-lease-commit.test.ts (ported by W4-WS2, in sb-workspace)
+workspace lease commit > copies a file the agent created back into the project	sb-workspace lease_commit::copies_a_file_the_agent_created_back_into_the_project
+workspace lease commit > copies a modification back	sb-workspace lease_commit::copies_a_modification_back
+workspace lease commit > reports untouched files as neither written nor conflicting	sb-workspace lease_commit::reports_untouched_files_as_neither_written_nor_conflicting
+workspace lease commit > refuses to overwrite a file the user changed while the agent worked	sb-workspace lease_commit::refuses_to_overwrite_a_file_the_user_changed_while_the_agent_worked
+workspace lease commit > never deletes from the project	sb-workspace lease_commit::never_deletes_from_the_project
+workspace lease commit > reports a commit of a workspace that vanished as failed, not as nothing to publish	sb-workspace lease_commit::reports_a_commit_of_a_workspace_that_vanished_as_failed_not_as_nothing_to_publish
+workspace lease commit > leaves a user's uncommitted edit alone on the default git-worktree lease	sb-workspace lease_commit::leaves_a_users_uncommitted_edit_alone_on_the_default_git_worktree_lease
+workspace lease commit > commits an agent edit on a git-worktree lease	sb-workspace lease_commit::commits_an_agent_edit_on_a_git_worktree_lease
+workspace lease commit > does not push excluded build directories into the project	sb-workspace lease_commit::does_not_push_excluded_build_directories_into_the_project
+workspace lease commit > treats a file the user created during the run as a conflict	sb-workspace lease_commit::treats_a_file_the_user_created_during_the_run_as_a_conflict
+workspace lease commit > creates missing directories in the project	sb-workspace lease_commit::creates_missing_directories_in_the_project
+workspace lease commit > keeps committing the remaining files when one file cannot be written	sb-workspace lease_commit::keeps_committing_the_remaining_files_when_one_file_cannot_be_written
+workspace lease commit > quarantines the agent's version of conflicted files instead of destroying it	sb-workspace lease_commit::quarantines_the_agents_version_of_conflicted_files_instead_of_destroying_it
+workspace lease commit > holds a .meta whose asset failed BEFORE the write phase — even when the asset's name carries parentheses (#34)	sb-workspace lease_commit::holds_a_meta_whose_asset_failed_before_the_write_phase_even_when_its_name_has_parentheses
+workspace lease commit > holds a .meta whose asset failed DURING the write phase (#34)	sb-workspace lease_commit::holds_a_meta_whose_asset_failed_during_the_write_phase
+workspace lease commit > the editor's per-user state (UserSettings) is engine state: neither copied nor committed by default (2026-09-10)	sb-workspace lease_commit::the_editors_per_user_state_is_engine_state_neither_copied_nor_committed_by_default
+workspace lease commit > withdraws a NEW asset whose .meta could not follow, so the pair never lands half (Codex 2026-09-11 #3)	sb-workspace lease_commit::withdraws_a_new_asset_whose_meta_could_not_follow_so_the_pair_never_lands_half
+workspace lease commit > a pair is not published when the project's copy could not be backed up (Codex 2026-09-12 P#17)	sb-workspace lease_commit::a_pair_is_not_published_when_the_projects_copy_could_not_be_backed_up
+workspace lease commit > a rollback that could not be applied keeps the project's previous version (Codex 2026-09-12 P#17)	sb-workspace lease_commit::a_rollback_that_could_not_be_applied_keeps_the_projects_previous_version
+workspace lease commit > keeps the staged copy when a rollback can be neither applied nor preserved (Codex 2026-09-12 Q#6)	sb-workspace lease_commit::keeps_the_staged_copy_when_a_rollback_can_be_neither_applied_nor_preserved
+workspace lease commit > rolls an OVERWRITTEN asset back when its .meta cannot follow (Codex 2026-09-11 N#6)	sb-workspace lease_commit::rolls_an_overwritten_asset_back_when_its_meta_cannot_follow
+workspace lease commit > only an ALREADY-GONE file counts as a withdrawal (Codex 2026-09-11 C#36)	sb-workspace lease_commit::only_an_already_gone_file_counts_as_a_withdrawal
+workspace lease commit > a commit whose ledger cannot be removed still succeeds (Codex 2026-09-11 #8)	sb-workspace lease_commit::a_commit_whose_ledger_cannot_be_removed_still_succeeds
+workspace lease commit > replay never lands a file under an unreadable directory the walk could not copy home (Codex 2026-09-11 #4)	sb-workspace lease_commit::replay_never_lands_a_file_under_an_unreadable_directory_the_walk_could_not_copy_home
+workspace lease commit > replay never lands an excluded top-level directory the copy-back skipped (Codex 2026-09-11 #7)	sb-workspace lease_commit::replay_never_lands_an_excluded_top_level_directory_the_copy_back_skipped
+workspace lease commit > leaves no quarantine behind when there are no conflicts	sb-workspace lease_commit::leaves_no_quarantine_behind_when_there_are_no_conflicts
+seed snapshot resilience > acquires a lease when one project directory cannot be stat-walked, instead of failing the delegation	sb-workspace lease_commit_seed::acquires_a_lease_when_one_project_directory_cannot_be_stat_walked
+orphaned lease salvage at construction > quarantines a crashed predecessor's work without writing into the project, removes the orphan	sb-workspace lease_commit_seed::quarantines_a_crashed_predecessors_work_without_writing_into_the_project_removes_the_orphan
+orphaned lease salvage at construction > a lease acquired while boot salvage is still running waits for it (Codex review 2026-09-08: acquisition raced salvage)	sb-workspace lease_commit_seed::a_lease_acquired_while_boot_salvage_is_still_running_waits_for_it
+orphaned lease salvage at construction > with the seed maps the lease persisted, salvage COMMITS the crashed owner's work and quarantines only real conflicts	sb-workspace lease_commit_seed::with_the_seed_maps_salvage_commits_the_crashed_owners_work_and_quarantines_real_conflicts
+orphaned lease salvage at construction > a lease that still carries its seed INSIDE the workspace (pre-move) is salvaged by the same rules	sb-workspace lease_commit_seed::a_lease_that_still_carries_its_seed_inside_the_workspace_is_salvaged_by_the_same_rules
+orphaned lease salvage at construction > a lease acquired right after construction is seeded AFTER salvage has written the crashed owner's work	sb-workspace lease_commit_seed::a_lease_acquired_right_after_construction_is_seeded_after_salvage_has_written_the_work
+orphaned lease salvage at construction > leaves the orphan in place when its work could NOT be quarantined, and reports what it preserved	sb-workspace lease_commit_seed::leaves_the_orphan_in_place_when_its_work_could_not_be_quarantined
+orphaned lease salvage at construction > counts only files actually written to quarantine	sb-workspace lease_commit_seed::counts_only_files_actually_written_to_quarantine
+capture retention rides the commit > retires the oldest Recordings/ entries after the copy-back and reports it	sb-workspace lease_commit::retires_the_oldest_recordings_entries_after_the_copy_back_and_reports_it
+deletions of the system's own files are applied; the user's stay > does not delete a file someone CHANGED while the worker ran, nor split its pair (Codex 2026-09-11 N#7)	sb-workspace lease_commit_replay::does_not_delete_a_file_someone_changed_while_the_worker_ran_nor_split_its_pair
+deletions of the system's own files are applied; the user's stay > deletes an asset and its .meta TOGETHER (Codex 2026-09-12 P#5)	sb-workspace lease_commit_replay::deletes_an_asset_and_its_meta_together
+deletions of the system's own files are applied; the user's stay > removes a scaffolding scene and a campaign-authored duplicate, keeps a user file	sb-workspace lease_commit_replay::removes_a_scaffolding_scene_and_a_campaign_authored_duplicate_keeps_a_user_file
+a loose script with a module twin is the system's own duplicate > applies the deletion even when the history is not campaign-only	sb-workspace lease_commit_replay::applies_the_deletion_even_when_the_history_is_not_campaign_only
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > does not replay a version the worker took back (Codex 2026-09-11 N#8)	sb-workspace lease_commit_replay::does_not_replay_a_version_the_worker_took_back
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > a series that ends at withdrawn content is held WHOLE, not just at its last commit (Codex 2026-09-12 P#10)	sb-workspace lease_commit_replay::a_series_that_ends_at_withdrawn_content_is_held_whole_not_just_at_its_last_commit
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > a person's STAGED version survives the replay (Codex 2026-09-12 Q#12)	sb-workspace lease_commit_replay::a_persons_staged_version_survives_the_replay
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > a commit whose metadata cannot be READ is a hole in the series (Codex 2026-09-12 T#4)	sb-workspace lease_commit_replay::a_commit_whose_metadata_cannot_be_read_is_a_hole_in_the_series
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > a failed git INSPECTION aborts the chain too, not just a failed stage (Codex 2026-09-12 S#5)	sb-workspace lease_commit_replay::a_failed_git_inspection_aborts_the_chain_too_not_just_a_failed_stage
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > an index it could not READ is an index it does not touch (Codex 2026-09-12 S#6)	sb-workspace lease_commit_replay::an_index_it_could_not_read_is_an_index_it_does_not_touch
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > a series that cannot be built whole leaves the branch where it was (Codex 2026-09-12 Q#7)	sb-workspace lease_commit_replay::a_series_that_cannot_be_built_whole_leaves_the_branch_where_it_was
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > a path whose current content cannot be read is held, not replayed (Codex 2026-09-12 P#10)	sb-workspace lease_commit_replay::a_path_whose_current_content_cannot_be_read_is_held_not_replayed
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > a path with a comma in its name is carried whole (Codex 2026-09-12 P#10)	sb-workspace lease_commit_replay::a_path_with_a_comma_in_its_name_is_carried_whole
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > replays the agent's commits onto the project's HEAD, in order, with author, message and content	sb-workspace lease_commit_replay::replays_the_agents_commits_onto_the_projects_head_in_order_with_author_message_and_content
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > does not commit a conflicted path on the user's behalf, and salvages the stranded commit on a branch	sb-workspace lease_commit_replay::does_not_commit_a_conflicted_path_and_salvages_the_stranded_commit_on_a_branch
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > leaves the user's staged changes staged and uncommitted	sb-workspace lease_commit_replay::leaves_the_users_staged_changes_staged_and_uncommitted
+lease commit replay (measured 2026-09-10: worker commits dangling in the project repo, no salvage branch) > makes no project commit when the agent committed nothing	sb-workspace lease_commit_replay::makes_no_project_commit_when_the_agent_committed_nothing
+an edit made WHILE the lease was seeded is not overwritten (Codex 2026-09-11 N#4) > keeps the pre-seed stamp for a file that moved during seeding	sb-workspace lease_commit_seed::keeps_the_pre_seed_stamp_for_a_file_that_moved_during_seeding
+the seed records what the file WAS, not only when it was touched (Codex 2026-09-11 N#3) > publishes a worker rewrite that preserved the seed mtime	sb-workspace lease_commit_seed::publishes_a_worker_rewrite_that_preserved_the_seed_mtime
+the seed records what the file WAS, not only when it was touched (Codex 2026-09-11 N#3) > still leaves an untouched file alone	sb-workspace lease_commit_seed::still_leaves_an_untouched_file_alone
+size plus mtime cannot prove unchanged content (Codex 2026-09-12 P#16) > publishes a worker rewrite that preserved BOTH the seed mtime and the seed size	sb-workspace lease_commit_seed::publishes_a_worker_rewrite_that_preserved_both_the_seed_mtime_and_the_seed_size
+size plus mtime cannot prove unchanged content (Codex 2026-09-12 P#16) > a stamp answers with everything it recorded, and an older seed keeps its old answer	sb-workspace lease_commit_seed::a_stamp_answers_with_everything_it_recorded_and_an_older_seed_keeps_its_old_answer
+size plus mtime cannot prove unchanged content (Codex 2026-09-12 P#16) > creation and deletion during seeding are baseline transitions, not gaps	sb-workspace lease_commit_seed::creation_and_deletion_during_seeding_are_baseline_transitions_not_gaps
+size plus mtime cannot prove unchanged content (Codex 2026-09-12 P#16) > a hash taken before seeding outlives a post-seed stamp that settled unread, without calling the file moved	sb-workspace lease_commit_seed::a_hash_taken_before_seeding_outlives_a_post_seed_stamp_that_settled_unread
+the seed survives a restart exactly as it was written (Codex 2026-09-12 Q#5) > keeps an explicitly ABSENT path across the sidecar round trip	sb-workspace lease_commit_seed::keeps_an_explicitly_absent_path_across_the_sidecar_round_trip
+a person's edit that stats cannot see is not published over (Codex 2026-09-12 Q#5) > quarantines the worker's version when the project's copy changed under the same size and mtime	sb-workspace lease_commit_seed::quarantines_the_workers_version_when_the_projects_copy_changed_under_the_same_size_and_mtime
+a person's edit that stats cannot see is not published over (Codex 2026-09-12 Q#5) > a changed ctime with NO commit to check against keeps the project's copy (Codex 2026-09-12 S#7)	sb-workspace lease_commit_seed::a_changed_ctime_with_no_commit_to_check_against_keeps_the_projects_copy
+a person's edit that stats cannot see is not published over (Codex 2026-09-12 Q#5) > a permission change that moved no byte is not a conflict	sb-workspace lease_commit_seed::a_permission_change_that_moved_no_byte_is_not_a_conflict
+compiler output is derived, at any depth (Codex 2026-09-12 R#4) > does not carry, publish or conflict on bin/obj build output	sb-workspace lease_commit::does_not_carry_publish_or_conflict_on_bin_obj_build_output
+publication never runs unlocked (Codex 2026-09-12 R#14) > reports the commit as unfinished when another writer holds the project lock	sb-workspace lease_commit::reports_the_commit_as_unfinished_when_another_writer_holds_the_project_lock
+
+# src/campaign/acceptance-code-index.test.ts
+the campaign's acceptance checks update the shared code index > a check the campaign commits is in the root run's code_search when commitAcceptance returns; a check the store no longer holds is dropped	sb-campaign tests_w10_itg3::code_index::a_check_the_campaign_commits_is_in_the_root_run_s_code_search_when_commit_acceptance_returns_a_check_the_store_no_longer_holds_is_dropped
+the campaign's acceptance checks update the shared code index > the gate's ephemeral checks, indexed while the run ran, are gone from the index when the measurement returns	sb-campaign tests_w10_itg3::code_index::the_gate_s_ephemeral_checks_indexed_while_the_run_ran_are_gone_from_the_index_when_the_measurement_returns
+the campaign's acceptance checks update the shared code index > the gate's committed restore: a worker's edit of a check no longer answers once the measurement returns	sb-campaign tests_w10_itg3::code_index::the_gate_s_committed_restore_a_worker_s_edit_of_a_check_no_longer_answers_once_the_measurement_returns
+the campaign's acceptance checks update the shared code index > the restore before the envelope commit: a worker's edit of a committed check no longer answers once it returns	sb-campaign tests_w10_itg3::code_index::the_restore_before_the_envelope_commit_a_worker_s_edit_of_a_committed_check_no_longer_answers_once_it_returns
+
+# src/campaign/campaign-cost-attribution.test.ts
+a campaign's cost includes its campaign-level calls > the style analysis and planning a real campaign start makes are booked to that campaign and counted by sumBudgetForCampaign	sb-app w10_itg3_campaign_cost::the_style_analysis_and_planning_a_real_campaign_start_makes_are_booked_to_that_campaign_and_counted_by_sum_budget_for_campaign
+
+# src/campaign/campaign-scope-report.test.ts
+the delivery report names each milestone's GDD rows and how its verdict was reached (W14) > counts the rows, marks the park, names the basis, the writer, the shadow verdict and the disclosed rows	sb-campaign tests_w10_itg3::scope_report::counts_the_rows_marks_the_park_names_the_basis_the_writer_the_shadow_verdict_and_the_disclosed_rows
+the delivery report names each milestone's GDD rows and how its verdict was reached (W14) > with the gate off and no ledger the report gains no line	sb-campaign tests_w10_itg3::scope_report::with_the_gate_off_and_no_ledger_the_report_gains_no_line
+the delivery report names each milestone's GDD rows and how its verdict was reached (W14) > an unreadable ledger is said to be unreadable, not reported as empty	sb-campaign tests_w10_itg3::scope_report::an_unreadable_ledger_is_said_to_be_unreadable_not_reported_as_empty
+the status a person asks for (W14) > carries the row counts, the park and the gate's wiring; with nothing to say it adds nothing	sb-campaign tests_w10_itg3::scope_report::carries_the_row_counts_the_park_and_the_gate_s_wiring_with_nothing_to_say_it_adds_nothing
+the status a person asks for (W14) > describeStatus reads the gate's wiring from the manager	sb-campaign tests_w10_itg3::scope_report::describe_status_reads_the_gate_s_wiring_from_the_manager
+/campaign rows (W14) > summarises every milestone, and lists one milestone's rows with their tests and last results	sb-campaign tests_w10_itg3::scope_report::summarises_every_milestone_and_lists_one_milestone_s_rows_with_their_tests_and_last_results
+/campaign rows (W14) > says when there is no ledger instead of listing nothing	sb-campaign tests_w10_itg3::scope_report::says_when_there_is_no_ledger_instead_of_listing_nothing
+/campaign waive is a person's decision, for the campaign's owner only (W14) > refuses anyone but the campaign's owner and changes nothing	sb-campaign tests_w10_itg3::scope_report::refuses_anyone_but_the_campaign_s_owner_and_changes_nothing
+/campaign waive is a person's decision, for the campaign's owner only (W14) > refuses a waiver with no reason	sb-campaign tests_w10_itg3::scope_report::refuses_a_waiver_with_no_reason
+/campaign waive is a person's decision, for the campaign's owner only (W14) > the owner's waiver is recorded, disclosed, dequeued, and the row no longer blocks the judge	sb-campaign tests_w10_itg3::scope_report::the_owner_s_waiver_is_recorded_disclosed_dequeued_and_the_row_no_longer_blocks_the_judge
+/campaign waive is a person's decision, for the campaign's owner only (W14) > waives a whole GDD section by its number	sb-campaign tests_w10_itg3::scope_report::waives_a_whole_gdd_section_by_its_number
+/campaign waive is a person's decision, for the campaign's owner only (W14) > names a target that matches nothing instead of waiving at random	sb-campaign tests_w10_itg3::scope_report::names_a_target_that_matches_nothing_instead_of_waiving_at_random
+/campaign waive is a person's decision, for the campaign's owner only (W14) > a stale copy saved after the waiver does not undo it or requeue the row	sb-campaign tests_w10_itg3::scope_report::a_stale_copy_saved_after_the_waiver_does_not_undo_it_or_requeue_the_row
+/campaign waive is a person's decision, for the campaign's owner only (W14) > a waived row is not among the rows the next acceptance file is written for	sb-campaign tests_w10_itg3::scope_report::a_waived_row_is_not_among_the_rows_the_next_acceptance_file_is_written_for; the manager's own selection runs in tests_w10_itg3::scope_held_out
+/campaign rejudge replays the judge and changes nothing (W14) > on a campaign that went green on prose, none of the stored greens stands, and the record is untouched	sb-campaign tests_w10_itg3::scope_report::on_a_campaign_that_went_green_on_prose_none_of_the_stored_greens_stands_and_the_record_is_untouched
+/campaign rejudge replays the judge and changes nothing (W14) > replays a stored verdict from its stored input and says whether the replay agrees	sb-campaign tests_w10_itg3::scope_report::replays_a_stored_verdict_from_its_stored_input_and_says_whether_the_replay_agrees
+/campaign rejudge replays the judge and changes nothing (W14) > a campaign id from another project is not judged	sb-campaign tests_w10_itg3::scope_report::a_campaign_id_from_another_project_is_not_judged
+rowsNamedBy > reads one label through the forms a person writes it in	sb-acceptance w6b_rows_named::reads_one_label_through_the_forms_a_person_writes_it_in (W6-ACC4)
+rowsNamedBy > does not take one label for another that differs only in a digit	sb-acceptance w6b_rows_named::does_not_take_one_label_for_another_that_differs_only_in_a_digit (W6-ACC4)
+rowsNamedBy > names a row by its id before trying it as a label	sb-acceptance w6b_rows_named::names_a_row_by_its_id_before_trying_it_as_a_label (W6-ACC4)
+rowsNamedBy > names a section and every subsection under it, and nothing beside it	sb-acceptance w6b_rows_named::names_a_section_and_every_subsection_under_it_and_nothing_beside_it (W6-ACC4)
+rowsNamedBy > waives nothing for a target that names nothing, an empty one included	sb-acceptance w6b_rows_named::waives_nothing_for_a_target_that_names_nothing_an_empty_one_included (W6-ACC4)
+/campaign rejudge replays the judge and changes nothing (W14) > on a real export kept locally, a green whose tip carries a stuck stamp does not stand, and nothing changes	left: it.skipIf(!LOCAL_EXPORT) reads campaign-export.json, an export of a real campaign that is never committed; it is absent here, so the original skips it too
+
+# src/core/real-tree-verifier.test.ts
+real-tree compile verdict > treats a connection loss as UNMEASURED, not as a broken tree	sb-app w10_itg3_real_tree_test::treats_a_connection_loss_as_unmeasured_not_as_a_broken_tree
+real-tree compile verdict > treats a real compile failure as red	sb-app w10_itg3_real_tree_test::treats_a_real_compile_failure_as_red
+real-tree compile verdict > treats a failure that names ZERO errors as unmeasured	sb-app w10_itg3_real_tree_test::treats_a_failure_that_names_zero_errors_as_unmeasured
+real-tree compile verdict > treats a clean run as green	sb-app w10_itg3_real_tree_test::treats_a_clean_run_as_green
+
+# src/learning/storage/cross-session.test.ts (sb-learning; the metrics-cli case is sb-app, W10-CLI1)
+CrossSessionConfig > should parse defaults correctly	w10_itg3_cross_session::should_parse_defaults_correctly
+CrossSessionConfig > should accept STRADA_INSTINCT_MAX_AGE_DAYS env var override	w10_itg3_cross_session::should_accept_max_age_days_override
+CrossSessionConfig > should accept STRADA_INSTINCT_SCOPE_FILTER values	w10_itg3_cross_session::should_accept_scope_filter_values
+Instinct provenance fields > should include originSessionId, originBootCount, crossSessionHitCount, migratedAt	w10_itg3_cross_session::should_include_the_provenance_fields
+LearningEventMap cross-session events > should include instinct:scope_promoted, instinct:merged, instinct:age_expired	w10_itg3_cross_session::should_include_the_scope_promoted_merged_and_age_expired_events
+MigrationRunner > should create migrations table if not exists	w10_itg3_cross_session::should_create_migrations_table_if_not_exists
+MigrationRunner > should skip already-applied migrations (idempotent)	w10_itg3_cross_session::should_skip_already_applied_migrations
+MigrationRunner > should apply new migrations in order	w10_itg3_cross_session::should_apply_new_migrations_in_order
+MigrationRunner > should auto-backup when unapplied migrations exist (file-based only)	w10_itg3_cross_session::should_auto_backup_when_unapplied_migrations_exist
+Migration 001: cross-session-provenance > should add provenance columns to instincts	w10_itg3_cross_session::should_add_provenance_columns_to_instincts
+Migration 001: cross-session-provenance > should create instinct_scopes table with covering index	w10_itg3_cross_session::should_create_instinct_scopes_table_with_covering_index
+Migration 001: cross-session-provenance > should backfill existing instincts with universal scope	w10_itg3_cross_session::should_backfill_existing_instincts_with_universal_scope
+Migration 001: cross-session-provenance > should be idempotent -- running twice does not error	w10_itg3_cross_session::should_be_idempotent_when_run_twice
+LearningStorage provenance > should expose getDatabase() returning the db instance	w10_itg3_cross_session::should_expose_the_database
+LearningStorage provenance > should write provenance columns in createInstinct	w10_itg3_cross_session::should_write_provenance_columns_in_create_instinct
+LearningStorage provenance > should insert instinct_scopes row when projectPath provided	w10_itg3_cross_session::should_insert_a_scope_row_when_project_path_provided
+LearningStorage provenance > should NOT insert instinct_scopes row when projectPath not provided	w10_itg3_cross_session::should_not_insert_a_scope_row_without_project_path
+LearningStorage.getInstinctsForScope > returns project-specific + universal instincts with 'project+universal'	w10_itg3_cross_session::returns_project_and_universal_instincts
+LearningStorage.getInstinctsForScope > returns only project-specific instincts with 'project-only'	w10_itg3_cross_session::returns_only_project_instincts
+LearningStorage.getInstinctsForScope > returns all instincts regardless of scope with 'all'	w10_itg3_cross_session::returns_all_instincts
+LearningStorage.getInstinctsForScope > excludes instincts older than maxAgeDays	w10_itg3_cross_session::excludes_instincts_older_than_max_age_days
+LearningStorage.getInstinctsForScope > does NOT exclude permanent instincts from age filtering	w10_itg3_cross_session::does_not_exclude_permanent_instincts_by_age
+LearningStorage.getInstinctsForScope > emits instinct:age_expired event for each age-filtered instinct when eventBus provided	w10_itg3_cross_session::emits_age_expired_for_each_age_filtered_instinct
+LearningStorage.addInstinctScope > inserts a row into instinct_scopes	w10_itg3_cross_session::add_instinct_scope_inserts_a_row
+LearningStorage.getInstinctScopeCount > returns distinct non-universal project count	w10_itg3_cross_session::returns_distinct_non_universal_project_count
+LearningStorage.incrementCrossSessionHitCount > increments by 1	w10_itg3_cross_session::increments_the_hit_count_by_one
+LearningStorage.incrementCrossSessionHitCount > is idempotent per session	w10_itg3_cross_session::the_hit_count_is_idempotent_per_session
+LearningStorage.mergeInstincts > keeps winner, soft-retires loser pointing at it, transfers loser scopes to winner	w10_itg3_cross_session::merge_keeps_the_winner_and_soft_retires_the_loser
+PatternMatcher scope-aware retrieval > uses getInstinctsForScope when scope provided	w10_itg3_cross_session::uses_get_instincts_for_scope_when_scope_provided
+PatternMatcher scope-aware retrieval > uses getInstincts when scope not provided (backward compat)	w10_itg3_cross_session::uses_get_instincts_without_scope
+PatternMatcher scope-aware retrieval > applies scopeBoost multiplier to same-project matches	w10_itg3_cross_session::applies_scope_boost_to_same_project_matches
+PatternMatcher scope-aware retrieval > applies recencyBoost multiplier based on instinct age	w10_itg3_cross_session::applies_recency_boost_by_age
+PatternMatcher scope-aware retrieval > triggers eager dedup when similarity >= 0.85	w10_itg3_cross_session::triggers_eager_dedup_at_high_similarity
+InstinctRetriever provenance formatting > includes provenance bracket when originBootCount exists	w10_itg3_cross_session::includes_the_provenance_bracket
+InstinctRetriever provenance formatting > omits provenance bracket when no provenance data	w10_itg3_cross_session::omits_the_provenance_bracket_without_provenance
+InstinctRetriever provenance formatting > passes ScopeContext to findSimilarInstincts	w10_itg3_cross_session::passes_the_scope_context_to_find_similar_instincts
+InstinctRetriever provenance formatting > increments crossSessionHitCount for cross-session instincts	w10_itg3_cross_session::increments_the_hit_count_of_cross_session_instincts
+Bootstrap wiring integration > runs migration, builds ScopeContext, creates PatternMatcher with eventBus, retrieves with provenance	w10_itg3_cross_session::bootstrap_wiring_retrieves_with_provenance
+Scope promotion via LearningPipeline > promotes instinct to universal when learned in N distinct projects	w10_itg3_cross_session::promotes_to_universal_when_learned_in_enough_projects
+Scope promotion via LearningPipeline > fires instinct:scope_promoted event when threshold reached	w10_itg3_cross_session::fires_scope_promoted_when_the_threshold_is_reached
+MetricsRecorder.recordRetrievalMetrics > is called during InstinctRetriever.getInsightsForTask when metricsRecorder provided	w10_itg3_cross_session::records_retrieval_metrics_once
+MetricsRecorder.recordRetrievalMetrics > does not fail when metricsRecorder is not provided	w10_itg3_cross_session::does_not_fail_without_a_metrics_recorder
+crossSessionCommand JSON output > returns valid JSON structure with all required sections	w10_cli1_ported::others::cross_session_reports_every_section
+
+# src/tasks/chat-write-confirmation.test.ts (sb-app)
+a chat request that runs as a background task > asks its sender before a delete, and runs it on yes	w10_itg3_chat_write_route::asks_its_sender_before_a_delete_and_runs_it_on_yes
+a chat request that runs as a background task > does not delete on no	w10_itg3_chat_write_route::does_not_delete_on_no
+a chat request that runs as a background task > denies an unanswered question, and asks that task nothing more	w10_itg3_chat_write_route::denies_an_unanswered_question_and_asks_that_task_nothing_more
+a chat request that runs as a background task > asks nothing more about that task after a no, and denies what it would ask	w10_itg3_chat_write_route::asks_nothing_more_about_that_task_after_a_no_and_denies_what_it_would_ask
+a chat request that runs as a background task > denies when the question cannot be sent	w10_itg3_chat_write_route::denies_when_the_question_cannot_be_sent
+a chat request that runs as a background task > is released by a cancel while the question is open	w10_itg3_chat_write_route::is_released_by_a_cancel_while_the_question_is_open
+a chat request that runs as a background task > does not ask a sender whose stored profile is autonomous	w10_itg3_chat_write_route::does_not_ask_a_sender_whose_stored_profile_is_autonomous
+a chat request that runs as a background task > denies what it would ask where the channel cannot ask	w10_itg3_chat_write_route::denies_what_it_would_ask_where_the_channel_cannot_ask
+a chat request that runs as a background task > asks nobody when REQUIRE_EDIT_CONFIRMATION is off	w10_itg3_chat_write_route::asks_nobody_when_require_edit_confirmation_is_off
+a task nobody sent from a chat > a daemon's task never waits for a person	w10_itg3_chat_write_route::a_daemons_task_never_waits_for_a_person
+a task nobody sent from a chat > a campaign's task never waits for a person	w10_itg3_chat_write_route::a_campaigns_task_never_waits_for_a_person
+a task nobody sent from a chat > one submitted by the system task never waits for a person	w10_itg3_chat_write_route::one_submitted_by_the_system_task_never_waits_for_a_person
+a retry of a chat task whose question got a yes > asks its sender about its own operations	w10_itg3_chat_write_route::asks_its_sender_about_its_own_operations
+a retry of a chat task whose question got no yes > refused: denies without asking, on the retry and on the one after it	w10_itg3_chat_write_route::refused_denies_without_asking_on_the_retry_and_on_the_one_after_it
+a retry of a chat task whose question got no yes > not answered: denies without asking, on the retry and on the one after it	w10_itg3_chat_write_route::not_answered_denies_without_asking_on_the_retry_and_on_the_one_after_it
+a retry of a chat task that runs as supervisor nodes > refused: the node does not do what got no yes, and asks nobody	w10_itg3_chat_write_route::refused_the_node_does_not_do_what_got_no_yes_and_asks_nobody
+a retry of a chat task that runs as supervisor nodes > not answered: the node does not do what got no yes, and asks nobody	w10_itg3_chat_write_route::not_answered_the_node_does_not_do_what_got_no_yes_and_asks_nobody
+a retry of a chat task that runs as supervisor nodes > after a yes: the node asks the sender about its own delete	w10_itg3_chat_write_route::after_a_yes_the_node_asks_the_sender_about_its_own_delete
+a chat task resumed after a restart > does not do what was still being asked about	w10_itg3_chat_write_route::does_not_do_what_was_still_being_asked_about
+a chat task resumed after a restart > does not do what was refused	w10_itg3_chat_write_route::does_not_do_what_was_refused
+a chat task resumed after a restart > asks the sender again after a yes, and runs on yes	w10_itg3_chat_write_route::asks_the_sender_again_after_a_yes_and_runs_on_yes
+a person who continues a task that got no yes > is not asked again: the no holds for the whole lineage	w10_itg3_chat_write_route::is_not_asked_again_the_no_holds_for_the_whole_lineage
+what a chat request is asked about > approves a new file of 200 lines	w10_itg3_chat_write_asked::approves_a_new_file_of_200_lines
+what a chat request is asked about > approves an edit of 80 lines in a committed file	w10_itg3_chat_write_asked::approves_an_edit_of_80_lines_in_a_committed_file
+what a chat request is asked about > approves an overwrite of a committed file	w10_itg3_chat_write_asked::approves_an_overwrite_of_a_committed_file
+what a chat request is asked about > approves a delete of a committed file	w10_itg3_chat_write_asked::approves_a_delete_of_a_committed_file
+what a chat request is asked about > approves a rename of a committed file	w10_itg3_chat_write_asked::approves_a_rename_of_a_committed_file
+what a chat request is asked about > approves a shell command the local review lets through	w10_itg3_chat_write_asked::approves_a_shell_command_the_local_review_lets_through
+what a chat request is asked about > approves a commit	w10_itg3_chat_write_asked::approves_a_commit
+what a chat request is asked about > approves a stash	w10_itg3_chat_write_asked::approves_a_stash
+what a chat request is asked about > approves a new branch	w10_itg3_chat_write_asked::approves_a_new_branch
+what a chat request is asked about > approves a generator	w10_itg3_chat_write_asked::approves_a_generator
+what a chat request is asked about > asks about a push	w10_itg3_chat_write_asked::asks_about_a_push
+what a chat request is asked about > asks about a reset	w10_itg3_chat_write_asked::asks_about_a_reset
+what a chat request is asked about > asks about a dropped stash	w10_itg3_chat_write_asked::asks_about_a_dropped_stash
+what a chat request is asked about > asks about a push from the shell	w10_itg3_chat_write_asked::asks_about_a_push_from_the_shell
+what a chat request is asked about > asks about a branch deleted from the shell	w10_itg3_chat_write_asked::asks_about_a_branch_deleted_from_the_shell
+what a chat request is asked about > asks about a directory delete	w10_itg3_chat_write_asked::asks_about_a_directory_delete
+what a chat request is asked about > asks about a write outside the project	w10_itg3_chat_write_asked::asks_about_a_write_outside_the_project
+what a chat request is asked about > asks about an overwrite of an untracked file	w10_itg3_chat_write_asked::asks_about_an_overwrite_of_an_untracked_file
+what a chat request is asked about > asks about a delete of an untracked file	w10_itg3_chat_write_asked::asks_about_a_delete_of_an_untracked_file
+what a chat request is asked about > asks about a rename of an untracked file	w10_itg3_chat_write_asked::asks_about_a_rename_of_an_untracked_file
+what a chat request is asked about > asks about a rename onto an untracked file	w10_itg3_chat_write_asked::asks_about_a_rename_onto_an_untracked_file
+what a chat request is asked about > asks about a committed file with changes nobody committed	w10_itg3_chat_write_asked::asks_about_a_committed_file_with_changes_nobody_committed
+what a chat request is asked about > asks about any existing file of a project that is not a repository, however the path is spelled	w10_itg3_chat_write_asked::asks_about_any_existing_file_of_a_project_that_is_not_a_repository_however_the_path_is_spelled
+what a chat request is asked about > keeps the run's own refusal of a destructive command: a yes cannot lift it	w10_itg3_chat_write_asked::keeps_the_runs_own_refusal_of_a_destructive_command_a_yes_cannot_lift_it
+what a chat request is asked about > counts a file the task wrote as its own, until somebody else changes it	w10_itg3_chat_write_asked::counts_a_file_the_task_wrote_as_its_own_until_somebody_else_changes_it
+what a chat request is asked about > approves in a leased run what its change review keeps, and still asks about a push	w10_itg3_chat_write_asked::approves_in_a_leased_run_what_its_change_review_keeps_and_still_asks_about_a_push
+what a chat request is asked about > approves a delete on the whole route when the run holds a lease	w10_itg3_chat_write_asked::approves_a_delete_on_the_whole_route_when_the_run_holds_a_lease
+how much one task may change before it is asked about > asks at the sixteenth deleted file, and a yes covers the next ones	w10_itg3_chat_write_asked::asks_at_the_sixteenth_deleted_file_and_a_yes_covers_the_next_ones
+how much one task may change before it is asked about > counts the steps of a batch one by one	w10_itg3_chat_write_asked::counts_the_steps_of_a_batch_one_by_one
+batches and chains > asks nothing about a batch whose every step is approved	w10_itg3_chat_write_asked::asks_nothing_about_a_batch_whose_every_step_is_approved
+batches and chains > does not judge a read named in a batch or a chain	w10_itg3_chat_write_asked::does_not_judge_a_read_named_in_a_batch_or_a_chain
+batches and chains > asks once about a batch with steps it would ask about	w10_itg3_chat_write_asked::asks_once_about_a_batch_with_steps_it_would_ask_about
+batches and chains > judges a chain by its steps as it does a batch	w10_itg3_chat_write_asked::judges_a_chain_by_its_steps_as_it_does_a_batch
+every way a chat request's work runs > asks the sender from a supervisor node	w10_itg3_chat_write_trust::asks_the_sender_from_a_supervisor_node
+every way a chat request's work runs > puts the questions of one task one at a time	w10_itg3_chat_write_trust::puts_the_questions_of_one_task_one_at_a_time
+every way a chat request's work runs > asks nothing more after a no, from a node either, and lets what is approved go on	w10_itg3_chat_write_trust::asks_nothing_more_after_a_no_from_a_node_either_and_lets_what_is_approved_go_on
+every way a chat request's work runs > lets a lineage that got no go on once its sender has switched autonomous mode on	w10_itg3_chat_write_trust::lets_a_lineage_that_got_no_go_on_once_its_sender_has_switched_autonomous_mode_on
+every way a chat request's work runs > does not put a question for a run that is already cancelled	w10_itg3_chat_write_trust::does_not_put_a_question_for_a_run_that_is_already_cancelled
+every way a chat request's work runs > denies on a hub chat whose channel cannot ask	w10_itg3_chat_write_trust::denies_on_a_hub_chat_whose_channel_cannot_ask
+every way a chat request's work runs > does not ask about handing work to a sub-agent, also after a no	w10_itg3_chat_write_trust::does_not_ask_about_handing_work_to_a_sub_agent_also_after_a_no
+every way a chat request's work runs > names the tool when the write has no path	w10_itg3_chat_write_trust::names_the_tool_when_the_write_has_no_path
+trust earned by yes answers > approves after three yes answers in completed tasks, and says so in the result	w10_itg3_chat_write_trust::approves_after_three_yes_answers_in_completed_tasks_and_says_so_in_the_result
+trust earned by yes answers > counts no yes of a task that failed, and a failure starts the count again	w10_itg3_chat_write_trust::counts_no_yes_of_a_task_that_failed_and_a_failure_starts_the_count_again
+trust earned by yes answers > counts the yes of a task that blocked once its retry completes	w10_itg3_chat_write_trust::counts_the_yes_of_a_task_that_blocked_once_its_retry_completes
+trust earned by yes answers > counts nothing for a blocked task whose retry failed, and starts again	w10_itg3_chat_write_trust::counts_nothing_for_a_blocked_task_whose_retry_failed_and_starts_again
+trust earned by yes answers > is not lost when /retry sets a blocked task aside	w10_itg3_chat_write_trust::is_not_lost_when_retry_sets_a_blocked_task_aside
+trust earned by yes answers > takes a typed yes for a yes	w10_itg3_chat_write_trust::takes_a_typed_yes_for_a_yes
+trust earned by yes answers > takes a typed Y for a yes	w10_itg3_chat_write_trust::takes_a_typed_capital_y_for_a_yes
+trust earned by yes answers > takes a typed Evet for a yes	w10_itg3_chat_write_trust::takes_a_typed_evet_for_a_yes
+trust earned by yes answers > says why it asks in a sentence that reads	w10_itg3_chat_write_trust::says_why_it_asks_in_a_sentence_that_reads
+trust earned by yes answers > starts the count again after a no	w10_itg3_chat_write_trust::starts_the_count_again_after_a_no
+trust earned by yes answers > counts from zero after a failed task	w10_itg3_chat_write_trust::counts_from_zero_after_a_failed_task
+trust earned by yes answers > counts from zero after a no	w10_itg3_chat_write_trust::counts_from_zero_after_a_no
+trust earned by yes answers > is not lost when a restart or a shutdown interrupts a task	w10_itg3_chat_write_trust::is_not_lost_when_a_restart_or_a_shutdown_interrupts_a_task
+trust earned by yes answers > is each person's own	w10_itg3_chat_write_trust::is_each_persons_own
+trust earned by yes answers > covers three files of a task after three yes answers, ten after ten	w10_itg3_chat_write_trust::covers_three_files_of_a_task_after_three_yes_answers_ten_after_ten
+trust earned by yes answers > is never earned by a push	w10_itg3_chat_write_trust::is_never_earned_by_a_push
+trust earned by yes answers > is kept beside the tasks, across a restart	w10_itg3_chat_write_trust::is_kept_beside_the_tasks_across_a_restart
+a rerun outside the task manager (/retry of a blocked task) > keeps the no of the task it reruns	w10_itg3_chat_write_trust::keeps_the_no_of_the_task_it_reruns
+a rerun outside the task manager (/retry of a blocked task) > keeps the no when a checkpoint of one of its nodes is continued	w10_itg3_chat_write_trust::keeps_the_no_when_a_checkpoint_of_one_of_its_nodes_is_continued
+a rerun outside the task manager (/retry of a blocked task) > asks its sender after a yes	w10_itg3_chat_write_trust::asks_its_sender_after_a_yes
+/autonomous trust > shows what the sender's own yes answers earned, and reset clears it	w10_itg3_chat_write_trust::shows_what_the_senders_own_yes_answers_earned_and_reset_clears_it

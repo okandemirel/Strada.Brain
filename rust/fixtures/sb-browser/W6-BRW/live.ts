@@ -5,11 +5,12 @@
 // server) and the browser's executable and host map are replaced.
 //
 //   SB_BROWSER_EXECUTABLE=<chrome-headless-shell> node --import tsx live.ts live.json
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { serve } from "./server.mjs";
+import { readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 
 const server = await serve();
 const port = (server.address() as { port: number }).port;
@@ -47,7 +48,7 @@ createLogger("error", join(root, "..", `brw-live-${process.pid}.log`));
 const { BrowserAutomationTool } = await import("../../../../src/agents/tools/browser-automation.js");
 const tool = new BrowserAutomationTool();
 const cases: string[] = [];
-const steps = JSON.parse(readFileSync(new URL("./steps.json", import.meta.url), "utf8"));
+const steps = JSON.parse(readFixtureText(new URL("./steps.json", import.meta.url)));
 for (const [at, input] of steps.entries()) {
   const calls: [string, any][] = input.together ?? [["live", input]];
   const all = await Promise.all(calls.map(([chatId, one]) =>

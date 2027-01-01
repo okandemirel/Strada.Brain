@@ -87,12 +87,14 @@ pub(super) fn process_env() -> Vec<(String, String)> {
 
 /// The environment block, as text: bytes that are not UTF-8 become U+FFFD.
 fn env_block() -> impl Iterator<Item = (String, String)> {
-    std::env::vars_os().map(|(key, value)| {
-        (
-            key.to_string_lossy().into_owned(),
-            value.to_string_lossy().into_owned(),
-        )
-    })
+    sb_log::runtime_paths::env_vars()
+        .into_iter()
+        .map(|(key, value)| {
+            (
+                key.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
 }
 
 #[cfg(unix)]

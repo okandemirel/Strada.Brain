@@ -18,12 +18,12 @@ fn described(rig: &Rig) -> String {
 fn names_the_scene_the_build_opens_the_richer_one_beside_it_and_the_scaffolding() {
     run_test(async {
         let rig = Rig::new("");
-        write(rig.path("Assets/Scenes/Concourse.unity"), &scene(26));
-        write(rig.path("Assets/Scenes/TideSandbox.unity"), &scene(6));
-        write(rig.path("Assets/InitTestScene-abc.unity"), &scene(2));
+        write(rig.path("Assets/Scenes/Concourse.unity"), scene(26));
+        write(rig.path("Assets/Scenes/TideSandbox.unity"), scene(6));
+        write(rig.path("Assets/InitTestScene-abc.unity"), scene(2));
         write(
             rig.path("ProjectSettings/EditorBuildSettings.asset"),
-            &[
+            [
                 "  - enabled: 1",
                 "    path: Assets/Scenes/TideSandbox.unity",
                 "  - enabled: 1",

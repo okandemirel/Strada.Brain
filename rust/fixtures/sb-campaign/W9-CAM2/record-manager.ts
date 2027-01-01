@@ -1,7 +1,7 @@
 // Records CampaignManager (campaign-manager.ts) over scripted scenarios: a fake task system,
 // planner and messenger, the methods of parts 2 to 4 replaced, a real campaign store and a
 // clock that only the scenario moves. After each step: what was called, and the stored rows.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,7 @@ import { CampaignStorage } from "../../../../src/campaign/campaign-storage.js";
 import { StyleAnalysis } from "../../../../src/agents/style/style-analysis.js";
 import { ProviderHealthRegistry } from "../../../../src/agents/providers/provider-health.js";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 
 const T0 = 1_800_000_000_000;
 let now = T0;
@@ -43,7 +44,7 @@ const advance = async (ms: number) => {
   now = target;
 };
 
-const scenarios = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "scenarios.json"), "utf8"));
+const scenarios = JSON.parse(readFixtureText(join(dirname(fileURLToPath(import.meta.url)), "scenarios.json")));
 const record = recorder("sb-campaign/W9-CAM2 (manager)");
 
 async function play(scenario: any): Promise<unknown[]> {

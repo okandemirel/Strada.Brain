@@ -265,7 +265,7 @@ fn start(spec: &SpawnSpec) -> Result<Started, &'static str> {
         Some(env) => env.clone(),
         None => super::system::process_env(),
     };
-    let env = program_env(&env, |name| std::env::var(name).ok());
+    let env = program_env(&env, sb_log::runtime_paths::env_var);
     let mut block: Vec<u16> = Vec::new();
     for (key, value) in &env {
         block.extend(wide(&format!("{key}={value}")));
@@ -275,7 +275,7 @@ fn start(spec: &SpawnSpec) -> Result<Started, &'static str> {
     }
     block.push(0);
     let cwd = working_directory(spec)?;
-    let own_path = std::env::var("PATH").ok();
+    let own_path = sb_log::runtime_paths::env_var("PATH");
     let path = path_of(&env).or(own_path.as_deref());
 
     let mut parents: [Option<NamedPipeClient>; 3] = [None, None, None];

@@ -18,6 +18,7 @@ use super::CampaignCell;
 use super::manager::{CampaignManager, CampaignManagerOptions, RunAnswer, RunPlaymodeSuite};
 use super::scope_service::CompileVerdict;
 use super::tests_camt3_support::*;
+use super::tests_support::git;
 
 #[path = "tests_camt3_d_device.rs"]
 mod device;
@@ -673,21 +674,6 @@ fn a_revision_written_beside_the_old_draft_is_the_one_presented() {
 
 // ---------------------------------------------------------------- a dirty tree (CMP-6)
 
-fn git(root: &str, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8(out.stdout).unwrap()
-}
-
 fn init_repo(root: &str) {
     git(root, &["init", "-q"]);
     git(root, &["config", "user.email", "t@t"]);
@@ -854,7 +840,7 @@ fn boot_resume_and_revival_in_project_b_never_touch_project_a() {
     run_case(|h| async move {
         let a = h.start("# GDD").with(|c| c.id.clone());
         h.wait_submitted(1).await;
-        h.tasks().mark_terminal("task_1", TaskStatus::Failed, None); // died with the process
+        h.tasks().mark_terminal("task_1", TaskStatus::Failed); // died with the process
         let b = manager_for(&h, &other_root(&h));
 
         b.resume_active().await.unwrap();
@@ -910,7 +896,7 @@ fn the_same_project_spelled_differently_is_the_same_project() {
     run_case(|h| async move {
         let id = h.start("# GDD").with(|c| c.id.clone());
         h.wait_submitted(1).await;
-        h.tasks().mark_terminal("task_1", TaskStatus::Failed, None);
+        h.tasks().mark_terminal("task_1", TaskStatus::Failed);
         let same = manager_for(
             &h,
             &format!("{}{}", h.project_root, std::path::MAIN_SEPARATOR),

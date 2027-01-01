@@ -19,11 +19,9 @@ fn park(rig: &Rig, id: &str) {
     let parked = format!(
         "Mission parked on the budget window. {BUDGET_WAIT_MARKER} Last blocker: the wallet"
     );
-    rig.tasks.update(id, |t| {
-        t.status = TaskStatus::Blocked;
-        t.result = Some(js(&parked));
-        t.updated_at = sb_rt::date_now();
-    });
+    rig.tasks.mark_terminal(id, TaskStatus::Blocked);
+    rig.tasks.set_result(id, &parked);
+    rig.tasks.set_updated_at(id, sb_rt::date_now());
     rig.tasks.emit("task:blocked", id, &parked);
 }
 
@@ -40,7 +38,7 @@ fn started() -> (Rig, Rc<CampaignManager>) {
     sb_rt::use_virtual_time();
     let rig = Rig::new("project");
     write(rig.path("docs/Orchard_GDD.md"), "# Orchard GDD");
-    rig.planner.ladder.borrow_mut().extend([
+    rig.planner.ladder.borrow_mut().ladder.milestones.extend([
         plan("Sprint A", "build the orchards"),
         plan("Sprint B", "deliver"),
     ]);

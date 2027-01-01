@@ -25,7 +25,7 @@ pub fn process_platform() -> String {
 /// `process.env`.
 pub fn process_env() -> Env {
     let mut env = Env::new();
-    for (key, value) in std::env::vars_os() {
+    for (key, value) in sb_log::runtime_paths::env_vars() {
         env.entry(key.to_string_lossy().into_owned())
             .or_insert_with(|| value.to_string_lossy().into_owned());
     }
@@ -98,7 +98,7 @@ fn invocation(command: &str, args: &[&str], shell: bool) -> (String, Vec<String>
         line.push_str(arg);
     }
     if cfg!(windows) {
-        return windows_shell(std::env::var("comspec").ok().as_deref(), line);
+        return windows_shell(sb_log::runtime_paths::env_var("comspec").as_deref(), line);
     }
     ("/bin/sh".to_owned(), vec!["-c".to_owned(), line], false)
 }
@@ -217,6 +217,7 @@ fn launch(
     piped: bool,
 ) -> io::Result<(Child, Vec<Capture>)> {
     let mut command = Command::new(file);
+    sb_log::runtime_paths::apply_env(&mut command);
     command.stdin(Stdio::null());
     #[cfg(windows)]
     if verbatim {
@@ -234,7 +235,7 @@ fn launch(
     // Named, `PATH` makes the standard library run the program by `execvp`, as libuv does: a
     // script without a `#!` line is then run by `sh`.
     #[cfg(target_os = "linux")]
-    match std::env::var_os("PATH") {
+    match sb_log::runtime_paths::env_var_os("PATH") {
         Some(path) => command.env("PATH", path),
         None => command.env_remove("PATH"),
     };

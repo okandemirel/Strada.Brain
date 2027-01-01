@@ -13,17 +13,20 @@ path = "src/main.rs"
 
 [features]
 # What only tests need. No product build enables it.
-test-hooks = ["dep:sb-replay"]
+test-hooks = ["dep:sb-replay", "sb-tasks/test-hooks"]
 
 [dependencies]
 flate2.workspace = true
-sb-replay = { workspace = true, optional = true }
+# Without `fixtures`: the crash points link no decompressor (development dependencies take it).
+sb-replay = { path = "../sb-replay", optional = true }
 libc.workspace = true
 async-trait = "0.1"
 getrandom.workspace = true
 sb-config.workspace = true
 sb-contracts.workspace = true
 sb-instance = { path = "../sb-instance" }
+sb-launcher = { path = "../sb-launcher" }
+sb-backup = { path = "../sb-backup" }
 sb-net.workspace = true
 sb-proc = { path = "../sb-proc" }
 sb-channels = { path = "../sb-channels" }
@@ -74,6 +77,8 @@ tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "sign
 sb-app = { path = ".", features = ["test-hooks"] }
 libc.workspace = true
 sb-replay.workspace = true
+# The scripted providers of the usage-ledger harness.
+sb-testkit = { path = "../sb-testkit" }
 # The dashboard server's collaborators, which a test of the boot builds.
 sb-extensions = { path = "../sb-extensions" }
 sb-daemon = { path = "../sb-daemon" }
@@ -145,5 +150,8 @@ features = ["test-hooks"]
 [dev-dependencies.sb-rt]
 workspace = true
 features = ["test-hooks"]
-[dev-dependencies.sb-testkit]
-path = "../sb-testkit"
+
+# W10-ITG3: the chat-confirmation cases read the run scopes and drop process-wide state.
+[dev-dependencies.sb-turn]
+path = "../sb-turn"
+features = ["test-hooks"]

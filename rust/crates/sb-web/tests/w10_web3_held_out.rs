@@ -533,7 +533,7 @@ fn the_server_answers_and_calls_its_services_as_the_original_does() {
             "/dev/null",
             Box::new(std::io::sink()),
         );
-        let fixture = include_str!("../../../fixtures/sb-web/W10-WEB3/held-out.json");
+        let fixture = sb_replay::fixture_str!("sb-web/W10-WEB3/held-out.json");
         let fixture = json::parse(fixture).unwrap();
         let root = TempDir::new("sb-web3-");
         let mut clock = number(&fixture, "clock").unwrap();

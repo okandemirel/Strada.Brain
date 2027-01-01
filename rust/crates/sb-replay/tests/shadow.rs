@@ -150,7 +150,7 @@ fn the_originals_clock_and_ids_can_be_pinned() {
 #[test]
 fn the_originals_provider_reads_the_sinks_answers_and_streams() {
     let recorded = || {
-        let text = std::fs::read_to_string(common::fixture("openai.json")).unwrap();
+        let text = sb_replay::read_to_string(common::fixture("openai.json")).unwrap();
         script(cassette(&text).unwrap())
     };
     let bench = bench().with_sink(recorded).unwrap();

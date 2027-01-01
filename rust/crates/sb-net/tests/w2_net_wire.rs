@@ -508,7 +508,7 @@ fn replays_the_recorded_wire_cases() {
         files.push(extra.into());
     }
     for file in files {
-        if !file.exists() {
+        if !sb_replay::exists(&file) {
             continue;
         }
         let mut cases = sb_replay::load_here(&file).expect("the fixture");

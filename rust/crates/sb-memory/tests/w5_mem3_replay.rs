@@ -1408,7 +1408,7 @@ fn replays_the_recorded_worlds() {
     let fixtures: PathBuf =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-memory/W5-MEM3");
     for name in ["cases.json", "heldout.json"] {
-        if fixtures.join(name).exists() {
+        if sb_replay::exists(fixtures.join(name)) {
             let path = fixtures.join(name);
             let mut cases = sb_replay::load_here(&path).unwrap();
             if cfg!(windows) {

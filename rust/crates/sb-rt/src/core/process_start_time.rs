@@ -39,11 +39,12 @@ pub fn read_process_start_time(pid: f64) -> Option<f64> {
         let mut command = sb_log::win_program::std_command(
             "powershell.exe",
             None,
-            std::env::var("PATH").ok().as_deref(),
+            sb_log::runtime_paths::env_var("PATH").as_deref(),
         )
         .ok()?;
         #[cfg(not(windows))]
         let mut command = Command::new("powershell.exe");
+        sb_log::runtime_paths::apply_env(&mut command);
         command.args([
             "-NoProfile",
             "-NonInteractive",
@@ -61,6 +62,7 @@ pub fn read_process_start_time(pid: f64) -> Option<f64> {
         // ps prints lstart in its user's language, which `Date.parse` cannot read; only C's
         // form parses.
         let mut command = Command::new("ps");
+        sb_log::runtime_paths::apply_env(&mut command);
         command.args(["-o", "lstart=", "-p", &pid]).envs([
             ("LC_ALL", "C"),
             ("LANG", "C"),

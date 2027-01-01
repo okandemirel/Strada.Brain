@@ -868,7 +868,7 @@ fn every_recorded_case_plays_the_same() {
         },
         |other| vec![other],
     );
-    for fixture in fixtures.iter().filter(|f| f.exists()) {
+    for fixture in fixtures.iter().filter(|f| sb_replay::exists(f)) {
         let cases = load_here(fixture).unwrap();
         assert!(!cases.is_empty());
         for case in cases.iter().filter(|c| c.op == "bundled") {

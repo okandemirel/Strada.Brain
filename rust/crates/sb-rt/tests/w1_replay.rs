@@ -81,7 +81,7 @@ fn every_case_recorded_from_the_original_plays_the_same() {
     }
     let only = std::env::var("SB_W1_OP").ok();
     let mut failures = Vec::new();
-    for fixture in fixtures.iter().filter(|f| f.exists()) {
+    for fixture in fixtures.iter().filter(|f| sb_replay::exists(f)) {
         let mut cases = load(fixture).unwrap();
         assert!(!cases.is_empty());
         cases.retain(|case| only.as_ref().is_none_or(|op| *op == case.op));

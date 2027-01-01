@@ -20,7 +20,12 @@ pub(crate) fn tmp_dir(env: &Env) -> String {
             env.get(name)
                 .filter(|value| !value.is_empty())
                 .cloned()
-                .or_else(|| std::env::var(name).ok())
+                .or_else(|| {
+                    // The scripts load no `.env`.
+                    sb_log::runtime_paths::startup_env_var_os(name)?
+                        .into_string()
+                        .ok()
+                })
         });
     }
     let given = ["TMPDIR", "TMP", "TEMP"]
@@ -47,7 +52,11 @@ pub(crate) fn node_child_env(
 ) -> Vec<(String, String)> {
     let env: Vec<_> = env.into_iter().collect();
     #[cfg(windows)]
-    let env = sb_proc::host::program_env(&env, |name| std::env::var(name).ok());
+    let env = sb_proc::host::program_env(&env, |name| {
+        sb_log::runtime_paths::startup_env_var_os(name)?
+            .into_string()
+            .ok()
+    });
     env
 }
 

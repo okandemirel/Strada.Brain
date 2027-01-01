@@ -16,10 +16,26 @@ use sb_values::cli::Widths;
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let root = install_root();
+    // Unix only: elsewhere `rust` changes nothing about what the door does.
+    #[cfg(unix)]
+    if std::env::var_os("STRADA_ENGINE").is_some_and(|engine| engine == "rust") {
+        return rust_engine(&root, &args);
+    }
     match sb_door::route(&args, std::env::var_os("STRADA_ENGINE").as_deref()) {
         Route::Node => pass_through(&root, &args),
         Route::Preset(rest) => preset(&root, &args, rest),
     }
+}
+
+/// The root commands in this process.
+#[cfg(unix)]
+fn rust_engine(root: &str, args: &[OsString]) -> ExitCode {
+    ignore_file_size_signal();
+    let args: Vec<String> = args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    ExitCode::from(sb_app::index::run(root, &args, widths()))
 }
 
 /// The install this program belongs to: the nearest folder above it, links resolved, whose

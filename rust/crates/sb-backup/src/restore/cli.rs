@@ -195,12 +195,15 @@ struct WorkDir(String);
 impl WorkDir {
     /// `mkdtempSync(path.join(tmpdir(), "strada-restore-"))`.
     fn make() -> Result<WorkDir, Error> {
-        let given = |name: &&str| std::env::var(name).ok().filter(|t| !t.is_empty());
+        // `scripts/restore.mjs` loads no `.env`.
+        let startup = |name: &str| {
+            let value = sb_log::runtime_paths::startup_env_var_os(name)?;
+            value.into_string().ok()
+        };
         let tmp = if cfg!(windows) {
-            Some(sb_log::node_process::windows_tmpdir(|name| {
-                std::env::var(name).ok()
-            }))
+            Some(sb_log::node_process::windows_tmpdir(startup))
         } else {
+            let given = |name: &&str| startup(name).filter(|t| !t.is_empty());
             ["TMPDIR", "TMP", "TEMP"].iter().find_map(given)
         };
         let prefix = path::join(&[tmp.as_deref().unwrap_or("/tmp"), "strada-restore-"]);
@@ -225,7 +228,8 @@ impl Drop for WorkDir {
 /// The `tar` Node would start: on Windows that of the `PATH`, not the system's own.
 #[cfg(windows)]
 fn tar() -> std::io::Result<Command> {
-    sb_proc::host::std_command("tar", None, std::env::var("PATH").ok().as_deref())
+    let path = sb_log::runtime_paths::startup_env_var_os("PATH").and_then(|p| p.into_string().ok());
+    sb_proc::host::std_command("tar", None, path.as_deref())
 }
 
 #[cfg(not(windows))]

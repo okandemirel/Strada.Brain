@@ -180,6 +180,7 @@ pub fn std_command(
     };
     let by_name = finds && Some(&found) == look(false).as_ref();
     let mut command = std::process::Command::new(if by_name { file } else { &found });
+    crate::runtime_paths::apply_env(&mut command);
     if by_name && let Some(path) = path {
         command.env("PATH", path);
     }

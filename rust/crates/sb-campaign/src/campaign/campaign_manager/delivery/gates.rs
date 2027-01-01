@@ -521,7 +521,7 @@ impl CampaignManager {
     /// not run.
     pub(crate) fn measure_placeholder_art(&self, campaign_id: &str) -> Option<PlaceholderCount> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(probe) = self.probes.placeholder_art.borrow().clone() {
+        if let Some(probe) = self.hooks.placeholder_art.borrow().clone() {
             let (sprites, placeholders) = probe();
             return Some(PlaceholderCount {
                 sprites,
@@ -641,7 +641,7 @@ impl CampaignManager {
         campaign: &Campaign,
     ) -> Result<Structure, Error> {
         #[cfg(any(test, feature = "test-hooks"))]
-        if let Some(probe) = self.probes.structure.borrow().clone() {
+        if let Some(probe) = self.hooks.structure.borrow().clone() {
             let (refusal, lines) = probe(campaign);
             return Ok(Structure {
                 refusal,

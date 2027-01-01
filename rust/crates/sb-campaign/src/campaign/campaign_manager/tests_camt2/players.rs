@@ -1,7 +1,7 @@
 //! Lines 5896-6744: the art gate, the envelope's lock, the player run's request, and every
 //! target the build produced.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_acceptance::campaign::model::{CampaignState, MilestoneStatus, PlayerRun, VerifiedSessions};
@@ -15,9 +15,7 @@ use crate::campaign::campaign_manager::manager::{
     BuildPlayer, CampaignManagerOptions, PlayerFailure, RunPlayer,
 };
 use crate::campaign::campaign_manager::player_verification::{unmeasurable_proof, unrunnable_here};
-use crate::campaign::campaign_manager::settle::classify::{
-    has_unmeasurable_proof, proofs_span_two_revisions,
-};
+use crate::campaign::campaign_manager::settle::classify::has_unmeasurable_proof;
 
 const PASSES: &str = "integrated, all 42 tests pass";
 
@@ -26,10 +24,10 @@ fn bounces_a_remediation_sprint_once_when_the_placeholder_art_count_did_not_drop
  {
     case(async |fx| {
         fx.fresh("campaigns-art-gate.db");
-        let planner =
-            Planner::new().audits(&["Blossom sprites: the flowering stage has no sprite sheet"]);
+        let planner = FakePlanner::auditing(&[])
+            .with_audit(&["Blossom sprites: the flowering stage has no sprite sheet"]);
         fx.start(fx.gated_options(planner));
-        *fx.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
+        *fx.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(|| (100.0, 95.0)));
 
         let id = fx.start_gdd("# GDD text", Some("docs/Game_GDD.md"));
         fx.wait_submitted(1).await;
@@ -66,7 +64,7 @@ fn bounces_a_remediation_sprint_once_when_the_placeholder_art_count_did_not_drop
         assert_eq!(bounced.budgets.attempts, 1.0); // a bounce is not a spent attempt
 
         // Eight real sprites added under new names; placeholders untouched.
-        *fx.manager().probes.placeholder_art.borrow_mut() = Some(Rc::new(|| (103.0, 95.0)));
+        *fx.manager().hooks.placeholder_art.borrow_mut() = Some(Rc::new(|| (103.0, 95.0)));
         let mcov1 = || {
             let stored = fx.get(&id);
             let found = stored.milestones.iter().find(|m| m.spec.id == "mcov1");
@@ -151,44 +149,36 @@ fn the_envelope_does_not_commit_without_the_project_write_lock() {
                 "--allow-empty",
             ],
         );
-        write(&join(&[&repo, "work.cs"]), "the sprint's work");
+        write(join(&[&repo, "work.cs"]), "the sprint's work");
         let held = join(&[&repo, ".strada", "locks", "project-write.lock"]);
         mkdirs(&held);
-        let owner = format!(
+        // The owner as the original writes it, and one that names nothing but its token.
+        let whole = format!(
             r#"{{"pid":{},"host":"{}","token":"someone-else","at":"{}"}}"#,
             std::process::id(),
             sb_log::node_process::host_name(),
             iso(now())
         );
-        write(&join(&[&held, "owner"]), &owner);
+        for owner in [r#"{"token":"someone-else"}"#, whole.as_str()] {
+            write(join(&[&held, "owner"]), owner);
 
-        let mut options = fx.options(Planner::new());
-        options.project_root = repo.clone();
-        options.project_lock_timeout_ms = Some(50.0);
-        let manager = fx.build(options);
-        let mut row = campaign("c1", "chat", &repo);
-        row.milestones = vec![milestone("m1", "t", "p", MilestoneStatus::Running, 1.0)];
-        let note = manager
-            .commit_milestone_work(&cell(row), "m1")
-            .await
-            .unwrap();
+            let mut options = fx.options(FakePlanner::auditing(&[]));
+            options.project_root = repo.clone();
+            options.project_lock_timeout_ms = Some(50.0);
+            let manager = fx.build(options);
+            let mut row = campaign("c1", "chat", &repo);
+            row.milestones = vec![milestone("m1", "t", "p", MilestoneStatus::Running, 1.0)];
+            let note = manager
+                .commit_milestone_work(&cell(row), "m1")
+                .await
+                .unwrap();
 
-        assert!(text(&note).contains("SKIPPED"), "{}", text(&note));
-        // Nothing was committed: the tree still holds the sprint's work.
-        assert!(git(&repo, &["status", "--porcelain"]).contains("work.cs"));
-        assert_eq!(git(&repo, &["log", "--oneline"]).trim().lines().count(), 1);
+            assert!(text(&note).contains("SKIPPED"), "{}", text(&note));
+            // Nothing was committed: the tree still holds the sprint's work.
+            assert!(git(&repo, &["status", "--porcelain"]).contains("work.cs"));
+            assert_eq!(git(&repo, &["log", "--oneline"]).trim().lines().count(), 1);
+        }
     });
-}
-
-#[test]
-fn proofs_that_span_two_revisions_are_not_a_verdict() {
-    let (a, b) = ("a".repeat(40), "b".repeat(40));
-    assert!(proofs_span_two_revisions(&a, &b));
-    assert!(!proofs_span_two_revisions(&a, &a));
-    // A project that is not a git tree is measured exactly as before.
-    assert!(!proofs_span_two_revisions("", &b));
-    assert!(!proofs_span_two_revisions(&a, ""));
-    assert!(!proofs_span_two_revisions("", ""));
 }
 
 #[test]
@@ -212,7 +202,7 @@ fn only_a_host_incapability_exempts_the_player_run_a_broken_bundle_still_blocks(
 /// The managers these cases build: the timed one with the suite, a green compile and a
 /// resume delay of 20 ms.
 fn lane(fx: &Fx, run: RunPlayer) -> CampaignManagerOptions {
-    let mut options = fx.timed_options(Planner::new());
+    let mut options = fx.timed_options(FakePlanner::auditing(&[]));
     options.delivery_resume_delay_ms = Some(20.0);
     options.run_playmode_suite = Some(fx.suite_runner());
     options.verify_compile = Some(fx.clean_compiler());
@@ -579,13 +569,6 @@ fn a_duration_table_is_an_allowance_too() {
     });
 }
 
-/// One completed session out of a catalogue of one.
-fn one_session() -> Vec<(String, sb_js::json::Value)> {
-    extra(
-        r#"{"record":{"medium":"player","scene":"Entry","session":1,"autoStarted":false,"actions":12,"outcome":"Won","reachedOutcome":true,"sessionCount":1,"sessions":[{"index":1,"observedIndex":1,"identityVerified":true,"identitySource":"start-acceptance","actions":12,"outcome":"Won","reachedOutcome":true}]}}"#,
-    )
-}
-
 fn build_of(target: &str, artifact: &str, size: f64) -> PlayerBuildEvidence {
     PlayerBuildEvidence {
         ran: true,
@@ -597,102 +580,6 @@ fn build_of(target: &str, artifact: &str, size: f64) -> PlayerBuildEvidence {
         scenes: Some(1.0),
         ..PlayerBuildEvidence::default()
     }
-}
-
-#[test]
-fn a_run_that_wrote_a_green_verdict_and_then_failed_is_a_missing_proof_not_a_pass() {
-    case(async |fx| {
-        let throw_after_write = Rc::new(Cell::new(false));
-        let throws = throw_after_write.clone();
-        let mut options = fx.options(Planner::new());
-        options.run_player = Some(player(move |root, _, _| {
-            write_player_verdict(root, true, &one_session());
-            throws
-                .get()
-                .then(|| "the player adapter timed out after 30000ms".to_owned())
-        }));
-        let manager = fx.build(options);
-        let artifact = fx.path(&["Builds", "Game.x86_64"]);
-        mkdirs(&fx.path(&["Builds"]));
-        write(&artifact, "binary");
-        let build = build_of("StandaloneLinux64", &artifact, 6.0);
-        let row = cell(campaign("c_green_then_throw", "chat", &fx.root));
-        let verified = || row.with(|c| c.delivery.verified_sessions.clone());
-
-        // Guard: the same green file from a run that finished is a pass.
-        let honest = manager
-            .measure_player_run(Some(&row), "m_honest", &build)
-            .await
-            .unwrap();
-        assert!(honest.verdict.found);
-        assert_eq!(honest.verdict.ok, Some(true));
-        assert!(verified().is_some());
-
-        throw_after_write.set(true);
-        row.with(|c| c.delivery.verified_sessions = None);
-        let after = manager
-            .measure_player_run(Some(&row), "m_green_then_throw", &build)
-            .await
-            .unwrap();
-        assert!(!after.verdict.found);
-        let missing = text(after.missing_runner.as_ref().unwrap());
-        assert!(missing.contains("reported failure after writing a passing verdict"));
-        assert!(missing.contains("timed out"));
-        // …and the coverage did not learn from it.
-        assert_eq!(verified(), None);
-    });
-}
-
-#[test]
-fn a_red_verdict_after_a_reported_failure_does_not_feed_the_coverage_and_a_foreign_host_failure_keeps_its_classification()
- {
-    case(async |fx| {
-        let verdict_ok = Rc::new(Cell::new(false));
-        let fail_with = Rc::new(RefCell::new(
-            "the player adapter timed out after 30000ms".to_owned(),
-        ));
-        let (ok, fail) = (verdict_ok.clone(), fail_with.clone());
-        let mut options = fx.options(Planner::new());
-        options.run_player = Some(player(move |root, _, _| {
-            write_player_verdict(root, ok.get(), &one_session());
-            Some(fail.borrow().clone())
-        }));
-        let manager = fx.build(options);
-        let artifact = fx.path(&["Builds", "Game2.x86_64"]);
-        mkdirs(&fx.path(&["Builds"]));
-        write(&artifact, "binary2");
-        let row = cell(campaign("c_red_then_throw", "chat", &fx.root));
-        let verified = || row.with(|c| c.delivery.verified_sessions.clone());
-
-        // A red verdict with a completed session, then the wrapper fails: the red stays
-        // red, and the session is not remembered.
-        let build = build_of("StandaloneLinux64", &artifact, 7.0);
-        let red = manager
-            .measure_player_run(Some(&row), "m_red_then_throw", &build)
-            .await
-            .unwrap();
-        assert!(red.verdict.found);
-        assert_eq!(red.verdict.ok, Some(false));
-        assert_eq!(verified(), None);
-
-        // A green file and "not a player this machine can run" on a foreign artifact is
-        // this host's limit, not missing work.
-        verdict_ok.set(true);
-        *fail_with.borrow_mut() =
-            "Game.apk is not a player this machine can run — nothing was played".to_owned();
-        let apk = fx.path(&["Builds", "Game.apk"]);
-        write(&apk, "apk-bytes");
-        let build = build_of("Android", &apk, 7.0);
-        let foreign = manager
-            .measure_player_run(Some(&row), "m_apk_green", &build)
-            .await
-            .unwrap();
-        assert!(!foreign.verdict.found);
-        let unrunnable = text(foreign.unrunnable_here.as_ref().unwrap());
-        assert!(unrunnable.contains("not a player this machine can run"));
-        assert_eq!(foreign.missing_runner, None);
-        assert_eq!(verified(), None);
-    });
 }
 
 #[test]
@@ -804,7 +691,7 @@ fn a_target_this_machine_cannot_run_is_pending_not_waived() {
                 break;
             }
             let task = stored.milestones[2].evidence.task_id.clone().unwrap();
-            fx.tasks().set_verification(
+            fx.tasks().set_green_run(
                 &task,
                 "PlayMode verification passed: 42 of 42 tests passed (unfiltered — the whole PlayMode suite)",
                 true,

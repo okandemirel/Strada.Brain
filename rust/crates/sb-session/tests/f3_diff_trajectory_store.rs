@@ -64,7 +64,7 @@ fn compare() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-session/F3-DIFF/cases.json"
     );
-    let fixture = json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(path).unwrap()).unwrap();
     let mut compared = 0;
     for case in list(&fixture, "cases") {
         let name = text(case, "name").unwrap().to_string_lossy();

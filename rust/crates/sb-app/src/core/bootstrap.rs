@@ -59,13 +59,20 @@ pub async fn bootstrap(
     host: Rc<BootHost>,
 ) -> Result<BootstrapResult, AppError> {
     let disposables = Rc::new(BootstrapDisposables::new());
-    match compose_all(options, host, disposables.clone()).await {
+    match return_awaited(compose_all(options, host, disposables.clone())).await {
         Ok(result) => Ok(result),
         Err(error) => {
             disposables.teardown().await;
             Err(error)
         }
     }
+}
+
+/// `return await f()`: the answer is handed on one turn after `f()` has it.
+async fn return_awaited<T>(future: impl Future<Output = T>) -> T {
+    let answer = future.await;
+    sb_rt::yield_now().await;
+    answer
 }
 
 async fn compose_all(
@@ -204,4 +211,30 @@ async fn compose_all(
         workspace_bus: runtime.workspace_bus,
         shutdown: runtime.shutdown,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::return_awaited;
+
+    #[test]
+    fn the_answer_of_the_boot_comes_one_turn_after_it_is_ready() {
+        let order = sb_rt::run(async {
+            let order = Rc::new(RefCell::new(Vec::new()));
+            let other = order.clone();
+            let task = sb_rt::start(async move {
+                sb_rt::yield_now().await;
+                other.borrow_mut().push("other");
+            });
+            return_awaited(std::future::ready(())).await;
+            order.borrow_mut().push("answer");
+            task.await;
+            let order = order.borrow().clone();
+            Ok::<_, String>(order)
+        });
+        assert_eq!(order.unwrap().unwrap(), ["other", "answer"]);
+    }
 }

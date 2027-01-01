@@ -192,7 +192,7 @@ impl Folder {
 
 /// The fake as the recording wrote it, from the template literal in `world.ts`.
 fn fake_script(name: &str) -> String {
-    let world = std::fs::read_to_string(
+    let world = sb_replay::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-extensions/W7-EXT2/world.ts"),
     )
     .unwrap();

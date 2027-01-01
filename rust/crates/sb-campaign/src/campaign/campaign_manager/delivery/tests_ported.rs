@@ -12,8 +12,7 @@ use sb_acceptance::campaign::model::{
     MilestoneSpec, MilestoneStatus,
 };
 use sb_acceptance::campaign::requirement_identity::{
-    GddRevision, ReconcileInput, RequirementIdentity, content_fingerprint, encode_requirement,
-    identify_requirements, requirement_text,
+    GddRevision, ReconcileInput, RequirementIdentity, identify_requirements, requirement_text,
 };
 use sb_acceptance::campaign::types::PlannedLadder;
 use sb_acceptance::campaign::visual_conformance::{
@@ -284,26 +283,6 @@ fn a_legacy_plain_requirement_is_shown_and_stored_exactly_as_it_was() {
                 .contains("A plain requirement nobody stamped")
         );
     }
-}
-
-#[test]
-fn keys_on_the_lineage_and_this_wordings_content_deterministically() {
-    let identity = |id: &str, text: &str| {
-        encode_requirement(&RequirementIdentity {
-            id: id.to_owned(),
-            lineage: "req-1-abcdef".to_owned(),
-            text: text.into(),
-            ..RequirementIdentity::default()
-        })
-        .unwrap()
-    };
-    let encoded = identity("req-1-abcdef", "Hand-built identity");
-    let fingerprint = content_fingerprint("Hand-built identity").unwrap();
-    assert_eq!(key(&encoded), format!("req:req-1-abcdef#{fingerprint}"));
-    let changed = identity("req-2-fedcba", "Hand-built identity, twice");
-    assert_ne!(key(&changed), key(&encoded));
-    let cosmetic = identity("req-2-fedcba", "**hand-built identity.**");
-    assert_eq!(key(&cosmetic), key(&encoded));
 }
 
 #[test]

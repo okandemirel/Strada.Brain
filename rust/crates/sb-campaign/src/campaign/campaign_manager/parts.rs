@@ -92,12 +92,12 @@ macro_rules! stand_in_async {
 impl CampaignManager {
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn set_other_parts(&self, parts: std::rc::Rc<dyn OtherParts>) {
-        *self.other_parts.borrow_mut() = Some(parts);
+        *self.hooks.other_parts.borrow_mut() = Some(parts);
     }
 
     #[cfg(any(test, feature = "test-hooks"))]
     fn other_parts(&self) -> Option<std::rc::Rc<dyn OtherParts>> {
-        self.other_parts.borrow().clone()
+        self.hooks.other_parts.borrow().clone()
     }
 
     pub(crate) fn call_submit_current_milestone(

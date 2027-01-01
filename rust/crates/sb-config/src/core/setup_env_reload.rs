@@ -30,12 +30,20 @@ pub fn reload_env_after_setup(options: ReloadEnvOptions<'_>) -> Result<(), Encry
         removed_keys,
         home_dir,
     } = options;
-    for key in SETUP_OWNED_ENV_KEYS {
-        env.remove(key);
-    }
-    for key in removed_keys {
-        env.remove(key);
-    }
+    // Windows' `process.env`, unlike another object, has a name in whatever letter case it is
+    // asked for.
+    let folds = cfg!(windows) && process_env.is_none();
+    let same = |a: &str, b: &str| {
+        if folds {
+            a.eq_ignore_ascii_case(b)
+        } else {
+            a == b
+        }
+    };
+    env.retain(|name, _| {
+        !SETUP_OWNED_ENV_KEYS.iter().any(|key| same(name, key))
+            && !removed_keys.iter().any(|key| same(name, key))
+    });
     let key = process_env.unwrap_or(env).get("DOTENV_KEY").cloned();
     check_vault(file, key.as_deref())?;
 
@@ -62,7 +70,12 @@ pub fn reload_env_after_setup(options: ReloadEnvOptions<'_>) -> Result<(), Encry
         {
             value.truncate(at);
         }
-        env.insert(key.to_string_lossy(), value);
+        let mut key = key.to_string_lossy();
+        // A name that is there keeps its letter case.
+        if folds && let Some(there) = env.keys().find(|name| same(name, &key)) {
+            key.clone_from(there);
+        }
+        env.insert(key, value);
     }
     Ok(())
 }

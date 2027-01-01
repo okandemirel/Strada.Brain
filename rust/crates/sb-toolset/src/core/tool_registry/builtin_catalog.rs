@@ -396,7 +396,9 @@ pub fn is_dotnet_cli_available() -> bool {
 
 pub(super) fn runs(program: &str, timeout: Duration) -> bool {
     let deadline = Instant::now() + timeout;
-    let Ok(mut child) = Command::new(program)
+    let mut command = Command::new(program);
+    sb_log::runtime_paths::apply_env(&mut command);
+    let Ok(mut child) = command
         .arg("--version")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

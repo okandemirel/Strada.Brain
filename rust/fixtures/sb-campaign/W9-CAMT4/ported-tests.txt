@@ -74,7 +74,7 @@ the project fingerprint on a filesystem whose clock ticks coarsely > an audit ac
 the project fingerprint on a filesystem whose clock ticks coarsely > an unchanged fresh tree still closes what the audit closed when the audit outlasts the settle window	coarse_clock::an_unchanged_fresh_tree_still_closes_when_the_audit_outlasts_the_settle_window
 the project fingerprint on a filesystem whose clock ticks coarsely > a fresh tree's fingerprint holds once its stamps settle, unless its bytes moved first	coarse_clock::a_fresh_trees_fingerprint_holds_once_its_stamps_settle_unless_its_bytes_moved_first
 the project fingerprint on a filesystem whose clock ticks coarsely > a fresh FIFO is fingerprinted by its stamps and never opened	compared by W9-CAM4: tests_part3::a_fresh_fifo_is_not_opened
-the project fingerprint on a filesystem whose clock ticks coarsely > a tree that settled before the walk is fingerprinted by its stamps alone	coarse_clock::a_tree_that_settled_before_the_walk_is_fingerprinted_by_its_stamps_alone (adds the fresh-ctime half to W9-CAM4 tests_part3::a_settled_tree_is_not_read)
+the project fingerprint on a filesystem whose clock ticks coarsely > a tree that settled before the walk is fingerprinted by its stamps alone	coarse_clock::a_tree_that_settled_before_the_walk_is_fingerprinted_by_its_stamps_alone (adds the fresh-ctime half to W9-CAM4 tests_part3::a_settled_tree_is_not_read)	[W11-FIX1: ported twice, a_settled_tree_is_not_read removed; its checks: tests_camt4/coarse_clock.rs]
 
 # src/campaign/campaign-manager-dispose.test.ts
 CampaignManager.dispose (COR-9) > detaches from task events and closes its store	dispose::detaches_from_task_events_and_closes_its_store

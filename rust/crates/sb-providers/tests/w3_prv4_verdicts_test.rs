@@ -487,8 +487,7 @@ fn files_its_verdicts_under_the_kind_it_was_chosen_for_not_the_one_its_prompt_re
 
 /// What the original showed for this run.
 fn read_with(report: &str, tools: &[(&str, bool)], files: &[&str]) -> RunEvidence {
-    static RECORDED: &str =
-        include_str!("../../../fixtures/sb-providers/W3-PRV4/run-evidence.json");
+    let recorded = sb_replay::fixture_str!("sb-providers/W3-PRV4/run-evidence.json");
     let tools = tools
         .iter()
         .map(|(tool, success)| Value::Array(vec![Value::from(*tool), Value::Bool(*success)]))
@@ -499,7 +498,7 @@ fn read_with(report: &str, tools: &[(&str, bool)], files: &[&str]) -> RunEvidenc
         Value::Array(tools),
         Value::Array(files),
     );
-    let recorded = json::parse(RECORDED).unwrap();
+    let recorded = json::parse(recorded).unwrap();
     let run = recorded
         .as_array()
         .unwrap()

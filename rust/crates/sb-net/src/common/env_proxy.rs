@@ -84,7 +84,7 @@ pub enum EnvProxySetup {
 
 /// `process.env`, for the functions that take an environment.
 pub fn process_env(name: &str) -> Option<String> {
-    std::env::var_os(name).map(|v| v.to_string_lossy().into_owned())
+    sb_log::runtime_paths::env_var(name)
 }
 
 fn value(env: &impl Fn(&str) -> Option<String>, upper: &str, lower: &str) -> Option<String> {
@@ -188,7 +188,10 @@ pub(crate) fn global_dispatcher() -> Option<Rc<Dispatcher>> {
     if let Some(set) = GLOBAL.with_borrow(Clone::clone) {
         return set;
     }
-    use_node_env_proxy(&|name| std::env::var_os(name).map(|v| v.to_string_lossy().into_owned()));
+    // Node reads these while it starts, before any `.env`.
+    use_node_env_proxy(&|name| {
+        sb_log::runtime_paths::startup_env_var_os(name).map(|v| v.to_string_lossy().into_owned())
+    });
     GLOBAL.with_borrow(|global| global.clone().flatten())
 }
 

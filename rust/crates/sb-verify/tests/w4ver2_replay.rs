@@ -718,7 +718,7 @@ fn recorded_cases_replay() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-verify/W4-VER2");
     assert_recorded(&fixtures.join("cases.json"));
     let held_out = fixtures.join("heldout.json");
-    if held_out.exists() {
+    if sb_replay::exists(&held_out) {
         assert_recorded(&held_out);
     }
     assert_recorded(&fixtures.join("review.json"));

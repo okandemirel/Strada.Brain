@@ -78,7 +78,7 @@ struct Sent {
 
 #[test]
 fn the_pinned_client_connects_anew_after_it_destroys_a_connection() {
-    let cases = json::parse(include_str!("../../../fixtures/sb-net/F1-DIFF/spare.json")).unwrap();
+    let cases = json::parse(sb_replay::fixture_str!("sb-net/F1-DIFF/spare.json")).unwrap();
     let mut failures = Vec::new();
     for case in cases.as_array().unwrap() {
         let text = |key| {

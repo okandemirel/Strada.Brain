@@ -105,7 +105,7 @@ impl CatalogPersist for ProviderModelCatalogStore {
 /// `<cwd>/.strada-memory`.
 pub fn resolve_provider_model_catalog_path(db_path: Option<&str>) -> String {
     let base = db_path.map(str::to_owned).unwrap_or_else(|| {
-        std::env::var_os("MEMORY_DB_PATH").map_or_else(
+        sb_log::runtime_paths::env_var_os("MEMORY_DB_PATH").map_or_else(
             || {
                 let cwd = std::env::current_dir()
                     .map(|d| d.to_string_lossy().into_owned())

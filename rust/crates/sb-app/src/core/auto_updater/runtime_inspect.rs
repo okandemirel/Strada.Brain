@@ -19,13 +19,28 @@ pub struct ProcessLine {
     pub command: String,
 }
 
+/// A runtime of the Rust engine: the program at the start of the line is this one (W10-SWT1).
+/// Node's runtimes are named by the pattern above, this engine's have no script to name.
+fn is_own_runtime(command: &str, program: &str) -> bool {
+    command
+        .strip_prefix(program)
+        .filter(|rest| !program.is_empty() && rest.starts_with(char::is_whitespace))
+        .and_then(|rest| rest.split_whitespace().next())
+        .is_some_and(|word| matches!(word, "start" | "cli" | "supervise"))
+}
+
 fn runtimes_only(lines: Vec<ProcessLine>) -> Vec<ProcessLine> {
     let Ok(mut runtime) = Regex::new(RUNTIME_COMMAND, "") else {
         return Vec::new();
     };
+    let program = std::env::current_exe()
+        .map(|exe| exe.to_string_lossy().into_owned())
+        .unwrap_or_default();
     lines
         .into_iter()
-        .filter(|line| runtime.test(&line.command).unwrap_or(false))
+        .filter(|line| {
+            runtime.test(&line.command).unwrap_or(false) || is_own_runtime(&line.command, &program)
+        })
         .collect()
 }
 
@@ -265,5 +280,23 @@ impl AutoUpdater {
             };
             Ok(Some(JsString::from(notice.as_str())))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_starting_with_this_program_and_a_runtime_command_is_a_runtime() {
+        let program = std::env::current_exe()
+            .map(|exe| exe.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let listed = parse_ps_runtime_processes(&format!(
+            "7 {program} start --channel web\n8 {program} supervise\n9 {program} status\n\
+             10 {program}-other start\n11 /usr/bin/env {program} start\n12 {program} cli\n"
+        ));
+        let pids: Vec<f64> = listed.iter().map(|line| line.pid).collect();
+        assert_eq!(pids, [7.0, 8.0, 12.0]);
     }
 }

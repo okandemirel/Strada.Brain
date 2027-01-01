@@ -46,7 +46,7 @@ fn every_odd_read_out() {
         "/../../fixtures/sb-app/W10-SET1"
     );
     let recorded =
-        json::parse(&fs::read_to_string(format!("{fixtures}/heldout-status.json")).unwrap());
+        json::parse(&sb_replay::read_to_string(format!("{fixtures}/heldout-status.json")).unwrap());
     let Value::Object(recorded) = &recorded.unwrap() else {
         panic!("no object")
     };

@@ -2045,6 +2045,7 @@ dependencies = [
  "sb-acceptance",
  "sb-agent",
  "sb-app",
+ "sb-backup",
  "sb-browser",
  "sb-budget",
  "sb-campaign",
@@ -2060,6 +2061,7 @@ dependencies = [
  "sb-instance",
  "sb-js",
  "sb-kernel",
+ "sb-launcher",
  "sb-learning",
  "sb-log",
  "sb-memory",
@@ -2167,6 +2169,7 @@ dependencies = [
  "sb-providers",
  "sb-records",
  "sb-replay",
+ "sb-retrieval",
  "sb-rt",
  "sb-security",
  "sb-sqlite",
@@ -2722,8 +2725,10 @@ version = "0.1.0"
 dependencies = [
  "sb-js",
  "sb-log",
+ "sb-replay",
  "sb-sqlite",
  "windows-sys 0.61.2",
+ "zstd",
 ]
 
 [[package]]

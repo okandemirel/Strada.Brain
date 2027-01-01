@@ -9,6 +9,8 @@ pub use confirmation::{
     CONFIRMATION_WAIT_LIMIT_MS, ConfirmationWait, WriteConfirmationOutcome,
     request_write_confirmation,
 };
+#[cfg(any(test, feature = "test-hooks"))]
+pub use gate::forget_questions;
 pub use gate::{AutonomyPolicy, ChatWriteCall, ChatWriteRuling, Ran, rule_on_chat_write};
 pub use scope::{
     ChatWorkContext, WaitingPerson, in_chat_lineage, inherit_write_hold, note_waiting_person,

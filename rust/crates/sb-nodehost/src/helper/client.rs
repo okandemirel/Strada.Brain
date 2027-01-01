@@ -155,6 +155,7 @@ fn lost() -> McpThrown {
 
 fn command(spec: &HelperSpec) -> Command {
     let mut command = Command::new(&spec.node);
+    sb_log::runtime_paths::apply_env(&mut command);
     command
         .arg(&spec.script)
         .stdin(Stdio::null())

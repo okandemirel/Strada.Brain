@@ -1496,7 +1496,7 @@ fn recorded_cases_of_w2_sec2_replay_equal() {
     }
     replay(&fixtures.join("cases.json"));
     let heldout = fixtures.join("heldout.json");
-    if heldout.exists() {
+    if sb_replay::exists(&heldout) {
         replay(&heldout);
     }
 }

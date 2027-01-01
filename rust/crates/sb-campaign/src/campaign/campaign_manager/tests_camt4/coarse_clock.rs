@@ -6,10 +6,8 @@ use std::rc::Rc;
 
 use sb_acceptance::campaign::model::{Campaign, CampaignState};
 
-use crate::campaign::campaign_planner::CoverageGaps;
-
-use super::super::fingerprint::{OPENED, PINNED_STAMPS};
-use super::{CampaignManager, Rig, advance, cell, js, matches, milestone, run_test, write};
+use super::super::fingerprint::{HASHED, OPENED, PINNED_STAMPS};
+use super::{CampaignManager, Rig, advance, cell, gaps, js, matches, milestone, run_test, write};
 
 const SECOND_NS: i128 = 1_000_000_000;
 
@@ -70,7 +68,7 @@ enum During {
 async fn audit_closing_req1(p: &Project, during: During) -> (Option<bool>, Vec<String>, bool) {
     let rig = &p.rig;
     let project = rig.project.clone();
-    *rig.planner.resolve.borrow_mut() = Some(Box::new(move |_, requirements| {
+    rig.planner.set_resolve(move |requirements| {
         if matches!(during, During::Rewrite | During::RewriteAndOutlast) {
             write(
                 format!("{project}/Assets/Game.cs"),
@@ -81,12 +79,8 @@ async fn audit_closing_req1(p: &Project, during: During) -> (Option<bool>, Vec<S
             // The clock moves past the window while the model answers.
             sb_rt::pass_virtual_time(10_000);
         }
-        Ok(CoverageGaps {
-            closed: requirements.to_vec(),
-            open: Vec::new(),
-            unasked: Vec::new(),
-        })
-    }));
+        gaps(requirements, &[], &[])
+    });
     let manager = rig.manager();
     let mut campaign: Campaign = rig.campaign("c_fp_tick", CampaignState::Executing);
     campaign.gdd_text = Some(js("# GDD"));
@@ -184,5 +178,18 @@ fn a_tree_that_settled_before_the_walk_is_fingerprinted_by_its_stamps_alone() {
         assert_eq!(OPENED.get(), 1);
         rewrite_same_length(&p.rig);
         assert_ne!(manager.project_fingerprint(), copied);
+
+        // The same on the file system's own stamps, the clock an hour past them.
+        let p = project();
+        PINNED_STAMPS.set((None, None));
+        sb_rt::use_virtual_time();
+        advance(3_600_000.0).await;
+        let manager = p.rig.manager();
+        HASHED.with(|h| h.borrow_mut().clear());
+        let settled = manager.project_fingerprint();
+        assert!(settled.starts_with("fp:"), "{settled}");
+        assert_eq!(manager.project_fingerprint(), settled);
+        let read = HASHED.with(|h| h.borrow().iter().any(|l| l.contains(":bytes=")));
+        assert!(!read, "a settled file was read");
     });
 }

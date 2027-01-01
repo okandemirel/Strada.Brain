@@ -1,10 +1,12 @@
 //! `common/runtime-paths.ts`: where the install, its configuration and its home are.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::ffi::OsString;
 use std::fmt;
 use std::io;
 use std::path::Path;
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::process::Command;
+use std::sync::{LazyLock, Mutex, PoisonError, RwLock, RwLockReadGuard};
 
 use sb_js::json::{self, Value};
 use sb_js::path;
@@ -50,22 +52,164 @@ pub struct RuntimePathOptions {
     pub source_checkout: Option<bool>,
 }
 
+/// What was laid over the process environment. The process's own environment is never changed:
+/// a reader asks here, and a child is handed the difference.
+#[derive(Default)]
+struct Laid {
+    /// The names whose value differs from the process's own.
+    set: BTreeMap<String, String>,
+    /// The names that were deleted.
+    removed: BTreeSet<String>,
+    /// The whole environment as the first lay left it.
+    loaded: Option<Env>,
+}
+
+/// Whether two names are the same variable: to Windows, and so to its `process.env`, letter case
+/// says nothing.
+fn same_name(a: &str, b: &str) -> bool {
+    if cfg!(windows) {
+        a.eq_ignore_ascii_case(b)
+    } else {
+        a == b
+    }
+}
+
+impl Laid {
+    fn is_removed(&self, name: &str) -> bool {
+        self.removed.iter().any(|gone| same_name(gone, name))
+    }
+}
+
+static LAID: LazyLock<RwLock<Laid>> = LazyLock::new(RwLock::default);
+
+fn laid() -> RwLockReadGuard<'static, Laid> {
+    LAID.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// From here on the process environment is `env`, which the program built over its own: what
+/// `process.env` holds in the original once a `.env` was loaded. `removed` are the names that
+/// were deleted from it.
+pub fn lay_env(env: &Env, removed: &[String]) {
+    let set = env
+        .iter()
+        .filter(|(name, value)| {
+            let own = std::env::var_os(name);
+            own.as_ref().map(|v| v.to_string_lossy()).as_deref() != Some(value.as_str())
+        })
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    let mut laid = LAID.write().unwrap_or_else(PoisonError::into_inner);
+    laid.set = set;
+    laid.removed.extend(removed.iter().cloned());
+    laid.removed
+        .retain(|name| !env.keys().any(|given| same_name(given, name)));
+    if laid.loaded.is_none() {
+        let loaded = text_env(vars_of(&laid));
+        laid.loaded = Some(loaded);
+    }
+}
+
+fn vars_of(laid: &Laid) -> Vec<(OsString, OsString)> {
+    let mut added = laid.set.clone();
+    let mut vars: Vec<(OsString, OsString)> = std::env::vars_os()
+        .filter_map(|(name, value)| {
+            let text = name.to_string_lossy();
+            if laid.is_removed(&text) {
+                return None;
+            }
+            let laid_as = added.keys().find(|k| same_name(k, &text)).cloned();
+            let value = laid_as
+                .and_then(|k| added.remove(&k))
+                .map_or(value, OsString::from);
+            Some((name, value))
+        })
+        .collect();
+    vars.extend(added.into_iter().map(|(k, v)| (k.into(), v.into())));
+    vars
+}
+
+/// A name that stands there twice has its first value.
+fn text_env(vars: Vec<(OsString, OsString)>) -> Env {
+    let mut env = Env::new();
+    for (name, value) in vars {
+        env.entry(name.to_string_lossy().into_owned())
+            .or_insert_with(|| value.to_string_lossy().into_owned());
+    }
+    env
+}
+
+/// `process.env` as a list, for a child or a store that takes all of it.
+pub fn env_vars() -> Vec<(OsString, OsString)> {
+    vars_of(&laid())
+}
+
 /// `process.env`.
 pub fn process_env() -> Env {
-    std::env::vars_os()
-        .map(|(k, v)| {
-            (
-                k.to_string_lossy().into_owned(),
-                v.to_string_lossy().into_owned(),
-            )
-        })
-        .collect()
+    text_env(env_vars())
+}
+
+/// Gives a child that inherits this process's environment what `process.env` differs in. Call it
+/// before the variables a site sets itself. Node hands the environment on as text: bytes that
+/// are not UTF-8 become U+FFFD.
+pub fn apply_env(command: &mut Command) {
+    for (name, value) in std::env::vars_os() {
+        if name.to_str().is_none() || value.to_str().is_none() {
+            command.env_remove(&name);
+            command.env(&*name.to_string_lossy(), &*value.to_string_lossy());
+        }
+    }
+    let laid = laid();
+    command.envs(&laid.set);
+    for name in &laid.removed {
+        command.env_remove(name);
+    }
+}
+
+/// `process.env[name]`.
+pub fn env_var_os(name: &str) -> Option<OsString> {
+    let laid = laid();
+    if laid.is_removed(name) {
+        return None;
+    }
+    match laid.set.iter().find(|(given, _)| same_name(given, name)) {
+        Some((_, value)) => Some(value.into()),
+        None => std::env::var_os(name),
+    }
+}
+
+/// [`env_var_os`] as text.
+pub fn env_var(name: &str) -> Option<String> {
+    env_var_os(name).map(|v| v.to_string_lossy().into_owned())
+}
+
+/// The value the program was started with, whatever the `.env` says: what Node itself reads
+/// while it starts, and what a script that loads no `.env` sees.
+pub fn startup_env_var_os(name: &str) -> Option<OsString> {
+    std::env::var_os(name)
+}
+
+/// The value right after the first `.env` was loaded: what a module of the original keeps when it
+/// reads a variable as it is imported, whatever is loaded later.
+pub fn loaded_env_var_os(name: &str) -> Option<OsString> {
+    match &laid().loaded {
+        Some(loaded) => loaded
+            .iter()
+            .find(|(given, _)| same_name(given, name))
+            .map(|(_, value)| value.into()),
+        None => std::env::var_os(name),
+    }
+}
+
+/// The whole environment right after the first `.env` was loaded, once one was laid: from then on
+/// no `.env` is to be read again but by the reload after the setup.
+pub fn loaded_env() -> Option<Env> {
+    laid().loaded.clone()
 }
 
 /// `os.homedir()`: `HOME` when set, empty or not, else the account's. On Windows it is
 /// `USERPROFILE` that counts.
 pub fn home_dir() -> String {
-    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+    env_var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(Into::into)
         .or_else(std::env::home_dir)
         .map(|p: std::path::PathBuf| p.to_string_lossy().into_owned())
@@ -276,4 +420,17 @@ pub fn initialize_runtime_environment(
         })?;
     }
     Ok(runtime)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::text_env;
+
+    /// As `process.env` of a Node started with `ZZ_A=1` and `ZZ_A=2`.
+    #[test]
+    fn a_name_that_stands_twice_has_its_first_value() {
+        let vars = ["1", "2"].map(|value| ("ZZ_A".into(), value.into()));
+        let env = text_env(vars.into());
+        assert_eq!(env.get("ZZ_A").map(String::as_str), Some("1"));
+    }
 }

@@ -153,7 +153,7 @@ fn launch(command: &str, args: &[String], env: &[(String, String)]) -> Result<Co
             String::from_utf8_lossy(&head).into_owned()
         }
     }
-    let own = |name: &str| std::env::var(name).ok();
+    let own = sb_log::runtime_paths::env_var;
     let cwd = std::env::current_dir()
         .map_or_else(|_| String::new(), |cwd| cwd.to_string_lossy().into_owned());
     let (path, path_ext, comspec) = (own("PATH"), own("PATHEXT"), own("comspec"));

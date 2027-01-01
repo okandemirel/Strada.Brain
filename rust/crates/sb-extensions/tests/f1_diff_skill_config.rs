@@ -23,10 +23,7 @@ fn symlink(
 
 #[test]
 fn a_folder_that_cannot_be_made_is_worded_as_the_original_words_it() {
-    let cases = json::parse(include_str!(
-        "../../../fixtures/sb-extensions/F1-DIFF/mkdir.json"
-    ))
-    .unwrap();
+    let cases = json::parse(sb_replay::fixture_str!("sb-extensions/F1-DIFF/mkdir.json")).unwrap();
     for case in cases.as_array().unwrap() {
         let text = |key| {
             case.get(key)

@@ -323,12 +323,14 @@ fn the_check_cases_replay_equal() {
 fn the_port_answers_as_the_original_did() {
     let fixtures =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-acceptance/W6-ACC1");
-    for file in ["cases-c.json", "heldout-c.json"] {
-        let path = fixtures.join(file);
-        if !path.exists() {
-            continue;
-        }
+    let held_out = fixtures.join("heldout-c.json");
+    let mut files = vec![fixtures.join("cases-c.json")];
+    if sb_replay::exists(&held_out) {
+        files.push(held_out);
+    }
+    for path in files {
         let mut cases = sb_replay::load_here(&path).unwrap();
+        assert!(!cases.is_empty(), "{}: no cases", path.display());
         // A file where a folder of the path should be is `ENOENT` to Windows, `ENOTDIR` to
         // Linux.
         if cfg!(windows) {

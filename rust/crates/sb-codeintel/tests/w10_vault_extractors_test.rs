@@ -21,7 +21,7 @@ fn fixture(rel: &str) -> String {
         "{}/../../fixtures/sb-retrieval/W10-VLT1/{rel}",
         env!("CARGO_MANIFEST_DIR")
     );
-    std::fs::read_to_string(at).unwrap()
+    sb_replay::read_to_string(at).unwrap()
 }
 
 fn extract(lang: VaultFileLang, path: &str, content: &str) -> ExtractOutput {

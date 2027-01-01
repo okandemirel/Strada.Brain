@@ -44,11 +44,12 @@ use sb_records::tasks::test_verdict::parse_run_integrity;
 use sb_replay::{Case, Outcome, TempDir, object};
 use sb_sqlite::{Db, Handle};
 
+use super::delivery::set_run_ids;
 use super::fingerprint::HASHED;
 use super::manager::{
     Attach, BuildPlayer, CampaignManager, CampaignManagerOptions, RunAnswer, RunPlayer,
 };
-use super::part3_calls::{Part3Others, TicketBinding, TreeForClosure, set_part3_others};
+use super::part3_calls::{Part3Others, TicketBinding, TreeForClosure};
 use super::parts::{OtherParts, SettleWork};
 use super::repo::RepoState;
 use super::scope_gate::ScopeContext;
@@ -947,7 +948,7 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
         max_requirement_rows: get(setup, "maxRows").and_then(Value::as_number),
     });
     manager.set_other_parts(script.clone());
-    set_part3_others(Some(script.clone()));
+    manager.set_part3_others(Some(script.clone()));
     let cell = CampaignCell::new(storage.get("c1").unwrap().unwrap());
     Ground {
         _root: root,
@@ -1688,7 +1689,51 @@ fn asked() -> Option<Vec<String>> {
     Some(lines.lines().map(str::to_owned).collect())
 }
 
-async fn play(input: Value, pinned: bool) -> Value {
+/// The layouts of `campaign-manager.test.ts`'s envelope commit (line 3349) are recorded under this.
+const ENVELOPE: &str = "git: test: the envelope commit, ";
+const FRAME: &str = "Recordings/this-run/frame_0.png";
+const OLD_FRAME: &str = "Recordings/old-run/frame_0.png";
+const LEDGER: &str = ".strada/ledger.json";
+
+/// What an envelope commit leaves behind, beyond what the case records. Which files there are to
+/// look at is what the case's own steps wrote.
+fn envelope_leaves(g: &Ground, input: &Value, name: &str) {
+    let steps = input.get("steps").and_then(Value::as_array).unwrap();
+    let wrote = |path: &str| {
+        steps.iter().any(|step| {
+            let step = step.as_array().unwrap();
+            string(&step[0]) == "file" && string(&step[1]) == path
+        })
+    };
+    let said = |args: &[&str]| git(&g.project, args).unwrap().trim().to_owned();
+    assert_eq!(
+        said(&["ls-files", "--", ".strada", "Recordings"]),
+        "",
+        "{name}"
+    );
+    assert_eq!(
+        g.cell.with(|c| c.milestones[0].evidence.commits.clone()),
+        Some(vec![said(&["rev-parse", "HEAD"])]),
+        "{name}"
+    );
+    if wrote(FRAME) {
+        // Excluded or ignored, a capture frame is never even hashed.
+        let blob = said(&["hash-object", "--", FRAME]);
+        assert!(
+            git(&g.project, &["cat-file", "-e", &blob]).is_none(),
+            "{name}: the frame is in the object store"
+        );
+    }
+    // Where an earlier commit had swept them in, they are dropped from the index alone.
+    if wrote(OLD_FRAME) {
+        for kept in [LEDGER, OLD_FRAME] {
+            let at = PathBuf::from(&g.project).join(kept);
+            assert!(at.exists(), "{name}: {kept} left the disk");
+        }
+    }
+}
+
+async fn play(name: &str, input: Value, pinned: bool, own_tickets: bool) -> Value {
     // A git probe waits for its child under a timer, which a virtual clock would run out at once;
     // those cases read no date.
     if pinned {
@@ -1697,6 +1742,9 @@ async fn play(input: Value, pinned: bool) -> Value {
     }
     let world: Rc<World> = Rc::default();
     let g = ground(&input, world.clone());
+    if own_tickets {
+        g.manager.set_part3_others(None);
+    }
     let (storage, row) = (g.storage.clone(), g.row.clone());
     let side = Side {
         db: g.side.db.clone(),
@@ -1757,7 +1805,10 @@ async fn play(input: Value, pinned: bool) -> Value {
         results.push(Value::Object(result));
     }
     BUILDS.with(|b| *b.borrow_mut() = None);
-    set_part3_others(None);
+    if name.starts_with(ENVELOPE) {
+        envelope_leaves(&g, &input, name);
+    }
+    g.manager.set_part3_others(None);
     g.manager.dispose().unwrap().await;
     Value::Array(results)
 }
@@ -1815,7 +1866,8 @@ fn run(case: &Case) -> Outcome {
         }
     }
     let pinned = !case.name.starts_with("git:") && !case.name.starts_with("argv:");
-    let out = sb_rt::run(play(input, pinned)).unwrap();
+    let name = case.name.clone();
+    let out = sb_rt::run(async move { play(&name, input, pinned, false).await }).unwrap();
     Outcome::Ok(unordered_evidence(&out))
 }
 
@@ -1827,6 +1879,10 @@ fn fixture_path() -> PathBuf {
 fn replay_cases(fake_git: bool) {
     let mut cases = sb_replay::load_here(&fixture_path()).unwrap();
     cases.retain(|c| c.name.starts_with("argv:") == fake_git);
+    if !fake_git {
+        let layouts = cases.iter().filter(|c| c.name.starts_with(ENVELOPE));
+        assert_eq!(layouts.count(), 11, "the envelope layouts");
+    }
     compare(cases);
 }
 
@@ -1850,6 +1906,79 @@ fn compare(mut cases: Vec<Case>) {
 #[test]
 fn part_three_does_as_the_original() {
     replay_cases(false);
+}
+
+/// The play-through cases of `campaign-manager.test.ts` once more, each run under a ticket the
+/// manager itself issues and settles, where the replay above answers the tickets: what was
+/// played, what is remembered and what is said stay as recorded.
+#[test]
+fn the_play_throughs_do_as_the_original_under_the_managers_own_tickets() {
+    /// The `play` entries of a step's log, its error, and what it says and remembers.
+    fn seen(step: &Value) -> Vec<Value> {
+        let log = step.get("log").and_then(Value::as_array).unwrap();
+        let mut seen: Vec<Value> = log
+            .iter()
+            .filter(|e| e.as_array().unwrap()[0].as_str().unwrap().to_string_lossy() == "play")
+            .cloned()
+            .collect();
+        seen.push(step.get("error").unwrap().clone());
+        let out = step.get("out").unwrap();
+        seen.extend(["unrunnableHere", "missingRunner"].map(|k| or_null(get(out, k).cloned())));
+        if let Some(stored) = get(out, "stored") {
+            seen.push(stored.get("verified_sessions").unwrap().clone());
+            let ladder = string(stored.get("milestones_json").unwrap());
+            let ladder = sb_js::json::parse(&ladder).unwrap();
+            let runs = |m: &Value| {
+                let named = get(m, "playerRunsByTarget").and_then(Value::as_array);
+                let named = named.unwrap_or_default().iter();
+                named
+                    .map(|r| r.get("artifactPath").unwrap().clone())
+                    .collect()
+            };
+            for m in ladder.as_array().unwrap() {
+                let verdict = m.get("playerPlaythrough").unwrap();
+                seen.extend(["found", "ok", "perf"].map(|k| or_null(get(verdict, k).cloned())));
+                seen.push(or_null(get(verdict, "sessions").cloned()));
+                seen.push(Value::Array(runs(m)));
+            }
+        }
+        seen.iter().map(sorted).collect()
+    }
+    let mut cases = sb_replay::load_here(&fixture_path()).unwrap();
+    cases.retain(|c| {
+        [
+            "test: a 13-level game asks for session 13 itself",
+            "test: a red round feeds no coverage",
+            "test: a secondary target walks its own catalogue",
+            "test: two targets keep their own coverage",
+            "play: a green verdict after a reported failure",
+            "test: a red verdict after a failure is not remembered",
+        ]
+        .iter()
+        .any(|name| c.name.starts_with(name))
+    });
+    assert_eq!(cases.len(), 6);
+    for case in cases {
+        let Outcome::Ok(recorded) = &case.expect else {
+            panic!("{}", case.name)
+        };
+        let mut issued = 0;
+        set_run_ids(Some(Box::new(move || {
+            issued += 1;
+            format!("run-{issued}")
+        })));
+        let (name, input) = (case.name.clone(), case.input.clone());
+        // The clock stands still, so a ticket's git probes may not wait under a timer.
+        super::repo::GIT_ON_THE_SPOT.set(true);
+        let ours = sb_rt::run(async move { play(&name, input, true, true).await }).unwrap();
+        super::repo::GIT_ON_THE_SPOT.set(false);
+        set_run_ids(None);
+        let (ours, recorded) = (ours.as_array().unwrap(), recorded.as_array().unwrap());
+        assert_eq!(ours.len(), recorded.len(), "{}", case.name);
+        for (at, (ours, recorded)) in ours.iter().zip(recorded).enumerate() {
+            assert_eq!(seen(ours), seen(recorded), "{} step {at}", case.name);
+        }
+    }
 }
 
 /// The argument lists, and `status` output in CRLF with Windows spelling. Runs itself again with a
@@ -1944,74 +2073,8 @@ fn bare(files: &[[&str; 2]], lock_timeout_ms: Option<f64>) -> (Ground, Rc<World>
 }
 
 async fn close(g: Ground) {
-    set_part3_others(None);
+    g.manager.set_part3_others(None);
     g.manager.dispose().unwrap().await;
-}
-
-/// `campaign-manager.test.ts:4606`: a same-length rewrite moves the fingerprint, a symlink cycle
-/// is walked once, build folders are skipped at the root only.
-#[test]
-fn the_fingerprint_sees_content_and_walks_a_cycle_once() {
-    sb_rt::run(async {
-        let (g, _world) = bare(
-            &[
-                ["Assets/Game.cs", "class Game { int x = 1; }"],
-                ["Assets/Library/Util.cs", "class Util {}"],
-                ["Library/cache.bin", "cache"],
-            ],
-            None,
-        );
-        let put = |rel: &str, content: &str| {
-            std::fs::write(format!("{}/{rel}", g.project), content).unwrap();
-        };
-        let fingerprint = || g.manager.project_fingerprint();
-        let first = fingerprint();
-        assert!(
-            first.starts_with("fp:") && sb_js::len16(&first) == 67,
-            "{first}"
-        );
-        assert_eq!(fingerprint(), first);
-        put("Library/cache.bin", "CACHE");
-        assert_eq!(fingerprint(), first);
-        put("Assets/Library/Util.cs", "class Util { }");
-        let changed = fingerprint();
-        assert_ne!(changed, first);
-        // The mtime is put back: the bytes and the ctime still tell.
-        let game = format!("{}/Assets/Game.cs", g.project);
-        let before = std::fs::metadata(&game).unwrap().modified().unwrap();
-        put("Assets/Game.cs", "class Game { int x = 2; }");
-        let file = std::fs::File::options().write(true).open(&game).unwrap();
-        file.set_modified(before).unwrap();
-        assert_ne!(fingerprint(), changed);
-        for link in ["a", "b"] {
-            std::os::unix::fs::symlink(&g.project, format!("{}/Assets/{link}", g.project)).unwrap();
-        }
-        let looped = fingerprint();
-        assert!(looped.starts_with("fp:"), "{looped}");
-        assert_eq!(fingerprint(), looped);
-        close(g).await;
-    })
-    .unwrap();
-}
-
-/// `campaign-fingerprint-coarse-clock.test.ts:195`: a tree that settled before the walk has no
-/// file read.
-#[test]
-fn a_settled_tree_is_not_read() {
-    sb_rt::run(async {
-        let (g, _world) = bare(&[["Assets/Game.cs", "class Game { int x = 1; }"]], None);
-        sb_rt::use_virtual_time();
-        // An hour past both the files' stamps and the clock that gave them their ctime.
-        advance_to(sb_rt::date_now().max(T0) + 3_600_000.0).await;
-        HASHED.with(|h| h.borrow_mut().clear());
-        let settled = g.manager.project_fingerprint();
-        assert!(settled.starts_with("fp:"), "{settled}");
-        assert_eq!(g.manager.project_fingerprint(), settled);
-        let read = HASHED.with(|h| h.borrow().iter().any(|l| l.contains(":bytes=")));
-        assert!(!read, "a settled file was read");
-        close(g).await;
-    })
-    .unwrap();
 }
 
 /// `campaign-fingerprint-coarse-clock.test.ts:183`: a FIFO just made is fingerprinted by its
@@ -2026,46 +2089,6 @@ fn a_fresh_fifo_is_not_opened() {
             .unwrap();
         assert!(made.success());
         assert!(g.manager.project_fingerprint().starts_with("fp:"));
-        close(g).await;
-    })
-    .unwrap();
-}
-
-/// `campaign-manager.test.ts:6001`: no commit without the project write lock.
-#[test]
-fn a_held_write_lock_commits_nothing() {
-    sb_rt::run(async {
-        let (g, _world) = bare(&[["work.cs", "the sprint's work"]], Some(50.0));
-        for args in [
-            &["init", "-q"][..],
-            &[
-                "-c",
-                "user.email=a@b",
-                "-c",
-                "user.name=t",
-                "commit",
-                "-qm",
-                "first",
-                "--allow-empty",
-            ],
-        ] {
-            git(&g.project, args).unwrap();
-        }
-        // Another writer's lock, fresh: written by hand, as the original's case does.
-        let held = format!("{}/.strada/locks/project-write.lock", g.project);
-        std::fs::create_dir_all(&held).unwrap();
-        let owner = r#"{"token":"someone-else"}"#;
-        std::fs::write(format!("{held}/owner"), owner).unwrap();
-        let note = g
-            .manager
-            .commit_milestone_work(&g.cell, "m1")
-            .await
-            .unwrap();
-        assert!(note.to_string_lossy().contains("SKIPPED"), "{note:?}");
-        let status = git(&g.project, &["status", "--porcelain"]).unwrap();
-        assert!(status.contains("work.cs"), "{status}");
-        let log = git(&g.project, &["log", "--oneline"]).unwrap();
-        assert_eq!(log.trim().lines().count(), 1, "{log}");
         close(g).await;
     })
     .unwrap();

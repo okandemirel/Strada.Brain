@@ -18,10 +18,12 @@ use sb_js::json::{self, Value};
 use sb_js::number::{number_to_string, to_number};
 use sb_rt::Task;
 
-const RECORDED: &str = include_str!("../../../fixtures/sb-app/W10-SET2/pure/heldout.json");
+fn recorded() -> &'static str {
+    sb_replay::fixture_str!("sb-app/W10-SET2/pure/heldout.json")
+}
 
 fn cases(key: &str) -> Vec<Value> {
-    list(&json::parse(RECORDED).unwrap(), key)
+    list(&json::parse(recorded()).unwrap(), key)
 }
 
 fn list(of: &Value, key: &str) -> Vec<Value> {
@@ -152,7 +154,7 @@ fn owned_and_default_keys() {
             texts(&case, "keys")
         );
     }
-    let recorded = json::parse(RECORDED).unwrap();
+    let recorded = json::parse(recorded()).unwrap();
     assert_eq!(
         *TERMINAL_WIZARD_DEFAULT_ENV_KEYS,
         texts(&recorded, "defaults")

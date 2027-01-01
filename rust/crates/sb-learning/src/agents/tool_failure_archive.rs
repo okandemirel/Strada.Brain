@@ -25,11 +25,12 @@ pub const ARCHIVE_KEEP_DAYS: f64 = 14.0;
 /// `os.tmpdir()`.
 fn tmp_dir() -> String {
     if cfg!(windows) {
-        return sb_log::node_process::windows_tmpdir(|name| std::env::var(name).ok());
+        return sb_log::node_process::windows_tmpdir(sb_log::runtime_paths::env_var);
     }
     let given = ["TMPDIR", "TMP", "TEMP"]
         .iter()
-        .filter_map(std::env::var_os)
+        .copied()
+        .filter_map(sb_log::runtime_paths::env_var_os)
         .map(|v| v.to_string_lossy().into_owned())
         .find(|v| !v.is_empty())
         .unwrap_or_else(|| "/tmp".to_owned());

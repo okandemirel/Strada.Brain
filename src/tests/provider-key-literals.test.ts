@@ -16,6 +16,10 @@
  *
  * Detector for docs/contracts/provider-key-literals.md, rule no-provider-key-literal.
  */
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { zstdCompressSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SECRET_PATTERNS, type SecretPattern } from "../security/secret-patterns.js";
 import { fakeKey } from "./helpers/fake-key.js";
@@ -91,6 +95,18 @@ describe("no provider-key literal in a publishable file (docs/contracts/provider
     expect(providerKeyFindings("x.ts", written, providerPatterns())).toEqual(["x.ts:2 openai_api_key"]);
     const source = 'const key = fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz0123456789");\n';
     expect(providerKeyFindings("x.ts", source, providerPatterns())).toEqual([]);
+  });
+
+  it("finds a key inside a packed file", () => {
+    const folder = mkdtempSync(join(tmpdir(), "key-packed-"));
+    try {
+      const built = fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz0123456789");
+      writeFileSync(join(folder, "cases.json.zst"), zstdCompressSync(`{\n"key":"${built}"}\n`));
+      const text = readPublishableText("cases.json.zst", folder);
+      expect(providerKeyFindings("cases.json.zst", text ?? "", providerPatterns())).toEqual(["cases.json.zst:2 openai_api_key"]);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("no publishable file holds a line a provider key pattern matches", () => {

@@ -813,7 +813,7 @@ fn replay(op: &'static str) {
     let temp = Rc::new(TempDir::new("runtime"));
     create_logger("debug", &temp.at("log")).unwrap();
     let number = Cell::new(0);
-    let all = fs::read_to_string(fixtures().join("runtime.json")).unwrap();
+    let all = sb_replay::read_to_string(fixtures().join("runtime.json")).unwrap();
     let kept: Vec<&str> = all
         .lines()
         .filter(|line| line.contains(&format!("\"op\":\"{op}\"")))

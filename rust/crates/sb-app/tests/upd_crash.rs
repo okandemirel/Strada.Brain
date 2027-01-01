@@ -35,7 +35,7 @@ mod unix {
     fn scenario(name: &str) -> Value {
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../fixtures/sb-app/W10-UPD1/updater.json");
-        let parsed = json::parse(&fs::read_to_string(fixture).unwrap()).unwrap();
+        let parsed = json::parse(&sb_replay::read_to_string(fixture).unwrap()).unwrap();
         let cases = parsed.get("cases").unwrap().as_array().unwrap();
         cases
             .iter()

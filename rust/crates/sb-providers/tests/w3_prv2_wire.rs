@@ -661,13 +661,13 @@ fn replay_recorded_cases() {
     let home = temp.path();
     sb_log::create_logger("debug", &temp.join("replay.log")).unwrap();
     let mut failures = Vec::new();
+    let mut played = 0;
     for file in ["cases.json", "heldout.json", "checks.json"] {
-        let Ok(content) = fs::read_to_string(dir.join(file)) else {
-            continue;
-        };
+        let content = sb_replay::read_to_string(dir.join(file)).unwrap();
         let fixture = json::parse(&content).unwrap();
         let cases = list(&fixture, "cases").to_vec();
         assert!(!cases.is_empty());
+        played += cases.len();
         let home = home.clone();
         let failed = run(async move {
             let sink = Sink::start(Box::new(|_| None)).unwrap();
@@ -683,6 +683,7 @@ fn replay_recorded_cases() {
         .unwrap();
         failures.extend(failed);
     }
+    assert!(played >= 2137, "only {played} cases were played");
     let shown = failures
         .iter()
         .take(std::env::var("SHOW").map_or(8, |n| n.parse().unwrap()))

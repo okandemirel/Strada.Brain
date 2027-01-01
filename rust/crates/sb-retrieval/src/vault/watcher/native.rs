@@ -157,7 +157,7 @@ impl NativeBackend {
 fn polling_override(options: &WatchOptions) -> (bool, Option<f64>) {
     let mut polling = options.use_polling;
     let mut interval = options.interval;
-    if let Some(raw) = std::env::var_os("CHOKIDAR_USEPOLLING") {
+    if let Some(raw) = sb_log::runtime_paths::env_var_os("CHOKIDAR_USEPOLLING") {
         let lower = sb_js::to_lower_case(&raw.to_string_lossy());
         polling = match lower.as_str() {
             "false" | "0" => false,
@@ -165,7 +165,7 @@ fn polling_override(options: &WatchOptions) -> (bool, Option<f64>) {
             other => !other.is_empty(),
         };
     }
-    if let Some(raw) = std::env::var_os("CHOKIDAR_INTERVAL")
+    if let Some(raw) = sb_log::runtime_paths::env_var_os("CHOKIDAR_INTERVAL")
         && !raw.is_empty()
     {
         interval = Some(sb_js::number::parse_int(&raw.to_string_lossy(), 10));

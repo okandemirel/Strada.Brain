@@ -155,7 +155,7 @@ fn replay(fixture: &str, change: impl Fn(&str, &mut Campaign)) {
         "{}/../../fixtures/sb-acceptance/F3-DIFF/{fixture}",
         env!("CARGO_MANIFEST_DIR")
     );
-    let fixture = json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(path).unwrap()).unwrap();
     let mut failed = Vec::new();
     for case in fixture.get("cases").unwrap().as_array().unwrap() {
         let op = text(case, "op").to_string_lossy();

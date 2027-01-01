@@ -50,7 +50,7 @@ pub(super) struct SessionState {
 }
 
 fn env_int(name: &str, default: &str) -> f64 {
-    let value = std::env::var_os(name).map(|v| v.to_string_lossy().into_owned());
+    let value = sb_log::runtime_paths::env_var(name);
     parse_int(value.as_deref().unwrap_or(default), 10)
 }
 
@@ -169,7 +169,8 @@ pub(super) async fn get_or_create_session(
         return Ok(session);
     }
 
-    let headless = std::env::var_os("BROWSER_HEADLESS").is_none_or(|v| v != "false");
+    let headless =
+        sb_log::runtime_paths::env_var_os("BROWSER_HEADLESS").is_none_or(|v| v != "false");
     let mut browser = None;
     let mut context = None;
     let outcome = create_session(

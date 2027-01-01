@@ -16,7 +16,7 @@ pub(crate) mod ticket;
 pub(crate) use claims::Claims;
 
 #[cfg(any(test, feature = "test-hooks"))]
-pub use cam4::{Cam4Parts, LedgerRead, RepoState, set_cam4_parts};
+pub use cam4::{Cam4Parts, LedgerRead, RepoState};
 #[cfg(any(test, feature = "test-hooks"))]
 pub use ticket::set_run_ids;
 

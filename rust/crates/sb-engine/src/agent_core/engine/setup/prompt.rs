@@ -29,7 +29,7 @@ pub async fn compute_vault_context(
     let Some(vaults) = deps.vault_registry() else {
         return Ok(JsString::new());
     };
-    let env = std::env::var("VAULT_CONTEXT_BUDGET_TOKENS").ok();
+    let env = sb_log::runtime_paths::env_var("VAULT_CONTEXT_BUDGET_TOKENS");
     let built = start(build_vault_project_context(VaultProjectContextInput {
         vaults: Box::new(move || vaults()),
         user_message,

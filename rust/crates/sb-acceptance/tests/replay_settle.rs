@@ -583,7 +583,7 @@ fn the_recorded_cases_match() {
 #[test]
 fn the_held_out_cases_match() {
     let held = fixture("heldout-settle.json");
-    if held.exists() {
+    if sb_replay::exists(&held) {
         check(&held);
     }
     if let Some(more) = std::env::var_os("SB_HELD_OUT_SETTLE") {

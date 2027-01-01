@@ -7,10 +7,16 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Reading the packed fixtures. Only development dependencies take it: a product that links this
+# crate for its tools (the sink) links no decompressor for them.
+fixtures = ["dep:zstd"]
+
 [dependencies]
 sb-js.workspace = true
 # `stat` and `symlink` as Node has them, for the trees a shadow run compares.
 sb-log.workspace = true
+zstd = { version = "0.13", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 # The job object that holds what a shadow run starts.
@@ -21,6 +27,8 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+# The tests of this crate read fixtures too.
+sb-replay = { path = ".", features = ["fixtures"] }
 # For the proofs of the tools only: the tools themselves link no database.
 sb-sqlite.workspace = true
 

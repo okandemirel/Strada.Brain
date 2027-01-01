@@ -19,5 +19,5 @@ pub fn workspace_copy_excludes(env: &dyn Fn(&str) -> Option<String>) -> Vec<Stri
 
 /// `process.env[name]`.
 pub fn process_env(name: &str) -> Option<String> {
-    std::env::var_os(name).map(|value| value.to_string_lossy().into_owned())
+    sb_log::runtime_paths::env_var(name)
 }

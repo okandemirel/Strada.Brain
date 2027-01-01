@@ -377,3 +377,10 @@ Not verified. The tests list every differing case by name.
 - `mtimeMs` of the env file, the runtime lock and the project write lock is `sec * 1e3 + nsec / 1e6`, as Node rounds it.
 - `sb-devtools` takes real paths without `\\?\` (`main`, `link_end`).
 - `mtimeMs`/`atimeMs` off Unix are now `sec * 1e3 + nsec / 1e6` (Node's formula) in sb-retrieval (vault node, watcher), sb-unity and sb-acceptance too. Times read through code shared with Linux (codeintel sync, skill cache age, session expiry) keep their formula: it may differ from Node in the last digit on every platform.
+
+## Merge of `feat/rust-next` (`08d9aab9`: W10-ENV1, W10-SWT1, W10-BOOT2, W11-FIX1)
+
+- Environment reads added for Windows go through `sb_log::runtime_paths`; `win_program::std_command` gives its child `apply_env`. `sb-app/src/index/mod.rs` (upstream) asked `std::env` for `STRADA_NODE_PATH`, which upstream's own `w10_env1_reads` refuses: it takes the startup value now.
+- On Windows the names of what is laid over the environment are matched without letter case (`runtime_paths::same_name`), and a `.env` does not override a name that differs only in case (`sb-app`, `overlay_dotenv`), as `process.env` has it; `reload_env_after_setup` does the same on the process's own map. Not run on Windows.
+- The Windows fixtures and `path-win32.json`, `cross-spawn.json` are stored packed (`pack.mjs`).
+- No upstream test was made Unix-only.

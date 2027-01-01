@@ -11,7 +11,7 @@ use sb_providers::agents::providers::provider_knowledge::*;
 fn a_context_window_scores_as_in_node() {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-providers/F3-DIFF/score-cases.json");
-    let fixture = json::parse(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let fixture = json::parse(&sb_replay::read_to_string(file).unwrap()).unwrap();
     let cases = fixture.get("cases").and_then(Value::as_array).unwrap();
     assert!(cases.len() >= 30);
     let mut wrong = Vec::new();

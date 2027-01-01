@@ -109,7 +109,9 @@ const MAX_BUFFER: usize = 1024 * 1024;
 /// once it has ended, and counts against `maxBuffer` too.
 fn committed_files(project_root: &str) -> Option<Vec<u8>> {
     let deadline = Instant::now() + Duration::from_millis(20_000);
-    let mut child = Command::new("git")
+    let mut git = Command::new("git");
+    sb_log::runtime_paths::apply_env(&mut git);
+    let mut child = git
         .args(["-C", project_root, "ls-files", "--", ACCEPTANCE_DIR])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

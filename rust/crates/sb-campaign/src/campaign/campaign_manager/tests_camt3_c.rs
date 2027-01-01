@@ -29,7 +29,7 @@ fn user_cancel(h: &Harness, task_id: &str) {
 }
 
 fn cancelled(h: &Harness, task_id: &str) -> bool {
-    h.tasks().cancelled.borrow().iter().any(|t| t == task_id)
+    h.tasks().was_cancelled(task_id)
 }
 
 fn state(h: &Harness, id: &str) -> CampaignState {
