@@ -197,9 +197,11 @@ impl DaemonProcess for SystemProcess {
                     heard.channel.take();
                     let signal = status.signal().and_then(signal_name);
                     // A signal without a name reads as an exit with code 0.
-                    let code = status
-                        .code()
-                        .or(if signal.is_none() { Some(0) } else { None });
+                    let code = status.code().map(i64::from).or(if signal.is_none() {
+                        Some(0)
+                    } else {
+                        None
+                    });
                     (heard.listener)(super::DaemonChildEvent::Exit { code, signal });
                     Ok(())
                 });

@@ -224,7 +224,7 @@ async fn timeline(input: Value, marker: String) -> Value {
             "exit" => {
                 if let Some((_, listener)) = child() {
                     listener(DaemonChildEvent::Exit {
-                        code: op[2].as_number().map(|c| c as i32),
+                        code: op[2].as_number().map(|c| c as i64),
                         signal: op[3].as_str().map(|s| s.to_string_lossy()),
                     });
                 }

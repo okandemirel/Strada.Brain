@@ -1,0 +1,8 @@
+{"unit":"sb-app/W10-WIN3/exit-codes","cases":[
+{"name":"exit 0","op":"exit","in":0,"ok":{"code":0,"signal":null}},
+{"name":"exit 7","op":"exit","in":7,"ok":{"code":7,"signal":null}},
+{"name":"exit 256","op":"exit","in":256,"ok":{"code":0,"signal":null}},
+{"name":"exit -1","op":"exit","in":-1,"ok":{"code":255,"signal":null}},
+{"name":"exit -1073741819","op":"exit","in":-1073741819,"ok":{"code":5,"signal":null}},
+{"name":"exit -1073741510","op":"exit","in":-1073741510,"ok":{"code":58,"signal":null}}
+]}

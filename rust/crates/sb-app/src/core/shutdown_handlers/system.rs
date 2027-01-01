@@ -125,12 +125,18 @@ fn watch_signal(name: &'static str, listeners: Listeners) {
 #[cfg(windows)]
 fn watch_signal(name: &'static str, listeners: Listeners) {
     match name {
-        "SIGINT" => detach("shutdown-signal", async move {
-            while tokio::signal::ctrl_c().await.is_ok() {
-                dispatch(&listeners, name, &ProcEvent::Signal);
-            }
-            Ok(())
-        }),
+        "SIGINT" => {
+            // One listener throughout: with none, the system ends the process at a Ctrl+C.
+            let Ok(mut interrupts) = tokio::signal::windows::ctrl_c() else {
+                return;
+            };
+            detach("shutdown-signal", async move {
+                while interrupts.recv().await.is_some() {
+                    dispatch(&listeners, name, &ProcEvent::Signal);
+                }
+                Ok(())
+            });
+        }
         "SIGHUP" => {
             let Ok(mut closed) = tokio::signal::windows::ctrl_close() else {
                 return;

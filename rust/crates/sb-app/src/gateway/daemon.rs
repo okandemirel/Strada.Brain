@@ -28,7 +28,8 @@ pub const SHUTDOWN_IPC_MESSAGE: &str = r#"{"type":"strada:shutdown"}"#;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DaemonChildEvent {
     Exit {
-        code: Option<i32>,
+        /// Windows' codes are unsigned: a crash is `3221225477`.
+        code: Option<i64>,
         signal: Option<String>,
     },
     /// The `error` event: the message of the error.
@@ -283,10 +284,10 @@ impl Daemon {
         info("Child process spawned", Some(meta));
     }
 
-    fn on_child_exit(&self, spawn_time: f64, code: Option<i32>, signal: Option<String>) {
+    fn on_child_exit(&self, spawn_time: f64, code: Option<i64>, signal: Option<String>) {
         const STABLE_UPTIME_MS: f64 = 5.0 * 60.0 * 1000.0;
         let mut meta = Meta::new();
-        let code_value = code.map_or(Value::Null, |c| Value::Number(f64::from(c)));
+        let code_value = code.map_or(Value::Null, |c| Value::Number(c as f64));
         let signal_value = signal.as_deref().map_or(Value::Null, Value::from);
         meta.insert("code", code_value);
         meta.insert("signal", signal_value);
@@ -343,7 +344,7 @@ impl Daemon {
 
     /// Says where it can be heard that nothing runs any more: a marker the next boot reports, a
     /// Telegram message when configured, and a failing exit code.
-    fn give_up(&self, code: Option<i32>, signal: Option<String>) {
+    fn give_up(&self, code: Option<i64>, signal: Option<String>) {
         error(
             &format!(
                 "Maximum restart attempts ({}) reached. Daemon stopping.",
@@ -359,7 +360,7 @@ impl Daemon {
             restarts: self.0.restart_count.get(),
             max_restarts: self.0.max_restarts,
             last_exit: LastExit {
-                code: code.map(f64::from),
+                code: code.map(|c| c as f64),
                 signal,
             },
             entry_point: self.0.entry_point.clone(),

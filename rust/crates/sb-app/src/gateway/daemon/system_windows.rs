@@ -18,9 +18,9 @@ use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_BREAKAWAY_OK,
-    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK,
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-    SetInformationJobObject,
+    JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JobObjectExtendedLimitInformation, SetInformationJobObject,
 };
 use windows_sys::Win32::System::Threading::TerminateProcess;
 
@@ -138,6 +138,7 @@ fn join_job(process: RawHandle) {
             let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
             info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_BREAKAWAY_OK
                 | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK
+                | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
                 | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
             let size = u32::try_from(size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()).ok()?;
             SetInformationJobObject(
@@ -247,7 +248,7 @@ impl DaemonProcess for SystemProcess {
                     let signal = heard.killed.get().map(str::to_owned);
                     let code = match signal {
                         Some(_) => None,
-                        None => status.code(),
+                        None => status.code().map(|code| i64::from(code.cast_unsigned())),
                     };
                     (heard.listener)(super::DaemonChildEvent::Exit { code, signal });
                     Ok(())
@@ -287,8 +288,12 @@ impl DaemonProcess for SystemProcess {
         if name != "SIGINT" {
             return;
         }
+        // One listener throughout: with none, the system ends the process at a Ctrl+C.
+        let Ok(mut interrupts) = tokio::signal::windows::ctrl_c() else {
+            return;
+        };
         detach("daemon-signal", async move {
-            while tokio::signal::ctrl_c().await.is_ok() {
+            while interrupts.recv().await.is_some() {
                 handler();
             }
             Ok(())
