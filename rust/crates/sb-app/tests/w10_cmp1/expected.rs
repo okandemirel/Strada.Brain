@@ -143,6 +143,57 @@ pub fn written() -> Vec<Expected> {
         .collect()
 }
 
+/// A delegate keeps a memory of its own, with the same two omissions as the daemon's.
+pub fn delegation() -> Vec<Expected> {
+    let mut out = all();
+    out.extend([
+        (AGENT_SCHEMA, "idx_patterns_confidence", MEM1),
+        (AGENT_SCHEMA, "\"name\":\"idx_patterns_key\"", MEM1),
+        (AGENT_SCHEMA, "idx_patterns_key_unique", MEM1),
+        (AGENT_SCHEMA, "sqlite_autoindex_patterns_1", MEM1),
+        (AGENT_SCHEMA, "sqlite_autoindex_patterns_2", MEM1),
+        (AGENT_SCHEMA, "\"name\":\"patterns\"", MEM1),
+        (
+            "home/memory/agents/<agent>/memory.db table_info patterns",
+            "only original",
+            MEM1,
+        ),
+        (
+            "home/memory/agents/<agent>/memory.db rows patterns",
+            "only original",
+            MEM1,
+        ),
+        (
+            "home/memory/agents/<agent>/hnsw/hnsw.index",
+            "96 bytes",
+            RET1,
+        ),
+        (
+            "home/memory/agents/<agent>/hnsw/hnsw.index",
+            "strada-exact-v1",
+            RET1,
+        ),
+        (
+            "home/memory/agents/<agent>/hnsw/metadata.json",
+            "\"indexFormat\":\"hnswlib\"",
+            RET1,
+        ),
+        (
+            "home/memory/agents/<agent>/hnsw/metadata.json",
+            "\"indexFormat\":\"strada-exact-v1\"",
+            RET1,
+        ),
+        (
+            "home/memory/agents/<agent>/hnsw/metadata.json",
+            "\"quantizedVectors\":[]",
+            RET1_QUANTIZED,
+        ),
+    ]);
+    out
+}
+
+const AGENT_SCHEMA: &str = "home/memory/agents/<agent>/memory.db schema";
+
 /// Lines of the log that each vault writes on its own: the vaults index side by side, so no
 /// order holds among them or against the rest. Only that both sides have them is compared.
 pub const UNPLACED: &[&str] = &[

@@ -34,6 +34,7 @@ fn main() {
     run::chat_turn_on_a_written_home();
     run::chat_turn_on_a_strada_project();
     run::task_cancelled_while_the_provider_thinks();
+    run::delegation();
 }
 
 #[cfg(not(unix))]
@@ -47,6 +48,7 @@ mod run {
     use sb_js::JsString;
     use sb_js::json::Value;
     use sb_replay::shadow::{Bench, Effects, Seed, Side};
+    use sb_replay::sink::Reply;
 
     use sb_replay::shadow::{Running, ShadowError};
 
@@ -188,6 +190,54 @@ mod run {
             });
             (effects.unwrap_or_else(|e| panic!("{e}")), frames)
         });
+    }
+
+    /// The model asks a delegate, whose answer comes back to it. The first call is refused while
+    /// the turn is still planning, so it asks again.
+    pub fn delegation() {
+        const CALL: &str = r#"{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"delegate_analysis","arguments":{"task":"Count the scripts."}}}]},"done":true,"prompt_eval_count":10,"eval_count":3}"#;
+        let answers = world::answers(|_| Some("Recorded reply.".to_owned()));
+        let bench = bench()
+            .with_sink(move || {
+                let mut answer = answers();
+                Box::new(move |request| {
+                    let body = String::from_utf8_lossy(&request.body);
+                    let asks = body.contains("Survey the project.")
+                        && body.contains(r#""name":"delegate_analysis""#)
+                        && body.matches(r#""role":"tool""#).count() < 2;
+                    if asks {
+                        Some(Reply::json(200, CALL))
+                    } else {
+                        answer(request)
+                    }
+                })
+            })
+            .unwrap();
+        let web = world::free_port();
+        let env = [
+            ("MULTI_AGENT_ENABLED", "true"),
+            ("TASK_DELEGATION_ENABLED", "true"),
+        ];
+        let input = world::input(&bench, web, &env);
+        compare(
+            &bench,
+            web,
+            "delegation",
+            &super::expected::delegation(),
+            |side| {
+                let mut frames = Vec::new();
+                let effects = bench.drive(&side, &input, |running| {
+                    let mut client = Web::open(running, web)?;
+                    client.rest(running)?;
+                    client.say(&"Survey the project.".into(), "m1", running)?;
+                    client.until(running, "the answer", |f| f.contains("Recorded reply."))?;
+                    client.rest(running)?;
+                    frames = client.frames;
+                    Ok(())
+                });
+                (effects.unwrap_or_else(|e| panic!("{e}")), frames)
+            },
+        );
     }
 
     /// A home the original wrote and left idle: each side gets its own copy of it.

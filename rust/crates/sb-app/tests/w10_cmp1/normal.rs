@@ -69,7 +69,45 @@ pub const RULES: &[Rule] = &[
     // The duration a task metric keeps, its last column.
     rule(
         "task-duration",
-        r"(?<=^'metric_<uuid \d+>' \|.* \| )\d+$",
+        r"(?<=^'metric_<uuid \d+>' \|[\s\S]* \| )\d+$",
+        false,
+    ),
+    // The duration of a delegation, measured.
+    rule(
+        "delegation-duration",
+        r"(?<=^\d+ \| '<uuid \d+>' \| '<uuid \d+>' \| '\w+' \| '[^']*' \| '\w+' \| \d+ \| )\d+",
+        false,
+    ),
+    // A day's note is named with a hash of the random run it tells of, and its chunks with a
+    // hash of that name.
+    rule(
+        "note-hash",
+        r"knowledge/\d{4}-\d\d-\d\d/[a-z0-9-]+-([0-9a-f]{8})\.md",
+        true,
+    ),
+    rule("chunk-id", r"(?<=')[0-9a-f]{32}(?=' \| 'knowledge/)", false),
+    // The note's name as its one symbol gives it, without the folder.
+    rule(
+        "note-name",
+        r"(?<='note' \| ')[a-z0-9-]+-[0-9a-f]{8}(?=\.md')",
+        false,
+    ),
+    // A time as the note's search text splits it.
+    rule(
+        "split-time",
+        r"\d{4}-\d\d-\d\d T\d\d:\d\d:\d\d\.\d{3} Z",
+        false,
+    ),
+    // The hash of a note's text, which names its random run, and the segments of the text
+    // index over such notes. The index's text is compared in `vault_chunks_fts`.
+    rule(
+        "note-content",
+        r"(?<=\.md' \| ')[0-9a-f]{16}(?=' \|)",
+        false,
+    ),
+    rule(
+        "fts-segment",
+        r"(?<=^(?:137438953473|549755813889) \| )X'[0-9A-F]+'",
         false,
     ),
     // The hash of a random profile token.
@@ -368,11 +406,24 @@ fn database(
 }
 
 /// The report's lines without the expected ones, and the expected ones that did not occur.
+/// An agent's folder is named by a random id, whose number hangs on what was met before it.
+fn any_agent(line: &str) -> String {
+    const FOLDER: &str = "home/memory/agents/<uuid ";
+    match line.split_once(FOLDER) {
+        Some((head, rest)) => match rest.split_once('>') {
+            Some((_, tail)) => format!("{head}home/memory/agents/<agent>{tail}"),
+            None => line.to_owned(),
+        },
+        None => line.to_owned(),
+    }
+}
+
 pub fn against(report: Vec<String>, expected: &[super::expected::Expected]) -> Vec<String> {
     let mut used = vec![false; expected.len()];
     let mut out: Vec<String> = report
         .into_iter()
         .filter(|line| {
+            let line = &any_agent(line);
             // Each entry stands for one line: a second like it is a difference of its own.
             let found = expected
                 .iter()
