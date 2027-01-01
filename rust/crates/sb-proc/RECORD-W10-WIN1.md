@@ -101,6 +101,44 @@ Test "none" means no test drives the Windows arm. A `cfg!(windows)`-only arm can
 
 Not path behaviour: the `sep` / "delimiter" matches in csharp-source, orchestrator-session-manager, browser-automation, module-templates, slack/app, rag.interface, the terminal-wizard banner, server-system-routes, logger, prompt-injection, and dm-policy.ts:316.
 
+## Compile: which file needed what
+
+Files changed so that libraries and test targets build on Windows. Behaviour fixes are not listed.
+Paths are under `rust/crates/`.
+
+| Library file | What it needed |
+|---|---|
+| sb-log `node_fs.rs`, `node_fs_system.rs`, `node_process.rs`, `Cargo.toml` | what the crates above call in place of `std::os::unix` and `libc`: error names, file identity, mode, times, links, rename, unlink, `kill`, `tmpdir`; `windows-sys` features |
+| sb-security `lib.rs`, sb-backup `lib.rs`, sb-browser `lib.rs` | `#![cfg(unix)]` on the whole crate taken out |
+| sb-security `Cargo.toml` | its `cfg(unix)` dependency table taken out |
+| sb-security `open_no_follow.rs` | `OpenOptionsExt` of each system; `O_NOFOLLOW` where `libc` has none |
+| sb-security `path_guard/confinement.rs`, `path_guard/lease_redirect.rs` | `MetadataExt` (`dev`, `ino`, `mtime`, `ctime`) replaced by `node_fs::identity` and `times_ns` |
+| sb-security `browser_security/system_lookup.rs` | POSIX `getaddrinfo` gated; Windows' error names |
+| sb-backup `fs_safety.rs`, `restore/plan.rs`, `restore/cli.rs` | Unix modes, symlinks, `dev`/`ino` and `DirBuilderExt` through `node_fs`, or gated |
+| sb-browser `browser_automation/fetch_body.rs` | `DirBuilderExt`, `OpenOptionsExt` modes gated |
+| sb-acceptance `artifact/digest.rs` | `MetadataExt` times and inode through `node_fs` |
+| sb-workspace `fsx.rs`, `cp_sync.rs`, `workspace_lease_manager/{seeding/mod.rs, seeding/temp_copy.rs, ownership.rs, commit/*, seed_snapshot.rs}` | `MetadataExt`, `libc` error numbers, `symlink`, `FileTypeExt`; the change time takes the path; a Windows test of whether a process is there |
+| sb-proc `Cargo.toml`, `host/system.rs`, `host/windows.rs`, `host/win_spawn.rs` | a Windows spawn and kill beside the `nix` ones, where there was a stub that spawned nothing |
+| sb-nodehost `Cargo.toml`, `helper/client.rs`, `helper/mod.rs`, `helper/pipes_windows.rs`, `mcp/mcp_client/{mod.rs, process.rs, cross_spawn.rs}` | named pipes for `UnixStream`; `libc` signals gated; a Windows launch of MCP servers; after the merge, the relay of the helper's streams |
+| sb-providers `codex_second_opinion.rs` | `unused_mut` allowed where the mode is not set |
+| sb-tools `dotnet/test_tool.rs` | `mkdtemp` and the temporary folder for Windows, the Unix ones gated |
+| sb-unity `fsx.rs` | a Windows arm for file modes |
+| sb-replay `lib.rs`, `shadow/{mod.rs, effects.rs, group.rs}`, `Cargo.toml` | the shadow runner's `cfg(unix)` taken out; process groups or job objects in `group.rs`; modes and links through `node_fs` |
+| sb-extensions `system_info/machine_windows.rs` | a Windows `SystemMachine` (after the merge) |
+
+| Test files | What they needed |
+|---|---|
+| 26 files of sb-security/tests; sb-acceptance `replay_author`; sb-instance `daemon_dashboard_client_test`, `interop`, `replay`; sb-retrieval `w10_vault_registry_test`; sb-speech `no_logger`; sb-unity `unity_generator_auto`; sb-config `strada_deps_test` | `#![cfg(unix)]` on the whole file taken out, as in many files of the rows below (some also needed what those rows say) |
+| sb-acceptance `evidence_ledger`, `acceptance_files_disk`, `replay_view`, `replay_w6a`, `w6b/run`; sb-codeintel `core_extractor_test`, `meta_file_utils_test`, `replay_fs`; sb-config `config_replay`, `config_test`; sb-devtools `original_cases_test`; sb-extensions `f1_diff_skill_config`, `skill_trust_test`; sb-log `logger_replay`, `make_dirs`, `paths_replay`; sb-memory `agentdb_memory_check_replay`; sb-nodehost `plugin_loader_test`, `router_watch_test`, `tool_loader_test`; sb-prompt `replay_support/soul`; sb-retrieval `vault_discovery_test`, `vault_path_policy_test`, `vault_registry_test`, `vault_replay_world`, `w10_vault_{obsidian,policy,unity,watcher}_test`, `w4_ret2/world`, `w4_vault_unity_test`; sb-security `paths_common`, `replay`, `w2_sec2_replay`; sb-turn `common/world`; sb-unity `common`; sb-workspace `common/mod`, `lease_replay` | `std::os::unix::fs::symlink` replaced by `node_fs::symlink` |
+| sb-codeintel `fw_support`, `replay_framework`; sb-devtools `developer_checks_test`, `developer_checks_held_out_test`; sb-extensions `bundled_files_test`; sb-instance `runtime_lock_test`; sb-retrieval `w4/vaults`; sb-rt `w1_files`; sb-security `w2_sec2_instance_authorization`; sb-unity `replay_w7_uni2`, `replay_w7_uni3`; sb-workspace `lease_review` | `PermissionsExt` modes replaced by `node_fs::set_mode` |
+| sb-acceptance `replay_files`; sb-backup `common/{install,mod}`; sb-codeintel `analyzer_test`, `unity_guid_resolver_test`, `world`; sb-config `replay`, `w2_cfg2_replay`; sb-devtools `common`; sb-extensions `common`, `ext2`; sb-instance `common`; sb-launcher `replay_test`; sb-providers `replay`; sb-retrieval `vault_watcher_test`; sb-verify `replay`; sb-workspace `replay` | both of the above |
+| sb-config `env_persistence_test`; sb-extensions `skill_config_test`; sb-workspace `lease_commit_seed`, `lease_seeded_revision`, `workspace_change_review` | `MetadataExt` inode and times through `node_fs` |
+| sb-workspace `common/shop`, `lease_commit` | `libc` error numbers replaced |
+| sb-proc `common/mod`, `system_test`, `bounded_process_test`, `exec_file_no_throw_test`, `process_runner_test`; sb-providers `system_spawn_test`, `common/checker_w3_prv4`; sb-unity `runner_process`, `unity_prerender`; other files in "Unix-only tests" | the cases that need a Unix shell, mode or FIFO gated one by one, and the imports only they use |
+| sb-budget `replay`, `unified_budget_manager_adversarial_test` | `parent_id()` is Unix only: a child of the test stands for the other live process |
+| sb-speech `replay`; sb-instance `operator_credential_test` | their `/bin/sh` fakes and mode bits gated inside the test |
+| sb-nodehost `w10_node1_lifecycle_test` | device and inode of the two streams compared on Unix only |
+
 ## Unix-only tests
 
 Each is `#[cfg(unix)]` on the test itself; no test file is switched off whole. Paths are under
