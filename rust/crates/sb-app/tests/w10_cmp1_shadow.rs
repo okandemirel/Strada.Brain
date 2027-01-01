@@ -199,8 +199,13 @@ mod run {
         let answers = world::answers(|_| Some("Recorded reply.".to_owned()));
         let bench = bench()
             .with_sink(move || {
-                let mut answer = answers();
+                let (mut answer, mut first) = (answers(), true);
                 Box::new(move |request| {
+                    // As `sink_bench`: the progress note is then due while the first answer is
+                    // still out, on both sides.
+                    if request.target.contains("chat") && std::mem::take(&mut first) {
+                        std::thread::sleep(Duration::from_secs(3));
+                    }
                     let body = String::from_utf8_lossy(&request.body);
                     let asks = body.contains("Survey the project.")
                         && body.contains(r#""name":"delegate_analysis""#)
