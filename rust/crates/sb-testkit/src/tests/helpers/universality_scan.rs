@@ -20,8 +20,7 @@ pub fn line_at(text: &[u16], offset: usize) -> usize {
         .count()
 }
 
-const WRAP_SYNTAX: &str =
-    r#"^[ \t]*(?:(?:\/\/+|\/\*+|\*+\/?|#+|-{2,}|>+)[ \t]*)+|["'`]\s*[+,]?\s*["'`]|\\(?:\r?\n|[nrt])"#;
+const WRAP_SYNTAX: &str = r#"^[ \t]*(?:(?:\/\/+|\/\*+|\*+\/?|#+|-{2,}|>+)[ \t]*)+|["'`]\s*[+,]?\s*["'`]|\\(?:\r?\n|[nrt])"#;
 
 const BREAK: u16 = 10;
 
@@ -190,11 +189,7 @@ pub fn quote_index<S: AsRef<[u16]>>(documents: &[S]) -> QuoteIndex {
         let codes = project(document.as_ref(), Mode::Prose).codes;
         for slice in codes.windows(SHINGLE) {
             // A lone path or identifier is shared vocabulary, not a quoted passage.
-            if sb_js::trim_units(slice)
-                .split(|&c| c == 32)
-                .count()
-                < 3
-            {
+            if sb_js::trim_units(slice).split(|&c| c == 32).count() < 3 {
                 continue;
             }
             index.windows.insert(slice.to_vec());

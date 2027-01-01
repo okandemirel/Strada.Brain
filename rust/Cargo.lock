@@ -4373,7 +4373,9 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-replay",
+ "sb-testkit",
  "thiserror",
+ "zstd",
 ]
 
 [[package]]

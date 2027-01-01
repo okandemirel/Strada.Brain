@@ -566,14 +566,11 @@ impl Binder {
             Expr::Async(b) => return self.block(&b.block),
             Expr::Const(b) => return self.block(&b.block),
             Expr::Loop(l) => return self.block(&l.body),
-            Expr::While(w) => {
-                let condition = self.scoped(|b| {
-                    let condition = b.expr(&w.cond);
-                    let body = b.block(&w.body);
-                    Node::Any(vec![condition, body])
-                });
-                condition
-            }
+            Expr::While(w) => self.scoped(|b| {
+                let condition = b.expr(&w.cond);
+                let body = b.block(&w.body);
+                Node::Any(vec![condition, body])
+            }),
             Expr::If(i) => self.scoped(|b| {
                 let condition = b.expr(&i.cond);
                 let then = b.block(&i.then_branch);
@@ -1107,7 +1104,10 @@ pub fn judge_bounds<S: AsRef<str>>(bounds: &[Bound], baseline: &[(S, usize)]) ->
     }
     for (file, allowed) in baseline {
         let file = file.as_ref();
-        let now = counts.iter().find(|(f, _)| f == file).map_or(0, |(_, n)| *n);
+        let now = counts
+            .iter()
+            .find(|(f, _)| f == file)
+            .map_or(0, |(_, n)| *n);
         if now < *allowed {
             out.stale
                 .push(format!("{file}: baseline {allowed}, now {now}"));

@@ -8,6 +8,7 @@ pub mod fix_guarded;
 pub mod gates;
 pub mod hooks;
 pub mod publish_lock;
+pub mod ratchets;
 pub mod shrinkwrap;
 pub mod support;
 pub mod test_batches;

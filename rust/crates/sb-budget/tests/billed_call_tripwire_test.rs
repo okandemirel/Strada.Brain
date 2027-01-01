@@ -1,5 +1,5 @@
 //! `src/agents/providers/billed-call-tripwire.test.ts`: a direct provider call that bypasses
-//! the billing path (contract `provider-call-billing.md`, `direct-provider-call-is-billed`).
+//! the billing path (contract `docs/contracts/provider-call-billing.md`, `direct-provider-call-is-billed`).
 //!
 //! The TS parses `src/` with the TypeScript AST. Here the Rust sources of every crate
 //! (`rust/crates/*/src`) are cut into tokens, so comments and strings do not count, and items

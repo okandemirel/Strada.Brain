@@ -1,4 +1,5 @@
 //! Port of src/test-integrity.test.ts: the commit layer over fixtures, and the tree itself.
+//! Contract: docs/contracts/test-integrity.md, rule no-test-bent-to-green.
 
 #![allow(clippy::unwrap_used)]
 

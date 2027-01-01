@@ -1,0 +1,412 @@
+# Repo map of the Rust tree: one card per crate under rust/crates/. A routing layer only.
+#
+# Route before you read: `cargo xtask repo-map --route <words>`. depends_on is never written by
+# hand: `cargo xtask repo-map --write` derives it from the crates' [dependencies] (a
+# dev-dependency is no edge), and the check fails when it drifts. Values are JSON, as in
+# docs/architecture/repo_map.yaml.
+version: 1
+
+nodes:
+  acceptance:
+    purpose: "Design-document claims and requirements."
+    entrypoints: ["rust/crates/sb-acceptance/src/lib.rs"]
+    depends_on: ["budget", "codeintel", "config", "contracts", "js", "log", "providers", "rt", "sqlite", "values", "verify", "workspace"]
+    contracts: ["path-containment"]
+    read_when:
+      - "reading design-document claims and requirement rows, the acceptance files and what a playthrough proved"
+
+  agent:
+    purpose: "The orchestrator shell over the turn and engine crates."
+    entrypoints: ["rust/crates/sb-agent/src/lib.rs"]
+    depends_on: ["budget", "codeintel", "config", "contracts", "engine", "goals", "js", "kernel", "learning", "log", "memory", "net", "prompt", "providers", "records", "retrieval", "rt", "security", "session", "sqlite", "tools", "turn", "values", "verify", "workspace"]
+    contracts: ["file-size"]
+    read_when:
+      - "the orchestrator shell: how a chat turn starts, what an agent is told and what it answers"
+
+  app:
+    purpose: "The strada binary: composition and the command line."
+    entrypoints: ["rust/crates/sb-app/src/lib.rs", "rust/crates/sb-app/src/main.rs"]
+    depends_on: ["acceptance", "agent", "backup", "browser", "budget", "campaign", "channels", "codeintel", "config", "contracts", "daemon", "door", "engine", "extensions", "goals", "instance", "js", "kernel", "launcher", "learning", "log", "memory", "net", "nodehost", "orchestrate", "proc", "prompt", "providers", "records", "replay", "retrieval", "rt", "security", "speech", "sqlite", "tasks", "tools", "toolset", "turn", "unity", "values", "verify", "web", "workspace"]
+    contracts: ["file-size", "path-containment"]
+    read_when:
+      - "what boots the strada binary, its command line, the auto-updater that resets the branch, the setup wizard"
+
+  backup:
+    purpose: "Database backup and restore."
+    entrypoints: ["rust/crates/sb-backup/src/lib.rs"]
+    depends_on: ["js", "log", "sqlite", "values"]
+    contracts: ["path-containment"]
+    read_when:
+      - "taking or restoring a database backup"
+
+  browser:
+    purpose: "The browser_automation tool and its network policy, over a Playwright driver that playwright-rs finds and starts."
+    entrypoints: ["rust/crates/sb-browser/src/lib.rs"]
+    depends_on: ["contracts", "js", "log", "net", "rt", "security"]
+    contracts: []
+    read_when:
+      - "the browser_automation tool, its network policy and the Playwright driver"
+
+  budget:
+    purpose: "Budgets and billing."
+    entrypoints: ["rust/crates/sb-budget/src/lib.rs"]
+    depends_on: ["contracts", "js", "log", "rt", "values"]
+    contracts: ["provider-call-billing"]
+    read_when:
+      - "budgets, billed provider calls and the usage ledger"
+
+  campaign:
+    purpose: "Campaign intake and planning."
+    entrypoints: ["rust/crates/sb-campaign/src/lib.rs"]
+    depends_on: ["acceptance", "budget", "codeintel", "config", "contracts", "js", "log", "orchestrate", "proc", "providers", "records", "rt", "security", "sqlite", "tasks", "tools", "unity", "values", "verify", "workspace"]
+    contracts: ["file-size", "path-containment"]
+    read_when:
+      - "a campaign: its intake, plan, milestone and gate, and what stops a campaign"
+
+  channels:
+    purpose: "The messaging channels: shared channel code, hub, CLI, Telegram."
+    entrypoints: ["rust/crates/sb-channels/src/lib.rs"]
+    depends_on: ["config", "contracts", "js", "log", "net", "rt", "security", "sqlite", "values"]
+    contracts: []
+    read_when:
+      - "a chat channel: the hub, the CLI, Telegram, rate limits"
+
+  codeintel:
+    purpose: "C# parsing, symbol extraction and Unity metadata."
+    entrypoints: ["rust/crates/sb-codeintel/src/lib.rs"]
+    depends_on: ["config", "contracts", "grammars", "js", "log", "proc", "rt", "sqlite", "values"]
+    contracts: ["path-containment"]
+    read_when:
+      - "parsing C# and Unity metadata, symbols and GUIDs"
+
+  config:
+    purpose: "Configuration: the config loader, the presets, the .env file, the setup state and the Strada dependencies."
+    entrypoints: ["rust/crates/sb-config/src/lib.rs"]
+    depends_on: ["contracts", "js", "log", "proc", "rt", "values"]
+    contracts: []
+    read_when:
+      - "a config option, a preset, the .env file or a Strada dependency"
+
+  contracts:
+    purpose: "Shared types and trait interfaces."
+    entrypoints: ["rust/crates/sb-contracts/src/lib.rs"]
+    depends_on: ["js", "log", "rt", "values"]
+    contracts: ["path-containment"]
+    read_when:
+      - "a type or trait that several crates share"
+
+  daemon:
+    purpose: "The daemon core: heartbeat loop, triggers, dedup, circuit breakers and approvals."
+    entrypoints: ["rust/crates/sb-daemon/src/lib.rs"]
+    depends_on: ["budget", "config", "contracts", "js", "kernel", "learning", "log", "proc", "providers", "records", "rt", "sqlite", "verify"]
+    contracts: ["file-size", "path-containment"]
+    read_when:
+      - "what fires on a heartbeat tick: triggers, dedup, circuit breakers, approvals"
+
+  devtools:
+    purpose: "Release tooling: release acceptance, the smokes and the environment audit (not shipped)."
+    entrypoints: ["rust/crates/sb-devtools/src/lib.rs", "rust/crates/sb-devtools/src/main.rs"]
+    depends_on: ["contracts", "js", "log", "net", "providers", "replay", "retrieval", "rt", "sqlite", "unity"]
+    contracts: ["file-size"]
+    read_when:
+      - "a release smoke, the release acceptance or the environment audit"
+
+  door:
+    purpose: "The front door: which commands are ported, and the pass-through to Node."
+    entrypoints: ["rust/crates/sb-door/src/lib.rs"]
+    depends_on: []
+    contracts: []
+    read_when:
+      - "which command is ported and what is passed to Node"
+
+  engine:
+    purpose: "The agent runner and its run budget and limits."
+    entrypoints: ["rust/crates/sb-engine/src/lib.rs"]
+    depends_on: ["budget", "config", "contracts", "goals", "js", "kernel", "learning", "log", "memory", "prompt", "providers", "records", "rt", "security", "session", "turn", "values", "verify"]
+    contracts: []
+    read_when:
+      - "the agent runner, its iterations and its run budget"
+
+  extensions:
+    purpose: "Skills, the skill trust store and the plugin registry."
+    entrypoints: ["rust/crates/sb-extensions/src/lib.rs"]
+    depends_on: ["contracts", "js", "log", "proc", "rt", "security", "sqlite"]
+    contracts: ["path-containment"]
+    read_when:
+      - "a skill, the skill trust store or a plugin"
+
+  goals:
+    purpose: "Goal trees and the chat helpers around them."
+    entrypoints: ["rust/crates/sb-goals/src/lib.rs"]
+    depends_on: ["budget", "contracts", "js", "log", "providers", "records", "rt", "sqlite", "values"]
+    contracts: ["gate-needs-an-asker"]
+    read_when:
+      - "goal trees, the goal decomposer and the [STRADA …] gates it judges"
+
+  grammars:
+    purpose: "The tree-sitter grammars the app loads, built from the C sources in node_modules."
+    entrypoints: ["rust/crates/sb-grammars/src/lib.rs"]
+    depends_on: []
+    contracts: []
+    read_when:
+      - "an Aborted grammar load"
+      - "the tree-sitter grammars built from node_modules"
+
+  instance:
+    purpose: "The runtime lock, the runtime's lifecycle and the local operator credential."
+    entrypoints: ["rust/crates/sb-instance/src/lib.rs"]
+    depends_on: ["config", "contracts", "js", "log", "rt", "values"]
+    contracts: ["path-containment"]
+    read_when:
+      - "the runtime lock, starting and stopping the runtime, the operator credential"
+
+  js:
+    purpose: "JavaScript semantics that data depends on."
+    entrypoints: ["rust/crates/sb-js/src/lib.rs"]
+    depends_on: []
+    contracts: ["file-size", "path-containment"]
+    read_when:
+      - "a JavaScript behaviour that data depends on: UTF-16, numbers, dates, JSON, regex, glob"
+
+  kernel:
+    purpose: "The control plane, the run's events and its health accounting."
+    entrypoints: ["rust/crates/sb-kernel/src/lib.rs"]
+    depends_on: ["config", "contracts", "js", "log", "providers", "records", "rt", "values"]
+    contracts: []
+    read_when:
+      - "the control plane, run events and health accounting"
+
+  launcher:
+    purpose: "The source launcher and the strada wrapper scripts."
+    entrypoints: ["rust/crates/sb-launcher/src/lib.rs"]
+    depends_on: ["door", "js", "log", "proc"]
+    contracts: ["path-containment"]
+    read_when:
+      - "the source launcher and the strada wrapper scripts"
+
+  learning:
+    purpose: "The learning system."
+    entrypoints: ["rust/crates/sb-learning/src/lib.rs"]
+    depends_on: ["budget", "config", "contracts", "js", "log", "records", "retrieval", "rt", "security", "sqlite", "verify"]
+    contracts: []
+    read_when:
+      - "the learning system: instincts, patterns, trajectories and their SQLite store"
+
+  log:
+    purpose: "The logger, secret redaction and runtime paths."
+    entrypoints: ["rust/crates/sb-log/src/lib.rs"]
+    depends_on: ["js"]
+    contracts: []
+    read_when:
+      - "logging, secret redaction and runtime paths"
+
+  memory:
+    purpose: "The memory stores, their vectors and consolidation."
+    entrypoints: ["rust/crates/sb-memory/src/lib.rs"]
+    depends_on: ["budget", "contracts", "js", "log", "retrieval", "rt", "security", "sqlite"]
+    contracts: []
+    read_when:
+      - "the memory stores, their vectors, consolidation and the SQLite files behind them"
+
+  net:
+    purpose: "The outbound client, the environment's proxy and media downloads."
+    entrypoints: ["rust/crates/sb-net/src/lib.rs"]
+    depends_on: ["contracts", "js", "log", "rt", "security"]
+    contracts: ["file-size"]
+    read_when:
+      - "an outbound request, the proxy or a media download"
+
+  nodehost:
+    purpose: "Plugins, Strada.MCP and MCP servers: the Node helper and the MCP client."
+    entrypoints: ["rust/crates/sb-nodehost/src/lib.rs"]
+    depends_on: ["config", "contracts", "extensions", "js", "log", "net", "proc", "rt", "security", "speech", "values"]
+    contracts: ["path-containment"]
+    read_when:
+      - "a plugin, Strada.MCP or an MCP server and the Node helper"
+
+  orchestrate:
+    purpose: "The supervisor of a plan run, and delegation to sub-agents."
+    entrypoints: ["rust/crates/sb-orchestrate/src/lib.rs"]
+    depends_on: ["agent", "budget", "codeintel", "config", "contracts", "engine", "goals", "js", "kernel", "learning", "log", "memory", "prompt", "providers", "records", "rt", "security", "sqlite", "tools", "turn", "values", "workspace"]
+    contracts: ["file-size"]
+    read_when:
+      - "a plan run's supervisor and delegation to sub-agents"
+
+  proc:
+    purpose: "Child processes: the shell environment policy, bounded and timed commands."
+    entrypoints: ["rust/crates/sb-proc/src/lib.rs"]
+    depends_on: ["js", "log", "rt"]
+    contracts: []
+    read_when:
+      - "a child process, the shell environment policy, a command with a time limit"
+
+  prompt:
+    purpose: "Prompt text: the static prompts, the context layers, the phase prompts and the personality files."
+    entrypoints: ["rust/crates/sb-prompt/src/lib.rs"]
+    depends_on: ["config", "contracts", "js", "learning", "log", "memory", "records", "rt", "security", "values", "verify"]
+    contracts: ["path-containment"]
+    read_when:
+      - "the prompt cache"
+      - "the text an agent is prompted with, context layers and personality files"
+
+  providers:
+    purpose: "AI providers: credentials, wire leaves and vendor clients."
+    entrypoints: ["rust/crates/sb-providers/src/lib.rs"]
+    depends_on: ["budget", "codeintel", "config", "contracts", "js", "log", "net", "proc", "rt", "security", "sqlite", "values"]
+    contracts: []
+    read_when:
+      - "an AI provider, its credentials, wire format or a vendor client"
+
+  records:
+    purpose: "Durable run records: checkpoints, the daemon ledger, project history, identity."
+    entrypoints: ["rust/crates/sb-records/src/lib.rs"]
+    depends_on: ["contracts", "js", "log", "rt", "sqlite", "values", "verify"]
+    contracts: []
+    read_when:
+      - "checkpoints, the daemon ledger, project history and identity"
+
+  replay:
+    purpose: "Record a case from the TypeScript original and replay it against Rust."
+    entrypoints: ["rust/crates/sb-replay/src/lib.rs"]
+    depends_on: ["js"]
+    contracts: []
+    read_when:
+      - "the Report of a replayed case"
+      - "recording a case from the original and replaying it"
+
+  retrieval:
+    purpose: "Vector stores, chunking and file patterns."
+    entrypoints: ["rust/crates/sb-retrieval/src/lib.rs"]
+    depends_on: ["budget", "codeintel", "config", "contracts", "js", "log", "net", "providers", "rt", "security", "sqlite", "values"]
+    contracts: ["file-size", "path-containment"]
+    read_when:
+      - "vector stores, chunking and file patterns"
+
+  rt:
+    purpose: "The run-time kernel: one spine thread, Node's ordering, cancellation and emitters."
+    entrypoints: ["rust/crates/sb-rt/src/lib.rs"]
+    depends_on: ["js", "log"]
+    contracts: ["path-containment"]
+    read_when:
+      - "what a callback Thrown on the spine thread turns into"
+      - "the spine thread, ordering, cancellation and emitters"
+
+  security:
+    purpose: "Paths, shell commands, approval policy and limits."
+    entrypoints: ["rust/crates/sb-security/src/lib.rs"]
+    depends_on: ["config", "contracts", "js", "log", "rt", "sqlite", "values"]
+    contracts: ["path-containment"]
+    read_when:
+      - "path guards, shell command checks, approval policy and limits"
+
+  session:
+    purpose: "Conversation sessions: the history, its trim and compaction, and what keeps it."
+    entrypoints: ["rust/crates/sb-session/src/lib.rs"]
+    depends_on: ["config", "contracts", "js", "kernel", "learning", "log", "memory", "retrieval", "rt", "values", "verify"]
+    contracts: []
+    read_when:
+      - "the conversation history, its trim and compaction"
+
+  speech:
+    purpose: "Speech to text: local transcription, the cloud API and incoming voice messages."
+    entrypoints: ["rust/crates/sb-speech/src/lib.rs"]
+    depends_on: ["contracts", "js", "log", "net", "proc", "rt", "security"]
+    contracts: ["path-containment"]
+    read_when:
+      - "speech to text and voice messages"
+
+  spike:
+    purpose: "The library spike of the architecture's section 9.2: each third party touching !Send state on the spine."
+    entrypoints: ["rust/crates/sb-spike/src/lib.rs"]
+    depends_on: []
+    contracts: []
+    read_when:
+      - "trying a third-party library against !Send state"
+
+  sqlite:
+    purpose: "The DB thread, the pragma profiles and the maintenance lock."
+    entrypoints: ["rust/crates/sb-sqlite/src/lib.rs"]
+    depends_on: ["js", "log"]
+    contracts: []
+    read_when:
+      - "the database thread, the pragma profiles and the maintenance lock"
+
+  tasks:
+    purpose: "The task system front: task manager, message router, intent parser, progress and auto-resume."
+    entrypoints: ["rust/crates/sb-tasks/src/lib.rs"]
+    depends_on: ["acceptance", "agent", "budget", "config", "contracts", "engine", "goals", "js", "kernel", "learning", "log", "memory", "proc", "prompt", "providers", "records", "retrieval", "rt", "security", "sqlite", "tools", "turn", "values", "verify", "workspace"]
+    contracts: ["file-size"]
+    read_when:
+      - "the task manager, the message router, progress and auto-resume"
+
+  testkit:
+    purpose: "Test doubles: scripted provider and channel, ledger harness, mock HTTP, fixtures."
+    entrypoints: ["rust/crates/sb-testkit/src/lib.rs"]
+    depends_on: ["app", "budget", "channels", "config", "contracts", "engine", "js", "log", "net", "orchestrate", "providers", "records", "retrieval", "rt", "security", "sqlite", "toolset", "values", "verify", "workspace"]
+    contracts: []
+    read_when:
+      - "a test double, a ledger harness or a fixture"
+
+  tools:
+    purpose: "The agent's file, search and document tools."
+    entrypoints: ["rust/crates/sb-tools/src/lib.rs"]
+    depends_on: ["codeintel", "contracts", "js", "learning", "log", "memory", "proc", "records", "retrieval", "rt", "security", "values", "workspace"]
+    contracts: ["path-containment"]
+    read_when:
+      - "a file, search or document tool"
+
+  toolset:
+    purpose: "The built-in tool catalogue and the tool registry."
+    entrypoints: ["rust/crates/sb-toolset/src/lib.rs"]
+    depends_on: ["browser", "config", "contracts", "extensions", "js", "log", "nodehost", "records", "retrieval", "rt", "security", "speech", "tools", "unity", "values", "verify"]
+    contracts: []
+    read_when:
+      - "the tool catalogue and the tool registry"
+
+  turn:
+    purpose: "Turn helpers, write gate and supervisor routing."
+    entrypoints: ["rust/crates/sb-turn/src/lib.rs"]
+    depends_on: ["codeintel", "config", "contracts", "goals", "js", "kernel", "log", "memory", "net", "prompt", "providers", "records", "rt", "security", "session", "values", "verify"]
+    contracts: []
+    read_when:
+      - "turn helpers, the write gate and supervisor routing"
+
+  unity:
+    purpose: "Module and component generators, the style profile, local models and sprites."
+    entrypoints: ["rust/crates/sb-unity/src/lib.rs"]
+    depends_on: ["budget", "codeintel", "config", "contracts", "js", "log", "net", "proc", "rt", "security", "values", "verify", "workspace"]
+    contracts: ["file-size", "path-containment"]
+    read_when:
+      - "module and component generators, the style profile, local models and sprites"
+
+  values:
+    purpose: "Pure tables and functions several layers need."
+    entrypoints: ["rust/crates/sb-values/src/lib.rs"]
+    depends_on: ["js", "log"]
+    contracts: []
+    read_when:
+      - "a pure table or function several layers need"
+
+  verify:
+    purpose: "Project readers, delivery checks and the write judge."
+    entrypoints: ["rust/crates/sb-verify/src/lib.rs"]
+    depends_on: ["codeintel", "config", "contracts", "js", "log", "proc", "providers", "rt", "security", "values"]
+    contracts: ["file-size", "path-containment"]
+    read_when:
+      - "project readers, delivery checks and the write judge"
+
+  web:
+    purpose: "The web channel: the portal's WebSocket sessions, attachments and HTTP front."
+    entrypoints: ["rust/crates/sb-web/src/lib.rs"]
+    depends_on: ["budget", "channels", "config", "contracts", "daemon", "extensions", "goals", "instance", "js", "learning", "log", "memory", "net", "nodehost", "orchestrate", "proc", "providers", "records", "retrieval", "rt", "security", "sqlite", "tools", "values", "workspace"]
+    contracts: ["file-size", "path-containment"]
+    read_when:
+      - "the web channel: portal WebSocket sessions, attachments, HTTP"
+
+  workspace:
+    purpose: "Lease parts, change review, undo and publication."
+    entrypoints: ["rust/crates/sb-workspace/src/lib.rs"]
+    depends_on: ["contracts", "js", "log", "proc", "rt", "security", "values", "verify"]
+    contracts: ["path-containment"]
+    read_when:
+      - "a worktree lease, change review, undo and publication"

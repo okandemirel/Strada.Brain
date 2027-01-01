@@ -32,7 +32,13 @@ fn git() -> Command {
 #[must_use]
 pub fn publishable_files(root: &str) -> Option<Vec<String>> {
     let out = git()
-        .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        .args([
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ])
         .current_dir(root)
         .stdin(Stdio::null())
         .output()
