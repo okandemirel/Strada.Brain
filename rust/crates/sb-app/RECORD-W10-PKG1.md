@@ -101,3 +101,21 @@ Linux x64, Node 26.15.0, on a release build packed by `rust/ci/package-native.mj
   the build, and one failed and rolled back; the install started on both engines each time. Seven defects found
   and repaired, each with a test.
 - `status` and `kill` against a running app: the same lines for both engines.
+
+## Gates
+
+Linux x64, Node 26.15.0, without debug info and incremental data, with `origin/feat/rust-next` at c88bf7fb
+merged. Code as of c424b207.
+
+- `cargo fmt --all --check` and `cargo clippy --all-targets -- -D warnings` (whole workspace): clean.
+- `python3 ci/shard.py 0 4` to `3 4`: 4188, 4842, 4657 and 4174 tests passed at first. One failure for good,
+  in shard 2: `xtask --test fix_guarded_rewrite_test`, known here because git is older than 2.44
+  (`src/tests/fix-guarded.test.ts` fails for the same reason). Shard 0 failed on its first run (two direct
+  `std::env` reads, repaired in c424b207; a `web-portal/dist` left over from the package proof) and was run
+  again in full.
+- The original's workflow-contract, release-acceptance, npm-package-contract, source-launcher and
+  provider-key-literals tests: pass.
+- On a program built from c424b207: the CLI release smoke, and `status`/`kill` on both engines. The other
+  package proofs above ran on earlier commits of this branch.
+
+- End: Fri Jan  1 11:05:04 UTC 2027
