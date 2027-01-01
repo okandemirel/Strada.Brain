@@ -35,6 +35,20 @@ const RECORDERS = [
   // The chat commands that run a shell.
   ["sb-tasks/W8-TSK3", "record-world.ts", "world"],
   ["sb-tasks/W8-TSK3", "record-world.ts", "held"],
+  // The tasks', the delegation's and the campaign's worlds, which hold paths.
+  ["sb-tasks/W8-TSK1", "record-world.ts", "world"],
+  ["sb-tasks/W8-TSK2", "record-world.ts", "world"],
+  ["sb-orchestrate/W8-DEL1", "record-delegation-providers.ts", "providers"],
+  ["sb-campaign/W9-CAM2", "record-manager.ts", "manager"],
+  ["sb-campaign/W9-CAM2", "record-modules.ts", "modules"],
+  ["sb-campaign/W9-CAM3", "record-held-out.ts", "held-out"],
+  ["sb-campaign/W9-CAM3", "record-settle.ts", "settle"],
+  ["sb-campaign/W9-CAM4", "record.ts", "part3"],
+  ["sb-campaign/W9-CAM4", "record-held-out.ts", "held-out"],
+  ["sb-campaign/W9-CAM5", "record-part4.ts", "part4"],
+  ["sb-campaign/W9-CAMT1", "record-held-out.ts", "held-out"],
+  ["sb-campaign/W9-CAMT3", "record-held-out.ts", "held-out"],
+  ["sb-campaign/W9-CAMT3", "record-failed-builds.ts", "failed-builds"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 240_000;
