@@ -135,9 +135,8 @@ pub const RULES: &[Rule] = &[
         false,
     ),
     rule("time-left", r"\d+h \d+(?=m left)", false),
-    // Eight digits of a random id: a task's, and a note's in its title.
+    // Eight digits of a random id.
     rule("task-prefix", r"(?<=\btask-)[0-9a-f]{8}(?=-<uuid )", false),
-    rule("title-hash", r"(?<=-)[0-9a-f]{8}(?=\.md)", false),
     // A day's note is named with a hash of the random run it tells of, and its chunks with a
     // hash of that name.
     rule(
@@ -145,6 +144,7 @@ pub const RULES: &[Rule] = &[
         r"knowledge/\d{4}-\d\d-\d\d/[a-z0-9-]+-([0-9a-f]{8})\.md",
         true,
     ),
+    rule("title-hash", r"(?<=-)[0-9a-f]{8}(?=\.md)", false),
     rule("chunk-id", r"(?<=')[0-9a-f]{32}(?=' \| 'knowledge/)", false),
     // The note's name as its one symbol gives it, without the folder.
     rule(

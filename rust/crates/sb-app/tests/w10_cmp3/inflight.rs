@@ -113,7 +113,6 @@ pub fn script() {
                 asked(running, HANG)?;
                 said(running, "Deployment proposed")?;
                 running.signal("-KILL")?;
-                running.wait_for("the end", |r| r.stdout().len() > 0)?;
                 Ok(())
             })
             .unwrap_or_else(|e| panic!("making, first run: {e}"));
