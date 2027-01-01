@@ -392,8 +392,11 @@ fn scanned() -> &'static [(String, Findings)] {
             }
         }
         files.sort();
+        // The original skips `src/tests/`, its test helpers; these are their port.
+        let helpers = root.join("sb-testkit").join("src").join("tests");
         files
             .iter()
+            .filter(|path| !path.starts_with(&helpers))
             .map(|path| {
                 let relative = path.strip_prefix(&root).unwrap();
                 let name: Vec<_> = relative

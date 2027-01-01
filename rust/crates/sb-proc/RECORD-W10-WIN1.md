@@ -463,3 +463,15 @@ What the real recordings corrected:
 
 Not recorded on Windows: W4-VER2 `heldout.json` (its seed is not written down) and
 `root-git-changed`.
+
+## Second merge of `feat/rust-next` (W10-ITG2, the golden runs)
+
+- `sb-testkit`'s golden-run harness runs on Windows: folders canonicalised without `\\?\`,
+  `.cmd` stand-ins for `claude`, `codex`, `gh`, `npm` and `dotnet`, `TEMP`, `PATHEXT` and
+  `COMSPEC` passed to the child.
+- The golden runs were recorded on Linux. On Windows the mask (`golden_support/mask.rs`) reads the
+  `\` below a run folder, and in a `review.json` name, as `/`. They are not recorded on Windows.
+- Unix only, as W10-ITG2 marked it: the golden run
+  `a_program_a_node_made_through_shell_exec_in_its_lease_…` (its commands are POSIX shell). On
+  Windows `shell_exec` is covered by `sb-proc`'s spawn tests; nothing runs this whole path there.
+

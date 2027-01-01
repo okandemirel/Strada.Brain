@@ -19,7 +19,7 @@ use sb_contracts::core::bootstrap_disposables::BootstrapDisposables as _;
 use sb_js::json::Value;
 use sb_log::Meta;
 use sb_log::logger::Logger;
-use sb_rt::{start, yield_now};
+use sb_rt::{set_immediate, start, yield_now};
 use sb_sqlite::Db;
 
 use crate::core::bootstrap_wiring::BootstrapDisposables;
@@ -97,8 +97,9 @@ async fn run_sync(
     config: FrameworkSyncConfig,
     sync: &FrameworkSync,
 ) -> Result<(), String> {
-    // `await import("../intelligence/framework/index.js")`
-    yield_now().await;
+    // `await import("../intelligence/framework/index.js")`: its files are read in later turns
+    // of the loop, and the boot goes on meanwhile.
+    set_immediate().await;
     let db_path = sb_js::path::join(&[&params.config.memory.db_path, "framework-knowledge.db"]);
     let store = Rc::new(
         FrameworkKnowledgeStore::new(params.db.clone(), &db_path).map_err(|e| e.to_string())?,

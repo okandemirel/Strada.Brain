@@ -18,6 +18,8 @@ pub mod telemetry;
 pub mod verification;
 
 pub use dag::{dependent_closure, effective_leaf_dependencies, invalidation_targets};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use pipeline::test_edges;
 pub use pipeline::{ExecuteNodeFn, SupervisorBrain, SupervisorBrainOptions};
 pub use policy::node_parallelism;
 pub use resume::{completed_plan_on_resume, stop_after_deadline};

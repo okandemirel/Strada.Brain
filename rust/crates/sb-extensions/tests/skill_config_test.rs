@@ -7,7 +7,9 @@
 
 mod common;
 
+use std::cell::Cell;
 use std::path::Path;
+use std::rc::Rc;
 
 use common::Sandbox;
 use sb_contracts::skills::types::{SkillConfig, SkillConfigEntry};
@@ -315,4 +317,28 @@ fn refuses_a_toggle_over_a_file_it_cannot_read_naming_that_file_rather_than_an_e
     assert!(message.contains(&legacy), "{message}");
     assert!(!Path::new(&app).exists());
     assert_eq!(files_in(&format!("{home}/.strada")), ["skills.json"]);
+}
+
+#[test]
+fn the_read_is_answered_in_a_later_turn_of_the_loop() {
+    let s = sandbox();
+    seed(&s, r#"{"skills":{}}"#);
+    let world = s.world.clone();
+    let went_first = sb_rt::run(async move {
+        let waiting = Rc::new(Cell::new(false));
+        let ran = waiting.clone();
+        let other = sb_rt::start(async move {
+            sb_rt::set_immediate().await;
+            ran.set(true);
+        });
+        read_skill_config(world).await;
+        let went_first = waiting.get();
+        other.await;
+        went_first
+    })
+    .unwrap();
+    assert!(
+        went_first,
+        "what waited for the loop goes on before the file is answered"
+    );
 }

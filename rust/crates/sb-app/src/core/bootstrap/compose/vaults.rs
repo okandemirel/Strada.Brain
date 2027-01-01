@@ -19,7 +19,7 @@ use sb_retrieval::vault::embedding_adapter::EmbeddingProvider;
 use sb_retrieval::vault::framework_vault_targets::framework_vault_targets;
 use sb_retrieval::vault::unity_project_vault::{UnityProjectVault, UnityVaultDeps};
 use sb_retrieval::vault::vault_registry::{VaultFactory, VaultRegistry};
-use sb_rt::{start, yield_now};
+use sb_rt::{set_immediate, start, yield_now};
 use sb_security::vault::path_policy::canonical_vault_path;
 use sb_web::dashboard::server_vault_routes::VaultFactory as RouteVaultFactory;
 use sha1::{Digest, Sha1};
@@ -387,10 +387,13 @@ async fn build_vaults(
             .iter()
             .any(|id| id.as_str().starts_with("self:"));
     let targets =
-        framework_vault_targets(Some(&phase.strada_deps), Some(&host.deps_host.install_root))
-            .into_iter()
-            .filter(|target| target.name != "Strada.Brain" || !self_active)
-            .collect();
+        framework_vault_targets(Some(&phase.strada_deps), Some(&host.deps_host.install_root));
+    #[cfg(any(test, feature = "test-hooks"))]
+    let targets = crate::core::test_edges::framework_targets(targets);
+    let targets = targets
+        .into_iter()
+        .filter(|target| target.name != "Strada.Brain" || !self_active)
+        .collect();
     let frameworks = init_framework_vaults_from_bootstrap(InitFrameworkVaultsInput {
         targets,
         vault_registry: registry.clone(),
@@ -544,8 +547,10 @@ async fn register_knowledge(
     yield_now().await;
     yield_now().await;
     let root = sb_js::path::join(&[project, ".strada", "knowledge"]);
-    std::fs::create_dir_all(&root).map_err(|e| AppError::new(e.to_string()))?;
-    yield_now().await;
+    let made = std::fs::create_dir_all(&root);
+    // `await mkdir` is answered in a later turn of the loop; then one more import.
+    set_immediate().await;
+    made.map_err(|e| AppError::new(e.to_string()))?;
     yield_now().await;
     let vault: Rc<dyn IVault> = Rc::new(DevKnowledgeVault::new(UnityVaultDeps {
         id: format!("knowledge:{}", short_hash(&root)),
