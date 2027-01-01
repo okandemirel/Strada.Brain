@@ -169,6 +169,11 @@ async fn replay(name: &str, input: &Value, expected: &Value) {
         let expected: BTreeSet<String> = list(&list(expected.get("seen").unwrap())[at])
             .iter()
             .map(text)
+            // Recorded with `/`; a trigger writes the system's own separator.
+            .map(|said| match said.split_once(' ') {
+                Some((event, path)) => format!("{event} {}", sb_js::path::join(&[path])),
+                None => said,
+            })
             .collect();
         let fence = sb_js::path::join(&["root", &format!("fence-{at}.cs")]);
         if expected.contains(&format!("add {fence}")) {

@@ -269,8 +269,16 @@ const LEDGER_REFUSES: &str = "CREATE TRIGGER ledger_refuses BEFORE INSERT ON bud
 
 /// Task ids by first appearance, times counted from the start of the scenario, folders masked.
 fn normalize(value: Value, start: f64, dir: &str, root: Option<&str>) -> Value {
-    let text = json::stringify(&value).unwrap().replace(dir, "<dir>");
-    let text = root.map_or(text.clone(), |root| text.replace(root, "<root>"));
+    // Each folder as the product resolves it (a drive, on Windows) and as JSON writes it; on Unix
+    // that is its name.
+    let masked = |text: String, folder: &str, mask: &str| {
+        let resolved = std::path::absolute(folder).unwrap();
+        let quoted = json::stringify(&Value::from(resolved.to_str().unwrap())).unwrap();
+        text.replace(quoted.trim_matches('"'), mask)
+            .replace(folder, mask)
+    };
+    let text = masked(json::stringify(&value).unwrap(), dir, "<dir>");
+    let text = root.map_or(text.clone(), |root| masked(text, root, "<root>"));
     let chars: Vec<char> = text.chars().collect();
     let mut ids: Vec<String> = Vec::new();
     let mut out = String::new();

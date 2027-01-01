@@ -222,7 +222,8 @@ fn every_reader_sees_what_the_original_sees() {
     for case in &cases {
         let dir = TempDir::new().unwrap();
         let root = sb_log::node_fs::canonicalize(dir.path()).unwrap();
-        let ca = root.join("ca").to_string_lossy().into_owned();
+        // With `/`, which Windows takes too: in a `.env` a `\r` of a quoted value is a return.
+        let ca = root.join("ca").to_string_lossy().replace('\\', "/");
         let fill = |value: &str| value.replace("<ca>", &ca);
         std::fs::write(
             root.join(".env"),

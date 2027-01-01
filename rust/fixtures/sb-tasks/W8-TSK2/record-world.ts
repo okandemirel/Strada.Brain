@@ -7,7 +7,7 @@
 // The engine is replaced at the runner seam (`selectAgentRunner`): a scripted runner answers each
 // run. The clock is a fake, timers and intervals included.
 import { writeFileSync, mkdtempSync, rmSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { registerHooks } from "node:module";
@@ -595,6 +595,9 @@ async function play(scenario: any): Promise<any> {
 function normalize(value: any, start: number, dir: string, root = dir): any {
   const ids = new Map<string, string>();
   const text = JSON.stringify(value)
+    // As the product resolves them (a drive, on Windows) and as JSON writes them; on Unix these
+    // are the names themselves.
+    .split(JSON.stringify(resolve(dir)).slice(1, -1)).join("<dir>").split(JSON.stringify(resolve(root)).slice(1, -1)).join("<root>")
     .split(dir).join("<dir>").split(root).join("<root>")
     // Commit ids follow the time of the commit.
     .replace(/(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])/g, "<commit>")

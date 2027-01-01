@@ -213,10 +213,14 @@ fn doctor_with(dotenv: &str) -> (String, String) {
                 .display()
         )
     };
-    assert!(
-        seen.contains(&format!("STRADA_LAUNCHER_PATH={launcher}\n")),
-        "{seen}{out}{err}"
-    );
+    // Windows starts no `npm.cmd` without a shell, here as in the original, so no `npm` of
+    // `.env`'s run notes anything there.
+    if !cfg!(windows) {
+        assert!(
+            seen.contains(&format!("STRADA_LAUNCHER_PATH={launcher}\n")),
+            "{seen}{out}{err}"
+        );
+    }
     (format!("{out}{err}"), seen)
 }
 

@@ -44,7 +44,8 @@ impl Artifacts {
     fn new() -> Self {
         let dir = TempDir::new().unwrap();
         Self {
-            root: resolved(&dir),
+            // With `/`, which Windows takes too: these paths are written into JSON text.
+            root: resolved(&dir).replace('\\', "/"),
             _dir: dir,
         }
     }
