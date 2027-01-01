@@ -53,6 +53,27 @@ pub fn repository() -> PathBuf {
     from.canonicalize().unwrap_or(from)
 }
 
+/// The checkout as the run's install: a link in the run's `sandbox`, so that the Strada checkouts
+/// a developer keeps beside this one are not found.
+pub fn install_root(sandbox: &Path) -> PathBuf {
+    sandbox.join("install")
+}
+
+#[cfg(unix)]
+fn link_install(sandbox: &Path) -> std::io::Result<PathBuf> {
+    let link = install_root(sandbox);
+    if !link.exists() {
+        std::os::unix::fs::symlink(repository(), &link)?;
+    }
+    Ok(link)
+}
+
+/// A link needs a right here that a test does not have.
+#[cfg(not(unix))]
+fn link_install(_: &Path) -> std::io::Result<PathBuf> {
+    Ok(repository())
+}
+
 /// Where the test runs: the checkout. A run must leave no `.strada*` entry here.
 pub fn golden_working_dir() -> PathBuf {
     repository()
@@ -511,6 +532,7 @@ pub async fn run_golden(request: GoldenRequest) -> Result<GoldenOutcome, Testkit
         request.heartbeat_after_ms.unwrap_or(HEARTBEAT_OFF_MS),
     )?;
     let repo = repository().to_string_lossy().into_owned();
+    let install = link_install(&sandbox()?).map_err(io)?;
     // A fresh host has its own provider health: nothing an earlier run recorded cools a
     // provider down.
     let host = product_host(HostOptions {
@@ -518,7 +540,7 @@ pub async fn run_golden(request: GoldenRequest) -> Result<GoldenOutcome, Testkit
         env: process,
         module_dir: format!("{repo}/src/core"),
         nodehost_script: format!("{repo}/rust/crates/sb-nodehost/nodehost/host.mjs"),
-        install_root: repo.clone(),
+        install_root: install.to_string_lossy().into_owned(),
         cwd: repo,
         http: Rc::new(Refused),
     })

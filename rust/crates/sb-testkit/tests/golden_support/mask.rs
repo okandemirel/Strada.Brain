@@ -89,6 +89,8 @@ const RULES: &[(&str, &str)] = &[
         "(ReferenceError: lantern is not defined\\n    at )[^\\n]*$",
         "$1<cut>",
     ),
+    // A bench of eight hours, said in the first minute after it began or just past that minute.
+    ("(?<=(?:in|:) )7h 59m", "8h 0m"),
     // Durations.
     ("(Duration: )\\d+(ms)", "$1<n>$2"),
     ("(\\\\*\"durationMs\\\\*\": ?)\\d+", "$1<n>"),
@@ -166,16 +168,22 @@ pub struct Mask {
     /// The run's folders and their marks, longest first; none for the recording, which is
     /// masked already.
     folders: Vec<(String, &'static str)>,
+    /// The machine this side ran on, which is what a budget owner's row must name.
+    host: String,
     rules: Vec<(Regex, &'static str)>,
 }
 
 impl Mask {
-    pub fn new(folders: Vec<(String, &'static str)>) -> Self {
+    pub fn new(folders: Vec<(String, &'static str)>, host: String) -> Self {
         let rules = RULES
             .iter()
             .map(|(source, to)| (Regex::new(source, "g").unwrap(), *to))
             .collect();
-        Self { folders, rules }
+        Self {
+            folders,
+            host,
+            rules,
+        }
     }
 
     pub fn text(&mut self, text: &str) -> String {
@@ -218,6 +226,12 @@ impl Mask {
                     let masked =
                         if (uptime && name == "value") || ((failed || timed) && name == "bytes") {
                             "<n>".into()
+                        } else if name == "owner_host"
+                            && member
+                                .as_str()
+                                .is_some_and(|host| host.to_string_lossy() == self.host)
+                        {
+                            "<host>".into()
                         } else if name == "output" {
                             // An observation keeps the first 500 characters of a crash or a refusal,
                             // and the cut moves with the lengths of the paths before it.

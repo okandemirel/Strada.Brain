@@ -15,9 +15,13 @@ use std::path::Path;
 
 use sb_js::JsString;
 use sb_js::json::{Object, Value, parse, stringify, stringify_pretty};
-use sb_testkit::tests::helpers::golden_run_harness::{GoldenOutcome, repository};
+use sb_log::node_process::host_name;
+use sb_testkit::tests::helpers::golden_run_harness::{GoldenOutcome, install_root, repository};
 
 use mask::Mask;
+
+/// The name of the machine the original's runs were recorded on.
+const RECORDED_ON: &str = "vm";
 
 /// The runs of the recording `file`.
 fn recording(file: &str) -> Vec<Value> {
@@ -53,6 +57,7 @@ fn folders(outcome: &GoldenOutcome) -> Vec<(String, &'static str)> {
         (Path::new(&outcome.lease_root).to_path_buf(), "<leases>"),
         (run.join("memory"), "<memory>"),
         (run.to_path_buf(), "<run>"),
+        (install_root(sandbox), "<repo>"),
         (sandbox.to_path_buf(), "<sandbox>"),
         (repository(), "<repo>"),
     ] {
@@ -267,10 +272,13 @@ pub fn compare(name: &str, outcome: &GoldenOutcome) {
 /// The run compared with the run `name` of the recording `file`.
 pub fn compare_with(file: &str, name: &str, outcome: &GoldenOutcome) {
     let run = recorded(&recording(file), name);
-    let expected = normalized(&without_left_out(&run), Mask::new(Vec::new()));
+    let expected = normalized(
+        &without_left_out(&run),
+        Mask::new(Vec::new(), RECORDED_ON.into()),
+    );
     // Taken once: reading a database leaves files beside it.
     let left = dump::dump(name, outcome);
-    let actual = normalized(&left, Mask::new(folders(outcome)));
+    let actual = normalized(&left, Mask::new(folders(outcome), host_name()));
     let actual = without_once_a_process(actual, &expected);
     // How a difference is looked into.
     if let Ok(folder) = std::env::var("SB_GOLDEN_KEEP") {
