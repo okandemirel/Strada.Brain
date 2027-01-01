@@ -548,7 +548,7 @@ fn serves_the_attachment_it_registered_after_the_path_is_deleted_replaced_or_sym
 
         // 3. Swapped for a symlink to something private.
         std::fs::remove_file(&report).unwrap();
-        std::os::unix::fs::symlink(&secret, &report).unwrap();
+        sb_log::node_fs::symlink(&secret, &report).unwrap();
         let out = handle(&portal, &token).await.text();
         assert_eq!(out, "the report the user was sent");
         assert!(!out.contains("PRIVATE-KEY-MATERIAL"));

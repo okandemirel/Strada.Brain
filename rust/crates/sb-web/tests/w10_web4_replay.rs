@@ -2,7 +2,6 @@
 //! WebSocket dashboard and Prometheus exporter for scripted steps, what they logged, and their
 //! metrics text. Times and client ids are masked; the process series have a test of their own.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;

@@ -1,20 +1,29 @@
 //! The driver is a process of its own, where the original has Playwright in its process: it has
 //! to see the `.env` values too (`HOME`, `PLAYWRIGHT_BROWSERS_PATH`, what the browser is given).
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
 use std::path::Path;
+#[cfg(unix)]
 use std::process::Command;
 
+#[cfg(unix)]
 use sb_browser::agents::tools::browser_automation::BrowserType;
+#[cfg(unix)]
 use sb_browser::playwright::PlaywrightChromium;
+#[cfg(unix)]
 use sb_log::runtime_paths;
+#[cfg(unix)]
 use sb_replay::TempDir;
 
+#[cfg(unix)]
 const CHILD: &str = "SB_BROWSER_DRIVER_OUT";
 
+// Unix only: the driver is a `#!/bin/sh` script in place of node.
 /// The process: a `.env` was laid, and the driver is a script that writes down what it is given.
+#[cfg(unix)]
 #[test]
 fn child() {
     if std::env::var_os(CHILD).is_none() {
@@ -33,6 +42,7 @@ fn child() {
     assert!(answer.is_some());
 }
 
+#[cfg(unix)]
 #[test]
 fn the_driver_is_given_what_the_dotenv_set() {
     if std::env::var_os(CHILD).is_some() {

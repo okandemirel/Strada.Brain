@@ -1,7 +1,6 @@
 //! Replays `fixtures/sb-web/W10-WEB4/held-out.json`: inputs that were not in the port's hands,
 //! recorded from the original the way `record.ts` records.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;

@@ -50,6 +50,10 @@ fn project() -> TempDir {
     root
 }
 
+fn link(target: &std::path::Path, at: &std::path::Path) {
+    sb_log::node_fs::symlink(target.to_str().unwrap(), at.to_str().unwrap()).unwrap();
+}
+
 #[test]
 fn refuses_secret_files_anywhere_in_the_tree() {
     let root = project().path();
@@ -95,7 +99,7 @@ fn still_serves_ordinary_files() {
 #[test]
 fn refuses_a_file_whose_symlink_lands_on_a_secret_inside_the_project() {
     let root = project();
-    std::os::unix::fs::symlink(root.join(".env"), root.join("Assets/notes.txt")).unwrap();
+    link(&root.join(".env"), &root.join("Assets/notes.txt"));
     let out = serve_once(&root.path(), "/api/workspace/file?path=Assets/notes.txt");
     assert_eq!(out.status, 403);
     assert!(!out.text().contains("SECRET"));
@@ -105,7 +109,7 @@ fn refuses_a_file_whose_symlink_lands_on_a_secret_inside_the_project() {
 #[test]
 fn refuses_a_directory_whose_symlink_lands_on_an_excluded_directory() {
     let root = project();
-    std::os::unix::fs::symlink(root.join("node_modules"), root.join("Assets/deps")).unwrap();
+    link(&root.join("node_modules"), &root.join("Assets/deps"));
     let out = serve_once(&root.path(), "/api/workspace/files?path=Assets/deps");
     assert_eq!(out.status, 403);
 }
@@ -214,7 +218,7 @@ fn rejects_paths_outside_project_path() {
 #[test]
 fn rejects_symlinks_pointing_outside_project_path() {
     let root = unit_project();
-    std::os::unix::fs::symlink("/tmp", root.join("Assets/escape-link")).unwrap();
+    link(&std::env::temp_dir(), &root.join("Assets/escape-link"));
     // The check is lexical and passes: the endpoint decides on the resolved path.
     assert!(safe("Assets/escape-link", &root.path()).safe);
 }

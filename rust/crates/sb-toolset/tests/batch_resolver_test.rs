@@ -1,7 +1,6 @@
 //! What a batch of Strada.MCP runs through the registry, beyond what a recording of the original
 //! can show: the caller's `AsyncLocalStorage`, a helper that was lost, and what is left behind.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod common;
@@ -154,12 +153,12 @@ fn holds_the_same_for_an_operation_inside_a_batch_as_the_hosts_registry_loads_th
     .unwrap();
 }
 
-fn kill(pid: u32, signal: libc::c_int) -> bool {
-    // SAFETY: a signal to a process this test started; signal 0 only asks.
-    #[allow(unsafe_code)]
-    unsafe {
-        libc::kill(libc::pid_t::try_from(pid).unwrap(), signal) == 0
-    }
+/// `SIGKILL`, by the number Node has for it on every system.
+const SIGKILL: i32 = 9;
+
+/// A signal to a process this test started; signal 0 only asks.
+fn kill(pid: u32, signal: i32) -> bool {
+    sb_log::node_process::kill(i32::try_from(pid).unwrap(), signal).is_ok()
 }
 
 #[test]
@@ -168,7 +167,7 @@ fn a_helper_started_anew_still_resolves_with_the_registry() {
     sb_rt::run(async move {
         let registry = batching(&world, world.registry()).await;
         let first = world.helper.pid().unwrap();
-        assert!(kill(first, libc::SIGKILL));
+        assert!(kill(first, SIGKILL));
         let mut answer = String::new();
         for _ in 0..200 {
             sb_rt::sleep(50.0).await;

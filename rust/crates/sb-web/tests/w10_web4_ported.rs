@@ -3,7 +3,6 @@
 //! `websocket-server.origins.test.ts` and two cases of `core/bind-host.test.ts`.
 //! `fixtures/sb-web/W10-WEB4/ported-tests.txt` says which are left and why.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;

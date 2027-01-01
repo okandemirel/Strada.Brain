@@ -7,12 +7,12 @@ mod common;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
-use std::os::unix::fs::{FileExt, PermissionsExt, symlink};
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
 use common::TempDir;
+use sb_log::node_fs::symlink;
 use rusqlite::Connection;
 use sb_rt::sleep;
 use sb_sqlite::Db;
@@ -200,7 +200,10 @@ fn path_in(db: &str, token: &str) -> Option<String> {
 /// `readSync` of 500 bytes from the start of an open descriptor.
 fn read_fd(file: &std::fs::File) -> String {
     let mut seen = vec![0; 500];
-    file.read_at(&mut seen, 0).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::FileExt::read_at(file, &mut seen, 0).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::FileExt::seek_read(file, &mut seen, 0).unwrap();
     String::from_utf8_lossy(&seen).into_owned()
 }
 
@@ -371,8 +374,9 @@ fn retains_an_immutable_private_copy_of_a_large_file_instead_of_pointing_at_the_
         );
         assert_eq!(read(&copy), "x".repeat(500));
         // 0600: the copy is the store's, not the machine's.
+        #[cfg(unix)]
         assert_eq!(
-            std::fs::metadata(&copy).unwrap().permissions().mode() & 0o777,
+            sb_log::node_fs::mode_of(&std::fs::metadata(&copy).unwrap()) & 0o777,
             0o600
         );
 

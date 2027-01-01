@@ -13,7 +13,6 @@ mod w10_web3_server_support;
 use std::cell::RefCell;
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpStream};
-use std::os::unix::fs::PermissionsExt;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -301,7 +300,7 @@ impl Running {
         if about.is_dir() {
             return "a directory".to_owned();
         }
-        let mode = about.permissions().mode() & 0o777;
+        let mode = sb_log::node_fs::mode_of(&about) & 0o777;
         let text = std::fs::read_to_string(path).unwrap();
         let pid = format!("\"pid\":{},\"token\":\"", std::process::id());
         let shown = match text.split_once(&pid) {
@@ -512,7 +511,7 @@ fn credential(kind: Option<&str>, dir: &str) -> Option<String> {
         Some("stale") => {
             std::fs::create_dir_all(format!("{dir}/state/locks")).unwrap();
             std::fs::write(&path, "of another run").unwrap();
-            std::fs::set_permissions(&path, PermissionsExt::from_mode(0o644)).unwrap();
+            sb_log::node_fs::set_mode(&path, 0o644).unwrap();
         }
         Some("below a file") => std::fs::write(format!("{dir}/state"), "a file").unwrap(),
         _ => {}

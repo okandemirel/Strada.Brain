@@ -1,7 +1,6 @@
 //! The calls of `held-out.json`'s `lifecycles`, made on both servers without waiting for one
 //! another: what settles, in which order, and what is logged or escapes.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;

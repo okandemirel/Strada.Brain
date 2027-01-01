@@ -2,7 +2,6 @@
 //! invented stores, the frames of its monitor bridge for a scripted goal run, and its canvas rows.
 //! Clock values are masked on both sides; every other byte of a body must match.
 
-#![cfg(unix)] // The probe holds symlinks and POSIX paths.
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;
@@ -511,7 +510,7 @@ fn fixture() -> Value {
 }
 
 fn project(root: &TempDir) -> String {
-    use std::os::unix::fs::symlink;
+    use sb_log::node_fs::symlink;
     let project = root.join("proj");
     let at = |name: &str| format!("{project}/{name}");
     std::fs::create_dir_all(at("sub")).unwrap();
@@ -529,8 +528,8 @@ fn project(root: &TempDir) -> String {
     std::fs::write(at("big.bin"), vec![b'a'; 1_048_577]).unwrap();
     std::fs::create_dir(root.join("outside")).unwrap();
     std::fs::write(format!("{}/o.txt", root.join("outside")), "o\n").unwrap();
-    symlink(root.join("outside"), at("out")).unwrap();
-    symlink(at(".env"), at("innocent.txt")).unwrap();
+    symlink(&root.join("outside"), &at("out")).unwrap();
+    symlink(&at(".env"), &at("innocent.txt")).unwrap();
     project
 }
 

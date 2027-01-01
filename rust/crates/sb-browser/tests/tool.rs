@@ -3,7 +3,6 @@
 
 mod support;
 
-use std::os::unix::fs::symlink;
 use std::rc::Rc;
 
 use sb_browser::agents::tools::browser_automation::*;
@@ -11,6 +10,7 @@ use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult,
 };
 use sb_js::json::Value;
+use sb_log::node_fs::symlink;
 use sb_replay::TempDir;
 use support::browser::*;
 use support::*;
@@ -123,7 +123,7 @@ fn tls_13_refuses_a_symlinked_directory_out_of_the_project_and_a_protected_name(
         let at = plain_rig();
         let root = TempDir::new().expect("a temporary folder");
         let outside = TempDir::new().expect("a temporary folder");
-        symlink(outside.path(), format!("{}/link", root.path())).expect("a link");
+        symlink(&outside.path(), &format!("{}/link", root.path())).expect("a link");
         let context = context(&root.path(), &root.path());
         for download_path in ["link/payload.bin", "config/.env"] {
             let input = format!(

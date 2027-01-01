@@ -236,7 +236,7 @@ fn a_vault_rooted_at_an_alias_of_the_project_serves_the_file_too() {
     run(async {
         let f = fixture();
         let alias = format!("{}/alias", f.root);
-        std::os::unix::fs::symlink(&f.project, &alias).unwrap();
+        sb_log::node_fs::symlink(&f.project, &alias).unwrap();
         let vault = vault_at(&f, &alias, "src/a.ts");
         let (content, tool) = read(&f, &vault, path_input()).await;
         assert_eq!(tool.run_count(), 0);

@@ -2,7 +2,6 @@
 //! port, the bare-name split, and on Linux the `process_*` series of the exporter. macOS has
 //! other series of its own, which the recording (made on Linux) does not hold.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;

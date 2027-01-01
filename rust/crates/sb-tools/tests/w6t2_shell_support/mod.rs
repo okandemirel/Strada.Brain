@@ -25,6 +25,7 @@ pub mod calls;
 /// The clock of every recording.
 pub const NOW: f64 = 1_700_000_000_000.0;
 
+#[cfg(unix)]
 const FAKE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../fixtures/sb-tools/W6-TOOL2/shell-dotnet/fake-dotnet.sh"
@@ -100,6 +101,8 @@ impl World {
         for dir in ["project", "bin", "home", "tmp"] {
             fs::create_dir(path::join(&[&base, dir])).unwrap();
         }
+        // The stand-ins are `/bin/sh` scripts: on Windows `bin` stays empty.
+        #[cfg(unix)]
         for tool in ["dotnet", "git"] {
             std::os::unix::fs::symlink(FAKE, path::join(&[&base, "bin", tool])).unwrap();
         }
@@ -176,7 +179,7 @@ impl World {
             if matches!(get(entry, "dir"), Some(Value::Bool(true))) {
                 fs::create_dir_all(&at).unwrap();
             } else if let Some(link) = get_str(entry, "link") {
-                std::os::unix::fs::symlink(self.here(&link), &at).unwrap();
+                sb_log::node_fs::symlink(&self.here(&link), &at).unwrap();
             } else {
                 let body = get_str(entry, "text").unwrap_or_default();
                 fs::write(&at, self.here(&body)).unwrap();
