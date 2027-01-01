@@ -15,7 +15,7 @@ use std::rc::Rc;
 use rusqlite::Connection;
 use rusqlite::types::Value as Sql;
 use sb_js::path;
-use sb_log::node_fs;
+use sb_log::node_fs::{self, named};
 use sb_rt::{TimerHandle, date_now, set_interval};
 #[cfg(unix)]
 use sb_security::security::open_no_follow::nofollow_flag;
@@ -148,7 +148,7 @@ fn hash_descriptor(file: &File) -> io::Result<String> {
 }
 
 fn hash_file(path: &str) -> io::Result<String> {
-    hash_descriptor(&File::open(path)?)
+    hash_descriptor(&File::open(named(path))?)
 }
 
 #[derive(Default)]
@@ -328,7 +328,7 @@ fn number(value: Option<f64>) -> Sql {
 fn discard_copy(path: &str) {
     if !path.is_empty() {
         // Already gone, or not ours to remove: the row is going away regardless.
-        let _ = fs::remove_file(path);
+        let _ = fs::remove_file(named(path));
     }
 }
 
@@ -342,7 +342,7 @@ impl WebAttachmentStore {
         let db_path = options.db_path;
         if db_path != ":memory:" {
             let dir = path::dirname(&db_path);
-            if !dir.is_empty() && dir != "." && fs::metadata(&dir).is_err() {
+            if !dir.is_empty() && dir != "." && !node_fs::exists(&dir) {
                 node_fs::make_dirs(std::path::Path::new(&dir))
                     .map_err(|e| system_error(&e, &format!("mkdir '{dir}'")))?;
             }
@@ -506,7 +506,7 @@ impl WebAttachmentStore {
     /// A copy whose row is gone is a leak. Swept once, at construction.
     fn sweep_orphaned_copies(&self) {
         let dir = &self.0.retain_dir;
-        if fs::metadata(dir).is_err() {
+        if !node_fs::exists(dir) {
             // `existsSync`: nothing to sweep, and no staging directory either.
             return;
         }
@@ -519,7 +519,7 @@ impl WebAttachmentStore {
         });
         // A spool we cannot read is not a reason to refuse every attachment.
         if let Ok(live) = live
-            && let Ok(entries) = fs::read_dir(dir)
+            && let Ok(entries) = fs::read_dir(named(dir))
         {
             for entry in entries.flatten() {
                 let name = entry.file_name().to_string_lossy().into_owned();
@@ -534,13 +534,13 @@ impl WebAttachmentStore {
     /// Only age separates a crash from a copy in progress.
     fn sweep_staged_copies(&self) {
         let pending = path::join(&[&self.0.retain_dir, PENDING_ATTACHMENT_DIR]);
-        let Ok(entries) = fs::read_dir(&pending) else {
+        let Ok(entries) = fs::read_dir(named(&pending)) else {
             return;
         };
         let abandoned = date_now() - PENDING_ATTACHMENT_GRACE_MS;
         for entry in entries.flatten() {
             let staged = path::join(&[&pending, &entry.file_name().to_string_lossy()]);
-            if fs::metadata(&staged).is_ok_and(|info| mtime_ms(&info) <= abandoned) {
+            if fs::metadata(named(&staged)).is_ok_and(|info| mtime_ms(&info) <= abandoned) {
                 discard_copy(&staged);
             }
         }
@@ -560,9 +560,9 @@ impl WebAttachmentStore {
     fn retain_copy(&self, real: &str, token: &str) -> io::Result<Snapshot> {
         let spool = self.ensure_retain_dir()?;
         let staged = path::join(&[spool, PENDING_ATTACHMENT_DIR, token]);
-        fs::copy(real, &staged)?;
+        fs::copy(named(real), named(&staged))?;
         sb_log::node_fs::set_mode(&staged, 0o600)?;
-        let copied = fs::metadata(&staged)?;
+        let copied = fs::metadata(named(&staged))?;
         Ok(Snapshot {
             path: Some(path::join(&[spool, token])),
             retained: true,
@@ -577,7 +577,7 @@ impl WebAttachmentStore {
     fn reference_snapshot(source: &str) -> Snapshot {
         let measured = || -> io::Result<Snapshot> {
             let real = real_path(source)?;
-            let info = fs::metadata(&real)?;
+            let info = fs::metadata(named(&real))?;
             if !info.is_file() {
                 return Ok(Snapshot::unmeasured(Some(real)));
             }
@@ -602,12 +602,12 @@ impl WebAttachmentStore {
         let measured = || -> io::Result<Snapshot> {
             // Resolved once, here: a symlink swapped in later cannot redirect the token.
             let real = real_path(source)?;
-            let info = fs::metadata(&real)?;
+            let info = fs::metadata(named(&real))?;
             if !info.is_file() {
                 return Ok(Snapshot::unmeasured(Some(real)));
             }
             if info.len() as f64 <= self.0.max_inline_bytes {
-                return Ok(Snapshot::of_bytes(fs::read(&real)?));
+                return Ok(Snapshot::of_bytes(fs::read(named(&real))?));
             }
             match self.retain_copy(&real, token) {
                 Ok(snapshot) => Ok(snapshot),
@@ -687,7 +687,7 @@ impl WebAttachmentStore {
         // Row first, then the file at the name it promises.
         self.insert_row(&token, attachment, &snapshot, now)?;
         if let (Some(staged), Some(published)) = (&snapshot.staged, &snapshot.path)
-            && fs::rename(staged, published).is_err()
+            && node_fs::rename(staged, published).is_err()
         {
             self.delete_row(token.clone())?;
             discard_copy(staged);
@@ -789,7 +789,7 @@ impl WebAttachmentStore {
     pub fn open_stored_file(&self, entry: &StoredAttachment) -> Option<OpenStoredFile> {
         let path = entry.path.as_deref().filter(|p| !p.is_empty())?;
         let (checksum, size_bytes) = (entry.checksum.as_deref()?, entry.size_bytes?);
-        let examined = fs::symlink_metadata(path).ok()?;
+        let examined = fs::symlink_metadata(named(path)).ok()?;
         if !examined.is_file() {
             return None;
         }
@@ -798,7 +798,7 @@ impl WebAttachmentStore {
         // Windows has no `O_NOFOLLOW`; the identity below is what holds there.
         #[cfg(unix)]
         options.custom_flags(nofollow_flag());
-        let file = options.open(path).ok()?;
+        let file = options.open(named(path)).ok()?;
         let info = file.metadata().ok()?;
         if !info.is_file()
             || sb_log::node_fs::file_identity(&file).ok()?
@@ -848,5 +848,5 @@ impl WebAttachmentStore {
 
 /// `realpathSync`.
 fn real_path(source: &str) -> io::Result<String> {
-    sb_log::node_fs::realpath_js(source)
+    node_fs::realpath_js(source)
 }

@@ -9,10 +9,11 @@
 
 use std::fs;
 use std::future::ready;
-use std::io::{self, ErrorKind};
+use std::io;
 
 use sb_js::json::Value;
 use sb_js::path::{self as posix, win32};
+use sb_log::node_fs::{canonicalize, code, named};
 use sb_rt::start;
 use sb_security::security::path_guard::is_sensitive_path;
 use sb_values::dashboard::workspace_routes::detect_language;
@@ -205,9 +206,7 @@ enum RealPath {
 
 fn real_path(path: &str) -> io::Result<String> {
     // `fs/promises` `realpath`: on Windows without the `\\?\` of the system's own answer.
-    Ok(sb_log::node_fs::canonicalize(path)?
-        .to_string_lossy()
-        .into_owned())
+    Ok(canonicalize(path)?.to_string_lossy().into_owned())
 }
 
 /// The lexical check never sees where a symlink, a case variant or a Windows alias lands:
@@ -229,7 +228,7 @@ async fn verify_real_path(resolved: String, project_root: String) -> RealPath {
                 RealPath::Ok(real)
             }
         }
-        Err(error) if error.kind() == ErrorKind::NotFound => RealPath::NotFound,
+        Err(error) if code(&error) == "ENOENT" => RealPath::NotFound,
         Err(_) => RealPath::Failed,
     }
 }
@@ -249,9 +248,9 @@ fn refuse_real(res: &Response, real: RealPath, missing: &str) -> Option<String> 
 
 /// The answer of a file system call that failed after the path was checked.
 fn refuse_io(res: &Response, error: &io::Error, missing: &str, failed: &str) {
-    if error.kind() == ErrorKind::NotFound {
+    if code(error) == "ENOENT" {
         refuse(res, 404, missing);
-    } else if sb_log::node_fs::code(error) == "EACCES" {
+    } else if code(error) == "EACCES" {
         // `EACCES` only: `EPERM`, which Windows says for a denied access, is answered as any
         // other failure.
         refuse(res, 403, "Access denied");
@@ -282,7 +281,7 @@ struct Entry {
 
 /// `readdir(path, {withFileTypes: true})`: libuv gives the names in byte order.
 fn read_dir(path: &str) -> io::Result<Vec<Entry>> {
-    let mut found = fs::read_dir(path)?.collect::<io::Result<Vec<_>>>()?;
+    let mut found = fs::read_dir(named(path))?.collect::<io::Result<Vec<_>>>()?;
     found.sort_by_key(fs::DirEntry::file_name);
     found
         .into_iter()
@@ -308,7 +307,7 @@ async fn list_directory(res: Response, project_root: String, path: String, resol
         return;
     };
     let listed = async {
-        if !ready(fs::metadata(&real)).await?.is_dir() {
+        if !ready(fs::metadata(named(&real))).await?.is_dir() {
             return Ok(None);
         }
         ready(read_dir(&real)).await.map(Some)
@@ -347,7 +346,7 @@ async fn send_file(res: Response, project_root: String, path: String, resolved: 
         return;
     };
     let read = async {
-        let found = ready(fs::metadata(&real)).await?;
+        let found = ready(fs::metadata(named(&real))).await?;
         if !found.is_file() {
             return Ok(Err((400, object([("error", "Path is not a file".into())]))));
         }
@@ -358,7 +357,7 @@ async fn send_file(res: Response, project_root: String, path: String, resolved: 
             ]);
             return Ok(Err((413, body)));
         }
-        let bytes = ready(fs::read(&real)).await?;
+        let bytes = ready(fs::read(named(&real))).await?;
         Ok::<_, io::Error>(Ok((bytes, found.len())))
     };
     match read.await {

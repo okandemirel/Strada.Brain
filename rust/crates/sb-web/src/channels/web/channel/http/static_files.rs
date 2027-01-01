@@ -6,7 +6,7 @@ use std::fs::File;
 use std::io::Read;
 
 use sb_config::common::web_static_dir::resolve_web_static_dir;
-use sb_js::path::{extname, join, resolve};
+use sb_js::path::{SEP, extname, join, named, resolve};
 use sb_js::uri::SearchParams;
 use sb_js::whatwg_url::parse_url;
 use sb_rt::{set_immediate, start};
@@ -71,7 +71,7 @@ pub fn get_canonical_web_redirect_target(url: &str) -> Option<String> {
 async fn is_servable_file(path: &str) -> bool {
     // `fs.stat` answers in a later turn of the loop.
     set_immediate().await;
-    std::fs::metadata(path).is_ok_and(|meta| meta.is_file())
+    std::fs::metadata(named(path)).is_ok_and(|meta| meta.is_file())
 }
 
 /// `pipeline(createReadStream(...), res)`: a file that fails to read tears the response down.
@@ -102,7 +102,7 @@ impl WebChannel {
         res.write_head(200, &head)?;
         // Opening the file takes a turn, and each read another.
         set_immediate().await;
-        start(stream_file(res.clone(), File::open(path))).await;
+        start(stream_file(res.clone(), File::open(named(&path)))).await;
         Ok(())
     }
 
@@ -120,7 +120,7 @@ impl WebChannel {
         if segment != "/" {
             let candidate = resolve(&[&join(&[static_dir, segment])], cwd);
             let root = resolve(&[static_dir], cwd);
-            if !candidate.starts_with(&format!("{root}{}", sb_js::path::SEP)) && candidate != root {
+            if !candidate.starts_with(&format!("{root}{SEP}")) && candidate != root {
                 return respond(res, 403, &headers(&[&SECURITY_HEADERS]), b"Forbidden");
             }
             if start(is_servable_file_owned(candidate.clone())).await {
