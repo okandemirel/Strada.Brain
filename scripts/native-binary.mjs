@@ -1,0 +1,318 @@
+// The native (Rust) `strada` program of this install: fetching it, checking it, and handing a run
+// to it when STRADA_ENGINE is "rust".
+//
+//   node scripts/native-binary.mjs install [--base-url <url>]
+//
+// `install` runs from package.json's postinstall and postbuild and always exits 0: without the
+// program, Strada runs on Node.
+//
+// Layout: <install>/node_modules/.strada-native/<version>/strada[.exe]. git ignores it at every
+// commit, and npm leaves a folder of this name alone. A version folder appears by one rename,
+// after the download matched its checksum and the program said it is that version.
+
+import { createHash } from "node:crypto";
+import {
+  chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const RELEASES = "https://github.com/okandemirel/Strada.Brain/releases/download";
+const PLATFORMS = ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64", "win32-x64"];
+const VERSION_ARGUMENT = "--strada-native-version";
+const SUMS_TIMEOUT_MS = 30_000;
+const ARCHIVE_TIMEOUT_MS = 300_000;
+const PROBE_TIMEOUT_MS = 30_000;
+
+export function platformKey(platform = process.platform, arch = process.arch, glibc = undefined) {
+  const key = `${platform}-${arch}`;
+  if (!PLATFORMS.includes(key)) return null;
+  // The Linux programs are built against glibc.
+  if (platform === "linux" && !(glibc ?? process.report?.getReport()?.header?.glibcVersionRuntime)) return null;
+  return key;
+}
+
+export const archiveName = (version, key) => `strada-${version}-${key}.gz`;
+export const checksumName = (version) => `strada-${version}-SHA256SUMS`;
+
+export function storeDir(root = ROOT_DIR) {
+  return path.join(root, "node_modules", ".strada-native");
+}
+
+function programName(platform = process.platform) {
+  return platform === "win32" ? "strada.exe" : "strada";
+}
+
+export function packageVersion(root = ROOT_DIR) {
+  try {
+    const { version } = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+    // It names a folder and a file.
+    return typeof version === "string" && /^[0-9A-Za-z][0-9A-Za-z.+-]*$/.test(version) ? version : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The program of the version `package.json` carries, or null. */
+export function installedBinary(root = ROOT_DIR, platform = process.platform) {
+  const version = packageVersion(root);
+  if (!version) return null;
+  const program = path.join(storeDir(root), version, programName(platform));
+  return existsSync(program) ? program : null;
+}
+
+/** Why the program at `program` is not version `version`, or null when it is. */
+function probe(program, version) {
+  const asked = spawnSync(program, [VERSION_ARGUMENT], { encoding: "utf8", timeout: PROBE_TIMEOUT_MS });
+  if (asked.error || asked.status !== 0) {
+    return "the downloaded program does not run on this machine";
+  }
+  const said = asked.stdout.trim();
+  return said === version ? null : `the downloaded program says it is version ${said || "unknown"}, not ${version}`;
+}
+
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+/** Removes what cannot be removed at the time: a program that runs on Windows, a killed install. */
+export function sweep(root = ROOT_DIR) {
+  const store = storeDir(root);
+  let names;
+  try {
+    names = readdirSync(store);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const left = /^\.(?:tmp|old)-(\d+)/.exec(name);
+    if (!left || alive(Number(left[1]))) continue;
+    try {
+      rmSync(path.join(store, name), { recursive: true, force: true });
+    } catch {
+      // Still in use: the next start tries again.
+    }
+  }
+}
+
+/** Keeps the version just installed and the one installed before it. */
+function prune(store, version) {
+  const others = readdirSync(store, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== version)
+    .map((entry) => ({ name: entry.name, at: statSync(path.join(store, entry.name)).mtimeMs }))
+    .sort((a, b) => b.at - a.at);
+  for (const { name } of others.slice(1)) {
+    const aside = path.join(store, `.old-${process.pid}-${name}`);
+    try {
+      renameSync(path.join(store, name), aside);
+      rmSync(aside, { recursive: true, force: true });
+    } catch {
+      // A program that runs stays until a later install or start.
+    }
+  }
+}
+
+/** True the first time for `marker`, which is left behind. */
+function firstTime(store, marker) {
+  const file = path.join(store, marker);
+  if (existsSync(file)) return false;
+  try {
+    mkdirSync(store, { recursive: true });
+    writeFileSync(file, "");
+  } catch {
+    // A store that cannot be written to says it every time.
+  }
+  return true;
+}
+
+async function download(url, timeoutMs) {
+  let response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (response.ok) return Buffer.from(await response.arrayBuffer());
+  } catch (error) {
+    const cause = error.cause?.code ?? error.cause?.message ?? error.name;
+    throw new Error(`could not download ${url}: ${cause}`);
+  }
+  await response.body?.cancel();
+  throw new Error(`could not download ${url}: HTTP ${response.status}`);
+}
+
+function listedChecksum(sums, name) {
+  for (const line of sums.split("\n")) {
+    const [hash, file] = line.trim().split(/\s+/);
+    if (file?.replace(/^\*/, "") === name) return hash.toLowerCase();
+  }
+  return null;
+}
+
+/**
+ * Puts the program of this install's version in place. Never throws: answers what happened.
+ * `onStep` is called before each step; `probeProgram` says why a program is not a version.
+ */
+export async function installNativeBinary(options = {}) {
+  const root = options.root ?? ROOT_DIR;
+  const platform = options.platform ?? process.platform;
+  const arch = options.arch ?? process.arch;
+  const log = options.log ?? console.log;
+  const onStep = options.onStep ?? (() => {});
+  const probeProgram = options.probeProgram ?? probe;
+  const version = packageVersion(root);
+  if (!version) return { state: "no-version" };
+  const store = storeDir(root);
+  const key = platformKey(platform, arch, options.glibc);
+  try {
+    if (!key) {
+      if (firstTime(store, `.unavailable-${version}`)) {
+        log(`Strada: there is no native binary for ${platform}-${arch}. Strada keeps running on Node.`);
+      }
+      return { state: "unsupported" };
+    }
+    sweep(root);
+    const target = path.join(store, version);
+    const installed = path.join(target, programName(platform));
+    if (existsSync(installed) && !probeProgram(installed, version)) {
+      return { state: "present", program: installed };
+    }
+
+    const base = (options.baseUrl ?? `${RELEASES}/v${version}`).replace(/\/+$/, "");
+    const name = archiveName(version, key);
+    const work = path.join(store, `.tmp-${process.pid}`);
+    try {
+      onStep("checksums");
+      const sums = await download(`${base}/${checksumName(version)}`, SUMS_TIMEOUT_MS);
+      const expected = listedChecksum(sums.toString("utf8"), name);
+      if (!expected) throw new Error(`${checksumName(version)} lists no ${name}`);
+      onStep("archive");
+      const archive = await download(`${base}/${name}`, ARCHIVE_TIMEOUT_MS);
+      mkdirSync(path.join(work, version), { recursive: true });
+      onStep("write");
+      const beside = path.join(work, name);
+      writeFileSync(beside, archive);
+      onStep("checksum");
+      if (createHash("sha256").update(readFileSync(beside)).digest("hex") !== expected) {
+        throw new Error(`checksum mismatch for ${name}`);
+      }
+      onStep("unpack");
+      const program = path.join(work, version, programName(platform));
+      writeFileSync(program, gunzipSync(readFileSync(beside)));
+      chmodSync(program, 0o755);
+      onStep("version");
+      const refused = probeProgram(program, version);
+      if (refused) throw new Error(refused);
+      onStep("replace");
+      // A folder already there holds a program that did not pass; a running one can be renamed.
+      if (existsSync(target)) renameSync(target, path.join(store, `.old-${process.pid}-${version}`));
+      onStep("rename");
+      renameSync(path.join(work, version), target);
+      onStep("prune");
+      prune(store, version);
+      rmSync(path.join(store, `.unavailable-${version}`), { force: true });
+      log(`Strada: installed the native binary ${version} (${key}).`);
+      return { state: "installed", program: installed };
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+      sweep(root);
+    }
+  } catch (error) {
+    if (firstTime(store, `.unavailable-${version}`)) {
+      log(`Strada: the native binary ${version} was not installed (${error.message}). Strada keeps running on Node.`);
+    }
+    return { state: "failed", reason: error.message };
+  }
+}
+
+/** What a shell reports for a process killed by `signal`: 128 + its number. */
+const signalExitCode = (signal) => 128 + (os.constants.signals[signal] ?? 0);
+
+/** Runs the program as a child and stands in for it until it exits, as the launcher does. */
+function standIn(program, args, env) {
+  const child = spawn(program, args, { stdio: "inherit", env });
+  // SIGINT and SIGHUP reach the whole foreground process group, the child included.
+  const wait = () => {};
+  const handlers = [["SIGTERM", () => child.kill("SIGTERM")], ["SIGINT", wait], ["SIGHUP", wait]];
+  for (const [signal, handler] of handlers) process.on(signal, handler);
+  child.on("error", (error) => {
+    if (child.pid !== undefined) return;
+    console.error(`Could not start Strada: ${error.message}`);
+    process.exit(1);
+  });
+  child.on("exit", (code, signal) => {
+    for (const [name, handler] of handlers) process.off(name, handler);
+    if (!signal) process.exit(code ?? 1);
+    setTimeout(() => process.exit(signalExitCode(signal)), 1_000);
+    try {
+      process.kill(process.pid, signal);
+    } catch {
+      process.exit(signalExitCode(signal));
+    }
+  });
+}
+
+/**
+ * Hands this run to the native program when STRADA_ENGINE is "rust" and the program of this
+ * version is there. Answers whether it did; when not, the caller goes on with Node.
+ *
+ * A start fetches only when no install ever tried: npm 12 and `--ignore-scripts` run no
+ * install script of a package.
+ */
+export async function handOff(args, extraEnv = {}, options = {}) {
+  const env = options.env ?? process.env;
+  const root = options.root ?? ROOT_DIR;
+  const platform = options.platform ?? process.platform;
+  if (env.STRADA_ENGINE !== "rust") return false;
+  sweep(root);
+  const version = packageVersion(root) ?? "unknown";
+  const store = storeDir(root);
+  // The Rust engine's root commands are built for Unix only.
+  if (platform === "win32") {
+    if (firstTime(store, `.said-${version}`)) {
+      console.error("Strada: the Rust engine is not available on Windows yet. Strada keeps running on Node.");
+    }
+    return false;
+  }
+  let program = installedBinary(root, platform);
+  if (!program) {
+    if (!existsSync(path.join(store, `.unavailable-${version}`))) {
+      const fetched = await installNativeBinary({ ...options, root, platform, log: (line) => console.error(line) });
+      program = fetched.program ?? null;
+      if (!program) firstTime(store, `.said-${version}`);
+    } else if (firstTime(store, `.said-${version}`)) {
+      console.error(`Strada: there is no native binary ${version} in this install. Strada keeps running on Node.`);
+    }
+    if (!program) return false;
+  }
+  // The entry is this caller's to say, not one inherited from the program that started it.
+  standIn(program, args, { STRADA_NODE_PATH: process.execPath, ...env, STRADA_NATIVE_ENTRY: undefined, ...extraEnv });
+  return true;
+}
+
+function isDirectExecution() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectExecution()) {
+  const [command, ...rest] = process.argv.slice(2);
+  if (command === "install") {
+    const at = rest.indexOf("--base-url");
+    await installNativeBinary(at === -1 ? {} : { baseUrl: rest[at + 1] });
+  } else {
+    console.error("usage: node scripts/native-binary.mjs install [--base-url <url>]");
+    process.exitCode = 2;
+  }
+}

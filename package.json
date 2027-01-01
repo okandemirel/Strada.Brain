@@ -11,7 +11,10 @@
     "!dist/**/test-support",
     "!dist/**/__tests__",
     "!dist/**/.*",
+    "bin",
     "scripts/source-launcher.mjs",
+    "scripts/native-binary.mjs",
+    "rust/crates/sb-nodehost/nodehost/host.mjs",
     "scripts/ci/boot-smoke.mjs",
     "README.md",
     "README.tr.md",
@@ -28,8 +31,8 @@
     "npm-shrinkwrap.json"
   ],
   "bin": {
-    "strada": "./dist/index.js",
-    "strada-brain": "./dist/index.js"
+    "strada": "./bin/dist/index.js",
+    "strada-brain": "./bin/dist/index.js"
   },
   "scripts": {
     "dev": "tsx watch src/index.ts",
@@ -41,6 +44,8 @@
     "prepublishOnly": "node scripts/ci/check-publish-lock.mjs",
     "pack:dry-run": "npm pack --dry-run",
     "build": "node scripts/build-package.mjs",
+    "postbuild": "node scripts/native-binary.mjs install",
+    "postinstall": "node scripts/native-binary.mjs install",
     "build:portal": "npm --prefix web-portal run build",
     "build:portal-static": "node scripts/build-package.mjs --portal-only",
     "lint:src": "eslint src/",
