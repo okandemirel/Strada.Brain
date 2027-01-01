@@ -193,6 +193,12 @@ impl Tree {
     }
 
     fn child(&mut self, id: Id, name: &str) -> Id {
+        // `resolve` splits what it is given at either separator there.
+        if cfg!(windows) && name.contains('\\') {
+            return name
+                .split(['/', '\\'])
+                .fold(id, |at, part| self.child(at, part));
+        }
         if name.is_empty() || name == "." {
             return id;
         }

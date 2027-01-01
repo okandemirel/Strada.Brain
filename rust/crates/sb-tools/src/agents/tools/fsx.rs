@@ -142,15 +142,13 @@ pub fn unlink(path: &str) -> Result<(), FsError> {
 /// `readdir(path, { withFileTypes: true })`, and without the types: the names are sorted.
 pub fn read_dir(path: &str) -> Result<Vec<sb_js::dir::DirEntry>, FsError> {
     let listed = sb_js::dir::read_dir_sorted(checked(path)?);
-    // Windows answers a file with ERROR_DIRECTORY, which libuv's `scandir` alone reads as
-    // `ENOTDIR` and everything else as `ENOENT`.
+    // libuv opens the name first: what cannot be opened fails as that does, and a file is
+    // `ENOTDIR`. The standard library lists `name\*`, whose errors say neither.
     #[cfg(windows)]
-    let listed = listed.map_err(|error| {
-        if error.raw_os_error() == Some(267) {
-            sb_log::node_fs::node_error("ENOTDIR")
-        } else {
-            error
-        }
+    let listed = listed.map_err(|error| match std::fs::metadata(sb_js::path::named(path)) {
+        Err(opening) => opening,
+        Ok(found) if !found.is_dir() => sb_log::node_fs::node_error("ENOTDIR"),
+        Ok(_) => error,
     });
     listed.map_err(failed("scandir", path))
 }
