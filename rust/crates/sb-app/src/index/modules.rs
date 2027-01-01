@@ -255,10 +255,9 @@ pub async fn doctor(cli: Rc<Cli>) -> Result<(), Leave> {
     sb_rt::yield_now().await;
     let env = cli.env();
     let node = node(&cli);
-    // `process.versions.node`.
-    let mut version = std::process::Command::new(&node);
-    sb_log::runtime_paths::apply_env(&mut version);
-    let node_version = version
+    // `process.versions.node`: of a Node that runs before the `.env` is loaded, so it is given
+    // the environment of the start. A `NODE_OPTIONS` of the `.env` could stop it.
+    let node_version = std::process::Command::new(&node)
         .arg("--version")
         .output()
         .map(|out| {

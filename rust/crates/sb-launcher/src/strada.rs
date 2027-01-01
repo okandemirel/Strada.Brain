@@ -135,7 +135,7 @@ fn script_name(typed: String, search: Option<&OsString>) -> String {
 }
 
 /// What `process.execPath` would be in the Node that `node` names.
-fn exec_path(node: &str, search: Option<&OsString>) -> String {
+pub fn exec_path(node: &str, search: Option<&OsString>) -> String {
     let found = if node.contains('/') {
         Some(Path::new(node).to_path_buf())
     } else {
@@ -148,19 +148,20 @@ fn exec_path(node: &str, search: Option<&OsString>) -> String {
     let Some(found) = found else {
         return node.to_owned();
     };
-    // A script that stands for Node knows which Node it starts.
+    let real = fs::canonicalize(&found).unwrap_or_else(|_| found.clone());
+    // A script that stands for Node knows which Node it starts, and so does a program that goes
+    // by the name it was called with.
     let mut start = [0_u8; 2];
     let is_script = fs::File::open(&found)
         .and_then(|mut file| io::Read::read_exact(&mut file, &mut start))
         .is_ok()
         && &start == b"#!";
-    if is_script && let Some(path) = own_exec_path(Command::new(&found)) {
+    if (is_script || real.file_name() != found.file_name())
+        && let Some(path) = own_exec_path(Command::new(&found))
+    {
         return path;
     }
-    fs::canonicalize(&found)
-        .unwrap_or(found)
-        .to_string_lossy()
-        .into_owned()
+    real.to_string_lossy().into_owned()
 }
 
 /// `process.execPath`, asked of the Node itself.

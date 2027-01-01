@@ -123,18 +123,21 @@ fn exit_code(code: i32) -> u8 {
     u8::try_from(code.rem_euclid(256)).unwrap_or(1)
 }
 
-/// Runs `strada <args>` for the install at `install_root` and returns the exit code. Must be
-/// called before the program starts a thread.
+/// Runs `strada <args>` for the install at `install_root` and returns the exit code.
 #[cfg(unix)]
 pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
     // The original is a Node process from its first line, and so are the launcher's children.
     crate::environment::start_as_node();
     let output: Rc<dyn Output> = Rc::new(StdOutput);
-    let launcher = sb_launcher::scripts::source_launcher::Launcher::from_process(
-        install_root.to_owned(),
-        runtime_paths::env_var("STRADA_NODE_PATH")
+    let node = sb_launcher::strada::exec_path(
+        &runtime_paths::env_var("STRADA_NODE_PATH")
             .filter(|node| !node.is_empty())
             .unwrap_or_else(|| "node".to_owned()),
+        runtime_paths::env_var_os("PATH").as_ref(),
+    );
+    let launcher = sb_launcher::scripts::source_launcher::Launcher::from_process(
+        install_root.to_owned(),
+        node.clone(),
     );
     let wrapper = sb_js::path::join(&[install_root, "strada"]);
     if args
@@ -163,8 +166,9 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
     let from_source = sb_launcher::scripts::source_launcher::should_run_from_source(args);
 
     let mut env = runtime_paths::process_env();
-    env.entry("STRADA_LAUNCHER_PATH".to_owned())
-        .or_insert(wrapper);
+    // `runNode` sets both over what is there, so a `.env` never decides them.
+    env.insert("STRADA_LAUNCHER_PATH".to_owned(), wrapper);
+    env.insert("STRADA_NODE_PATH".to_owned(), node);
     let (paths, env) = match crate::prepare_environment(env, install_root, args) {
         Ok(prepared) => prepared,
         Err(error) => {

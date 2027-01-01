@@ -166,27 +166,69 @@ fn a_name_of_the_dotenv_reaches_a_product_lookup() {
     assert!(out.contains("refused under test"), "{out}{err}");
 }
 
-/// ... and in the environment of a program that inherits this one's: `doctor` asks Node its
-/// version.
-#[test]
-fn a_name_of_the_dotenv_reaches_a_child() {
+/// Runs `doctor` with this `.env`. Its `npm root -g` is a child that is given `process.env`, and
+/// the fake `npm` notes its environment.
+fn doctor_with(dotenv: &str) -> (String, String) {
     let (install, home) = (Install::new(), Home::new());
-    fs::write(home.at(".strada/.env"), "STRADA_PROBE=from-the-dotenv\n").unwrap();
+    fs::write(home.at(".strada/.env"), dotenv).unwrap();
     home.program(
-        "node",
-        "echo \"$1 probe=${STRADA_PROBE-unset}\" >> \"$HOME/node.probe\"; echo v22.0.0",
+        "npm",
+        "[ \"$1\" = root ] && env > \"$HOME/npm.env\"; exit 0",
     );
+    home.program("node", NODE);
     let mut command = home.command(&install, Some("rust"), &["doctor"]);
     command
+        .env("STRADA_LAUNCHER_PATH", "/of/an/outer/launcher")
         .env("HTTPS_PROXY", "http://127.0.0.1:9")
         .env("HTTP_PROXY", "http://127.0.0.1:9")
         .env("NO_PROXY", "127.0.0.1,localhost");
     let (_, out, err) = said(command.output().unwrap());
-    let seen = fs::read_to_string(home.at("node.probe")).unwrap_or_default();
+    let seen = fs::read_to_string(home.at("npm.env")).unwrap_or_default();
     assert!(
-        seen.contains("--version probe=from-the-dotenv\n"),
+        seen.contains(&format!(
+            "STRADA_LAUNCHER_PATH={}/strada\n",
+            fs::canonicalize(&install.root).unwrap().display()
+        )),
         "{seen}{out}{err}"
     );
+    (format!("{out}{err}"), seen)
+}
+
+/// A Node that says where it is, and that an unknown `NODE_OPTIONS` stops, as Node's own does.
+const NODE: &str = "[ -n \"$NODE_OPTIONS\" ] && exit 9\n\
+                    [ \"$1\" = -p ] && { echo /the/real/node; exit 0; }\n\
+                    echo v22.12.0";
+
+/// ... and in the environment of a program that inherits this one's.
+#[test]
+fn a_name_of_the_dotenv_reaches_a_child() {
+    let (said, seen) = doctor_with("STRADA_PROBE=from-the-dotenv\n");
+    assert!(
+        seen.contains("STRADA_PROBE=from-the-dotenv\n"),
+        "{seen}{said}"
+    );
+}
+
+/// The launcher names the Node it runs on before the `.env` is loaded, over what was there, so a
+/// `.env` cannot name another.
+#[test]
+fn the_dotenv_does_not_choose_the_node() {
+    let (said, seen) = doctor_with("STRADA_NODE_PATH=/no/such/node\n");
+    assert!(
+        seen.contains("STRADA_NODE_PATH=/the/real/node\n"),
+        "{seen}{said}"
+    );
+}
+
+/// `process.versions.node` is of a Node that started before the `.env` was loaded.
+#[test]
+fn the_dotenv_does_not_reach_the_node_that_says_its_version() {
+    let (install, home) = (Install::new(), Home::new());
+    fs::write(home.at(".strada/.env"), "NODE_OPTIONS=--no-such-option\n").unwrap();
+    let node = home.at("bin/node");
+    home.program("node", &NODE.replace("/the/real/node", &node));
+    let (_, out, err) = home.run(&install, Some("rust"), &["doctor"]);
+    assert!(out.contains("Detected Node.js 22.12.0."), "{out}{err}");
 }
 
 /// ... and in the Node helper's, where a skill of the user's is imported by a start. The helper is

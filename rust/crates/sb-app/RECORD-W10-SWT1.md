@@ -139,8 +139,7 @@ Every `await` of the original is a `.await` of a started task, or `yield_now` fo
 steps start a child, and `environment::adopt` right after `prepare_environment`. `main.rs` does
 both for `preset` on the route that does not go to Node. `start.rs` reloads with
 `environment::reload`. `publish()`, its `set_var` and the second copy of the preparation
-(`prepare_env`) are gone. `Cli::env` is the map that is laid. `doctor`'s `node --version` is now
-given it by `apply_env`: without `publish()` it would have inherited none of the `.env`.
+(`prepare_env`) are gone. `Cli::env` is the map that is laid.
 
 The difference listed above until now, a reloaded environment that only this program's map
 held, is gone.
@@ -151,3 +150,24 @@ Tests, each failing without its wiring:
   each skill import, so only what it was started with shows the wiring: the skill reads
   `/proc/self/environ`, on Linux only.
 - `tests/w10_swt1_reload.rs`: a save through the real wizard, then a shared lookup and a child.
+
+### Independent check of the follow-up
+
+Both programs started through the real launcher, the children's environments noted by fake
+programs: `doctor`, `status`, `version-info`, `update --check`, `unity-link`, `skill`, `metrics`,
+`preset` on its three routes, a refused `start` with proxies, zones and repeated names in `.env`,
+`supervise` (its child's environment and open-file limit), and a `start` through the setup wizard
+with a key removed that the shell had too, a zone added to the file, a start that failed and one
+that came up. Porting errors, repaired with tests that fail without the repair:
+
+- The launcher's `STRADA_NODE_PATH` was never set, so a `.env` chose the Node of `doctor`, the
+  updater and the helper, and children did not get it; a `STRADA_LAUNCHER_PATH` from outside was
+  kept. `runNode` sets both. The value is `process.execPath`, as `sb-launcher` finds it.
+- `doctor` gave its `node --version` the `.env`: a `NODE_OPTIONS` there made the Node check fail.
+  It has the environment of the start now, as `process.versions.node` is of a Node that runs.
+  `a_name_of_the_dotenv_reaches_a_child` measured this child; it asks `npm root -g` now.
+- The wizard read the environment it was made with after a reload. A wizard that serves on after
+  a failed start listed the providers of before the save. `SetupWizard::set_env`.
+- A `HOME` that only the `.env` names did not move the configuration folder.
+
+`sb_app::prepare` is gone: only a test called it.
