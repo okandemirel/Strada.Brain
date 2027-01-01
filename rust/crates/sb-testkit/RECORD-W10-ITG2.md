@@ -98,3 +98,21 @@ await the mock's.
 The four dotnet cases of `file-build-flow` (`LOCAL_DOTNET_TESTS`) and the Unity case
 (`LOCAL_UNITY_FIXTURE_TESTS`) were not run here; with the switch unset they return early and read
 as passed. The Unity body has only been compiled. Nothing ran on macOS.
+
+## Gates
+
+Linux, Node 26.15.0, with `feat/rust-next` at `3b1d454f` merged in.
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
+- `python3 ci/shard.py 0 4` to `3 4`: 3635, 4914, 5088 and 4191 tests passed. One program failed:
+  `xtask --test fix_guarded_rewrite_test` (3 tests), because this machine's git (2.43.0) is older
+  than 2.44. `src/tests/fix-guarded.test.ts` fails 3 of 20 for the same reason.
+- `cargo test -p sb-testkit`: 55 passed.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 4 passed.
+- Every golden run replayed idle and under heavy load: all passed. The original, recorded again
+  under load, agreed with itself.
+
+The fakes first on `PATH` stood in for `claude`, `codex`, `gh`, `dotnet` and the account and
+publish commands of `npm`.
+
+- End: Fri Jan  1 06:27:31 UTC 2027
