@@ -1,12 +1,4 @@
-//! Slack, Discord, Telegram and Teams.
-
-config_str_enum!(
-    /// The Bot Framework app tenancy.
-    TeamsAppType {
-        MultiTenant = "MultiTenant",
-        SingleTenant = "SingleTenant",
-    }
-);
+//! Slack, Discord and Telegram.
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SlackConfig {
@@ -36,17 +28,4 @@ pub struct TelegramConfig {
     pub allowed_user_ids: Vec<f64>,
     /// See [`SlackConfig::owner_user_ids`].
     pub owner_user_ids: Option<Vec<f64>>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct TeamsConfig {
-    pub app_id: Option<String>,
-    pub app_password: Option<String>,
-    /// Single-tenant bots must be issued tokens scoped to their home tenant.
-    pub app_type: Option<TeamsAppType>,
-    pub app_tenant_id: Option<String>,
-    pub allowed_user_ids: Vec<String>,
-    pub allow_open_access: bool,
-    /// See [`SlackConfig::owner_user_ids`].
-    pub owner_user_ids: Option<Vec<String>>,
 }

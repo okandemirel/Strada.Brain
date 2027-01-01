@@ -273,7 +273,7 @@ export const CHANNEL_DEFAULTS = {
   /** Default channel type */
   DEFAULT_TYPE: "web" as const,
   /** Supported channels */
-  SUPPORTED_TYPES: ["web", "telegram", "discord", "cli", "slack", "teams"] as const,
+  SUPPORTED_TYPES: ["web", "telegram", "discord", "cli", "slack"] as const,
 } as const;
 
 /** Supported channel type */

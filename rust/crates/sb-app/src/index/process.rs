@@ -20,6 +20,7 @@ use sb_values::common::constants::CHANNEL_DEFAULTS;
 
 use super::update::create_cli_auto_updater;
 use super::{Cli, Leave};
+use crate::core::launcher::get_launch_default_channel;
 use crate::core::status_report::{GatherOptions, gather_status_report, render_status_report};
 
 /// `isValidChannelType`: a single type or a comma list, every member of which must exist.
@@ -306,7 +307,11 @@ pub async fn run_restart_command(
     .await;
     let matching =
         get_matching_local_runtime_processes(&inspection, Some(own_pid()), lock_holder.as_ref());
-    let default_channel = cli.default_channel();
+    let default_channel = if channel.as_deref().is_none_or(str::is_empty) {
+        get_launch_default_channel(&cli.env()).map_err(Leave::thrown)?
+    } else {
+        cli.default_channel()
+    };
     let inferred = matching.first().map_or_else(
         || default_channel.clone(),
         |first| infer_channel_from_runtime_command(&first.command, &default_channel),

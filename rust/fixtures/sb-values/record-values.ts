@@ -235,7 +235,7 @@ for (let i = 0; i < 250; i++) {
   if (spec !== null) add("describeSpec", spec, () => channel.describeChannelSpec(spec));
 }
 add("parseSpec", undefined, () => channel.parseChannelSpec(undefined));
-add("formatSpec", ["web", "teams"], () => channel.formatChannelSpec(["web", "teams"]));
+add("formatSpec", ["web", "slack"], () => channel.formatChannelSpec(["web", "slack"]));
 
 // ── Leaked thinking, decision markers, verdict expressions ─────────────────
 const REPLY = [

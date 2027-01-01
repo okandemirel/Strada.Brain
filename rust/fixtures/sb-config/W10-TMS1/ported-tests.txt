@@ -1,0 +1,25 @@
+# src/channels/hub/hub-channel.test.ts
+says per chat whether a question can be put, by the member that owns the chat	sb-channels/tests/hub_channel_test.rs::says_per_chat_whether_a_question_can_be_put_by_the_member_that_owns_the_chat
+# src/config/config.test.ts
+loads with the TEAMS_* leftovers of an old .env, and drops them	sb-config/tests/config_test.rs::loads_with_the_teams_leftovers_of_an_old_env_and_drops_them
+loads channel auth configuration into structured runtime config	sb-config/tests/config_test.rs::loads_channel_auth_configuration_into_structured_runtime_config
+produces a stable top-level structure from a fixed env	sb-config/tests/config_test.rs::produces_a_stable_top_level_structure_from_a_fixed_env
+# src/core/launcher.test.ts
+uses DEFAULT_CHANNEL when it is valid	sb-app/tests/unit_launcher.rs::uses_default_channel_when_it_is_valid
+refuses a launch whose DEFAULT_CHANNEL names the removed %s	sb-app/tests/unit_launcher.rs::refuses_a_launch_whose_default_channel_names_the_removed_one
+keeps the web fallback for any other unknown value	sb-app/tests/unit_launcher.rs::keeps_the_web_fallback_for_any_other_unknown_value
+# src/core/runtime-lifecycle.test.ts
+does not swap the default in for a removed channel: %s	sb-instance/tests/runtime_lifecycle_test.rs::does_not_swap_the_default_in_for_a_removed_channel
+# src/tasks/command-handler.test.ts
+the channels' standing comes from their own allowlists	sb-tasks/tests/command_handler_owner_test.rs::the_channels_standing_comes_from_their_own_allowlists
+names the operator on every roster channel, a role-admitted one included	sb-tasks/tests/command_handler_owner_test.rs::names_the_operator_on_every_roster_channel_a_role_admitted_one_included
+# src/core/boot-report, bootstrap-stages, chain-readiness, setup-doctor .test.ts: only a `teams` line left their mock configs
+(mock config lines)	sb-app/tests/unit_boot_report.rs, sb-app/tests/w10_boot1_support/mod.rs lose their Teams lines
+# src/core/bootstrap-channels.test.ts
+wires Teams to BIND_HOST's address and TEAMS_PORT	removed in the original; sb-app never had the case (the note about it left w10_boot1_channels.rs)
+# src/channels/teams/channel.test.ts, channel.attachments.test.ts
+(whole files)	removed in the original; Rust never had the channel
+# src/tests/unit/publish-lock-guard.test.ts
+refuses to publish overrides without an npm-shrinkwrap.json and names them	xtask/tests/publish_lock_test.rs::refuses_to_publish_overrides_without_an_npm_shrinkwrap_json_and_names_them
+# src/tests/unit/verify-installed-shrinkwrap.test.ts
+passes a tree that matches every pinned runtime package (and the file's other cases over the same tree)	xtask/tests/shrinkwrap_test.rs (same names; the example package is discord.js)

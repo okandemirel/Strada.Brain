@@ -46,7 +46,7 @@ import { routingInfoText } from "../agents/providers/selection/routing-info.js";
 //
 // The web portal gates typed commands with the shared-instance model
 // (src/channels/web/instance-access.ts) before they reach this handler, but
-// Telegram, Discord, Slack and Teams dispatch straight here. The handler
+// Telegram, Discord and Slack dispatch straight here. The handler
 // therefore applies the same model itself: a command that names a task acts
 // only on the caller's own task, and every form the model calls owner-only
 // (`commandPrivilege`: /daemon start, /autonomous on, /token, /routing preset,
@@ -152,7 +152,7 @@ export function chatInstanceAuthority(
 
 /** Each chat channel's standing, from the allowlists the channels themselves enforce. */
 export function chatChannelAccessFromConfig(
-  config: Pick<Config, "telegram" | "discord" | "slack" | "teams">,
+  config: Pick<Config, "telegram" | "discord" | "slack">,
 ): Record<string, ChatChannelAccess> {
   return {
     web: { kind: "gated" },
@@ -169,12 +169,6 @@ export function chatChannelAccessFromConfig(
       ownerIds: config.discord?.ownerUserIds ?? [],
     },
     slack: { kind: "roster", userIds: config.slack?.allowedUserIds ?? [], ownerIds: config.slack?.ownerUserIds ?? [] },
-    teams: {
-      kind: "roster",
-      userIds: config.teams?.allowedUserIds ?? [],
-      openMembership: config.teams?.allowOpenAccess === true,
-      ownerIds: config.teams?.ownerUserIds ?? [],
-    },
   };
 }
 
@@ -1924,7 +1918,7 @@ export class CommandHandler {
     if (CAMPAIGN_WAIVE_SUBS.has(sub) && this.campaignStatusSource.waiveByCommand) {
       // Taking a GDD row out of judgement is a person's decision. The model
       // classifies it as instance control (COMMAND_PRIVILEGE), and Telegram,
-      // Discord, Slack and Teams reach this handler without the portal's gate;
+      // Discord and Slack reach this handler without the portal's gate;
       // the campaign layer then checks the caller owns the campaign.
       const privilege = commandPrivilege("campaign", args);
       if (privilege.kind === "owner-only") {

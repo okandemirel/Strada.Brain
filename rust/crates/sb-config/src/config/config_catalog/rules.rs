@@ -135,12 +135,6 @@ pub(super) const PREFIX_RULES: &[Rule] = &[
         "Optional Slack channel configuration outside the protected default surface.",
     ),
     (
-        "teams.",
-        "Channels",
-        ConfigTier::Experimental,
-        "Optional Teams channel configuration outside the protected default surface.",
-    ),
-    (
         "dashboard.",
         "Operations",
         ConfigTier::Advanced,

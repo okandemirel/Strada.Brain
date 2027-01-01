@@ -73,7 +73,7 @@ pub fn initialize_channel<'a>(
             let hub = build_hub(kinds, config, auth, host).await?;
             return Ok(Rc::new(hub) as Rc<dyn HubMember>);
         }
-        if matches!(channel_type, "slack" | "teams") {
+        if channel_type == "slack" {
             // `await import(...)`.
             sb_rt::yield_now().await;
         }
@@ -182,18 +182,6 @@ fn build_channel(
                 },
                 (host.slack)(),
             )?)
-        }
-        "teams" => {
-            if text(&config.teams.app_id).is_none() || text(&config.teams.app_password).is_none() {
-                return Err(app_error(
-                    "TEAMS_APP_ID and TEAMS_APP_PASSWORD are required for Teams channel",
-                    "MISSING_TEAMS_CONFIG",
-                ));
-            }
-            return Err(app_error(
-                "The Teams channel is not available in this build of Strada.Brain",
-                "TEAMS_UNSUPPORTED",
-            ));
         }
         // `telegram`, and every unknown type.
         _ => {

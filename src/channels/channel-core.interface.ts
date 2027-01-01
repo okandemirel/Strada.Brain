@@ -73,7 +73,7 @@ export interface IChannelSender {
    * A single-channel runtime hands the daemon the raw adapter, which leaves
    * this undefined; ownership is then proven by `IChannelCore.name`, which
    * every adapter sets to the same string it stamps on incoming messages'
-   * `channelType` ("cli", "web", "telegram", "slack", "discord", "teams").
+   * `channelType` ("cli", "web", "telegram", "slack", "discord").
    * Keep those two in step or owned notifications stop being deliverable.
    */
   bindOwner?(chatId: string, channelType: string): boolean | void;

@@ -52,7 +52,7 @@ macro_rules! channel_help {
         concat!(
             "Channel to use",
             $use,
-            ": web, telegram, discord, cli, slack, teams (or several, e.g. web,telegram)"
+            ": web, telegram, discord, cli, slack (or several, e.g. web,telegram)"
         )
     };
 }
@@ -224,7 +224,6 @@ const ROOT_OPTIONS: &[Flag] = &[
     flag("--telegram", "Start the Telegram channel directly"),
     flag("--discord", "Start the Discord channel directly"),
     flag("--slack", "Start the Slack channel directly"),
-    flag("--teams", "Start the Teams channel directly"),
 ];
 
 /// The commands other modules define, after those of `index.ts` itself.
@@ -476,7 +475,6 @@ pub fn parse(argv: &[String], version: &str, widths: Widths) -> Parsed {
         telegram: has("--telegram"),
         discord: has("--discord"),
         slack: has("--slack"),
-        teams: has("--teams"),
     })
 }
 

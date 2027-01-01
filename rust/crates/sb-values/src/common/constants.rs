@@ -257,7 +257,6 @@ pub enum SupportedChannelType {
     Discord,
     Cli,
     Slack,
-    Teams,
 }
 
 impl SupportedChannelType {
@@ -268,7 +267,6 @@ impl SupportedChannelType {
             SupportedChannelType::Discord => "discord",
             SupportedChannelType::Cli => "cli",
             SupportedChannelType::Slack => "slack",
-            SupportedChannelType::Teams => "teams",
         }
     }
 
@@ -284,7 +282,7 @@ impl SupportedChannelType {
 #[derive(Clone, Copy, Debug)]
 pub struct ChannelDefaults {
     pub default_type: SupportedChannelType,
-    pub supported_types: [SupportedChannelType; 6],
+    pub supported_types: [SupportedChannelType; 5],
 }
 
 pub const CHANNEL_DEFAULTS: ChannelDefaults = ChannelDefaults {
@@ -295,6 +293,5 @@ pub const CHANNEL_DEFAULTS: ChannelDefaults = ChannelDefaults {
         SupportedChannelType::Discord,
         SupportedChannelType::Cli,
         SupportedChannelType::Slack,
-        SupportedChannelType::Teams,
     ],
 };

@@ -131,14 +131,6 @@ const PREFIX_RULES: Array<{ prefix: string; descriptor: ConfigDescriptor }> = [
     },
   },
   {
-    prefix: "teams.",
-    descriptor: {
-      category: "Channels",
-      tier: "experimental",
-      description: "Optional Teams channel configuration outside the protected default surface.",
-    },
-  },
-  {
     prefix: "dashboard.",
     descriptor: {
       category: "Operations",

@@ -684,39 +684,37 @@ fn noting_a_refusal_the_roster_cannot_take_throws() {
 /// The original imports each channel's module where it builds the channel, so nothing is refused
 /// in the turn of the call.
 #[test]
-fn a_slack_or_teams_channel_is_refused_a_turn_after_the_call() {
-    for kind in ["slack", "teams"] {
-        let refused = run(async move {
-            let home = TempDir::new().unwrap();
-            let host = ChannelHost {
-                telegram: Rc::new(|_| unreachable!()),
-                discord: DiscordDeps::process(Some("127.0.0.1:9".to_owned())),
-                slack: Rc::new(|| unreachable!()),
-                cli: Rc::new(|| unreachable!()),
-                web: WebChannelDeps::new(
-                    Db::spawn().unwrap(),
-                    Env::new(),
-                    Vec::new(),
-                    home.join(".strada"),
-                ),
-                env: Env::new(),
-                hub_owners: Rc::new(|| unreachable!()),
-            };
-            let mut c = config(&[]);
-            c.slack.bot_token = None;
-            let auth = Rc::new(AuthManager::new(&[], AuthOptions::default()));
-            let answer = Rc::new(Cell::new(None));
-            let kept = answer.clone();
-            drop(start(async move {
-                let made = initialize_channel(kind, &c, &auth, &host).await;
-                kept.set(Some(made.is_err()));
-            }));
-            assert_eq!(answer.get(), None, "{kind}");
-            yield_now().await;
-            answer.get()
-        });
-        assert_eq!(refused, Some(true), "{kind}");
-    }
+fn a_slack_channel_is_refused_a_turn_after_the_call() {
+    let refused = run(async move {
+        let home = TempDir::new().unwrap();
+        let host = ChannelHost {
+            telegram: Rc::new(|_| unreachable!()),
+            discord: DiscordDeps::process(Some("127.0.0.1:9".to_owned())),
+            slack: Rc::new(|| unreachable!()),
+            cli: Rc::new(|| unreachable!()),
+            web: WebChannelDeps::new(
+                Db::spawn().unwrap(),
+                Env::new(),
+                Vec::new(),
+                home.join(".strada"),
+            ),
+            env: Env::new(),
+            hub_owners: Rc::new(|| unreachable!()),
+        };
+        let mut c = config(&[]);
+        c.slack.bot_token = None;
+        let auth = Rc::new(AuthManager::new(&[], AuthOptions::default()));
+        let answer = Rc::new(Cell::new(None));
+        let kept = answer.clone();
+        drop(start(async move {
+            let made = initialize_channel("slack", &c, &auth, &host).await;
+            kept.set(Some(made.is_err()));
+        }));
+        assert_eq!(answer.get(), None);
+        yield_now().await;
+        answer.get()
+    });
+    assert_eq!(refused, Some(true));
 }
 
 // ---- statistics that throw ------------------------------------------------------------------
