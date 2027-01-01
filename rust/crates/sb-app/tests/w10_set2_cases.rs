@@ -243,8 +243,15 @@ fn uses_strada_install_root_rather_than_the_process_working_directory() {
 
 #[test]
 fn falls_back_to_the_module_s_own_root_when_nothing_is_configured_guard() {
-    assert_eq!(code_root(None, "/opt/strada/dist/core"), "/opt/strada");
-    assert_eq!(code_root(Some("  "), "/opt/strada/src/core"), "/opt/strada");
+    let own = sb_js::path::resolve(&["/opt/strada"], || {
+        std::env::current_dir()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_owned()
+    });
+    assert_eq!(code_root(None, "/opt/strada/dist/core"), own);
+    assert_eq!(code_root(Some("  "), "/opt/strada/src/core"), own);
 }
 
 /// A console that keeps what it is told and opens no terminal.

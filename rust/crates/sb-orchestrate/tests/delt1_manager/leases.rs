@@ -563,7 +563,7 @@ fn seeds_the_sub_agents_lease_from_the_callers_lease_never_the_project_root() {
         let requests = leases.requests.borrow();
         assert_eq!(
             requests[0].source_root.as_deref(),
-            Some("/tmp/leases/task-1")
+            Some(sb_js::path::resolve(&["/tmp/leases/task-1"], cwd).as_str())
         );
         assert!(requests[0].force_temp_copy);
     });
@@ -590,7 +590,10 @@ fn without_isolation_the_sub_agent_runs_in_the_callers_tree_not_the_project_root
             .delegate(delegate_from(leased_caller()))
             .await
             .unwrap();
-        assert_eq!(w.made.borrow()[0].project_path, "/tmp/leases/task-1");
+        assert_eq!(
+            w.made.borrow()[0].project_path,
+            sb_js::path::resolve(&["/tmp/leases/task-1"], cwd)
+        );
     });
 }
 
@@ -719,4 +722,10 @@ fn a_kept_nested_lease_outlives_its_callers_lease_shutdown_keeps_it_never_publis
             "the only copy was released"
         );
     });
+}
+
+/// What `path.resolve` asks for a path with no drive.
+fn cwd() -> String {
+    let cwd = std::env::current_dir().unwrap();
+    cwd.to_str().unwrap().to_owned()
 }

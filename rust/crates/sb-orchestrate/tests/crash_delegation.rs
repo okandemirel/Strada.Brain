@@ -99,7 +99,10 @@ fn matrix(scenario: &str, point: &str, nth: u32) -> Matrix {
     let bench = Bench::new()
         .unwrap()
         .with_databases(Box::new(|file| Ok(dump(file))));
-    let line = format!("[\"{}/project\",{scenario}]\n", bench.root());
+    let line = format!(
+        "[\"{}/project\",{scenario}]\n",
+        bench.root().replace('\\', r"\\")
+    );
     let input = Input {
         stdin: line.into_bytes(),
         files: vec![

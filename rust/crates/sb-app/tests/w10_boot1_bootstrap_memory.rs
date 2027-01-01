@@ -306,7 +306,8 @@ fn initialize_memory_initializes_agent_db_successfully_on_first_attempt() {
         assert_eq!(world.initialized.get(), 1);
         let meta = metas(log, Level::Info, "AgentDB memory initialized");
         assert_eq!(meta.len(), 1);
-        assert_eq!(text(&meta[0], "dbPath"), "/tmp/test-memory/agentdb");
+        let agentdb = sb_js::path::join(&["/tmp/test-memory", "agentdb"]);
+        assert_eq!(text(&meta[0], "dbPath"), agentdb);
     });
 }
 

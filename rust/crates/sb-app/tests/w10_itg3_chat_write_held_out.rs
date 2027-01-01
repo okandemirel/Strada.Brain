@@ -107,7 +107,9 @@ fn tool(name: &str, ran: &Rc<Cell<usize>>) -> Rc<dyn ITool> {
 
 /// The outcome with the project's folder and the tasks' ids as the recording writes them.
 fn masked(value: &Value, dir: &str, ids: &[(String, String)]) -> Value {
-    let mut said = stringify(value).unwrap().replace(dir, "<project>");
+    // The folder as the JSON text holds it.
+    let dir = dir.replace('\\', r"\\");
+    let mut said = stringify(value).unwrap().replace(&dir, "<project>");
     // The last ids first: an earlier one may begin a later one.
     for (alias, id) in ids.iter().rev() {
         said = said.replace(id, &format!("<{alias}>"));

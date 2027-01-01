@@ -7,7 +7,6 @@
 
 mod w10_set1_world;
 
-use std::fs;
 use std::rc::Rc;
 use std::time::Duration;
 

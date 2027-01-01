@@ -337,7 +337,7 @@ fn owner_only() -> Vec<(TaskCommand, &'static [&'static str], CommandAuthorizati
 
 /// Every service the handler can reach, each recording any call made on it.
 fn everything(standing: &str) -> String {
-    let dir = env!("CARGO_MANIFEST_DIR");
+    let dir = env!("CARGO_MANIFEST_DIR").replace('\\', "/");
     format!(
         r#"{{{standing},
  "tasks":[{{"id":"task_owner","chatId":"chat-111","userId":"111","title":"title of the owner's task","prompt":"secret prompt","result":"secret result","at":1}}],

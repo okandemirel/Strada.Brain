@@ -32,7 +32,7 @@ impl World {
     }
 
     fn at(&self, name: &str) -> String {
-        format!("{}/{name}", self.folder.path())
+        sb_js::path::join(&[&self.folder.path(), name])
     }
 
     fn module_dir(&self) -> String {

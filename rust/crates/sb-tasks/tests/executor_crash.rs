@@ -230,7 +230,10 @@ fn dump(file: &str) -> Result<Value, String> {
 
 fn both_sides_leave_and_recover_the_same_at_each_durable_write() {
     let bench = Bench::new().unwrap().with_databases(Box::new(dump));
-    let boot = format!("[\"boot\",\"{}/home\"]\n", bench.root());
+    let boot = format!(
+        "[\"boot\",\"{}/home\"]\n",
+        bench.root().replace('\\', r"\\")
+    );
     let told = |lines: &str| Input {
         stdin: format!("{boot}{lines}").into_bytes(),
         files: vec![("home".to_owned(), Seed::Dir)],

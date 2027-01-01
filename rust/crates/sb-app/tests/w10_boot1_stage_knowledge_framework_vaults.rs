@@ -49,7 +49,8 @@ fn files_under(dir: &str) -> Vec<String> {
             if path.is_dir() {
                 folders.push(path);
             } else {
-                out.push(path.strip_prefix(dir).unwrap().to_str().unwrap().to_owned());
+                let below = path.strip_prefix(dir).unwrap().to_str().unwrap();
+                out.push(below.replace('\\', "/"));
             }
         }
     }

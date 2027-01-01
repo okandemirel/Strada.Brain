@@ -289,7 +289,11 @@ fn still_updates_when_the_owners_installed_version_is_behind() {
 /// Where `strada status` reads this install's records: under the writable state root.
 fn records_of(updater: &AutoUpdater, state: &str) -> String {
     let root = updater.get_update_records_root();
-    assert!(root.starts_with(&format!("{state}/")), "{root}");
+    let below = root.strip_prefix(state);
+    assert!(
+        below.is_some_and(|b| b.starts_with(std::path::is_separator)),
+        "{root}"
+    );
     root
 }
 

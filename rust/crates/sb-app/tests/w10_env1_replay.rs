@@ -114,8 +114,9 @@ fn ask(keys: &[String], prepared: &Env) -> Value {
     // The product's own `os.tmpdir()`, through the one public path that takes it.
     let tests = Env::from([("VITEST".to_owned(), "1".to_owned())]);
     let tmp = sb_learning::agents::tool_failure_archive::tool_failure_archive_root(&tests)
-        .strip_suffix("/strada-tool-failures")
+        .strip_suffix("strada-tool-failures")
         .unwrap()
+        .trim_end_matches(std::path::MAIN_SEPARATOR)
         .to_owned();
     Value::Object(Object::from_iter([
         ("values", Value::Object(Object::from_iter(values))),

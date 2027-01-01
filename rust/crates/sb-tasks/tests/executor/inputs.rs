@@ -423,6 +423,8 @@ pub struct ProjectDir(pub String);
 
 impl ProjectDir {
     pub fn new() -> Self {
+        // A Windows drive has no /tmp of its own.
+        let _ = std::fs::create_dir_all("/tmp");
         for n in 0..1_000_000 {
             let path = format!("/tmp/w8g-{:06}", (std::process::id() * 100 + n) % 1_000_000);
             if std::fs::create_dir(&path).is_ok() {

@@ -119,6 +119,10 @@ fn every_odd_read_out() {
             let mut units = line.units().to_vec();
             while let Some(at) = units.windows(dir.len()).position(|w| w == dir) {
                 units.splice(at..at + dir.len(), "<DIR>".encode_utf16());
+                // `path.join` below the folder, written with the recording's separator.
+                if cfg!(windows) && units.get(at + 5) == Some(&u16::from(b'\\')) {
+                    units[at + 5] = u16::from(b'/');
+                }
             }
             JsString::from_units(units)
         };

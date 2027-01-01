@@ -6,7 +6,6 @@
 
 mod upd_drive;
 
-use std::fs;
 use std::path::Path;
 
 use sb_replay::{Case, Outcome, TempDir, assert_replay};

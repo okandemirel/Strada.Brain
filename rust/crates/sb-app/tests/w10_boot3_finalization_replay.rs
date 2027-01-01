@@ -249,7 +249,9 @@ fn start(case: &Case) -> Outcome {
         ("thrown", thrown),
         ("report", report),
     ]);
-    let written = json::stringify(&out).unwrap().replace(&root, "$ROOT");
+    let written = json::stringify(&out)
+        .unwrap()
+        .replace(&root.replace('\\', r"\\"), "$ROOT");
     Outcome::ok(json::parse(&written).unwrap())
 }
 

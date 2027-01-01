@@ -199,7 +199,7 @@ fn token_rejects_invalid_token_budget_input() {
 
 /// A project directory that exists wherever the tests run.
 fn in_project(channel: &str) -> String {
-    let dir = env!("CARGO_MANIFEST_DIR");
+    let dir = env!("CARGO_MANIFEST_DIR").replace('\\', "/");
     format!(r#"{{"projectPath":"{dir}","channel":{channel}}}"#)
 }
 

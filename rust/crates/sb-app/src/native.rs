@@ -140,7 +140,7 @@ mod tests {
         let (folder, root) = install("2.0.0", &["1.0.0"]);
         let program = folder
             .path()
-            .join("node_modules/.strada-native/1.0.0/strada");
+            .join(format!("node_modules/.strada-native/1.0.0/{PROGRAM}"));
         assert!(is_installed(&root, &program));
         // The install reached through a link, and one whose `node_modules` is a link.
         let (other, other_root) = install("2.0.0", &[]);

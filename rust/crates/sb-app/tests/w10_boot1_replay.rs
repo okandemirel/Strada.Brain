@@ -772,7 +772,12 @@ fn the_ops_stage_starts_and_stops_its_listeners_in_the_original_order() {
         .unwrap();
         let seen = stringify(&events.take(logger))
             .unwrap()
-            .replace(&db_path, "<db>");
+            .replace(&db_path.replace('\\', r"\\"), "<db>");
+        // `path.join` below the masked folder, written with the recording's separator.
+        let seen = match cfg!(windows) {
+            true => seen.replace(r"<db>\\", "<db>/"),
+            false => seen,
+        };
         let got = object([
             ("events", sb_js::json::parse(&seen).unwrap()),
             ("result", out),
