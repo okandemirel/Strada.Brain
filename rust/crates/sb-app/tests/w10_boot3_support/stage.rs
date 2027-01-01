@@ -158,10 +158,16 @@ impl Booted {
         self.providers.manager.shutdown();
         let root = self.root.clone();
         drop(self);
-        // Windows removes no folder that holds an open file, and a boot keeps its stores open.
-        if cfg!(unix) {
-            assert!(!std::path::Path::new(&root).exists(), "{root} remains");
+        // Windows removes no folder while a file in it is open: the stores close on their threads.
+        let start = std::time::Instant::now();
+        while cfg!(windows)
+            && std::path::Path::new(&root).exists()
+            && start.elapsed().as_secs() < 60
+        {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            let _ = std::fs::remove_dir_all(&root);
         }
+        assert!(!std::path::Path::new(&root).exists(), "{root} remains");
     }
 }
 

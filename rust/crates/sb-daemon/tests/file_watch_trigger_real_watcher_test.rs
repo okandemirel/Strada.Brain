@@ -96,7 +96,8 @@ async fn until_watching(trigger: &FileWatchTrigger, dir: &str) {
             return;
         }
     }
-    panic!("watcher on {dir} never delivered a probe");
+    let seen = buffered(trigger);
+    panic!("watcher on {dir} never delivered a probe; it holds {seen:?}");
 }
 
 /// Writes the ignored files, then the sentinel; the names buffered once things settle,

@@ -158,8 +158,11 @@ fn port_side() {
             executor.abandon_timers();
             executor.abandon_task_manager();
             drop(manager);
-            // Closed here: Windows keeps the `-wal` of a store the exit finds open.
+            // Windows keeps the `-wal` of a store the exit finds open.
+            #[cfg(windows)]
             checkpoints.close_shared().unwrap();
+            #[cfg(not(windows))]
+            drop(checkpoints);
         }
     })
     .unwrap();
