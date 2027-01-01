@@ -68,12 +68,36 @@ pub fn exec(mut command: Command) -> io::Error {
     command.exec()
 }
 
-/// Windows needs a child in a job object (5.1), which is not built yet.
-#[cfg(not(unix))]
+/// A running program cannot be replaced there: Node runs as a child of this one, which leaves
+/// with its exit code. Ctrl+C and Ctrl+Break reach the whole console group, the child included,
+/// so this process only outlives the child's shutdown. It returns only when the child could not
+/// be started.
+#[cfg(windows)]
+pub fn exec(mut command: Command) -> io::Error {
+    /// `SIGBREAK`, which `libc` does not name.
+    const SIGBREAK: libc::c_int = 21;
+    for signal in [libc::SIGINT, SIGBREAK] {
+        // SAFETY: sets the disposition of one signal to ignore; no handler runs.
+        #[allow(unsafe_code)]
+        unsafe {
+            libc::signal(signal, libc::SIG_IGN);
+        }
+    }
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(error) => return error,
+    };
+    match child.wait() {
+        Ok(status) => std::process::exit(status.code().unwrap_or(1)),
+        Err(error) => error,
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 pub fn exec(_command: Command) -> io::Error {
     io::Error::new(
         io::ErrorKind::Unsupported,
-        "the Rust front door passes commands on only on Unix so far",
+        "the Rust front door passes commands on only on Unix and Windows",
     )
 }
 

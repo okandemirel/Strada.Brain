@@ -15,6 +15,7 @@ pub mod gateway;
 pub mod index;
 pub mod learning;
 pub mod metrics;
+pub mod native;
 #[cfg(unix)]
 pub mod node_stdio;
 pub mod skills;

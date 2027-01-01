@@ -13,6 +13,13 @@ use sb_values::cli::Widths;
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if matches!(args.as_slice(), [only] if only == sb_app::native::VERSION_ARGUMENT) {
+        say(
+            &mut io::stdout(),
+            &format!("{}\n", sb_app::native::built_version()),
+        );
+        return ExitCode::SUCCESS;
+    }
     let root = install_root();
     // Unix only: elsewhere `rust` changes nothing about what the door does.
     #[cfg(unix)]
