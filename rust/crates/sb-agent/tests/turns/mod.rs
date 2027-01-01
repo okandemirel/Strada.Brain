@@ -168,7 +168,7 @@ fn message(message: &ConversationMessage) -> Value {
 
 /// FNV-1a over the UTF-16 units of the masked text.
 fn fnv(text: &str, project: &str) -> f64 {
-    let text = named(&text, project);
+    let text = named(text, project);
     let hash = text.encode_utf16().fold(0x811c_9dc5_u32, |h, unit| {
         (h ^ u32::from(unit)).wrapping_mul(0x0100_0193)
     });
@@ -868,7 +868,7 @@ pub fn named(text: &str, project: &str) -> String {
     let escaped = |s: &str| {
         let out = sb_js::json::stringify(&Value::String(s.into())).unwrap_or_default();
         let out = out.to_string();
-        out[1..out.len() - 1].to_owned()
+        out.trim_start_matches('"').trim_end_matches('"').to_owned()
     };
     let once = escaped(project);
     [escaped(&once), once, project.to_owned()]

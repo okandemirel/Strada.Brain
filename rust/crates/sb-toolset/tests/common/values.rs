@@ -57,7 +57,7 @@ pub fn masked(value: &Value, root: &str, temp: &str) -> Value {
 pub fn named(text: &str, root: &str, temp: &str) -> String {
     let escaped = |s: &str| {
         let out = stringify(&Value::from(s)).unwrap();
-        out[1..out.len() - 1].to_owned()
+        out.trim_start_matches('"').trim_end_matches('"').to_owned()
     };
     [(root, "<root>"), (temp, "<temp>")]
         .into_iter()
