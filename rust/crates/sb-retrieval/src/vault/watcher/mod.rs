@@ -19,6 +19,8 @@ use sb_js::json::Value;
 use sb_log::{Meta, get_logger_safe};
 use sb_rt::{Task, TimerHandle, set_timeout, start};
 
+use crate::vault::discovery::answered;
+
 use super::node;
 use super::path_policy::{
     has_symlink_ancestor, is_ignored_vault_path, is_potentially_indexable_vault_path,
@@ -181,7 +183,7 @@ impl VaultWatcher {
             .opts
             .poll_interval_ms
             .unwrap_or_else(default_poll_interval_ms);
-        let root_stats = std::future::ready(node::lstat(&inner.opts.root)).await;
+        let root_stats = answered(node::lstat(&inner.opts.root)).await;
         let root_is_file = root_stats.is_ok_and(|stats| stats.is_file());
         inner.root_is_file.set(root_is_file);
         let root = inner.opts.root.clone();

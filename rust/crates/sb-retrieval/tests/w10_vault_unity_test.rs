@@ -601,3 +601,57 @@ fn self_vault_second_init_without_a_watcher_reconciles() {
         vault.dispose().await.unwrap();
     });
 }
+
+/// The turns of the loop until `call` has settled.
+async fn turns_of(call: impl Future<Output = ()> + 'static) -> u32 {
+    let done = Rc::new(Cell::new(false));
+    let settled = done.clone();
+    let task = sb_rt::start(async move {
+        call.await;
+        settled.set(true);
+    });
+    let mut turns = 0;
+    while !done.get() {
+        sb_rt::set_immediate().await;
+        turns += 1;
+    }
+    task.await;
+    turns
+}
+
+#[test]
+fn each_file_call_of_a_vault_is_awaited_from_the_system() {
+    run(async {
+        let folder = unity_mini();
+        let vault = Rc::new(native(&folder));
+        vault.init().await.unwrap();
+        let (read, wrote, counted, drawn) =
+            (vault.clone(), vault.clone(), vault.clone(), vault.clone());
+        let missing = vault.clone();
+        // A name outside is refused after the two roots are resolved.
+        let refused = turns_of(async move {
+            assert!(missing.read_file("../outside.cs").await.is_err());
+        })
+        .await;
+        let whole = turns_of(async move {
+            read.read_file("Assets/Scripts/Player.cs").await.unwrap();
+        })
+        .await;
+        let written = turns_of(async move {
+            let text = JsString::from("# a");
+            wrote.write_file("a.md", &text).unwrap().await.unwrap();
+        })
+        .await;
+        let stats = turns_of(async move {
+            counted.stats().await.unwrap();
+        })
+        .await;
+        let canvas = turns_of(async move {
+            drawn.read_canvas().unwrap().await.unwrap();
+        })
+        .await;
+        vault.dispose().await.unwrap();
+        assert_eq!((refused, whole, written, stats, canvas), (1, 5, 5, 1, 1));
+    })
+    .unwrap();
+}

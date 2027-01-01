@@ -13,6 +13,8 @@ use sb_rt::{date_now, start};
 
 use sb_codeintel::vault::symbol_extractor::index::get_extractor_for;
 
+use crate::vault::discovery::answered;
+
 use super::super::chunker::chunk_file;
 use super::super::discovery::{is_under_unreadable, scan_indexable_files};
 use super::super::hash::xxhash64_hex;
@@ -49,7 +51,7 @@ async fn reindex_internal(vault: ObsidianVault, rel_path: String) -> Result<bool
             lang,
         } => (abs_path, canonicalize_path(&rel_path), size, mtime_ms, lang),
     };
-    let body = match ready(node::read_utf8(&abs_path)).await {
+    let body = match answered(node::read_utf8(&abs_path)).await {
         Ok(body) => body,
         // Only a vanished note loses its rows; a failed read leaves them.
         Err(error) if is_path_gone_error(&error) => return delete_indexed(core, &rel_path),

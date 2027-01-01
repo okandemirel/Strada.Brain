@@ -5,6 +5,7 @@
 
 mod w4_ret2_emb;
 
+use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 use std::rc::Rc;
@@ -354,5 +355,41 @@ fn throws_on_a_short_misaligned_provider_batch_instead_of_poisoning_the_cache() 
             .replace(Some(answer(vec![embedding(1), embedding(2)], 10.0)));
         let retried = embed(&cached, &["alpha", "beta"]).await.unwrap();
         assert_eq!(retried.embeddings, [embedding(1), embedding(2)]);
+    });
+}
+
+/// The turns of the loop until `call` has settled.
+async fn turns_of(call: impl Future<Output = ()> + 'static) -> u32 {
+    let done = Rc::new(Cell::new(false));
+    let settled = done.clone();
+    let task = sb_rt::start(async move {
+        call.await;
+        settled.set(true);
+    });
+    let mut turns = 0;
+    while !done.get() {
+        sb_rt::set_immediate().await;
+        turns += 1;
+    }
+    task.await;
+    turns
+}
+
+#[test]
+fn each_file_call_of_the_cache_is_awaited_from_the_system() {
+    run(async {
+        let dir = TempDir::new().unwrap();
+        let inner = inner();
+        inner.answer(vec![embedding(1)], 5.0);
+        let first = provider(&inner, None, Some(&dir.path()));
+        let (empty, kept) = (first.clone(), first.clone());
+        // Neither form of the file is there: both are asked for.
+        let looked = turns_of(async move { empty.initialize().await.unwrap() }).await;
+        embed(&first, &["hello"]).await.unwrap();
+        // The folder and the file.
+        let saved = turns_of(async move { kept.shutdown().await.unwrap() }).await;
+        let second = provider(&inner, None, Some(&dir.path()));
+        let loaded = turns_of(async move { second.initialize().await.unwrap() }).await;
+        assert_eq!((looked, saved, loaded), (2, 2, 1));
     });
 }
