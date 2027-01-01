@@ -1,6 +1,7 @@
 //! `src/index.ts`, lines 895-1093: the runtime lock, `status`, `kill`, `restart`, `supervise`
 //! and the channel names.
 
+use std::path::Path;
 use std::rc::Rc;
 
 use sb_contracts::core::auto_updater::RuntimeProcessInfo;
@@ -387,13 +388,14 @@ pub async fn supervise(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
     start(run_daemon(cli, channel)).await
 }
 
-/// The supervisor's process, whose every child is the program of the version installed then:
-/// an update under a running supervisor installs a new one beside it.
+/// The supervisor's process. Where the package installed this program, every child is the program
+/// of the version installed then: an update under a running supervisor installs a new one beside it.
 #[cfg(unix)]
 struct Relaunch {
     inner: crate::gateway::daemon::SystemProcess,
     root: String,
-    current: String,
+    /// Asked at the start: an update of the npm package moves the running program away.
+    installed: bool,
     node: String,
 }
 
@@ -409,13 +411,16 @@ impl crate::gateway::daemon::DaemonProcess for Relaunch {
 
     fn fork(
         &self,
-        _entry_point: &str,
+        entry_point: &str,
         args: &[String],
         env: Env,
         listener: crate::gateway::daemon::DaemonListener,
     ) -> Rc<dyn crate::gateway::daemon::DaemonChild> {
-        let (program, mut all) =
-            crate::native::child_program(&self.root, &self.current, &self.node);
+        let (program, mut all) = if self.installed {
+            crate::native::child_program(&self.root, &self.node)
+        } else {
+            (entry_point.to_owned(), Vec::new())
+        };
         all.extend_from_slice(args);
         self.inner.fork(&program, &all, env, listener)
     }
@@ -455,7 +460,7 @@ async fn run_daemon(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
     let process = Rc::new(Relaunch {
         inner: SystemProcess::new(env, "/usr/bin/env".to_owned(), Vec::new()),
         root: cli.paths.install_root.clone(),
-        current: program.clone(),
+        installed: crate::native::is_installed(&cli.paths.install_root, Path::new(&program)),
         node,
     });
     let marker = supervisor_death_marker_path(&cli.paths.config_root);

@@ -46,6 +46,9 @@ fn rust_engine(root: &str, args: &[OsString]) -> ExitCode {
 /// The install this program belongs to: the nearest folder above it, links resolved, whose
 /// `package.json` names this package.
 fn install_root() -> String {
+    if let Some(root) = sb_app::native::handed_root() {
+        return root;
+    }
     let program = std::env::current_exe().and_then(std::fs::canonicalize);
     let folder = program
         .ok()

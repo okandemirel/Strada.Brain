@@ -402,7 +402,8 @@ fn the_version_before_is_kept_and_older_ones_go() {
     assert_eq!(install.install(&server.url, "", None).0, "installed");
     assert_eq!(install.store(), ["1.0.0", "2.0.0"]);
 
-    // The update is rolled back: the earlier program is there without a download.
+    // The update is rolled back: the earlier program is there without a download, and is the one
+    // the next update keeps.
     install.set_version("1.0.0");
     let asked = server.asked();
     assert_eq!(install.install(&server.url, "", None).0, "present");
@@ -412,7 +413,102 @@ fn the_version_before_is_kept_and_older_ones_go() {
     install.set_version("3.0.0");
     install.publish(&server, "3.0.0", "3.0.0");
     assert_eq!(install.install(&server.url, "", None).0, "installed");
-    assert_eq!(install.store(), ["2.0.0", "3.0.0"]);
+    assert_eq!(install.store(), ["1.0.0", "3.0.0"]);
+}
+
+/// Installs, with no start between them, do not remove the program that runs.
+#[test]
+fn the_version_started_last_is_kept() {
+    let server = Server::start();
+    let install = Install::new("1.0.0");
+    for version in ["1.0.0", "2.0.0", "3.0.0", "4.0.0"] {
+        install.set_version(version);
+        install.publish(&server, version, version);
+        assert_eq!(install.install(&server.url, "", None).0, "installed");
+        if version == "1.0.0" {
+            install.strada(Some("rust"), &["status"]);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(install.store(), [".started", "1.0.0", "3.0.0", "4.0.0"]);
+}
+
+/// npm puts a new folder in the place of the package's, and runs its scripts while the old one
+/// is still beside it.
+#[test]
+fn an_update_of_the_npm_package_keeps_the_program_before() {
+    let server = Server::start();
+    let modules = tempfile::tempdir().unwrap();
+    let (root, replaced) = (
+        modules.path().join("strada-brain"),
+        modules.path().join(".strada-brain-Ab12Cd34"),
+    );
+    let install = Install::new("1.0.0");
+    install.publish(&server, "1.0.0", "1.0.0");
+    install.install(&server.url, "", None);
+    install.strada(Some("rust"), &["status"]);
+    fs::rename(install.folder.path(), &replaced).unwrap();
+
+    let update = Install::new("2.0.0");
+    update.publish(&server, "2.0.0", "2.0.0");
+    fs::rename(update.folder.path(), &root).unwrap();
+    let run = |url: &str| {
+        Command::new("node")
+            .arg(root.join("scripts/native-binary.mjs"))
+            .args(["install", "--base-url", url])
+            .output()
+            .unwrap()
+    };
+    let store = root.join("node_modules/.strada-native");
+    // A download that fails keeps it too.
+    let failed = run(&format!("{}/nowhere", server.url));
+    assert!(text(&failed.stdout).contains("HTTP 404"), "{failed:?}");
+    assert!(store.join("1.0.0/strada").exists());
+    fs::remove_dir_all(&store).unwrap();
+
+    let done = run(&server.url);
+    assert!(text(&done.stdout).contains("installed"), "{done:?}");
+    assert!(store.join("2.0.0/strada").exists());
+    fs::remove_dir_all(&replaced).unwrap();
+    let kept = Command::new(store.join("1.0.0/strada"))
+        .arg("--strada-native-version")
+        .output()
+        .unwrap();
+    assert_eq!(text(&kept.stdout), "1.0.0\n");
+    assert_eq!(
+        fs::read_to_string(store.join(".started")).unwrap(),
+        "1.0.0",
+        "the program of the running version"
+    );
+}
+
+/// A package that another user installed: its store cannot be made.
+#[test]
+fn a_store_that_cannot_be_written_to_asks_for_nothing_and_says_so_once() {
+    let server = Server::start();
+    let install = Install::new("9.8.7");
+    install.publish(&server, "9.8.7", "9.8.7");
+    fs::create_dir(install.at("node_modules")).unwrap();
+    fs::write(install.at("node_modules/.strada-native"), "no folder").unwrap();
+    fs::create_dir(install.at("tmp")).unwrap();
+    let start = || {
+        hand_off_command(&install, &server.url)
+            .env("TMPDIR", install.at("tmp"))
+            .output()
+            .unwrap()
+    };
+    let first = start();
+    assert_eq!(text(&first.stdout), "node\n");
+    assert!(
+        text(&first.stderr).starts_with("Strada: the native binary 9.8.7 was not installed ("),
+        "{first:?}"
+    );
+    let second = start();
+    assert_eq!(
+        (text(&second.stdout).as_str(), text(&second.stderr).as_str()),
+        ("node\n", "")
+    );
+    assert_eq!(server.asked(), 0);
 }
 
 #[test]
@@ -472,7 +568,7 @@ fn an_install_killed_at_any_step_leaves_an_install_that_starts() {
 
         // The next install finishes the job and removes what the killed one left.
         install.install(&server.url, "", None);
-        assert_eq!(install.store(), ["1.0.0", "2.0.0"], "{step}");
+        assert_eq!(install.store(), [".started", "1.0.0", "2.0.0"], "{step}");
     }
 }
 
@@ -557,16 +653,19 @@ fn a_term_to_the_package_command_reaches_the_program() {
 
 /// `handOff` with a server in the place of the releases: whether the run was handed over.
 fn hand_off(install: &Install, url: &str) -> Output {
+    hand_off_command(install, url).output().unwrap()
+}
+
+fn hand_off_command(install: &Install, url: &str) -> Command {
     let script = "const { handOff } = await import(process.argv[2]);\n\
          if (!(await handOff(['status'], {}, { baseUrl: process.argv[3] }))) console.log('node');";
-    install
-        .node()
+    let mut command = install.node();
+    command
         .env("STRADA_ENGINE", "rust")
         .args(["--input-type=module", "-e", script, "drive"])
         .arg(install.at("scripts/native-binary.mjs"))
-        .arg(url)
-        .output()
-        .unwrap()
+        .arg(url);
+    command
 }
 
 /// npm 12 and `--ignore-scripts` run no install script: the first start fetches.
@@ -644,4 +743,98 @@ fn the_source_launcher_hands_the_command_to_the_program() {
         "native 9.8.7 args=start --channel web entry=unset launcher=/somewhere/strada\n",
         "{done:?}"
     );
+}
+
+/// A checkout just cloned has no `node_modules`, which is what makes the launcher install the
+/// dependencies: looking for the program must not make that folder.
+#[test]
+fn a_fresh_checkout_installs_its_dependencies_first() {
+    let install = Install::new("9.8.7");
+    for folder in ["src", "web-portal", "fake"] {
+        fs::create_dir(install.at(folder)).unwrap();
+    }
+    fs::write(install.at("src/index.ts"), "").unwrap();
+    fs::write(install.at("built"), program("9.8.7")).unwrap();
+    fs::write(
+        install.at("fake/npm"),
+        "#!/bin/sh\n\
+         echo \"$*\" >> npm.log\n\
+         if [ \"$1\" = install ]; then\n\
+         mkdir -p node_modules/.strada-native/9.8.7\n\
+         cp built node_modules/.strada-native/9.8.7/strada\n\
+         fi\n",
+    )
+    .unwrap();
+    for file in ["fake/npm", "built"] {
+        fs::set_permissions(install.at(file), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let search = format!(
+        "{}:{}",
+        install.at("fake").display(),
+        std::env::var("PATH").unwrap()
+    );
+    let launch = |command: &str| {
+        install
+            .node()
+            .env("STRADA_ENGINE", "rust")
+            .env("PATH", &search)
+            .env("HOME", install.at("home"))
+            .args(["scripts/source-launcher.mjs", command])
+            .output()
+            .unwrap()
+    };
+    // The launcher's own commands need no dependencies.
+    let done = launch("uninstall-command");
+    assert!(
+        text(&done.stdout).contains("Removed Strada user-local command bindings."),
+        "{done:?}"
+    );
+    assert!(!install.at("node_modules").exists());
+    assert!(!install.at("npm.log").exists());
+
+    let done = launch("status");
+    assert!(
+        text(&done.stdout)
+            .starts_with("Preparing Strada dependencies...\nnative 9.8.7 args=status "),
+        "{done:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(install.at("npm.log")).unwrap(),
+        "--version\ninstall\n"
+    );
+}
+
+/// A worktree whose `node_modules` is a link to the main checkout's: the program runs for the
+/// worktree.
+#[test]
+fn the_program_runs_for_the_install_that_started_it() {
+    let (main, worktree) = (Install::new("2.0.0"), Install::new("2.0.0"));
+    let program = main.stored("2.0.0");
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    let built = env!("CARGO_BIN_EXE_strada");
+    if fs::hard_link(built, &program).is_err() {
+        fs::copy(built, &program).unwrap();
+    }
+    std::os::unix::fs::symlink(main.at("node_modules"), worktree.at("node_modules")).unwrap();
+    for (install, named) in [(&main, "main"), (&worktree, "worktree")] {
+        let home = install.at("home");
+        fs::create_dir(&home).unwrap();
+        let done = install
+            .node()
+            .env_clear()
+            .env("PATH", std::env::var("PATH").unwrap())
+            .env("HOME", &home)
+            .env("STRADA_ENGINE", "rust")
+            // Inherited, and not for this install.
+            .env("STRADA_NATIVE_ROOT", main.folder.path())
+            .arg(install.at("bin/dist/index.js"))
+            .arg("status")
+            .output()
+            .unwrap();
+        let root = install.folder.path().canonicalize().unwrap();
+        assert!(
+            text(&done.stdout).contains(&format!("Install root: {}\n", root.display())),
+            "{named}: {done:?}"
+        );
+    }
 }

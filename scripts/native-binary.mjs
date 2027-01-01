@@ -12,8 +12,8 @@
 
 import { createHash } from "node:crypto";
 import {
-  chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync,
-  writeFileSync,
+  chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync,
+  rmSync, statSync, utimesSync, writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -28,6 +28,8 @@ const VERSION_ARGUMENT = "--strada-native-version";
 const SUMS_TIMEOUT_MS = 30_000;
 const ARCHIVE_TIMEOUT_MS = 300_000;
 const PROBE_TIMEOUT_MS = 30_000;
+/** In the store: the version a run was last handed to. */
+const STARTED = ".started";
 
 export function platformKey(platform = process.platform, arch = process.arch, glibc = undefined) {
   const key = `${platform}-${arch}`;
@@ -114,13 +116,58 @@ function discard(folder) {
   }
 }
 
-/** Keeps the version just installed and the one installed before it. */
-function prune(store, version) {
-  const others = readdirSync(store, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== version)
+/** The version folders of `store`, the one installed last first. */
+function versions(store) {
+  return readdirSync(store, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .map((entry) => ({ name: entry.name, at: statSync(path.join(store, entry.name)).mtimeMs }))
     .sort((a, b) => b.at - a.at);
+}
+
+function lastStarted(store) {
+  try {
+    return readFileSync(path.join(store, STARTED), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * npm replaces a package's folder, the store in it included, and keeps the old one beside it as
+ * `.<folder>-<hash>` until the scripts are done: the programs in there are kept.
+ */
+function keepReplaced(root, store, work) {
+  const parent = path.dirname(root);
+  for (const name of readdirSync(parent)) {
+    if (!name.startsWith(`.${path.basename(root)}-`)) continue;
+    const from = storeDir(path.join(parent, name));
+    if (!existsSync(from)) continue;
+    for (const { name: version, at } of versions(from)) {
+      const target = path.join(store, version);
+      const program = path.join(from, version, programName());
+      if (existsSync(target) || !existsSync(program)) continue;
+      const beside = path.join(work, version);
+      mkdirSync(beside, { recursive: true });
+      const kept = path.join(beside, programName());
+      try {
+        linkSync(program, kept);
+      } catch {
+        copyFileSync(program, kept);
+      }
+      utimesSync(beside, new Date(at), new Date(at));
+      renameSync(beside, target);
+    }
+    const started = lastStarted(from);
+    if (started && !lastStarted(store)) writeFileSync(path.join(store, STARTED), started);
+  }
+}
+
+/** Keeps the version just installed, the one installed before it, and the one started last. */
+function prune(store, version) {
+  const started = lastStarted(store);
+  const others = versions(store).filter(({ name }) => name !== version);
   for (const { name } of others.slice(1)) {
+    if (name === started) continue;
     const aside = path.join(store, `.old-${process.pid}-${name}`);
     try {
       renameSync(path.join(store, name), aside);
@@ -134,12 +181,19 @@ function prune(store, version) {
 /** True the first time for `marker`, which is left behind. */
 function firstTime(store, marker) {
   const file = path.join(store, marker);
-  if (existsSync(file)) return false;
+  // For a store that cannot be written to: a package that root installed.
+  const id = createHash("sha256").update(store).digest("hex").slice(0, 16);
+  const elsewhere = path.join(os.tmpdir(), `strada-native-${id}${marker}`);
+  if (existsSync(file) || existsSync(elsewhere)) return false;
   try {
     mkdirSync(store, { recursive: true });
     writeFileSync(file, "");
   } catch {
-    // A store that cannot be written to says it every time.
+    try {
+      writeFileSync(elsewhere, "", { flag: "wx" });
+    } catch {
+      // Then it is said every time.
+    }
   }
   return true;
 }
@@ -190,21 +244,32 @@ export async function installNativeBinary(options = {}) {
     sweep(root);
     const target = path.join(store, version);
     const installed = path.join(target, programName(platform));
-    if (existsSync(installed) && !probeProgram(installed, version)) {
-      return { state: "present", program: installed };
-    }
-
     const base = (options.baseUrl ?? `${RELEASES}/v${version}`).replace(/\/+$/, "");
     const name = archiveName(version, key);
     const work = path.join(store, `.tmp-${process.pid}`);
     try {
+      try {
+        keepReplaced(root, store, work);
+      } catch {
+        // A rollback downloads it again.
+      }
+      if (existsSync(installed) && !probeProgram(installed, version)) {
+        try {
+          // A rollback came back to it: it is the one installed last.
+          utimesSync(target, new Date(), new Date());
+        } catch {
+          // Another user's store.
+        }
+        return { state: "present", program: installed };
+      }
+      // Before the download, which is for nothing where this fails.
+      mkdirSync(path.join(work, version), { recursive: true });
       onStep("checksums");
       const sums = await download(`${base}/${checksumName(version)}`, SUMS_TIMEOUT_MS);
       const expected = listedChecksum(sums.toString("utf8"), name);
       if (!expected) throw new Error(`${checksumName(version)} lists no ${name}`);
       onStep("archive");
       const archive = await download(`${base}/${name}`, ARCHIVE_TIMEOUT_MS);
-      mkdirSync(path.join(work, version), { recursive: true });
       onStep("write");
       const beside = path.join(work, name);
       writeFileSync(beside, archive);
@@ -303,8 +368,16 @@ export async function handOff(args, extraEnv = {}, options = {}) {
     }
     if (!program) return false;
   }
-  // The entry is this caller's to say, not one inherited from the program that started it.
-  standIn(program, args, { STRADA_NODE_PATH: process.execPath, ...env, STRADA_NATIVE_ENTRY: undefined, ...extraEnv });
+  try {
+    if (lastStarted(store) !== version) writeFileSync(path.join(store, STARTED), version);
+  } catch {
+    // Another user's store.
+  }
+  // The entry and the root are this caller's to say, not inherited from the program that started
+  // it. The program cannot tell the root where `node_modules` is a link.
+  standIn(program, args, {
+    STRADA_NODE_PATH: process.execPath, ...env, STRADA_NATIVE_ENTRY: undefined, STRADA_NATIVE_ROOT: root, ...extraEnv,
+  });
   return true;
 }
 
