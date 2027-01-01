@@ -137,14 +137,24 @@ fn prepare_app_env(
 
 /// The kind and the path of the wrapper script this run came through. A Unix checkout has
 /// `strada`; on Windows the launcher names the script it was run by when it hands over
-/// (`STRADA_LAUNCHER_PATH`), and takes `strada.ps1` for one that named none.
+/// (`STRADA_LAUNCHER_PATH`; the checkout's `strada` when run from Git Bash), and takes
+/// `strada.ps1` for one that named none.
 pub fn wrapper(windows: bool, install_root: &str, handed: Option<&str>) -> (&'static str, String) {
     if !windows {
         return ("posix", sb_js::path::join(&[install_root, "strada"]));
     }
     match handed.filter(|path| !path.is_empty()) {
-        Some(path) if sb_js::to_lower_case(path).ends_with(".cmd") => ("cmd", path.to_owned()),
-        Some(path) => ("powershell", path.to_owned()),
+        Some(path) => {
+            let name = sb_js::to_lower_case(path);
+            let kind = if name.ends_with(".cmd") {
+                "cmd"
+            } else if name.ends_with(".ps1") {
+                "powershell"
+            } else {
+                "posix"
+            };
+            (kind, path.to_owned())
+        }
         None => (
             "powershell",
             sb_js::path::win32::join(&[install_root, "strada.ps1"]),

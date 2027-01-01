@@ -10,7 +10,12 @@ fn each_system_names_its_wrapper() {
         let own = "C:\\i\\strada.ps1".to_owned();
         assert_eq!(wrapper(true, "C:\\i", none), ("powershell", own));
     }
-    for (handed, kind) in [("D:\\a\\strada.CMD", "cmd"), ("D:\\a\\s.ps1", "powershell")] {
+    // The last is the checkout's `strada`, a shell script, as Git Bash hands its path on.
+    for (handed, kind) in [
+        ("D:\\a\\strada.CMD", "cmd"),
+        ("D:\\a\\s.ps1", "powershell"),
+        ("D:/a/strada", "posix"),
+    ] {
         assert_eq!(
             wrapper(true, "C:\\i", Some(handed)),
             (kind, handed.to_owned())
