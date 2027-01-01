@@ -165,7 +165,11 @@ struct SettledConfirmation {
 /// `os.tmpdir()`.
 fn tmpdir(env: &Env) -> String {
     if cfg!(windows) {
-        return sb_log::node_process::windows_tmpdir(|name| env.get(name).cloned());
+        return sb_log::node_process::windows_tmpdir(|name| {
+            env.iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                .map(|(_, value)| value.clone())
+        });
     }
     let dir = ["TMPDIR", "TMP", "TEMP"]
         .iter()
@@ -740,13 +744,19 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn the_temporary_folder_is_windows_own() {
-        let pair = |(name, dir): &(&str, &str)| ((*name).to_owned(), (*dir).to_owned());
-        let of = |entries: &[(&str, &str)]| tmpdir(&entries.iter().map(pair).collect::<Env>());
-        assert_eq!(of(&[("TMPDIR", "/x"), ("TEMP", "C:\\t\\")]), "C:\\t");
+    fn the_temporary_folder_is_temp_then_tmp_then_the_systems() {
+        let of = |entries: &[(&str, &str)]| {
+            let pair = |(name, dir): &(&str, &str)| ((*name).to_owned(), (*dir).to_owned());
+            tmpdir(&entries.iter().map(pair).collect::<Env>())
+        };
+        assert_eq!(
+            of(&[("TMPDIR", "X:\\z"), ("TMP", "X:\\y"), ("Temp", "X:\\x\\")]),
+            "X:\\x"
+        );
+        assert_eq!(of(&[("TMPDIR", "X:\\z"), ("TMP", "X:\\")]), "X:\\");
+        assert_eq!(of(&[("SYSTEMROOT", "X:\\W")]), "X:\\W\\temp");
     }
 
-    // Windows' `os.tmpdir()` reads other names: the test above.
     #[cfg(unix)]
     #[test]
     fn the_temporary_folder_is_the_first_name_that_says_one() {

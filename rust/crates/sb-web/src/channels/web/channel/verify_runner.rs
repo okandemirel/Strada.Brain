@@ -79,17 +79,13 @@ fn append(buffer: &mut Vec<u16>, chunk: &[u8]) {
     }
 }
 
-type SpawnFn = fn(
-    &dyn Host,
-    &str,
-    &[String],
-    SpawnOptions,
-    Listener,
-) -> Result<Rc<dyn Child>, ProcError>;
+type SpawnFn =
+    fn(&dyn Host, &str, &[String], SpawnOptions, Listener) -> Result<Rc<dyn Child>, ProcError>;
 
 /// What Node spawns for a line with `shell: true` on Windows: `process.env.comspec`, else
-/// `cmd.exe`, which takes `/d /s /c "<line>"`; another shell takes `-c <line>`.
-fn shelled(env: &[(String, String)], line: &str) -> (String, Vec<String>) {
+/// `cmd.exe`, which takes `/d /s /c "<line>"` as it is written; another shell takes `-c <line>`,
+/// quoted as any argument is.
+fn shelled(env: &[(String, String)], line: &str) -> (SpawnFn, String, Vec<String>) {
     let comspec = env
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("comspec"))
@@ -98,16 +94,14 @@ fn shelled(env: &[(String, String)], line: &str) -> (String, Vec<String>) {
         .unwrap_or("cmd.exe");
     // `/^(?:.*\\)?cmd(?:\.exe)?$/i`
     let name = comspec.rsplit('\\').next().unwrap_or_default();
-    let args = if name.eq_ignore_ascii_case("cmd") || name.eq_ignore_ascii_case("cmd.exe") {
-        vec!["/d", "/s", "/c"]
-            .into_iter()
-            .map(str::to_owned)
-            .chain([format!("\"{line}\"")])
-            .collect()
+    if name.eq_ignore_ascii_case("cmd") || name.eq_ignore_ascii_case("cmd.exe") {
+        let line = format!("\"{line}\"");
+        let args = ["/d", "/s", "/c", &line].map(str::to_owned).to_vec();
+        (sb_proc::host::spawn_verbatim, comspec.to_owned(), args)
     } else {
-        vec!["-c".to_owned(), line.to_owned()]
-    };
-    (comspec.to_owned(), args)
+        let args = ["-c", line].map(str::to_owned).to_vec();
+        (sb_proc::host::spawn, comspec.to_owned(), args)
+    }
 }
 
 /// One running check.
@@ -219,7 +213,7 @@ impl WebChannel {
             settled: Cell::new(false),
             timers: RefCell::default(),
         });
-        if !std::path::Path::new(&sb_js::path::join(&[&cwd, "package.json"])).exists() {
+        if !sb_log::node_fs::access(sb_js::path::join(&[&cwd, "package.json"])) {
             run.finish(
                 "fail",
                 None,
@@ -237,8 +231,7 @@ impl WebChannel {
         // `shell: true` is Windows' alone here (`npm.cmd`): Node then runs the line under
         // the command interpreter, with the arguments as they are written.
         let (spawn, command, args): (SpawnFn, _, _) = if invocation.shell {
-            let (command, args) = shelled(&self.0.host.env(), &invocation.command);
-            (sb_proc::host::spawn_verbatim, command, args)
+            shelled(&self.0.host.env(), &invocation.command)
         } else {
             (sb_proc::host::spawn, invocation.command, invocation.args)
         };
@@ -274,5 +267,36 @@ impl WebChannel {
             })
         });
         run.timers.borrow_mut().extend(timers);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shelled;
+
+    /// `child_process.normalizeSpawnArguments` under `shell: true` on Windows. Which spawn is
+    /// taken cannot be compared, so it is told by what the host is given.
+    #[test]
+    fn another_shell_than_cmd_has_its_line_quoted_as_an_argument() {
+        let of = |comspec: &str| {
+            let env = [("ComSpec".to_owned(), comspec.to_owned())];
+            let (spawn, file, args) = shelled(&env, "npm.cmd run test");
+            (
+                std::ptr::fn_addr_eq(spawn, sb_proc::host::spawn_verbatim as super::SpawnFn),
+                file,
+                args,
+            )
+        };
+        for cmd in [r"C:\Windows\system32\cmd.exe", "CMD"] {
+            let args = ["/d", "/s", "/c", "\"npm.cmd run test\""]
+                .map(str::to_owned)
+                .to_vec();
+            assert_eq!(of(cmd), (true, cmd.to_owned(), args));
+        }
+        let args = ["-c", "npm.cmd run test"].map(str::to_owned).to_vec();
+        assert_eq!(
+            of(r"C:\tools\pwsh.exe"),
+            (false, r"C:\tools\pwsh.exe".to_owned(), args)
+        );
     }
 }

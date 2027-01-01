@@ -268,12 +268,20 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn the_temporary_directory_is_windows_own() {
-        let of = |name: &str| (name == "TEMP").then(|| "C:\\t\\".to_owned());
-        assert_eq!(tmpdir(of), "C:\\t");
+    fn the_temporary_directory_is_nodes() {
+        let of = |set: &[(&str, &str)]| {
+            tmpdir(|name| Some(set.iter().find(|(n, _)| *n == name)?.1.to_owned()))
+        };
+        assert_eq!(
+            of(&[("TMPDIR", "X:\\z"), ("TMP", "X:\\y"), ("TEMP", "X:\\x\\")]),
+            "X:\\x"
+        );
+        assert_eq!(
+            of(&[("TMPDIR", "X:\\z"), ("SystemRoot", "X:\\W")]),
+            "X:\\W\\temp"
+        );
     }
 
-    // Windows' `os.tmpdir()` reads other names: the test above.
     #[cfg(unix)]
     #[test]
     fn the_temporary_directory_is_nodes() {
