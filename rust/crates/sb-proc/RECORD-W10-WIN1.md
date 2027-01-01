@@ -109,7 +109,7 @@ Paths are under `rust/crates/`.
 | Library file | What it needed |
 |---|---|
 | sb-log `node_fs.rs`, `node_fs_system.rs`, `node_process.rs`, `Cargo.toml` | what the crates above call in place of `std::os::unix` and `libc`: error names, file identity, mode, times, links, rename, unlink, `kill`, `tmpdir`; `windows-sys` features |
-| sb-security `lib.rs`, sb-backup `lib.rs`, sb-browser `lib.rs` | `#![cfg(unix)]` on the whole crate taken out |
+| sb-security `lib.rs`, sb-backup `lib.rs`, sb-browser `lib.rs`, sb-web `lib.rs` | `#![cfg(unix)]` on the whole crate taken out |
 | sb-security `Cargo.toml` | its `cfg(unix)` dependency table taken out |
 | sb-security `open_no_follow.rs` | `OpenOptionsExt` of each system; `O_NOFOLLOW` where `libc` has none |
 | sb-security `path_guard/confinement.rs`, `path_guard/lease_redirect.rs` | `MetadataExt` (`dev`, `ino`, `mtime`, `ctime`) replaced by `node_fs::identity` and `times_ns` |
@@ -120,7 +120,9 @@ Paths are under `rust/crates/`.
 | sb-workspace `fsx.rs`, `cp_sync.rs`, `workspace_lease_manager/{seeding/mod.rs, seeding/temp_copy.rs, ownership.rs, commit/*, seed_snapshot.rs}` | `MetadataExt`, `libc` error numbers, `symlink`, `FileTypeExt`; the change time takes the path; a Windows test of whether a process is there |
 | sb-proc `Cargo.toml`, `host/system.rs`, `host/windows.rs`, `host/win_spawn.rs` | a Windows spawn and kill beside the `nix` ones, where there was a stub that spawned nothing |
 | sb-nodehost `Cargo.toml`, `helper/client.rs`, `helper/mod.rs`, `helper/pipes_windows.rs`, `mcp/mcp_client/{mod.rs, process.rs, cross_spawn.rs}` | named pipes for `UnixStream`; `libc` signals gated; a Windows launch of MCP servers; after the merge, the relay of the helper's streams |
-| sb-providers `codex_second_opinion.rs` | `unused_mut` allowed where the mode is not set |
+| sb-web `Cargo.toml`, `web_attachment_store.rs` | `windows-sys`; a Windows positioned read; Unix modes gated, times through `node_fs` |
+| sb-providers `codex_second_opinion.rs`; sb-devtools `scripts/support.rs`; sb-speech `local_stt_engine.rs`; sb-testkit `test_helpers.rs` | `unused_mut` allowed where the mode is not set |
+| sb-app `main.rs`, `core/shutdown_handlers/system.rs` | imports that only the Unix code uses gated (in the merges of `feat/rust-next`) |
 | sb-tools `dotnet/test_tool.rs` | `mkdtemp` and the temporary folder for Windows, the Unix ones gated |
 | sb-unity `fsx.rs` | a Windows arm for file modes |
 | sb-replay `lib.rs`, `shadow/{mod.rs, effects.rs, group.rs}`, `Cargo.toml` | the shadow runner's `cfg(unix)` taken out; process groups or job objects in `group.rs`; modes and links through `node_fs` |
@@ -141,7 +143,7 @@ Paths are under `rust/crates/`.
 
 ## Unix-only tests
 
-Each is `#[cfg(unix)]` on the test itself; no test file is switched off whole. Paths are under
+Each is `#[cfg(unix)]` on the test itself; no test file is switched off whole by this unit (`sb-log/tests/patient_test.rs`, which uses `std::os::fd`, came so from `feat/rust-next`; nothing on Windows checks it). Paths are under
 `rust/crates/`. Unless named below, nothing on Windows checks the same behaviour.
 
 | File | Tests | Reason |
