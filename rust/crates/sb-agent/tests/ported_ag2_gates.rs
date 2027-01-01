@@ -1839,7 +1839,8 @@ mod authorized_paths {
             .await;
 
             assert!(child_paths.iter().all(|p| parent_paths.contains(p)));
-            assert_eq!(child_paths, [resolved(NAMED_BY_USER)]);
+            // Seeded by hand above, so held as it was spelled.
+            assert_eq!(child_paths, [NAMED_BY_USER]);
         });
     }
 }
