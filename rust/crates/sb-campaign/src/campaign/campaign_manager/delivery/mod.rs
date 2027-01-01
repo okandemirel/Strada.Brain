@@ -35,18 +35,9 @@ pub(crate) fn cat(parts: &[&[u16]]) -> JsString {
 }
 
 /// `statSync(path).mtimeMs`.
-#[cfg(unix)]
 pub(crate) fn mtime_ms(meta: &std::fs::Metadata) -> f64 {
-    use std::os::unix::fs::MetadataExt;
-    meta.mtime() as f64 * 1000.0 + meta.mtime_nsec() as f64 / 1e6
-}
-
-#[cfg(not(unix))]
-pub(crate) fn mtime_ms(meta: &std::fs::Metadata) -> f64 {
-    meta.modified()
-        .ok()
-        .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+    let (seconds, nanos) = sb_log::node_fs::mtime(meta);
+    seconds as f64 * 1000.0 + nanos as f64 / 1e6
 }
 
 #[cfg(test)]

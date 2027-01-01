@@ -95,6 +95,18 @@ fn cwd() -> String {
         .unwrap_or_default()
 }
 
+/// `readlinkSync(path)`. Windows' `std` gives an absolute target as `\\?\C:\...`, libuv as `C:\...`.
+pub(crate) fn read_link(path: &str) -> std::io::Result<String> {
+    let target = std::fs::read_link(path)?.to_string_lossy().into_owned();
+    if !cfg!(windows) {
+        return Ok(target);
+    }
+    Ok(match target.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => target.strip_prefix(r"\\?\").unwrap_or(&target).to_owned(),
+    })
+}
+
 fn real_path(path: &str) -> Option<String> {
     sb_log::node_fs::canonicalize(path)
         .ok()
@@ -130,10 +142,7 @@ fn inside_project(project_root: &str, rel: &str) -> Option<bool> {
         }
         if let Some(link) = dangling {
             // Follow this link ONE hop, keeping whatever path hung below it.
-            let dest = std::fs::read_link(&link)
-                .ok()?
-                .to_string_lossy()
-                .into_owned();
+            let dest = read_link(&link).ok()?;
             let dir = dirname(&link);
             let mut parts: Vec<&str> = if is_absolute(&dest) {
                 vec![&dest]

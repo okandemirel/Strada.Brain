@@ -98,14 +98,11 @@ impl Walk<'_> {
                 return;
             };
             if link.file_type().is_symlink() {
-                let Ok(target) = fs::read_link(&child) else {
+                let Ok(target) = super::gdd_repository::read_link(&child) else {
                     self.incomplete = true;
                     return;
                 };
-                feed(
-                    &mut self.hash,
-                    format!("{rel}/{entry}:link:{}\n", target.to_string_lossy()),
-                );
+                feed(&mut self.hash, format!("{rel}/{entry}:link:{target}\n"));
             }
             let Ok(st) = fs::metadata(&child) else {
                 self.incomplete = true;

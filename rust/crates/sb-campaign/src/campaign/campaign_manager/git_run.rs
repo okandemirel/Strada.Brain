@@ -2,7 +2,7 @@
 //! the messages Node throws.
 
 use std::io::{Read as _, Write as _};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -58,7 +58,15 @@ pub(crate) fn git_sync(args: &[&str], call: &GitCall<'_>) -> Result<String, Stri
         command
     };
     let deadline = Instant::now() + Duration::from_millis(call.timeout_ms);
-    let mut command = Command::new("git");
+    // Found where libuv looks for it, which is not where `std` does.
+    #[cfg(windows)]
+    let mut command = {
+        let path = sb_log::runtime_paths::env_var("PATH");
+        sb_proc::host::std_command("git", call.cwd, path.as_deref())
+            .map_err(|_| "spawnSync git ENOENT".to_owned())?
+    };
+    #[cfg(not(windows))]
+    let mut command = std::process::Command::new("git");
     sb_log::runtime_paths::apply_env(&mut command);
     command
         .args(args)
