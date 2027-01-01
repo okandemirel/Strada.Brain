@@ -161,7 +161,8 @@ fn retry(side: Side, bench: &Bench, web: u16, plan: &Shared, restart: bool) -> R
             life.step("boot")?;
             life.after(70_000)?;
             life.step("before the sweep")?;
-            life.after(120_000)?;
+            // Past the guardian's first check too, which is due two minutes after the boot.
+            life.after(150_000)?;
             life.step("the sweep")?;
         } else {
             fail(life)?;
@@ -413,12 +414,27 @@ fn cache_keys(lines: &mut [String]) {
 fn measured(line: &str) -> String {
     // What is left of a wait depends on the milliseconds that really passed: to 10 seconds.
     let mut left = sb_js::Regex::new(
-        r#"(?<=\\?"(?:backoffMs|waitingOutProviderCooldownMs|storedInMs)\\?":)-?\d+"#,
+        r#"(?<=\\?"(?:backoffMs|waitingOutProviderCooldownMs|storedInMs|waitMs)\\?":)-?\d+"#,
         "g",
     )
     .unwrap();
     let line = left
         .replace_with(line, |at| {
+            let ms: f64 = at
+                .groups
+                .first()
+                .cloned()
+                .flatten()
+                .and_then(|n| n.parse().ok())
+                .unwrap();
+            format!("~{}0000", (ms / 10_000.0).round())
+        })
+        .unwrap();
+    // The same wait, in the words of its message.
+    let mut waiting =
+        sb_js::Regex::new(r"(?<=providers transiently cooled; waiting )\d+(?=ms)", "g").unwrap();
+    let line = waiting
+        .replace_with(&line, |at| {
             let ms: f64 = at
                 .groups
                 .first()
@@ -450,6 +466,11 @@ fn measured(line: &str) -> String {
     let mut failure =
         sb_js::Regex::new(r"(?<=decomposition-failures/\d{4}-\d\d-\d\d)T[0-9-]+Z", "g").unwrap();
     let line = failure.replace_with(line, |_| "<time>".to_owned()).unwrap();
+    let line = line.as_str();
+    // An entry of the project's history, likewise.
+    let mut history =
+        sb_js::Regex::new(r"(?<=hist_decision_)[0-9a-z]{10}_[0-9a-f]{8}", "g").unwrap();
+    let line = history.replace_with(line, |_| "<id>".to_owned()).unwrap();
     let line = line.as_str();
     // A goal is named by the time and a random number.
     let mut goal = sb_js::Regex::new(r"(?<=goal_(?:<epoch-ms>|\d{13})_)[0-9a-f]{8}", "g").unwrap();

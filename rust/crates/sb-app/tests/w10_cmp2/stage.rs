@@ -361,7 +361,7 @@ fn row(normalizer: &mut Normalizer, row: &str) -> String {
 
 /// `text` with every random id written as one mark.
 fn blot(text: &str) -> String {
-    const ID: &str = r"goal_\d{13}_[0-9a-f]{8}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|task_[0-9a-f]{8}";
+    const ID: &str = r"hist_[a-z]+_[0-9a-z]{10}_[0-9a-f]{8}|goal_\d{13}_[0-9a-f]{8}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|task_[0-9a-f]{8}";
     let mut ids = sb_js::Regex::new(ID, "g").expect("a pattern");
     ids.replace_with(text, |_| "#".to_owned()).expect("ids")
 }

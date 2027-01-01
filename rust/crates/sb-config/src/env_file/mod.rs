@@ -92,9 +92,11 @@ fn read_failed(error: &disk::ReadError, file: &str) -> EnvFileError {
 
 /// `Date.now()`.
 fn now_ms() -> f64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_millis() as f64)
+    sb_js::test_clock::wall(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_millis() as f64),
+    )
 }
 
 /// `randomBytes(n).toString("hex")`.

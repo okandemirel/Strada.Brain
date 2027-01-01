@@ -17,9 +17,11 @@ use sb_log::sanitize_secrets_quiet;
 pub type ErrorContext = Object;
 
 fn now_ms() -> f64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_millis() as f64)
+    sb_js::test_clock::wall(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_millis() as f64),
+    )
 }
 
 /// `name: message`, as the first line of a stack.

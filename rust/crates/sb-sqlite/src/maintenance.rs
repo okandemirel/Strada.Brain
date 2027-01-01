@@ -209,9 +209,11 @@ pub fn acquire_maintenance_exclusion(
             "another restore in this process already holds the maintenance exclusion {file}"
         )));
     }
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_millis() as f64);
+    let now = sb_js::test_clock::wall(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_millis() as f64),
+    );
     let started = sb_js::date::to_iso_string(now)
         .ok_or_else(|| DbError::Range("Invalid time value".to_owned()))?;
     let pid = std::process::id();
