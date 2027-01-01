@@ -15,6 +15,7 @@ path = "src/main.rs"
 # What only tests need. No product build enables it.
 test-hooks = [
     "dep:sb-replay",
+    "sb-channels/test-hooks",
     "sb-tasks/test-hooks",
     "sb-providers/test-hooks",
     "sb-log/test-hooks",

@@ -304,9 +304,24 @@ impl Interaction {
     }
 }
 
+/// `discord.js` says on stderr, once in the life of the process, that the `ephemeral` option it
+/// was given is deprecated.
+fn warn_of_ephemeral() {
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| {
+        eprintln!(
+            "(node:{}) Warning: Supplying \"ephemeral\" for interaction response options is deprecated. Utilize flags instead.\n(Use `node --trace-warnings ...` to show where the warning was created)",
+            std::process::id()
+        );
+    });
+}
+
 impl InteractionActions for Interaction {
     fn reply(&self, response: Value) -> Call<'_> {
         Box::pin(async move {
+            if response.get("ephemeral").is_some() {
+                warn_of_ephemeral();
+            }
             let mut data = payload(&self.shared, None, Some(&response));
             if flag(&response, "ephemeral") {
                 // `MessageFlags.Ephemeral`.

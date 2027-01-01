@@ -400,9 +400,16 @@ async fn heartbeat(socket: &mut Socket, shared: &Shared) {
 
 fn identify(shared: &Shared, run: &Run) -> Value {
     let properties = object([
-        ("os", string(os_name())),
         ("browser", string(LIBRARY)),
         ("device", string(LIBRARY)),
+        ("os", string(os_name())),
+    ]);
+    // The presence `discord.js` gives a client that was told none.
+    let presence = object([
+        ("activities", Value::Array(Vec::new())),
+        ("afk", Value::Bool(false)),
+        ("since", Value::Null),
+        ("status", string("online")),
     ]);
     object([
         ("token", string(&run.token)),
@@ -414,6 +421,7 @@ fn identify(shared: &Shared, run: &Run) -> Value {
             Value::Array(vec![Value::Number(0.0), Value::Number(1.0)]),
         ),
         ("large_threshold", Value::Number(LARGE_THRESHOLD)),
+        ("presence", presence),
     ])
 }
 

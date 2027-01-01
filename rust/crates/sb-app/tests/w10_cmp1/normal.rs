@@ -34,6 +34,8 @@ pub const RULES: &[Rule] = &[
     // The clock of neither side is pinned.
     // As `toISOString` writes it. Of any other spelling the seconds are replaced and the rest
     // stays, so that a side that writes a time in another way is seen.
+    // Node's own warnings name the process.
+    rule("warning-pid", r"(?<=^\(node:)\d+(?=\) )", false),
     rule("iso-time", r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", false),
     rule("iso-second", r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", false),
     rule("log-time", r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", false),

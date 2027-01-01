@@ -70,7 +70,7 @@ pub(crate) fn framework_targets(targets: Vec<FrameworkVaultTarget>) -> Vec<Frame
 pub(crate) mod fake_chat {
     use std::rc::Rc;
 
-    use sb_channels::channels::discord::bot::DiscordDeps;
+    use sb_channels::channels::discord::bot::{DiscordDeps, ProcessMedia};
     use sb_channels::channels::telegram::channel::TelegramDeps;
     use sb_channels::channels::telegram::client::HttpBotApi;
     use sb_contracts::AppError;
@@ -130,6 +130,8 @@ pub(crate) mod fake_chat {
             }),
             resolver: Some(resolver),
         };
+        let mut discord = DiscordDeps::process(Some(format!("127.0.0.1:{port}")));
+        discord.media = Rc::new(ProcessMedia::over(net.clone()));
         ChannelHost {
             telegram: Rc::new(move |token| {
                 let mut deps = TelegramDeps::process(token)?;
@@ -145,7 +147,7 @@ pub(crate) mod fake_chat {
                 });
                 Ok(deps)
             }),
-            discord: DiscordDeps::process(Some(format!("127.0.0.1:{port}"))),
+            discord,
             ..host
         }
     }

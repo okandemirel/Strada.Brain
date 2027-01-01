@@ -88,6 +88,74 @@ function telegram(response, method, body) {
   return ok(true);
 }
 
+const bot = { id: "1000", username: "brain", discriminator: "0", avatar: null, bot: true };
+const textChannel = { id: "100", type: 0, guild_id: "900", name: "room", position: 0, permission_overwrites: [] };
+const role = { id: "900", name: "@everyone", color: 0, hoist: false, position: 0, permissions: "0", managed: false, mentionable: false, flags: 0 };
+const joined = "2026-01-01T00:00:00+00:00";
+const guild = {
+  id: "900", name: "g", icon: null, owner_id: "1", roles: [role], emojis: [], features: [],
+  members: [{ user: bot, roles: [], joined_at: joined, deaf: false, mute: false, flags: 0 }], member_count: 1,
+  presences: [], channels: [textChannel], threads: [], voice_states: [], stage_instances: [],
+  guild_scheduled_events: [], stickers: [], large: false, unavailable: false, joined_at: joined,
+  afk_timeout: 300, verification_level: 0, default_message_notifications: 0, explicit_content_filter: 0,
+  mfa_level: 0, nsfw_level: 0, premium_tier: 0, system_channel_flags: 0, preferred_locale: "en-US",
+};
+let sequence = 0;
+
+function discordMessage(id, content) {
+  return {
+    id, channel_id: "100", content, author: bot, timestamp: joined, edited_timestamp: null, tts: false,
+    mention_everyone: false, mentions: [], mention_roles: [], attachments: [], embeds: [], pinned: false, type: 0,
+  };
+}
+
+function discord(response, method, path, body) {
+  if (path === "/gateway/bot") {
+    return reply(response, 200, {
+      url: `ws://127.0.0.1:${port}/gateway`, shards: 1,
+      session_start_limit: { total: 1000, remaining: 999, reset_after: 0, max_concurrency: 1 },
+    });
+  }
+  if (method === "PUT") return reply(response, 200, []);
+  if (path === "/users/@me") return reply(response, 200, bot);
+  if (path === "/channels/100") return reply(response, 200, textChannel);
+  if (path.endsWith("/typing") || path.startsWith("/interactions/")) {
+    response.writeHead(204);
+    return response.end();
+  }
+  if (path.startsWith("/channels/100/messages")) {
+    const id = method === "POST" ? String(++messageId) : path.split("/").at(-1);
+    return reply(response, 200, discordMessage(id, body?.content ?? ""));
+  }
+  reply(response, 404, { message: "Unknown", code: 0 });
+}
+
+function dispatch(socket, t, d) {
+  socket.send(JSON.stringify({ op: 0, t, s: ++sequence, d }));
+}
+
+function gateway(socket, path) {
+  sockets.discord.add(socket);
+  socket.on("close", () => sockets.discord.delete(socket));
+  socket.on("error", () => {});
+  socket.send(JSON.stringify({ op: 10, d: { heartbeat_interval: 45_000 } }));
+  socket.on("message", (raw) => {
+    const { op, d } = JSON.parse(raw.toString("utf8"));
+    if (op === 1) return socket.send(JSON.stringify({ op: 11 }));
+    const name = { 2: "identify", 6: "resume" }[op] ?? `op ${op}`;
+    log.push({ service: "discord", method: name, path: path.split("?")[0], body: { ...d, token: undefined } });
+    if (op === 2) {
+      dispatch(socket, "READY", {
+        v: 10, user: bot, guilds: [{ id: "900", unavailable: true }], session_id: "session1",
+        resume_gateway_url: `ws://127.0.0.1:${port}/resume`, application: { id: "1000", flags: 0 },
+      });
+      dispatch(socket, "GUILD_CREATE", guild);
+    } else if (op === 6) {
+      dispatch(socket, "RESUMED", {});
+    }
+  });
+}
+
 const server = createServer((request, response) => {
   const chunks = [];
   request.on("data", (c) => chunks.push(c));
@@ -108,10 +176,21 @@ const server = createServer((request, response) => {
       const content = files.get(`/file${file[1]}`);
       return content === undefined ? reply(response, 404, "no such file", "text/plain") : reply(response, 200, content, "text/plain");
     }
+    const api = /^\/api\/v10(\/[^?]*)/.exec(path);
+    if (api) {
+      log.push({ service: "discord", method: request.method, path: api[1], body });
+      return discord(response, request.method, api[1], body);
+    }
+    if (files.has(path)) {
+      log.push({ service: "files", method: request.method, path });
+      return reply(response, 200, files.get(path), "text/plain");
+    }
     log.push({ service: "unknown", method: request.method, path });
     reply(response, 404, { ok: false });
   });
 });
+
+new WebSocketServer({ server }).on("connection", (socket, request) => gateway(socket, request.url));
 
 function act(order) {
   if (order.do === "reset") {
@@ -120,11 +199,14 @@ function act(order) {
     files.clear();
     updateId = 100;
     messageId = 7000;
+    sequence = 0;
   } else if (order.do === "file") {
     files.set(order.path, Buffer.from(order.content, "utf8"));
   } else if (order.do === "update") {
     updates.push({ update_id: ++updateId, ...order.update });
     poll?.answer(updates.slice());
+  } else if (order.do === "dispatch") {
+    for (const socket of sockets.discord) dispatch(socket, order.t, order.d);
   } else if (order.do === "drop") {
     // The poll that waits ends without an answer, and every socket is cut.
     let dropped = 0;
