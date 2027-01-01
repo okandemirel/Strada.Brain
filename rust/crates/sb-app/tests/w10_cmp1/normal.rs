@@ -26,12 +26,12 @@ const fn rule(name: &'static str, pattern: &'static str, counted: bool) -> Rule 
 /// Every one, in the order they are applied.
 pub const RULES: &[Rule] = &[
     // The clock of neither side is pinned.
-    rule(
-        "iso-time",
-        r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?",
-        false,
-    ),
+    // As `toISOString` writes it. Of any other spelling the seconds are replaced and the rest
+    // stays, so that a side that writes a time in another way is seen.
+    rule("iso-time", r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", false),
+    rule("iso-second", r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", false),
     rule("log-time", r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", false),
+    // The time of a file has a fraction, which is zero now and then.
     rule(
         "epoch-ms",
         r"(?<![\d.])1[6-9]\d{11}(?:\.\d+)?(?![\d])",
@@ -142,25 +142,6 @@ impl Normalizer {
     }
 }
 
-/// The frames without the progress note a slow turn sends: a stream of its own whose update
-/// starts with `Stage: `. It is sent by the clock, so the original has it only when loaded.
-fn without_progress(frames: &[String]) -> Vec<&String> {
-    let stream = |frame: &str| -> Option<String> {
-        let value = json::parse(frame).ok()?;
-        let id = value.get("streamId")?.as_str()?.to_string_lossy();
-        Some(id)
-    };
-    let slow: Vec<String> = frames
-        .iter()
-        .filter(|f| f.contains("\"delta\":\"Stage: "))
-        .filter_map(|f| stream(f))
-        .collect();
-    frames
-        .iter()
-        .filter(|f| stream(f).is_none_or(|id| !slow.contains(&id)))
-        .collect()
-}
-
 /// What one daemon did, as normalised lines under a name each.
 pub fn sections(
     effects: &Effects,
@@ -169,8 +150,15 @@ pub fn sections(
 ) -> Vec<(String, Vec<String>)> {
     let mut n = Normalizer::new(places);
     let mut out = Vec::new();
-    let lines =
-        |n: &mut Normalizer, text: &str| text.lines().map(|l| n.text(l)).collect::<Vec<_>>();
+    // Not `lines()`, which hides a carriage return and whether the last line ends.
+    let lines = |n: &mut Normalizer, text: &str| {
+        text.split_inclusive('\n')
+            .map(|line| match line.strip_suffix('\n') {
+                Some(line) => n.text(line),
+                None => format!("{} (no newline at the end)", n.text(line)),
+            })
+            .collect::<Vec<_>>()
+    };
     out.push((
         "exit".to_owned(),
         vec![format!(
@@ -180,7 +168,7 @@ pub fn sections(
     ));
     out.push((
         "frames".to_owned(),
-        without_progress(frames).iter().map(|f| n.text(f)).collect(),
+        frames.iter().map(|f| n.text(f)).collect(),
     ));
     out.push((
         "requests".to_owned(),
@@ -188,12 +176,29 @@ pub fn sections(
             .requests
             .iter()
             .map(|r| {
+                let rejected = match &r.rejected {
+                    Some(why) => format!(" rejected: {why}"),
+                    None => String::new(),
+                };
                 n.text(&format!(
-                    "{} {} {}",
+                    "{} {} {}{rejected}",
                     r.method,
                     r.target,
                     String::from_utf8_lossy(&r.body)
                 ))
+            })
+            .collect(),
+    ));
+    // The order of different headers means nothing.
+    out.push((
+        "request headers".to_owned(),
+        effects
+            .requests
+            .iter()
+            .map(|r| {
+                let mut headers = r.headers.clone();
+                headers.sort_by(|a, b| a.0.cmp(&b.0));
+                n.text(&format!("{} {} {headers:?}", r.method, r.target))
             })
             .collect(),
     ));
@@ -213,8 +218,11 @@ pub fn sections(
             Entry::File { mode, bytes, .. } => {
                 let mut rows = vec![format!("file {mode:o}")];
                 match std::str::from_utf8(bytes) {
-                    Ok(text) => rows.extend(lines(&mut n, text)),
-                    Err(_) => rows.push(format!("{} bytes {}", bytes.len(), sb_js_hex(bytes))),
+                    Ok(text) => match name.ends_with(".json").then(|| members(text)).flatten() {
+                        Some(members) => rows.extend(members.iter().map(|m| n.text(m))),
+                        None => rows.extend(lines(&mut n, text)),
+                    },
+                    Err(_) => rows.push(format!("{} bytes {}", bytes.len(), hex(bytes))),
                 }
                 out.push((name, rows));
             }
@@ -227,11 +235,41 @@ pub fn sections(
             ),
         }
     }
+    // Two files whose names differ by what is normalised are two sections.
+    let mut met: HashMap<String, usize> = HashMap::new();
+    for (name, _) in &mut out {
+        let times = met.entry(name.clone()).or_insert(0);
+        *times += 1;
+        if *times > 1 {
+            *name = format!("{name} ({times})");
+        }
+    }
     out
 }
 
-fn sb_js_hex(bytes: &[u8]) -> String {
-    bytes.iter().take(64).map(|b| format!("{b:02x}")).collect()
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The members of a file that is one object on one line, a line each, so that an expected
+/// difference of one member hides none of another. `None` for any other file.
+fn members(text: &str) -> Option<Vec<String>> {
+    let value = json::parse(text).ok()?;
+    if json::stringify(&value).ok()? != text {
+        return None;
+    }
+    let Value::Object(object) = &value else {
+        return None;
+    };
+    Some(
+        object
+            .iter()
+            .map(|(name, held)| {
+                let name = json::stringify(&Value::String(name.clone())).unwrap();
+                format!("{name}:{}", json::stringify(held).unwrap())
+            })
+            .collect(),
+    )
 }
 
 /// The schema as it is, and each table's rows normalised and then in their own order: random
@@ -270,14 +308,27 @@ fn database(
                 .map(|rows| {
                     rows.iter()
                         .map(|row| {
-                            // The values as SQL writes them; the bytes say the same again.
+                            // The values as SQL writes them; the bytes say the same again, but for a NUL.
                             let Value::Object(row) = row else {
                                 return text(Some(row));
                             };
-                            row.iter()
-                                .filter(|(k, _)| k.to_string_lossy().starts_with('q'))
-                                .map(|(_, v)| {
-                                    v.as_str().map(|s| s.to_string_lossy()).unwrap_or_default()
+                            let of = |key: String| {
+                                row.get(key.as_str())
+                                    .and_then(Value::as_str)
+                                    .map(|s| s.to_string_lossy())
+                            };
+                            (0usize..)
+                                .map_while(|i| {
+                                    let shown = of(format!("q{i}"))?;
+                                    let bytes = of(format!("h{i}")).unwrap_or_default();
+                                    // `quote` stops at a NUL.
+                                    let cut = of(format!("t{i}")).as_deref() == Some("text")
+                                        && bytes.as_bytes().as_chunks::<2>().0.contains(b"00");
+                                    Some(if cut {
+                                        format!("{shown} bytes {bytes}")
+                                    } else {
+                                        shown
+                                    })
                                 })
                                 .collect::<Vec<_>>()
                                 .join(" | ")
@@ -300,10 +351,16 @@ pub fn against(report: Vec<String>, expected: &[super::expected::Expected]) -> V
     let mut out: Vec<String> = report
         .into_iter()
         .filter(|line| {
-            let found = expected.iter().position(|(section, part, _)| {
-                line.strip_prefix(&format!("[{section}] "))
-                    .is_some_and(|rest| rest.contains(part))
-            });
+            // Each entry stands for one line: a second like it is a difference of its own.
+            let found = expected
+                .iter()
+                .zip(&used)
+                .position(|((section, part, _), used)| {
+                    !used
+                        && line
+                            .strip_prefix(&format!("[{section}] "))
+                            .is_some_and(|rest| rest.contains(part))
+                });
             match found {
                 Some(i) => {
                     used[i] = true;

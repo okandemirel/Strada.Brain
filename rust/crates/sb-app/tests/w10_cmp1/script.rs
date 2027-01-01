@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use sb_js::JsString;
 use sb_replay::shadow::{Frame, PATIENCE, Running, ShadowError, WebSocket};
 
 /// How long nothing has to happen for the daemon to count as at rest.
@@ -72,10 +73,15 @@ impl Web {
             .map_err(|e| failed(&format!("sending: {e}"), running))
     }
 
-    pub fn say(&mut self, text: &str, id: &str, running: &Running<'_>) -> Result<(), ShadowError> {
+    pub fn say(
+        &mut self,
+        text: &JsString,
+        id: &str,
+        running: &Running<'_>,
+    ) -> Result<(), ShadowError> {
         let frame = format!(
             r#"{{"type":"message","text":{},"clientMessageId":{}}}"#,
-            super::world::quoted(text),
+            sb_js::json::stringify(&text.clone().into()).unwrap(),
             super::world::quoted(id)
         );
         self.send(&frame, running)

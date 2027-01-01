@@ -7,6 +7,7 @@ pub type Expected = (&'static str, &'static str, &'static str);
 const LRN1: &str = "W5-LRN1: the solutions table, error_patterns_fts with its triggers, and evolution_proposals are left out";
 const MEM1: &str = "W5-MEM1 (W5-06): the patterns table is left out";
 const REC1: &str = "W4-REC1: the digest_state table is left out";
+const RET1_QUANTIZED: &str = "W4-RET1 (W4-05): the scalar copies and their field are left out";
 const RET1: &str = "W4-RET1: the port has the one exact vector index";
 
 macro_rules! learning {
@@ -37,8 +38,8 @@ pub fn all() -> Vec<Expected> {
     macro_rules! tables {
         ($db:literal, $($table:literal),*) => {
             $(
-                out.push((concat!($db, " table_info ", $table), "", LRN1));
-                out.push((concat!($db, " rows ", $table), "", LRN1));
+                out.push((concat!($db, " table_info ", $table), "only original", LRN1));
+                out.push((concat!($db, " rows ", $table), "only original", LRN1));
             )*
         };
     }
@@ -72,10 +73,14 @@ pub fn all() -> Vec<Expected> {
         (MEMORY, "\"name\":\"patterns\"", MEM1),
         (
             "home/memory/agentdb/memory.db table_info patterns",
-            "",
+            "only original",
             MEM1,
         ),
-        ("home/memory/agentdb/memory.db rows patterns", "", MEM1),
+        (
+            "home/memory/agentdb/memory.db rows patterns",
+            "only original",
+            MEM1,
+        ),
         (
             "home/memory/daemon.db schema",
             "sqlite_autoindex_digest_state_1",
@@ -86,8 +91,16 @@ pub fn all() -> Vec<Expected> {
             "\"name\":\"digest_state\"",
             REC1,
         ),
-        ("home/memory/daemon.db table_info digest_state", "", REC1),
-        ("home/memory/daemon.db rows digest_state", "", REC1),
+        (
+            "home/memory/daemon.db table_info digest_state",
+            "only original",
+            REC1,
+        ),
+        (
+            "home/memory/daemon.db rows digest_state",
+            "only original",
+            REC1,
+        ),
         // The graph file of hnswlib against the manifest of the exact index, and its name in
         // the metadata, which is one line of both sides.
         ("home/memory/agentdb/hnsw/hnsw.index", "96 bytes", RET1),
@@ -106,6 +119,11 @@ pub fn all() -> Vec<Expected> {
             "\"indexFormat\":\"strada-exact-v1\"",
             RET1,
         ),
+        (
+            "home/memory/agentdb/hnsw/metadata.json",
+            "\"quantizedVectors\":[]",
+            RET1_QUANTIZED,
+        ),
         // The original is started without its launcher, which is what prints this.
         (
             "log",
@@ -121,7 +139,7 @@ pub fn all() -> Vec<Expected> {
 pub fn written() -> Vec<Expected> {
     all()
         .into_iter()
-        .filter(|(section, _, why)| *section == "log" || *why == RET1)
+        .filter(|(section, _, why)| *section == "log" || *why == RET1 || *why == RET1_QUANTIZED)
         .collect()
 }
 

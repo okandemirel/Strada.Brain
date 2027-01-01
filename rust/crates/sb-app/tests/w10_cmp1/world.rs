@@ -142,6 +142,66 @@ pub fn input(bench: &Bench, web: u16, more: &[(&str, &str)]) -> Input {
     }
 }
 
+/// A project with the framework in it, and files as people have them: names and text outside
+/// ASCII, a byte order mark, CRLF, bytes that are no UTF-8, C# that does not parse. It is large
+/// enough for its index to take longer than the sync of the framework on both sides: the prompt
+/// is then written anew at the first turn. A side that gives its loop no turn while it indexes
+/// has the index ready before the sync and writes it once.
+pub fn strada_project() -> Vec<(String, Seed)> {
+    const CORE: &str = "Packages/Submodules/Strada.Core";
+    let mut files: Vec<(String, Vec<u8>)> = [
+        (
+            "Packages/manifest.json".to_owned(),
+            r#"{"dependencies":{"com.strada.core":"file:Submodules/Strada.Core"}}"#,
+        ),
+        (
+            format!("{CORE}/package.json"),
+            r#"{"name":"com.strada.core","version":"1.2.3","displayName":"Strada Çekirdek"}"#,
+        ),
+        (
+            format!("{CORE}/Runtime/DI/ContainerBuilder.cs"),
+            "namespace Strada.Core.DI\n{\n  /// <summary>Builds – ü</summary>\n  public sealed class \
+             ContainerBuilder : IContainerBuilder\n  {\n    public ContainerBuilder Register<T>(Lifetime \
+             l) where T : class { return this; }\n  }\n  public interface IContainerBuilder { }\n  \
+             public enum Lifetime { Singleton, Transient }\n}\n",
+        ),
+        (
+            format!("{CORE}/Runtime/ECS/SystemBase.cs"),
+            "using System;\r\nnamespace Strada.Core.ECS {\r\n public abstract class SystemBase { \
+             protected abstract void OnUpdate(float dt); }\r\n}\r\n",
+        ),
+        (
+            format!("{CORE}/Runtime/Broken.cs"),
+            "namespace X { public class { ",
+        ),
+        (
+            "Assets/Oyun/Işık.cs".to_owned(),
+            "\u{feff}using Strada.Core.DI;\r\nnamespace Oyun { public class Işık { void A(){ B(); } \
+             void B(){ var s=\"\u{1f680}\"; } } }\r\n",
+        ),
+        ("Assets/notes.md".to_owned(), "# Tasarım\n\n## İki\n\ntext\n"),
+        ("Assets/empty.cs".to_owned(), ""),
+    ]
+    .into_iter()
+    .map(|(name, text)| (name, text.as_bytes().to_vec()))
+    .collect();
+    files.push((
+        "Assets/Bad.cs".to_owned(),
+        b"public class Bad { string s = \"\xff\xfe\"; }\n".to_vec(),
+    ));
+    files.extend((0..400).map(|i| {
+        (
+            format!("Assets/Many/C{i}.cs"),
+            format!("namespace N{i} {{ public class C{i} {{ public void M() {{ }} }} }}\n")
+                .into_bytes(),
+        )
+    }));
+    files
+        .into_iter()
+        .map(|(name, bytes)| (format!("project/{name}"), Seed::File { bytes, mode: 0o644 }))
+        .collect()
+}
+
 /// Where `node` is: the original and what it starts find it there.
 fn node_folder() -> String {
     let path = std::env::var("PATH").unwrap_or_default();

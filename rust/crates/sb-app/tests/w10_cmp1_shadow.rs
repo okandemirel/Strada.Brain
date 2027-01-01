@@ -11,6 +11,9 @@ mod expected;
 #[path = "w10_cmp1/normal.rs"]
 mod normal;
 #[cfg(unix)]
+#[path = "w10_cmp1/rules.rs"]
+mod rules;
+#[cfg(unix)]
 #[path = "w10_cmp1/script.rs"]
 mod script;
 #[cfg(unix)]
@@ -26,8 +29,10 @@ fn main() {
         let code = sb_app::index::run(&install, &args, Default::default());
         std::process::exit(i32::from(code));
     }
+    rules::hide_no_difference();
     run::chat_turn();
     run::chat_turn_on_a_written_home();
+    run::chat_turn_on_a_strada_project();
 }
 
 #[cfg(not(unix))]
@@ -35,8 +40,9 @@ fn main() {}
 
 #[cfg(unix)]
 mod run {
+    use sb_js::JsString;
     use sb_js::json::Value;
-    use sb_replay::shadow::{Bench, Effects, Side};
+    use sb_replay::shadow::{Bench, Effects, Seed, Side};
 
     use sb_replay::shadow::{Running, ShadowError};
 
@@ -58,32 +64,65 @@ mod run {
     fn one_turn(
         running: &mut Running<'_>,
         web: u16,
-        text: &str,
+        text: impl Into<JsString>,
         id: &str,
     ) -> Result<Vec<String>, ShadowError> {
         let mut client = Web::open(running, web)?;
         client.rest(running)?;
-        client.say(text, id, running)?;
+        client.say(&text.into(), id, running)?;
         client.until(running, "the answer", |f| f.contains("Recorded reply."))?;
+        assert!(
+            client
+                .frames
+                .iter()
+                .any(|f| f.contains("\"stream_update\"")),
+            "no progress note: {:?}",
+            client.frames
+        );
         client.rest(running)?;
         Ok(client.frames)
     }
 
+    /// The first answer of a run takes three seconds: both sides then always send the progress
+    /// note, which is due 1.5 s into a turn, and never a second one.
     fn sink_bench() -> Bench {
+        let answers = world::answers(|_| Some("Recorded reply.".to_owned()));
         bench()
-            .with_sink(world::answers(|_| Some("Recorded reply.".to_owned())))
+            .with_sink(move || {
+                let (mut answer, mut first) = (answers(), true);
+                Box::new(move |request| {
+                    if request.target.contains("chat") && std::mem::take(&mut first) {
+                        std::thread::sleep(std::time::Duration::from_secs(3));
+                    }
+                    answer(request)
+                })
+            })
             .unwrap()
     }
 
     /// A fresh home: each side is given the same files and one message.
     pub fn chat_turn() {
+        fresh("chat", Vec::new(), "What does this project hold?");
+    }
+
+    /// The same on a project with the framework in it.
+    pub fn chat_turn_on_a_strada_project() {
+        fresh(
+            "project",
+            world::strada_project(),
+            "Which module holds the player?",
+        );
+    }
+
+    fn fresh(name: &str, files: Vec<(String, Seed)>, text: &str) {
         let bench = sink_bench();
         let web = world::free_port();
-        let input = world::input(&bench, web, &[]);
-        compare(&bench, web, "chat", &super::expected::all(), |side| {
+        let mut input = world::input(&bench, web, &[]);
+        input.files.extend(files);
+        compare(&bench, web, name, &super::expected::all(), |side| {
             let mut frames = Vec::new();
             let effects = bench.drive(&side, &input, |running| {
-                frames = one_turn(running, web, "What does this project hold?", "m1")?;
+                frames = one_turn(running, web, text, "m1")?;
                 Ok(())
             });
             (effects.unwrap_or_else(|e| panic!("{e}")), frames)
@@ -92,6 +131,9 @@ mod run {
 
     /// A home the original wrote and left idle: each side gets its own copy of it.
     pub fn chat_turn_on_a_written_home() {
+        // Half a pair (a client may send one), a whole one, and a NUL.
+        let mut before = JsString::from_units(vec![0xd83d, 0x20, 0xd83d, 0xde80, 0x20, 0]);
+        before.push_str("\u{15f}ehir, and what did I ask before?");
         let bench = sink_bench();
         let web = world::free_port();
         let input = world::input(&bench, web, &[]);
@@ -111,7 +153,7 @@ mod run {
                 bench.restore("written").unwrap();
                 let mut frames = Vec::new();
                 let effects = bench.drive_here(&side, &input, None, |running| {
-                    frames = one_turn(running, web, "And what did I ask before?", "m2")?;
+                    frames = one_turn(running, web, before.clone(), "m2")?;
                     Ok(())
                 });
                 (effects.unwrap_or_else(|e| panic!("{e}")), frames)
