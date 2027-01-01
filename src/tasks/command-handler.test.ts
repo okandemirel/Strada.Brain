@@ -1160,7 +1160,6 @@ describe("Chat task and daemon commands act only for their owner (TSK-6)", () =>
       telegram: { allowedUserIds: [111] },
       discord: { allowedUserIds: ["d1"], allowedRoleIds: ["role"] },
       slack: { socketMode: false, allowedUserIds: ["U1"] },
-      teams: { allowedUserIds: ["t1", "t2"], allowOpenAccess: false },
     } as never);
     const authority = chatInstanceAuthority(channels);
     expect(authority.standingOf({ chatId: "c", userId: "111", channelType: "telegram" }).role).toBe("owner");
@@ -1168,7 +1167,9 @@ describe("Chat task and daemon commands act only for their owner (TSK-6)", () =>
     // A role opens Discord to people nobody listed: shared, no owner.
     expect(authority.standingOf({ chatId: "c", userId: "d1", channelType: "discord" }))
       .toEqual({ facts: { shared: true }, role: "guest" });
-    expect(authority.standingOf({ chatId: "c", userId: "t1", channelType: "teams" }).facts.shared).toBe(true);
+    // Two listed ids are a shared roster too.
+    const listed = chatInstanceAuthority(chatChannelAccessFromConfig({ slack: { allowedUserIds: ["U1", "U2"] } } as never));
+    expect(listed.standingOf({ chatId: "c", userId: "U1", channelType: "slack" }).facts.shared).toBe(true);
     // The portal gates typed commands itself; the local CLI is the operator.
     expect(authority.standingOf({ chatId: "c", userId: "p", channelType: "web" }).role).toBe("owner");
     expect(authority.standingOf({ chatId: "c", userId: "cli-user", channelType: "cli" }).role).toBe("owner");
@@ -1179,8 +1180,8 @@ describe("Chat task and daemon commands act only for their owner (TSK-6)", () =>
 describe("One owner rule for every chat command and its plain-language form (owner-commands)", () => {
   // THE DEFECT. The shared-instance model (COMMAND_PRIVILEGE) calls /token,
   // /routing preset, /persona delete, /autonomous on, /campaign revive, /run …
-  // owner-only, but only the web portal asked it. Telegram, Discord, Slack and
-  // Teams dispatch straight to the handler, which checked /daemon and the task
+  // owner-only, but only the web portal asked it. Telegram, Discord and Slack
+  // dispatch straight to the handler, which checked /daemon and the task
   // commands and nothing else — so any allowlisted member set the instance's
   // budget, routing and personas. The plain-language "I raised the budget to
   // 100000k" skipped the check on every channel, the portal included.
@@ -1349,22 +1350,19 @@ describe("One owner rule for every chat command and its plain-language form (own
     expect(guestLeaks).toEqual([]);
   });
 
-  it("names the operator on every roster channel, a role- or open-admitted one included", () => {
+  it("names the operator on every roster channel, a role-admitted one included", () => {
     const authority = chatInstanceAuthority(chatChannelAccessFromConfig(loadConfig({
       UNITY_PROJECT_PATH: process.cwd(),
       ANTHROPIC_API_KEY: "sk-test-key-123",
       ALLOWED_DISCORD_ROLE_IDS: "role",
-      DISCORD_OWNER_USER_IDS: "d-op",
+      DISCORD_OWNER_USER_IDS: "d-op, d-op2",
       ALLOWED_SLACK_USER_IDS: "U1,U2",
       SLACK_OWNER_USER_IDS: "U2",
-      TEAMS_ALLOW_OPEN_ACCESS: "true",
-      TEAMS_OWNER_USER_IDS: "t-op, t-op2",
       ALLOWED_TELEGRAM_USER_IDS: "111,222",
     })));
     const role = (channelType: string, userId: string) => authority.standingOf({ chatId: "c", userId, channelType }).role;
-    expect([role("discord", "d-op"), role("discord", "someone-with-the-role")]).toEqual(["owner", "guest"]);
+    expect([role("discord", "d-op"), role("discord", "d-op2"), role("discord", "someone-with-the-role")]).toEqual(["owner", "owner", "guest"]);
     expect([role("slack", "U2"), role("slack", "U1")]).toEqual(["owner", "guest"]);
-    expect([role("teams", "t-op"), role("teams", "t-op2"), role("teams", "anyone")]).toEqual(["owner", "owner", "guest"]);
     // Still shared: naming the operator does not make the others' traffic theirs.
     expect(authority.standingOf({ chatId: "c", userId: "d-op", channelType: "discord" }).facts.shared).toBe(true);
     // Nobody named, nobody owns a shared roster (the rule before this).

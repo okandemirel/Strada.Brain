@@ -92,8 +92,6 @@ pub fn base_config(home: &str) -> Config {
     config.telegram.bot_token = None;
     config.discord.bot_token = None;
     config.slack.bot_token = None;
-    config.teams.app_id = None;
-    config.teams.app_password = None;
     config
 }
 

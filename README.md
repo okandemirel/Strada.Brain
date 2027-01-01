@@ -526,7 +526,7 @@ See **[docs/vault.md](docs/vault.md)** for the full reference (architecture, que
 ```
 +-----------------------------------------------------------------+
 |  Chat Channels + Web Portal (4-mode workspace, shadcn/ui + Magic UI) |
-|  Web | Telegram | Discord | Slack | CLI | Teams                 |
+|  Web | Telegram | Discord | Slack | CLI                         |
 +------------------------------+----------------------------------+
                                |
                     IChannelAdapter interface
@@ -954,7 +954,7 @@ That same learning path now materializes runtime self-improvement artifacts. Rep
 |----------|-------------|
 | `TELEGRAM_BOT_TOKEN` | Token from @BotFather |
 | `ALLOWED_TELEGRAM_USER_IDS` | Comma-separated Telegram user IDs (required, deny-all if empty) |
-| `TELEGRAM_OWNER_USER_IDS` | Comma-separated user IDs of the operator: on a roster of more than one person (or one opened by a role or open access) only they keep the owner-only chat commands and their plain-language forms; unset, nobody does. Each must also be allowed |
+| `TELEGRAM_OWNER_USER_IDS` | Comma-separated user IDs of the operator: on a roster of more than one person (or one opened by a role) only they keep the owner-only chat commands and their plain-language forms; unset, nobody does. Each must also be allowed |
 
 **Discord:**
 | Variable | Description |
@@ -963,7 +963,7 @@ That same learning path now materializes runtime self-improvement artifacts. Rep
 | `DISCORD_GUILD_ID` | Discord guild ID used for scoped command registration and startup validation |
 | `ALLOWED_DISCORD_USER_IDS` | Comma-separated user IDs (deny-all if empty) |
 | `ALLOWED_DISCORD_ROLE_IDS` | Comma-separated role IDs for role-based access |
-| `DISCORD_OWNER_USER_IDS` | Comma-separated user IDs of the operator: on a roster of more than one person (or one opened by a role or open access) only they keep the owner-only chat commands and their plain-language forms; unset, nobody does. Each must also be allowed |
+| `DISCORD_OWNER_USER_IDS` | Comma-separated user IDs of the operator: on a roster of more than one person (or one opened by a role) only they keep the owner-only chat commands and their plain-language forms; unset, nobody does. Each must also be allowed |
 
 **Slack:**
 | Variable | Description |
@@ -973,18 +973,8 @@ That same learning path now materializes runtime self-improvement artifacts. Rep
 | `SLACK_SIGNING_SECRET` | Signing secret from Slack app |
 | `ALLOWED_SLACK_USER_IDS` | Comma-separated user IDs (**open to all if empty**) |
 | `ALLOWED_SLACK_WORKSPACES` | Comma-separated workspace IDs (**open to all if empty**) |
-| `SLACK_OWNER_USER_IDS` | Comma-separated user IDs of the operator: on a roster of more than one person (or one opened by a role or open access) only they keep the owner-only chat commands and their plain-language forms; unset, nobody does. Each must also be allowed |
+| `SLACK_OWNER_USER_IDS` | Comma-separated user IDs of the operator: on a roster of more than one person (or one opened by a role) only they keep the owner-only chat commands and their plain-language forms; unset, nobody does. Each must also be allowed |
 | `SLACK_HTTP_PORT` | Port for the HTTP receiver when Socket Mode is off (default `3000`; binds `BIND_HOST`) |
-
-**Teams:**
-| Variable | Description |
-|----------|-------------|
-| `TEAMS_APP_ID` | Microsoft Teams app ID |
-| `TEAMS_APP_PASSWORD` | Microsoft Teams app password |
-| `TEAMS_ALLOWED_USER_IDS` | Comma-separated Teams user IDs allowed to message the bot |
-| `TEAMS_ALLOW_OPEN_ACCESS` | Set to `true` to allow inbound Teams traffic without a user allowlist |
-| `TEAMS_OWNER_USER_IDS` | Comma-separated user IDs of the operator: on a roster of more than one person (or one opened by a role or open access) only they keep the owner-only chat commands and their plain-language forms; unset, nobody does. Each must also be allowed |
-| `TEAMS_PORT` | Port of the Bot Framework webhook listener (default `3978`; binds `BIND_HOST`) |
 
 ### Features
 
@@ -1200,7 +1190,6 @@ All channels implement edit-in-place messages, which carry live task progress. U
 - **Telegram**: Deny-all by default. Must set `ALLOWED_TELEGRAM_USER_IDS`.
 - **Discord**: Deny-all by default. Must set `ALLOWED_DISCORD_USER_IDS` or `ALLOWED_DISCORD_ROLE_IDS`.
 - **Slack**: **Open by default.** If `ALLOWED_SLACK_USER_IDS` is empty, any Slack user can access the bot. Set the allowlist for production.
-- **Teams**: Deny-all by default. Set `TEAMS_ALLOWED_USER_IDS` or `TEAMS_ALLOW_OPEN_ACCESS=true`.
 
 ---
 
@@ -1378,7 +1367,6 @@ src/
     telegram/           # Grammy-based bot
     discord/            # discord.js bot with slash commands
     slack/              # Slack Bolt (socket mode) with Block Kit
-    teams/              # Bot Framework (CloudAdapter) channel
     web/                # Local HTTP + WebSocket web channel
     cli/                # Readline REPL
   web-portal/           # React + Vite chat UI (dark/light theme, file upload, streaming, dashboard tab, side panel)

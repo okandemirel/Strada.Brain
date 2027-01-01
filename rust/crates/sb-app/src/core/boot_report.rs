@@ -321,8 +321,7 @@ pub fn build_capability_snapshot(
     let set = |t: &Option<String>| non_empty(t.as_deref()).is_some();
     let extended_channels = set(&config.telegram.bot_token)
         || set(&config.discord.bot_token)
-        || set(&config.slack.bot_token)
-        || set(&config.teams.app_id);
+        || set(&config.slack.bot_token);
     let mcp = options.strada_mcp_runtime.as_ref();
     let mcp_installed = mcp.is_some_and(|m| m.installed);
     let connected = mcp.is_some_and(|m| m.bridge_connected);

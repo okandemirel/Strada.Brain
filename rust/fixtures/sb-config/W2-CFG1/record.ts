@@ -34,13 +34,16 @@ import { recorder, random } from "../../../crates/sb-replay/node/recorder.mjs";
 const source = (name: string) =>
   readFileSync(new URL(`../../../../src/config/${name}`, import.meta.url), "utf8");
 const texts = [source("config.ts"), source("campaign-settings.ts"), source("model-selection-settings.ts")];
+// The settings of the removed Teams channel stay in the draws, as leftovers of an old `.env`.
+const TEAMS = ["appId", "appPassword", "appType", "appTenantId", "allowedUserIds", "allowOpenAccess", "ownerUserIds"];
+const LEFTOVERS = TEAMS.map((key) => `TEAMS_${key.replace(/[A-Z]/g, "_$&").toUpperCase()}`);
 const NAMES = [
   ...new Set(
     texts.flatMap((text) => [
       ...[...text.matchAll(/env\["([A-Z][A-Z0-9_]*)"\]/g)].map((m) => m[1]!),
       ...[...text.matchAll(/env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1]!),
       ...[...text.matchAll(/:\s*"((?:CAMPAIGN|MODEL)_[A-Z0-9_]+)"/g)].map((m) => m[1]!),
-    ]),
+    ]).concat(LEFTOVERS),
   ),
 ].sort();
 
@@ -335,6 +338,8 @@ const FIELDS = [...new Set(
   [...texts.join("\n").matchAll(/^\s{4}([a-zA-Z0-9]+): env/gm)].map((m) => m[1]!)
     .concat([...texts.join("\n").matchAll(/\["?([a-zA-Z0-9]+)"?, "(?:CAMPAIGN|MODEL)_/g)].map((m) => m[1]!)),
 )];
+// Where the fields of the removed channel stood.
+FIELDS.splice(FIELDS.indexOf("slackOwnerUserIds") + 1, 0, ...TEAMS.map((key) => `teams${key[0]!.toUpperCase()}${key.slice(1)}`));
 const RAW_VALUES: unknown[] = [undefined, null, true, false, 0, 1, -1, 1.5, 70000, "", "x", "1", "true", [], ["a"], {}, { enabled: "x" }];
 function validate(name: string, raw: unknown) {
   layout({});

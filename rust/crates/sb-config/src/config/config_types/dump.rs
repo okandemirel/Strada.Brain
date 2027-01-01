@@ -169,39 +169,9 @@ impl Config {
             "ownerUserIds",
             c.slack.owner_user_ids.as_deref().map(list),
         );
-        let mut teams = obj([
-            ("appId", opt(&c.teams.app_id)),
-            ("appPassword", opt(&c.teams.app_password)),
-        ]);
-        spread(
-            &mut teams,
-            "appType",
-            c.teams.app_type.map(|t| s(t.as_str())),
-        );
-        spread(
-            &mut teams,
-            "appTenantId",
-            c.teams.app_tenant_id.as_deref().map(s),
-        );
-        spread(
-            &mut teams,
-            "allowedUserIds",
-            Some(list(&c.teams.allowed_user_ids)),
-        );
-        spread(
-            &mut teams,
-            "allowOpenAccess",
-            Some(b(c.teams.allow_open_access)),
-        );
-        spread(
-            &mut teams,
-            "ownerUserIds",
-            c.teams.owner_user_ids.as_deref().map(list),
-        );
         out.insert("telegram", telegram);
         out.insert("discord", discord);
         out.insert("slack", slack);
-        out.insert("teams", teams);
     }
 
     fn base(&self, out: &mut Object) {

@@ -1,4 +1,4 @@
-//! The fields of Telegram, Discord, Slack and Teams.
+//! The fields of Telegram, Discord and Slack.
 
 use sb_js::zod::{self, Schema};
 
@@ -21,15 +21,5 @@ pub(super) fn fields() -> Vec<(&'static str, Schema)> {
         ("allowedSlackWorkspaces", comma_list()),
         ("allowedSlackUserIds", comma_list()),
         ("slackOwnerUserIds", comma_list()),
-        ("teamsAppId", zod::string().optional()),
-        ("teamsAppPassword", zod::string().optional()),
-        (
-            "teamsAppType",
-            zod::enumeration(["MultiTenant", "SingleTenant"]).optional(),
-        ),
-        ("teamsAppTenantId", zod::string().optional()),
-        ("teamsAllowedUserIds", comma_list()),
-        ("teamsAllowOpenAccess", bool_from_string(false)),
-        ("teamsOwnerUserIds", comma_list()),
     ]
 }

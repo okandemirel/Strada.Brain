@@ -8,12 +8,25 @@ import {
 describe("launcher", () => {
   it("uses DEFAULT_CHANNEL when it is valid", () => {
     expect(getConfiguredDefaultChannel({ DEFAULT_CHANNEL: "cli" })).toBe("cli");
-    expect(getConfiguredDefaultChannel({ DEFAULT_CHANNEL: "teams" })).toBe("teams");
+    expect(getConfiguredDefaultChannel({ DEFAULT_CHANNEL: "slack" })).toBe("slack");
   });
 
   it("falls back to web when DEFAULT_CHANNEL is missing or invalid", () => {
     expect(getConfiguredDefaultChannel({})).toBe("web");
     expect(getConfiguredDefaultChannel({ DEFAULT_CHANNEL: "desktop" })).toBe("web");
+  });
+
+  it.each(["teams", "Teams", "web,teams"])("refuses a launch whose DEFAULT_CHANNEL names the removed %s", (value) => {
+    expect(() => getConfiguredDefaultChannel({ DEFAULT_CHANNEL: value }, { refuseRemoved: true })).toThrow(
+      /Invalid channel type in DEFAULT_CHANNEL: .*Supported: web, telegram, discord, cli, slack$/,
+    );
+    // Status, kill and restart inference only read the value: they never refuse.
+    expect(getConfiguredDefaultChannel({ DEFAULT_CHANNEL: value })).toBe("web");
+  });
+
+  it("keeps the web fallback for any other unknown value", () => {
+    expect(getConfiguredDefaultChannel({ DEFAULT_CHANNEL: "desktop" }, { refuseRemoved: true })).toBe("web");
+    expect(getConfiguredDefaultChannel({}, { refuseRemoved: true })).toBe("web");
   });
 
   it("resolves a single quick-launch flag into a start action", () => {
