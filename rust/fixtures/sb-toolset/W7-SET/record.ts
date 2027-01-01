@@ -1,8 +1,9 @@
 // Records sb-toolset's cases from the original: what a registry holds, says and logs after
 // `initialize` in each configuration, and random sequences of its calls.
+import { execFileSync } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { classifyRuntimeToolMetadata, ToolRegistry } from "../../../../src/core/tool-registry.js";
@@ -28,6 +29,12 @@ const script = (dir: string, name: string, body: string) => {
 script(bin, "which", "exit 1");
 script(bin, "npm", "exit 1");
 script(dotnetBin, "dotnet", "echo 9.0.100");
+if (process.platform === "win32") {
+  // A program started by a bare name is an `.exe` there.
+  const source = join(temp, "dotnet.rs");
+  writeFileSync(source, 'fn main() { println!("9.0.100"); }\n');
+  execFileSync("rustc", ["--edition", "2021", source, "-o", join(dotnetBin, "dotnet.exe")]);
+}
 process.env.STRADA_INSTALL_ROOT = join(temp, "none", "Strada.Brain");
 
 let seen = new Set<unknown>(getLogRingBuffer());
@@ -92,7 +99,7 @@ for (const [name, scenario] of Object.entries(JSON.parse(JSON.stringify(scenario
       }
       pluginDirs = [dir];
     }
-    process.env.PATH = scenario.dotnet ? `${bin}:${dotnetBin}` : bin;
+    process.env.PATH = scenario.dotnet ? `${bin}${delimiter}${dotnetBin}` : bin;
     if (scenario.key === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = scenario.key;
 
@@ -243,7 +250,7 @@ for (const [name, life] of Object.entries(JSON.parse(JSON.stringify(lives)) as R
     const project = join(root, "Game");
     mkdirSync(join(project, "Assets"), { recursive: true });
     for (const [at, mcp] of Object.entries(life.mcps ?? {})) install(join(root, at), mcp, root);
-    process.env.PATH = life.dotnet ? `${bin}:${dotnetBin}` : bin;
+    process.env.PATH = life.dotnet ? `${bin}${delimiter}${dotnetBin}` : bin;
     if (life.key === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = life.key;
     const registry = new ToolRegistry();

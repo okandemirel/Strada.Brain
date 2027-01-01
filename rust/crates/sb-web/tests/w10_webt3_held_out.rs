@@ -507,7 +507,7 @@ impl Shape {
 
 /// The credential's path, with what the setup puts there first.
 fn credential(kind: Option<&str>, dir: &str) -> Option<String> {
-    let path = format!("{dir}/state/locks/operator.json");
+    let path = sb_js::path::join(&[dir, "state/locks/operator.json"]);
     match kind {
         Some("none") => return None,
         Some("directory") => std::fs::create_dir_all(format!("{path}/kept")).unwrap(),
@@ -523,7 +523,7 @@ fn credential(kind: Option<&str>, dir: &str) -> Option<String> {
 }
 
 fn build(setup: &Value, root: &TempDir, index: usize, logger: &'static Logger) -> Running {
-    let dir = root.join(&index.to_string());
+    let dir = sb_js::path::join(&[&root.path(), &index.to_string()]);
     std::fs::create_dir_all(&dir).unwrap();
     let credential = credential(text(setup, "credential").as_deref(), &dir);
     let names = |member: &str| -> Vec<String> {

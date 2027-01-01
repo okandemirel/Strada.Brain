@@ -16,11 +16,31 @@ use common::{Places, get, get_str, object, run as call, text};
 use sb_contracts::agents::tools::tool_core_interface::{IToolBase, ToolContext};
 use sb_js::json::{Object, Value, parse, stringify};
 use sb_js::path;
-use sb_replay::{Case, Outcome, assert_replay, mask_root};
+use sb_replay::{Case, Outcome, assert_replay};
 use sb_tools::agents::tools::shell_exec::{ShellExecTool, predicate_exit_codes};
 use sb_tools::agents::tools::shell_sensitive_paths::{
     SensitiveScanOptions, sensitive_command_paths,
 };
+
+/// The recorder's `maskDir`: only the folder itself is named, in each way Windows spells it; what
+/// follows it stays as it was written.
+fn mask_dir(text: &str, dir: &str, token: &str) -> String {
+    if !cfg!(windows) {
+        return text.replace(dir, token);
+    }
+    let in_json = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+    let (drive, rest) = dir.split_at(1);
+    [drive.to_ascii_uppercase(), drive.to_ascii_lowercase()]
+        .iter()
+        .map(|drive| format!("{drive}{rest}"))
+        .flat_map(|d| {
+            let once = in_json(&d);
+            [in_json(&once), once, d.replace('\\', "/"), d]
+        })
+        .fold(text.to_owned(), |text, spelled| {
+            text.replace(&spelled, token)
+        })
+}
 
 /// The folder the command lines are judged and run in, as `record.ts` builds it.
 fn project() -> (sb_replay::TempDir, Places) {
@@ -85,8 +105,8 @@ fn line(places: &Places, input: &Value) -> Outcome {
 fn masked(places: &Places, value: &Value) -> Value {
     match value {
         Value::String(s) => {
-            let inner = mask_root(&s.to_string_lossy(), &places.root, "$T");
-            text(mask_root(&inner, &places.base, "$B"))
+            let inner = mask_dir(&s.to_string_lossy(), &places.root, "$T");
+            text(mask_dir(&inner, &places.base, "$B"))
         }
         Value::Array(all) => Value::Array(all.iter().map(|v| masked(places, v)).collect()),
         Value::Object(all) => {

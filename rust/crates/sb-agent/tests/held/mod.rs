@@ -440,7 +440,7 @@ pub async fn gates(input: Value) -> Value {
     // Windows' separators, escaped.
     let out = replace_all(
         &out,
-        r#"(?<=<project>\\+failures\\+)[^"]*?(?=\\*")"#,
+        r#"(?<=<project>\\+failures\\+)(?!\\)[^"]*?(?=\\*")"#,
         "<file>",
     );
     sb_js::json::parse(&out.to_string_lossy()).unwrap()

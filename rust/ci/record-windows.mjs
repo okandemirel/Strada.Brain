@@ -39,6 +39,7 @@ const RECORDERS = [
   ["sb-agent/W8-AG2", "turn.ts", "turn"],
   ["sb-agent/W8-AG2", "held.ts", "held"],
   ["sb-browser/W6-BRW", "record.ts", "scenarios"],
+  ["sb-browser/W6-BRW", "record-heldout.ts", "heldout"],
   ["sb-toolset/W7-SET", "record.ts", "cases"],
   ["sb-tools/W6-TOOL1", "record.ts", "scenarios"],
   ["sb-tools/W6-TOOL1", "record-heldout.ts", "heldout"],
@@ -131,7 +132,9 @@ function record(script, full, seed, log, direct = false) {
     const args = direct
       ? ["--import", "tsx", script, full]
       : [join(repository, "rust/crates/sb-replay/node/record.mjs"), script, full];
-    const own = direct ? { ...env, HOME: temp, USERPROFILE: temp, TZ: "UTC", LANG: "en_US.UTF-8" } : env;
+    const own = direct
+      ? { ...env, HOME: temp, USERPROFILE: temp, TZ: "UTC", LANG: "en_US.UTF-8", SB_REPLAY_OUT: full }
+      : env;
     const child = spawn(process.execPath, args, {
       cwd: repository,
       env: seed === undefined ? own : { ...own, SB_SEED: seed },

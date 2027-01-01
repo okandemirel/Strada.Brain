@@ -18,13 +18,33 @@ use common::web::{Reply, Setup, TestPortal, get};
 use sb_js::json::{Object, Value};
 use sb_js::path;
 use sb_js::uri::encode_uri_component;
-use sb_replay::{Case, Outcome, assert_replay, mask_root};
+use sb_replay::{Case, Outcome, assert_replay};
 use sb_sqlite::Db;
 use sb_web::channels::web::web_attachment_store::{
     AttachmentStoreOptions, AttachmentToStore, WebAttachmentStore, attachment_spool_dir,
 };
 use sb_web::dashboard::workspace_routes::{PathApi, handle_workspace_route, is_path_safe};
 use w10_web2_ws_support::{request, route};
+
+/// The recorder's `maskDir`: only the folder itself is named, in each way Windows spells it; what
+/// follows it stays as it was written.
+fn mask_dir(text: &str, dir: &str, token: &str) -> String {
+    if !cfg!(windows) {
+        return text.replace(dir, token);
+    }
+    let in_json = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+    let (drive, rest) = dir.split_at(1);
+    [drive.to_ascii_uppercase(), drive.to_ascii_lowercase()]
+        .iter()
+        .map(|drive| format!("{drive}{rest}"))
+        .flat_map(|d| {
+            let once = in_json(&d);
+            [in_json(&once), once, d.replace('\\', "/"), d]
+        })
+        .fold(text.to_owned(), |text, spelled| {
+            text.replace(&spelled, token)
+        })
+}
 
 /// The folders, as `record.ts` builds them.
 struct Places {
@@ -82,7 +102,7 @@ impl Places {
     }
 
     fn masked(&self, text: &str) -> Value {
-        mask_root(&mask_root(text, &self.root, "$T"), &self.base, "$B")
+        mask_dir(&mask_dir(text, &self.root, "$T"), &self.base, "$B")
             .as_str()
             .into()
     }

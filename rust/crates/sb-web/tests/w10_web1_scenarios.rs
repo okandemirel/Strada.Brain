@@ -699,7 +699,7 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
         }
         out
     };
-    let dir = format!("{root}/{slug}");
+    let dir = sb_js::path::join(&[&root, &slug]);
     std::fs::create_dir_all(format!("{dir}/static/assets")).unwrap();
     files_of(&dir, &setup);
     std::env::set_current_dir(&dir).unwrap();
