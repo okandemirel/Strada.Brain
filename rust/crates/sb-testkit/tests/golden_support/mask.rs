@@ -224,6 +224,14 @@ impl Mask {
 
     pub fn value(&mut self, key: &str, value: &Value) -> Value {
         match value {
+            // The machine's name: the recording's `vm`, and this one's own from the port.
+            Value::String(s)
+                if key == "owner_host"
+                    && (s.to_string_lossy() == "vm"
+                        || s.to_string_lossy() == sb_log::node_process::host_name()) =>
+            {
+                "<host>".into()
+            }
             Value::String(s) => {
                 Value::String(JsString::from(self.text(&without_halves(s)).as_str()))
             }

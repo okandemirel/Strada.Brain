@@ -474,4 +474,5 @@ Not recorded on Windows: W4-VER2 `heldout.json` (its seed is not written down) a
 - Unix only, as W10-ITG2 marked it: the golden run
   `a_program_a_node_made_through_shell_exec_in_its_lease_…` (its commands are POSIX shell). On
   Windows `shell_exec` is covered by `sb-proc`'s spawn tests; nothing runs this whole path there.
-
+- The recording names its machine (`owner_host`, `vm`). The mask reads that name and this
+  machine's own as one; any other value still differs.
