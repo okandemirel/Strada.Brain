@@ -157,6 +157,17 @@ fn holds_the_same_for_an_operation_inside_a_batch_as_the_hosts_registry_loads_th
 const SIGKILL: i32 = 9;
 
 /// A signal to a process this test started; signal 0 only asks.
+#[cfg(unix)]
+fn kill(pid: u32, signal: i32) -> bool {
+    // SAFETY: a signal to a process this test started; signal 0 only asks.
+    #[allow(unsafe_code)]
+    unsafe {
+        libc::kill(libc::pid_t::try_from(pid).unwrap(), signal) == 0
+    }
+}
+
+/// `process.kill` of Windows.
+#[cfg(windows)]
 fn kill(pid: u32, signal: i32) -> bool {
     sb_log::node_process::kill(i32::try_from(pid).unwrap(), signal).is_ok()
 }
