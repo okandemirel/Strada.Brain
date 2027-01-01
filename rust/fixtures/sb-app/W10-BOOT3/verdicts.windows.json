@@ -1,0 +1,18 @@
+{"unit":"sb-app/boot3","cases":[
+{"name":"player: game.x86_64 on darwin","op":"looksLikePlayer","in":{"files":[{"p":"game.x86_64","size":71680,"fill":65,"at":[[0,"7f454c4602010100000000000000000002003e00"]],"mode":493}],"root":"game.x86_64","platform":"darwin"},"ok":false},
+{"name":"player: game.x86_64 on linux","op":"looksLikePlayer","in":{"files":[{"p":"game.x86_64","size":71680,"fill":65,"at":[[0,"7f454c4602010100000000000000000002003e00"]],"mode":493}],"root":"game.x86_64","platform":"linux"},"ok":false},
+{"name":"player: x86_64 32-bit pie on darwin","op":"looksLikePlayer","in":{"files":[{"p":"pie.x86_64","size":71680,"fill":65,"at":[[0,"7f454c4601010100000000000000000003000300"]],"mode":493}],"root":"pie.x86_64","platform":"darwin"},"ok":false},
+{"name":"player: x86_64 32-bit pie on linux","op":"looksLikePlayer","in":{"files":[{"p":"pie.x86_64","size":71680,"fill":65,"at":[[0,"7f454c4601010100000000000000000003000300"]],"mode":493}],"root":"pie.x86_64","platform":"linux"},"ok":false},
+{"name":"player: x86_64 big endian on darwin","op":"looksLikePlayer","in":{"files":[{"p":"be.x86_64","size":71680,"fill":65,"at":[[0,"7f454c4602020100000000000000000000020015"]],"mode":493}],"root":"be.x86_64","platform":"darwin"},"ok":false},
+{"name":"player: x86_64 big endian on linux","op":"looksLikePlayer","in":{"files":[{"p":"be.x86_64","size":71680,"fill":65,"at":[[0,"7f454c4602020100000000000000000000020015"]],"mode":493}],"root":"be.x86_64","platform":"linux"},"ok":false},
+{"name":"player: bare executable on darwin","op":"looksLikePlayer","in":{"files":[{"p":"Game","size":1126400,"fill":65,"at":[[0,"7f454c4602010100000000000000000002003e00"]],"mode":493}],"root":"Game","platform":"darwin"},"ok":false},
+{"name":"player: bare executable on linux","op":"looksLikePlayer","in":{"files":[{"p":"Game","size":1126400,"fill":65,"at":[[0,"7f454c4602010100000000000000000002003e00"]],"mode":493}],"root":"Game","platform":"linux"},"ok":false},
+{"name":"player: bare fat binary on darwin","op":"looksLikePlayer","in":{"files":[{"p":"Game","size":1126400,"fill":65,"at":[[0,"cafebabe00000002"]],"mode":493}],"root":"Game","platform":"darwin"},"ok":false},
+{"name":"player: bare fat binary on linux","op":"looksLikePlayer","in":{"files":[{"p":"Game","size":1126400,"fill":65,"at":[[0,"cafebabe00000002"]],"mode":493}],"root":"Game","platform":"linux"},"ok":false},
+{"name":"player: bare text with the execute bit on darwin","op":"looksLikePlayer","in":{"files":[{"p":"Game","size":1126400,"fill":65,"mode":493}],"root":"Game","platform":"darwin"},"ok":false},
+{"name":"player: bare text with the execute bit on linux","op":"looksLikePlayer","in":{"files":[{"p":"Game","size":1126400,"fill":65,"mode":493}],"root":"Game","platform":"linux"},"ok":false},
+{"name":"player: executable with a long extension on darwin","op":"looksLikePlayer","in":{"files":[{"p":"game.arm64v8","size":1126400,"fill":65,"at":[[0,"7f454c4602010100000000000000000002003e00"]],"mode":493}],"root":"game.arm64v8","platform":"darwin"},"ok":false},
+{"name":"player: executable with a long extension on linux","op":"looksLikePlayer","in":{"files":[{"p":"game.arm64v8","size":1126400,"fill":65,"at":[[0,"7f454c4602010100000000000000000002003e00"]],"mode":493}],"root":"game.arm64v8","platform":"linux"},"ok":false},
+{"name":"player: bundle on darwin","op":"looksLikePlayer","in":{"files":[{"p":"Game.app/Contents/MacOS/Game","size":4096,"fill":65,"at":[[0,"cffaedfe0c000001"]],"mode":493}],"root":"Game.app","platform":"darwin"},"ok":false},
+{"name":"player: bundle on linux","op":"looksLikePlayer","in":{"files":[{"p":"Game.app/Contents/MacOS/Game","size":4096,"fill":65,"at":[[0,"cffaedfe0c000001"]],"mode":493}],"root":"Game.app","platform":"linux"},"ok":false}
+]}
