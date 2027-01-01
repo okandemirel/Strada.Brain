@@ -55,6 +55,7 @@ describe("runtime-registered tool classification (audited 2026-09-02)", () => {
   it("registers a plugin file writer as a write tool, not read-only", async () => {
     const registry = new ToolRegistry([pluginRoot]);
     await registry.initialize({ shellEnabled: false } as unknown as Parameters<ToolRegistry["initialize"]>[0]);
+    await registry.waitForRegistrations();
 
     const writer = registry.getMetadata("plugin_unity_write_asmdef");
     expect(writer).toBeDefined();
@@ -150,6 +151,7 @@ describe("a class plugin's declared metadata reaches registration (multi-agent#3
   it("registers a writer declared through getMetadata() as a write that needs confirmation", async () => {
     const registry = new ToolRegistry([pluginRoot]);
     await registry.initialize({ shellEnabled: false } as unknown as Parameters<ToolRegistry["initialize"]>[0]);
+    await registry.waitForRegistrations();
 
     const metadata = registry.getMetadata("plugin_paint_set_color");
     expect(metadata).toBeDefined();
@@ -189,6 +191,7 @@ describe("plugin tool registration (PRV-19)", () => {
   it("one tool that cannot be registered does not drop the plugin tools after it", async () => {
     const registry = new ToolRegistry([pluginRoot]);
     await registry.initialize({ shellEnabled: false } as unknown as Parameters<ToolRegistry["initialize"]>[0]);
+    await registry.waitForRegistrations();
 
     expect(registry.has("plugin_dup_inspect_a")).toBe(true);
     expect(registry.has("plugin_dup_inspect_b")).toBe(true);

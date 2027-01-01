@@ -68,6 +68,7 @@ describe("ToolRegistry", () => {
     it("registers shell_exec when SHELL_ENABLED is true", async () => {
       const r = new ToolRegistry();
       await r.initialize(configWith(true));
+      await r.waitForRegistrations();
       expect(r.has("shell_exec")).toBe(true);
     });
 
@@ -77,12 +78,14 @@ describe("ToolRegistry", () => {
       // fully-registered arbitrary-command tool.
       const r = new ToolRegistry();
       await r.initialize(configWith(false));
+      await r.waitForRegistrations();
       expect(r.has("shell_exec")).toBe(false);
     });
 
     it("still registers other tools when shell is disabled", async () => {
       const r = new ToolRegistry();
       await r.initialize(configWith(false));
+      await r.waitForRegistrations();
       // Disabling shell must not disable the rest of the toolset.
       expect(r.getAvailableToolNames().length).toBeGreaterThan(5);
     });
@@ -101,6 +104,7 @@ describe("ToolRegistry", () => {
       // file_read/grep — a checkout mid-read returns a mix of two branches.
       const r = new ToolRegistry();
       await r.initialize({ shellEnabled: false } as unknown as Parameters<ToolRegistry["initialize"]>[0]);
+      await r.waitForRegistrations();
       const meta = r.getMetadata("git_branch");
       expect(meta).toBeDefined();
       expect(meta!.readOnly).toBe(false);
@@ -124,6 +128,7 @@ describe("ToolRegistry", () => {
       // queue. The read half is registered separately instead.
       const r = new ToolRegistry();
       await r.initialize({ shellEnabled: false } as unknown as Parameters<ToolRegistry["initialize"]>[0]);
+      await r.waitForRegistrations();
       const meta = r.getMetadata("git_branch_list");
       expect(meta, "git_branch_list is registered").toBeDefined();
       expect(meta!.readOnly).toBe(true);
@@ -554,6 +559,7 @@ describe("ToolRegistry", () => {
     it("does not trust omitted or guessed read-only metadata", async () => {
       const r = new ToolRegistry();
       await r.initialize(configWith(true));
+      await r.waitForRegistrations();
 
       const guessed = createMockTool("plugin_guessed_reader");
       const declared: ITool = {
@@ -574,6 +580,7 @@ describe("ToolRegistry", () => {
     it("changes nothing when read-only mode is off", async () => {
       const r = new ToolRegistry();
       await r.initialize(configWith(false));
+      await r.waitForRegistrations();
       r.register(createMockTool("bare_tool"));
       expect(r.has("bare_tool")).toBe(true);
       expect(r.has("file_write")).toBe(true);

@@ -43,11 +43,13 @@ describe("a registry that cannot load the Unity toolchain", () => {
     await expect(
       registry.initialize(configWithBrokenMcp(), { onDegraded: vi.fn() }),
     ).resolves.not.toThrow();
+    await registry.waitForRegistrations();
   });
 
   it("still registers the built-in tools it does have", async () => {
     const registry = new ToolRegistry();
     await registry.initialize(configWithBrokenMcp(), { onDegraded: vi.fn() });
+    await registry.waitForRegistrations();
 
     expect(registry.getAllTools().length).toBeGreaterThan(0);
   });
@@ -56,6 +58,7 @@ describe("a registry that cannot load the Unity toolchain", () => {
     const registry = new ToolRegistry();
 
     await expect(registry.initialize(configWithBrokenMcp())).resolves.not.toThrow();
+    await registry.waitForRegistrations();
   });
 });
 
@@ -77,9 +80,11 @@ describe("the notice a broken toolchain produces", () => {
     }
     const { ToolRegistry: Fresh } = await import("./tool-registry.js");
     const notices: string[] = [];
-    await new Fresh().initialize(configWithBrokenMcp(), {
+    const registry = new Fresh();
+    await registry.initialize(configWithBrokenMcp(), {
       onDegraded: (n: string) => notices.push(n),
     });
+    await registry.waitForRegistrations();
     // NOT unmocked here. `doUnmock` takes effect on the NEXT import of the
     // module, so unmocking between calls raced with the reset above and the
     // third call in this file got the real loader — no notice, and a red CI
@@ -130,6 +135,7 @@ describe("the notice a broken toolchain produces", () => {
     const notices: string[] = [];
     const registry = new Fresh();
     await registry.initialize(configWithBrokenMcp(), { onDegraded: (n: string) => notices.push(n) });
+    await registry.waitForRegistrations();
 
     expect(notices[0]).toContain("was not loaded");
     expect(notices[0]).toContain("STRADA_MCP_ALLOW_PROJECT_LOCAL=true");
@@ -156,6 +162,7 @@ describe("the notice a broken toolchain produces", () => {
     const { ToolRegistry: Fresh } = await import("./tool-registry.js");
     const registry = new Fresh();
     await registry.initialize(configWithBrokenMcp(), {});
+    await registry.waitForRegistrations();
 
     expect(registry.getStradaMcpLoadFailure()).toEqual({ refused: false, detail: "Cannot find package 'zod'" });
   });

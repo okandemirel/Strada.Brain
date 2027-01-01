@@ -16,6 +16,7 @@ describe("ToolRegistry vault registration", () => {
     } as unknown as VaultRegistry;
 
     await registry.initialize({} as never, { vaultRegistry });
+    await registry.waitForRegistrations();
 
     expect(registry.has("vault_init")).toBe(true);
     expect(registry.has("vault_sync")).toBe(true);

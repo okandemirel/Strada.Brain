@@ -170,6 +170,7 @@ describe("a bridge tool in a leased run, with the Editor on the real project", (
     setToolResolver.mockClear();
     const registry = new ToolRegistry();
     await registry.initialize({} as Config);
+    await registry.waitForRegistrations();
 
     // One producer: what a batch resolves its operations with is set once.
     expect(setToolResolver).toHaveBeenCalledTimes(1);
