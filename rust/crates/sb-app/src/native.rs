@@ -15,7 +15,7 @@ const STORE: [&str; 2] = ["node_modules", ".strada-native"];
 /// The install `scripts/native-binary.mjs` started this program for, which the program's own
 /// place does not tell where that install's `node_modules` is a link to another's.
 pub fn handed_root() -> Option<String> {
-    let root = std::env::var("STRADA_NATIVE_ROOT").ok()?;
+    let root = sb_log::runtime_paths::env_var("STRADA_NATIVE_ROOT")?;
     let program = std::env::current_exe().ok()?;
     // A program of another install may have inherited the variable.
     is_installed(&root, &program).then_some(root)

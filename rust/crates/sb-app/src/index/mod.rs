@@ -154,7 +154,8 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
     );
     let wrapper = sb_js::path::join(&[install_root, "strada"]);
     // The npm package's `strada` (`bin/dist/index.js`) is the app itself, not the launcher.
-    let app_entry = std::env::var_os("STRADA_NATIVE_ENTRY").is_some_and(|entry| entry == "dist");
+    let app_entry =
+        runtime_paths::env_var_os("STRADA_NATIVE_ENTRY").is_some_and(|entry| entry == "dist");
     if !app_entry
         && args
             .first()
