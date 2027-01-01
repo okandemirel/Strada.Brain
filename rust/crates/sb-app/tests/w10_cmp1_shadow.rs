@@ -102,7 +102,7 @@ mod run {
 
     /// A fresh home: each side is given the same files and one message.
     pub fn chat_turn() {
-        fresh("chat", Vec::new(), "What does this project hold?");
+        fresh("chat", Vec::new(), "What does this project hold?", |_| true);
     }
 
     /// The same on a project with the framework in it.
@@ -111,10 +111,19 @@ mod run {
             "project",
             world::strada_project(),
             "Which module holds the player?",
+            indexed_and_synced,
         );
     }
 
-    fn fresh(name: &str, files: Vec<(String, Seed)>, text: &str) {
+    /// The three vaults of a project are indexed and the framework's section is in the prompt.
+    /// A message sent before that meets a prompt that depends on which of the two was first, in
+    /// the original too.
+    fn indexed_and_synced(log: &str) -> bool {
+        log.contains("Framework knowledge section trimmed")
+            && log.matches("async init complete").count() >= 4
+    }
+
+    fn fresh(name: &str, files: Vec<(String, Seed)>, text: &str, ready: fn(&str) -> bool) {
         let bench = sink_bench();
         let web = world::free_port();
         let mut input = world::input(&bench, web, &[]);
@@ -122,6 +131,7 @@ mod run {
         compare(&bench, web, name, &super::expected::all(), |side| {
             let mut frames = Vec::new();
             let effects = bench.drive(&side, &input, |running| {
+                running.wait_for("the boot's detached work", |r| ready(&r.stdout()))?;
                 frames = one_turn(running, web, text, "m1")?;
                 Ok(())
             });
