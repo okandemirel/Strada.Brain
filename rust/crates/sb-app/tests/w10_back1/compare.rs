@@ -42,6 +42,10 @@ pub fn stores(effects: &Effects, bench: &Bench, web: u16) -> Stores {
                 // A budget's owner is the process that holds it: its host and pid.
                 if name.ends_with("rows budget_owners") {
                     replaced(&line, r"^'[^']*' \| \d+ \|", "<host> | <pid> |")
+                } else if name.ends_with("rows web_identities") {
+                    // The hash of a random token; its digits may read as a time before the
+                    // rule for it is applied.
+                    replaced(&line, r"X'[^']*'|<token-hash>", "<hash>")
                 } else {
                     line
                 }

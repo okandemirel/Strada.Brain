@@ -38,6 +38,9 @@ mod lifecycle;
 #[path = "w10_back1/lock.rs"]
 mod lock;
 #[cfg(unix)]
+#[path = "w10_back1/pending.rs"]
+mod pending;
+#[cfg(unix)]
 #[path = "w10_back1/scripts.rs"]
 mod scripts;
 
@@ -50,6 +53,7 @@ fn main() {
     match std::env::var("SB_BACK1").as_deref() {
         Ok("chain") => chain::all(),
         Ok("lock") => lock::all(),
+        Ok("pending") => pending::all(),
         Ok("lifecycle") => lifecycle::all(),
         Ok("kill") => kill::run(&kill::asked_kinds(), kill::Reach::All),
         Ok("kill-last") => kill::run(&kill::asked_kinds(), kill::Reach::Last),

@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use sb_replay::TempDir;
-use sb_replay::shadow::{PATIENCE, Seed};
+use sb_replay::shadow::{Frame, PATIENCE, Seed, WebSocket};
 use sb_replay::sink::Sink;
 
 use super::common::Engine;
@@ -89,6 +89,12 @@ impl Place {
             root,
             env,
         }
+    }
+
+    /// A variable every daemon and command of this place is given.
+    pub fn set(&mut self, name: &str, value: &str) {
+        self.env.retain(|(k, _)| k != name);
+        self.env.push((name.to_owned(), value.to_owned()));
     }
 
     /// A source checkout stays in the folder it was started from, which is what the process
@@ -359,4 +365,48 @@ pub fn ran(command: Command) -> (Option<i32>, String, String) {
     let mut process = Process::spawn(command);
     let code = process.end();
     (code, process.stdout(), process.stderr())
+}
+
+/// A web client whose waits watch a [`Process`].
+impl super::script::Web {
+    pub fn connect(port: u16) -> WebOf {
+        let started = Instant::now();
+        let mut socket = loop {
+            match WebSocket::connect(port, "/ws") {
+                Ok(socket) => break socket,
+                Err(e) => assert!(started.elapsed() < PATIENCE, "the web port: {e}"),
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        socket.send_text(r#"{"type":"session_init"}"#).unwrap();
+        WebOf { socket }
+    }
+}
+
+pub struct WebOf {
+    socket: WebSocket,
+}
+
+impl WebOf {
+    /// Says `text` and waits for the sink's reply to come back.
+    pub fn say_and_wait(&mut self, text: &str, daemon: &mut Process) {
+        let frame = format!(
+            r#"{{"type":"message","text":{},"clientMessageId":"m"}}"#,
+            world::quoted(text)
+        );
+        self.socket.send_text(&frame).unwrap();
+        let started = Instant::now();
+        loop {
+            if let Some(Frame::Text(said)) = self.socket.next(Duration::from_millis(50)).unwrap()
+                && said.contains("Recorded reply.")
+            {
+                return;
+            }
+            assert!(
+                daemon.ended().is_none() && started.elapsed() < PATIENCE,
+                "no answer: {}",
+                daemon.stdout()
+            );
+        }
+    }
 }
