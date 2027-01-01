@@ -120,7 +120,7 @@ impl WebChannel {
         if segment != "/" {
             let candidate = resolve(&[&join(&[static_dir, segment])], cwd);
             let root = resolve(&[static_dir], cwd);
-            if !candidate.starts_with(&format!("{root}/")) && candidate != root {
+            if !candidate.starts_with(&format!("{root}{}", sb_js::path::SEP)) && candidate != root {
                 return respond(res, 403, &headers(&[&SECURITY_HEADERS]), b"Forbidden");
             }
             if start(is_servable_file_owned(candidate.clone())).await {

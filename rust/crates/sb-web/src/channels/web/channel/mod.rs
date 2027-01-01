@@ -164,6 +164,9 @@ struct SettledConfirmation {
 
 /// `os.tmpdir()`.
 fn tmpdir(env: &Env) -> String {
+    if cfg!(windows) {
+        return sb_log::node_process::windows_tmpdir(|name| env.get(name).cloned());
+    }
     let dir = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|name| env.get(*name).filter(|dir| !dir.is_empty()))
@@ -735,6 +738,16 @@ impl IChannelAdapter for WebChannel {
 mod tests {
     use super::{Env, tmpdir};
 
+    #[cfg(windows)]
+    #[test]
+    fn the_temporary_folder_is_windows_own() {
+        let pair = |(name, dir): &(&str, &str)| ((*name).to_owned(), (*dir).to_owned());
+        let of = |entries: &[(&str, &str)]| tmpdir(&entries.iter().map(pair).collect::<Env>());
+        assert_eq!(of(&[("TMPDIR", "/x"), ("TEMP", "C:\\t\\")]), "C:\\t");
+    }
+
+    // Windows' `os.tmpdir()` reads other names: the test above.
+    #[cfg(unix)]
     #[test]
     fn the_temporary_folder_is_the_first_name_that_says_one() {
         let of = |entries: &[(&str, &str)]| {

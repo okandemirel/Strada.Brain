@@ -142,6 +142,9 @@ pub(crate) struct DeliverableBody {
 
 /// `os.tmpdir()`.
 fn tmpdir(env: impl Fn(&str) -> Option<String>) -> String {
+    if cfg!(windows) {
+        return sb_log::node_process::windows_tmpdir(env);
+    }
     let directory = ["TMPDIR", "TMP", "TEMP"]
         .into_iter()
         .find_map(|name| env(name).filter(|v| !v.is_empty()))
@@ -263,6 +266,15 @@ async fn deliver(
 mod tests {
     use super::tmpdir;
 
+    #[cfg(windows)]
+    #[test]
+    fn the_temporary_directory_is_windows_own() {
+        let of = |name: &str| (name == "TEMP").then(|| "C:\\t\\".to_owned());
+        assert_eq!(tmpdir(of), "C:\\t");
+    }
+
+    // Windows' `os.tmpdir()` reads other names: the test above.
+    #[cfg(unix)]
     #[test]
     fn the_temporary_directory_is_nodes() {
         let of = |set: &[(&str, &str)]| {
