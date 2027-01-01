@@ -55,6 +55,9 @@ sb-retrieval = { path = "../sb-retrieval" }
 async-trait = "0.1"
 getrandom.workspace = true
 libc.workspace = true
+proc-macro2 = { version = "1", features = ["span-locations"] }
+syn = { version = "2", features = ["full", "visit"] }
+zstd = "0.13"
 thiserror.workspace = true
 
 [dev-dependencies]

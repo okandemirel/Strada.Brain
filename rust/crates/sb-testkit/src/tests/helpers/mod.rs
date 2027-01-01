@@ -12,4 +12,6 @@ pub mod mock_provider;
 pub mod open_handles;
 pub mod permission_faults;
 pub mod probe_endpoint;
+pub mod publishable_files;
+pub mod universality_scan;
 pub mod usage_ledger_harness;
