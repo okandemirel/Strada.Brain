@@ -1,14 +1,13 @@
 //! `vault/self-vault.ts`: the vault over this system's own source.
 
 use std::collections::BTreeSet;
-use std::future::ready;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
 use sb_contracts::vault::vault_interface::{VaultFile, VaultFileKind, VaultSyncResult};
 use sb_rt::{date_now, start, yield_now};
 
-use super::discovery::{IndexableFileScan, is_under_unreadable, read_dir};
+use super::discovery::{IndexableFileScan, answered, is_under_unreadable, read_dir};
 use super::error::VaultError;
 use super::node;
 use super::path_policy::{ext_lang, is_path_gone_error, normalize_vault_rel_path};
@@ -99,7 +98,7 @@ async fn walk(root: &str, dir: String, out: &mut IndexableFileScan) {
     let mut enter = Some(dir);
     loop {
         if let Some(dir) = enter.take() {
-            match ready(read_dir(&dir)).await {
+            match answered(read_dir(&dir)).await {
                 Ok(entries) => open.push((dir, entries.into_iter())),
                 Err(error) => {
                     note_unreadable(root, &dir, &error, &mut out.unreadable);
@@ -126,7 +125,7 @@ async fn walk(root: &str, dir: String, out: &mut IndexableFileScan) {
         if !kind.is_some_and(|k| k.is_file()) || ext_lang(&node::lower_extname(&name)).is_none() {
             continue;
         }
-        let stats = match ready(node::lstat(&full)).await {
+        let stats = match answered(node::lstat(&full)).await {
             Ok(stats) => stats,
             Err(error) => {
                 note_unreadable(root, &full, &error, &mut out.unreadable);
@@ -147,7 +146,7 @@ async fn discover_files(vault: UnityProjectVault) -> IndexableFileScan {
     let mut out = IndexableFileScan::default();
     for include in SELF_INCLUDE_ROOTS {
         let abs = node::join(&[&root, include]);
-        let stats = match ready(node::lstat(&abs)).await {
+        let stats = match answered(node::lstat(&abs)).await {
             Ok(stats) => stats,
             Err(error) => {
                 note_unreadable(&root, &abs, &error, &mut out.unreadable);
@@ -291,7 +290,7 @@ pub(crate) async fn start_watch(
     let mut watchers = Vec::new();
     for root in SELF_INCLUDE_ROOTS {
         let abs_root = node::join(&[&vault.0.core.root_path, root]);
-        let Ok(stats) = ready(node::lstat(&abs_root)).await else {
+        let Ok(stats) = answered(node::lstat(&abs_root)).await else {
             continue;
         };
         if stats.file_type().is_symlink() {

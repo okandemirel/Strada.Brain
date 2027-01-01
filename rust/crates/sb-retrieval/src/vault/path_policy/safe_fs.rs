@@ -1,8 +1,8 @@
-//! The checks that touch the disk. `ready(..).await` stands for one `await` of an `fs/promises`
+//! The checks that touch the disk. `answered(..).await` stands for one `await` of an `fs/promises`
 //! call, or of the `import()` of it.
 
+use crate::vault::discovery::answered;
 use std::fs;
-use std::future::ready;
 use std::io::Read;
 
 use sb_contracts::vault::vault_interface::VaultFileLang;
@@ -64,7 +64,7 @@ async fn judge_file(
         reason,
     };
     // The leaf first: the ancestors are walked only for a file that is there.
-    let link_stats = ready(node::lstat(&abs_path)).await?;
+    let link_stats = answered(node::lstat(&abs_path)).await?;
     if link_stats.file_type().is_symlink() {
         return Ok(refused("symlink"));
     }
@@ -120,7 +120,7 @@ pub async fn has_symlink_ancestor(root_path: &str, abs_path: &str) -> bool {
     let mut current = root_path.to_owned();
     for segment in segments {
         current = node::resolve(&[&current, segment]);
-        match ready(node::lstat(&current)).await {
+        match answered(node::lstat(&current)).await {
             Ok(stats) if stats.file_type().is_symlink() => return true,
             Ok(_) => {}
             // A missing ancestor leaks nothing; the lstat of the leaf fails by itself.
@@ -139,8 +139,8 @@ async fn is_likely_binary_file_owned(abs_path: String) -> Result<bool, VaultErro
 
 /// A NUL byte in the first 8 KiB, or more than a few bytes that are no UTF-8.
 pub async fn is_likely_binary_file(abs_path: &str) -> Result<bool, VaultError> {
-    ready(()).await;
-    let mut handle = match ready(fs::File::open(sb_log::node_fs::named(abs_path))).await {
+    answered(()).await;
+    let mut handle = match answered(fs::File::open(sb_log::node_fs::named(abs_path))).await {
         Ok(handle) => handle,
         // Node's open takes a directory and its read fails, which is not caught.
         Err(error) if crate::rag::fsx::is_directory_refusal(&error, abs_path) => {
@@ -152,10 +152,10 @@ pub async fn is_likely_binary_file(abs_path: &str) -> Result<bool, VaultError> {
         Err(_) => return Ok(false),
     };
     let mut buf = vec![0u8; BINARY_SAMPLE_BYTES];
-    let read = ready(handle.read(&mut buf)).await;
+    let read = answered(handle.read(&mut buf)).await;
     // `finally { await handle.close() }`
     drop(handle);
-    ready(()).await;
+    answered(()).await;
     let read = read.map_err(|error| VaultError::fs(&error, "read"))?;
     let slice = buf.get(..read).unwrap_or_default();
     if slice.is_empty() {
@@ -194,7 +194,7 @@ pub async fn resolve_safe_vault_read_path(
     {
         return Err(symlinked());
     }
-    let link_stats = ready(node::lstat(&abs_path)).await?;
+    let link_stats = answered(node::lstat(&abs_path)).await?;
     if link_stats.file_type().is_symlink() {
         return Err(symlinked());
     }
@@ -239,10 +239,10 @@ pub async fn prepare_safe_vault_write_path(
         return Err(symlinked());
     }
     let parent = node::dirname(&abs_path);
-    ready(node::make_dirs(&parent)).await?;
+    answered(node::make_dirs(&parent)).await?;
     start(assert_realpath_inside(root_path.to_owned(), parent)).await?;
     let checked: Result<(), VaultError> = async {
-        let link_stats = ready(node::lstat(&abs_path)).await?;
+        let link_stats = answered(node::lstat(&abs_path)).await?;
         if link_stats.file_type().is_symlink() {
             return Err(symlinked());
         }
@@ -274,17 +274,17 @@ pub async fn resolve_existing_vault_root(root_path: &str) -> VaultRoot {
     if !node::is_absolute(root_path) {
         return Err("rootPath must be absolute");
     }
-    match ready(node::lstat(root_path)).await {
+    match answered(node::lstat(root_path)).await {
         Ok(stats) if stats.file_type().is_symlink() => {
             return Err("rootPath must not be a symlink");
         }
         Ok(_) => {}
         Err(_) => return Err("path does not exist"),
     }
-    let Ok(real_path) = ready(node::realpath(root_path)).await else {
+    let Ok(real_path) = answered(node::realpath(root_path)).await else {
         return Err("path does not exist");
     };
-    match ready(node::stat(&real_path)).await {
+    match answered(node::stat(&real_path)).await {
         Ok(stats) if stats.is_dir() => Ok(real_path),
         Ok(_) => Err("path is not a directory"),
         Err(_) => Err("path is not accessible"),
@@ -326,7 +326,7 @@ async fn real_rel_path_inside(
     root_path: String,
     path: String,
 ) -> Result<Option<String>, VaultError> {
-    let (root_real, path_real) = ready((node::realpath(&root_path), node::realpath(&path))).await;
+    let (root_real, path_real) = answered((node::realpath(&root_path), node::realpath(&path))).await;
     let (root_real, path_real) = (root_real?, path_real?);
     Ok(is_inside_or_equal(&path_real, &root_real).then(|| node::relative(&root_real, &path_real)))
 }
