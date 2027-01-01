@@ -40,7 +40,8 @@ project and lease files, database rows, log lines. Not compared byte for byte
 (`golden_support/mask.rs` states each mask):
 
 - ids, times, durations, uptime, cooldown time left (rounded up), Node's stack frames and version;
-- sizes and cuts that depend on the length of the run folder's path;
+- sizes and cuts that depend on the length of the run folder's path, and the size of a program's
+  result line, which counts the digits of its duration;
 - the order of the changes in `review.json` (it differs between recordings of the original);
 - the order of the lines logged beside the boot; each must stand where some recording has it,
   except "async init complete" (below);
@@ -70,7 +71,12 @@ Test-only (`cfg(any(test, feature = "test-hooks"))`):
 
 Porting errors repaired, each shown by the golden runs or `w10_itg2_vault_start.rs`: a loop turn
 at the `mkdir` of the vault's start (project and Obsidian), of `register_knowledge`, and at the
-framework sync's import.
+framework sync's import; and, shown by the recordings replayed under load, at the read of the
+skill configuration (`sb-extensions`, `skill_config`; `skill_config_test.rs`).
+
+Another unit's test: `sb-budget/tests/billed_call_tripwire_test.rs` no longer scans
+`sb-testkit/src/tests/`, where the golden seat forwards a chat call, as the original test skips
+`src/tests/`.
 
 ## Await points
 
@@ -80,6 +86,7 @@ Product functions changed (original in brackets):
 - Obsidian `init_once`: `mkdir`, health check, full index.
 - `run_sync`: the module import, `boot_sync`.
 - `register_knowledge`: two imports, `mkdir`, two imports.
+- `read_skill_config`: `readFile`.
 
 Harness: `run_golden` awaits the boot, the hand-off and the shutdown, each within its budget, and
 sleeps 50 ms between looks at the tasks. The original's `await import` of `bootstrap` has no
