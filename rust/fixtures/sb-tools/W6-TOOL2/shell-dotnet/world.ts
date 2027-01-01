@@ -5,6 +5,7 @@ import {
   chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
   readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,7 +34,18 @@ export interface Scenario {
   steps: Step[];
 }
 
-const FAKE = join(dirname(fileURLToPath(import.meta.url)), "fake-dotnet.sh");
+const HERE = dirname(fileURLToPath(import.meta.url));
+const FAKE = join(HERE, "fake-dotnet.sh");
+
+// A program started by a bare name is an `.exe` on Windows, so the stand-in is compiled.
+let exe: string | undefined;
+const fakeExe = (): string => {
+  if (exe === undefined) {
+    exe = join(tmpdir(), `w6t2-fake-${process.pid}.exe`);
+    execFileSync("rustc", ["--edition", "2021", join(HERE, "fake-dotnet.rs"), "-o", exe]);
+  }
+  return exe;
+};
 
 const toolFor = (name: string): any =>
   name === "shell_exec" ? new ShellExecTool() : name === "dotnet_build" ? new DotnetBuildTool() : new DotnetTestTool();
@@ -95,16 +107,31 @@ export async function run(scenario: Scenario): Promise<unknown> {
   // Inner folders first.
   const mask = (s: string) =>
     s.replaceAll(root, "$T").replaceAll(base, "$B").replace(/strada-dotnet-test-[A-Za-z0-9]{6}/g, "strada-dotnet-test-******");
+  const windows = process.platform === "win32";
   for (const tool of ["dotnet", "git"]) {
+    if (windows) {
+      copyFileSync(fakeExe(), join(bin, `${tool}.exe`));
+      continue;
+    }
     copyFileSync(FAKE, join(bin, tool));
     chmodSync(join(bin, tool), 0o755);
   }
   const saved = { ...process.env };
+  // `process.env` takes a name in any case; its copy does not.
+  const system = process.env["SystemRoot"];
+  const comspec = process.env["ComSpec"];
   const clock = Date.now;
   try {
     for (const key of Object.keys(process.env)) delete process.env[key];
     Object.assign(process.env, {
       PATH: `${bin}:/usr/bin:/bin`, HOME: join(base, "home"), TMPDIR: join(base, "tmp"), LANG: "en_US.UTF-8", TZ: "UTC",
+      ...(windows
+        ? {
+            PATH: `${bin};${system}\\System32`, TEMP: join(base, "tmp"), TMP: join(base, "tmp"),
+            USERPROFILE: join(base, "home"), SystemRoot: system, ComSpec: comspec,
+            PATHEXT: ".COM;.EXE;.BAT;.CMD",
+          }
+        : {}),
       ...walk(scenario.env ?? {}, here),
     });
     Date.now = () => NOW;

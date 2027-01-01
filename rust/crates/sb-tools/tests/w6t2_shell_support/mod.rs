@@ -31,6 +31,26 @@ const FAKE: &str = concat!(
     "/../../fixtures/sb-tools/W6-TOOL2/shell-dotnet/fake-dotnet.sh"
 );
 
+/// A program started by a bare name is an `.exe` on Windows, so the stand-in is compiled.
+#[cfg(windows)]
+fn fake_exe() -> &'static Path {
+    static EXE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    EXE.get_or_init(|| {
+        let source = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/sb-tools/W6-TOOL2/shell-dotnet/fake-dotnet.rs"
+        );
+        let exe = std::env::temp_dir().join(format!("w6t2-fake-{}.exe", std::process::id()));
+        let built = std::process::Command::new("rustc")
+            .args(["--edition", "2021", source, "-o"])
+            .arg(&exe)
+            .status()
+            .unwrap();
+        assert!(built.success());
+        exe
+    })
+}
+
 /// The machine with an environment of the case's own and the clock stopped. Commands run.
 pub struct TestHost {
     pub env: Vec<(String, String)>,
@@ -53,7 +73,7 @@ impl TestHost {
 
 impl Host for TestHost {
     fn platform(&self) -> String {
-        "linux".to_owned()
+        if cfg!(windows) { "win32" } else { "linux" }.to_owned()
     }
     fn env(&self) -> Vec<(String, String)> {
         self.env.clone()
@@ -101,7 +121,10 @@ impl World {
         for dir in ["project", "bin", "home", "tmp"] {
             fs::create_dir(path::join(&[&base, dir])).unwrap();
         }
-        // The stand-ins are `/bin/sh` scripts: on Windows `bin` stays empty.
+        #[cfg(windows)]
+        for tool in ["dotnet.exe", "git.exe"] {
+            fs::copy(fake_exe(), path::join(&[&base, "bin", tool])).unwrap();
+        }
         #[cfg(unix)]
         for tool in ["dotnet", "git"] {
             std::os::unix::fs::symlink(FAKE, path::join(&[&base, "bin", tool])).unwrap();
@@ -126,6 +149,23 @@ impl World {
         .into_iter()
         .map(|(k, v)| (k.to_owned(), v))
         .collect();
+        // Windows' own: its PATH, its temporary folder (`os.tmpdir()`) and its shell.
+        #[cfg(windows)]
+        {
+            let system = std::env::var("SystemRoot").unwrap();
+            env[0].1 = format!("{}\\bin;{system}\\System32", self.base);
+            let tmp = format!("{}\\tmp", self.base);
+            for (key, value) in [
+                ("TEMP", tmp.clone()),
+                ("TMP", tmp),
+                ("USERPROFILE", format!("{}\\home", self.base)),
+                ("SystemRoot", system),
+                ("ComSpec", std::env::var("ComSpec").unwrap()),
+                ("PATHEXT", ".COM;.EXE;.BAT;.CMD".to_owned()),
+            ] {
+                env.push((key.to_owned(), value));
+            }
+        }
         for (key, value) in more {
             match env.iter_mut().find(|(held, _)| held == key) {
                 Some((_, held)) => held.clone_from(value),

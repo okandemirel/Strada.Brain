@@ -39,6 +39,7 @@ const RECORDERS = [
   ["sb-toolset/W7-SET", "record.ts", "cases"],
   ["sb-tools/W6-TOOL1", "record.ts", "scenarios"],
   ["sb-tools/W6-TOOL1", "record-heldout.ts", "heldout"],
+  ["sb-tools/W6-TOOL2/shell-dotnet", "record.ts", "scenarios"],
   ["sb-tools/W6-TOOL2/vault", "record.ts", "scenarios"],
   ["sb-tools/W6-TOOL2/vault", "record-heldout.ts", "heldout"],
 ];
