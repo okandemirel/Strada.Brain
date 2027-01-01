@@ -8,6 +8,7 @@ import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { finalizeChannelStartupStage } from "../../../../src/core/bootstrap-stages/stage-finalization.js";
 import { loadConfig, resetConfigCache } from "../../../../src/config/config.js";
 import { createLogger } from "../../../../src/utils/logger.js";
+import { inJson, windows } from "../W10-SET1/windows.js";
 
 createLogger("error", join(tmpdir(), "record.log"));
 const next = random(Number(process.env["SB_SEED"] ?? 20261231));
@@ -65,6 +66,9 @@ for (let i = 0; i < count; i++) {
     const env = { STRADA_HOME: join(root, "home"), ANTHROPIC_API_KEY: key, UNITY_PROJECT_PATH: join(root, "unity"), ...envs };
     process.env["STRADA_HOME"] = env.STRADA_HOME;
     process.env["TMPDIR"] = join(root, noFolder ? "none" : "tmp");
+    // `os.tmpdir()` reads these on Windows.
+    const temps = { TEMP: process.env["TEMP"], TMP: process.env["TMP"] };
+    if (windows) process.env["TEMP"] = process.env["TMP"] = process.env["TMPDIR"];
     resetConfigCache();
     const seen: unknown[] = [];
     const said = (level: string) => (message: string, meta?: unknown) => { seen.push([level, message, meta === undefined ? null : JSON.parse(JSON.stringify(meta))]); };
@@ -94,8 +98,9 @@ for (let i = 0; i < count; i++) {
     }
     process.env["STRADA_HOME"] = home;
     process.env["TMPDIR"] = folder;
+    if (windows) Object.assign(process.env, temps);
     rmSync(root, { recursive: true, force: true });
-    return JSON.parse(JSON.stringify({ seen, thrown, report }).split(root).join("$ROOT"));
+    return JSON.parse(JSON.stringify({ seen, thrown, report }).split(inJson(root)).join("$ROOT"));
   });
 }
 record.write(process.argv[2]!);

@@ -3,7 +3,6 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
-#![cfg(unix)]
 
 mod boot_drive;
 
@@ -428,12 +427,15 @@ fn report(input: &Value) -> Value {
         fs::write(format!("{root}/install/pentest/scripts/{name}.sh"), "").unwrap();
     }
     let mut env: Env = [
-        ("STRADA_HOME".to_owned(), format!("{root}/home")),
+        ("STRADA_HOME".to_owned(), sb_js::path::join(&[root, "home"])),
         (
             "ANTHROPIC_API_KEY".to_owned(),
             format!("sk-{}", "ant-api03-invented"),
         ),
-        ("UNITY_PROJECT_PATH".to_owned(), format!("{root}/unity")),
+        (
+            "UNITY_PROJECT_PATH".to_owned(),
+            sb_js::path::join(&[root, "unity"]),
+        ),
     ]
     .into();
     if let Value::Object(envs) = get(input, "envs") {
@@ -454,7 +456,7 @@ fn report(input: &Value) -> Value {
     let config = load_config(Some(&env)).unwrap();
     let options = get(input, "options");
     let deps = deps_of(get(options, "stradaDeps"));
-    let install = format!("{root}/install");
+    let install = sb_js::path::join(&[root, "install"]);
     let snapshot = snapshot_options(&config, surroundings, install, options, deps.as_ref());
     let notices = get(options, "startupNotices")
         .as_array()
@@ -477,7 +479,11 @@ fn report(input: &Value) -> Value {
     }
     let written = json::stringify(&report_value(&report)).unwrap();
     object(vec![
-        ("report", string(&written.replace(root, "$S"))),
+        // The report is JSON, which holds a folder as JSON writes it.
+        (
+            "report",
+            string(&written.replace(&root.replace('\\', r"\\"), "$S")),
+        ),
         ("markerLeft", Value::Bool(Path::new(&marker).exists())),
         ("summary", string(&summarize_boot_report(&report))),
         ("health", object(shown)),

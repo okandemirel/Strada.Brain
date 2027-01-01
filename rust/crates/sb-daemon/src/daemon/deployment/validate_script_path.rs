@@ -26,7 +26,8 @@ fn inside(path: &str, root: &str) -> bool {
     path.starts_with(&format!("{root}{SEP}")) || path == root
 }
 
-/// `accessSync(path, X_OK)`; on Windows Node asks only whether the file is there.
+/// `accessSync(path, X_OK)`; on Windows Node asks only whether the name is there
+/// (`GetFileAttributesW`, which does not follow a link).
 #[cfg(unix)]
 fn executable(path: &str) -> bool {
     let Ok(name) = std::ffi::CString::new(path) else {
@@ -40,7 +41,7 @@ fn executable(path: &str) -> bool {
 
 #[cfg(not(unix))]
 fn executable(path: &str) -> bool {
-    std::fs::metadata(sb_log::node_fs::named(path)).is_ok()
+    std::fs::symlink_metadata(sb_log::node_fs::named(path)).is_ok()
 }
 
 /// The resolved, link-free path of a script inside `project_root` that may be executed.

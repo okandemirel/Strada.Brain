@@ -32,8 +32,23 @@ const RECORDERS = [
   ["sb-verify/W4-VER3", "record.ts", "heldout", "90211"],
   ["sb-verify/W4-VER3", "check.ts", "check"],
   ["sb-app", "record-preset.ts", "preset"],
+  // Reports, verdicts and reported paths that name the system's.
+  ["sb-app/W10-BOOT1", "record-check.ts", "check"],
+  ["sb-app/W10-BOOT3", "record-finalization.ts", "finalization"],
+  ["sb-app/W10-BOOT3", "record.ts", "verdicts"],
+  ["sb-app/W10-BOOT3", "heldout.ts", "heldout"],
+  // A `.env` laid over an environment.
+  ["sb-app/W10-ENV1", "heldout.ts", "heldout"],
+  // The root commands as processes.
+  ["sb-app/W10-SWT1", "record.ts", "root"],
+  ["sb-app/W10-SET1", "record-doctor.ts", "doctor"],
+  ["sb-app/W10-SET1", "record-wizard.ts", "wizard"],
+  ["sb-app/W10-SET1", "heldout-doctor.ts", "heldout-doctor"],
+  ["sb-app/W10-SET1", "heldout-wizard.ts", "heldout-wizard"],
   // The updater's runs name the paths of their installs.
   ["sb-app/W10-UPD1", "record-updater.ts", "updater"],
+  ["sb-app/W10-UPD1", "record-around.ts", "around"],
+  ["sb-app/W10-UPD1", "record-system.ts", "system"],
   ["sb-app/F1-DIFF", "record-version.ts", "version"],
   // How the updater's backup holds links, and the exit codes the supervisor reads.
   ["sb-app/W10-WIN3", "record-copy-links.ts", "copy-links"],
@@ -55,6 +70,10 @@ const RECORDERS = [
   ["sb-campaign/W9-CAMT1", "record-held-out.ts", "held-out"],
   ["sb-campaign/W9-CAMT3", "record-held-out.ts", "held-out"],
   ["sb-campaign/W9-CAMT3", "record-failed-builds.ts", "failed-builds"],
+  // The deployment's worlds run `sh` scripts, which Windows cannot start.
+  ["sb-daemon/W9-DMN4", "deploy.ts", "deploy"],
+  ["sb-daemon/W9-DMN4", "deploy.ts", "system", "system"],
+  ["sb-daemon/W9-DMN4", "deploy.ts", "edges", "edges"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 240_000;
@@ -99,6 +118,16 @@ if (windows) {
   const root = process.env.SystemRoot;
   const system = root === undefined ? [] : [join(root, "System32"), root];
   const tools = git === undefined ? undefined : join(git, "..", "usr", "bin");
+  // The shim a recorder lays beside a `sh` stand-in, as the ports' tests do.
+  if (tools !== undefined) {
+    const named = join(temp, "sh.path");
+    writeFileSync(named, join(tools, "sh.exe"));
+    const shim = join(temp, "shim.exe");
+    const source = join(repository, "rust/crates/sb-app/tests/win_fakes/sh.rs");
+    const built = spawnSync("rustc", ["--edition", "2024", "-o", shim, source], { env: { ...process.env, SB_SH_PATH: named }, stdio: "inherit" });
+    if (built.status === 0) setEnv("SB_SH_SHIM", shim);
+    else say("the sh shim was not built: the recorders' sh stand-ins cannot be started");
+  }
   setEnv("PATH", [stubs, dirname(process.execPath), git, ...system, tools].filter(Boolean).join(delimiter));
   setEnv("TEMP", temp);
   setEnv("TMP", temp);
@@ -178,6 +207,15 @@ function lines(text) {
 function differing(full, base, to) {
   const text = readFixtureText(full);
   const before = lines(readFixtureText(base));
+  // A recording that is one document, not a line a case, is laid whole.
+  if (before.size === 0) {
+    const old = readFixtureText(base);
+    if (isDeepStrictEqual(JSON.parse(text), JSON.parse(old))) return say("  the same here as on Linux");
+    const given = drives(old);
+    const names = machine.some((dir) => plain(text).includes(dir)) || [...drives(text)].some((path) => !given.has(path));
+    if (!names) writeFixture(to, text);
+    return say(`  differs here${names ? ", LEFT OUT, naming a folder or drive of this machine" : ""}`);
+  }
   const kept = [];
   const leaked = [];
   const unknown = [];

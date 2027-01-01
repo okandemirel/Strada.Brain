@@ -8,6 +8,8 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { inJson, lay, windows } from "../W10-SET1/windows.js";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
 /** Bytes are written as Latin-1 text. `null` makes a folder, `@x` a link to `x`. */
@@ -18,7 +20,8 @@ type Scenario = { env: string[]; files: Files; steps: Step[] };
 
 const repository = process.cwd();
 const home = realpathSync(process.env["HOME"]!);
-const source = (path: string): string => JSON.stringify(join(repository, "src", path));
+// `import` takes no Windows path.
+const source = (path: string): string => JSON.stringify(windows ? pathToFileURL(join(repository, "src", path)).href : join(repository, "src", path));
 const reader = join(home, "heldout.mts");
 writeFileSync(
   reader,
@@ -30,13 +33,13 @@ await import(${source("config/config.ts")});
 const { reloadEnvAfterSetup } = await import(${source("core/setup-env-reload.ts")});
 const { initializeRuntimeEnvironment, resolveDotenvPath } = await import(${source("common/runtime-paths.ts")});
 const { root, steps, out } = JSON.parse(process.argv[2]);
-const moduleUrl = ${JSON.stringify(`file://${repository}/src/index.ts`)};
+const moduleUrl = ${JSON.stringify(windows ? pathToFileURL(join(repository, "src", "index.ts")).href : `file://${repository}/src/index.ts`)};
 initializeRuntimeEnvironment({ moduleUrl });
 const mine = (name: string) => name.startsWith("ZZ") || ["HOME", "TMPDIR", "TZ", "STRADA_HOME", "DOTENV_KEY", "STRADA_DAEMON_ENABLED"].includes(name);
 const look = () => {
   const values: Record<string, string> = {};
   for (const name of Object.keys(process.env).filter(mine).sort()) if (process.env[name] !== undefined) values[name] = process.env[name]!;
-  const child = execFileSync("/usr/bin/env", ["-0"]).toString("latin1").split("\\0").filter((entry) => mine(entry.split("=")[0]!)).sort();
+  const child = ${windows ? `execFileSync(process.execPath, ["-e", "process.stdout.write(Object.entries(process.env).map(([k, v]) => k + '=' + v).join(String.fromCharCode(0)))"])` : `execFileSync("/usr/bin/env", ["-0"])`}.toString("latin1").split("\\0").filter((entry) => mine(entry.split("=")[0]!)).sort();
   // A program found by its bare name.
   let tool = "none";
   try { tool = execFileSync("zz-tool", { stdio: "pipe" }).toString(); } catch { /* not there */ }
@@ -137,21 +140,40 @@ for (const [name, scenario] of SCENARIOS) {
     if (text === null) mkdirSync(path);
     else if (text.startsWith("@")) symlinkSync(text.slice(1), path);
     else writeFileSync(path, fill(text), "latin1");
-    if (file.startsWith("bin/")) chmodSync(path, 0o755);
+    if (file.startsWith("bin/")) {
+      chmodSync(path, 0o755);
+      lay(path);
+    }
   }
   const dropped = scenario.env.filter((entry) => entry.startsWith("-")).map((entry) => entry.slice(1));
-  const env = [`PATH=${process.env["PATH"]!}`, `HOME=${root}/home`, `STRADA_HOME=${root}`, "STRADA_SOURCE_CHECKOUT=false", ...scenario.env.map(fill)]
+  const env = [`PATH=${process.env["PATH"]!}`, `HOME=${join(root, "home")}`, `STRADA_HOME=${root}`, "STRADA_SOURCE_CHECKOUT=false", ...scenario.env.map(fill)]
     .filter((entry) => !entry.startsWith("-") && !dropped.includes(entry.split("=")[0]!));
   const command = `exec env -i ${env.map(word).join(" ")} "$@"`;
+  // Windows holds text only, so bytes that are none cannot be given to a process there.
+  const text = (entry: string): string => Buffer.from(entry, "latin1").toString("utf8");
+  if (windows && env.some((entry) => Buffer.from(text(entry), "utf8").toString("latin1") !== entry)) continue;
   const asked = JSON.stringify({ root, steps: scenario.steps, out });
-  const run = spawnSync("sh", ["-c", command, "sh", process.execPath, "--import", "tsx", reader, asked], { cwd: repository, encoding: "utf8" });
+  const run = windows
+    ? spawnSync(process.execPath, ["--import", "tsx", reader, asked], {
+        cwd: repository,
+        encoding: "utf8",
+        // `os.homedir()` and `os.tmpdir()` there, and what starting a program takes.
+        env: Object.fromEntries([
+          ...(dropped.includes("USERPROFILE") ? [] : [["USERPROFILE", join(root, "home")]]),
+          ["SystemRoot", process.env["SystemRoot"]!],
+          ["TEMP", root],
+          ["TMP", root],
+          ...env.map((entry) => [entry.slice(0, entry.indexOf("=")), text(entry.slice(entry.indexOf("=") + 1))]),
+        ]),
+      })
+    : spawnSync("sh", ["-c", command, "sh", process.execPath, "--import", "tsx", reader, asked], { cwd: repository, encoding: "utf8" });
   if (run.status !== 0) {
     // Which words it stops with is not compared: the port refuses every vault.
     if (!run.stderr.includes("INVALID_DOTENV_KEY")) throw new Error(`${name}: ${run.stderr}`);
     record.case(name, "laid", scenario, () => "stopped");
     continue;
   }
-  const seen = JSON.parse(readFileSync(out, "utf8").split(root).join("<root>"));
+  const seen = JSON.parse(readFileSync(out, "utf8").split(inJson(root)).join("<root>"));
   const said = run.stdout.split("\n").filter((line) => line.startsWith("[dotenv"));
   record.case(name, "laid", scenario, () => ({ seen, said }));
 }

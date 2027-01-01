@@ -3,7 +3,6 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
-#![cfg(unix)]
 
 mod w10_set1_world;
 
@@ -12,10 +11,12 @@ use std::fs;
 use std::rc::Rc;
 
 use sb_app::core::setup_wizard::{SetupWizard, SetupWizardOptions};
-use sb_js::json::{self, Object, Value};
+use sb_js::json::{Object, Value};
 use sb_replay::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use w10_set1_world::{Programs, Providers, World, exchange, free_port, write};
+use w10_set1_world::{
+    Programs, Providers, World, encoded, exchange, fixture, free_port, in_json, write,
+};
 
 fn text(value: &Value) -> String {
     value.as_str().unwrap().to_string_lossy()
@@ -135,14 +136,27 @@ struct Case {
 impl Case {
     fn here(&self, recorded: &str) -> String {
         let home = &self.world.home;
-        long(recorded)
-            .replace("<HOME_IN_URL>", &home.replace('/', "%2F"))
+        let recorded = long(recorded);
+        // A body of JSON holds the folder as JSON writes it.
+        if let Some((head, body)) = recorded.split_once("\r\n\r\n")
+            && body.starts_with('{')
+        {
+            let head = head
+                .replace("<HOME_IN_URL>", &encoded(home))
+                .replace("<HOME>", home);
+            let body = body.replace("<HOME>", &in_json(home));
+            return format!("{head}\r\n\r\n{body}");
+        }
+        recorded
+            .replace("<HOME_IN_URL>", &encoded(home))
             .replace("<HOME>", home)
     }
 
     fn there(&self, got: &str) -> String {
-        got.replace(&self.world.home, "<HOME>")
-            .replace(&self.world.home.replace('/', "%2F"), "<HOME_IN_URL>")
+        got.replace(&in_json(&self.world.home), "<HOME>")
+            .replace(&self.world.home, "<HOME>")
+            .replace(&encoded(&self.world.home), "<HOME_IN_URL>")
+            .replace(&in_json(&self.tree), "<TREE>")
             .replace(&self.tree, "<TREE>")
             .replace(&self.port.to_string(), "3999")
     }
@@ -165,7 +179,6 @@ impl Case {
 }
 
 fn prepare(case: &Value) -> Case {
-    use std::os::unix::fs::PermissionsExt;
     let mut out = Case {
         world: World::new(),
         tree: String::new(),
@@ -176,7 +189,7 @@ fn prepare(case: &Value) -> Case {
     for (name, body) in pairs(member(case, "programs")) {
         let place = format!("{home}/bin/{name}");
         write(&place, &format!("#!/bin/sh\n{body}\n"));
-        fs::set_permissions(place, fs::Permissions::from_mode(0o755)).unwrap();
+        sb_log::node_fs::set_mode(place, 0o755).unwrap();
     }
     for dir in texts(member(case, "dirs")) {
         fs::create_dir_all(format!("{home}/{dir}")).unwrap();
@@ -185,7 +198,7 @@ fn prepare(case: &Value) -> Case {
         write(format!("{home}/{path}"), &out.here(&text));
     }
     for (path, target) in pairs(member(case, "links")) {
-        std::os::unix::fs::symlink(out.here(&target), format!("{home}/{path}")).unwrap();
+        sb_log::node_fs::symlink(&out.here(&target), &format!("{home}/{path}")).unwrap();
     }
     for (key, value) in pairs(member(case, "env")) {
         let value = out.here(&value);
@@ -417,11 +430,7 @@ fn as_known(name: &str, expected: &str) -> String {
 
 #[test]
 fn every_held_out_setup() {
-    let fixture = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../fixtures/sb-app/W10-SET1/heldout-wizard.json"
-    );
-    let fixture = json::parse(&sb_replay::read_to_string(fixture).unwrap()).unwrap();
+    let fixture = fixture("heldout-wizard");
     let heads = texts(member(&fixture, "heads"));
     let mut differing = Vec::new();
     for case in items(member(&fixture, "cases")) {

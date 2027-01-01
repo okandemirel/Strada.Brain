@@ -2,14 +2,12 @@
 //! (`fixtures/sb-app/W10-BOOT3/record.ts`), and against the checker's drawn ones, which add the
 //! guardian's rungs, the device installer and the heartbeat file (`heldout.ts`).
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 #[path = "w10_boot3_support/heldout.rs"]
 mod heldout;
 
 use std::cell::RefCell;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
@@ -79,7 +77,7 @@ fn materialize(root: &str, files: &Value) {
         }
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         if let Some(link) = text(file, "link") {
-            std::os::unix::fs::symlink(link, path).unwrap();
+            sb_log::node_fs::symlink(&link, &abs).unwrap();
             continue;
         }
         let body = match text(file, "text") {
@@ -106,7 +104,7 @@ fn materialize(root: &str, files: &Value) {
         };
         std::fs::write(path, body).unwrap();
         let mode = number(file, "mode").unwrap_or(f64::from(0o644_u32)) as u32;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+        sb_log::node_fs::set_mode(path, mode).unwrap();
     }
 }
 
@@ -353,7 +351,7 @@ fn replays(fixture: &str) {
     let mut folders = 0;
     let mut folder = |files: &Value| {
         folders += 1;
-        let root = format!("{base}/{folders}");
+        let root = sb_js::path::join(&[&base, &folders.to_string()]);
         std::fs::create_dir_all(&root).unwrap();
         materialize(&root, files);
         root
@@ -371,9 +369,11 @@ fn replays(fixture: &str) {
         "parsePlayerBuildOutput" | "buildEvidenceFromToolResult" => {
             // `$ROOT` stands for the folder the files are in.
             let root = folder(case.input.get("files").unwrap());
+            // The content is JSON in a fence, which holds a folder as JSON writes it.
+            let in_json = root.replace('\\', r"\\");
             let content = text(&case.input, "content")
                 .unwrap()
-                .replace("$ROOT", &root);
+                .replace("$ROOT", &in_json);
             let measured = if case.op == "parsePlayerBuildOutput" {
                 parse_player_build_output(&content.as_str().into())
             } else {
@@ -386,7 +386,7 @@ fn replays(fixture: &str) {
             match measured {
                 Ok(measured) => {
                     let json = sb_js::json::stringify(&evidence(&measured)).unwrap();
-                    let masked = json.replace(&root, "$ROOT");
+                    let masked = json.replace(&in_json, "$ROOT");
                     Outcome::ok(sb_js::json::parse(&masked).unwrap())
                 }
                 Err(error) => Outcome::error(error.name, error.message),

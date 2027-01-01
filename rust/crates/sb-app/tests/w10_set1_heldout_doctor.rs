@@ -3,13 +3,11 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
-#![cfg(unix)]
 
 mod w10_set1_world;
 
 use std::cell::RefCell;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::rc::Rc;
 
 use sb_app::core::response_provider_preflight::preflight_with;
@@ -17,7 +15,7 @@ use sb_app::core::setup_doctor::{DoctorCheck, DoctorOptions, collect_doctor_repo
 use sb_config::config::config::reset_config_cache;
 use sb_js::json::{self, Object, Value};
 use sb_providers::agents::providers::openai::ProviderDeps;
-use w10_set1_world::{Programs, World, write};
+use w10_set1_world::{Programs, World, fixture, in_json, write};
 
 fn member(value: &Value, key: &str) -> Option<Value> {
     value.as_object()?.get(key).cloned()
@@ -65,11 +63,7 @@ fn check_value(check: &DoctorCheck) -> Value {
 
 #[test]
 fn every_odd_diagnosis() {
-    let fixture = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../fixtures/sb-app/W10-SET1/heldout-doctor.json"
-    );
-    let fixture = json::parse(&sb_replay::read_to_string(fixture).unwrap()).unwrap();
+    let fixture = fixture("heldout-doctor");
     let mut differing = Vec::new();
     for case in items(member(&fixture, "cases")) {
         let name = text(&member(&case, "name").unwrap());
@@ -82,7 +76,7 @@ fn every_odd_diagnosis() {
         for (program, body) in pairs(member(&case, "programs")) {
             let place = format!("{home}/bin/{program}");
             write(&place, &format!("#!/bin/sh\n{body}\n"));
-            fs::set_permissions(place, fs::Permissions::from_mode(0o755)).unwrap();
+            sb_log::node_fs::set_mode(place, 0o755).unwrap();
         }
         for folder in items(member(&case, "dirs")) {
             fs::create_dir_all(format!("{home}/{}", text(&folder))).unwrap();
@@ -121,7 +115,9 @@ fn every_odd_diagnosis() {
             sb_rt::run(async move { Rc::new(collect_doctor_report(options, &deps).await) })
                 .unwrap();
         let mut compare = |what: String, want: String, got: String| {
-            let got = got.replace(&home, "<HOME>");
+            let got = got
+                .replace(&in_json(&home), "<HOME>")
+                .replace(&home, "<HOME>");
             if want != got {
                 differing.push(format!(
                     "[{name}] {what}\n  expected {want}\n  got      {got}"

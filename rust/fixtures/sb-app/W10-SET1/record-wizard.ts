@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { Duplex } from "node:stream";
 import { format } from "node:util";
 import { pin } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson, lay, windows } from "./windows.js";
 
 const home = process.env.HOME!;
 process.env.STRADA_SOURCE_CHECKOUT = "false";
@@ -24,10 +25,11 @@ mkdirSync(bin, { recursive: true });
 for (const name of ["claude", "codex", "npm", "git", "gh"]) {
   writeFileSync(join(bin, name), "#!/bin/sh\nexit 1\n");
   chmodSync(join(bin, name), 0o755);
+  lay(join(bin, name));
 }
-process.env.PATH = `${bin}:${process.env.PATH}`;
+process.env.PATH = windows ? bin : `${bin}:${process.env.PATH}`;
 
-const mask = (text: string) => text.split(home).join("<HOME>").split(encodeURIComponent(home)).join("<HOME_IN_URL>");
+const mask = (text: string) => text.split(inJson(home)).join("<HOME>").split(home).join("<HOME>").split(encodeURIComponent(home)).join("<HOME_IN_URL>");
 
 // The local sink.
 const sink: { url: string; method: string }[] = [];

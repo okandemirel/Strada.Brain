@@ -186,13 +186,18 @@ async function run(name: string): Promise<unknown[]> {
       case "cancel": return attempt(() => executor.cancel());
       case "cancelDuring": {
         const running = attempt(() => executor.execute({ id: id(a) }));
-        await until(() => existsSync(join(root, b)));
+        // A deploy that ended wrote no marker: Windows starts no `sh` script.
+        let ended = false;
+        void running.then(() => { ended = true; });
+        await until(() => ended || existsSync(join(root, b)));
         const cancelled = await attempt(() => executor.cancel());
         return { cancelled, result: await running };
       }
       case "while": {
         const running = attempt(() => executor.execute({ id: id(a) }));
-        await until(() => existsSync(join(root, b)));
+        let ended = false;
+        void running.then(() => { ended = true; });
+        await until(() => ended || existsSync(join(root, b)));
         const inner = [];
         for (const [o, ...rest] of d) inner.push(await step(o, rest[0], rest[1], rest[2], rest[3]));
         writeFileSync(join(root, c), "");
@@ -266,11 +271,17 @@ async function run(name: string): Promise<unknown[]> {
   Object.assign(process.env, ownEnv);
   rmSync(base, { recursive: true, force: true });
 
-  // Ids in the order they appear, the project folder as $ROOT.
+  // Ids in the order they appear, the project folder as $ROOT. In the JSON text a `\` of Windows is
+  // written twice, or four times in JSON held by a string.
   const seen: string[] = [];
-  const text = JSON.stringify(steps)
-    .replace(/(readinessTimestamp\\":)[1-9]\d*/g, "$1\\\"T\\\"")
-    .split(root).join("$ROOT").split(base).join("$BASE")
+  const escaped = (folder: string) => JSON.stringify(folder).slice(1, -1);
+  let masked = JSON.stringify(steps).replace(/(readinessTimestamp\\":)[1-9]\d*/g, "$1\\\"T\\\"");
+  for (const [folder, mark] of [[root, "$ROOT"], [base, "$BASE"]] as const) {
+    for (const spelled of [escaped(escaped(folder)), escaped(folder), folder]) masked = masked.split(spelled).join(mark);
+  }
+  // The drive of `path.resolve("/")`.
+  if (process.platform === "win32") masked = masked.split(`${process.cwd().slice(0, 2)}\\`).join("$DRIVE\\");
+  const text = masked
     .replace(UUID, (found) => `<id${(seen.includes(found) ? seen.indexOf(found) : seen.push(found) - 1) + 1}>`);
   return JSON.parse(text);
 }

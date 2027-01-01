@@ -1,12 +1,15 @@
 //! A `HOME` that only the `.env` names is `os.homedir()` once the file is loaded, so the
 //! configuration folder is made below it.
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 
+#[cfg(unix)]
 use sb_log::runtime_paths::Env;
+#[cfg(unix)]
 use sb_replay::TempDir;
 
+// On Windows `os.homedir()` reads `USERPROFILE`, which is always set, so no `.env` names it.
+#[cfg(unix)]
 #[test]
 fn a_home_of_the_dotenv_holds_the_configuration() {
     let dir = TempDir::new().unwrap();

@@ -1,16 +1,21 @@
 //! What a child is left of the process that started it, as Node leaves it: the case
 //! `what a child is left` of `rust/fixtures/sb-app/W10-ENV1/env.json`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
+#[cfg(unix)]
 use std::path::Path;
+#[cfg(unix)]
 use std::process::Command;
 
+#[cfg(unix)]
 use sb_replay::Outcome;
 
+// Descriptors and `ulimit` are a Unix process's own.
+#[cfg(unix)]
 const CHILD: &str = "W10_ENV1_PROCESS";
 
 /// The process under test: it was given descriptor 5 and a low limit.
+#[cfg(unix)]
 #[test]
 fn child() {
     let Ok(asked) = std::env::var(CHILD) else {
@@ -25,6 +30,7 @@ fn child() {
     .unwrap();
 }
 
+#[cfg(unix)]
 #[test]
 fn a_child_is_left_what_node_leaves_it() {
     let fixture =

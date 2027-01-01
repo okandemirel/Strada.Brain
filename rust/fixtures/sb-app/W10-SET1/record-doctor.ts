@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { format } from "node:util";
 import { pin } from "../../../crates/sb-replay/node/recorder.mjs";
+import { lay, windows } from "./windows.js";
 
 const home = process.env.HOME!;
 process.env.STRADA_SOURCE_CHECKOUT = "false";
@@ -15,8 +16,9 @@ mkdirSync(bin, { recursive: true });
 for (const name of ["claude", "codex", "npm", "git", "gh", "which"]) {
   writeFileSync(join(bin, name), "#!/bin/sh\nexit 1\n");
   chmodSync(join(bin, name), 0o755);
+  lay(join(bin, name));
 }
-process.env.PATH = `${bin}:/usr/bin:/bin`;
+process.env.PATH = windows ? bin : `${bin}:/usr/bin:/bin`;
 
 const mask = (text: string) => text.split(home).join("<HOME>");
 const sink: string[] = [];

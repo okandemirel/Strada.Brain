@@ -1,16 +1,18 @@
 //! The root commands against what the original printed:
 //! `rust/fixtures/sb-app/W10-SWT1/record.ts` recorded each as a process.
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 mod w10_swt1_world;
+#[cfg(windows)]
+#[allow(dead_code)]
+#[path = "win_fakes/mod.rs"]
+mod win_fakes;
 
 use sb_js::Regex;
 use sb_js::json::Value;
@@ -37,7 +39,9 @@ impl Run for Install {
             fs::create_dir_all(Path::new(&file).parent().unwrap()).unwrap();
             fs::write(&file, fill(content)).unwrap();
             if name.starts_with("bin/") {
-                fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+                sb_log::node_fs::set_mode(&file, 0o755).unwrap();
+                #[cfg(windows)]
+                win_fakes::program(Path::new(&file));
             }
         };
         if let Some(files) = input.get("files").and_then(Value::as_object) {
@@ -75,6 +79,17 @@ impl Run for Install {
             .env("STRADA_LAUNCH_CWD", &home)
             .env("STRADA_ENGINE", "rust")
             .env("GIT_MODE", text(input.get("git").unwrap()));
+        if cfg!(windows) {
+            command
+                .env("PATH", sb_js::path::join(&[&home, "bin"]))
+                .env("USERPROFILE", &home)
+                .env("TEMP", &home)
+                .env("TMP", &home)
+                .env("STRADA_HOME", sb_js::path::join(&[&home, ".strada"]));
+            for name in ["SystemRoot", "ComSpec", "PATHEXT"] {
+                command.env(name, std::env::var_os(name).unwrap_or_default());
+            }
+        }
         if let Some(env) = input.get("env").and_then(Value::as_object) {
             for (name, value) in env.iter() {
                 command.env(name.to_string_lossy(), fill(&text(value)));
@@ -97,7 +112,9 @@ impl Run for Install {
         let out = child.wait_with_output().unwrap();
         let mut time = Regex::new(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?Z?", "g").unwrap();
         let mut clean = |bytes: &[u8]| {
+            // Output of JSON holds a folder as JSON writes it.
             let text = String::from_utf8_lossy(bytes)
+                .replace(&home.replace('\\', r"\\"), "<home>")
                 .replace(&home, "<home>")
                 .replace(&self.root, "<install>")
                 .replace(&repository().to_string_lossy().into_owned(), "<repository>")

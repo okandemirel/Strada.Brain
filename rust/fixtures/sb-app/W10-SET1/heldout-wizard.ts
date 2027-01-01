@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { format } from "node:util";
 import { pin } from "../../../crates/sb-replay/node/recorder.mjs";
 import { TOKEN, cases, type Case, type Step } from "./heldout-wizard-cases.js";
+import { inJson, lay, windows } from "./windows.js";
 
 const outer = process.env.HOME!;
 const fixture = process.env.SB_REPLAY_OUT!;
@@ -31,11 +32,19 @@ symlinkSync(join(repository, "node_modules"), join(tree, "node_modules"));
 
 let home = "";
 const mask = (text: string) =>
-  text.split(home).join("<HOME>").split(encodeURIComponent(home)).join("<HOME_IN_URL>").split(tree).join("<TREE>");
+  text.split(inJson(home)).join("<HOME>").split(home).join("<HOME>").split(encodeURIComponent(home)).join("<HOME_IN_URL>")
+    .split(inJson(tree)).join("<TREE>").split(tree).join("<TREE>");
 // `<x*3>` stands for `xxx`.
 const long = (text: string) => text.replace(/<(.)\*(\d+)>/g, (_, letter: string, count: string) => letter.repeat(Number(count)));
-const here = (text: string) =>
-  long(text).replaceAll("<HOME_IN_URL>", encodeURIComponent(home)).replaceAll("<HOME>", home);
+const raw = (text: string) =>
+  text.replaceAll("<HOME_IN_URL>", encodeURIComponent(home)).replaceAll("<HOME>", home);
+// A body of JSON holds the folder as JSON writes it.
+const here = (text: string) => {
+  const sent = long(text);
+  const end = sent.indexOf("\r\n\r\n");
+  if (end < 0 || sent[end + 4] !== "{") return raw(sent);
+  return raw(sent.slice(0, end + 4)) + sent.slice(end + 4).replaceAll("<HOME>", inJson(home));
+};
 
 let sink: { url: string; method: string; key: string }[] = [];
 let answers: Case["sink"] = [];
@@ -112,6 +121,7 @@ async function main() {
     for (const program of ["claude", "codex", "npm", "git", "gh", "which"]) {
       write(join(home, "bin", program), `#!/bin/sh\n${c.programs?.[program] ?? "exit 1"}\n`);
       chmodSync(join(home, "bin", program), 0o755);
+      lay(join(home, "bin", program));
     }
     for (const dir of c.dirs ?? []) mkdirSync(join(home, dir), { recursive: true });
     for (const [path, text] of Object.entries(c.files ?? {})) write(join(home, path), here(text));
@@ -120,8 +130,10 @@ async function main() {
     for (const [path, text] of Object.entries(c.tree ?? {})) write(join(tree, path), text);
     const env: Record<string, string> = {
       ...clean,
-      PATH: `${join(home, "bin")}:/usr/bin:/bin`,
+      PATH: windows ? join(home, "bin") : `${join(home, "bin")}:/usr/bin:/bin`,
       HOME: home,
+      // `os.homedir()` there, and what starting a program takes.
+      ...(windows ? { USERPROFILE: home, SystemRoot: process.env.SystemRoot!, ComSpec: process.env.ComSpec!, PATHEXT: process.env.PATHEXT! } : {}),
       STRADA_SOURCE_CHECKOUT: "false",
       STRADA_HOME: join(home, ".strada"),
       STRADA_INSTALL_ROOT: join(home, "install"),

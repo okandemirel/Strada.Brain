@@ -2,14 +2,13 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
-#![cfg(unix)]
 
 mod w10_set1_world;
 
 use std::fs;
 
-use sb_js::json::{self, Value};
-use w10_set1_world::{World, exchange, free_port, write};
+use sb_js::json::Value;
+use w10_set1_world::{World, encoded, exchange, fixture, free_port, in_json, write};
 
 fn get<'a>(value: &'a Value, key: &str) -> &'a Value {
     match value {
@@ -31,11 +30,7 @@ fn items(value: &Value) -> &[Value] {
 
 #[test]
 fn a_whole_setup() {
-    let fixture = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../fixtures/sb-app/W10-SET1/wizard.json"
-    );
-    let fixture = json::parse(&sb_replay::read_to_string(fixture).unwrap()).unwrap();
+    let fixture = fixture("wizard");
     let mut world = World::new();
     let home = world.home.clone();
     for dir in ["Assets", "ProjectSettings", "Packages"] {
@@ -57,10 +52,20 @@ fn a_whole_setup() {
 
     let port = free_port();
     let here = |recorded: &str| {
-        let request = recorded
-            .replace("<HOME_IN_URL>", &home.replace('/', "%2F"))
-            .replace("<HOME>", &home)
-            .replace("3999", &port.to_string());
+        // A body of JSON holds the folder as JSON writes it.
+        let (head, body) = match recorded.split_once("\r\n\r\n") {
+            Some((head, body)) if body.starts_with('{') => {
+                (head, Some(body.replace("<HOME>", &in_json(&home))))
+            }
+            _ => (recorded, None),
+        };
+        let mut request = head
+            .replace("<HOME_IN_URL>", &encoded(&home))
+            .replace("<HOME>", &home);
+        if let Some(body) = body {
+            request = format!("{request}\r\n\r\n{body}");
+        }
+        let request = request.replace("3999", &port.to_string());
         // The length stated is that of the body as sent here.
         match request.split_once("Content-Length: ") {
             Some((before, after)) => {
@@ -73,7 +78,8 @@ fn a_whole_setup() {
         }
     };
     let there = |got: &str| {
-        got.replace(&home, "<HOME>")
+        got.replace(&in_json(&home), "<HOME>")
+            .replace(&home, "<HOME>")
             .replace(&port.to_string(), "3999")
     };
     let wizard = world.wizard(world.deps(), port);

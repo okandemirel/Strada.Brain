@@ -14,6 +14,7 @@ import {
 } from "../../../../src/gateway/supervisor-death.js";
 import { createLogger } from "../../../../src/utils/logger.js";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson } from "../W10-SET1/windows.js";
 
 const record = recorder("sb-app/system");
 // Which signals there are, and their names, are the system's own: those cases are Linux's.
@@ -142,7 +143,7 @@ for (const [kind, script] of Object.entries(crashers)) {
         runs: fs.readFileSync(runs, "utf-8"),
         running: daemon.isRunning(),
         exitCode,
-        marker: written.split(root).join("$S").replace(/\d{4}-[\d-]+T[\d:.]+Z/, "AT"),
+        marker: written.split(inJson(root)).join("$S").replace(/\d{4}-[\d-]+T[\d:.]+Z/, "AT"),
       };
     });
   }
@@ -219,7 +220,7 @@ for (let i = 0; i < 90; i += 1) {
     resetConfigCache();
     const report = buildBootReport({ ...options, config: loadConfig(env), installRoot: path.join(root, "install") } as never);
     return {
-      report: JSON.stringify({ ...report, generatedAt: "AT" }).split(root).join("$S"),
+      report: JSON.stringify({ ...report, generatedAt: "AT" }).split(inJson(root)).join("$S"),
       markerLeft: fs.existsSync(markerPath),
     };
   });

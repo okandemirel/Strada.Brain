@@ -1,5 +1,4 @@
 //! `src/daemon/deployment/readiness-checker.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod deploy_common;
@@ -41,7 +40,14 @@ fn returns_ready_true_when_test_passes_git_is_clean_and_branch_matches() {
         let first = &host.spawned.borrow()[0];
         assert_eq!(first.file, "npm");
         assert_eq!(first.args, ["test"]);
-        assert_eq!(first.cwd.as_deref(), Some("/project"));
+        // Resolved: on Windows "/project" is on the current drive.
+        let root = sb_js::path::resolve(&["/project"], || {
+            std::env::current_dir()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        });
+        assert_eq!(first.cwd.as_deref(), Some(root.as_str()));
     });
 }
 
@@ -292,6 +298,9 @@ fn throws_on_absolute_path_outside_project_root() {
     assert!(error.message.contains("Script path traversal detected"));
 }
 
+// Mode bits: on Windows `access(X_OK)` asks only whether the file is there
+// (`validate_script_path_test::on_windows_a_script_without_the_execute_bit_is_accepted`).
+#[cfg(unix)]
 #[test]
 fn throws_when_script_is_not_executable() {
     let project = Project::new();

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import ts from "typescript";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson } from "../W10-SET1/windows.js";
 import {
   buildEvidenceFromToolResult,
   looksLikePlayer,
@@ -119,7 +120,7 @@ function content(): string {
 const web: File[] = [{ p: "web/index.html", text: "Build/" }, { p: "web/Build/a.data", size: 4096 }];
 materialize(join(base, "built"), web);
 const out = join(base, "built");
-const masked = (value: unknown) => JSON.parse(JSON.stringify(value ?? null).split(out).join("$ROOT"));
+const masked = (value: unknown) => JSON.parse(JSON.stringify(value ?? null).split(inJson(out)).join("$ROOT"));
 
 // The guardian's compile rung is a literal inside the stage: its text is cut out and run.
 const source = readFileSync(join(import.meta.dirname, "../../../../src/core/bootstrap-stages/stage-runtime.ts"), "utf8");
@@ -142,7 +143,7 @@ for (let i = 0; i < 60 * count; i++) {
   const drawn = content();
   const text = drawn.includes("$ROOT") ? `head\n${drawn}` : drawn;
   const isError = chance(0.4);
-  const real = text.split("$ROOT").join(out);
+  const real = text.split("$ROOT").join(inJson(out));
   record.case(`parse ${i}`, "parsePlayerBuildOutput", { files: web, content: text }, () => masked(parsePlayerBuildOutput(real)));
   record.case(`evidence ${i}`, "buildEvidenceFromToolResult", { files: web, content: text, isError }, () => masked(buildEvidenceFromToolResult({ content: real, isError })));
   record.case(`receipt ${i}`, "extractReceipt", { content: text }, () => extractReceipt(text));
@@ -319,7 +320,7 @@ async function triggers(name: string, input: { content: string | null; file: str
       logged,
     };
     for (const t of all) await t.dispose?.();
-    return JSON.parse(JSON.stringify(seen).split(root).join("$ROOT"));
+    return JSON.parse(JSON.stringify(seen).split(inJson(root)).join("$ROOT"));
   });
 }
 await triggers("heartbeat: missing", { content: null, file: "HEARTBEAT.md" });

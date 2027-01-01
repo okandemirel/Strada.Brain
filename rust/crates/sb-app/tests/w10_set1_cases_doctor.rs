@@ -5,7 +5,6 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
-#![cfg(unix)]
 
 mod w10_set1_world;
 
@@ -37,7 +36,7 @@ struct Suite {
 
 /// A Unity project that satisfies every required row of the supported project matrix.
 fn unity_project(world: &World, name: &str, version: &str) -> Project {
-    let path = format!("{}/{name}", world.home);
+    let path = sb_js::path::join(&[&world.home, name]);
     for dir in ["Assets", "ProjectSettings", "Packages", ".git"] {
         fs::create_dir_all(format!("{path}/{dir}")).unwrap();
     }
@@ -68,7 +67,7 @@ impl Suite {
     }
 
     fn folder(&self, name: &str) -> String {
-        let path = format!("{}/{name}", self.world.home);
+        let path = sb_js::path::join(&[&self.world.home, name]);
         fs::create_dir_all(&path).unwrap();
         path
     }

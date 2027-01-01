@@ -3,7 +3,6 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
-#![cfg(unix)]
 
 mod w10_set1_world;
 
@@ -13,8 +12,8 @@ use std::rc::Rc;
 
 use sb_app::core::setup_doctor::run_doctor_command;
 use sb_config::config::config::reset_config_cache;
-use sb_js::json::{self, Value};
-use w10_set1_world::{World, write};
+use sb_js::json::Value;
+use w10_set1_world::{World, fixture, write};
 
 fn get<'a>(value: &'a Value, key: &str) -> &'a Value {
     value.as_object().and_then(|o| o.get(key)).unwrap()
@@ -33,11 +32,7 @@ fn items(value: &Value) -> &[Value] {
 
 #[test]
 fn every_recorded_diagnosis() {
-    let fixture = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../fixtures/sb-app/W10-SET1/doctor.json"
-    );
-    let fixture = json::parse(&sb_replay::read_to_string(fixture).unwrap()).unwrap();
+    let fixture = fixture("doctor");
     for case in items(get(&fixture, "cases")) {
         let name = text(get(case, "name"));
         let mut world = World::new();

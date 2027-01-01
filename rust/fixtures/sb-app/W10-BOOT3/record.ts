@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync,
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson } from "../W10-SET1/windows.js";
 import {
   buildEvidenceFromToolResult,
   looksLikePlayer,
@@ -210,8 +211,8 @@ const contents: [string, string][] = [
   ["a blank receipt field", '{"receipt":"   "}'],
 ];
 for (const [label, content] of contents) {
-  const real = content.split("$ROOT").join(out);
-  const masked = (value: unknown) => JSON.parse(JSON.stringify(value ?? null).split(out).join("$ROOT"));
+  const real = content.split("$ROOT").join(inJson(out));
+  const masked = (value: unknown) => JSON.parse(JSON.stringify(value ?? null).split(inJson(out)).join("$ROOT"));
   record.case(`verdict: ${label}`, "parsePlayerBuildOutput", { files: built, content }, () => masked(parsePlayerBuildOutput(real)));
   for (const isError of [false, true]) {
     record.case(`evidence: ${label}, isError ${isError}`, "buildEvidenceFromToolResult", { files: built, content, isError }, () =>

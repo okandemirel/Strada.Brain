@@ -1,13 +1,13 @@
 //! `src/daemon/deployment/deployment-executor.realfs.test.ts`: real scripts, real SQLite. The
-//! original skips the cases that need a `#!` script on Windows, and so does the whole file.
-#![cfg(unix)]
+//! original skips the cases that need a `#!` script on Windows, which cannot start one. Here
+//! they run there through a program laid beside the script (`deploy_common::win_sh`).
 #![allow(clippy::unwrap_used)]
 
 mod deploy_common;
 
 use std::rc::Rc;
 
-use deploy_common::{Project, config, logs, real};
+use deploy_common::{Project, logs, real};
 use sb_daemon::daemon::deployment::deployment_executor::{
     DeploymentExecutor, DeploymentExecutorOptions, Proposal,
 };
@@ -19,6 +19,34 @@ use sb_js::json::Value;
 use sb_proc::host::SystemHost;
 use sb_rt::start;
 use sb_sqlite::{Db, Handle};
+
+/// The configured path of a script a case runs. On Windows it has no extension, so that a
+/// spawn of it finds the program beside it.
+fn runnable(name: &str) -> String {
+    let name = if cfg!(windows) {
+        name.trim_end_matches(".sh")
+    } else {
+        name
+    };
+    format!("scripts/{name}")
+}
+
+/// A script the system can run.
+fn script(project: &Project, name: &str, body: &str) {
+    #[cfg(unix)]
+    project.script(name, body, true);
+    #[cfg(windows)]
+    {
+        let file = project.script(name.trim_end_matches(".sh"), body, true);
+        deploy_common::win_sh::beside(std::path::Path::new(&file));
+    }
+}
+
+fn config() -> DeploymentConfig {
+    let mut config = deploy_common::config();
+    config.script_path = Some(runnable("deploy.sh"));
+    config
+}
 
 fn database() -> (Db, Handle) {
     let db = Db::spawn().unwrap();
@@ -76,7 +104,7 @@ fn row(executor: &DeploymentExecutor, id: &str) -> DeploymentLogEntry {
 
 fn rolled_back_config() -> DeploymentConfig {
     let mut with = config();
-    with.rollback_script_path = Some("scripts/rollback.sh".to_owned());
+    with.rollback_script_path = Some(runnable("rollback.sh"));
     with
 }
 
@@ -84,8 +112,8 @@ fn rolled_back_config() -> DeploymentConfig {
 fn counts_as_failed_keeps_why_the_deploy_failed_and_records_who_approved_it() {
     real(async {
         let p = Project::new();
-        p.script("deploy.sh", "echo 'migration 42 failed' >&2\nexit 3", true);
-        p.script("rollback.sh", "echo 'rolled back'", true);
+        script(&p, "deploy.sh", "echo 'migration 42 failed' >&2\nexit 3");
+        script(&p, "rollback.sh", "echo 'rolled back'");
         let executor = executor_for(&p, rolled_back_config());
         let id = executor.log_proposal(None).unwrap();
         let result = executor
@@ -111,8 +139,8 @@ fn counts_as_failed_keeps_why_the_deploy_failed_and_records_who_approved_it() {
 fn keeps_the_deploys_error_and_adds_the_rollbacks_when_the_rollback_fails_too() {
     real(async {
         let p = Project::new();
-        p.script("deploy.sh", "echo 'deploy broke' >&2\nexit 1", true);
-        p.script("rollback.sh", "echo 'rollback broke' >&2\nexit 1", true);
+        script(&p, "deploy.sh", "echo 'deploy broke' >&2\nexit 1");
+        script(&p, "rollback.sh", "echo 'rollback broke' >&2\nexit 1");
         let executor = executor_for(&p, rolled_back_config());
         let id = executor.log_proposal(None).unwrap();
         executor.execute(approved(&id, None)).await.unwrap();
@@ -171,7 +199,7 @@ fn with_no_deployment_script_configured_ends_as_failed_with_the_reason_and_the_a
 fn while_another_deploy_runs_ends_as_failed_and_leaves_the_running_deploys_row_alone() {
     real(async {
         let p = Project::new();
-        p.script("deploy.sh", "exit 0", true);
+        script(&p, "deploy.sh", "exit 0");
         let executor = executor_for(&p, config());
         let running = executor.log_proposal(None).unwrap();
         let second = executor.log_proposal(None).unwrap();
@@ -224,13 +252,15 @@ fn ends_as_failed_when_the_next_runtime_builds_its_executor_and_counts_as_one() 
     });
 }
 
+// Mode bits; Windows has the `on_windows_` cases below in their place.
+#[cfg(unix)]
 #[test]
 fn an_unrunnable_post_verify_script_fails_verification_and_rolls_the_live_release_back() {
     real(async {
         let p = Project::new();
-        p.script("deploy.sh", "touch deployed", true);
+        script(&p, "deploy.sh", "touch deployed");
         p.script("verify.sh", "exit 0", false);
-        p.script("rollback.sh", "touch rolledback", true);
+        script(&p, "rollback.sh", "touch rolledback");
         let mut with = rolled_back_config();
         with.post_script_path = Some("scripts/verify.sh".to_owned());
         let executor = executor_for(&p, with);
@@ -247,11 +277,13 @@ fn an_unrunnable_post_verify_script_fails_verification_and_rolls_the_live_releas
     });
 }
 
+// Mode bits; Windows has the `on_windows_` cases below in their place.
+#[cfg(unix)]
 #[test]
 fn an_unrunnable_post_verify_script_with_no_rollback_ends_the_row_as_post_verify_failed() {
     real(async {
         let p = Project::new();
-        p.script("deploy.sh", "exit 0", true);
+        script(&p, "deploy.sh", "exit 0");
         p.script("verify.sh", "exit 0", false);
         let mut with = config();
         with.post_script_path = Some("scripts/verify.sh".to_owned());
@@ -264,6 +296,8 @@ fn an_unrunnable_post_verify_script_with_no_rollback_ends_the_row_as_post_verify
     });
 }
 
+// Mode bits; Windows has the `on_windows_` cases below in their place.
+#[cfg(unix)]
 #[test]
 fn an_unrunnable_deploy_script_ends_the_approved_row_as_failed_with_the_reason() {
     real(async {
@@ -282,5 +316,69 @@ fn an_unrunnable_deploy_script_ends_the_approved_row_as_failed_with_the_reason()
         assert_eq!(said(&row.approved_by), "bob");
         assert_eq!(executor.get_stats(None).unwrap().failed, 1.0);
         assert!(!executor.is_in_progress());
+    });
+}
+
+/// Without a program beside it a `.sh` file passes validation there and cannot be started.
+#[cfg(windows)]
+#[test]
+fn on_windows_a_deploy_script_that_cannot_start_ends_the_approved_row_as_failed() {
+    real(async {
+        let p = Project::new();
+        p.script("deploy.sh", "exit 0", true);
+        let mut with = config();
+        with.script_path = Some("scripts/deploy.sh".to_owned());
+        let executor = executor_for(&p, with);
+        let id = executor.log_proposal(None).unwrap();
+        let result = executor.execute(approved(&id, Some("bob"))).await.unwrap();
+        assert!(!result.success);
+        let row = row(&executor, &id);
+        assert_eq!(said(&row.status), "failed");
+        assert!(said(&row.error).contains("spawn"));
+        assert_eq!(said(&row.approved_by), "bob");
+        assert_eq!(executor.get_stats(None).unwrap().failed, 1.0);
+        assert!(!executor.is_in_progress());
+    });
+}
+
+#[cfg(windows)]
+#[test]
+fn on_windows_a_post_verify_script_that_cannot_start_rolls_the_live_release_back() {
+    real(async {
+        let p = Project::new();
+        script(&p, "deploy.sh", "touch deployed");
+        p.script("verify.sh", "exit 0", true);
+        script(&p, "rollback.sh", "touch rolledback");
+        let mut with = rolled_back_config();
+        with.post_script_path = Some("scripts/verify.sh".to_owned());
+        let executor = executor_for(&p, with);
+        let id = executor.log_proposal(None).unwrap();
+        let result = executor.execute(approved(&id, None)).await.unwrap();
+        assert!(!result.success);
+        assert!(p.has("deployed"));
+        assert!(p.has("rolledback"));
+        let row = row(&executor, &id);
+        assert_eq!(said(&row.status), "rollback_completed");
+        assert!(said(&row.error).contains("spawn"));
+        assert_eq!(executor.get_stats(None).unwrap().failed, 1.0);
+        assert!(!executor.is_in_progress());
+    });
+}
+
+#[cfg(windows)]
+#[test]
+fn on_windows_a_post_verify_script_that_cannot_start_with_no_rollback_ends_as_post_verify_failed() {
+    real(async {
+        let p = Project::new();
+        script(&p, "deploy.sh", "exit 0");
+        p.script("verify.sh", "exit 0", true);
+        let mut with = config();
+        with.post_script_path = Some("scripts/verify.sh".to_owned());
+        let executor = executor_for(&p, with);
+        let id = executor.log_proposal(None).unwrap();
+        executor.execute(approved(&id, None)).await.unwrap();
+        let row = row(&executor, &id);
+        assert_eq!(said(&row.status), "post_verify_failed");
+        assert!(said(&row.error).contains("spawn"));
     });
 }

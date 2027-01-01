@@ -1,14 +1,17 @@
 //! A real Ctrl-C while `strada daemon` waits for a job: the waiting stops, the process goes on,
 //! and SIGINT ends it again afterwards. A binary of its own, since the signal is the process's.
 
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 
+#[cfg(unix)]
 mod w10_cli1_world;
 
+#[cfg(unix)]
 use sb_js::json::{Value, parse};
 
+// Reads the disposition of a Unix signal.
+#[cfg(unix)]
 #[test]
 fn a_real_ctrl_c_stops_the_waiting_and_leaves_the_default_behind() {
     let id = "0f8fad5b-d9cb-469f-a165-70867728950e";

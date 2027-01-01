@@ -1,6 +1,5 @@
 //! `src/daemon/deployment/validate-script-path.test.ts`. The original mocks `accessSync`;
 //! here the files are on disk with the permission each case speaks of.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod deploy_common;
@@ -8,6 +7,7 @@ mod deploy_common;
 use deploy_common::{Project, script_at};
 use sb_daemon::daemon::deployment::deployment_types::DeployError;
 use sb_daemon::daemon::deployment::validate_script_path::validate_script_path;
+use sb_js::path::join;
 
 fn with_files() -> Project {
     let project = Project::new();
@@ -26,7 +26,7 @@ fn accepted(path: &str, expected: &str) {
     let project = with_files();
     assert_eq!(
         validate_script_path(path, &project.root()).unwrap(),
-        format!("{}{expected}", project.root())
+        join(&[&project.root(), expected])
     );
 }
 
@@ -50,6 +50,8 @@ fn accepts_a_script_at_the_project_root_level() {
     accepted("deploy.sh", "/deploy.sh");
 }
 
+// Mode bits; Windows has the case below in its place.
+#[cfg(unix)]
 #[test]
 fn verifies_the_file_is_executable_via_access_sync_with_x_ok() {
     let project = with_files();
@@ -61,11 +63,8 @@ fn verifies_the_file_is_executable_via_access_sync_with_x_ok() {
 
 #[test]
 fn returns_fully_resolved_absolute_path() {
-    assert!(
-        validate("scripts/../scripts/deploy.sh")
-            .unwrap()
-            .starts_with('/')
-    );
+    let resolved = validate("scripts/../scripts/deploy.sh").unwrap();
+    assert!(std::path::Path::new(&resolved).is_absolute(), "{resolved}");
 }
 
 #[test]
@@ -103,6 +102,8 @@ fn throws_when_the_script_does_not_exist() {
     refused("scripts/missing.sh", "not found or not executable");
 }
 
+// Mode bits; Windows has the case below in its place.
+#[cfg(unix)]
 #[test]
 fn throws_when_the_script_is_not_executable() {
     let project = with_files();
@@ -111,11 +112,37 @@ fn throws_when_the_script_is_not_executable() {
     assert!(error.message.contains("not found or not executable"));
 }
 
+/// `accessSync(file, X_OK)` there asks only whether the file is there.
+#[cfg(windows)]
+#[test]
+fn on_windows_a_script_without_the_execute_bit_is_accepted() {
+    let project = with_files();
+    let script = project.script("readonly.sh", "exit 0", false);
+    assert_eq!(
+        validate_script_path("scripts/readonly.sh", &project.root()).unwrap(),
+        script
+    );
+}
+
+/// libuv's `access` does not follow a link there (`GetFileAttributesW`), and the failed
+/// `realpathSync` leaves the path as resolved.
+#[cfg(windows)]
+#[test]
+fn on_windows_a_link_to_nothing_passes_as_the_resolved_path() {
+    let project = with_files();
+    let link = join(&[&project.root(), "dangling.sh"]);
+    sb_log::node_fs::symlink("nowhere", &link).unwrap();
+    assert_eq!(
+        validate_script_path("dangling.sh", &project.root()).unwrap(),
+        link
+    );
+}
+
 #[test]
 fn includes_the_resolved_path_in_the_access_error_message() {
     let project = with_files();
     let error = validate_script_path("scripts/missing.sh", &project.root()).unwrap_err();
-    let resolved = format!("{}/scripts/missing.sh", project.root());
+    let resolved = join(&[&project.root(), "scripts/missing.sh"]);
     assert!(error.message.contains(&resolved));
 }
 
@@ -136,7 +163,7 @@ fn accepts_valid_script_even_when_project_root_has_trailing_separator() {
     let root = format!("{}/", project.root());
     assert_eq!(
         validate_script_path("scripts/deploy.sh", &root).unwrap(),
-        format!("{}/scripts/deploy.sh", project.root())
+        join(&[&project.root(), "scripts/deploy.sh"])
     );
 }
 
@@ -153,7 +180,7 @@ fn rejects_absolute_path_outside_project_root() {
 #[test]
 fn accepts_absolute_path_that_happens_to_be_inside_project_root() {
     let project = with_files();
-    let inside = format!("{}/scripts/deploy.sh", project.root());
+    let inside = join(&[&project.root(), "scripts/deploy.sh"]);
     assert_eq!(
         validate_script_path(&inside, &project.root()).unwrap(),
         inside

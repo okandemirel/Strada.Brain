@@ -2,6 +2,7 @@
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pin } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson, lay, windows } from "./windows.js";
 
 const home = process.env.HOME!;
 process.env.STRADA_SOURCE_CHECKOUT = "false";
@@ -10,9 +11,9 @@ process.env.STRADA_INSTALL_ROOT = join(home, "install");
 const NOW = 1_700_000_000_000;
 pin({ now: NOW });
 const bin = join(home, "bin");
-process.env.PATH = `${bin}:/usr/bin:/bin`;
+process.env.PATH = windows ? bin : `${bin}:/usr/bin:/bin`;
 
-const mask = (text: string) => text.split(home).join("<HOME>");
+const mask = (text: string) => text.split(inJson(home)).join("<HOME>").split(home).join("<HOME>");
 const sink: string[] = [];
 globalThis.fetch = (async (input: unknown) => {
   sink.push(String(input));
@@ -102,6 +103,7 @@ async function main() {
     for (const name of ["claude", "codex", "npm", "git", "gh", "which"]) {
       write(join(bin, name), `#!/bin/sh\n${c.programs?.[name] ?? "exit 1"}\n`);
       chmodSync(join(bin, name), 0o755);
+      lay(join(bin, name));
     }
     for (const name of c.dirs ?? []) mkdirSync(join(home, name), { recursive: true });
     for (const [name, text] of Object.entries(c.files ?? {})) write(join(home, name), text);

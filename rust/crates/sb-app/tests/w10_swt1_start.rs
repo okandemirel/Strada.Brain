@@ -1,6 +1,5 @@
 //! `startApp` over a `bootstrap` the test passes: what it is called with, and how a start that
 //! fails or is refused ends.
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 
@@ -53,7 +52,7 @@ impl World {
 
     fn env(&self) -> Env {
         let home = self.home();
-        [
+        let mut env: Env = [
             // Built from two pieces: it is nobody's.
             (
                 "ANTHROPIC_API_KEY",
@@ -66,7 +65,12 @@ impl World {
         ]
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value))
-        .collect()
+        .collect();
+        // `os.homedir()` there.
+        if cfg!(windows) {
+            env.insert("USERPROFILE".to_owned(), home);
+        }
+        env
     }
 
     fn cli(&self, boot: Boot) -> Rc<Cli> {

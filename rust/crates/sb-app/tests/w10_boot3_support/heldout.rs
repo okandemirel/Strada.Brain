@@ -483,7 +483,8 @@ fn load_triggers(case: &Case, root: &str) -> Outcome {
     let mut seen = seen.as_object().unwrap().clone();
     seen.insert("logged", Value::Array(logged.collect()));
     let json = sb_js::json::stringify(&Value::Object(seen)).unwrap();
-    Outcome::ok(sb_js::json::parse(&json.replace(root, "$ROOT")).unwrap())
+    let masked = json.replace(&root.replace('\\', r"\\"), "$ROOT");
+    Outcome::ok(sb_js::json::parse(&masked).unwrap())
 }
 
 /// A configuration of nothing but what loading one asks for.

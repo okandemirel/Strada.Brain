@@ -1,13 +1,11 @@
 //! `src/core/bootstrap-stages/stage-runtime-build.test.ts`: the build tool's answer as build
 //! evidence, and the adapters between the campaign and the Unity tools.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 mod w10_boot3_support;
 
 use std::cell::Cell;
-use std::os::unix::fs::PermissionsExt;
 use std::rc::Rc;
 
 use sb_acceptance::campaign::scope_types::{AcceptanceSuiteRunner, SuiteFilter};
@@ -66,7 +64,7 @@ impl Artifacts {
     }
 
     fn mode(&self, name: &str, mode: u32) {
-        std::fs::set_permissions(self.at(name), std::fs::Permissions::from_mode(mode)).unwrap();
+        sb_log::node_fs::set_mode(self.at(name), mode).unwrap();
     }
 
     fn program(&self, name: &str, bytes: impl AsRef<[u8]>) -> String {

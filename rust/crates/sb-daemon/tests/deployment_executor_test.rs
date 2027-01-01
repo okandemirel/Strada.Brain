@@ -1,6 +1,5 @@
 //! `src/daemon/deployment/deployment-executor.test.ts`. The original mocks the database; here
 //! it is a real SQLite database in memory, and the script files are there to be found.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod deploy_common;

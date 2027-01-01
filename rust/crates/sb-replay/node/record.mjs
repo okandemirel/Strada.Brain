@@ -46,6 +46,8 @@ try {
       SB_REPLAY_OUT: out,
       // Draws other inputs than the fixture holds, to check a port against ones it never saw.
       ...(process.env.SB_SEED === undefined ? {} : { SB_SEED: process.env.SB_SEED }),
+      // `rust/ci/record-windows.mjs` built it, for a recorder's `sh` stand-ins.
+      ...(process.env.SB_SH_SHIM === undefined ? {} : { SB_SH_SHIM: process.env.SB_SH_SHIM }),
     },
   });
   // A recorded key, invented as it is, must not look like a leak in a public repository.

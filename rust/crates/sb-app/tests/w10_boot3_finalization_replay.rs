@@ -1,7 +1,6 @@
 //! The channel's start against what the original did, logged and reported
 //! (`fixtures/sb-app/W10-BOOT3/record-finalization.ts`).
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 mod boot_drive;
@@ -155,6 +154,12 @@ fn start(case: &Case) -> Outcome {
     .into_iter()
     .map(|(name, value)| (name.to_owned(), value))
     .collect();
+    // `os.tmpdir()` reads these there.
+    if cfg!(windows) {
+        for name in ["TEMP", "TMP"] {
+            env.insert(name.to_owned(), format!("{root}/{folder}"));
+        }
+    }
     for (name, value) in get(input, "envs").as_object().unwrap().iter() {
         env.insert(name.to_string_lossy(), text(value));
     }

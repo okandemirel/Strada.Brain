@@ -5,6 +5,8 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
 pub mod masks;
+#[cfg(windows)]
+pub mod win_sh;
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -64,9 +66,9 @@ impl Project {
         self.0.path()
     }
 
-    #[cfg(unix)]
     pub fn script(&self, name: &str, body: &str, executable: bool) -> String {
-        script_at(&self.0.join(&format!("scripts/{name}")), body, executable)
+        let file = sb_js::path::join(&[&self.root(), "scripts", name]);
+        script_at(&file, body, executable)
     }
 
     pub fn has(&self, name: &str) -> bool {
@@ -74,12 +76,11 @@ impl Project {
     }
 }
 
-#[cfg(unix)]
+/// On Windows a mode without the execute bit changes nothing.
 pub fn script_at(file: &str, body: &str, executable: bool) -> String {
-    use std::os::unix::fs::PermissionsExt;
     std::fs::write(file, format!("#!/bin/sh\n{body}\n")).unwrap();
     let mode = if executable { 0o755 } else { 0o644 };
-    std::fs::set_permissions(file, std::fs::Permissions::from_mode(mode)).unwrap();
+    sb_log::node_fs::set_mode(file, mode).unwrap();
     file.to_owned()
 }
 

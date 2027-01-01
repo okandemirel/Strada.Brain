@@ -50,9 +50,19 @@ pub fn beside(script: &Path) {
     std::fs::copy(shim, script.with_extension("exe")).unwrap();
 }
 
+/// A `sh` stand-in as a program by its name: [`beside`] for a spawn, and a `.cmd` for a call
+/// through the command processor, which looks for `npm.cmd`.
+#[allow(dead_code)]
+pub fn program(script: &Path) {
+    beside(script);
+    let name = script.file_name().unwrap().to_string_lossy();
+    let forward = format!("@\"%~dp0{name}.exe\" %*\r\n");
+    std::fs::write(script.with_extension("cmd"), forward).unwrap();
+}
+
 /// The `sh` of the Git for Windows whose `git.exe` is on PATH.
 #[allow(dead_code)]
-fn sh() -> std::path::PathBuf {
+pub fn sh() -> std::path::PathBuf {
     let path = std::env::var_os("PATH").unwrap();
     std::env::split_paths(&path)
         .filter(|dir| dir.join("git.exe").is_file())

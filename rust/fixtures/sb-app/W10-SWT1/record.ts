@@ -13,9 +13,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson, lay, windows } from "../W10-SET1/windows.js";
 
 const record = recorder("sb-app/W10-SWT1");
-const repository = fileURLToPath(new URL("../../../../", import.meta.url)).replace(/\/$/, "");
+const repository = fileURLToPath(new URL("../../../../", import.meta.url)).replace(/[\\/]$/, "");
 const preload = (path: string): string => pathToFileURL(join(repository, path)).href;
 const VERSION = (JSON.parse(readFileSync(join(repository, "package.json"), "utf8")) as { version: string }).version;
 
@@ -88,11 +89,18 @@ async function run(setup: Setup): Promise<unknown> {
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(home, path)), { recursive: true });
     writeFileSync(join(home, path), fill(content));
-    if (path.startsWith("bin/")) chmodSync(join(home, path), 0o755);
+    if (path.startsWith("bin/")) {
+      chmodSync(join(home, path), 0o755);
+      lay(join(home, path));
+    }
   }
   const env: Record<string, string> = {
-    PATH: `${home}/bin:/usr/bin:/bin`,
+    PATH: windows ? join(home, "bin") : `${home}/bin:/usr/bin:/bin`,
     HOME: home,
+    // `os.homedir()`, the state root and what starting a program takes there.
+    ...(windows
+      ? { USERPROFILE: home, TEMP: home, TMP: home, STRADA_HOME: join(home, ".strada"), SystemRoot: process.env.SystemRoot!, ComSpec: process.env.ComSpec!, PATHEXT: process.env.PATHEXT! }
+      : {}),
     TMPDIR: home,
     TZ: "UTC",
     LANG: "en_US.UTF-8",
@@ -131,6 +139,7 @@ async function run(setup: Setup): Promise<unknown> {
   clearTimeout(limit);
   const clean = (text: string): string =>
     text
+      .replaceAll(inJson(home), "<home>")
       .replaceAll(home, "<home>")
       .replaceAll(install, "<install>")
       .replaceAll(repository, "<repository>")

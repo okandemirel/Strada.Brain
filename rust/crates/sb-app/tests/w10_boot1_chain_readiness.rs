@@ -2,7 +2,6 @@
 //! and boot, must give one verdict. No program is started and no request leaves the process.
 
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
-#![cfg(unix)]
 
 mod w10_boot1_support;
 mod w10_set1_world;
@@ -140,7 +139,7 @@ impl Suite {
     }
 
     fn config_root(&self) -> String {
-        format!("{}/.strada", self.world.home)
+        sb_js::path::join(&[&self.world.home, ".strada"])
     }
 
     /// `makeConfig()`.

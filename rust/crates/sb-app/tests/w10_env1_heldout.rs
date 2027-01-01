@@ -2,12 +2,14 @@
 //! shape, and reloads. Each case is a process of its own; what it holds after the adoption and
 //! after each reload is compared with the original's `process.env`, child and clock. The map the
 //! composition takes and the host `sb-config` reads must say the same.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
+#[cfg(windows)]
+#[allow(dead_code)]
+#[path = "win_fakes/mod.rs"]
+mod win_fakes;
+
 use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -16,6 +18,9 @@ use sb_log::runtime_paths::{self, Env, RuntimePathOptions};
 use sb_replay::{Case, Outcome, TempDir};
 
 const CHILD: &str = "W10_ENV1_HELDOUT_CASE";
+/// Where the Windows stand-in for `env -0` writes.
+#[cfg(windows)]
+const PRINT: &str = "W10_ENV1_HELDOUT_PRINT";
 
 const NAMES: [&str; 6] = [
     "HOME",
@@ -70,16 +75,67 @@ fn write_files(root: &Path, files: &Value) {
             continue;
         };
         if let Some(target) = content.strip_prefix('@') {
-            std::os::unix::fs::symlink(target, path).unwrap();
+            sb_log::node_fs::symlink(target, path.to_str().unwrap()).unwrap();
         } else {
             let filled = content.replace("<root>", root.to_str().unwrap());
             std::fs::write(&path, bytes(&filled)).unwrap();
             if name.to_string_lossy().starts_with("bin/") {
-                let mode = std::fs::Permissions::from_mode(0o755);
-                std::fs::set_permissions(&path, mode).unwrap();
+                sb_log::node_fs::set_mode(&path, 0o755).unwrap();
+                #[cfg(windows)]
+                win_fakes::program(&path);
             }
         }
     }
+}
+
+/// A value of the process. Windows holds text only: bytes that are none cannot be set there.
+fn held(value: Vec<u8>) -> Option<OsString> {
+    #[cfg(unix)]
+    {
+        Some(std::os::unix::ffi::OsStringExt::from_vec(value))
+    }
+    #[cfg(windows)]
+    {
+        String::from_utf8(value).ok().map(OsString::from)
+    }
+}
+
+/// `env -0`: the environment a child that is handed `process.env` finds.
+fn printed_environment() -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        let mut command = Command::new("/usr/bin/env");
+        runtime_paths::apply_env(&mut command);
+        command.arg("-0").output().unwrap().stdout
+    }
+    // Git's `env` would rewrite the paths: this program prints itself.
+    #[cfg(windows)]
+    {
+        let dir = TempDir::new().unwrap();
+        let out = dir.join("env");
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        runtime_paths::apply_env(&mut command);
+        let ran = command
+            .args(["--exact", "printer", "--test-threads=1"])
+            .env(PRINT, &out)
+            .output()
+            .unwrap();
+        assert!(ran.status.success(), "{ran:?}");
+        std::fs::read(out).unwrap()
+    }
+}
+
+/// The child of [`printed_environment`]. Nothing when run as a test.
+#[cfg(windows)]
+#[test]
+fn printer() {
+    let Some(out) = std::env::var_os(PRINT) else {
+        return;
+    };
+    let entries: Vec<String> = std::env::vars()
+        .map(|(name, value)| format!("{name}={value}"))
+        .collect();
+    std::fs::write(out, entries.join("\0")).unwrap();
 }
 
 fn view(env: &Env) -> Vec<(String, String)> {
@@ -110,9 +166,7 @@ fn look(prepared: &Env) -> Value {
         values,
         "the tools' host"
     );
-    let mut command = Command::new("/usr/bin/env");
-    runtime_paths::apply_env(&mut command);
-    let printed = command.arg("-0").output().unwrap().stdout;
+    let printed = printed_environment();
     let mut child: Vec<String> = printed
         .split(|b| *b == 0)
         .map(latin1)
@@ -127,7 +181,8 @@ fn look(prepared: &Env) -> Value {
     assert!(read.is_ok(), "{:?}", read.err());
     let tests = Env::from([("VITEST".to_owned(), "1".to_owned())]);
     let tmp = sb_learning::agents::tool_failure_archive::tool_failure_archive_root(&tests);
-    let tmp = tmp.strip_suffix("/strada-tool-failures").unwrap();
+    let folder = format!("{}strada-tool-failures", std::path::MAIN_SEPARATOR);
+    let tmp = tmp.strip_suffix(&folder).unwrap();
     let (id, zone) = sb_js::date::system_zone();
     assert_eq!(host.time_zone.as_deref(), id, "the zone of sb-config");
     let told = runtime_paths::env_var("TZ").is_some();
@@ -205,6 +260,23 @@ fn a_dotenv_of_any_shape_is_laid_as_the_original_lays_it() {
         let dir = TempDir::new().unwrap();
         let root = sb_log::node_fs::canonicalize(dir.path()).unwrap();
         let shown = root.to_str().unwrap();
+        let given: Vec<(String, Option<OsString>)> = texts(case.input.get("env"))
+            .iter()
+            .map(|entry| match entry.split_once('=') {
+                Some((name, value)) => {
+                    let value = held(bytes(&value.replace("<root>", shown)));
+                    (name.to_owned(), value)
+                }
+                None => (entry.strip_prefix('-').unwrap().to_owned(), None),
+            })
+            .collect();
+        // Only a Unix process can be given a value that is no text.
+        let unsayable = texts(case.input.get("env"))
+            .iter()
+            .any(|entry| entry.contains('=') && held(bytes(entry)).is_none());
+        if unsayable {
+            continue;
+        }
         write_files(&root, case.input.get("files").unwrap());
         let mut run = Command::new(std::env::current_exe().unwrap());
         run.args(["--exact", "child", "--nocapture", "--test-threads=1"])
@@ -221,13 +293,16 @@ fn a_dotenv_of_any_shape_is_laid_as_the_original_lays_it() {
             .env("STRADA_SOURCE_CHECKOUT", "false")
             .env("W10_ENV1_HELDOUT_ROOT", &root)
             .env(CHILD, &case.name);
-        for entry in texts(case.input.get("env")) {
-            match entry.split_once('=') {
-                Some((name, value)) => run.env(
-                    name,
-                    OsString::from_vec(bytes(&value.replace("<root>", shown))),
-                ),
-                None => run.env_remove(entry.strip_prefix('-').unwrap()),
+        // `os.homedir()` and `os.tmpdir()` there.
+        if cfg!(windows) {
+            run.env("USERPROFILE", root.join("home"))
+                .env("TEMP", &root)
+                .env("TMP", &root);
+        }
+        for (name, value) in given {
+            match value {
+                Some(value) => run.env(name, value),
+                None => run.env_remove(name),
             };
         }
         let output = run.output().unwrap();
@@ -254,7 +329,10 @@ fn a_dotenv_of_any_shape_is_laid_as_the_original_lays_it() {
             .filter_map(|line| line.find("[dotenv").and_then(|at| line.get(at..)))
             .map(Value::from);
         let got = json::stringify(&Value::Object(Object::from_iter([
-            ("seen", json::parse(&seen.replace(shown, "<root>")).unwrap()),
+            (
+                "seen",
+                json::parse(&seen.replace(&shown.replace('\\', r"\\"), "<root>")).unwrap(),
+            ),
             ("said", Value::Array(said.collect())),
         ])))
         .unwrap();

@@ -1,7 +1,6 @@
 //! The product's file-watch backend and symbolic links, against what the original's trigger
 //! reported (`fixtures/sb-app/W10-BOOT1/record-check.ts`).
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::cell::RefCell;
@@ -47,19 +46,28 @@ fn list(value: &Value) -> &[Value] {
 }
 
 fn run(base: &str, op: &[Value]) {
-    let path = format!("{base}/{}", text(&op[1]));
-    let second = || format!("{base}/{}", text(&op[2]));
+    let path = sb_js::path::join(&[base, &text(&op[1])]);
+    let second = || sb_js::path::join(&[base, &text(&op[2])]);
     match text(&op[0]).as_str() {
         "mkdir" => fs::create_dir_all(path).unwrap(),
         "rm" if fs::symlink_metadata(&path).unwrap().is_dir() => {
             fs::remove_dir_all(path).unwrap();
         }
-        "rm" => fs::remove_file(path).unwrap(),
+        // A link to a folder is a folder to remove on Windows.
+        "rm" => fs::remove_file(&path)
+            .or_else(|e| {
+                if cfg!(windows) {
+                    fs::remove_dir(&path)
+                } else {
+                    Err(e)
+                }
+            })
+            .unwrap(),
         "append" => {
             let mut file = fs::OpenOptions::new().append(true).open(path).unwrap();
             file.write_all(b"more").unwrap();
         }
-        "link" => std::os::unix::fs::symlink(path, second()).unwrap(),
+        "link" => sb_log::node_fs::symlink(&path, &second()).unwrap(),
         "rename" => fs::rename(path, second()).unwrap(),
         "write" => {
             fs::create_dir_all(sb_js::path::dirname(&path)).unwrap();
@@ -80,7 +88,7 @@ fn seen(trigger: &FileWatchTrigger, base: &str, from: usize) -> BTreeSet<String>
                 .path
                 .strip_prefix(base)
                 .unwrap()
-                .trim_start_matches('/');
+                .trim_start_matches(std::path::MAIN_SEPARATOR);
             format!("{} {path}", event.event.as_str())
         })
         .collect();
@@ -98,15 +106,13 @@ const SETTLED: &str = "settled-";
 /// nowhere to write to, and one that holds a link to itself reports each file so often that the
 /// trigger's buffer would fill.
 async fn settle(trigger: &FileWatchTrigger, base: &str) {
-    let root = format!("{base}/root");
+    let root = sb_js::path::join(&[base, "root"]);
     if !Path::new(&root).is_dir() || Path::new(&format!("{root}/loop")).exists() {
         return;
     }
     for at in 0..5 {
-        let path = format!(
-            "{root}/{SETTLED}{}-{at}.cs",
-            trigger.get_pending_events().len()
-        );
+        let name = format!("{SETTLED}{}-{at}.cs", trigger.get_pending_events().len());
+        let path = sb_js::path::join(&[&root, &name]);
         fs::write(&path, "x").unwrap();
         let deadline = date_now() + 60_000.0;
         while !trigger.get_pending_events().iter().any(|e| e.path == path) {
@@ -119,6 +125,12 @@ async fn settle(trigger: &FileWatchTrigger, base: &str) {
 async fn replay(name: &str, input: &Value, expected: &Value) {
     let temp = TempDir::new().unwrap();
     let base = temp.path();
+    // The system reports what changed under the long names of the folders.
+    #[cfg(windows)]
+    let base = sb_log::node_fs::canonicalize(&base)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
     for op in list(input.get("setup").unwrap()) {
         run(&base, list(op));
     }
@@ -130,7 +142,7 @@ async fn replay(name: &str, input: &Value, expected: &Value) {
             enabled: None,
             cooldown: None,
         },
-        path: format!("{base}/root"),
+        path: sb_js::path::join(&[&base, "root"]),
         pattern: None,
         debounce: Some(50.0),
         ignore: None,
@@ -158,7 +170,7 @@ async fn replay(name: &str, input: &Value, expected: &Value) {
             .iter()
             .map(text)
             .collect();
-        let fence = format!("root/fence-{at}.cs");
+        let fence = sb_js::path::join(&["root", &format!("fence-{at}.cs")]);
         if expected.contains(&format!("add {fence}")) {
             fs::write(format!("{base}/{fence}"), "x").unwrap();
         }

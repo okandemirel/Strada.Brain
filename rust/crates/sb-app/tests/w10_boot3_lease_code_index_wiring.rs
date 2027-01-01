@@ -2,7 +2,6 @@
 //! index only when its manager was given one, so each manager here is the one the stage itself
 //! built, taken from the options it hands its consumer.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 #[path = "w10_boot3_support/agents.rs"]
@@ -95,7 +94,7 @@ struct Setup {
 fn setup() -> Setup {
     let dir = TempDir::new().unwrap();
     let root = resolved(&dir);
-    let project = format!("{root}/pantry");
+    let project = sb_js::path::join(&[&root, "pantry"]);
     std::fs::create_dir_all(format!("{project}/Assets")).unwrap();
     let env = LeaseRoot::stub(&format!("{root}/leases"));
     Setup {
@@ -113,7 +112,7 @@ impl Setup {
     }
 
     fn assert_indexed(&self) {
-        let expected = (format!("{}/{REL}", self.project), SOURCE.to_owned());
+        let expected = (sb_js::path::join(&[&self.project, REL]), SOURCE.to_owned());
         assert!(
             self.index.indexed.borrow().contains(&expected),
             "{:?}",
@@ -139,7 +138,8 @@ async fn publish_through(lease: Rc<dyn WorkspaceLease>) {
     put(&format!("{}/{REL}", lease.path()), SOURCE);
     let result = lease.commit().await.unwrap();
     lease.release().await.unwrap();
-    assert_eq!(result.written, [REL]);
+    // `path.relative` names what was written.
+    assert_eq!(result.written, [sb_js::path::normalize(REL)]);
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn the_manager_both_stages_build_salvages_a_crashed_lease_into_their_index_and_a
         &format!("{orphan}/.strada-lease-owner.json"),
         &format!(
             r#"{{"pid":2147483000,"startedAt":1,"projectRoot":"{}"}}"#,
-            s.project
+            s.project.replace('\\', r"\\")
         ),
     );
     write_lease_seed(&orphan, &PersistedLeaseSeed::default());
@@ -256,7 +256,7 @@ fn the_manager_both_stages_build_salvages_a_crashed_lease_into_their_index_and_a
         );
         let published = lease.commit().await.unwrap();
         lease.release().await.unwrap();
-        assert_eq!(published.written, [added]);
+        assert_eq!(published.written, [sb_js::path::normalize(added)]);
         let undone = apply_undo(
             project.clone(),
             published.change_review.unwrap().id,
@@ -272,6 +272,6 @@ fn the_manager_both_stages_build_salvages_a_crashed_lease_into_their_index_and_a
         s.index
             .removed
             .borrow()
-            .contains(&format!("{}/{added}", s.project))
+            .contains(&sb_js::path::join(&[&s.project, added]))
     );
 }

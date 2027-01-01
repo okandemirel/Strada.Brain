@@ -1,7 +1,6 @@
 //! A save of the setup wizard reaches what the start it hands over to reads: the shared lookups
 //! the environment of a child, and the wizard itself, which serves on. One test, in a program of its own: what is laid over the
 //! environment is the whole process's.
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
@@ -25,7 +24,11 @@ use w10_set1_world::{Browser, KIMI, Mock, World, free_port};
 type Look = (Option<String>, String);
 
 fn look() -> Look {
-    let mut child = Command::new("/bin/sh");
+    #[cfg(unix)]
+    let sh = "/bin/sh";
+    #[cfg(windows)]
+    let sh = w10_set1_world::win_fakes::sh();
+    let mut child = Command::new(sh);
     runtime_paths::apply_env(&mut child);
     let said = child
         .args([

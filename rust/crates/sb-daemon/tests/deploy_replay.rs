@@ -1,7 +1,7 @@
 //! Replays `rust/fixtures/sb-daemon/W9-DMN4`: the worlds of `worlds.ts` run here as
 //! `deploy.ts` runs them on the original, with real processes. Compared: what each step
-//! returned, every spawn with its whole environment, the log lines and the events.
-#![cfg(unix)]
+//! returned, every spawn with its whole environment, the log lines and the events. Windows starts
+//! none of the worlds' `sh` scripts; its answers are recorded there (`<name>.windows.json`).
 #![allow(clippy::unwrap_used)]
 
 mod common;
@@ -10,7 +10,6 @@ mod deploy_edges;
 
 use std::cell::RefCell;
 use std::collections::HashSet;
-use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 use std::rc::{Rc, Weak};
 
@@ -556,7 +555,8 @@ impl World {
             "cancelDuring" => {
                 let running = start(execute(None));
                 let marker = format!("{}/{}", self.root, said(2).unwrap());
-                until(|| Path::new(&marker).exists()).await;
+                // A deploy that ended wrote none: Windows starts no `sh` script.
+                until(|| Path::new(&marker).exists() || running.is_settled()).await;
                 let cancelled = attempt(d.executor.cancel(), |()| done());
                 let result = attempt(running.await, |r| ok(result_value(&r)));
                 vec![
@@ -567,7 +567,7 @@ impl World {
             "while" => {
                 let running = start(execute(None));
                 let marker = format!("{}/{}", self.root, said(2).unwrap());
-                until(|| Path::new(&marker).exists()).await;
+                until(|| Path::new(&marker).exists() || running.is_settled()).await;
                 let mut inner = Vec::new();
                 for step in arg(4).as_array().unwrap() {
                     let step = step.as_array().unwrap();
@@ -754,7 +754,7 @@ fn build(
     events: Reported,
     edges: bool,
 ) -> Rc<World> {
-    let root = dir.join("project");
+    let root = sb_js::path::join(&[&dir.path(), "project"]);
     std::fs::create_dir_all(format!("{root}/home")).unwrap();
     let place = |s: &str| s.replace("$ROOT", &root);
     let at = |relative: &str| sb_js::path::resolve(&[&root, relative], String::new);
@@ -769,7 +769,7 @@ fn build(
         let mode = member(file, "mode")
             .and_then(number_of)
             .unwrap_or(f64::from(0o644));
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode as u32)).unwrap();
+        sb_log::node_fs::set_mode(&path, mode as u32).unwrap();
     }
     for link in member(input, "links")
         .and_then(Value::as_array)
@@ -777,7 +777,7 @@ fn build(
         .flatten()
     {
         let target = place(&string(member(link, "target").unwrap()));
-        symlink(target, at(&string(member(link, "path").unwrap()))).unwrap();
+        sb_log::node_fs::symlink(&target, &at(&string(member(link, "path").unwrap()))).unwrap();
     }
 
     let env = member(input, "env")
@@ -908,10 +908,30 @@ async fn play(input: Value, events: Reported, edges: bool) -> Value {
         assert!(edges || stopped.is_ok());
     }
     let trace = stringify(&blank(&Value::Array(steps))).unwrap();
-    let trace = mask_summary_time(&trace.to_string())
-        .replace(&world.root, "$ROOT")
-        .replace(&dir.path(), "$BASE");
+    let trace = mask_folders(
+        mask_summary_time(&trace.to_string()),
+        &world.root,
+        &dir.path(),
+    );
     parse(&mask_ids(&trace)).unwrap()
+}
+
+/// The world's folders as `$ROOT` and `$BASE` in the trace's JSON text, where a `\` of Windows is
+/// written twice, or four times in JSON held by a string; there also the drive of `path.resolve("/")`.
+fn mask_folders(mut trace: String, root: &str, base: &str) -> String {
+    for (folder, name) in [(root, "$ROOT"), (base, "$BASE")] {
+        let once = folder.replace('\\', "\\\\");
+        let twice = once.replace('\\', "\\\\");
+        for spelled in [twice.as_str(), once.as_str(), folder] {
+            trace = trace.replace(spelled, name);
+        }
+    }
+    if cfg!(windows) {
+        let cwd = std::env::current_dir().unwrap();
+        let drive: String = cwd.to_string_lossy().chars().take(2).collect();
+        trace = trace.replace(&format!("{drive}\\"), "$DRIVE\\");
+    }
+    trace
 }
 
 /// `BASE_CONFIG` and `BASE_ENV` of `worlds.ts`.

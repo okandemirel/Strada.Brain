@@ -3,7 +3,6 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
-#![cfg(unix)]
 
 mod w10_set1_world;
 
@@ -19,8 +18,8 @@ use sb_providers::agents::providers::provider_registry::ProviderConfig;
 use sb_providers::common::claude_cli_login::ClaudeLoginStart;
 use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult};
 use w10_set1_world::{
-    KIMI, Listing, Mock, Reply, World, assert_json, assert_matches, at, free_port, object, serve,
-    settled, write,
+    KIMI, Listing, Mock, Reply, World, assert_json, assert_matches, at, encoded, free_port, object,
+    serve, settled, write,
 };
 
 fn body_of(answers: &[(&str, &str)]) -> String {
@@ -32,11 +31,6 @@ fn text(value: &Value, path: &str) -> String {
         .and_then(Value::as_str)
         .unwrap_or_else(|| panic!("no text at {path}"))
         .to_string_lossy()
-}
-
-/// The path as a query value.
-fn encoded(path: &str) -> String {
-    path.replace('/', "%2F")
 }
 
 /// The answers of one `GET` or `POST`, with the token or without.
@@ -190,7 +184,7 @@ fn installers_log(world: &World) -> String {
 }
 
 fn unity_folder(world: &World, name: &str, folders: &[&str]) -> String {
-    let path = format!("{}/{name}", world.home);
+    let path = sb_js::path::join(&[&world.home, name]);
     for folder in folders {
         fs::create_dir_all(format!("{path}/{folder}")).unwrap();
     }
@@ -276,7 +270,7 @@ fn installs_strada_core_through_the_setup_install_dep_api() {
     let body = body_of(&[("projectPath", &project), ("package", "core")]);
     let replies = ask(&wizard, port, &[Ask::Post("/api/setup/install-dep", &body)]);
     assert_eq!(replies[0].status, 200, "{}", replies[0].body);
-    let installed = format!("{project}/Packages/Submodules/Strada.Core");
+    let installed = sb_js::path::join(&[&project, "Packages/Submodules/Strada.Core"]);
     let json = replies[0].json();
     assert_matches(&json, r#"{"success":true,"isUnityProject":true}"#);
     assert_eq!(text(&json, "installedPath"), installed);

@@ -15,6 +15,7 @@ import { describeAgo, describeRollback, describeSpan, describeUpdateEvent, descr
 import { Daemon } from "../../../../src/gateway/daemon.js";
 import { createLogger, getLogRingBuffer } from "../../../../src/utils/logger.js";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson } from "../W10-SET1/windows.js";
 
 const record = recorder("sb-app/around");
 const rand = random(Number(process.env.SB_SEED ?? 20261228));
@@ -292,7 +293,7 @@ for (let i = 0; i < 60; i += 1) {
     const env = { STRADA_HOME: process.env["STRADA_HOME"]!, ANTHROPIC_API_KEY: key, UNITY_PROJECT_PATH: path.join(root, "unity"), ...envs };
     const report = buildBootReport({ ...options, config: loadConfig(env), installRoot: path.join(root, "install") } as never);
     return {
-      report: JSON.stringify({ ...report, generatedAt: "AT" }).split(root).join("$S"),
+      report: JSON.stringify({ ...report, generatedAt: "AT" }).split(inJson(root)).join("$S"),
       markerLeft: fs.existsSync(markerPath), summary: summarizeBootReport(report), health: summarizeCapabilityHealth(report.capabilities),
     };
   });

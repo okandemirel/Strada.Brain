@@ -9,6 +9,10 @@
     dead_code
 )]
 
+#[cfg(windows)]
+#[path = "../win_fakes/mod.rs"]
+pub mod win_fakes;
+
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -139,7 +143,7 @@ impl World {
         let temp = TempDir::new().unwrap();
         let home = sb_log::node_fs::canonicalize(temp.path()).unwrap();
         let home = home.to_str().unwrap().to_owned();
-        let bin = format!("{home}/bin");
+        let bin = sb_js::path::join(&[&home, "bin"]);
         for name in ["claude", "codex", "npm", "git", "gh"] {
             write(format!("{bin}/{name}"), "#!/bin/sh\nexit 1\n");
             #[cfg(unix)]
@@ -148,14 +152,34 @@ impl World {
                 fs::set_permissions(format!("{bin}/{name}"), fs::Permissions::from_mode(0o755))
                     .unwrap();
             }
+            // There a spawn finds an `.exe` or, through the command processor, a `.cmd`.
+            #[cfg(windows)]
+            win_fakes::program(Path::new(&format!("{bin}/{name}")));
         }
-        let env = Env::from([
+        #[cfg_attr(unix, allow(unused_mut))]
+        let mut env = Env::from([
             ("HOME".to_owned(), home.clone()),
             ("PATH".to_owned(), format!("{bin}:/usr/bin:/bin")),
             ("STRADA_SOURCE_CHECKOUT".to_owned(), "false".to_owned()),
-            ("STRADA_HOME".to_owned(), format!("{home}/.strada")),
-            ("STRADA_INSTALL_ROOT".to_owned(), format!("{home}/install")),
+            (
+                "STRADA_HOME".to_owned(),
+                sb_js::path::join(&[&home, ".strada"]),
+            ),
+            (
+                "STRADA_INSTALL_ROOT".to_owned(),
+                sb_js::path::join(&[&home, "install"]),
+            ),
         ]);
+        #[cfg(windows)]
+        {
+            env.insert("PATH".to_owned(), bin.clone());
+            env.insert("USERPROFILE".to_owned(), home.clone());
+            for name in ["SystemRoot", "ComSpec", "PATHEXT"] {
+                if let Ok(value) = std::env::var(name) {
+                    env.insert(name.to_owned(), value);
+                }
+            }
+        }
         Self {
             temp,
             home,
@@ -222,8 +246,12 @@ impl World {
         Rc::new(DepsHost {
             env: self.env.clone(),
             cwd: self.home.clone(),
-            install_root: format!("{}/install", self.home),
-            platform: Platform::Posix,
+            install_root: sb_js::path::join(&[&self.home, "install"]),
+            platform: if cfg!(windows) {
+                Platform::Win32
+            } else {
+                Platform::Posix
+            },
         })
     }
 
@@ -298,6 +326,33 @@ pub async fn exchange(port: u16, request: &str) -> String {
         .split_inclusive("\r\n")
         .filter(|line| !line.to_ascii_lowercase().starts_with("date: "))
         .collect()
+}
+
+/// A recording of `fixtures/sb-app/W10-SET1`: on Windows the original's own, where one is laid
+/// beside it.
+pub fn fixture(name: &str) -> Value {
+    let base = format!(
+        "{}/../../fixtures/sb-app/W10-SET1/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let own = format!("{base}.windows.json");
+    let laid = Path::new(&own).exists() || Path::new(&format!("{own}.zst")).exists();
+    let path = if cfg!(windows) && laid {
+        own
+    } else {
+        format!("{base}.json")
+    };
+    parsed(&sb_replay::read_to_string(path).unwrap())
+}
+
+/// `home` as the text of a JSON string holds it.
+pub fn in_json(home: &str) -> String {
+    home.replace('\\', r"\\")
+}
+
+/// `encodeURIComponent`.
+pub fn encoded(text: &str) -> String {
+    sb_js::uri::encode_uri_component(&JsString::from(text)).unwrap()
 }
 
 /// A key that looks like one of a provider only once it is put together.
@@ -587,7 +642,11 @@ impl SpawnSync for Programs {
         args: &[&str],
         _options: SyncOptions,
     ) -> Result<SyncResult, AppError> {
-        let out = std::process::Command::new("/bin/sh")
+        #[cfg(unix)]
+        let sh = "/bin/sh";
+        #[cfg(windows)]
+        let sh = win_fakes::sh();
+        let out = std::process::Command::new(sh)
             .arg(format!("{}/{command}", self.bin))
             .args(args)
             .env("HOME", &self.home)

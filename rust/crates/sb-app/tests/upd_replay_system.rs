@@ -3,7 +3,6 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
-#![cfg(unix)]
 
 mod boot_drive;
 
@@ -181,7 +180,7 @@ fn crash_loop(input: &Value) -> Value {
     .unwrap();
     let mut written = fs::read_to_string(&marker)
         .unwrap()
-        .replace(&root_text, "$S");
+        .replace(&root_text.replace('\\', r"\\"), "$S");
     let at = written.find("\"at\": \"").unwrap() + 7;
     let end = at + written[at..].find('"').unwrap();
     written.replace_range(at..end, "AT");
@@ -219,14 +218,17 @@ fn boot(input: &Value) -> Value {
     )
     .unwrap();
     let mut env = Env::new();
-    env.insert("STRADA_HOME".to_owned(), format!("{root_text}/home"));
+    env.insert(
+        "STRADA_HOME".to_owned(),
+        sb_js::path::join(&[&root_text, "home"]),
+    );
     env.insert(
         "ANTHROPIC_API_KEY".to_owned(),
         format!("sk-{}", "ant-api03-invented"),
     );
     env.insert(
         "UNITY_PROJECT_PATH".to_owned(),
-        format!("{root_text}/unity"),
+        sb_js::path::join(&[&root_text, "unity"]),
     );
     if let Value::Object(envs) = get(input, "envs") {
         for (k, v) in envs.iter() {
@@ -245,7 +247,7 @@ fn boot(input: &Value) -> Value {
     reset_config_cache();
     let config = load_config(Some(&env)).unwrap();
     let options = get(input, "options");
-    let install = format!("{root_text}/install");
+    let install = sb_js::path::join(&[&root_text, "install"]);
     let snapshot = snapshot_options(&config, surroundings, install, options, None);
     let notices = get(options, "startupNotices")
         .as_array()
@@ -254,7 +256,7 @@ fn boot(input: &Value) -> Value {
     let written = json::stringify(&report_value(&report))
         .unwrap()
         .to_string()
-        .replace(&root_text, "$S");
+        .replace(&root_text.replace('\\', r"\\"), "$S");
     object(vec![
         ("report", string(&written)),
         ("markerLeft", Value::Bool(Path::new(&marker).exists())),

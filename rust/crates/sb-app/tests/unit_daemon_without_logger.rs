@@ -2,7 +2,6 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
-#![cfg(unix)]
 
 use std::rc::Rc;
 

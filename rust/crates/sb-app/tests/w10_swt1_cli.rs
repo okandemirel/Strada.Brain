@@ -1,20 +1,22 @@
 //! The program run whole: the cases of `src/tests/integration/index-cli.test.ts`, what each
 //! value of `STRADA_ENGINE` does with a command, `strada uninstall` behind a root flag, and a
 //! supervised runtime stopped by `kill`.
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 mod w10_swt1_world;
+#[cfg(windows)]
+#[allow(dead_code)]
+#[path = "win_fakes/mod.rs"]
+mod win_fakes;
 
 use std::fs;
 use std::io::Write as _;
-use std::os::unix::fs::{PermissionsExt, symlink};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use sb_replay::TempDir;
-use w10_swt1_world::{Install, repository};
+use w10_swt1_world::{Install, link, repository};
 
 struct Home {
     folder: TempDir,
@@ -40,7 +42,9 @@ impl Home {
     fn program(&self, name: &str, script: &str) {
         let file = self.at(&format!("bin/{name}"));
         fs::write(&file, format!("#!/bin/sh\n{script}\n")).unwrap();
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+        sb_log::node_fs::set_mode(&file, 0o755).unwrap();
+        #[cfg(windows)]
+        win_fakes::program(std::path::Path::new(&file));
     }
 
     fn command(&self, install: &Install, engine: Option<&str>, args: &[&str]) -> Command {
@@ -58,6 +62,18 @@ impl Home {
             .env("TMPDIR", self.folder.path())
             .env("STRADA_SOURCE_CHECKOUT", "false")
             .stdin(Stdio::null());
+        if cfg!(windows) {
+            let home = self.folder.path();
+            command
+                .env("PATH", sb_js::path::join(&[&home, "bin"]))
+                .env("USERPROFILE", &home)
+                .env("TEMP", &home)
+                .env("TMP", &home)
+                .env("STRADA_HOME", sb_js::path::join(&[&home, ".strada"]));
+            for name in ["SystemRoot", "ComSpec", "PATHEXT"] {
+                command.env(name, std::env::var_os(name).unwrap_or_default());
+            }
+        }
         if let Some(engine) = engine {
             command.env("STRADA_ENGINE", engine);
         }
@@ -107,17 +123,15 @@ fn bootable(install: &Install, home: &Home, web: u16, dashboard: u16) {
     home.program("git", "exit 1");
     fs::create_dir_all(format!("{root}/.git")).unwrap();
     fs::remove_dir(format!("{root}/node_modules")).unwrap();
-    symlink(
-        repository.join("node_modules"),
-        format!("{root}/node_modules"),
-    )
-    .unwrap();
+    link(
+        &repository.join("node_modules"),
+        &format!("{root}/node_modules"),
+    );
     fs::create_dir_all(format!("{root}/rust/crates/sb-nodehost")).unwrap();
-    symlink(
-        repository.join("rust/crates/sb-nodehost/nodehost"),
-        format!("{root}/rust/crates/sb-nodehost/nodehost"),
-    )
-    .unwrap();
+    link(
+        &repository.join("rust/crates/sb-nodehost/nodehost"),
+        &format!("{root}/rust/crates/sb-nodehost/nodehost"),
+    );
     fs::write(
         format!("{root}/.env"),
         format!(
@@ -188,13 +202,19 @@ fn doctor_with(dotenv: &str) -> (String, String) {
         .env("NO_PROXY", "127.0.0.1,localhost");
     let (_, out, err) = said(command.output().unwrap());
     let seen = fs::read_to_string(home.at("npm.env")).unwrap_or_default();
-    assert!(
-        seen.contains(&format!(
-            "STRADA_LAUNCHER_PATH={}/strada\n",
+    // On Windows the wrapper that ran the program names itself, and that name stands.
+    let launcher = if cfg!(windows) {
+        "/of/an/outer/launcher".to_owned()
+    } else {
+        format!(
+            "{}/strada",
             sb_log::node_fs::canonicalize(&install.root)
                 .unwrap()
                 .display()
-        )),
+        )
+    };
+    assert!(
+        seen.contains(&format!("STRADA_LAUNCHER_PATH={launcher}\n")),
         "{seen}{out}{err}"
     );
     (format!("{out}{err}"), seen)
@@ -242,7 +262,11 @@ fn the_dotenv_does_not_choose_the_node() {
 fn the_dotenv_does_not_reach_the_node_that_says_its_version() {
     let (install, home) = (Install::new(), Home::new());
     fs::write(home.at(".strada/.env"), "NODE_OPTIONS=--no-such-option\n").unwrap();
-    let node = home.at("bin/node");
+    let mut node = home.at("bin/node");
+    // `sh` takes a `\` of the script for an escape.
+    if cfg!(windows) {
+        node = node.replace('\\', "/");
+    }
     home.program("node", &NODE.replace("/the/real/node", &node));
     let (_, out, err) = home.run(&install, Some("rust"), &["doctor"]);
     assert!(out.contains("Detected Node.js 22.12.0."), "{out}{err}");
@@ -311,7 +335,7 @@ fn a_name_of_the_dotenv_reaches_the_node_helper() {
 /// The first `name` on the test's own `PATH`.
 fn which(name: &str) -> std::path::PathBuf {
     std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-        .map(|dir| dir.join(name))
+        .map(|dir| dir.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)))
         .find(|file| file.is_file())
         .unwrap()
 }
@@ -332,8 +356,16 @@ fn runs_the_status_command_without_falling_back_to_the_launcher_menu() {
     home.program("ps", "exit 0");
     let (code, out, err) = home.run(&install, Some("rust"), &["status"]);
     assert_eq!(code, 0, "{err}");
-    assert!(out.contains("Install root:"), "{out}");
-    assert!(out.contains("Version: v"), "{out}");
+    // The original detects no runtimes on Windows, and says so.
+    if cfg!(windows) {
+        assert!(
+            err.contains("Runtime detection is not supported on Windows."),
+            "{err}"
+        );
+    } else {
+        assert!(out.contains("Install root:"), "{out}");
+        assert!(out.contains("Version: v"), "{out}");
+    }
     assert!(!out.contains("Strada Launcher"), "{out}");
 }
 
@@ -379,9 +411,10 @@ fn start_stop_restart_and_update_go_where_strada_engine_says() {
         &["kill"],
     ] {
         let handed = format!(
-            "node {root}/scripts/source-launcher.mjs --wrapper-kind posix --wrapper-path {root}/strada {}\n",
-            args.join(" "),
-            root = install.root
+            "node {} --wrapper-kind posix --wrapper-path {} {}\n",
+            sb_js::path::join(&[&install.root, "scripts/source-launcher.mjs"]),
+            sb_js::path::join(&[&install.root, "strada"]),
+            args.join(" ")
         );
         for (engine, shown) in [(None, "unset"), (Some("node"), "node")] {
             let (code, out, err) = home.run(&install, engine, args);
@@ -409,8 +442,8 @@ fn uninstall_behind_a_root_flag_runs_the_launchers_own() {
         (
             3,
             format!(
-                "node {}/scripts/source-launcher.mjs uninstall-command --purge-config --force\n",
-                install.root
+                "node {} uninstall-command --purge-config --force\n",
+                sb_js::path::join(&[&install.root, "scripts/source-launcher.mjs"])
             )
         )
     );
@@ -425,6 +458,7 @@ fn free_port() -> u16 {
 }
 
 /// Waits for a state, however slow the machine.
+#[cfg(unix)]
 fn wait_for(what: &str, mut reached: impl FnMut() -> bool) {
     let started = Instant::now();
     while !reached() {
@@ -435,6 +469,8 @@ fn wait_for(what: &str, mut reached: impl FnMut() -> bool) {
 
 /// The whole program: `supervise` starts a runtime, and `kill` stops both, so that nothing
 /// restarts it. Nothing leaves the machine: the proxy the environment names takes no calls.
+// `strada kill` is not available on Windows.
+#[cfg(unix)]
 #[test]
 fn kill_stops_a_supervisor_and_the_runtime_it_started() {
     let (install, home) = (Install::new(), Home::new());

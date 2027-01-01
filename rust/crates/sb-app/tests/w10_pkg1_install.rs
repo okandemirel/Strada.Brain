@@ -1,16 +1,19 @@
 //! `scripts/native-binary.mjs`: installing the native program from a server on the loopback
 //! address that serves invented releases, and handing a run to it.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::collections::HashMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+#[cfg(unix)]
+use std::process::Stdio;
+use std::process::{Command, Output};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -77,9 +80,18 @@ impl Server {
     }
 }
 
+/// The name the program has in the store.
+const PROGRAM: &str = if cfg!(windows) {
+    "strada.exe"
+} else {
+    "strada"
+};
+
 fn platform() -> String {
     let os = if std::env::consts::OS == "macos" {
         "darwin"
+    } else if cfg!(windows) {
+        "win32"
     } else {
         "linux"
     };
@@ -91,8 +103,43 @@ fn platform() -> String {
     format!("{os}-{arch}")
 }
 
+/// A fake program of `version`: it says its version. Nothing runs it for more on Windows, where
+/// the package hands no run over.
+#[cfg(windows)]
+fn program(version: &str) -> Vec<u8> {
+    static BUILT: Mutex<Vec<(String, Vec<u8>)>> = Mutex::new(Vec::new());
+    let mut cache = BUILT.lock().unwrap();
+    if let Some((_, bytes)) = cache.iter().find(|(held, _)| held == version) {
+        return bytes.clone();
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let source = folder.path().join("fake.rs");
+    fs::write(
+        &source,
+        "fn main() {\n\
+             if std::env::args().nth(1).as_deref() == Some(\"--strada-native-version\") {\n\
+                 println!(\"{}\", env!(\"FAKE_VERSION\"));\n\
+             }\n\
+         }\n",
+    )
+    .unwrap();
+    let built = folder.path().join("fake.exe");
+    let made = Command::new("rustc")
+        .args(["--edition", "2024", "-o"])
+        .arg(&built)
+        .arg(&source)
+        .env("FAKE_VERSION", version)
+        .status()
+        .unwrap();
+    assert!(made.success(), "the fake was not built");
+    let bytes = fs::read(built).unwrap();
+    cache.push((version.to_owned(), bytes.clone()));
+    bytes
+}
+
 /// A fake program of `version`: it says its version, or how it was run.
-fn program(version: &str) -> String {
+#[cfg(unix)]
+fn program(version: &str) -> Vec<u8> {
     format!(
         "#!/bin/sh\n\
          if [ \"$1\" = --strada-native-version ]; then echo {version}; exit 0; fi\n\
@@ -101,6 +148,7 @@ fn program(version: &str) -> String {
          if [ \"$1\" = wait ]; then trap 'echo got TERM; exit 7' TERM; echo ready; while :; do sleep 0.1; done; fi\n\
          if [ \"$1\" = fail ]; then exit 3; fi\n"
     )
+    .into_bytes()
 }
 
 /// An install: `package.json` at a version, the scripts of this repository, a `dist` that says it
@@ -147,7 +195,7 @@ impl Install {
     }
 
     fn stored(&self, version: &str) -> PathBuf {
-        self.at(&format!("node_modules/.strada-native/{version}/strada"))
+        self.at(&format!("node_modules/.strada-native/{version}/{PROGRAM}"))
     }
 
     /// The names of the version folders and of what an install left behind.
@@ -209,7 +257,8 @@ impl Install {
     /// what was printed.
     fn install(&self, url: &str, extra: &str, kill_at: Option<&str>) -> (String, String) {
         let script = format!(
-            "const {{ installNativeBinary }} = await import(process.argv[2]);\n\
+            "const {{ pathToFileURL }} = await import('node:url');\n\
+             const {{ installNativeBinary }} = await import(pathToFileURL(process.argv[2]));\n\
              const result = await installNativeBinary({{ baseUrl: process.argv[3], {extra}\n\
                onStep: (step) => {{ if (step === process.argv[4]) process.kill(process.pid, 'SIGKILL'); }} }});\n\
              console.error(result.state);"
@@ -226,7 +275,10 @@ impl Install {
             .unwrap();
         let state = text(&done.stderr).trim().to_owned();
         if kill_at.is_some() {
+            // Windows has no signals: a process that was ended left with a code.
+            #[cfg(unix)]
             assert_eq!(done.status.signal(), Some(libc::SIGKILL), "{done:?}");
+            assert!(!done.status.success(), "{done:?}");
         } else {
             assert!(done.status.success(), "{done:?}");
         }
@@ -267,11 +319,14 @@ fn a_right_release_is_installed_once() {
         )
     );
     assert_eq!(install.store(), ["9.8.7"]);
-    let mode = fs::metadata(install.stored("9.8.7"))
-        .unwrap()
-        .permissions()
-        .mode();
-    assert_eq!(mode & 0o777, 0o755);
+    #[cfg(unix)]
+    {
+        let mode = fs::metadata(install.stored("9.8.7"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o755);
+    }
 
     let asked = server.asked();
     let (state, printed) = install.install(&server.url, "", None);
@@ -417,6 +472,8 @@ fn the_version_before_is_kept_and_older_ones_go() {
 }
 
 /// Installs, with no start between them, do not remove the program that runs.
+// No start is handed to the program on Windows, so none is marked as started.
+#[cfg(unix)]
 #[test]
 fn the_version_started_last_is_kept() {
     let server = Server::start();
@@ -465,26 +522,31 @@ fn an_update_of_the_npm_package_keeps_the_program_before() {
     // A download that fails keeps it too.
     let failed = run(&format!("{}/nowhere", server.url));
     assert!(text(&failed.stdout).contains("HTTP 404"), "{failed:?}");
-    assert!(store.join("1.0.0/strada").exists());
+    assert!(store.join("1.0.0").join(PROGRAM).exists());
     fs::remove_dir_all(&store).unwrap();
 
     let done = run(&server.url);
     assert!(text(&done.stdout).contains("installed"), "{done:?}");
-    assert!(store.join("2.0.0/strada").exists());
+    assert!(store.join("2.0.0").join(PROGRAM).exists());
     fs::remove_dir_all(&replaced).unwrap();
-    let kept = Command::new(store.join("1.0.0/strada"))
+    let kept = Command::new(store.join("1.0.0").join(PROGRAM))
         .arg("--strada-native-version")
         .output()
         .unwrap();
     assert_eq!(text(&kept.stdout), "1.0.0\n");
-    assert_eq!(
-        fs::read_to_string(store.join(".started")).unwrap(),
-        "1.0.0",
-        "the program of the running version"
-    );
+    // No start is handed over on Windows, so none is marked.
+    if !cfg!(windows) {
+        assert_eq!(
+            fs::read_to_string(store.join(".started")).unwrap(),
+            "1.0.0",
+            "the program of the running version"
+        );
+    }
 }
 
 /// A package that another user installed: its store cannot be made.
+// The package hands no run over on Windows.
+#[cfg(unix)]
 #[test]
 fn a_store_that_cannot_be_written_to_asks_for_nothing_and_says_so_once() {
     let server = Server::start();
@@ -566,14 +628,17 @@ fn an_install_killed_at_any_step_leaves_an_install_that_starts() {
         // The update was not applied: the old version with the old program.
         install.set_version("1.0.0");
         let old = install.strada(Some("rust"), &["status"]);
-        assert!(
-            text(&old.stdout).starts_with("native 1.0.0 "),
-            "{step}: {old:?}"
-        );
+        // The package hands no run over on Windows: Node starts it, whatever is stored.
+        let started = if cfg!(windows) {
+            "node app "
+        } else {
+            "native 1.0.0 "
+        };
+        assert!(text(&old.stdout).starts_with(started), "{step}: {old:?}");
         // It was: the new program, or Node when the kill came before it was in place.
         install.set_version("2.0.0");
         let new = text(&install.strada(Some("rust"), &["status"]).stdout);
-        let expected = if step == "prune" {
+        let expected = if step == "prune" && !cfg!(windows) {
             "native 2.0.0 "
         } else {
             "node app "
@@ -582,7 +647,12 @@ fn an_install_killed_at_any_step_leaves_an_install_that_starts() {
 
         // The next install finishes the job and removes what the killed one left.
         install.install(&server.url, "", None);
-        assert_eq!(install.store(), [".started", "1.0.0", "2.0.0"], "{step}");
+        let kept: &[&str] = if cfg!(windows) {
+            &["1.0.0", "2.0.0"]
+        } else {
+            &[".started", "1.0.0", "2.0.0"]
+        };
+        assert_eq!(install.store(), kept, "{step}");
     }
 }
 
@@ -609,6 +679,7 @@ fn installed(version: &str) -> Install {
     install
 }
 
+/// On Windows no run is handed over: the command says so once and Node runs it.
 #[test]
 fn the_package_command_runs_the_program_only_for_the_rust_engine() {
     let install = installed("9.8.7");
@@ -617,24 +688,37 @@ fn the_package_command_runs_the_program_only_for_the_rust_engine() {
         assert_eq!(text(&done.stdout), "node app args=status --json\n");
         assert_eq!(text(&done.stderr), "");
     }
-    let done = install.strada(Some("rust"), &["status", "--json"]);
-    assert!(
-        text(&done.stdout).starts_with("native 9.8.7 args=status --json entry=dist "),
-        "{done:?}"
-    );
-    assert_eq!(done.status.code(), Some(0));
-    assert_eq!(
-        install.strada(Some("rust"), &["fail"]).status.code(),
-        Some(3)
-    );
-    assert_eq!(
-        install.strada(Some("rust"), &["die"]).status.signal(),
-        Some(libc::SIGTERM)
-    );
+    #[cfg(unix)]
+    {
+        let done = install.strada(Some("rust"), &["status", "--json"]);
+        assert!(
+            text(&done.stdout).starts_with("native 9.8.7 args=status --json entry=dist "),
+            "{done:?}"
+        );
+        assert_eq!(done.status.code(), Some(0));
+        assert_eq!(
+            install.strada(Some("rust"), &["fail"]).status.code(),
+            Some(3)
+        );
+        assert_eq!(
+            install.strada(Some("rust"), &["die"]).status.signal(),
+            Some(libc::SIGTERM)
+        );
+    }
+    #[cfg(windows)]
+    for said in [
+        "Strada: the Rust engine is not available on Windows yet. Strada keeps running on Node.\n",
+        "",
+    ] {
+        let done = install.strada(Some("rust"), &["status", "--json"]);
+        assert_eq!(text(&done.stdout), "node app args=status --json\n");
+        assert_eq!(text(&done.stderr), said);
+    }
     let uninstall = install.strada(Some("rust"), &["uninstall"]);
     assert_eq!(text(&uninstall.stdout), "node app args=uninstall\n");
 }
 
+#[cfg(unix)]
 #[test]
 fn a_term_to_the_package_command_reaches_the_program() {
     let install = installed("9.8.7");
@@ -658,10 +742,12 @@ fn a_term_to_the_package_command_reaches_the_program() {
 }
 
 /// `handOff` with a server in the place of the releases: whether the run was handed over.
+#[cfg(unix)]
 fn hand_off(install: &Install, url: &str) -> Output {
     hand_off_command(install, url).output().unwrap()
 }
 
+#[cfg(unix)]
 fn hand_off_command(install: &Install, url: &str) -> Command {
     let script = "const { handOff } = await import(process.argv[2]);\n\
          if (!(await handOff(['status'], {}, { baseUrl: process.argv[3] }))) console.log('node');";
@@ -676,6 +762,7 @@ fn hand_off_command(install: &Install, url: &str) -> Command {
 
 /// The program keeps the folder it was started in; the Node that waits for it does not, so that
 /// the process list does not name it as a second runtime there.
+#[cfg(unix)]
 #[test]
 fn the_waiting_command_leaves_the_folder_it_was_started_in() {
     let install = installed("9.8.7");
@@ -695,6 +782,7 @@ fn the_waiting_command_leaves_the_folder_it_was_started_in() {
 }
 
 /// npm 12 and `--ignore-scripts` run no install script: the first start fetches.
+#[cfg(unix)]
 #[test]
 fn a_start_fetches_when_no_install_ever_tried() {
     let server = Server::start();
@@ -711,6 +799,7 @@ fn a_start_fetches_when_no_install_ever_tried() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn without_the_program_the_rust_engine_says_so_once_and_runs_node() {
     let server = Server::start();
@@ -744,6 +833,7 @@ fn without_the_program_the_rust_engine_says_so_once_and_runs_node() {
     assert_eq!(text(&second.stderr), "");
 }
 
+#[cfg(unix)]
 #[test]
 fn the_source_launcher_hands_the_command_to_the_program() {
     let install = installed("9.8.7");
@@ -773,6 +863,7 @@ fn the_source_launcher_hands_the_command_to_the_program() {
 
 /// A checkout just cloned has no `node_modules`, which is what makes the launcher install the
 /// dependencies: looking for the program must not make that folder.
+#[cfg(unix)]
 #[test]
 fn a_fresh_checkout_installs_its_dependencies_first() {
     let install = Install::new("9.8.7");
@@ -832,6 +923,7 @@ fn a_fresh_checkout_installs_its_dependencies_first() {
 
 /// A worktree whose `node_modules` is a link to the main checkout's: the program runs for the
 /// worktree.
+#[cfg(unix)]
 #[test]
 fn the_program_runs_for_the_install_that_started_it() {
     let (main, worktree) = (Install::new("2.0.0"), Install::new("2.0.0"));

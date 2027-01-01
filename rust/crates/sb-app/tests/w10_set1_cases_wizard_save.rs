@@ -3,7 +3,6 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
-#![cfg(unix)]
 
 mod w10_set1_world;
 
@@ -110,7 +109,11 @@ fn accepts_project_paths_outside_the_home_directory_at_save_time() {
         .map(|p| (outside, p))
         .unwrap();
     let path = outside.1.to_str().unwrap();
-    assert!(!path.starts_with(&format!("{}/", suite.world.home)));
+    assert!(!path.starts_with(&format!(
+        "{}{}",
+        suite.world.home,
+        std::path::MAIN_SEPARATOR
+    )));
     let reply = suite.save(&suite.with(&[("UNITY_PROJECT_PATH", path)]));
     assert_eq!(reply.status, 200, "{}", reply.body);
 }
