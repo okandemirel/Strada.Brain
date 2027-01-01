@@ -67,22 +67,6 @@ fn without_tar_words(value: &Value) -> Value {
     }
 }
 
-/// On Windows a failed copy through a link that led nowhere leaves the file it made: libuv's
-/// `access` says the link exists, so the copy is not taken for a new file, and SQLite there names
-/// it by the link, not by what it leads to.
-fn as_windows_keeps_the_copy(case: &mut Case) {
-    if case.name != "a copy that fails through a link" {
-        return;
-    }
-    let Outcome::Ok(lines) = &case.expect else {
-        return;
-    };
-    let mut lines = lines.as_array().unwrap().to_vec();
-    let left = r#"[["aside/x.db","666",{"text":""}]]"#;
-    *lines.last_mut().unwrap() = json::parse(left).unwrap();
-    case.expect = Outcome::Ok(Value::from(lines));
-}
-
 /// Windows settles at the making of a link whether it is one to a folder, so a folder that a
 /// later step writes into is made before the link to it.
 fn folder_before_its_link(world: &World, step: &[Value], later: &[Value]) {
@@ -163,7 +147,6 @@ fn every_recorded_scenario_plays_the_same() {
         if cfg!(windows) {
             cases.retain(|case| !UNIX_ONLY.contains(&case.name.as_str()));
             cases.iter_mut().for_each(as_windows_modes);
-            cases.iter_mut().for_each(as_windows_keeps_the_copy);
             for case in &mut cases {
                 if let Outcome::Ok(lines) = &case.expect {
                     case.expect = Outcome::Ok(without_tar_words(lines));
