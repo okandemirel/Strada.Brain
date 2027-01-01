@@ -683,13 +683,15 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
     if let Some(shows) = setup.get("shows").and_then(Value::as_array) {
         let shown: Vec<Value> = shows
             .iter()
-            .map(
-                |path| match fs::read(format!("{home_path}/{}", text(path))) {
+            .map(|path| {
+                let path = format!("{home_path}/{}", text(path));
+                match fs::read(&path) {
                     Ok(bytes) => home.clean(&String::from_utf8_lossy(&bytes)).into(),
-                    Err(e) if e.kind() == std::io::ErrorKind::IsADirectory => "dir".into(),
+                    // Windows refuses to read a folder as a file is refused.
+                    Err(_) if Path::new(&path).is_dir() => "dir".into(),
                     Err(_) => Value::Null,
-                },
-            )
+                }
+            })
             .collect();
         result.insert("shown", shown);
     }

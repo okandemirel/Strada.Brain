@@ -346,6 +346,10 @@ export async function run(scenario: Scenario, index: number, scratch: string, st
   const ids = rows.map((r) => String(r.sub_agent_id));
   let text = JSON.stringify({ outcomes, events, rows, budget, reserved, active, asked, leaseCalls, logs, left: liveBudget && [liveBudget.remainingCostUsd(), liveBudget.remainingOutputTokens()], shutdown });
   ids.forEach((id, i) => { text = text.split(id).join(`sub-${i}`); });
+  // As JSON writes it (a Windows path), with `/` below the root, as the port's side masks it;
+  // on Unix the name has nothing to escape.
+  const quoted = JSON.stringify(scratch).slice(1, -1);
+  if (quoted !== scratch) text = text.split(quoted).join("<root>").split("<root>\\\\").join("<root>/");
   text = text.split(scratch).join("<root>");
   // Times are counted from the start of the scenario.
   return JSON.parse(text, (key, value) =>
