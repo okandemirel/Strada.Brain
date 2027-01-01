@@ -156,6 +156,29 @@ function gateway(socket, path) {
   });
 }
 
+let slackTs = 0;
+/** The Socket Mode address the next connection is told, when the test names one. */
+let socketUrl;
+
+function slack(response, method, body) {
+  const ok = (more) => reply(response, 200, { ok: true, ...more });
+  if (method === "auth.test") return ok({ url: "https://invented.slack.com/", team: "invented", user: "brain", team_id: "T1", user_id: "U000BOT", bot_id: "B000" });
+  if (method === "apps.connections.open") return ok({ url: socketUrl ?? `ws://127.0.0.1:${port}/slack` });
+  if (method === "chat.postMessage" || method === "chat.update" || method === "chat.postEphemeral") {
+    const ts = body?.ts ?? `1767225600.${String(++slackTs).padStart(6, "0")}`;
+    return ok({ channel: body?.channel ?? "C100", ts, message: { ts, text: body?.text ?? "" } });
+  }
+  return ok({});
+}
+
+function socketMode(socket) {
+  sockets.slack.add(socket);
+  socket.on("close", () => sockets.slack.delete(socket));
+  socket.on("error", () => {});
+  socket.send(JSON.stringify({ type: "hello", num_connections: 1, connection_info: { app_id: "A1" }, debug_info: { host: "invented", approximate_connection_time: 3600 } }));
+  socket.on("message", (raw) => log.push({ service: "slack", method: "ack", body: JSON.parse(raw.toString("utf8")) }));
+}
+
 const server = createServer((request, response) => {
   const chunks = [];
   request.on("data", (c) => chunks.push(c));
@@ -181,6 +204,11 @@ const server = createServer((request, response) => {
       log.push({ service: "discord", method: request.method, path: api[1], body });
       return discord(response, request.method, api[1], body);
     }
+    const web = /^\/api\/([^?]+)/.exec(path);
+    if (web) {
+      log.push({ service: "slack", method: web[1], body });
+      return slack(response, web[1], body);
+    }
     if (files.has(path)) {
       log.push({ service: "files", method: request.method, path });
       return reply(response, 200, files.get(path), "text/plain");
@@ -190,7 +218,9 @@ const server = createServer((request, response) => {
   });
 });
 
-new WebSocketServer({ server }).on("connection", (socket, request) => gateway(socket, request.url));
+new WebSocketServer({ server }).on("connection", (socket, request) =>
+  request.url.startsWith("/slack") ? socketMode(socket) : gateway(socket, request.url),
+);
 
 function act(order) {
   if (order.do === "reset") {
@@ -200,11 +230,15 @@ function act(order) {
     updateId = 100;
     messageId = 7000;
     sequence = 0;
+    slackTs = 0;
+    socketUrl = order.socket;
   } else if (order.do === "file") {
     files.set(order.path, Buffer.from(order.content, "utf8"));
   } else if (order.do === "update") {
     updates.push({ update_id: ++updateId, ...order.update });
     poll?.answer(updates.slice());
+  } else if (order.do === "slack") {
+    for (const socket of sockets.slack) socket.send(JSON.stringify(order.envelope));
   } else if (order.do === "dispatch") {
     for (const socket of sockets.discord) dispatch(socket, order.t, order.d);
   } else if (order.do === "drop") {

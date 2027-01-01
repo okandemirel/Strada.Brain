@@ -71,6 +71,7 @@ pub(crate) mod fake_chat {
     use std::rc::Rc;
 
     use sb_channels::channels::discord::bot::{DiscordDeps, ProcessMedia};
+    use sb_channels::channels::slack::bolt::app::{Environment, app_factory};
     use sb_channels::channels::telegram::channel::TelegramDeps;
     use sb_channels::channels::telegram::client::HttpBotApi;
     use sb_contracts::AppError;
@@ -86,7 +87,11 @@ pub(crate) mod fake_chat {
 
     /// A public address, which the check against private ones passes.
     const ADDRESS: &str = "93.184.216.34";
-    const HOSTS: [&str; 2] = ["https://api.telegram.org", "https://cdn.discordapp.com"];
+    const HOSTS: [&str; 3] = [
+        "https://api.telegram.org",
+        "https://cdn.discordapp.com",
+        "https://files.slack.com",
+    ];
 
     struct Redirected {
         inner: SocketTransport,
@@ -130,6 +135,8 @@ pub(crate) mod fake_chat {
             }),
             resolver: Some(resolver),
         };
+        let slack = host.slack.clone();
+        let (slack_api, slack_net) = (format!("{fake}/api/"), net.clone());
         let mut discord = DiscordDeps::process(Some(format!("127.0.0.1:{port}")));
         discord.media = Rc::new(ProcessMedia::over(net.clone()));
         ChannelHost {
@@ -148,6 +155,23 @@ pub(crate) mod fake_chat {
                 Ok(deps)
             }),
             discord,
+            slack: Rc::new(move || {
+                let mut deps = slack();
+                deps.app = app_factory(Environment {
+                    api_url: slack_api.clone(),
+                    random: deps.random.clone(),
+                });
+                let net = slack_net.clone();
+                deps.download = Rc::new(move |url, headers| {
+                    let net = net.clone();
+                    Box::pin(async move {
+                        start(download_media(net, url, Some(headers)))
+                            .await
+                            .map_err(|e| AppError::new(e.to_string()))
+                    })
+                });
+                deps
+            }),
             ..host
         }
     }

@@ -99,9 +99,14 @@ fn dir() -> String {
     format!("{}/tests/w10_cmp3", env!("CARGO_MANIFEST_DIR"))
 }
 
+/// Whether `side` is the original.
+pub fn is_original(side: &Side) -> bool {
+    side.program == world::original().program
+}
+
 /// The original is also told to look its services up at the fake.
 pub fn redirected(side: Side) -> Side {
-    if side.program != world::original().program {
+    if !is_original(&side) {
         return side;
     }
     side.env(

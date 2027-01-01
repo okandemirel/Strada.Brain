@@ -32,6 +32,9 @@ mod script;
 mod world;
 
 #[cfg(unix)]
+#[path = "w10_cmp3/slack.rs"]
+mod slack;
+#[cfg(unix)]
 #[path = "w10_cmp3/small_project.rs"]
 mod small_project;
 #[cfg(unix)]
@@ -69,6 +72,7 @@ fn main() {
         ("small-project", small_project::script),
         ("telegram", telegram::script),
         ("discord", discord::script),
+        ("slack", slack::script),
     ];
     // Options of the test runner (`--nocapture`) name no script.
     let named: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
