@@ -7,7 +7,28 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The golden runs: the whole application booted against a scripted provider. Off by default, so
+# the crates that only use the doubles do not build the application.
+golden-run = [
+    "dep:sb-app",
+    "dep:sb-channels",
+    "dep:sb-config",
+    "dep:sb-log",
+    "dep:sb-providers",
+    "dep:sb-sqlite",
+    "sb-app/test-hooks",
+    "sb-log/test-hooks",
+    "sb-providers/test-hooks",
+]
+
 [dependencies]
+sb-app = { path = "../sb-app", optional = true }
+sb-channels = { path = "../sb-channels", optional = true }
+sb-config = { workspace = true, optional = true }
+sb-log = { path = "../sb-log", optional = true }
+sb-providers = { path = "../sb-providers", optional = true }
+sb-sqlite = { workspace = true, optional = true }
 sb-contracts.workspace = true
 sb-engine = { path = "../sb-engine" }
 sb-values.workspace = true
@@ -25,6 +46,7 @@ libc.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-testkit = { path = ".", features = ["golden-run"] }
 sb-log = { path = "../sb-log" }
 sb-replay.workspace = true
 sha2.workspace = true

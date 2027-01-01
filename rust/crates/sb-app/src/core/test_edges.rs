@@ -7,9 +7,12 @@ use std::rc::Rc;
 use sb_channels::channels::hub::hub_channel::HubMember;
 use sb_retrieval::vault::framework_vault_targets::FrameworkVaultTarget;
 
+/// What `initializeChannel` calls.
+pub type ChannelFactory = Rc<dyn Fn() -> Rc<dyn HubMember>>;
+
 #[derive(Default)]
 struct Edges {
-    channel: Option<Rc<dyn HubMember>>,
+    channel: Option<ChannelFactory>,
     no_framework_targets: bool,
 }
 
@@ -17,8 +20,8 @@ thread_local! {
     static EDGES: RefCell<Edges> = RefCell::default();
 }
 
-/// `initializeChannel` hands out `channel` from now on.
-pub fn replace_channel(channel: Rc<dyn HubMember>) {
+/// `initializeChannel` hands out what `channel` builds from now on.
+pub fn replace_channel(channel: ChannelFactory) {
     EDGES.with_borrow_mut(|edges| edges.channel = Some(channel));
 }
 
@@ -33,7 +36,8 @@ pub fn reset() {
 }
 
 pub(crate) fn channel() -> Option<Rc<dyn HubMember>> {
-    EDGES.with_borrow(|edges| edges.channel.clone())
+    let factory = EDGES.with_borrow(|edges| edges.channel.clone());
+    factory.map(|build| build())
 }
 
 pub(crate) fn framework_targets(targets: Vec<FrameworkVaultTarget>) -> Vec<FrameworkVaultTarget> {

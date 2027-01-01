@@ -391,9 +391,9 @@ async fn build_vaults(
     #[cfg(any(test, feature = "test-hooks"))]
     let targets = crate::core::test_edges::framework_targets(targets);
     let targets = targets
-            .into_iter()
-            .filter(|target| target.name != "Strada.Brain" || !self_active)
-            .collect();
+        .into_iter()
+        .filter(|target| target.name != "Strada.Brain" || !self_active)
+        .collect();
     let frameworks = init_framework_vaults_from_bootstrap(InitFrameworkVaultsInput {
         targets,
         vault_registry: registry.clone(),
