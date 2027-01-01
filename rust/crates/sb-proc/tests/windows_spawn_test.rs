@@ -101,9 +101,8 @@ fn the_child_has_the_variables_it_was_given_and_those_windows_needs() {
 #[test]
 fn a_timeout_ends_the_command_and_what_it_started() {
     sb_rt::run(async {
-        let started = std::time::Instant::now();
         // The inner `ping` holds the pipe: only the end of the whole tree lets the run return
-        // before the ping is done.
+        // before the ping wrote all its answers.
         let result = run_process(command(
             "cmd",
             &["/d", "/c", "ping -n 40 127.0.0.1"],
@@ -113,7 +112,8 @@ fn a_timeout_ends_the_command_and_what_it_started() {
         .unwrap();
         assert!(result.timed_out);
         assert_eq!(result.exit_code, 124);
-        assert!(started.elapsed() < std::time::Duration::from_secs(20));
+        let answers = result.stdout.matches("127.0.0.1").count();
+        assert!(answers < 30, "the ping went on: {}", result.stdout);
     })
     .unwrap();
 }

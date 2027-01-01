@@ -55,6 +55,7 @@ fn every_idiom_is_found_when_planted_and_comments_and_the_producer_are_not() {
         r#"x.starts_with(&(root + SEP))"#,
         r#"parts.next() != Some("..")"#,
         r#"step.split('/').any(|s| s == "..")"#,
+        r#"x.starts_with(&format!("{root}{}", path::SEP))"#,
         r#"path.components().any(|c| c == Component::ParentDir)"#,
     ];
     let world = World::new();

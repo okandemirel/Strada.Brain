@@ -18,8 +18,8 @@ pub const IDIOMS: [&str; 8] = [
     r##"(?:starts_with|strip_prefix)\(\s*&?(?:format!\(\s*)?(?:r#*)?['"]\.\."##,
     // x.starts_with(&format!("{root}{SEP}")), x.starts_with(&format!("{root}/"))
     r#"(?:starts_with|strip_prefix)\(\s*&?format!\(\s*"\{[^}]*\}(?:/|\\\\|\{[\w:]*(?:SEP|sep|SEPARATOR)\w*\})""#,
-    // x.starts_with(&format!("{}{}", root, SEP))
-    r#"(?:starts_with|strip_prefix)\(\s*&?format!\(\s*"\{\}\{\}"\s*,[^;]*\b\w*(?:SEP|sep|SEPARATOR)\b"#,
+    // x.starts_with(&format!("{}{}", root, SEP)), x.starts_with(&format!("{root}{}", SEP))
+    r#"(?:starts_with|strip_prefix)\(\s*&?format!\(\s*"\{[^}]*\}\{\}"\s*,[^;]*\b\w*(?:SEP|sep|SEPARATOR)\b"#,
     // x.starts_with(root + sep), x.starts_with(&[root, SEP].concat())
     r"(?:starts_with|strip_prefix)\(\s*&?(?:\[[^\]]*(?:SEP|sep|SEPARATOR)\w*\]|\(?[\w.()]+\s*\+\s*[\w:]*(?:SEP|sep|SEPARATOR)\b)",
     // if root.ends_with(sep) { root } else { root + sep }

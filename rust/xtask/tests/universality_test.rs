@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 
+use sb_js::jsre;
 use sb_testkit::tests::helpers::local_fixtures::{
     local_fixture_path, missing_local_fixture, repo_root,
 };
@@ -28,13 +29,23 @@ fn local_terms() -> Option<ProductTerms> {
     compile_terms(&units(&std::fs::read_to_string(path).unwrap())).unwrap()
 }
 
+/// A recorded case is named `"<operation> <its number>"`: the number is a count, not a name. The
+/// lines stay as they are.
+fn without_case_numbers(file: &str, text: String) -> String {
+    if !file.starts_with("rust/fixtures/") {
+        return text;
+    }
+    let mut number = jsre::fixed(r#"(?<="name":"[A-Za-z]+ )\d+(?=")"#, "g");
+    String::from_utf16(&jsre::replace(&units(&text), &mut number, &[])).unwrap()
+}
+
 /// `None` where git cannot list the files: both repository cases are then skipped.
 fn hits(check: impl Fn(&[u16]) -> Vec<usize>) -> Option<BTreeSet<String>> {
     let root = repo_root();
     let mut out = BTreeSet::new();
     for file in publishable_files(&root)? {
         if let Some(text) = read_publishable_text(&file, &root).unwrap() {
-            for line in check(&units(&text)) {
+            for line in check(&units(&without_case_numbers(&file, text))) {
                 out.insert(format!("{file}:{line}"));
             }
         }

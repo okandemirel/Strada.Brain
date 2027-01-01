@@ -12,7 +12,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
 
@@ -654,15 +654,7 @@ fn a_term_to_the_package_command_reaches_the_program() {
         libc::kill(i32::try_from(child.id()).unwrap(), libc::SIGTERM);
     }
     assert_eq!(lines.next().unwrap().unwrap(), "got TERM");
-    let deadline = Instant::now() + Duration::from_secs(60);
-    let status = loop {
-        if let Some(status) = child.try_wait().unwrap() {
-            break status;
-        }
-        assert!(Instant::now() < deadline);
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    assert_eq!(status.code(), Some(7));
+    assert_eq!(child.wait().unwrap().code(), Some(7));
 }
 
 /// `handOff` with a server in the place of the releases: whether the run was handed over.
