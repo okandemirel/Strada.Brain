@@ -203,13 +203,24 @@ const NODE: &str = "[ -n \"$NODE_OPTIONS\" ] && exit 9\n\
                     [ \"$1\" = -p ] && { echo /the/real/node; exit 0; }\n\
                     echo v22.12.0";
 
-/// ... and in the environment of a program that inherits this one's.
+/// ... and in the environment of a program that inherits this one's: `sync` asks `git` for the
+/// source's commit and hands it no environment of its own.
 #[test]
 fn a_name_of_the_dotenv_reaches_a_child() {
-    let (said, seen) = doctor_with("STRADA_PROBE=from-the-dotenv\n");
+    let (install, home) = (Install::new(), Home::new());
+    fs::write(home.at(".strada/.env"), "STRADA_PROBE=from-the-dotenv\n").unwrap();
+    home.program("git", "env > \"$HOME/git.env\"");
+    let core = home.at("core");
+    fs::create_dir_all(&core).unwrap();
+    let (_, out, err) = home.run(
+        &install,
+        Some("rust"),
+        &["sync", "--core-path", &core, "--dry-run"],
+    );
+    let seen = fs::read_to_string(home.at("git.env")).unwrap_or_default();
     assert!(
         seen.contains("STRADA_PROBE=from-the-dotenv\n"),
-        "{seen}{said}"
+        "{seen}{out}{err}"
     );
 }
 
