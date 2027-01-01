@@ -2,41 +2,42 @@
 //! milestone tasks and their gates, as far as a machine without Unity takes it.
 
 use sb_replay::shadow::Seed;
-use sb_replay::sink::Reply;
+use sb_replay::sink::{Reply, Responder};
 
 use super::run::{self, Ran};
 use super::script::Web;
 use super::world;
 
-const GDD: &str = "# Invented Game\n\n## Core Loop\n\nThe player collects coins on one screen.\n\n## Scoring\n\nEach coin adds one point, shown at the top.\n";
+pub const GDD: &str = "# Invented Game\n\n## Core Loop\n\nThe player collects coins on one screen.\n\n## Scoring\n\nEach coin adds one point, shown at the top.\n";
 
 const PLAN: &str = r#"{"milestones":[{"title":"Sprint A — coins on a screen","prompt":"Create the scene with one player and coins that can be collected.","coveredSections":["Core Loop"],"deliverables":["a playable scene"]},{"title":"Sprint B — score and delivery","prompt":"Add a score text that counts the coins, then write the delivery report.","coveredSections":["Scoring"],"deliverables":["a score text","a delivery report"]}],"excluded":[]}"#;
 
-const TEXT: &str = "Build the game described in docs/GDD.md";
+pub const TEXT: &str = "Build the game described in docs/GDD.md";
+
+/// The rule that answers the campaign planner with the plan, and anything else as every script
+/// does.
+pub fn planner() -> Responder {
+    let mut answer = world::answers(|_| Some("Recorded reply.".to_owned()))();
+    Box::new(move |request| {
+        let body = String::from_utf8_lossy(&request.body);
+        if request.target.contains("chat") && body.contains("You are a campaign planner") {
+            let message = format!(
+                r#"{{"role":"assistant","content":{}}}"#,
+                world::quoted(PLAN)
+            );
+            return Some(Reply::json(
+                200,
+                &format!(
+                    r#"{{"message":{message},"done":true,"prompt_eval_count":10,"eval_count":3,"choices":[{{"index":0,"message":{message},"finish_reason":"stop"}}]}}"#
+                ),
+            ));
+        }
+        answer(request)
+    })
+}
 
 pub fn script() {
-    let answers = world::answers(|_| Some("Recorded reply.".to_owned()));
-    let bench = run::bench("campaign")
-        .with_sink(move || {
-            let mut answer = answers();
-            Box::new(move |request| {
-                let body = String::from_utf8_lossy(&request.body);
-                if request.target.contains("chat") && body.contains("You are a campaign planner") {
-                    let message = format!(
-                        r#"{{"role":"assistant","content":{}}}"#,
-                        world::quoted(PLAN)
-                    );
-                    return Some(Reply::json(
-                        200,
-                        &format!(
-                            r#"{{"message":{message},"done":true,"prompt_eval_count":10,"eval_count":3,"choices":[{{"index":0,"message":{message},"finish_reason":"stop"}}]}}"#
-                        ),
-                    ));
-                }
-                answer(request)
-            })
-        })
-        .unwrap();
+    let bench = run::bench("campaign").with_sink(planner).unwrap();
     let web = world::free_port();
     let mut input = world::input(&bench, web, &[]);
     input

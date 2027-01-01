@@ -63,7 +63,31 @@ pub fn compare(
     name: &str,
     expected: &[Expected],
     more: &[(String, &'static str)],
+    run: impl FnMut(Side) -> Ran,
+) {
+    held(bench, web, name, expected, more, run, false);
+}
+
+/// For a script whose start home the original makes afresh each time: the port is laid beside the
+/// original on the same home, not beside a recording made on another one.
+pub fn compare_live(
+    bench: &Bench,
+    web: u16,
+    name: &str,
+    expected: &[Expected],
+    run: impl FnMut(Side) -> Ran,
+) {
+    held(bench, web, name, expected, &[], run, true);
+}
+
+fn held(
+    bench: &Bench,
+    web: u16,
+    name: &str,
+    expected: &[Expected],
+    more: &[(String, &'static str)],
     mut run: impl FnMut(Side) -> Ran,
+    live: bool,
 ) {
     let recording = anchor::recording(name);
     if std::env::var_os("SB_CMP3_RECORD").is_some() && recording.is_none() {
@@ -77,6 +101,20 @@ pub fn compare(
     if let Some(out) = recording {
         let original = sections(world::original());
         anchor::record(&out, name, &original);
+        return;
+    }
+    if live {
+        let original = sections(world::original());
+        keep(name, "original", &original);
+        let port = sections(world::port_side());
+        keep(name, "port", &port);
+        let left = normal::against(normal::report(&original, &port), expected);
+        assert!(
+            left.is_empty(),
+            "{name}: {} differences:\n{}",
+            left.len(),
+            left.join("\n")
+        );
         return;
     }
     let mut left = Vec::new();

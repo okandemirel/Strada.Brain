@@ -208,6 +208,8 @@ pub const UNPLACED: &[&str] = &[
 pub const STRANDS: &[&[&str]] = &[
     // The sync of the framework packages.
     &[
+        // The fallback of a sync is a `git clone`, a child process.
+        "Git fallback clone failed for ",
         "Framework source origin reconciled for ",
         "Framework Knowledge Layer synced",
         "Framework knowledge section trimmed to fit the prompt budget",

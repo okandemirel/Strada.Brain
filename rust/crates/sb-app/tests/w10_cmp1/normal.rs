@@ -111,6 +111,33 @@ pub const RULES: &[Rule] = &[
         false,
     ),
     rule("owner-host", r"^'[^']*'(?= \| <(?:owner-)?pid> \| )", false),
+    // The run that was killed, named by the one that takes over what it left.
+    rule("stale-pid", r#"(?<="?stalePid"?:)\d+"#, false),
+    rule("stale-host", r#"(?<="?staleHost"?:)"[^"]*""#, false),
+    rule("clone-pid", r"(?<=\.clone-)\d+(?=-)", false),
+    // A reservation's owner, in `budget_reservations`.
+    rule(
+        "reservation-pid",
+        r"(?<=\| )\d+(?= \| '[^']*' \| <epoch-ms> \| \d+ \| )",
+        false,
+    ),
+    rule(
+        "reservation-host",
+        r"(?<=\| <reservation-pid> \| )'[^']*'(?= \| <epoch-ms> )",
+        false,
+    ),
+    // What is measured from the clock of the run that made the home.
+    rule("downtime", r#"(?<="downtimeMs":)\d+"#, false),
+    rule("ago", r"\d+(?=m (?:ago|elapsed))", false),
+    rule(
+        "task-age",
+        r"(?<=\b(?:paused|executing|pending|blocked), )\d+(?=m )",
+        false,
+    ),
+    rule("time-left", r"\d+h \d+(?=m left)", false),
+    // Eight digits of a random id: a task's, and a note's in its title.
+    rule("task-prefix", r"(?<=\btask-)[0-9a-f]{8}(?=-<uuid )", false),
+    rule("title-hash", r"(?<=-)[0-9a-f]{8}(?=\.md)", false),
     // A day's note is named with a hash of the random run it tells of, and its chunks with a
     // hash of that name.
     rule(
@@ -491,6 +518,11 @@ pub fn against(report: Vec<String>, expected: &[super::expected::Expected]) -> V
 fn strand(section: &str, line: &str) -> Option<usize> {
     if section != "log" && !section.ends_with("strada-brain.log") {
         return None;
+    }
+    // The second line of the clone's failure, whose message ends with a newline: it goes with
+    // the sync's strand.
+    if line.is_empty() {
+        return Some(0);
     }
     if super::expected::UNPLACED
         .iter()
