@@ -111,15 +111,20 @@ fn without_left_out(run: &Value) -> Value {
 }
 
 /// A line of work that runs beside the boot: the two vaults' initialisation and the framework
-/// sync, each started and not waited for. Where their lines land among the boot's depends on how
-/// long a lazy import and file reads take, and differs between two runs of the original.
+/// sync, each started and not waited for. Where the lines below land among the boot's differs
+/// between runs of the original, whose lazy imports and `mkdir` take longer or shorter; eight
+/// recordings put the framework line at four places and the knowledge vault's first line at two.
+/// The port has nothing to load and says both earlier than any recording does. Every other line
+/// of the vaults is compared in its place.
 fn beside_the_boot(line: &Value) -> bool {
     line.as_object()
         .and_then(|o| o.get("message"))
         .and_then(Value::as_str)
         .is_some_and(|m| {
             let m = m.to_string_lossy();
-            m.starts_with("[vault") || m == "Framework Knowledge Layer synced"
+            m.starts_with("[vault] async init complete")
+                || m.starts_with("[vault knowledge:")
+                || m == "Framework Knowledge Layer synced"
         })
 }
 
@@ -152,7 +157,9 @@ fn without_once_a_process(mut actual: Value, expected: &Value) -> Value {
 }
 
 /// A lease is published by writes that run side by side, so the order in which its review lists
-/// the files is the order the file system finished them in. The review's changes go by path.
+/// the files is the order the file system finished them in: eight recordings of the original list
+/// the two files of one run in one order five times and in the other three times. The review's
+/// changes go by path.
 fn with_changes_by_path(name: &str, text: &str) -> Option<String> {
     if !name.ends_with("/review.json") {
         return None;
