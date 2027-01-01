@@ -439,9 +439,11 @@ fn the_version_started_last_is_kept() {
 fn an_update_of_the_npm_package_keeps_the_program_before() {
     let server = Server::start();
     let modules = tempfile::tempdir().unwrap();
+    let folder = modules.path().join("node_modules");
+    fs::create_dir(&folder).unwrap();
     let (root, replaced) = (
-        modules.path().join("strada-brain"),
-        modules.path().join(".strada-brain-Ab12Cd34"),
+        folder.join("strada-brain"),
+        folder.join(".strada-brain-Ab12Cd34"),
     );
     let install = Install::new("1.0.0");
     install.publish(&server, "1.0.0", "1.0.0");

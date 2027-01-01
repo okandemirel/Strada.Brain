@@ -136,10 +136,12 @@ function lastStarted(store) {
 
 /**
  * npm replaces a package's folder, the store in it included, and keeps the old one beside it as
- * `.<folder>-<hash>` until the scripts are done: the programs in there are kept.
+ * `.<folder>-<hash>` until the scripts are done: the programs in there are kept. Without scripts
+ * (npm 12, `--ignore-scripts`) they are gone.
  */
 function keepReplaced(root, store, work) {
   const parent = path.dirname(root);
+  if (path.basename(parent) !== "node_modules") return;
   for (const name of readdirSync(parent)) {
     if (!name.startsWith(`.${path.basename(root)}-`)) continue;
     const from = storeDir(path.join(parent, name));
