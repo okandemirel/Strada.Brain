@@ -522,6 +522,18 @@ fn a_program_that_no_longer_answers_is_replaced() {
     assert_eq!(install.store(), ["9.8.7"]);
 }
 
+/// It is not run either when there is nothing to put in its place.
+#[test]
+fn a_program_of_another_version_is_not_run() {
+    let server = Server::start();
+    let install = installed("9.8.7");
+    fs::write(install.stored("9.8.7"), program("9.8.6")).unwrap();
+    assert_eq!(install.install(&server.url, "", None).0, "failed");
+    assert_eq!(install.store(), [""; 0]);
+    let started = install.strada(Some("rust"), &["status"]);
+    assert_eq!(text(&started.stdout), "node app args=status\n");
+}
+
 #[test]
 fn an_install_killed_at_any_step_leaves_an_install_that_starts() {
     for step in [

@@ -107,10 +107,12 @@ export function sweep(root = ROOT_DIR) {
   }
 }
 
-/** Removes a folder moved aside. A program that runs stays until a later install or start. */
-function discard(folder) {
+/** Removes a version. A program that runs is moved aside until a later install or start. */
+function setAside(store, version) {
+  const aside = path.join(store, `.old-${process.pid}-${version}`);
+  renameSync(path.join(store, version), aside);
   try {
-    rmSync(folder, { recursive: true, force: true });
+    rmSync(aside, { recursive: true, force: true });
   } catch {
     // `sweep` tries again once this process has ended.
   }
@@ -168,10 +170,8 @@ function prune(store, version) {
   const others = versions(store).filter(({ name }) => name !== version);
   for (const { name } of others.slice(1)) {
     if (name === started) continue;
-    const aside = path.join(store, `.old-${process.pid}-${name}`);
     try {
-      renameSync(path.join(store, name), aside);
-      discard(aside);
+      setAside(store, name);
     } catch {
       // A folder that cannot be moved stays.
     }
@@ -253,7 +253,8 @@ export async function installNativeBinary(options = {}) {
       } catch {
         // A rollback downloads it again.
       }
-      if (existsSync(installed) && !probeProgram(installed, version)) {
+      const there = existsSync(installed);
+      if (there && !probeProgram(installed, version)) {
         try {
           // A rollback came back to it: it is the one installed last.
           utimesSync(target, new Date(), new Date());
@@ -262,6 +263,8 @@ export async function installNativeBinary(options = {}) {
         }
         return { state: "present", program: installed };
       }
+      // A start runs what is there: a program that did not pass goes, also when no other comes.
+      if (there) setAside(store, version);
       // Before the download, which is for nothing where this fails.
       mkdirSync(path.join(work, version), { recursive: true });
       onStep("checksums");
@@ -285,12 +288,10 @@ export async function installNativeBinary(options = {}) {
       const refused = probeProgram(program, version);
       if (refused) throw new Error(refused);
       onStep("replace");
-      // A folder already there holds a program that did not pass; a running one can be renamed.
-      const aside = path.join(store, `.old-${process.pid}-${version}`);
-      if (existsSync(target)) renameSync(target, aside);
+      // Another install that ran at the same time.
+      if (existsSync(target)) setAside(store, version);
       onStep("rename");
       renameSync(path.join(work, version), target);
-      discard(aside);
       onStep("prune");
       prune(store, version);
       rmSync(path.join(store, `.unavailable-${version}`), { force: true });
