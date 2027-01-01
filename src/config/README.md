@@ -38,7 +38,6 @@ The `Config` type groups settings into nested sub-configs:
 | `whatsapp`                 | `WhatsAppConfig`           | `WHATSAPP_SESSION_PATH`, `WHATSAPP_ALLOWED_NUMBERS`                                                                                                                                                                                                                                                                      |
 | `matrix`                   | `MatrixConfig`             | `MATRIX_HOMESERVER`, `MATRIX_ACCESS_TOKEN`, `MATRIX_USER_ID`, `MATRIX_ALLOWED_USER_IDS`, `MATRIX_ALLOWED_ROOM_IDS`, `MATRIX_ALLOW_OPEN_ACCESS`                                                                                                                                                                           |
 | `irc`                      | `IRCConfig`                | `IRC_SERVER`, `IRC_NICK`, `IRC_CHANNELS`, `IRC_ALLOWED_USERS`, `IRC_ALLOW_OPEN_ACCESS`                                                                                                                                                                                                                                   |
-| `teams`                    | `TeamsConfig`              | `TEAMS_APP_ID`, `TEAMS_APP_PASSWORD`, `TEAMS_ALLOWED_USER_IDS`, `TEAMS_ALLOW_OPEN_ACCESS`, `TEAMS_OWNER_USER_IDS`                                                                                                                                                                                                                                |
 | `security`                 | `SecurityConfig`           | `REQUIRE_EDIT_CONFIRMATION` (default true), `READ_ONLY_MODE` (default false), `JWT_SECRET` (optional unless internal system auth is used), `REQUIRE_MFA` (default false)                                                                                                                                                 |
 | `strada`                   | `StradaDependencyConfig`   | `STRADA_CORE_REPO_URL` and `STRADA_MODULES_REPO_URL` (official defaults), optional `STRADA_MCP_PATH` override for a local Strada.MCP checkout; optional `STRADA_CORE_PATH` / `STRADA_MODULES_PATH` upstream checkouts (default: siblings of the install)                                                                                                                                                                         |
 | `dashboard`                | `DashboardConfig`          | `DASHBOARD_ENABLED`, `DASHBOARD_PORT` (default 3100)                                                                                                                                                                                                                                                                     |
@@ -106,7 +105,6 @@ The credential gate that is actually enforced at boot lives in the schema (`conf
   - WhatsApp: requires a session path (defaults to `.whatsapp-session`)
   - Matrix: requires homeserver, access token, and user ID
   - IRC: requires server
-  - Teams: requires app ID and app password
   - CLI: no requirements
   - Web: no requirements
 

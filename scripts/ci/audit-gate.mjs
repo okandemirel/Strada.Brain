@@ -4,11 +4,11 @@
  * advisories a dated exception covers at the exact install paths it names.
  *
  * Why not `npm audit --audit-level=high` alone: on 2026-10-21 an advisory
- * against every zod 3 release (GHSA-mrhx-c7xc-m3w5) landed on the zod copies
- * the Teams SDK (botbuilder) bundles. No botbuilder release depends on a fixed
- * zod, and npm's only offered fix is a semver-major downgrade, so the gate was
- * red on every commit for two weeks and stopped saying anything about the
- * advisories that COULD be fixed. An exception keeps the gate meaningful:
+ * against every zod 3 release (GHSA-mrhx-c7xc-m3w5) landed on the zod copies a
+ * channel SDK bundled. No release of that SDK depended on a fixed zod, and
+ * npm's only offered fix was a semver-major downgrade, so the gate was red on
+ * every commit for two weeks and stopped saying anything about the advisories
+ * that COULD be fixed. An exception keeps the gate meaningful:
  *
  * - it names one advisory and the install paths it may cover, nothing wider —
  *   the same advisory anywhere else (our own top-level zod) still fails;

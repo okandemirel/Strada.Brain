@@ -188,7 +188,6 @@ strada start --channel web --daemon
 strada start --channel telegram
 strada start --channel discord
 strada start --channel slack
-strada start --channel teams
 
 # 带自动重启的始终监督
 strada supervise --channel web
@@ -396,7 +395,7 @@ Web 门户在 `/admin/skills` 提供**市场**标签页，可以浏览、搜索�
 ```
 +-----------------------------------------------------------------+
 |  聊天频道 + Web 门户（4 模式，shadcn/ui + Magic UI）              |
-|  Web | Telegram | Discord | Slack | CLI | Teams                 |
+|  Web | Telegram | Discord | Slack | CLI                         |
 +------------------------------+----------------------------------+
                                |
                     IChannelAdapter 接口
@@ -872,14 +871,6 @@ Strada 不会把明显的下一步再丢回给用户。如果某个 provider 返
 | `ALLOWED_SLACK_USER_IDS` | 以逗号分隔的用户 ID（**为空则对所有人开放**） |
 | `ALLOWED_SLACK_WORKSPACES` | 以逗号分隔的工作区 ID（**为空则对所有人开放**） |
 
-**Teams：**
-| 变量 | 说明 |
-|------|------|
-| `TEAMS_APP_ID` | Microsoft Teams 应用 ID |
-| `TEAMS_APP_PASSWORD` | Microsoft Teams 应用密码 |
-| `TEAMS_ALLOWED_USER_IDS` | 允许向机器人发消息的 Teams 用户 ID（逗号分隔） |
-| `TEAMS_ALLOW_OPEN_ACCESS` | 设置为 `true` 时无需用户白名单即可接收 Teams 流量 |
-
 ### 功能特性
 
 | 变量 | 默认值 | 说明 |
@@ -1076,7 +1067,6 @@ RAG（检索增强生成）管道对您的 C# 源代码进行索引以支持语�
 - **Telegram**：默认拒绝所有。必须设置 `ALLOWED_TELEGRAM_USER_IDS`。
 - **Discord**：默认拒绝所有。必须设置 `ALLOWED_DISCORD_USER_IDS` 或 `ALLOWED_DISCORD_ROLE_IDS`。
 - **Slack**：**默认对所有人开放。** 如果 `ALLOWED_SLACK_USER_IDS` 为空，任何 Slack 用户都可以访问机器人。请为生产环境设置允许列表。
-- **Teams**：默认拒绝所有。设置 `TEAMS_ALLOWED_USER_IDS` 或 `TEAMS_ALLOW_OPEN_ACCESS=true`。
 
 ---
 
@@ -1253,7 +1243,6 @@ src/
     telegram/           # 基于 Grammy 的机器人
     discord/            # discord.js 机器人，支持斜杠命令
     slack/              # Slack Bolt（Socket 模式），支持 Block Kit
-    teams/              # Bot Framework (CloudAdapter) 频道
     web/                # Express + WebSocket Web 频道
     cli/                # Readline REPL
   web-portal/           # React + Vite 聊天 UI（暗/亮主题、文件上传、流式传输、仪表板标签页、侧面板）

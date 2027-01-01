@@ -54,7 +54,7 @@ Strada.Brain is organized into these key modules:
 | **Auto-Update** | `src/core/auto-updater.ts` | Self-updating system with 3-way install detection, atomic lockfile, idle-aware restart, dependency installation, post-update health check with rollback, daemon-aware restart, and webhook-triggered immediate checks (`POST /api/update`) |
 | **Setup Wizard** | `src/core/terminal-wizard.ts` | Interactive terminal/web setup for first-time configuration |
 | **Config** | `src/config/` | Zod-validated config with 90+ env vars |
-| **Channels** | `src/channels/` | Web, Telegram, Discord, Slack, WhatsApp, CLI, Matrix, IRC, Teams |
+| **Channels** | `src/channels/` | Web, Telegram, Discord, Slack, WhatsApp, CLI, Matrix, IRC |
 | **Web Portal** | `web-portal/` | React + Vite dashboard (separate package.json) |
 
 ### Key Design Patterns
@@ -154,7 +154,7 @@ npm run build   # Production build → src/channels/web/static/
 
 ## Adding a New Channel
 
-Strada.Brain supports 9 channels: Web (default), Telegram, Discord, Slack, WhatsApp, CLI, Matrix, IRC, and Teams.
+Strada.Brain supports 8 channels: Web (default), Telegram, Discord, Slack, WhatsApp, CLI, Matrix, and IRC.
 
 1. Create a directory under `src/channels/` (e.g., `src/channels/mychannel/`).
 2. Implement the `IChannelAdapter` interface from `channel.interface.ts`.

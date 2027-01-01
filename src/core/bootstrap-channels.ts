@@ -88,39 +88,6 @@ export async function initializeChannel(
       });
     }
 
-
-
-    case "teams": {
-      const { TeamsChannel, resolveTeamsPort } = await import("../channels/teams/channel.js");
-      const teamsAppId = config.teams.appId;
-      const teamsAppPassword = config.teams.appPassword;
-      const allowOpenAccess = config.teams.allowOpenAccess;
-      const allowedUserIds = config.teams.allowedUserIds;
-      // Single-tenant bots need MicrosoftAppType/MicrosoftAppTenantId threaded
-      // through or proactive (continueConversationAsync) sends fail. Undefined
-      // falls back to the constructor default ("MultiTenant").
-      const appType = config.teams.appType;
-      const appTenantId = config.teams.appTenantId;
-      if (!teamsAppId || !teamsAppPassword) {
-        throw new AppError(
-          "TEAMS_APP_ID and TEAMS_APP_PASSWORD are required for Teams channel",
-          "MISSING_TEAMS_CONFIG",
-        );
-      }
-      // The Bot Framework webhook binds like every other listener (COR-16):
-      // BIND_HOST for the address (0.0.0.0 in a container), TEAMS_PORT for the port.
-      return new TeamsChannel(
-        teamsAppId,
-        teamsAppPassword,
-        resolveTeamsPort(),
-        allowedUserIds,
-        config.bindHost,
-        allowOpenAccess,
-        appType,
-        appTenantId,
-      );
-    }
-
     case "telegram":
     default: {
       if (!config.telegram.botToken) {

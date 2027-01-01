@@ -5,7 +5,7 @@
  * An adapter that drops a file and forwards the rest of the message has the
  * brain act on a request whose subject is missing: "build the game in this
  * GDD" without the GDD matched gdd-from-docs and built whatever document
- * already sat in docs/ (Telegram fixed 2026-09-02; Discord, Slack and Teams in
+ * already sat in docs/ (Telegram fixed 2026-09-02; Discord and Slack in
  * audit channels#1). So a message with a refused file is not forwarded at all,
  * not even its other files, and the user is told which file and why.
  */

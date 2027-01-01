@@ -188,7 +188,6 @@ strada start --channel web --daemon
 strada start --channel telegram
 strada start --channel discord
 strada start --channel slack
-strada start --channel teams
 
 # 自動再起動スーパーバイザー付きで常時実行
 strada supervise --channel web
@@ -467,7 +466,7 @@ Webポータルの`/admin/skills`に**マーケットプレイス**タブがあ�
 ```
 +-----------------------------------------------------------------+
 |  チャットチャネル + Web ポータル（4モード、shadcn/ui + Magic UI） |
-|  Web | Telegram | Discord | Slack | CLI | Teams                 |
+|  Web | Telegram | Discord | Slack | CLI                         |
 +------------------------------+----------------------------------+
                                |
                     IChannelAdapter インターフェース
@@ -888,14 +887,6 @@ Strada は明らかな次の作業をユーザーに投げ返しません。プ�
 | `ALLOWED_SLACK_USER_IDS` | カンマ区切りのユーザー ID（**空の場合は全ユーザーに開放**） |
 | `ALLOWED_SLACK_WORKSPACES` | カンマ区切りのワークスペース ID（**空の場合は全ワークスペースに開放**） |
 
-**Teams：**
-| 変数 | 説明 |
-|------|------|
-| `TEAMS_APP_ID` | Microsoft Teams アプリ ID |
-| `TEAMS_APP_PASSWORD` | Microsoft Teams アプリパスワード |
-| `TEAMS_ALLOWED_USER_IDS` | ボットへのメッセージを許可するカンマ区切りの Teams ユーザー ID |
-| `TEAMS_ALLOW_OPEN_ACCESS` | `true` に設定すると、ユーザー許可リストなしで Teams トラフィックを受け付ける |
-
 ### 機能
 
 | 変数 | デフォルト | 説明 |
@@ -1093,7 +1084,6 @@ RAG（検索拡張生成）パイプラインは、C# ソースコードをイ�
 - **Telegram**：デフォルトで全拒否。`ALLOWED_TELEGRAM_USER_IDS` の設定が必要。
 - **Discord**：デフォルトで全拒否。`ALLOWED_DISCORD_USER_IDS` または `ALLOWED_DISCORD_ROLE_IDS` の設定が必要。
 - **Slack**：**デフォルトで全開放。** `ALLOWED_SLACK_USER_IDS` が空の場合、すべての Slack ユーザーがボットにアクセス可能。本番環境では許可リストを設定してください。
-- **Teams**：デフォルトで全拒否。`TEAMS_ALLOWED_USER_IDS` を設定するか `TEAMS_ALLOW_OPEN_ACCESS=true` を使用してください。
 
 ---
 
@@ -1256,7 +1246,6 @@ src/
     telegram/           # Grammy ベースのボット
     discord/            # discord.js ボット（スラッシュコマンド付き）
     slack/              # Slack Bolt（ソケットモード）+ Block Kit
-    teams/              # Bot Framework (CloudAdapter) チャネル
     web/                # Express + WebSocket Web チャネル
     cli/                # Readline REPL
   web-portal/           # React + Vite チャット UI（ダーク/ライトテーマ、ファイルアップロード、ストリーミング、ダッシュボードタブ、サイドパネル）

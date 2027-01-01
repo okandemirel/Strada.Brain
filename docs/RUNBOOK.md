@@ -162,11 +162,10 @@ browser gets a fresh one, and the first to connect owns the instance again.
 
 ## 6c. The operator on a shared chat roster
 
-Telegram, Discord, Slack and Teams admit people by id. A roster of exactly one
-id is that person's instance. A roster of more (or one a Discord role or Teams
-open access opens) is shared, and there only the ids named in
-`TELEGRAM_OWNER_USER_IDS`, `DISCORD_OWNER_USER_IDS`, `SLACK_OWNER_USER_IDS` or
-`TEAMS_OWNER_USER_IDS` keep the owner-only chat commands (`/daemon start|stop`,
+Telegram, Discord and Slack admit people by id. A roster of exactly one
+id is that person's instance. A roster of more (or one a Discord role opens)
+is shared, and there only the ids named in `TELEGRAM_OWNER_USER_IDS`,
+`DISCORD_OWNER_USER_IDS` or `SLACK_OWNER_USER_IDS` keep the owner-only chat commands (`/daemon start|stop`,
 `/autonomous on|off`, `/token`, `/routing preset`, `/persona switch|create|delete`,
 `/model` changes, `/vault init|sync`, `/campaign revive`, `/run`) and the
 sentences that stand in for them ("I raised the budget to 100000k", "full

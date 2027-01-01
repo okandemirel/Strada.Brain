@@ -137,7 +137,6 @@ describe("setup doctor", () => {
       telegram: {} as Config["telegram"],
       discord: {} as Config["discord"],
       slack: {} as Config["slack"],
-      teams: {} as Config["teams"],
       security: {} as Config["security"],
       tasks: {} as Config["tasks"],
       interaction: {

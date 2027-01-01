@@ -1,6 +1,6 @@
 # Strada.Brain
 
-AI-powered Unity development assistant for Strada.Core framework projects. It is multi-channel (Web, Telegram, Discord, Slack, CLI, Teams) and multi-provider, with autonomous learning and memory.
+AI-powered Unity development assistant for Strada.Core framework projects. It is multi-channel (Web, Telegram, Discord, Slack, CLI) and multi-provider, with autonomous learning and memory.
 
 Every agent session loads this file: Claude Code reaches it through `CLAUDE.md`, and Codex reads it directly. So it is a **router**. It holds pointers and the few rules that are cheap to state and expensive to miss. **The rules themselves live in [docs/contracts/README.md](docs/contracts/README.md).** Open the contract for an area before you change code in it.
 
@@ -28,7 +28,7 @@ npm run doctor             # Diagnose setup issues
 - **Goal DAG planning:** `src/goals/`. The planner's rules are in `goal-decomposer.ts`.
 - **Conformance gates** (the `[STRADA …]` refusals): `src/agents/autonomy/strada-conformance.ts`. The worker's framework knowledge is in `src/agents/context/strada-knowledge.ts`.
 - **Other subsystems:**
-  - channels: `src/channels/{web,telegram,discord,slack,cli,teams}/`
+  - channels: `src/channels/{web,telegram,discord,slack,cli}/`
   - config (Zod, 90+ env vars): `src/config/`
   - memory (AgentDB, SQLite + HNSW): `src/memory/`
   - learning: `src/learning/`
