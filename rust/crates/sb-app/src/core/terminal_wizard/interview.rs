@@ -540,7 +540,7 @@ async fn check_and_write(
 
     let env_path = resolve_dotenv_path(&RuntimePathOptions {
         module_dir: Some(deps.wizard.module_dir.clone()),
-        env: Some(deps.wizard.env.clone()),
+        env: Some(deps.wizard.env()),
         ..RuntimePathOptions::default()
     });
     if std::fs::metadata(&env_path).is_ok() {
@@ -677,7 +677,7 @@ pub(super) async fn run(
             mcp_path: current.mcp_path.as_deref(),
         },
         &unity_path,
-        &deps.wizard.env,
+        &deps.wizard.env(),
     );
     if let Some(mcp_path) = untrusted {
         deps.log(&format!(

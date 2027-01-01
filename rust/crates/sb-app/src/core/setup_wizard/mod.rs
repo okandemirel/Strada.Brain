@@ -56,8 +56,8 @@ pub type ProbeFactory = Rc<dyn Fn(&ProviderConfig) -> Result<Rc<dyn IAIProvider>
 /// product passes; a test replaces what it must not start.
 #[derive(Clone)]
 pub struct WizardDeps {
-    /// `process.env`, the `.env` laid under it.
-    pub env: Env,
+    /// `process.env`, the `.env` laid under it, as it is now: what calls a provider shares it.
+    pub env: Rc<RefCell<Env>>,
     /// The folder the original's module is in, `dist/core` of the install.
     pub module_dir: String,
     /// `os.homedir()`.
@@ -80,43 +80,35 @@ pub struct WizardDeps {
 }
 
 impl WizardDeps {
+    /// `process.env`, as it is now.
+    pub fn env(&self) -> Env {
+        self.env.borrow().clone()
+    }
+
     /// Has the preflight and the model probe call providers through `http`.
     #[cfg(feature = "test-hooks")]
     pub fn use_providers(&mut self, http: Http) {
         let (env, spawn_sync) = (self.env.clone(), self.spawn_sync.clone());
-        let deps = move || ProviderDeps {
-            http: http.clone(),
-            env: env.clone(),
-            spawn_sync: spawn_sync.clone(),
-        };
-        self.preflight = preflight_with(Rc::new(deps()));
-        self.auth_fetch = Rc::new(AuthFetch(deps().http));
-        let probe = deps();
-        self.probe_factory = Rc::new(move |config| create_provider(config, &probe));
+        self.auth_fetch = Rc::new(AuthFetch(http.clone()));
+        (self.preflight, self.probe_factory) = provider_calls(http, env, spawn_sync);
     }
 
     pub fn process(env: Env, module_dir: String) -> Self {
         let platform = sb_values::common::launcher_guidance::process_platform().to_owned();
         let spawn_sync: Rc<dyn SpawnSync> = Rc::new(SystemSpawnSync);
         let http: Http = default_http();
-        let provider_deps = {
-            let (env, spawn_sync, http) = (env.clone(), spawn_sync.clone(), http.clone());
-            move || ProviderDeps {
-                http: http.clone(),
-                env: env.clone(),
-                spawn_sync: spawn_sync.clone(),
-            }
-        };
-        let preflight = preflight_with(Rc::new(provider_deps()));
-        let probe = provider_deps();
+        let deps_host = Rc::new(DepsHost::process(env.clone()));
+        let env = Rc::new(RefCell::new(env));
+        let (preflight, probe_factory) =
+            provider_calls(http.clone(), env.clone(), spawn_sync.clone());
         let codex = platform.clone();
         let claude = platform.clone();
         Self {
             home_dir: sb_log::runtime_paths::home_dir(),
             module_dir,
             preflight,
-            probe_factory: Rc::new(move |config| create_provider(config, &probe)),
-            deps_host: Rc::new(DepsHost::process(env.clone())),
+            probe_factory,
+            deps_host,
             spawn_sync,
             auth_fetch: Rc::new(AuthFetch(http)),
             start_codex_login: Rc::new(move || {
@@ -137,6 +129,26 @@ impl WizardDeps {
             env,
         }
     }
+}
+
+/// The preflight and the model probe, each call with the environment of its moment.
+fn provider_calls(
+    http: Http,
+    env: Rc<RefCell<Env>>,
+    spawn_sync: Rc<dyn SpawnSync>,
+) -> (Preflight, ProbeFactory) {
+    let deps = Rc::new(move || ProviderDeps {
+        http: http.clone(),
+        env: env.borrow().clone(),
+        spawn_sync: spawn_sync.clone(),
+    });
+    let probe = deps.clone();
+    (
+        Rc::new(move |names, credentials, models, base_urls| {
+            preflight_with(Rc::new(deps()))(names, credentials, models, base_urls)
+        }),
+        Rc::new(move |config| create_provider(config, &probe())),
+    )
 }
 
 /// A version 4 UUID. Without random bytes there is none, and no request can name it.
@@ -195,7 +207,7 @@ impl SetupWizard {
         let port = options.port.unwrap_or(3000);
         let allowed_hosts = options
             .allowed_hosts
-            .unwrap_or_else(|| resolve_allowed_hosts(|key| deps.env.get(key).cloned()));
+            .unwrap_or_else(|| resolve_allowed_hosts(|key| deps.env.borrow().get(key).cloned()));
         let csrf_token = (deps.uuid)();
         let wizard = Self(Rc::new(Inner {
             ready_url: build_setup_ready_url(port),
@@ -215,9 +227,26 @@ impl SetupWizard {
         wizard
     }
 
+    /// The `.env` was loaded again: what this wizard reads from now on is `env`.
+    pub fn set_env(&self, env: Env) {
+        *self.0.deps.env.borrow_mut() = env;
+    }
+
+    fn env(&self) -> Env {
+        self.0.deps.env()
+    }
+
+    /// What `git` and `npm` are run with, and where they look.
+    fn deps_host(&self) -> Rc<DepsHost> {
+        Rc::new(DepsHost {
+            env: self.env(),
+            ..(*self.0.deps.deps_host).clone()
+        })
+    }
+
     pub(super) fn dotenv_place(&self) -> DotenvPlace {
         DotenvPlace {
-            env: self.0.deps.env.clone(),
+            env: self.env(),
             module_dir: self.0.deps.module_dir.clone(),
         }
     }

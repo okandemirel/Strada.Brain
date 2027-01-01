@@ -251,7 +251,7 @@ impl SetupWizard {
                 .take(thrower.unwrap_or(usize::MAX))
                 .cloned()
                 .collect(),
-            request_credentials(config, &self.0.deps.env)?,
+            request_credentials(config, &self.env())?,
             models,
             base_urls,
         ))
