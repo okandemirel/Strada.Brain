@@ -13,7 +13,12 @@ path = "src/main.rs"
 
 [features]
 # What only tests need. No product build enables it.
-test-hooks = ["dep:sb-replay", "sb-tasks/test-hooks"]
+test-hooks = [
+    "dep:sb-replay",
+    "sb-tasks/test-hooks",
+    "sb-providers/test-hooks",
+    "sb-log/test-hooks",
+]
 
 [dependencies]
 flate2.workspace = true

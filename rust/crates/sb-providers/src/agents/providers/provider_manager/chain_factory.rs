@@ -67,6 +67,10 @@ impl ProviderManager {
         models: Vec<(String, String)>,
         mut overrides: ChainOverrides,
     ) -> Result<Rc<dyn IAIProvider>, sb_contracts::AppError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(provider) = crate::agents::providers::test_edges::whole() {
+            return Ok(provider);
+        }
         let (unresponsive, responsive) = self.model_notices();
         overrides.models = models;
         overrides.base_urls = self.base_url_overrides();

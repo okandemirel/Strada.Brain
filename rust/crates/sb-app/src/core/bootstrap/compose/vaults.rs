@@ -387,7 +387,10 @@ async fn build_vaults(
             .iter()
             .any(|id| id.as_str().starts_with("self:"));
     let targets =
-        framework_vault_targets(Some(&phase.strada_deps), Some(&host.deps_host.install_root))
+        framework_vault_targets(Some(&phase.strada_deps), Some(&host.deps_host.install_root));
+    #[cfg(any(test, feature = "test-hooks"))]
+    let targets = crate::core::test_edges::framework_targets(targets);
+    let targets = targets
             .into_iter()
             .filter(|target| target.name != "Strada.Brain" || !self_active)
             .collect();

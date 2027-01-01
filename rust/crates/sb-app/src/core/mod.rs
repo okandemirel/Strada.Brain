@@ -27,6 +27,8 @@ pub mod runtime_unity_project;
 pub mod setup_doctor;
 pub mod setup_wizard;
 pub mod shutdown_handlers;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_edges;
 pub mod status_report;
 pub mod terminal_wizard;
 pub mod update_history;

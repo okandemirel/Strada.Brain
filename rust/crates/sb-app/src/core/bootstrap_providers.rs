@@ -197,6 +197,10 @@ struct Chain<'a> {
 
 impl Chain<'_> {
     fn build(&self, names: &[String]) -> Result<Rc<dyn IAIProvider>, AppError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(provider) = sb_providers::agents::providers::test_edges::whole() {
+            return Ok(provider);
+        }
         let overrides = ChainOverrides {
             models: self.config.provider_models.clone().unwrap_or_default(),
             base_urls: self.base_urls.to_vec(),
