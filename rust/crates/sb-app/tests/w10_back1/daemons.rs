@@ -390,6 +390,11 @@ pub struct WebOf {
 impl WebOf {
     /// Says `text` and waits for the sink's reply to come back.
     pub fn say_and_wait(&mut self, text: &str, daemon: &mut Process) {
+        self.say_until(text, "Recorded reply.", daemon);
+    }
+
+    /// Says `text` and waits for a frame that holds `wanted`.
+    pub fn say_until(&mut self, text: &str, wanted: &str, daemon: &mut Process) {
         let frame = format!(
             r#"{{"type":"message","text":{},"clientMessageId":"m"}}"#,
             world::quoted(text)
@@ -398,7 +403,7 @@ impl WebOf {
         let started = Instant::now();
         loop {
             if let Some(Frame::Text(said)) = self.socket.next(Duration::from_millis(50)).unwrap()
-                && said.contains("Recorded reply.")
+                && said.contains(wanted)
             {
                 return;
             }

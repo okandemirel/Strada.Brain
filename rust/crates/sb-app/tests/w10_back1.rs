@@ -46,6 +46,9 @@ mod rows;
 #[cfg(unix)]
 #[path = "w10_back1/scripts.rs"]
 mod scripts;
+#[cfg(unix)]
+#[path = "w10_back1/soak.rs"]
+mod soak;
 
 #[cfg(unix)]
 fn main() {
@@ -58,6 +61,7 @@ fn main() {
         Ok("lock") => lock::all(),
         Ok("pending") => pending::all(),
         Ok("rows") => rows::all(),
+        Ok("soak") => soak::run(),
         Ok("lifecycle") => lifecycle::all(),
         Ok("kill") => kill::run(&kill::asked_kinds(), kill::Reach::All),
         Ok("kill-last") => kill::run(&kill::asked_kinds(), kill::Reach::Last),

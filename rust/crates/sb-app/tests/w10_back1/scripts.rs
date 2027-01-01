@@ -105,7 +105,15 @@ impl World {
             ],
             _ => &[],
         };
-        let mut input = world::input(&bench, web, env);
+        // The start looks at the dashboard's port even with no dashboard: each world has its
+        // own, so no other run on this machine holds it.
+        let dashboard = world::free_port().to_string();
+        let env: Vec<(&str, &str)> = env
+            .iter()
+            .copied()
+            .chain([("DASHBOARD_PORT", dashboard.as_str())])
+            .collect();
+        let mut input = world::input(&bench, web, &env);
         if kind == Kind::Project {
             input.files.extend(world::strada_project());
         }
