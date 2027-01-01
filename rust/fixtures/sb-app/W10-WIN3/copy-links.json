@@ -1,0 +1,16 @@
+{"unit":"sb-app/W10-WIN3/copy-links","cases":[
+{"name":"a file beside","op":"copy","in":{"files":["pkg/package.json","pkg/lib/deep/f","far/f"],"links":{"pkg/l":"package.json"},"ask":["pkg/l"]},"ok":[["$R/pkg/package.json",true]]},
+{"name":"a folder beside","op":"copy","in":{"files":["pkg/package.json","pkg/lib/deep/f","far/f"],"links":{"pkg/l":"lib"},"ask":["pkg/l"]},"ok":[["$R/pkg/lib",true]]},
+{"name":"a folder above","op":"copy","in":{"files":["pkg/package.json","pkg/lib/deep/f","far/f"],"links":{"pkg/lib/l":".."},"ask":["pkg/lib/l"]},"ok":[["$R/pkg",true]]},
+{"name":"outside the package","op":"copy","in":{"files":["pkg/package.json","pkg/lib/deep/f","far/f"],"links":{"pkg/lib/l":"../../far/f"},"ask":["pkg/lib/l"]},"ok":[["$R/far/f",true]]},
+{"name":"an absolute file","op":"copy","in":{"files":["pkg/package.json","pkg/lib/deep/f","far/f"],"links":{"pkg/l":"$R/far/f"},"ask":["pkg/l"]},"ok":[["$R/far/f",true]]},
+{"name":"an absolute folder","op":"copy","in":{"files":["pkg/package.json","pkg/lib/deep/f","far/f"],"links":{"pkg/l":"$R/far"},"ask":["pkg/l"]},"ok":[["$R/far",true]]},
+{"name":"through another link","op":"copy","in":{"files":["pkg/package.json","pkg/lib/deep/f","far/f"],"links":{"pkg/a":"lib","pkg/b":"a/deep/f"},"ask":["pkg/a","pkg/b"]},"ok":[["$R/pkg/lib",true],["$R/pkg/lib/deep/f",true]]},
+{"name":"to nothing","op":"copy","in":{"files":["pkg/package.json","pkg/lib/deep/f","far/f"],"links":{"pkg/l":"gone/away"},"ask":["pkg/l"]},"ok":[["$R/pkg/gone/away",false]]},
+{"name":"to nothing, absolute","op":"copy","in":{"files":["pkg/package.json","pkg/lib/deep/f","far/f"],"links":{"pkg/l":"$R/gone/away"},"ask":["pkg/l"]},"ok":[["$R/gone/away",false]]},
+{"name":"the package is a link","op":"copy","in":{"files":["src/package.json"],"links":{"pkg":"src"},"ask":["pkg"]},"ok":[["$R/src",true]]},
+{"name":"the package is an absolute link","op":"copy","in":{"files":["src/package.json"],"links":{"pkg":"$R/src"},"ask":["pkg"]},"ok":[["$R/src",true]]},
+{"name":"remove: a linked folder","op":"remove","in":{"files":["src/f"],"links":{"pkg":"src"}},"ok":[false,true]},
+{"name":"remove: a linked file","op":"remove","in":{"files":["src/f"],"links":{"pkg":"src/f"}},"ok":[false,true]},
+{"name":"remove: a link to nothing","op":"remove","in":{"files":["src/f"],"links":{"pkg":"gone"}},"ok":[false,true]}
+]}

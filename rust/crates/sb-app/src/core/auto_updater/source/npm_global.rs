@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, MAIN_SEPARATOR, Path, PathBuf, is_separator};
 use std::process::{Command, Stdio};
 
 use sb_js::json::{self, Value};
@@ -44,7 +44,7 @@ fn remove_tree(target: &str) -> Result<(), UpdateError> {
     crate::core::crash::point("remove", target);
     let removed = match fs::symlink_metadata(target) {
         Ok(found) if found.is_dir() => fs::remove_dir_all(target),
-        Ok(_) => fs::remove_file(target),
+        Ok(_) => sb_log::node_fs::remove_file(target),
         Err(error) => Err(error),
     };
     match removed {
@@ -59,8 +59,17 @@ fn remove_tree(target: &str) -> Result<(), UpdateError> {
 /// resolved, then the rest as it is written.
 fn weakly_canonical(target: &Path) -> io::Result<PathBuf> {
     let text = target.to_string_lossy();
-    let mut there = PathBuf::from("/");
-    let mut parts = text.split('/').filter(|p| !p.is_empty()).peekable();
+    // A drive or a share, which only Windows has.
+    let drive = match target.components().next() {
+        Some(Component::Prefix(prefix)) => prefix.as_os_str().to_string_lossy(),
+        _ => "".into(),
+    };
+    let below = text.strip_prefix(&*drive).unwrap_or(&text);
+    let mut there = PathBuf::from(format!("{drive}{MAIN_SEPARATOR}"));
+    let mut parts = below
+        .split(is_separator)
+        .filter(|p| !p.is_empty())
+        .peekable();
     while let Some(part) = parts.peek() {
         let next = there.join(part);
         if !next.exists() {
@@ -69,17 +78,29 @@ fn weakly_canonical(target: &Path) -> io::Result<PathBuf> {
         there = next;
         parts.next();
     }
-    let there = fs::canonicalize(&there)?;
+    let there = sb_log::node_fs::canonicalize(&there)?;
     let rest: Vec<&str> = parts.collect();
     let Some(last) = rest.last() else {
         return Ok(there);
     };
     let mut whole = path::join(&[&there.to_string_lossy(), &rest.join("/")]);
     // A path that ends in a folder's name says so.
-    if (matches!(*last, "." | "..") || text.ends_with('/')) && !whole.ends_with('/') {
-        whole.push('/');
+    if (matches!(*last, "." | "..") || text.ends_with(is_separator))
+        && !whole.ends_with(is_separator)
+    {
+        whole.push(MAIN_SEPARATOR);
     }
     Ok(whole.into())
+}
+
+/// The target of a link without the `\\?\` that Windows' `std` puts before an absolute one.
+#[cfg(windows)]
+fn as_libuv_reads(target: &Path) -> PathBuf {
+    let text = target.to_string_lossy();
+    match text.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}").into(),
+        None => text.strip_prefix(r"\\?\").unwrap_or(&text).into(),
+    }
 }
 
 /// `cpSync(from, to, { recursive: true })`: the modes of files are kept, a link is copied as a
@@ -90,10 +111,14 @@ fn copy_tree(from: &Path, to: &Path, below: bool) -> Result<(), UpdateError> {
     let found = fs::symlink_metadata(from).map_err(fail)?;
     if found.is_symlink() {
         let target = fs::read_link(from).map_err(fail)?;
+        #[cfg(windows)]
+        let target = as_libuv_reads(&target);
         let folder = from.parent().unwrap_or(Path::new("."));
         // Node resolves the link it is handed itself; those below it, the C++ library does.
         let target = if below {
             weakly_canonical(&folder.join(target)).map_err(fail)?
+        } else if cfg!(windows) && target.is_absolute() {
+            target
         } else {
             let texts = [folder.to_string_lossy(), target.to_string_lossy()];
             path::resolve(&[&texts[0], &texts[1]], String::new).into()
@@ -101,7 +126,7 @@ fn copy_tree(from: &Path, to: &Path, below: bool) -> Result<(), UpdateError> {
         #[cfg(unix)]
         std::os::unix::fs::symlink(target, to).map_err(fail)?;
         #[cfg(windows)]
-        std::os::windows::fs::symlink_dir(target, to).map_err(fail)?;
+        sb_log::node_fs::symlink(&target.to_string_lossy(), &to.to_string_lossy()).map_err(fail)?;
         return Ok(());
     }
     if found.is_dir() {
@@ -564,5 +589,59 @@ fn newer(current: &Value, name: &str, remote: &str) -> Result<bool, UpdateError>
         None => Err(UpdateError::type_error(&format!(
             "{name}.split is not a function"
         ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use sb_js::json::Value;
+    use sb_replay::{Case, Outcome, assert_replay};
+
+    use super::*;
+
+    fn texts(value: Option<&Value>) -> Vec<String> {
+        let all = value.and_then(Value::as_array).unwrap();
+        let text = |v: &Value| v.as_str().unwrap().to_string_lossy();
+        all.iter().map(text).collect()
+    }
+
+    /// `fixtures/sb-app/W10-WIN3/record-copy-links.ts`.
+    #[test]
+    fn the_recorded_links_of_a_copy_replay_equal() {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/sb-app/W10-WIN3/copy-links.json");
+        let report = assert_replay(&fixture, |case: &Case| {
+            let temp = sb_replay::TempDir::new().unwrap();
+            let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
+            let named = root.to_str().unwrap();
+            let at = |name: &str| path::join(&[named, name]);
+            for file in texts(case.input.get("files")) {
+                fs::create_dir_all(path::dirname(&at(&file))).unwrap();
+                fs::write(at(&file), &file).unwrap();
+            }
+            let links = case.input.get("links").and_then(Value::as_object).unwrap();
+            for (link, to) in links.iter() {
+                let to = to.as_str().unwrap().to_string_lossy().replace("$R", named);
+                sb_log::node_fs::symlink(&to, &at(&link.to_string_lossy())).unwrap();
+            }
+            if case.op == "remove" {
+                remove_tree(&at("pkg")).unwrap();
+                let there = fs::symlink_metadata(at("pkg")).is_ok();
+                return Outcome::ok(vec![Value::from(there), Value::from(exists(&at("src/f")))]);
+            }
+            copy_tree(Path::new(&at("pkg")), Path::new(&at("copy")), false).unwrap();
+            let links = texts(case.input.get("ask")).into_iter().map(|link| {
+                let link = at(&link.replacen("pkg", "copy", 1));
+                let to = fs::read_link(&link).unwrap();
+                #[cfg(windows)]
+                let to = as_libuv_reads(&to);
+                let to = to.to_string_lossy().replace(named, "$R");
+                Value::from(vec![Value::from(to), Value::from(exists(&link))])
+            });
+            Outcome::ok(links.collect::<Vec<_>>())
+        });
+        assert_eq!(report.total, 14, "{report}");
     }
 }

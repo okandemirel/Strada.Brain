@@ -35,6 +35,9 @@ const RECORDERS = [
   // The updater's runs name the paths of their installs.
   ["sb-app/W10-UPD1", "record-updater.ts", "updater"],
   ["sb-app/F1-DIFF", "record-version.ts", "version"],
+  // How the updater's backup holds links, and the exit codes the supervisor reads.
+  ["sb-app/W10-WIN3", "record-copy-links.ts", "copy-links"],
+  ["sb-app/W10-WIN3", "record-exit-codes.ts", "exit-codes"],
   // The chat commands that run a shell.
   ["sb-tasks/W8-TSK3", "record-world.ts", "world"],
   ["sb-tasks/W8-TSK3", "record-world.ts", "held"],
