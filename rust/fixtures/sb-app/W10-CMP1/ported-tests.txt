@@ -1,0 +1,2 @@
+W10-CMP1 ports no original test file: the shadow run is new test code with no original lines.
+No earlier unit's ported-tests.txt lists a case as left for this unit.
