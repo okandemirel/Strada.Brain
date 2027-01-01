@@ -121,5 +121,13 @@ check and of `<home>/.strada`. `WALL_CLOCK_BASELINE` holds four more bounds the 
 
 ## Checks
 
-`cargo fmt`, `cargo clippy -p xtask -p sb-testkit --all-targets -- -D warnings` and
-`cargo test -p xtask` (the three cases above aside) on Linux.
+On Linux, base `origin/feat/rust-next` c88bf7fb (it had not moved, so there was nothing to merge):
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`, whole workspace: pass.
+- `python3 ci/shard.py 0 4` ... `3 4`: 17944 tests passed at first. One `sb-app` program
+  (`w10_swt1_replay`) failed beside others and passed alone; `fix_guarded_rewrite_test` is the
+  known failure above.
+- `npx vitest run src/tests/provider-key-literals.test.ts` (Node 26.15.0): 4 passed.
+- Both recordings made again under load average 49: 620 and 2060 cases, none differs.
+
+- End: Fri Jan  1 11:45:07 UTC 2027
