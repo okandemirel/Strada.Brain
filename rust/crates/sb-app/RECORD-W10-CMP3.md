@@ -35,10 +35,22 @@ of `tests/w10_cmp1/expected.rs`, which earlier units decided: W5-LRN1 (solutions
 
 | unit | difference | repair |
 |---|---|---|
-| W9 vault (`sb-retrieval`) | the walk of an index and the safe file calls ended in microtasks, so the vault index overtook the framework sync and the trimmed-knowledge line was logged once | each file call awaits a turn of the loop (`vault/discovery.rs::answered`, `self_vault.rs`, `path_policy/safe_fs.rs`) |
+| W9 vault (`sb-retrieval`) | the walk of an index and the safe file calls ended in microtasks, so the vault index overtook the framework sync and the trimmed-knowledge line was logged once | each file call of the walk, of the self vault and of the safe file calls awaits a turn of the loop (`vault/discovery.rs::answered`, `self_vault.rs`, `path_policy/safe_fs.rs`) |
 | W10-BOOT (`sb-app`) | the campaign card came two microtasks before the original's | two `yield_now` in `status_provider` |
 | W3-CH2 Discord (`sb-channels`) | the gateway's identify had no `presence` and another order of `properties` | added |
 | W3-CH2 Discord (`sb-channels`) | discord.js's warning on the `ephemeral` option was not written to stderr | written once per process |
+
+Found by the independent check, on inputs that are not committed:
+
+| unit | difference | repair |
+|---|---|---|
+| lock files (`sb-instance`, `sb-config`) | the daemon's stop ended before Telegram's last poll (`getUpdates` with `limit` 1, which confirms the last update) was sent: the calls on the lock file did not wait for the system | each awaits a turn of the loop (`runtime_lock/disk.rs`, `env_file/disk.rs`) |
+| vaults, embedding cache (`sb-retrieval`) | the other file calls that the original awaits ended in microtasks | each awaits a turn of the loop |
+| W3-CH2 Discord (`sb-channels`) | the reply to an interaction was edited under `@original`, discord.js writes `%40original` | written so |
+| W10-BOOT (`sb-app`) | with a task in flight at the stop the memory was closed before the task's episode ended, and the log's order differed | each shutdown step costs the ticks it has under Node (`bootstrap_wiring/shutdown.rs`) |
+
+The file calls of the Obsidian write-back, of its index and of the watcher were changed with the
+vaults' and have no test of their own.
 
 Changed test: `vault_discovery_test` counted the walk's microtasks, which the original does not
 have; it now counts turns of the loop (`each_directory_and_file_of_the_walk_is_awaited_from_the_system`).
@@ -49,10 +61,25 @@ Additive to lower crates: `sb-replay` `Bench::at`, `TempDir::fixed`; `sb-channel
 ## Normalisation added
 
 The clock and the random ids of neither side are pinned; each is replaced by a name. Added to
-W10-CMP1's rules: file times, campaign, goal, history and task ids, note and warning hashes, the
-pid and host of the run that wrote the home, clone folders, downtime and "N m ago" durations.
-The chat fake's confirm ids and command durations are masked, and a typing note said twice in a
-row is kept once. Polls are listed once each, after the other calls.
+W10-CMP1's rules (`tests/w10_cmp1/normal.rs`):
+
+- ids: campaign, goal and history ids, the eight digits of a task id in a clone's name;
+- hashes: in a note's name (`note-hash`, `title-hash`, `note-name`, `chunk-id`), and the hash of
+  the text of a note that a random run names. The hash of any other vault file is compared;
+- the process and host of the run that wrote the home, the process in a clone folder's name and in
+  Node's own warnings;
+- file times, the time as a note's search text splits it, downtime, "N m ago", the age of a task,
+  the minutes (not the hours) that are left, the time since the last mutation in a prompt;
+- the segments of a text index, where the text it is over has a random id or a time in it, except
+  its averages and its structure. Every other index is compared byte for byte.
+
+The second line of a failed clone and an empty log line belong to the sync's strand.
+In the calls to the chat fake, confirm ids and command durations are masked, and a typing note
+said twice in a row is kept once. Polls are listed once each, after the other calls. The
+comparison does not look at the headers or query strings of those calls: the `User-Agent` names no
+Node version (records W3-CH2 and W3-CH3), and `Accept-Encoding` lists other encodings than the
+original's (`gzip,deflate,br`; the original `gzip,deflate` to Telegram and
+`gzip, compress, deflate, br` to Slack).
 
 ## `/health` during the first index
 
@@ -63,7 +90,11 @@ it. It is not shown to be repaired: the base of this unit was not measured again
 
 ## Await points
 
-- `sb-retrieval` `discovery::answered` (new): one `set_immediate`.
+- `sb-retrieval` `discovery::answered` (new): one `set_immediate`, at each file call that the
+  original awaits. The same in `sb-instance` `runtime_lock/disk.rs` and `sb-config`
+  `env_file/disk.rs`.
+- `sb-app` `bootstrap_wiring/shutdown.rs`: one more `yield_now` for each step, one less where a
+  step hands on a promise that its collaborator started.
 - `sb-app` `status_provider`: two `yield_now` before it returns.
 - `sb-channels`, `sb-app` otherwise: none added or removed.
 
@@ -72,7 +103,7 @@ it. It is not shown to be repaired: the base of this unit was not measured again
 - **A campaign to delivery.** The campaign stops at its first milestone. The delivery gates run
   `unity_verify_change`, `unity_playmode_verify` and `unity_run_player`, which no file of this
   repository defines: they come from the Strada.MCP package driving a Unity editor. Neither is
-  here. What is compared ends at the first milestone and its retry.
+  here. What is compared ends with the first milestone running, in its first attempt.
 - **A pending question that survives a restart.** The question in `inflight` is the `/run`
   confirmation, which lives in the process; what is compared is the late answer to it.
 - Timers (budget wait expiry, approval expiry and the others): W10-CMP2.
