@@ -612,7 +612,7 @@ fn a_slow_worker_does_not_change_what_the_chat_reads_the_progress_heartbeat_is_o
             ))
             .await;
 
-            assert_eq!(run.violations, Vec::<String>::new());
+            assert_eq!(run.violations, Vec::<sb_js::JsString>::new());
             assert_statuses(&run, &["completed"]);
             assert_read(&run, &[GAMMA_DONE]);
             golden_support::compare("slow-heartbeat-off", &run);
@@ -629,7 +629,7 @@ fn the_progress_heartbeat_still_reaches_the_chat_when_a_run_turns_it_on_and_the_
             asked.heartbeat_after_ms = Some(HEARTBEAT_AFTER_MS);
             let run = run(asked).await;
 
-            assert_eq!(run.violations, Vec::<String>::new());
+            assert_eq!(run.violations, Vec::<sb_js::JsString>::new());
             assert_statuses(&run, &["completed"]);
             let read = texts(&run);
             assert!(is_system_status(&read[0]), "{read:?}");

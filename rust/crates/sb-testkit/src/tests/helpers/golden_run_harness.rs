@@ -80,10 +80,22 @@ where
 {
     if std::env::var(CHILD).is_ok_and(|child| child == name) {
         let body = body();
-        if let Err(error) = sb_rt::run(body) {
-            panic!("golden run: {error}");
+        let in_time = sb_rt::run(async move {
+            let done = start(async move {
+                body.await;
+                true
+            });
+            let limit = start(async {
+                sleep(GOLDEN_RUN_TIMEOUT_MS).await;
+                false
+            });
+            sb_rt::race(vec![done, limit]).await.value
+        });
+        match in_time {
+            Ok(true) => return,
+            Ok(false) => panic!("Test timed out in {GOLDEN_RUN_TIMEOUT_MS}ms."),
+            Err(error) => panic!("golden run: {error}"),
         }
-        return;
     }
     if let Err(error) = run_child(name) {
         panic!("{error}");
@@ -240,7 +252,8 @@ pub fn isolation_disabled(run: &GoldenOutcome) -> Vec<String> {
 /// Boot and run share one budget, and shutdown has its own, all inside the test's two minutes.
 const BOOT_AND_RUN_MS: f64 = 108_000.0;
 const SHUTDOWN_MS: f64 = 10_000.0;
-pub const GOLDEN_RUN_TIMEOUT_MS: f64 = 120_000.0;
+/// How long a test may take.
+const GOLDEN_RUN_TIMEOUT_MS: f64 = 120_000.0;
 
 fn fixed(value: f64, digits: u32) -> String {
     sb_js::number::to_fixed(value, digits).unwrap_or_default()
@@ -420,7 +433,7 @@ pub struct GoldenOutcome {
     pub served: Vec<String>,
     /// The call each served step answered, in the order of `served`.
     pub calls: Vec<ProviderCall>,
-    pub violations: Vec<String>,
+    pub violations: Vec<JsString>,
     /// What each tool reported back to the worker, in order.
     pub tool_results: Vec<CapturedToolResult>,
     pub project: String,

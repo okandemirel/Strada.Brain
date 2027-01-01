@@ -1,6 +1,24 @@
 # Cases of the original tests for this unit's files: ported (linux and macOS alike) or left.
 
 # golden runs
+# src/tests/integration/golden-run.test.ts
+decomposes, hands each node to the executor, runs the worker loop and delivers	sb-testkit/tests/golden_run.rs::decomposes_hands_each_node_to_the_executor_runs_the_worker_loop_and_delivers
+
+# src/tests/integration/golden-run-failover.test.ts
+a refused key benches the first seat for the session, and the work finishes on the second	sb-testkit/tests/golden_run_failover.rs::a_refused_key_benches_the_first_seat_for_the_session_and_the_work_finishes_on_the_second
+an overloaded first seat hands its review to the second, is cooled down for minutes, and the second writes the answer	sb-testkit/tests/golden_run_failover.rs::an_overloaded_first_seat_hands_its_review_to_the_second_is_cooled_down_for_minutes_and_the_second_writes_the_answer
+
+# src/tests/integration/golden-run-recovery.test.ts
+a short request goes straight to one worker: no supervisor, no decomposition, no node verifier	sb-testkit/tests/golden_run_recovery.rs::a_short_request_goes_straight_to_one_worker_no_supervisor_no_decomposition_no_node_verifier
+a slow worker does not change what the chat reads: the progress heartbeat is off unless a run asks for it	sb-testkit/tests/golden_run_recovery.rs::a_slow_worker_does_not_change_what_the_chat_reads_the_progress_heartbeat_is_off_unless_a_run_asks_for_it
+the progress heartbeat still reaches the chat when a run turns it on and the worker is slow	sb-testkit/tests/golden_run_recovery.rs::the_progress_heartbeat_still_reaches_the_chat_when_a_run_turns_it_on_and_the_worker_is_slow
+a supervisor that throws hands the request to one worker	sb-testkit/tests/golden_run_recovery.rs::a_supervisor_that_throws_hands_the_request_to_one_worker
+a node recovers from a refused tool, dropped provider calls and a planner that answered in prose	sb-testkit/tests/golden_run_recovery.rs::a_node_recovers_from_a_refused_tool_dropped_provider_calls_and_a_planner_that_answered_in_prose
+the same recovery run reads the same when every provider call takes 1.3 s	sb-testkit/tests/golden_run_recovery.rs::the_same_recovery_run_reads_the_same_when_every_provider_call_takes_1_3_s
+a node whose write failed at run time, in a run with no check tool, finishes at once and the system says it is not verified	sb-testkit/tests/golden_run_recovery.rs::a_node_whose_write_failed_at_run_time_in_a_run_with_no_check_tool_finishes_at_once_and_the_system_says_it_is_not_verified
+a worker that claims a check nothing ran is asked once, and the chat reads the system's notice under its answer	sb-testkit/tests/golden_run_recovery.rs::a_worker_that_claims_a_check_nothing_ran_is_asked_once_and_the_chat_reads_the_system_s_notice_under_its_answer
+a program a node made through shell_exec in its lease crashed and ran again: the lease holds code, so the gate asks for a verification	sb-testkit/tests/golden_run_recovery.rs::a_program_a_node_made_through_shell_exec_in_its_lease_crashed_and_ran_again_the_lease_holds_code_so_the_gate_asks_for_a_verification
+the same failure in a run with a check tool waits for a verification: blocked, then resumed on its own	sb-testkit/tests/golden_run_recovery.rs::the_same_failure_in_a_run_with_a_check_tool_waits_for_a_verification_blocked_then_resumed_on_its_own
 
 # src/tests/integration/auto-updater-flow.test.ts
 should complete full lockfile lifecycle	sb-app/tests/w10_itg2_flows.rs::auto_updater_flow::should_complete_full_lockfile_lifecycle
@@ -127,3 +145,7 @@ every message ingress hands the heartbeat the chat it came from	sb-app/tests/w10
 
 # sb-app/W10-BOOT3: src/core/bootstrap-stages/lease-code-index-wiring.test.ts
 bootstrap hands its code index to both stages	sb-app/tests/w10_itg2_flows.rs::bootstrap_rows::bootstrap_hands_its_code_index_to_both_stages
+
+# src/tests/clean-checkout.test.ts, "runtime entries" (its other cases are about vitest's own worker setup)
+are the .strada… entries at the top of a directory and everything inside them	sb-testkit/tests/w10_itg2_checkout_entries.rs::are_the_strada_entries_at_the_top_of_a_directory_and_everything_inside_them
+that are new are named by their deepest path, and an entry already there is not new	sb-testkit/tests/w10_itg2_checkout_entries.rs::that_are_new_are_named_by_their_deepest_path_and_an_entry_already_there_is_not_new

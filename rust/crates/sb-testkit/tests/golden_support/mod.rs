@@ -10,20 +10,27 @@ mod mask;
 #[allow(dead_code)]
 pub mod script;
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
+use sb_js::JsString;
 use sb_js::json::{Object, Value, parse, stringify, stringify_pretty};
 use sb_testkit::tests::helpers::golden_run_harness::{GoldenOutcome, repository};
 
 use mask::Mask;
 
-/// The run `name` of the recording.
-fn recorded(name: &str) -> Value {
-    let path = repository().join("rust/fixtures/sb-testkit/W10-ITG2/golden.json");
+/// The runs of the recording `file`.
+fn recording(file: &str) -> Vec<Value> {
+    let path = repository()
+        .join("rust/fixtures/sb-testkit/W10-ITG2")
+        .join(file);
     let runs = parse(&sb_replay::read_to_string(path).unwrap()).unwrap();
-    runs.as_array()
-        .unwrap()
-        .iter()
+    runs.as_array().unwrap().to_vec()
+}
+
+/// The run `name` among `runs`.
+fn recorded(runs: &[Value], name: &str) -> Value {
+    runs.iter()
         .find(|run| {
             run.as_object()
                 .and_then(|o| o.get("name"))
@@ -110,22 +117,46 @@ fn without_left_out(run: &Value) -> Value {
     Value::Object(out)
 }
 
-/// A line of work that runs beside the boot: the two vaults' initialisation and the framework
-/// sync, each started and not waited for. Where the lines below land among the boot's differs
-/// between runs of the original, whose lazy imports and `mkdir` take longer or shorter; eight
-/// recordings put the framework line at four places and the knowledge vault's first line at two.
-/// The port has nothing to load and says both earlier than any recording does. Every other line
-/// of the vaults is compared in its place.
-fn beside_the_boot(line: &Value) -> bool {
+fn message_of(line: &Value) -> String {
     line.as_object()
         .and_then(|o| o.get("message"))
         .and_then(Value::as_str)
-        .is_some_and(|m| {
-            let m = m.to_string_lossy();
-            m.starts_with("[vault] async init complete")
-                || m.starts_with("[vault knowledge:")
-                || m == "Framework Knowledge Layer synced"
-        })
+        .map(JsString::to_string_lossy)
+        .unwrap_or_default()
+}
+
+/// The framework sync's line, and the first line of the knowledge vault. Each is said by work the
+/// boot started and does not wait for, and the recordings of the original do not agree on its
+/// place: an import takes longer the first time a process makes it. The port must say it at one
+/// of the places the recordings say it ([`recorded_places`]).
+const PLACED: [&str; 2] = ["Framework Knowledge Layer synced", "[vault knowledge:"];
+
+/// What is said beside the boot: the lines of [`PLACED`], and a vault's "async init complete",
+/// which comes when its watcher is up and whose place in the original differs from run to run.
+/// The original says the knowledge vault's before the project vault's in every recording; the
+/// port says them in the order the vaults were started, because it indexes a file without
+/// letting go of the loop. Every other line is compared in its place.
+fn beside_the_boot(line: &Value) -> bool {
+    let message = message_of(line);
+    message.starts_with("[vault] async init complete")
+        || PLACED.iter().any(|placed| message.starts_with(placed))
+}
+
+/// The line of the boot after which `placed` is said.
+fn place(run: &Value, placed: &str) -> Option<String> {
+    let lines = run.as_object()?.get("logged")?.as_array()?;
+    let at = lines
+        .iter()
+        .position(|line| message_of(line).starts_with(placed))?;
+    let before = lines[..at].iter().rfind(|line| !beside_the_boot(line))?;
+    Some(message_of(before))
+}
+
+/// Where the original says `placed`, over all the recordings.
+fn recorded_places(placed: &str) -> BTreeSet<String> {
+    let mut runs = recording("golden.json");
+    runs.extend(recording("heldout.json"));
+    runs.iter().filter_map(|run| place(run, placed)).collect()
 }
 
 /// The original says this once a process, and the recorder ran several runs in one: where the
@@ -134,10 +165,7 @@ const ONCE_A_PROCESS: &str =
     "Session persistence is off because memory is disabled; conversations are not saved to disk";
 
 fn says_it_once(line: &Value) -> bool {
-    line.as_object()
-        .and_then(|o| o.get("message"))
-        .and_then(Value::as_str)
-        .is_some_and(|m| m.to_string_lossy() == ONCE_A_PROCESS)
+    message_of(line) == ONCE_A_PROCESS
 }
 
 fn without_once_a_process(mut actual: Value, expected: &Value) -> Value {
@@ -231,8 +259,15 @@ fn normalized(run: &Value, mut mask: Mask) -> Value {
 }
 
 /// The run compared with the recording of the original's run `name`.
+#[allow(dead_code)]
 pub fn compare(name: &str, outcome: &GoldenOutcome) {
-    let expected = normalized(&without_left_out(&recorded(name)), Mask::new(Vec::new()));
+    compare_with("golden.json", name, outcome);
+}
+
+/// The run compared with the run `name` of the recording `file`.
+pub fn compare_with(file: &str, name: &str, outcome: &GoldenOutcome) {
+    let run = recorded(&recording(file), name);
+    let expected = normalized(&without_left_out(&run), Mask::new(Vec::new()));
     // Taken once: reading a database leaves files beside it.
     let left = dump::dump(name, outcome);
     let actual = normalized(&left, Mask::new(folders(outcome)));
@@ -247,6 +282,15 @@ pub fn compare(name: &str, outcome: &GoldenOutcome) {
     }
     let (expected, actual) = (expected.as_object().unwrap(), actual.as_object().unwrap());
     let mut differences = Vec::new();
+    for placed in PLACED {
+        let places = recorded_places(placed);
+        let found = place(&left, placed);
+        if !found.as_ref().is_some_and(|at| places.contains(at)) {
+            differences.push(format!(
+                "\"{placed}\" is said after {found:?}, which the original does after {places:?}"
+            ));
+        }
+    }
     for (key, value) in expected.iter() {
         let absent = Value::Undefined;
         let found = actual.get(key.clone()).unwrap_or(&absent);

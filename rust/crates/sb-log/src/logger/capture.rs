@@ -31,11 +31,6 @@ pub fn take() -> Vec<CapturedLine> {
     lines().take().unwrap_or_default()
 }
 
-/// The lines received so far.
-pub fn so_far() -> Vec<CapturedLine> {
-    lines().clone().unwrap_or_default()
-}
-
 pub(super) fn keep(level: Level, info: &Object) {
     if let Some(lines) = lines().as_mut() {
         let mut meta = Object::new();

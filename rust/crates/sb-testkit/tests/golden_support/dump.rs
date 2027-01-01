@@ -268,7 +268,7 @@ pub fn dump(name: &str, outcome: &GoldenOutcome) -> Value {
     object([
         ("name", name.into()),
         ("served", strings(&outcome.served)),
-        ("violations", strings(&outcome.violations)),
+        ("violations", list(&outcome.violations, text)),
         ("calls", calls),
         ("delivered", delivered),
         ("toolResults", tool_results),

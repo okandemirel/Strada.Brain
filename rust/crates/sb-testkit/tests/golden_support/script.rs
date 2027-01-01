@@ -218,7 +218,7 @@ pub fn leases_released(run: &GoldenOutcome) {
 }
 
 pub fn no_violations(run: &GoldenOutcome, script: &[Step]) {
-    assert_eq!(run.violations, Vec::<String>::new());
+    assert_eq!(run.violations, Vec::<JsString>::new());
     assert_eq!(run.served, steps(script));
 }
 

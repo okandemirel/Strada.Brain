@@ -21,7 +21,7 @@ use sb_contracts::channels::channel_core_interface::{
     IChannelStreaming, MessageHandler, SendMarkdownOptions,
 };
 use sb_contracts::channels::channel_interface::{Channel, IChannelAdapter};
-use sb_js::{JsString, Regex, slice16};
+use sb_js::JsString;
 use sb_providers::agents::providers::provider_registry::HasCapabilityCell;
 use sb_providers::agents::providers::selection::model_shape::CapabilityCell;
 use sb_providers::agents::providers::test_edges;
@@ -140,41 +140,49 @@ pub fn offers(call: &ProviderCall, tool: &str) -> bool {
     call.tools.iter().any(|t| t.name == tool)
 }
 
-/// `.slice(0, 160).replace(/\s+/g, " ")`.
-fn head(text: &JsString) -> String {
-    let text = text.to_string_lossy();
-    let cut = slice16(&text, 0, Some(160)).into_owned();
-    Regex::new("\\s+", "g")
-        .and_then(|mut spaces| spaces.replace(&cut, " "))
-        .unwrap_or(cut)
+/// `.slice(0, 160).replace(/\s+/g, " ")`: a cut may leave half of a surrogate pair.
+fn head(text: &JsString) -> JsString {
+    let cut = text.slice(0, Some(160));
+    let mut out = Vec::with_capacity(cut.len());
+    let mut in_space = false;
+    for &unit in cut.units() {
+        let space = char::from_u32(u32::from(unit)).is_some_and(sb_js::is_js_space);
+        if !space {
+            out.push(unit);
+        } else if !in_space {
+            out.push(u16::from(b' '));
+        }
+        in_space = space;
+    }
+    JsString::from_units(out)
 }
 
-pub fn describe_call(call: &ProviderCall) -> String {
-    let first = head(&text_of(call.messages.first()));
+pub fn describe_call(call: &ProviderCall) -> JsString {
     let last = call.messages.last();
-    let last_text = head(&text_of(last));
     let last_results = tool_result_ids(last);
-    let role = last.map_or("nobody", ConversationMessage::role);
-    let carrying = if last_results.is_empty() {
-        String::new()
-    } else {
-        format!(" carrying tool results [{}]", last_results.join(", "))
-    };
-    let reading = if call.messages.len() > 1 {
-        format!(" reading \"{last_text}…\"")
-    } else {
-        String::new()
-    };
-    let writing = if offers(call, "file_write") {
-        " including file_write"
-    } else {
-        ""
-    };
-    format!(
-        "first message \"{first}…\"; {} message(s), last from {role}{carrying}{reading}; {} tool(s) offered{writing}",
+    let mut out = JsString::from("first message \"");
+    out.push(&head(&text_of(call.messages.first())));
+    out.push_str(&format!(
+        "…\"; {} message(s), last from {}",
         call.messages.len(),
-        call.tools.len()
-    )
+        last.map_or("nobody", ConversationMessage::role)
+    ));
+    if !last_results.is_empty() {
+        out.push_str(&format!(
+            " carrying tool results [{}]",
+            last_results.join(", ")
+        ));
+    }
+    if call.messages.len() > 1 {
+        out.push_str(" reading \"");
+        out.push(&head(&text_of(last)));
+        out.push_str("…\"");
+    }
+    out.push_str(&format!("; {} tool(s) offered", call.tools.len()));
+    if offers(call, "file_write") {
+        out.push_str(" including file_write");
+    }
+    out
 }
 
 /// The problems of a call, as one text; `None` when there is none.
@@ -205,7 +213,7 @@ pub struct ScriptedRun {
     /// The call each served step answered, in the same order as `served`.
     calls: Rc<RefCell<Vec<ProviderCall>>>,
     /// Every call that was not the step the script expected.
-    violations: Rc<RefCell<Vec<String>>>,
+    violations: Rc<RefCell<Vec<JsString>>>,
     /// Set by a seat just before it hands the call on. The handler runs synchronously at the
     /// start of the call, so it reads its own seat.
     taken_by: Rc<RefCell<Option<String>>>,
@@ -220,7 +228,7 @@ impl ScriptedRun {
         self.calls.borrow().clone()
     }
 
-    pub fn violations(&self) -> Vec<String> {
+    pub fn violations(&self) -> Vec<JsString> {
         self.violations.borrow().clone()
     }
 
@@ -310,7 +318,7 @@ pub fn load_script(script: &[Step], chain: &[String]) -> Rc<ScriptedRun> {
     }));
     let served: Rc<RefCell<Vec<String>>> = Rc::default();
     let calls: Rc<RefCell<Vec<ProviderCall>>> = Rc::default();
-    let violations: Rc<RefCell<Vec<String>>> = Rc::default();
+    let violations: Rc<RefCell<Vec<JsString>>> = Rc::default();
     let taken_by: Rc<RefCell<Option<String>>> = Rc::default();
     // The pause the answer being built owes; the provider awaits it after the handler returns.
     let owed_delay_ms = Rc::new(Cell::new(0.0));
@@ -389,13 +397,14 @@ pub fn load_script(script: &[Step], chain: &[String]) -> Rc<ScriptedRun> {
                 }
             }
             _ => {
-                let violation = format!(
-                    "call {index} should be step {served_so_far} \"{}\", but {}. The call, on {seat}: {}",
+                let mut violation = JsString::from(format!(
+                    "call {index} should be step {served_so_far} \"{}\", but {}. The call, on {seat}: ",
                     step.map_or("(none)", |s| s.step.as_str()),
                     problem.unwrap_or_default(),
-                    describe_call(&call)
-                );
+                ).as_str());
+                violation.push(&describe_call(&call));
                 kept_violations.borrow_mut().push(violation.clone());
+                let violation = violation.to_string_lossy();
                 Err(AppError::new(format!(
                     "golden run: unscripted provider call ({violation})"
                 )))

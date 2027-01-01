@@ -92,6 +92,8 @@ const RULES: &[(&str, &str)] = &[
     // Durations.
     ("(Duration: )\\d+(ms)", "$1<n>$2"),
     ("(\\\\*\"durationMs\\\\*\": ?)\\d+", "$1<n>"),
+    // The same number is the line's `waitMs`, which is compared ([`time_left`]).
+    ("(; waiting )\\d+(ms for soonest recovery)", "$1<n>$2"),
 ];
 
 /// Members whose numbers are how long something took, or the process that did it.
@@ -102,6 +104,15 @@ const MEASURED: [&str; 5] = [
     "retrieval_time_ms",
     "owner_pid",
 ];
+/// What is left of a cooldown that began at a round time before: compared rounded up, to ten
+/// seconds under a minute and to a minute above.
+const LEFT_OF_A_COOLDOWN: [&str; 2] = ["waitMs", "waitingOutProviderCooldownMs"];
+
+fn time_left(ms: f64) -> f64 {
+    let unit = if ms > 60_000.0 { 60_000.0 } else { 10_000.0 };
+    (ms / unit).ceil() * unit
+}
+
 /// Sizes of a prompt that names the run's folders, whose paths are longer or shorter from run to
 /// run; the prompts themselves are compared whole.
 const PROMPT_SIZES: [&str; 7] = [
@@ -113,6 +124,27 @@ const PROMPT_SIZES: [&str; 7] = [
     "turnContextChars",
     "contextLayersChars",
 ];
+
+/// The text with each half of a surrogate pair named, so that one side's half is not taken for
+/// the other's U+FFFD. An error's message is a whole text in the port, so the harness's own error
+/// about a call that is not in the script holds U+FFFD there.
+fn without_halves(text: &JsString) -> String {
+    if text.to_utf8().is_some() {
+        return text.to_string_lossy();
+    }
+    if text
+        .to_string_lossy()
+        .contains("golden run: unscripted provider call")
+    {
+        return text.to_string_lossy();
+    }
+    char::decode_utf16(text.units().iter().copied())
+        .map(|unit| match unit {
+            Ok(whole) => whole.to_string(),
+            Err(half) => format!("<half {:x}>", half.unpaired_surrogate()),
+        })
+        .collect()
+}
 
 fn cut_observation(output: Value) -> Value {
     let Some(text) = output.as_str().map(|t| t.to_string_lossy()) else {
@@ -160,9 +192,10 @@ impl Mask {
     pub fn value(&mut self, key: &str, value: &Value) -> Value {
         match value {
             Value::String(s) => {
-                Value::String(JsString::from(self.text(&s.to_string_lossy()).as_str()))
+                Value::String(JsString::from(self.text(&without_halves(s)).as_str()))
             }
             Value::Number(n) if MEASURED.contains(&key) && *n >= 0.0 => "<n>".into(),
+            Value::Number(n) if LEFT_OF_A_COOLDOWN.contains(&key) => Value::Number(time_left(*n)),
             Value::Number(_) if PROMPT_SIZES.contains(&key) => "<n>".into(),
             Value::Number(n) if *n > 1.6e12 && *n < 2.2e12 => "<ms>".into(),
             Value::Array(items) => Value::Array(items.iter().map(|v| self.value("", v)).collect()),
