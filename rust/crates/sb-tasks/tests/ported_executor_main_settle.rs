@@ -522,11 +522,21 @@ impl RunWallet for Capped {
 struct Monitor(RefCell<Vec<(&'static str, String, Option<bool>)>>);
 
 impl MonitorSink for Monitor {
-    fn request_start(&self, c: String, _: String, _: Option<String>) -> Result<(), AppError> {
+    fn request_start(
+        &self,
+        c: String,
+        _: sb_js::JsString,
+        _: Option<String>,
+    ) -> Result<(), AppError> {
         self.0.borrow_mut().push(("requestStart", c, None));
         Ok(())
     }
-    fn join_episode(&self, c: String, _: String, _: Option<String>) -> Result<(), AppError> {
+    fn join_episode(
+        &self,
+        c: String,
+        _: sb_js::JsString,
+        _: Option<String>,
+    ) -> Result<(), AppError> {
         self.0.borrow_mut().push(("joinEpisode", c, None));
         Ok(())
     }

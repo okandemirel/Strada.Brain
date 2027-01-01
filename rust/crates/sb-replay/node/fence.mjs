@@ -7,7 +7,7 @@ import { syncBuiltinESMExports } from "node:module";
 import net from "node:net";
 
 /** Cuts the network off, but for the connections `allowed({ host, port })` lets through. */
-export function fence(refused, allowed = () => false) {
+export function fence(refused, allowed = () => false, { listen = false } = {}) {
   const refuse = (what) => () => {
     throw refused(what);
   };
@@ -19,13 +19,22 @@ export function fence(refused, allowed = () => false) {
     if (allowed(to)) return connect.apply(this, args);
     throw refused("connect");
   };
-  net.Server.prototype.listen = refuse("listen");
+  if (!listen) net.Server.prototype.listen = refuse("listen");
   dgram.Socket.prototype.send = refuse("datagram");
   // The module's own functions, and those of a resolver the program makes for itself.
   const asks = /^(lookup|resolve|reverse)/;
   for (const where of [dns, dns.promises, dns.Resolver.prototype, dns.promises.Resolver.prototype]) {
     for (const name of Object.getOwnPropertyNames(where)) {
-      if (asks.test(name)) where[name] = refuse("lookup");
+      if (!asks.test(name)) continue;
+      const real = where[name];
+      // A server that may listen on loopback asks for the address it was given.
+      where[name] =
+        listen && name === "lookup"
+          ? function (host, ...rest) {
+              if (host === "127.0.0.1" || host === "localhost" || host === "::1") return real.call(this, host, ...rest);
+              throw refused("lookup");
+            }
+          : refuse("lookup");
     }
   }
   syncBuiltinESMExports();

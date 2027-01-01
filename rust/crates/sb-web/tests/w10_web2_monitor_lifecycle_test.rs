@@ -59,7 +59,7 @@ fn has_the_expected_methods() {
 #[test]
 fn start_emits_one_executing_node() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "Hello world", None);
+    lc.request_start("scope-1", "Hello world".into(), None);
     assert_eq!(all(&calls).len(), 1);
     let (event, p) = last(&calls);
     assert_eq!(event, "monitor:dag_init");
@@ -80,7 +80,7 @@ fn start_emits_one_executing_node() {
 #[test]
 fn ids_are_prefixed_uuids() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     let (episode, card) = ids(&calls, 0);
     assert!(is_id(&episode, "ep-"));
     assert!(is_id(&card, "req-"));
@@ -90,7 +90,7 @@ fn ids_are_prefixed_uuids() {
 #[test]
 fn a_long_message_is_cut() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", &"A".repeat(250), None);
+    lc.request_start("scope-1", "A".repeat(250).into(), None);
     let task = text(&last(&calls).1["nodes"][0]["task"]).to_owned();
     assert_eq!(sb_js::len16(&task), 201);
     assert!(task.ends_with('\u{2026}'));
@@ -101,7 +101,7 @@ fn a_long_message_is_cut() {
 #[test]
 fn a_message_at_the_limit_is_kept() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", &"B".repeat(200), None);
+    lc.request_start("scope-1", "B".repeat(200).into(), None);
     assert_eq!(last(&calls).1["nodes"][0]["task"], "B".repeat(200));
 }
 
@@ -109,7 +109,7 @@ fn a_message_at_the_limit_is_kept() {
 #[test]
 fn a_short_message_is_kept() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "Short msg", None);
+    lc.request_start("scope-1", "Short msg".into(), None);
     assert_eq!(last(&calls).1["nodes"][0]["task"], "Short msg");
 }
 
@@ -117,8 +117,8 @@ fn a_short_message_is_kept() {
 #[test]
 fn a_follow_up_joins_the_open_episode() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "first", None);
-    lc.request_start("scope-1", "second", None);
+    lc.request_start("scope-1", "first".into(), None);
+    lc.request_start("scope-1", "second".into(), None);
     let (first, second) = (ids(&calls, 0), ids(&calls, 1));
     assert_eq!(second.0, first.0);
     assert_ne!(second.1, first.1);
@@ -128,10 +128,10 @@ fn a_follow_up_joins_the_open_episode() {
 #[test]
 fn a_new_episode_after_a_complete_one() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "first", None);
+    lc.request_start("scope-1", "first".into(), None);
     let first = ids(&calls, 0).0;
     lc.request_end("scope-1", false, None);
-    lc.request_start("scope-1", "second", None);
+    lc.request_start("scope-1", "second".into(), None);
     let second = root(&last(&calls).1);
     assert_ne!(second, first);
     assert!(second.starts_with("ep-"));
@@ -141,10 +141,10 @@ fn a_new_episode_after_a_complete_one() {
 #[test]
 fn a_new_episode_after_a_failed_one() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "first", None);
+    lc.request_start("scope-1", "first".into(), None);
     let first = ids(&calls, 0).0;
     lc.request_end("scope-1", true, None);
-    lc.request_start("scope-1", "second", None);
+    lc.request_start("scope-1", "second".into(), None);
     let second = root(&last(&calls).1);
     assert_ne!(second, first);
     assert!(second.starts_with("ep-"));
@@ -154,10 +154,10 @@ fn a_new_episode_after_a_failed_one() {
 #[test]
 fn rolls_over_right_after_the_end() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "first", None);
+    lc.request_start("scope-1", "first".into(), None);
     let first = ids(&calls, 0).0;
     lc.request_end("scope-1", false, None);
-    lc.request_start("scope-1", "second", None);
+    lc.request_start("scope-1", "second".into(), None);
     assert_ne!(root(&last(&calls).1), first);
 }
 
@@ -165,7 +165,7 @@ fn rolls_over_right_after_the_end() {
 #[test]
 fn end_settles_the_card_completed() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     let (episode, card) = ids(&calls, 0);
     lc.request_end("scope-1", false, None);
     assert_eq!(all(&calls).len(), 2);
@@ -182,7 +182,7 @@ fn end_settles_the_card_completed() {
 #[test]
 fn end_settles_the_card_failed() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     let (episode, card) = ids(&calls, 0);
     lc.request_end("scope-1", true, None);
     assert_eq!(all(&calls).len(), 2);
@@ -207,7 +207,7 @@ fn end_without_a_start_is_nothing() {
 #[test]
 fn a_second_end_is_nothing() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.request_end("scope-1", false, None);
     lc.request_end("scope-1", false, None);
     assert_eq!(all(&calls).len(), 2);
@@ -217,7 +217,7 @@ fn a_second_end_is_nothing() {
 #[test]
 fn decomposed_emits_the_tree() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     let episode = ids(&calls, 0).0;
     lc.goal_decomposed("scope-1", &small_tree(), None);
     assert_eq!(all(&calls).len(), 3);
@@ -233,7 +233,7 @@ fn decomposed_emits_the_tree() {
 #[test]
 fn decomposed_settles_the_card_first() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     let (episode, card) = ids(&calls, 0);
     lc.goal_decomposed("scope-1", &small_tree(), None);
     let (event, p) = all(&calls)[1].clone();
@@ -247,7 +247,7 @@ fn decomposed_settles_the_card_first() {
 #[test]
 fn the_tree_is_under_the_episode_root() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     let episode = ids(&calls, 0).0;
     lc.goal_decomposed("scope-1", &small_tree(), None);
     let (event, p) = all(&calls)[2].clone();
@@ -260,7 +260,7 @@ fn the_tree_is_under_the_episode_root() {
 #[test]
 fn a_restructure_is_under_the_episode_root() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     let episode = ids(&calls, 0).0;
     lc.goal_decomposed("scope-1", &small_tree(), None);
     lc.goal_restructured("scope-1", &small_tree(), None);
@@ -273,7 +273,7 @@ fn a_restructure_is_under_the_episode_root() {
 #[test]
 fn end_after_decomposition_adds_nothing() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.goal_decomposed("scope-1", &small_tree(), None);
     lc.request_end("scope-1", false, None);
     assert_eq!(all(&calls).len(), 3);
@@ -305,8 +305,8 @@ fn restructured_emits_the_tree() {
 #[test]
 fn scopes_are_apart() {
     let (lc, calls) = setup();
-    lc.request_start("scope-A", "msg A", None);
-    lc.request_start("scope-B", "msg B", None);
+    lc.request_start("scope-A", "msg A".into(), None);
+    lc.request_start("scope-B", "msg B".into(), None);
     let (a, b) = (ids(&calls, 0).0, ids(&calls, 1).0);
     assert_ne!(a, b);
     lc.request_end("scope-A", false, None);
@@ -321,8 +321,8 @@ fn scopes_are_apart() {
 #[test]
 fn decomposing_one_scope_leaves_the_other() {
     let (lc, calls) = setup();
-    lc.request_start("scope-A", "msg A", None);
-    lc.request_start("scope-B", "msg B", None);
+    lc.request_start("scope-A", "msg A".into(), None);
+    lc.request_start("scope-B", "msg B".into(), None);
     let b = ids(&calls, 1).0;
     lc.goal_decomposed("scope-A", &small_tree(), None);
     lc.request_end("scope-A", false, None);
@@ -336,9 +336,9 @@ fn decomposing_one_scope_leaves_the_other() {
 #[test]
 fn a_worker_joins_the_parent_episode() {
     let (lc, calls) = setup();
-    lc.request_start("parent-scope", "root request", None);
+    lc.request_start("parent-scope", "root request".into(), None);
     let parent = ids(&calls, 0).0;
-    lc.join_episode("worker-scope-1", "sub-goal A", Some("parent-scope"));
+    lc.join_episode("worker-scope-1", "sub-goal A".into(), Some("parent-scope"));
     let p = all(&calls)[1].1.clone();
     assert_eq!(p["rootId"], parent);
     assert_eq!(p["conversationId"], "parent-scope");
@@ -349,14 +349,14 @@ fn a_worker_joins_the_parent_episode() {
 #[test]
 fn many_workers_share_one_episode() {
     let (lc, calls) = setup();
-    lc.request_start("parent-scope", "decomposed request", None);
+    lc.request_start("parent-scope", "decomposed request".into(), None);
     let parent = ids(&calls, 0).0;
     for (worker, task) in [
         ("worker-1", "Analyze the current AI level"),
         ("worker-2", "Implement a level solvability check"),
         ("worker-3", "Write tests"),
     ] {
-        lc.join_episode(worker, task, Some("parent-scope"));
+        lc.join_episode(worker, task.into(), Some("parent-scope"));
     }
     let inits = of(&calls, "monitor:dag_init");
     assert_eq!(inits.len(), 4);
@@ -368,7 +368,11 @@ fn many_workers_share_one_episode() {
 #[test]
 fn joining_without_a_parent_is_nothing() {
     let (lc, calls) = setup();
-    lc.join_episode("worker-scope", "orphan sub-goal", Some("parent-scope"));
+    lc.join_episode(
+        "worker-scope",
+        "orphan sub-goal".into(),
+        Some("parent-scope"),
+    );
     assert!(all(&calls).is_empty());
 }
 
@@ -376,10 +380,10 @@ fn joining_without_a_parent_is_nothing() {
 #[test]
 fn joining_leaves_the_parent_open() {
     let (lc, calls) = setup();
-    lc.request_start("parent-scope", "root", None);
+    lc.request_start("parent-scope", "root".into(), None);
     let parent = ids(&calls, 0).0;
-    lc.join_episode("worker-1", "sub", Some("parent-scope"));
-    lc.request_start("parent-scope", "follow-up", None);
+    lc.join_episode("worker-1", "sub".into(), Some("parent-scope"));
+    lc.request_start("parent-scope", "follow-up".into(), None);
     assert_eq!(last(&calls).1["rootId"], parent);
 }
 
@@ -387,16 +391,16 @@ fn joining_leaves_the_parent_open() {
 #[test]
 fn a_finished_sub_task_leaves_the_episode_open() {
     let (lc, calls) = setup();
-    lc.request_start("parent-scope", "root", None);
+    lc.request_start("parent-scope", "root".into(), None);
     let parent = ids(&calls, 0).0;
-    lc.join_episode("worker-1", "sub-goal A", Some("parent-scope"));
+    lc.join_episode("worker-1", "sub-goal A".into(), Some("parent-scope"));
     let card = ids(&calls, 1).1;
     lc.join_episode_end("worker-1", false, Some("parent-scope"));
     let (event, p) = last(&calls);
     assert_eq!(event, "monitor:task_update");
     assert_eq!((&p["rootId"], &p["nodeId"]), (&json!(parent), &json!(card)));
     assert_eq!(p["status"], "completed");
-    lc.request_start("parent-scope", "still going", None);
+    lc.request_start("parent-scope", "still going".into(), None);
     assert_eq!(last(&calls).1["rootId"], parent);
 }
 
@@ -404,14 +408,14 @@ fn a_finished_sub_task_leaves_the_episode_open() {
 #[test]
 fn only_the_root_end_closes_the_episode() {
     let (lc, calls) = setup();
-    lc.request_start("parent-scope", "root", None);
+    lc.request_start("parent-scope", "root".into(), None);
     let first = ids(&calls, 0).0;
-    lc.join_episode("worker-1", "sub A", Some("parent-scope"));
+    lc.join_episode("worker-1", "sub A".into(), Some("parent-scope"));
     lc.join_episode_end("worker-1", false, Some("parent-scope"));
-    lc.join_episode("worker-2", "sub B", Some("parent-scope"));
+    lc.join_episode("worker-2", "sub B".into(), Some("parent-scope"));
     lc.join_episode_end("worker-2", true, Some("parent-scope"));
     lc.request_end("parent-scope", false, None);
-    lc.request_start("parent-scope", "next goal", None);
+    lc.request_start("parent-scope", "next goal".into(), None);
     let second = root(&last(&calls).1);
     assert_ne!(second, first);
     assert!(second.starts_with("ep-"));
@@ -421,9 +425,9 @@ fn only_the_root_end_closes_the_episode() {
 #[test]
 fn a_worker_tree_grows_the_parent_board() {
     let (lc, calls) = setup();
-    lc.request_start("parent-scope", "root", None);
+    lc.request_start("parent-scope", "root".into(), None);
     let parent = ids(&calls, 0).0;
-    lc.join_episode("worker-1", "sub-goal", Some("parent-scope"));
+    lc.join_episode("worker-1", "sub-goal".into(), Some("parent-scope"));
     lc.goal_decomposed("worker-1", &small_tree(), Some("parent-scope"));
     let (event, p) = last(&calls);
     assert_eq!(event, "monitor:dag_init");
@@ -435,7 +439,7 @@ fn a_worker_tree_grows_the_parent_board() {
 #[test]
 fn without_a_monitor_scope_the_request_scope_holds() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     let p = last(&calls).1;
     assert!(text(&p["rootId"]).starts_with("ep-"));
     assert_eq!(p["conversationId"], "scope-1");
@@ -448,8 +452,8 @@ fn without_a_monitor_scope_the_request_scope_holds() {
 #[test]
 fn end_settles_the_latest_card() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "first", None);
-    lc.request_start("scope-1", "second", None);
+    lc.request_start("scope-1", "first".into(), None);
+    lc.request_start("scope-1", "second".into(), None);
     let (episode, card) = ids(&calls, 1);
     lc.request_end("scope-1", false, None);
     let p = all(&calls)[2].1.clone();
@@ -461,8 +465,8 @@ fn end_settles_the_latest_card() {
 #[test]
 fn two_ends_settle_both_cards() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "interactive", None);
-    lc.request_start("scope-1", "background", None);
+    lc.request_start("scope-1", "interactive".into(), None);
+    lc.request_start("scope-1", "background".into(), None);
     let (first, second) = (ids(&calls, 0).1, ids(&calls, 1).1);
     assert_ne!(first, second);
     lc.request_end("scope-1", false, None);
@@ -478,7 +482,7 @@ fn two_ends_settle_both_cards() {
 #[test]
 fn an_empty_message_is_kept() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "", None);
+    lc.request_start("scope-1", "".into(), None);
     assert_eq!(last(&calls).1["nodes"][0]["task"], "");
 }
 
@@ -486,7 +490,7 @@ fn an_empty_message_is_kept() {
 #[test]
 fn end_not_failed_is_completed() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.request_end("scope-1", false, None);
     assert_eq!(last(&calls).1["status"], "completed");
 }
@@ -495,9 +499,9 @@ fn end_not_failed_is_completed() {
 #[test]
 fn the_conversation_scope_survives_a_rollover() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "first", None);
+    lc.request_start("scope-1", "first".into(), None);
     lc.request_end("scope-1", false, None);
-    lc.request_start("scope-1", "second", None);
+    lc.request_start("scope-1", "second".into(), None);
     let inits = of(&calls, "monitor:dag_init");
     assert_eq!(inits.len(), 2);
     assert!(inits.iter().all(|p| p["conversationId"] == "scope-1"));
@@ -508,7 +512,7 @@ fn the_conversation_scope_survives_a_rollover() {
 #[test]
 fn the_first_batch_seeds_step_zero() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "do a thing", None);
+    lc.request_start("scope-1", "do a thing".into(), None);
     let (episode, card) = ids(&calls, 0);
     calls.borrow_mut().clear();
     lc.step_batch("scope-1", 0.0, "read_file, edit_file", None, None);
@@ -535,7 +539,7 @@ fn the_first_batch_seeds_step_zero() {
 #[test]
 fn step_ids_are_aligned() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.step_batch("scope-1", 0.0, "toolA", None, None);
     calls.borrow_mut().clear();
     lc.step_batch("scope-1", 1.0, "toolB", None, None);
@@ -565,7 +569,7 @@ fn step_ids_are_aligned() {
 #[test]
 fn a_failed_batch_is_marked_failed() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.step_batch("scope-1", 0.0, "dotnet_build", None, None);
     calls.borrow_mut().clear();
     lc.step_batch("scope-1", 1.0, "file_read", None, Some(true));
@@ -578,7 +582,7 @@ fn a_failed_batch_is_marked_failed() {
 #[test]
 fn end_completes_the_last_step() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.step_batch("scope-1", 0.0, "toolA", None, None);
     lc.step_batch("scope-1", 1.0, "toolB", None, None);
     calls.borrow_mut().clear();
@@ -594,7 +598,7 @@ fn end_completes_the_last_step() {
 #[test]
 fn a_failed_end_fails_the_last_step() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.step_batch("scope-1", 0.0, "toolA", None, None);
     calls.borrow_mut().clear();
     lc.request_end("scope-1", true, None);
@@ -617,7 +621,7 @@ fn a_batch_without_an_episode_is_nothing() {
 #[test]
 fn a_batch_after_the_end_is_nothing() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.request_end("scope-1", false, None);
     calls.borrow_mut().clear();
     lc.step_batch("scope-1", 0.0, "toolA", None, None);
@@ -628,7 +632,7 @@ fn a_batch_after_the_end_is_nothing() {
 #[test]
 fn no_steps_on_a_decomposed_board() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.goal_decomposed("scope-1", &small_tree(), None);
     calls.borrow_mut().clear();
     lc.step_batch("scope-1", 0.0, "toolA", None, None);
@@ -640,7 +644,7 @@ fn no_steps_on_a_decomposed_board() {
 #[test]
 fn no_steps_on_a_replanned_board() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.goal_restructured("scope-1", &small_tree(), None);
     calls.borrow_mut().clear();
     lc.step_batch("scope-1", 0.0, "toolA", None, None);
@@ -651,7 +655,7 @@ fn no_steps_on_a_replanned_board() {
 #[test]
 fn no_steps_once_decomposed_late() {
     let (lc, calls) = setup();
-    lc.request_start("scope-1", "msg", None);
+    lc.request_start("scope-1", "msg".into(), None);
     lc.step_batch("scope-1", 0.0, "toolA", None, None);
     lc.goal_decomposed("scope-1", &small_tree(), None);
     calls.borrow_mut().clear();

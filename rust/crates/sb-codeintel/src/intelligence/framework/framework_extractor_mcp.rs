@@ -4,7 +4,7 @@ use std::future::ready;
 
 use sb_js::{JsError, JsString, Regex};
 use sb_log::get_logger_safe;
-use sb_rt::{date_now, start};
+use sb_rt::{date_now, set_immediate, start};
 
 use super::framework_extractor::ExtractorBase;
 use super::framework_files::{find, real_path, relative};
@@ -99,13 +99,18 @@ impl McpFrameworkExtractor {
     /// A source folder that cannot be resolved, or a glob that throws.
     pub async fn extract(self) -> Result<FrameworkApiSnapshot, JsError> {
         let logger = get_logger_safe();
-        let resolved = ready(real_path(&self.base.source_path)).await?;
+        // Each file call of the original is answered on a later turn of its loop.
+        let resolved = ready(real_path(&self.base.source_path)).await;
+        set_immediate().await;
+        let resolved = resolved?;
         let base = self.base.clone();
         let version = start(ready(base.detect_version())).await;
         let git_hash = self.base.detect_git_hash();
 
         let config = &self.base.package_config;
-        let files = ready(find(&resolved, &config.file_glob, &config.ignore_globs)).await?;
+        let files = ready(find(&resolved, &config.file_glob, &config.ignore_globs)).await;
+        set_immediate().await;
+        let files = files?;
         let mut patterns = Patterns::new()?;
 
         let mut namespaces: Vec<String> = Vec::new();
@@ -119,7 +124,9 @@ impl McpFrameworkExtractor {
 
         for file_path in &files {
             let rel = relative(&resolved, file_path);
-            let content = match ready(read_utf8(file_path)).await {
+            let read = ready(read_utf8(file_path)).await;
+            set_immediate().await;
+            let content = match read {
                 Ok(content) => content,
                 Err(e) => {
                     let _ = logger.debug(format!("Skipping {rel}: {}", e.message), None);

@@ -1022,12 +1022,12 @@ fn the_monitor_bridge_forwards_what_the_original_forwards() {
         bridge.start();
         life.request_start(
             "chat-1",
-            &"do the thing \u{1F600}".repeat(8),
+            "do the thing \u{1F600}".repeat(8).into(),
             Some("p-owner"),
         );
         life.step_batch("chat-1", 0.0, "read", Some("p-owner"), None);
         life.step_batch("chat-1", 1.0, "write", Some("p-owner"), Some(true));
-        life.join_episode("chat-1", "and more", Some("p-owner"));
+        life.join_episode("chat-1", "and more".into(), Some("p-owner"));
         life.goal_decomposed(
             "chat-1",
             &goal_tree("goal_3_run", "p-owner", "run work", 7000.0),
@@ -1041,7 +1041,7 @@ fn the_monitor_bridge_forwards_what_the_original_forwards() {
         );
         life.join_episode_end("chat-1", false, Some("p-owner"));
         life.request_end("chat-1", true, Some("p-owner"));
-        life.request_start("chat-2", "second", None);
+        life.request_start("chat-2", "second".into(), None);
         life.request_end("chat-2", false, None);
         let update = |root: &str, node: &str, status: &str| {
             WorkspaceEvent::MonitorTaskUpdate(MonitorTaskUpdate {

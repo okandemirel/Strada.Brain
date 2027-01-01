@@ -498,18 +498,18 @@ impl MonitorSink for Monitor {
     fn request_start(
         &self,
         scope: String,
-        message: String,
+        message: sb_js::JsString,
         monitor: Option<String>,
     ) -> Result<(), AppError> {
-        self.note("requestStart", scope, message, monitor)
+        self.note("requestStart", scope, message.to_string_lossy(), monitor)
     }
     fn join_episode(
         &self,
         scope: String,
-        message: String,
+        message: sb_js::JsString,
         monitor: Option<String>,
     ) -> Result<(), AppError> {
-        self.note("joinEpisode", scope, message, monitor)
+        self.note("joinEpisode", scope, message.to_string_lossy(), monitor)
     }
     fn goal_decomposed(
         &self,

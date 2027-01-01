@@ -398,9 +398,9 @@ impl Orchestrator {
         if let Some(monitor) = &monitor {
             let scope = conversation_scope.clone();
             if is_monitor_root {
-                monitor.request_start(scope, text.to_string_lossy(), None)?;
+                monitor.request_start(scope, text.clone(), None)?;
             } else {
-                monitor.join_episode(scope, text.to_string_lossy(), monitor_scope.clone())?;
+                monitor.join_episode(scope, text.clone(), monitor_scope.clone())?;
             }
         }
 

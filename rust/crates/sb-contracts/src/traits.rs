@@ -146,13 +146,13 @@ pub trait MonitorSink {
     fn request_start(
         &self,
         conversation_scope: String,
-        user_message: String,
+        user_message: sb_js::JsString,
         monitor_scope: Option<String>,
     ) -> Result<(), crate::AppError>;
     fn join_episode(
         &self,
         conversation_scope: String,
-        user_message: String,
+        user_message: sb_js::JsString,
         monitor_scope: Option<String>,
     ) -> Result<(), crate::AppError>;
     fn goal_decomposed(

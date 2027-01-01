@@ -402,7 +402,12 @@ fn strands(lines: Vec<String>, failed: bool) -> Strands {
             all.vault_stores.push(line);
         } else if line.starts_with("info [vault] async init complete for ") {
             all.vault_indexes.push(line);
-        } else if line.contains("Framework knowledge") || line.contains("Framework Knowledge") {
+        } else if line.contains("Framework knowledge")
+            || line.contains("Framework Knowledge")
+            // What the same sync says when the teardown has closed its store under it. The
+            // teardown lasts as long as the index of the checkout it waits for.
+            || (failed && line.starts_with("warn Framework sync failed for "))
+        {
             // The teardown of a failed boot does not wait for the sync.
             if !failed {
                 all.framework.push(line);

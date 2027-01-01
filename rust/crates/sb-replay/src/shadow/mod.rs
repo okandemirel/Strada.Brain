@@ -13,6 +13,8 @@
 mod crash;
 mod database;
 mod effects;
+mod live;
+mod ws;
 
 use std::ffi::OsString;
 use std::fmt;
@@ -28,6 +30,8 @@ use sb_js::json::Value;
 
 pub use crash::{Crash, Matrix};
 pub use effects::{Effects, Entry, Exit, differences};
+pub use live::{PATIENCE, Running};
+pub use ws::{Frame, WebSocket};
 
 use crate::TempDir;
 use crate::sink::{Responder, Sink};
@@ -231,6 +235,11 @@ impl Bench {
         Ok(self)
     }
 
+    /// `SB_SINK_ORIGIN` as the sides get it.
+    pub fn sink_origin(&self) -> Option<String> {
+        self.sink.as_ref().map(|(sink, _)| sink.origin())
+    }
+
     /// The folder both sides are given: `home` and `project` are under it.
     pub fn root(&self) -> String {
         self.scratch.join("root")
@@ -264,6 +273,7 @@ impl Bench {
         }
         std::fs::create_dir_all(format!("{root}/home"))?;
         std::fs::create_dir_all(format!("{root}/project"))?;
+        // Where a test keeps an install of its own (`STRADA_INSTALL_ROOT`), it names its files.
         std::fs::create_dir_all(self.scratch.join("tmp"))?;
         for (name, seed) in &input.files {
             let full = format!("{root}/{name}");
@@ -282,17 +292,9 @@ impl Bench {
         Ok(())
     }
 
-    /// Runs the process to its end, or, when `stop` names a file, until that file is there, at
-    /// which it is killed. A process that ends without it was not stopped.
-    fn process(
-        &self,
-        side: &Side,
-        input: &Input,
-        stop: Option<&Crash>,
-    ) -> Result<Ran, ShadowError> {
+    /// The process of `side` as it is started: its environment, folder and pipes.
+    fn command(&self, side: &Side, input: &Input, stop: Option<&Crash>, announce: &str) -> Command {
         let root = self.root();
-        let announce = self.scratch.join("announce");
-        let _ = std::fs::remove_file(&announce);
         let mut command = Command::new(&side.program);
         command
             .args(&side.args)
@@ -313,7 +315,7 @@ impl Bench {
             command
                 .env("SB_CRASH_AT", &crash.at)
                 .env("SB_CRASH_NTH", crash.nth.to_string())
-                .env("SB_CRASH_ANNOUNCE", &announce);
+                .env("SB_CRASH_ANNOUNCE", announce);
         }
         command
             .envs(input.env.iter().map(|(k, v)| (k, v)))
@@ -323,6 +325,20 @@ impl Bench {
             .stderr(Stdio::piped())
             // A group of its own, so that what it starts can be ended with it.
             .process_group(0);
+        command
+    }
+
+    /// Runs the process to its end, or, when `stop` names a file, until that file is there, at
+    /// which it is killed. A process that ends without it was not stopped.
+    fn process(
+        &self,
+        side: &Side,
+        input: &Input,
+        stop: Option<&Crash>,
+    ) -> Result<Ran, ShadowError> {
+        let announce = self.scratch.join("announce");
+        let _ = std::fs::remove_file(&announce);
+        let mut command = self.command(side, input, stop, &announce);
         let mut child = command.spawn()?;
         let pid = child.id();
         if let Some(mut pipe) = child.stdin.take() {

@@ -745,7 +745,7 @@ impl BackgroundExecutor {
         let is_root_run = parent_scope.as_ref().is_none_or(|parent| *parent == scope);
         let monitor = self.monitor_lifecycle.borrow().clone();
         if let Some(monitor) = &monitor {
-            let prompt = task.prompt.to_string_lossy();
+            let prompt = task.prompt.clone();
             if is_root_run {
                 monitor.request_start(scope.clone(), prompt, None)?;
             } else {
