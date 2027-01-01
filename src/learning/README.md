@@ -100,7 +100,7 @@ A signal counts once per person and per run, and only for a run the credit ledge
 
 ### What a reaction is about (`feedback/response-attribution.ts`)
 
-A reaction judges the response it is on, not "whatever ran last in the chat". When a channel sends a run's final response it records, under the sent message's id (Discord message id, Slack ts, Telegram message_id, Teams activity id, web message id), what that response is attributed to: the run id, the person who asked for it, the instincts the run applied and the warn-tier rules its footer named. The records live in `response_attributions` (7 days, at most 5,000). A reaction resolves through the message it names; a message with no record teaches nothing. Feedback that cannot name a message (the CLI, Telegram's `/feedback` sent on its own, a Teams `👍` message) resolves to the chat's most recent recorded response.
+A reaction judges the response it is on, not "whatever ran last in the chat". When a channel sends a run's final response it records, under the sent message's id (Discord message id, Slack ts, Telegram message_id, web message id), what that response is attributed to: the run id, the person who asked for it, the instincts the run applied and the warn-tier rules its footer named. The records live in `response_attributions` (7 days, at most 5,000). A reaction resolves through the message it names; a message with no record teaches nothing. Feedback that cannot name a message (the CLI, Telegram's `/feedback` sent on its own) resolves to the chat's most recent recorded response.
 
 - Confidence evidence (LRN-10) still comes from any allowed person, once per person, rule and direction.
 - Trust signals come only from the run's requester, keyed by the recorded run.

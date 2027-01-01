@@ -132,7 +132,6 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
     telegram: {} as Config["telegram"],
     discord: {} as Config["discord"],
     slack: {} as Config["slack"],
-    teams: {} as Config["teams"],
     agent: { enabled: false } as Config["agent"],
     delegation: { enabled: false } as Config["delegation"],
     vault: { enabled: false } as Config["vault"],

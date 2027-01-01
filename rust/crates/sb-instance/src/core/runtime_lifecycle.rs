@@ -8,7 +8,7 @@ use sb_contracts::core::auto_updater::{LocalRuntimeInspection, RuntimeProcessInf
 use sb_js::{Regex, path};
 use sb_rt::{Task, date_now, next_tick, sleep, start};
 use sb_values::channels::channel_spec::{
-    format_channel_spec, is_valid_channel_spec, parse_channel_spec,
+    format_channel_spec, is_valid_channel_spec, names_removed_channel, parse_channel_spec,
 };
 use sb_values::common::constants::SupportedChannelType;
 
@@ -174,15 +174,31 @@ fn first_group(source: &str, input: &str) -> Option<Option<String>> {
     Some(found.groups.get(1).cloned().flatten())
 }
 
+/// `/\s--(teams)(?:\s|$)/`, which unlike the others is case sensitive.
+fn teams_flag(command: &str) -> Option<String> {
+    let mut re = Regex::new(r"\s--(teams)(?:\s|$)", "").ok()?;
+    let found = re.exec(command).ok()??;
+    found.groups.get(1).cloned().flatten()
+}
+
 pub fn infer_channel_from_runtime_command(command: &str, default_channel: &str) -> String {
     // "--channel web" or "--channel web,telegram": a spec, not just one type.
     let explicit = first_group(r"--channel\s+([a-z,+]+)", command)
         .flatten()
         .map(|channel| sb_js::to_lower_case(&channel));
-    if let Some(explicit) = explicit
-        && is_valid_channel_spec(Some(&explicit))
+    if let Some(explicit) = &explicit
+        && is_valid_channel_spec(Some(explicit))
     {
-        return format_channel_spec(&parse_channel_spec(Some(&explicit)));
+        return format_channel_spec(&parse_channel_spec(Some(explicit)));
+    }
+
+    // A runtime started on a removed channel is reported as it is, so that a restart refuses it
+    // instead of starting the default without it.
+    let removed = explicit.or_else(|| teams_flag(command));
+    if let Some(removed) = removed
+        && names_removed_channel(&removed)
+    {
+        return removed;
     }
 
     if first_group(r"\bcli\b", command).is_some() {

@@ -200,8 +200,7 @@ export function buildCapabilitySnapshot(options: CapabilitySnapshotOptions): Cap
   const extendedChannelsConfigured = Boolean(
     options.config.telegram.botToken
       || options.config.discord.botToken
-      || options.config.slack.botToken
-      || options.config.teams.appId,
+      || options.config.slack.botToken,
   );
   const stradaMcpRuntime = options.stradaMcpRuntime;
   const stradaMcpInstalled = stradaMcpRuntime?.installed === true;

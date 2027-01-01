@@ -11,6 +11,13 @@ import { CHANNEL_DEFAULTS, type SupportedChannelType } from "../common/constants
 
 const SEPARATOR_RE = /[,+\s]+/;
 
+/** Channel types that no longer exist. A saved setup that still names one is told so. */
+const REMOVED_CHANNELS: ReadonlySet<string> = new Set(["teams"]);
+
+export function namesRemovedChannel(spec: string): boolean {
+  return spec.split(SEPARATOR_RE).some((part) => REMOVED_CHANNELS.has(part.trim().toLowerCase()));
+}
+
 /**
  * The member channel types of a spec, in order, deduplicated. Returns an empty
  * list when the spec is empty or names a type that does not exist — the caller
@@ -43,7 +50,6 @@ export const CHANNEL_LABELS: Record<SupportedChannelType, string> = {
   telegram: "Telegram bot",
   discord: "Discord bot",
   slack: "Slack",
-  teams: "Microsoft Teams",
 };
 
 /** Human label: "Web dashboard + Telegram bot". Unknown specs are echoed verbatim. */

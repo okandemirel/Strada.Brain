@@ -192,7 +192,6 @@ strada
 ./strada start --channel telegram
 ./strada start --channel discord
 ./strada start --channel slack
-./strada start --channel teams
 
 # Otomatik yeniden baslatma destekli her zaman acik denetcisi
 ./strada supervise --channel web
@@ -456,7 +455,7 @@ Detayli referans: [docs/vault.tr.md](docs/vault.tr.md) (Ingilizce: [docs/vault.m
 ```
 +-----------------------------------------------------------------+
 |  Sohbet Kanallari + Web Portali (4 mod, shadcn/ui + Magic UI)    |
-|  Web | Telegram | Discord | Slack | CLI | Teams                 |
+|  Web | Telegram | Discord | Slack | CLI                         |
 +------------------------------+----------------------------------+
                                |
                     IChannelAdapter arayuzu
@@ -841,14 +840,6 @@ Strada bariz sonraki adimlari kullaniciya geri paslamaz. Bir saglayici eksik ana
 | `ALLOWED_SLACK_USER_IDS` | Virgule ayrilmis kullanici kimlikleri (**bos ise herkese acik**) |
 | `ALLOWED_SLACK_WORKSPACES` | Virgule ayrilmis calisma alani kimlikleri (**bos ise herkese acik**) |
 
-**Teams:**
-| Degisken | Aciklama |
-|----------|----------|
-| `TEAMS_APP_ID` | Microsoft Teams uygulama kimligi |
-| `TEAMS_APP_PASSWORD` | Microsoft Teams uygulama sifresi |
-| `TEAMS_ALLOWED_USER_IDS` | Bota mesaj gonderebilecek virgule ayrilmis Teams kullanici kimlikleri |
-| `TEAMS_ALLOW_OPEN_ACCESS` | Kullanici izin listesi olmadan Teams trafikine izin vermek icin `true` ayarlayin |
-
 ### Ozellikler
 
 | Degisken | Varsayilan | Aciklama |
@@ -1056,7 +1047,6 @@ Tum kanallar yerinde duzenleme akisi uygular. Ajanin yaniti, LLM urettikce asama
 - **Telegram**: Varsayilan olarak tumu reddeder. `ALLOWED_TELEGRAM_USER_IDS` ayarlanmalidir.
 - **Discord**: Varsayilan olarak tumu reddeder. `ALLOWED_DISCORD_USER_IDS` veya `ALLOWED_DISCORD_ROLE_IDS` ayarlanmalidir.
 - **Slack**: **Varsayilan olarak herkese aciktir.** `ALLOWED_SLACK_USER_IDS` bos ise, herhangi bir Slack kullanicisi bota erisebilir. Uretim ortami icin izin listesini ayarlayin.
-- **Teams**: Varsayilan olarak tumu reddeder. `TEAMS_ALLOWED_USER_IDS` veya `TEAMS_ALLOW_OPEN_ACCESS=true` ayarlayin.
 
 ---
 
@@ -1219,7 +1209,6 @@ src/
     telegram/           # Grammy tabanli bot
     discord/            # discord.js bot, slash komutlari ile
     slack/              # Slack Bolt (soket modu) Block Kit ile
-    teams/              # Bot Framework (CloudAdapter) kanali
     web/                # Yerel HTTP + WebSocket web kanali
     cli/                # Readline REPL
   web-portal/           # React + Vite sohbet arayuzu (koyu/acik tema, dosya yukleme, akis, panel sekme, yan panel)

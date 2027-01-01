@@ -9,7 +9,7 @@ import { getLoggerSafe } from "../utils/logger.js";
 /**
  * Supported channel types
  */
-export type ChannelType = "telegram" | "cli" | "web" | "discord" | "slack" | "teams";
+export type ChannelType = "telegram" | "cli" | "web" | "discord" | "slack";
 
 /** Hard cap for inbound user text across all channels (kept body + marker). */
 export const MAX_INCOMING_TEXT_LENGTH = 16_000;
@@ -24,7 +24,7 @@ export const INBOUND_TEXT_KEEP_LENGTH = MAX_INCOMING_TEXT_LENGTH - INBOUND_TRUNC
  * Cap inbound text. When the cap bites, the result is SELF-DISCLOSING: the
  * kept body is followed by a marker naming how many characters were dropped,
  * and a warn log records it. Previously the tail was dropped with no marker,
- * no log and no reply — a >16k web/Slack/Teams paste (spec, log, transcript)
+ * no log and no reply — a >16k web/Slack paste (spec, log, transcript)
  * reached the agent shortened while the ack implied it landed whole
  * (audited 2026-09-02).
  */

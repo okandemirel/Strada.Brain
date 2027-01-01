@@ -42,12 +42,12 @@ describe("checkPublishLock", () => {
 
   it("refuses to publish overrides without an npm-shrinkwrap.json and names them", () => {
     const verdict = checkPublishLock({
-      packageJson: pkg({ botbuilder: { uuid: "^11.1.1" }, undici: "^6.27.0" }),
+      packageJson: pkg({ "@huggingface/transformers": { "onnxruntime-node": "1.23.2" }, undici: "^6.27.0" }),
       shrinkwrap: null,
     });
     expect(verdict.ok).toBe(false);
     if (!verdict.ok) {
-      expect(verdict.message).toContain("botbuilder, undici");
+      expect(verdict.message).toContain("@huggingface/transformers, undici");
       expect(verdict.message).toContain("npm shrinkwrap");
     }
   });

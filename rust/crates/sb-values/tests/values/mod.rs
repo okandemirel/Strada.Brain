@@ -149,7 +149,6 @@ fn constants_value() -> Value {
         SupportedChannelType::Telegram,
         SupportedChannelType::Discord,
         SupportedChannelType::Slack,
-        SupportedChannelType::Teams,
     ]
     .into_iter()
     .map(|c| {
@@ -630,7 +629,7 @@ pub fn run(case: &Case, state: &mut State) -> Outcome {
         "describeSpec" => Outcome::ok(channel::describe_channel_spec(&utf8(input))),
         "formatSpec" => Outcome::ok(channel::format_channel_spec(&[
             SupportedChannelType::Web,
-            SupportedChannelType::Teams,
+            SupportedChannelType::Slack,
         ])),
         "leaked" => Outcome::ok(leaked(leaked_reasoning::strip_leaked_reasoning(
             opt_js(input).as_ref(),

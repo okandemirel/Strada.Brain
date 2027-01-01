@@ -12,7 +12,7 @@ import type { InstanceFacts, InstanceRole } from "./web/instance-access.js";
 
 /**
  * Common interface for all messaging channel adapters.
- * Implementations: Telegram (grammy), CLI (readline), Discord, Slack, Teams, Web
+ * Implementations: Telegram (grammy), CLI (readline), Discord, Slack, Web
  *
  * Note: Not all channels support all features. Use type guards to check capabilities:
  * - supportsStreaming(channel) - for streaming support

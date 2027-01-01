@@ -188,7 +188,6 @@ strada start --channel web --daemon
 strada start --channel telegram
 strada start --channel discord
 strada start --channel slack
-strada start --channel teams
 
 # Superviseur toujours actif avec red&eacute;marrage automatique
 strada supervise --channel web
@@ -446,7 +445,7 @@ Documentation complete : [`docs/vault.fr.md`](docs/vault.fr.md) (version anglais
 ```
 +-----------------------------------------------------------------+
 |  Chat Channels + Portail Web (4 modes, shadcn/ui + Magic UI)     |
-|  Web | Telegram | Discord | Slack | CLI | Teams                 |
+|  Web | Telegram | Discord | Slack | CLI                         |
 +------------------------------+----------------------------------+
                                |
                     IChannelAdapter interface
@@ -872,14 +871,6 @@ Strada ne renvoie pas les prochaines etapes evidentes a l'utilisateur. Si un fou
 | `ALLOWED_SLACK_USER_IDS` | IDs utilisateur s&eacute;par&eacute;s par des virgules (**ouvert &agrave; tous si vide**) |
 | `ALLOWED_SLACK_WORKSPACES` | IDs d'espace de travail s&eacute;par&eacute;s par des virgules (**ouvert &agrave; tous si vide**) |
 
-**Teams :**
-| Variable | Description |
-|----------|-------------|
-| `TEAMS_APP_ID` | ID d'application Microsoft Teams |
-| `TEAMS_APP_PASSWORD` | Mot de passe de l'application Microsoft Teams |
-| `TEAMS_ALLOWED_USER_IDS` | IDs utilisateur Teams autoris&eacute;s &agrave; envoyer des messages au bot, s&eacute;par&eacute;s par des virgules |
-| `TEAMS_ALLOW_OPEN_ACCESS` | D&eacute;finir &agrave; `true` pour autoriser le trafic Teams entrant sans liste d'autorisation |
-
 ### Fonctionnalit&eacute;s
 
 | Variable | D&eacute;faut | Description |
@@ -1077,7 +1068,6 @@ Tous les canaux impl&eacute;mentent le streaming par &eacute;dition en place. La
 - **Telegram** : Refus par d&eacute;faut. Vous devez d&eacute;finir `ALLOWED_TELEGRAM_USER_IDS`.
 - **Discord** : Refus par d&eacute;faut. Vous devez d&eacute;finir `ALLOWED_DISCORD_USER_IDS` ou `ALLOWED_DISCORD_ROLE_IDS`.
 - **Slack** : **Ouvert par d&eacute;faut.** Si `ALLOWED_SLACK_USER_IDS` est vide, tout utilisateur Slack peut acc&eacute;der au bot. D&eacute;finissez la liste d'autorisation pour la production.
-- **Teams** : Refus par d&eacute;faut. D&eacute;finissez `TEAMS_ALLOWED_USER_IDS` ou `TEAMS_ALLOW_OPEN_ACCESS=true`.
 
 ---
 
@@ -1254,7 +1244,6 @@ src/
     telegram/           # Bot bas&eacute; sur Grammy
     discord/            # Bot discord.js avec commandes slash
     slack/              # Slack Bolt (mode socket) avec Block Kit
-    teams/              # Canal Bot Framework (CloudAdapter)
     web/                # Canal web Express + WebSocket
     cli/                # REPL Readline
   web-portal/           # Interface de chat React + Vite (th&egrave;me sombre/clair, upload de fichiers, streaming, onglet tableau de bord, panneau lat&eacute;ral)

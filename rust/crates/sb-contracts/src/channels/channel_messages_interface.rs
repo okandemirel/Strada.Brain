@@ -14,7 +14,6 @@ pub enum ChannelType {
     Web,
     Discord,
     Slack,
-    Teams,
     /// Any other text; made by `From`, so that equal texts are equal values.
     Other(String),
 }
@@ -27,7 +26,6 @@ impl ChannelType {
             Self::Web => "web",
             Self::Discord => "discord",
             Self::Slack => "slack",
-            Self::Teams => "teams",
             Self::Other(text) => text,
         }
     }
@@ -41,7 +39,6 @@ impl From<&str> for ChannelType {
             "web" => Self::Web,
             "discord" => Self::Discord,
             "slack" => Self::Slack,
-            "teams" => Self::Teams,
             other => Self::Other(other.to_owned()),
         }
     }

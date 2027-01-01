@@ -165,7 +165,6 @@ pub fn validate_config_with(
         telegram: channels::telegram(&f),
         discord: channels::discord(&f),
         slack: channels::slack(&f),
-        teams: channels::teams(&f),
 
         security: project::security(&f),
         tasks: project::tasks(&f),

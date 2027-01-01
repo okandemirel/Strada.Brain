@@ -1,7 +1,7 @@
 # Live Verification Runbook — Channels & Providers
 
 Automated tests in this repo run **in-process** against real local SQLite and
-in-memory objects. They deliberately **never** touch a real Discord/Slack/Teams
+in-memory objects. They deliberately **never** touch a real Discord/Slack
 workspace or a real OpenAI/Kimi/Gemini/Ollama endpoint — those need live
 credentials and a network, so they cannot be unit-tested honestly.
 
@@ -12,8 +12,7 @@ requires your live secrets/services; the harness only makes that verification
 *possible*.
 
 Companion script: `scripts/provider-smoke.mjs` (Part C) automates the
-single provider round-trip. There is also the existing, deeper Teams runbook at
-`docs/deployment/teams-verification.md` (Part B step "teams" points to it).
+single provider round-trip.
 For OpenCode and the local model weights, the manual **Live verify** GitHub
 workflow runs the real calls on a hosted runner (completion, streaming and a
 tool call; the weights download, pin and offline re-pin): see
@@ -40,7 +39,7 @@ Secrets live in the resolved `.env` (for a source checkout that is the repo root
 see `src/common/runtime-paths.ts → resolveDotenvPath`). **Never commit `.env`.**
 
 Supported channel types (from `src/common/constants.ts`):
-`web, telegram, discord, whatsapp, cli, slack, matrix, irc, teams`.
+`web, telegram, discord, whatsapp, cli, slack, matrix, irc`.
 
 Two equivalent ways to select a channel at boot:
 
@@ -115,19 +114,6 @@ Log lines are emitted by `winston` in the format
 | **Round-trip** | First run: scan the QR printed in the terminal with WhatsApp → Linked devices. Then message the linked number `hello`. |
 | **Expected logs** | A QR code printed to the terminal (`printQRInTerminal`), then `WhatsApp connected!`. Reply in the same chat. |
 | **FAIL signature** | `WhatsApp logged out. Delete session and re-scan QR.` (stale/invalid session at `WHATSAPP_SESSION_PATH`); no `WhatsApp connected!` after scanning = pairing failed. |
-
-### teams
-
-Teams has its own complete, deeper runbook because of async/proactive delivery,
-single-tenant auth, chunking, and reference persistence.
-
-| | |
-|---|---|
-| **Env** | `TEAMS_APP_ID`, `TEAMS_APP_PASSWORD` (required); `TEAMS_APP_TYPE`/`TEAMS_APP_TENANT_ID` for single-tenant; `TEAMS_ALLOWED_USER_IDS`, `TEAMS_ALLOW_OPEN_ACCESS` |
-| **Boot** | `node dist/index.js --teams` (listens `127.0.0.1:3978`, `POST /api/messages`; needs a tunnel to the Azure Bot messaging endpoint) |
-| **Round-trip** | Follow **`docs/deployment/teams-verification.md`** — at minimum its step 7 (basic round-trip) and step 8 (CRITICAL delayed/proactive delivery). |
-| **Expected logs** | `Teams channel listening { port: 3978, host: "127.0.0.1" }`; no `botbuilder` import error. |
-| **FAIL signature** | `Teams cannot deliver reply: no active turn context or stored conversation reference`; auth/401 on the proactive send (tenancy misconfig). See the Teams runbook. |
 
 ### matrix
 
@@ -309,7 +295,6 @@ A PASS is only valid for the exact credentials/services you used. Record them
 | slack | ☐ | ☐ | ☐ | |
 | telegram | ☐ | ☐ | ☐ | |
 | whatsapp | ☐ | ☐ | ☐ | |
-| teams (see teams runbook) | ☐ | ☐ | ☐ | |
 | matrix | ☐ | ☐ | ☐ | |
 | irc | ☐ | ☐ | ☐ | |
 | web | ☐ | ☐ | ☐ | |

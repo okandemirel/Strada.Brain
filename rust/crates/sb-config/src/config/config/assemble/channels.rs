@@ -1,7 +1,5 @@
 use super::Fields;
-use crate::config::config_types::types::channels::{
-    DiscordConfig, SlackConfig, TeamsAppType, TeamsConfig, TelegramConfig,
-};
+use crate::config::config_types::types::channels::{DiscordConfig, SlackConfig, TelegramConfig};
 
 /// `...(ids?.length ? { ownerUserIds: ids } : {})`.
 fn named<T>(ids: Option<Vec<T>>) -> Option<Vec<T>> {
@@ -35,18 +33,5 @@ pub(super) fn slack(f: &Fields) -> SlackConfig {
         allowed_workspaces: f.opt_strings("allowedSlackWorkspaces"),
         allowed_user_ids: f.opt_strings("allowedSlackUserIds"),
         owner_user_ids: named(f.opt_strings("slackOwnerUserIds")),
-    }
-}
-
-pub(super) fn teams(f: &Fields) -> TeamsConfig {
-    TeamsConfig {
-        app_id: f.opt("teamsAppId"),
-        app_password: f.opt("teamsAppPassword"),
-        // Tenancy fields show only when configured, so the default is decided downstream.
-        app_type: f.opt_pick("teamsAppType", TeamsAppType::parse),
-        app_tenant_id: f.opt("teamsAppTenantId").filter(|id| !id.is_empty()),
-        allowed_user_ids: f.strings("teamsAllowedUserIds"),
-        allow_open_access: f.flag("teamsAllowOpenAccess"),
-        owner_user_ids: named(f.opt_strings("teamsOwnerUserIds")),
     }
 }

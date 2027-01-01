@@ -530,17 +530,24 @@ fn does_not_double_count_a_provider_that_has_both_a_key_and_a_subscription() {
 }
 
 #[test]
+fn loads_with_the_teams_leftovers_of_an_old_env_and_drops_them() {
+    let config = Project::new().load(&[
+        ("TEAMS_APP_ID", "teams-app-id"),
+        ("TEAMS_APP_PASSWORD", "teams-app-password"),
+        ("TEAMS_APP_TYPE", "not-a-tenancy"),
+        ("TEAMS_ALLOW_OPEN_ACCESS", "not-a-boolean"),
+        ("TEAMS_PORT", "not-a-port"),
+    ]);
+    let shape = config.to_value();
+    assert!(shape.get("slack").is_some());
+    assert!(shape.get("teams").is_none());
+}
+
+#[test]
 fn loads_channel_auth_configuration_into_structured_runtime_config() {
     let config = Project::new().load(&[
         ("ALLOWED_DISCORD_USER_IDS", "user-1,user-2"),
         ("ALLOWED_DISCORD_ROLE_IDS", "role-1,role-2"),
-        ("TEAMS_APP_ID", "teams-app-id"),
-        ("TEAMS_APP_PASSWORD", "teams-app-password"),
-        ("TEAMS_APP_TYPE", "SingleTenant"),
-        ("TEAMS_APP_TENANT_ID", "tenant-abc"),
-        ("TEAMS_ALLOWED_USER_IDS", "user-a,user-b"),
-        ("TEAMS_ALLOW_OPEN_ACCESS", "true"),
-        ("TEAMS_OWNER_USER_IDS", "user-a"),
         ("ALLOWED_TELEGRAM_USER_IDS", "1,2"),
         ("TELEGRAM_OWNER_USER_IDS", "1"),
         ("DISCORD_OWNER_USER_IDS", "user-2"),
@@ -548,14 +555,6 @@ fn loads_channel_auth_configuration_into_structured_runtime_config() {
     ]);
     assert_eq!(config.discord.allowed_user_ids, ["user-1", "user-2"]);
     assert_eq!(config.discord.allowed_role_ids, ["role-1", "role-2"]);
-    let teams = &config.teams;
-    assert_eq!(teams.app_id, text("teams-app-id"));
-    assert_eq!(teams.app_password, text("teams-app-password"));
-    assert_eq!(teams.app_type.map(|t| t.as_str()), Some("SingleTenant"));
-    assert_eq!(teams.app_tenant_id, text("tenant-abc"));
-    assert_eq!(teams.allowed_user_ids, ["user-a", "user-b"]);
-    assert!(teams.allow_open_access);
-    assert_eq!(teams.owner_user_ids, Some(texts(&["user-a"])));
     assert_eq!(config.telegram.owner_user_ids, Some(vec![1.0]));
     assert_eq!(config.discord.owner_user_ids, Some(texts(&["user-2"])));
     assert_eq!(config.slack.owner_user_ids, Some(texts(&["U1", "U2"])));
@@ -1134,8 +1133,6 @@ fn produces_a_stable_top_level_structure_from_a_fixed_env() {
     assert!(cfg.discord.allowed_user_ids.is_empty());
     assert!(cfg.discord.allowed_role_ids.is_empty());
     assert!(cfg.slack.socket_mode);
-    assert!(cfg.teams.allowed_user_ids.is_empty());
-    assert!(!cfg.teams.allow_open_access);
 
     assert!(cfg.security.require_edit_confirmation);
     assert!(!cfg.security.read_only_mode);

@@ -4,7 +4,7 @@
  * package shipped?
  *
  * npm drops a published package's `overrides`, so the shrinkwrap is the only
- * thing that carries the uuid pins for the botbuilder chain and the
+ * thing that carries the onnxruntime-node pin and the
  * esbuild/undici/protobufjs/sharp floors into a consumer's install
  * (scripts/ci/check-publish-lock.mjs). Two things can lose it silently: a
  * `files` allowlist that leaves the shrinkwrap out of the tarball, and an
