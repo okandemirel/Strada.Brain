@@ -487,9 +487,29 @@ fn measured(line: &str) -> String {
     let line = failure.replace_with(line, |_| "<time>".to_owned()).unwrap();
     let line = line.as_str();
     // An entry of the project's history, likewise.
-    let mut history =
-        sb_js::Regex::new(r"(?<=hist_decision_)[0-9a-z]{10}_[0-9a-f]{8}", "g").unwrap();
+    let mut history = sb_js::Regex::new(
+        r"(?<=hist_(?:decision|milestone)_)[0-9a-z]{10}_[0-9a-f]{8}",
+        "g",
+    )
+    .unwrap();
     let line = history.replace_with(line, |_| "<id>".to_owned()).unwrap();
+    let line = line.as_str();
+    // A vault is named by a hash of its folder, which hangs on where the run's files are.
+    let mut vault =
+        sb_js::Regex::new(r"(?<=(?:generic|knowledge|unity):)[0-9a-f]{8}", "g").unwrap();
+    let line = vault
+        .replace_with(line, |_| "<path-hash>".to_owned())
+        .unwrap();
+    let line = line.as_str();
+    // The words of the project's folder, which a trajectory keeps.
+    let mut folder = sb_js::Regex::new(
+        r#"(?<=projectWorldFingerprint\\?":\\?"root )(?:[\w+]+ )*?sb_test_\d+_\d+"#,
+        "g",
+    )
+    .unwrap();
+    let line = folder
+        .replace_with(line, |_| "<folder>".to_owned())
+        .unwrap();
     let line = line.as_str();
     // A goal is named by the time and a random number.
     let mut goal = sb_js::Regex::new(r"(?<=goal_(?:<epoch-ms>|\d{13})_)[0-9a-f]{8}", "g").unwrap();
