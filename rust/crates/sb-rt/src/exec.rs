@@ -453,7 +453,7 @@ pub fn run_with<T: Clone + 'static>(
         panic: RefCell::default(),
         hooks,
     });
-    #[cfg(any(test, feature = "test-hooks"))]
+    #[cfg(feature = "test-hooks")]
     drivers().push(Arc::downgrade(&exec.shared));
     let outer = CURRENT.replace(Some(exec.clone()));
     let chain = ambient::current();
@@ -530,7 +530,7 @@ pub fn idle() -> Task<()> {
 }
 
 /// The executors a moved clock has to wake, which may be on other threads.
-#[cfg(any(test, feature = "test-hooks"))]
+#[cfg(feature = "test-hooks")]
 fn drivers() -> std::sync::MutexGuard<'static, Vec<std::sync::Weak<Shared>>> {
     static DRIVERS: std::sync::Mutex<Vec<std::sync::Weak<Shared>>> =
         std::sync::Mutex::new(Vec::new());

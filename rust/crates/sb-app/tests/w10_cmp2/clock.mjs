@@ -2,8 +2,8 @@
 // (epoch ms) and runs at the real rate; the test moves it ahead by writing
 // `<total jumped ms> <number>` to the file `SB_CLOCK_FILE`, answered in `<file>.ack` with
 // `<number> <time>`. A jump is what a machine that slept sees: every timer that is then due
-// fires once, by lists as libuv has them (one list per delay, in the order their heads expire),
-// and an interval is armed again from the start of its callback.
+// fires once, in the order of Node's lists, and an interval is armed again from the start of its
+// callback. The timers Node arms inside itself (`timeout` of `child_process`) are not moved.
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import timers from "node:timers";
@@ -25,8 +25,8 @@ if (file !== undefined && start !== undefined) install();
 function install() {
   const wall = start - real.now();
   let jumped = 0;
-  /** Milliseconds as the timers count them. */
-  const mono = () => real.performance() + jumped;
+  /** Milliseconds as the timers count them: whole ones. */
+  const mono = () => Math.floor(real.performance()) + jumped;
   const now = () => real.now() + wall + jumped;
 
   const Real = Date;
@@ -37,14 +37,45 @@ function install() {
   });
   Real.prototype.constructor = globalThis.Date;
 
-  /** The armed timers. */
-  const armed = new Set();
+  /** The armed timers as Node keeps them: one list per delay, which stays where its first timer
+   * put it until it is looked at, and is as old as its last look. */
+  const lists = new Map();
+  /** The armed timers by their number, those of a jump that have yet to fire too. */
+  const armed = new Map();
   let serial = 0;
+  const first = (list) => list.timers.values().next().value;
+  const drop = (after) => {
+    if (lists.get(after)?.timers.size === 0) lists.delete(after);
+  };
 
-  // Node's clamp: no number or out of range is 1.
+  /** Takes out what Node fires at `at`, in its order. */
+  const due = (at) => {
+    const out = [];
+    for (;;) {
+      let next;
+      for (const list of lists.values()) {
+        if (!next || list.expiry < next.expiry || (list.expiry === next.expiry && list.id < next.id)) next = list;
+      }
+      if (!next || next.expiry > at) return out;
+      const head = first(next);
+      if (!head) {
+        lists.delete(next.after);
+      } else if (head.due > at) {
+        next.expiry = head.due;
+        next.id = ++serial;
+      } else {
+        next.timers.delete(head);
+        out.push(head);
+      }
+    }
+  };
+
+  // Node's clamp: no number or out of range is 1. The real function says so on stderr.
   const delay = (ms) => {
     const after = Number(ms);
-    return after >= 1 && after <= 2147483647 ? Math.trunc(after) : 1;
+    if (after >= 1 && after <= 2147483647) return Math.trunc(after);
+    if (ms !== undefined) real.clearTimeout(real.setTimeout(() => {}, ms));
+    return 1;
   };
 
   class Timer {
@@ -53,25 +84,38 @@ function install() {
       this.id = ++serial;
       this.arm(mono());
     }
-    arm(from, wait) {
-      this.due = from + this.after;
-      this.order = ++serial;
-      armed.add(this);
-      this.handle = real.setTimeout(() => this.fire(), wait ?? this.after);
+    arm(from) {
+      const { after } = this;
+      this.due = from + after;
+      if (!lists.has(after)) lists.set(after, { after, expiry: this.due, id: ++serial, timers: new Set() });
+      lists.get(after).timers.add(this);
+      armed.set(this.id, this);
+      this.start(Math.max(1, this.due - mono()));
+    }
+    start(wait) {
+      real.clearTimeout(this.handle);
+      this.handle = real.setTimeout(() => this.fire(), wait);
       if (!this.refed) this.handle.unref();
     }
     fire() {
-      armed.delete(this);
       const started = mono();
+      this.leave();
       try {
         this.callback.apply(this, this.args);
       } finally {
-        if (this.repeat && !this.cleared && !armed.has(this)) this.arm(started);
+        if (this.repeat && !this.cleared) this.arm(started);
+        drop(this.after);
       }
+    }
+    leave() {
+      armed.delete(this.id);
+      lists.get(this.after)?.timers.delete(this);
     }
     clear() {
       this.cleared = true;
-      armed.delete(this);
+      this.leave();
+      // Node leaves the empty list of an `unref`ed timer where it is.
+      if (this.refed) drop(this.after);
       real.clearTimeout(this.handle);
     }
     ref() {
@@ -89,7 +133,7 @@ function install() {
     }
     refresh() {
       if (!this.cleared) {
-        real.clearTimeout(this.handle);
+        this.leave();
         this.arm(mono());
       }
       return this;
@@ -123,8 +167,7 @@ function install() {
   const clear = (timer) => {
     if (timer instanceof Timer) return timer.clear();
     if (typeof timer === "number" || typeof timer === "string") {
-      for (const one of armed) if (one.id === Number(timer)) return one.clear();
-      return undefined;
+      return armed.get(Number(timer))?.clear();
     }
     return real.clearTimeout(timer);
   };
@@ -158,6 +201,16 @@ function install() {
 
   setTimeoutFake[util.promisify.custom] = sleeps;
 
+  const realTimeout = AbortSignal.timeout;
+  AbortSignal.timeout = (ms) => {
+    // The error of the real function.
+    if (!Number.isInteger(ms) || ms < 0 || ms > 4294967295) return realTimeout.call(AbortSignal, ms);
+    const controller = new AbortController();
+    const late = () => new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    new Timer(() => controller.abort(late()), ms, [], false).unref();
+    return controller.signal;
+  };
+
   Object.assign(globalThis, {
     setTimeout: setTimeoutFake,
     setInterval: setIntervalFake,
@@ -173,28 +226,17 @@ function install() {
   timersPromises.setTimeout = sleeps;
   syncBuiltinESMExports();
 
-  /** Arms every timer again for the moved clock: the due ones in the order libuv fires them. */
-  function wake() {
+  /** Moves the clock and starts every timer again: the due ones in one real list of 1 ms, in
+   * the order Node fires them, then the rest for what is left. */
+  function move(total) {
+    // The looks Node has taken by now, from which the age of a list counts.
+    const late = due(mono());
+    jumped = total;
     const at = mono();
-    const lists = new Map();
-    for (const timer of [...armed].sort((a, b) => a.order - b.order)) {
-      real.clearTimeout(timer.handle);
-      const list = lists.get(timer.after) ?? { expiry: timer.due, first: timer.order, items: [] };
-      list.expiry = Math.min(list.expiry, timer.due);
-      list.items.push(timer);
-      lists.set(timer.after, list);
-    }
-    const ordered = [...lists.values()].sort((a, b) => a.expiry - b.expiry || a.first - b.first);
-    // The due ones first, in one real list of 1 ms; then the rest for what is left.
-    for (const later of [false, true]) {
-      for (const list of ordered) {
-        for (const timer of list.items) {
-          if (timer.due > at !== later) continue;
-          const wait = later ? Math.max(1, Math.ceil(timer.due - at)) : 1;
-          timer.handle = real.setTimeout(() => timer.fire(), wait);
-          if (!timer.refed) timer.handle.unref();
-        }
-      }
+    late.push(...due(at));
+    for (const timer of late) timer.start(1);
+    for (const { timers } of lists.values()) {
+      for (const timer of timers) timer.start(Math.max(1, timer.due - at));
     }
   }
 
@@ -209,8 +251,7 @@ function install() {
     if (said === seen) return;
     seen = said;
     const [total, number] = said.split(" ").map(Number);
-    jumped = total;
-    wake();
+    move(total);
     fs.writeFileSync(`${file}.tmp`, `${number} ${Math.floor(now())}`);
     fs.renameSync(`${file}.tmp`, `${file}.ack`);
   }, 10);

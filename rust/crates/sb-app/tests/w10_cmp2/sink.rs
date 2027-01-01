@@ -41,10 +41,11 @@ fn chat(text: &str) -> Reply {
 
 const TOOL: &str = r#"{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"list_directory","arguments":{"path":"Assets"}}}]},"done":true,"prompt_eval_count":10,"eval_count":3}"#;
 
-/// A vector near every other one, and as near as the text makes it: two sides rank what is
-/// alike by what is in it, never by the rounding of equal scores.
+/// A plan of one step.
 const PLAN: &str = r#"{"nodes": [{"id": "s1", "task": "Write the script.", "dependsOn": [], "needsFurtherDecomposition": false}]}"#;
 
+/// A vector near every other one, and as near as the text makes it: two sides rank what is
+/// alike by what is in it, never by the rounding of equal scores.
 fn vector(text: &str) -> String {
     // Words with a digit in them are left out: ids and times are random.
     let words = text

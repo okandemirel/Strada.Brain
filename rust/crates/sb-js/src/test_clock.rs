@@ -38,8 +38,3 @@ pub fn set(wall_offset: i64, jumped: u64) {
     state::WALL.store(wall_offset, std::sync::atomic::Ordering::SeqCst);
     state::TIMERS.store(jumped, std::sync::atomic::Ordering::SeqCst);
 }
-
-#[cfg(feature = "test-hooks")]
-pub fn jumped() -> u64 {
-    state::TIMERS.load(std::sync::atomic::Ordering::SeqCst)
-}

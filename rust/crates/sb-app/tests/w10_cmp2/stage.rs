@@ -11,12 +11,11 @@ use sb_replay::shadow::{Bench, Effects, Input, Running, ShadowError, Side};
 
 use super::normal::Normalizer;
 use super::script::{Web, settle};
-use super::world;
+use super::{times, world};
 
 /// 2030-01-01T06:00:00Z, where every scenario starts.
 pub const T0: u64 = 1_893_477_600_000;
-pub const SECOND: u64 = 1_000;
-pub const MINUTE: u64 = 60 * SECOND;
+pub const MINUTE: u64 = 60_000;
 pub const HOUR: u64 = 60 * MINUTE;
 
 /// `T0` plus hours and minutes.
@@ -24,7 +23,7 @@ pub const fn at(hours: u64, minutes: u64) -> u64 {
     T0 + hours * HOUR + minutes * MINUTE
 }
 
-const CLOCK: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/w10_cmp2/clock.mjs");
+pub const CLOCK: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/w10_cmp2/clock.mjs");
 
 /// The original, run from the invented install so that its install root is the port's, with
 /// the moved clock.
@@ -240,9 +239,9 @@ impl Life<'_, '_, '_> {
         let stdout = self.running.stdout();
         // Only whole lines: the rest comes with the next step.
         let end = stdout.rfind('\n').map_or(0, |at| at + 1);
-        let log: Vec<String> = stdout
-            .get(self.said.min(end)..end)
-            .unwrap_or_default()
+        let said = stdout.get(self.said.min(end)..end).unwrap_or_default();
+        let mut times = times::of_log(said);
+        let log: Vec<String> = said
             .lines()
             .map(|line| self.stage.normalizer.text(line))
             .collect();
@@ -260,6 +259,11 @@ impl Life<'_, '_, '_> {
                 ))
             })
             .collect();
+        let bodies = requests.iter().skip(self.sent).map(|r| &r.body);
+        times.extend(times::of_texts(
+            "requests",
+            bodies.map(|body| String::from_utf8_lossy(body)),
+        ));
         self.sent = requests.len();
         let frames: Vec<String> = match &self.web {
             Some(web) => web
@@ -270,8 +274,13 @@ impl Life<'_, '_, '_> {
                 .collect(),
             None => Vec::new(),
         };
+        let heard = self.web.iter().flat_map(|web| web.frames.iter());
+        times.extend(times::of_texts(
+            "frames",
+            heard.skip(self.heard).map(|f| f.as_str().into()),
+        ));
         self.heard = self.web.as_ref().map_or(0, |w| w.frames.len());
-        let (gone, new) = self.row_changes()?;
+        let (gone, new) = self.row_changes(&mut times)?;
         for (what, lines) in [
             ("lines of strada-brain.log", log),
             ("requests", sent),
@@ -279,6 +288,7 @@ impl Life<'_, '_, '_> {
             ("rows gone", gone),
             ("rows new", new),
             ("calls", self.calls()),
+            (times::SECTION, times),
         ] {
             self.stage.steps.push((format!("{head}: {what}"), lines));
         }
@@ -296,7 +306,10 @@ impl Life<'_, '_, '_> {
     }
 
     /// The rows of every database that went and came since the last step.
-    fn row_changes(&mut self) -> Result<(Vec<String>, Vec<String>), ShadowError> {
+    fn row_changes(
+        &mut self,
+        times: &mut Vec<String>,
+    ) -> Result<(Vec<String>, Vec<String>), ShadowError> {
         let folder = format!("{}/home", self.stage.bench.root());
         let mut now: HashMap<String, usize> = HashMap::new();
         for file in databases(Path::new(&folder)) {
@@ -321,6 +334,7 @@ impl Life<'_, '_, '_> {
             out
         };
         let (gone, new) = (missing(&before, now), missing(now, &before));
+        times.extend(times::of_rows(&new));
         let mut normal = |mut rows: Vec<String>| {
             // By their text with the random ids blotted out, so that an id decides no order.
             rows.sort_by_cached_key(|r| (blot(r), r.clone()));

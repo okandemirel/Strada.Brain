@@ -3,11 +3,13 @@
 //! which then is the daemon. Needs `node` and the repository's `node_modules`.
 
 // Helpers of a test file are test code, which may unwrap.
-#![allow(clippy::unwrap_used, clippy::disallowed_methods, dead_code)]
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 #[cfg(unix)]
 #[path = "w10_cmp2/daemon.rs"]
 mod daemon;
+// The first comparison uses the rest.
+#[allow(dead_code)]
 #[cfg(unix)]
 #[path = "w10_cmp1/expected.rs"]
 mod expected;
@@ -17,6 +19,9 @@ mod home;
 #[cfg(unix)]
 #[path = "w10_cmp1/normal.rs"]
 mod normal;
+#[cfg(unix)]
+#[path = "w10_cmp2/orders.rs"]
+mod orders;
 #[cfg(unix)]
 #[path = "w10_cmp2/recorded.rs"]
 mod recorded;
@@ -33,6 +38,11 @@ mod sink;
 #[path = "w10_cmp2/stage.rs"]
 mod stage;
 #[cfg(unix)]
+#[path = "w10_cmp2/times.rs"]
+mod times;
+// The first comparison uses the rest.
+#[allow(dead_code)]
+#[cfg(unix)]
 #[path = "w10_cmp1/world.rs"]
 mod world;
 
@@ -45,6 +55,9 @@ fn main() {
         let install = std::env::var("STRADA_INSTALL_ROOT").expect("an install root");
         let code = sb_app::index::run(&install, &args, Default::default());
         std::process::exit(i32::from(code));
+    }
+    if args.is_empty() || args.iter().any(|a| a == "orders") {
+        orders::run();
     }
     scenarios::run(&args);
 }

@@ -6,7 +6,20 @@ use sb_replay::shadow::{Bench, Effects, Seed, ShadowError, Side};
 
 use super::sink::{self, Shared};
 use super::stage::{HOUR, Life, MINUTE, Record, Stage, T0, at};
-use super::{expected, home, normal, recorded, stage, world};
+use super::{expected, home, normal, recorded, stage, times, world};
+
+/// What lies between the arming and the time.
+#[derive(Clone, Copy, PartialEq)]
+enum Way {
+    /// The script stops just before the time and just after it.
+    Near,
+    /// The same, in a life after the one that armed.
+    Restarted,
+    /// One leap of nine days.
+    Far,
+}
+
+const FAR: (&str, u64) = ("nine days at once", at(9 * 24, 0));
 
 /// A campaign row of `state`, one sprint in it.
 fn campaign(id: &str, state: &str, revive_at: Option<u64>) -> String {
@@ -29,13 +42,13 @@ fn campaign(id: &str, state: &str, revive_at: Option<u64>) -> String {
 }
 
 /// The approval gate of a campaign's design: 72 hours.
-fn gate(side: Side, bench: &Bench, web: u16, plan: &Shared, restart: bool) -> Record {
+fn gate(side: Side, bench: &Bench, web: u16, plan: &Shared, way: Way) -> Record {
     seeded(
         side,
         bench,
         web,
         plan,
-        restart,
+        way,
         &campaign("cmp-invented-gate", "awaiting-approval", None),
         &[
             ("before the gate expires", at(71, 50)),
@@ -45,9 +58,9 @@ fn gate(side: Side, bench: &Bench, web: u16, plan: &Shared, restart: bool) -> Re
 }
 
 /// A failed campaign with an appointment to come back: after a boot, two minutes on.
-fn revival(side: Side, bench: &Bench, web: u16, plan: &Shared, restart: bool) -> Record {
+fn revival(side: Side, bench: &Bench, web: u16, plan: &Shared, way: Way) -> Record {
     let row = campaign("cmp-invented-revival", "failed", Some(at(0, 30)));
-    seeded(side, bench, web, plan, restart, &row, &[])
+    seeded(side, bench, web, plan, way, &row, &[])
 }
 
 /// A life that makes the stores, the row, and lives that read it at their boot.
@@ -56,7 +69,7 @@ fn seeded(
     bench: &Bench,
     web: u16,
     _plan: &Shared,
-    restart: bool,
+    way: Way,
     row: &str,
     times: &[(&str, u64)],
 ) -> Record {
@@ -72,16 +85,22 @@ fn seeded(
         life.open()?;
         life.step("armed")
     };
-    if restart {
+    if way == Way::Restarted {
         done(stage.life(arm));
     }
     let effects = done(stage.life(|life| {
         arm(life)?;
+        if way == Way::Far {
+            return leap(life);
+        }
         if times.is_empty() {
             life.after(100_000)?;
             life.step("before the appointment")?;
             life.after(140_000)?;
             life.step("the appointment")?;
+            // The sprint it started is then far past its time box.
+            life.to(at(11, 0))?;
+            life.step("the time box")?;
         }
         for (name, time) in times {
             life.to(*time)?;
@@ -92,8 +111,13 @@ fn seeded(
     stage.finish(effects)
 }
 
+fn leap(life: &mut Life<'_, '_, '_>) -> Result<(), ShadowError> {
+    life.to(FAR.1)?;
+    life.step(FAR.0)
+}
+
 /// A task parked on the day's budget, which is free again at 07:00.
-fn budget(side: Side, bench: &Bench, web: u16, _plan: &Shared, restart: bool) -> Record {
+fn budget(side: Side, bench: &Bench, web: u16, _plan: &Shared, way: Way) -> Record {
     let input = home::input(bench, web, &[("STRADA_BUDGET_DAILY_USD", "1")]);
     let mut stage = Stage::new(bench, side, input, web);
     let park = |life: &mut Life<'_, '_, '_>| -> Result<(), ShadowError> {
@@ -110,15 +134,18 @@ fn budget(side: Side, bench: &Bench, web: u16, _plan: &Shared, restart: bool) ->
         life.say("What does this project hold?", "m1", "budget")?;
         life.step("parked")
     };
-    if restart {
+    if way == Way::Restarted {
         done(stage.life(park));
     }
     let effects = done(stage.life(|life| {
-        if restart {
+        if way == Way::Restarted {
             life.open()?;
             life.step("boot")?;
         } else {
             park(life)?;
+        }
+        if way == Way::Far {
+            return leap(life);
         }
         for (name, time) in [
             ("before the window", at(0, 55)),
@@ -133,7 +160,7 @@ fn budget(side: Side, bench: &Bench, web: u16, _plan: &Shared, restart: bool) ->
 }
 
 /// A provider that fails: the task is tried again 30 s later.
-fn retry(side: Side, bench: &Bench, web: u16, plan: &Shared, restart: bool) -> Record {
+fn retry(side: Side, bench: &Bench, web: u16, plan: &Shared, way: Way) -> Record {
     let input = home::input(bench, web, &[]);
     let mut stage = Stage::new(bench, side, input, web);
     let fail = |life: &mut Life<'_, '_, '_>| -> Result<(), ShadowError> {
@@ -152,11 +179,11 @@ fn retry(side: Side, bench: &Bench, web: u16, plan: &Shared, restart: bool) -> R
         plan.lock().unwrap().fail = 0;
         life.step("failed")
     };
-    if restart {
+    if way == Way::Restarted {
         done(stage.life(fail));
     }
     let effects = done(stage.life(|life| {
-        if restart {
+        if way == Way::Restarted {
             life.open()?;
             life.step("boot")?;
             life.after(70_000)?;
@@ -166,6 +193,9 @@ fn retry(side: Side, bench: &Bench, web: u16, plan: &Shared, restart: bool) -> R
             life.step("the sweep")?;
         } else {
             fail(life)?;
+            if way == Way::Far {
+                return leap(life);
+            }
             let now = life.time();
             life.to(now + 20_000)?;
             life.step("before the retry")?;
@@ -179,7 +209,7 @@ fn retry(side: Side, bench: &Bench, web: u16, plan: &Shared, restart: bool) -> R
 
 /// A long run that saves a checkpoint as it rolls into its next epoch, held mid-way and left
 /// there by a restart, which resumes it 90 s on.
-fn resume(side: Side, bench: &Bench, web: u16, plan: &Shared, _restart: bool) -> Record {
+fn resume(side: Side, bench: &Bench, web: u16, plan: &Shared, _way: Way) -> Record {
     let input = home::input(bench, web, &[("TASK_BACKGROUND_EPOCH_MAX_ITERATIONS", "2")]);
     let mut stage = Stage::new(bench, side, input, web);
     done(stage.life(|life| {
@@ -213,6 +243,39 @@ fn resume(side: Side, bench: &Bench, web: u16, plan: &Shared, _restart: bool) ->
     stage.finish(effects)
 }
 
+/// A provider request that is not answered while the clock leaps: the limit of a silent stream
+/// ends it after ten minutes, and the limits of the HTTP client, which count their own ticks,
+/// do not before.
+fn held(side: Side, bench: &Bench, web: u16, plan: &Shared, _way: Way) -> Record {
+    let input = home::input(bench, web, &[]);
+    let mut stage = Stage::new(bench, side, input, web);
+    let effects = done(stage.life(|life| {
+        life.open()?;
+        life.step("boot")?;
+        {
+            let mut plan = plan.lock().unwrap();
+            plan.tool = true;
+            plan.hold_after = Some(1);
+        }
+        let web = life.web.as_mut().expect("opened");
+        web.say(&"Survey every folder.".into(), "m1", life.running)?;
+        life.running
+            .wait_for("the held request", |_| plan.lock().unwrap().held())?;
+        life.rest()?;
+        life.step("held")?;
+        *plan.lock().unwrap() = sink::Plan::default();
+        for (name, time) in [
+            ("before the stream's limit", at(0, 9)),
+            ("the stream's limit", at(0, 11)),
+        ] {
+            life.to(time)?;
+            life.step(name)?;
+        }
+        Ok(())
+    }));
+    stage.finish(effects)
+}
+
 const HEARTBEAT: &str = "# Heartbeat\n\n### Morning check\n- cron: 0 8 * * *\n- action: Count the scripts of the project.\n";
 
 fn bench(plan: &Shared) -> Bench {
@@ -233,7 +296,7 @@ fn bench(plan: &Shared) -> Bench {
 
 /// The timers a fresh home has: consolidation after an idle time, the cron trigger, the digest,
 /// the update check, and a jump over two days.
-fn timers(side: Side, bench: &Bench, web: u16, _plan: &Shared, restart: bool) -> Record {
+fn timers(side: Side, bench: &Bench, web: u16, _plan: &Shared, way: Way) -> Record {
     let mut input = home::input(bench, web, &[]);
     input.files.push((
         "home/strada-home/HEARTBEAT.md".to_owned(),
@@ -257,18 +320,21 @@ fn timers(side: Side, bench: &Bench, web: u16, _plan: &Shared, restart: bool) ->
             ),
         )
     };
-    if restart {
+    if way == Way::Restarted {
         done(stage.life(setup));
     }
     let rest = |stage: &mut Stage<'_>| {
         stage.life(|life| {
-            if !restart {
+            if way != Way::Restarted {
                 setup(life)?;
             } else {
                 life.open()?;
                 life.step("boot")?;
                 life.say("Are you still there?", "m3", "Recorded reply.")?;
                 life.step("a message after the restart")?;
+            }
+            if way == Way::Far {
+                return leap(life);
             }
             for (name, time) in [
                 ("age under an hour", at(0, 50)),
@@ -320,31 +386,37 @@ fn expectations(lives: &[&'static str]) -> Vec<expected::Expected> {
     all
 }
 
-type Scenario = fn(Side, &Bench, u16, &Shared, bool) -> Record;
+type Scenario = fn(Side, &Bench, u16, &Shared, Way) -> Record;
 
-const SCENARIOS: &[(&str, Scenario, bool)] = &[
-    ("timers", timers, false),
-    ("timers_restarted", timers, true),
-    ("gate", gate, false),
-    ("gate_restarted", gate, true),
-    ("revival", revival, false),
-    ("revival_restarted", revival, true),
-    ("budget", budget, false),
-    ("budget_restarted", budget, true),
-    ("retry", retry, false),
-    ("retry_restarted", retry, true),
-    ("resume", resume, true),
+const SCENARIOS: &[(&str, Scenario, Way)] = &[
+    ("timers", timers, Way::Near),
+    ("timers_restarted", timers, Way::Restarted),
+    ("timers_far", timers, Way::Far),
+    ("gate", gate, Way::Near),
+    ("gate_restarted", gate, Way::Restarted),
+    ("gate_far", gate, Way::Far),
+    ("revival", revival, Way::Near),
+    ("revival_restarted", revival, Way::Restarted),
+    ("revival_far", revival, Way::Far),
+    ("budget", budget, Way::Near),
+    ("budget_restarted", budget, Way::Restarted),
+    ("budget_far", budget, Way::Far),
+    ("retry", retry, Way::Near),
+    ("retry_restarted", retry, Way::Restarted),
+    ("retry_far", retry, Way::Far),
+    ("resume", resume, Way::Restarted),
+    ("held", held, Way::Near),
 ];
 
 /// How far the skewed side's approval gate is from the recorded one: one step of the script.
 static SKEW: AtomicU64 = AtomicU64::new(0);
 
 pub fn run(args: &[String]) {
-    for (name, scenario, restart) in SCENARIOS {
+    for (name, scenario, way) in SCENARIOS {
         if !args.is_empty() && !args.iter().any(|a| a == name) {
             continue;
         }
-        let report = compare(name, *scenario, *restart);
+        let report = compare(name, *scenario, *way);
         assert!(
             report.is_empty(),
             "{name}: {} differences:\n{}",
@@ -364,13 +436,28 @@ fn told() {
         return;
     }
     SKEW.store(10 * MINUTE, Ordering::SeqCst);
-    let report = compare("gate", gate, false);
+    let report = compare("gate", gate, Way::Near);
     SKEW.store(0, Ordering::SeqCst);
     assert!(
         report
             .iter()
             .any(|line| line.starts_with("[life 2 the gate expired: ")),
         "a timer moved on one side went unseen: {report:?}"
+    );
+    // And the time itself, which no line shows, is told where it was stored.
+    assert!(
+        report
+            .iter()
+            .any(|line| line.starts_with("[life 2 armed: times] memory/campaigns.db campaigns ")),
+        "a stored time moved on one side went unseen: {report:?}"
+    );
+    // The hash of a random token in which the first comparison's rules found a time.
+    let hash = measured("'<uuid 2>' | X'D1B29CC11C<epoch-ms>F5CB' | <epoch-ms> | 0");
+    assert_eq!(hash, "'<uuid 2>' | <token-hash> | <epoch-ms> | 0");
+    // A slow start is no difference.
+    assert_eq!(
+        measured(r#""storedInMs":1765000"#),
+        measured(r#""storedInMs":1795000"#)
     );
 }
 
@@ -387,9 +474,7 @@ fn rounded(line: &str, pattern: &str, places: usize) -> String {
         .unwrap()
 }
 
-/// The number of texts a cache of embeddings holds, without the texts: they hold random ids.
-/// Nor the order in which the concurrent requests
-/// for them ended: two runs of the original write its entries in different orders.
+/// The number of texts a cache of embeddings holds, without the texts, which hold random ids.
 fn cache_keys(lines: &mut [String]) {
     for line in lines {
         let Some((size, hex)) = line.split_once(" bytes ") else {
@@ -403,13 +488,11 @@ fn cache_keys(lines: &mut [String]) {
             .iter()
             .map(|p| digit(p[0]) * 16 + digit(p[1]))
             .collect();
-        let mut keys: Vec<String> = bytes
+        let keys = bytes
             .split(|b| !b.is_ascii_hexdigit())
             .filter(|run| run.len() >= 64)
-            .map(|run| String::from_utf8_lossy(&run[..64]).into_owned())
-            .collect();
-        keys.sort();
-        *line = format!("{size} bytes, {} keys", keys.len());
+            .count();
+        *line = format!("{size} bytes, {keys} keys");
     }
 }
 
@@ -449,7 +532,8 @@ fn measured(line: &str) -> String {
         })
         .unwrap();
     // What is left until a stored appointment, half an hour off, counts every real second
-    // since the start of the run: to the minute.
+    // since the start of the run: to the next five minutes. The appointment itself is among the
+    // times of its row.
     let mut stored = sb_js::Regex::new(r#"(?<=\\?"storedInMs\\?":)\d+"#, "g").unwrap();
     let line = stored
         .replace_with(&line, |at| {
@@ -460,7 +544,7 @@ fn measured(line: &str) -> String {
                 .flatten()
                 .and_then(|n| n.parse().ok())
                 .unwrap();
-            format!("~{}min", (ms / 60_000.0).round())
+            format!("~{}min", (ms / 300_000.0).ceil() * 5.0)
         })
         .unwrap();
     let line = line.as_str();
@@ -468,6 +552,16 @@ fn measured(line: &str) -> String {
     let mut segment = sb_js::Regex::new(r"(?<=^\d+ \| )X'[^']+'", "g").unwrap();
     let line = segment
         .replace_with(line, |_| "<fts-segment>".to_owned())
+        .unwrap();
+    let line = line.as_str();
+    // The hash of a random token, in which the rules of the first comparison may find a time.
+    let mut token = sb_js::Regex::new(
+        r"(?<='<uuid \d+>' \| )X'[0-9A-F]*(?:<epoch-ms>[0-9A-F]*)+'",
+        "g",
+    )
+    .unwrap();
+    let line = token
+        .replace_with(line, |_| "<token-hash>".to_owned())
         .unwrap();
     let line = line.as_str();
     // Durations that were measured.
@@ -526,8 +620,7 @@ fn measured(line: &str) -> String {
         .unwrap();
     // A score decayed by the milliseconds that really passed.
     let line = rounded(&line, r#""importanceScore":(\d+\.\d+)"#, 3);
-    // The same length as the body, which is compared whole.
-    let line = rounded(&line, r#"\("content-length", "(\d+)"\)"#, 0);
+    // The length of the body, which is compared whole.
     let mut length = sb_js::Regex::new(r#"(?<=\("content-length", ")\d+"#, "g").unwrap();
     let line = length
         .replace_with(&line, |_| "<length>".to_owned())
@@ -559,7 +652,8 @@ fn measured(line: &str) -> String {
     )
 }
 
-fn sections(record: &Record, bench: &Bench, web: u16) -> Vec<(String, Vec<String>)> {
+fn sections(name: &str, record: &Record, bench: &Bench, web: u16) -> Vec<(String, Vec<String>)> {
+    let resumed = name == "resume";
     let mut out = record.steps.clone();
     out.extend(
         normal::sections(&record.effects, &[], stage::places(bench, web))
@@ -583,8 +677,12 @@ fn sections(record: &Record, bench: &Bench, web: u16) -> Vec<(String, Vec<String
         }
         // The count of tasks is written by a timer that falls with the resumed run's end: which
         // step sees it differs between two runs of the original. The rows at the end hold it.
-        if name.ends_with(": rows new") || name.ends_with(": rows gone") {
+        if resumed && (name.ends_with(": rows new") || name.ends_with(": rows gone")) {
             lines.retain(|l| !l.contains("identity_state | 'total_tasks' |"));
+        }
+        // Its time stands in the column of the identity's times.
+        if resumed && name.ends_with(": times") {
+            lines.retain(|l| !l.starts_with("memory/identity.db identity_state 2 | "));
         }
     }
     apart(out)
@@ -646,7 +744,7 @@ fn lives(name: &str, restart: bool) -> (&'static [&'static str], &'static [&'sta
 }
 
 /// What the two did differently in one scenario, beyond what is expected.
-fn compare(name: &str, scenario: Scenario, restart: bool) -> Vec<String> {
+fn compare(name: &str, scenario: Scenario, way: Way) -> Vec<String> {
     let set = |key: &str| std::env::var_os(key).is_some();
     let (record, itself) = (set("SB_CMP2_RECORD"), set("SB_CMP2_SELF"));
     let plan = Shared::default();
@@ -659,17 +757,17 @@ fn compare(name: &str, scenario: Scenario, restart: bool) -> Vec<String> {
         if !skewed {
             SKEW.store(0, Ordering::SeqCst);
         }
-        let record = scenario(side, &bench, web, &plan, restart);
+        let record = scenario(side, &bench, web, &plan, way);
         SKEW.store(skew, Ordering::SeqCst);
-        sections(&record, &bench, web)
+        sections(name, &record, &bench, web)
     };
-    let first = if record || itself || set("SB_CMP2_LIVE") {
+    let mut first = if record || itself || set("SB_CMP2_LIVE") {
         run(stage::original(&bench), false)
     } else {
         recorded::read(name)
     };
     // The original against itself: what differs there is no difference of the port.
-    let second = run(
+    let mut second = run(
         if record || itself {
             stage::original(&bench)
         } else {
@@ -677,7 +775,7 @@ fn compare(name: &str, scenario: Scenario, restart: bool) -> Vec<String> {
         },
         true,
     );
-    let (lives, logs) = lives(name, restart);
+    let (lives, logs) = lives(name, way == Way::Restarted);
     // Of the original against itself nothing is expected.
     let expected = if record || itself {
         Vec::new()
@@ -689,15 +787,22 @@ fn compare(name: &str, scenario: Scenario, restart: bool) -> Vec<String> {
         );
         all
     };
-    let report = normal::against(normal::report(&first, &second), &expected);
+    let recording = record.then(|| first.clone());
+    let (a, b) = (times::take(&mut first), times::take(&mut second));
+    let mut report = normal::against(normal::report(&first, &second), &expected);
+    report.extend(times::report(&a, &b));
     if let Ok(out) = std::env::var("SB_CMP2_REPORT") {
         let out = format!("{out}.{name}");
         std::fs::write(&out, report.join("\n")).unwrap();
-        std::fs::write(format!("{out}.original"), normal::written(&first)).unwrap();
-        std::fs::write(format!("{out}.port"), normal::written(&second)).unwrap();
+        for (side, all, times) in [("original", &first, &a), ("port", &second, &b)] {
+            let text = normal::written(all) + &normal::written(times);
+            std::fs::write(format!("{out}.{side}"), text).unwrap();
+        }
     }
-    if record && report.is_empty() {
-        recorded::write(name, &first);
+    if let Some(sections) = recording
+        && report.is_empty()
+    {
+        recorded::write(name, &sections);
     }
     report
 }
