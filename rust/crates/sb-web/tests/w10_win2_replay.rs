@@ -98,9 +98,12 @@ impl Places {
     }
 
     fn here(&self, text: &str) -> String {
-        // `$D` is the drive of the project on Windows, as `record.ts` has it.
-        let drive = if cfg!(windows) { &self.root[..1] } else { "C" };
-        text.replace("$D", drive)
+        // `$V` is the drive of the project on Windows, as `record.ts` has it.
+        let drive = match self.root.chars().next() {
+            Some(first) if cfg!(windows) => first.to_string(),
+            _ => "C".to_owned(),
+        };
+        text.replace("$V", &drive)
             .replace("$T", &self.root)
             .replace("$B", &self.base)
     }
