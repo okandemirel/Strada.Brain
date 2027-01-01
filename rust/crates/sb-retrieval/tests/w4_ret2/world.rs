@@ -1175,7 +1175,9 @@ fn link(target: &str, at: &str) {
 }
 
 async fn pipeline(input: Value) -> Value {
-    let temp = TempDir::new().unwrap();
+    // On Windows an example is titled by its whole path (the original splits on `/`), and a
+    // term of the query found in a title raises the score: a process id holding `42` did.
+    let temp = TempDir::spelled_apart().unwrap();
     let root = pinned(
         sb_log::node_fs::canonicalize(temp.path())
             .unwrap()

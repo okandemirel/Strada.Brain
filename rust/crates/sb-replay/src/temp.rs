@@ -16,11 +16,24 @@ pub struct TempDir(PathBuf);
 
 impl TempDir {
     pub fn new() -> std::io::Result<Self> {
+        Self::named(|pid, n| format!("sb-test-{pid}-{n}"))
+    }
+
+    /// As [`TempDir::new`], for a test whose result reads the words of the folder's path: no
+    /// two digits of the process or the count lie side by side (`sb-test-4-2-1.7`).
+    pub fn spelled_apart() -> std::io::Result<Self> {
+        let apart = |id: u32| {
+            let digits: Vec<String> = id.to_string().chars().map(String::from).collect();
+            digits.join("-")
+        };
+        Self::named(|pid, n| format!("sb-test-{}.{}", apart(pid), apart(n)))
+    }
+
+    fn named(name: impl Fn(u32, u32) -> String) -> std::io::Result<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let dir = std::env::temp_dir().join(format!(
-            "sb-test-{}-{}",
+        let dir = std::env::temp_dir().join(name(
             std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
+            NEXT.fetch_add(1, Ordering::Relaxed),
         ));
         if dir.exists() {
             std::fs::remove_dir_all(&dir)?;
