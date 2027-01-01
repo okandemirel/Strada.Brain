@@ -256,7 +256,11 @@ impl DaemonProcess for SystemProcess {
             }
             Err(error) => {
                 // A child that could not start says so later, and never exits.
-                let reason = node_fs::reason(&error);
+                // A name found nowhere on PATH comes without a system error number.
+                let reason = match error.kind() {
+                    std::io::ErrorKind::NotFound => "ENOENT".to_owned(),
+                    _ => node_fs::reason(&error),
+                };
                 let code = reason.split(':').next().unwrap_or_default();
                 let message = format!("spawn {program} {code}");
                 let handle = Rc::new(SystemChild {

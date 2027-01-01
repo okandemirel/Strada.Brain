@@ -88,7 +88,8 @@ fn the_manager_s_installer_calls_unity_install_player_with_the_owner_s_two_setti
         assert_eq!(
             last.json(),
             format!(
-                r#"{{"artifactPath":"{artifact}","evidenceRunId":"run-9","deviceId":"{DEVICE}","allowProvisioningUpdates":true}}"#
+                r#"{{"artifactPath":"{}","evidenceRunId":"run-9","deviceId":"{DEVICE}","allowProvisioningUpdates":true}}"#,
+                in_json(&artifact)
             )
         );
         assert_eq!(last.context.project_path, booted.root);
@@ -137,7 +138,10 @@ fn with_neither_setting_neither_is_passed() {
         assert_eq!(last.name, "unity_install_player");
         assert_eq!(
             last.json(),
-            format!(r#"{{"artifactPath":"{artifact}","evidenceRunId":"run-9"}}"#)
+            format!(
+                r#"{{"artifactPath":"{}","evidenceRunId":"run-9"}}"#,
+                in_json(&artifact)
+            )
         );
     });
 }
@@ -192,4 +196,9 @@ fn holds_a_worker_s_own_call_when_the_campaign_layer_could_not_be_built() {
         );
         booted.close().await;
     });
+}
+
+/// A path as JSON text holds it.
+fn in_json(path: &str) -> String {
+    path.replace('\\', r"\\")
 }

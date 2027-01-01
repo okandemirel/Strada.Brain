@@ -4,6 +4,11 @@
 
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
 
+// A spawn on Windows finds a program, never a script.
+#[cfg(windows)]
+#[path = "win_fakes/mod.rs"]
+mod win_fakes;
+
 use std::cell::RefCell;
 use std::io::{Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
@@ -492,6 +497,8 @@ fn boots(run: &str) {
         std::fs::read(repository().join("package.json")).unwrap(),
     )
     .unwrap();
+    #[cfg(windows)]
+    win_fakes::lay(Path::new(&fakes));
     let (origin, calls) = sink();
     let path = std::env::join_paths(std::iter::once(PathBuf::from(&fakes)).chain(
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
@@ -505,6 +512,7 @@ fn boots(run: &str) {
         // run finds another's stores.
         .current_dir(&root)
         .env_clear()
+        .envs(system_root())
         .env("PATH", path)
         .env(CHILD, run)
         .env(SINK, &origin)
@@ -603,4 +611,10 @@ fn the_daemon_with_agents_and_delegation_boots_and_stops_like_the_original() {
 #[test]
 fn a_failure_in_the_middle_of_the_boot_tears_down_like_the_original() {
     boots("failure");
+}
+
+/// Windows' sockets need this one of the environment that is otherwise cleared.
+fn system_root() -> Option<(&'static str, std::ffi::OsString)> {
+    let value = std::env::var_os("SystemRoot").filter(|_| cfg!(windows));
+    value.map(|value| ("SystemRoot", value))
 }

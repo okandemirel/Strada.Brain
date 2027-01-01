@@ -640,7 +640,8 @@ fn the_heartbeat_triggers_load_into_the_registry_and_webhooks_are_tracked() {
         &trigger_deps(&seen, definitions),
     )
     .unwrap();
-    assert_eq!(result.heartbeat_path, format!("{project}/HEARTBEAT.md"));
+    let heartbeat = sb_js::path::join(&[&project, "HEARTBEAT.md"]);
+    assert_eq!(result.heartbeat_path, heartbeat);
     assert!(Rc::ptr_eq(
         result.webhook_triggers.get("hook-1").unwrap(),
         &seen.made.borrow()[0]
@@ -698,7 +699,7 @@ fn a_root_with_a_trailing_separator_holds_its_heartbeat_and_watch_paths_and_refu
     let seen: Rc<Loaded> = Rc::default();
     assert_eq!(
         load("HEARTBEAT.md", &seen).unwrap(),
-        format!("{project}/HEARTBEAT.md")
+        sb_js::path::join(&[&project, "HEARTBEAT.md"])
     );
     assert_eq!(*seen.watched.borrow(), [format!("{project}/Assets")]);
     for escape in ["../HEARTBEAT.md".to_owned(), format!("{root}/HEARTBEAT.md")] {

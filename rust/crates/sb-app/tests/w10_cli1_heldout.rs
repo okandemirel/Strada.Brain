@@ -9,13 +9,17 @@ mod w10_cli1_world;
 
 use std::path::Path;
 
-use sb_replay::{Case, Outcome, assert_replay};
+use sb_replay::{Case, Outcome, load_here, replay};
 
 #[test]
 fn the_held_out_runs_of_the_original_replay_equal() {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/W10-CLI1/held-out.json");
-    let report = assert_replay(&fixture, |case: &Case| {
+    let mut cases = load_here(&fixture).unwrap();
+    assert_eq!(cases.len(), 1133);
+    // A stand-in program is a `sh` script, which Windows cannot start.
+    cases.retain(|case| cfg!(unix) || !has_programs(&case.input));
+    let report = replay(&cases, |case: &Case| {
         let input = case.input.as_array().unwrap();
         let expected = match &case.expect {
             Outcome::Ok(value) => value.clone(),
@@ -23,5 +27,10 @@ fn the_held_out_runs_of_the_original_replay_equal() {
         };
         Outcome::ok(w10_cli1_world::run(input.first().unwrap(), &expected))
     });
-    assert_eq!(report.total, 1133, "{report}");
+    assert!(report.failed == 0, "{report}");
+}
+
+fn has_programs(input: &sb_js::json::Value) -> bool {
+    let setup = input.as_array().and_then(|all| all.first()).unwrap();
+    setup.get("programs").is_some()
 }

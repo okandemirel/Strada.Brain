@@ -170,10 +170,9 @@ fn below_with_slashes(text: &str) -> String {
     let mut parts = text.split("$S");
     let mut out = parts.next().unwrap_or_default().to_owned();
     for part in parts {
-        let end = part
-            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '|' | ')' | ','))
-            .unwrap_or(part.len());
-        let (path, rest) = part.split_at(end);
+        let end =
+            part.find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '|' | ')' | ','));
+        let (path, rest) = end.map_or((part, ""), |end| part.split_at(end));
         out.push_str("$S");
         out.push_str(&path.replace(r"\\", "/").replace('\\', "/"));
         out.push_str(rest);

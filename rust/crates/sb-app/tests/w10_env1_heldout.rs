@@ -209,6 +209,12 @@ fn a_dotenv_of_any_shape_is_laid_as_the_original_lays_it() {
         let mut run = Command::new(std::env::current_exe().unwrap());
         run.args(["--exact", "child", "--nocapture", "--test-threads=1"])
             .env_clear()
+            // Windows needs this one to load its libraries and open a socket.
+            .envs(
+                std::env::var_os("SystemRoot")
+                    .filter(|_| cfg!(windows))
+                    .map(|v| ("SystemRoot", v)),
+            )
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("HOME", root.join("home"))
             .env("STRADA_HOME", &root)

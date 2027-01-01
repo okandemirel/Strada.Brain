@@ -139,6 +139,8 @@ fn walks_up_past_node_modules_to_the_package_that_owns_the_install() {
 fn stops_at_the_nearest_owner_for_a_nested_install() {
     let outer = TempDir::new().unwrap();
     let middle = outer.join("node_modules/some-tool");
+    // As `path.join` writes it, which is how the owner is named.
+    let middle = sb_js::path::normalize(&middle);
     let install = format!("{middle}/node_modules/strada-brain");
     mkdir(&install);
     write(&outer.join("package.json"), r#"{"name":"outer"}"#);

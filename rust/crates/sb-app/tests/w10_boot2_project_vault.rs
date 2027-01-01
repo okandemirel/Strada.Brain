@@ -5,6 +5,11 @@
 
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
 
+// A spawn on Windows finds a program, never a script.
+#[cfg(windows)]
+#[path = "win_fakes/mod.rs"]
+mod win_fakes;
+
 use std::io::{Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -487,6 +492,8 @@ fn child(case: &str, project: impl FnOnce(&Dirs)) {
             std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
     }
+    #[cfg(windows)]
+    win_fakes::lay(Path::new(&at("fakes")));
     let path = std::env::join_paths(std::iter::once(PathBuf::from(at("fakes"))).chain(
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
     ))
@@ -496,6 +503,7 @@ fn child(case: &str, project: impl FnOnce(&Dirs)) {
         .args(["--exact", "the_vault_child", "--nocapture"])
         .current_dir(&root)
         .env_clear()
+        .envs(system_root())
         .env("PATH", path)
         .env(CHILD, case)
         .env(SINK, &origin)
@@ -582,4 +590,10 @@ fn modules_and_mcp_seeds_land_in_learning_db_when_the_project_has_those_packages
             "{\"name\":\"strada-mcp\",\"version\":\"1.0.0\"}\n",
         );
     });
+}
+
+/// Windows' sockets need this one of the environment that is otherwise cleared.
+fn system_root() -> Option<(&'static str, std::ffi::OsString)> {
+    let value = std::env::var_os("SystemRoot").filter(|_| cfg!(windows));
+    value.map(|value| ("SystemRoot", value))
 }

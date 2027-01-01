@@ -109,6 +109,17 @@ impl Home {
     }
 
     fn clean(&self, content: &str) -> String {
+        if cfg!(windows) {
+            let named = |content: &str, folder: &str, by: &str| {
+                let escaped = folder.replace('\\', r"\\");
+                content.replace(&escaped, by).replace(folder, by)
+            };
+            let content = named(content, &self.credential, "<credential>");
+            let content = named(&content, &self.repository, "<repository>");
+            let content = named(&content, &self.home, "<home>");
+            return below_with_slashes(&content, "<home>")
+                .replace(&format!("127.0.0.1:{}", self.port), "127.0.0.1:<port>");
+        }
         content
             .replace(&self.credential, "<credential>")
             .replace(&self.repository, "<repository>")
@@ -330,6 +341,22 @@ fn queried(db_path: &str, queries: &[Value]) -> Value {
         .into()
 }
 
+/// The paths below `mark` with the recording's separator, where `path.join` gave them `\`,
+/// written as it is or as JSON text escapes it.
+fn below_with_slashes(text: &str, mark: &str) -> String {
+    let mut parts = text.split(mark);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let end =
+            part.find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '|' | ')' | ','));
+        let (path, rest) = end.map_or((part, ""), |end| part.split_at(end));
+        out.push_str(mark);
+        out.push_str(&path.replace(r"\\", "/").replace('\\', "/"));
+        out.push_str(rest);
+    }
+    out
+}
+
 /// What moves with the clock or the machine, in a recorded and in a replayed result alike.
 fn normalized(result: &Value, timed: bool) -> String {
     let mut out = stringify_pretty(result, "  ").unwrap();
@@ -459,6 +486,15 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
     .collect();
+    // `os.homedir()` and the state root of a packaged install, as Windows reads them.
+    if cfg!(windows) {
+        env.insert("USERPROFILE".to_owned(), home_path.clone());
+        env.insert("LOCALAPPDATA".to_owned(), home_path.clone());
+        env.insert("STRADA_HOME".to_owned(), format!("{home_path}/.strada"));
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            env.insert("SystemRoot".to_owned(), root.to_string_lossy().into_owned());
+        }
+    }
     for (key, value) in entries(setup.get("processEnv")) {
         env.insert(key, home.fill(&text(&value)));
     }

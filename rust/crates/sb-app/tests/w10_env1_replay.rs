@@ -233,6 +233,12 @@ fn every_reader_sees_what_the_original_sees() {
         let run = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "child", "--nocapture", "--test-threads=1"])
             .env_clear()
+            // Windows needs this one to load its libraries and open a socket.
+            .envs(
+                std::env::var_os("SystemRoot")
+                    .filter(|_| cfg!(windows))
+                    .map(|v| ("SystemRoot", v)),
+            )
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("STRADA_HOME", &root)
             .env("STRADA_SOURCE_CHECKOUT", "false")

@@ -694,7 +694,7 @@ fn the_ops_stage_starts_and_stops_its_listeners_in_the_original_order() {
         let temp = TempDir::new().unwrap();
         let events = Events::default();
         let logger = events.logger(&temp);
-        let db_path = temp.join("memory");
+        let db_path = sb_js::path::join(&[&temp.join(""), "memory"]);
         let mut config = config(&[]);
         config.bind_host = "127.0.0.1".into();
         config.memory.db_path = db_path.clone();
