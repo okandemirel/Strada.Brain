@@ -25,6 +25,12 @@ const fn rule(name: &'static str, pattern: &'static str, counted: bool) -> Rule 
 
 /// Every one, in the order they are applied.
 pub const RULES: &[Rule] = &[
+    // Before the clock's: a blob's digits may read as a time.
+    rule(
+        "fts-segment",
+        r"(?<=^(?:137438953473|549755813889) \| )X'[0-9A-F]+'",
+        false,
+    ),
     // The clock of neither side is pinned.
     // As `toISOString` writes it. Of any other spelling the seconds are replaced and the rest
     // stays, so that a side that writes a time in another way is seen.
@@ -98,16 +104,11 @@ pub const RULES: &[Rule] = &[
         r"\d{4}-\d\d-\d\d T\d\d:\d\d:\d\d\.\d{3} Z",
         false,
     ),
-    // The hash of a note's text, which names its random run, and the segments of the text
-    // index over such notes. The index's text is compared in `vault_chunks_fts`.
+    // The hash of a note's text, which names its random run. Of the text index over such notes
+    // the segments are masked above, and its text is compared in `vault_chunks_fts`.
     rule(
         "note-content",
         r"(?<=\.md' \| ')[0-9a-f]{16}(?=' \|)",
-        false,
-    ),
-    rule(
-        "fts-segment",
-        r"(?<=^(?:137438953473|549755813889) \| )X'[0-9A-F]+'",
         false,
     ),
     // The hash of a random profile token.
