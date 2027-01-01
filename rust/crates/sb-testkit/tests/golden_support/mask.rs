@@ -208,17 +208,23 @@ impl Mask {
                     .is_some_and(|k| k.to_string_lossy() == "cumulative_uptime_ms");
                 // A failed call's text names the run's folders, so its size goes with theirs.
                 let failed = members.get("ok") == Some(&Value::Bool(false));
+                // A program's result states how long it took, so its size counts those digits.
+                let timed = members
+                    .get("tool")
+                    .and_then(Value::as_str)
+                    .is_some_and(|tool| tool.to_string_lossy() == "shell_exec");
                 for (name, member) in members.iter() {
                     let name = name.to_string_lossy();
-                    let masked = if (uptime && name == "value") || (failed && name == "bytes") {
-                        "<n>".into()
-                    } else if name == "output" {
-                        // An observation keeps the first 500 characters of a crash or a refusal,
-                        // and the cut moves with the lengths of the paths before it.
-                        cut_observation(self.value(&name, member))
-                    } else {
-                        self.value(&name, member)
-                    };
+                    let masked =
+                        if (uptime && name == "value") || ((failed || timed) && name == "bytes") {
+                            "<n>".into()
+                        } else if name == "output" {
+                            // An observation keeps the first 500 characters of a crash or a refusal,
+                            // and the cut moves with the lengths of the paths before it.
+                            cut_observation(self.value(&name, member))
+                        } else {
+                            self.value(&name, member)
+                        };
                     out.insert(self.text(&name).as_str(), masked);
                 }
                 Value::Object(out)
