@@ -638,7 +638,11 @@ impl WorkspaceLease for Lease {
     }
 }
 
+#[cfg(not(windows))]
 const UNITY: &str = "/Applications/Unity/Hub/Editor/6000.0.58f2/Unity.app/Contents/MacOS/Unity";
+/// Under a Windows root only the Hub's Windows editor is the project's own tool.
+#[cfg(windows)]
+const UNITY: &str = r#""C:\Program Files\Unity\Hub\Editor\6000.0.58f2\Editor\Unity.exe""#;
 
 /// A source tree and a lease of it that alone has `Assets/Scripts/New.cs`.
 struct Leased {

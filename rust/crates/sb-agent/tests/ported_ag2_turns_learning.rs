@@ -155,7 +155,7 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let dir = TempDir::new().unwrap();
-    let root = std::fs::canonicalize(dir.path())
+    let root = sb_log::node_fs::canonicalize(dir.path())
         .unwrap()
         .to_str()
         .unwrap()

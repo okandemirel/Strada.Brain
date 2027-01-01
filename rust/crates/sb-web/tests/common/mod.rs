@@ -15,7 +15,7 @@ pub struct TempDir(PathBuf);
 
 impl TempDir {
     pub fn new(prefix: &str) -> Self {
-        let base = std::env::temp_dir().canonicalize().unwrap();
+        let base = sb_log::node_fs::canonicalize(std::env::temp_dir()).unwrap();
         loop {
             let n = NEXT.get();
             NEXT.set(n + 1);

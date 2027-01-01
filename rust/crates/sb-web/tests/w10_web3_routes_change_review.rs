@@ -286,7 +286,7 @@ fn takes_back_the_trust_of_an_undone_change() {
     run(async {
         let p = project();
         let id = p.publish_run().await;
-        let real = std::fs::canonicalize(&p.source)
+        let real = sb_log::node_fs::canonicalize(&p.source)
             .unwrap()
             .to_string_lossy()
             .into_owned();

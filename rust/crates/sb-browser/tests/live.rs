@@ -99,7 +99,7 @@ fn a_real_browser_answers_as_the_original_does() {
     sb_log::logger::create_logger("error", &logs.join("live.log")).expect("a logger");
     let differences = sb_rt::run(async move {
         let dir = TempDir::new().expect("a temporary folder");
-        let root = std::fs::canonicalize(dir.join("."))
+        let root = sb_log::node_fs::canonicalize(dir.join("."))
             .expect("the folder")
             .to_string_lossy()
             .into_owned();

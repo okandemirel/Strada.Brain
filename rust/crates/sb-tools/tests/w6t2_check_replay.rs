@@ -47,7 +47,7 @@ impl Folder {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir_all(&base).unwrap();
-        let base = fs::canonicalize(&base).unwrap().display().to_string();
+        let base = sb_log::node_fs::canonicalize(&base).unwrap().display().to_string();
         let root = path::join(&[&base, "project"]);
         let link = |to: &str, name: &str| {
             std::os::unix::fs::symlink(to, path::join(&[&root, name])).unwrap();

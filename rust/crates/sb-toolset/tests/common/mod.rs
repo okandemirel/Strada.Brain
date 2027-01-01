@@ -50,7 +50,7 @@ impl TempDir {
         );
         let path = std::env::temp_dir().join(name);
         fs::create_dir_all(&path).unwrap();
-        Self(fs::canonicalize(path).unwrap())
+        Self(sb_log::node_fs::canonicalize(path).unwrap())
     }
 
     pub fn path(&self) -> &Path {

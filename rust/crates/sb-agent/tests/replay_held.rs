@@ -19,7 +19,7 @@ fn the_held_out_recordings_replay_equal() {
     sb_log::create_logger("debug", &format!("{}/held.log", logs.path())).unwrap();
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-agent/W8-AG2/held.json");
-    let mut cases = sb_replay::load(&fixture).unwrap();
+    let mut cases = sb_replay::load_here(&fixture).unwrap();
     for case in &mut cases {
         if let Outcome::Ok(expected) = &case.expect {
             case.expect = Outcome::Ok(without_marks(expected.clone()));

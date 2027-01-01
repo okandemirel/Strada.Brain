@@ -23,7 +23,7 @@ use sb_tools::agents::tools::file_read::{
 use support::*;
 
 fn real(at: &str) -> String {
-    fs::canonicalize(at).unwrap().to_str().unwrap().to_owned()
+    sb_log::node_fs::canonicalize(at).unwrap().to_str().unwrap().to_owned()
 }
 
 struct Zero;

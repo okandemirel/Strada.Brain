@@ -529,7 +529,7 @@ impl Places {
 /// A temporary folder `$B` holding the project `$T`, both named by their real paths.
 pub fn places() -> (TempDir, Places) {
     let dir = TempDir::new().unwrap();
-    let base = fs::canonicalize(dir.path())
+    let base = sb_log::node_fs::canonicalize(dir.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();

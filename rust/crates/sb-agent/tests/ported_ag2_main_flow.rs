@@ -396,6 +396,8 @@ fn read_call(
     id: &str,
     path: &str,
 ) -> sb_contracts::agents::providers::provider_core_interface::ToolCall {
+    // A Windows path's `\` is an escape in JSON.
+    let path = path.replace('\\', "\\\\");
     call(id, "file_read", &format!(r#"{{"path":"{path}"}}"#))
 }
 

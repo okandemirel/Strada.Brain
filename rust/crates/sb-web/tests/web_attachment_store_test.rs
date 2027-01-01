@@ -165,7 +165,7 @@ fn dirname(path: &str) -> String {
 }
 
 fn real(path: &str) -> String {
-    std::fs::canonicalize(path)
+    sb_log::node_fs::canonicalize(path)
         .unwrap()
         .to_string_lossy()
         .into_owned()

@@ -231,7 +231,7 @@ async fn answered(host: &Host, trace: &Trace, name: &str, input: Value, mode_nam
 
 fn project() -> (TempDir, String) {
     let dir = TempDir::new().unwrap();
-    let root = std::fs::canonicalize(dir.path()).unwrap();
+    let root = sb_log::node_fs::canonicalize(dir.path()).unwrap();
     let project = format!("{}/project", root.to_str().unwrap());
     std::fs::create_dir_all(format!("{project}/src")).unwrap();
     std::fs::write(format!("{project}/src/a.ts"), SOURCE).unwrap();

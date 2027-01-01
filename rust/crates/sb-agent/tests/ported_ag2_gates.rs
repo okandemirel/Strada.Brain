@@ -1656,6 +1656,13 @@ mod authorized_paths {
     };
     use sb_session::agents::message::message;
 
+    /// `path.resolve`, which puts the drive of the working directory before it on Windows.
+    fn resolved(p: &str) -> String {
+        sb_js::path::resolve(&[p], || {
+            std::env::current_dir().map_or_else(|_| "/".to_owned(), |d| d.display().to_string())
+        })
+    }
+
     const OUTSIDE: &str = "/tmp/strada-outside/other-repo/config.yaml";
     const NAMED_BY_USER: &str = "/tmp/strada-outside/WidgetShop_GDD.docx";
 
@@ -1758,8 +1765,8 @@ mod authorized_paths {
                 delegated(&format!("Sub-goal: compare the design with {OUTSIDE}")),
             )
             .await;
-            assert_eq!(paths, [NAMED_BY_USER]);
-            assert_eq!(stored(&store, "chat-1"), [NAMED_BY_USER]);
+            assert_eq!(paths, [resolved(NAMED_BY_USER)]);
+            assert_eq!(stored(&store, "chat-1"), [resolved(NAMED_BY_USER)]);
         });
     }
 
@@ -1804,7 +1811,7 @@ mod authorized_paths {
                     ..Default::default()
                 };
             let paths = paths_seen_by(&probe, "chat-user", options).await;
-            assert_eq!(paths, [NAMED_BY_USER]);
+            assert_eq!(paths, [resolved(NAMED_BY_USER)]);
         });
     }
 
@@ -1832,7 +1839,7 @@ mod authorized_paths {
             .await;
 
             assert!(child_paths.iter().all(|p| parent_paths.contains(p)));
-            assert_eq!(child_paths, [NAMED_BY_USER]);
+            assert_eq!(child_paths, [resolved(NAMED_BY_USER)]);
         });
     }
 }

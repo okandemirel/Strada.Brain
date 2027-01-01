@@ -386,7 +386,7 @@ fn the_recorded_world_replays_equal() {
     sb_log::create_logger("debug", &format!("{}/world.log", logs.path())).unwrap();
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-agent/W8-AG1/world.json");
-    let cases = sb_replay::load(&fixture).unwrap();
+    let cases = sb_replay::load_here(&fixture).unwrap();
     let report = sb_replay::replay(&cases, |case| {
         let (op, input) = (case.op.clone(), case.input.clone());
         let expected = match &case.expect {

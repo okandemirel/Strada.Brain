@@ -190,7 +190,7 @@ fn run_here(scenario: Value) -> Outcome {
     let out = sb_rt::run(async move {
         let dir = TempDir::new().expect("a temporary folder");
         std::fs::write(dir.join("exists.txt"), "old").expect("a file");
-        let root = std::fs::canonicalize(dir.join("."))
+        let root = sb_log::node_fs::canonicalize(dir.join("."))
             .expect("the folder")
             .to_string_lossy()
             .into_owned();

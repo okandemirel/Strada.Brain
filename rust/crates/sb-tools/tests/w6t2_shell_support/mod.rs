@@ -94,7 +94,7 @@ impl World {
         ));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
-        let base = fs::canonicalize(&base)
+        let base = sb_log::node_fs::canonicalize(&base)
             .unwrap()
             .to_string_lossy()
             .into_owned();
