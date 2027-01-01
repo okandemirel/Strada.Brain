@@ -64,3 +64,45 @@ test files.
 No case of this unit depends on the system.
 
 ## Gates
+
+Tested base: `feat/rust-next` at 135acccf0, merged into the branch; it had not moved when the
+gates ended. Node 26.15.0, git 2.43.
+
+| Command | Result |
+|---|---|
+| `npx vitest run src/config src/channels src/core/launcher.test.ts` | 58 files, 1154 passed |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 4 passed |
+| `cargo fmt --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `node rust/crates/sb-replay/node/pack.mjs` | no file changed form |
+| `python3 ci/shard.py 0 4` | 3826 passed, 0 run again, 0 failed |
+| `python3 ci/shard.py 1 4` | 5461 passed, 0 failed |
+| `python3 ci/shard.py 2 4` | 4829 passed, 0 failed |
+| `python3 ci/shard.py 3 4` | 3879 passed; 1 program run again and failed for good |
+
+The failure in part 3 is `xtask --test fix_guarded_rewrite_test` (3 tests), the known result of
+git 2.43 being older than 2.44. `src/tests/fix-guarded.test.ts` has the same known cause and was
+not run here.
+
+### Recordings under load
+
+Replayed by the original with 50 busy loops on 3 of 4 cores, each compared with the committed file.
+
+- No difference: values, values-heldout, W2-CFG1, W2-CFG2, W10-UPD1/around, W10-SWT1/root.
+- `sb-app/preset`: one case of 276 differed, `set with a lock held by a host with a lone surrogate`
+  (load average above 50, a case taking about 20 s). The original waits 15 s for the `.env` lock and
+  treats a lock older than 30 s as stale, so a slow enough start breaks the lock and the save
+  succeeds. A second replay without load had no difference. The unit did not change this case, and
+  the recorder is left as it is.
+- `sb-grammars/grammars`: no difference. It had 12 s of processor time after 12 minutes, so most
+  of the busy loops were then stopped, and it finished under the lighter load.
+
+### Checker
+
+An independent checker ran 212 command cases and 20 booting cases on both sides and found no
+porting error. It added two tests in `w10_swt1_cli.rs` and a case in sb-door `route.rs`.
+
+## Not done
+
+- Nothing was run on macOS.
+- `sb-app/preset` does not agree with itself under heavy load in the case above.
