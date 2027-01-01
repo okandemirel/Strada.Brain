@@ -105,6 +105,15 @@ export function sweep(root = ROOT_DIR) {
   }
 }
 
+/** Removes a folder moved aside. A program that runs stays until a later install or start. */
+function discard(folder) {
+  try {
+    rmSync(folder, { recursive: true, force: true });
+  } catch {
+    // `sweep` tries again once this process has ended.
+  }
+}
+
 /** Keeps the version just installed and the one installed before it. */
 function prune(store, version) {
   const others = readdirSync(store, { withFileTypes: true })
@@ -115,9 +124,9 @@ function prune(store, version) {
     const aside = path.join(store, `.old-${process.pid}-${name}`);
     try {
       renameSync(path.join(store, name), aside);
-      rmSync(aside, { recursive: true, force: true });
+      discard(aside);
     } catch {
-      // A program that runs stays until a later install or start.
+      // A folder that cannot be moved stays.
     }
   }
 }
@@ -212,9 +221,11 @@ export async function installNativeBinary(options = {}) {
       if (refused) throw new Error(refused);
       onStep("replace");
       // A folder already there holds a program that did not pass; a running one can be renamed.
-      if (existsSync(target)) renameSync(target, path.join(store, `.old-${process.pid}-${version}`));
+      const aside = path.join(store, `.old-${process.pid}-${version}`);
+      if (existsSync(target)) renameSync(target, aside);
       onStep("rename");
       renameSync(path.join(work, version), target);
+      discard(aside);
       onStep("prune");
       prune(store, version);
       rmSync(path.join(store, `.unavailable-${version}`), { force: true });

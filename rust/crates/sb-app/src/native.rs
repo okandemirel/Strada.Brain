@@ -52,3 +52,64 @@ pub fn child_program(root: &str, current: &str, node: &str) -> (String, Vec<Stri
         ),
     }
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    fn install(version: &str, programs: &[&str]) -> (tempfile::TempDir, String) {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().to_string_lossy().into_owned();
+        std::fs::write(
+            folder.path().join("package.json"),
+            format!("{{\"version\":\"{version}\"}}"),
+        )
+        .unwrap();
+        for version in programs {
+            let dir = folder
+                .path()
+                .join(format!("node_modules/.strada-native/{version}"));
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("strada"), "").unwrap();
+        }
+        (folder, root)
+    }
+
+    #[test]
+    fn a_supervisor_starts_the_program_of_the_version_installed_now() {
+        let (_folder, root) = install("2.0.0", &["1.0.0", "2.0.0"]);
+        let old = format!("{root}/node_modules/.strada-native/1.0.0/strada");
+        let new = format!("{root}/node_modules/.strada-native/2.0.0/strada");
+        assert_eq!(child_program(&root, &old, "node"), (new, Vec::new()));
+    }
+
+    #[test]
+    fn without_a_program_for_the_new_version_the_child_is_node() {
+        let (_folder, root) = install("2.0.0", &["1.0.0"]);
+        let old = format!("{root}/node_modules/.strada-native/1.0.0/strada");
+        assert_eq!(
+            child_program(&root, &old, "/n/node"),
+            ("/n/node".to_owned(), vec![format!("{root}/dist/index.js")])
+        );
+    }
+
+    #[test]
+    fn a_program_the_package_did_not_install_starts_itself() {
+        let (_folder, root) = install("2.0.0", &["2.0.0"]);
+        let built = format!("{root}/rust/target/debug/strada");
+        assert_eq!(
+            child_program(&root, &built, "node"),
+            (built.clone(), Vec::new())
+        );
+    }
+
+    #[test]
+    fn a_version_that_names_no_folder_has_no_program() {
+        for version in ["../x", "", "-1", "1 0"] {
+            let (_folder, root) = install(version, &[]);
+            assert_eq!(installed_binary(&root), None, "{version}");
+        }
+    }
+}

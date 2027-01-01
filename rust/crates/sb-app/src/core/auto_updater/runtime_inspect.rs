@@ -309,4 +309,15 @@ mod tests {
         let pids: Vec<f64> = listed.iter().map(|line| line.pid).collect();
         assert_eq!(pids, [7.0, 8.0, 12.0]);
     }
+
+    #[test]
+    fn an_installed_program_of_another_version_is_a_runtime() {
+        let listed = parse_ps_runtime_processes(
+            "7 /a/node_modules/.strada-native/1.0.0/strada start\n\
+             8 /a/node_modules/.strada-native/1.0.0/strada status\n\
+             9 node /a/bin/dist/index.js start --channel web\n",
+        );
+        let pids: Vec<f64> = listed.iter().map(|line| line.pid).collect();
+        assert_eq!(pids, [7.0, 9.0]);
+    }
 }
