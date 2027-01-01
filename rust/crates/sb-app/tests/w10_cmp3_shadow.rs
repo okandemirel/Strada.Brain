@@ -32,6 +32,9 @@ mod world;
 mod run;
 
 #[cfg(unix)]
+#[path = "w10_cmp3/goal.rs"]
+mod goal;
+#[cfg(unix)]
 #[path = "w10_cmp3/heartbeat.rs"]
 mod heartbeat;
 
@@ -43,7 +46,7 @@ fn main() {
         let code = sb_app::index::run(&install, &args, Default::default());
         std::process::exit(i32::from(code));
     }
-    let scripts: &[(&str, fn())] = &[("heartbeat", heartbeat::script)];
+    let scripts: &[(&str, fn())] = &[("goal", goal::script), ("heartbeat", heartbeat::script)];
     // Options of the test runner (`--nocapture`) name no script.
     let named: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
     for (name, script) in scripts {
