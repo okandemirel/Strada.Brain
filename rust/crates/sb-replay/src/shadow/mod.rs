@@ -34,6 +34,9 @@ pub use crash::{Crash, Matrix};
 pub use effects::{Effects, Entry, Exit, differences};
 #[cfg(unix)]
 pub use live::{PATIENCE, Running};
+/// `live::PATIENCE` where `live` is not built: the socket client waits as long.
+#[cfg(not(unix))]
+const PATIENCE: Duration = Duration::from_secs(60);
 pub use ws::{Frame, WebSocket};
 
 use group::Group;
