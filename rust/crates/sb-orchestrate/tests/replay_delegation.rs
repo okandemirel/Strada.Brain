@@ -708,7 +708,7 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
             let path = format!("{scratch}/{caller}");
             match caller.as_str() {
                 "tree" => std::fs::create_dir(&path).unwrap(),
-                "link" => std::os::unix::fs::symlink(&scratch, &path).unwrap(),
+                "link" => sb_log::node_fs::symlink(&scratch, &path).unwrap(),
                 _ => {}
             }
             path

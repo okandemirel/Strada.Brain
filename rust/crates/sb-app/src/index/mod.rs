@@ -135,9 +135,25 @@ fn prepare_app_env(
     Ok((paths, env))
 }
 
+/// The kind and the path of the wrapper script this run came through. A Unix checkout has
+/// `strada`; on Windows the launcher names the script it was run by when it hands over
+/// (`STRADA_LAUNCHER_PATH`), and takes `strada.ps1` for one that named none.
+pub fn wrapper(windows: bool, install_root: &str, handed: Option<&str>) -> (&'static str, String) {
+    if !windows {
+        return ("posix", sb_js::path::join(&[install_root, "strada"]));
+    }
+    match handed.filter(|path| !path.is_empty()) {
+        Some(path) if sb_js::to_lower_case(path).ends_with(".cmd") => ("cmd", path.to_owned()),
+        Some(path) => ("powershell", path.to_owned()),
+        None => (
+            "powershell",
+            sb_js::path::win32::join(&[install_root, "strada.ps1"]),
+        ),
+    }
+}
+
 /// Runs `strada <args>` for the install at `install_root` and returns the exit code. Must be
 /// called before the program starts a thread.
-#[cfg(unix)]
 pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
     // The original is a Node process from its first line, and so are the launcher's children.
     crate::environment::start_as_node();
@@ -152,7 +168,11 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
         install_root.to_owned(),
         node.clone(),
     );
-    let wrapper = sb_js::path::join(&[install_root, "strada"]);
+    let (wrapper_kind, wrapper) = wrapper(
+        cfg!(windows),
+        install_root,
+        runtime_paths::env_var("STRADA_LAUNCHER_PATH").as_deref(),
+    );
     // The npm package's `strada` (`bin/dist/index.js`) is the app itself, not the launcher.
     let app_entry =
         runtime_paths::env_var_os("STRADA_NATIVE_ENTRY").is_some_and(|entry| entry == "dist");
@@ -163,7 +183,7 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
     {
         let mut all = vec![
             "--wrapper-kind".to_owned(),
-            "posix".to_owned(),
+            wrapper_kind.to_owned(),
             "--wrapper-path".to_owned(),
             wrapper,
         ];
@@ -238,7 +258,6 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
 }
 
 /// `bootstrap` over the product's host.
-#[cfg(unix)]
 fn product_boot() -> start::Boot {
     use crate::core::bootstrap::compose::product::{HostOptions, product_host};
     Rc::new(|cli, options| {

@@ -1225,7 +1225,7 @@ async fn play(scenario: Value, whole: bool) -> Value {
                 let path = std::path::Path::new(&run.project()).join(word(1));
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
                 let target = word(2).replace("<root>", &run.root.path());
-                std::os::unix::fs::symlink(target, path).unwrap();
+                sb_log::node_fs::symlink(&target, &path.to_string_lossy()).unwrap();
                 Ok(Value::Null)
             }
             "selfRevive" => {

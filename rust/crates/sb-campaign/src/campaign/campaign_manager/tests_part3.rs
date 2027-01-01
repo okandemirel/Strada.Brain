@@ -1300,7 +1300,7 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
         "link" => {
             let at = inside(&string(&arg(0)));
             std::fs::create_dir_all(Path::new(&at).parent().unwrap()).unwrap();
-            std::os::unix::fs::symlink(string(&arg(1)), at).unwrap();
+            sb_log::node_fs::symlink(&string(&arg(1)), &at).unwrap();
             Value::Null
         }
         "script" => {
@@ -1326,10 +1326,8 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
             Value::Null
         }
         "hook" => {
-            use std::os::unix::fs::PermissionsExt as _;
             write(&g.project, &string(&arg(0)), &string(&arg(1))).map_err(AppError::new)?;
-            let mode = std::fs::Permissions::from_mode(0o755);
-            std::fs::set_permissions(inside(&string(&arg(0))), mode).unwrap();
+            sb_log::node_fs::set_mode(inside(&string(&arg(0))), 0o755).unwrap();
             Value::Null
         }
         "gitAt" => {

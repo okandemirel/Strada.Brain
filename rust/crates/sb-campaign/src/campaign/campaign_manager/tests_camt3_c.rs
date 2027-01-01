@@ -865,7 +865,7 @@ fn a_gdd_link_that_points_outside_the_project_is_not_followed() {
     run_case(|h| async move {
         let outside = format!("{}/outside.md", h.dir.path());
         write(&outside, "# Somebody else's notes\n");
-        std::os::unix::fs::symlink(&outside, under(&h.project_root, "docs/Linked_GDD.md")).unwrap();
+        sb_log::node_fs::symlink(&outside, &under(&h.project_root, "docs/Linked_GDD.md").to_string_lossy()).unwrap();
         assert!(from_docs(&h, "docs/Linked_GDD.md").is_none());
         assert_eq!(h.submitted(), 0);
     });

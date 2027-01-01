@@ -16,9 +16,8 @@ use super::supervisor_death::{
     describe_supervisor_death, telegram_chat_ids_from_env,
 };
 
-#[cfg(unix)]
+#[cfg_attr(windows, path = "daemon/system_windows.rs")]
 mod system;
-#[cfg(unix)]
 pub use system::SystemProcess;
 
 /// The IPC message a supervising parent sends to ask for a graceful shutdown

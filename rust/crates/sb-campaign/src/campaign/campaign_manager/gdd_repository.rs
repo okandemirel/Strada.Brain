@@ -96,7 +96,7 @@ fn cwd() -> String {
 }
 
 fn real_path(path: &str) -> Option<String> {
-    std::fs::canonicalize(path)
+    sb_log::node_fs::canonicalize(path)
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
 }

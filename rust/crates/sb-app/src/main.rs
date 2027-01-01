@@ -1,9 +1,7 @@
 //! `strada`: the ported commands run here, everything else is handed to Node.
 
 use std::ffi::{OsStr, OsString};
-#[cfg(unix)]
-use std::io::IsTerminal;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
 #[cfg(unix)]
@@ -23,8 +21,6 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let root = install_root();
-    // Unix only: elsewhere `rust` changes nothing about what the door does.
-    #[cfg(unix)]
     if std::env::var_os("STRADA_ENGINE").is_some_and(|engine| engine == "rust") {
         return rust_engine(&root, &args);
     }
@@ -35,7 +31,6 @@ fn main() -> ExitCode {
 }
 
 /// The root commands in this process.
-#[cfg(unix)]
 fn rust_engine(root: &str, args: &[OsString]) -> ExitCode {
     ignore_file_size_signal();
     let args: Vec<String> = args
@@ -51,7 +46,7 @@ fn install_root() -> String {
     if let Some(root) = sb_app::native::handed_root() {
         return root;
     }
-    let program = std::env::current_exe().and_then(std::fs::canonicalize);
+    let program = std::env::current_exe().and_then(sb_log::node_fs::canonicalize);
     let folder = program
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_string_lossy().into_owned()))
@@ -98,6 +93,23 @@ fn columns(fd: libc::c_int) -> Option<u16> {
     (!failed).then_some(size.ws_col)
 }
 
+/// `process.stdout.columns` on Windows: libuv reports the width of the screen buffer.
+#[cfg(windows)]
+fn console_width(stream: windows_sys::Win32::System::Console::STD_HANDLE) -> Option<u16> {
+    use windows_sys::Win32::System::Console::{
+        CONSOLE_SCREEN_BUFFER_INFO, GetConsoleScreenBufferInfo, GetStdHandle,
+    };
+    // SAFETY: the call writes one structure of its own type and fails on a handle that is no
+    // console's.
+    #[allow(unsafe_code)]
+    unsafe {
+        let mut info: CONSOLE_SCREEN_BUFFER_INFO = std::mem::zeroed();
+        (GetConsoleScreenBufferInfo(GetStdHandle(stream), &raw mut info) != 0)
+            .then(|| u16::try_from(info.dwSize.X).ok())
+            .flatten()
+    }
+}
+
 fn widths() -> Widths {
     #[cfg(unix)]
     {
@@ -106,9 +118,13 @@ fn widths() -> Widths {
             stderr: columns(libc::STDERR_FILENO).filter(|_| io::stderr().is_terminal()),
         }
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        Widths::default()
+        use windows_sys::Win32::System::Console::{STD_ERROR_HANDLE, STD_OUTPUT_HANDLE};
+        Widths {
+            stdout: console_width(STD_OUTPUT_HANDLE).filter(|_| io::stdout().is_terminal()),
+            stderr: console_width(STD_ERROR_HANDLE).filter(|_| io::stderr().is_terminal()),
+        }
     }
 }
 

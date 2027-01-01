@@ -237,7 +237,7 @@ async fn find_workspace_skill(
 ) -> Option<String> {
     let managed_dir = deps.managed_dir();
     let canonical = |dir: &str| {
-        std::fs::canonicalize(dir).map_or_else(
+        sb_log::node_fs::canonicalize(dir).map_or_else(
             |_| path::resolve(&[dir], working_directory),
             |real| real.to_string_lossy().into_owned(),
         )

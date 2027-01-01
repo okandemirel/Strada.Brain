@@ -390,7 +390,6 @@ pub async fn supervise(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
 
 /// The supervisor's process. Where the package installed this program, every child is the program
 /// of the version installed then: an update under a running supervisor installs a new one beside it.
-#[cfg(unix)]
 struct Relaunch {
     inner: crate::gateway::daemon::SystemProcess,
     root: String,
@@ -399,7 +398,6 @@ struct Relaunch {
     node: String,
 }
 
-#[cfg(unix)]
 impl crate::gateway::daemon::DaemonProcess for Relaunch {
     fn env(&self) -> Env {
         self.inner.env()
@@ -437,7 +435,6 @@ impl crate::gateway::daemon::DaemonProcess for Relaunch {
 
 /// `new Daemon({ args: ["start", "--channel", channel] })` and `await daemon.start()`, and then
 /// what keeps the original's process alive.
-#[cfg(unix)]
 async fn run_daemon(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
     use crate::core::boot_report::supervisor_death_marker_path;
     use crate::gateway::daemon::{Daemon, DaemonOptions, DaemonSurroundings, SystemProcess};
@@ -455,7 +452,7 @@ async fn run_daemon(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
         .cloned()
         .unwrap_or_else(|| "node".to_owned());
     let process = Rc::new(Relaunch {
-        inner: SystemProcess::new(env, "/usr/bin/env".to_owned(), Vec::new()),
+        inner: SystemProcess::new(env, BEFORE_PROGRAM.to_owned(), Vec::new()),
         root: cli.paths.install_root.clone(),
         installed: crate::native::is_installed(&cli.paths.install_root, Path::new(&program)),
         node,
@@ -486,9 +483,6 @@ async fn run_daemon(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
     }
 }
 
-#[cfg(not(unix))]
-async fn run_daemon(_cli: Rc<Cli>, _channel: String) -> Result<(), Leave> {
-    Err(Leave::Thrown(
-        "supervise is available only on Unix so far".to_owned(),
-    ))
-}
+/// What `fork` runs to put a program in the child's place. Windows has no such thing, and starts
+/// the program itself.
+const BEFORE_PROGRAM: &str = if cfg!(unix) { "/usr/bin/env" } else { "" };

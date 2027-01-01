@@ -5,7 +5,6 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-#[cfg(unix)]
 use sb_js::json::parse;
 use sb_log::runtime_paths::Env;
 use sb_rt::{Hooks, detach};
@@ -187,7 +186,31 @@ fn watch_channel(env: &Env, listeners: Listeners) {
     });
 }
 
-/// The IPC channel of a Node parent on Windows is a named pipe that only libuv frames; a
-/// supervisor written in Rust does not use it.
+/// Where the Rust supervisor says its pipe is (`gateway/daemon/system_windows.rs`).
 #[cfg(windows)]
-fn watch_channel(_env: &Env, _listeners: Listeners) {}
+pub const SUPERVISOR_PIPE: &str = "STRADA_SUPERVISOR_PIPE";
+
+/// The supervisor's pipe, one JSON message a line. The IPC channel of a Node parent is a named
+/// pipe that only libuv frames, so a Node parent is not heard.
+#[cfg(windows)]
+fn watch_channel(env: &Env, listeners: Listeners) {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    use tokio::net::windows::named_pipe::ClientOptions;
+
+    let Some(name) = env.get(SUPERVISOR_PIPE) else {
+        return;
+    };
+    // Taken by an earlier child of this one, or gone with the supervisor: nothing to hear.
+    let Ok(pipe) = ClientOptions::new().write(false).open(name) else {
+        return;
+    };
+    detach("shutdown-ipc", async move {
+        let mut lines = BufReader::new(pipe).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            if let Ok(message) = parse(&line) {
+                dispatch(&listeners, "message", &ProcEvent::Message(message));
+            }
+        }
+        Ok(())
+    });
+}

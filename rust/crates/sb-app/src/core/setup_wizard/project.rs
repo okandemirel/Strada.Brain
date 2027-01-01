@@ -26,7 +26,7 @@ fn real_path(value: &str) -> Option<String> {
     if value.is_empty() || value.contains('\0') {
         return None;
     }
-    std::fs::canonicalize(value)
+    sb_log::node_fs::canonicalize(value)
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
 }

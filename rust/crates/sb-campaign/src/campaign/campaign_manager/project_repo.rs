@@ -54,7 +54,7 @@ pub(crate) fn same_project_root(a: &str, b: &str) -> bool {
         };
         let mut out = sb_js::path::resolve(&[p], cwd);
         // A root that no longer exists compares by its resolved spelling.
-        if let Ok(real) = std::fs::canonicalize(&out) {
+        if let Ok(real) = sb_log::node_fs::canonicalize(&out) {
             out = real.to_string_lossy().into_owned();
         }
         if cfg!(windows) {

@@ -11,6 +11,8 @@ pub const VERSION_ARGUMENT: &str = "--strada-native-version";
 
 /// Where `scripts/native-binary.mjs` keeps the programs, below the install root.
 const STORE: [&str; 2] = ["node_modules", ".strada-native"];
+/// `programName`.
+const PROGRAM: &str = if cfg!(windows) { "strada.exe" } else { "strada" };
 
 /// The install `scripts/native-binary.mjs` started this program for, which the program's own
 /// place does not tell where that install's `node_modules` is a link to another's.
@@ -25,7 +27,10 @@ pub fn handed_root() -> Option<String> {
 /// running program by the path it was started with.
 pub fn is_installed(root: &str, program: &Path) -> bool {
     let store = path::join(&[root, STORE[0], STORE[1]]);
-    match (std::fs::canonicalize(program), std::fs::canonicalize(store)) {
+    match (
+        sb_log::node_fs::canonicalize(program),
+        sb_log::node_fs::canonicalize(store),
+    ) {
         (Ok(program), Ok(store)) => program.starts_with(store),
         _ => false,
     }
@@ -48,7 +53,7 @@ pub fn installed_binary(root: &str) -> Option<String> {
         && version
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || ".+-".contains(c));
-    let program = path::join(&[root, STORE[0], STORE[1], &version, "strada"]);
+    let program = path::join(&[root, STORE[0], STORE[1], &version, PROGRAM]);
     (usable && Path::new(&program).exists()).then_some(program)
 }
 
@@ -73,7 +78,7 @@ pub fn child_program(
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
 
@@ -92,7 +97,7 @@ mod tests {
                 .path()
                 .join(format!("node_modules/.strada-native/{version}"));
             std::fs::create_dir_all(&dir).unwrap();
-            std::fs::write(dir.join("strada"), "").unwrap();
+            std::fs::write(dir.join(PROGRAM), "").unwrap();
         }
         (folder, root)
     }
@@ -100,7 +105,7 @@ mod tests {
     #[test]
     fn a_supervisor_starts_the_program_of_the_version_installed_now() {
         let (_folder, root) = install("2.0.0", &["1.0.0", "2.0.0"]);
-        let new = format!("{root}/node_modules/.strada-native/2.0.0/strada");
+        let new = path::join(&[&root, STORE[0], STORE[1], "2.0.0", PROGRAM]);
         assert_eq!(child_program(&root, "old", true, "node"), (new, Vec::new()));
     }
 
@@ -109,7 +114,7 @@ mod tests {
         let (_folder, root) = install("2.0.0", &["1.0.0"]);
         assert_eq!(
             child_program(&root, "old", true, "/n/node"),
-            ("/n/node".to_owned(), vec![format!("{root}/dist/index.js")])
+            ("/n/node".to_owned(), vec![path::join(&[&root, "dist", "index.js"])])
         );
     }
 
@@ -132,14 +137,14 @@ mod tests {
         assert!(is_installed(&root, &program));
         // The install reached through a link, and one whose `node_modules` is a link.
         let (other, other_root) = install("2.0.0", &[]);
-        std::os::unix::fs::symlink(folder.path(), other.path().join("link")).unwrap();
+        let link = |to: &Path, at: &str| {
+            let at = other.path().join(at);
+            sb_log::node_fs::symlink(&to.to_string_lossy(), &at.to_string_lossy()).unwrap();
+        };
+        link(folder.path(), "link");
         assert!(is_installed(&format!("{other_root}/link"), &program));
         assert!(!is_installed(&other_root, &program));
-        std::os::unix::fs::symlink(
-            folder.path().join("node_modules"),
-            other.path().join("node_modules"),
-        )
-        .unwrap();
+        link(&folder.path().join("node_modules"), "node_modules");
         assert!(is_installed(&other_root, &program));
 
         let built = folder.path().join("built");

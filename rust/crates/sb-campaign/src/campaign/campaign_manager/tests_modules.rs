@@ -289,7 +289,7 @@ fn disk_case(input: &Value) -> Value {
                     .collect();
                 std::fs::write(&path, bytes).unwrap();
             }
-            _ => std::os::unix::fs::symlink(fill(&what), &path).unwrap(),
+            _ => sb_log::node_fs::symlink(&fill(&what), &path.to_string()).unwrap(),
         }
     }
     let name = must(input, "name").to_string_lossy();
