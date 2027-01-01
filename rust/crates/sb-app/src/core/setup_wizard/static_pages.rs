@@ -80,7 +80,8 @@ impl SetupWizard {
         if let Some((_, content_type)) = MIME_TYPES.iter().find(|(e, _)| *e == ext) {
             let candidate = path::resolve(&[&path::join(&[&static_dir, &segment])], cwd);
             let root = path::resolve(&[&static_dir], cwd);
-            if !candidate.starts_with(&format!("{root}/")) && candidate != root {
+            let separator = std::path::MAIN_SEPARATOR;
+            if !candidate.starts_with(&format!("{root}{separator}")) && candidate != root {
                 return Ok(Answer::plain(403, "Forbidden"));
             }
             // What cannot be read falls through to the portal's page.

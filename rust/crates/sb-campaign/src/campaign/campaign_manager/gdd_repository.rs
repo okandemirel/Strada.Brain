@@ -156,7 +156,11 @@ fn inside_project(project_root: &str, rel: &str) -> Option<bool> {
             return Some(false);
         }
         // By SEGMENT: "..design" is a name, ".." is an escape.
-        return Some(!inside.split('/').any(|segment| segment == ".."));
+        return Some(
+            !inside
+                .split(std::path::MAIN_SEPARATOR)
+                .any(|segment| segment == ".."),
+        );
     }
     // Out of hops: a loop, or a chain nobody should be writing through.
     Some(false)
@@ -229,7 +233,13 @@ pub(crate) fn locate_named_gdd(
         return Ok(Located::Link);
     }
     let spelled = if HOME_PREFIX.test(&units(named))? {
-        let home = env.get("HOME").cloned();
+        // `os.homedir()` reads `USERPROFILE` on Windows.
+        let named = if cfg!(windows) {
+            "USERPROFILE"
+        } else {
+            "HOME"
+        };
+        let home = env.get(named).cloned();
         let home = home.unwrap_or_else(sb_log::runtime_paths::home_dir);
         join(&[&home, named.get(2..).unwrap_or_default()])
     } else {

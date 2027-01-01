@@ -194,11 +194,13 @@ impl CampaignManager {
                     let Ok(meta) = fs::metadata(&full) else {
                         continue;
                     };
+                    // `.split(sep).join("/")`.
                     let rel = sb_js::path::relative(&self.project_root, &full, || {
                         std::env::current_dir()
                             .map(|d| d.to_string_lossy().into_owned())
                             .unwrap_or_default()
-                    });
+                    })
+                    .replace(std::path::MAIN_SEPARATOR, "/");
                     // `statSync` threw or `gddNameDistance` did: the catch takes both.
                     let Ok(distance) = gdd_name_distance(&rel) else {
                         continue;

@@ -34,6 +34,7 @@ pub fn resolve_backup_roots(env: &Env, module_dir: &str, cwd: &str) -> Result<Ba
     let config_root = paths.config_root;
     let home_dir = env
         .get("HOME")
+        .filter(|_| !cfg!(windows))
         .cloned()
         .unwrap_or_else(runtime_paths::home_dir);
     let host = Host {

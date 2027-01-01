@@ -184,6 +184,8 @@ impl AutoUpdater {
                                 .unwrap_or_default()
                         },
                     )
+                    // `.split(path.sep).join("/")`: git names its paths so.
+                    .replace(std::path::MAIN_SEPARATOR, "/")
                 })
                 .collect();
             Ok(output
