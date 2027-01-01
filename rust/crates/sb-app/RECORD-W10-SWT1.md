@@ -171,3 +171,21 @@ that came up. Porting errors, repaired with tests that fail without the repair:
 - A `HOME` that only the `.env` names did not move the configuration folder.
 
 `sb_app::prepare` is gone: only a test called it.
+
+Changes outside this unit's files, not only additive: `sb_launcher::strada::exec_path` is `pub`
+and asks a Node linked under another name for its path; `WizardDeps::env` is shared and can be
+replaced (`setup_wizard/*`, `terminal_wizard/*`); `RECORD-W10-ENV1.md` and `RECORD-W2-LAUNCH.md`
+follow these two.
+
+The child test asks `git` of `sync` now: `npm root -g` is handed the map, and passed without
+`adopt`. With `adopt` out, the three `..._reaches_...` tests fail; with the old reload,
+`w10_swt1_reload` fails.
+
+Gates. At 5d3612d3, on a clean build: `cargo fmt --check`, workspace clippy with
+`--all-targets -D warnings`, the provider-key test and the tests of sb-app, sb-log, sb-launcher,
+sb-nodehost, sb-browser and sb-config passed; of the four shards, 0, 2 and 3 passed and 1 failed
+only in `fix_guarded_rewrite_test` (3 tests, git older than 2.44). After that came a merge of
+`feat/rust-next` (one test line), its rustfmt and the child test: `w10_swt1_cli`, clippy of sb-app
+and fmt ran again.
+
+- End: Fri Jan  1 02:49:07 UTC 2027
