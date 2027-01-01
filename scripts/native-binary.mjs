@@ -317,6 +317,9 @@ const signalExitCode = (signal) => 128 + (os.constants.signals[signal] ?? 0);
 /** Runs the program as a child and stands in for it until it exits, as the launcher does. */
 function standIn(program, args, env) {
   const child = spawn(program, args, { stdio: "inherit", env });
+  // Node's app moves to its config root and is then listed once, by its lock. The one that only
+  // waits leaves this folder, or `status` lists it as a second runtime of the install.
+  process.chdir(path.parse(process.cwd()).root);
   // SIGINT and SIGHUP reach the whole foreground process group, the child included.
   const wait = () => {};
   const handlers = [["SIGTERM", () => child.kill("SIGTERM")], ["SIGINT", wait], ["SIGHUP", wait]];

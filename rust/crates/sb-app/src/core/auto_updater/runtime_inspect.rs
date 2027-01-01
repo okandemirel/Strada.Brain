@@ -17,12 +17,6 @@ const RUNTIME_COMMAND: &str =
 const INSTALLED_COMMAND: &str =
     r"[\\/]\.strada-native[\\/][^\\/]+[\\/]strada\s+(?:start|cli|supervise)(?:\s|$)";
 
-/// The arguments of the npm command (`bin/dist/index.js`) and of an installed program.
-const COMMAND_ARGUMENTS: &str =
-    r"bin[\\/]+dist[\\/]+index\.js\s+((?:start|cli|supervise)(?:\s.*)?)$";
-const INSTALLED_ARGUMENTS: &str =
-    r"[\\/]\.strada-native[\\/][^\\/]+[\\/]strada\s+((?:start|cli|supervise)(?:\s.*)?)$";
-
 /// A candidate of the process list.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProcessLine {
@@ -56,32 +50,6 @@ fn runtimes_only(lines: Vec<ProcessLine>) -> Vec<ProcessLine> {
             runtime.test(&line.command).unwrap_or(false)
                 || is_own_runtime(&line.command, &program)
                 || installed.test(&line.command).unwrap_or(false)
-        })
-        .collect()
-}
-
-/// Without the npm command that only waits for the installed program it started, which Node's
-/// engine shows as one process: the same arguments, in the same folder.
-fn without_waiting_commands(runtimes: Vec<RuntimeProcessInfo>) -> Vec<RuntimeProcessInfo> {
-    let (Ok(mut command), Ok(mut installed)) = (
-        Regex::new(COMMAND_ARGUMENTS, ""),
-        Regex::new(INSTALLED_ARGUMENTS, ""),
-    ) else {
-        return runtimes;
-    };
-    let arguments = |pattern: &mut Regex, line: &str| {
-        let found = pattern.exec(line).ok()??;
-        found.groups.get(1).cloned().flatten()
-    };
-    let programs: Vec<(Option<String>, String)> = runtimes
-        .iter()
-        .filter_map(|r| Some((r.cwd.clone(), arguments(&mut installed, &r.command)?)))
-        .collect();
-    runtimes
-        .into_iter()
-        .filter(|r| {
-            arguments(&mut command, &r.command)
-                .is_none_or(|args| !programs.contains(&(r.cwd.clone(), args)))
         })
         .collect()
 }
@@ -258,7 +226,7 @@ impl AutoUpdater {
                     command: candidate.command,
                 });
             }
-            Ok(without_waiting_commands(runtimes))
+            Ok(runtimes)
         })
     }
 
@@ -351,25 +319,5 @@ mod tests {
         );
         let pids: Vec<f64> = listed.iter().map(|line| line.pid).collect();
         assert_eq!(pids, [7.0, 9.0]);
-    }
-
-    #[test]
-    fn the_npm_command_waiting_for_its_program_is_not_a_second_runtime() {
-        let runtime = |pid: f64, cwd: &str, command: &str| RuntimeProcessInfo {
-            pid,
-            cwd: Some(cwd.to_owned()),
-            command: command.to_owned(),
-        };
-        let program = "/a/node_modules/.strada-native/1.0.0/strada start --channel web";
-        let listed = without_waiting_commands(vec![
-            runtime(1.0, "/a", "node /a/bin/dist/index.js start --channel web"),
-            runtime(2.0, "/a", program),
-            // Another folder, other arguments, and Node's own engine stay.
-            runtime(3.0, "/b", "node bin/dist/index.js start --channel web"),
-            runtime(4.0, "/a", "node bin/dist/index.js start --channel cli"),
-            runtime(5.0, "/a", "node /a/dist/index.js start --channel web"),
-        ]);
-        let pids: Vec<f64> = listed.iter().map(|r| r.pid).collect();
-        assert_eq!(pids, [2.0, 3.0, 4.0, 5.0]);
     }
 }

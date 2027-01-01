@@ -682,6 +682,26 @@ fn hand_off_command(install: &Install, url: &str) -> Command {
     command
 }
 
+/// The program keeps the folder it was started in; the Node that waits for it does not, so that
+/// the process list does not name it as a second runtime there.
+#[test]
+fn the_waiting_command_leaves_the_folder_it_was_started_in() {
+    let install = installed("9.8.7");
+    let script = "const { handOff } = await import(process.argv[2]);\n\
+         if (await handOff(['status'], {})) console.log(`waits in ${process.cwd()}`);";
+    let done = install
+        .node()
+        .current_dir(install.at(""))
+        .env("STRADA_ENGINE", "rust")
+        .args(["--input-type=module", "-e", script, "drive"])
+        .arg(install.at("scripts/native-binary.mjs"))
+        .output()
+        .unwrap();
+    let out = text(&done.stdout);
+    assert!(out.lines().any(|line| line == "waits in /"), "{done:?}");
+    assert!(out.contains("native 9.8.7 args=status "), "{done:?}");
+}
+
 /// npm 12 and `--ignore-scripts` run no install script: the first start fetches.
 #[test]
 fn a_start_fetches_when_no_install_ever_tried() {
