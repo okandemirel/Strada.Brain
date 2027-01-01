@@ -26,7 +26,7 @@ pub fn script() {
         ],
     );
     input.args.push("--daemon".to_owned());
-    input.files.push(("project/Notes".to_owned(), Seed::Dir));
+    input.files.push(("home/.strada/Notes".to_owned(), Seed::Dir));
     input.files.push((
         "home/.strada/HEARTBEAT.md".to_owned(),
         Seed::text(TRIGGERS),
@@ -38,12 +38,15 @@ pub fn script() {
             client.rest(running)?;
             std::thread::sleep(Duration::from_secs(1));
             std::fs::write(
-                format!("{}/project/Notes/first.md", bench.root()),
+                format!("{}/home/.strada/Notes/first.md", bench.root()),
                 "An invented note.\n",
             )?;
+            // The task's request to the provider, with its result still in the same tick.
             running.wait_for("the trigger's task", |r| {
-                r.stdout().contains("Recorded reply.")
-                    || r.stdout().contains("Task completed")
+                r.requests().iter().any(|q| {
+                    q.target.contains("chat")
+                        && String::from_utf8_lossy(&q.body).contains("Summarize the new note.")
+                })
             })?;
             client.rest(running)?;
             frames = client.frames;

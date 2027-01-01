@@ -40,7 +40,8 @@ pub const RULES: &[Rule] = &[
     // The time of a file has a fraction, which is zero now and then.
     rule(
         "epoch-ms",
-        r"(?<![\d.])1[6-9]\d{11}(?:\.\d+)?(?![\d])",
+        // Not within a blob's hexadecimal digits.
+        r"(?<![\d.A-F])1[6-9]\d{11}(?:\.\d+)?(?![\dA-F])",
         false,
     ),
     // A duration that was measured.
@@ -49,6 +50,8 @@ pub const RULES: &[Rule] = &[
         r#""(?:ms|durationMs|elapsedMs|latencyMs|uptimeMs|lastCheckMs)":(\d+(?:\.\d+)?)"#,
         false,
     ),
+    // A time a prompt states it measured.
+    rule("since-mutation", r"(?<=Time since last mutation: )\d+(?=ms)", false),
     // Random ids, the same one written the same within a run.
     rule(
         "uuid",
@@ -84,6 +87,9 @@ pub const RULES: &[Rule] = &[
         r"(?<=^\d+ \| '<uuid \d+>' \| '<uuid \d+>' \| '\w+' \| '[^']*' \| '\w+' \| \d+ \| )\d+",
         false,
     ),
+    // The random part of a goal's id, and the time in the name of an archived answer.
+    rule("goal-id", r"goal_<epoch-ms>_([0-9a-f]{8})", true),
+    rule("file-time", r"\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z", false),
     // Who holds the budget's lock: the host's name and the process, of this run or of the one
     // that wrote the home.
     rule(
@@ -270,6 +276,14 @@ pub fn sections(
             .iter()
             .map(|r| {
                 let mut headers = r.headers.clone();
+                // The body is compared itself; a length that states it says no more, and one
+                // that does not state it stays.
+                let length = r.body.len().to_string();
+                for (name, value) in &mut headers {
+                    if name == "content-length" && *value == length {
+                        "<the body's>".clone_into(value);
+                    }
+                }
                 headers.sort_by(|a, b| a.0.cmp(&b.0));
                 n.text(&format!("{} {} {headers:?}", r.method, r.target))
             })
