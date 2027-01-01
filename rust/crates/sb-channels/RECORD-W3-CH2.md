@@ -115,7 +115,7 @@ the REST calls go over sb-net's undici (limits by `limits.rs`) and the gateway o
 `fixtures/sb-channels/F1-DIFF/discord-*` holds what was recorded for that.
 
 - A socket error of the gateway is not worded as `ws` words it.
-- The `User-Agent` names no Node version; `@original` is not written as `%40original`.
+- The `User-Agent` names no Node version.
 - An interaction without a `channel` has an empty chat id, not `null`.
 - The client events `warn` and `invalidated` are never emitted: `discord.js` raises them from its own internals.
 - Only the cache the channel can observe is kept (channels and their threads, roles, members, users, messages).

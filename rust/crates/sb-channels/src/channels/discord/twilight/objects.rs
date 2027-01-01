@@ -351,7 +351,7 @@ impl InteractionActions for Interaction {
                 ));
             }
             let path = format!(
-                "webhooks/{}/{}/messages/@original",
+                "webhooks/{}/{}/messages/%40original",
                 self.application_id, self.token
             );
             let body = Value::Object(payload(&self.shared, Some(&content), None));

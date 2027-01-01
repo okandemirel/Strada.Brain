@@ -307,12 +307,7 @@ async fn answer(
     fake: Heard,
 ) -> Result<Response<Full<Bytes>>, Infallible> {
     let method = request.method().to_string();
-    // `discord.js` writes the `@` of `@original` as `%40`.
-    let path = request
-        .uri()
-        .path()
-        .replace("/api/v10", "")
-        .replace('@', "%40");
+    let path = request.uri().path().replace("/api/v10", "");
     let query = request.uri().query().map(|q| format!("?{q}"));
     let query = query.unwrap_or_default();
     let open = if request.headers().contains_key("authorization") {
