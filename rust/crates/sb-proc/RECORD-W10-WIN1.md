@@ -476,3 +476,48 @@ Not recorded on Windows: W4-VER2 `heldout.json` (its seed is not written down) a
   Windows `shell_exec` is covered by `sb-proc`'s spawn tests; nothing runs this whole path there.
 - The recording names its machine (`owner_host`, `vm`). The mask reads that name and this
   machine's own as one; any other value still differs.
+
+## Independent check
+
+An Opus checker that had written none of the port compared with the original on inputs of its
+own, and one round of repairs followed. Its inputs for path, quoting and kill run against the
+original's Node on the Windows machine itself, in `sb-js/tests/path_win32_live.rs`,
+`sb-proc/tests/windows_live_test.rs`, `sb-log/tests/windows_live_test.rs`,
+`windows_files_live_test.rs` and `sb-security/tests/windows_live_test.rs`; all passed in the run
+below.
+
+## Proof
+
+- Windows (GitHub, MSVC, Node 26.15.0), run 53135898122 of `29d5ca5a`: the workspace compiles;
+  1012 test results, 11490 passed, 0 failed, 7 ignored. The recording step of the same run
+  gives the same W4-WS1, W4-VER2 and W4-VER3 Windows cases as the committed files, which an
+  earlier run recorded.
+- Linux: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean at
+  `29d5ca5a`. The four test parts ran on `841459f8`: part 0 4003 passed, part 2 4718, part 3
+  3964, all without a failure; part 1 5155 passed, its one failing program
+  `xtask --test fix_guarded_rewrite_test` (3 tests). `29d5ca5a` changes only the golden runs'
+  mask, whose crate (`sb-testkit`) was tested again.
+- `src/tests/fix-guarded.test.ts` fails 3 of 20 here. Both are the known failures of a git older
+  than 2.44.
+- `src/tests/provider-key-literals.test.ts`: 4 of 4 passed.
+- `path-win32.json` and `cross-spawn.json`, recorded again here with 50 busy loops on 4 cores
+  beside them: the same. The Windows recordings were not played under added load; two runs of
+  the runner agree.
+
+Base tested: `origin/feat/rust-next` as merged in `841459f8`; it had nothing newer at the end.
+
+## Not done
+
+- The crates above this unit's are not tested on Windows (W10-WIN2). Known there: raw `std::fs`
+  calls and their error texts; raw `canonicalize` in `sb-app`, `sb-campaign` and `sb-web`; the
+  `sb-tools` tests do not compile; `sb-app` and `golden_run_recovery` warn of unused items.
+- The CLI launch in `cli_process` looks a program up in Rust's order, not Node's.
+- Some times read through code shared with Linux keep `as_secs_f64` (see "Lower crates, after the
+  check").
+- `formatLauncherInvocation` is not ported.
+- Some Windows values in `sb-backup`, `sb-extensions` and `sb-net` are derived, not recorded;
+  those crates, `sb-instance` and `sb-security` have no recording step.
+- W4-VER2 `heldout.json`, `root-git-changed` and the golden runs are not recorded on Windows.
+- `sb-log/tests/patient_test.rs` is Unix only, and nothing checks the same on Windows.
+
+- End: Fri Jan  1 13:54:56 UTC 2027
