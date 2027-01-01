@@ -52,8 +52,6 @@ Recordings: `rust/fixtures/sb-app/W10-SWT1/` (`record.ts` → `root.json`, 155 c
 ## Differences from the original
 
 - Failure log lines carry no stack; `error.context` is not logged.
-- The environment the setup wizard reloads stays in the program's own map; programs started later
-  get it from there, `std::env` keeps the values of the start.
 - The supervisor starts its child through `/usr/bin/env`, so the command line names this program.
 - Runtimes of the two engines: a Node-engine command finds a Rust runtime only through the runtime
   lock, not in the process list. A Rust runtime started by a relative path is found the same way.
@@ -132,3 +130,24 @@ Every `await` of the original is a `.await` of a started task, or `yield_now` fo
   `runUnityLink`. `run` (command groups): the group's own `run`.
 
 - End: Thu Dec 31 12:42:37 UTC 2026
+
+## Follow-up: W10-ENV1's environment wired
+
+- Start: Fri Jan  1 00:23:37 UTC 2027
+
+`index::run` does `environment::start_as_node()` first, as Node does before the launcher's own
+steps start a child, and `environment::adopt` right after `prepare_environment`. `main.rs` does
+both for `preset` on the route that does not go to Node. `start.rs` reloads with
+`environment::reload`. `publish()`, its `set_var` and the second copy of the preparation
+(`prepare_env`) are gone. `Cli::env` is the map that is laid. `doctor`'s `node --version` is now
+given it by `apply_env`: without `publish()` it would have inherited none of the `.env`.
+
+The difference listed above until now, a reloaded environment that only this program's map
+held, is gone.
+
+Tests, each failing without its wiring:
+- `tests/w10_swt1_cli.rs`: `a_name_of_the_dotenv_reaches_a_product_lookup`,
+  `..._reaches_a_child`, `..._reaches_the_node_helper`. The helper is also handed the map with
+  each skill import, so only what it was started with shows the wiring: the skill reads
+  `/proc/self/environ`, on Linux only.
+- `tests/w10_swt1_reload.rs`: a save through the real wizard, then a shared lookup and a child.

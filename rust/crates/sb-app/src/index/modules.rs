@@ -256,7 +256,9 @@ pub async fn doctor(cli: Rc<Cli>) -> Result<(), Leave> {
     let env = cli.env();
     let node = node(&cli);
     // `process.versions.node`.
-    let node_version = std::process::Command::new(&node)
+    let mut version = std::process::Command::new(&node);
+    sb_log::runtime_paths::apply_env(&mut version);
+    let node_version = version
         .arg("--version")
         .output()
         .map(|out| {
