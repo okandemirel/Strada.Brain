@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use sb_js::Regex;
-use sb_js::json::{self, Value};
+use sb_js::json::{self, Object, Value};
 use sb_replay::shadow::{Effects, Entry};
 
 /// One named difference that is no difference: where `pattern` matches, its first group (or the
@@ -25,17 +25,11 @@ const fn rule(name: &'static str, pattern: &'static str, counted: bool) -> Rule 
 
 /// Every one, in the order they are applied.
 pub const RULES: &[Rule] = &[
-    // Before the clock's: a blob's digits may read as a time.
-    rule(
-        "fts-segment",
-        r"(?<=^(?:137438953473|549755813889|824633720833|2336462209025) \| )X'[0-9A-F]+'",
-        false,
-    ),
+    // Node's own warnings name the process.
+    rule("warning-pid", r"(?<=^\(node:)\d+(?=\) )", false),
     // The clock of neither side is pinned.
     // As `toISOString` writes it. Of any other spelling the seconds are replaced and the rest
     // stays, so that a side that writes a time in another way is seen.
-    // Node's own warnings name the process.
-    rule("warning-pid", r"(?<=^\(node:)\d+(?=\) )", false),
     rule("iso-time", r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", false),
     rule("iso-second", r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", false),
     rule("log-time", r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", false),
@@ -135,7 +129,7 @@ pub const RULES: &[Rule] = &[
         r"(?<=\b(?:paused|executing|pending|blocked), )\d+(?=m )",
         false,
     ),
-    rule("time-left", r"\d+h \d+(?=m left)", false),
+    rule("time-left", r"(?<=\dh )\d+(?=m left)", false),
     // Eight digits of a random id.
     rule("task-prefix", r"(?<=\btask-)[0-9a-f]{8}(?=-<uuid )", false),
     // A day's note is named with a hash of the random run it tells of, and its chunks with a
@@ -159,11 +153,10 @@ pub const RULES: &[Rule] = &[
         r"\d{4}-\d\d-\d\d T\d\d:\d\d:\d\d\.\d{3} Z",
         false,
     ),
-    // The hash of a note's text, which names its random run. Of the text index over such notes
-    // the segments are masked above, and its text is compared in `vault_chunks_fts`.
+    // The hash of a note's text, which names its random run.
     rule(
         "note-content",
-        r"(?<=\.md' \| ')[0-9a-f]{16}(?=' \|)",
+        r"(?<=<(?:(?:note-hash|uuid)(?: \d+)?|title-hash)>\.md' \| ')[0-9a-f]{16}(?=' \|)",
         false,
     ),
     // The hash of a random profile token.
@@ -203,7 +196,7 @@ impl Normalizer {
         self.apply(text, false)
     }
 
-    fn apply(&mut self, text: &str, count: bool) -> String {
+    fn placed(&self, text: &str) -> String {
         let mut out = text.to_owned();
         for (place, name) in &self.places {
             out = if place.bytes().all(|b| b.is_ascii_digit()) {
@@ -212,6 +205,11 @@ impl Normalizer {
                 out.replace(place.as_str(), name)
             };
         }
+        out
+    }
+
+    fn apply(&mut self, text: &str, count: bool) -> String {
+        let mut out = self.placed(text);
         for (rule, regex) in &mut self.rules {
             let seen = &mut self.seen;
             regex.set_last_index(0);
@@ -396,6 +394,59 @@ fn members(text: &str) -> Option<Vec<String>> {
     )
 }
 
+/// A row's values as SQL writes them; the bytes say the same again, but for a NUL.
+fn shown(row: &Value) -> String {
+    let Value::Object(row) = row else {
+        return json::stringify(row).unwrap();
+    };
+    let of = |key: String| {
+        row.get(key.as_str())
+            .and_then(Value::as_str)
+            .map(|s| s.to_string_lossy())
+    };
+    (0usize..)
+        .map_while(|i| {
+            let shown = of(format!("q{i}"))?;
+            let bytes = of(format!("h{i}")).unwrap_or_default();
+            // `quote` stops at a NUL.
+            let cut = of(format!("t{i}")).as_deref() == Some("text")
+                && bytes.as_bytes().as_chunks::<2>().0.contains(b"00");
+            Some(if cut {
+                format!("{shown} bytes {bytes}")
+            } else {
+                shown
+            })
+        })
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// Whether `table` holds the segments of a text index (`.._fts_data`) over a text that differs
+/// from run to run: a random id or a time in it is in the bytes of the segments too. Over any
+/// other text they are compared byte for byte.
+fn is_random_index(n: &mut Normalizer, tables: &Object, table: &str) -> bool {
+    let indexed = table
+        .strip_suffix("_data")
+        .filter(|indexed| indexed.ends_with("_fts"));
+    let rows = indexed
+        .and_then(|indexed| tables.get(indexed)?.get("rows"))
+        .and_then(Value::as_array);
+    rows.unwrap_or_default().iter().any(|row| {
+        let row = shown(row);
+        n.masked(&row) != n.placed(&row)
+    })
+}
+
+/// A segment of such an index without its bytes. Its first two rows, the averages and the
+/// structure, hold no text.
+fn segment(row: &Value) -> String {
+    let row = shown(row);
+    match row.split_once(" | ") {
+        Some((id, _)) if !matches!(id, "1" | "10") => format!("{id} | <fts-segment>"),
+        _ => row,
+    }
+}
+
 /// The schema as it is, and each table's rows normalised and then in their own order: random
 /// ids change the order the dump had them in.
 fn database(
@@ -424,6 +475,7 @@ fn database(
     if let Some(Value::Object(tables)) = dump.get("tables") {
         for (table, held) in tables.iter() {
             let table = table.to_string_lossy();
+            let random = is_random_index(n, tables, &table);
             let info = held.get("info").map(|i| text(Some(i))).unwrap_or_default();
             out.push((format!("{name} table_info {table}"), vec![info]));
             let mut rows: Vec<String> = held
@@ -431,31 +483,9 @@ fn database(
                 .and_then(Value::as_array)
                 .map(|rows| {
                     rows.iter()
-                        .map(|row| {
-                            // The values as SQL writes them; the bytes say the same again, but for a NUL.
-                            let Value::Object(row) = row else {
-                                return text(Some(row));
-                            };
-                            let of = |key: String| {
-                                row.get(key.as_str())
-                                    .and_then(Value::as_str)
-                                    .map(|s| s.to_string_lossy())
-                            };
-                            (0usize..)
-                                .map_while(|i| {
-                                    let shown = of(format!("q{i}"))?;
-                                    let bytes = of(format!("h{i}")).unwrap_or_default();
-                                    // `quote` stops at a NUL.
-                                    let cut = of(format!("t{i}")).as_deref() == Some("text")
-                                        && bytes.as_bytes().as_chunks::<2>().0.contains(b"00");
-                                    Some(if cut {
-                                        format!("{shown} bytes {bytes}")
-                                    } else {
-                                        shown
-                                    })
-                                })
-                                .collect::<Vec<_>>()
-                                .join(" | ")
+                        .map(|row| match random {
+                            true => segment(row),
+                            false => shown(row),
                         })
                         .collect()
                 })
@@ -469,7 +499,6 @@ fn database(
     }
 }
 
-/// The report's lines without the expected ones, and the expected ones that did not occur.
 /// An agent's folder is named by a random id, whose number hangs on what was met before it.
 fn any_agent(line: &str) -> String {
     const FOLDER: &str = "home/memory/agents/<uuid ";
@@ -482,6 +511,7 @@ fn any_agent(line: &str) -> String {
     }
 }
 
+/// The report's lines without the expected ones, and the expected ones that did not occur.
 pub fn against(report: Vec<String>, expected: &[super::expected::Expected]) -> Vec<String> {
     let mut used = vec![false; expected.len()];
     let mut out: Vec<String> = report

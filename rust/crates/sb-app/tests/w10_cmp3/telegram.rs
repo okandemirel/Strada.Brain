@@ -67,7 +67,6 @@ pub fn script() {
     let places = [(port.clone(), "<chat>")];
     run::compare(&bench, web, "telegram", &run::not_web(), &places, |side| {
         fake.tell(r#"{"do":"reset"}"#);
-        let mut frames = Vec::new();
         let effects = bench.drive(&chat::redirected(side), &input, |running| {
             fake.until(running, "the first poll", |log| {
                 log.iter().any(|l| l.contains("getUpdates"))
@@ -115,13 +114,12 @@ pub fn script() {
             fake.until(running, "the command's output", |log| {
                 sent(log, "Command output") == 1
             })?;
-            super::script::settle(running)?;
-            frames = chat::frames(&fake.log(), "\"method\":\"getUpdates\"");
-            Ok(())
+            super::script::settle(running)
         });
         Ran {
             effects: effects.unwrap_or_else(|e| panic!("{e}")),
-            frames,
+            // With what the stop sends: the poll that confirms the last update.
+            frames: chat::frames(&fake.log(), "\"method\":\"getUpdates\""),
         }
     });
 }
