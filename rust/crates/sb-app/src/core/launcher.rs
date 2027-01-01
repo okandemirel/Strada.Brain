@@ -2,11 +2,13 @@
 
 use std::rc::Rc;
 
+use sb_contracts::AppError;
 use sb_js::{to_lower_case, trim};
 use sb_log::runtime_paths::Env;
 use sb_rt::{Task, start};
 use sb_values::channels::channel_spec::{
-    describe_channel_spec, format_channel_spec, is_valid_channel_spec, parse_channel_spec,
+    describe_channel_spec, format_channel_spec, is_valid_channel_spec, names_removed_channel,
+    parse_channel_spec,
 };
 use sb_values::common::constants::{CHANNEL_DEFAULTS, SupportedChannelType};
 
@@ -22,7 +24,6 @@ pub struct RootLaunchOptions {
     pub telegram: bool,
     pub discord: bool,
     pub slack: bool,
-    pub teams: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -64,6 +65,30 @@ pub fn get_configured_default_channel(env: &Env) -> ChannelSpec {
     default()
 }
 
+/// `getConfiguredDefaultChannel(env, { refuseRemoved: true })`: a launch that would use a
+/// removed channel stops here; the web fallback would start without it and say nothing.
+pub fn get_launch_default_channel(env: &Env) -> Result<ChannelSpec, AppError> {
+    let raw = env.get("DEFAULT_CHANNEL").map(|v| to_lower_case(trim(v)));
+    if let Some(raw) = raw.filter(|v| !v.is_empty())
+        && !is_valid_channel_spec(Some(&raw))
+        && names_removed_channel(&raw)
+    {
+        let supported: Vec<&str> = CHANNEL_DEFAULTS
+            .supported_types
+            .iter()
+            .map(|channel| channel.as_str())
+            .collect();
+        let mut error = AppError::new(format!(
+            "Invalid channel type in DEFAULT_CHANNEL: {raw}. Supported: {}",
+            supported.join(", ")
+        ));
+        error.name = "AppError".to_owned();
+        error.code = Some("INVALID_CHANNEL_TYPE".to_owned());
+        return Err(error);
+    }
+    Ok(get_configured_default_channel(env))
+}
+
 pub fn resolve_quick_launch_action(options: RootLaunchOptions) -> Option<LauncherAction> {
     use SupportedChannelType as C;
     let flags = [
@@ -73,7 +98,6 @@ pub fn resolve_quick_launch_action(options: RootLaunchOptions) -> Option<Launche
         (options.telegram, C::Telegram),
         (options.discord, C::Discord),
         (options.slack, C::Slack),
-        (options.teams, C::Teams),
     ];
     let mut selected = Vec::new();
     for (set, channel) in flags {

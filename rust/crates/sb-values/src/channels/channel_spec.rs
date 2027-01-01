@@ -1,8 +1,16 @@
 //! `channels/channel-spec.ts`: "web", or several channels at once: "web,telegram".
 
-use sb_js::{is_js_space, trim};
+use sb_js::{is_js_space, to_lower_case, trim};
 
 use crate::common::constants::SupportedChannelType;
+
+/// Channel types that no longer exist. A saved setup that still names one is told so.
+const REMOVED_CHANNELS: [&str; 1] = ["teams"];
+
+pub fn names_removed_channel(spec: &str) -> bool {
+    spec.split(|c| c == ',' || c == '+' || is_js_space(c))
+        .any(|part| REMOVED_CHANNELS.contains(&to_lower_case(trim(part)).as_str()))
+}
 
 /// The member channel types of a spec, in order, deduplicated. Empty when the spec is empty or
 /// names a type that does not exist.
@@ -43,7 +51,6 @@ pub fn channel_label(channel: SupportedChannelType) -> &'static str {
         C::Telegram => "Telegram bot",
         C::Discord => "Discord bot",
         C::Slack => "Slack",
-        C::Teams => "Microsoft Teams",
     }
 }
 

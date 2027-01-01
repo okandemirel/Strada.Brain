@@ -132,9 +132,9 @@ fn bootable(install: &Install, home: &Home, web: u16, dashboard: u16) {
     .unwrap();
 }
 
-/// The Teams channel is not ported: the boot of a `start` that names it says so.
+/// The Teams channel was removed: a `start` that names it is refused as any unknown type.
 #[test]
-fn a_start_on_the_teams_channel_is_refused() {
+fn a_start_on_the_removed_teams_channel_is_refused() {
     let (install, home) = (Install::new(), Home::new());
     bootable(&install, &home, free_port(), free_port());
     let mut command = home.command(&install, Some("rust"), &["start", "--channel", "teams"]);
@@ -149,7 +149,7 @@ fn a_start_on_the_teams_channel_is_refused() {
     assert_eq!(code, 1, "{out}{err}");
     let said = format!("{out}{err}");
     assert!(
-        said.contains("The Teams channel is not available in this build of Strada.Brain"),
+        said.contains("Invalid channel type: teams. Supported: web, telegram, discord, cli, slack"),
         "{said}"
     );
 }

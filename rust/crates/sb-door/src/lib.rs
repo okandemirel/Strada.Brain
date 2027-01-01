@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::Command;
 
 /// The boolean options of the program itself, which may stand before a command name.
-const ROOT_FLAGS: [&str; 8] = [
+const ROOT_FLAGS: [&str; 7] = [
     "--daemon",
     "--web",
     "--terminal",
@@ -16,7 +16,6 @@ const ROOT_FLAGS: [&str; 8] = [
     "--telegram",
     "--discord",
     "--slack",
-    "--teams",
 ];
 
 #[derive(Debug, PartialEq, Eq)]

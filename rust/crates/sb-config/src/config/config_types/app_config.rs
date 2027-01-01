@@ -6,7 +6,7 @@ use sb_contracts::config::subsystem_config_types::{
     ToolChainConfig,
 };
 
-use super::types::channels::{DiscordConfig, SlackConfig, TeamsConfig, TelegramConfig};
+use super::types::channels::{DiscordConfig, SlackConfig, TelegramConfig};
 use super::types::integrations::{McpServerConfigEntry, ObsidianConfig, VaultConfig};
 use super::types::limits::{BudgetConfig, RateLimitConfig};
 use super::types::memory::{MemoryConfig, RagConfig, ReRetrievalConfig};
@@ -126,7 +126,6 @@ pub struct Config {
     pub telegram: TelegramConfig,
     pub discord: DiscordConfig,
     pub slack: SlackConfig,
-    pub teams: TeamsConfig,
 
     pub security: SecurityConfig,
     pub tasks: TaskConfig,
