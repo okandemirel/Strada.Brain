@@ -98,8 +98,10 @@ does not take this system's root from the working directory	sb-app/tests/w10_boo
 builds ONE recorder over the shared daemon storage, keyed by the project	sb-app/tests/w10_boot2_source_wiring.rs::builds_one_recorder_over_the_shared_daemon_storage_keyed_by_the_project
 hands that recorder to both producers	sb-app/tests/w10_boot2_source_wiring.rs::hands_that_recorder_to_both_producers
 
-# sb-learning/W5-LRN3: learning-pipeline.test.ts, lifecycle-settlement.test.ts
+# sb-learning/W5-LRN3: src/learning/pipeline/learning-pipeline.test.ts
 is what bootstrap actually supplies to the retrieval matcher	sb-app/tests/w10_boot2_source_wiring.rs::is_what_bootstrap_actually_supplies_to_the_retrieval_matcher
+
+# sb-learning/W5-LRN3: src/learning/pipeline/lifecycle-settlement.test.ts
 the production wiring marks terminal settlement durable, and forwards the queue's answer	sb-app/tests/w10_boot2_source_wiring.rs::the_production_wiring_marks_terminal_settlement_durable_and_forwards_the_queue_s_answer
 
 # sb-engine/W7-ENG1: src/agent-core/runner/v2-agent-runner.integration.test.ts (a real run; w10_boot2_node_gate.rs has the same four over a hand-built trace)
