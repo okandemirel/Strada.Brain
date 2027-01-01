@@ -275,7 +275,7 @@ fn episode() -> Episode {
     )
     .start();
     let lifecycle = MonitorLifecycle::new(bus.clone());
-    lifecycle.request_start("scope-1", "build the thing", None);
+    lifecycle.request_start("scope-1", "build the thing".into(), None);
     lifecycle.goal_decomposed("scope-1", &plan, None);
     let board = under(&seen, "monitor:dag_init").pop().unwrap();
     seen.borrow_mut().clear();

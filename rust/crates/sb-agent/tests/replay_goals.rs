@@ -144,10 +144,10 @@ fn dag(tree: &GoalTree) -> Value {
 struct Monitor(Trace, bool);
 
 impl MonitorSink for Monitor {
-    fn request_start(&self, _: String, _: String, _: Option<String>) -> Result<(), AppError> {
+    fn request_start(&self, _: String, _: JsString, _: Option<String>) -> Result<(), AppError> {
         Err(AppError::new("unused"))
     }
-    fn join_episode(&self, _: String, _: String, _: Option<String>) -> Result<(), AppError> {
+    fn join_episode(&self, _: String, _: JsString, _: Option<String>) -> Result<(), AppError> {
         Err(AppError::new("unused"))
     }
     fn goal_decomposed(

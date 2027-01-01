@@ -61,8 +61,8 @@ fn random_uuid() -> String {
     sb_js::uuid_v4(bytes)
 }
 
-fn truncate(text: &str, max: usize) -> JsString {
-    let text = JsString::from(text);
+fn truncate(text: impl Into<JsString>, max: usize) -> JsString {
+    let text = text.into();
     if text.len() <= max {
         return text;
     }
@@ -190,7 +190,7 @@ impl MonitorLifecycle {
         }
     }
 
-    fn emit_start_card(&self, episode: &EpisodeRef, user_message: &str, emitted_scope: &str) {
+    fn emit_start_card(&self, episode: &EpisodeRef, user_message: JsString, emitted_scope: &str) {
         let node_id = format!("req-{}", random_uuid());
         let root_id = {
             let mut episode = episode.borrow_mut();
@@ -258,7 +258,7 @@ impl MonitorLifecycle {
     pub fn request_start(
         &self,
         conversation_scope: &str,
-        user_message: &str,
+        user_message: JsString,
         monitor_scope: Option<&str>,
     ) {
         let scope_key = resolve_scope_key(conversation_scope, monitor_scope);
@@ -287,7 +287,7 @@ impl MonitorLifecycle {
     pub fn join_episode(
         &self,
         conversation_scope: &str,
-        user_message: &str,
+        user_message: JsString,
         monitor_scope: Option<&str>,
     ) {
         let scope_key = resolve_scope_key(conversation_scope, monitor_scope);
@@ -502,13 +502,13 @@ impl MonitorSink for MonitorLifecycle {
     fn request_start(
         &self,
         conversation_scope: String,
-        user_message: String,
+        user_message: JsString,
         monitor_scope: Option<String>,
     ) -> Result<(), AppError> {
         MonitorLifecycle::request_start(
             self,
             &conversation_scope,
-            &user_message,
+            user_message,
             monitor_scope.as_deref(),
         );
         Ok(())
@@ -517,13 +517,13 @@ impl MonitorSink for MonitorLifecycle {
     fn join_episode(
         &self,
         conversation_scope: String,
-        user_message: String,
+        user_message: JsString,
         monitor_scope: Option<String>,
     ) -> Result<(), AppError> {
         MonitorLifecycle::join_episode(
             self,
             &conversation_scope,
-            &user_message,
+            user_message,
             monitor_scope.as_deref(),
         );
         Ok(())

@@ -469,11 +469,7 @@ pub async fn setup_agent_core_run(
     };
 
     if joins_parent_episode && let Some(monitor) = deps.monitor_lifecycle() {
-        monitor.join_episode(
-            conversation_scope,
-            query_text.to_string_lossy(),
-            worker_monitor_scope,
-        )?;
+        monitor.join_episode(conversation_scope, query_text.clone(), worker_monitor_scope)?;
     }
 
     Ok((setup, run_ctx))

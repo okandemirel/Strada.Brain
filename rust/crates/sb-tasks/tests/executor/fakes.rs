@@ -890,25 +890,22 @@ impl MonitorSink for Monitor {
     fn request_start(
         &self,
         scope: String,
-        message: String,
+        message: sb_js::JsString,
         _: Option<String>,
     ) -> Result<(), AppError> {
-        self.call(
-            "requestStart",
-            vec![scope.as_str().into(), message.as_str().into()],
-        )
+        self.call("requestStart", vec![scope.as_str().into(), message.into()])
     }
     fn join_episode(
         &self,
         scope: String,
-        message: String,
+        message: sb_js::JsString,
         monitor: Option<String>,
     ) -> Result<(), AppError> {
         self.call(
             "joinEpisode",
             vec![
                 scope.as_str().into(),
-                message.as_str().into(),
+                message.into(),
                 or_null(monitor.as_deref()),
             ],
         )

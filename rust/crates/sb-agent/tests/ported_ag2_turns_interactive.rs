@@ -175,10 +175,20 @@ fn a_provider_hard_stop_renders_the_localized_abort_resilience_message() {
 struct Ends(RefCell<Vec<(String, bool)>>);
 
 impl MonitorSink for Ends {
-    fn request_start(&self, _: String, _: String, _: Option<String>) -> Result<(), AppError> {
+    fn request_start(
+        &self,
+        _: String,
+        _: sb_js::JsString,
+        _: Option<String>,
+    ) -> Result<(), AppError> {
         Ok(())
     }
-    fn join_episode(&self, _: String, _: String, _: Option<String>) -> Result<(), AppError> {
+    fn join_episode(
+        &self,
+        _: String,
+        _: sb_js::JsString,
+        _: Option<String>,
+    ) -> Result<(), AppError> {
         Ok(())
     }
     fn goal_decomposed(&self, _: String, _: GoalTree, _: Option<String>) -> Result<(), AppError> {

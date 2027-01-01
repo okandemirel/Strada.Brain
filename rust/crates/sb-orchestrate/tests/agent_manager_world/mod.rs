@@ -592,10 +592,20 @@ impl Commands {
 struct NoMonitor;
 
 impl MonitorSink for NoMonitor {
-    fn request_start(&self, _: String, _: String, _: Option<String>) -> Result<(), AppError> {
+    fn request_start(
+        &self,
+        _: String,
+        _: sb_js::JsString,
+        _: Option<String>,
+    ) -> Result<(), AppError> {
         Ok(())
     }
-    fn join_episode(&self, _: String, _: String, _: Option<String>) -> Result<(), AppError> {
+    fn join_episode(
+        &self,
+        _: String,
+        _: sb_js::JsString,
+        _: Option<String>,
+    ) -> Result<(), AppError> {
         Ok(())
     }
     fn goal_decomposed(
