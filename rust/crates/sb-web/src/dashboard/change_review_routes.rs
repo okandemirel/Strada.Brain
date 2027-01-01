@@ -785,7 +785,7 @@ async fn apply_decisions(
         return Ok(());
     }
     // Undoing a change that trust let through takes that trust back.
-    let project = ready(std::fs::canonicalize(&record.project_root))
+    let project = ready(sb_log::node_fs::canonicalize(&record.project_root))
         .await
         .map_or_else(
             |_| record.project_root.clone(),

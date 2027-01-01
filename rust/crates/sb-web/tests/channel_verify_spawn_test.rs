@@ -127,6 +127,14 @@ async fn check() {
 
     let spec = spawns.borrow()[0].clone();
     assert_eq!(spec.cwd.as_deref(), Some(path.as_str()));
-    assert_eq!(spec.file, "npm");
-    assert_eq!(spec.args, ["run", "build"]);
+    if cfg!(windows) {
+        // "uses npm.cmd through a shell on Windows": Node's own spawn under `shell: true`.
+        assert_eq!(spec.file, "cmd.exe");
+        assert_eq!(spec.args, ["/d", "/s", "/c", "\"npm.cmd run build\""]);
+        assert!(spec.verbatim);
+    } else {
+        assert_eq!(spec.file, "npm");
+        assert_eq!(spec.args, ["run", "build"]);
+        assert!(!spec.verbatim);
+    }
 }

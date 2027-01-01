@@ -6,7 +6,9 @@ use std::rc::Rc;
 use sb_channels::channels::npm_check_command::{NpmCheckType, npm_check_invocation};
 use sb_js::JsString;
 use sb_log::secret_sanitizer::has_secrets;
-use sb_proc::host::{Child, ChildEnv, ChildEvent, ExitStatus, SpawnOptions, Stdio};
+use sb_proc::host::{
+    Child, ChildEnv, ChildEvent, ExitStatus, Host, Listener, ProcError, SpawnOptions, Stdio,
+};
 use sb_rt::{TimerHandle, next_tick, set_timeout};
 
 use super::WebChannel;
@@ -75,6 +77,37 @@ fn append(buffer: &mut Vec<u16>, chunk: &[u8]) {
         let room = MAX_OUTPUT - buffer.len();
         buffer.extend_from_slice(&text[..text.len().min(room)]);
     }
+}
+
+type SpawnFn = fn(
+    &dyn Host,
+    &str,
+    &[String],
+    SpawnOptions,
+    Listener,
+) -> Result<Rc<dyn Child>, ProcError>;
+
+/// What Node spawns for a line with `shell: true` on Windows: `process.env.comspec`, else
+/// `cmd.exe`, which takes `/d /s /c "<line>"`; another shell takes `-c <line>`.
+fn shelled(env: &[(String, String)], line: &str) -> (String, Vec<String>) {
+    let comspec = env
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("comspec"))
+        .map(|(_, value)| value.as_str())
+        .filter(|value| !value.is_empty())
+        .unwrap_or("cmd.exe");
+    // `/^(?:.*\\)?cmd(?:\.exe)?$/i`
+    let name = comspec.rsplit('\\').next().unwrap_or_default();
+    let args = if name.eq_ignore_ascii_case("cmd") || name.eq_ignore_ascii_case("cmd.exe") {
+        vec!["/d", "/s", "/c"]
+            .into_iter()
+            .map(str::to_owned)
+            .chain([format!("\"{line}\"")])
+            .collect()
+    } else {
+        vec!["-c".to_owned(), line.to_owned()]
+    };
+    (comspec.to_owned(), args)
 }
 
 /// One running check.
@@ -201,10 +234,18 @@ impl WebChannel {
         };
         let invocation = npm_check_invocation(kind, None);
         let heard = run.clone();
-        let spawned = sb_proc::host::spawn(
+        // `shell: true` is Windows' alone here (`npm.cmd`): Node then runs the line under
+        // the command interpreter, with the arguments as they are written.
+        let (spawn, command, args): (SpawnFn, _, _) = if invocation.shell {
+            let (command, args) = shelled(&self.0.host.env(), &invocation.command);
+            (sb_proc::host::spawn_verbatim, command, args)
+        } else {
+            (sb_proc::host::spawn, invocation.command, invocation.args)
+        };
+        let spawned = spawn(
             &*self.0.host,
-            &invocation.command,
-            &invocation.args,
+            &command,
+            &args,
             SpawnOptions {
                 cwd: Some(cwd),
                 env: ChildEnv::Object(self.verify_spawn_env()),

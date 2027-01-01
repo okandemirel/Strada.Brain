@@ -204,7 +204,10 @@ enum RealPath {
 }
 
 fn real_path(path: &str) -> io::Result<String> {
-    Ok(fs::canonicalize(path)?.to_string_lossy().into_owned())
+    // `fs/promises` `realpath`: on Windows without the `\\?\` of the system's own answer.
+    Ok(sb_log::node_fs::canonicalize(path)?
+        .to_string_lossy()
+        .into_owned())
 }
 
 /// The lexical check never sees where a symlink, a case variant or a Windows alias lands:
@@ -248,10 +251,9 @@ fn refuse_real(res: &Response, real: RealPath, missing: &str) -> Option<String> 
 fn refuse_io(res: &Response, error: &io::Error, missing: &str, failed: &str) {
     if error.kind() == ErrorKind::NotFound {
         refuse(res, 404, missing);
-    } else if cfg!(unix) && error.raw_os_error() == Some(13) {
-        // `EACCES` only: `EPERM` is answered as any other failure.
-        refuse(res, 403, "Access denied");
-    } else if cfg!(not(unix)) && error.kind() == ErrorKind::PermissionDenied {
+    } else if sb_log::node_fs::code(error) == "EACCES" {
+        // `EACCES` only: `EPERM`, which Windows says for a denied access, is answered as any
+        // other failure.
         refuse(res, 403, "Access denied");
     } else {
         refuse(res, 500, failed);

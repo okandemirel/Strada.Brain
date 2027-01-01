@@ -848,5 +848,5 @@ impl WebAttachmentStore {
 
 /// `realpathSync`.
 fn real_path(source: &str) -> io::Result<String> {
-    Ok(fs::canonicalize(source)?.to_string_lossy().into_owned())
+    sb_log::node_fs::realpath_js(source)
 }
