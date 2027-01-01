@@ -287,7 +287,6 @@ pub fn term_lines(text: &[u16], terms: &ProductTerms) -> Vec<usize> {
     let mut words = terms.words.clone();
     words.last_index = 0;
     while let Some(found) = words.exec(&codes) {
-        // An empty match after the last code has no origin: `lineAt(text, undefined)` is 1.
         lines.insert(origin.get(found.index).map_or(1, |&at| line_at(text, at)));
         if found.index == found.end {
             words.last_index = found.end + 1;

@@ -9,7 +9,7 @@
 | `src/tests/wall-clock-assertions-taint.ts` | 554 | `sb_testkit::tests::wall_clock_assertions_taint` (with `names`, `reading`, `test_code`) | 1353 |
 | `src/tests/helpers/publishable-files.ts` | 52 | `sb_testkit::tests::helpers::publishable_files` | 72 |
 | `src/tests/helpers/universality-scan.ts` | 207 | `sb_testkit::tests::helpers::universality_scan` | 298 |
-| `scripts/repo-map-doctor.mjs` (retired by W11-GATE1) | 461 | `xtask::ratchets::repo_map` | 1022 |
+| `scripts/repo-map-doctor.mjs` (retired by W11-GATE1) | 461 | `xtask::ratchets::repo_map` | 952 |
 | the 14 check test files | | `rust/xtask/src/ratchets/*.rs`, `rust/xtask/tests/*_test.rs` | |
 
 `ratchets/`: `file_size.rs` (with `size_baseline.rs`), `path_containment.rs` (with
@@ -86,7 +86,7 @@ Cases of these files left by their units are listed in those units' `ported-test
 
 ## Changes outside `rust/xtask`
 
-Additive only: `sb-testkit` (the three modules; dependencies `syn`, `proc-macro2`, `zstd`);
+Additive only: `sb-testkit` (the three modules; dependencies `syn`, `proc-macro2`, `zstd`, and `sb-log` no longer optional);
 `rust/repo_map.yaml`; contract-naming comment lines in `sb-goals/tests/gate_askers_test.rs` and
 `sb-budget/tests/billed_call_tripwire_test.rs`. In W11-GATE1's files: three commands in
 `xtask/src/support.rs` and one comment line in `xtask/tests/test_integrity_test.rs`.
@@ -110,7 +110,7 @@ Additive only: `sb-testkit` (the three modules; dependencies `syn`, `proc-macro2
 line), replayed by `ratchet_replay_test`; `record.ts` was recorded and replayed with 12 other seeds
 (7440 cases). The clock analysis and each check were run on planted Rust, kept as tests.
 
-Changed by the check: an empty term match after the last character is on line 1; paths of a map or
+Changed by the check: term matching at the end of a text; paths of a map or
 a contract join as Node's `path.join` does; an unreadable file is told in Node's words; the clock
 analysis as listed under Differences, with `cfg(all(…, test))`, `tests_*` files and macro arguments
 that are no expressions read too; `sb-testkit/src/tests/` is a source for the file size and home

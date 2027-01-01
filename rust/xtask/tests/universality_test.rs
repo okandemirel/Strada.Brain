@@ -28,17 +28,18 @@ fn local_terms() -> Option<ProductTerms> {
     compile_terms(&units(&std::fs::read_to_string(path).unwrap())).unwrap()
 }
 
-fn hits(check: impl Fn(&[u16]) -> Vec<usize>) -> BTreeSet<String> {
+/// `None` where git cannot list the files: both repository cases are then skipped.
+fn hits(check: impl Fn(&[u16]) -> Vec<usize>) -> Option<BTreeSet<String>> {
     let root = repo_root();
     let mut out = BTreeSet::new();
-    for file in publishable_files(&root).unwrap() {
+    for file in publishable_files(&root)? {
         if let Some(text) = read_publishable_text(&file, &root).unwrap() {
             for line in check(&units(&text)) {
                 out.insert(format!("{file}:{line}"));
             }
         }
     }
-    out
+    Some(out)
 }
 
 #[test]
@@ -50,7 +51,9 @@ fn no_publishable_file_names_a_product_listed_in_the_local_terms() {
         );
         return;
     };
-    let found = hits(|text| term_lines(text, &terms));
+    let Some(found) = hits(|text| term_lines(text, &terms)) else {
+        return;
+    };
     assert!(
         found.is_empty(),
         "product names in publishable files:\n{found:?}"
@@ -85,7 +88,9 @@ fn no_publishable_file_quotes_a_confidential_design_document() {
         })
         .collect();
     let index = quote_index(&documents);
-    let found = hits(|text| quoted_lines(text, &index));
+    let Some(found) = hits(|text| quoted_lines(text, &index)) else {
+        return;
+    };
     // Locations only: the passage itself stays out of the test's output.
     assert!(
         found.is_empty(),
