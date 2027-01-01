@@ -416,11 +416,8 @@ impl crate::gateway::daemon::DaemonProcess for Relaunch {
         env: Env,
         listener: crate::gateway::daemon::DaemonListener,
     ) -> Rc<dyn crate::gateway::daemon::DaemonChild> {
-        let (program, mut all) = if self.installed {
-            crate::native::child_program(&self.root, &self.node)
-        } else {
-            (entry_point.to_owned(), Vec::new())
-        };
+        let (program, mut all) =
+            crate::native::child_program(&self.root, entry_point, self.installed, &self.node);
         all.extend_from_slice(args);
         self.inner.fork(&program, &all, env, listener)
     }

@@ -52,10 +52,18 @@ pub fn installed_binary(root: &str) -> Option<String> {
     (usable && Path::new(&program).exists()).then_some(program)
 }
 
-/// What a supervisor of the install at `root` starts in place of itself, and the arguments before
-/// its own: the installed program of the version the install has now, and Node when an update left
-/// none for it.
-pub fn child_program(root: &str, node: &str) -> (String, Vec<String>) {
+/// What a supervisor running as `current` starts in place of itself, and the arguments before
+/// its own: the installed program of the version the install has now, Node when an update left
+/// none for it, and `current` when it is not `installed` by the package at all.
+pub fn child_program(
+    root: &str,
+    current: &str,
+    installed: bool,
+    node: &str,
+) -> (String, Vec<String>) {
+    if !installed {
+        return (current.to_owned(), Vec::new());
+    }
     match installed_binary(root) {
         Some(program) => (program, Vec::new()),
         None => (
@@ -93,15 +101,25 @@ mod tests {
     fn a_supervisor_starts_the_program_of_the_version_installed_now() {
         let (_folder, root) = install("2.0.0", &["1.0.0", "2.0.0"]);
         let new = format!("{root}/node_modules/.strada-native/2.0.0/strada");
-        assert_eq!(child_program(&root, "node"), (new, Vec::new()));
+        assert_eq!(child_program(&root, "old", true, "node"), (new, Vec::new()));
     }
 
     #[test]
     fn without_a_program_for_the_new_version_the_child_is_node() {
         let (_folder, root) = install("2.0.0", &["1.0.0"]);
         assert_eq!(
-            child_program(&root, "/n/node"),
+            child_program(&root, "old", true, "/n/node"),
             ("/n/node".to_owned(), vec![format!("{root}/dist/index.js")])
+        );
+    }
+
+    #[test]
+    fn a_program_the_package_did_not_install_starts_itself() {
+        let (_folder, root) = install("2.0.0", &["2.0.0"]);
+        let built = format!("{root}/rust/target/debug/strada");
+        assert_eq!(
+            child_program(&root, &built, false, "node"),
+            (built.clone(), Vec::new())
         );
     }
 
