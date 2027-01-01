@@ -34,7 +34,19 @@ impl Session {
             .iter()
             .map(|(k, v)| ((*k).to_owned(), world.here(v)))
             .collect();
-        let host = TestHost::new(world.env(&more));
+        #[cfg_attr(unix, allow(unused_mut))]
+        let mut env = world.env(&more);
+        // The Unix tools these command lines call, as Git for Windows brings them.
+        #[cfg(windows)]
+        if let Some(tools) = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+            .filter(|dir| dir.join("git.exe").is_file())
+            .find_map(|dir| Some(dir.parent()?.join("usr").join("bin")).filter(|d| d.is_dir()))
+        {
+            if let Some((_, path)) = env.iter_mut().find(|(k, _)| k == "PATH") {
+                *path = format!("{path};{}", tools.display());
+            }
+        }
+        let host = TestHost::new(env);
         Session { world, host }
     }
 

@@ -90,9 +90,11 @@ if (windows) {
   for (const name of ["gh", "npm", "claude", "codex"]) {
     writeFileSync(join(stubs, `${name}.cmd`), `@echo ${name} %*>> "${called}"\r\n@exit /b 99\r\n`);
   }
+  // The toolchain's own rustc, which needs no home folder: a world compiles a stand-in with it.
+  const sysroot = spawnSync("rustc", ["--print", "sysroot"], { encoding: "utf8" }).stdout?.trim();
   const root = process.env.SystemRoot;
   const system = root === undefined ? [] : [join(root, "System32"), root];
-  setEnv("PATH", [stubs, dirname(process.execPath), git, ...system].filter(Boolean).join(delimiter));
+  setEnv("PATH", [stubs, dirname(process.execPath), git, sysroot && join(sysroot, "bin"), ...system].filter(Boolean).join(delimiter));
   setEnv("TEMP", temp);
   setEnv("TMP", temp);
 }
@@ -120,12 +122,18 @@ const machine = [temp, RUNNER_TEMP, GITHUB_WORKSPACE, repository, USERPROFILE, S
   .filter((dir) => dir !== undefined && dir.length > 5)
   .map(plain);
 
-function record(script, full, seed, log) {
+/** `direct`: the script cuts off the network itself and listens on loopback, which the sandbox
+ * of record.mjs refuses; so it is run as its own header says, and its keys escaped after. */
+function record(script, full, seed, log, direct = false) {
   return new Promise((done) => {
     const file = openSync(log, "w");
-    const child = spawn(process.execPath, [join(repository, "rust/crates/sb-replay/node/record.mjs"), script, full], {
+    const args = direct
+      ? ["--import", "tsx", script, full]
+      : [join(repository, "rust/crates/sb-replay/node/record.mjs"), script, full];
+    const own = direct ? { ...env, HOME: temp, USERPROFILE: temp, TZ: "UTC", LANG: "en_US.UTF-8" } : env;
+    const child = spawn(process.execPath, args, {
       cwd: repository,
-      env: seed === undefined ? env : { ...env, SB_SEED: seed },
+      env: seed === undefined ? own : { ...own, SB_SEED: seed },
       stdio: ["ignore", file, file],
       detached: !windows,
     });
@@ -152,8 +160,10 @@ function record(script, full, seed, log) {
   });
 }
 
-/** The drive-rooted paths of a line: a rooted input such as `/x` resolves onto the checkout's drive. */
-const drives = (line) => new Set(plain(line).match(/(?<![a-z])[a-z]:\/[^"' ]*/g));
+/** The drives of the rooted paths of a line: a rooted input such as `/x` resolves onto the checkout's. */
+const drives = (line) => new Set(plain(line).match(/(?<![a-z])[a-z]:(?=\/)/g));
+/** The drives an input names, `C:x` included. */
+const named = (line) => new Set(plain(line).match(/(?<![a-z])[a-z]:/g));
 
 /** The case lines of a fixture file, by name, as the recorder wrote them. */
 function lines(text) {
@@ -176,7 +186,7 @@ function differing(full, base, to) {
     const old = before.get(name);
     if (old === undefined) unknown.push(name);
     else if (!isDeepStrictEqual(JSON.parse(line), JSON.parse(old))) {
-      const given = drives(old);
+      const given = named(old);
       const names = machine.some((dir) => plain(line).includes(dir)) || [...drives(line)].some((path) => !given.has(path));
       (names ? leaked : kept).push([name, line]);
     }
@@ -214,7 +224,12 @@ if (!windows || linksWork()) {
       mkdirSync(aside, { recursive: true });
       const log = join(out, `${unit.replaceAll("/", "-")}-${name}.log`);
       const started = Date.now();
-      const code = await record(join(fixtures, script), join(aside, `${name}.full.json`), seed, log);
+      const full0 = join(aside, `${name}.full.json`);
+      let code = await record(join(fixtures, script), full0, seed, log, how === "whole");
+      if (code === 0 && how === "whole") {
+        const escape = join(repository, "rust/crates/sb-replay/node/escape-keys.ts");
+        code = spawnSync(process.execPath, ["--import", "tsx", escape, full0], { cwd: repository }).status;
+      }
       say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
       const full = join(to, `${name}.full.json`);
       if (code === 0) cpSync(aside, to, { recursive: true });

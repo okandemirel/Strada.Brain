@@ -825,7 +825,7 @@ fn is_refused_after_a_failed_build_of_another_project_in_the_workspace_a_referen
         b.build(ON_TESTS).await;
         let text = content(&b.test(NO_BUILD).await);
         assert!(text.contains("Result: NOT MEASURED"));
-        assert!(text.contains("Game.Core/Game.Core.csproj"));
+        assert!(text.contains(&sb_js::path::join(&["Game.Core/Game.Core.csproj"])));
     });
 }
 
@@ -1281,7 +1281,12 @@ fn withholds_secrets(name: &'static str) {
         assert!(env.iter().all(|(_, v)| v != "must-not-leak"));
         assert_eq!(
             held("PATH").unwrap(),
-            format!("{}/bin:/usr/bin:/bin", b.world.base)
+            b.world
+                .env(&[])
+                .iter()
+                .find(|(k, _)| k == "PATH")
+                .unwrap()
+                .1
         );
         assert_eq!(held("DOTNET_NOLOGO"), Some("1"));
         assert_eq!(held("DOTNET_CLI_TELEMETRY_OPTOUT"), Some("1"));

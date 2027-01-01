@@ -41,8 +41,9 @@ const FAKE = join(HERE, "fake-dotnet.sh");
 let exe: string | undefined;
 const fakeExe = (): string => {
   if (exe === undefined) {
-    exe = join(tmpdir(), `w6t2-fake-${process.pid}.exe`);
-    execFileSync("rustc", ["--edition", "2021", join(HERE, "fake-dotnet.rs"), "-o", exe]);
+    const built = join(tmpdir(), `w6t2-fake-${process.pid}.exe`);
+    execFileSync("rustc", ["--edition", "2021", join(HERE, "fake-dotnet.rs"), "-o", built]);
+    exe = built;
   }
   return exe;
 };

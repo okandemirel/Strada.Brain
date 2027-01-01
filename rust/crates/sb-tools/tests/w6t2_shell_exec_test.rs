@@ -498,7 +498,16 @@ async fn in_lease(
 fn writes_into_the_workspace_instead() {
     run(async {
         let s = Session::new();
-        let result = in_lease(&s, "mkdir -p $B/source/Assets/Modules/CartographyModule").await;
+        let result = in_lease(
+            &s,
+            if cfg!(windows) {
+                // `mkdir` alone is cmd's own, which takes no `-p`.
+                "mkdir.exe -p $B/source/Assets/Modules/CartographyModule"
+            } else {
+                "mkdir -p $B/source/Assets/Modules/CartographyModule"
+            },
+        )
+        .await;
         assert!(!is_error(&result));
         assert!(path_exists(&s.world.at("Assets/Modules/CartographyModule")));
         assert!(!path_exists(
@@ -534,7 +543,16 @@ fn reads_the_workspace_s_file_not_the_source_project_s() {
 fn rewrites_every_occurrence_in_the_command() {
     run(async {
         let s = Session::new();
-        let result = in_lease(&s, "mkdir -p $B/source/Assets/A $B/source/Assets/B").await;
+        let result = in_lease(
+            &s,
+            if cfg!(windows) {
+                // `mkdir` alone is cmd's own, which takes no `-p`.
+                "mkdir.exe -p $B/source/Assets/A $B/source/Assets/B"
+            } else {
+                "mkdir -p $B/source/Assets/A $B/source/Assets/B"
+            },
+        )
+        .await;
         assert!(!is_error(&result));
         assert!(path_exists(&s.world.at("Assets/A")));
         assert!(path_exists(&s.world.at("Assets/B")));
