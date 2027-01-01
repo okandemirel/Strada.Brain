@@ -27,7 +27,12 @@ Three scripts (`tests/w10_cmp1_shadow.rs`):
 | `written` | a home the original wrote (one turn), copied for each side | one more message and its answer |
 | `project` | a fresh home, a 400-file project with Strada.Core | one message and its answer |
 
-All three compare equal apart from what follows. The first answer of a run is held for 3 s, so
+All three compare equal apart from what follows, quiet and (three runs in a row) with 40 busy
+processes on 4 cores. `project` sends its message only after the three vaults are indexed and the
+framework's section has been trimmed into the prompt: before that wait it failed 2 of 2 loaded
+runs, the original having composed its first prompt before its sync ended. A port given as bare
+digits is masked only where no hexadecimal digit stands beside it (a token hash held the web
+port's digits once). The first answer of a run is held for 3 s, so
 both sides send the progress note once (it is compared); a second note within the 4 s throttle
 would differ, and has not been seen.
 
