@@ -433,12 +433,62 @@ pub(crate) fn stage_install(repo_root: &str, binary: &str, into: &str) -> Result
     Ok(program)
 }
 
+/// Takes the Node product out of a staged install: `src` goes, and `dist/index.js` fails, so
+/// a program that hands a command to Node instead of running it cannot pass a smoke of the
+/// native program.
+pub(crate) fn bar_node_product(repo_root: &str, into: &str) -> Result<(), String> {
+    let src = sb_js::path::join(&[into, "src"]);
+    let _ = fs::remove_file(&src);
+    let dist = sb_js::path::join(&[into, "dist"]);
+    let _ = fs::remove_file(&dist);
+    make_dirs(&dist)?;
+    let built = sb_js::path::join(&[repo_root, "dist"]);
+    if let Ok(entries) = fs::read_dir(&built) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name != "index.js" {
+                symlink(
+                    &sb_js::path::join(&[&built, &name]),
+                    &sb_js::path::join(&[&dist, &name]),
+                )?;
+            }
+        }
+    }
+    let index = sb_js::path::join(&[&dist, "index.js"]);
+    fs::write(&index, NODE_BARRED).map_err(|e| fs_error(&e, "open", &index))
+}
+
+const NODE_BARRED: &str = "console.error(\"smoke: the native program handed this command to Node\");\nprocess.exit(97);\n";
+
 #[cfg(all(test, unix))]
 mod tests {
     #![allow(clippy::unwrap_used)]
 
     use std::fs::{self, Permissions};
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn a_barred_install_keeps_the_built_files_and_not_the_node_product() {
+        let root = super::make_temp(&super::Env::default(), "strada-bar-").unwrap();
+        let (repo, app) = (format!("{root}/repo"), format!("{root}/app"));
+        fs::create_dir_all(format!("{repo}/src")).unwrap();
+        fs::create_dir_all(format!("{repo}/dist/common")).unwrap();
+        fs::write(format!("{repo}/dist/index.js"), "product").unwrap();
+        fs::write(format!("{repo}/strada"), "program").unwrap();
+        let program = super::stage_install(&repo, &format!("{repo}/strada"), &app).unwrap();
+        super::bar_node_product(&repo, &app).unwrap();
+        let index = fs::read_to_string(format!("{app}/dist/index.js")).unwrap();
+        let built = fs::metadata(format!("{app}/dist/common")).is_ok();
+        let source = fs::metadata(format!("{app}/src")).is_ok();
+        let original = fs::read_to_string(format!("{repo}/dist/index.js")).unwrap();
+        let staged = fs::read_to_string(program).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert!(index.contains("process.exit(97)"), "{index}");
+        assert_eq!(
+            (built, source, original.as_str(), staged.as_str()),
+            (true, false, "product", "program")
+        );
+    }
 
     /// Tells the order only to a user the modes hold for, which root is not.
     #[test]

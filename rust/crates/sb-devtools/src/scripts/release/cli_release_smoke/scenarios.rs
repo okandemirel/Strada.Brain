@@ -1,5 +1,9 @@
 //! The six steps, in order.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use sb_js::json::{Object, Value};
@@ -12,6 +16,7 @@ use super::{
     build_base_env, create_smoke_sandbox, write,
 };
 use crate::scripts::release::mock_kimi_hook::{MockServer, SHIM};
+use crate::scripts::release::mock_tls_proxy::{Authority, TlsProxy};
 use crate::scripts::support::{self, make_dirs, read_text};
 
 const PAOR_RECOVERY_PROMPT: &str = "Run the PAOR recovery smoke: let the initial approach fail, then replan and create Assets/paor-proof.txt with exact content 'paor ok'.";
@@ -38,9 +43,31 @@ struct Smoke<'a> {
     env: &'a Env,
     binary: &'a str,
     sandbox: Sandbox,
-    mock: MockServer,
-    shim: String,
+    provider: Provider,
 }
+
+/// Where the scripted answers reach the program under test from.
+enum Provider {
+    /// A preload hands every `fetch` of the Node the binary starts to the mock.
+    Preload { mock: MockServer, shim: String },
+    /// The native program (`STRADA_ENGINE=rust`) reaches the mock through its proxy
+    /// settings: one proxy per provider log.
+    Proxy {
+        certificate: String,
+        authority: Arc<Authority>,
+        /// By log, each started when the first session with that log is.
+        proxies: RefCell<HashMap<String, TlsProxy>>,
+    },
+}
+
+/// The other names a proxy is read from, which the tool's own environment may hold.
+const INHERITED_PROXY: [&str; 5] = [
+    "https_proxy",
+    "http_proxy",
+    "NO_PROXY",
+    "no_proxy",
+    "NODE_USE_ENV_PROXY",
+];
 
 impl Smoke<'_> {
     fn base(&self, memory_dir: &str, project_dir: &str) -> Env {
@@ -55,13 +82,41 @@ impl Smoke<'_> {
     }
 
     fn start(&self, args: &[&str], mut env: Env) -> Result<CliSession, String> {
-        let preload = format!("--import {}", self.shim);
-        let options = match env.get("NODE_OPTIONS") {
-            Some(given) if !given.is_empty() => format!("{given} {preload}"),
-            _ => preload,
-        };
-        env.insert("NODE_OPTIONS".to_owned(), options);
-        env.insert("STRADA_SMOKE_MOCK_ORIGIN".to_owned(), self.mock.origin());
+        match &self.provider {
+            Provider::Preload { mock, shim } => {
+                let preload = format!("--import {shim}");
+                let options = match env.get("NODE_OPTIONS") {
+                    Some(given) if !given.is_empty() => format!("{given} {preload}"),
+                    _ => preload,
+                };
+                env.insert("NODE_OPTIONS".to_owned(), options);
+                env.insert("STRADA_SMOKE_MOCK_ORIGIN".to_owned(), mock.origin());
+            }
+            Provider::Proxy {
+                certificate,
+                authority,
+                proxies,
+            } => {
+                let log = env
+                    .get("STRADA_MOCK_LOG_PATH")
+                    .ok_or("no provider log")?
+                    .clone();
+                let origin = match proxies.borrow_mut().entry(log) {
+                    Entry::Occupied(serving) => serving.get().origin(),
+                    Entry::Vacant(free) => {
+                        let proxy = TlsProxy::start(Arc::clone(authority), free.key().clone())
+                            .map_err(|e| e.to_string())?;
+                        free.insert(proxy).origin()
+                    }
+                };
+                for name in INHERITED_PROXY {
+                    env.remove(name);
+                }
+                env.insert("HTTPS_PROXY".to_owned(), origin.clone());
+                env.insert("HTTP_PROXY".to_owned(), origin);
+                env.insert("NODE_EXTRA_CA_CERTS".to_owned(), certificate.clone());
+            }
+        }
         // The source launcher would rebuild a stale `dist/` before it started the program.
         env.insert("STRADA_SKIP_STALE_REBUILD".to_owned(), "1".to_owned());
         CliSession::start(self.binary, args, &self.sandbox.home, &env)
@@ -788,18 +843,33 @@ pub(super) fn run(
     write(&sandbox.git_config, OFFLINE_GIT_CONFIG)?;
     create_smoke_project(&project)?;
 
-    let shim_path = join(&[temp_root, "mock-fetch-shim.mjs"]);
-    write(&shim_path, SHIM)?;
-    let shim = support::file_url(&shim_path);
-    let mock = MockServer::start().map_err(|e| e.to_string())?;
+    let native = env.get("STRADA_ENGINE").is_some_and(|v| v == "rust");
+    let app = join(&[temp_root, "app"]);
     // A packaged install under the run's own folder: see `stage_install`.
-    let staged = support::stage_install(repo_root, binary, &join(&[temp_root, "app"]))?;
+    let staged = support::stage_install(repo_root, binary, &app)?;
+    let provider = if native {
+        support::bar_node_product(repo_root, &app)?;
+        let authority = Arc::new(Authority::new()?);
+        let certificate = join(&[temp_root, "mock-ca.pem"]);
+        authority.write_certificate(&certificate)?;
+        Provider::Proxy {
+            certificate,
+            authority,
+            proxies: RefCell::default(),
+        }
+    } else {
+        let shim_path = join(&[temp_root, "mock-fetch-shim.mjs"]);
+        write(&shim_path, SHIM)?;
+        Provider::Preload {
+            mock: MockServer::start().map_err(|e| e.to_string())?,
+            shim: support::file_url(&shim_path),
+        }
+    };
     let smoke = Smoke {
         env,
         binary: &staged,
         sandbox,
-        mock,
-        shim,
+        provider,
     };
 
     let pause = || std::thread::sleep(Duration::from_millis(200));
