@@ -310,3 +310,26 @@ fn keeps_metadata_a_class_tool_declares_through_get_metadata() {
     assert!(!metadata.is_read_only);
     assert!(metadata.requires_confirmation);
 }
+
+/// `extra.` and `s.` are folders of their own to Node; the system alone looks into `extra` and
+/// `s`.
+#[cfg(windows)]
+#[test]
+fn skills_are_found_and_loaded_under_the_names_node_gives_them() {
+    use sb_js::path::named;
+    let tree = Tree::new();
+    let (extra, dir) = (tree.at("extra."), tree.at("extra./s."));
+    std::fs::create_dir(named(&extra)).unwrap();
+    std::fs::create_dir(named(&dir)).unwrap();
+    let md = skill_md(&[
+        ("name", "dotted"),
+        ("version", "1.0.0"),
+        ("description", "d"),
+    ]);
+    std::fs::write(named(&format!("{dir}\\SKILL.md")), md).unwrap();
+    std::fs::write(named(&format!("{dir}\\index.js")), "x").unwrap();
+    let skills = tree.discover(None, &["extra."]);
+    assert_eq!(skills.len(), 1);
+    tree.load(skill("dotted", "d", dir)).unwrap();
+    assert_eq!(tree.importer.asked.borrow().len(), 1);
+}

@@ -413,3 +413,19 @@ fn never_opens_a_fifo_in_the_project() {
         assert!(content.contains("Found 1 match(es)"), "{content}");
     });
 }
+
+/// `big.` is a folder of its own to Node; the system alone looks into `big`.
+#[cfg(windows)]
+#[test]
+fn finds_a_large_file_under_the_name_node_gives_it() {
+    on_runtime(async {
+        let world = Project::default();
+        let kept = world.put("plain.txt", "x");
+        let folder = format!("{}\\big.", sb_js::path::dirname(&kept));
+        std::fs::create_dir(sb_js::path::named(&folder)).unwrap();
+        let file = format!("{folder}\\a.bin");
+        std::fs::write(sb_js::path::named(&file), vec![0; 4096]).unwrap();
+        let (content, error) = find_large(&world, ".", Some(2.0)).await;
+        assert!(!error && content.contains("big./a.bin"), "{content}");
+    });
+}

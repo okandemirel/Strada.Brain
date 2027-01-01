@@ -1844,3 +1844,16 @@ fn refuses_injection_that_was_not_asked_for_and_symlinked_content() {
         withheld(fx.injection(&linked, "linked").await);
     });
 }
+
+/// `sub.` is a folder of its own to Node; the system alone looks into `sub`.
+#[cfg(windows)]
+#[test]
+fn hashes_a_file_under_the_name_node_gives_it() {
+    trial(|fx| async move {
+        let dir = fx.write_skill("dotted", &[("SKILL.md", "x")]);
+        let folder = join(&dir, "sub.");
+        std::fs::create_dir(sb_js::path::named(&folder)).unwrap();
+        std::fs::write(sb_js::path::named(&join(&folder, "a.txt")), "dot").unwrap();
+        assert!(hash(&dir).await.is_some());
+    });
+}

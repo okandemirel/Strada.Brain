@@ -75,8 +75,22 @@ fn runs_in_the_configured_project_directory() {
     // `getCachedConfig().unityProjectPath` comes from the process environment, which only a
     // child of this test binary can be given. Its launch directory is not the project.
     let project = TempDir::new("strada-verify-project");
-    let launch = TempDir::new("strada-verify-launch");
     std::fs::write(project.join("package.json"), "{}").unwrap();
+    check_in_a_child(&project);
+}
+
+/// libuv on Windows asks for the attributes of the path itself, so `access` finds a link that
+/// leads nowhere.
+#[cfg(windows)]
+#[test]
+fn a_package_json_that_leads_nowhere_is_there() {
+    let project = TempDir::new("strada-verify-project");
+    sb_log::node_fs::symlink(&project.join("nosuch"), &project.join("package.json")).unwrap();
+    check_in_a_child(&project);
+}
+
+fn check_in_a_child(project: &TempDir) {
+    let launch = TempDir::new("strada-verify-launch");
     let status = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "runs_in_the_configured_project_directory"])
         .current_dir(launch.path())
