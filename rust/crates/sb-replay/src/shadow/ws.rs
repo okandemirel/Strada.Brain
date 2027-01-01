@@ -67,7 +67,10 @@ impl WebSocket {
             Err(e)
                 if matches!(
                     e.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                    io::ErrorKind::WouldBlock
+                        | io::ErrorKind::TimedOut
+                        // A child that ended: the read is tried again by the caller.
+                        | io::ErrorKind::Interrupted
                 ) =>
             {
                 Ok(true)

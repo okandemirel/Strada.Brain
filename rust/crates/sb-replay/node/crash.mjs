@@ -14,10 +14,13 @@ if (at !== undefined && !(/^[0-9]+$/.test(count) && Number(count) > 0)) {
 }
 const nth = Number(count);
 const announce = process.env.SB_CRASH_ANNOUNCE;
-const { writeFileSync, renameSync } = fs;
+const trace = process.env.SB_CRASH_TRACE;
+const { writeFileSync, renameSync, openSync, writeSync } = fs;
+const traced = trace === undefined ? undefined : openSync(trace, "a");
 let seen = 0;
 
 export function point(name) {
+  if (traced !== undefined) writeSync(traced, `${name.replaceAll("\n", " ")}\n`);
   if (at === undefined || !name.startsWith(at) || ++seen !== nth) return;
   writeFileSync(`${announce}.part`, name);
   renameSync(`${announce}.part`, announce);
@@ -39,12 +42,14 @@ function around(target, method, name) {
 
 // Every point is raised, whatever the prefix asked for reads like: `""` and `"before"` are
 // prefixes of them too.
-if (at !== undefined) {
+if (at !== undefined || trace !== undefined) {
   // The name of the file that changes: the destination, where there are two.
   const files = { writeFileSync: ["write", 0], renameSync: ["rename", 1], linkSync: ["link", 1], unlinkSync: ["unlink", 0] };
   for (const [method, [verb, which]] of Object.entries(files)) {
     around(fs, method, (...args) => `fs ${verb} ${basename(String(args[which]))}`);
   }
+  // The promised rename, which the atomic writes that are awaited use.
+  around(fs.promises, "rename", (_from, to) => `fs rename ${basename(String(to))}`);
   syncBuiltinESMExports();
 
   const require = createRequire(new URL("../../../../package.json", import.meta.url));
