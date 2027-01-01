@@ -32,6 +32,9 @@ const RECORDERS = [
   ["sb-verify/W4-VER3", "record.ts", "heldout", "90211"],
   ["sb-verify/W4-VER3", "check.ts", "check"],
   ["sb-app", "record-preset.ts", "preset"],
+  // The updater's runs name the paths of their installs.
+  ["sb-app/W10-UPD1", "record-updater.ts", "updater"],
+  ["sb-app/F1-DIFF", "record-version.ts", "version"],
   // The chat commands that run a shell.
   ["sb-tasks/W8-TSK3", "record-world.ts", "world"],
   ["sb-tasks/W8-TSK3", "record-world.ts", "held"],
