@@ -543,7 +543,8 @@ fn resolve_platform_shell(host: &dyn Host) -> (String, Vec<String>) {
         let comspec = host
             .env()
             .into_iter()
-            .find(|(key, _)| key == "COMSPEC")
+            // `process.env` on Windows takes a name in any case (it is `ComSpec` there).
+            .find(|(key, _)| key.eq_ignore_ascii_case("COMSPEC"))
             .map_or_else(|| "cmd.exe".to_owned(), |(_, value)| value);
         return (comspec, ["/d", "/s", "/c"].map(str::to_owned).to_vec());
     }
