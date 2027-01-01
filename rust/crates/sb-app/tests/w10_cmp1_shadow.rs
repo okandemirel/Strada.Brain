@@ -237,12 +237,24 @@ mod run {
                     client.say(&"Survey the project.".into(), "m1", running)?;
                     client.until(running, "the answer", |f| f.contains("Recorded reply."))?;
                     client.rest(running)?;
-                    frames = client.frames;
+                    frames = without_later_notes(client.frames);
                     Ok(())
                 });
                 (effects.unwrap_or_else(|e| panic!("{e}")), frames)
             },
         );
+    }
+
+    /// The first progress note is due while the first answer is held. Whether another follows
+    /// hangs on the clock (one in 4 s at most), so of a delegation, whose turn takes that long
+    /// on a busy machine, only the first is compared.
+    fn without_later_notes(mut frames: Vec<String>) -> Vec<String> {
+        let mut noted = false;
+        frames.retain(|f| {
+            let note = f.contains("\"stream_update\"") && f.contains("Stage: ");
+            !(note && std::mem::replace(&mut noted, true))
+        });
+        frames
     }
 
     /// A home the original wrote and left idle: each side gets its own copy of it.
