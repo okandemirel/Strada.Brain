@@ -831,10 +831,14 @@ fn the_program_runs_for_the_install_that_started_it() {
     for (install, named) in [(&main, "main"), (&worktree, "worktree")] {
         let home = install.at("home");
         fs::create_dir(&home).unwrap();
+        // `status` asks npm for its global folder.
+        fs::write(home.join("npm"), "#!/bin/sh\nexit 1\n").unwrap();
+        fs::set_permissions(home.join("npm"), fs::Permissions::from_mode(0o755)).unwrap();
+        let search = format!("{}:{}", home.display(), std::env::var("PATH").unwrap());
         let done = install
             .node()
             .env_clear()
-            .env("PATH", std::env::var("PATH").unwrap())
+            .env("PATH", search)
             .env("HOME", &home)
             .env("STRADA_ENGINE", "rust")
             // Inherited, and not for this install.
