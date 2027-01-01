@@ -465,7 +465,7 @@ fn measured(line: &str) -> String {
         .unwrap();
     let line = line.as_str();
     // The segments of a text index hang on the order of its merges; its text is compared.
-    let mut segment = sb_js::Regex::new(r"(?<=^\d+ \| )X'[0-9A-F]+'", "g").unwrap();
+    let mut segment = sb_js::Regex::new(r"(?<=^\d+ \| )X'[^']+'", "g").unwrap();
     let line = segment
         .replace_with(line, |_| "<fts-segment>".to_owned())
         .unwrap();
@@ -477,7 +477,8 @@ fn measured(line: &str) -> String {
     let mut owner = sb_js::Regex::new(r"(?<='owner_profile_id' \| '<uuid )\d+", "g").unwrap();
     let line = owner.replace_with(&line, |_| "owner".to_owned()).unwrap();
     // The process that holds a reservation.
-    let mut holder = sb_js::Regex::new(r"(?<=\| 0\.0 \| )\d+(?= \| 'vm')", "g").unwrap();
+    let mut holder =
+        sb_js::Regex::new(r"(?<=\| 0\.0 \| )\d+(?= \| '[^'|]*' \| <epoch-ms>)", "g").unwrap();
     let line = holder.replace_with(&line, |_| "<pid>".to_owned()).unwrap();
     let line = line.as_str();
     // A failed plan is filed under the time to the millisecond.
@@ -512,8 +513,22 @@ fn measured(line: &str) -> String {
         .replace_with(&line, |_| "<length>".to_owned())
         .unwrap();
     // The process that holds the budget.
-    let mut holder = sb_js::Regex::new(r"(?<=^'vm' \| )\d+", "g").unwrap();
+    let mut holder = sb_js::Regex::new(r"(?<=^'[^'|]*' \| )\d+(?= \| '<uuid)", "g").unwrap();
     let line = holder.replace_with(&line, |_| "<pid>".to_owned()).unwrap();
+    // The name of the machine that holds the budget.
+    let mut host = sb_js::Regex::new(
+        r"'[^'|]*'(?= \| <pid> \| '<uuid)|(?<=\| <pid> \| )'[^'|]*'(?= \| <epoch-ms>)",
+        "g",
+    )
+    .unwrap();
+    let line = host.replace_with(&line, |_| "'<host>'".to_owned()).unwrap();
+    // The port of the provider's sink, one of the system's.
+    let mut port = sb_js::Regex::new(r"(?<=127\.0\.0\.1:)\d{4,5}", "g").unwrap();
+    let line = port.replace_with(&line, |_| "<port>".to_owned()).unwrap();
+    // A folder of the run that a summary cut short: where it is cut hangs on how long the
+    // temporary folder's path is.
+    let mut cut = sb_js::Regex::new(r"(?<=anchor: root=)/[^ |]*\.\.\.", "g").unwrap();
+    let line = cut.replace_with(&line, |_| "<cut>".to_owned()).unwrap();
     // W4-RET1: the port's exact index scores in doubles, hnswlib in floats, which hold six
     // places.
     let line = rounded(&line, r#""avgSimilarity":(\d+(?:\.\d+)?)"#, 5);
@@ -545,6 +560,11 @@ fn sections(record: &Record, bench: &Bench, web: u16) -> Vec<(String, Vec<String
         if name.contains(" rows ") || name.ends_with(": rows new") || name.ends_with(": rows gone")
         {
             lines.sort();
+        }
+        // The count of tasks is written by a timer that falls with the resumed run's end: which
+        // step sees it differs between two runs of the original. The rows at the end hold it.
+        if name.ends_with(": rows new") || name.ends_with(": rows gone") {
+            lines.retain(|l| !l.contains("identity_state | 'total_tasks' |"));
         }
     }
     apart(out)
