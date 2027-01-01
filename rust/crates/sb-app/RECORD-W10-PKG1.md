@@ -10,7 +10,7 @@
 |---|---|
 | `scripts/native-binary.mjs` | new: fetch, check, install, sweep, and the hand-off to the program |
 | `bin/dist/index.js` | new: the npm `bin`; `dist/index.js`, or the program with `STRADA_ENGINE=rust` |
-| `scripts/source-launcher.mjs` | `main` hands off with `STRADA_ENGINE=rust` |
+| `scripts/source-launcher.mjs` | `main` hands off with `STRADA_ENGINE=rust`; a checkout with no `node_modules` installs its dependencies first |
 | `rust/ci/package-native.mjs` | new: the archive and the checksum file (outside `scripts/`, which is the specification) |
 | `package.json` | `bin`, `files`; and `postinstall`, `postbuild`, which the unit's file list does not name |
 | `package-lock.json` | `hasInstallScript` and `bin`; without the first `npm install` rewrites the lock and a checkout's update defers |
@@ -20,6 +20,7 @@
 | `rust/crates/sb-app/src/native.rs` | `--strada-native-version`; what a supervisor starts after an update |
 | `rust/crates/sb-app/src/index/{mod,process}.rs`, `main.rs`, `lib.rs` | the npm entry (no launcher before the app); the supervisor's child |
 | `.../core/auto_updater/runtime_inspect.rs` | a program of any installed version is a runtime |
+| `rust/crates/sb-devtools` (release tooling) | `cli-release-smoke` runs against the native program (`mock_tls_proxy.rs`); the env audit exempts `STRADA_NATIVE_ENTRY` and `STRADA_NATIVE_ROOT`; adds `rcgen`, `rustls` (both already in the lock) |
 | `rust/crates/sb-door` (lower crate) | Windows `exec`: Node as a child, Ctrl+C and Ctrl+Break left to it, its exit code; `libc` on every target |
 
 `strada`, `strada.js`, `strada.ps1` and `strada.cmd` are unchanged: all go through `source-launcher.mjs`.
@@ -43,8 +44,13 @@ Linux programs are built on Ubuntu 22.04 (its glibc or newer); a Linux without g
 and `npm prune`, removed by `npm ci` and an uninstall purge.
 
 Download beside the target, SHA-256, unpack, ask the program its version, then rename the folder into place.
-The version before the new one is kept (a rollback needs no download), older ones are removed. What cannot be
-removed (a running program on Windows) is moved aside and removed by a later install or start.
+The version installed before the new one and the one started last (`.started` in the store) are kept, older ones
+are removed. What cannot be removed (a running program on Windows) is moved aside and removed by a later install
+or start. An `npm` update replaces the package folder: the programs are taken over from the folder npm sets aside.
+
+The program learns its install from `STRADA_NATIVE_ROOT` (its own place does not tell it where `node_modules` is
+a link). The Node that waits for the program moves to the file system root, so the process list does not name it
+as a second runtime.
 
 - Install and update reach it through `postinstall` (npm package, first `./strada`) and `postbuild`
   (`npm run build`, which both the Node and the Rust updater run). The updater's steps, messages, records and
@@ -53,7 +59,8 @@ removed (a running program on Windows) is moved aside and removed by a later ins
   first start with `STRADA_ENGINE=rust` fetches, if no install ever tried.
 - A failure prints `Strada: the native binary <v> was not installed (<reason>). Strada keeps running on Node.`
   once per version; a start says `there is no native binary <v> in this install` once more, because the
-  updater swallows the build's output. Markers: `.unavailable-<v>`, `.said-<v>`.
+  updater swallows the build's output. Markers: `.unavailable-<v>`, `.said-<v>`; in the temp folder when the
+  store cannot be written to.
 - A program of another version than `package.json` is never run: Node runs.
 
 ## Not proven, and what waits
@@ -65,8 +72,10 @@ removed (a running program on Windows) is moved aside and removed by a later ins
 - macOS: the tests are to be run there. Node sets no quarantine attribute on what it writes (not checked).
 - A checkout at a version that was never published has no archive and runs on Node.
 - `fetch` of Node follows no proxy variable unless `NODE_USE_ENV_PROXY` is set.
+- Without install scripts (npm 12, `--ignore-scripts`) an `npm` update loses the program before: the first start
+  downloads the new one.
+- The publish job waits for the builds: a failed macOS or Linux build stops the `npm publish` too.
 - A Node command finds a native runtime only by the runtime lock, as before (W10-SWT1).
-- The CLI release smoke does not pass on the native program: see below.
 
 ## Proof
 
@@ -79,9 +88,16 @@ Linux x64, Node 26.15.0, on a release build packed by `rust/ci/package-native.mj
   and left with 0 on SIGTERM.
 - Release acceptance with `STRADA_ENGINE=rust` and a 4.2.1018 package built from its commit: 3 of 3 proven.
   It starts `dist/index.js`, so it proves the package, not the native program.
-- CLI release smoke with `STRADA_ENGINE=rust`: `scripts/release/cli-release-smoke.mjs` passes, but starts
-  `src/index.ts` under Node itself. `strada-dev cli-release-smoke`, which drives the native program, fails at
-  its first scenario (`NO_HEALTHY_AI_PROVIDER`): its scripted provider is placed in Node's `fetch`
-  (W11-REL1's record). **This required proof is not met.**
+- CLI release smoke: `STRADA_ENGINE=rust STRADA_DEV_BINARY=<the installed program> strada-dev cli-release-smoke`
+  passes all five scenarios; without `STRADA_ENGINE` the Node path passes as before.
+  `scripts/release/cli-release-smoke.mjs` is unchanged and starts `src/index.ts` under Node itself.
+  For the native program the scripted provider answers behind a loopback `CONNECT` proxy named in `HTTPS_PROXY`,
+  under a certificate authority made for the run and named in `NODE_EXTRA_CA_CERTS`, both settings the product
+  already reads. No product code is involved. The staged install has no `src/`, and its `dist/index.js` fails,
+  so a hand-over to Node cannot pass.
 - `tests/w10_pkg1_install.rs`: right, wrong checksum, wrong version, cut off, missing platform, no release,
   no network; an install killed before each step; hand-off, signals, exit codes.
+- The independent check: a real `strada update` of a git checkout, with a fake `npm`, killed during and after
+  the build, and one failed and rolled back; the install started on both engines each time. Seven defects found
+  and repaired, each with a test.
+- `status` and `kill` against a running app: the same lines for both engines.
