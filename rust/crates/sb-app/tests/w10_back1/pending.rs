@@ -1,6 +1,6 @@
 //! A budget wait, an approval, a campaign revival and a cron trigger that are pending when the
-//! daemon is stopped: the next engine finds them in the stores, fires each once, and a further
-//! start fires none again.
+//! daemon is stopped: the next engine finds them in the stores, fires each once, and the first
+//! one, started again, fires none again.
 //!
 //! The rows are written into the stores the first daemon made, as it would have left them.
 
@@ -45,14 +45,6 @@ fn rows(place: &Place, file: &str, sql: &str, params: &[Value]) -> Vec<sb_js::js
 fn write(place: &Place, file: &str, sql: &str, params: &[Value]) {
     let database = sb_sqlite::open_database(&format!("{}/home/memory/{file}", place.root)).unwrap();
     assert!(sb_sqlite::run(&database, sql, params).unwrap() > 0, "{sql}");
-}
-
-fn count(place: &Place, file: &str, sql: &str) -> u64 {
-    let found = rows(place, file, sql, &[]);
-    match found.first().and_then(|row| row.get("n")) {
-        Some(Value::Number(n)) => *n as u64,
-        other => panic!("not a count: {other:?}"),
-    }
 }
 
 fn trigger(place: &Place, minutes_ago: u64) {
@@ -252,7 +244,8 @@ fn with_log(mut found: BTreeMap<&'static str, u64>, log: &str) -> BTreeMap<&'sta
     found
 }
 
-/// Runs one change of engine: what fired after it, and what a further start adds.
+/// Runs one change of engine and the change back: what fired after the first, and what the
+/// second adds.
 fn change(from: Engine, to: Engine) -> (BTreeMap<&'static str, u64>, Vec<String>) {
     let place = daemon_place();
     leave_pending(&place, from);
@@ -275,9 +268,10 @@ fn change(from: Engine, to: Engine) -> (BTreeMap<&'static str, u64>, Vec<String>
     let after = with_log(fired(&place, &pending), &next.stdout());
     stop(next);
 
-    // A further start, for as long as the latest of the four took to come.
+    // The change back, for as long as the latest of the four took to come: what the other engine
+    // fired is not fired again.
     let web = free_port();
-    let mut third = daemon(&place, to, web);
+    let mut third = daemon(&place, from, web);
     let started = Instant::now();
     while started.elapsed() < Duration::from_secs(150) {
         assert!(third.ended().is_none(), "{}", third.stderr());
@@ -290,7 +284,7 @@ fn change(from: Engine, to: Engine) -> (BTreeMap<&'static str, u64>, Vec<String>
             more.push(format!("{name}: {} then {count}", after[name]));
         }
     }
-    // The parked mission is not taken up a second time.
+    // Nor are the parked mission and the campaign taken up a second time.
     let parked = match &pending.parked {
         Value::String(id) => id.to_string_lossy(),
         other => panic!("not an id: {other:?}"),
@@ -298,7 +292,7 @@ fn change(from: Engine, to: Engine) -> (BTreeMap<&'static str, u64>, Vec<String>
     more.extend(
         output
             .lines()
-            .filter(|l| l.contains(REARMED) && l.contains(&parked))
+            .filter(|l| l.contains(REARMED) && l.contains(&parked) || l.contains(REVIVED))
             .map(str::to_owned),
     );
     stop(third);
@@ -323,7 +317,7 @@ pub fn all() {
         runs.into_iter().map(|r| r.join()).collect()
     });
     let mut wrong = Vec::new();
-    // What the original does with a further start of its own: the parked row keeps its marker,
+    // What the original does with a third start of its own: the parked row keeps its marker,
     // so a later boot says it re-arms it again.
     let mut reference: Option<Vec<String>> = None;
     for ((from, to), result) in pairs.iter().copied().zip(found) {
@@ -332,7 +326,7 @@ pub fn all() {
             continue;
         };
         let again: Vec<String> = again.iter().map(|line| unnamed(line)).collect();
-        println!("pending {from:?} to {to:?}: {after:?}, a further start adds {again:?}");
+        println!("pending {from:?} to {to:?}: {after:?}, the change back adds {again:?}");
         if after != once() {
             wrong.push(format!("{from:?} to {to:?}: {after:?}"));
         }
@@ -340,7 +334,7 @@ pub fn all() {
             None => reference = Some(again),
             Some(expected) if *expected != again => {
                 wrong.push(format!(
-                    "{from:?} to {to:?}: a further start adds {again:?}, the original {expected:?}"
+                    "{from:?} to {to:?}: the change back adds {again:?}, the original {expected:?}"
                 ));
             }
             Some(_) => {}

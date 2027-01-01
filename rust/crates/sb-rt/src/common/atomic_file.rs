@@ -62,34 +62,11 @@ fn retry_delay_ms(attempt: i32) -> f64 {
     RENAME_BASE_DELAY_MS * 2_f64.powi(attempt - 1)
 }
 
-/// For the crash matrix of a test build: a say before and after each rename that puts a file in
-/// place, with its phase and the file's name. The first hook stays.
-#[cfg(any(test, feature = "test-hooks"))]
-pub fn on_rename(hook: fn(&str, &str)) {
-    let _ = RENAME_HOOK.set(hook);
-}
-
-#[cfg(any(test, feature = "test-hooks"))]
-static RENAME_HOOK: std::sync::OnceLock<fn(&str, &str)> = std::sync::OnceLock::new();
-
-#[cfg_attr(not(any(test, feature = "test-hooks")), allow(unused_variables))]
-fn renaming(phase: &str, to: &str) {
-    #[cfg(any(test, feature = "test-hooks"))]
-    if let Some(hook) = RENAME_HOOK.get() {
-        hook(phase, to.rsplit('/').next().unwrap_or(to));
-    }
-}
-
 /// The paths are owned so that it can be [`start`]ed, as each call of it is.
 async fn rename_with_retry(from: String, to: String) -> Result<(), FsError> {
     let mut attempt = 1;
     loop {
-        renaming("before", &to);
-        let renamed = rename::rename(&from, &to);
-        if renamed.is_ok() {
-            renaming("after", &to);
-        }
-        let Err(error) = ready(renamed).await else {
+        let Err(error) = ready(rename::rename(&from, &to)).await else {
             return Ok(());
         };
         if attempt >= RENAME_ATTEMPTS || !is_transient(&error) {
@@ -103,9 +80,7 @@ async fn rename_with_retry(from: String, to: String) -> Result<(), FsError> {
 fn rename_with_retry_sync(from: &str, to: &str) -> Result<(), FsError> {
     let mut attempt = 1;
     loop {
-        renaming("before", to);
         let Err(error) = rename::rename(from, to) else {
-            renaming("after", to);
             return Ok(());
         };
         if attempt >= RENAME_ATTEMPTS || !is_transient(&error) {

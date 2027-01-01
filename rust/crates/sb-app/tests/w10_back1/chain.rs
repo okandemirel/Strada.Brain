@@ -1,6 +1,6 @@
 //! Node, Rust and Node again on the same stores, and Rust, Node, Rust, beside the original alone.
 
-use sb_replay::shadow::{Bench, Effects, Entry};
+use sb_replay::shadow::{Bench, Effects};
 
 use super::common::{Engine, bench, one_turn};
 use super::script::Web;
@@ -21,17 +21,6 @@ pub fn complaints(effects: &Effects) -> Vec<String> {
         })
         .map(str::to_owned)
         .collect()
-}
-
-pub fn places(bench: &Bench, web: u16) -> Vec<(String, &'static str)> {
-    vec![
-        (format!("{}/install/src", bench.root()), "<src>"),
-        (format!("{}/src", world::repository()), "<src>"),
-        (world::repository(), "<repo>"),
-        (bench.root(), "<root>"),
-        (bench.sink_origin().unwrap(), "<sink>"),
-        (web.to_string(), "<web>"),
-    ]
 }
 
 pub fn run_chain(bench: &Bench, web: u16, engines: &[Engine]) -> Vec<Effects> {
@@ -55,6 +44,12 @@ pub fn run_chain(bench: &Bench, web: u16, engines: &[Engine]) -> Vec<Effects> {
             bench.drive_here(&side, &input, None, script)
         }
         .unwrap_or_else(|e| panic!("step {i} ({}): {e}", engine.name()));
+        let unsound = super::whole::unsound(&bench.root());
+        assert!(
+            unsound.is_empty(),
+            "step {i} ({}): {unsound:?}",
+            engine.name()
+        );
         out.push(effects);
     }
     out
@@ -100,7 +95,10 @@ pub fn all() {
             if *engine == Rust {
                 differences.retain(|d| !compare::of_the_vector_index(d));
             }
-            println!("chain {chain:?} step {i}: {} differences", differences.len());
+            println!(
+                "chain {chain:?} step {i}: {} differences",
+                differences.len()
+            );
             wrong.extend(
                 differences
                     .into_iter()
@@ -114,13 +112,4 @@ pub fn all() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-}
-pub fn tree_names(effects: &Effects) -> Vec<String> {
-    effects
-        .tree
-        .iter()
-        .filter(|(_, e)| !matches!(e, Entry::Dir { .. }))
-        .map(|(n, _)| n.clone())
-        .filter(|n| !n.starts_with("project/") && !n.starts_with("install/"))
-        .collect()
 }

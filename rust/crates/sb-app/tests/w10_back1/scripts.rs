@@ -4,8 +4,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use sb_js::JsString;
-use sb_replay::shadow::{Bench, Input, Running, Seed, ShadowError};
-use sb_replay::sink::{Reply, Request};
+use sb_replay::shadow::{Bench, Input, Running, ShadowError};
+use sb_replay::sink::{Reply, Request, Responder};
 
 use super::common::bench;
 use super::script::Web;
@@ -42,10 +42,7 @@ pub struct World {
     gate: Gate,
 }
 
-fn provider(
-    kind: Kind,
-    gate: Gate,
-) -> impl Fn() -> Box<dyn FnMut(&Request) -> Option<Reply> + Send> {
+fn provider(kind: Kind, gate: Gate) -> impl Fn() -> Responder {
     const CALL: &str = r#"{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"delegate_analysis","arguments":{"task":"Count the scripts."}}}]},"done":true,"prompt_eval_count":10,"eval_count":3}"#;
     let answers = world::answers(|_| Some("Recorded reply.".to_owned()));
     move || {
@@ -124,10 +121,6 @@ impl World {
             input,
             gate,
         }
-    }
-
-    pub fn files(&self) -> &[(String, Seed)] {
-        &self.input.files
     }
 
     /// A held answer may go out.

@@ -8,8 +8,8 @@
 use std::path::PathBuf;
 
 use sb_app::core::auto_updater::parse_ps_runtime_processes;
-use sb_js::json::{self, Value};
 use sb_contracts::learning::types::{ErrorCategory, ErrorPattern};
+use sb_js::json::{self, Value};
 use sb_learning::learning::storage::learning_storage::LearningStorage;
 use sb_replay::{Case, Outcome, TempDir};
 use sb_sqlite::Db;
@@ -155,9 +155,18 @@ fn learning(input: &Value) -> Vec<(&'static str, String)> {
         let read = db.open(&file).unwrap();
         let mut found = vec![("done", json::stringify(&Value::Array(said)).unwrap())];
         for (name, sql) in [
-            ("schema", r"SELECT name, sql FROM sqlite_master WHERE name LIKE 'error_patterns\_%' ESCAPE '\' ORDER BY name"),
-            ("counts", "SELECT message_pattern AS message, occurrence_count AS count FROM error_patterns ORDER BY rowid"),
-            ("found", "SELECT rowid AS row FROM error_patterns_fts WHERE error_patterns_fts MATCH 'error' ORDER BY rowid"),
+            (
+                "schema",
+                r"SELECT name, sql FROM sqlite_master WHERE name LIKE 'error_patterns\_%' ESCAPE '\' ORDER BY name",
+            ),
+            (
+                "counts",
+                "SELECT message_pattern AS message, occurrence_count AS count FROM error_patterns ORDER BY rowid",
+            ),
+            (
+                "found",
+                "SELECT rowid AS row FROM error_patterns_fts WHERE error_patterns_fts MATCH 'error' ORDER BY rowid",
+            ),
         ] {
             let rows = db
                 .with(&read, move |c| sb_sqlite::all(c, sql, &[]))

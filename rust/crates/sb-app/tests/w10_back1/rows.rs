@@ -107,9 +107,10 @@ impl Browser {
         };
         let mut client = Web::open_as(running, web, &init)?;
         client.rest(running)?;
-        let known = client.frames.iter().find_map(|frame| {
-            Some((member(frame, "profileId")?, member(frame, "profileToken")?))
-        });
+        let known = client
+            .frames
+            .iter()
+            .find_map(|frame| Some((member(frame, "profileId")?, member(frame, "profileToken")?)));
         self.0 = self.0.take().or(known);
         for (i, text) in texts.iter().enumerate() {
             client.say(&text.as_str().into(), &format!("s{step}m{i}"), running)?;
@@ -173,6 +174,12 @@ fn steps(author: Engine) -> (u16, Bench, Vec<(Effects, Vec<String>)>) {
             bench.drive_here(&side, &input, None, script)
         }
         .unwrap_or_else(|e| panic!("step {number} ({}): {e}", engine.name()));
+        let unsound = super::whole::unsound(&bench.root());
+        assert!(
+            unsound.is_empty(),
+            "step {number} ({}): {unsound:?}",
+            engine.name()
+        );
         out.push((effects, frames));
     }
     (web, bench, out)
@@ -198,9 +205,21 @@ fn said(frames: &[String]) -> Vec<String> {
 fn assert_written(stores: &compare::Stores) {
     for (kind, section, holds) in [
         ("task", "home/memory/tasks.db rows tasks", "'Question 0?'"),
-        ("campaign", "home/memory/campaigns.db rows campaigns", "'drafting-gdd'"),
-        ("instinct", "home/memory/learning.db rows instincts", "'workflow_pattern'"),
-        ("session", "home/memory/agentdb/memory.db rows memories", "[user] Question 0?"),
+        (
+            "campaign",
+            "home/memory/campaigns.db rows campaigns",
+            "'drafting-gdd'",
+        ),
+        (
+            "instinct",
+            "home/memory/learning.db rows instincts",
+            "'workflow_pattern'",
+        ),
+        (
+            "session",
+            "home/memory/agentdb/memory.db rows memories",
+            "[user] Question 0?",
+        ),
         ("vector", "home/memory/agentdb/hnsw/vectors.f64", ""),
     ] {
         let lines = stores.get(section).map(Vec::as_slice).unwrap_or_default();
@@ -239,11 +258,17 @@ pub fn all() {
                 stores
                     .get("home/memory/learning.db rows instincts")
                     .map_or(0, |rows| {
-                        rows.iter().filter(|row| row.contains("'workflow_pattern'")).count()
+                        rows.iter()
+                            .filter(|row| row.contains("'workflow_pattern'"))
+                            .count()
                     })
             })
             .collect();
-        assert_eq!(rules.get(1..), Some(&[1, 1, 1][..]), "{author:?}: {rules:?}");
+        assert_eq!(
+            rules.get(1..),
+            Some(&[1, 1, 1][..]),
+            "{author:?}: {rules:?}"
+        );
         sides.push((replies, stores));
     }
     let mut wrong = Vec::new();

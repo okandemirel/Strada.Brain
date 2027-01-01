@@ -18,8 +18,8 @@ use super::daemons::{Place, Process, WebOf};
 use super::script::Web;
 use super::world;
 
-/// Between the answer to one message and the next message.
-const PAUSE: Duration = Duration::from_secs(2);
+/// Between the answer to one message and the next message, unless `SB_SOAK_PAUSE_MS` says.
+const PAUSE_MS: u64 = 2000;
 
 /// The chat takes a new identity after this many messages.
 const PER_CHAT: u64 = 20;
@@ -125,12 +125,21 @@ fn start(place: &Place, engine: Engine) -> Running {
     }
 }
 
-/// Stops it; what it said at the level of an error.
+/// Stops it; what it said at the level of an error. With `SB_SOAK_OUT`, all it said is added to
+/// `<that file>.log`.
 fn stop(mut running: Running) -> Vec<String> {
     running.daemon.signal("-TERM");
     let code = running.daemon.end();
     assert_eq!(code, Some(0), "{}", running.daemon.stderr());
     let said = running.daemon.stdout() + &running.daemon.stderr();
+    if let Some(mut log) = std::env::var_os("SB_SOAK_OUT") {
+        log.push(".log");
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log);
+        file.unwrap().write_all(said.as_bytes()).unwrap();
+    }
     said.lines()
         .filter(|l| l.contains("error\u{1b}") || l.contains("[error]"))
         .map(str::to_owned)
@@ -155,6 +164,7 @@ fn middle(samples: &[Sample], of: fn(&Sample) -> u64) -> u64 {
 pub fn run() {
     let minutes = setting("SB_SOAK_MINUTES", 10).max(1);
     let every = setting("SB_SOAK_SWITCH_MINUTES", 60).max(1);
+    let pause = Duration::from_millis(setting("SB_SOAK_PAUSE_MS", PAUSE_MS));
     let asked = std::env::var("SB_SOAK_ENGINE").unwrap_or_else(|_| "rust".to_owned());
     let mut engine = match asked.as_str() {
         "node" => Engine::Node,
@@ -182,7 +192,7 @@ pub fn run() {
     for minute in 1..=minutes {
         while started.elapsed() < Duration::from_secs(minute * 60) {
             messages += 1;
-            if messages % PER_CHAT == 0 {
+            if messages.is_multiple_of(PER_CHAT) {
                 running.chat = Web::connect(running.web);
             }
             let text = message(messages);
@@ -190,7 +200,7 @@ pub fn run() {
                 "/status" => running.chat.say_until(&text, "task", &mut running.daemon),
                 _ => running.chat.say_and_wait(&text, &mut running.daemon),
             }
-            std::thread::sleep(PAUSE);
+            std::thread::sleep(pause);
         }
         let sample = Sample {
             open_files: open_files(running.daemon.pid()),
@@ -219,12 +229,21 @@ pub fn run() {
     errors.extend(stop(running));
 
     // Growth: the last third of the run beside the first, past the first minute.
-    let settled = samples.get(1..).filter(|s| !s.is_empty()).unwrap_or(&samples);
+    let settled = samples
+        .get(1..)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&samples);
     let third = settled.len().div_ceil(3);
     let first = settled.get(..third).unwrap_or(settled);
     let last = settled.get(settled.len() - third..).unwrap_or(settled);
-    let files = (middle(first, |s| s.open_files), middle(last, |s| s.open_files));
-    let memory = (middle(first, |s| s.memory_kb), middle(last, |s| s.memory_kb));
+    let files = (
+        middle(first, |s| s.open_files),
+        middle(last, |s| s.open_files),
+    );
+    let memory = (
+        middle(first, |s| s.memory_kb),
+        middle(last, |s| s.memory_kb),
+    );
     // One engine's figures do not bound the other's.
     if asked != "switch" {
         if files.1 > files.0 + 20 {
@@ -238,7 +257,11 @@ pub fn run() {
         wrong.push(format!("tasks not completed: {left}"));
     }
     if !errors.is_empty() {
-        wrong.push(format!("{} error lines, the first: {}", errors.len(), errors[0]));
+        wrong.push(format!(
+            "{} error lines, the first: {}",
+            errors.len(),
+            errors[0]
+        ));
     }
     say(&format!(
         "messages {messages}, every one answered; open files {} then {}; memory {} then {} KB",

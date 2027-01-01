@@ -17,7 +17,7 @@ use super::world;
 
 /// A place with an install the daemons and commands share.
 pub struct Place {
-    scratch: TempDir,
+    _scratch: TempDir,
     pub sink: Sink,
     pub root: String,
     env: Vec<(String, String)>,
@@ -84,7 +84,7 @@ impl Place {
             std::fs::copy(built, &placed).unwrap();
         }
         Place {
-            scratch,
+            _scratch: scratch,
             sink,
             root,
             env,
@@ -99,7 +99,7 @@ impl Place {
 
     /// A source checkout stays in the folder it was started from, which is what the process
     /// list is matched by.
-    pub fn from_source(&mut self) {
+    pub fn as_a_checkout(&mut self) {
         for (name, value) in &mut self.env {
             if name == "STRADA_SOURCE_CHECKOUT" {
                 *value = "true".to_owned();

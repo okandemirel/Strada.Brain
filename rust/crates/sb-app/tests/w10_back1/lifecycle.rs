@@ -30,7 +30,7 @@ struct Running {
 fn launch(engine: Engine, by: By, args: &[&str]) -> Running {
     let mut place = Place::new();
     if by == By::List {
-        place.from_source();
+        place.as_a_checkout();
     }
     let web = free_port();
     let folder = if by == By::List { "install" } else { "project" };

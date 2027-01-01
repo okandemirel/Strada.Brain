@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use sb_js::Regex;
 use sb_replay::shadow::{Crash, Running, ShadowError, Side};
 
 use super::common::Engine;
@@ -26,23 +25,19 @@ pub fn is_write(point: &str) -> bool {
         return true;
     }
     let sql = rest.strip_prefix("sql ").unwrap_or_default();
+    // A store's schema is one text, which may begin with a comment.
+    if sql.starts_with("--") {
+        return true;
+    }
     let word = sql
         .split([' ', '('])
         .next()
         .unwrap_or_default()
         .to_ascii_uppercase();
-    ["INSERT", "UPDATE", "DELETE", "REPLACE", "COMMIT"].contains(&word.as_str())
-}
-
-/// The pid, counter and random text some files are named by are not part of the point, and a
-/// point is matched by its start.
-fn named(point: &str) -> String {
-    let mut random = Regex::new(
-        r"\.(abandoned\.\d+\.[0-9a-f]+|\d+\.\d+\.[0-9a-f]{8}\.tmp)$",
-        "",
-    )
-    .unwrap();
-    random.replace_with(point, |_| String::new()).unwrap()
+    [
+        "INSERT", "UPDATE", "DELETE", "REPLACE", "COMMIT", "CREATE", "ALTER", "DROP",
+    ]
+    .contains(&word.as_str())
 }
 
 /// The world of a kind with what it starts from on disk, kept under `start`.
@@ -92,8 +87,16 @@ pub fn points(engine: Engine, kind: Kind) -> BTreeMap<String, u32> {
     let mut counts = BTreeMap::new();
     for line in std::fs::read_to_string(trace.path()).unwrap().lines() {
         if is_write(line) {
-            *counts.entry(named(line)).or_insert(0) += 1;
+            *counts.entry(line.to_owned()).or_insert(0) += 1;
         }
+    }
+    // A sweep whose points do not hold the stores' own files has lost its hook.
+    for file in ["fs write vectors.f64", "fs write metadata.json"] {
+        let point = format!("before {file}");
+        assert!(
+            counts.contains_key(&point),
+            "{engine:?} {kind:?}: no {point}"
+        );
     }
     counts
 }
@@ -125,6 +128,12 @@ fn recover(world: &World, side: &Side) -> Result<(Stores, Vec<String>), String> 
         .map(|r| r.target.clone())
         .collect();
     Ok((compare::stores(&effects, &world.bench, world.web), asked))
+}
+
+/// What an engine that is stuck waits for, without the frames it was sent till then.
+fn stuck_at(error: &str) -> String {
+    let what = error.split("; frames").next().unwrap_or_default();
+    what.lines().next().unwrap_or_default().to_owned()
 }
 
 /// A difference the two engines have over the same remains that is not a lost or doubled write.
@@ -161,15 +170,18 @@ fn one(world: &World, killed: Engine, point: &str, nth: u32) -> Outcome {
     let (own, across) = match (own, across) {
         (Ok(own), Ok(across)) => (own, across),
         // The engine that was killed does not get going again either: nothing to hold the
-        // other one to but that it says the same.
+        // other one to but that it waits for the same.
         (Err(own), Err(across)) => {
-            return Outcome::BothStuck(format!(
-                "{}: {} / {}: {}",
-                killed.name(),
-                first_line(&own),
-                other.name(),
-                first_line(&across)
-            ));
+            let (own, across) = (stuck_at(&own), stuck_at(&across));
+            return if own == across {
+                Outcome::BothStuck(own)
+            } else {
+                Outcome::Differs(vec![format!(
+                    "{} is stuck: {own}; {}: {across}",
+                    killed.name(),
+                    other.name()
+                )])
+            };
         }
         (Err(e), Ok(_)) => {
             return Outcome::Differs(vec![format!(
@@ -200,10 +212,6 @@ fn one(world: &World, killed: Engine, point: &str, nth: u32) -> Outcome {
     }
 }
 
-fn first_line(text: &str) -> &str {
-    text.lines().next().unwrap_or_default()
-}
-
 struct Job {
     kind: Kind,
     killed: Engine,
@@ -211,7 +219,7 @@ struct Job {
     nth: u32,
 }
 
-/// Which times a point is stopped at.
+/// Which times a point is stopped at. `SB_BACK1_POINTS` keeps the points whose name holds it.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Reach {
     /// A few points of one script: what `cargo test` runs.
@@ -228,7 +236,9 @@ fn jobs(kinds: &[Kind], reach: Reach) -> Vec<Job> {
     for &kind in kinds {
         for killed in [Engine::Node, Engine::Rust] {
             let found = points(killed, kind);
-            for (index, (point, count)) in found.into_iter().enumerate() {
+            let only = std::env::var("SB_BACK1_POINTS").unwrap_or_default();
+            let found = found.into_iter().filter(|(point, _)| point.contains(&only));
+            for (index, (point, count)) in found.enumerate() {
                 let times: Vec<u32> = match reach {
                     Reach::Sample if index % 16 == 0 => vec![1],
                     Reach::Sample => Vec::new(),
@@ -318,9 +328,9 @@ pub fn run(kinds: &[Kind], reach: Reach) {
         "kills: {} run, {same} the same, {unreached} not reached, {differs} differ, {failed} failed, {stuck} stuck in both",
         results.len()
     );
-    // A point of a run that did not come again in the next one is no proof either way, but a
-    // sweep that mostly misses proves nothing.
-    assert!(differs == 0 && failed == 0 && unreached * 10 <= results.len());
+    // A point of a run that did not come again in the next one, or that neither engine goes on
+    // from, is no proof either way: a sweep with many of them proves nothing.
+    assert!(differs == 0 && failed == 0 && (unreached + stuck) * 10 <= results.len());
 }
 
 fn name(kind: Kind) -> &'static str {

@@ -53,11 +53,7 @@ impl Web {
     }
 
     /// As [`Web::open`], identifying itself with `init` (a browser that comes back).
-    pub fn open_as(
-        running: &mut Running<'_>,
-        port: u16,
-        init: &str,
-    ) -> Result<Web, ShadowError> {
+    pub fn open_as(running: &mut Running<'_>, port: u16, init: &str) -> Result<Web, ShadowError> {
         let mut socket = None;
         let mut last = String::new();
         running

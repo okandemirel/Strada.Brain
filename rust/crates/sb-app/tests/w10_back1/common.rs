@@ -9,9 +9,7 @@ use super::world;
 /// This binary is the Rust daemon: the crash points of its statements are armed first.
 pub fn daemon(args: &[String]) -> ! {
     sb_sqlite::on_statement(sb_replay::crash::sql_point);
-    sb_rt::common::atomic_file::on_rename(|phase, name| {
-        sb_replay::crash::point(&format!("{phase} fs rename {name}"));
-    });
+    super::files::arm();
     let install = std::env::var("STRADA_INSTALL_ROOT").expect("an install root");
     let code = sb_app::index::run(&install, args, Default::default());
     std::process::exit(i32::from(code));
@@ -26,13 +24,6 @@ pub fn bench() -> Bench {
                 .map_err(|e| e.to_string())
         })
     }))
-}
-
-/// A bench whose sink answers every chat with one reply.
-pub fn chat_bench() -> Bench {
-    bench()
-        .with_sink(world::answers(|_| Some("Recorded reply.".to_owned())))
-        .unwrap()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

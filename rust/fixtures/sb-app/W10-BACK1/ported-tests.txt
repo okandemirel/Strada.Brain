@@ -1,0 +1,5 @@
+# W10-BACK1 names no test of the original. No earlier unit's ported-tests.txt leaves a case to this
+# unit's files.
+# recorded case	replayed by
+rust daemon 0..2, ps listing 0..11	sb-app/tests/w10_back1_recorded.rs::the_lines_of_ps_taken_for_a_runtime
+learning 0..7 (with and without the full-text index)	sb-app/tests/w10_back1_recorded.rs::the_learning_store_with_and_without_the_index
