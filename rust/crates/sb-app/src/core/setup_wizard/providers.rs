@@ -50,7 +50,7 @@ fn or_null(value: Option<Value>) -> Value {
 impl SetupWizard {
     /// The providers whose key is in the environment, never in the request.
     fn configured_provider_keys(&self) -> Vec<(&'static str, String, Option<String>)> {
-        let env = &self.0.deps.env;
+        let env = self.env();
         let set = |key: &str| {
             env.get(key)
                 .map(|v| trim(v))
@@ -169,7 +169,7 @@ impl SetupWizard {
     pub(super) async fn handle_openai_subscription_status(&self) -> Result<Answer, InternalError> {
         let inspection = ensure_open_ai_subscription_auth(
             InspectOpenAiSubscriptionAuthOptions {
-                env: Some(self.0.deps.env.clone()),
+                env: Some(self.env()),
                 ..InspectOpenAiSubscriptionAuthOptions::default()
             },
             self.0.deps.auth_fetch.clone(),
@@ -217,7 +217,7 @@ impl SetupWizard {
         let deps = &self.0.deps;
         let inspection = inspect_claude_subscription_auth(InspectClaudeSubscriptionAuthOptions {
             auth_token: None,
-            env: Some(&deps.env),
+            env: Some(&self.env()),
             platform: Some(deps.platform.clone()),
             spawn_sync: Some(deps.spawn_sync.as_ref()),
         })

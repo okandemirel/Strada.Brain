@@ -84,7 +84,7 @@ impl TerminalWizardDeps {
     }
 
     fn env(&self, key: &str) -> Option<String> {
-        self.wizard.env.get(key).cloned()
+        self.wizard.env.borrow().get(key).cloned()
     }
 
     fn log(&self, text: &str) {

@@ -62,7 +62,7 @@ fn open_browser(url: &str, deps: &TerminalWizardDeps) {
     let (program, args) = get_browser_command(url, platform);
     let spawned =
         deps.commands
-            .spawn_detached(program, &args, &deps.wizard.env, platform == "win32");
+            .spawn_detached(program, &args, &deps.wizard.env(), platform == "win32");
     if spawned.is_err() {
         // The `error` event of the child, which comes after the call.
         let (terminal, url) = (deps.terminal.clone(), url.to_owned());
@@ -197,7 +197,7 @@ pub(super) fn ensure_web_setup_assets_ready(deps: &TerminalWizardDeps) -> bool {
     let npm = if windows { "npm.cmd" } else { "npm" };
     let run = |args: &[&str]| {
         deps.commands
-            .run_inherited(npm, args, &root, &deps.wizard.env, windows)
+            .run_inherited(npm, args, &root, &deps.wizard.env(), windows)
     };
 
     if std::fs::metadata(path::join(&[&root, "web-portal", "node_modules"])).is_err() {

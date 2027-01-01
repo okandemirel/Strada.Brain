@@ -133,6 +133,8 @@ fn reload_env(cli: &Cli, wizard: &SetupWizard) -> Result<(), Leave> {
         ..RuntimePathOptions::default()
     });
     environment::reload(&mut env, &file, &removed).map_err(Leave::thrown)?;
+    // It serves on until the app has started, and reads `process.env` at each request.
+    wizard.set_env(env.clone());
     sb_config::config::config::reset_config_cache();
     Ok(())
 }

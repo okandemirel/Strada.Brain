@@ -1,5 +1,5 @@
 //! A save of the setup wizard reaches what the start it hands over to reads: the shared lookups
-//! and the environment of a child. One test, in a program of its own: what is laid over the
+//! the environment of a child, and the wizard itself, which serves on. One test, in a program of its own: what is laid over the
 //! environment is the whole process's.
 #![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
@@ -22,7 +22,9 @@ use sb_rt::{Task, start};
 use w10_set1_world::{Browser, KIMI, Mock, World, free_port};
 
 /// What the boot found: the saved key through a lookup, and what a child is given.
-fn look() -> (Option<String>, String) {
+type Look = (Option<String>, String);
+
+fn look() -> Look {
     let mut child = Command::new("/bin/sh");
     runtime_paths::apply_env(&mut child);
     let said = child
@@ -65,7 +67,7 @@ fn a_saved_dotenv_reaches_the_shared_lookups_and_the_children() {
     deps.preflight = Mock::default().preflight();
     let wizard = world.wizard(deps, port);
 
-    let seen: Rc<RefCell<Option<(Option<String>, String)>>> = Rc::default();
+    let seen: Rc<RefCell<Option<Look>>> = Rc::default();
     let reached: Task<Result<(), ()>> = Task::pending();
     let (kept, done) = (seen.clone(), reached.clone());
     let boot: Boot = Rc::new(move |cli, _| {
@@ -102,6 +104,9 @@ fn a_saved_dotenv_reaches_the_shared_lookups_and_the_children() {
     let project = home.clone();
     sb_rt::run(async move {
         wizard.listen().await.unwrap();
+        // The providers whose key the wizard finds in `process.env`.
+        let listed = async || Browser { port }.get("/api/providers/models").await.body;
+        assert_eq!(listed().await, r#"{"providers":[]}"#);
         let reply = Browser { port }
             .save(&[
                 ("UNITY_PROJECT_PATH", &project),
@@ -114,6 +119,9 @@ fn a_saved_dotenv_reaches_the_shared_lookups_and_the_children() {
         let running = wizard.clone();
         let _ = start(async move { start_app(cli, "web".to_owned(), false, Some(running)).await });
         reached.await.unwrap();
+        // The wizard serves on until the app has started, and after a start that failed.
+        let after = listed().await;
+        assert!(after.contains(r#""name":"kimi""#), "{after}");
         wizard.shutdown().await;
         Ok::<_, ()>(())
     })
