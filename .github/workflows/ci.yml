@@ -194,6 +194,52 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The native program builds on every platform it is published for (the build of
+  # publish-npm.yml). Reported, not gating: the Version Bump workflow waits for
+  # this run, and the Rust engine is not yet the default.
+  native:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: darwin-arm64, runner: macos-15 }
+          - { platform: darwin-x64, runner: macos-15-intel }
+          - { platform: linux-x64, runner: ubuntu-22.04 }
+          - { platform: linux-arm64, runner: ubuntu-22.04-arm }
+          - { platform: win32-x64, runner: windows-2025-vs2026 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    continue-on-error: true
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build and archive the native program
+        run: |
+          export STRADA_BUILD_VERSION=$(node -p "require('./package.json').version")
+          # Git Bash finds its own Perl first, which cannot configure OpenSSL for MSVC.
+          if [ "$RUNNER_OS" = Windows ]; then export OPENSSL_SRC_PERL=C:/Strawberry/perl/bin/perl.exe; fi
+          (cd rust && { rustup show active-toolchain || rustup toolchain install; } && cargo build --release -p sb-app --bin strada)
+          program=rust/target/release/strada
+          [ -f "$program" ] || program="$program.exe"
+          test "$("$program" --strada-native-version)" = "$STRADA_BUILD_VERSION"
+          node rust/ci/package-native.mjs archive "$program" ${{ matrix.platform }} native-dist
+
   windows-verify:
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
     # Pinned: GitHub auto-redirects `windows-2025` to `windows-2025-vs2026` by
