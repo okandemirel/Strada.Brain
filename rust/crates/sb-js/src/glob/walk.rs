@@ -308,7 +308,7 @@ impl Tree {
 
     fn read_directory(&mut self, id: Id) {
         let path = PathBuf::from(self.full(id));
-        match crate::dir::read_dir_sorted(&path) {
+        match crate::dir::read_dir_sorted(crate::path::named(&path)) {
             Ok(entries) => {
                 for entry in entries {
                     let kind = match entry.kind {
@@ -350,7 +350,7 @@ impl Tree {
     /// The answer of an `lstat` already asked: whether the node was thought to exist is
     /// decided by who asks, and a listing of its parent since then does not stop it.
     fn lstat(&mut self, id: Id) -> bool {
-        match std::fs::symlink_metadata(self.full(id)) {
+        match std::fs::symlink_metadata(crate::path::named(&self.full(id))) {
             Ok(metadata) => {
                 let kind = file_type_bits(metadata.file_type());
                 let node = self.node_mut(id);

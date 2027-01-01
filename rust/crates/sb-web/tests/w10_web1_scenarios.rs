@@ -1193,7 +1193,7 @@ fn the_scenarios_of_the_original_run_the_same_on_the_port() {
     };
     let cases = fixtures
         .iter()
-        .flat_map(|fixture| sb_replay::load(std::path::Path::new(fixture)).unwrap());
+        .flat_map(|fixture| sb_replay::load_here(std::path::Path::new(fixture)).unwrap());
     let root = std::env::temp_dir().join(format!("sb-web-replay-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let root = sb_log::node_fs::canonicalize(&root)

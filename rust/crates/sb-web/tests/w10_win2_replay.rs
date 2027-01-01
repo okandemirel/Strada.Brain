@@ -98,7 +98,11 @@ impl Places {
     }
 
     fn here(&self, text: &str) -> String {
-        text.replace("$T", &self.root).replace("$B", &self.base)
+        // `$D` is the drive of the project on Windows, as `record.ts` has it.
+        let drive = if cfg!(windows) { &self.root[..1] } else { "C" };
+        text.replace("$D", drive)
+            .replace("$T", &self.root)
+            .replace("$B", &self.base)
     }
 
     fn masked(&self, text: &str) -> Value {

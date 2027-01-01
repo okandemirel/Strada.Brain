@@ -243,6 +243,15 @@ pub fn replay(cases: &[Case], mut run: impl FnMut(&Case) -> Outcome) -> Report {
             Some(Difference::whole(&expected, &actual))
         };
         if let Some(difference) = difference {
+            // TEMPORARY (W10-WIN2)
+            if cfg!(windows) {
+                eprintln!(
+                    "DIFF {} ({}): {}",
+                    case.name,
+                    case.op,
+                    difference.to_string().chars().take(600).collect::<String>()
+                );
+            }
             report.failed += 1;
             *report.failed_by_op.entry(case.op.clone()).or_default() += 1;
             report.first.get_or_insert_with(|| {

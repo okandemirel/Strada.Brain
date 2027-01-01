@@ -31,7 +31,9 @@ symlinkSync(join(base, "outside"), join(root, "away"), "dir");
 symlinkSync(join(root, "Docs"), join(root, "docs-link"), "dir");
 symlinkSync(join(root, ".env"), join(root, "plain.txt"), "file");
 
-const here = (text: string): string => text.replaceAll("$T", () => root).replaceAll("$B", () => base);
+/** `$D` is the drive of the project on Windows, so that `$D:x` is beside it on every machine. */
+const drive = process.platform === "win32" ? root.slice(0, 1) : "C";
+const here = (text: string): string => text.replaceAll("$D", () => drive).replaceAll("$T", () => root).replaceAll("$B", () => base);
 const masked = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null), (_, v) => (typeof v === "string" ? maskDir(maskDir(v, root), base, "$B") : v));
 
 /** A response that keeps the status, the content type and the body. */
@@ -59,7 +61,7 @@ const answered = async (call: (res: Kept) => unknown) => {
 
 const PATHS = [
   "Docs\\readme.md", "Docs/readme.md", "docs/README.MD", "Docs/readme.md.", "Docs/readme.md. .", "Docs/readme.md ", "Docs/readme.md::$DATA", "Docs/readme.md:s", "Docs./readme.md", "Docs\\.\\readme.md", "Docs\\..\\a b.txt", "a b.txt",
-  ".ENV", ".env.", ".env ", ".env::$DATA", ".env:x:y", "Docs\\..\\.env", "plain.txt", "node_modules\\p\\i.js", "NODE_MODULES/p/i.js", "node_modules./p", "node_modules:x", "C:Docs/readme.md", "C:\\elsewhere\\x.md", "c:/elsewhere/x.md", "D:x", "C:",
+  ".ENV", ".env.", ".env ", ".env::$DATA", ".env:x:y", "Docs\\..\\.env", "plain.txt", "node_modules\\p\\i.js", "NODE_MODULES/p/i.js", "node_modules./p", "node_modules:x", "$D:Docs/readme.md", "$D:", "Q:Docs/readme.md", "Q:\\elsewhere\\x.md", "q:/elsewhere/x.md", "Q:x", "Q:",
   "$T\\Docs\\readme.md", "$T/Docs/readme.md", "$T", "$T\\", "$B\\secret.txt", "\\\\srv\\share\\x", "//srv/share/x", "\\\\?\\$T\\Docs", "/Docs/readme.md", "\\Docs\\readme.md", "\\", "/", ".", ".\\", "..", "..\\project", "a..b", "nul", "NUL.md", "Docs/con", "Docs\\aux.md",
   "Docs/a<b.md", "Docs/a*b.md", "Docs/a|b.md", "Docs/a?b.md", "Docs/a\"b.md", "Docs\\", "Docs/", "Docs", "DOCS", "Docs.", "missing\\x.md", "missing", "Docs/readme.md/x.md", "Docs/readme.md\\", "Assets", "assets", "Assets\\", "away", "away\\o.txt", "docs-link", "docs-link\\readme.md", "DOCS-LINK/README.md",
   "1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/17/18/19/20/21", "1\\2\\3\\4\\5\\6\\7\\8\\9\\10\\11\\12\\13\\14\\15\\16\\17\\18\\19\\20\\21", "a\0b",
