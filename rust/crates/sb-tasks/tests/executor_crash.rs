@@ -42,7 +42,9 @@ fn set_clock(at: f64) {
     sb_rt::pass_virtual_time(behind as u64);
 }
 
-fn boot(root: &str) -> (Rc<TaskManager>, BackgroundExecutor) {
+type Booted = (Rc<TaskManager>, BackgroundExecutor, Rc<TaskCheckpointStore>);
+
+fn boot(root: &str) -> Booted {
     // Outside the compared folders.
     let log = std::env::temp_dir().join(format!("w8-crash-{}.log", std::process::id()));
     sb_log::logger::create_logger_with_console(
@@ -93,8 +95,9 @@ fn boot(root: &str) -> (Rc<TaskManager>, BackgroundExecutor) {
         Some(goals),
     );
     executor.set_task_manager(manager.clone());
-    manager.set_checkpoint_store(Rc::new(checkpoints));
-    (manager, executor)
+    let checkpoints = Rc::new(checkpoints);
+    manager.set_checkpoint_store(checkpoints.clone());
+    (manager, executor, checkpoints)
 }
 
 /// Raises the crash points; on request names each write first.
@@ -130,7 +133,7 @@ fn port_side() {
                         force_shared_planning: Some(true),
                         ..SubmitOptions::default()
                     };
-                    let (manager, _) = process.as_ref().unwrap();
+                    let (manager, ..) = process.as_ref().unwrap();
                     manager
                         .submit("c1", "web", words[1].as_str().unwrap(), options)
                         .unwrap();
@@ -151,10 +154,12 @@ fn port_side() {
         }
         // The process ends by itself: the stores close their files, as better-sqlite3 does at
         // exit. The executor and the manager hold each other until then.
-        if let Some((manager, executor)) = process.take() {
+        if let Some((manager, executor, checkpoints)) = process.take() {
             executor.abandon_timers();
             executor.abandon_task_manager();
             drop(manager);
+            // Closed here: Windows keeps the `-wal` of a store the exit finds open.
+            checkpoints.close_shared().unwrap();
         }
     })
     .unwrap();

@@ -89,7 +89,8 @@ async fn wait_until(trigger: &FileWatchTrigger, path: &str, timeout_ms: f64) -> 
 /// The trigger exposes no "ready": write probes until one is delivered.
 async fn until_watching(trigger: &FileWatchTrigger, dir: &str) {
     for i in 0..50 {
-        let probe = format!("{dir}/probe-{i}.cs");
+        // As the watcher names it: `path.join`.
+        let probe = sb_js::path::join(&[dir, &format!("probe-{i}.cs")]);
         fs::write(&probe, "probe").unwrap();
         if wait_until(trigger, &probe, 200.0).await {
             return;
@@ -111,7 +112,7 @@ async fn write_and_collect(
         fs::create_dir_all(sb_js::path::dirname(&file)).unwrap();
         fs::write(file, "noise").unwrap();
     }
-    let sentinel_path = format!("{root}/{sentinel}");
+    let sentinel_path = sb_js::path::join(&[root, sentinel]);
     fs::write(&sentinel_path, "real").unwrap();
     assert!(wait_until(trigger, &sentinel_path, 10_000.0).await);
     sleep(SETTLE_MS).await;
