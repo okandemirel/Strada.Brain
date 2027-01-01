@@ -205,6 +205,9 @@ fn resume(side: Side, bench: &Bench, web: u16, plan: &Shared, _restart: bool) ->
         life.step("before the sweep")?;
         life.after(100_000)?;
         life.step("the sweep")?;
+        // Past the wait the sweep's keep-alive set: the task runs again.
+        life.after(160_000)?;
+        life.step("the resumed run")?;
         Ok(())
     }));
     stage.finish(effects)
@@ -414,7 +417,7 @@ fn cache_keys(lines: &mut [String]) {
 fn measured(line: &str) -> String {
     // What is left of a wait depends on the milliseconds that really passed: to 10 seconds.
     let mut left = sb_js::Regex::new(
-        r#"(?<=\\?"(?:backoffMs|waitingOutProviderCooldownMs|storedInMs|waitMs)\\?":)-?\d+"#,
+        r#"(?<=\\?"(?:backoffMs|waitingOutProviderCooldownMs|waitMs)\\?":)-?\d+"#,
         "g",
     )
     .unwrap();
@@ -443,6 +446,21 @@ fn measured(line: &str) -> String {
                 .and_then(|n| n.parse().ok())
                 .unwrap();
             format!("~{}0000", (ms / 10_000.0).round())
+        })
+        .unwrap();
+    // What is left until a stored appointment, half an hour off, counts every real second
+    // since the start of the run: to the minute.
+    let mut stored = sb_js::Regex::new(r#"(?<=\\?"storedInMs\\?":)\d+"#, "g").unwrap();
+    let line = stored
+        .replace_with(&line, |at| {
+            let ms: f64 = at
+                .groups
+                .first()
+                .cloned()
+                .flatten()
+                .and_then(|n| n.parse().ok())
+                .unwrap();
+            format!("~{}min", (ms / 60_000.0).round())
         })
         .unwrap();
     let line = line.as_str();
@@ -498,7 +516,7 @@ fn measured(line: &str) -> String {
     let line = holder.replace_with(&line, |_| "<pid>".to_owned()).unwrap();
     // W4-RET1: the port's exact index scores in doubles, hnswlib in floats, which hold six
     // places.
-    let line = rounded(&line, r#""avgSimilarity":(\d+\.\d+)"#, 5);
+    let line = rounded(&line, r#""avgSimilarity":(\d+(?:\.\d+)?)"#, 5);
     rounded(
         &line,
         r#"\| '\["<uuid [^\]]*\]' \| (\d+\.\d+) \| 'invented-model'"#,
