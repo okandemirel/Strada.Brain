@@ -154,6 +154,74 @@ fn a_start_on_the_removed_teams_channel_is_refused() {
     );
 }
 
+/// What a launch answers to an old `.env`: the words and the exit code of the original, each of
+/// these run on both sides. Nothing here boots, and no runtime is found.
+#[test]
+fn a_launch_that_would_use_the_removed_teams_channel_is_refused() {
+    let (install, home) = (Install::new(), Home::new());
+    // The web port is taken, so that a launch that is not refused ends as well.
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let web = taken.local_addr().unwrap().port();
+    bootable(&install, &home, web, free_port());
+    home.program("ps", "exit 0");
+    home.program("lsof", "exit 1");
+    let dotenv = format!("{}/.env", install.root);
+    let base = fs::read_to_string(&dotenv).unwrap();
+    let in_env = |raw: &str| format!("Invalid channel type in DEFAULT_CHANNEL: {raw}.");
+    let named = |channel: &str| format!("Invalid channel type: {channel}.");
+    for (value, raw) in [("web,teams", "web,teams"), ("Teams", "teams")] {
+        fs::write(
+            &dotenv,
+            format!(
+                "{base}DEFAULT_CHANNEL={value}\nTEAMS_APP_ID=invented-app\nTEAMS_APP_TYPE=neither\n"
+            ),
+        )
+        .unwrap();
+        for (args, refusal) in [
+            (&[][..], in_env(raw)),
+            (&["--daemon"], in_env(raw)),
+            (&["restart"], in_env(raw)),
+            // An empty channel is none, and the saved one is looked at.
+            (&["restart", "--channel", ""], in_env(raw)),
+            // A named channel is judged itself, whatever is saved.
+            (&["restart", "--channel", "teams"], named("teams")),
+        ] {
+            let mut command = home.command(&install, Some("rust"), args);
+            command.env("STRADA_SOURCE_CHECKOUT", "true");
+            assert_eq!(
+                said(command.output().unwrap()),
+                (
+                    1,
+                    String::new(),
+                    format!("{refusal} Supported: web, telegram, discord, cli, slack\n")
+                ),
+                "{value} {args:?}"
+            );
+        }
+    }
+}
+
+/// `--teams` is no option any more, before a command name or alone.
+#[test]
+fn the_flag_of_the_removed_teams_channel_is_an_unknown_option() {
+    let (install, home) = (Install::new(), Home::new());
+    for args in [
+        &["--teams"][..],
+        &["--teams", "--daemon"],
+        &["--teams", "preset", "list"],
+    ] {
+        assert_eq!(
+            home.run(&install, Some("rust"), args),
+            (
+                1,
+                String::new(),
+                "error: unknown option '--teams'\n".to_owned()
+            ),
+            "{args:?}"
+        );
+    }
+}
+
 /// A name that stands only in `.env` is in `process.env`: a lookup of the shared kind finds
 /// `NODE_ENV=test` there, and the Unity sign-in refuses before it starts anything.
 #[test]
