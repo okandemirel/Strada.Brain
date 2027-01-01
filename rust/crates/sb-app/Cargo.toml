@@ -170,3 +170,8 @@ features = ["test-hooks"]
 [[test]]
 name = "w10_cmp1_shadow"
 harness = false
+
+# W10-CMP3: the test binary is also the daemon that is compared.
+[[test]]
+name = "w10_cmp3_shadow"
+harness = false

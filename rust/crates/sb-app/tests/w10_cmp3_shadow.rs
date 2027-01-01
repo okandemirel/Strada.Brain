@@ -11,15 +11,21 @@
 mod anchor;
 #[cfg(unix)]
 #[path = "w10_cmp1/expected.rs"]
+// Shared with W10-CMP1's test: each binary uses a part.
+#[allow(dead_code)]
 mod expected;
 #[cfg(unix)]
 #[path = "w10_cmp1/normal.rs"]
 mod normal;
 #[cfg(unix)]
 #[path = "w10_cmp1/script.rs"]
+// Shared with W10-CMP1's test: each binary uses a part.
+#[allow(dead_code)]
 mod script;
 #[cfg(unix)]
 #[path = "w10_cmp1/world.rs"]
+// Shared with W10-CMP1's test: each binary uses a part.
+#[allow(dead_code)]
 mod world;
 #[cfg(unix)]
 #[path = "w10_cmp3/run.rs"]
