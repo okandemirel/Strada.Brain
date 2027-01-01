@@ -211,10 +211,16 @@ fn saves_of_both_at_once_lose_nothing() {
     let mut node = Node::start(&dir, &env_path, "NODE_", EACH, 30_000);
     node.go();
     // On Windows a rename over a `.env` somebody has open for a moment is refused (`EPERM`),
-    // and neither side tries again: that save writes nothing and says so. Whatever was said to
-    // be saved must still be there.
-    let busy =
-        |said: &str| cfg!(windows) && said.contains("EPERM: operation not permitted, rename");
+    // and neither side tries again: that save writes nothing and says so. The same goes for the
+    // lock while the other side's removal of it is pending: the open is refused with `EPERM`,
+    // which is not `EEXIST`, so it is not waited for. Whatever was said to be saved must still
+    // be there.
+    let busy = |said: &str| {
+        cfg!(windows)
+            && (said.contains("EPERM: operation not permitted, rename")
+                || (said.contains("EPERM: operation not permitted, open")
+                    && said.contains(".env.lock")))
+    };
     let mut ours = 0;
     for i in 0..EACH {
         match save(&env_path, &format!("RUST_{i}={i}"), 30_000.0) {

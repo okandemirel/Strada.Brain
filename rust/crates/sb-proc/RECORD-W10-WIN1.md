@@ -407,3 +407,4 @@ Not verified on Windows itself: `short tls` (wine neither resets nor differs), `
 from SQLite's `winFullPathname`; CI had only the name), `g-414`'s count and the link-only lines of the
 other cases (wine makes no links). The `path-` values are derived, not recorded: under wine they pass
 with the project named directly. `scenario_replay` now prints every differing case's own difference.
+- `sb-config` `interop`, `saves_of_both_at_once_lose_nothing` (Windows only): a save may also fail with `EPERM` on opening `.env.lock` while the other side's removal of it is pending. The original throws every code but `EEXIST` from that open, so the save fails there too.
