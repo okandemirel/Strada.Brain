@@ -29,6 +29,17 @@ impl TempDir {
         Self::named(|pid, n| format!("sb-test-{}.{}", apart(pid), apart(n)))
     }
 
+    /// The folder `path`, made anew, removed with it. For a recording, whose result reads the
+    /// path: it is the same in every run.
+    pub fn fixed(path: &str) -> std::io::Result<Self> {
+        let dir = PathBuf::from(path);
+        if dir.exists() {
+            remove_tree(&dir)?;
+        }
+        std::fs::create_dir_all(&dir)?;
+        Ok(TempDir(plain(std::fs::canonicalize(dir)?)))
+    }
+
     fn named(name: impl Fn(u32, u32) -> String) -> std::io::Result<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::temp_dir().join(name(

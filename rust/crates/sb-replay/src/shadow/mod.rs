@@ -207,6 +207,17 @@ impl Bench {
         })
     }
 
+    /// As [`Bench::new`], with its scratch folder at `folder`, for runs that are laid beside a
+    /// recording: every run has the same paths. One such bench at a time.
+    pub fn at(folder: &str) -> io::Result<Bench> {
+        Ok(Bench {
+            scratch: TempDir::fixed(folder)?,
+            databases: None,
+            sink: None,
+            timeout: Duration::from_secs(300),
+        })
+    }
+
     /// Database files are compared by their definitions and rows, read with `dump`; without it
     /// they are compared byte for byte.
     pub fn with_databases(mut self, dump: DumpDatabase) -> Bench {

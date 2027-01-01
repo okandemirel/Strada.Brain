@@ -5,6 +5,9 @@
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 #[cfg(unix)]
+#[path = "w10_cmp3/anchor.rs"]
+mod anchor;
+#[cfg(unix)]
 #[path = "w10_cmp1/expected.rs"]
 mod expected;
 #[cfg(unix)]
@@ -58,8 +61,9 @@ mod run {
     /// The longest a held answer waits for its script.
     const HELD: Duration = Duration::from_secs(120);
 
-    pub fn bench() -> Bench {
-        Bench::new().unwrap().with_databases(Box::new(|file| {
+    /// One folder per script, so that a run has the paths of its recording (W10-CMP3).
+    pub fn bench(name: &str) -> Bench {
+        Bench::at(&format!("/tmp/sb-cmp/{name}")).unwrap().with_databases(Box::new(|file| {
             let connection = sb_sqlite::open_database(file).map_err(|e| e.to_string())?;
             sb_replay::schema::dump(|sql| {
                 sb_sqlite::all(&connection, sql, &[])
@@ -94,9 +98,9 @@ mod run {
 
     /// The first answer of a run takes three seconds: both sides then always send the progress
     /// note, which is due 1.5 s into a turn, and never a second one.
-    fn sink_bench() -> Bench {
+    fn sink_bench(name: &str) -> Bench {
         let answers = world::answers(|_| Some("Recorded reply.".to_owned()));
-        bench()
+        bench(name)
             .with_sink(move || {
                 let (mut answer, mut first) = (answers(), true);
                 Box::new(move |request| {
@@ -133,7 +137,7 @@ mod run {
     }
 
     fn fresh(name: &str, files: Vec<(String, Seed)>, text: &str, ready: fn(&str) -> bool) {
-        let bench = sink_bench();
+        let bench = sink_bench(name);
         let web = world::free_port();
         let mut input = world::input(&bench, web, &[]);
         input.files.extend(files);
@@ -154,7 +158,7 @@ mod run {
         let held = Arc::new((Mutex::new((false, false)), Condvar::new()));
         let gate = Arc::clone(&held);
         let answers = world::answers(|_| Some("Recorded reply.".to_owned()));
-        let bench = bench()
+        let bench = bench("cancel")
             .with_sink(move || {
                 let (mut answer, mut first) = (answers(), true);
                 let gate = Arc::clone(&gate);
@@ -197,7 +201,7 @@ mod run {
     pub fn delegation() {
         const CALL: &str = r#"{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"delegate_analysis","arguments":{"task":"Count the scripts."}}}]},"done":true,"prompt_eval_count":10,"eval_count":3}"#;
         let answers = world::answers(|_| Some("Recorded reply.".to_owned()));
-        let bench = bench()
+        let bench = bench("delegation")
             .with_sink(move || {
                 let (mut answer, mut first) = (answers(), true);
                 Box::new(move |request| {
@@ -262,7 +266,7 @@ mod run {
         // Half a pair (a client may send one), a whole one, and a NUL.
         let mut before = JsString::from_units(vec![0xd83d, 0x20, 0xd83d, 0xde80, 0x20, 0]);
         before.push_str("\u{15f}ehir, and what did I ask before?");
-        let bench = sink_bench();
+        let bench = sink_bench("written");
         let web = world::free_port();
         let input = world::input(&bench, web, &[]);
         bench
@@ -296,8 +300,11 @@ mod run {
         expected: &[super::expected::Expected],
         mut run: impl FnMut(Side) -> (Effects, Vec<String>),
     ) {
+        // W10-CMP3: a recording asks for the original of one script alone.
+        if std::env::var_os("SB_CMP3_RECORD").is_some() && super::anchor::recording(name).is_none() {
+            return;
+        }
         let (a, a_frames) = run(world::original());
-        let (b, b_frames) = run(world::port_side());
         let places = || {
             vec![
                 (format!("{}/install/src", bench.root()), "<src>"),
@@ -305,10 +312,19 @@ mod run {
                 (world::repository(), "<repo>"),
                 (bench.root(), "<root>"),
                 (bench.sink_origin().unwrap(), "<sink>"),
+                (
+                    bench.sink_origin().unwrap().replace("http://", ""),
+                    "<sink-host>",
+                ),
                 (web.to_string(), "<web>"),
             ]
         };
         let original = super::normal::sections(&a, &a_frames, places());
+        if let Some(out) = super::anchor::recording(name) {
+            super::anchor::record(&out, name, &original);
+            return;
+        }
+        let (b, b_frames) = run(world::port_side());
         let port = super::normal::sections(&b, &b_frames, places());
         let report = super::normal::report(&original, &port);
         if let Ok(out) = std::env::var("SB_CMP1_REPORT") {
@@ -317,7 +333,12 @@ mod run {
             std::fs::write(format!("{out}.original"), super::normal::written(&original)).unwrap();
             std::fs::write(format!("{out}.port"), super::normal::written(&port)).unwrap();
         }
-        let left = super::normal::against(report, expected);
+        let mut left = super::normal::against(report, expected);
+        // W10-CMP3: both also against what was recorded of the original.
+        if super::anchor::recorded(name).is_some() {
+            left.extend(super::anchor::against(name, "original", &original, &[]));
+            left.extend(super::anchor::against(name, "port", &port, expected));
+        }
         assert!(
             left.is_empty(),
             "{name}: {} differences:\n{}",
