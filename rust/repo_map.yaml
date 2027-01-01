@@ -34,7 +34,7 @@ nodes:
   backup:
     purpose: "Database backup and restore."
     entrypoints: ["rust/crates/sb-backup/src/lib.rs"]
-    depends_on: ["js", "log", "sqlite", "values"]
+    depends_on: ["js", "log", "proc", "sqlite", "values"]
     contracts: ["path-containment"]
     read_when:
       - "taking or restoring a database backup"
@@ -106,7 +106,7 @@ nodes:
   devtools:
     purpose: "Release tooling: release acceptance, the smokes and the environment audit (not shipped)."
     entrypoints: ["rust/crates/sb-devtools/src/lib.rs", "rust/crates/sb-devtools/src/main.rs"]
-    depends_on: ["contracts", "js", "log", "net", "providers", "replay", "retrieval", "rt", "sqlite", "unity"]
+    depends_on: ["contracts", "js", "log", "net", "proc", "providers", "replay", "retrieval", "rt", "sqlite", "unity"]
     contracts: ["file-size"]
     read_when:
       - "a release smoke, the release acceptance or the environment audit"
@@ -268,7 +268,7 @@ nodes:
   replay:
     purpose: "Record a case from the TypeScript original and replay it against Rust."
     entrypoints: ["rust/crates/sb-replay/src/lib.rs"]
-    depends_on: ["js"]
+    depends_on: ["js", "log"]
     contracts: []
     read_when:
       - "the Report of a replayed case"
