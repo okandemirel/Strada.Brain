@@ -103,7 +103,9 @@ pub fn validate_unity_path(input_path: &str) -> ValidationResult {
     // `realpathSync`: on Windows it takes `..` out of the text first, elsewhere out of the real
     // path walked so far.
     let real = if cfg!(windows) {
-        sb_log::node_fs::realpath_js(trimmed).ok().map(PathBuf::from)
+        sb_log::node_fs::realpath_js(trimmed)
+            .ok()
+            .map(PathBuf::from)
     } else {
         realpath_sync(trimmed, "/").ok().map(PathBuf::from)
     };

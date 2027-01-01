@@ -12,7 +12,11 @@ pub const VERSION_ARGUMENT: &str = "--strada-native-version";
 /// Where `scripts/native-binary.mjs` keeps the programs, below the install root.
 const STORE: [&str; 2] = ["node_modules", ".strada-native"];
 /// `programName`.
-const PROGRAM: &str = if cfg!(windows) { "strada.exe" } else { "strada" };
+const PROGRAM: &str = if cfg!(windows) {
+    "strada.exe"
+} else {
+    "strada"
+};
 
 /// The install `scripts/native-binary.mjs` started this program for, which the program's own
 /// place does not tell where that install's `node_modules` is a link to another's.
@@ -114,7 +118,10 @@ mod tests {
         let (_folder, root) = install("2.0.0", &["1.0.0"]);
         assert_eq!(
             child_program(&root, "old", true, "/n/node"),
-            ("/n/node".to_owned(), vec![path::join(&[&root, "dist", "index.js"])])
+            (
+                "/n/node".to_owned(),
+                vec![path::join(&[&root, "dist", "index.js"])]
+            )
         );
     }
 

@@ -4,10 +4,10 @@
 // Two test binaries use this, each some of it.
 #![allow(dead_code)]
 
+use sb_log::node_fs::{set_mode, symlink};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::fs;
-use sb_log::node_fs::{set_mode, symlink};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
