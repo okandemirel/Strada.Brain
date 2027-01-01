@@ -79,7 +79,14 @@ fn main() {
         Ok("kill") => kill::run(&kill::asked_kinds(), kill::Reach::All),
         Ok("kill-last") => kill::run(&kill::asked_kinds(), kill::Reach::Last),
         Ok("kill-sample") => kill::run(&[scripts::Kind::Chat], kill::Reach::Sample),
-        _ => chain::all(),
+        // The kill sweeps, the whole-home comparison and the soak are asked for by name.
+        _ => {
+            chain::all();
+            rows::all();
+            lock::all();
+            lifecycle::all();
+            pending::all();
+        }
     }
 }
 

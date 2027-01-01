@@ -48,6 +48,10 @@ impl Place {
         env.retain(|(k, _)| k != "STRADA_INSTALL_ROOT");
         // The daemons here are only started and stopped: nothing is indexed.
         env.push(("STRADA_VAULT_ENABLED".to_owned(), "false".to_owned()));
+        // A start asks whether the dashboard's port is free, with the dashboard off too: a port of
+        // its own, and not the one every other daemon on the machine asks for.
+        env.retain(|(k, _)| k != "DASHBOARD_PORT");
+        env.push(("DASHBOARD_PORT".to_owned(), world::free_port().to_string()));
         env.push(("STRADA_INSTALL_ROOT".to_owned(), format!("{root}/install")));
         std::fs::create_dir_all(format!("{root}/install")).unwrap();
         // An install with sources of its own: the original takes the folder its `src` lies in

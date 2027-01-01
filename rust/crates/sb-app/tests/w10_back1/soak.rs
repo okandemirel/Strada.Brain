@@ -205,8 +205,7 @@ pub fn run() {
             writeln!(file, "{line}").unwrap();
         }
     };
-    let mut place = Place::new();
-    place.set("DASHBOARD_PORT", &world::free_port().to_string());
+    let place = Place::new();
     say(&format!("soak: {minutes} minutes, engine {asked}"));
     say("minute\tengine\topen_files\tmemory_kb\thome_bytes\tmessages\ttasks");
 

@@ -120,11 +120,13 @@ files 81 and memory 327588 KB in every minute; start-up indexing took 424 s befo
 
 ## How it is run
 
-`SB_BACK1=<mode> cargo test -q --features test-hooks --test w10_back1` from `rust/`.
+`SB_BACK1=<mode> cargo test -q --features test-hooks --test w10_back1` from `rust/`. With no mode it runs
+`chain`, `rows`, `lock`, `lifecycle` and `pending`, about 16 minutes here; `whole`, the kills and the soak
+are asked for by name.
 
 | Mode | What |
 |---|---|
-| `chain` (default) | Node, Rust, Node and Rust, Node, Rust beside Node alone: the memory folder after each step |
+| `chain` | Node, Rust, Node and Rust, Node, Rust beside Node alone: the memory folder after each step |
 | `whole` | the five scripts (`SB_BACK1_KINDS`) over the same chains: everything left in the home and the project |
 | `rows` | rows one engine wrote, read and continued by Node |
 | `pending` | budget wait, approvals, campaign revival, cron trigger over the change and the change back |
