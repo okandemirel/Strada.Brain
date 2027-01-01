@@ -31,6 +31,16 @@ const RECORDERS = [
   ["sb-verify/W4-VER3", "record.ts", "cases"],
   ["sb-verify/W4-VER3", "record.ts", "heldout", "90211"],
   ["sb-verify/W4-VER3", "check.ts", "check"],
+  // W10-WIN2.
+  ["sb-agent/W8-AG1", "world.ts", "world"],
+  ["sb-agent/W8-AG2", "turn.ts", "turn"],
+  ["sb-agent/W8-AG2", "held.ts", "held"],
+  ["sb-browser/W6-BRW", "scenarios.ts", "scenarios"],
+  ["sb-toolset/W7-SET", "record.ts", "cases"],
+  ["sb-tools/W6-TOOL1", "record.ts", "scenarios"],
+  ["sb-tools/W6-TOOL1", "record-heldout.ts", "heldout"],
+  ["sb-tools/W6-TOOL2/vault", "record.ts", "scenarios"],
+  ["sb-tools/W6-TOOL2/vault", "record-heldout.ts", "heldout"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 240_000;
@@ -184,7 +194,7 @@ if (!windows || linksWork()) {
       // nothing reaches the upload from a run that failed or was cut off.
       const aside = join(temp, "recorded", unit, name);
       mkdirSync(aside, { recursive: true });
-      const log = join(out, `${unit.replace("/", "-")}-${name}.log`);
+      const log = join(out, `${unit.replaceAll("/", "-")}-${name}.log`);
       const started = Date.now();
       const code = await record(join(fixtures, script), join(aside, `${name}.full.json`), seed, log);
       say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
