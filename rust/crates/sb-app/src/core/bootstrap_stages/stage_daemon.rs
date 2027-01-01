@@ -350,6 +350,8 @@ pub fn initialize_daemon_heartbeat_stage(
                 Some(Rc::new(move |name: &str| env.get(name).cloned())),
                 Default::default(),
             ));
+            #[cfg(feature = "test-hooks")]
+            crate::core::test_edges::budget_built(Rc::as_ptr(&manager).addr());
             daemon_storage.migrate_budget_source()?;
             manager
         }

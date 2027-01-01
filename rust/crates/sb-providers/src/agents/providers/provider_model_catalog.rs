@@ -126,6 +126,18 @@ fn served_model(model: &Value) -> ServedModel {
 
 type Listener = Rc<dyn Fn()>;
 
+#[cfg(feature = "test-hooks")]
+thread_local! {
+    static CREATED: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The address of each catalog [`ProviderModelCatalog::create`] made on this thread.
+#[cfg(feature = "test-hooks")]
+#[must_use]
+pub fn created_catalogs() -> Vec<usize> {
+    CREATED.with_borrow(Clone::clone)
+}
+
 pub struct ProviderModelCatalog {
     load: Load,
     listeners: RefCell<Vec<(u64, Listener)>>,
@@ -200,6 +212,8 @@ impl ProviderModelCatalog {
         let catalog = Self::new(options);
         let init = start(catalog.clone().init());
         init.await?;
+        #[cfg(feature = "test-hooks")]
+        CREATED.with_borrow_mut(|made| made.push(Rc::as_ptr(&catalog).addr()));
         Ok(catalog)
     }
 

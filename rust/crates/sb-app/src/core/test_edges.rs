@@ -14,6 +14,10 @@ pub type ChannelFactory = Rc<dyn Fn() -> Rc<dyn HubMember>>;
 struct Edges {
     channel: Option<ChannelFactory>,
     no_framework_targets: bool,
+    /// The address of each unified budget manager the boot built.
+    budgets: Vec<usize>,
+    /// The address of the manager each wiring of model selection was handed.
+    selection_budgets: Vec<usize>,
 }
 
 thread_local! {
@@ -28,6 +32,19 @@ pub fn replace_channel(channel: ChannelFactory) {
 /// `frameworkVaultTargets` offers no target from now on.
 pub fn no_framework_vault_targets() {
     EDGES.with_borrow_mut(|edges| edges.no_framework_targets = true);
+}
+
+pub(crate) fn budget_built(at: usize) {
+    EDGES.with_borrow_mut(|edges| edges.budgets.push(at));
+}
+
+pub(crate) fn selection_wired(budget: usize) {
+    EDGES.with_borrow_mut(|edges| edges.selection_budgets.push(budget));
+}
+
+/// The managers built, and those handed to model selection, since the last [`reset`].
+pub fn budgets() -> (Vec<usize>, Vec<usize>) {
+    EDGES.with_borrow(|edges| (edges.budgets.clone(), edges.selection_budgets.clone()))
 }
 
 /// Every replacement is undone.

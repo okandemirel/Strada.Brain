@@ -1,0 +1,127 @@
+# Cases of the original tests for this unit's files: ported (linux and macOS alike) or left.
+
+# golden runs
+
+# src/tests/integration/auto-updater-flow.test.ts
+should complete full lockfile lifecycle	sb-app/tests/w10_itg2_flows.rs::auto_updater_flow::should_complete_full_lockfile_lifecycle
+should integrate ChannelActivityRegistry for idle detection	sb-app/tests/w10_itg2_flows.rs::auto_updater_flow::should_integrate_channel_activity_registry_for_idle_detection
+should shutdown cleanly without errors	sb-app/tests/w10_itg2_flows.rs::auto_updater_flow::should_shutdown_cleanly_without_errors
+should detect install method based on directory contents	sb-app/tests/w10_itg2_flows.rs::auto_updater_flow::should_detect_install_method_based_on_directory_contents
+
+# src/tests/integration/error-recovery.test.ts
+should recover from missing using directive (CS0246)	sb-app/tests/w10_itg2_flows.rs::error_recovery::cs0246_type_or_namespace_not_found::should_recover_from_missing_using_directive_cs0246
+should recover from typo in type name	sb-app/tests/w10_itg2_flows.rs::error_recovery::cs0246_type_or_namespace_not_found::should_recover_from_typo_in_type_name
+should recover from undefined variable	sb-app/tests/w10_itg2_flows.rs::error_recovery::cs0103_undefined_symbol::should_recover_from_undefined_variable
+should handle method not found on type	sb-app/tests/w10_itg2_flows.rs::error_recovery::cs1061_missing_member::should_handle_method_not_found_on_type
+should recover from multiple compilation errors in sequence	sb-app/tests/w10_itg2_flows.rs::error_recovery::multi_error_recovery::should_recover_from_multiple_compilation_errors_in_sequence
+should analyze build errors and provide recovery hints	sb-app/tests/w10_itg2_flows.rs::error_recovery::error_analysis_integration::should_analyze_build_errors_and_provide_recovery_hints
+should track error patterns across multiple build attempts	sb-app/tests/w10_itg2_flows.rs::error_recovery::error_analysis_integration::should_track_error_patterns_across_multiple_build_attempts
+should suggest adding using directive for missing type	sb-app/tests/w10_itg2_flows.rs::error_recovery::recovery_strategy_patterns::should_suggest_adding_using_directive_for_missing_type
+should suggest fixing null safety issues	sb-app/tests/w10_itg2_flows.rs::error_recovery::recovery_strategy_patterns::should_suggest_fixing_null_safety_issues
+should pass error details back to LLM for analysis	sb-app/tests/w10_itg2_flows.rs::error_recovery::error_recovery_with_tool_results::should_pass_error_details_back_to_llm_for_analysis
+should handle build timeout gracefully	sb-app/tests/w10_itg2_flows.rs::error_recovery::edge_cases::should_handle_build_timeout_gracefully
+should handle unrecoverable errors	sb-app/tests/w10_itg2_flows.rs::error_recovery::edge_cases::should_handle_unrecoverable_errors
+
+# src/tests/integration/file-build-flow.test.ts
+writes the file the run asked for, and reports the tool's own result	sb-app/tests/w10_itg2_flows.rs::file_build_flow::what_the_run_actually_produced::writes_the_file_the_run_asked_for_and_reports_the_tools_own_result
+a scripted tool name is not evidence: a walled write names the tool and writes nothing	sb-app/tests/w10_itg2_flows.rs::file_build_flow::what_the_run_actually_produced::a_scripted_tool_name_is_not_evidence_a_walled_write_names_the_tool_and_writes_nothing
+edits an existing file and reports what changed	sb-app/tests/w10_itg2_flows.rs::file_build_flow::what_the_run_actually_produced::edits_an_existing_file_and_reports_what_changed
+should request confirmation before write operations	sb-app/tests/w10_itg2_flows.rs::file_build_flow::dm_policy_confirmation::should_request_confirmation_before_write_operations
+should cancel operation when user declines confirmation	sb-app/tests/w10_itg2_flows.rs::file_build_flow::dm_policy_confirmation::should_cancel_operation_when_user_declines_confirmation
+should require confirmation for different write operations	sb-app/tests/w10_itg2_flows.rs::file_build_flow::dm_policy_confirmation::should_require_confirmation_for_different_write_operations
+should reject write operations in read-only mode	sb-app/tests/w10_itg2_flows.rs::file_build_flow::read_only_mode::should_reject_write_operations_in_read_only_mode
+reports the build that actually ran: a valid project succeeds	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::reports_the_build_that_actually_ran_a_valid_project_succeeds (waiting: behind LOCAL_DOTNET_TESTS as the original; no .NET SDK here, not run)
+…and the same assertion FAILS for a broken project	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::and_the_same_assertion_fails_for_a_broken_project (waiting: behind LOCAL_DOTNET_TESTS as the original; no .NET SDK here, not run)
+a warning is a warning, not a failure	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::a_warning_is_a_warning_not_a_failure (waiting: behind LOCAL_DOTNET_TESTS as the original; no .NET SDK here, not run)
+writes three files and builds once: every file landed and the build passed	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::writes_three_files_and_builds_once_every_file_landed_and_the_build_passed (waiting: behind LOCAL_DOTNET_TESTS as the original; no .NET SDK here, not run)
+
+# src/tests/integration/model-selection-wiring.test.ts
+hands the scheduler the shared budget manager and the served catalog, and stops it at shutdown	sb-testkit/tests/model_selection_wiring.rs::hands_the_scheduler_the_shared_budget_manager_and_the_served_catalog_and_stops_it_at_shutdown
+
+# src/tests/integration/multi-channel.test.ts
+should handle messages from Telegram and Discord simultaneously	sb-app/tests/w10_itg2_flows.rs::multi_channel::concurrent_message_handling::should_handle_messages_from_telegram_and_discord_simultaneously
+should handle tool calls from both channels	sb-app/tests/w10_itg2_flows.rs::multi_channel::concurrent_message_handling::should_handle_tool_calls_from_both_channels
+should maintain separate sessions for different channels	sb-app/tests/w10_itg2_flows.rs::multi_channel::session_isolation::should_maintain_separate_sessions_for_different_channels
+should maintain separate sessions for different chats on the same channel	sb-app/tests/w10_itg2_flows.rs::multi_channel::session_isolation::should_maintain_separate_sessions_for_different_chats_on_the_same_channel
+should use provider streaming for Discord if enabled	sb-app/tests/w10_itg2_flows.rs::multi_channel::channel_specific_features::should_use_provider_streaming_for_discord_if_enabled
+should use confirmation dialogs appropriately per channel	sb-app/tests/w10_itg2_flows.rs::multi_channel::channel_specific_features::should_use_confirmation_dialogs_appropriately_per_channel
+should handle rapid messages from multiple channels	sb-app/tests/w10_itg2_flows.rs::multi_channel::load_handling::should_handle_rapid_messages_from_multiple_channels
+
+# src/tests/integration/rag-search.test.ts
+should execute code_search and return semantic results	sb-app/tests/w10_itg2_flows.rs::rag_search::basic_rag_search_flow::should_execute_code_search_and_return_semantic_results
+should search with kind filter when specified	sb-app/tests/w10_itg2_flows.rs::rag_search::basic_rag_search_flow::should_search_with_kind_filter_when_specified
+should search with file pattern filter when specified	sb-app/tests/w10_itg2_flows.rs::rag_search::basic_rag_search_flow::should_search_with_file_pattern_filter_when_specified
+should return reranked results with final scores	sb-app/tests/w10_itg2_flows.rs::rag_search::reranking_and_scoring::should_return_reranked_results_with_final_scores
+should apply minimum score threshold	sb-app/tests/w10_itg2_flows.rs::rag_search::reranking_and_scoring::should_apply_minimum_score_threshold
+should inject RAG context into LLM system prompt	sb-app/tests/w10_itg2_flows.rs::rag_search::context_integration_with_llm::should_inject_rag_context_into_llm_system_prompt
+should format RAG results for LLM context	sb-app/tests/w10_itg2_flows.rs::rag_search::context_integration_with_llm::should_format_rag_results_for_llm_context
+should handle empty search results gracefully	sb-app/tests/w10_itg2_flows.rs::rag_search::rag_tool_error_handling::should_handle_empty_search_results_gracefully
+should handle RAG pipeline errors	sb-app/tests/w10_itg2_flows.rs::rag_search::rag_tool_error_handling::should_handle_rag_pipeline_errors
+should combine RAG search with file read for detailed view	sb-app/tests/w10_itg2_flows.rs::rag_search::complex_rag_scenarios::should_combine_rag_search_with_file_read_for_detailed_view
+should handle multiple related RAG searches in one conversation	sb-app/tests/w10_itg2_flows.rs::rag_search::complex_rag_scenarios::should_handle_multiple_related_rag_searches_in_one_conversation
+should respect RAG search limits	sb-app/tests/w10_itg2_flows.rs::rag_search::complex_rag_scenarios::should_respect_rag_search_limits
+
+# src/tests/integration/strada-unity-fixture.test.ts
+generates a Strada module, analyzes it, and compiles in Unity	sb-app/tests/w10_itg2_flows.rs::strada_unity_fixture::generates_a_strada_module_analyzes_it_and_compiles_in_unity (waiting: behind LOCAL_UNITY_FIXTURE_TESTS as the original; no Unity here, not run)
+
+# src/tests/integration/telegram-flow.test.ts
+should receive message and send response	sb-app/tests/w10_itg2_flows.rs::telegram_flow::basic_message_flow::should_receive_message_and_send_response
+should handle messages with markdown formatting	sb-app/tests/w10_itg2_flows.rs::telegram_flow::basic_message_flow::should_handle_messages_with_markdown_formatting
+should execute file_read tool when LLM requests it	sb-app/tests/w10_itg2_flows.rs::telegram_flow::tool_call_flow_file_read::should_execute_file_read_tool_when_llm_requests_it
+should handle file not found error gracefully	sb-app/tests/w10_itg2_flows.rs::telegram_flow::tool_call_flow_file_read::should_handle_file_not_found_error_gracefully
+should handle multiple file reads in sequence	sb-app/tests/w10_itg2_flows.rs::telegram_flow::tool_call_flow_file_read::should_handle_multiple_file_reads_in_sequence
+should write file when LLM requests it	sb-app/tests/w10_itg2_flows.rs::telegram_flow::tool_call_flow_file_write::should_write_file_when_llm_requests_it
+should maintain conversation context within a session	sb-app/tests/w10_itg2_flows.rs::telegram_flow::session_management::should_maintain_conversation_context_within_a_session
+should isolate sessions between different chats	sb-app/tests/w10_itg2_flows.rs::telegram_flow::session_management::should_isolate_sessions_between_different_chats
+should process messages with proper channel integration	sb-app/tests/w10_itg2_flows.rs::telegram_flow::rate_limiting_and_safety::should_process_messages_with_proper_channel_integration
+should handle provider errors gracefully	sb-app/tests/w10_itg2_flows.rs::telegram_flow::error_handling::should_handle_provider_errors_gracefully
+
+# src/vault/symbol-extractor/tree-sitter-loader.test.ts
+TypeScript extraction deletes its parser and tree	sb-codeintel/tests/w10_itg2_tree_sitter_loader.rs::type_script_extraction_deletes_its_parser_and_tree
+C# extraction deletes its parser and tree, even when the result is empty	sb-codeintel/tests/w10_itg2_tree_sitter_loader.rs::c_sharp_extraction_deletes_its_parser_and_tree_even_when_the_result_is_empty
+
+# src/tests/integration/nunit-results.test.ts (ported by W8-KIT1)
+reads the counts off the top-level element	sb-testkit/tests/ported.rs::reads_the_counts_off_the_top_level_element
+calls a mostly-failing run failed	sb-testkit/tests/ported.rs::calls_a_mostly_failing_run_failed
+does not read a count off a test case	sb-testkit/tests/ported.rs::does_not_read_a_count_off_a_test_case
+reports nothing for a results file that was never written	sb-testkit/tests/ported.rs::reports_nothing_for_a_results_file_that_was_never_written
+reports nothing when the run died before writing the element	sb-testkit/tests/ported.rs::reports_nothing_when_the_run_died_before_writing_the_element
+treats an unparseable count as zero rather than NaN	sb-testkit/tests/ported.rs::treats_an_unparseable_count_as_zero_rather_than_nan
+
+# Rows of earlier units that were left because core/bootstrap.ts was not ported: closed here.
+
+# sb-retrieval/W4-RET4: src/vault/framework-vault-targets.test.ts
+is what bootstrap actually registers	sb-app/tests/w10_boot2_source_wiring.rs::is_what_bootstrap_actually_registers
+does not take this system's root from the working directory	sb-app/tests/w10_boot2_source_wiring.rs::does_not_take_this_system_s_root_from_the_working_directory
+
+# sb-records/W4-REC1: src/history/project-history-producers.test.ts
+builds ONE recorder over the shared daemon storage, keyed by the project	sb-app/tests/w10_boot2_source_wiring.rs::builds_one_recorder_over_the_shared_daemon_storage_keyed_by_the_project
+hands that recorder to both producers	sb-app/tests/w10_boot2_source_wiring.rs::hands_that_recorder_to_both_producers
+
+# sb-learning/W5-LRN3: learning-pipeline.test.ts, lifecycle-settlement.test.ts
+is what bootstrap actually supplies to the retrieval matcher	sb-app/tests/w10_boot2_source_wiring.rs::is_what_bootstrap_actually_supplies_to_the_retrieval_matcher
+the production wiring marks terminal settlement durable, and forwards the queue's answer	sb-app/tests/w10_boot2_source_wiring.rs::the_production_wiring_marks_terminal_settlement_durable_and_forwards_the_queue_s_answer
+
+# sb-engine/W7-ENG1: src/agent-core/runner/v2-agent-runner.integration.test.ts (a real run; w10_boot2_node_gate.rs has the same four over a hand-built trace)
+accepts the call that used the argument	sb-app/tests/w10_itg2_flows.rs::node_gate_run::accepts_the_call_that_used_the_argument
+still rejects a call that used a different one	sb-app/tests/w10_itg2_flows.rs::node_gate_run::still_rejects_a_call_that_used_a_different_one
+keeps a declared value longer than sixty characters whole	sb-app/tests/w10_itg2_flows.rs::node_gate_run::keeps_a_declared_value_longer_than_sixty_characters_whole
+reads a call with no arguments as a call that filtered nothing	sb-app/tests/w10_itg2_flows.rs::node_gate_run::reads_a_call_with_no_arguments_as_a_call_that_filtered_nothing
+
+# sb-orchestrate/W8-DEL2: src/agents/multi/agent-manager-run-deps.test.ts
+spreads the one shared deps object at both sites	sb-app/tests/w10_boot2_source_wiring.rs::spreads_the_one_shared_deps_object_at_both_sites (bootstrap's half; the agent's: sb-orchestrate/tests/ported_agent_manager_run_deps.rs::spreads_the_one_shared_deps_object_at_both_sites)
+gives the per-agent orchestrator every option the root gets, or names why not	sb-app/tests/w10_boot2_source_wiring.rs::gives_the_per_agent_orchestrator_every_option_the_root_gets_or_names_why_not
+lists in ROOT_ONLY only options the root really has and the agent really lacks	sb-app/tests/w10_boot2_source_wiring.rs::lists_in_root_only_only_options_the_root_really_has_and_the_agent_really_lacks
+hands bootstrap's shared deps to the multi-agent stage	sb-app/tests/w10_boot2_source_wiring.rs::hands_bootstrap_s_shared_deps_to_the_multi_agent_stage
+gives the delegated orchestrator every option the root gets, or names why not	sb-app/tests/w10_boot2_source_wiring.rs::gives_the_delegated_orchestrator_every_option_the_root_gets_or_names_why_not
+lists in DELEGATE_EXEMPT only options the root really has and the delegate really lacks	sb-app/tests/w10_boot2_source_wiring.rs::lists_in_delegate_exempt_only_options_the_root_really_has_and_the_delegate_really_lacks
+
+# sb-agent/W8-AGT4: src/agents/orchestrator-recovery-learning-wiring.test.ts
+bootstrap hands the orchestrator the pipeline and the error-learning hooks	sb-app/tests/w10_boot2_source_wiring.rs::bootstrap_hands_the_orchestrator_the_pipeline_and_the_error_learning_hooks
+the learning init RETURNS the hooks it built, instead of only an engine nothing runs	sb-app/tests/w10_boot2_source_wiring.rs::the_learning_init_returns_the_hooks_it_built_instead_of_only_an_engine_nothing_runs
+
+# sb-daemon/W9-DMN3: src/agent-core/agent-core-delivery.test.ts
+every message ingress hands the heartbeat the chat it came from	sb-app/tests/w10_boot2_source_wiring.rs::every_message_ingress_hands_the_heartbeat_the_chat_it_came_from
+
+# sb-app/W10-BOOT3: src/core/bootstrap-stages/lease-code-index-wiring.test.ts
+bootstrap hands its code index to both stages	sb-app/tests/w10_itg2_flows.rs::bootstrap_rows::bootstrap_hands_its_code_index_to_both_stages

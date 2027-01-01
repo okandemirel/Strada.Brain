@@ -160,3 +160,8 @@ features = ["test-hooks"]
 [dev-dependencies.sb-turn]
 path = "../sb-turn"
 features = ["test-hooks"]
+
+# W10-ITG2: the integration flows answer `dotnet build` from a stand-in for the machine.
+[dev-dependencies.sb-tools]
+path = "../sb-tools"
+features = ["test-hooks"]

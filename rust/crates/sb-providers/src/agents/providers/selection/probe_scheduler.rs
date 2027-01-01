@@ -66,6 +66,18 @@ pub struct ProbeSchedulerDeps {
     pub now: Rc<dyn Fn() -> f64>,
 }
 
+#[cfg(feature = "test-hooks")]
+thread_local! {
+    static SERVING: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// For each scheduler built on this thread, the address of the catalog it was handed.
+#[cfg(feature = "test-hooks")]
+#[must_use]
+pub fn scheduler_catalogs() -> Vec<usize> {
+    SERVING.with_borrow(Clone::clone)
+}
+
 #[derive(Clone)]
 struct Due {
     seat: String,
@@ -87,6 +99,8 @@ pub struct ProbeScheduler {
 
 impl ProbeScheduler {
     pub fn new(deps: ProbeSchedulerDeps) -> Rc<Self> {
+        #[cfg(feature = "test-hooks")]
+        SERVING.with_borrow_mut(|built| built.push(Rc::as_ptr(&deps.catalog).cast::<()>().addr()));
         let limits = Rc::new(OwnerLimits::new(OwnerLimitsDeps {
             settings: deps.settings.clone(),
             seats: deps.seats.clone(),
