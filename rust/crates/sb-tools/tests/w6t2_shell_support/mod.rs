@@ -180,6 +180,9 @@ impl World {
     }
 
     pub fn mask(&self, s: &str) -> String {
+        // `record.ts` hides Windows' own shell, which stands under the machine's own folder.
+        #[cfg(windows)]
+        let s = &s.replace(&std::env::var("ComSpec").unwrap(), "$COMSPEC");
         let out = s.replace(&self.root, "$T").replace(&self.base, "$B");
         const RESULTS: &str = "strada-dotnet-test-";
         let mut parts = out.split(RESULTS);

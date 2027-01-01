@@ -149,7 +149,7 @@ function parse(raw: Buffer) {
     .replace(/"(startTime|cumulativeUptimeMs|firstBootTs)":[0-9.e+-]+/g, "\"$1\":<n>")
     .replace(/"timestamp":\d{12,}/g, "\"timestamp\":<n>")
     .replace(/^(\{"status":.*"timestamp":)"[^"]+"/, "$1<time>")
-    .replaceAll(root, "<root>");
+    .replaceAll(JSON.stringify(root).slice(1, -1), "<root>").replaceAll(root, "<root>");
   return [Number(head.split(" ")[1]), /^content-type: (.*)$/im.exec(head)?.[1]?.trim() ?? null, text];
 }
 

@@ -70,7 +70,7 @@ export const mask = (value: unknown, project: string): unknown =>
       .replace(/(?<=Chars\\":)\d+/g, "0")
       .replace(/(?<=contextLayerHeads\\":\[)[^\]]*/g, "")
       // Where a failed tool's output is kept: the machine's own folder and clock.
-      .replace(/(?<=archived\\":\\")(?:<project>\\+[^"]*?(?=\\*")|[^\\]*)/g, "<file>"),
+      .replace(/(?<=archived\\":\\")(?:(?:<project>|[A-Za-z]:)\\+[^"]*?(?=\\*")|[^\\]*)/g, "<file>"),
   );
 
 export async function turns(input: any) {

@@ -893,7 +893,7 @@ pub fn mask(value: Value, project: &str) -> Value {
         (r#"(?<=contextLayerHeads\\":\[)[^\]]*"#, ""),
         // Where a failed tool's output is kept: the machine's own folder and clock.
         (
-            r#"(?<=archived\\":\\")(?:<project>\\+[^"]*?(?=\\*")|[^\\]*)"#,
+            r#"(?<=archived\\":\\")(?:(?:<project>|[A-Za-z]:)\\+[^"]*?(?=\\*")|[^\\]*)"#,
             "<file>",
         ),
     ];

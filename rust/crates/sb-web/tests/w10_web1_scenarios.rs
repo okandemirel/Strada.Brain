@@ -696,6 +696,11 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
     let env_of = |name: &str| get(&setup, "env").and_then(|e| string(e, name));
     let mut env = sb_log::runtime_paths::Env::default();
     env.insert("PATH".into(), "/usr/bin:/bin".into());
+    // Windows' `os.tmpdir()` reads TEMP, and answers nothing usable without it.
+    if cfg!(windows) {
+        let temp = std::env::temp_dir().to_string_lossy().into_owned();
+        env.insert("TEMP".into(), temp);
+    }
     env.insert(
         "WEB_TRUSTED_ORIGINS".into(),
         env_of("WEB_TRUSTED_ORIGINS").unwrap_or_default(),

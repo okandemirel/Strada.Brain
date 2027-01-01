@@ -255,7 +255,10 @@ impl Running {
             }
         }
         let here = format!("127.0.0.1:{}", self.port);
+        // Windows' separator is escaped inside JSON.
+        let escaped = self.root.replace('\\', "\\\\");
         let text = text
+            .replace(&escaped, "<root>")
             .replace(&self.root, "<root>")
             .replace(&here, "127.0.0.1:<port>");
         let text = cut(&text, "operator.json.", "<tmp>", |c| c == '\'');

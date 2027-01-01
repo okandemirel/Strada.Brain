@@ -34,7 +34,7 @@ let seen = new Set<unknown>(getLogRingBuffer());
 /** Also as it stands in JSON and in JSON inside JSON: Windows' separator is escaped there. */
 const spellings = (path: string): string[] => {
   const escaped = (s: string) => JSON.stringify(s).slice(1, -1);
-  return [escaped(escaped(path)), escaped(path), path];
+  return [escaped(escaped(escaped(path))), escaped(escaped(path)), escaped(path), path];
 };
 const masking = (root: string) => (text: string) =>
   [

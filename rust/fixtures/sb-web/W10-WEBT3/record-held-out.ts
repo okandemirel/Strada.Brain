@@ -251,7 +251,7 @@ for (const [index, { name, setup, steps }] of servers.entries()) {
   const fill = (text: string) => text.replace(/\{(\w+)\}/g, (whole, key: string) => ({ PORT: String(port), OPERATOR: operator, ...known })[key] ?? whole);
   const mask = (text: string) => {
     for (const [key, value] of Object.entries({ ...known, OPERATOR: operator })) if (value.length > 30) text = text.replaceAll(value, `<${key}>`);
-    return text.replaceAll(root, "<root>").replaceAll(`127.0.0.1:${port}`, "127.0.0.1:<port>")
+    return text.replaceAll(JSON.stringify(root).slice(1, -1), "<root>").replaceAll(root, "<root>").replaceAll(`127.0.0.1:${port}`, "127.0.0.1:<port>")
       .replace(/operator\.json\.[\w.]+\.tmp/g, "operator.json.<tmp>").replace(/"remainingMs":\d+/g, "\"remainingMs\":<n>")
       // The databases below the dashboard keep the machine's time.
       .replace(/("decision":"\w+","timestamp":)\d+/g, "$1<n>")
@@ -339,5 +339,10 @@ for (const [index, { name, setup, steps }] of servers.entries()) {
   recorded.push({ name, setup: s, steps: taken, texts });
 }
 writeFileSync(resolve(process.argv[2]!), JSON.stringify({ clock: START, servers: recorded }));
-rmSync(root, { recursive: true, force: true });
+try {
+  rmSync(root, { recursive: true, force: true });
+} catch (error) {
+  // Windows keeps an open database's folder; what was recorded stands.
+  if (process.platform !== "win32") throw error;
+}
 process.exit(0);

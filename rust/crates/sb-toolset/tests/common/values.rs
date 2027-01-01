@@ -63,7 +63,8 @@ pub fn named(text: &str, root: &str, temp: &str) -> String {
         .into_iter()
         .fold(text.to_owned(), |text, (path, name)| {
             let once = escaped(path);
-            [escaped(&once), once, path.to_owned()]
+            let twice = escaped(&once);
+            [escaped(&twice), twice, once, path.to_owned()]
                 .iter()
                 .fold(text, |text, spelling| text.replace(spelling, name))
         })

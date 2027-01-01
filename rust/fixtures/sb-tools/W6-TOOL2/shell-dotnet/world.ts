@@ -107,7 +107,7 @@ export async function run(scenario: Scenario): Promise<unknown> {
   const here = (s: string) => s.replaceAll("$T", root).replaceAll("$B", base);
   // Inner folders first.
   const mask = (s: string) =>
-    s.replaceAll(root, "$T").replaceAll(base, "$B").replace(/strada-dotnet-test-[A-Za-z0-9]{6}/g, "strada-dotnet-test-******");
+    s.replaceAll(process.env["ComSpec"] ?? "$COMSPEC", "$COMSPEC").replaceAll(root, "$T").replaceAll(base, "$B").replace(/strada-dotnet-test-[A-Za-z0-9]{6}/g, "strada-dotnet-test-******");
   const windows = process.platform === "win32";
   for (const tool of ["dotnet", "git"]) {
     if (windows) {

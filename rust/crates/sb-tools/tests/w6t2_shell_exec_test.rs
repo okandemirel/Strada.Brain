@@ -384,7 +384,9 @@ fn judges_globs_by_what_is_on_disk_and_variables_by_the_child_s_real_environment
             "echo $STRADA_TEST_WITHHELD_FILE",
             "ls *",
         ] {
-            assert!(!is_error(&s.line(command).await), "{command}");
+            // A program of cmd's can match a leading dot, so there `*` names `.env` too.
+            let refused = cfg!(windows) && command == "ls *";
+            assert_eq!(is_error(&s.line(command).await), refused, "{command}");
         }
         s.world
             .write("Keys/server.pem", "-----BEGIN PRIVATE KEY-----\n");
@@ -508,7 +510,7 @@ fn writes_into_the_workspace_instead() {
             },
         )
         .await;
-        assert!(!is_error(&result));
+        assert!(!is_error(&result), "{}", content(&result));
         assert!(path_exists(&s.world.at("Assets/Modules/CartographyModule")));
         assert!(!path_exists(
             &s.world.here("$B/source/Assets/Modules/CartographyModule")
@@ -553,7 +555,7 @@ fn rewrites_every_occurrence_in_the_command() {
             },
         )
         .await;
-        assert!(!is_error(&result));
+        assert!(!is_error(&result), "{}", content(&result));
         assert!(path_exists(&s.world.at("Assets/A")));
         assert!(path_exists(&s.world.at("Assets/B")));
         assert!(!path_exists(&s.world.here("$B/source/Assets/A")));

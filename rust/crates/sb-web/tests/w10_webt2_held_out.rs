@@ -159,10 +159,15 @@ async fn review_case(case: &Value, report: &mut Report<'_>) {
                 .iter()
                 .map(|path| {
                     let path = path.as_str().unwrap().to_string_lossy();
-                    std::fs::read_to_string(format!("{project}/{path}"))
-                        .map_or(Value::Null, |text| {
-                            masked(&text.replace(&root.path(), "<root>")).into()
-                        })
+                    std::fs::read_to_string(format!("{project}/{path}")).map_or(
+                        Value::Null,
+                        |text| {
+                            let root = root.path();
+                            // Windows' separator is escaped inside JSON.
+                            let text = text.replace(&root.replace('\\', "\\\\"), "<root>");
+                            masked(&text.replace(&root, "<root>")).into()
+                        },
+                    )
                 })
                 .collect();
             report.same(&name, &Value::Array(got), member(step, "got").unwrap());
