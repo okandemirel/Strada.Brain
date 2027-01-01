@@ -98,19 +98,6 @@ impl Cli {
     }
 }
 
-/// `sb_app::prepare`, keeping the environment it builds.
-pub fn prepare_env(
-    mut env: Env,
-    install_root: &str,
-    args: &[String],
-) -> Result<(Env, RuntimePaths), crate::PrepareError> {
-    let cwd = runtime_paths::safe_current_working_directory(install_root);
-    crate::launcher_env(&mut env, install_root, args, &cwd);
-    crate::overlay_dotenv(&mut env)?;
-    let paths = runtime_paths::initialize_runtime_environment(&crate::options(&env))?;
-    Ok((env, paths))
-}
-
 /// `cliVersion`, as commander prints it.
 pub fn cli_version(install_root: &str) -> String {
     let file = sb_js::path::join(&[install_root, "package.json"]);
@@ -132,49 +119,38 @@ const LAUNCHER_COMMANDS: [&str; 4] = [
     "uninstall",
 ];
 
-/// `process.env` takes what the launcher and the `.env` add, as the original's does, so that
-/// every program a command starts inherits it.
-fn publish(env: &Env) {
-    let before = runtime_paths::process_env();
-    for (key, value) in env {
-        if before.get(key) == Some(value) || key.is_empty() || key.contains(['=', '\0']) {
-            continue;
-        }
-        // SAFETY: the program has started no thread yet.
-        #[allow(unsafe_code, clippy::disallowed_methods)]
-        unsafe {
-            std::env::set_var(key, value);
-        }
-    }
-}
-
 fn exit_code(code: i32) -> u8 {
     u8::try_from(code.rem_euclid(256)).unwrap_or(1)
 }
 
-/// `prepare_env` for the app as `node dist/index.js` starts it, with no launcher before it.
+/// `prepare_environment` for the app as `node dist/index.js` starts it, with no launcher before it.
 fn prepare_app_env(
     mut env: Env,
     install_root: &str,
-) -> Result<(Env, RuntimePaths), crate::PrepareError> {
+) -> Result<(RuntimePaths, Env), crate::PrepareError> {
     crate::overlay_dotenv(&mut env)?;
     let mut options = crate::options(&env);
     options.module_dir = Some(sb_js::path::join(&[install_root, "dist"]));
     let paths = runtime_paths::initialize_runtime_environment(&options)?;
-    Ok((env, paths))
+    Ok((paths, env))
 }
 
 /// Runs `strada <args>` for the install at `install_root` and returns the exit code. Must be
 /// called before the program starts a thread.
 #[cfg(unix)]
 pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
+    // The original is a Node process from its first line, and so are the launcher's children.
+    crate::environment::start_as_node();
     let output: Rc<dyn Output> = Rc::new(StdOutput);
-    let launcher = sb_launcher::scripts::source_launcher::Launcher::from_process(
-        install_root.to_owned(),
-        std::env::var("STRADA_NODE_PATH")
-            .ok()
+    let node = sb_launcher::strada::exec_path(
+        &runtime_paths::env_var("STRADA_NODE_PATH")
             .filter(|node| !node.is_empty())
             .unwrap_or_else(|| "node".to_owned()),
+        runtime_paths::env_var_os("PATH").as_ref(),
+    );
+    let launcher = sb_launcher::scripts::source_launcher::Launcher::from_process(
+        install_root.to_owned(),
+        node.clone(),
     );
     let wrapper = sb_js::path::join(&[install_root, "strada"]);
     // The npm package's `strada` (`bin/dist/index.js`) is the app itself, not the launcher.
@@ -209,21 +185,24 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
         !app_entry && sb_launcher::scripts::source_launcher::should_run_from_source(args);
 
     let mut env = runtime_paths::process_env();
+    // `runNode` sets both over what is there, so a `.env` never decides them. With no launcher
+    // before it, the app has only the Node that started it.
+    env.insert("STRADA_NODE_PATH".to_owned(), node);
     let prepared = if app_entry {
         prepare_app_env(env, install_root)
     } else {
-        env.entry("STRADA_LAUNCHER_PATH".to_owned())
-            .or_insert(wrapper);
-        prepare_env(env, install_root, args)
+        env.insert("STRADA_LAUNCHER_PATH".to_owned(), wrapper);
+        crate::prepare_environment(env, install_root, args)
     };
-    let (env, paths) = match prepared {
+    let (paths, env) = match prepared {
         Ok(prepared) => prepared,
         Err(error) => {
             output.error(&format!("Error: {error}"));
             return 1;
         }
     };
-    publish(&env);
+    // From here on this is `process.env`: to every lookup and to every child.
+    crate::environment::adopt(&env);
     let env_proxy = install_env_proxy(&|name| env.get(name).cloned());
     let version = cli_version(install_root);
     let built = if from_source { "src" } else { "dist" };

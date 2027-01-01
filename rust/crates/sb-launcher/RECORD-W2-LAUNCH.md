@@ -29,7 +29,7 @@
 | scripts/source_launcher/purge.rs | 529 |
 | scripts/source_launcher/roots.rs | 84 |
 | scripts/source_launcher/supervise.rs | 493 |
-| strada.rs | 585 |
+| strada.rs | 586 |
 | strada_ps1.rs | 292 |
 | total | 3446 |
 
@@ -74,7 +74,7 @@ The original has no `async` function, no `await` and no `.then` in any of the fi
 - An uncaught error prints `Error: <message>` only. Node also prints the source line and stack.
 - The launcher runs in the Rust process. The original is interpreted by `node`, so there a
   broken `node` stops every command, and here only those that start the app.
-- When `node` on the path is a `#!` script, the port asks it for `process.execPath`, which is
+- When `node` on the path is a `#!` script, or a link to a program of another name, the port asks it for `process.execPath`, which is
   one process the original does not start.
 - With `PATH` unset bash still finds `node` in its default folders; the port does not copy
   that, nor bash's own error lines, `SHLVL` and `_`.

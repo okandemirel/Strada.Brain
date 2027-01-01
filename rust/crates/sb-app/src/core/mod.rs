@@ -29,4 +29,6 @@ pub mod setup_wizard;
 pub mod shutdown_handlers;
 pub mod status_report;
 pub mod terminal_wizard;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_edges;
 pub mod update_history;

@@ -12,6 +12,8 @@ pub use builtin_catalog::{
 };
 pub use host::{McpRuntimeHandle, StradaMcpLoad, ToolHost, strada_mcp_load};
 pub use policy::classify_runtime_tool_metadata;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use registry::test_edges;
 pub use registry::{RegistryError, ToolRegistry};
 pub use sources::StradaMcpLoadFailure;
 

@@ -863,6 +863,40 @@ impl NodeSupervisor for SupervisorBrain {
         task: String,
         context: SupervisorContext,
     ) -> Result<Option<SupervisorResult>, AppError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(fault) = test_edges::asked() {
+            return Err(fault);
+        }
         self.run(JsString::from(task.as_str()), context).await
+    }
+}
+
+/// A fault a test puts at the door of `execute`, and how often the door was used (`vi.spyOn` of
+/// `execute` in the original's tests). Never in a product build.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_edges {
+    use std::cell::{Cell, RefCell};
+
+    use sb_contracts::AppError;
+
+    thread_local! {
+        static FAULT: RefCell<Option<AppError>> = RefCell::default();
+        static ASKED: Cell<usize> = Cell::default();
+    }
+
+    /// The next `execute` fails with `error`; the count starts over.
+    pub fn fail_once(error: AppError) {
+        FAULT.set(Some(error));
+        ASKED.set(0);
+    }
+
+    /// How often `execute` was called since [`fail_once`].
+    pub fn calls() -> usize {
+        ASKED.get()
+    }
+
+    pub(super) fn asked() -> Option<AppError> {
+        ASKED.set(ASKED.get() + 1);
+        FAULT.take()
     }
 }

@@ -1,6 +1,11 @@
 pub mod campaign_billing_assertions;
+pub mod checkout_runtime_entries;
 pub mod decoy_home;
 pub mod fake_key;
+#[cfg(feature = "golden-run")]
+pub mod golden_run_edges;
+#[cfg(feature = "golden-run")]
+pub mod golden_run_harness;
 pub mod local_fixtures;
 pub mod mock_channel;
 pub mod mock_provider;

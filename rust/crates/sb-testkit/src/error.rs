@@ -16,6 +16,9 @@ pub enum TestkitError {
     ConfirmationChat { expected: String, got: String },
     #[error("\"{0}\" is not a multi-byte character of the text")]
     NotMultiByte(String),
+    /// A golden run that could not be made or did not end.
+    #[error("{0}")]
+    GoldenRun(String),
 }
 
 impl From<TestkitError> for AppError {

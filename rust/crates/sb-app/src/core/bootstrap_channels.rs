@@ -63,6 +63,10 @@ pub fn initialize_channel<'a>(
     host: &'a ChannelHost,
 ) -> std::pin::Pin<Box<dyn Future<Output = Result<Rc<dyn HubMember>, AppError>> + 'a>> {
     Box::pin(async move {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(channel) = crate::core::test_edges::channel() {
+            return Ok(channel);
+        }
         let members = parse_channel_spec(Some(channel_type));
         if members.len() > 1 {
             let kinds = members.iter().map(|m| m.as_str());

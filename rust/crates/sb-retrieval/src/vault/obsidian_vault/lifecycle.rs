@@ -1,9 +1,7 @@
 //! `init`, `dispose`.
 
-use std::future::ready;
-
 use sb_contracts::AppError;
-use sb_rt::start;
+use sb_rt::{set_immediate, start};
 
 use super::super::node;
 use super::super::unity_project_vault::wait_for_init;
@@ -30,7 +28,10 @@ async fn init_once(vault: ObsidianVault) -> Result<(), AppError> {
         return Ok(());
     }
     let dir = node::join(&[&core.root_path, ".strada/vault/codebase"]);
-    ready(node::make_dirs(&dir)).await?;
+    let made = node::make_dirs(&dir);
+    // `mkdir` is answered in a later turn of the loop: what started this vault goes on first.
+    set_immediate().await;
+    made?;
     core.store.migrate()?;
     // Say once whether vectors are built, and re-embed a lexically built index when a semantic
     // store arrives.

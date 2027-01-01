@@ -53,7 +53,40 @@ pub fn plan_verifier_pipeline(
             .filter(|_| plan.initial_decision == VerifierPipelineDecision::Approve)
             .and_then(|d| d.notice.as_ref()),
     );
+    #[cfg(any(test, feature = "test-hooks"))]
+    observed::push(&plan);
     Ok(plan)
+}
+
+/// Every plan made, for a test that reads the decision tables (`vi.mock(..., { spy: true })` in
+/// the original's tests). Never in a product build.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod observed {
+    use std::cell::RefCell;
+
+    use super::VerifierPipelinePlan;
+
+    thread_local! {
+        static PLANS: RefCell<Option<Vec<VerifierPipelinePlan>>> = RefCell::default();
+    }
+
+    /// Plans are kept from now on, and none from before.
+    pub fn start() {
+        PLANS.set(Some(Vec::new()));
+    }
+
+    /// The plans made since [`start`].
+    pub fn take() -> Vec<VerifierPipelinePlan> {
+        PLANS.take().unwrap_or_default()
+    }
+
+    pub(super) fn push(plan: &VerifierPipelinePlan) {
+        PLANS.with_borrow_mut(|plans| {
+            if let Some(plans) = plans {
+                plans.push(plan.clone());
+            }
+        });
+    }
 }
 
 fn plan_checks(params: &VerifierPipelineParams<'_>) -> Result<VerifierPipelinePlan, JsError> {

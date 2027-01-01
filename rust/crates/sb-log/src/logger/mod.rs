@@ -235,6 +235,9 @@ impl Logger {
             return Ok(());
         }
 
+        #[cfg(any(test, feature = "test-hooks"))]
+        capture::keep(level, &info);
+
         let console = format::console_line(&info, level)?;
         let line = format::file_line(&info)?;
         let _ = sinks
@@ -261,6 +264,9 @@ impl Logger {
         sinks.ring.iter().cloned().collect()
     }
 }
+
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod capture;
 
 static LOGGER: OnceLock<Logger> = OnceLock::new();
 

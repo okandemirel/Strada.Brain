@@ -13,7 +13,12 @@ path = "src/main.rs"
 
 [features]
 # What only tests need. No product build enables it.
-test-hooks = ["dep:sb-replay", "sb-tasks/test-hooks"]
+test-hooks = [
+    "dep:sb-replay",
+    "sb-tasks/test-hooks",
+    "sb-providers/test-hooks",
+    "sb-log/test-hooks",
+]
 
 [dependencies]
 flate2.workspace = true
@@ -154,4 +159,9 @@ features = ["test-hooks"]
 # W10-ITG3: the chat-confirmation cases read the run scopes and drop process-wide state.
 [dev-dependencies.sb-turn]
 path = "../sb-turn"
+features = ["test-hooks"]
+
+# W10-ITG2: the integration flows answer `dotnet build` from a stand-in for the machine.
+[dev-dependencies.sb-tools]
+path = "../sb-tools"
 features = ["test-hooks"]

@@ -144,13 +144,13 @@ impl SetupWizard {
         if !is_unity_project {
             return Ok(out);
         }
-        let env = &self.0.deps.env;
+        let env = self.env();
         let overrides = StradaDependencyOverrides {
             mcp_path: env.get("STRADA_MCP_PATH").cloned(),
             mcp_repo_url: env.get("STRADA_MCP_REPO_URL").cloned(),
             ..StradaDependencyOverrides::default()
         };
-        let deps = check_strada_deps(&self.0.deps.deps_host, resolved, Some(&overrides), None);
+        let deps = check_strada_deps(&self.deps_host(), resolved, Some(&overrides), None);
         let warnings = deps.warnings.iter().cloned().map(Value::from).collect();
         out.insert("stradaDeps", deps.to_value());
         out.insert("dependencyWarnings", Value::Array(warnings));
@@ -273,14 +273,14 @@ impl SetupWizard {
             Ok(resolved) => resolved,
             Err(answer) => return Ok(answer),
         };
-        let env = &self.0.deps.env;
+        let env = self.env();
         let overrides = StradaDependencyOverrides {
             mcp_path: env.get("STRADA_MCP_PATH").cloned(),
             mcp_repo_url: env.get("STRADA_MCP_REPO_URL").cloned(),
             ..StradaDependencyOverrides::default()
         };
         let installed = install_strada_mcp_submodule(
-            self.0.deps.deps_host.clone(),
+            self.deps_host(),
             resolved.clone(),
             target,
             Some(overrides),
@@ -333,19 +333,14 @@ impl SetupWizard {
             Ok(resolved) => resolved,
             Err(answer) => return Ok(answer),
         };
-        let env = &self.0.deps.env;
+        let env = self.env();
         let overrides = StradaDependencyOverrides {
             core_repo_url: env.get("STRADA_CORE_REPO_URL").cloned(),
             modules_repo_url: env.get("STRADA_MODULES_REPO_URL").cloned(),
             ..StradaDependencyOverrides::default()
         };
-        let installed = install_strada_dep(
-            self.0.deps.deps_host.clone(),
-            resolved.clone(),
-            package,
-            Some(overrides),
-        )
-        .await;
+        let installed =
+            install_strada_dep(self.deps_host(), resolved.clone(), package, Some(overrides)).await;
         let path = match installed {
             Ok(path) => path,
             Err(error) => return Ok(Answer::refusal_js(400, error)),
