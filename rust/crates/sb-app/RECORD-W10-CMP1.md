@@ -19,14 +19,17 @@ original live; no recording of it is committed.
 Compared: exit, web frames, provider requests, database definitions and rows, files written, the
 log lines of standard output and of `strada-brain.log`.
 
-Two scripts:
+Three scripts (`tests/w10_cmp1_shadow.rs`):
 
 | script | start | steps |
 |---|---|---|
 | `chat` | a fresh home | one web message and its answer |
 | `written` | a home the original wrote (one turn), copied for each side | one more message and its answer |
+| `project` | a fresh home, a 400-file project with Strada.Core | one message and its answer |
 
-Both compare equal, quiet and with 40 busy processes on 4 cores, apart from what follows.
+All three compare equal apart from what follows. The first answer of a run is held for 3 s, so
+both sides send the progress note once (it is compared); a second note within the 4 s throttle
+would differ, and has not been seen.
 
 ### Differences that stay (`tests/w10_cmp1/expected.rs`)
 
@@ -37,6 +40,11 @@ Both compare equal, quiet and with 40 busy processes on 4 cores, apart from what
 - The vector index is the exact one, not hnswlib's graph (W4-RET1): `hnsw.index` and
   `indexFormat` in `metadata.json`.
 - `Preparing Strada build...`: the original is started without its launcher.
+- `quantizedVectors` is not in the port's `metadata.json` (W4-05).
+
+An expected entry excuses exactly one line. `tests/w10_cmp1/rules.rs` checks the comparison
+itself: request headers and cut-short requests, binary files whole, row text after a NUL, two
+files whose normalised names repeat, times in another form, the last newline.
 
 ### What is compared less strictly, and why
 
@@ -45,15 +53,14 @@ Both compare equal, quiet and with 40 busy processes on 4 cores, apart from what
   compared, their place among the other lines is not. `Provider ready: ollama` is said again
   later in a run; those lines are in the provider strand too.
 - The lines each vault writes while it indexes are compared only for being there.
-- The progress note of a slow turn (a stream whose update starts with `Stage: `) is sent by the
-  clock and is dropped from both sides.
+- Table rows are compared sorted: the order of insertion is not checked.
 - Two runs of the original alone differ in these same places (order of detached lines; the
-  progress note and the ids numbered after it). That was checked by hand with the port's side
+  progress note). That was checked by hand with the port's side
   replaced by the original, quiet and loaded; it is not a committed test.
 - The driver takes a daemon to be at rest after 3 s without output or a provider request, and
   reads frames until 500 ms pass without one. These are fixed times, not a named state.
 
-## Porting errors found and repaired (changes to lower crates are order only)
+## Porting errors found and repaired
 
 | unit | what differed | repair |
 |---|---|---|
@@ -61,16 +68,26 @@ Both compare equal, quiet and with 40 busy processes on 4 cores, apart from what
 | W9 vault (`sb-retrieval`) | the vault's `mkdir` was no turn | `vault_lifecycle.rs` |
 | W10-BOOT2 (`sb-app`) | the knowledge vault's `mkdir` was no turn | `core/bootstrap/compose/vaults.rs` |
 | W6 framework (`sb-codeintel`) | the framework sync ran to its end without a turn, long before the original logs it | `framework_extractor_csharp.rs`, `framework_extractor_mcp.rs` |
+| W10-WEB2 monitor (`sb-web`), with `sb-contracts`, `sb-agent`, `sb-engine`, `sb-tasks` | half a surrogate pair in a request became U+FFFD in `monitor:dag_init` | the request text is a `JsString` up to the card (`sb-contracts/src/traits.rs`); tests of those crates take the new type |
+
+Found and **not repaired**:
+
+- W6 framework / W9 vault: on a small Strada project the original logs `Framework knowledge
+  section trimmed to fit the prompt budget` twice, the port once (3 of 3 runs; two runs of the
+  original agree). The port's vault index ends before its framework sync does, so the prompt is
+  not built again at the first turn. The 400-file script does not meet this race.
+- The port's `async init complete` lines come after the boot's log lines, the original's among
+  them. Not reported by the comparison (see below).
 
 The directory walks (`discovery.rs`, `self_vault.rs`) still await with microtasks where the
 original awaits real file calls. `vault_discovery_test` counts those microtasks; they were left.
 
 Changes to other tests:
 
-- `w10_boot2_boot.rs`: in the failure run, `Framework sync failed for ...` belongs to the sync
-  the teardown does not wait for, and is set aside with its other lines.
-- `w10_env1_reads.rs`: `sb-app/src/index/mod.rs` is listed with its reason. This gate was
-  already red on the base.
+- `w10_boot2_boot.rs`: in the failure run, `Framework sync failed for ...` is set aside with
+  the sync's other lines. The original's teardown waits about 0.9 s for a generic vault that
+  indexes the whole checkout, and its sync ends in that time; the port's teardown is shorter, so
+  the sync finds its store closed. The code that logs the line is the same on both sides.
 
 Test and harness code added to `sb-replay`: `shadow/live.rs` (drive a running daemon, snapshot
 and restore; `drive_here` takes a `Crash`, for W10-BACK1), `shadow/ws.rs`, `Sink::peek`, a
@@ -86,7 +103,26 @@ No `async fn` was added. Added turns (`set_immediate().await`):
 - `CSharpExtractor::extract`, `McpExtractor::extract`: after `real_path`, after the glob, after
   each file is read.
 
+## Checker
+
+Held-out scripts (not committed): hostile text, 31 malformed web frames, 37 commands, two chats
+taking turns, slow answers, small and 400-file Strada projects, a daemon with and without
+triggers. Equal, or differing only as two runs of the original do, except: the surrogate half
+(repaired), the small project (above), two warnings only the original logs for `canvas:save` and
+`code:accept_diff` (W10-11 leaves them out). With triggers that fire, both did the same work but
+the firing fell differently against the 10 s tick and the original made one more reasoning
+request.
+
+## Gates
+
+On the merge of `feat/rust-next` at `3b1d454f`: `cargo fmt --check` and `cargo clippy
+--all-targets -- -D warnings` pass; `ci/shard.py` parts 0, 2, 3 pass, part 1 fails only in
+`xtask --test fix_guarded_rewrite_test` (3 tests, git older than 2.44, as `src/tests/fix-guarded.test.ts`
+3 of 20); `src/tests/provider-key-literals.test.ts` passes.
+
 ## Boot time
+
+Measured before the merge and before the checker's repair (code of `542d5916`).
 
 `fixtures/sb-app/W10-CMP1/boot-time.mjs`, release build, binary inside a clean copy of the
 install, 4 cores, three runs each. `history`: a home the original wrote with three turns.
@@ -125,6 +161,7 @@ The first table's rows were measured after the last change to the code; of the s
 
 ## Not done
 
+- The two items under "not repaired", and the `/health` answer under "Boot time".
 - Scripts: a goal with supervisor, a background task with cancel, a delegation, a campaign to
   delivery, a heartbeat tick with a trigger.
 - The start home with a task, a campaign and an approval in flight, a pending question and a
