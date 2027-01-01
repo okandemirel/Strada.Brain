@@ -90,6 +90,9 @@ pub const RULES: &[Rule] = &[
     // The random part of a goal's id, and the time in the name of an archived answer.
     rule("goal-id", r"goal_<epoch-ms>_([0-9a-f]{8})", true),
     rule("file-time", r"\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z", false),
+    // The random parts of a campaign's id and of its milestones' history.
+    rule("campaign-id", r"campaign_<epoch-ms>_([0-9a-z]{5})\b", true),
+    rule("history-id", r"hist_[a-z]+_([0-9a-f]{10}_[0-9a-f]{8})", true),
     // Who holds the budget's lock: the host's name and the process, of this run or of the one
     // that wrote the home.
     rule(
