@@ -4,6 +4,10 @@
 // Two test binaries use this, each some of it.
 #![allow(dead_code)]
 
+#[cfg(windows)]
+#[path = "../win_fakes/mod.rs"]
+mod win_fakes;
+
 use sb_log::node_fs::{set_mode, symlink};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -449,6 +453,9 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
     }
     for (path, content) in entries(setup.get("programs")) {
         home.place(&path, &text(&content), 0o755);
+        // A spawn on Windows finds a program, never a script.
+        #[cfg(windows)]
+        win_fakes::beside(Path::new(&format!("{home_path}/{path}")));
     }
     if let Some(credential) = setup.get("credential").map(text) {
         let content = if credential == "ok" {
@@ -494,6 +501,15 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
         if let Some(root) = std::env::var_os("SystemRoot") {
             env.insert("SystemRoot".to_owned(), root.to_string_lossy().into_owned());
         }
+    }
+    // The same folders as Windows writes a PATH: the stand-ins, then git.
+    #[cfg(windows)]
+    {
+        let path = std::env::var_os("PATH").unwrap();
+        let git = std::env::split_paths(&path).find(|dir| dir.join("git.exe").is_file());
+        let bin = std::path::PathBuf::from(sb_js::path::join(&[&home_path, "bin"]));
+        let path = std::env::join_paths(std::iter::once(bin).chain(git)).unwrap();
+        env.insert("PATH".to_owned(), path.into_string().unwrap());
     }
     for (key, value) in entries(setup.get("processEnv")) {
         env.insert(key, home.fill(&text(&value)));
