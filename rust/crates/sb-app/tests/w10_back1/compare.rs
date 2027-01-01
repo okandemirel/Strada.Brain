@@ -39,6 +39,20 @@ pub fn stores(effects: &Effects, bench: &Bench, web: u16) -> Stores {
             .iter()
             .map(|line| {
                 let line = replaced(line, r"<(uuid|task-id|token) \d+>", "<id>");
+                // The drawn tail of a goal's or a campaign's id.
+                let line = replaced(&line, r"goal_<epoch-ms>_[0-9a-z]+", "goal_<drawn>");
+                let line = replaced(&line, r"campaign_<epoch-ms>_[0-9a-z]+", "campaign_<drawn>");
+                // A history row is named by hashes over a campaign's id.
+                let line = replaced(&line, r"hist_milestone_[0-9a-f_]+", "hist_<drawn>");
+                // The bench's own folder, as a world's fingerprint spells it.
+                let line = replaced(&line, r"sb_test_[0-9]+_[0-9]+", "sb_test_<n>");
+                // An embedding of text that holds a drawn id is drawn too; the vector file is
+                // compared as it is.
+                let line = if name.ends_with("rows memories") {
+                    replaced(&line, r"X'[0-9A-F]*'", "<embedding>")
+                } else {
+                    line
+                };
                 // A budget's owner is the process that holds it: its host and pid.
                 if name.ends_with("rows budget_owners") {
                     replaced(&line, r"^'[^']*' \| \d+ \|", "<host> | <pid> |")

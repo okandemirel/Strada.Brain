@@ -41,6 +41,9 @@ mod lock;
 #[path = "w10_back1/pending.rs"]
 mod pending;
 #[cfg(unix)]
+#[path = "w10_back1/rows.rs"]
+mod rows;
+#[cfg(unix)]
 #[path = "w10_back1/scripts.rs"]
 mod scripts;
 
@@ -54,6 +57,7 @@ fn main() {
         Ok("chain") => chain::all(),
         Ok("lock") => lock::all(),
         Ok("pending") => pending::all(),
+        Ok("rows") => rows::all(),
         Ok("lifecycle") => lifecycle::all(),
         Ok("kill") => kill::run(&kill::asked_kinds(), kill::Reach::All),
         Ok("kill-last") => kill::run(&kill::asked_kinds(), kill::Reach::Last),

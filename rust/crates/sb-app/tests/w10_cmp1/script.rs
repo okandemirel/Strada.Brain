@@ -49,6 +49,15 @@ pub fn settle(running: &mut Running<'_>) -> Result<(), ShadowError> {
 impl Web {
     /// Connects when the port answers, and identifies itself.
     pub fn open(running: &mut Running<'_>, port: u16) -> Result<Web, ShadowError> {
+        Web::open_as(running, port, r#"{"type":"session_init"}"#)
+    }
+
+    /// As [`Web::open`], identifying itself with `init` (a browser that comes back).
+    pub fn open_as(
+        running: &mut Running<'_>,
+        port: u16,
+        init: &str,
+    ) -> Result<Web, ShadowError> {
         let mut socket = None;
         let mut last = String::new();
         running
@@ -70,7 +79,7 @@ impl Web {
             socket,
             frames: Vec::new(),
         };
-        web.send(r#"{"type":"session_init"}"#, running)?;
+        web.send(init, running)?;
         web.until(running, "the identity", |f| f.contains("\"profileToken\""))?;
         Ok(web)
     }
