@@ -494,6 +494,74 @@ async fn attempt(address: SocketAddr) -> Result<TcpStream, Thrown> {
     })
 }
 
+/// A socket closed as libuv closes one on Windows: the side that sends is shut first, so what
+/// was written still arrives. A socket closed with anything unread is reset there otherwise, and
+/// the peer loses what it had not yet read.
+#[cfg(windows)]
+struct Graceful(Option<TcpStream>);
+
+#[cfg(windows)]
+impl Graceful {
+    fn socket(&mut self) -> io::Result<Pin<&mut TcpStream>> {
+        // Taken only as it is dropped.
+        self.0
+            .as_mut()
+            .map(Pin::new)
+            .ok_or_else(|| io::ErrorKind::NotConnected.into())
+    }
+}
+
+#[cfg(windows)]
+impl AsyncRead for Graceful {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        into: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        self.socket()?.poll_read(context, into)
+    }
+}
+
+#[cfg(windows)]
+impl AsyncWrite for Graceful {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        self.socket()?.poll_write(context, bytes)
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        slices: &[io::IoSlice<'_>],
+    ) -> Poll<io::Result<usize>> {
+        self.socket()?.poll_write_vectored(context, slices)
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.0.as_ref().is_some_and(AsyncWrite::is_write_vectored)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.socket()?.poll_flush(context)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.socket()?.poll_shutdown(context)
+    }
+}
+
+#[cfg(windows)]
+impl Drop for Graceful {
+    fn drop(&mut self) {
+        if let Some(Ok(socket)) = self.0.take().map(TcpStream::into_std) {
+            let _ = socket.shutdown(std::net::Shutdown::Write);
+        }
+    }
+}
+
 /// `net.connect` over several addresses: one after another, each but the last given 250 ms.
 pub(crate) async fn tcp(addresses: &[IpAddr], port: u16) -> Result<Conn, Thrown> {
     // Families alternate, beginning with the first answer's.
@@ -531,6 +599,8 @@ pub(crate) async fn tcp(addresses: &[IpAddr], port: u16) -> Result<Conn, Thrown>
         match outcome {
             Ok(stream) => {
                 let _ = stream.set_nodelay(true);
+                #[cfg(windows)]
+                let stream = Graceful(Some(stream));
                 return Ok(Conn::new(stream));
             }
             Err(error) => failures.push(error),

@@ -385,3 +385,25 @@ Not verified. The tests list every differing case by name.
 - The Windows fixtures and `path-win32.json`, `cross-spawn.json` are stored packed (`pack.mjs`).
 - No upstream test was made Unix-only.
 - Correction from the real machine: `existsSync` of a link that leads nowhere is false on Windows too (the live test of `sb-log`; Wine had said true). `node_fs::exists` follows links again, and the expected tree that assumed otherwise for "a copy that fails through a link" is gone. `create_skill` asks `access`, which keeps its own answer.
+
+## The run on `a2be5632`
+
+Product: `sb-net` closes a socket on Windows as libuv does (the send side shut first). The plain
+close reset the connection, and a request cut short by its own `content-length` never reached the
+server (`short tls`, where it fills more than one TLS record).
+
+Recorded values that are the system's, each under `cfg(windows)`:
+
+| Where | Value | Reason |
+| --- | --- | --- |
+| sb-backup `scenario_replay`, `random 18` | the restore's error is the refusal for root `"  "` | ENOENT, not ENOTDIR, below a file: `rmSync`'s `force` passes it over |
+| the same, `random 60` | the error is `EEXIST … mkdir` while staging, and `new/home` is there | `throwIfNoEntry` passes it over too, so the restore goes on to the lock folder and the staging |
+| the same, `random 21` | `home/trusted-skills.db-wal` is left | SQLite follows no link on Windows: the sidecar is beside the link |
+| sb-extensions `w7_ext2_replay`, `create-2036`, `-2037` | the path in the message has `\\` | `util.inspect` of Windows' joined path (Node 26 under wine) |
+| sb-verify `w4ver2_replay`, `g-414` | the walk goes round the link as often as this system follows one, asked at test time | Linux stops at 40 links, Windows later |
+| sb-verify `w4ver3_replay`, `check.windows.json` | `path-3`, `-15`, `-21` taken out, so the original's own recording stands; `path-9` added and `path-33` redone from it, with `\` in `path-9`'s failed path as given and in `blockedBy` | those were recorded with `$T/link` as a copy, where a real link makes both writes one project |
+
+Not verified on Windows itself: `short tls` (wine neither resets nor differs), `random 21` (worked out
+from SQLite's `winFullPathname`; CI had only the name), `g-414`'s count and the link-only lines of the
+other cases (wine makes no links). The `path-` values are derived, not recorded: under wine they pass
+with the project named directly. `scenario_replay` now prints every differing case's own difference.

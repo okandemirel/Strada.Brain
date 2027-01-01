@@ -687,6 +687,57 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// `g-414` walks into a link to the folder above until the system refuses the path. Linux follows
+/// 40 links in one path, where the recording's walk ends; this system is asked for its number, and
+/// the three files of the deepest round are recorded again for each link past 40.
+fn as_deep_as_this_system_goes(case: &mut Case) {
+    const ROUND: &str = "Magnet.png/Art/";
+    let Outcome::Ok(Value::Array(recorded)) = &case.expect else {
+        return;
+    };
+    let followed = links_followed();
+    let mut steps = recorded.to_vec();
+    let mut reads = list(&steps[0]).to_vec();
+    let deepest: Vec<String> = reads
+        .iter()
+        .filter_map(Value::as_str)
+        .map(|path| path.to_string_lossy())
+        .filter(|path| path.matches("Magnet.png").count() == 40)
+        .collect();
+    assert_eq!(deepest.len(), 3, "{deepest:?}");
+    let mut at = 1 + reads
+        .iter()
+        .rposition(|path| {
+            path.as_str()
+                .is_some_and(|p| p.to_string_lossy() == deepest[2])
+        })
+        .unwrap();
+    for depth in 41..=followed {
+        for path in &deepest {
+            let deeper = path.replacen(ROUND, &ROUND.repeat(depth - 39), 1);
+            reads.insert(at, Value::from(deeper.as_str()));
+            at += 1;
+        }
+    }
+    steps[0] = Value::from(reads);
+    case.expect = Outcome::Ok(Value::from(steps));
+}
+
+/// How many links to folders this system follows in one path.
+fn links_followed() -> usize {
+    let dir = sb_replay::TempDir::new().unwrap();
+    std::fs::create_dir(dir.join("a")).unwrap();
+    // Wine makes no link: none is followed, and the case stays as recorded.
+    let _ = sb_log::node_fs::symlink("..", &dir.join("a/up"));
+    let mut path = dir.join("a");
+    (0..200)
+        .take_while(|_| {
+            path.push_str("/up/a");
+            std::fs::metadata(&path).is_ok()
+        })
+        .count()
+}
+
 /// On Windows a recorded path's own `\` (one a step gave as it is) is read as the answer is,
 /// which [`slashed`] wrote with `/`.
 fn assert_recorded(path: &Path) {
@@ -699,6 +750,9 @@ fn assert_recorded(path: &Path) {
     for case in &mut cases {
         if let Outcome::Ok(recorded) = &mut case.expect {
             *recorded = slashed(recorded);
+        }
+        if case.name == "g-414" {
+            as_deep_as_this_system_goes(case);
         }
     }
     let report = sb_replay::replay(&cases, run);

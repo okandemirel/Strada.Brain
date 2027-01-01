@@ -115,6 +115,54 @@ fn as_windows_modes(case: &mut Case) {
     case.expect = Outcome::Ok(json::parse(&text).unwrap());
 }
 
+/// Windows says ENOENT, not ENOTDIR, for a path below a file, and `rmSync`'s `force` and
+/// `throwIfNoEntry` pass that over: the restore goes on to what comes next. And SQLite does not
+/// follow a link there, so a WAL database read through one keeps its `-wal` beside the link.
+/// (JSON text of the recording, and of what stands there on Windows.)
+fn as_windows_goes_on(case: &mut Case) {
+    let (recorded, there): (&[&str], &[&str]) = match case.name.as_str() {
+        "random 18" => (
+            &[
+                r"ENOTDIR: not a directory, lstat '$T/new/memory/web-attachment-blobs/z/.strada-case-probe-$HEX'",
+            ],
+            &[
+                r#"Restore from $T/out refused: 1 unusable source(s) — databases.manifest.json names no directory for root \"  \". Nothing was replaced; every live database still holds what it held before."#,
+            ],
+        ),
+        "random 21" => (
+            &[r#"["home/trusted-skills.db","link","$T/project/.strada/memory.db"]"#],
+            &[
+                r#"["home/trusted-skills.db","link","$T/project/.strada/memory.db"],["home/trusted-skills.db-wal","666",{"text":""}]"#,
+            ],
+        ),
+        "random 60" => (
+            &[
+                r"ENOTDIR: not a directory, lstat '$T/new/memory/q.db'",
+                r#"[["new/memory","666","#,
+            ],
+            &[
+                r"Restore from $T/out failed while staging the replacements: EEXIST: file already exists, mkdir '$T/new/memory'. Nothing was replaced; every live database still holds what it held before.",
+                r#"[["new/home","dir","666"],["new/memory","666","#,
+            ],
+        ),
+        _ => return,
+    };
+    let Outcome::Ok(lines) = &case.expect else {
+        return;
+    };
+    let mut text = json::stringify(lines).unwrap();
+    for (recorded, there) in recorded.iter().zip(there) {
+        assert_eq!(
+            text.matches(recorded).count(),
+            1,
+            "{}: {recorded}",
+            case.name
+        );
+        text = text.replace(recorded, there);
+    }
+    case.expect = Outcome::Ok(json::parse(&text).unwrap());
+}
+
 /// Left out of the Windows list, for what the recording holds is Unix's: `\` as a letter of a
 /// file name, a rename over an open file, `/dev/full`, and ENOTDIR for a path below a file (Windows
 /// says ENOENT, which `rmSync`'s `force` passes over).
@@ -147,6 +195,7 @@ fn every_recorded_scenario_plays_the_same() {
         if cfg!(windows) {
             cases.retain(|case| !UNIX_ONLY.contains(&case.name.as_str()));
             cases.iter_mut().for_each(as_windows_modes);
+            cases.iter_mut().for_each(as_windows_goes_on);
             for case in &mut cases {
                 if let Outcome::Ok(lines) = &case.expect {
                     case.expect = Outcome::Ok(without_tar_words(lines));
@@ -156,13 +205,19 @@ fn every_recorded_scenario_plays_the_same() {
         assert!(!cases.is_empty());
         let report = replay(&cases, run);
         if report.failed > 0 {
-            // The report shows the first difference; every case that differs is named.
-            let differ: Vec<&str> = cases
+            // The report shows the first difference; every case that differs is named, with its own.
+            let differ: Vec<String> = cases
                 .iter()
-                .filter(|case| replay(std::slice::from_ref(case), run).failed > 0)
-                .map(|case| case.name.as_str())
+                .filter_map(|case| {
+                    let own = replay(std::slice::from_ref(case), run);
+                    (own.failed > 0).then(|| format!("{}: {own}", case.name))
+                })
                 .collect();
-            panic!("{}: {report}\ndiffer: {differ:?}", fixture.display());
+            panic!(
+                "{}: {report}\ndiffer:\n{}",
+                fixture.display(),
+                differ.join("\n")
+            );
         }
     }
 }

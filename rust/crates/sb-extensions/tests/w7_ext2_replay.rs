@@ -110,6 +110,9 @@ fn as_on_windows(case: &mut Case) {
         return;
     }
     let (from, to) = match case.name.as_str() {
+        // The path in the message is the joined one, shown as `util.inspect` shows it: with
+        // Windows' separator, doubled.
+        "create-2036" | "create-2037" => (r"ject/skills/k'", r"ject\\\\skills\\\\k'"),
         "create-2032" | "create-2033" => ("mkdir '$T/a-file/skills/k'", "mkdir '$T/a-file'"),
         "create-2074" => ("mkdir '$T/project/skills/k'", "mkdir '$T/project/skills'"),
         "create-1984" => (
