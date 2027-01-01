@@ -32,6 +32,9 @@ const RECORDERS = [
   ["sb-verify/W4-VER3", "record.ts", "heldout", "90211"],
   ["sb-verify/W4-VER3", "check.ts", "check"],
   ["sb-app", "record-preset.ts", "preset"],
+  // The chat commands that run a shell.
+  ["sb-tasks/W8-TSK3", "record-world.ts", "world"],
+  ["sb-tasks/W8-TSK3", "record-world.ts", "held"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 240_000;
@@ -78,6 +81,8 @@ if (windows) {
   setEnv("PATH", [stubs, dirname(process.execPath), git, ...system].filter(Boolean).join(delimiter));
   setEnv("TEMP", temp);
   setEnv("TMP", temp);
+  // The worlds that work in `/tmp`, which a drive does not have of its own.
+  mkdirSync("/tmp", { recursive: true });
 }
 
 /** Without both kinds of link the recorders' worlds are not the recorded ones. */

@@ -871,6 +871,11 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
     for (i, id) in ids.iter().enumerate() {
         out = out.replace(id, &format!("sub-{i}"));
     }
+    if cfg!(windows) {
+        // The folder as the JSON text holds it, and what lies below it as the recording writes it.
+        out = out.replace(&scratch.replace('\\', r"\\"), "<root>");
+        out = out.replace(r"<root>\\", "<root>/");
+    }
     parse(&out.replace(&scratch, "<root>")).unwrap()
 }
 
@@ -901,7 +906,9 @@ fn replay(fixture: impl AsRef<Path>) {
         .join(fixture);
     assert_replay(&fixture, |case| {
         let dir = tempfile::TempDir::new().unwrap();
-        let scratch = dir.path().to_string_lossy().into_owned();
+        // As the product resolves it: Windows' temporary folder may be named the short way.
+        let scratch = sb_log::node_fs::canonicalize(dir.path()).unwrap();
+        let scratch = scratch.to_string_lossy().into_owned();
         let input = case.input.clone();
         let out: Rc<RefCell<Value>> = Rc::new(RefCell::new(Value::Null));
         let kept = out.clone();

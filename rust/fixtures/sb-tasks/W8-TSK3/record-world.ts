@@ -642,7 +642,7 @@ function normalize(value: any, start: number): any {
 }
 
 // `held.json` is recorded from `held-scenarios.json`.
-const scenarioName = basename(process.env.SB_REPLAY_OUT!) === "held.json" ? "held-scenarios.json" : "scenarios.json";
+const scenarioName = basename(process.env.SB_REPLAY_OUT!).startsWith("held.") ? "held-scenarios.json" : "scenarios.json";
 const heldOut = join(outDir, scenarioName);
 const scenarioFile = existsFixture(heldOut) ? heldOut : join(here, scenarioName);
 const r = recorder("W8-TSK3");

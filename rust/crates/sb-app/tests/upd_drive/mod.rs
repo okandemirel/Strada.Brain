@@ -164,9 +164,29 @@ fn mask(text: &str, root: &str, t0: f64) -> String {
     without_boot_start(&mask_in(text, root, t0, 1000.0))
 }
 
+/// The paths below `$S` with the recording's separator, where `path.join` gave them `\`, written
+/// as it is or as JSON text escapes it.
+fn below_with_slashes(text: &str) -> String {
+    let mut parts = text.split("$S");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let end = part
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '|' | ')' | ','))
+            .unwrap_or(part.len());
+        let (path, rest) = part.split_at(end);
+        out.push_str("$S");
+        out.push_str(&path.replace(r"\\", "/").replace('\\', "/"));
+        out.push_str(rest);
+    }
+    out
+}
+
 /// `mask`, its times rounded to `unit` milliseconds.
 pub fn mask_in(text: &str, root: &str, t0: f64, unit: f64) -> String {
-    let text = text.replace(root, "$S");
+    let text = match cfg!(windows) {
+        true => below_with_slashes(&text.replace(&root.replace('\\', r"\\"), "$S").replace(root, "$S")),
+        false => text.replace(root, "$S"),
+    };
     let text = mask_field(&text, "startTime", "S", false);
     let text = mask_times(&text, t0, unit);
     let text = mask_field(&text, "pid", "P", false);

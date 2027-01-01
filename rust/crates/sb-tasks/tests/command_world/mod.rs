@@ -632,6 +632,8 @@ fn without_durations(steps: &Value) -> Value {
 }
 
 pub async fn play(input: Value, trace: Trace) -> Value {
+    // A Windows drive has no /tmp of its own.
+    let _ = std::fs::create_dir_all("/tmp");
     let world = get(&input, "world").cloned();
     let world = world.unwrap_or_else(|| object(Vec::new()));
     // A shell command runs in real time; under a virtual clock its time limit is over at once.
