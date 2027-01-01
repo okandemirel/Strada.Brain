@@ -41,10 +41,6 @@ const UNCHANGED_CHILDREN: &[(&str, &str)] = &[
         "sb-door/src/lib.rs",
         "hands the command to Node, which loads the `.env` itself",
     ),
-    (
-        "sb-app/src/index/mod.rs",
-        "the launcher's part of `strada`: its Node is asked for before `.env` is read",
-    ),
     ("sb-launcher/src/strada.rs", "the launcher loads no `.env`"),
     (
         "sb-launcher/src/scripts/source_launcher/context.rs",
