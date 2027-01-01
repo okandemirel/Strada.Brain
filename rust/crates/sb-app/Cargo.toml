@@ -155,3 +155,8 @@ features = ["test-hooks"]
 [dev-dependencies.sb-turn]
 path = "../sb-turn"
 features = ["test-hooks"]
+
+# W10-CMP1: the test binary is also the daemon that is compared.
+[[test]]
+name = "w10_cmp1_shadow"
+harness = false

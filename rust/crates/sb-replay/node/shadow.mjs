@@ -8,11 +8,22 @@ import { random } from "./recorder.mjs";
 const sink = process.env.SB_SINK_ORIGIN ? new URL(process.env.SB_SINK_ORIGIN) : undefined;
 const refused = (what) => new Error(`sb-replay: no network in a shadow run (${what})`);
 
-fence(refused, (to) => sink && Number(to?.port) === Number(sink.port) && to.host === sink.hostname);
+// A daemon under test also listens on loopback and talks to the fakes the test runs:
+// `SB_FENCE_LOCAL` names the ports it may reach there, its own among them.
+const local = new Set((process.env.SB_FENCE_LOCAL ?? "").split(",").filter(Boolean).map(Number));
+const loopback = (host) => host === undefined || host === "127.0.0.1" || host === "localhost" || host === "::1";
+fence(
+  refused,
+  (to) =>
+    (sink && Number(to?.port) === Number(sink.port) && to.host === sink.hostname) ||
+    (local.has(Number(to?.port)) && loopback(to.host)),
+  { listen: local.size > 0 },
+);
 const fetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = new URL(input?.url ?? input);
   if (sink && url.origin === sink.origin) return fetch(input, init);
+  if (local.has(Number(url.port)) && loopback(url.hostname)) return fetch(input, init);
   throw refused(`fetch ${url.origin}`);
 };
 inherit(import.meta.url);

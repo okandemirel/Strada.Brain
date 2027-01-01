@@ -9,7 +9,7 @@ use sb_contracts::vault::symbol_extractor::symbol_extractor_interface::{
 use sb_contracts::vault::vault_interface::{VaultFile, VaultFileKind, VaultFileLang};
 use sb_js::JsString;
 use sb_js::json::Value;
-use sb_rt::{date_now, start};
+use sb_rt::{date_now, set_immediate, start};
 
 use sb_codeintel::vault::symbol_extractor::index::get_extractor_for;
 
@@ -103,7 +103,11 @@ pub(super) async fn reindex_file_internal(
         }
     }
     let root = core.root_path.clone();
-    let info = start(async move { get_indexable_file_info(&root, &rel_path).await }).await?;
+    let info = start(async move { get_indexable_file_info(&root, &rel_path).await }).await;
+    // The original's `lstat` and `readFile` are answered by a later turn of the event loop, so
+    // that timers and sockets are served while an index is built.
+    set_immediate().await;
+    let info = info?;
     let (abs_path, rel_path, size, mtime_ms, lang) = match info {
         IndexableFileInfo::Refused { rel_path, .. } => return core.delete_indexed(&rel_path),
         IndexableFileInfo::Ok {
@@ -114,7 +118,9 @@ pub(super) async fn reindex_file_internal(
             lang,
         } => (abs_path, rel_path, size, mtime_ms, lang),
     };
-    let body = match ready(node::read_utf8(&abs_path)).await {
+    let read = ready(node::read_utf8(&abs_path)).await;
+    set_immediate().await;
+    let body = match read {
         Ok(body) => body,
         // Only a vanished file loses its rows; a failed read leaves them.
         Err(error) if is_path_gone_error(&error) => return core.delete_indexed(&rel_path),

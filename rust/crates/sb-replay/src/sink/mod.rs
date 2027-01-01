@@ -183,6 +183,18 @@ impl Sink {
         format!("http://{}", self.address)
     }
 
+    /// The requests read to their end so far, which stay for [`Sink::take`].
+    pub fn peek(&self) -> Vec<Request> {
+        lock(&self.state)
+            .log
+            .iter()
+            .filter_map(|slot| match slot {
+                Slot::Asked(request) => Some((**request).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// The requests since the last take, in the order their connections were made. One sent by
     /// a process that did not wait for its answer is among them, and so is one that could not
     /// be read (see [`Request::rejected`]).
