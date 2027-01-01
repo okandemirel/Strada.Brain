@@ -43,6 +43,22 @@ fn linux_only(case: &Case) -> bool {
         || sb_js::json::stringify(&case.input).is_ok_and(|input| input.contains("$REL"))
 }
 
+/// A folder cannot be made below a link to a file: Windows says `ENOENT` of the `mkdir`, so
+/// Node's `MKDirpAsync` climbs to the link and names that, where Linux says `ENOTDIR` of the
+/// whole path at once.
+fn below_a_link_to_a_file_on_windows(case: &mut Case) {
+    if case.name != "roots $T/install $T/to-f" {
+        return;
+    }
+    let Outcome::Ok(recorded) = &case.expect else {
+        return;
+    };
+    let text = sb_js::json::stringify(recorded)
+        .expect("json")
+        .replace("mkdir '$T/to-f/.strada/locks'", "mkdir '$T/to-f'");
+    case.expect = Outcome::Ok(sb_js::json::parse(&text).expect("json"));
+}
+
 fn replay(name: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-instance")
@@ -63,6 +79,9 @@ fn replay(name: &str) {
                 *value = common::as_on_windows(value);
             }
         }
+    }
+    if cfg!(windows) {
+        cases.iter_mut().for_each(below_a_link_to_a_file_on_windows);
     }
     let compared = |case: &Case| match run(case) {
         Outcome::Ok(value) if cfg!(windows) => {

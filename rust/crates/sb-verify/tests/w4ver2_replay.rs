@@ -297,10 +297,19 @@ fn from_hex(digits: &str) -> Vec<u8> {
 
 fn set_age(path: &str, born: f64, age: f64) {
     // Windows sets a time only through a handle that may write.
-    let open = std::fs::File::options()
-        .read(true)
-        .write(cfg!(windows))
-        .open(path);
+    let mut options = std::fs::File::options();
+    options.read(true).write(cfg!(windows));
+    // Windows opens a folder only with `FILE_FLAG_BACKUP_SEMANTICS`, and takes its time through
+    // a handle that may write its attributes (`FILE_WRITE_ATTRIBUTES`).
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x0200_0000);
+        if Path::new(path).is_dir() {
+            options.access_mode(0x0100);
+        }
+    }
+    let open = options.open(path);
     if let Ok(file) = open {
         let at = UNIX_EPOCH + Duration::from_millis((born + age) as u64);
         let _ = file.set_modified(at);
@@ -693,7 +702,15 @@ fn assert_recorded(path: &Path) {
         }
     }
     let report = sb_replay::replay(&cases, run);
-    assert!(report.failed == 0, "{}: {report}", path.display());
+    if report.failed > 0 {
+        // The report shows the first difference; every case that differs is named.
+        let differ: Vec<&str> = cases
+            .iter()
+            .filter(|c| sb_replay::replay(std::slice::from_ref(*c), run).failed > 0)
+            .map(|c| c.name.as_str())
+            .collect();
+        panic!("{}: {report}\ndiffer: {differ:?}", path.display());
+    }
 }
 
 #[test]

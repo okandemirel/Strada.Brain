@@ -6,6 +6,9 @@
 
 #[path = "common/install.rs"]
 mod install;
+#[cfg(windows)]
+#[path = "common/systems_tar.rs"]
+mod systems_tar;
 
 use std::fs;
 use std::process::Command;
@@ -20,6 +23,11 @@ use sb_backup::restore::{
 /// The exit code and both streams.
 fn restore(t: &Install, argv: &[&str]) -> (i32, String) {
     let argv: Vec<String> = argv.iter().map(|a| (*a).to_owned()).collect();
+    // Not in the child that is to find a stand-in first on its `PATH`.
+    #[cfg(windows)]
+    if std::env::var_os("SB_BACKUP_TAR_OF_PATH").is_none() {
+        systems_tar::the_systems_tar_first();
+    }
     let mut output = String::new();
     let code = run_restore_cli(&t.db, &argv, "the-port", &mut |_, text: &str| {
         output.push_str(text);
@@ -549,6 +557,7 @@ fn unpacks_with_the_tar_of_the_path() {
     let child = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", NAME, "--nocapture"])
         .env("SB_BACKUP_CHILD", "1")
+        .env("SB_BACKUP_TAR_OF_PATH", "1")
         .env("PATH", path)
         .output()
         .unwrap();

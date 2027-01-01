@@ -37,7 +37,7 @@ pub(crate) fn exists(file: &str) -> bool {
 
 /// `readFileSync(file, "utf8")`; `at` in a failure is the call Node names.
 pub(crate) fn read_text(file: &str) -> io::Result<String> {
-    Ok(String::from_utf8_lossy(&fs::read(file)?).into_owned())
+    Ok(String::from_utf8_lossy(&fs::read(node_fs::named(file))?).into_owned())
 }
 
 /// What Node says of a path with a NUL in it, before it asks the system; `argument` is its
@@ -160,7 +160,7 @@ pub(crate) fn allowed(_call: &str, _from: &str, _to: &str) -> io::Result<()> {
 
 /// `readFile` of either interface: a folder opens and fails at the read, which names no file.
 pub(crate) fn read(file: &str) -> Result<Vec<u8>, FsError> {
-    let opened = allowed("open", file, "").and_then(|()| File::open(file));
+    let opened = allowed("open", file, "").and_then(|()| File::open(node_fs::named(file)));
     let mut source = opened.map_err(|e| {
         // Windows refuses a folder here; Node's open takes it and its read fails.
         let folder = cfg!(windows)
@@ -202,9 +202,9 @@ pub(crate) fn remove_tree(target: &str) -> Result<(), FsError> {
             io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
         )
     };
-    let removed = fs::symlink_metadata(target).and_then(|found| {
+    let removed = fs::symlink_metadata(node_fs::named(target)).and_then(|found| {
         if found.is_dir() {
-            fs::remove_dir_all(target)
+            fs::remove_dir_all(node_fs::named(target))
         } else {
             node_fs::remove_file(target)
         }
@@ -235,7 +235,7 @@ fn rm_error(e: &io::Error, target: &str) -> FsError {
 
 /// `fsp.rm(target, { force: true })`.
 pub(crate) fn remove_file(target: &str) -> Result<(), FsError> {
-    match fs::symlink_metadata(target) {
+    match fs::symlink_metadata(node_fs::named(target)) {
         Ok(found) if found.is_dir() => {
             return Err(FsError {
                 code: "ERR_FS_EISDIR".to_owned(),

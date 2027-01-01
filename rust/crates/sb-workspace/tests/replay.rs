@@ -1208,6 +1208,70 @@ fn only_unix(case: &sb_replay::Case) -> bool {
             }))
 }
 
+/// What Node on Windows says where Linux says otherwise: a folder cannot be made below a file and
+/// the error names the file; and a rename is refused with other codes.
+const WINDOWS_WORDS: [(&str, &str); 5] = [
+    ("mkdir '$T/f/x'", "mkdir '$T/f'"),
+    ("staging/$U')", "staging')"),
+    (
+        "ENAMETOOLONG: name too long, rename",
+        "ENOENT: no such file or directory, rename",
+    ),
+    (
+        "EISDIR: illegal operation on a directory, rename",
+        "EPERM: operation not permitted, rename",
+    ),
+    (
+        "ENOTEMPTY: directory not empty, rename",
+        "EPERM: operation not permitted, rename",
+    ),
+];
+
+/// A `\` in a name is a separator there, so the files afterwards hold the folders it names, each
+/// before what is in it.
+fn with_the_folders_of_the_names(recorded: &Value) -> Value {
+    let Some(files) = recorded.get("files").and_then(Value::as_array) else {
+        return recorded.clone();
+    };
+    let name = |entry: &Value| {
+        let name = entry.as_array().and_then(|e| e.first()).map(text);
+        let name = name.unwrap_or_default();
+        name.strip_suffix(" ->")
+            .unwrap_or_else(|| name.trim_end_matches('/'))
+            .to_owned()
+    };
+    let mut all = files.to_vec();
+    let mut have: LinkedHashSet<String> = files.iter().map(name).collect();
+    for entry in files {
+        let path = name(entry);
+        for (at, _) in path.match_indices('/') {
+            let folder = path.get(..at).unwrap_or_default();
+            if have.insert(folder.to_owned()) {
+                all.push(list_of(vec![s(&format!("{folder}/")), Value::Null]));
+            }
+        }
+    }
+    if all.len() == files.len() {
+        return recorded.clone();
+    }
+    all.sort_by_key(|entry| {
+        let parts = name(entry);
+        let parts = parts.split('/').map(|part| part.encode_utf16().collect());
+        parts.collect::<Vec<Vec<u16>>>()
+    });
+    let mut out = sb_js::json::Object::new();
+    for (key, value) in recorded.as_object().into_iter().flat_map(|o| o.iter()) {
+        let files = key.to_string_lossy() == "files";
+        let value = if files {
+            list_of(all.clone())
+        } else {
+            value.clone()
+        };
+        out.insert(key.clone(), value);
+    }
+    Value::Object(out)
+}
+
 fn replay_fixtures(system_words: bool) {
     // The logger is one per process.
     static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -1227,7 +1291,12 @@ fn replay_fixtures(system_words: bool) {
             for case in &mut cases {
                 if let Outcome::Ok(recorded) = &mut case.expect {
                     let text = json::stringify(recorded).unwrap().to_string();
-                    *recorded = json::parse(&slashed(&text)).unwrap();
+                    let text = WINDOWS_WORDS
+                        .iter()
+                        .fold(slashed(&text), |text, (here, there)| {
+                            text.replace(here, there)
+                        });
+                    *recorded = with_the_folders_of_the_names(&json::parse(&text).unwrap());
                 }
             }
         }

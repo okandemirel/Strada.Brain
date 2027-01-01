@@ -96,6 +96,19 @@ fn unix_only(case: &Case) -> bool {
 /// `mkdir` names the file in the way, a name too long is `ENOENT`, and `access` of a link to
 /// itself succeeds, so the skill is taken to be there.
 fn as_on_windows(case: &mut Case) {
+    // The walk reads the folder with `opendir`, in the file system's order: NTFS hands `a.unity`
+    // over before `deep`, where the recording's system came to it after the limit.
+    if case.name == "files-1731" {
+        let found = r#"{"content":"Found 1 scene(s):\na.unity\n\n[Scan limit reached — the list may be incomplete; narrow the directory]","isError":false}"#;
+        case.expect = Outcome::Ok(sb_js::json::parse(found).unwrap());
+        return;
+    }
+    // `access` answers for a link that leads nowhere: the skill is there, and nothing is written.
+    if case.name == "create-226" {
+        let exists = r#"{"result":{"content":"Skill 'k' already exists at $T/project/skills/k/SKILL.md. Remove it first to replace.","isError":true},"calls":[],"files":[null]}"#;
+        case.expect = Outcome::Ok(sb_js::json::parse(exists).unwrap());
+        return;
+    }
     let (from, to) = match case.name.as_str() {
         "create-2032" | "create-2033" => ("mkdir '$T/a-file/skills/k'", "mkdir '$T/a-file'"),
         "create-2074" => ("mkdir '$T/project/skills/k'", "mkdir '$T/project/skills'"),

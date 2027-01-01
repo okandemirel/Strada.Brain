@@ -4,6 +4,9 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+#[cfg(windows)]
+#[path = "common/systems_tar.rs"]
+mod systems_tar;
 
 use std::path::{Path, PathBuf};
 
@@ -12,6 +15,8 @@ use sb_js::json::{self, Value};
 use sb_replay::{Case, Outcome, load_here, replay};
 
 fn run(case: &Case) -> Outcome {
+    #[cfg(windows)]
+    systems_tar::the_systems_tar_first();
     // The umask is the process's: one scenario at a time, and each leaves it as usual.
     let mut world = World::new();
     // The original's restore runs in the scenario's folder: a relative root starts there.

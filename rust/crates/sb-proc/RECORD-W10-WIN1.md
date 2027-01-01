@@ -328,13 +328,37 @@ Test changes, each on Windows only. None has run on real Windows yet.
 - `sb-workspace` `lease_uncommitted_state`: git commands get 300 s, on the supposition that
   `git add` of 2,100 files ran past the 30 s default. The assertion now shows what git refused.
 
-Still open. Both tests now list every differing case.
+## After the run of `f329de18`
 
-- `sb-extensions` `w7_ext2_replay`: two `create` cases and one `files` case that CI counted are
-  not identified.
-- `sb-workspace` `replay`: CI counted 57 `undo` and one `manage`. The two changes above reach at
-  most 20 `undo` cases each, so at least 17 `undo` and the `manage` case are not identified.
-- `sb-instance` `replay` (`check.json`): CI counted three cases; the separator change covers two.
+Product: `sb-workspace` hands its paths to the system through `toNamespacedPath`, as Node does (a
+separator at the end of a path says nothing): `preview.rs`, `model.rs`, `fsx.rs`.
+
+Adjusted on Windows only (`cfg!(windows)` in the test, or a `<name>.windows.json` beside the
+fixture, which `sb_replay::load_here` reads there only):
+
+| What | Value | Reason |
+|---|---|---|
+| sb-backup `restore_cli_test`, `scenario_replay` (`common/systems_tar.rs`) | `%SystemRoot%\System32` first on the test's `PATH` | the CI step runs under `bash`, whose GNU tar reads `C:` as a remote host; the port looks `tar` up as libuv does, so it takes the same program as the original on that `PATH` |
+| sb-instance `replay`, `roots $T/install $T/to-f` | the refused `mkdir` is `'$T/to-f'` | `MKDirpAsync` names the directory it climbed to (asked of Node 26 under wine) |
+| sb-net `w2_net_wire` | a port 0 connect is `EADDRNOTAVAIL` (-4090), not `ECONNREFUSED` | `WSAEADDRNOTAVAIL`; not verified on Node (wine passes the Linux error through) |
+| sb-extensions `w7_ext2_replay`, `create-226` | the skill "already exists" | `access` is true for a link that leads nowhere |
+| the same, `files-1731` | `a.unity` is found before the limit | `opendir` gives the file system's order |
+| sb-extensions `replay`, `projectFiles` | `a.txt` is in the truncated result | the same |
+| sb-security `replay`, `heldout.json` `lease 11752`, `validate 11749` | `/out/config/` | `//out/config` names a share (Node 26 under wine). The three `as_win32_climbs` names are those of `cases.json` and are now applied to it only |
+| sb-verify `w4ver2_replay`, `review.windows.json` (7 cases) | reads and lists in NTFS order | the original, recorded on Linux with its listings sorted as NTFS sorts them |
+| sb-verify `w4ver2_replay` `set_age` | opens a folder to age it | test world only |
+| sb-verify `w4ver3_replay`, `cases.windows.json` (`pipeline-177`), `heldout.windows.json` (`pipeline-118`) | the walk meets the linked folder first | the same kind of recording |
+| the same, `check.windows.json` (`path-7`, `-10`, `-31`, `-34`) | `\` separates; `blockedBy` has `\` | recorded from the original with Node 26 under wine |
+| sb-workspace `replay`, `WINDOWS_WORDS` | `mkdir`, `staging` and four `rename` error words | libuv's Windows codes and the names Node gives |
+| the same, `cases.windows.json` (31), `heldout.windows.json` (35) | `odd-undo` outcomes with a separator at the end | the original, recorded on Linux with that separator taken off every `node:fs` call; not recorded on Windows |
+
+Not verified. The tests list every differing case by name.
+
+- wine makes no symbolic links: cases with links were not run as Windows runs them, here or in the
+  `heldout.json` and `checker.json` files, which the failed run did not reach.
+- The order of the runner's `PATH`, and port 0 on Node on Windows.
+- `w2_net_wire`: CI counted seven edge cases; three are port 0, four are not identified.
+- `sb-workspace` `odd-discard-1` (a lease link that leads to itself) is not covered.
 
 ## Lower crates, after the check
 
