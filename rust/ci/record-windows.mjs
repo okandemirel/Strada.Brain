@@ -120,7 +120,11 @@ function record(script, full, seed, log) {
         say(`  not stopped: ${error.message}`);
       }
     }, LIMIT);
+    // A program that never started gives `error`, then `close`.
+    let ended = false;
     const end = (result) => {
+      if (ended) return;
+      ended = true;
       clearTimeout(timer);
       closeSync(file);
       done(result);
