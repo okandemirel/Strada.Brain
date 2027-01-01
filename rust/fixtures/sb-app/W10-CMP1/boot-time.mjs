@@ -150,7 +150,9 @@ async function measure(engine, root, vault) {
         const asked = performance.now();
         try {
           await (await fetch(`http://127.0.0.1:${web}/health`)).arrayBuffer();
-          slowest = Math.max(slowest, performance.now() - asked);
+          const took = performance.now() - asked;
+          if (process.env.SB_BOOT_LOG && took > 200) appendFileSync(process.env.SB_BOOT_LOG, `${since().toFixed(3)} SLOW /health ${took.toFixed(0)}ms\n`);
+          slowest = Math.max(slowest, took);
         } catch {}
         await pause(50);
       }

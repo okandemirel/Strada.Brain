@@ -100,6 +100,16 @@ impl Normalizer {
     }
 
     pub fn text(&mut self, text: &str) -> String {
+        self.apply(text, true)
+    }
+
+    /// As `text`, but a counted value that was not met before gets no number: rows are sorted
+    /// by this, so that a random id does not decide which of two is met first.
+    fn masked(&mut self, text: &str) -> String {
+        self.apply(text, false)
+    }
+
+    fn apply(&mut self, text: &str, count: bool) -> String {
         let mut out = text.to_owned();
         for (place, name) in &self.places {
             out = out.replace(place.as_str(), name);
@@ -112,12 +122,14 @@ impl Normalizer {
                     let whole = found.groups.first().cloned().flatten().unwrap_or_default();
                     let part = found.groups.get(1).cloned().flatten();
                     let value = part.clone().unwrap_or_else(|| whole.clone());
-                    let stands = if rule.counted {
+                    let key = (rule.name, value);
+                    if rule.counted && count {
                         let next = seen.len();
-                        let n = *seen.entry((rule.name, value.clone())).or_insert(next);
-                        format!("<{} {n}>", rule.name)
-                    } else {
-                        format!("<{}>", rule.name)
+                        seen.entry(key.clone()).or_insert(next);
+                    }
+                    let stands = match seen.get(&key).filter(|_| rule.counted) {
+                        Some(n) => format!("<{} {n}>", rule.name),
+                        None => format!("<{}>", rule.name),
                     };
                     match part {
                         Some(part) => whole.replacen(&part, &stands, 1),
@@ -128,6 +140,25 @@ impl Normalizer {
         }
         out
     }
+}
+
+/// The frames without the progress note a slow turn sends: a stream of its own whose update
+/// starts with `Stage: `. It is sent by the clock, so the original has it only when loaded.
+fn without_progress(frames: &[String]) -> Vec<&String> {
+    let stream = |frame: &str| -> Option<String> {
+        let value = json::parse(frame).ok()?;
+        let id = value.get("streamId")?.as_str()?.to_string_lossy();
+        Some(id)
+    };
+    let slow: Vec<String> = frames
+        .iter()
+        .filter(|f| f.contains("\"delta\":\"Stage: "))
+        .filter_map(|f| stream(f))
+        .collect();
+    frames
+        .iter()
+        .filter(|f| stream(f).is_none_or(|id| !slow.contains(&id)))
+        .collect()
 }
 
 /// What one daemon did, as normalised lines under a name each.
@@ -149,7 +180,7 @@ pub fn sections(
     ));
     out.push((
         "frames".to_owned(),
-        frames.iter().map(|f| n.text(f)).collect(),
+        without_progress(frames).iter().map(|f| n.text(f)).collect(),
     ));
     out.push((
         "requests".to_owned(),
@@ -254,7 +285,7 @@ fn database(
                         .collect()
                 })
                 .unwrap_or_default();
-            rows.sort();
+            rows.sort_by_cached_key(|r| (n.masked(r), r.clone()));
             let rows = rows.iter().map(|r| n.text(r)).collect::<Vec<_>>();
             let mut rows = rows;
             rows.sort();
@@ -294,6 +325,12 @@ pub fn against(report: Vec<String>, expected: &[super::expected::Expected]) -> V
 fn strand(section: &str, line: &str) -> Option<usize> {
     if section != "log" && !section.ends_with("strada-brain.log") {
         return None;
+    }
+    if super::expected::UNPLACED
+        .iter()
+        .any(|part| line.contains(part))
+    {
+        return Some(super::expected::STRANDS.len());
     }
     super::expected::STRANDS
         .iter()

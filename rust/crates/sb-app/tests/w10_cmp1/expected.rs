@@ -116,20 +116,46 @@ pub fn all() -> Vec<Expected> {
     out
 }
 
+/// On a home the original wrote, the stores are there already: no table differs. The vector
+/// index still does.
+pub fn written() -> Vec<Expected> {
+    all()
+        .into_iter()
+        .filter(|(section, _, why)| *section == "log" || *why == RET1)
+        .collect()
+}
+
+/// Lines of the log that each vault writes on its own: the vaults index side by side, so no
+/// order holds among them or against the rest. Only that both sides have them is compared.
+pub const UNPLACED: &[&str] = &[
+    "[vault] async init complete for knowledge:",
+    "[vault] async init complete for generic:",
+    "vector store is non-semantic: chunks are indexed lexically only",
+];
+
 /// Detached work of the log, one strand each. A strand's lines are compared in their own
 /// order; where they fall among the other lines hangs on how long file calls and a child
 /// process take, and is not compared.
 pub const STRANDS: &[&[&str]] = &[
     // The sync of the framework packages.
     &[
+        "Framework source origin reconciled for ",
         "Framework Knowledge Layer synced",
         "Framework knowledge section trimmed to fit the prompt budget",
     ],
-    // Each vault's own indexing.
+    // The providers, brought up beside the memory: `w10_boot2_boot` holds them apart too.
     &[
-        "[vault] async init complete for knowledge:",
-        "[vault] async init complete for generic:",
+        "Provider ready: ollama",
+        "AI provider chain initialized",
+        "AI provider health check passed",
+        "Ollama verified as reachable",
     ],
-    // The first line of the knowledge vault's preparation.
-    &["vector store is non-semantic: chunks are indexed lexically only"],
+    // The pass that gives hash embeddings real ones, which the boot does not wait for.
+    &[
+        "[AgentDB] Batch re-embed failed",
+        "[AgentDB] Failed to re-embed entry",
+        "[AgentDB] Re-embedding:",
+        "[AgentDB] Hash-to-real embedding scan complete",
+        "[Bootstrap] Re-embedded ",
+    ],
 ];
