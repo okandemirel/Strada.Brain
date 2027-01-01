@@ -47,7 +47,15 @@ pub(super) fn default_environment(source: &[(String, Option<String>)]) -> Vec<(S
     DEFAULT_INHERITED_ENV_VARS
         .iter()
         .filter_map(|key| {
-            let value = source.iter().find(|(k, _)| k == key)?.1.as_ref()?;
+            // `process.env[key]` finds a name in any case on Windows.
+            let named = |k: &str| {
+                if cfg!(windows) {
+                    k.eq_ignore_ascii_case(key)
+                } else {
+                    k == *key
+                }
+            };
+            let value = source.iter().find(|(k, _)| named(k))?.1.as_ref()?;
             // Shell functions are a security risk.
             (!value.starts_with("()")).then(|| ((*key).to_owned(), value.clone()))
         })
@@ -90,6 +98,7 @@ pub(super) struct Wire {
     ended: Arc<AtomicBool>,
 }
 
+#[cfg(unix)]
 #[allow(unsafe_code)]
 fn signal(pid: Option<u32>, signal: libc::c_int) {
     if let Some(pid) = pid.and_then(|p| libc::pid_t::try_from(p).ok()) {
@@ -100,6 +109,90 @@ fn signal(pid: Option<u32>, signal: libc::c_int) {
     }
 }
 
+/// `child.kill`: Windows ends the process at once, whichever signal is named.
+#[cfg(windows)]
+fn signal(pid: Option<u32>, signal: i32) {
+    if let Some(pid) = pid.and_then(|p| i32::try_from(p).ok()) {
+        let _ = sb_log::node_process::kill(pid, signal);
+    }
+}
+
+#[cfg(unix)]
+const SIGNALS: [i32; 2] = [libc::SIGTERM, libc::SIGKILL];
+/// `SIGTERM` and `SIGKILL` of Windows.
+#[cfg(windows)]
+const SIGNALS: [i32; 2] = [15, 9];
+
+/// Node reports these on the child, by the program's name; it throws the others without one.
+#[cfg(windows)]
+fn spawn_error(command: &str, error: &std::io::Error) -> String {
+    let code = sb_log::node_fs::code(error);
+    if ["EACCES", "EAGAIN", "EMFILE", "ENFILE", "ENOENT"].contains(&code) {
+        format!("spawn {command} {code}")
+    } else {
+        format!("spawn {code}")
+    }
+}
+
+/// The server's command line, through `cross-spawn` as the SDK starts it.
+#[cfg(windows)]
+fn launch(command: &str, args: &[String], env: &[(String, String)]) -> Result<Command, String> {
+    use super::cross_spawn::{Files, Machine, parse};
+    use std::io::Read;
+
+    struct Disk;
+    impl Files for Disk {
+        fn is_file(&self, path: &str) -> bool {
+            std::fs::metadata(path).is_ok_and(|found| !found.is_dir())
+        }
+        fn head(&self, path: &str) -> String {
+            let mut head = Vec::new();
+            if let Ok(file) = std::fs::File::open(path) {
+                let _ = file.take(150).read_to_end(&mut head);
+            }
+            String::from_utf8_lossy(&head).into_owned()
+        }
+    }
+    let own = sb_log::runtime_paths::env_var;
+    let cwd = std::env::current_dir()
+        .map_or_else(|_| String::new(), |cwd| cwd.to_string_lossy().into_owned());
+    let (path, path_ext, comspec) = (own("PATH"), own("PATHEXT"), own("comspec"));
+    let machine = Machine {
+        cwd: &cwd,
+        path: path.as_deref(),
+        path_ext: path_ext.as_deref(),
+        comspec: comspec.as_deref(),
+    };
+    let parsed = parse(command, args, env, &machine, &Disk)?;
+    // The variables libuv adds to every child, among them the `PATH` it is looked for on.
+    let env = sb_proc::host::program_env(env, own);
+    let path = env.iter().find(|(k, _)| k.eq_ignore_ascii_case("path"));
+    let path = path.map(|(_, value)| value.as_str());
+    let mut launched = sb_proc::host::std_command(&parsed.command, None, path)
+        .map(Command::from)
+        .map_err(|e| spawn_error(&parsed.command, &e))?;
+    if parsed.verbatim {
+        for arg in &parsed.args {
+            launched.raw_arg(arg);
+        }
+    } else {
+        launched.args(&parsed.args);
+    }
+    launched.env_clear().envs(env);
+    Ok(launched)
+}
+
+#[cfg(unix)]
+fn launch(command: &str, args: &[String], env: &[(String, String)]) -> Result<Command, String> {
+    let mut launched = Command::new(command);
+    launched
+        .args(args)
+        .env_clear()
+        .envs(env.iter().map(|(k, v)| (k, v)));
+    Ok(launched)
+}
+
+#[cfg(unix)]
 fn spawn_error(command: &str, error: &std::io::Error) -> String {
     let code = match error.raw_os_error() {
         Some(libc::ENOENT) => "ENOENT",
@@ -119,10 +212,7 @@ impl Server {
         args: &[String],
         env: &[(String, String)],
     ) -> Result<(Rc<Server>, Wire), String> {
-        let mut child = Command::new(command)
-            .args(args)
-            .env_clear()
-            .envs(env.iter().map(|(k, v)| (k, v)))
+        let mut child = launch(command, args, env)?
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -206,7 +296,7 @@ impl Server {
         let stdin = self.stdin.clone();
         let taken = stdin.lock().await.take();
         drop(taken);
-        for kill in [libc::SIGTERM, libc::SIGKILL] {
+        for kill in SIGNALS {
             let waited: Task<Option<bool>> = Task::pending();
             let (exit, timeout) = (waited.clone(), waited.clone());
             self.exited.react(move |code| exit.settle(Some(*code)));

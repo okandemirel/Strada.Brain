@@ -294,7 +294,7 @@ impl HubOwnerStore {
             })
             .map_err(|e| e.message().to_owned())
             .and_then(|()| {
-                std::fs::rename(&legacy_path, &migrated_path).map_err(|e| {
+                sb_log::node_fs::rename(&legacy_path, &migrated_path).map_err(|e| {
                     format!(
                         "{}, rename '{legacy_path}' -> '{migrated_path}'",
                         node_fs::reason(&e)

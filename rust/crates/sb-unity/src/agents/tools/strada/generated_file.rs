@@ -33,10 +33,12 @@ pub async fn create_generated_file(
     content: String,
 ) -> Result<Outcome, Error> {
     let folder = path::dirname(&full_path);
-    ready(std::fs::create_dir_all(&folder)).await.map_err(|e| {
-        let at = format!("mkdir '{folder}'");
-        Error::Fs(sb_rt::common::rename::FsError::new(&e, &at))
-    })?;
+    ready(std::fs::create_dir_all(sb_log::node_fs::named(&folder)))
+        .await
+        .map_err(|e| {
+            let at = format!("mkdir '{folder}'");
+            Error::Fs(sb_rt::common::rename::FsError::new(&e, &at))
+        })?;
     let written =
         start(
             async move { write_file_inside_root(&project_path, &full_path, &content, true).await },

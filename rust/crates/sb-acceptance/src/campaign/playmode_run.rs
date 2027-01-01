@@ -55,7 +55,8 @@ fn mtime_ms(meta: &fs::Metadata) -> Option<f64> {
 #[cfg(not(unix))]
 fn mtime_ms(meta: &fs::Metadata) -> Option<f64> {
     let since = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH);
-    Some(since.ok()?.as_secs_f64() * 1000.0)
+    let since = since.ok()?;
+    Some(since.as_secs() as f64 * 1e3 + f64::from(since.subsec_nanos()) / 1e6)
 }
 
 fn not_found() -> PlaymodeRunEvidence {

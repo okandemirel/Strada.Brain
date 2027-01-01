@@ -4,7 +4,6 @@
 //! missing means, and is never reported as tried.
 
 use std::cell::RefCell;
-use std::fs;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -713,8 +712,8 @@ fn screenshot_in(project_root: &str, path: Option<&Value>) -> Option<JsString> {
     if !Path::new(&path).exists() {
         return None;
     }
-    let root = fs::canonicalize(project_root).ok()?;
-    let real = fs::canonicalize(&path).ok()?;
+    let root = sb_log::node_fs::canonicalize(project_root).ok()?;
+    let real = sb_log::node_fs::canonicalize(&path).ok()?;
     let (root, real) = (root.to_string_lossy(), real.to_string_lossy());
     is_at_or_inside(&root, &real, &NATIVE)
         .then(|| NATIVE.relative(&root, &real).replace('\\', "/").into())

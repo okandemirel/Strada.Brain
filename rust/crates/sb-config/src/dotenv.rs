@@ -54,7 +54,7 @@ pub fn check_vault(path: &str, dotenv_key: Option<&str>) -> Result<(), Encrypted
         p if p.ends_with(".vault") => p.to_owned(),
         p => format!("{p}.vault"),
     };
-    if std::fs::metadata(&vault).is_ok() {
+    if sb_log::node_fs::exists(&vault) {
         return Err(EncryptedVault(vault));
     }
     let _ = writeln!(

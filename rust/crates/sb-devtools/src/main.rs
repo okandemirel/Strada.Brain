@@ -41,7 +41,7 @@ fn main() -> ExitCode {
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
     let program = std::env::current_exe()
-        .and_then(std::fs::canonicalize)
+        .and_then(sb_log::node_fs::canonicalize)
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
     let cwd = std::env::current_dir()

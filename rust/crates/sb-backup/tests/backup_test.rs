@@ -193,9 +193,9 @@ fn backs_up_every_database_with_the_timestamp_in_the_name_filed_under_its_root()
     assert_eq!(
         filed,
         [
-            "memory/campaigns_20260917_010203.db",
-            "memory/daemon_20260917_010203.db",
-            "memory/learning_20260917_010203.db",
+            join(&["memory/campaigns_20260917_010203.db"]),
+            join(&["memory/daemon_20260917_010203.db"]),
+            join(&["memory/learning_20260917_010203.db"]),
         ]
     );
     for entry in &run.manifest.databases {
@@ -321,8 +321,8 @@ fn backs_up_the_agentdb_store_and_every_agents_memory_not_only_top_level_files()
     assert_eq!(
         t.relatives(),
         [
-            "agentdb/memory.db".to_owned(),
-            format!("agents/{AGENT}/memory.db"),
+            join(&["agentdb/memory.db"]),
+            join(&["agents", AGENT, "memory.db"]),
             "campaigns.db".to_owned(),
         ]
     );
@@ -510,7 +510,7 @@ fn backs_the_projects_databases_up_under_their_own_root() {
         .iter()
         .map(|d| d.backup.as_str())
         .collect();
-    assert!(filed.contains(&format!("{PROJECT_ROOT_NAME}/delivery-packages_ts.db").as_str()));
+    assert!(filed.contains(&join(&[PROJECT_ROOT_NAME, "delivery-packages_ts.db"]).as_str()));
     assert_eq!(
         run.manifest.root(PROJECT_ROOT_NAME),
         Some(join(&[&project, PROJECT_DATA_DIR]).as_str())
@@ -538,7 +538,9 @@ fn records_every_retained_blob_in_the_manifest_with_its_digest() {
     assert_eq!(blob.root, "memory");
     assert_eq!(blob.bytes, payload.len() as f64);
     assert_eq!(blob.sha256, Some(digest));
-    assert_eq!(mode(&t.dst(&blob.backup)), 0o600);
+    // Node reports every writable file on Windows as 0666.
+    let kept = if cfg!(windows) { 0o666 } else { 0o600 };
+    assert_eq!(mode(&t.dst(&blob.backup)), kept);
 }
 
 #[test]
@@ -591,12 +593,17 @@ fn recovers_a_delivery_package_revision_and_an_attachments_bytes_on_a_fresh_root
     // The row names the new spool, and the bytes are served from it.
     let fresh_db = join(&[&fresh_memory, "web-attachments.db"]);
     let (rebased, served) = serve(&fresh_db, "token-1").unwrap();
-    assert!(rebased.starts_with(&format!("{fresh_memory}/{RETAINED_ATTACHMENT_DIR}/")));
+    assert!(rebased.starts_with(&format!(
+        "{}{}",
+        join(&[&fresh_memory, RETAINED_ATTACHMENT_DIR]),
+        std::path::MAIN_SEPARATOR
+    )));
     assert_ne!(rebased, spool);
     assert!(!exists(&spool));
     assert_eq!(served, payload);
 }
 
+#[cfg(unix)] // the assertions are Unix mode bits
 #[test]
 fn restores_the_spool_as_0700_directories_of_0600_files() {
     let t = Install::new();

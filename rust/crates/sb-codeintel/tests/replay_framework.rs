@@ -114,10 +114,8 @@ impl World {
             // A text that is not Unicode holds no path and no stamp.
             Value::String(t) if t.to_utf8().is_none() => v.clone(),
             Value::String(t) => {
-                let t = t
-                    .to_string_lossy()
-                    .replace(&self.real, "$T")
-                    .replace(&self.root, "$T");
+                let t = common::masked(&t.to_string_lossy(), &self.real, &[]);
+                let t = common::masked(&t, &self.root, &[]);
                 Value::from(mask_stamps(&t).as_str())
             }
             Value::Number(n) if *n > 1.5e12 => s("$NOW"),
@@ -355,10 +353,7 @@ fn run_world(input: &Value) -> Value {
     let root = dir.path();
     write_tree(&root, input.get("files").unwrap());
     let steps = array(input.get("steps").unwrap()).to_vec();
-    let real = std::fs::canonicalize(&root)
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
+    let real = root.clone();
     sb_rt::run(async move {
         let db_path = format!("{root}/db/knowledge.db");
         let store = FrameworkKnowledgeStore::new(Db::spawn().unwrap(), &db_path).unwrap();
@@ -389,7 +384,7 @@ fn the_framework_replays() {
     let bin = TempDir::new().unwrap();
     let git = bin.join("git");
     std::fs::write(&git, GIT).unwrap();
-    std::fs::set_permissions(&git, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(&git, 0o755).unwrap();
     let path = format!(
         "{}:{}",
         bin.path(),
@@ -406,7 +401,7 @@ fn the_framework_replays() {
         drift_case(&case.op, &case.input)
     });
     for file in ["world.json", "check_world.json"] {
-        assert_replay(&fixtures().join(file), |case| {
+        replay_worlds(&fixtures().join(file), |case| {
             Outcome::ok(run_world(&case.input))
         });
     }

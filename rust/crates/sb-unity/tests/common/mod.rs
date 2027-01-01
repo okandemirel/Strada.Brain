@@ -55,7 +55,7 @@ pub fn put(root: &str, rel: &str, text: &str) {
 pub fn link(root: &str, at: &str, to: &str) {
     let target = Path::new(root).join(at);
     std::fs::create_dir_all(target.parent().unwrap()).unwrap();
-    std::os::unix::fs::symlink(to, target).unwrap();
+    sb_log::node_fs::symlink(to, target.to_str().unwrap()).unwrap();
 }
 
 /// `tool.execute(input, context)` on a fresh runtime, the input given as JSON text.

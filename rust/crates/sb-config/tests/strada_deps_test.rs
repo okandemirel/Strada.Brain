@@ -1,6 +1,5 @@
 //! `config/strada-deps.test.ts`.
 
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 
@@ -36,7 +35,7 @@ fn bed() -> Bed {
 
 impl Bed {
     fn path(&self, relative: &str) -> String {
-        self.dir.join(relative)
+        sb_js::path::join(&[&self.dir.path(), relative])
     }
 
     fn mkdir(&self, relative: &str) -> String {
@@ -47,7 +46,7 @@ impl Bed {
 
     fn write(&self, relative: &str, content: &str) {
         let path = self.path(relative);
-        fs::create_dir_all(path.rsplit_once('/').unwrap().0).unwrap();
+        fs::create_dir_all(sb_js::path::dirname(&path)).unwrap();
         fs::write(path, content).unwrap();
     }
 
@@ -245,11 +244,12 @@ fn does_not_count_an_uninitialised_submodule_directory_as_installed() {
     assert_eq!(result.core_source, None);
     assert!(!result.modules_installed);
     let core = text(&result.core_incomplete).unwrap();
-    assert!(core.contains("Submodules/Strada.Core") && core.contains("package.json"));
+    let under = |name: &str| sb_js::path::join(&["Submodules", name]);
+    assert!(core.contains(&under("Strada.Core")) && core.contains("package.json"));
     assert!(
         text(&result.modules_incomplete)
             .unwrap()
-            .contains("Submodules/Strada.Modules")
+            .contains(&under("Strada.Modules"))
     );
     let warnings = joined(&result.warnings);
     assert!(warnings.contains("incomplete"));
@@ -473,7 +473,8 @@ fn does_not_count_a_package_folder_under_packages_submodules_that_the_manifest_d
     assert!(!bare.modules_installed);
     assert_eq!(bare.modules_source, None);
     let warnings = joined(&bare.warnings);
-    let after = warnings.split_once("Submodules/Strada.Modules").unwrap().1;
+    let named = sb_js::path::join(&["Submodules", "Strada.Modules"]);
+    let after = warnings.split_once(&named).unwrap().1;
     assert!(after.contains("manifest.json does not reference it"));
 
     beside.bed.write(
@@ -1049,4 +1050,28 @@ fn says_no_project_is_configured_instead_of_throwing_the_doctors_report_away() {
     assert_eq!(verdict.missing, ["Unity project layout"]);
     assert!(verdict.not_measured.len() >= 3);
     assert!(verdict.summary.contains("not measured"));
+}
+
+/// libuv looks in the child's working directory before the `PATH`.
+#[cfg(windows)]
+#[test]
+fn a_git_in_the_project_is_the_one_that_is_run() {
+    let mut bed = bed();
+    // A program that takes any words and leaves with 0.
+    let said = std::process::Command::new("node")
+        .args(["-p", "process.execPath"])
+        .output()
+        .unwrap();
+    let node = String::from_utf8(said.stdout).unwrap();
+    fs::copy(node.trim(), bed.path("git.exe")).unwrap();
+    fs::write(bed.path("leave.cjs"), "process.exit(0)").unwrap();
+    let options = format!("--require {}", bed.path("leave.cjs").replace('\\', "/"));
+    let host = Rc::get_mut(&mut bed.host).unwrap();
+    host.env
+        .retain(|name, _| !name.eq_ignore_ascii_case("path"));
+    host.env.insert("PATH".to_owned(), String::new());
+    host.env.insert("NODE_OPTIONS".to_owned(), options);
+    let done = run_install(&bed, FrameworkKind::Core, None);
+    let said = done.err().map(|e| e.to_string_lossy()).unwrap_or_default();
+    assert!(!said.contains("not a git repository"), "{said}");
 }

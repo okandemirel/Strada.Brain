@@ -1,5 +1,4 @@
 //! `src/security/path-guard-target-refusal.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod paths_common;
@@ -23,10 +22,11 @@ fn refusal_of(target: &str, options: ValidatePathOptions, project_root: &str) ->
 }
 
 fn elsewhere() -> String {
-    format!(
-        "{}/elsewhere/notes.txt",
-        std::env::temp_dir().to_string_lossy().trim_end_matches('/')
-    )
+    sb_js::path::join(&[
+        &std::env::temp_dir().to_string_lossy(),
+        "elsewhere",
+        "notes.txt",
+    ])
 }
 
 fn recognised(error: &str) -> bool {
@@ -60,7 +60,7 @@ fn recognises_each_refusal_bare_and_as_a_file_tool_reports_it() {
 #[test]
 fn recognises_the_refusal_of_an_absolute_path_a_tool_normalises() {
     let root = project();
-    let normalized = normalize_tool_path_input(&root.path(), &elsewhere(), PathApi::Posix);
+    let normalized = normalize_tool_path_input(&root.path(), &elsewhere(), PathApi::native());
     let error = normalized.unwrap_err();
 
     assert!(recognised(&format!("Error: {error}")), "{error}");

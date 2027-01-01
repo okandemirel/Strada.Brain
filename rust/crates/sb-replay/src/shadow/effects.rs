@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
 use sb_js::json::Value;
+use sb_log::node_fs::{identity, links, mode_of, set_mode};
 
 use super::{Bench, Ran, ShadowError, database};
 use crate::sink::Request;
@@ -89,13 +89,14 @@ pub(super) fn without_pid(bytes: Vec<u8>, pid: u32) -> Vec<u8> {
 /// Runs `read` on `path` with the permission `need` for its owner, which the program may have
 /// taken away; the mode is as it was afterwards.
 fn opened<T>(path: &str, need: u32, read: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
-    let mode = fs::symlink_metadata(path)?.permissions().mode() & 0o7777;
-    if mode & need == need {
+    let mode = mode_of(&fs::symlink_metadata(path)?) & 0o7777;
+    // Windows keeps nobody out by a mode: its read-only attribute only stops writes.
+    if cfg!(windows) || mode & need == need {
         return read();
     }
-    fs::set_permissions(path, fs::Permissions::from_mode(mode | need))?;
+    set_mode(path, mode | need)?;
     let out = read();
-    fs::set_permissions(path, fs::Permissions::from_mode(mode))?;
+    set_mode(path, mode)?;
     out
 }
 
@@ -119,7 +120,7 @@ fn walk(
         };
         let full = format!("{root}/{name}");
         let found = fs::symlink_metadata(&full)?;
-        let mode = found.permissions().mode() & 0o7777;
+        let mode = mode_of(&found) & 0o7777;
         let what = if found.is_symlink() {
             Entry::Link {
                 target: fs::read_link(&full)?.to_string_lossy().into_owned(),
@@ -128,9 +129,10 @@ fn walk(
             opened(&full, 0o500, || walk(root, &name, pid, out, shared))?;
             Entry::Dir { mode }
         } else if found.is_file() {
-            if found.nlink() > 1 {
-                let file = shared.entry((found.dev(), found.ino())).or_default();
-                file.0 = found.nlink();
+            let names = links(&found, &full)?;
+            if names > 1 {
+                let file = shared.entry(identity(&found, &full)?).or_default();
+                file.0 = names;
                 file.1.push(name.clone());
             }
             Entry::File {

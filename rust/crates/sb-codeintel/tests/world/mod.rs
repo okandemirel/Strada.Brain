@@ -3,7 +3,6 @@
 
 #![allow(clippy::unwrap_used, dead_code)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -36,7 +35,7 @@ pub fn fake_git() -> TempDir {
     let bin = TempDir::new().unwrap();
     let git = bin.join("git");
     std::fs::write(&git, GIT).unwrap();
-    std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(&git, 0o755).unwrap();
     let path = format!(
         "{}:{}",
         bin.path(),
@@ -102,7 +101,7 @@ pub fn write_one(root: &str, path: &str, content: &str) {
     let full = PathBuf::from(format!("{root}/{path}"));
     std::fs::create_dir_all(full.parent().unwrap()).unwrap();
     match content.strip_prefix("->") {
-        Some(target) => std::os::unix::fs::symlink(target, &full).unwrap(),
+        Some(target) => sb_log::node_fs::symlink(target, full.to_str().unwrap()).unwrap(),
         None => std::fs::write(&full, bytes(content)).unwrap(),
     }
 }
@@ -114,6 +113,114 @@ pub fn write_tree(root: &str, files: &Value) {
     for (path, content) in files.iter() {
         write_one(root, &path.to_string_lossy(), &text(content));
     }
+}
+
+/// Whether a world is answered by the `/bin/sh` fake git: a commit of a `.githash` file, or a
+/// clone. Windows runs no such script, and a real git would go to the network.
+fn needs_fake_git(case: &sb_replay::Case) -> bool {
+    let input = sb_js::json::stringify(&case.input).unwrap();
+    [
+        ".githash",
+        "\"repos/",
+        "\"gitFallback\":true",
+        "\"gitFallbackEnabled\":true",
+    ]
+    .iter()
+    .any(|mark| input.contains(mark))
+}
+
+/// `odd TypeScript` has classes in folders named outside ASCII, which NTFS does not list by
+/// their bytes as the recorded walk did. The classes come in that order, and the content hash
+/// is over them: on Windows that case is compared with both left out.
+fn in_any_order(value: &Value) -> Value {
+    match value {
+        Value::String(s) => {
+            let s = s.to_string_lossy();
+            if s.chars().count() == 64 && s.chars().all(|c| c.is_ascii_hexdigit()) {
+                Value::from("a content hash")
+            } else if s.starts_with("## ") {
+                let mut lines: Vec<&str> = s.split('\n').collect();
+                lines.sort_unstable();
+                Value::from(lines.join("\n").as_str())
+            } else if s.starts_with("{\"packageId\"") {
+                in_any_order(&sb_js::json::parse(&s).unwrap())
+            } else {
+                value.clone()
+            }
+        }
+        Value::Array(items) => Value::Array(items.iter().map(in_any_order).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| {
+                    let v = match v {
+                        Value::Array(classes) if k.to_string_lossy() == "classes" => {
+                            let mut classes = classes.clone();
+                            classes.sort_by_cached_key(|c| sb_js::json::stringify(c).unwrap());
+                            Value::Array(classes)
+                        }
+                        other => in_any_order(other),
+                    };
+                    (k.clone(), v)
+                })
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// What the recording says as Windows words it: `realpath` below a file is `ENOTDIR` on Linux
+/// and `ENOENT` from libuv there.
+fn as_windows_errors(value: &Value) -> Value {
+    const LINUX: &str = "ENOTDIR: not a directory, realpath";
+    match value {
+        // Any other text is kept as it is: a lone surrogate would not live through the copy.
+        Value::String(s) if s.to_string_lossy().contains(LINUX) => Value::from(
+            s.to_string_lossy()
+                .replace(LINUX, "ENOENT: no such file or directory, realpath")
+                .as_str(),
+        ),
+        // The logged name is `path.relative`'s, with the separator of the system.
+        Value::String(s) if s.to_string_lossy().starts_with("Skipping ") => {
+            let line = s.to_string_lossy();
+            let (name, why) = line.split_once(": ").unwrap_or((&line, ""));
+            Value::from(format!("{}: {why}", name.replace('/', "\\")).as_str())
+        }
+        Value::Array(items) => Value::Array(items.iter().map(as_windows_errors).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| (k.clone(), as_windows_errors(v)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// `assert_replay`, less the worlds of the fake git on Windows.
+pub fn replay_worlds(
+    path: &std::path::Path,
+    run: impl FnMut(&sb_replay::Case) -> sb_replay::Outcome,
+) {
+    let mut cases = sb_replay::load_here(path).unwrap();
+    assert!(!cases.is_empty(), "{}: no cases", path.display());
+    if cfg!(windows) {
+        cases.retain(|case| !needs_fake_git(case));
+        for case in &mut cases {
+            if let sb_replay::Outcome::Ok(expected) = &mut case.expect {
+                *expected = as_windows_errors(expected);
+                if case.name == "odd TypeScript" {
+                    *expected = in_any_order(expected);
+                }
+            }
+        }
+    }
+    let mut run = run;
+    let report = sb_replay::replay(&cases, |case| match run(case) {
+        sb_replay::Outcome::Ok(seen) if cfg!(windows) && case.name == "odd TypeScript" => {
+            sb_replay::Outcome::Ok(in_any_order(&seen))
+        }
+        seen => seen,
+    });
+    assert!(report.failed == 0, "{}: {report}", path.display());
 }
 
 /// The disk steps both recorders take; `false` for any other step.

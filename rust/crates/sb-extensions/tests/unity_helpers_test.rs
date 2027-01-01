@@ -10,7 +10,12 @@ use sb_contracts::agents::tools::tool_core_interface::ToolContext;
 
 async fn run(name: &str, directory: Option<&str>, context: ToolContext) -> (String, bool) {
     let input: Vec<(&str, &str)> = directory.map(|d| ("directory", d)).into_iter().collect();
-    call(&file_tool(name), strings_input(&input), context).await
+    let (content, error) = call(&file_tool(name), strings_input(&input), context).await;
+    // `path.relative` gives `\\` on Windows; the lists are compared with `/`.
+    if cfg!(windows) && content.starts_with("Found") {
+        return (content.replace('\\', "/"), error);
+    }
+    (content, error)
 }
 
 async fn scripts(world: &Project, directory: &str) -> (String, bool) {

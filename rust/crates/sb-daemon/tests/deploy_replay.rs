@@ -180,7 +180,7 @@ fn result_value(result: &DeployResult) -> Value {
             "exitCode",
             result
                 .exit_code
-                .map_or(Value::Null, |c| Value::Number(f64::from(c))),
+                .map_or(Value::Null, |c| Value::Number(c as f64)),
         ),
         ("signal", result.signal.as_ref().map_or(Value::Null, text)),
         ("stdout", Value::String(result.stdout.clone())),

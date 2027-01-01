@@ -1,7 +1,6 @@
 //! The cases of the original's tests for these tools, under their own names.
 //! `fixtures/sb-devtools/W11-REL1/ported-tests.txt` lists them, and those left.
 
-#![cfg(unix)]
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
@@ -10,7 +9,10 @@ mod common;
 use std::path::Path;
 use std::process::Command;
 
-use common::{World, cases, executable, recorded, repository, strings, text};
+// `executable` and `strings` serve the cases that need the `/bin/sh` fake.
+use common::{World, cases, recorded, repository, text};
+#[cfg(unix)]
+use common::{executable, strings};
 use sb_devtools::scripts::audit_env_coverage::{self, audit};
 use sb_devtools::scripts::ci::release_acceptance::{
     ACCEPTANCE_SCENARIOS, Context, PackedRelease, PreviousOptions, PreviousOverrides,
@@ -128,10 +130,11 @@ fn by_symlink(args: &[&str]) -> String {
     for name in ["package.json", ".env.example"] {
         std::fs::copy(repository().join(name), checkout.join(name)).unwrap();
     }
-    let program = checkout.join("bin/strada-dev");
+    let named = |stem: &str| format!("{stem}{}", std::env::consts::EXE_SUFFIX);
+    let program = checkout.join("bin").join(named("strada-dev"));
     std::fs::copy(env!("CARGO_BIN_EXE_strada-dev"), &program).unwrap();
-    let link = elsewhere.join("linked");
-    std::os::unix::fs::symlink(&program, &link).unwrap();
+    let link = elsewhere.join(named("linked"));
+    sb_log::node_fs::symlink(program.to_str().unwrap(), link.to_str().unwrap()).unwrap();
     let (_, out, err) = run(Command::new(link)
         .args(args)
         .current_dir(&elsewhere)
@@ -196,23 +199,28 @@ fn keeps_home_the_strada_home_and_the_install_root_inside_the_runs_temp_root() {
     assert_eq!(env["AUTO_UPDATE_ENABLED"], "false");
     assert!(!env.contains_key("ANTHROPIC_API_KEY"));
 
-    // Nothing in the child's command line resolves from its cwd (the sandbox): a binary that
-    // notes how it was started and leaves.
-    let child = World::new(&recorded(), None);
-    let noted = joined(&child.root, "noted");
-    let script =
-        format!("#!/bin/sh\nprintf '%s\\n' \"$0\" \"$NODE_OPTIONS\" \"$@\" > '{noted}'\nexit 7\n");
-    std::fs::write(child.root.join("bin/strada"), script).unwrap();
-    executable(&child.root.join("bin/strada"));
-    child.tool(&["cli-release-smoke".to_owned()], &[]);
-    let noted = std::fs::read_to_string(noted).unwrap();
-    let lines: Vec<&str> = noted.lines().collect();
-    assert!(Path::new(lines[0]).is_absolute(), "{noted}");
-    assert!(
-        lines[1].contains("--import \"file:") || lines[1].contains("--import file:"),
-        "{noted}"
-    );
-    assert_eq!(&lines[2..], ["cli"]);
+    // The program that notes how it was started is a `/bin/sh` script.
+    #[cfg(unix)]
+    {
+        // Nothing in the child's command line resolves from its cwd (the sandbox): a binary that
+        // notes how it was started and leaves.
+        let child = World::new(&recorded(), None);
+        let noted = joined(&child.root, "noted");
+        let script = format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$0\" \"$NODE_OPTIONS\" \"$@\" > '{noted}'\nexit 7\n"
+        );
+        std::fs::write(child.root.join("bin/strada"), script).unwrap();
+        executable(&child.root.join("bin/strada"));
+        child.tool(&["cli-release-smoke".to_owned()], &[]);
+        let noted = std::fs::read_to_string(noted).unwrap();
+        let lines: Vec<&str> = noted.lines().collect();
+        assert!(Path::new(lines[0]).is_absolute(), "{noted}");
+        assert!(
+            lines[1].contains("--import \"file:") || lines[1].contains("--import file:"),
+            "{noted}"
+        );
+        assert_eq!(&lines[2..], ["cli"]);
+    }
 }
 
 #[test]
@@ -259,6 +267,8 @@ fn a_smoke_childs_git_cannot_reach_a_network_remote() {
         ])
         .current_dir(&world.root)
         .env_clear()
+        // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+        .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
         .envs(&env)
         .env("GIT_ALLOW_PROTOCOL", "https")
         .env("GIT_TERMINAL_PROMPT", "0"));
@@ -466,6 +476,8 @@ fn the_tool_exposes_the_runner() {
     assert!(err.contains("release-acceptance"), "{err}");
 }
 
+// expects exit 0 after a shutdown by `SIGTERM`; Windows can only kill the daemon.
+#[cfg(unix)]
 #[test]
 fn the_boot_smoke_accepts_the_overrides_the_runner_drives_it_with() {
     let recorded = recorded();
@@ -529,7 +541,13 @@ fn resolve(
     fixtures: &Path,
     pack_spec: &dyn Fn(&str, &str) -> Result<PackedRelease, String>,
 ) -> PreviousRelease {
-    let env = Env::new();
+    let mut env = Env::new();
+    // The `tar` of Windows reads `C:\…`; the one of Git's shell, ahead of it on a `bash` `PATH`,
+    // takes `C:` for a host.
+    if cfg!(windows) {
+        let system = std::env::var("SystemRoot").unwrap();
+        env.insert("PATH".into(), format!("{system}\\System32"));
+    }
     let cwd = fixtures.parent().unwrap().to_str().unwrap();
     resolve_previous_release(
         &PreviousOptions {

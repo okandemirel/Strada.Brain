@@ -4,7 +4,6 @@
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::{MetadataExt, symlink};
 use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -15,6 +14,7 @@ use sb_config::env_file::{
 };
 use sb_js::json::{self, Object, Value};
 use sb_js::{Regex, len16};
+use sb_log::node_fs::{identity, symlink};
 use sb_log::node_process::host_name;
 use sb_replay::TempDir;
 
@@ -345,14 +345,17 @@ fn replaces_the_file_by_rename_so_a_reader_never_sees_a_truncated_env() {
     let dir = TempDir::new().unwrap();
     let env_path = dir.join(".env");
     fs::write(&env_path, "HAND_ADDED=yes\nKIMI_API_KEY=old\n").unwrap();
-    let before = fs::metadata(&env_path).unwrap().ino();
+    let before = identity(&fs::metadata(&env_path).unwrap(), &env_path).unwrap();
     save(
         &env_path,
         &["KIMI_API_KEY=\"new\""],
         &owned(&["KIMI_API_KEY"]),
     )
     .unwrap();
-    assert_ne!(fs::metadata(&env_path).unwrap().ino(), before);
+    assert_ne!(
+        identity(&fs::metadata(&env_path).unwrap(), &env_path).unwrap(),
+        before
+    );
     assert!(read(&env_path).contains("KIMI_API_KEY=\"new\""));
     assert!(!names(&dir.path()).iter().any(|n| n.ends_with(".tmp")));
 }
@@ -821,4 +824,17 @@ fn a_merge_reads_a_quoted_value_ending_in_a_backslash_as_one_line() {
             ("OTHER", "x")
         ])
     );
+}
+
+/// Node asks Windows for `toNamespacedPath(p)`, in which `.env.` is a file beside `.env`.
+#[cfg(windows)]
+#[test]
+fn a_name_that_ends_in_a_dot_is_a_file_of_its_own_on_windows() {
+    let dir = TempDir::new().unwrap();
+    let (plain, dotted) = (dir.join(".env"), dir.join(".env."));
+    fs::write(&plain, "A=1\n").unwrap();
+    save(&dotted, &["C=3"], &PersistSetupOptions::default()).unwrap();
+    assert_eq!(fs::read_to_string(&plain).unwrap(), "A=1\n");
+    let written = fs::read_to_string(sb_log::node_fs::named(&dotted)).unwrap();
+    assert!(written.contains("C=3"), "{written}");
 }

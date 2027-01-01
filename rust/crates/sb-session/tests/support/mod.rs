@@ -294,3 +294,28 @@ pub fn logger(level: &str) {
     let dir = LOGS.get_or_init(|| sb_replay::TempDir::new().expect("a directory"));
     sb_log::create_logger(level, &format!("{}/test.log", dir.path())).expect("a logger");
 }
+
+/// `json` with the folder `dir` written `$D`, as the recording writes it: what is under it with
+/// `/`.
+pub fn masked_dir(json: &str, dir: &str) -> String {
+    // A JSON text doubles each `\` of a Windows path.
+    let out = json.replace(&dir.replace('\\', "\\\\"), "$D");
+    if !cfg!(windows) {
+        return out;
+    }
+    let mut parts = out.split("$D");
+    let mut shown = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (path, rest) = match part.split_once('"') {
+            Some((path, rest)) => (path, Some(rest)),
+            None => (part, None),
+        };
+        shown.push_str("$D");
+        shown.push_str(&path.replace("\\\\", "/"));
+        if let Some(rest) = rest {
+            shown.push('"');
+            shown.push_str(rest);
+        }
+    }
+    shown
+}

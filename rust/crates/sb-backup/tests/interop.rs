@@ -18,7 +18,12 @@ use sb_sqlite::{acquire_maintenance_exclusion, assert_no_maintenance_exclusion};
 
 fn repository() -> PathBuf {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    std::fs::canonicalize(manifest.join("../../..")).unwrap()
+    sb_log::node_fs::canonicalize(manifest.join("../../..")).unwrap()
+}
+
+fn file_url(path: &Path) -> String {
+    let path = path.to_str().unwrap().replace('\\', "/");
+    format!("file:///{}", path.trim_start_matches('/'))
 }
 
 /// `node <script> <args>` with tsx, a throwaway home and no network.
@@ -30,7 +35,7 @@ fn node(world: &World, script: &str, args: &[String]) -> Command {
     let mut command = Command::new("node");
     command
         .args(["--import", "tsx", "--import"])
-        .arg(format!("file://{}", sandbox.to_str().unwrap()))
+        .arg(file_url(&sandbox))
         .arg(repository.join(script))
         .args(args)
         .current_dir(&repository)
@@ -40,6 +45,14 @@ fn node(world: &World, script: &str, args: &[String]) -> Command {
         .env("TMPDIR", &home)
         .env("TSX_DISABLE_CACHE", "1")
         .env("TZ", "UTC");
+    if cfg!(windows) {
+        // Node does not start without SystemRoot, and reads its home and temporary folder here.
+        command
+            .env("SystemRoot", std::env::var_os("SystemRoot").unwrap())
+            .env("USERPROFILE", &home)
+            .env("TEMP", &home)
+            .env("TMP", &home);
+    }
     command
 }
 

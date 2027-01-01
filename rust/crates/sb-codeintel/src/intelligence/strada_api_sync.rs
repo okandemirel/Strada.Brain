@@ -77,6 +77,11 @@ fn env_path(name: &str) -> Option<String> {
 }
 
 fn exists(path: &str) -> bool {
+    // Node asks by the namespaced name (`\\?\C:\…`), under which a name that ends in a space
+    // or a dot is not another spelling of the one without.
+    if cfg!(windows) && path.as_bytes().get(1) == Some(&b':') {
+        return std::path::Path::new(&format!(r"\\?\{path}")).exists();
+    }
     std::path::Path::new(path).exists()
 }
 

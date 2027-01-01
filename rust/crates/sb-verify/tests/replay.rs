@@ -288,7 +288,13 @@ impl SceneWiringIo for LogIo {
     }
     fn read_file(&self, path: &str) -> std::io::Result<String> {
         self.note("read", path);
-        if self.bad.as_deref().is_some_and(|bad| path.contains(bad)) {
+        // The recorded fragment is `/`-separated; a Windows path is not.
+        let shown = if cfg!(windows) {
+            path.replace('\\', "/")
+        } else {
+            path.to_owned()
+        };
+        if self.bad.as_deref().is_some_and(|bad| shown.contains(bad)) {
             return Err(std::io::Error::other("unreadable"));
         }
         DefaultBuiltAsSpecifiedIo.read_file(path)
@@ -455,7 +461,7 @@ fn build(root: &Path, steps: &[Value]) {
                 let link = root.join(text(&a[1]));
                 std::fs::create_dir_all(link.parent().unwrap()).unwrap();
                 let target = text(&a[0]).replace("$T", root.to_str().unwrap());
-                std::os::unix::fs::symlink(target, link).unwrap();
+                sb_log::node_fs::symlink(&target, link.to_str().unwrap()).unwrap();
             }
             _ => {
                 let status = std::process::Command::new("git")
@@ -490,7 +496,15 @@ fn substitute(v: &Value, from: &str, to: &str) -> Value {
 fn mask(v: &Value, root: &str) -> Value {
     match v {
         Value::String(x) if !x.to_string_lossy().contains(root) => v.clone(),
-        Value::String(x) => s(&x.to_string_lossy().replace(root, "$T")),
+        Value::String(x) => {
+            let shown = x.to_string_lossy().replace(root, "$T");
+            // The original's `path.join` gives `\\` on Windows; the recording's is `/`.
+            if cfg!(windows) {
+                s(&shown.replace('\\', "/"))
+            } else {
+                s(&shown)
+            }
+        }
         Value::Array(items) => arr(items, |i| mask(i, root)),
         Value::Object(o) => {
             Value::Object(o.iter().map(|(k, v)| (k.clone(), mask(v, root))).collect())
@@ -607,7 +621,7 @@ fn call(root: &str, op: &str, a: &[Value], io: &LogIo) -> Result<Value, sb_js::J
 
 fn world(input: &[Value]) -> Value {
     let dir = TempDir::new().unwrap();
-    let root: PathBuf = std::fs::canonicalize(dir.path()).unwrap();
+    let root: PathBuf = sb_log::node_fs::canonicalize(dir.path()).unwrap();
     build(&root, list(&input[0]));
     let root = root.to_str().unwrap();
     let mut bad = None;
@@ -803,9 +817,8 @@ const FAKE_GIT: &str = "SB_VERIFY_FAKE_GIT";
 /// The recording put a `git` on PATH that writes its calls down. PATH is the process's, so the test
 /// runs itself again with the same stand-in in front of it.
 fn with_fake_git() {
-    use std::os::unix::fs::PermissionsExt;
     let bin = TempDir::new().unwrap();
-    let dir = std::fs::canonicalize(bin.path()).unwrap();
+    let dir = sb_log::node_fs::canonicalize(bin.path()).unwrap();
     let path = std::env::var_os("PATH").unwrap();
     let real = std::env::split_paths(&path)
         .map(|d| d.join("git"))
@@ -817,7 +830,7 @@ fn with_fake_git() {
         real.display()
     );
     std::fs::write(&script, body).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(&script, 0o755).unwrap();
     let path =
         std::env::join_paths(std::iter::once(dir.clone()).chain(std::env::split_paths(&path)))
             .unwrap();
@@ -837,13 +850,43 @@ fn with_fake_git() {
 
 #[test]
 fn recorded_cases_replay() {
-    if std::env::var_os(FAKE_GIT).is_none() {
+    // The stand-in for `git` is a `/bin/sh` script; Windows leaves out what needs it.
+    if cfg!(unix) && std::env::var_os(FAKE_GIT).is_none() {
         return with_fake_git();
     }
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-verify/W4-VER1");
-    sb_replay::assert_replay(&fixtures.join("cases.json"), run);
-    sb_replay::assert_replay(&fixtures.join("heldout.json"), run);
+    replay_file(&fixtures.join("cases.json"));
+    replay_file(&fixtures.join("heldout.json"));
     if let Ok(more) = std::env::var("SB_HELD_OUT") {
-        sb_replay::assert_replay(Path::new(&more), run);
+        replay_file(Path::new(&more));
     }
+}
+
+fn replay_file(path: &Path) {
+    let mut cases = sb_replay::load_here(path).unwrap();
+    if cfg!(windows) {
+        // These worlds hold `Docs/design.md` and are asked for `docs/design.md`, which a
+        // Windows folder finds, for the original too.
+        let found_in_any_case: &[&str] = if path.ends_with("cases.json") {
+            &[
+                "world-1", "world-11", "world-14", "world-20", "world-22", "world-25",
+            ]
+        } else {
+            &["world-13", "world-17", "world-30"]
+        };
+        cases.retain(|case| {
+            !asks_the_judge(case) && !found_in_any_case.contains(&case.name.as_str())
+        });
+    }
+    assert!(!cases.is_empty(), "{}: no cases", path.display());
+    let report = sb_replay::replay(&cases, run);
+    assert!(report.failed == 0, "{}: {report}", path.display());
+}
+
+/// Whether a world calls `judge`, whose `git` calls the recording wrote down.
+fn asks_the_judge(case: &Case) -> bool {
+    case.op == "world"
+        && list(&list(&case.input)[1])
+            .iter()
+            .any(|call| text(&list(call)[0]) == "judge")
 }

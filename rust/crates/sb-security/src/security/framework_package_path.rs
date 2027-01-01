@@ -20,7 +20,7 @@ fixed!(MANIFEST, r"^packages\/manifest\.json$", "i");
 
 /// `posix.normalize` of the backslash-free spelling.
 fn spelled(project_relative: &str) -> String {
-    path::normalize(&project_relative.replace('\\', "/"))
+    path::posix::normalize(&project_relative.replace('\\', "/"))
 }
 
 fn without_dot(spelled: &str) -> &str {
@@ -125,7 +125,7 @@ pub fn strada_manifest_change_refusal(
 pub fn is_project_manifest(project_root: &str, full_path: &str) -> Result<bool, JsError> {
     let mut roots = vec![path::resolve(&[project_root], current_dir)];
     // A root that cannot be resolved is judged in its spelled form.
-    if let Ok(real) = std::fs::canonicalize(project_root) {
+    if let Ok(real) = sb_log::node_fs::canonicalize(project_root) {
         roots.push(real.to_string_lossy().into_owned());
     }
     for root in roots {
@@ -152,7 +152,7 @@ pub async fn manifest_write_refusal(
         Some(before) => Some(before),
         None => {
             read = ready(
-                std::fs::read(full_path)
+                std::fs::read(sb_log::node_fs::named(full_path))
                     .ok()
                     .map(|bytes| String::from_utf8_lossy(&bytes).into_owned()),
             )

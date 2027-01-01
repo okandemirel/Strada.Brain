@@ -9,6 +9,7 @@ mod shop;
 #[path = "common/lease_b.rs"]
 mod support;
 
+use common::Slashed as _;
 use sb_js::json::Object;
 use sb_workspace::agents::multi::workspace_lease_manager::{
     DEFAULT_WORKSPACE_COPY_EXCLUDES, is_already_gone,
@@ -223,7 +224,7 @@ fn holds_a_meta_whose_asset_failed_before_the_write_phase_even_when_its_name_has
         let asset = write(&lease.path(), ASSET, "v2");
         write(&lease.path(), META, "meta v2");
         make_unreadable(&asset);
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert!(starts(&result.failed, &format!("{ASSET} (")));
         assert!(holds(&result.conflicts, META));
         assert!(!holds(&result.written, META));
@@ -242,7 +243,7 @@ fn holds_a_meta_whose_asset_failed_during_the_write_phase() {
         write(&lease.path(), BOSS_META, "importer");
         // A new file is never read before the copy, so the copy itself fails.
         make_unreadable(&asset);
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert!(starts(&result.failed, &format!("{BOSS} (")));
         assert!(!there(&shop.at(BOSS_META)));
         assert!(holds(&result.conflicts, BOSS_META));
@@ -279,7 +280,7 @@ fn withdraws_a_new_asset_whose_meta_could_not_follow_so_the_pair_never_lands_hal
         write(&lease.path(), BOSS, "pixels");
         let meta = write(&lease.path(), BOSS_META, "importer");
         make_unreadable(&meta);
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert!(!there(&shop.at(BOSS)));
         assert!(!there(&shop.at(BOSS_META)));
         assert_eq!(result.written, Vec::<String>::new());
@@ -311,8 +312,8 @@ fn a_pair_is_not_published_when_the_projects_copy_could_not_be_backed_up() {
     let shop = Shop::new();
     run(async move {
         let lease = rewritten_pair(&shop).await;
-        refuse(|call, _, to| (call == "copyfile" && to.ends_with(".prev")).then_some(libc::EACCES));
-        let result = lease.commit().await.unwrap();
+        refuse(|call, _, to| (call == "copyfile" && to.ends_with(".prev")).then_some(EACCES));
+        let result = lease.commit().await.unwrap().slashed();
         assert_eq!(shop.read(HERO), "old pixels");
         assert_eq!(shop.read(HERO_META), "old importer");
         assert_eq!(result.written, Vec::<String>::new());
@@ -333,8 +334,8 @@ fn a_rollback_that_could_not_be_applied_keeps_the_projects_previous_version() {
     let shop = Shop::new();
     run(async move {
         let lease = rewritten_pair(&shop).await;
-        refuse(|call, from, to| meta_and_rollback_refused(call, from, to).then_some(libc::EACCES));
-        let result = lease.commit().await.unwrap();
+        refuse(|call, from, to| meta_and_rollback_refused(call, from, to).then_some(EACCES));
+        let result = lease.commit().await.unwrap().slashed();
         let told = told_of_hero(&result.failed);
         assert!(told.contains("previous version is kept at"), "{told}");
         assert_eq!(
@@ -355,11 +356,11 @@ fn keeps_the_staged_copy_when_a_rollback_can_be_neither_applied_nor_preserved() 
         refuse(|call, from, to| {
             let recovery = to.contains("lease-conflicts") && to.contains("previous");
             if call == "copyfile" && recovery {
-                return Some(libc::ENOSPC);
+                return Some(ENOSPC);
             }
-            meta_and_rollback_refused(call, from, to).then_some(libc::EACCES)
+            meta_and_rollback_refused(call, from, to).then_some(EACCES)
         });
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         let told = told_of_hero(&result.failed);
         assert!(told.contains("staged copy under"), "{told}");
         let list = |dir: &str| -> Vec<String> {
@@ -384,10 +385,8 @@ fn rolls_an_overwritten_asset_back_when_its_meta_cannot_follow() {
     let shop = Shop::new();
     run(async move {
         let lease = rewritten_pair(&shop).await;
-        refuse(|call, _, to| {
-            (call == "rename" && to.ends_with("Hero.png.meta")).then_some(libc::EACCES)
-        });
-        let result = lease.commit().await.unwrap();
+        refuse(|call, _, to| (call == "rename" && to.ends_with("Hero.png.meta")).then_some(EACCES));
+        let result = lease.commit().await.unwrap().slashed();
         assert_eq!(shop.read(HERO), "old pixels");
         assert_eq!(shop.read(HERO_META), "old importer");
         assert!(result.failed.iter().any(|f| f.contains("rolled back")));
@@ -406,6 +405,8 @@ fn only_an_already_gone_file_counts_as_a_withdrawal() {
     assert!(!is_already_gone(None));
 }
 
+// reason: a folder without its write bit keeps the ledger from being removed.
+#[cfg(unix)]
 #[test]
 fn a_commit_whose_ledger_cannot_be_removed_still_succeeds() {
     const FINE: &str = "Assets/Scripts/Fine.cs";
@@ -432,7 +433,7 @@ fn replay_never_lands_a_file_under_an_unreadable_directory_the_walk_could_not_co
         write(&lease.path(), LOCKED, "class New {}");
         worker_commit(&lease.path(), "locked work");
         make_unreadable(&format!("{}/Assets/Locked", lease.path()));
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert!(starts(&result.failed, "Assets/Locked (unreadable"));
         let tree = shop.git(&["ls-tree", "-r", "--name-only", "HEAD"]);
         assert!(!tree.contains(LOCKED), "{tree}");
@@ -545,7 +546,7 @@ fn reports_the_commit_as_unfinished_when_another_writer_holds_the_project_lock()
         shop.put(".strada/locks/project-write.lock/owner", "");
         write_record(&shop.at(".strada/locks/project-write.lock/owner"), owner);
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
 
         assert_eq!(result.written, Vec::<String>::new());
         let failed = result.failed.join(" ");

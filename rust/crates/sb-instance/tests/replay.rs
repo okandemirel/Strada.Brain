@@ -1,8 +1,5 @@
 //! What was recorded from the TypeScript original, replayed.
 
-// Unix: the tests use its modes, signals and `sleep`.
-#![cfg(unix)]
-
 #[path = "common/calls.rs"]
 mod calls;
 mod common;
@@ -27,6 +24,41 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// Whether a recorded answer holds only on Linux, so that the case is left out on Windows: a
+/// lock of pid 1 or -1, which live there and are no process on Windows; a root spelled from
+/// the working directory (`$REL`), which no path does between two drives; or a runtime matched
+/// by its `cwd` to `//r/.`, which is a network share there.
+fn linux_only(case: &Case) -> bool {
+    let pids = ["pid 1 ", "pid -1 ", "pid 1e0 "];
+    let share = case.op == "matching"
+        && case
+            .input
+            .get("installRoot")
+            .and_then(Value::as_str)
+            .is_some_and(|root| root.to_string_lossy() == "//r/.")
+        && matches!(&case.expect, Outcome::Ok(Value::Array(found))
+            if found.iter().any(|one| one.get("cwd").and_then(Value::as_str).is_some()));
+    share
+        || pids.iter().any(|pid| case.name.starts_with(pid))
+        || sb_js::json::stringify(&case.input).is_ok_and(|input| input.contains("$REL"))
+}
+
+/// A folder cannot be made below a link to a file: Windows says `ENOENT` of the `mkdir`, so
+/// Node's `MKDirpAsync` climbs to the link and names that, where Linux says `ENOTDIR` of the
+/// whole path at once.
+fn below_a_link_to_a_file_on_windows(case: &mut Case) {
+    if case.name != "roots $T/install $T/to-f" {
+        return;
+    }
+    let Outcome::Ok(recorded) = &case.expect else {
+        return;
+    };
+    let text = sb_js::json::stringify(recorded)
+        .expect("json")
+        .replace("mkdir '$T/to-f/.strada/locks'", "mkdir '$T/to-f'");
+    case.expect = Outcome::Ok(sb_js::json::parse(&text).expect("json"));
+}
+
 fn replay(name: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-instance")
@@ -39,13 +71,34 @@ fn replay(name: &str) {
     // its cases.
     let mut cases = load_here(&path).expect("the fixture");
     cases.retain(|case| !common::names_no_namespace(&case.input));
+    cases.retain(|case| !(cfg!(windows) && linux_only(case)));
     for case in &mut cases {
         if let Outcome::Ok(value) = &mut case.expect {
             *value = common::without_linux_identity(value);
+            if cfg!(windows) {
+                *value = common::as_on_windows(value);
+            }
         }
     }
-    let report = sb_replay::replay(&cases, run);
-    assert!(report.failed == 0, "{name}: {report}");
+    if cfg!(windows) {
+        cases.iter_mut().for_each(below_a_link_to_a_file_on_windows);
+    }
+    let compared = |case: &Case| match run(case) {
+        Outcome::Ok(value) if cfg!(windows) => {
+            Outcome::Ok(common::with_recorded_separators(&value))
+        }
+        other => other,
+    };
+    let report = sb_replay::replay(&cases, compared);
+    if report.failed > 0 {
+        // The report shows the first difference; every case that differs is named.
+        let differ: Vec<&str> = cases
+            .iter()
+            .filter(|c| sb_replay::replay(std::slice::from_ref(*c), compared).failed > 0)
+            .map(|c| c.name.as_str())
+            .collect();
+        panic!("{name}: {report}\ndiffer: {differ:?}");
+    }
 }
 
 #[test]
@@ -110,7 +163,11 @@ fn the_recorded_port_and_signal_cases_replay_equal() {
     let server = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
     let busy = f64::from(server.local_addr().expect("its address").port());
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-instance/ports.json");
-    assert_replay(&path, |case| run_port(case, busy));
+    let mut cases = load_here(&path).expect("the fixture");
+    // Left out on Windows: a wildcard listen succeeds beside a listener on 127.0.0.1 there.
+    cases.retain(|case| !(cfg!(windows) && case.name == "probe 2"));
+    let report = sb_replay::replay(&cases, |case| run_port(case, busy));
+    assert!(report.failed == 0, "ports.json: {report}");
 }
 
 #[test]

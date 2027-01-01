@@ -473,7 +473,15 @@ pub fn load_memory(memory_dir: &str) -> Result<(Vec<Entry>, Vec<String>), String
     if exists(&entries_dir) {
         let listed = fs::read_dir(&entries_dir)
             .and_then(Iterator::collect::<Result<Vec<_>, _>>)
-            .map_err(|e| fs_error(&e, "scandir", &entries_dir))?;
+            .map_err(|e| {
+                // libuv says ENOTDIR of a file, where Windows' listing calls it a bad name.
+                let e = if cfg!(windows) && std::path::Path::new(&entries_dir).is_file() {
+                    sb_log::node_fs::node_error("ENOTDIR")
+                } else {
+                    e
+                };
+                fs_error(&e, "scandir", &entries_dir)
+            })?;
         files = listed
             .iter()
             .map(|entry| entry.file_name().to_string_lossy().into_owned())

@@ -126,7 +126,7 @@ pub(crate) fn realpath(file: &str) -> Result<String, VaultError> {
     if let Some(answer) = REALPATHS.with_borrow(|all| all.get(file).cloned()) {
         return Ok(answer);
     }
-    fs::canonicalize(checked(file)?)
+    sb_log::node_fs::canonicalize(checked(file)?)
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(fail(file, "realpath"))
 }
@@ -149,7 +149,9 @@ pub(crate) fn mtime_ms(metadata: &fs::Metadata) -> f64 {
         .modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0.0, |d| d.as_secs_f64() * 1e3)
+        .map_or(0.0, |d| {
+            d.as_secs() as f64 * 1e3 + f64::from(d.subsec_nanos()) / 1e6
+        })
 }
 
 /// `path.extname(p).toLowerCase()`.
@@ -160,7 +162,13 @@ pub(crate) fn lower_extname(p: &str) -> String {
 /// `readFile(file)` and `readFileSync(file)`.
 pub(crate) fn read_file(file: &str) -> Result<Vec<u8>, VaultError> {
     use std::io::Read;
-    let mut handle = fs::File::open(checked(file)?).map_err(fail(file, "open"))?;
+    let mut handle = fs::File::open(checked(file)?).map_err(|error| {
+        if crate::rag::fsx::is_directory_refusal(&error, file) {
+            VaultError::fs(&sb_log::node_fs::node_error("EISDIR"), "read")
+        } else {
+            fail(file, "open")(error)
+        }
+    })?;
     let mut bytes = Vec::new();
     handle
         .read_to_end(&mut bytes)
@@ -179,7 +187,15 @@ pub(crate) fn read_utf8(file: &str) -> Result<String, VaultError> {
 /// `writeFile(file, data, 'utf8')`.
 pub(crate) fn write_file(file: &str, data: &[u8]) -> Result<(), VaultError> {
     use std::io::Write;
-    let mut handle = fs::File::create(checked(file)?).map_err(fail(file, "open"))?;
+    let mut handle = fs::File::create(checked(file)?).map_err(|error| {
+        // Of a directory Node says `EISDIR` on every system.
+        let error = if crate::rag::fsx::is_directory_refusal(&error, file) {
+            sb_log::node_fs::node_error("EISDIR")
+        } else {
+            error
+        };
+        fail(file, "open")(error)
+    })?;
     handle
         .write_all(data)
         .map_err(|error| VaultError::fs(&error, "write"))

@@ -3,12 +3,17 @@
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
+#[cfg(unix)]
 use std::process::Command;
 
 use sb_replay::TempDir;
-use sb_rt::core::process_start_time::{read_process_boot_start_on, read_process_start_time};
+use sb_rt::core::process_start_time::read_process_boot_start_on;
+#[cfg(unix)]
+use sb_rt::core::process_start_time::read_process_start_time;
 
+#[cfg(unix)]
 const LOCALIZED: [&str; 3] = ["tr_TR.UTF-8", "de_DE.UTF-8", "ja_JP.UTF-8"];
+#[cfg(unix)]
 const CHILD: &str = "SB_START_TIME_OF";
 
 /// The environment is the process's: each language is a child of this test's own binary.

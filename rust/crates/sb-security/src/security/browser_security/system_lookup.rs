@@ -1,10 +1,13 @@
 //! `getaddrinfo`, as `dns.lookup` asks it, on a thread of its own.
 
-#![allow(unsafe_code)]
+#![cfg_attr(unix, allow(unsafe_code))]
 
+#[cfg(unix)]
 use std::ffi::CString;
+#[cfg(unix)]
 use std::io;
 use std::net::{Ipv4Addr, Ipv6Addr};
+#[cfg(unix)]
 use std::ptr;
 
 use sb_contracts::AppError;
@@ -15,9 +18,11 @@ use super::target_policy::ResolvedAddress;
 const MAX_NAME: usize = 255;
 
 /// `libc` does not name it.
+#[cfg(unix)]
 const EAI_ADDRFAMILY: i32 = if cfg!(target_os = "linux") { -9 } else { 1 };
 
 /// Node's name for what `getaddrinfo` answered; `system` is `errno` right after it.
+#[cfg(unix)]
 fn code_name(code: i32, system: &io::Error) -> String {
     let name = match code {
         libc::EAI_SYSTEM => {
@@ -56,6 +61,58 @@ fn failure(code: &str, hostname: &str) -> AppError {
     error
 }
 
+/// `uv__getaddrinfo_translate_error` of Windows, and Node's name for what it gives.
+#[cfg(windows)]
+fn windows_code_name(error: i32) -> &'static str {
+    match error {
+        11002 => "EAI_AGAIN",
+        10022 => "EAI_BADFLAGS",
+        11003 => "EAI_FAIL",
+        10047 => "EAI_FAMILY",
+        8 => "EAI_MEMORY",
+        11001 => "ENOTFOUND",
+        10109 => "EAI_SERVICE",
+        10044 => "EAI_SOCKTYPE",
+        other => sb_log::node_fs::code_of_win32(other),
+    }
+}
+
+/// The standard library asks `getaddrinfo` with the hints libuv gives it.
+#[cfg(windows)]
+#[allow(clippy::disallowed_methods)] // The limit is in bytes.
+fn resolve(hostname: &str) -> Result<Vec<ResolvedAddress>, AppError> {
+    use std::net::{SocketAddr, ToSocketAddrs};
+
+    if hostname.len() > MAX_NAME {
+        return Err(failure("EINVAL", hostname));
+    }
+    if hostname.contains('\0') {
+        return Err(failure("ENOTFOUND", hostname));
+    }
+    let found: Vec<ResolvedAddress> = (hostname, 0_u16)
+        .to_socket_addrs()
+        .map_err(|e| {
+            let code = e.raw_os_error().map_or("ENOTFOUND", windows_code_name);
+            failure(code, hostname)
+        })?
+        .map(|at| match at {
+            SocketAddr::V4(at) => ResolvedAddress {
+                address: at.ip().to_string(),
+                family: 4,
+            },
+            SocketAddr::V6(at) => ResolvedAddress {
+                address: ipv6_text(*at.ip()),
+                family: 6,
+            },
+        })
+        .collect();
+    if found.is_empty() {
+        return Err(failure("ENOTFOUND", hostname));
+    }
+    Ok(found)
+}
+
+#[cfg(unix)]
 #[allow(clippy::disallowed_methods)] // The limit is in bytes.
 fn resolve(hostname: &str) -> Result<Vec<ResolvedAddress>, AppError> {
     if hostname.len() > MAX_NAME {
@@ -222,6 +279,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)] // the numbers of POSIX getaddrinfo
     fn codes_have_their_libuv_names() {
         let system = io::Error::from_raw_os_error(libc::EMFILE);
         let name = |code| code_name(code, &system);

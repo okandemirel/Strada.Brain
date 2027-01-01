@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
 
-use common::{Sandbox, repo};
+use common::{Sandbox, file_url, repo};
 use sb_extensions::error::SkillError;
 use sb_extensions::skills::World;
 use sb_extensions::skills::skill_trust::{
@@ -56,7 +56,7 @@ fn mkdir(path: &str) {
 }
 
 fn symlink(target: &str, link: &str) {
-    std::os::unix::fs::symlink(target, link).unwrap();
+    sb_log::node_fs::symlink(target, link).unwrap();
 }
 
 fn exists(path: &str) -> bool {
@@ -139,11 +139,11 @@ impl Fx {
     }
 
     fn in_project(&self, rel: &str) -> String {
-        join(&self.project, rel)
+        sb_js::path::join(&[&self.project, rel])
     }
 
     fn in_home(&self, rel: &str) -> String {
-        join(&self.home, rel)
+        sb_js::path::join(&[&self.home, rel])
     }
 
     fn db_path(&self) -> String {
@@ -926,7 +926,14 @@ fn lock_line(pid: u32) -> String {
 
 /// A pid that no longer exists: a child that has already exited.
 fn dead_pid() -> u32 {
-    let mut child = Command::new("true").spawn().unwrap();
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("cmd");
+        command.args(["/c", "exit"]);
+        command
+    } else {
+        Command::new("true")
+    };
+    let mut child = command.spawn().unwrap();
     let pid = child.id();
     child.wait().unwrap();
     pid
@@ -977,8 +984,10 @@ fn imports_the_legacy_json_once_and_never_resurrects_a_revocation() {
         mkdir(&fx.in_home(".strada"));
         let json_path = fx.json_path();
         let zeros = "0".repeat(64);
+        // A Windows path's `\\` is escaped in JSON.
+        let project_key = project_id.replace('\\', r"\\");
         let legacy = format!(
-            "{{\"version\":1,\"projects\":{{\"{project_id}\":{{\"skills/carried\":{{\"sha256\":\"{sha}\",\"fileCount\":1,\"approvedAtIso\":\"2026-01-01T00:00:00.000Z\"}}}},\"/somewhere/else\":{{\"skills/old\":{{\"sha256\":\"{zeros}\"}}}}}}}}"
+            "{{\"version\":1,\"projects\":{{\"{project_key}\":{{\"skills/carried\":{{\"sha256\":\"{sha}\",\"fileCount\":1,\"approvedAtIso\":\"2026-01-01T00:00:00.000Z\"}}}},\"/somewhere/else\":{{\"skills/old\":{{\"sha256\":\"{zeros}\"}}}}}}}}"
         );
         write(&json_path, &legacy);
         write(&format!("{json_path}.lock"), lock_line(std::process::id()));
@@ -1262,6 +1271,7 @@ fn node(fx: &Fx, args: &[&str], input: &str) -> Option<std::process::Output> {
     let mut child = Command::new("node")
         .args(args)
         .env("HOME", &fx.home)
+        .env("USERPROFILE", &fx.home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1298,7 +1308,8 @@ fn climbing_out_and_back_is_refused_when_skills_is_a_symlink() {
 
         // Plain node, as `strada` runs.
         let script = format!(
-            "const m = await import(\"file://{dir}/index.js\"); console.log(Object.keys(m).join(\",\"));"
+            "const m = await import(\"{}\"); console.log(Object.keys(m).join(\",\"));",
+            file_url(&format!("{dir}/index.js"))
         );
         match node(&fx, &["--input-type=module", "-e", &script], "") {
             Some(probe) => assert!(
@@ -1478,7 +1489,7 @@ fn every_loading_form_that_reaches_outside_the_hash_is_refused() {
         );
         // What `require.resolve("tsx")` of the repository names, where it is installed.
         let tsx = format!("{}/node_modules/tsx/dist/loader.mjs", repo());
-        let tsx_url = exists(&tsx).then(|| format!("file://{tsx}"));
+        let tsx_url = exists(&tsx).then(|| file_url(&tsx));
         // `import.source` parses from Node 24 on.
         let source_phase_parses = node(
             &fx,
@@ -1499,7 +1510,7 @@ fn every_loading_form_that_reaches_outside_the_hash_is_refused() {
             files.extend_from_slice(form.extra);
             let dir = fx.write_skill(form.name, &files);
             let runs = form.name != "import-source" || source_phase_parses;
-            let script = format!("await import(\"file://{dir}/{entry}\");");
+            let script = format!("await import(\"{}\");", file_url(&format!("{dir}/{entry}")));
             let mut args = Vec::new();
             if form.tsx {
                 args.extend(

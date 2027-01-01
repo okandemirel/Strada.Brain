@@ -107,7 +107,8 @@ fn each_function_that_writes_the_project_in_bulk_calls_the_point() {
             .strip_prefix(&crates)
             .unwrap()
             .to_string_lossy()
-            .into_owned();
+            // The lists here are written with `/`.
+            .replace(std::path::MAIN_SEPARATOR, "/");
         // The lock's own crate takes it for no project change.
         if name.starts_with("sb-rt/") {
             continue;

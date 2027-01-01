@@ -1,5 +1,4 @@
 //! `src/security/shell-lexer.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use sb_security::security::shell_lexer::{

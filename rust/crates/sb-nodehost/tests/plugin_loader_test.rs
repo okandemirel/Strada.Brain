@@ -228,7 +228,7 @@ fn rejects_symlinked_entry_files_that_resolve_outside_the_plugin_directory() {
             "plugins/evil-plugin/plugin.json",
             &manifest(Some("evil-plugin"), Some("index.mjs")),
         );
-        std::os::unix::fs::symlink(outside, temp.at("plugins/evil-plugin/index.mjs")).unwrap();
+        sb_log::node_fs::symlink(&outside, &temp.at("plugins/evil-plugin/index.mjs")).unwrap();
         expect_nothing(&temp.at("plugins")).await;
     });
 }

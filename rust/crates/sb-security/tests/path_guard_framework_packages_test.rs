@@ -1,6 +1,5 @@
 //! `src/security/path-guard-framework-packages.test.ts`. The file tools are not ported: their
 //! cases ask the guard with the options each tool passes it.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod paths_common;

@@ -383,6 +383,10 @@ fn empty() -> ProviderSourceRegistry {
 
 /// `readFileSync(path, "utf8")`, with Node's message.
 fn read_file(file: &str) -> Result<String, String> {
+    // Windows will not open a directory (`EPERM`); libuv does, and fails the read.
+    if cfg!(windows) && std::path::Path::new(file).is_dir() {
+        return Err("EISDIR: illegal operation on a directory, read".to_owned());
+    }
     match std::fs::read(file) {
         Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
         Err(error) => {

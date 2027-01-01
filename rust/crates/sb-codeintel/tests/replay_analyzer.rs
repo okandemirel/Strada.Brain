@@ -181,7 +181,7 @@ fn mask(value: &Value, roots: &[String]) -> Value {
         Value::String(t) => {
             let mut t = t.to_string_lossy();
             for root in roots {
-                t = t.replace(root, "$T");
+                t = common::masked(&t, root, &["Assets", "Packages"]);
             }
             let mut re =
                 RegExp::from_str(r"(Analyzed: )\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", "").unwrap();
@@ -294,11 +294,7 @@ fn the_analysis_replays() {
             with_provider = true;
             start_provider(&dir.join("k.db"));
         }
-        let real = std::fs::canonicalize(dir.path())
-            .unwrap()
-            .to_string_lossy()
-            .into_owned();
-        let roots = [real, dir.path()];
+        let roots = [dir.path()];
         let project = dir.join("project");
         let logged = get_logger().unwrap().ring_buffer().len();
 

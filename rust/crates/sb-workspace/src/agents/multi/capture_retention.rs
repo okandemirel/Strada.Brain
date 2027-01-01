@@ -73,7 +73,14 @@ pub fn prune_capture_entries(project_root: &str, keep: usize) -> Result<CaptureR
     if !fsx::exists(&root) {
         return Ok(CaptureRetentionResult::default());
     }
-    let names = read_dir_sorted(&root).map_err(|e| fsx::error(&e, "scandir", &root))?;
+    let names = read_dir_sorted(&root).map_err(|e| {
+        // libuv names a file scanned as a folder `ENOTDIR` on Windows too.
+        let e = match cfg!(windows) && std::path::Path::new(&root).is_file() {
+            true => sb_log::node_fs::node_error("ENOTDIR"),
+            false => e,
+        };
+        fsx::error(&e, "scandir", &root)
+    })?;
     let mut entries: Vec<(String, f64)> = Vec::new();
     let mut unmarked = 0.0;
     for entry in names {

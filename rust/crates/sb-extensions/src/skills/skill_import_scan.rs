@@ -268,7 +268,7 @@ fn leaves(
     if !test(&p.relative_specifier, &specifier)? {
         return Ok(true);
     }
-    let from = relative(skill_root, &path::dirname(from_file));
+    let from = relative(skill_root, &path::dirname(from_file)).replace(path::SEP, "/");
     if path::is_absolute(&from) || from == ".." || from.starts_with("../") {
         return Ok(true);
     }
@@ -305,8 +305,8 @@ fn leaves(
     let Some(hashed) = hashed else {
         return Ok(false);
     };
-    let joined = path::join(&[&from, &specifier]);
-    let target = path::normalize(&joined);
+    let joined = path::posix::join(&[&from, &specifier]);
+    let target = path::posix::normalize(&joined);
     let target = target.trim_end_matches('/');
     Ok(!reaches_hashed(
         hashed,

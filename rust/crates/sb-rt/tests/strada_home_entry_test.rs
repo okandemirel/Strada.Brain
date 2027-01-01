@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::process::Command;
 
+use sb_js::path::join;
 use sb_replay::TempDir;
 use sb_rt::common::strada_home_entry::resolve_strada_home_entry_in;
 
@@ -73,8 +74,8 @@ fn puts_an_entry_under_the_app_home_strada_home_not_homedir_strada() {
     assert_eq!(
         got,
         [
-            format!("{}/skills", w.app_home),
-            format!("{}/unity-asset-store.json", w.app_home)
+            join(&[&w.app_home, "skills"]),
+            join(&[&w.app_home, "unity-asset-store.json"])
         ]
     );
     assert!(warned.is_empty());
@@ -83,32 +84,32 @@ fn puts_an_entry_under_the_app_home_strada_home_not_homedir_strada() {
 #[test]
 fn keeps_using_an_entry_only_strada_holds_and_names_both_paths_once() {
     let w = world();
-    let legacy = format!("{}/.strada/skills", w.home);
+    let legacy = join(&[&w.home, ".strada", "skills"]);
     fs::create_dir_all(&legacy).unwrap();
     let (got, warned) = resolve(&w.home, &w.app_home, &["skills", "skills"]);
     assert_eq!(got, [legacy.clone(), legacy.clone()]);
     assert_eq!(warned.len(), 1);
     assert!(warned[0].contains(&legacy));
-    assert!(warned[0].contains(&format!("{}/skills", w.app_home)));
+    assert!(warned[0].contains(&join(&[&w.app_home, "skills"])));
 }
 
 #[test]
 fn takes_the_app_homes_entry_once_there_is_one() {
     let w = world();
-    fs::create_dir_all(format!("{}/.strada/skills", w.home)).unwrap();
-    fs::create_dir_all(format!("{}/skills", w.app_home)).unwrap();
+    fs::create_dir_all(join(&[&w.home, ".strada", "skills"])).unwrap();
+    fs::create_dir_all(join(&[&w.app_home, "skills"])).unwrap();
     let (got, warned) = resolve(&w.home, &w.app_home, &["skills"]);
-    assert_eq!(got, [format!("{}/skills", w.app_home)]);
+    assert_eq!(got, [join(&[&w.app_home, "skills"])]);
     assert!(warned.is_empty());
 }
 
 #[test]
 fn says_nothing_when_the_app_home_is_strada_itself() {
     let w = world();
-    let own = format!("{}/.strada", w.home);
-    fs::create_dir_all(format!("{own}/skills")).unwrap();
+    let own = join(&[&w.home, ".strada"]);
+    fs::create_dir_all(join(&[&own, "skills"])).unwrap();
     let (got, warned) = resolve(&w.home, &own, &["skills"]);
-    assert_eq!(got, [format!("{own}/skills")]);
+    assert_eq!(got, [join(&[&own, "skills"])]);
     assert!(warned.is_empty());
 }
 
@@ -121,7 +122,7 @@ fn hands_back_a_strada_entry_it_cannot_inspect_so_the_callers_own_read_fails_clo
     if fs::metadata(&w.home).unwrap().uid() == 0 {
         return;
     }
-    let legacy_dir = format!("{}/.strada", w.home);
+    let legacy_dir = join(&[&w.home, ".strada"]);
     fs::create_dir(&legacy_dir).unwrap();
     fs::write(format!("{legacy_dir}/skills.json"), "{}").unwrap();
     fs::set_permissions(&legacy_dir, fs::Permissions::from_mode(0o000)).unwrap();

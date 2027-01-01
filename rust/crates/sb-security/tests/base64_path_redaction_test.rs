@@ -1,5 +1,4 @@
 //! `src/security/base64-path-redaction.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use sb_security::security::prompt_injection::sanitize_prompt_injection;

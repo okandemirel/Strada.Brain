@@ -1,11 +1,8 @@
 //! `src/security/path-guard-ino-precision.test.ts`. The ids here are whole 64-bit numbers
 //! and `stat` has no stand-in: the re-pointed root is what is asserted.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod paths_common;
-
-use std::fs;
 
 use paths_common::*;
 use sb_replay::TempDir;
@@ -24,7 +21,7 @@ fn re_resolves_a_root_re_pointed_at_another_directory() {
     on_spine(async move {
         assert!(validate_path(&root, "a.txt", PLAIN).await.unwrap().valid);
 
-        fs::remove_file(&root).unwrap();
+        sb_log::node_fs::remove_file(&root).unwrap();
         link(&second, &root);
         let result = validate_path(&root, "b.txt", PLAIN).await.unwrap();
         assert_eq!(result.error, None);

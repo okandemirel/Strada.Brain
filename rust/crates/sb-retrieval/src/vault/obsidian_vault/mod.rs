@@ -82,8 +82,8 @@ fn find_callers(core: &VaultCore, symbol_id: &str) -> Result<Vec<VaultEdge>, App
 
 impl ObsidianVault {
     pub fn new(deps: ObsidianVaultDeps) -> Result<Self, AppError> {
-        let realpath_root =
-            node::realpath(&deps.root_path).unwrap_or_else(|_| deps.root_path.clone());
+        let realpath_root = sb_log::node_fs::realpath_js(&deps.root_path)
+            .unwrap_or_else(|_| deps.root_path.clone());
         let state_dir = node::join(&[&deps.root_path, ".strada/vault"]);
         let core = VaultCore::new(CoreParts {
             id: deps.id,

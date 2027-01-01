@@ -1,12 +1,10 @@
 //! `src/vault/vault-registry.test.ts` and `vault-registry-short-names.test.ts`. The two `query()`
 //! cases belong to another unit.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::cell::{Cell, RefCell};
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::rc::Rc;
 
 use async_trait::async_trait;
@@ -17,6 +15,17 @@ use sb_contracts::vault::vault_interface::{
 use sb_contracts::{AppError, LocalFuture};
 use sb_replay::TempDir;
 use sb_retrieval::vault::vault_registry::{VaultFactory, VaultRegistry};
+
+/// `symlinkSync`, on either system.
+fn symlink(
+    target: impl AsRef<std::path::Path>,
+    link: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    sb_log::node_fs::symlink(
+        target.as_ref().to_str().unwrap(),
+        link.as_ref().to_str().unwrap(),
+    )
+}
 
 type Vault = Rc<dyn IVault>;
 
@@ -204,7 +213,7 @@ fn resolve_vault_for_path_picks_the_longest_matching_root() {
 fn create_and_register_enforces_the_allow_list() {
     run(async {
         let allowed = TempDir::new().unwrap();
-        let project = allowed.join("proj");
+        let project = sb_js::path::join(&[&allowed.path(), "proj"]);
         fs::create_dir(&project).unwrap();
         let outside = TempDir::new().unwrap();
 
@@ -368,7 +377,10 @@ fn set_up() -> (TempDir, String, String) {
     let long = base.join("project-with-a-long-name");
     fs::create_dir_all(format!("{long}/src")).unwrap();
     let short = base.join("PROJEC~1");
-    symlink(&long, &short).unwrap();
+    // Windows may have given the folder this short name itself, which is then the real thing.
+    if !cfg!(windows) || !std::path::Path::new(&short).exists() {
+        symlink(&long, &short).unwrap();
+    }
     (base, short, long)
 }
 

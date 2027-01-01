@@ -60,7 +60,7 @@ fn is_sensitive(rel_posix: &str, file_name: &str) -> bool {
 /// The walk's rules for one vault-relative path: the watchers, the write hook and file reads
 /// come to a reindex without a walk.
 fn is_self_indexable(rel_path: &str) -> bool {
-    let rel = sb_js::path::normalize(&normalize_vault_rel_path(rel_path));
+    let rel = sb_js::path::posix::normalize(&normalize_vault_rel_path(rel_path));
     SELF_INCLUDE_ROOTS
         .iter()
         .any(|root| rel == *root || rel.strip_prefix(root).is_some_and(|r| r.starts_with('/')))

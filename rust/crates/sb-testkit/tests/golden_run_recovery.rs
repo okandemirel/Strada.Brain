@@ -1072,8 +1072,8 @@ fn a_program_a_node_made_through_shell_exec_in_its_lease_crashed_and_ran_again_t
             assert_eq!(root_checks.kinds_seen, [".md"]);
             // The orchestrator passes the project root in its real spelling.
             assert_eq!(
-                std::fs::canonicalize(&root_checks.root).unwrap(),
-                std::fs::canonicalize(&run.project).unwrap()
+                sb_log::node_fs::canonicalize(&root_checks.root).unwrap(),
+                sb_log::node_fs::canonicalize(&run.project).unwrap()
             );
             let tree_read = &project_checks.root;
             assert!(

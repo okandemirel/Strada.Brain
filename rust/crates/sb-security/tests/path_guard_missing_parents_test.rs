@@ -1,5 +1,4 @@
 //! `src/security/path-guard-missing-parents.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod paths_common;
@@ -40,7 +39,7 @@ fn accepts_a_target_several_directories_below_an_existing_one() {
     let target = "Assets/Scripts/Inventory/Models/StockState.cs";
     let result = validate(&f.project, target, ALLOW_MISSING);
     assert!(result.valid);
-    assert_eq!(result.full_path, format!("{}/{target}", f.project));
+    assert_eq!(result.full_path, native(&format!("{}/{target}", f.project)));
 }
 
 #[test]

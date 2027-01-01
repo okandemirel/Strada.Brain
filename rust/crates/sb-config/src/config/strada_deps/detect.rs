@@ -1,7 +1,9 @@
 //! What is in the project: the packages, and the checkouts beside this install.
 
 use std::io::Read;
-use std::process::{Command, Stdio};
+#[cfg(not(windows))]
+use std::process::Command;
+use std::process::Stdio;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -46,9 +48,21 @@ pub(super) fn exec_file_sync(
     stderr: Stdio,
 ) -> Option<String> {
     let deadline = Instant::now() + Duration::from_secs(3);
-    let mut child = Command::new(program)
+    let cwd = host.fs(cwd.unwrap_or(&host.cwd));
+    #[cfg(windows)]
+    let mut command = {
+        let path = host
+            .env
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("path"));
+        let path = path.map(|(_, value)| value.as_str());
+        sb_proc::host::std_command(program, Some(&cwd.to_string_lossy()), path).ok()?
+    };
+    #[cfg(not(windows))]
+    let mut command = Command::new(program);
+    let mut child = command
         .args(args)
-        .current_dir(host.fs(cwd.unwrap_or(&host.cwd)))
+        .current_dir(cwd)
         .env_clear()
         .envs(&host.env)
         .stdin(Stdio::null())
@@ -199,7 +213,9 @@ fn find_package(host: &DepsHost, packages_dir: &str, names: &[&str]) -> PackageD
     let mut found = PackageDir::default();
     for name in names {
         let candidate = path::join(&[packages_dir, name]);
-        if !std::fs::metadata(host.fs(&candidate)).is_ok_and(|m| m.is_dir()) {
+        if !std::fs::metadata(sb_log::node_fs::named(&host.fs(&candidate)))
+            .is_ok_and(|m| m.is_dir())
+        {
             continue;
         }
         if is_incomplete_checkout(&candidate, |p| host.exists(p)) {
@@ -322,7 +338,8 @@ pub fn check_strada_deps(
         modules_checkout: modules_checkout.clone(),
         ..StradaDepsStatus::default()
     };
-    if !std::fs::metadata(host.fs(&packages_dir)).is_ok_and(|m| m.is_dir()) {
+    if !std::fs::metadata(sb_log::node_fs::named(&host.fs(&packages_dir))).is_ok_and(|m| m.is_dir())
+    {
         warnings.push("Packages/ directory not found in Unity project".into());
         if invalid_mcp(host) {
             warnings.push(INVALID_MCP_PATH.into());

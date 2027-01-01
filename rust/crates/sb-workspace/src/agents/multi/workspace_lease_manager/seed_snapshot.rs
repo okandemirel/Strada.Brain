@@ -165,7 +165,7 @@ async fn visit(state: Rc<Walk>, full: String, kind: Kind) -> Result<()> {
             return Ok(());
         }
     };
-    let (m, c) = (fsx::mtime_ms(&st), ctime_ms(&st));
+    let (m, c) = (fsx::mtime_ms(&st), ctime_ms(&st, &full));
     let fresh = state.hash_fresh && m.max(c) > state.fresh_after_ms;
     let h = if fresh {
         Some(start(hash_file(full.clone())).await.unwrap_or_default())
@@ -284,7 +284,7 @@ async fn read_clock(probe: &str, newest: f64, workspace_path: &str) -> Result<()
         let st = fsx::io(std::fs::metadata(probe))
             .await
             .map_err(|e| fsx::error(&e, "stat", probe))?;
-        if ctime_ms(&st) > newest {
+        if ctime_ms(&st, probe) > newest {
             return Ok(());
         }
         if poll * SEED_TICK_POLL_MS >= SEED_TICK_WAIT_MS {

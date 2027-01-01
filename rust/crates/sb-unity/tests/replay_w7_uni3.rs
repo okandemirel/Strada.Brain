@@ -1,14 +1,14 @@
 //! Cases recorded from the original (`fixtures/sb-unity/W7-UNI3/record.ts`): `cases.json`, and
 //! `heldout.json` of another seed, recorded after the port matched. `SB_HELD_OUT` names one more.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
+
+mod windows_paths;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::future::Future;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -148,7 +148,7 @@ fn bytes_of(content: &str) -> Vec<u8> {
 
 fn build(world: &Value) -> World {
     let dir = TempDir::new().unwrap();
-    let root = std::fs::canonicalize(dir.path())
+    let root = sb_log::node_fs::canonicalize(dir.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();
@@ -190,12 +190,29 @@ fn replaced(text: &str, pattern: &str, by: impl Fn(&str) -> String) -> String {
     out
 }
 
+/// The mesh tool's own temporary folder as `<tmp>`.
+fn scratch_masked(text: &str) -> String {
+    if !cfg!(windows) {
+        let found = r#"/[^"\\ ]*mesh-local-[A-Za-z0-9]{6}"#;
+        return replaced(text, found, |_| "<tmp>".to_owned());
+    }
+    let found = r#"[A-Za-z]:[^" ]*mesh-local-[A-Za-z0-9]{6}"#;
+    let folders = std::cell::RefCell::new(Vec::new());
+    replaced(text, found, |folder| {
+        folders.borrow_mut().push(folder.replace(r"\\", r"\"));
+        String::new()
+    });
+    folders
+        .into_inner()
+        .iter()
+        .fold(text.to_owned(), |out, folder| {
+            sb_replay::mask_root(&out, folder, "<tmp>")
+        })
+}
+
 impl World {
     fn masked(&self, text: &str) -> String {
-        let text = replaced(text, r#"/[^"\\ ]*mesh-local-[A-Za-z0-9]{6}"#, |_| {
-            "<tmp>".to_owned()
-        })
-        .replace(&self.root, "$T");
+        let text = sb_replay::mask_root(&scratch_masked(text), &self.root, "$T");
         let kept = |found: &str, or: &str| {
             if self.given.contains(found) {
                 found.to_owned()
@@ -296,6 +313,11 @@ impl World {
 
     fn home(&self, extra: &[(String, String)]) {
         let mut env = vec![("HOME".to_owned(), self.root.clone())];
+        // Node asks `TEMP` for the temporary folder on Windows.
+        if cfg!(windows) {
+            let temp = std::env::temp_dir().to_string_lossy().into_owned();
+            env.push(("TEMP".to_owned(), temp));
+        }
         env.extend_from_slice(extra);
         set_env(Some(env));
     }
@@ -836,7 +858,7 @@ fn prerender_case(case: &Value) -> Value {
     let editor = format!("{}/unity", world.root);
     let holds_editor = std::fs::read(&editor).is_ok_and(|bytes| bytes.starts_with(b"#!"));
     if holds_editor {
-        std::fs::set_permissions(&editor, std::fs::Permissions::from_mode(0o755)).unwrap();
+        sb_log::node_fs::set_mode(&editor, 0o755).unwrap();
     }
     world.home(&[(
         "STRADA_UNITY_CLI".to_owned(),
@@ -887,6 +909,17 @@ fn recorded_cases_replay() {
     }
     files.extend(std::env::var_os("SB_HELD_OUT").map(Into::into));
     for file in files {
-        sb_replay::assert_replay(&file, run);
+        let mut cases = sb_replay::load_here(&file).unwrap();
+        // Left out on Windows, not run: the recorded editor of `prerender` is a `#!/bin/sh`
+        // stand-in.
+        cases.retain(|case| !(cfg!(windows) && case.op == "prerender"));
+        // And two that are Windows' own: there `\` in a given path is a separator
+        // (`path #74`), and the app home is under `AppData` (`home store #426`).
+        cases.retain(|case| {
+            !(cfg!(windows) && ["path #74", "home store #426"].contains(&case.name.as_str()))
+        });
+        assert!(!cases.is_empty(), "{}: no cases", file.display());
+        let report = sb_replay::replay(&cases, |case| windows_paths::as_recorded(case, run(case)));
+        assert!(report.failed == 0, "{}: {report}", file.display());
     }
 }

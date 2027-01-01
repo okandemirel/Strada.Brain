@@ -11,11 +11,17 @@ use super::*;
 /// Every string with the case's folders masked, the inner one first.
 fn masked(value: &Value, root: &str, base: &str) -> Value {
     match value {
-        Value::String(s) => s
-            .to_string_lossy()
-            .replace(root, "<root>")
-            .replace(base, "<base>")
-            .into(),
+        Value::String(s) => {
+            let mut text = s
+                .to_string_lossy()
+                .replace(root, "<root>")
+                .replace(base, "<base>");
+            // The recording writes what is under them with `/`, `path.join` as the system does.
+            if cfg!(windows) && (text.contains("<root>") || text.contains("<base>")) {
+                text = text.replace('\\', "/");
+            }
+            text.into()
+        }
         Value::Array(items) => list(items.iter().map(|v| masked(v, root, base)).collect()),
         Value::Object(o) => Value::Object(
             o.iter()
@@ -28,7 +34,7 @@ fn masked(value: &Value, root: &str, base: &str) -> Value {
 
 pub fn run(input: &Value) -> Result<Value, PromptError> {
     let dir = TempDir::new().unwrap();
-    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let base = sb_log::node_fs::canonicalize(dir.path()).unwrap();
     let root = base.join("project");
     std::fs::create_dir(&root).unwrap();
     std::fs::write(base.join("outside.md"), "outside").unwrap();
@@ -41,12 +47,11 @@ pub fn run(input: &Value) -> Result<Value, PromptError> {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text_of(&file[1])).unwrap();
     }
-    #[cfg(unix)]
     for link in items(at(input, "links")) {
         let link = items(&link);
         let path = root.join(text_of(&link[0]));
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::os::unix::fs::symlink(text_of(&link[1]), path).unwrap();
+        sb_log::node_fs::symlink(&text_of(&link[1]), path.to_str().unwrap()).unwrap();
     }
     let options = at(input, "options");
     let options = SoulLoaderOptions {
@@ -64,10 +69,9 @@ pub fn run(input: &Value) -> Result<Value, PromptError> {
     let ops: Vec<Vec<Value>> = items(at(input, "ops")).iter().map(items).collect();
     let root_text = root.to_str().unwrap().to_owned();
     let mut project = root_text.clone();
-    #[cfg(unix)]
     if flag(at(input, "rootLink")) {
         let linked = base.join("linked");
-        std::os::unix::fs::symlink("project", &linked).unwrap();
+        sb_log::node_fs::symlink("project", linked.to_str().unwrap()).unwrap();
         project = linked.to_str().unwrap().to_owned();
     }
     let mark = mark();

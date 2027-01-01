@@ -237,7 +237,17 @@ fn fs_error(e: &std::io::Error, call: &str, path: Option<&str>) -> LauncherError
 /// `readFileSync(path, "utf8")`.
 pub(crate) fn read_text(file: &str) -> Result<String, LauncherError> {
     use std::io::Read;
-    let mut handle = std::fs::File::open(file).map_err(|e| fs_error(&e, "open", Some(file)))?;
+    let mut handle = std::fs::File::open(file).map_err(|e| {
+        // Windows refuses to open a directory; Node opens it and its read fails with `EISDIR`.
+        if cfg!(windows)
+            && e.kind() == std::io::ErrorKind::PermissionDenied
+            && std::fs::metadata(file).is_ok_and(|m| m.is_dir())
+        {
+            fs_error(&node_fs::node_error("EISDIR"), "read", None)
+        } else {
+            fs_error(&e, "open", Some(file))
+        }
+    })?;
     let mut bytes = Vec::new();
     handle
         .read_to_end(&mut bytes)
@@ -248,7 +258,7 @@ pub(crate) fn read_text(file: &str) -> Result<String, LauncherError> {
 /// `writeFileSync(path, content)`.
 pub(crate) fn write_text(file: &str, content: &str) -> Result<(), LauncherError> {
     use std::io::Write;
-    let mut handle = std::fs::File::create(file).map_err(|e| fs_error(&e, "open", Some(file)))?;
+    let mut handle = node_fs::create(file).map_err(|e| fs_error(&e, "open", Some(file)))?;
     handle
         .write_all(content.as_bytes())
         .map_err(|e| fs_error(&e, "write", None))

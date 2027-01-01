@@ -16,7 +16,7 @@ fn real_path(of: &str) -> Result<String, Error> {
     if of.contains('\0') {
         return Err(null_byte(of));
     }
-    std::fs::canonicalize(of)
+    sb_log::node_fs::canonicalize(of)
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(|e| Error::Fs(FsError::new(&e, &format!("realpath '{of}'"))))
 }
@@ -55,7 +55,8 @@ pub async fn open_file_inside_root(
         return Err(null_byte(&root_path));
     }
     let (real_parent, real_root) = (real_parent?, real_root?);
-    if !(real_parent == real_root || real_parent.starts_with(&format!("{real_root}/"))) {
+    if !(real_parent == real_root || real_parent.starts_with(&format!("{real_root}{}", path::SEP)))
+    {
         return Err(Error::ParentEscaped);
     }
     let kind = if exclusive {

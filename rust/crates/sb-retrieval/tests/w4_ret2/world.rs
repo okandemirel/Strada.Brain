@@ -132,13 +132,43 @@ impl Logs {
 fn mask(value: &str, root: &str) -> String {
     if root.is_empty() {
         value.to_owned()
+    } else if cfg!(windows) {
+        // The root as given, and as `path.join` rewrites it. A logged path is JSON, where its
+        // `\\` is doubled.
+        let mut masked = value.to_owned();
+        for spelling in [sb_js::path::join(&[root]), root.to_owned()] {
+            masked = masked
+                .replace(&spelling.replace('\\', "\\\\"), "<root>")
+                .replace(&spelling, "<root>");
+        }
+        slashed_after_root(&masked)
     } else {
         value.replace(root, "<root>")
     }
 }
 
+/// What follows each `<root>`, with the recording's `/` for the `\\` of `path.join`.
+fn slashed_after_root(masked: &str) -> String {
+    let mut parts = masked.split("<root>");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (path, rest) = part
+            .split_at_checked(part.find('"').unwrap_or(usize::MAX))
+            .unwrap_or((part, ""));
+        out.push_str("<root>");
+        out.push_str(&path.replace("\\\\", "/").replace('\\', "/"));
+        out.push_str(rest);
+    }
+    out
+}
+
 /// `mask` of text that may hold a lone surrogate.
 fn mask_js(value: &JsString, root: &str) -> Value {
+    if cfg!(windows)
+        && let Some(text) = value.to_utf8()
+    {
+        return text_of_masked(&mask(&text, root));
+    }
     let root: Vec<u16> = root.encode_utf16().collect();
     let masked: Vec<u16> = "<root>".encode_utf16().collect();
     let units = value.units();
@@ -153,6 +183,10 @@ fn mask_js(value: &JsString, root: &str) -> Value {
         }
     }
     Value::String(JsString::from_units(out))
+}
+
+fn text_of_masked(masked: &str) -> Value {
+    Value::String(JsString::from(masked))
 }
 
 fn failure(e: &AppError, root: &str) -> String {
@@ -404,7 +438,7 @@ impl IEmbeddingProvider for Stub {
 
 async fn cache(input: Value) -> Value {
     let temp = TempDir::new().unwrap();
-    let root = fs::canonicalize(temp.path())
+    let root = sb_log::node_fs::canonicalize(temp.path())
         .unwrap()
         .to_str()
         .unwrap()
@@ -530,7 +564,7 @@ fn put(root: &str, rel: &str, content: &str) {
 
 fn versions(input: &Value) -> Value {
     let temp = TempDir::new().unwrap();
-    let root = fs::canonicalize(temp.path())
+    let root = sb_log::node_fs::canonicalize(temp.path())
         .unwrap()
         .to_str()
         .unwrap()
@@ -1137,15 +1171,19 @@ fn str_or(value: &Value, other: &str) -> String {
 }
 
 fn link(target: &str, at: &str) {
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(target, at).unwrap();
-    #[cfg(not(unix))]
-    panic!("no link from {at} to {target}");
+    sb_log::node_fs::symlink(target, at).unwrap();
 }
 
 async fn pipeline(input: Value) -> Value {
-    let temp = TempDir::new().unwrap();
-    let root = pinned(fs::canonicalize(temp.path()).unwrap().to_str().unwrap());
+    // On Windows an example is titled by its whole path (the original splits on `/`), and a
+    // term of the query found in a title raises the score: a process id holding `42` did.
+    let temp = TempDir::spelled_apart().unwrap();
+    let root = pinned(
+        sb_log::node_fs::canonicalize(temp.path())
+            .unwrap()
+            .to_str()
+            .unwrap(),
+    );
     let mut logs = Logs::new(&root);
     let events: Events = Rc::default();
     fs::create_dir_all(format!("{root}/project")).unwrap();
@@ -1168,7 +1206,8 @@ async fn pipeline(input: Value) -> Value {
             PackageRoot {
                 path: match str_of(p, "path") {
                     Some(path) => format!("{root}/{path}"),
-                    None => format!("{root}/pkg/{name}"),
+                    // The recorder's `join(root, "pkg", name)`.
+                    None => sb_js::path::join(&[&root, "pkg", &name]),
                 },
                 version: str_of(p, "version").unwrap(),
                 name,

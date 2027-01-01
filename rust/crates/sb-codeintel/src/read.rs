@@ -33,7 +33,17 @@ pub(crate) fn read_utf8(file: &str) -> Result<String, ReadError> {
         code: Some(code(&e)),
         message: format!("{}, {at}", node_fs::reason(&e)),
     };
-    let mut opened = fs::File::open(file).map_err(|e| failed(e, &format!("open '{file}'")))?;
+    let mut opened = fs::File::open(file).map_err(|e| {
+        // Windows refuses the open of a folder; Node opens it and fails the read.
+        if cfg!(windows)
+            && e.kind() == std::io::ErrorKind::PermissionDenied
+            && fs::metadata(file).is_ok_and(|m| m.is_dir())
+        {
+            failed(node_fs::node_error("EISDIR"), "read")
+        } else {
+            failed(e, &format!("open '{file}'"))
+        }
+    })?;
     let size = opened
         .metadata()
         .map_or(0, |m| if m.is_file() { m.len() } else { 0 });

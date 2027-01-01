@@ -13,6 +13,21 @@ use sb_log::runtime_paths::Env;
 
 /// `os.tmpdir()`.
 pub(crate) fn tmp_dir(env: &Env) -> String {
+    // Node's `os.tmpdir()` on Windows: `TEMP`, `TMP`, else the system folder's, and never
+    // `TMPDIR`. An environment that names none leaves it to this process's.
+    if cfg!(windows) {
+        return sb_log::node_process::windows_tmpdir(|name| {
+            env.get(name)
+                .filter(|value| !value.is_empty())
+                .cloned()
+                .or_else(|| {
+                    // The scripts load no `.env`.
+                    sb_log::runtime_paths::startup_env_var_os(name)?
+                        .into_string()
+                        .ok()
+                })
+        });
+    }
     let given = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|name| env.get(*name).filter(|d| !d.is_empty()));
@@ -30,10 +45,26 @@ pub(crate) fn date_now() -> f64 {
         .map_or(0.0, |d| d.as_millis() as f64)
 }
 
+/// The environment of a child as Node's `spawn` hands it over: on Windows libuv adds what a
+/// program cannot run without (`SystemRoot`, `TEMP`, ...) from this process's own.
+pub(crate) fn node_child_env(
+    env: impl IntoIterator<Item = (String, String)>,
+) -> Vec<(String, String)> {
+    let env: Vec<_> = env.into_iter().collect();
+    #[cfg(windows)]
+    let env = sb_proc::host::program_env(&env, |name| {
+        sb_log::runtime_paths::startup_env_var_os(name)?
+            .into_string()
+            .ok()
+    });
+    env
+}
+
 /// `mkdtempSync(path.join(tmpdir(), prefix))`: a folder only its owner enters.
 pub(crate) fn make_temp(env: &Env, prefix: &str) -> Result<String, String> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let base = sb_js::path::join(&[&tmp_dir(env), prefix]);
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
@@ -88,6 +119,11 @@ pub(crate) fn read_text(path: &str) -> Result<String, String> {
         Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
         Err(e) if e.kind() == io::ErrorKind::IsADirectory => {
             Err(format!("{}, read", sb_log::node_fs::reason(&e)))
+        }
+        // Windows refuses the open itself, where libuv opens a directory and the read refuses.
+        Err(_) if cfg!(windows) && Path::new(path).is_dir() => {
+            let refused = sb_log::node_fs::node_error("EISDIR");
+            Err(format!("{}, read", sb_log::node_fs::reason(&refused)))
         }
         Err(e) => Err(fs_error(&e, "open", path)),
     }
@@ -377,7 +413,7 @@ fn link_end(link: &str) -> io::Result<PathBuf> {
         }
         rest.push(part);
     }
-    let there = fs::canonicalize(there)?;
+    let there = sb_log::node_fs::canonicalize(there)?;
     if rest.as_os_str().is_empty() {
         return Ok(there);
     }

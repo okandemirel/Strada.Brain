@@ -16,7 +16,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sb_contracts::AppError;
-use sb_js::json::{Object, Value};
+use sb_js::json::{self, Object, Value};
 use sb_js::whatwg_url::parse_url;
 use sb_js::{JsString, to_lower_case};
 use sb_net::common::env_proxy as proxy;
@@ -417,13 +417,19 @@ fn replay_case(certificates: &Certificates, spec: &Value) -> Value {
     )
 }
 
+/// Whether a pinned request of the case goes to the refused name without a port.
+fn asks_port_80(input: &Value) -> bool {
+    let pinned = input.get("client").and_then(Value::as_str);
+    pinned.is_some_and(|c| c.to_string_lossy() == "pinned")
+        && json::stringify(input).is_ok_and(|s| s.contains(r#""url":"http://nope.invalid/""#))
+}
+
 /// How many cases run at once. A case spends its time waiting for its own servers, on its own
 /// thread, ports and dispatchers.
 const AT_ONCE: usize = 8;
 
 /// What each case of the fixture gives, in the fixture's order.
-fn replay_side_by_side(certificates: &Certificates, file: &Path) -> Vec<Value> {
-    let cases = sb_replay::load_here(file).expect("the fixture");
+fn replay_side_by_side(certificates: &Certificates, cases: &[Case]) -> Vec<Value> {
     let next = AtomicUsize::new(0);
     let answers: Vec<OnceLock<Value>> = cases.iter().map(|_| OnceLock::new()).collect();
     std::thread::scope(|scope| {
@@ -445,6 +451,48 @@ fn replay_side_by_side(certificates: &Certificates, file: &Path) -> Vec<Value> {
         .collect()
 }
 
+/// `ECONNREFUSED` as libuv numbers it on Windows.
+fn as_windows_errno(case: &mut Case) {
+    let Outcome::Ok(recorded) = &case.expect else {
+        return;
+    };
+    let text = sb_js::json::stringify(recorded).unwrap();
+    if text.contains("\"errno\":-111") {
+        let text = text.replace("\"errno\":-111", "\"errno\":-4078");
+        case.expect = Outcome::Ok(sb_js::json::parse(&text).unwrap());
+    }
+}
+
+/// The `message` of a connection to port 0 refused on Linux: Node names no port that is 0, so no
+/// other refusal reads so.
+const PORT_0_REFUSED: &str = "connect ECONNREFUSED 127.0.0.1";
+
+/// Windows refuses port 0 before anything is asked of it: `WSAEADDRNOTAVAIL`, which libuv numbers
+/// -4090. That error of the recording, and no other, is read so.
+fn port_0_on_windows(value: &Value) -> Value {
+    match value {
+        Value::Array(items) => Value::from(items.iter().map(port_0_on_windows).collect::<Vec<_>>()),
+        Value::Object(members) => {
+            let refused = value
+                .get("message")
+                .and_then(Value::as_str)
+                .is_some_and(|m| m.to_string_lossy() == PORT_0_REFUSED);
+            let mut out = Object::new();
+            for (key, member) in members.iter() {
+                let member = match key.to_string_lossy().as_str() {
+                    "message" if refused => s("connect EADDRNOTAVAIL 127.0.0.1"),
+                    "code" if refused => s("EADDRNOTAVAIL"),
+                    "errno" if refused => Value::from(-4090.0),
+                    _ => port_0_on_windows(member),
+                };
+                out.insert(key.clone(), member);
+            }
+            Value::Object(out)
+        }
+        other => other.clone(),
+    }
+}
+
 #[test]
 fn replays_the_recorded_wire_cases() {
     let certificates = Certificates::new();
@@ -463,9 +511,42 @@ fn replays_the_recorded_wire_cases() {
         if !sb_replay::exists(&file) {
             continue;
         }
-        let mut answers = replay_side_by_side(&certificates, &file).into_iter();
-        sb_replay::assert_replay(&file, |_: &Case| {
-            Outcome::Ok(answers.next().expect("one answer a case"))
+        let mut cases = sb_replay::load_here(&file).expect("the fixture");
+        // Left out on Windows where this machine has a server on port 80, as GitHub's runners
+        // do: these were recorded with nothing there, and the pinned address is 127.0.0.1.
+        if cfg!(windows) && std::net::TcpStream::connect("127.0.0.1:80").is_ok() {
+            cases.retain(|case| !asks_port_80(&case.input));
+        }
+        // A refused connection's `errno` is this system's: Node on Windows gives libuv's own.
+        if cfg!(windows) {
+            cases.iter_mut().for_each(as_windows_errno);
+            for case in &mut cases {
+                if let Outcome::Ok(recorded) = &case.expect {
+                    case.expect = Outcome::Ok(port_0_on_windows(recorded));
+                }
+            }
+        }
+        assert!(!cases.is_empty(), "{}: no cases", file.display());
+        let mut answers = replay_side_by_side(&certificates, &cases).into_iter();
+        let answers: Vec<Value> = answers.by_ref().collect();
+        let mut given = answers.iter();
+        let report = sb_replay::replay(&cases, |_: &Case| {
+            Outcome::Ok(given.next().expect("one answer a case").clone())
         });
+        // The report shows the first difference; every case that differs is named.
+        let differ: Vec<&str> = cases
+            .iter()
+            .zip(&answers)
+            .filter(|(case, answer)| {
+                let one = std::slice::from_ref(*case);
+                sb_replay::replay(one, |_: &Case| Outcome::Ok((*answer).clone())).failed > 0
+            })
+            .map(|(case, _)| case.name.as_str())
+            .collect();
+        assert!(
+            report.failed == 0,
+            "{}: {report}\ndiffer: {differ:?}",
+            file.display()
+        );
     }
 }

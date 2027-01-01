@@ -253,6 +253,10 @@ fn readable(out: &Pipe<Threaded>, err: &Pipe<Threaded>) -> [bool; 2] {
     [out.from.is_some(), err.from.is_some()]
 }
 
+fn pairs_of(env: &Env) -> impl Iterator<Item = (String, String)> {
+    env.iter().map(|(k, v)| (k.clone(), v.clone()))
+}
+
 /// `spawnSync` with both streams captured. A child past its time, or that printed more than
 /// `maxBuffer`, gets `SIGTERM`, and its pipes are closed at once.
 pub(super) fn run(command: &str, args: &[&str], options: &RunOptions) -> Result<Ran, String> {
@@ -261,7 +265,7 @@ pub(super) fn run(command: &str, args: &[&str], options: &RunOptions) -> Result<
         .args(args)
         .current_dir(options.cwd)
         .env_clear()
-        .envs(options.env)
+        .envs(support::node_child_env(pairs_of(options.env)))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -324,7 +328,7 @@ pub(super) fn tar(env: &Env, cwd: &str, args: &[&str]) -> Result<Vec<u8>, String
         .args(args)
         .current_dir(cwd)
         .env_clear()
-        .envs(env)
+        .envs(support::node_child_env(pairs_of(env)))
         .stdin(Stdio::null())
         .output()
         .map_err(|e| {

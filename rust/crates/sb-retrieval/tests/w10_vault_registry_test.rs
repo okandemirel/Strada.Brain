@@ -1,6 +1,5 @@
 //! `tests/vault/vault-registry.test.ts`: the case no earlier test asserts whole.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod w4;

@@ -83,8 +83,8 @@ fn shell_folder(pwd: Option<&str>) -> String {
     let real = std::env::current_dir().unwrap_or_default();
     pwd.filter(|pwd| {
         pwd.starts_with('/')
-            && fs::canonicalize(pwd)
-                .is_ok_and(|named| fs::canonicalize(&real).is_ok_and(|r| r == named))
+            && sb_log::node_fs::canonicalize(pwd)
+                .is_ok_and(|named| sb_log::node_fs::canonicalize(&real).is_ok_and(|r| r == named))
     })
     .map_or_else(|| real.to_string_lossy().into_owned(), str::to_owned)
 }
@@ -148,7 +148,7 @@ pub fn exec_path(node: &str, search: Option<&OsString>) -> String {
     let Some(found) = found else {
         return node.to_owned();
     };
-    let real = fs::canonicalize(&found).unwrap_or_else(|_| found.clone());
+    let real = sb_log::node_fs::canonicalize(&found).unwrap_or_else(|_| found.clone());
     // A script that stands for Node knows which Node it starts, and so does a program that goes
     // by the name it was called with.
     let mut start = [0_u8; 2];

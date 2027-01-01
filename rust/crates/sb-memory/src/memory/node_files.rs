@@ -37,7 +37,16 @@ fn check_path(at: &str) -> Result<(), FsError> {
 /// `readFileSync(at)`.
 pub(crate) fn read(at: &str) -> Result<Vec<u8>, FsError> {
     check_path(at)?;
-    let mut file = File::open(at).map_err(|e| FsError::new(&e, &format!("open '{at}'")))?;
+    let mut file = File::open(at).map_err(|e| {
+        // Windows refuses a directory here; Node's open takes it and its read fails.
+        let directory = cfg!(windows)
+            && e.kind() == std::io::ErrorKind::PermissionDenied
+            && Path::new(at).is_dir();
+        match directory {
+            true => FsError::new(&node_fs::node_error("EISDIR"), "read"),
+            false => FsError::new(&e, &format!("open '{at}'")),
+        }
+    })?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
         .map_err(|e| FsError::new(&e, "read"))?;
@@ -57,7 +66,17 @@ pub(crate) fn write(at: &str, text: &str) -> Result<(), FsError> {
         .create(true)
         .truncate(true)
         .open(at)
-        .map_err(|e| FsError::new(&e, &format!("open '{at}'")))?;
+        .map_err(|e| {
+            // Node names a directory opened for writing so on Windows too.
+            let directory = cfg!(windows)
+                && e.kind() == std::io::ErrorKind::PermissionDenied
+                && Path::new(at).is_dir();
+            let e = match directory {
+                true => node_fs::node_error("EISDIR"),
+                false => e,
+            };
+            FsError::new(&e, &format!("open '{at}'"))
+        })?;
     file.write_all(text.as_bytes())
         .map_err(|e| FsError::new(&e, "write"))
 }

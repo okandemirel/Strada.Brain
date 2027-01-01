@@ -168,6 +168,12 @@ fn read_file_utf8(path: &str) -> Result<String, AppError> {
     if path.contains('\0') {
         return Err(type_error(node_fs::null_byte_path("path", path)));
     }
+    // Windows will not open a directory (`EPERM`); libuv does, and fails the read.
+    if cfg!(windows) && Path::new(path).is_dir() {
+        return Err(AppError::new(
+            "EISDIR: illegal operation on a directory, read",
+        ));
+    }
     let mut file = fs::File::open(path)
         .map_err(|e| AppError::new(fs_message(&e, &format!("open '{path}'"))))?;
     let mut bytes = Vec::new();
@@ -437,13 +443,19 @@ fn save(auth_file: &str, text: &str) -> Result<(), String> {
     open.write(true).create(true).truncate(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
+    // Windows refuses to create over a directory with `EPERM`; libuv says `EISDIR`.
+    if cfg!(windows) && Path::new(&tmp).is_dir() {
+        return Err(format!(
+            "EISDIR: illegal operation on a directory, open '{tmp}'"
+        ));
+    }
     let mut file = open
         .open(&tmp)
         .map_err(|e| fs_message(&e, &format!("open '{tmp}'")))?;
     file.write_all(text.as_bytes())
         .map_err(|e| fs_message(&e, "write"))?;
     drop(file);
-    fs::rename(&tmp, auth_file)
+    sb_log::node_fs::rename(&tmp, auth_file)
         .map_err(|e| fs_message(&e, &format!("rename '{tmp}' -> '{auth_file}'")))
 }
 

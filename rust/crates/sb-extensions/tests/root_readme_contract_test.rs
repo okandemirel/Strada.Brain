@@ -60,7 +60,8 @@ const TRANSLATIONS: [&str; 7] = ["de", "es", "fr", "ja", "ko", "tr", "zh"];
 #[test]
 fn workspace_skills_row_names_the_directory_the_loader_actually_scans() {
     let row = table_row("**workspace**");
-    let dir = workspace_skills_dir("/proj");
+    // `path.join` gives `\\` on Windows.
+    let dir = workspace_skills_dir("/proj").replace('\\', "/");
     let scanned = dir.strip_prefix("/proj/").unwrap();
     assert!(
         row.contains(&format!("`{scanned}/` in your project root")),

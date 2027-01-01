@@ -510,7 +510,7 @@ pub(super) async fn handle_download(
 }
 
 async fn is_directory(file: String) -> bool {
-    io(std::fs::metadata(file).is_ok_and(|m| m.is_dir())).await
+    io(std::fs::metadata(sb_log::node_fs::named(&file)).is_ok_and(|m| m.is_dir())).await
 }
 
 /// Writes every chunk `next` gives to the handle: `pipeline(body, handle.createWriteStream())`.
@@ -529,7 +529,7 @@ async fn pipeline(
 }
 
 fn size_of(file: &str) -> Result<u64, BrowserError> {
-    std::fs::metadata(file)
+    std::fs::metadata(sb_log::node_fs::named(file))
         .map(|m| m.len())
         .map_err(|e| fs_error(&e, &format!("stat '{file}'")))
 }
@@ -623,7 +623,7 @@ async fn download_via_browser(
         let size_mb = size as f64 / MB_IN_BYTES;
 
         if size_mb > inner.config.max_download_size_mb {
-            io(std::fs::remove_file(&final_path))
+            io(sb_log::node_fs::remove_file(&final_path))
                 .await
                 .map_err(|e| fs_error(&e, &format!("unlink '{final_path}'")))?;
             let size = to_fixed(size_mb, 2).map_err(|e| thrown(e.to_string()))?;

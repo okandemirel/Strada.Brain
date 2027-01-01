@@ -298,11 +298,12 @@ fn keeps_a_detail_with_a_pipe_from_breaking_the_summary_table() {
 
 /* Processes: the guard, and the adoption process. */
 
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 const GUARD_CHILD: &str = "SB_DEVTOOLS_GUARD_CHILD";
 
 /// In a process of its own (the guard does not let go): the test below starts this test again
 /// with `GUARD_CHILD` set.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 #[test]
 fn blocks_and_records_every_network_and_process_route_including_an_esm_import_of_child_process() {
     use sb_devtools::scripts::ci::network_guard;
@@ -310,9 +311,15 @@ fn blocks_and_records_every_network_and_process_route_including_an_esm_import_of
     if std::env::var_os(GUARD_CHILD).is_some() {
         network_guard::install();
         let self_test = network_guard::self_test();
+        // A program that is there on this system without the guard.
+        let program = if cfg!(windows) {
+            std::env::current_exe().unwrap()
+        } else {
+            "true".into()
+        };
         let refused = [
             std::net::TcpStream::connect("127.0.0.1:9").is_err(),
-            Command::new("true").status().is_err(),
+            Command::new(program).arg("--list").status().is_err(),
         ];
         for (name, blocked) in self_test {
             println!("probe {blocked} {name}");
@@ -341,6 +348,10 @@ fn blocks_and_records_every_network_and_process_route_including_an_esm_import_of
         .split_once("attempts")
         .and_then(|(_, rest)| rest.split('\n').next())
         .unwrap();
+    if cfg!(windows) {
+        let calls: Vec<&str> = attempts.split_whitespace().collect();
+        assert_eq!(calls, ["socket", "CreateProcessW"], "{out}");
+    }
     if cfg!(target_os = "linux") {
         let calls: Vec<&str> = attempts.split_whitespace().collect();
         assert_eq!(calls.first(), Some(&"socket"), "{out}");
@@ -366,7 +377,6 @@ fn checkout(root: &Path) {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn re_pins_the_cached_commit_from_disk_under_hf_hub_offline_1_with_no_network_or_process_attempt() {
     // Weights cached before the lock existed: the snapshot huggingface_hub writes, refs/main
@@ -396,7 +406,11 @@ fn re_pins_the_cached_commit_from_disk_under_hf_hub_offline_1_with_no_network_or
         .arg(&spec().id)
         .current_dir(&root)
         .env_clear()
+        // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+        .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
         .env("TMPDIR", &root)
+        // Node asks `TEMP` for the temporary folder on Windows.
+        .envs(cfg!(windows).then(|| ("TEMP", &root)))
         .env("STRADA_DEV_REPO_ROOT", &root)
         .env("STRADA_ASSETS_LOCAL_ROOT", &root)
         .env("HF_HUB_OFFLINE", "1")
@@ -434,6 +448,8 @@ fn scripts_ci_live_verify_weights_mjs_runs_when_started_by_a_symlinked_path() {
     let ran = Command::new(link)
         .args(["live-verify-weights", "--not-a-flag"])
         .env_clear()
+        // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+        .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
         .env("STRADA_DEV_REPO_ROOT", temp.path())
         .output()
         .unwrap();

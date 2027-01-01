@@ -18,7 +18,8 @@ use sb_contracts::learning::types::{
 use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
-use sb_proc::host::{Child, Host, Listener, ProcError, SpawnSpec, SystemHost};
+use sb_proc::host::SystemHost;
+use sb_proc::host::{Child, Host, Listener, ProcError, SpawnSpec};
 use sb_providers::agents::providers::openai::ProviderDeps;
 use sb_providers::agents::providers::provider_behavioral_profiles::WorkloadType;
 use sb_providers::agents::providers::provider_health::{
@@ -43,7 +44,8 @@ use sb_providers::agents::providers::selection::routing_info::*;
 use sb_providers::agents::providers::selection::run_choice::choose_for_run;
 use sb_providers::agents::providers::selection::task_aware_provider::*;
 use sb_providers::agents::review::codex_second_opinion::*;
-use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult, SystemSpawnSync};
+use sb_providers::common::cli_process::SystemSpawnSync;
+use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult};
 use sb_replay::{Outcome, replay};
 use sb_rt::Task;
 use sb_sqlite::Db;
@@ -1084,7 +1086,10 @@ async fn review(input: &Value) -> Value {
     at(START);
     let temp = sb_replay::TempDir::new().unwrap();
     let env = input.get("env").unwrap();
-    let env = std::iter::once(("TMPDIR".to_owned(), temp.path()))
+    // Windows asks `TEMP` for the temporary folder; `TMPDIR` answers elsewhere.
+    let env = ["TMPDIR", "TEMP"]
+        .into_iter()
+        .map(|name| (name.to_owned(), temp.path()))
         .chain(
             ["STRADA_CODEX_MODEL", "STRADA_CODEX_EFFORT"]
                 .into_iter()
@@ -1128,7 +1133,7 @@ async fn review(input: &Value) -> Value {
             Err(AppError::new("spawn EPERM"))
         } else {
             Ok(CodexRun {
-                code: opt_num(&ran, "code").map(|c| c as i32),
+                code: opt_num(&ran, "code").map(|c| c as i64),
                 stdout: text(&ran, "stdout"),
                 stderr: text(&ran, "stderr"),
                 timed_out: flag(&ran, "timedOut"),
@@ -1159,7 +1164,6 @@ async fn review(input: &Value) -> Value {
     ])
 }
 
-#[cfg(unix)]
 async fn process(input: &Value, dir: &Path) -> Value {
     let dir = dir.join("run");
     if !dir.exists() {
@@ -1182,7 +1186,7 @@ async fn process(input: &Value, dir: &Path) -> Value {
         Ok(run) => object(vec![(
             "run",
             Some(object(vec![
-                ("code", Some(or_null(run.code.map(|c| n(f64::from(c)))))),
+                ("code", Some(or_null(run.code.map(|c| n(c as f64))))),
                 ("stdout", shown(run.stdout)),
                 ("stderr", shown(run.stderr)),
                 ("timedOut", Some(b(run.timed_out))),
@@ -1504,7 +1508,17 @@ pub fn run_checker(name: &str) {
         .join(name);
     logger();
     std::thread::spawn(move || {
-        let cases = sb_replay::load(&path).unwrap();
+        #[cfg_attr(not(windows), allow(unused_mut))]
+        let mut cases = sb_replay::load(&path).unwrap();
+        // Most `process` cases run a `bash` script (signals, traps), and two word what Unix
+        // says of a file that is no program or no directory. Those that start nothing stay.
+        #[cfg(windows)]
+        cases.retain(|case| {
+            case.op != "process"
+                || case.name == "process: not there"
+                || case.name == "process: no such directory"
+                || case.name.starts_with("process: a zero ")
+        });
         assert!(!cases.is_empty());
         let temp = sb_replay::TempDir::new().unwrap();
         let dir = PathBuf::from(temp.path());
@@ -1513,7 +1527,6 @@ pub fn run_checker(name: &str) {
             index += 1;
             let (input, op, dir) = (case.input.clone(), case.op.clone(), dir.clone());
             let answer = sb_rt::run(async move {
-                #[cfg(unix)]
                 if op == "process" {
                     return process(&input, &dir).await;
                 }

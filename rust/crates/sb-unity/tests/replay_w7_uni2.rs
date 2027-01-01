@@ -2,13 +2,13 @@
 //! `heldout.json` of another seed, recorded after the port matched. `SB_HELD_OUT` names one more.
 //! A PNG the call wrote is compared by what it holds, not by its compressed bytes (`picture`).
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
+
+mod windows_paths;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::io::Read as _;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -157,7 +157,7 @@ fn replaced(text: &str, pattern: &str, by: impl Fn(&str) -> String) -> String {
 
 fn build(world: &[Value]) -> World {
     let dir = TempDir::new().unwrap();
-    let root = std::fs::canonicalize(dir.path())
+    let root = sb_log::node_fs::canonicalize(dir.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();
@@ -189,13 +189,17 @@ fn build(world: &[Value]) -> World {
 
 impl World {
     fn masked(&self, text: &str) -> String {
-        replaced(&text.replace(&self.root, "$T"), "[0-9a-f]{32}", |g| {
-            if self.known.iter().any(|k| k == g) {
-                g.to_owned()
-            } else {
-                "<guid>".to_owned()
-            }
-        })
+        replaced(
+            &sb_replay::mask_root(text, &self.root, "$T"),
+            "[0-9a-f]{32}",
+            |g| {
+                if self.known.iter().any(|k| k == g) {
+                    g.to_owned()
+                } else {
+                    "<guid>".to_owned()
+                }
+            },
+        )
     }
 
     fn content(&self, text: &str) -> String {
@@ -290,7 +294,7 @@ struct Fake {
 
 impl Fake {
     fn rel(&self, path: &str) -> String {
-        path.replace(&self.root, "$T")
+        sb_replay::mask_root(path, &self.root, "$T")
     }
 
     fn put(&self, path: &str, blob: &str) {
@@ -490,7 +494,7 @@ fn tool_case(input: &Value, blobs: Rc<HashMap<String, Vec<u8>>>) -> Value {
 
 // ---- the runner over a fake spawn ------------------------------------------------------------------
 fn runner_mask(root: &str, value: &str) -> String {
-    let value = value.replace(root, "$T");
+    let value = sb_replay::mask_root(value, root, "$T");
     let value = replaced(&value, r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", |at| {
         if at.starts_with("2026-01-02") {
             at.to_owned()
@@ -579,7 +583,7 @@ fn fake_spawn(root: &str, replies: Vec<Value>, calls: Rc<RefCell<Vec<Value>>>) -
             Err(RunnerError(part("throws").replace("$T", &root)))
         } else {
             Ok(SpawnOutput {
-                code: num(get(&reply, "code").unwrap()) as i32,
+                code: num(get(&reply, "code").unwrap()) as i64,
                 stdout: part("stdout"),
                 stderr: part("stderr"),
             })
@@ -589,12 +593,16 @@ fn fake_spawn(root: &str, replies: Vec<Value>, calls: Rc<RefCell<Vec<Value>>>) -
 }
 
 fn env_of(pairs: &[(&str, &str)]) -> Option<Vec<(String, String)>> {
-    Some(
-        pairs
-            .iter()
-            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-            .collect(),
-    )
+    let mut env: Vec<(String, String)> = pairs
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect();
+    // Node asks `TEMP` for the temporary folder on Windows.
+    if cfg!(windows) {
+        let temp = std::env::temp_dir().to_string_lossy().into_owned();
+        env.push(("TEMP".to_owned(), temp));
+    }
+    Some(env)
 }
 
 fn runner_case(input: &Value) -> Value {
@@ -716,7 +724,7 @@ fn setup_case(input: &Value) -> Value {
     let bin = TempDir::new().unwrap();
     let python = bin.join("python3");
     std::fs::write(&python, "#!/bin/sh\necho 'no venv here' >&2\nexit 1\n").unwrap();
-    std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(&python, 0o755).unwrap();
     set_env(env_of(&[
         ("PATH", &format!("{}:/usr/bin:/bin", bin.path())),
         ("STRADA_ASSETS_LOCAL_ROOT", &world.root),
@@ -726,7 +734,7 @@ fn setup_case(input: &Value) -> Value {
         let (said, root) = (Rc::clone(&said), world.root.clone());
         Rc::new(move |text: &str| {
             said.borrow_mut()
-                .push(a([s(kind), s(&text.replace(&root, "$T"))]));
+                .push(a([s(kind), s(&sb_replay::mask_root(text, &root, "$T"))]));
         }) as Rc<dyn Fn(&str)>
     };
     let answer = match get(input, "answer") {
@@ -794,7 +802,7 @@ fn lock_case(input: &Value) -> Value {
         .map(pin_value);
     let shown = match &read {
         Ok(_) => b(true),
-        Err(detail) => s(&detail.replace(&world.root, "$T")),
+        Err(detail) => s(&sb_replay::mask_root(detail, &world.root, "$T")),
     };
     let pin = WeightsPin {
         weights_ref: weights_ref.as_str().into(),
@@ -804,7 +812,7 @@ fn lock_case(input: &Value) -> Value {
     };
     let wrote = match record_weights_pin(&lock, &id, &pin, flag(input, "keep")) {
         Ok(wrote) => b(wrote),
-        Err(e) => s(&e.to_string().replace(&world.root, "$T")),
+        Err(e) => s(&sb_replay::mask_root(&e.to_string(), &world.root, "$T")),
     };
     let files = tree_of(&world.root, &str::to_owned);
     object([
@@ -976,7 +984,13 @@ fn run(case: &Case, blobs: &Rc<HashMap<String, Vec<u8>>>) -> Outcome {
             let world = build(&[a([s("Assets/"), s("")])]);
             let full = sb_js::path::join(&[&world.root, &text(input, "rel")]);
             let said = outside_assets_error(&world.root, &full, &"asked".into());
-            or_null(said.map(|t| s(&t.to_string_lossy().replace(&world.root, "$T"))))
+            or_null(said.map(|t| {
+                s(&sb_replay::mask_root(
+                    &t.to_string_lossy(),
+                    &world.root,
+                    "$T",
+                ))
+            }))
         }
         "runner" => runner_case(input),
         "setup" => setup_case(input),
@@ -1102,8 +1116,14 @@ fn recorded_cases_replay() {
             let expect = read(case.expect.clone(), &inputs(case));
             case.expect = expect;
         }
+        // Left out on Windows, not run: `setup` runs a `#!/bin/sh` fake of `python3`, and must
+        // never reach a real one.
+        cases.retain(|case| !(cfg!(windows) && case.op == "setup"));
         assert!(!cases.is_empty(), "{}: no cases", file.display());
-        let report = sb_replay::replay(&cases, |case| read(run(case, &blobs), &inputs(case)));
+        let report = sb_replay::replay(&cases, |case| {
+            let got = windows_paths::as_recorded(case, run(case, &blobs));
+            read(got, &inputs(case))
+        });
         assert!(report.failed == 0, "{}: {report}", file.display());
     }
 }

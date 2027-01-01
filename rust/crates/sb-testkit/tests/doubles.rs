@@ -214,9 +214,12 @@ fn a_tracker_removes_what_it_made_and_forgets_it() {
 fn a_decoy_home_is_canonical_and_under_user_home() {
     let root = TempDir::new().unwrap();
     let home = new_decoy_home(&root.path()).unwrap();
-    assert!(home.starts_with(&root.join("user-home/file-")), "{home}");
+    let under = sb_js::path::join(&[&root.path(), "user-home", "file-"]);
+    assert!(home.starts_with(&under), "{home}");
     assert_eq!(
-        std::fs::canonicalize(&home).unwrap().to_string_lossy(),
+        sb_log::node_fs::canonicalize(&home)
+            .unwrap()
+            .to_string_lossy(),
         home
     );
     assert_eq!(std::fs::read_dir(&home).unwrap().count(), 0);
@@ -481,7 +484,7 @@ fn a_fixture_is_found_in_the_checkout_and_in_the_main_checkout_of_a_worktree() {
     git(&main, &["commit", "-q", "--allow-empty", "-m", "c"]);
     git(&main, &["worktree", "add", "-q", "--detach", &linked]);
     std::fs::write(format!("{main}/{LOCAL_FIXTURES_DIR}/run.json"), "{}").unwrap();
-    let in_main = format!("{main}/{LOCAL_FIXTURES_DIR}/run.json");
+    let in_main = sb_js::path::join(&[&main, LOCAL_FIXTURES_DIR, "run.json"]);
     assert_eq!(
         local_fixture_path_in(&main, "run.json"),
         Some(in_main.clone())
@@ -492,6 +495,10 @@ fn a_fixture_is_found_in_the_checkout_and_in_the_main_checkout_of_a_worktree() {
     std::fs::write(format!("{linked}/{LOCAL_FIXTURES_DIR}/run.json"), "{}").unwrap();
     assert_eq!(
         local_fixture_path_in(&linked, "run.json"),
-        Some(format!("{linked}/{LOCAL_FIXTURES_DIR}/run.json"))
+        Some(sb_js::path::join(&[
+            &linked,
+            LOCAL_FIXTURES_DIR,
+            "run.json",
+        ]))
     );
 }

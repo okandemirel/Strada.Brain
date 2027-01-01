@@ -1,5 +1,5 @@
-//! `fs.readdirSync` and `fs.promises.readdir`: the names libuv gives, which it sorts by their
-//! bytes. `std::fs::read_dir` gives the order of the file system.
+//! `fs.readdirSync` and `fs.promises.readdir`: the names libuv gives. On Unix it sorts them by
+//! their bytes; on Windows it keeps the order of the file system, as `std::fs::read_dir` does.
 
 use std::fs;
 use std::io;
@@ -37,10 +37,18 @@ pub struct DirEntry {
     pub kind: Kind,
 }
 
-/// `readdirSync(dir, { withFileTypes: true })`, and the promise form: both sort.
+/// Puts entries read by `std::fs::read_dir` in the order libuv hands them over, by the name
+/// `name` gives of each.
+pub fn libuv_order<T>(items: &mut [T], name: impl FnMut(&T) -> std::ffi::OsString) {
+    if cfg!(not(windows)) {
+        items.sort_by_key(name);
+    }
+}
+
+/// `readdirSync(dir, { withFileTypes: true })`, and the promise form.
 pub fn read_dir_sorted(dir: impl AsRef<Path>) -> io::Result<Vec<DirEntry>> {
     let mut entries = Vec::new();
-    for entry in fs::read_dir(dir)? {
+    for entry in fs::read_dir(crate::path::named(&dir))? {
         let entry = entry?;
         let os_name = entry.file_name();
         entries.push(DirEntry {
@@ -49,11 +57,7 @@ pub fn read_dir_sorted(dir: impl AsRef<Path>) -> io::Result<Vec<DirEntry>> {
             os_name,
         });
     }
-    entries.sort_by(|a, b| {
-        a.os_name
-            .as_encoded_bytes()
-            .cmp(b.os_name.as_encoded_bytes())
-    });
+    libuv_order(&mut entries, |entry| entry.os_name.clone());
     Ok(entries)
 }
 
@@ -84,7 +88,8 @@ pub fn read_dir_recursive(dir: impl AsRef<Path>) -> io::Result<Vec<Found>> {
             let relative = under.join(&entry.os_name);
             let descend = entry.kind == Kind::Directory
                 || entry.kind == Kind::Symlink
-                    && fs::metadata(root.join(&relative)).is_ok_and(|m| m.is_dir());
+                    && fs::metadata(crate::path::named(&root.join(&relative)))
+                        .is_ok_and(|m| m.is_dir());
             if descend {
                 pending.push_back(relative.clone());
             }

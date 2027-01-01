@@ -40,6 +40,8 @@ pub use exec::{pending_timer_count, shift_wall_clock};
 pub use owned::Owned;
 pub use race::{Won, race};
 pub use task::Task;
+#[cfg(windows)]
+pub use timers::fine_sleep;
 pub use timers::{Sleep, TimerHandle, set_interval, set_timeout, sleep};
 pub use wait::{next_tick, set_immediate, yield_now};
 

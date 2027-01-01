@@ -4,14 +4,14 @@
 
 use std::cell::RefCell;
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
+use sb_log::node_fs::symlink;
 use sb_log::runtime_paths::home_dir;
-use sb_replay::{Case, Outcome, TempDir, assert_replay, object, to_number};
+use sb_replay::{Case, Outcome, TempDir, assert_replay, load_here, object, to_number};
 use sb_security::Error;
 use sb_security::agents::tools::{file_write, shell_exec};
 use sb_security::security::access_policy::{
@@ -210,7 +210,7 @@ struct Tree {
 impl Tree {
     fn build(spec: &Value) -> Tree {
         let dir = TempDir::new().expect("a temporary folder");
-        let root = fs::canonicalize(dir.path())
+        let root = sb_log::node_fs::canonicalize(dir.path())
             .expect("its real path")
             .join("w")
             .to_string_lossy()
@@ -222,8 +222,10 @@ impl Tree {
             let at = PathBuf::from(format!("{root}/{}", text(&parts[1])));
             match kind.as_str() {
                 "dir" => fs::create_dir_all(&at).expect("a folder"),
-                "file" => fs::write(&at, text(&parts[2]).replace("$W", &root)).expect("a file"),
-                _ => symlink(text(&parts[2]), &at).expect("a link"),
+                // With `/`: the owner records are JSON, where a `\\` would start an escape.
+                "file" => fs::write(&at, text(&parts[2]).replace("$W", &root.replace('\\', "/")))
+                    .expect("a file"),
+                _ => symlink(&text(&parts[2]), at.to_str().expect("text")).expect("a link"),
             }
         }
         Tree { _dir: dir, root }
@@ -234,10 +236,19 @@ impl Tree {
     }
 
     fn out(&self, text: &str) -> String {
-        let parent = self.root.strip_suffix("/w").expect("the tree's folder");
+        // On Windows the root is found however its separators are written.
+        let fold = |p: &str| {
+            if cfg!(windows) {
+                p.replace("\\\\", "/").replace('\\', "/")
+            } else {
+                p.to_owned()
+            }
+        };
+        let (root, text) = (fold(&self.root), fold(text));
+        let parent = root.strip_suffix("/w").expect("the tree's folder");
         let slash = |p: &str| p.trim_start_matches('/').to_owned();
-        text.replace(&self.root, "$W")
-            .replace(&slash(&self.root), "$W1")
+        text.replace(&root, "$W")
+            .replace(&slash(&root), "$W1")
             .replace(parent, "$P")
             .replace(&slash(parent), "$P1")
     }
@@ -259,10 +270,27 @@ fn shown(path: &str) -> String {
     let cwd = std::env::current_dir().expect("a folder");
     let up = cwd.parent().expect("a checkout has a parent");
     let up2 = up.parent().expect("and that has one");
-    path.replace(&*cwd.to_string_lossy(), "$CWD")
-        .replace(&*up.to_string_lossy(), "$UP")
-        .replace(&*up2.to_string_lossy(), "$UP2")
-        .replace(&home_dir(), "$HOME")
+    let fold = |p: &str| {
+        if cfg!(windows) {
+            p.replace('\\', "/")
+        } else {
+            p.to_owned()
+        }
+    };
+    fold(path)
+        .replace(&fold(&cwd.to_string_lossy()), "$CWD")
+        .replace(&fold(&up.to_string_lossy()), "$UP")
+        .replace(&fold(&up2.to_string_lossy()), "$UP2")
+        .replace(&fold(&home_dir()), "$HOME")
+}
+
+/// `/a/b` is a place nobody has. Resolved on Windows it takes the drive, where `$UP2` can be a
+/// folder as near the top as `D:\a` (CI's) and take its first name for itself.
+fn unplaced(target: &str, resolved: String) -> String {
+    if cfg!(windows) && target.starts_with('/') && resolved.as_bytes().get(1) == Some(&b':') {
+        return resolved.chars().skip(2).collect();
+    }
+    resolved
 }
 
 // ── Limits ─────────────────────────────────────────────────────────────────
@@ -700,7 +728,12 @@ impl Replay {
             "authorized" => {
                 let target = t(input, "target");
                 let known = [
-                    "/a/b".to_owned(),
+                    // `/a/b` itself; on Windows resolved, as every path the guard keeps.
+                    if cfg!(windows) {
+                        user_paths::resolve_user_named_path("/a/b")
+                    } else {
+                        "/a/b".to_owned()
+                    },
                     user_paths::resolve_user_named_path("~/x"),
                     user_paths::resolve_user_named_path("x"),
                 ];
@@ -709,7 +742,10 @@ impl Replay {
                         Value::Bool(user_paths::is_user_authorized_path(&target, None)),
                         Value::Bool(user_paths::is_user_authorized_path(&target, Some(&[]))),
                         Value::Bool(user_paths::is_user_authorized_path(&target, Some(&known))),
-                        s(shown(&user_paths::resolve_user_named_path(&target))),
+                        s(shown(&unplaced(
+                            &target,
+                            user_paths::resolve_user_named_path(&target),
+                        ))),
                     ],
                     |v| v,
                 )
@@ -823,7 +859,11 @@ impl Replay {
                 |r| s(tree.out(&r)),
             ),
             "normalize" => normalized(
-                guard::normalize_tool_path_input(&path_of("root"), &path_of("p"), PathApi::Posix),
+                guard::normalize_tool_path_input(
+                    &path_of("root"),
+                    &path_of("p"),
+                    PathApi::native(),
+                ),
                 |r| tree.out(&r),
             ),
             "lease" => {
@@ -834,7 +874,10 @@ impl Replay {
                     [
                         opt(owner, |o| s(tree.out(&o))),
                         opt(rel, |r| s(tree.out(&r))),
-                        s(shown(&tree.out(&canonical_vault_path(&path_of("p"))))),
+                        s(shown(&tree.out(&unplaced(
+                            &path_of("p"),
+                            canonical_vault_path(&path_of("p")),
+                        )))),
                     ],
                     |v| v,
                 )
@@ -1035,7 +1078,135 @@ fn remember() -> Value {
 
 fn replay(path: &Path) {
     let mut replay = Replay::default();
-    assert_replay(path, |case| replay.run(case));
+    if !cfg!(windows) {
+        assert_replay(path, |case| replay.run(case));
+        return;
+    }
+    // The recordings are the POSIX ones: on Windows the separators and the current drive are
+    // folded on both sides. Listed in sb-proc/RECORD-W10-WIN1.md.
+    let mut cases = load_here(path).expect("the fixture");
+    cases.retain(|case| !answered_by_the_system(case));
+    for case in &mut cases {
+        // Both are told by name, and a name is another case in the other recording.
+        if path.ends_with("cases.json") {
+            as_win32_climbs(case);
+        } else if path.ends_with("heldout.json") {
+            as_a_unc_root(case);
+        }
+        case.expect = folded_outcome(&case.expect);
+    }
+    // The report shows the first difference; every case that differs is named.
+    let mut differ = Vec::new();
+    let report = sb_replay::replay(&cases, |case| {
+        let got = folded_outcome(&replay.run(case));
+        // Judged as the report judges it.
+        let alone = sb_replay::replay(std::slice::from_ref(case), |_| got.clone());
+        if alone.failed > 0 {
+            differ.push(case.name.clone());
+        }
+        got
+    });
+    assert!(
+        report.failed == 0,
+        "{}: {report}\ndiffer: {differ:?}",
+        path.display()
+    );
+}
+
+/// Windows takes `..` and `.` out of a path by its spelling, before any link is followed
+/// (`GetFullPathNameW`, as Node asks for a path there), so the `canonicalVaultPath` of three
+/// recorded paths is what the shortened path leads to.
+fn as_win32_climbs(case: &mut Case) {
+    let physical = match case.name.as_str() {
+        "lease 10908" => "$W/proj/Packages/Submodules/Strada.Core",
+        "lease 11440" => "$W/proj",
+        "lease 11676" => "$W/proj/.env",
+        _ => return,
+    };
+    let Outcome::Ok(Value::Array(answers)) = &mut case.expect else {
+        return;
+    };
+    if let Some(vault) = answers.last_mut() {
+        *vault = physical.into();
+    }
+}
+
+/// `//out/config` names a share there, so it resolves to `\\\\out\\config\\`, which [`folded`] reads
+/// as `/out/config/`: what Node 26 gives of the two recorded calls.
+fn as_a_unc_root(case: &mut Case) {
+    let Outcome::Ok(recorded) = &mut case.expect else {
+        return;
+    };
+    match (case.name.as_str(), recorded) {
+        ("lease 11752", Value::Array(answers)) => {
+            if let Some(vault) = answers.last_mut() {
+                *vault = "/out/config/".into();
+            }
+        }
+        ("validate 11749", Value::Object(answer)) => {
+            answer.insert("fullPath", "/out/config/");
+        }
+        _ => {}
+    }
+}
+
+/// The recorded answers that depend on the system, left out on Windows: a path below a file is
+/// `ENOTDIR`; `ftruncate` of a read-only descriptor is `EINVAL`; a `file:` URL with no drive names
+/// a file; `\\` and `D:` are parts of names; an owner checkout of `/` holds every path; and a
+/// directory opened for writing is `EISDIR`. Listed in sb-proc/RECORD-W10-WIN1.md.
+fn answered_by_the_system(case: &Case) -> bool {
+    let recorded = match &case.expect {
+        Outcome::Ok(value) => sb_js::json::stringify(value).expect("json"),
+        Outcome::Err { message, .. } => message.clone(),
+    };
+    let input = |key: &str| case.input.get(key).map(text).unwrap_or_default();
+    recorded.contains("ENOTDIR")
+        || recorded.contains("ftruncate")
+        || (matches!(case.op.as_str(), "open" | "write" | "open-inside")
+            && recorded.contains("EISDIR"))
+        || input("root") == "$W/rootowner"
+        // The repository has `scripts/`: without regard to case, `Scripts` names it.
+        || (case.op == "lease" && ["Scripts", "Scripts/keys/../."].contains(&input("p").as_str()))
+        || (case.op == "userpaths"
+            && ["file:", ":/", "\\"]
+                .iter()
+                .any(|mark| input("message").to_lowercase().contains(mark)))
+        || (matches!(
+            case.op.as_str(),
+            "validate" | "normalize" | "relative" | "lease"
+        ) && input("p").contains('\\'))
+}
+
+fn folded_outcome(outcome: &Outcome) -> Outcome {
+    match outcome {
+        Outcome::Ok(value) => Outcome::Ok(folded(value)),
+        Outcome::Err { name, message } => Outcome::error(name.clone(), message.replace('\\', "/")),
+    }
+}
+
+/// `value` with each `\` in its strings read as `/` and the current drive taken off.
+fn folded(value: &Value) -> Value {
+    match value {
+        Value::String(t) => {
+            let cwd = std::env::current_dir().expect("a folder");
+            let text = t.to_string_lossy();
+            let mut out = text.replace("\\\\", "/").replace('\\', "/");
+            for folder in [cwd, std::env::temp_dir()] {
+                let drive: String = folder.to_string_lossy().chars().take(2).collect();
+                out = out.replace(&format!("{drive}/"), "/");
+            }
+            if out == text { value.clone() } else { s(out) }
+        }
+        Value::Array(items) => Value::Array(items.iter().map(folded).collect()),
+        Value::Object(fields) => {
+            let mut out = Object::new();
+            for (key, value) in fields.iter() {
+                out.insert(key.clone(), folded(value));
+            }
+            Value::Object(out)
+        }
+        other => other.clone(),
+    }
 }
 
 #[test]

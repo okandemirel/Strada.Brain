@@ -90,7 +90,7 @@ pub fn load_dotenv_overlay(
         ..RuntimePathOptions::default()
     });
     check_vault(&path, env.get("DOTENV_KEY").map(String::as_str))?;
-    let Ok(bytes) = std::fs::read(path) else {
+    let Ok(bytes) = std::fs::read(sb_log::node_fs::named(&path)) else {
         return Ok(());
     };
     let Ok(parsed) = crate::dotenv::parse(&String::from_utf8_lossy(&bytes)) else {

@@ -90,7 +90,7 @@ pub async fn seeded_revision(
         let committed: Option<HashSet<&str>> =
             (diff.exit_code == 0).then(|| diff.stdout.split('\0').collect());
         for rel in lease.lease_seed.keys() {
-            let parts: Vec<&str> = rel.split('/').collect();
+            let parts: Vec<&str> = rel.split(path::SEP).collect();
             // A moved submodule pointer names the directory, not the files in it.
             let touched = committed.as_ref().is_none_or(|committed| {
                 (1..=parts.len()).any(|end| {
@@ -135,6 +135,8 @@ pub async fn seed_head_verdict(
     let Some(seed_head) = seed_head.filter(|head| !head.is_empty()) else {
         return SeedVerdict::Unknown;
     };
+    // Git names a path with `/`.
+    let rel = rel.replace(path::SEP, "/");
     let git = |args: &[&str]| {
         let mut all = vec!["-C", source_root.as_str()];
         all.extend_from_slice(args);

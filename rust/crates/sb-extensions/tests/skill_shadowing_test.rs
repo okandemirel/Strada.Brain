@@ -158,7 +158,7 @@ fn lossy(value: Option<&JsString>) -> String {
 
 fn trial<F: Future<Output = ()> + 'static>(body: impl FnOnce(Rc<Fx>) -> F) {
     let sandbox = Sandbox::new(&Value::Array(Vec::new()));
-    let project = format!("{}/proj", sandbox.t);
+    let project = sb_js::path::join(&[&sandbox.t, "proj"]);
     std::fs::create_dir_all(format!("{}/home", sandbox.t)).unwrap();
     std::fs::create_dir_all(&project).unwrap();
     sb_rt::run(body(Rc::new(Fx { sandbox, project }))).unwrap();

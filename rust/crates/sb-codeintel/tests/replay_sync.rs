@@ -13,7 +13,7 @@ use std::rc::Rc;
 use common::{b, s};
 use sb_codeintel::intelligence::strada_api_sync::*;
 use sb_js::json::Value;
-use sb_replay::{Outcome, TempDir, assert_replay, object, to_number};
+use sb_replay::{Outcome, TempDir, object, to_number};
 use world::*;
 
 #[derive(Default)]
@@ -30,7 +30,7 @@ impl Console for Lines {
 }
 
 fn mask(line: &str, root: &str) -> String {
-    let line = line.replace(root, "$T");
+    let line = common::masked(line, root, &[]);
     let line = replace_all(&line, r"\.clone-\d+-\d+", ".clone-N");
     replace_all(
         &line,
@@ -68,10 +68,7 @@ fn options(v: &Value, root: &str) -> SyncOptions {
 
 fn run_world(input: &Value) -> Value {
     let dir = TempDir::new().unwrap();
-    let root = std::fs::canonicalize(dir.path())
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
+    let root = dir.path();
     write_tree(&root, input.get("files").unwrap());
     std::fs::create_dir_all(format!("{root}/work")).unwrap();
     set_env("FAKE_GIT_REPOS", Some(&format!("{root}/repos")));
@@ -140,6 +137,6 @@ fn the_sync_command_replays() {
     // The command opens its log file in the working directory.
     std::env::set_current_dir(logs.path()).unwrap();
     for file in files {
-        assert_replay(&file, |case| Outcome::ok(run_world(&case.input)));
+        replay_worlds(&file, |case| Outcome::ok(run_world(&case.input)));
     }
 }

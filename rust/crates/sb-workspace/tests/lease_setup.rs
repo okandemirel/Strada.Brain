@@ -6,6 +6,7 @@ mod common;
 #[path = "common/lease.rs"]
 mod lease;
 
+use common::native;
 use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -48,7 +49,7 @@ impl Drop for Stubbed {
 
 fn project_with_two_folders() -> (TempDir, String, String) {
     let temp = TempDir::new().unwrap();
-    let folder = temp.join("setup");
+    let folder = native(temp.join("setup"));
     let project = format!("{folder}/project");
     for dir in ["Keep", "Heavy"] {
         put(&project, &format!("{dir}/file.txt"), &format!("{dir}\n"));
@@ -69,7 +70,7 @@ fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
 fn makes_leases_under_workspace_lease_root_and_leaves_out_workspace_copy_excludes() {
     let _held = environment();
     let (_temp, folder, project) = project_with_two_folders();
-    let lease_root = format!("{folder}/leases");
+    let lease_root = native(format!("{folder}/leases"));
     let pairs = [
         ("WORKSPACE_LEASE_ROOT", lease_root.as_str()),
         ("WORKSPACE_COPY_EXCLUDES", "Heavy"),
@@ -86,7 +87,7 @@ fn makes_leases_under_workspace_lease_root_and_leaves_out_workspace_copy_exclude
             .unwrap();
         assert_eq!(lease.lease_root(), expected);
         let path = lease.path();
-        let (parent, name) = path.rsplit_once('/').unwrap();
+        let (parent, name) = path.rsplit_once(std::path::MAIN_SEPARATOR).unwrap();
         assert_eq!(parent, expected);
         assert!(name.starts_with("setup-"));
         assert!(exists(&path, "Keep/file.txt"));

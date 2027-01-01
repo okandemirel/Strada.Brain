@@ -4,10 +4,8 @@
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
-#![cfg(unix)]
 
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -21,8 +19,12 @@ use sb_config::config::strada_deps::*;
 use sb_config::core::setup_env_reload::{ReloadEnvOptions, reload_env_after_setup};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
+use sb_log::node_fs::{set_mode, symlink};
 use sb_log::runtime_paths::{Env, Platform};
-use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
+// Windows replays a list of its own, without this.
+#[cfg(unix)]
+use sb_replay::assert_replay;
+use sb_replay::{Case, Outcome, TempDir, object};
 use sb_values::common::setup_contract::{
     PostSetupBootstrap, PostSetupBootstrapAutonomy, SetupProviderFailure, SetupStatusResponse,
 };
@@ -118,9 +120,9 @@ fn build(input: &Value, root: &str) {
     }
     for entry in items(input.get("links")) {
         let entry = entry.as_array().unwrap();
-        let full = PathBuf::from(format!("{root}/{}", need(entry.first())));
-        fs::create_dir_all(full.parent().unwrap()).unwrap();
-        symlink(fill(need(entry.get(1))), full).unwrap();
+        let full = format!("{root}/{}", need(entry.first()));
+        fs::create_dir_all(Path::new(&full).parent().unwrap()).unwrap();
+        symlink(&fill(need(entry.get(1))), &full).unwrap();
     }
     for (name, body) in input
         .get("scripts")
@@ -131,7 +133,7 @@ fn build(input: &Value, root: &str) {
         let full = format!("{root}/bin/{}", name.to_string_lossy());
         let body = fill(body.as_str().unwrap().to_string_lossy());
         fs::write(&full, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(&full, fs::Permissions::from_mode(0o755)).unwrap();
+        set_mode(&full, 0o755).unwrap();
     }
 }
 
@@ -665,7 +667,17 @@ fn fixture(name: &str) -> PathBuf {
 #[test]
 fn the_recorded_cases_replay_equal() {
     let cases = std::env::var_os("SB_CASES").map_or_else(|| fixture("cases.json"), PathBuf::from);
+    #[cfg(unix)]
     assert_replay(&cases, run);
+    // The worlds' fake `git`, `npm` and `which` are `/bin/sh` scripts, which Windows cannot
+    // run: every case that has one is left out of its list. The other operations all stay.
+    #[cfg(not(unix))]
+    {
+        let mut cases = sb_replay::load_here(&cases).unwrap();
+        cases.retain(|case| case.input.get("scripts").is_none());
+        let report = sb_replay::replay(&cases, run);
+        assert!(report.total > 0 && report.failed == 0, "{report}");
+    }
 }
 
 /// Package folders spelled with capitals: a file system that folds case answers otherwise.

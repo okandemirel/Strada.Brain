@@ -18,7 +18,7 @@ use sb_codeintel::intelligence::unity_guid_resolver::*;
 use sb_js::json::{self, Value};
 use sb_js::jsre::RegExp;
 use sb_log::{create_logger, get_logger};
-use sb_replay::{Outcome, TempDir, object, to_number};
+use sb_replay::{Case, Outcome, TempDir, object, to_number};
 
 fn text(v: &Value) -> String {
     v.as_str().unwrap().to_string_lossy()
@@ -56,7 +56,7 @@ impl World {
     fn mask(&self, value: &Value) -> Value {
         match value {
             Value::String(s) => {
-                let s = s.to_string_lossy().replace(&self.root, "$T");
+                let s = portable(&s.to_string_lossy(), &self.root);
                 Value::from(
                     guids(&s, |g| {
                         if g.bytes().any(|b| b.is_ascii_uppercase()) || self.written.contains(g) {
@@ -176,9 +176,15 @@ fn write_step(world: &mut World, path: &str, importer: &str, image: &Value) {
     world.call(result);
     let read = match std::fs::read(path) {
         Ok(bytes) => Ok(s(&String::from_utf8_lossy(&bytes))),
-        Err(e) if e.kind() == std::io::ErrorKind::IsADirectory => Err(error(
-            "EISDIR: illegal operation on a directory, read".to_owned(),
-        )),
+        // Windows refuses the open of a folder; Node opens it and fails the read.
+        Err(e)
+            if e.kind() == std::io::ErrorKind::IsADirectory
+                || cfg!(windows) && std::path::Path::new(path).is_dir() =>
+        {
+            Err(error(
+                "EISDIR: illegal operation on a directory, read".to_owned(),
+            ))
+        }
         Err(_) if path.contains('\0') => Err((
             "TypeError".to_owned(),
             sb_log::node_fs::null_byte_path("path", path),
@@ -222,7 +228,7 @@ fn step(world: &mut World, step: &[Value]) {
         "link" => {
             let path = under(world, 2);
             make_parent(&path);
-            std::os::unix::fs::symlink(world.at(&arg(1)), path).unwrap();
+            sb_log::node_fs::symlink(&world.at(&arg(1)), path.to_str().unwrap()).unwrap();
         }
         "remove" => {
             let path = under(world, 1);
@@ -293,16 +299,131 @@ fn step(world: &mut World, step: &[Value]) {
     }
 }
 
+/// The recording is Linux's, where `join` writes `/`. Its only backslashes are those of a NUL
+/// in a message (`\x00`), so on Windows every other one is a separator, read back as `/`.
+fn portable(text: &str, root: &str) -> String {
+    if !cfg!(windows) {
+        return text.replace(root, "$T");
+    }
+    // A message that quotes a value doubles its backslashes.
+    text.replace(&root.replace('\\', "\\\\"), "$T")
+        .replace(root, "$T")
+        .replace("\\\\", "/")
+        .replace('\\', "/")
+        .replace("/x00", "\\x00")
+}
+
+fn is_analysis(case: &str) -> bool {
+    case == "analyze" || case.starts_with("random-analyze-")
+}
+
+/// The order in which the quality analyzer meets the files is the file system's: NTFS does not
+/// sort names by their bytes as the recorded walk did. On Windows an analysis is compared by
+/// what each file got: the files by path, without the lists that are cut off in walk order
+/// (`topIssues`, `worstFiles`) and without the printed report.
+fn in_any_order(value: &Value) -> Value {
+    match value {
+        Value::Array(items) => match items.as_slice() {
+            [report, Value::String(_)] if report.get("fileReports").is_some() => {
+                Value::Array(vec![in_any_order(report)])
+            }
+            _ => Value::Array(items.iter().map(in_any_order).collect()),
+        },
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .filter(|(k, _)| !matches!(&*k.to_string_lossy(), "topIssues" | "worstFiles"))
+                .map(|(k, v)| {
+                    let v = in_any_order(v);
+                    let v = match &v {
+                        // Its keys are in the order the findings were met.
+                        Value::Object(counts) if k.to_string_lossy() == "categoryBreakdown" => {
+                            let mut keys: Vec<_> = counts.iter().collect();
+                            keys.sort_by_key(|(key, _)| key.to_string_lossy());
+                            Value::Object(
+                                keys.into_iter()
+                                    .map(|(key, count)| (key.clone(), count.clone()))
+                                    .collect(),
+                            )
+                        }
+                        _ => v,
+                    };
+                    let listed = matches!(
+                        &*k.to_string_lossy(),
+                        "fileReports" | "skippedFiles" | "log"
+                    );
+                    let v = match &v {
+                        Value::Array(items) if listed => {
+                            let mut items = items.clone();
+                            items.sort_by_cached_key(|item| {
+                                let by = item.get("filePath").unwrap_or(item);
+                                json::stringify(by).unwrap()
+                            });
+                            Value::Array(items)
+                        }
+                        _ => v,
+                    };
+                    (k.clone(), v)
+                })
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// A name longer than Linux takes is one Windows does not know at all.
+fn as_windows_errors(value: &Value) -> Value {
+    match value {
+        // Any other text is kept as it is: a lone surrogate would not live through the copy.
+        Value::String(s) if s.to_string_lossy().contains("ENAMETOOLONG") => Value::from(
+            s.to_string_lossy()
+                .replace("ENAMETOOLONG", "ENOENT")
+                .as_str(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(as_windows_errors).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| (k.clone(), as_windows_errors(v)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// Takes the steps that only mean something on Unix, and their answers, out of a case: a
+/// backslash in a file's name, which Windows reads as a separator.
+fn without_unix_steps(case: &mut Case) {
+    if case.name != "guid" {
+        return;
+    }
+    let (Value::Array(steps), Outcome::Ok(Value::Array(answers))) =
+        (&mut case.input, &mut case.expect)
+    else {
+        panic!("not a world");
+    };
+    let silent = |step: &Value| {
+        let op = text(&step.as_array().unwrap()[0]);
+        matches!(op.as_str(), "file" | "dir")
+    };
+    let at = steps
+        .iter()
+        .position(|step| {
+            text(&step.as_array().unwrap()[step.as_array().unwrap().len() - 1]) == "Assets\\t.png"
+        })
+        .unwrap();
+    let answer = steps[..at].iter().filter(|step| !silent(step)).count();
+    steps.remove(at);
+    answers.remove(answer);
+}
+
 fn run_world(input: &Value) -> Outcome {
     let temp = TempDir::new().unwrap();
-    let root = std::fs::canonicalize(temp.path()).unwrap();
     let mut written = HashSet::new();
     guids(&json::stringify(input).unwrap(), |g| {
         written.insert(g.to_lowercase());
         g.to_owned()
     });
     let mut world = World {
-        root: root.to_string_lossy().into_owned(),
+        root: temp.path(),
         written,
         seen: Vec::new(),
         presences: HashMap::new(),
@@ -327,8 +448,24 @@ fn replay() {
     if !cfg!(target_os = "linux") {
         cases.retain(|c| !c.name.starts_with("linux-"));
     }
+    if cfg!(windows) {
+        cases.iter_mut().for_each(without_unix_steps);
+        for case in &mut cases {
+            if let Outcome::Ok(expected) = &mut case.expect {
+                *expected = as_windows_errors(expected);
+                if is_analysis(&case.name) {
+                    *expected = in_any_order(expected);
+                }
+            }
+        }
+    }
     let report = sb_replay::replay(&cases, |case| match case.op.as_str() {
-        "world" => run_world(&case.input),
+        "world" => match run_world(&case.input) {
+            Outcome::Ok(seen) if cfg!(windows) && is_analysis(&case.name) => {
+                Outcome::Ok(in_any_order(&seen))
+            }
+            seen => seen,
+        },
         "content" => Outcome::Ok(s(&generate_meta_content(
             "0123456789abcdef0123456789abcdef",
             &text(&case.input),

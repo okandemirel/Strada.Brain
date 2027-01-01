@@ -1,5 +1,6 @@
 //! Where things are: the stores, `mcp.json` and the Unity project.
 
+#[cfg(not(windows))]
 use std::collections::HashSet;
 use std::fs;
 use std::io;
@@ -42,7 +43,7 @@ pub(super) fn absolute(p: &str, host: &Host) -> String {
 
 /// `existsSync(p)`.
 pub(super) fn exists(p: &str, host: &Host) -> bool {
-    !p.is_empty() && fs::metadata(absolute(p, host)).is_ok()
+    !p.is_empty() && sb_log::node_fs::exists(absolute(p, host))
 }
 
 /// Where the databases live: a named path, else `.strada-memory` under an explicit
@@ -101,7 +102,8 @@ pub fn resolve_mcp_config_path(env: &Env, host: &Host) -> String {
 }
 
 fn failed(e: &io::Error, syscall: &str, path: &str) -> String {
-    format!("{}, {syscall} '{path}'", node_fs::reason(e))
+    let at = format!("{syscall} '{path}'");
+    format!("{}, {}", node_fs::reason(e), node_fs::call(&at))
 }
 
 #[cfg(unix)]
@@ -110,7 +112,7 @@ fn is_pipe_or_socket(found: &fs::Metadata) -> bool {
     found.file_type().is_fifo() || found.file_type().is_socket()
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn is_pipe_or_socket(_found: &fs::Metadata) -> bool {
     false
 }
@@ -118,6 +120,43 @@ fn is_pipe_or_socket(_found: &fs::Metadata) -> bool {
 /// `realpathSync(p)`: each part of the path is asked in turn, so a failure names the part and
 /// the call that failed. `..` is taken from the real path walked so far.
 pub fn realpath_sync(p: &str, cwd: &str) -> Result<String, String> {
+    #[cfg(windows)]
+    return realpath_sync_windows(p, cwd);
+    #[cfg(not(windows))]
+    realpath_sync_walk(p, cwd)
+}
+
+/// Node's own walk, which `sb_log` has: drive roots, `\\` and junctions.
+#[cfg(windows)]
+fn realpath_sync_windows(p: &str, cwd: &str) -> Result<String, String> {
+    let full = path::resolve(&[cwd, p], || cwd.to_owned());
+    sb_log::node_fs::realpath_js(&full).map_err(|e| {
+        let (call, at) = failing_part(&full);
+        failed(&e, call, &at)
+    })
+}
+
+/// The call of Node's walk that failed, and the part of the path it was asked about: a part
+/// that is not there fails `lstat`, a link to nothing fails `stat`.
+#[cfg(windows)]
+fn failing_part(full: &str) -> (&'static str, String) {
+    let mut parts: Vec<&std::path::Path> = std::path::Path::new(full).ancestors().collect();
+    parts.reverse();
+    for part in parts {
+        let at = part.to_string_lossy().into_owned();
+        match fs::symlink_metadata(node_fs::named(part)) {
+            Err(_) => return ("lstat", at),
+            Ok(found) if found.is_symlink() && fs::metadata(node_fs::named(part)).is_err() => {
+                return ("stat", at);
+            }
+            Ok(_) => {}
+        }
+    }
+    ("lstat", full.to_owned())
+}
+
+#[cfg(not(windows))]
+fn realpath_sync_walk(p: &str, cwd: &str) -> Result<String, String> {
     let mut full = if path::is_absolute(p) {
         p.to_owned()
     } else {
@@ -177,7 +216,8 @@ pub fn validate_project_path(project_path: &str, host: &Host) -> Result<String, 
     let missing =
         |message: &str| format!("UNITY_PROJECT_PATH does not exist: {project_path} ({message})");
     let real = realpath_sync(project_path, &host.cwd).map_err(|m| missing(&m))?;
-    let stats = fs::metadata(&real).map_err(|e| missing(&failed(&e, "stat", &real)))?;
+    let stats =
+        fs::metadata(node_fs::named(&real)).map_err(|e| missing(&failed(&e, "stat", &real)))?;
     if !stats.is_dir() {
         return Err(format!(
             "UNITY_PROJECT_PATH is not a directory: {project_path}"

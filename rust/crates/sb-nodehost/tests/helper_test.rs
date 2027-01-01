@@ -182,9 +182,10 @@ fn a_helper_that_does_not_start_again_is_tried_later_and_then_holds_the_plugins(
         spec.cwd = Some(folder.clone());
         let helper = Helper::new(spec);
         let tools = load(&temp, helper.clone()).await;
-        std::fs::remove_dir(&folder).unwrap();
         let died = call(find(&tools, "die"), context()).await;
         assert_eq!(died, Err(LOST_MESSAGE.to_owned()));
+        // Once the process is gone: Windows removes no folder a process is in.
+        std::fs::remove_dir(&folder).unwrap();
         // The first attempt, after 500 ms, finds no folder.
         sleep(800.0).await;
         let down = call(find(&tools, "count"), context()).await;

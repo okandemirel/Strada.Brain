@@ -741,7 +741,8 @@ fn safe(value: Option<&JsString>, fallback: &JsString) -> JsString {
 }
 
 fn rename(from: &str, to: &str) -> Result<(), FsError> {
-    std::fs::rename(from, to).map_err(|e| FsError::new(&e, &format!("rename '{from}' -> '{to}'")))
+    sb_log::node_fs::rename(from, to)
+        .map_err(|e| FsError::new(&e, &format!("rename '{from}' -> '{to}'")))
 }
 
 struct Cached {

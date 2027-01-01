@@ -221,7 +221,7 @@ impl Fx {
     }
 
     fn in_dir(&self, rel: &str) -> String {
-        format!("{}/{rel}", self.sandbox.t)
+        sb_js::path::join(&[&self.sandbox.t, rel])
     }
 }
 

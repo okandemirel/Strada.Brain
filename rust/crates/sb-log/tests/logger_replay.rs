@@ -1,7 +1,6 @@
 //! The logger against what the original wrote (`fixtures/sb-log/record-logger.ts`): console and
 //! file bytes, ring entries, and which lines a rotation leaves in which file.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod common;
@@ -283,7 +282,9 @@ fn run_broken(spec: &[Value]) -> Value {
             "file" => std::fs::write(path, "x").unwrap(),
             "sized" => std::fs::write(path, "s".repeat(to_number(&step[2]) as usize)).unwrap(),
             "dir" => std::fs::create_dir(path).unwrap(),
-            "link" => std::os::unix::fs::symlink(utf8(&step[2]), path).unwrap(),
+            "link" => {
+                sb_log::node_fs::symlink(&utf8(&step[2]), path.to_str().unwrap()).unwrap();
+            }
             other => panic!("{other}"),
         }
     }
@@ -302,8 +303,17 @@ fn run_broken(spec: &[Value]) -> Value {
             (failed, logger.ring_buffer().len())
         }
     };
+    // The recording is of a system whose `path.join` writes `/`.
+    let shown = |e: String| {
+        let e = e.replace(&folder, "$D");
+        if cfg!(windows) {
+            e.replace('\\', "/")
+        } else {
+            e
+        }
+    };
     list([
-        failed.map_or(Value::Null, |e| e.replace(&folder, "$D").into()),
+        failed.map_or(Value::Null, |e| shown(e).into()),
         (ring as f64).into(),
         (console.take().lines().count() as f64).into(),
     ])
@@ -329,6 +339,28 @@ fn run(case: &Case) -> Outcome {
         }
         other => panic!("unknown op {other}"),
     })
+}
+
+/// A broken case whose log lies in a file the case made, or a link to one.
+fn goes_below_a_file(case: &Case) -> bool {
+    let [made, log, ..] = args(case) else {
+        return false;
+    };
+    let mut files = Vec::new();
+    for step in made.as_array().unwrap_or_default() {
+        let step = step.as_array().unwrap();
+        let kind = utf8(&step[0]);
+        let linked = kind == "link" && files.contains(&utf8(&step[2]));
+        if matches!(kind.as_str(), "file" | "sized") || linked {
+            files.push(utf8(&step[1]));
+        }
+    }
+    case.op == "broken"
+        && files.iter().any(|file| {
+            utf8(log)
+                .rsplit_once('/')
+                .is_some_and(|(dir, _)| dir == file)
+        })
 }
 
 /// The declared difference: the original ends a `Date` joined to a message with the name of its
@@ -380,5 +412,11 @@ fn writes_what_the_original_writes() {
     let mut cases = packed_cases("logger.json");
     assert_eq!(cases.len(), 40);
     zone_names_left_out(&mut cases);
+    // A log below a file is `ENOTDIR` to Unix's `stat` and `ENOENT`, which winston passes
+    // over, to Windows'. Listed in `sb-proc/RECORD-W10-WIN1.md`.
+    if cfg!(windows) {
+        // Windows says `ENOENT` of a name that is too long, not `ENAMETOOLONG`.
+        cases.retain(|case| !goes_below_a_file(case) && !case.name.ends_with("name too long"));
+    }
     check(&cases, run);
 }

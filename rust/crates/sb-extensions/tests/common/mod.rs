@@ -79,8 +79,16 @@ pub struct Importer {
 
 impl ToolModuleImporter for Importer {
     fn import(&self, entry_path: &str, _nonce: u64) -> Task<Result<ToolModule, SkillError>> {
-        let result = if let Some(rest) = entry_path.strip_prefix(&format!("{}/", self.bundled_dir))
-        {
+        // Compared with `/`: on Windows the loader joins with `\`.
+        let slashed = |p: &str| {
+            if cfg!(windows) {
+                p.replace('\\', "/")
+            } else {
+                p.to_owned()
+            }
+        };
+        let prefix = format!("{}/", slashed(&self.bundled_dir));
+        let result = if let Some(rest) = slashed(entry_path).strip_prefix(&prefix) {
             let name = rest.split('/').next().unwrap();
             Ok(ToolModule {
                 default: None,
@@ -112,11 +120,21 @@ pub fn text(value: &Value) -> String {
 }
 
 pub fn repo() -> String {
-    std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+    sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
         .unwrap()
         .to_str()
         .unwrap()
         .to_owned()
+}
+
+/// The `file:` URL a script imports `path` by: `file:///C:/…` on Windows, where `file://C:\…`
+/// is no URL.
+pub fn file_url(path: &str) -> String {
+    if cfg!(windows) {
+        format!("file:///{}", path.replace('\\', "/"))
+    } else {
+        format!("file://{path}")
+    }
 }
 
 /// A scenario's folder, its environment and what reaches it.
@@ -130,11 +148,13 @@ pub struct Sandbox {
 impl Sandbox {
     pub fn new(files: &Value) -> Self {
         let dir = TempDir::new().unwrap();
-        let t = std::fs::canonicalize(dir.path())
+        let t = sb_log::node_fs::canonicalize(dir.path())
             .unwrap()
             .to_str()
             .unwrap()
             .to_owned();
+        // Links are made last: Windows makes a link to a folder only when the folder is there.
+        let mut links = Vec::new();
         for file in files.as_array().unwrap() {
             let path = format!("{t}/{}", text(&file.as_array().unwrap()[0]));
             let content = &file.as_array().unwrap()[1];
@@ -144,17 +164,19 @@ impl Sandbox {
             }
             std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
             match content.get("link") {
-                Some(target) => std::os::unix::fs::symlink(text(target), &path).unwrap(),
+                Some(target) => links.push((text(target), path)),
                 None => std::fs::write(&path, text(content)).unwrap(),
             }
+        }
+        for (target, path) in links {
+            sb_log::node_fs::symlink(&target, &path).unwrap();
         }
         let bin = format!("{t}/bin");
         std::fs::create_dir_all(&bin).unwrap();
         for (name, script) in [("git", fake_git()), ("which", FAKE_WHICH.to_owned())] {
-            use std::os::unix::fs::PermissionsExt;
             let path = format!("{bin}/{name}");
             std::fs::write(&path, script).unwrap();
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            sb_log::node_fs::set_mode(&path, 0o755).unwrap();
         }
         let env = ProcessEnv::from_entries(vec![
             (
@@ -162,6 +184,7 @@ impl Sandbox {
                 format!("{bin}:{}", std::env::var("PATH").unwrap()),
             ),
             ("HOME".into(), format!("{t}/home")),
+            ("USERPROFILE".into(), format!("{t}/home")),
             ("STRADA_HOME".into(), format!("{t}/home")),
             ("SB_LOG".into(), format!("{t}/git.log")),
         ]);
@@ -184,10 +207,10 @@ impl Sandbox {
 
     /// The value with the world's folder, the bundled folder and the clock's stamps masked.
     pub fn mask(&self, value: &Value) -> Value {
-        let written = json::stringify(value)
-            .unwrap()
-            .replace(&self.t, "$T")
-            .replace(&format!("{}/src/skills/bundled", repo()), "$BUNDLED");
+        let written = json::stringify(value).unwrap().to_string();
+        let written = sb_replay::mask_root(&written, &self.t, "$T");
+        let bundled = format!("{}/src/skills/bundled", repo());
+        let written = sb_replay::mask_root(&written, &sb_js::path::join(&[&bundled]), "$BUNDLED");
         let units = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
         let mut stamp =
             RegExp::new(&units(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"), "g").unwrap();

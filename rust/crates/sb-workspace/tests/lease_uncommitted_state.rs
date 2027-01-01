@@ -7,8 +7,11 @@ mod common;
 #[path = "common/lease_b.rs"]
 mod support;
 
+use common::Slashed as _;
 use std::cell::RefCell;
 use std::rc::Rc;
+
+use sb_workspace::agents::multi::workspace_change_review::default_runner;
 
 use common::{TempDir, run};
 use support::*;
@@ -52,14 +55,44 @@ impl Project {
     }
 
     async fn lease(&self) -> Rc<dyn WorkspaceLease> {
-        let lease = manager_over(&self.root(), &self.leases.path())
+        let mut options = options(&self.root(), &self.leases.path());
+        // `git add` of the two thousand files some cases make runs past the 30 seconds a git
+        // command is given where the system's file writes are slow, as CI's Windows ones are.
+        if cfg!(windows) {
+            options.worktree_timeout_ms = Some(300_000.0);
+        }
+        // What git refused, for the assertion below to show.
+        let refused = Rc::new(RefCell::new(Vec::new()));
+        let (runner, seen) = (default_runner(), refused.clone());
+        options.command_runner = Some(Rc::new(move |spec: WorkspaceCommandParams| {
+            let command = spec.args.join(" ");
+            let (running, seen) = (runner(spec), seen.clone());
+            Box::pin(async move {
+                let result = running.await;
+                if let Ok(done) = &result
+                    && done.exit_code != 0
+                {
+                    let last: Vec<&str> = done.stderr.lines().rev().take(4).collect();
+                    seen.borrow_mut().push(format!(
+                        "{command}: {} timed out: {} {last:?}",
+                        done.exit_code, done.timed_out
+                    ));
+                }
+                result
+            })
+        }));
+        let asked = std::time::Instant::now();
+        let lease = WorkspaceLeaseManager::new(options)
+            .unwrap()
             .acquire_lease(WorkspaceLeaseRequest::default())
             .await
             .unwrap();
         assert_eq!(
             lease.kind(),
             WorkspaceLeaseKind::GitWorktree,
-            "these assertions only mean anything on the worktree path"
+            "these assertions only mean anything on the worktree path (after {:?}; {:?})",
+            asked.elapsed(),
+            refused.borrow()
         );
         lease
     }
@@ -141,7 +174,7 @@ fn does_not_send_seeded_uncommitted_files_back_on_commit() {
         write(&project.root(), PLAYER, WIP);
         let lease = project.lease().await;
         write(&lease.path(), "Assets/Agent.cs", "// agent output\n");
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
 
         assert!(result.written.iter().any(|w| w == "Assets/Agent.cs"));
         assert!(!result.written.iter().any(|w| w == PLAYER));
@@ -226,7 +259,7 @@ fn seeds_every_uncommitted_assets_path_and_an_edit_to_the_last_commits_back() {
         let last = "Assets/Big/f2099.txt";
         assert!(there(&in_lease(&lease, last)));
         write(&lease.path(), last, "edited by the agent\n");
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert!(!result.conflicts.iter().any(|c| c == last));
         assert_eq!(
             text(&format!("{}/{last}", project.root())),
@@ -339,7 +372,7 @@ fn a_project_in_a_subdirectory_of_a_repository_is_leased_as_itself_and_publishes
             .unwrap();
         assert_eq!(text(&in_lease(&lease, PLAYER)), WIP);
         write(&lease.path(), "Assets/Enemy.cs", "// the agent's\n");
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
 
         assert_eq!(result.written, ["Assets/Enemy.cs"]);
         assert_eq!(text(&format!("{root}/Assets/Enemy.cs")), "// the agent's\n");

@@ -1,6 +1,5 @@
 //! `src/vault/watcher.test.ts` and `watcher-scope.test.ts`, on the real file system.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::cell::{Cell, RefCell};
@@ -292,7 +291,10 @@ impl Watched {
         let root = TempDir::new().unwrap();
         build(&root);
         let events = Events::default();
-        let (log, prefix) = (events.clone(), format!("{}/", root.path()));
+        let (log, prefix) = (
+            events.clone(),
+            format!("{}{}", root.path(), sb_js::path::SEP),
+        );
         let sink: EventSink = Rc::new(move |event| {
             let (kind, path) = match event {
                 WatchEvent::Add(path) => ("add", path),
@@ -301,7 +303,11 @@ impl Watched {
                 WatchEvent::Ready => ("ready", String::new()),
                 WatchEvent::Error { message, .. } => ("error", message),
             };
-            let line = format!("{kind} {}", path.replace(&prefix, ""));
+            let mut below = path.replace(&prefix, "");
+            if cfg!(windows) {
+                below = below.replace('\\', "/");
+            }
+            let line = format!("{kind} {below}");
             log.borrow_mut().push(line.trim_end().to_owned());
         });
         let options = WatchOptions {
@@ -350,8 +356,7 @@ fn set_mtime(path: &str, seconds: u64) {
 }
 
 fn mode(path: &str, mode: u32) {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    sb_log::node_fs::set_mode(path, mode).unwrap();
 }
 
 #[test]
@@ -361,8 +366,8 @@ fn links_are_reported_before_ready_and_a_lost_target_is_no_unlink() {
             let watched = Watched::new(poll, |root| {
                 fs::write(root.join("a.md"), "a").unwrap();
                 fs::write(root.join("t.txt"), "t").unwrap();
-                std::os::unix::fs::symlink("t.txt", root.join("l.md")).unwrap();
-                std::os::unix::fs::symlink("none", root.join("dangling.md")).unwrap();
+                sb_log::node_fs::symlink("t.txt", &root.join("l.md")).unwrap();
+                sb_log::node_fs::symlink("none", &root.join("dangling.md")).unwrap();
             })
             .await;
             assert_eq!(*watched.events.borrow(), ["add l.md", "ready"]);
@@ -379,7 +384,7 @@ fn a_name_keeps_its_kind_while_every_reading_finds_it() {
         let watched = Watched::new(Some(POLL_MS), |root| {
             fs::write(root.join("a.md"), "a").unwrap();
             fs::write(root.join("t.md"), "t").unwrap();
-            std::os::unix::fs::symlink("t.md", root.join("l.md")).unwrap();
+            sb_log::node_fs::symlink("t.md", &root.join("l.md")).unwrap();
         })
         .await;
         watched.settled().await;
@@ -396,6 +401,7 @@ fn a_name_keeps_its_kind_while_every_reading_finds_it() {
     });
 }
 
+#[cfg(unix)] // needs mode 000.
 #[test]
 fn a_touched_file_that_became_unreadable_changes_and_goes() {
     run(async {
@@ -596,18 +602,23 @@ fn what_takes_the_place_of_a_linked_root_is_not_read() {
         for poll in [None, Some(POLL_MS)] {
             for to in ["d", "."] {
                 let base = TempDir::new().unwrap();
-                let dir = fs::canonicalize(base.path()).unwrap();
+                let dir = sb_log::node_fs::canonicalize(base.path()).unwrap();
                 let dir = dir.to_str().unwrap();
                 fs::create_dir(format!("{dir}/d")).unwrap();
                 let root = format!("{dir}/l");
-                std::os::unix::fs::symlink(to, &root).unwrap();
+                sb_log::node_fs::symlink(to, &root).unwrap();
                 let (batches, on_batch) = recording();
                 let mut opts = options(&root, 100.0, on_batch);
                 opts.poll_interval_ms = poll;
                 let watcher = VaultWatcher::new(opts);
                 watcher.start().await;
                 sleep(300.0).await;
-                fs::remove_file(&root).unwrap();
+                // A link to a folder is itself a folder to Windows.
+                if cfg!(windows) {
+                    fs::remove_dir(&root).unwrap();
+                } else {
+                    fs::remove_file(&root).unwrap();
+                }
                 fs::create_dir(&root).unwrap();
                 fs::write(format!("{root}/q.md"), "q").unwrap();
                 sleep(700.0).await;

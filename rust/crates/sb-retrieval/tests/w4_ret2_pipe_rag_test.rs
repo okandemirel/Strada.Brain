@@ -305,6 +305,11 @@ fn scoped(pattern: &str, root: &str) -> SearchOptions {
 }
 
 /// The ids the chunker gives a source.
+/// `path.join`, as the pipeline names the files under a project.
+fn native(dir: &TempDir, rel: &str) -> String {
+    sb_js::path::join(&[&dir.path(), rel])
+}
+
 fn chunk_ids(file: &str, content: &str) -> Vec<String> {
     chunk_csharp_file(file, &content.into())
         .unwrap()
@@ -527,7 +532,7 @@ fn also_matches_against_the_root_the_index_was_built_from() {
     with_pipeline(|ctx| async move {
         let dir = TempDir::new().unwrap();
         fs::create_dir_all(dir.join("Assets/Combat")).unwrap();
-        let file = dir.join("Assets/Combat/Damage.cs");
+        let file = native(&dir, "Assets/Combat/Damage.cs");
         let content = "\npublic class Damage {}";
         fs::write(&file, content).unwrap();
         ctx.pipeline.index_project(&dir.path(), None).await.unwrap();
@@ -753,12 +758,12 @@ fn budgets_an_unbudgeted_call_by_rag_context_max_tokens_not_a_fixed_4000() {
 fn counts_only_the_files_it_can_actually_index_not_every_file_it_globbed_audited_2026_09_02() {
     with_pipeline(|ctx| async move {
         let dir = project();
-        fs::write(dir.join("Assets/Foo.cs"), "\npublic class Foo {}").unwrap();
+        fs::write(native(&dir, "Assets/Foo.cs"), "\npublic class Foo {}").unwrap();
         // The C# chunker can never index these, so they must not count.
-        fs::write(dir.join("a.ts"), "export const a = 1;").unwrap();
-        fs::write(dir.join("README.md"), "# readme").unwrap();
-        fs::write(dir.join("package.json"), "{}").unwrap();
-        fs::write(dir.join("ci.yml"), "on: push").unwrap();
+        fs::write(native(&dir, "a.ts"), "export const a = 1;").unwrap();
+        fs::write(native(&dir, "README.md"), "# readme").unwrap();
+        fs::write(native(&dir, "package.json"), "{}").unwrap();
+        fs::write(native(&dir, "ci.yml"), "on: push").unwrap();
 
         let stats = ctx.pipeline.index_project(&dir.path(), None).await.unwrap();
 
@@ -773,7 +778,7 @@ fn counts_only_the_files_it_can_actually_index_not_every_file_it_globbed_audited
 fn drops_the_vectors_of_files_that_are_gone() {
     with_pipeline(|ctx| async move {
         let dir = project();
-        let gone = dir.join("Assets/Save.cs");
+        let gone = native(&dir, "Assets/Save.cs");
         fs::write(&gone, "\npublic class Save {}").unwrap();
         ctx.pipeline.index_project(&dir.path(), None).await.unwrap();
         assert!(!ctx.search("Save", None).await.is_empty());
@@ -792,8 +797,8 @@ fn rebuilds_the_file_hash_map_from_the_store_so_a_restart_neither_re_embeds_nor_
  {
     with_pipeline(|ctx| async move {
         let dir = project();
-        let kept = dir.join("Assets/Keep.cs");
-        let gone = dir.join("Assets/Gone.cs");
+        let kept = native(&dir, "Assets/Keep.cs");
+        let gone = native(&dir, "Assets/Gone.cs");
         fs::write(&kept, "\npublic class Keep { void Stay() {} }").unwrap();
         fs::write(&gone, "\npublic class Gone { void Vanish() {} }").unwrap();
 
@@ -826,7 +831,7 @@ fn rebuilds_the_file_hash_map_from_the_store_so_a_restart_neither_re_embeds_nor_
 fn re_embeds_a_file_that_changed_while_the_process_was_down_d46_guard() {
     with_pipeline(|ctx| async move {
         let dir = project();
-        let file = dir.join("Assets/Edited.cs");
+        let file = native(&dir, "Assets/Edited.cs");
         fs::write(&file, "\npublic class Edited { void One() {} }").unwrap();
 
         ctx.pipeline.initialize().await.unwrap();

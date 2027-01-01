@@ -116,8 +116,10 @@ fn read_frame(path: &str) -> Result<FrameRead, String> {
     if meta.len() > MAX_VISION_FRAME_BYTES {
         return Ok(FrameRead::TooLarge(meta.len()));
     }
-    let mut file =
-        fs::File::open(path).map_err(|e| format!("{}, open '{path}'", node_fs::reason(&e)))?;
+    let mut file = fs::File::open(path).map_err(|e| {
+        crate::campaign::how_to_run::folder_read_refusal(path)
+            .unwrap_or_else(|| format!("{}, open '{path}'", node_fs::reason(&e)))
+    })?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
         .map_err(|e| format!("{}, read", node_fs::reason(&e)))?;

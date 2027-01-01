@@ -27,7 +27,7 @@ struct Mock {
 }
 
 impl Mock {
-    fn answering(exit_code: i32, stdout: &str, stderr: &str) -> Self {
+    fn answering(exit_code: i64, stdout: &str, stderr: &str) -> Self {
         let result = ExecFileResult {
             exit_code,
             stdout: JsString::from(stdout),

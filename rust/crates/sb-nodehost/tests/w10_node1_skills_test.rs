@@ -8,7 +8,9 @@ mod common;
 
 use std::rc::Rc;
 
-use common::node1::{Log, all_cases, member, object, text, unmask, wait_for, write_files};
+use common::node1::{
+    Log, all_cases, member, object, text, unmask, unmask_recorded, wait_for, write_files,
+};
 use common::{TempDir, helper};
 use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolMetadata};
 use sb_contracts::agents::tools::tool_interface::ITool;
@@ -287,6 +289,29 @@ async fn actual_call(tool: &Rc<dyn ITool>, step: &Value, root: &str) -> String {
     }
 }
 
+/// The two values of the recordings that are this system's own, read back as they were written
+/// on Linux: Node on Windows names a rootless path on the current drive, as it opens it; and the
+/// `commonjs` skill's `__filename.split("/").pop()` cuts nothing off a path with `\` there.
+fn as_recorded(actual: String, root: &str) -> String {
+    if !cfg!(windows) {
+        return actual;
+    }
+    let file = format!(r"{root}\demo\index.js").replace('\\', r"\\");
+    if let Some(rest) = actual.strip_prefix(&format!(r#""function {file}""#)) {
+        return format!(r#""function index.js"{rest}"#);
+    }
+    const OPENED: &str = r":\\nowhere\\at\\all.txt";
+    let drive = |before: &str| {
+        before
+            .strip_suffix(|c: char| c.is_ascii_alphabetic())
+            .map(str::to_owned)
+    };
+    match actual.split_once(OPENED).map(|(a, z)| (drive(a), z)) {
+        Some((Some(before), after)) => format!("{before}/nowhere/at/all.txt{after}"),
+        _ => actual,
+    }
+}
+
 fn warnings(log: &[Value]) -> Vec<String> {
     log.iter()
         .filter(|l| member(l, "level").map(text).as_deref() == Some("warn"))
@@ -308,7 +333,15 @@ fn replay(recorded: &Value, log: &mut Log) {
         let root = TempDir::new("node1-skill");
         let at = root.path().to_str().unwrap().to_owned();
         write_files(&root, "demo/", member(case, "files").unwrap());
-        let expected = unmask(member(case, "expected").unwrap(), &at);
+        let expected = unmask_recorded(
+            member(case, "expected").unwrap(),
+            &at,
+            &[
+                "<root>/demo/index.js",
+                "<root>/demo/index.ts",
+                "<root>/demo/helper",
+            ],
+        );
         let results = member(&expected, "results")
             .and_then(Value::as_array)
             .unwrap()
@@ -357,7 +390,7 @@ fn replay(recorded: &Value, log: &mut Log) {
                         let wanted = text(member(&step, "tool").unwrap());
                         let list = if op == "oldCall" { &old } else { &tools };
                         let tool = list.iter().find(|t| t.name() == wanted).unwrap();
-                        let actual = actual_call(tool, &step, &at).await;
+                        let actual = as_recorded(actual_call(tool, &step, &at).await, &at);
                         assert_eq!(actual, expected_call(result), "{at_step}");
                     }
                 }

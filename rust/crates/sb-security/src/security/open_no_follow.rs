@@ -4,7 +4,6 @@
 use std::fs::{self, File, OpenOptions};
 use std::future::ready;
 use std::io;
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::rc::Rc;
 
 use sb_log::node_fs;
@@ -42,15 +41,21 @@ pub mod observers {
         if WITHOUT_NOFOLLOW.get() {
             0
         } else {
-            libc::O_NOFOLLOW
+            super::O_NOFOLLOW
         }
     }
 }
 
+/// `fs.constants.O_NOFOLLOW`; Windows has none, and the original then adds nothing.
+#[cfg(unix)]
+const O_NOFOLLOW: i32 = libc::O_NOFOLLOW;
+#[cfg(not(unix))]
+const O_NOFOLLOW: i32 = 0;
+
 /// `fs.constants.O_NOFOLLOW`, for a caller that opens a file itself.
 pub fn nofollow_flag() -> i32 {
     #[cfg(not(any(test, feature = "test-hooks")))]
-    let flag = libc::O_NOFOLLOW;
+    let flag = O_NOFOLLOW;
     #[cfg(any(test, feature = "test-hooks"))]
     let flag = observers::nofollow();
     flag
@@ -75,7 +80,10 @@ pub(crate) fn null_byte(path: &str) -> Error {
 }
 
 /// `open(path, flags, mode)` with the flags as numbers.
+#[cfg(unix)]
 fn open(full_path: &str, flags: i32, mode: u32) -> Result<File, Error> {
+    use std::os::unix::fs::OpenOptionsExt;
+
     if full_path.contains('\0') {
         return Err(null_byte(full_path));
     }
@@ -89,6 +97,38 @@ fn open(full_path: &str, flags: i32, mode: u32) -> Result<File, Error> {
         .map_err(|e| failed(&e, &format!("open '{full_path}'")))
 }
 
+/// `open(path, flags, mode)` with the flags as numbers, as libuv reads them for `CreateFileW`:
+/// a directory can be opened, and a file made without the owner's write bit is read-only.
+#[cfg(windows)]
+fn open(full_path: &str, flags: i32, mode: u32) -> Result<File, Error> {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    /// `FILE_FLAG_BACKUP_SEMANTICS`.
+    const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    if full_path.contains('\0') {
+        return Err(null_byte(full_path));
+    }
+    let access = flags & 3;
+    let mut options = OpenOptions::new();
+    options
+        .read(access != libc::O_WRONLY)
+        .write(access != libc::O_RDONLY)
+        .append(flags & libc::O_APPEND != 0)
+        .custom_flags(BACKUP_SEMANTICS);
+    if flags & libc::O_CREAT != 0 {
+        if flags & libc::O_EXCL != 0 {
+            options.create_new(true);
+        } else {
+            options.create(true);
+        }
+        node_fs::create_mode(&mut options, mode);
+    }
+    options.truncate(flags & libc::O_TRUNC != 0);
+    options
+        .open(node_fs::named(full_path))
+        .map_err(|e| failed(&e, &format!("open '{full_path}'")))
+}
+
 /// Open `full_path` without following a symbolic link in its final component: the path is
 /// lstat'ed first, the file opened must be the entry that is then at the path, and `O_TRUNC`
 /// waits for that check. `flags` are `open(2)`'s.
@@ -98,14 +138,14 @@ pub async fn open_no_follow(
     mode: Option<u32>,
 ) -> Result<Rc<File>, Error> {
     let full_path = full_path.as_str();
-    let before = ready(fs::symlink_metadata(full_path).ok()).await;
+    let before = ready(fs::symlink_metadata(node_fs::named(full_path)).ok()).await;
     if before.is_some_and(|m| m.is_symlink()) {
         return Err(refused(full_path));
     }
 
     let truncate = flags & libc::O_TRUNC != 0;
     #[cfg(not(any(test, feature = "test-hooks")))]
-    let nofollow = libc::O_NOFOLLOW;
+    let nofollow = O_NOFOLLOW;
     #[cfg(any(test, feature = "test-hooks"))]
     let nofollow = observers::nofollow();
     let handle = ready(open(
@@ -117,12 +157,26 @@ pub async fn open_no_follow(
     let checked = async {
         let (opened, at_path) = ready((
             handle.metadata().map_err(|e| failed(&e, "fstat")),
-            fs::symlink_metadata(full_path)
+            fs::symlink_metadata(node_fs::named(full_path))
                 .map_err(|e| failed(&e, &format!("lstat '{full_path}'"))),
         ))
         .await;
         let (opened, at_path) = (opened?, at_path?);
-        if at_path.is_symlink() || opened.dev() != at_path.dev() || opened.ino() != at_path.ino() {
+        let same = || -> io::Result<bool> {
+            Ok(node_fs::file_identity(&handle)? == node_fs::identity(&at_path, full_path)?)
+        };
+        #[cfg(unix)]
+        let same = {
+            use std::os::unix::fs::MetadataExt;
+            let _ = same;
+            opened.dev() == at_path.dev() && opened.ino() == at_path.ino()
+        };
+        #[cfg(not(unix))]
+        let same = {
+            let _ = &opened;
+            same().map_err(|e| failed(&e, "fstat"))?
+        };
+        if at_path.is_symlink() || !same {
             return Err(refused(full_path));
         }
         if truncate {

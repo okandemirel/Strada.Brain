@@ -21,7 +21,7 @@ impl FsError {
         let code = reason.split(':').next().unwrap_or_default().to_owned();
         FsError {
             code,
-            message: format!("{reason}, {at}"),
+            message: format!("{reason}, {}", node_fs::call(at)),
         }
     }
 }
@@ -56,7 +56,7 @@ pub fn set_pause_stand_in(stand_in: Option<Pause>) {
 
 /// `renameSync(from, to)`.
 pub fn system_rename(from: &str, to: &str) -> Result<(), FsError> {
-    std::fs::rename(from, to)
+    sb_log::node_fs::rename(from, to)
         .map_err(|error| FsError::new(&error, &format!("rename '{from}' -> '{to}'")))
 }
 

@@ -178,6 +178,8 @@ fn a_process_started_with_the_switch_uses_the_proxy() {
         .env_clear()
         .env("NODE_USE_ENV_PROXY", "1")
         .env("HTTP_PROXY", format!("http://{address}"))
+        // Windows opens no socket without it.
+        .envs(std::env::var_os("SystemRoot").map(|root| ("SystemRoot", root)))
         .output()
         .unwrap();
     assert!(

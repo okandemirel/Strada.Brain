@@ -200,7 +200,7 @@ pub(crate) struct ShellDotnet {
 }
 
 pub(crate) struct LineResult {
-    pub exit_code: i32,
+    pub exit_code: i64,
     pub timed_out: bool,
     pub stdout: String,
     pub stderr: String,

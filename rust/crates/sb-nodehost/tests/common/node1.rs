@@ -39,6 +39,44 @@ pub fn text(value: &Value) -> String {
     value.as_str().map(JsString::to_string_lossy).unwrap()
 }
 
+/// [`unmask`] for a recorded outcome, spelled as Node on Windows would give it (the recording
+/// was made on Linux): each of `joined` is a path the original makes with `path.join` or
+/// `path.resolve`, which separate with `\` there, and in a text that is JSON the root's own
+/// `\` are escaped, as `JSON.stringify` escapes them.
+pub fn unmask_recorded(value: &Value, root: &str, joined: &[&str]) -> Value {
+    if !cfg!(windows) {
+        return unmask(value, root);
+    }
+    match value {
+        Value::String(s) if s.to_string_lossy().contains("<root>") => {
+            let mut s = s.to_string_lossy();
+            for path in joined {
+                s = s.replace(path, &path.replace('/', "\\"));
+            }
+            let is_json = s.starts_with(['[', '{']) && parse(&s).is_ok();
+            let root = if is_json {
+                root.replace('\\', "\\\\")
+            } else {
+                root.to_owned()
+            };
+            Value::from(s.replace("<root>", &root).as_str())
+        }
+        Value::Array(items) => Value::from(
+            items
+                .iter()
+                .map(|v| unmask_recorded(v, root, joined))
+                .collect::<Vec<_>>(),
+        ),
+        Value::Object(members) => Value::from(
+            members
+                .iter()
+                .map(|(k, v)| (k.clone(), unmask_recorded(v, root, joined)))
+                .collect::<Object>(),
+        ),
+        other => other.clone(),
+    }
+}
+
 /// `<root>` in every text of a recorded value.
 pub fn unmask(value: &Value, root: &str) -> Value {
     match value {

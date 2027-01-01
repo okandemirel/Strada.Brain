@@ -1,5 +1,4 @@
 //! `src/security/auth.test.ts`.
-#![cfg(unix)]
 
 mod policy_common;
 

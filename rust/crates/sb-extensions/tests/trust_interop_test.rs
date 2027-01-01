@@ -9,7 +9,7 @@ mod common;
 use std::path::Path;
 use std::process::Command;
 
-use common::{Sandbox, repo};
+use common::{Sandbox, file_url, repo};
 use sb_extensions::skills::skill_trust as trust;
 use sb_js::json::{self, Value};
 
@@ -18,15 +18,18 @@ fn node(sandbox: &Sandbox, args: &[&str]) -> Value {
     let repository = repo();
     let output = Command::new("node")
         .args(["--import", "tsx", "--import"])
-        .arg(format!(
-            "file://{repository}/rust/crates/sb-replay/node/sandbox.mjs"
-        ))
+        .arg(file_url(&format!(
+            "{repository}/rust/crates/sb-replay/node/sandbox.mjs"
+        )))
         .arg(Path::new(&repository).join("rust/fixtures/sb-extensions/W7-EXT1/driver.ts"))
         .args(args)
         .current_dir(&repository)
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap())
+        // Node on Windows seeds its random generator through `SystemRoot`, or it aborts.
+        .envs(std::env::var_os("SystemRoot").map(|root| ("SystemRoot", root)))
         .env("HOME", format!("{}/home", sandbox.t))
+        .env("USERPROFILE", format!("{}/home", sandbox.t))
         .env("STRADA_HOME", format!("{}/home", sandbox.t))
         .env("TMPDIR", &sandbox.t)
         .env("TSX_DISABLE_CACHE", "1")

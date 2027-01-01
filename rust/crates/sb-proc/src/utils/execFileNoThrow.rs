@@ -9,7 +9,7 @@ use crate::host::{ErrorCode, ExecError, ExecFileOptions, Host, ProcError, System
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExecFileResult {
-    pub exit_code: i32,
+    pub exit_code: i64,
     pub stdout: JsString,
     pub stderr: JsString,
     /// True when the timeout killed the process (`exit_code` is then 124). Absent for a missing
@@ -18,7 +18,7 @@ pub struct ExecFileResult {
 }
 
 /// Exit code reported for a process the timeout killed (as `timeout(1)` does).
-const TIMEOUT_EXIT_CODE: i32 = 124;
+const TIMEOUT_EXIT_CODE: i64 = 124;
 
 /// The default of `timeoutMs`.
 pub const DEFAULT_TIMEOUT_MS: f64 = 5000.0;

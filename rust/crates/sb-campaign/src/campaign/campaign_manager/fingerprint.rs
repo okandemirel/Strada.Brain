@@ -3,10 +3,10 @@
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, Metadata};
 use std::io::Read as _;
-use std::os::unix::fs::MetadataExt as _;
 
 use sb_js::DepthGuard;
 use sb_js::path::join;
+use sb_log::node_fs;
 use sb_rt::date_now;
 use sha2::{Digest as _, Sha256};
 
@@ -28,12 +28,9 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// Size and the two nanosecond stamps, as `statSync(at, { bigint: true })` gives them.
-fn stamps(st: &Metadata) -> (u64, i128, i128) {
-    let ns = |seconds: i64, nanos: i64| i128::from(seconds) * 1_000_000_000 + i128::from(nanos);
-    let (mtime, ctime) = (
-        ns(st.mtime(), st.mtime_nsec()),
-        ns(st.ctime(), st.ctime_nsec()),
-    );
+fn stamps(st: &Metadata, at: &str) -> (u64, i128, i128) {
+    // What was just read by path cannot be refused but where it went away meanwhile.
+    let (mtime, ctime) = node_fs::times_ns(st, at).unwrap_or_default();
     #[cfg(test)]
     let (mtime, ctime) = {
         let pinned = PINNED_STAMPS.get();
@@ -71,7 +68,10 @@ impl Walk<'_> {
             return;
         };
         // Each directory ONCE, by identity.
-        if !self.visited.insert((dir.dev(), dir.ino())) {
+        if !self
+            .visited
+            .insert(node_fs::identity(&dir, at).unwrap_or_default())
+        {
             return;
         }
         self.dirs += 1;
@@ -134,7 +134,7 @@ impl Walk<'_> {
     }
 
     fn file(&mut self, child: &str, key: String, st: &Metadata) {
-        let (size, mtime_ns, ctime_ns) = stamps(st);
+        let (size, mtime_ns, ctime_ns) = stamps(st, child);
         // The later of the two: a copy that preserved an old mtime changed the file at its ctime.
         let changed_ns = mtime_ns.max(ctime_ns);
         let settled = changed_ns <= self.started_ns - SETTLED_NS;

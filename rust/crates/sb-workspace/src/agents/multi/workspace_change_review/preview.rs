@@ -21,6 +21,7 @@ use crate::agents::multi::workspace_lease_manager::{
 };
 use crate::error::Result;
 use crate::fsx;
+use sb_log::node_fs;
 
 pub(super) const DEFAULT_GIT_TIMEOUT_MS: f64 = 30_000.0;
 
@@ -144,7 +145,9 @@ pub fn default_runner() -> WorkspaceCommandRunner {
 
 /// The size of the file at `file`, where there is one.
 pub(super) async fn stat_or_undefined(file: String) -> Option<f64> {
-    let stat = fsx::io(std::fs::metadata(file)).await.ok()?;
+    let stat = fsx::io(std::fs::metadata(node_fs::named(&file)))
+        .await
+        .ok()?;
     Some(stat.len() as f64)
 }
 

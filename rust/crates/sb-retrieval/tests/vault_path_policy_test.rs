@@ -2,11 +2,9 @@
 //! here: they mock `realpath` to answer what the file system does not, and the port has no such
 //! seam (see `fixtures/sb-retrieval/W4-RET3/ported/rest.txt`).
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use sb_contracts::vault::vault_interface::VaultFileLang;
@@ -19,8 +17,24 @@ use sb_retrieval::vault::path_policy::{
     validate_safe_vault_write_rel_path,
 };
 
+/// `symlinkSync`, on either system.
+fn symlink(
+    target: impl AsRef<std::path::Path>,
+    link: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    sb_log::node_fs::symlink(
+        target.as_ref().to_str().unwrap(),
+        link.as_ref().to_str().unwrap(),
+    )
+}
+
 fn temp() -> TempDir {
     TempDir::new().unwrap()
+}
+
+/// `path.join`, as the policy names what is under a root.
+fn native(root: &str, rel: &str) -> String {
+    sb_js::path::join(&[root, rel])
 }
 
 fn mkdir(path: &str) {
@@ -56,7 +70,7 @@ fn resolves_a_regular_file_inside_the_vault_root() {
         mkdir(&root.join("notes"));
         write(&root.join("notes/a.md"), "# hello");
         let abs = resolve_safe_vault_read_path(&root.path(), "notes/a.md").await;
-        assert_eq!(abs.unwrap(), root.join("notes/a.md"));
+        assert_eq!(abs.unwrap(), native(&root.path(), "notes/a.md"));
     })
     .unwrap();
 }
@@ -276,7 +290,7 @@ fn prepare_creates_missing_directories_inside_the_vault() {
     sb_rt::run(async {
         let root = temp();
         let abs = prepare_safe_vault_write_path(&root.path(), "notes/deep/x.md", 10.0).await;
-        assert_eq!(abs.unwrap(), root.join("notes/deep/x.md"));
+        assert_eq!(abs.unwrap(), native(&root.path(), "notes/deep/x.md"));
         assert!(exists(&root.join("notes/deep")));
     })
     .unwrap();
@@ -317,7 +331,7 @@ fn info_is_ok_for_a_small_markdown_file() {
         else {
             panic!("refused");
         };
-        assert_eq!(abs_path, root.join("notes/a.md"));
+        assert_eq!(abs_path, native(&root.path(), "notes/a.md"));
         assert_eq!(rel_path, "notes/a.md");
         assert_eq!(lang, VaultFileLang::Markdown);
         assert!(size > 0.0);
@@ -442,7 +456,7 @@ fn root_returns_the_realpath_for_an_existing_directory() {
         // Not canonicalized: on macOS the temporary folder sits behind a link.
         let root = std::env::temp_dir().join(format!("sb-vault-root-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
-        let real = fs::canonicalize(&root).unwrap();
+        let real = sb_log::node_fs::canonicalize(&root).unwrap();
         let found = resolve_existing_vault_root(&root.to_string_lossy()).await;
         fs::remove_dir(&root).unwrap();
         assert_eq!(found, Ok(real.to_string_lossy().into_owned()));
@@ -644,11 +658,11 @@ fn a_real_path_outside_the_root_is_rejected_as_escaping() {
     let (root, outside) = (root_dir.path(), outside_dir.path());
     std::fs::write(format!("{root}/a.md"), "# a").unwrap();
     std::fs::write(format!("{outside}/a.md"), "# not the vault").unwrap();
-    let real_outside = std::fs::canonicalize(&outside).unwrap();
-    let swapped = format!("{}/a.md", real_outside.to_string_lossy());
-    set_realpath_answer(&format!("{root}/a.md"), Some(&swapped));
+    let real_outside = sb_log::node_fs::canonicalize(&outside).unwrap();
+    let swapped = native(&real_outside.to_string_lossy(), "a.md");
+    set_realpath_answer(&native(&root, "a.md"), Some(&swapped));
     let got = refusal_of(&root, "a.md");
-    set_realpath_answer(&format!("{root}/a.md"), None);
+    set_realpath_answer(&native(&root, "a.md"), None);
     assert_eq!(got, ("a.md".to_owned(), "escapes vault root".to_owned()));
 }
 
@@ -675,11 +689,12 @@ fn a_real_path_inside_the_root_is_judged_again_under_the_name_the_disk_gives_it(
     for root in spellings.into_iter().flatten() {
         std::fs::write(format!("{created}/notes.md"), "# n").unwrap();
         // A case-insensitive filesystem answers .GIT/... with .git/...
-        let real = std::fs::canonicalize(&root).unwrap();
-        let hidden = format!("{}/.git/notes.md", real.to_string_lossy());
-        set_realpath_answer(&format!("{root}/notes.md"), Some(&hidden));
+        let real = sb_log::node_fs::canonicalize(&root).unwrap();
+        // As `realpath` answers, with the separators of the system.
+        let hidden = native(&real.to_string_lossy(), ".git/notes.md");
+        set_realpath_answer(&native(&root, "notes.md"), Some(&hidden));
         let got = refusal_of(&root, "notes.md");
-        set_realpath_answer(&format!("{root}/notes.md"), None);
+        set_realpath_answer(&native(&root, "notes.md"), None);
         assert_eq!(got, ("notes.md".to_owned(), "not indexable".to_owned()));
     }
 }

@@ -1,16 +1,22 @@
 //! `local-model-runner.test.ts`, CMP-19: the real spawn, against a real `sh`.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
+// Unix only: every test here drives a real `sh`.
+#[cfg(unix)]
 mod local_common;
 
-use std::process::Command;
-
-use local_common::{Dir, environment, run, said, text};
-use sb_unity::assets_local::local_model_runner::{SpawnOpts, default_spawn};
+// Unix only: every test here drives a real `sh`.
+#[cfg(unix)]
+use {
+    local_common::{Dir, environment, run, said, text},
+    sb_unity::assets_local::local_model_runner::{SpawnOpts, default_spawn},
+    std::process::Command,
+};
 
 /// Alive and not a zombie waiting to be reaped.
+// Unix only: runs a real `sh` and `ps`.
+#[cfg(unix)]
 fn running(pid: u32) -> bool {
     let out = Command::new("ps")
         .args(["-o", "stat=", "-p", &pid.to_string()])
@@ -21,6 +27,8 @@ fn running(pid: u32) -> bool {
     !state.is_empty() && !state.starts_with('Z')
 }
 
+// Unix only: runs a real `sh` and `ps`.
+#[cfg(unix)]
 fn sh(script: &str, timeout_ms: f64) -> (String, Vec<String>, SpawnOpts) {
     (
         "sh".to_owned(),
@@ -32,6 +40,8 @@ fn sh(script: &str, timeout_ms: f64) -> (String, Vec<String>, SpawnOpts) {
     )
 }
 
+// Unix only: runs a real `sh` and `ps`.
+#[cfg(unix)]
 #[test]
 fn kills_what_the_child_started_not_just_the_child() {
     let scratch = Dir::new("lmr-tree");
@@ -59,6 +69,8 @@ fn kills_what_the_child_started_not_just_the_child() {
     });
 }
 
+// Unix only: runs a real `sh` and `ps`.
+#[cfg(unix)]
 #[test]
 fn a_run_that_finishes_in_time_keeps_its_exit_code_and_output() {
     let scratch = Dir::new("lmr-tree");

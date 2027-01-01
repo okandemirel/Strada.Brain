@@ -65,6 +65,9 @@ pub(crate) fn cwd() -> String {
 
 /// `os.tmpdir()`.
 pub(crate) fn tmpdir() -> String {
+    if cfg!(windows) {
+        return sb_log::node_process::windows_tmpdir(var);
+    }
     let dir = ["TMPDIR", "TMP", "TEMP"]
         .into_iter()
         .find_map(|name| var(name).filter(|value| !value.is_empty()))

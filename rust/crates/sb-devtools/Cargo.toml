@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 sb-net = { path = "../sb-net" }
+sb-proc = { path = "../sb-proc" }
 sb-contracts.workspace = true
 sb-unity = { path = "../sb-unity" }
 sb-providers = { path = "../sb-providers" }
@@ -34,6 +35,14 @@ sb-replay = { path = "../sb-replay" }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Networking_WinSock",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+] }
 
 [dev-dependencies]
 sb-replay.workspace = true

@@ -3,7 +3,6 @@
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
 use std::rc::Rc;
 use std::sync::Once;
 
@@ -57,6 +56,11 @@ fn check(root: &TempDir, file: &str) -> SafetyCheckResult {
             .ok()
     });
     Rc::into_inner(got.unwrap().unwrap()).unwrap()
+}
+
+/// A project-relative path as this platform's `path.relative` writes it.
+fn at(path: &str) -> String {
+    sb_js::path::join(&[path])
 }
 
 fn referrers(result: &SafetyCheckResult) -> Vec<&str> {
@@ -121,7 +125,7 @@ fn finds_a_scene_guid_referenced_only_from_editor_build_settings() {
     );
     let result = check(&root, "Assets/Scenes/Level_01.unity");
     assert!(!result.safe);
-    assert!(referrers(&result).contains(&"ProjectSettings/EditorBuildSettings.asset"));
+    assert!(referrers(&result).contains(&at("ProjectSettings/EditorBuildSettings.asset").as_str()));
     assert!(warning(&result).contains("EditorBuildSettings.asset"));
     for wanted in ["Assets", "ProjectSettings", "Packages"] {
         assert!(result.scanned_roots.iter().any(|r| r == wanted), "{wanted}");
@@ -140,7 +144,7 @@ fn finds_a_guid_referenced_only_from_a_prefab_under_packages() {
     );
     let result = check(&root, "Assets/Rock.mat");
     assert!(!result.safe);
-    assert!(referrers(&result).contains(&"Packages/com.x.y/Thing.prefab"));
+    assert!(referrers(&result).contains(&at("Packages/com.x.y/Thing.prefab").as_str()));
 }
 
 #[test]
@@ -166,7 +170,7 @@ fn finds_a_guid_referenced_only_from_an_override_controller_or_a_render_texture(
         put(&root, &format!("Assets/{referrer}"), &body);
         let result = check(&root, &format!("Assets/{name}"));
         assert!(!result.safe);
-        assert!(referrers(&result).contains(&format!("Assets/{referrer}").as_str()));
+        assert!(referrers(&result).contains(&at(&format!("Assets/{referrer}")).as_str()));
     }
     asset(&root, "Assets/Lone.mat", &"b2".repeat(16));
     assert!(check(&root, "Assets/Lone.mat").safe);
@@ -206,6 +210,8 @@ fn a_reference_below_the_depth_cap_blocks_the_delete_and_names_the_cap() {
     assert!(warning(&result).contains("Assets/d0/"));
 }
 
+// reason: needs mode 000 on a directory.
+#[cfg(unix)]
 #[test]
 fn an_unreadable_directory_blocks_the_delete_and_names_the_directory() {
     let root = project(&["Assets/Locked"]);
@@ -213,7 +219,7 @@ fn an_unreadable_directory_blocks_the_delete_and_names_the_directory() {
     asset(&root, "Assets/Rock.mat", &guid);
     put(&root, "Assets/Locked/Hidden.prefab", &prefab(&guid));
     let locked = format!("{}/Assets/Locked", root.path());
-    let mode = |m: u32| fs::set_permissions(&locked, fs::Permissions::from_mode(m)).unwrap();
+    let mode = |m: u32| sb_log::node_fs::set_mode(&locked, m).unwrap();
     mode(0o000);
     // Root reads it anyway, and the original returns early then.
     if fs::read_dir(&locked).is_ok() {
@@ -272,7 +278,7 @@ fn textured(directories: &[&str]) -> TempDir {
 }
 
 fn link(target: &str, root: &TempDir, at: &str) {
-    symlink(target, format!("{}/{at}", root.path())).unwrap();
+    sb_log::node_fs::symlink(target, &format!("{}/{at}", root.path())).unwrap();
 }
 
 const HERO: &str = "m_Texture: {fileID: 1, guid: cccccccccccccccccccccccccccccccc, type: 3}\n";
@@ -288,7 +294,7 @@ fn finds_a_reference_inside_a_symlinked_folder_that_stays_in_the_project() {
     );
     let result = check(&root, "Assets/Texture.png");
     assert!(!result.safe);
-    assert!(referrers(&result).contains(&"SharedAssets/Hero.prefab"));
+    assert!(referrers(&result).contains(&at("SharedAssets/Hero.prefab").as_str()));
 }
 
 #[test]
@@ -368,7 +374,10 @@ fn finds_each_reference_spelling_and_file_type() {
         put(&root, referrer, &body);
         let result = check(&root, target);
         assert!(!result.safe, "{referrer}");
-        assert!(referrers(&result).contains(&referrer), "{referrer}");
+        assert!(
+            referrers(&result).contains(&at(referrer).as_str()),
+            "{referrer}"
+        );
     }
 }
 

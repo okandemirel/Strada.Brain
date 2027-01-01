@@ -3,22 +3,43 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+/// The path without the `\\?\` Windows writes before a resolved one: programs take it for another.
+fn plain(real: std::path::PathBuf) -> std::path::PathBuf {
+    match real.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(short) if cfg!(windows) => std::path::PathBuf::from(short),
+        _ => real,
+    }
+}
+
 /// A folder of its own, links resolved, removed with it.
 pub struct TempDir(PathBuf);
 
 impl TempDir {
     pub fn new() -> std::io::Result<Self> {
+        Self::named(|pid, n| format!("sb-test-{pid}-{n}"))
+    }
+
+    /// As [`TempDir::new`], for a test whose result reads the words of the folder's path: no
+    /// two digits of the process or the count lie side by side (`sb-test-4-2-1.7`).
+    pub fn spelled_apart() -> std::io::Result<Self> {
+        let apart = |id: u32| {
+            let digits: Vec<String> = id.to_string().chars().map(String::from).collect();
+            digits.join("-")
+        };
+        Self::named(|pid, n| format!("sb-test-{}.{}", apart(pid), apart(n)))
+    }
+
+    fn named(name: impl Fn(u32, u32) -> String) -> std::io::Result<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let dir = std::env::temp_dir().join(format!(
-            "sb-test-{}-{}",
+        let dir = std::env::temp_dir().join(name(
             std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
+            NEXT.fetch_add(1, Ordering::Relaxed),
         ));
         if dir.exists() {
             std::fs::remove_dir_all(&dir)?;
         }
         std::fs::create_dir_all(&dir)?;
-        Ok(TempDir(std::fs::canonicalize(dir)?))
+        Ok(TempDir(plain(std::fs::canonicalize(dir)?)))
     }
 
     pub fn path(&self) -> String {

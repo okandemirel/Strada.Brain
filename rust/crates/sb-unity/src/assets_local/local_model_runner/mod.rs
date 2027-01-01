@@ -62,7 +62,7 @@ pub struct SpawnOpts {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SpawnOutput {
-    pub code: i32,
+    pub code: i64,
     pub stdout: String,
     pub stderr: String,
 }

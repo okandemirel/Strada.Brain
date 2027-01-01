@@ -1,6 +1,5 @@
 //! Each command of `strada-dev` against what the original script did in the same world.
 
-#![cfg(unix)]
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
@@ -71,7 +70,30 @@ fn hold_port(port: u16) {
 #[test]
 fn the_boot_smoke_gives_the_original_verdicts() {
     let recorded = recorded();
-    each(&cases(&recorded, "boot"), |case| {
+    #[cfg_attr(unix, allow(unused_mut))]
+    let mut list = cases(&recorded, "boot");
+    // These end a daemon by a Unix signal, or start a `/bin/sh` script or another file that
+    // only a mode bit makes a program, or print mode bits: left out of the Windows list.
+    #[cfg(windows)]
+    list.retain(|case| {
+        ![
+            "healthy",
+            "default-entry",
+            "bare-health",
+            "odd-health",
+            "home-kept",
+            "entry-is-a-directory",
+            "entry-without-extension",
+            "kill-early",
+            "cpu-limit-signal",
+            "dies-of-signal",
+            "bad-exit",
+            "ignores-sigterm",
+            "what-the-child-is-given",
+        ]
+        .contains(&text(case, "name").as_str())
+    });
+    each(&list, |case| {
         let world = World::new(&recorded, case.get("world"));
         let port = case.get("port").and_then(Value::as_number).unwrap();
         // Somebody else on the port, as the recording had it.
@@ -83,12 +105,16 @@ fn the_boot_smoke_gives_the_original_verdicts() {
         same(&mut out, "code", ran.code, code(case));
         same(&mut out, "stdout", ran.out.clone(), text(case, "out"));
         same(&mut out, "stderr", ran.err.clone(), text(case, "err"));
-        same(
-            &mut out,
-            "left",
-            world.left(),
-            strings(case.get("left").unwrap()),
-        );
+        // The daemon is killed and the folder removed at once, as the original does: Windows
+        // holds a killed process's files until it is gone, so whether anything is left is a race.
+        if !(cfg!(windows) && text(case, "name") == "health-500") {
+            same(
+                &mut out,
+                "left",
+                world.left(),
+                strings(case.get("left").unwrap()),
+            );
+        }
         let kept: Vec<String> = ["kept-home", "kept-install"]
             .into_iter()
             .filter(|d| world.root.join(d).exists())
@@ -137,7 +163,22 @@ fn report(world: &World) -> Option<String> {
 #[test]
 fn the_acceptance_matrix_gives_the_original_verdicts() {
     let recorded = recorded();
-    each(&cases(&recorded, "acceptance"), |case| {
+    #[cfg_attr(unix, allow(unused_mut))]
+    let mut list = cases(&recorded, "acceptance");
+    // Every other case runs the world's `npm` or `scripts/backup.sh`, both `/bin/sh` scripts:
+    // Windows keeps the cases that end before either.
+    #[cfg(windows)]
+    list.retain(|case| {
+        [
+            "bad-flag",
+            "no-dist",
+            "nothing-selected",
+            "temporary-folder-by-TMP",
+            "no-temporary-folder",
+        ]
+        .contains(&text(case, "name").as_str())
+    });
+    each(&list, |case| {
         let world = World::new(&recorded, case.get("world"));
         let ran = world.tool(
             &command("release-acceptance", strings(case.get("args").unwrap())),
@@ -170,6 +211,8 @@ fn the_acceptance_matrix_gives_the_original_verdicts() {
     });
 }
 
+// every case drives the world's `strada`, a `/bin/sh` script.
+#[cfg(unix)]
 #[test]
 fn the_release_smoke_gives_the_original_verdicts() {
     let recorded = recorded();

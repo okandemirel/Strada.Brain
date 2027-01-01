@@ -25,10 +25,9 @@ use sb_verify::agents::write_judge::TrustKind;
 /// Sends one request to the original and gives its answer.
 fn node(dir: &TempDir, request: &str) -> Value {
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let sandbox = repository
-        .join("rust/crates/sb-replay/node/sandbox.mjs")
-        .canonicalize()
-        .unwrap();
+    let sandbox =
+        sb_log::node_fs::canonicalize(repository.join("rust/crates/sb-replay/node/sandbox.mjs"))
+            .unwrap();
     let home = dir.join("node-home");
     std::fs::create_dir_all(&home).unwrap();
     let mut child = Command::new("node")
@@ -37,6 +36,13 @@ fn node(dir: &TempDir, request: &str) -> Value {
         .arg(fixture("W4-REC2/driver.ts"))
         .current_dir(&repository)
         .env_clear()
+        // Node does not start on Windows without `SystemRoot`.
+        .envs(std::env::vars_os().filter(|(name, _)| {
+            cfg!(windows)
+                && ["SystemRoot", "TEMP", "TMP"]
+                    .iter()
+                    .any(|n| name.eq_ignore_ascii_case(n))
+        }))
         .env("PATH", std::env::var_os("PATH").unwrap())
         .env("HOME", &home)
         .env("USERPROFILE", &home)

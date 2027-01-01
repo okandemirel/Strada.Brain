@@ -22,7 +22,8 @@ impl TempDir {
         ));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
-        Self(path.canonicalize().unwrap())
+        // Without the `\\?\` Windows puts before a real path, which Node hands over bare.
+        Self(sb_log::node_fs::canonicalize(path).unwrap())
     }
 
     pub fn path(&self) -> &Path {

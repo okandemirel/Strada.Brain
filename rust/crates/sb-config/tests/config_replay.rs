@@ -7,7 +7,6 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::process::Command;
 use std::rc::Rc;
@@ -23,10 +22,31 @@ use sb_config::config::retired_settings::{describe_retired_setting, find_retired
 use sb_config::config::scope_gate_mode::parse_scope_gate_mode;
 use sb_contracts::types::index::ValidationResult;
 use sb_js::json::{self, Object, Value};
+use sb_log::node_fs::symlink;
 use sb_log::runtime_paths::{Env, Platform};
-use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
+use sb_replay::{Case, Outcome, TempDir, load_here, object, replay};
 
 /// The folder a case is laid out in, and the warnings it collects.
+/// The recordings are Linux's, where `join` writes `/`. On Windows the separators of a path that
+/// starts at `marker` are read back as `/`; every other backslash is compared as it is.
+fn slashed(text: String, marker: &str) -> String {
+    if !cfg!(windows) {
+        return text;
+    }
+    let mut parts = text.split(marker);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (path, rest) = match part.find(['"', '\'', '\n']) {
+            Some(end) => part.split_at(end),
+            None => (part, ""),
+        };
+        out.push_str(marker);
+        out.push_str(&path.replace('\\', "/"));
+        out.push_str(rest);
+    }
+    out
+}
+
 struct Sandbox {
     _dir: TempDir,
     root: String,
@@ -36,9 +56,8 @@ struct Sandbox {
 impl Sandbox {
     fn new(files: Option<&Value>) -> Self {
         let dir = TempDir::new().unwrap();
-        // The temp folder of macOS is a link; a real path is what the loader reports.
-        let root = fs::canonicalize(dir.path()).unwrap();
-        let root = root.to_str().unwrap().to_owned();
+        // A real path (the temp folder of macOS is a link), which is what the loader reports.
+        let root = dir.path();
         for folder in ["project", "home", "work"] {
             fs::create_dir_all(format!("{root}/{folder}")).unwrap();
         }
@@ -59,7 +78,7 @@ impl Sandbox {
                     let made = Command::new("mkfifo").arg(full).status().unwrap();
                     assert!(made.success());
                 } else if let Some(target) = content.strip_prefix("-> ") {
-                    symlink(target, full).unwrap();
+                    symlink(target, full.to_str().unwrap()).unwrap();
                 } else {
                     // Only a `.env` names the folder in its text.
                     let content = if path.to_string_lossy().ends_with(".env") {
@@ -83,7 +102,7 @@ impl Sandbox {
             Value::String(s) => {
                 let text = s.to_string_lossy();
                 if text.contains(&self.root) {
-                    Value::from(text.replace(&self.root, "<tmp>").as_str())
+                    Value::from(slashed(text.replace(&self.root, "<tmp>"), "<tmp>").as_str())
                 } else {
                     Value::String(s.clone())
                 }
@@ -130,7 +149,7 @@ impl Sandbox {
     }
 
     fn fill_back(&self, text: &str) -> String {
-        text.replace(&self.root, "<tmp>")
+        slashed(text.replace(&self.root, "<tmp>"), "<tmp>")
     }
 
     fn load(&self, env: &Env) -> Result<Rc<Config>, ConfigError> {
@@ -487,6 +506,51 @@ fn revived(value: &Value) -> Value {
     }
 }
 
+/// The cases whose answer only a Unix system gives, left out of the list on Windows: a world
+/// with a FIFO in it, the root `/` as a path of its own, and a name longer than `NAME_MAX`.
+fn unix_only(case: &Case) -> bool {
+    let input = json::stringify(&case.input).unwrap();
+    input.contains("<pipe>")
+        || matches!(
+            case.name.as_str(),
+            "validate project root" | "validate project long name" | "project long name"
+        )
+}
+
+/// A path below a file: `ENOTDIR` on Linux, and `ENOENT` from libuv on Windows.
+fn as_windows_errors(value: &Value) -> Value {
+    match value {
+        // Any other text is kept as it is: a lone surrogate would not live through the copy.
+        Value::String(s) if s.to_string_lossy().contains("ENOTDIR") => Value::from(
+            s.to_string_lossy()
+                .replace(
+                    "ENOTDIR: not a directory, lstat",
+                    "ENOENT: no such file or directory, lstat",
+                )
+                .as_str(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(as_windows_errors).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| (k.clone(), as_windows_errors(v)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// A `dotenv` case starts a real process, which reads its Strada home by this system's rule:
+/// `$HOME/.strada` where recorded, `%LOCALAPPDATA%\Strada` on Windows. The case and its answer
+/// are read with that variable and that folder.
+fn in_windows_home(value: &Value) -> Value {
+    let text = json::stringify(value)
+        .unwrap()
+        .replace("\"HOME\"", "\"LOCALAPPDATA\"")
+        .replace("HOME=", "LOCALAPPDATA=")
+        .replace("/.strada/", "/Strada/");
+    json::parse(&text).unwrap()
+}
+
 #[test]
 fn recorded_cases_replay() {
     let fixtures = concat!(
@@ -495,6 +559,23 @@ fn recorded_cases_replay() {
     );
     // `SB_CASES` names another recording, drawn with another seed.
     let path = std::env::var("SB_CASES").unwrap_or_else(|_| format!("{fixtures}/cases.json"));
-    let replay = Replay::new();
-    assert_replay(PathBuf::from(path).as_path(), |case| replay.run(case));
+    let mut cases = load_here(PathBuf::from(path).as_path()).unwrap();
+    assert!(!cases.is_empty(), "no cases");
+    if cfg!(windows) {
+        cases.retain(|case| !unix_only(case));
+        for case in &mut cases {
+            if case.op == "dotenv" {
+                case.input = in_windows_home(&case.input);
+            }
+            if let Outcome::Ok(expected) = &mut case.expect {
+                *expected = as_windows_errors(expected);
+                if case.op == "dotenv" {
+                    *expected = in_windows_home(expected);
+                }
+            }
+        }
+    }
+    let world = Replay::new();
+    let report = replay(&cases, |case| world.run(case));
+    assert!(report.failed == 0, "{report}");
 }

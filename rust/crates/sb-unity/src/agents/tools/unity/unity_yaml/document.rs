@@ -192,6 +192,6 @@ pub(crate) fn write_atomic(path: &str, text: &[u16]) -> Result<(), AppError> {
     let tmp = format!("{path}.strada-tmp");
     let bytes = String::from_utf16_lossy(text);
     fsx::write(&tmp, bytes.as_bytes()).map_err(fs_thrown)?;
-    std::fs::rename(&tmp, path)
+    sb_log::node_fs::rename(&tmp, path)
         .map_err(|e| fs_thrown(FsError::new(&e, &format!("rename '{tmp}' -> '{path}'"))))
 }

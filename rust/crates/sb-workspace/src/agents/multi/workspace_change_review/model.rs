@@ -250,7 +250,9 @@ pub fn previous_copy_path(project_root: &str, review_id: &str, rel: &str) -> Res
 
 /// sha256 of a file's bytes; nothing when it cannot be read.
 pub async fn hash_file(file: String) -> Option<String> {
-    let bytes = fsx::io(std::fs::read(file)).await.ok()?;
+    let bytes = fsx::io(std::fs::read(sb_log::node_fs::named(&file)))
+        .await
+        .ok()?;
     Some(hash_buffer_hex(&bytes))
 }
 

@@ -550,7 +550,7 @@ impl IToolBase for FileDeleteDirectoryTool {
             ));
         }
 
-        if let Err(error) = ready(fs::remove_dir_all(full)).await {
+        if let Err(error) = ready(fs::remove_dir_all(sb_log::node_fs::named(full))).await {
             return failed(if error.kind() == std::io::ErrorKind::NotFound {
                 "ENOENT"
             } else {

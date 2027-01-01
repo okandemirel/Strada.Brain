@@ -1,7 +1,7 @@
 //! `src/security/user-authorized-paths.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use sb_js::path;
 use sb_log::runtime_paths::home_dir;
 use sb_security::security::user_authorized_paths::{
     AuthorizedStore, MAX_AUTHORIZED_CHATS, MAX_AUTHORIZED_PATHS_PER_CHAT,
@@ -13,7 +13,18 @@ fn extract(message: &str) -> Vec<String> {
 }
 
 fn at_home(rest: &str) -> String {
-    format!("{}/{rest}", home_dir().trim_end_matches('/'))
+    path::join(&[&home_dir(), rest])
+}
+
+/// `path.resolve(p)`: paths come back resolved, and on Windows a rooted `/a/b` is on the current
+/// drive.
+fn resolved(p: &str) -> String {
+    path::resolve(&[p], || {
+        std::env::current_dir()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    })
 }
 
 fn allowed(target: &str, authorized: &[String]) -> bool {
@@ -29,7 +40,7 @@ fn remember(store: &mut AuthorizedStore, key: &str, paths: &[&str]) {
 fn takes_the_path_out_of_an_ordinary_sentence() {
     assert_eq!(
         extract("Read the design at /srv/briefs/brief.md and build it"),
-        ["/srv/briefs/brief.md"]
+        [resolved("/srv/briefs/brief.md")]
     );
 }
 
@@ -37,7 +48,7 @@ fn takes_the_path_out_of_an_ordinary_sentence() {
 fn does_not_swallow_the_full_stop_that_ends_the_sentence() {
     assert_eq!(
         extract("Build what is in /docs/spec.md."),
-        ["/docs/spec.md"]
+        [resolved("/docs/spec.md")]
     );
 }
 
@@ -45,14 +56,20 @@ fn does_not_swallow_the_full_stop_that_ends_the_sentence() {
 fn takes_several_and_each_only_once() {
     let mut found = extract("Compare /a/one.md with /b/two.md, then /a/one.md again");
     found.sort();
-    assert_eq!(found, ["/a/one.md", "/b/two.md"]);
+    assert_eq!(found, [resolved("/a/one.md"), resolved("/b/two.md")]);
 }
 
 #[test]
 fn finds_a_quoted_path_spaces_and_all() {
-    assert_eq!(extract("read \"/a/my file.md\""), ["/a/my file.md"]);
-    assert_eq!(extract("read '/a/my file.md' please"), ["/a/my file.md"]);
-    assert_eq!(extract("read `/a/my file.md`"), ["/a/my file.md"]);
+    assert_eq!(
+        extract("read \"/a/my file.md\""),
+        [resolved("/a/my file.md")]
+    );
+    assert_eq!(
+        extract("read '/a/my file.md' please"),
+        [resolved("/a/my file.md")]
+    );
+    assert_eq!(extract("read `/a/my file.md`"), [resolved("/a/my file.md")]);
 }
 
 #[test]
@@ -70,7 +87,9 @@ fn authorizes_the_design_document_a_user_names_with_spaces_in_it() {
 fn takes_an_icloud_drive_path_whole() {
     assert_eq!(
         extract("the spec is in \"/Users/o/Library/Mobile Documents/com~apple~CloudDocs/GDD.md\"."),
-        ["/Users/o/Library/Mobile Documents/com~apple~CloudDocs/GDD.md"]
+        [resolved(
+            "/Users/o/Library/Mobile Documents/com~apple~CloudDocs/GDD.md"
+        )]
     );
 }
 
@@ -78,7 +97,7 @@ fn takes_an_icloud_drive_path_whole() {
 fn reads_a_path_dragged_into_a_terminal_with_its_spaces_escaped() {
     assert_eq!(
         extract("read /srv/briefs/Orchard\\ Survey\\ Brief\\ \\(v2\\).docx and build it"),
-        ["/srv/briefs/Orchard Survey Brief (v2).docx"]
+        [resolved("/srv/briefs/Orchard Survey Brief (v2).docx")]
     );
 }
 
@@ -98,9 +117,10 @@ fn expands_a_path_written_from_the_home_directory() {
 
 #[test]
 fn takes_a_file_url_as_the_path_it_names() {
-    let named = "/srv/briefs/My Brief.docx";
+    let named = resolved("/srv/briefs/My Brief.docx");
     // `pathToFileURL(named).href`.
-    let href = "file:///srv/briefs/My%20Brief.docx";
+    let spelled = named.replace('\\', "/").replace(' ', "%20");
+    let href = format!("file:///{}", spelled.trim_start_matches('/'));
     assert_eq!(extract(&format!("open {href} please")), [named]);
 }
 
@@ -108,11 +128,11 @@ fn takes_a_file_url_as_the_path_it_names() {
 fn is_not_thrown_off_by_apostrophes_or_quoted_words() {
     assert_eq!(
         extract("it's the user's doc at /a/b.md, isn't it"),
-        ["/a/b.md"]
+        [resolved("/a/b.md")]
     );
     assert_eq!(
         extract("call the project \"Fern Brook\" and read /a/b.md"),
-        ["/a/b.md"]
+        [resolved("/a/b.md")]
     );
 }
 

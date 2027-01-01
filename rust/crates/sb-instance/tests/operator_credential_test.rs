@@ -1,13 +1,13 @@
 //! `core/operator-credential.test.ts`: where the credential file lives, who can read it, and
 //! that a run removes only its own.
 
-// Unix: the tests use its modes, signals and `sleep`.
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 
 use std::collections::HashSet;
 use std::fs;
+// Unix only: the mode bits.
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 
 use sb_instance::core::operator_credential::{
@@ -63,8 +63,12 @@ fn writes_a_credential_only_this_os_user_can_read_and_reads_it_back() {
     let written = credential();
     block(async move {
         publish(&file, &written).await;
-        let mode = fs::metadata(&file).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600);
+        // Unix only: the mode bits of the file.
+        #[cfg(unix)]
+        {
+            let mode = fs::metadata(&file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
         assert_eq!(read(&file).await, OperatorCredentialRead::Ok(written));
     });
 }
@@ -157,4 +161,25 @@ fn a_withdrawal_settles_two_ticks_after_the_removal_it_returns() {
         )
     });
     assert_eq!(withdrawn, direct + 2);
+}
+
+/// Node asks Windows for `toNamespacedPath(p)`, in which `op.json.` is not `op.json`.
+#[cfg(windows)]
+#[test]
+fn a_name_that_ends_in_a_dot_is_a_file_of_its_own_on_windows() {
+    let dir = TempDir::new().unwrap();
+    fs::write(dir.join("op.json"), "{").unwrap();
+    let found = block(async move {
+        [
+            read(&dir.join("op.json")).await,
+            read(&dir.join("op.json.")).await,
+        ]
+    });
+    assert_eq!(
+        found,
+        [
+            OperatorCredentialRead::Invalid,
+            OperatorCredentialRead::Missing
+        ]
+    );
 }

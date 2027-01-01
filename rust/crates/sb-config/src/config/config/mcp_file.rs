@@ -12,14 +12,22 @@ use sb_log::runtime_paths::Env;
 use super::loader::Host;
 use super::paths::{absolute, exists, resolve_mcp_config_path};
 use crate::config::config_schema::mcp_server_schema;
+use crate::env_file::is_directory_refusal;
 
 /// How deep `String(name)` of a nested array may go before it throws.
 const NAME_DEPTH: usize = 4_400;
 
 /// `readFileSync(path, "utf8")`, the error being Node's message.
 fn read_text(path: &str, host: &Host) -> Result<String, String> {
-    let mut file = File::open(absolute(path, host))
-        .map_err(|e| format!("{}, open '{path}'", node_fs::reason(&e)))?;
+    let at = absolute(path, host);
+    let mut file = File::open(node_fs::named(&at)).map_err(|e| {
+        if is_directory_refusal(&e, &at) {
+            format!("{}, read", node_fs::reason(&node_fs::node_error("EISDIR")))
+        } else {
+            let at = format!("open '{path}'");
+            format!("{}, {}", node_fs::reason(&e), node_fs::call(&at))
+        }
+    })?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
         .map_err(|e| format!("{}, read", node_fs::reason(&e)))?;

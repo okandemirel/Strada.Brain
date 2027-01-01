@@ -42,7 +42,7 @@ fn skips_unreadable_files_without_throwing_when_logger_is_not_initialized() {
     let dir = TempDir::new().unwrap();
     std::fs::create_dir(dir.join("Runtime")).unwrap();
     // A link to nothing is found like a file and cannot be read.
-    std::os::unix::fs::symlink("nowhere.cs", dir.join("Runtime/Broken.cs")).unwrap();
+    sb_log::node_fs::symlink("nowhere.cs", &dir.join("Runtime/Broken.cs")).unwrap();
     let extractor = extractor(&dir);
     run(async move {
         let snapshot = extractor.extract().await.unwrap();

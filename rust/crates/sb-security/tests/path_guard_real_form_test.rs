@@ -1,5 +1,4 @@
 //! `src/security/path-guard-real-form.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod paths_common;
@@ -49,13 +48,13 @@ fn fixture() -> Fixture {
 }
 
 fn normalize(root: &str, input: &str) -> Result<String, &'static str> {
-    normalize_tool_path_input(root, input, PathApi::Posix)
+    normalize_tool_path_input(root, input, PathApi::native())
 }
 
 #[test]
 fn accepts_an_existing_file() {
     let f = fixture();
-    let named = format!("{}/Assets/Scripts/Old.cs", f.real);
+    let named = native(&format!("{}/Assets/Scripts/Old.cs", f.real));
     let result = validate(&f.root, &named, PLAIN);
     assert_eq!(result.error, None);
     assert_eq!(result.full_path, named);
@@ -64,7 +63,11 @@ fn accepts_an_existing_file() {
 #[test]
 fn accepts_a_new_file_in_an_existing_directory() {
     let f = fixture();
-    let result = validate(&f.root, &format!("{}/Assets/Scripts/New.cs", f.real), PLAIN);
+    let result = validate(
+        &f.root,
+        &native(&format!("{}/Assets/Scripts/New.cs", f.real)),
+        PLAIN,
+    );
     assert_eq!(result.error, None);
     assert!(result.valid);
 }
@@ -72,7 +75,7 @@ fn accepts_a_new_file_in_an_existing_directory() {
 #[test]
 fn accepts_a_new_file_below_missing_directories_when_allowed() {
     let f = fixture();
-    let named = format!("{}/Assets/Scripts/Deep/Er/New.cs", f.real);
+    let named = native(&format!("{}/Assets/Scripts/Deep/Er/New.cs", f.real));
     let result = validate(&f.root, &named, ALLOW_MISSING);
     assert_eq!(result.error, None);
     assert!(result.valid);
@@ -100,8 +103,11 @@ fn still_accepts_the_lexical_and_the_relative_spelling() {
 fn maps_a_real_form_absolute_path_to_a_project_relative_one() {
     let f = fixture();
     assert_eq!(
-        normalize(&f.root, &format!("{}/Assets/Scripts/Old.cs", f.real)),
-        Ok("Assets/Scripts/Old.cs".to_owned())
+        normalize(
+            &f.root,
+            &native(&format!("{}/Assets/Scripts/Old.cs", f.real))
+        ),
+        Ok(native("Assets/Scripts/Old.cs"))
     );
     assert_eq!(normalize(&f.root, &f.real), Ok(".".to_owned()));
 }

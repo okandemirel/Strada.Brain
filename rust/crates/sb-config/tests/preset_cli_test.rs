@@ -5,6 +5,7 @@
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 
 use sb_config::preset_cli::{Console, run};
@@ -55,6 +56,7 @@ fn replaces_system_preset_and_keeps_every_other_line() {
     assert_eq!(others, 0);
 }
 
+#[cfg(unix)] // the assertion is the Unix mode bits
 #[test]
 fn leaves_the_env_readable_by_its_owner_only() {
     let dir = TempDir::new().unwrap();

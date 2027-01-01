@@ -11,8 +11,8 @@ pub fn dir_has_built_assets(dir: &str) -> bool {
         return false;
     }
     // `readdirSync` lists the whole directory before the first name is looked at.
-    let Ok(entries) =
-        std::fs::read_dir(assets).and_then(|entries| entries.collect::<std::io::Result<Vec<_>>>())
+    let Ok(entries) = std::fs::read_dir(sb_log::node_fs::named(&assets))
+        .and_then(|entries| entries.collect::<std::io::Result<Vec<_>>>())
     else {
         return false;
     };

@@ -14,7 +14,17 @@ fixtures = ["dep:zstd"]
 
 [dependencies]
 sb-js.workspace = true
+# `stat` and `symlink` as Node has them, for the trees a shadow run compares.
+sb-log.workspace = true
 zstd = { version = "0.13", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+# The job object that holds what a shadow run starts.
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+] }
 
 [dev-dependencies]
 # The tests of this crate read fixtures too.

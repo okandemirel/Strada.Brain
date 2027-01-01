@@ -3,7 +3,6 @@
 
 use std::fs::{self, File};
 use std::io::{self, Read as _, Write as _};
-use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 use sb_js::path;
@@ -38,7 +37,7 @@ pub(crate) fn exists(file: &str) -> bool {
 
 /// `readFileSync(file, "utf8")`; `at` in a failure is the call Node names.
 pub(crate) fn read_text(file: &str) -> io::Result<String> {
-    Ok(String::from_utf8_lossy(&fs::read(file)?).into_owned())
+    Ok(String::from_utf8_lossy(&fs::read(node_fs::named(file))?).into_owned())
 }
 
 /// What Node says of a path with a NUL in it, before it asks the system; `argument` is its
@@ -68,7 +67,8 @@ pub(crate) fn error2(e: &io::Error, call: &str, from: &str, to: &str) -> FsError
 
 /// `mtimeMs` of a stat.
 pub(crate) fn mtime_ms(stat: &fs::Metadata) -> f64 {
-    coarse_ms(stat.mtime() as f64 * 1e3 + stat.mtime_nsec() as f64 / 1e6)
+    let (seconds, nanos) = node_fs::mtime(stat);
+    coarse_ms(seconds as f64 * 1e3 + nanos as f64 / 1e6)
 }
 
 /// A file time as the file system keeps it; a test may make its clock tick more coarsely.
@@ -160,8 +160,17 @@ pub(crate) fn allowed(_call: &str, _from: &str, _to: &str) -> io::Result<()> {
 
 /// `readFile` of either interface: a folder opens and fails at the read, which names no file.
 pub(crate) fn read(file: &str) -> Result<Vec<u8>, FsError> {
-    let opened = allowed("open", file, "").and_then(|()| File::open(file));
-    let mut source = opened.map_err(|e| error(&e, "open", file))?;
+    let opened = allowed("open", file, "").and_then(|()| File::open(node_fs::named(file)));
+    let mut source = opened.map_err(|e| {
+        // Windows refuses a folder here; Node's open takes it and its read fails.
+        let folder = cfg!(windows)
+            && e.kind() == io::ErrorKind::PermissionDenied
+            && Path::new(file).is_dir();
+        match folder {
+            true => FsError::new(&node_fs::node_error("EISDIR"), "read"),
+            false => error(&e, "open", file),
+        }
+    })?;
     let mut bytes = Vec::new();
     match source.read_to_end(&mut bytes) {
         Ok(_) => Ok(bytes),
@@ -186,18 +195,19 @@ pub(crate) fn copy_file(from: &str, to: &str) -> Result<(), FsError> {
 
 /// `rmSync(target, { recursive: true, force: true })`, which words its failures its own way.
 pub(crate) fn remove_tree(target: &str) -> Result<(), FsError> {
-    // A folder on the way that is a file leaves nothing there to remove.
+    // A folder on the way that is a file leaves nothing there to remove. Nor, on Windows, does
+    // a link on the way that never ends (`ERROR_CANT_RESOLVE_FILENAME`).
     let gone = |e: &io::Error| {
         matches!(
             e.kind(),
             io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-        )
+        ) || (cfg!(windows) && e.raw_os_error() == Some(1921))
     };
-    let removed = fs::symlink_metadata(target).and_then(|found| {
+    let removed = fs::symlink_metadata(node_fs::named(target)).and_then(|found| {
         if found.is_dir() {
-            fs::remove_dir_all(target)
+            fs::remove_dir_all(node_fs::named(target))
         } else {
-            fs::remove_file(target)
+            node_fs::remove_file(target)
         }
     });
     match removed {
@@ -209,8 +219,8 @@ pub(crate) fn remove_tree(target: &str) -> Result<(), FsError> {
 fn rm_error(e: &io::Error, target: &str) -> FsError {
     let system = e.to_string();
     let words = system.split(" (os error").next().unwrap_or_default();
-    let named = [libc::EPERM, libc::EACCES, libc::ENOTEMPTY];
-    if !e.raw_os_error().is_some_and(|code| named.contains(&code)) {
+    let named = ["EPERM", "EACCES", "ENOTEMPTY"];
+    if !named.contains(&node_fs::code(e)) {
         return FsError {
             code: String::new(),
             message: format!(", Unknown error: {words} '{target}'"),
@@ -226,7 +236,7 @@ fn rm_error(e: &io::Error, target: &str) -> FsError {
 
 /// `fsp.rm(target, { force: true })`.
 pub(crate) fn remove_file(target: &str) -> Result<(), FsError> {
-    match fs::symlink_metadata(target) {
+    match fs::symlink_metadata(node_fs::named(target)) {
         Ok(found) if found.is_dir() => {
             return Err(FsError {
                 code: "ERR_FS_EISDIR".to_owned(),
@@ -239,11 +249,11 @@ pub(crate) fn remove_file(target: &str) -> Result<(), FsError> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(error(&e, "lstat", target)),
     }
-    match fs::remove_file(target) {
+    match node_fs::remove_file(target) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         // It then tries the file as a folder, and that is the failure it tells.
-        Err(e) if e.raw_os_error() == Some(libc::EPERM) => {
-            let not_a_folder = io::Error::from_raw_os_error(libc::ENOTDIR);
+        Err(e) if node_fs::code(&e) == "EPERM" => {
+            let not_a_folder = node_fs::node_error("ENOTDIR");
             Err(error(&not_a_folder, "scandir", target))
         }
         removed => removed.map_err(|e| error(&e, "unlink", target)),
@@ -252,7 +262,7 @@ pub(crate) fn remove_file(target: &str) -> Result<(), FsError> {
 
 /// `realpathSync.native` and `fsp.realpath`.
 pub(crate) fn real_path(file: &str) -> Option<String> {
-    let real = fs::canonicalize(file).ok()?;
+    let real = node_fs::canonicalize(file).ok()?;
     Some(real.to_string_lossy().into_owned())
 }
 
@@ -292,13 +302,16 @@ mod tests {
         fs::write(&to, "full").unwrap();
         let failed = copy_file(&from, &to).unwrap_err();
         // Both as Node answers on that system.
-        let reason = match cfg!(target_os = "macos") {
-            true => "ENOTSUP: operation not supported on socket",
-            false => "EISDIR: illegal operation on a directory",
+        let reason = match std::env::consts::OS {
+            "macos" => "ENOTSUP: operation not supported on socket",
+            "windows" => "EPERM: operation not permitted",
+            _ => "EISDIR: illegal operation on a directory",
         };
-        let expected = format!("{reason}, copyfile '{from}' -> '{to}'");
+        let called = format!("copyfile '{from}' -> '{to}'");
+        let expected = format!("{reason}, {}", sb_log::node_fs::call(&called));
         assert_eq!(failed.message, expected);
-        assert!(!exists(&to));
+        // libuv's Windows copy takes nothing away when it is refused.
+        assert_eq!(exists(&to), cfg!(windows));
     }
 
     // Linux only: it needs a device or a process file.

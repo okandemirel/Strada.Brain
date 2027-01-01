@@ -113,7 +113,7 @@ fn fs_error(error: &std::io::Error, call: &str, path: &str) -> PluginError {
 }
 
 async fn realpath(path: &str) -> Result<String, PluginError> {
-    ready(std::fs::canonicalize(path))
+    ready(sb_log::node_fs::canonicalize(path))
         .await
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(|e| fs_error(&e, "realpath", path))
@@ -251,15 +251,15 @@ impl PluginLoader {
     }
 }
 
-/// The names of `readdir(dir, { withFileTypes: true })` that are directories, in libuv's order
-/// (by bytes). A link to a directory is not one.
+/// The names of `readdir(dir, { withFileTypes: true })` that are directories, in libuv's order.
+///. A link to a directory is not one.
 fn subdirectories(dir: &str) -> Result<Vec<String>, PluginError> {
     let failed = |e: std::io::Error| fs_error(&e, "scandir", dir);
-    let mut entries = std::fs::read_dir(dir)
+    let mut entries = std::fs::read_dir(sb_log::node_fs::named(dir))
         .map_err(failed)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(failed)?;
-    entries.sort_by_key(std::fs::DirEntry::file_name);
+    sb_js::dir::libuv_order(&mut entries, std::fs::DirEntry::file_name);
     Ok(entries
         .into_iter()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
@@ -274,7 +274,7 @@ async fn scan(
     let logger = get_logger_safe();
     let mut all: Vec<Rc<dyn ITool>> = Vec::new();
     for dir in &inner.plugin_dirs {
-        match ready(std::fs::metadata(dir)).await {
+        match ready(std::fs::metadata(sb_log::node_fs::named(dir))).await {
             Ok(stat) if !stat.is_dir() => continue,
             Ok(_) => {}
             Err(_) => {
@@ -336,7 +336,7 @@ async fn load_plugin(
     plugin_path: String,
 ) -> Result<Option<Rc<LoadedPlugin>>, PluginError> {
     let manifest_path = join(&[&plugin_path, "plugin.json"]);
-    let Ok(raw) = ready(std::fs::read(&manifest_path)).await else {
+    let Ok(raw) = ready(std::fs::read(sb_log::node_fs::named(&manifest_path))).await else {
         return Ok(None);
     };
     let manifest = sb_js::json::parse(&String::from_utf8_lossy(&raw))

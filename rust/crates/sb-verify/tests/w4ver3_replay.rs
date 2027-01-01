@@ -305,7 +305,7 @@ fn review_task(kind: &str) -> ReviewTask {
 
 fn build(root: &str, entries: &[Value]) {
     std::fs::create_dir_all(root).unwrap();
-    for entry in entries {
+    for (at, entry) in entries.iter().enumerate() {
         let entry = list(entry);
         let (kind, path) = (text(&entry[0]), text(&entry[1]));
         let content = entry.get(2).map(text).unwrap_or_default();
@@ -314,8 +314,18 @@ fn build(root: &str, entries: &[Value]) {
         match kind.as_str() {
             "dir" => std::fs::create_dir_all(&full).unwrap(),
             "link" => {
-                #[cfg(unix)]
-                let _ = std::os::unix::fs::symlink(content, &full);
+                // Windows settles at the making of a link whether it is one to a folder, so a
+                // folder that a later entry writes into is made before the link to it.
+                let below = format!("{content}/");
+                if cfg!(windows)
+                    && entries[at + 1..]
+                        .iter()
+                        .any(|next| text(&list(next)[1]).starts_with(&below))
+                {
+                    let beside = Path::new(&full).parent().unwrap().join(&content);
+                    std::fs::create_dir_all(beside).unwrap();
+                }
+                let _ = sb_log::node_fs::symlink(&content, &full);
             }
             _ => std::fs::write(&full, content).unwrap(),
         }
@@ -324,11 +334,14 @@ fn build(root: &str, entries: &[Value]) {
 
 fn world() -> (TempDir, String) {
     let temp = TempDir::new().unwrap();
-    let real = std::fs::canonicalize(temp.path()).unwrap();
+    let real = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     let real = real.to_string_lossy().into_owned();
     // A second spelling of the project's folder.
     #[cfg(unix)]
     std::os::unix::fs::symlink("p", format!("{real}/link")).unwrap();
+    // `p` is built after: the link is told to be one to a folder, as Node finds it then.
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_dir("p", format!("{real}\\link")).unwrap();
     (temp, real)
 }
 
@@ -384,19 +397,19 @@ fn pipeline(input: &[Value]) -> Result<Value, JsError> {
                 if p.is_empty() {
                     p
                 } else {
-                    format!("{dir}/{p}")
+                    sb_js::path::join(&[&dir, &p])
                 }
             })
         };
         let tools_root = opt_text(field(c, "toolsRoot")).map(|kind| {
             if kind == "root" {
                 ToolsRoot {
-                    path: format!("{dir}/p"),
+                    path: sb_js::path::join(&[&dir, "p"]),
                     source: ToolsRootSource::ProjectRoot,
                 }
             } else {
                 ToolsRoot {
-                    path: format!("{dir}/{}", if kind == "bare" { "bare" } else { "lease" }),
+                    path: sb_js::path::join(&[&dir, if kind == "bare" { "bare" } else { "lease" }]),
                     source: ToolsRootSource::Lease,
                 }
             }
@@ -835,7 +848,7 @@ fn call(op: &str, input: &[Value]) -> Result<Value, JsError> {
                 if r.is_empty() {
                     r
                 } else {
-                    format!("{dir}/{r}")
+                    sb_js::path::join(&[&dir, &r])
                 }
             });
             let target = text(a(2)).replacen("$T", &dir, 1);
@@ -911,7 +924,15 @@ fn replay(path: &Path) {
         }
     }
     let report = sb_replay::replay(&cases, run);
-    assert!(report.failed == 0, "{}: {report}", path.display());
+    if report.failed > 0 {
+        // The report shows the first difference; every case that differs is named.
+        let differ: Vec<&str> = cases
+            .iter()
+            .filter(|c| sb_replay::replay(std::slice::from_ref(*c), run).failed > 0)
+            .map(|c| c.name.as_str())
+            .collect();
+        panic!("{}: {report}\ndiffer: {differ:?}", path.display());
+    }
 }
 
 #[test]

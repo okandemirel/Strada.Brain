@@ -24,7 +24,7 @@ fn failed(error: &io::Error, at: &str) -> FsError {
 
 fn bytes_of(path: &str) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    File::open(path)?.read_to_end(&mut bytes)?;
+    File::open(node_fs::named(path))?.read_to_end(&mut bytes)?;
     Ok(bytes)
 }
 
@@ -42,7 +42,7 @@ pub(super) fn read_text(path: &str) -> Ready<Option<String>> {
 pub(super) fn mtime_ms(path: &str) -> Ready<Option<f64>> {
     use std::os::unix::fs::MetadataExt;
     ready(
-        fs::metadata(path)
+        fs::metadata(node_fs::named(path))
             .ok()
             .map(|m| m.mtime() as f64 * 1e3 + m.mtime_nsec() as f64 / 1e6),
     )
@@ -50,11 +50,11 @@ pub(super) fn mtime_ms(path: &str) -> Ready<Option<f64>> {
 
 #[cfg(not(unix))]
 pub(super) fn mtime_ms(path: &str) -> Ready<Option<f64>> {
-    let since = fs::metadata(path)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());
-    ready(since.map(|d| d.as_secs_f64() * 1e3))
+    // `sec * 1e3 + nsec / 1e6`, as Node rounds it.
+    ready(fs::metadata(node_fs::named(path)).ok().map(|m| {
+        let (seconds, nanos) = node_fs::mtime(&m);
+        seconds as f64 * 1e3 + nanos as f64 / 1e6
+    }))
 }
 
 /// `mkdir(dir, { recursive: true })`.
@@ -80,7 +80,7 @@ fn exclusive(path: &str, no_follow: bool) -> Result<File, FsError> {
     let _ = no_follow;
     refused("open", path)?;
     options
-        .open(path)
+        .open(node_fs::named(path))
         .map_err(|e| failed(&e, &format!("open '{path}'")))
 }
 
@@ -114,14 +114,15 @@ pub(super) fn close(file: File) -> Ready<()> {
 /// `link(from, to)`.
 pub(super) fn link(from: &str, to: &str) -> Ready<Result<(), FsError>> {
     ready(refused("link", to).and_then(|()| {
-        fs::hard_link(from, to).map_err(|e| failed(&e, &format!("link '{from}' -> '{to}'")))
+        fs::hard_link(node_fs::named(from), node_fs::named(to))
+            .map_err(|e| failed(&e, &format!("link '{from}' -> '{to}'")))
     }))
 }
 
 /// `unlink(path).catch(() => undefined)`.
 pub(super) fn unlink_quietly(path: &str) -> Ready<()> {
     if refused("unlink", path).is_ok() {
-        let _ = fs::remove_file(path);
+        let _ = node_fs::remove_file(path);
     }
     ready(())
 }
@@ -149,7 +150,7 @@ pub(super) fn set_times(path: &str, now_ms: f64) -> Ready<()> {
 #[cfg(not(unix))]
 pub(super) fn set_times(path: &str, now_ms: f64) -> Ready<()> {
     let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(now_ms / 1e3);
-    if let Ok(file) = OpenOptions::new().write(true).open(path) {
+    if let Ok(file) = OpenOptions::new().write(true).open(node_fs::named(path)) {
         let _ = file.set_times(fs::FileTimes::new().set_accessed(at).set_modified(at));
     }
     ready(())

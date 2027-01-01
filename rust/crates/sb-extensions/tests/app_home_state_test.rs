@@ -62,6 +62,7 @@ impl Homes {
         let app_home = format!("{}/app-home", sandbox.t);
         std::fs::create_dir(&home).unwrap();
         sandbox.world.env.set("HOME", &home);
+        sandbox.world.env.set("USERPROFILE", &home);
         sandbox.world.env.set("STRADA_HOME", &app_home);
         Homes {
             sandbox,
@@ -98,7 +99,8 @@ impl Homes {
 }
 
 fn write_managed_skill(dir: &str, name: &str) -> String {
-    let skill_dir = format!("{dir}/{name}");
+    // As discovery names it, with the system's separator.
+    let skill_dir = sb_js::path::join(&[dir, name]);
     std::fs::create_dir_all(&skill_dir).unwrap();
     std::fs::write(
         format!("{skill_dir}/SKILL.md"),
@@ -134,24 +136,17 @@ fn skills_json() {
 fn installed_skills_their_approvals_the_unity_link_and_the_clone_cache() {
     let h = Homes::new();
     let (world, app) = (h.world(), h.app_home.clone());
-    assert_eq!(
-        trusted_skills_db_path(&world),
-        format!("{app}/trusted-skills.db")
-    );
+    // Joined as the product joins them, with the system's separator.
+    let at = |rel: &str| sb_js::path::join(&[&app, rel]);
+    assert_eq!(trusted_skills_db_path(&world), at("trusted-skills.db"));
     assert_eq!(
         legacy_trusted_skills_json_path(&world),
-        format!("{app}/trusted-skills.json")
+        at("trusted-skills.json")
     );
     let later = Stand(world);
-    assert_eq!(
-        later.unity_link_file_path(),
-        format!("{app}/unity-asset-store.json")
-    );
-    assert_eq!(
-        later.strada_git_cache_root(),
-        format!("{app}/framework-cache")
-    );
-    let installed = write_managed_skill(&format!("{app}/skills"), "fresh-skill");
+    assert_eq!(later.unity_link_file_path(), at("unity-asset-store.json"));
+    assert_eq!(later.strada_git_cache_root(), at("framework-cache"));
+    let installed = write_managed_skill(&at("skills"), "fresh-skill");
     assert_eq!(h.managed_skill_paths(), [installed]);
 }
 
@@ -185,7 +180,7 @@ fn a_skill_disabled_in_the_old_skills_json_stays_disabled_and_a_toggle_keeps_it(
 #[test]
 fn installed_skills_their_approvals_and_the_unity_link_are_found_where_they_are() {
     let h = Homes::new();
-    let legacy = format!("{}/.strada", h.home);
+    let legacy = sb_js::path::join(&[&h.home, ".strada"]);
     let installed = write_managed_skill(&format!("{legacy}/skills"), "old-skill");
     std::fs::write(format!("{legacy}/trusted-skills.db"), "").unwrap();
     std::fs::write(format!("{legacy}/unity-asset-store.json"), "{}").unwrap();
@@ -193,10 +188,10 @@ fn installed_skills_their_approvals_and_the_unity_link_are_found_where_they_are(
     assert_eq!(h.managed_skill_paths(), [installed]);
     assert_eq!(
         trusted_skills_db_path(&h.world()),
-        format!("{legacy}/trusted-skills.db")
+        sb_js::path::join(&[&legacy, "trusted-skills.db"])
     );
     assert_eq!(
         Stand(h.world()).unity_link_file_path(),
-        format!("{legacy}/unity-asset-store.json")
+        sb_js::path::join(&[&legacy, "unity-asset-store.json"])
     );
 }

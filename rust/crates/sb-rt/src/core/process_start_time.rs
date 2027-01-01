@@ -34,6 +34,15 @@ pub fn read_process_start_time(pid: f64) -> Option<f64> {
     }
     let pid = number::number_to_string(pid);
     let (command, timeout) = if cfg!(windows) {
+        // Found where libuv looks for it, which is not where `std` does.
+        #[cfg(windows)]
+        let mut command = sb_log::win_program::std_command(
+            "powershell.exe",
+            None,
+            sb_log::runtime_paths::env_var("PATH").as_deref(),
+        )
+        .ok()?;
+        #[cfg(not(windows))]
         let mut command = Command::new("powershell.exe");
         sb_log::runtime_paths::apply_env(&mut command);
         command.args([

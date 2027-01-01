@@ -50,7 +50,7 @@ const KEEP: &str = "SB_GOLDEN_KEEP";
 /// The checkout this crate was built in.
 pub fn repository() -> PathBuf {
     let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    from.canonicalize().unwrap_or(from)
+    sb_log::node_fs::canonicalize(&from).unwrap_or(from)
 }
 
 /// The checkout as the run's install: a link in the run's `sandbox`, so that the Strada checkouts
@@ -138,10 +138,16 @@ fn run_child(name: &str) -> Result<(), TestkitError> {
     ));
     let fakes = sandbox.join("fakes");
     std::fs::create_dir_all(&fakes).map_err(io)?;
-    let sandbox = sandbox.canonicalize().map_err(io)?;
+    let sandbox = sb_log::node_fs::canonicalize(&sandbox).map_err(io)?;
     // No program that signs in, installs or publishes is ever the real one.
     for fake in ["claude", "codex", "gh", "npm", "dotnet"] {
         write_program(&sandbox.join("fakes").join(fake), "#!/bin/sh\nexit 1\n")?;
+        // Windows runs no such script: its stand-in is a `.cmd`.
+        #[cfg(windows)]
+        write_program(
+            &sandbox.join("fakes").join(format!("{fake}.cmd")),
+            "@exit /b 1\r\n",
+        )?;
     }
     let path = std::env::join_paths(std::iter::once(sandbox.join("fakes")).chain(
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
@@ -168,7 +174,16 @@ fn run_child(name: &str) -> Result<(), TestkitError> {
         .env("LANG", "en_US.UTF-8")
         // A git child is outside this process: no remote for it.
         .env("GIT_ALLOW_PROTOCOL", "file");
-    for passed in ["GOLDEN_RUN_PROVIDER_DELAY_MS", KEEP, "SYSTEMROOT"] {
+    // Where Windows looks for what Unix names `TMPDIR`.
+    #[cfg(windows)]
+    child.env("TEMP", &sandbox).env("TMP", &sandbox);
+    for passed in [
+        "GOLDEN_RUN_PROVIDER_DELAY_MS",
+        KEEP,
+        "SYSTEMROOT",
+        "PATHEXT",
+        "COMSPEC",
+    ] {
         if let Some(value) = std::env::var_os(passed) {
             child.env(passed, value);
         }

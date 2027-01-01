@@ -6,6 +6,8 @@ use std::fs::{self, File, OpenOptions};
 use std::future::{Ready, ready};
 use std::io::{self, Read, Write};
 
+use sb_log::node_fs::named;
+
 /// Why `readFile(file, "utf-8")` failed.
 pub(super) enum ReadError {
     Open(io::Error),
@@ -24,10 +26,24 @@ pub(super) enum WriteError {
     Write(io::Error),
 }
 
+/// Whether an open was refused only because it asked for a directory: Windows refuses it here,
+/// while Node's open takes a directory and its read fails with `EISDIR`.
+pub(crate) fn is_directory_refusal(e: &io::Error, file: &str) -> bool {
+    cfg!(windows)
+        && e.kind() == io::ErrorKind::PermissionDenied
+        && fs::metadata(named(file)).is_ok_and(|m| m.is_dir())
+}
+
 /// `readFile(file, "utf-8")`: bytes that are no UTF-8 become U+FFFD, and a BOM stays.
 pub(super) fn read_text(file: &str) -> Ready<Result<String, ReadError>> {
     let read = || {
-        let mut opened = File::open(file).map_err(ReadError::Open)?;
+        let mut opened = File::open(named(file)).map_err(|e| {
+            if is_directory_refusal(&e, file) {
+                ReadError::Read(sb_log::node_fs::node_error("EISDIR"))
+            } else {
+                ReadError::Open(e)
+            }
+        })?;
         let mut bytes = Vec::new();
         opened.read_to_end(&mut bytes).map_err(ReadError::Read)?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
@@ -39,20 +55,16 @@ pub(super) fn read_text(file: &str) -> Ready<Result<String, ReadError>> {
 #[cfg(unix)]
 pub(super) fn mtime_ms(file: &str) -> Ready<io::Result<f64>> {
     use std::os::unix::fs::MetadataExt;
-    ready(fs::metadata(file).map(|m| m.mtime() as f64 * 1e3 + m.mtime_nsec() as f64 / 1e6))
+    ready(fs::metadata(named(file)).map(|m| m.mtime() as f64 * 1e3 + m.mtime_nsec() as f64 / 1e6))
 }
 
 #[cfg(not(unix))]
 pub(super) fn mtime_ms(file: &str) -> Ready<io::Result<f64>> {
-    let since = |m: fs::Metadata| {
-        m.modified()
-            .map(|at| at.duration_since(std::time::UNIX_EPOCH))
-    };
-    ready(
-        fs::metadata(file)
-            .and_then(since)
-            .map(|at| at.map_or(0.0, |d| d.as_secs_f64() * 1e3)),
-    )
+    // `sec * 1e3 + nsec / 1e6`, as Node rounds it.
+    ready(fs::metadata(named(file)).map(|m| {
+        let (seconds, nanos) = sb_log::node_fs::mtime(&m);
+        seconds as f64 * 1e3 + nanos as f64 / 1e6
+    }))
 }
 
 /// Only its owner may read what is opened here, as `open(file, flags, 0o600)` has it.
@@ -68,7 +80,17 @@ fn private(options: &mut OpenOptions) -> &mut OpenOptions {
 /// `open(file, "wx", 0o600)`.
 pub(super) fn open_exclusive(file: &str) -> Ready<io::Result<File>> {
     let mut options = OpenOptions::new();
-    ready(private(options.write(true).create_new(true)).open(file))
+    let opened = private(options.write(true).create_new(true)).open(named(file));
+    // Windows refuses a folder here with `EPERM`; libuv, which may open one, says it exists.
+    #[cfg(windows)]
+    let opened = opened.map_err(|error| {
+        if error.kind() == io::ErrorKind::PermissionDenied && named(file).is_dir() {
+            io::Error::from(io::ErrorKind::AlreadyExists)
+        } else {
+            error
+        }
+    });
+    ready(opened)
 }
 
 /// `handle.writeFile(content)`.
@@ -85,7 +107,13 @@ pub(super) fn close(handle: File) -> Ready<()> {
 /// `writeFile(file, content, { mode: 0o600 })`.
 pub(super) fn write_file(file: &str, content: &str) -> Ready<Result<(), WriteError>> {
     let mut options = OpenOptions::new();
-    let opened = private(options.write(true).create(true).truncate(true)).open(file);
+    let opened = private(options.write(true).create(true).truncate(true)).open(named(file));
+    // libuv reads Windows' refusal of a folder here so.
+    #[cfg(windows)]
+    let opened = opened.map_err(|error| match named(file).is_dir() {
+        true => sb_log::node_fs::node_error("EISDIR"),
+        false => error,
+    });
     ready(opened.map_err(WriteError::Open).and_then(|mut handle| {
         handle
             .write_all(content.as_bytes())
@@ -94,7 +122,7 @@ pub(super) fn write_file(file: &str, content: &str) -> Ready<Result<(), WriteErr
 }
 
 pub(super) fn rename(from: &str, to: &str) -> Ready<io::Result<()>> {
-    let renamed = fs::rename(from, to);
+    let renamed = sb_log::node_fs::rename(from, to);
     #[cfg(feature = "test-hooks")]
     if renamed.is_ok() {
         super::hooks::renamed(from);
@@ -103,13 +131,13 @@ pub(super) fn rename(from: &str, to: &str) -> Ready<io::Result<()>> {
 }
 
 pub(super) fn link(from: &str, to: &str) -> Ready<io::Result<()>> {
-    ready(fs::hard_link(from, to))
+    ready(fs::hard_link(named(from), named(to)))
 }
 
 pub(super) fn unlink(file: &str) -> Ready<io::Result<()>> {
-    ready(fs::remove_file(file))
+    ready(sb_log::node_fs::remove_file(file))
 }
 
 pub(super) fn realpath(file: &str) -> Ready<io::Result<String>> {
-    ready(fs::canonicalize(file).map(|p| p.to_string_lossy().into_owned()))
+    ready(sb_log::node_fs::canonicalize(file).map(|p| p.to_string_lossy().into_owned()))
 }

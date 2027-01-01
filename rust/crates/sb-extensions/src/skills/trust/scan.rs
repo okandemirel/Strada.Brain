@@ -92,7 +92,7 @@ struct Walked {
 }
 
 fn to_rel(skill_path: &str, full: &str) -> String {
-    path::relative(skill_path, full, cwd)
+    path::relative(skill_path, full, cwd).replace(path::SEP, "/")
 }
 
 /// Lists `dir`, whose entries have `depth` path segments.

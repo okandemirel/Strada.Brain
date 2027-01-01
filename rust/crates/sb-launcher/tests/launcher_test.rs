@@ -662,7 +662,7 @@ fn schedules_deletion_of_the_active_windows_launcher_when_uninstall_runs_through
     assert_eq!(
         scheduled,
         [(
-            vec![format!("{}/strada.cmd", w.installed)],
+            vec![sb_js::path::join(&[&w.installed, "strada.cmd"])],
             w.installed.clone()
         )]
     );
@@ -692,7 +692,11 @@ fn git(repo: &str, arguments: &[&str]) {
 
 fn checkout() -> Checkout {
     let temp = TempDir::new().unwrap();
-    let (home, repo) = (temp.join("home"), temp.join("repo"));
+    // Spelled as `path` joins it, which is how the launcher names it.
+    let (home, repo) = (
+        temp.join("home"),
+        sb_js::path::join(&[&temp.path(), "repo"]),
+    );
     mkdir(&home);
     mkdir(&repo);
     git(&repo, &["init", "-q"]);
@@ -806,9 +810,10 @@ fn names_what_it_would_delete_asks_and_deletes_nothing_on_a_no() {
 
     assert_eq!(asked, 1);
     for doomed in [".env", "strada-brain-sync.log", "dist"] {
-        assert!(named_before_asking.contains(&format!("{}/{doomed}", c.repo)));
+        assert!(named_before_asking.contains(&sb_js::path::join(&[&c.repo, doomed])));
     }
-    assert!(!named_before_asking.contains(&format!("  {}/src\n", c.repo)));
+    let kept = sb_js::path::join(&[&c.repo, "src"]);
+    assert!(!named_before_asking.contains(&format!("  {kept}\n")));
     expect_developer_files_kept(&c.repo);
     assert!(read(&format!("{}/.env", c.repo)).contains("MEMORY_DB_PATH=src"));
     assert!(exists(&format!("{}/strada-brain-sync.log", c.repo)));
@@ -867,20 +872,22 @@ fn names_the_launcher_after_a_no(platform: Platform, kind: &str, command: impl F
 
 #[test]
 fn after_a_no_it_names_the_checkouts_own_posix_launcher_to_rerun_with_force() {
-    names_the_launcher_after_a_no(Platform::Posix, "posix", |repo| format!("'{repo}/strada'"));
+    names_the_launcher_after_a_no(Platform::Posix, "posix", |repo| {
+        format!("'{}'", sb_js::path::join(&[repo, "strada"]))
+    });
 }
 
 #[test]
 fn after_a_no_it_names_the_checkouts_own_powershell_launcher_to_rerun_with_force() {
     names_the_launcher_after_a_no(Platform::Win32, "powershell", |repo| {
-        format!("& '{repo}/strada.ps1'")
+        format!("& '{}'", sb_js::path::join(&[repo, "strada.ps1"]))
     });
 }
 
 #[test]
 fn after_a_no_it_names_the_checkouts_own_cmd_launcher_to_rerun_with_force() {
     names_the_launcher_after_a_no(Platform::Win32, "cmd", |repo| {
-        format!("\"{repo}/strada.cmd\"")
+        format!("\"{}\"", sb_js::path::join(&[repo, "strada.cmd"]))
     });
 }
 
@@ -1026,7 +1033,8 @@ fn false_moves_the_config_root_to_the_app_home_even_inside_a_checkout() {
     let unix = |vars: &[(&str, &str)]| roots(Platform::Posix, "/Users/tester", env(vars));
     let off = unix(&[("STRADA_SOURCE_CHECKOUT", "false")]);
     assert!(!off.source_checkout);
-    assert_eq!(off.config_root, "/Users/tester/.strada");
+    let config = sb_js::path::join(&["/Users/tester", ".strada"]);
+    assert_eq!(off.config_root, config);
     let local = "C:\\Users\\tester\\AppData\\Local";
     let windows = roots(
         Platform::Win32,

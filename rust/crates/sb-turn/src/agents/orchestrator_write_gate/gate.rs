@@ -420,7 +420,7 @@ impl Question {
 async fn canonical(path: String) -> String {
     // `await realpath(path)`: as in [`Gate::judge`].
     set_immediate().await;
-    let real = std::future::ready(std::fs::canonicalize(&path)).await;
+    let real = std::future::ready(sb_log::node_fs::canonicalize(&path)).await;
     match real {
         Ok(real) => real.to_string_lossy().into_owned(),
         Err(_) => path,

@@ -24,6 +24,9 @@ fn lines(trace: Vec<String>) -> Outcome {
 /// wakes late. One that differs is played again, the last times with all its times longer by one
 /// factor: it must be the original's in one of five runs.
 fn run(case: &Case) -> Outcome {
+    if cfg!(windows) && case.op == "atomic" {
+        return w1_files::without_modes(play(case));
+    }
     if case.op != "interval" {
         return play(case);
     }
@@ -82,6 +85,10 @@ fn every_case_recorded_from_the_original_plays_the_same() {
         let mut cases = load(fixture).unwrap();
         assert!(!cases.is_empty());
         cases.retain(|case| only.as_ref().is_none_or(|op| *op == case.op));
+        // Listed in `sb-proc/RECORD-W10-WIN1.md`.
+        if cfg!(windows) {
+            cases.retain(|case| !w1_files::answers_by_the_system(case));
+        }
         // A thread of its own, as each recording was a process of its own: a queue that a
         // case left stuck stays stuck for the cases after it, on both sides.
         let cases = cases
@@ -92,6 +99,9 @@ fn every_case_recorded_from_the_original_plays_the_same() {
         let report = std::thread::spawn(move || {
             let mut all = load(&file).unwrap();
             all.retain(|case| cases.contains(&case.name));
+            for case in all.iter_mut().filter(|c| cfg!(windows) && c.op == "atomic") {
+                case.expect = w1_files::without_modes(case.expect.clone());
+            }
             replay(&all, run)
         })
         .join()

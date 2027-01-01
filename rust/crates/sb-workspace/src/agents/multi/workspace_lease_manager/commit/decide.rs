@@ -203,7 +203,7 @@ impl Commit {
                     Some(seeded),
                     fsx::mtime_ms(&now),
                     now.len() as f64,
-                    Some(ctime_ms(&now)),
+                    Some(ctime_ms(&now, full)),
                 )
             };
             if untouched {
@@ -312,7 +312,7 @@ impl Commit {
         });
         // ctime is consulted only where the answer can be checked, against the seed commit.
         let ctime_moved = source_seeded.is_some_and(|seeded| {
-            !seeded.absent && !seeded.c.is_nan() && ctime_ms(&now) != seeded.c
+            !seeded.absent && !seeded.c.is_nan() && ctime_ms(&now, target) != seeded.c
         });
         let at_seed = if mtime_moved || ctime_moved {
             start(seed_head_verdict(

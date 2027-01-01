@@ -31,28 +31,28 @@ fn cwd() -> String {
 /// The calls of a `path.PlatformPath`: a drive-letter or UNC root reads as Windows on any host.
 fn resolve(paths: PathApi, parts: &[&str]) -> String {
     match paths {
-        PathApi::Posix => path::resolve(parts, cwd),
+        PathApi::Posix => path::posix::resolve(parts, cwd),
         PathApi::Win32 => win32::resolve(parts, cwd),
     }
 }
 
 fn relative(paths: PathApi, from: &str, to: &str) -> String {
     match paths {
-        PathApi::Posix => path::relative(from, to, cwd),
+        PathApi::Posix => path::posix::relative(from, to, cwd),
         PathApi::Win32 => win32::relative(from, to, cwd),
     }
 }
 
 fn is_absolute(paths: PathApi, p: &str) -> bool {
     match paths {
-        PathApi::Posix => path::is_absolute(p),
+        PathApi::Posix => path::posix::is_absolute(p),
         PathApi::Win32 => win32::is_absolute(p),
     }
 }
 
 fn normalize(paths: PathApi, p: &str) -> String {
     match paths {
-        PathApi::Posix => path::normalize(p),
+        PathApi::Posix => path::posix::normalize(p),
         PathApi::Win32 => win32::normalize(p),
     }
 }

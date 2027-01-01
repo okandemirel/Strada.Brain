@@ -1,11 +1,9 @@
 //! `tests/vault/obsidian-vault{,.hardening}.test.ts`.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod w4;
 
-use std::os::unix::fs::symlink;
 use std::rc::Rc;
 
 use sb_contracts::vault::vault_interface::{
@@ -23,6 +21,17 @@ use sb_retrieval::vault::unity_project_vault::fail_canvas_writes;
 use sb_rt::{all, run, start};
 use sb_sqlite::Db;
 use w4::vaults::*;
+
+/// `symlinkSync`, on either system.
+fn symlink(
+    target: impl AsRef<std::path::Path>,
+    link: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    sb_log::node_fs::symlink(
+        target.as_ref().to_str().unwrap(),
+        link.as_ref().to_str().unwrap(),
+    )
+}
 
 const CANVAS: &str = ".strada/vault/graph.canvas";
 

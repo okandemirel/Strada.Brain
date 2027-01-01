@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+#[cfg(unix)]
 use sb_js::json::parse;
 use sb_log::runtime_paths::Env;
 use sb_rt::{Hooks, detach};

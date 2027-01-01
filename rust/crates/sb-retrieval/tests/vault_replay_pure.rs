@@ -200,6 +200,18 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// Recorded on Unix, where `C:\\x` is a relative name. On Windows it is absolute, and the original
+/// refuses it as one that escapes: left out there.
+const UNIX_ANSWERS: [&str; 7] = [
+    "write-rel-15",
+    "write-rel-58",
+    "write-rel-64",
+    "write-rel-72",
+    "write-rel-106",
+    "write-rel-178",
+    "write-rel-188",
+];
+
 #[test]
 fn recorded_pure_cases_replay() {
     // The recording's home folder.
@@ -211,5 +223,12 @@ fn recorded_pure_cases_replay() {
         },
         PathBuf::from,
     );
-    sb_replay::assert_replay(&fixture, run);
+    let path = fixture.clone();
+    let mut cases = sb_replay::load_here(&path).unwrap();
+    if cfg!(windows) {
+        cases.retain(|case| !UNIX_ANSWERS.contains(&case.name.as_str()));
+    }
+    assert!(!cases.is_empty());
+    let report = sb_replay::replay(&cases, run);
+    assert!(report.failed == 0, "{}: {report}", path.display());
 }

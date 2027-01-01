@@ -11,7 +11,7 @@ import {
   recordUnverifiedNotice, resetUnverifiableState, takeUnverifiedNotice, unverifiableRunKey, withUnverifiedNotice,
 } from "../../../../src/agents/autonomy/verifier-pipeline-unverifiable.js";
 import { decideInteractionBoundary } from "../../../../src/agents/autonomy/visibility-boundary.js";
-import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { maskDir, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
 const record = recorder("sb-verify/W4-VER3");
 const verification = {
@@ -91,7 +91,7 @@ const pathCase = (failure: string, answer: string, earlier: string | undefined, 
       const settled = settleFailureReport({ ...plan, decision: plan.initialDecision }, call.draft, boundary);
       const { evidence, ...rest } = plan;
       const result = { ...rest, evidence: evidenceOf(evidence), notice: notice ?? null, again: null, final: withUnverifiedNotice(call.draft, notice), settled };
-      return [JSON.parse(JSON.stringify(result).split(dir).join("$T"))];
+      return [JSON.parse(maskDir(JSON.stringify(result), dir))];
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

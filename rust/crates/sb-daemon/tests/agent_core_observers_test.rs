@@ -230,7 +230,7 @@ fn re_reports_a_still_failing_build_once_it_becomes_actionable() {
 struct Git {
     lines: RefCell<Vec<String>>,
     runs: Cell<usize>,
-    exit_code: Cell<i32>,
+    exit_code: Cell<i64>,
 }
 
 impl Git {

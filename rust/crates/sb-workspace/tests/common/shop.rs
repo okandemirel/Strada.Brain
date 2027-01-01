@@ -3,7 +3,6 @@
 
 #![allow(dead_code, unused_imports, clippy::unwrap_used)]
 
-use std::os::unix::fs::PermissionsExt as _;
 use std::rc::Rc;
 
 pub use super::common::{TempDir, run};
@@ -13,6 +12,16 @@ use sb_workspace::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_workspace::agents::multi::workspace_lease_manager::faults;
 
 pub const EXISTING: &str = "Assets/Scripts/Existing.cs";
+
+/// The numbers a refused call carries, which the product names as Node does.
+#[cfg(unix)]
+pub use libc::{EACCES, ENOSPC};
+/// `WSAEACCES`: `EACCES` to Node, `PermissionDenied` to `std`.
+#[cfg(windows)]
+pub const EACCES: i32 = 10013;
+/// `ERROR_DISK_FULL`.
+#[cfg(windows)]
+pub const ENOSPC: i32 = 112;
 
 /// `git` as the worker, whose name the commits carry.
 pub fn worker(cwd: &str, args: &[&str]) -> String {
@@ -27,28 +36,33 @@ pub fn worker_commit(cwd: &str, message: &str) {
 }
 
 pub fn chmod(file: &str, mode: u32) {
-    std::fs::set_permissions(file, std::fs::Permissions::from_mode(mode)).unwrap();
+    sb_log::node_fs::set_mode(file, mode).unwrap();
 }
 
 /// `utimesSync(file, at, at)`, `at` in whole seconds.
 pub fn stamp(file: &str, seconds: u64) {
     let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds);
     let times = std::fs::FileTimes::new().set_accessed(at).set_modified(at);
-    std::fs::File::open(file).unwrap().set_times(times).unwrap();
+    super::common::for_times(file).set_times(times).unwrap();
 }
 
 /// `target`, a file or a folder with all it holds, cannot be listed, read or copied from. A
 /// stand-in rather than `chmod 000`, which stops nobody who runs the tests as root.
 pub fn make_unreadable(target: &str) {
-    let (target, below) = (target.to_owned(), format!("{target}/"));
+    let target = super::common::native(target);
+    let below = super::common::native(format!("{target}/"));
     faults::refuse(Some(Rc::new(move |call, from, _| {
         let read = matches!(call, "open" | "copyfile" | "scandir");
-        (read && (from == target || from.starts_with(&below))).then_some(libc::EACCES)
+        (read && (from == target || from.starts_with(&below))).then_some(EACCES)
     })));
 }
 
 pub fn refuse(refusal: impl Fn(&str, &str, &str) -> Option<i32> + 'static) {
-    faults::refuse(Some(Rc::new(refusal)));
+    // The paths the predicates are written for have `/`.
+    let slashed = |path: &str| path.replace(std::path::MAIN_SEPARATOR, "/");
+    faults::refuse(Some(Rc::new(move |call, from, to| {
+        refusal(call, &slashed(from), &slashed(to))
+    })));
 }
 
 pub fn allow_all() {
@@ -132,7 +146,7 @@ impl Shop {
     }
 
     pub fn at(&self, rel: &str) -> String {
-        format!("{}/{rel}", self.source)
+        super::common::native(format!("{}/{rel}", self.source))
     }
 
     pub fn read(&self, rel: &str) -> String {

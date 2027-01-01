@@ -1,13 +1,10 @@
 //! `mkdirSync(path, { recursive: true })` where a directory cannot be made, as Node 26.15.0
 //! answers it.
 
-#![cfg(unix)]
-
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use sb_log::node_fs::{make_dirs_promised, make_dirs_with_mode, reason};
+use sb_log::node_fs::{make_dirs_promised, make_dirs_with_mode, reason, symlink};
 
 fn code(path: &str) -> String {
     match make_dirs_with_mode(Path::new(path), 0o700) {
@@ -23,7 +20,7 @@ fn a_file_or_a_dangling_link_in_the_way_and_the_root() {
     fs::create_dir(&dir).expect("a folder");
     let at = |name: &str| format!("{}/{name}", dir.display());
     fs::write(at("f"), "").expect("a file");
-    symlink("nowhere", at("dangle")).expect("a link");
+    symlink("nowhere", &at("dangle")).expect("a link");
 
     assert_eq!(code(&at("f")), "EEXIST");
     assert_eq!(code(&at("f/a")), "ENOTDIR");
@@ -33,7 +30,8 @@ fn a_file_or_a_dangling_link_in_the_way_and_the_root() {
     assert_eq!(code(&at("dangle/a/b")), "ENOENT");
     assert_eq!(code(&at("nope/..")), "ok");
     assert_eq!(code(&at("x/y/z")), "ok");
-    assert_eq!(code("/"), "ok");
+    // The root of a drive is refused to every `mkdir`, and Node passes that on.
+    assert_eq!(code("/"), if cfg!(windows) { "EPERM" } else { "ok" });
     fs::remove_dir_all(&dir).expect("removed");
 }
 
@@ -55,12 +53,16 @@ fn the_asynchronous_call_names_where_it_stopped() {
     fs::create_dir(&dir).expect("a folder");
     let at = |name: &str| format!("{}/{name}", dir.display());
     fs::write(at("f"), "").expect("a file");
-    symlink("nowhere", at("dangle")).expect("a link");
-    symlink("loop", at("loop")).expect("a link");
+    symlink("nowhere", &at("dangle")).expect("a link");
+    symlink("loop", &at("loop")).expect("a link");
 
     for (path, refused) in [
         ("f", Some(("EEXIST", "f"))),
-        ("f/a/b", Some(("ENOTDIR", "f/a/b"))),
+        // Below a file Windows says `ENOENT`, so the walk goes up to the file and stops there.
+        (
+            "f/a/b",
+            Some(("ENOTDIR", if cfg!(windows) { "f" } else { "f/a/b" })),
+        ),
         ("dangle", Some(("ENOENT", "dangle"))),
         ("dangle/a/b", Some(("ENOTDIR", "dangle"))),
         ("loop", Some(("ELOOP", "loop"))),
@@ -72,7 +74,12 @@ fn the_asynchronous_call_names_where_it_stopped() {
             let code = reason(&e).split(':').next().unwrap_or_default().to_owned();
             (code, stopped)
         });
-        let refused = refused.map(|(code, stopped)| (code.to_owned(), at(stopped)));
+        // On Windows Node names the folder as it asked the system for it.
+        let shown = |stopped: &str| match cfg!(windows) {
+            true => at(stopped).replace('/', "\\"),
+            false => at(stopped),
+        };
+        let refused = refused.map(|(code, stopped)| (code.to_owned(), shown(stopped)));
         assert_eq!(stopped, refused);
     }
     fs::remove_dir_all(&dir).expect("removed");

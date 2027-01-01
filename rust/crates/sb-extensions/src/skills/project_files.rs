@@ -114,7 +114,7 @@ impl ProjectFiles {
     }
 
     async fn open(&mut self, dir: String, depth: f64) {
-        if let Ok(listing) = ready(std::fs::read_dir(&dir)).await {
+        if let Ok(listing) = ready(std::fs::read_dir(sb_log::node_fs::named(&dir))).await {
             self.levels.push(Level {
                 dir,
                 depth,

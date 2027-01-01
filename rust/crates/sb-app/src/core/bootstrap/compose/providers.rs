@@ -168,7 +168,9 @@ pub async fn compose_providers(
         meta([
             (
                 "path",
-                text(&sb_js::path::resolve(&[&provider_health_path], || cwd)),
+                text(&sb_js::path::resolve(&[&provider_health_path], || {
+                    cwd.clone()
+                })),
             ),
             (
                 "fileExists",

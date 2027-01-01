@@ -63,8 +63,8 @@ pub fn resolve_deps_source_path(deps: &StradaDepsStatus, package_id: &str) -> Op
 /// The identity of a project: the real path of its root, or the absolute one of a root that is
 /// not there.
 pub fn framework_project_id(project_root: &str) -> String {
-    match std::fs::canonicalize(project_root) {
-        Ok(real) => real.to_string_lossy().into_owned(),
+    match sb_log::node_fs::realpath_js(project_root) {
+        Ok(real) => real,
         Err(_) => sb_js::path::resolve(&[project_root], cwd),
     }
 }

@@ -3,7 +3,6 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Once;
@@ -78,7 +77,7 @@ struct Untraversable(String);
 
 impl Untraversable {
     fn new(dir: String) -> Self {
-        let mode = |mode| fs::set_permissions(&dir, fs::Permissions::from_mode(mode));
+        let mode = |mode| sb_log::node_fs::set_mode(&dir, mode);
         mode(0o000).expect("chmod");
         if fs::metadata(format!("{dir}/web-identities.db")).is_ok() {
             mode(0o700).expect("chmod");
@@ -92,7 +91,7 @@ impl Untraversable {
 impl Drop for Untraversable {
     fn drop(&mut self) {
         hooks::HOOKS.with(|h| h.borrow_mut().untraversable = None);
-        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o700));
+        let _ = sb_log::node_fs::set_mode(&self.0, 0o700);
     }
 }
 

@@ -189,12 +189,45 @@ impl Mask {
     pub fn text(&mut self, text: &str) -> String {
         let mut out = text.to_owned();
         for (folder, mark) in &self.folders {
+            // A JSON text, or one inside another, writes Windows' `\` twice over.
+            if cfg!(windows) {
+                let once = folder.replace('\\', "\\\\");
+                out = out.replace(&once.replace('\\', "\\\\"), mark);
+                out = out.replace(&once, mark);
+                out = out.replace(&folder.replace('\\', "/"), mark);
+            }
             out = out.replace(folder.as_str(), mark);
+        }
+        if cfg!(windows) {
+            out = self.slashed_below_the_folders(&out);
         }
         for (rule, to) in &mut self.rules {
             out = rule.replace(&out, to).unwrap();
         }
         out
+    }
+
+    /// The original joins with `\` on Windows where the recording has `/`: below a run folder's
+    /// mark the separators are read as `/`.
+    fn slashed_below_the_folders(&mut self, text: &str) -> String {
+        let mut below = Regex::new(
+            "(<(?:project|leases|memory|run|sandbox|repo|tmp|home)>)((?:\\\\+[A-Za-z0-9_.<>$-]+)+)",
+            "g",
+        )
+        .unwrap();
+        let mut separators = Regex::new("\\\\+", "g").unwrap();
+        // The names in a lease's `review.json`, which `relative()` spells.
+        let mut named = Regex::new("\"path\": ?\"[^\"]*", "g").unwrap();
+        let mut slashed = |pattern: &mut Regex, text: &str| {
+            pattern
+                .replace_with(text, |found| {
+                    let path = found.groups.first().cloned().flatten().unwrap_or_default();
+                    separators.replace(&path, "/").unwrap()
+                })
+                .unwrap()
+        };
+        let out = slashed(&mut below, text);
+        slashed(&mut named, &out)
     }
 
     pub fn value(&mut self, key: &str, value: &Value) -> Value {

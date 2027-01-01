@@ -1,8 +1,6 @@
 //! The lock files and the operator credential between the original under Node and this port,
 //! in both orders, on the same files.
 
-// Unix: the tests use its modes, signals and `sleep`.
-#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 
@@ -135,9 +133,15 @@ fn a_lock_node_holds_refuses_rust_at_either_path_and_is_identified_there() {
     let body = fs::read_to_string(&primary).unwrap();
     assert_eq!(fs::read_to_string(&legacy).unwrap(), body);
     assert_eq!(refused_by(&i, &c), Some((pid, "node".to_owned(), true)));
-    // What Node recorded of its own start is what Rust reads of that process.
+    // What Node recorded of its own start is what Rust reads of that process. On Windows it
+    // records none (`runtime-lock.ts`), so nothing identifies the holder.
     let held = holder(&i, &c).unwrap();
-    assert!(held.identified, "{:?}", held.unidentified_because);
+    assert_eq!(
+        held.identified,
+        !cfg!(windows),
+        "{:?}",
+        held.unidentified_because
+    );
     for gone in [&primary, &legacy] {
         fs::remove_file(gone).unwrap();
         assert_eq!(refused_by(&i, &c).map(|r| r.0), Some(pid));
@@ -165,7 +169,8 @@ fn a_lock_rust_holds_refuses_node_and_is_identified_there() {
     assert_eq!(flag(&got, "acquired"), Some(false));
     assert_eq!(flag(&got, "local"), Some(true));
     assert_eq!(got.get("holder").and_then(pid_of), Some(pid));
-    assert_eq!(flag(&held, "identified"), Some(true), "{held:?}");
+    // On Windows a lock records no start time, so it identifies nothing.
+    assert_eq!(flag(&held, "identified"), Some(!cfg!(windows)), "{held:?}");
     // The holder was killed: Node takes its stale locks over.
     let after = node.ask(&["acquire", &i, &c]);
     assert_eq!(flag(&after, "acquired"), Some(true));

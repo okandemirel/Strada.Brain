@@ -421,7 +421,7 @@ fn remove_forced(path: &str) -> Result<(), String> {
         Ok(found) if found.is_dir() => Err(format!(
             "Path is a directory: rm returned EISDIR (is a directory) {path}"
         )),
-        Ok(_) => match fs::remove_file(path) {
+        Ok(_) => match sb_log::node_fs::remove_file(path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
                 Err(not_removed(&e, path).message)
             }

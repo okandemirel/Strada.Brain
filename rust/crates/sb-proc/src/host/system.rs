@@ -5,7 +5,11 @@
 use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::{Child, ExitStatus, Host, Listener, ProcError, SpawnSpec};
+#[cfg(windows)]
+use super::windows as os;
+use super::{Child, Host, Listener, ProcError, SpawnSpec};
+#[cfg(unix)]
+use unix as os;
 
 /// The machine this process runs on.
 #[derive(Default)]
@@ -34,11 +38,7 @@ impl Host for SystemHost {
     }
 
     fn env(&self) -> Vec<(String, String)> {
-        // A name that stands there twice has its first value.
-        let mut seen = std::collections::HashSet::new();
-        env_block()
-            .filter(|(key, _)| seen.insert(key.clone()))
-            .collect()
+        process_env()
     }
 
     fn exec_path(&self) -> String {
@@ -50,7 +50,14 @@ impl Host for SystemHost {
     }
 
     fn exists(&self, path: &str) -> bool {
-        std::path::Path::new(path).exists()
+        // libuv on Windows asks for the attributes of the path itself: a link that leads nowhere
+        // exists there.
+        let path = sb_js::path::named(path);
+        if cfg!(windows) {
+            std::fs::symlink_metadata(path).is_ok()
+        } else {
+            std::fs::metadata(path).is_ok()
+        }
     }
 
     fn now(&self) -> f64 {
@@ -60,12 +67,22 @@ impl Host for SystemHost {
     }
 
     fn spawn(&self, spec: SpawnSpec, listener: Listener) -> Result<Rc<dyn Child>, ProcError> {
-        unix::spawn(spec, listener)
+        os::spawn(spec, listener)
     }
 
     fn kill(&self, pid: f64, signal: &str) -> bool {
-        unix::kill(pid, signal)
+        os::kill(pid, signal)
     }
+}
+
+/// `process.env`: a name that stands there twice has its first value.
+pub(super) fn process_env() -> Vec<(String, String)> {
+    let mut seen = std::collections::HashSet::new();
+    env_block()
+        // Windows keeps the working directory of each drive under a name that begins with `=`.
+        .filter(|(key, _)| !(cfg!(windows) && key.starts_with('=')))
+        .filter(|(key, _)| seen.insert(key.clone()))
+        .collect()
 }
 
 /// The environment block, as text: bytes that are not UTF-8 become U+FFFD.
@@ -80,23 +97,6 @@ fn env_block() -> impl Iterator<Item = (String, String)> {
         })
 }
 
-/// No Windows build yet: nothing is spawned. To solve before one.
-#[cfg(not(unix))]
-mod unix {
-    use super::*;
-
-    pub(super) fn spawn(spec: SpawnSpec, _listener: Listener) -> Result<Rc<dyn Child>, ProcError> {
-        Err(ProcError::System {
-            message: format!("spawn {} ENOSYS", spec.file),
-            code: "ENOSYS".to_owned(),
-        })
-    }
-
-    pub(super) fn kill(_pid: f64, _signal: &str) -> bool {
-        false
-    }
-}
-
 #[cfg(unix)]
 #[allow(unsafe_code)]
 mod unix {
@@ -109,12 +109,13 @@ mod unix {
     use std::os::unix::process::{CommandExt, ExitStatusExt};
     use std::pin::{Pin, pin};
     use std::process::{Command, Stdio as ProcessStdio};
+    use std::rc::Rc;
     use std::task::{Context, Poll, Waker};
 
     use tokio::io::{AsyncRead, ReadBuf};
 
-    use super::*;
-    use crate::host::{ChildEvent, Stdio};
+    use super::{Child, Listener, ProcError, SpawnSpec, env_block};
+    use crate::host::{ChildEvent, ExitStatus, Stdio};
 
     fn signal_number(name: &str) -> Option<libc::c_int> {
         SIGNALS
@@ -558,7 +559,7 @@ mod unix {
                         },
                     },
                     None => ExitStatus {
-                        code: status.code(),
+                        code: status.code().map(i64::from),
                         signal: None,
                     },
                 },
@@ -654,7 +655,7 @@ mod unix {
             sb_rt::next_tick().await;
             listener(ChildEvent::Error(ProcError::System { message, code }));
             listener(ChildEvent::Close(ExitStatus {
-                code: Some(-errno),
+                code: Some(i64::from(-errno)),
                 signal: None,
             }));
             Ok(())

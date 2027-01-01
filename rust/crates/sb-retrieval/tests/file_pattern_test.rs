@@ -130,7 +130,7 @@ fn selects_the_files_grep_search_s_glob_selects_for_the_pattern_and_the_files_un
         "Assets/.env",
     ];
     let tmp = TempDir::new().unwrap();
-    let dir = std::fs::canonicalize(tmp.path()).unwrap();
+    let dir = sb_log::node_fs::canonicalize(tmp.path()).unwrap();
     for path in paths {
         let file = dir.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();

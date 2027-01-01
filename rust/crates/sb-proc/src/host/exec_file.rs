@@ -18,7 +18,7 @@ const MAX_BUFFER: usize = 1024 * 1024;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorCode {
     Name(String),
-    Exit(i32),
+    Exit(i64),
     Null,
 }
 
@@ -164,19 +164,73 @@ pub fn exec_file(
     options: ExecFileOptions,
     callback: impl FnOnce(Option<ExecError>, JsString, JsString) + 'static,
 ) -> Result<(), ProcError> {
-    validate_timeout(options.timeout)?;
+    let command = joined(file, args);
+    run(host, file, args, command, false, options, callback)
+}
+
+/// `execFile(file, args, { shell: true })` on Windows: one unquoted line for the command
+/// processor, which `error.message` also names in place of it. A `comspec` that is not `cmd`
+/// is given it as other shells are.
+///
+/// # Errors
+///
+/// As [`exec_file`].
+pub fn exec_file_shell(
+    host: &dyn Host,
+    file: &str,
+    args: &[String],
+    options: ExecFileOptions,
+    callback: impl FnOnce(Option<ExecError>, JsString, JsString) + 'static,
+) -> Result<(), ProcError> {
+    let line = joined(file, args);
+    let comspec = host
+        .env()
+        .into_iter()
+        .find(|(name, value)| name.eq_ignore_ascii_case("comspec") && !value.is_empty())
+        .map_or_else(|| "cmd.exe".to_owned(), |(_, value)| value);
+    // `/^(?:.*\\)?cmd(?:\.exe)?$/i`
+    let name = comspec.rsplit('\\').next().unwrap_or_default();
+    let cmd = ["cmd", "cmd.exe"]
+        .iter()
+        .any(|known| name.eq_ignore_ascii_case(known));
+    let shelled = if cmd {
+        ["/d", "/s", "/c"]
+            .map(str::to_owned)
+            .into_iter()
+            .chain([format!("\"{line}\"")])
+            .collect::<Vec<_>>()
+    } else {
+        vec!["-c".to_owned(), line.clone()]
+    };
+    run(host, &comspec, &shelled, line, cmd, options, callback)
+}
+
+fn joined(file: &str, args: &[String]) -> String {
     let mut command = file.to_owned();
     if !args.is_empty() {
         command.push(' ');
         command.push_str(&args.join(" "));
     }
+    command
+}
+
+fn run(
+    host: &dyn Host,
+    file: &str,
+    args: &[String],
+    command: String,
+    verbatim: bool,
+    options: ExecFileOptions,
+    callback: impl FnOnce(Option<ExecError>, JsString, JsString) + 'static,
+) -> Result<(), ProcError> {
+    validate_timeout(options.timeout)?;
     let state = Rc::new(RefCell::new(State {
         callback: Some(Box::new(callback)),
         command,
         ..State::default()
     }));
     let heard = state.clone();
-    let child = super::spawn(
+    let child = super::spawn_as(
         host,
         file,
         args,
@@ -187,6 +241,7 @@ pub fn exec_file(
             windows_hide: options.windows_hide,
             stdio: Stdio::All,
         },
+        verbatim,
         Rc::new(move |event| match event {
             ChildEvent::Stdout(chunk) => data(&heard, false, Some(&chunk)),
             ChildEvent::Stderr(chunk) => data(&heard, true, Some(&chunk)),

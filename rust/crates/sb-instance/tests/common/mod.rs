@@ -6,7 +6,6 @@
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::fs;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::process::{Child, Command};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
@@ -37,7 +36,16 @@ pub struct Sleeper(pub Child);
 
 impl Sleeper {
     pub fn new() -> Self {
-        Sleeper(Command::new("sleep").arg("600").spawn().unwrap())
+        // Windows has no `sleep`; `ping` waits as long.
+        let mut command = Command::new(if cfg!(windows) { "ping" } else { "sleep" });
+        if cfg!(windows) {
+            command
+                .args(["-n", "600", "127.0.0.1"])
+                .stdout(std::process::Stdio::null());
+        } else {
+            command.arg("600");
+        }
+        Sleeper(command.spawn().unwrap())
     }
 }
 
@@ -67,6 +75,149 @@ pub fn without_linux_identity(value: &Value) -> Value {
         written = without_field(&written, key, held);
     }
     json::parse(&written).unwrap()
+}
+
+/// A recorded answer as the original gives it on Windows: a lock records no start time there
+/// (`runtime-lock.ts`), and a file is 0666 or 0444.
+pub fn as_on_windows(value: &Value) -> Value {
+    let written = json::stringify(value).unwrap();
+    let written = written
+        // As Node answers there: a path through a file is `ENOENT` to a read, and the promised
+        // recursive `mkdir` names the file in the way, not the directory asked for.
+        .replace(
+            r#"{"kind":"unreadable","code":"ENOTDIR"}"#,
+            r#"{"kind":"missing"}"#,
+        )
+        .replace(
+            "ENOTDIR: not a directory, mkdir '$T/config/.strada/locks'",
+            "ENOTDIR: not a directory, mkdir '$T/config/.strada'",
+        )
+        .replace(
+            "ENOTDIR: not a directory, mkdir '$T/f/.strada/locks'",
+            "ENOTDIR: not a directory, mkdir '$T/f'",
+        )
+        .replace(
+            "ENOTDIR: not a directory, mkdir '$T/f/a/b/.strada/locks'",
+            "ENOTDIR: not a directory, mkdir '$T/f'",
+        )
+        .replace(
+            r#"{"kind":"unreadable","code":"ENAMETOOLONG"}"#,
+            r#"{"kind":"missing"}"#,
+        )
+        .replace(
+            "ENAMETOOLONG: name too long, mkdir",
+            "ENOENT: no such file or directory, mkdir",
+        )
+        .replace(r#""code":"ENAMETOOLONG""#, r#""code":"ENOENT""#)
+        // That `mkdir` stops at the long name itself; the last `n` of it is matched here.
+        .replace("n/.strada/locks'", "n'")
+        .replace("n/.strada'", "n'");
+    of_windows(&json::parse(&written).unwrap())
+}
+
+/// A listed file is `[path, what it holds, mode]`. A lock the runtime wrote itself is the one
+/// with `$ISO`.
+fn of_windows(value: &Value) -> Value {
+    match value {
+        // Node on Windows writes a relative link's target with `\` (`preprocessSymlinkDestination`).
+        Value::String(text) if text.to_string_lossy().starts_with("-> ..") => {
+            text.to_string_lossy().replace('/', "\\").as_str().into()
+        }
+        Value::String(text) if text.to_string_lossy().contains(r#""startedAtIso":"$ISO""#) => {
+            without_field(&text.to_string_lossy(), "processStartedAtMs", "$STARTED")
+                .as_str()
+                .into()
+        }
+        Value::Array(items) => {
+            let mut items: Vec<Value> = items.iter().map(of_windows).collect();
+            if let [path, held, mode] = items.as_slice()
+                && path.as_str().is_some()
+                && held.as_str().is_some()
+                && let Some(mode) = mode.as_number()
+            {
+                let writable = mode as u32 & 0o200 != 0;
+                items[2] = f64::from(if writable { 0o666 } else { 0o444 }).into();
+            }
+            Value::Array(items)
+        }
+        Value::Object(properties) => {
+            // `checkLockWriter`: a holder with no recorded start cannot be identified.
+            let own = |v: &Value| {
+                v.get("startedAtIso")
+                    .and_then(Value::as_str)
+                    .is_some_and(|iso| iso.to_string_lossy() == "$ISO")
+            };
+            let unstarted = value.get("identified").and_then(Value::as_bool) == Some(true)
+                && value
+                    .get("holder")
+                    .is_some_and(|h| own(h) || h.get("processStartedAtMs").is_none());
+            // `rename` over a directory is refused with `EPERM` there.
+            let renamed = value.get("error").and_then(Value::as_str).is_some_and(|e| {
+                e.to_string_lossy()
+                    .starts_with("EISDIR: illegal operation on a directory, rename")
+            });
+            let mut out = Object::new();
+            for (key, item) in properties.iter() {
+                if renamed {
+                    let item = item.as_str().map(|text| {
+                        text.to_string_lossy().replace(
+                            "EISDIR: illegal operation on a directory",
+                            "EPERM: operation not permitted",
+                        )
+                    });
+                    let item = item.map(|text| text.replace("EISDIR", "EPERM"));
+                    out.insert(key.clone(), item.unwrap_or_default().as_str());
+                    continue;
+                }
+                if own(value) && key.to_string_lossy() == "processStartedAtMs" {
+                    continue;
+                }
+                if unstarted && key.to_string_lossy() == "identified" {
+                    out.insert("identified", false);
+                    out.insert("unidentifiedBecause", "no-start-recorded");
+                } else {
+                    out.insert(key.clone(), of_windows(item));
+                }
+            }
+            Value::Object(out)
+        }
+        other => other.clone(),
+    }
+}
+
+/// What Windows gives, with the paths under the world's folder written as recorded.
+pub fn with_recorded_separators(value: &Value) -> Value {
+    match value {
+        // A text with no `\` is left as it is, a lone surrogate with it.
+        Value::String(text) if text.to_string_lossy().contains('\\') => {
+            let text = text.to_string_lossy();
+            let mut out = String::new();
+            let mut inside = false;
+            let mut chars = text.char_indices().peekable();
+            while let Some((at, c)) = chars.next() {
+                let rest = &text[at..];
+                inside = (inside && !matches!(c, '"' | '\'' | ' '))
+                    || rest.starts_with("$T")
+                    || rest.starts_with("$REL");
+                if inside && c == '\\' {
+                    // Doubled where the path is in a JSON text.
+                    chars.next_if(|(_, next)| *next == '\\');
+                    out.push('/');
+                } else {
+                    out.push(c);
+                }
+            }
+            out.as_str().into()
+        }
+        Value::Array(items) => Value::Array(items.iter().map(with_recorded_separators).collect()),
+        Value::Object(properties) => Value::Object(
+            properties
+                .iter()
+                .map(|(key, item)| (key.clone(), with_recorded_separators(item)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
 }
 
 /// Whether an input holds a lock of this host that names no pid namespace. On Linux that is
@@ -348,7 +499,7 @@ impl World {
                 out.push(Value::Array(vec![
                     self.mask(&path).as_str().into(),
                     self.mask(&held).as_str().into(),
-                    f64::from(stat.mode() & 0o777).into(),
+                    f64::from(sb_log::node_fs::mode_of(&stat) & 0o777).into(),
                 ]));
             }
         }
@@ -447,7 +598,7 @@ fn run_step(world: Rc<World>, step: Value) -> std::pin::Pin<Box<dyn Future<Outpu
                 let path = world.at(&text(&arg(0)));
                 fs::create_dir_all(sb_js::path::dirname(&path)).unwrap();
                 fs::write(&path, world.fill(&text(&arg(1)))).unwrap();
-                fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+                sb_log::node_fs::set_mode(&path, 0o644).unwrap();
                 let age = arg(2).as_number().unwrap_or(0.0);
                 let away = Duration::from_secs_f64(age.abs());
                 let now = SystemTime::now();
@@ -476,7 +627,7 @@ fn run_step(world: Rc<World>, step: Value) -> std::pin::Pin<Box<dyn Future<Outpu
             "symlink" => {
                 let path = world.at(&text(&arg(0)));
                 fs::create_dir_all(sb_js::path::dirname(&path)).unwrap();
-                std::os::unix::fs::symlink(world.fill(&text(&arg(1))), path).unwrap();
+                sb_log::node_fs::symlink(&world.fill(&text(&arg(1))), &path).unwrap();
             }
             "roots" => {
                 world.install.replace(world.fill(&text(&arg(0))));

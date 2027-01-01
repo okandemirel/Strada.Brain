@@ -5,11 +5,11 @@ use std::cell::RefCell;
 use std::fs::{self, File};
 use std::future::{Future, poll_fn};
 use std::io::{self, Read};
-use std::os::unix::fs::MetadataExt;
 use std::pin::Pin;
 use std::task::Poll;
 
 use sb_js::{DepthGuard, JsString, path};
+use sb_log::node_fs;
 use sb_rt::AbortSignal;
 use sha2::{Digest, Sha256};
 
@@ -116,11 +116,9 @@ fn digest_header(artifact: &str) -> Sha256 {
 /// `statSync(at, { bigint: true })`, as the record the digest keeps.
 fn digest_file(at: String, rel: String) -> io::Result<(bool, DigestFile)> {
     let st = fs::metadata(&at)?;
-    let ns = |seconds: i64, nanos: i64| i128::from(seconds) * 1_000_000_000 + i128::from(nanos);
     #[cfg_attr(not(test), allow(unused_mut))]
-    let mut mtime = ns(st.mtime(), st.mtime_nsec());
-    #[cfg_attr(not(test), allow(unused_mut))]
-    let mut ctime = ns(st.ctime(), st.ctime_nsec());
+    let (mut mtime, mut ctime) = node_fs::times_ns(&st, &at)?;
+    let ino = node_fs::identity(&st, &at)?.1;
     #[cfg(test)]
     {
         if let Some((m, c)) = hooks::STAMPS.get() {
@@ -131,7 +129,7 @@ fn digest_file(at: String, rel: String) -> io::Result<(bool, DigestFile)> {
         at,
         rel,
         size: st.len(),
-        stamp: format!("{}:{mtime}:{ctime}:{}", st.len(), st.ino()),
+        stamp: format!("{}:{mtime}:{ctime}:{ino}", st.len()),
         changed_ns: mtime.max(ctime),
     };
     Ok((st.is_dir(), file))

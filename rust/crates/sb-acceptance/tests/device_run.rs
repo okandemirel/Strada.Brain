@@ -30,7 +30,7 @@ impl Dir {
         ));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
-        Self(std::fs::canonicalize(&path).unwrap())
+        Self(sb_log::node_fs::canonicalize(&path).unwrap())
     }
 
     fn text(&self) -> String {

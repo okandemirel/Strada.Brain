@@ -3,14 +3,14 @@
 //! end it is told to stop; what it left is gathered as for a run.
 
 use std::io::{self, Read, Write};
-use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Child, ChildStdin};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use super::{Bench, Crash, Effects, Exit, Input, Ran, ShadowError, Side, end_group, kill_group};
+use super::group::{self, Group};
+use super::{Bench, Crash, Effects, Input, Ran, ShadowError, Side};
 use crate::sink::Request;
 
 /// How long a step waits for the state it needs.
@@ -68,6 +68,8 @@ impl Stream {
 pub struct Running<'a> {
     bench: &'a Bench,
     child: Child,
+    /// The process and whatever it started.
+    group: Group,
     stdin: Option<ChildStdin>,
     stdout: Stream,
     stderr: Stream,
@@ -160,7 +162,7 @@ impl Running<'_> {
 impl Drop for Running<'_> {
     /// A script that failed leaves nothing running.
     fn drop(&mut self) {
-        let _ = kill_group(self.child.id());
+        let _ = self.group.kill();
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -193,6 +195,7 @@ impl Bench {
         let _ = std::fs::remove_file(&announce);
         let mut child = self.command(side, input, crash, &announce).spawn()?;
         let pid = child.id();
+        let group = Group::of(&child)?;
         let mut running = Running {
             bench: self,
             stdin: child.stdin.take(),
@@ -200,6 +203,7 @@ impl Bench {
             stderr: Stream::of(child.stderr.take()),
             announce: crash.map(|_| announce.clone()),
             child,
+            group,
         };
         if !input.stdin.is_empty()
             && let Some(pipe) = &mut running.stdin
@@ -209,7 +213,7 @@ impl Bench {
         let said = script(&mut running);
         let reached = running.crashed();
         if reached {
-            kill_group(pid)?;
+            running.group.kill()?;
         } else {
             said?;
             if !running.ended()? {
@@ -232,7 +236,7 @@ impl Bench {
             }
             std::thread::sleep(Duration::from_millis(5));
         };
-        let left_running = !reached && end_group(pid)?;
+        let left_running = !reached && running.group.end()?;
         let stdout = std::mem::replace(&mut running.stdout, Stream::of(None::<io::Empty>)).end()?;
         let stderr = std::mem::replace(&mut running.stderr, Stream::of(None::<io::Empty>)).end()?;
         if let Some(crash) = crash
@@ -250,10 +254,7 @@ impl Bench {
         drop(running);
         self.effects(Ran {
             pid,
-            exit: Exit {
-                code: status.code(),
-                signal: status.signal(),
-            },
+            exit: group::exit(status, reached),
             stdout,
             stderr,
             stopped_at,

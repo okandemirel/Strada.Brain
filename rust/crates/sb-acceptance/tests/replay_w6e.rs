@@ -1,6 +1,7 @@
 //! W6-ACC5 replayed from the TypeScript original: batch plan, scene hygiene, campaign and build
 //! status, and the delivery package with its database.
 
+mod slashed;
 mod w6e;
 
 use std::path::Path;

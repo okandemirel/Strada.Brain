@@ -27,7 +27,7 @@ pub fn redirect_source_working_directory(
     paths: PathApi,
 ) -> String {
     let absolute = match paths {
-        PathApi::Posix => path::is_absolute(requested),
+        PathApi::Posix => path::posix::is_absolute(requested),
         PathApi::Win32 => win32::is_absolute(requested),
     };
     let source = source_root.filter(|s| !s.is_empty() && *s != project_root);

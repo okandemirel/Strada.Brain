@@ -140,8 +140,7 @@ pub fn served_weights_revision(stdout: &str) -> Result<Option<String>, String> {
 /// A file in a snapshot whose blob is still downloading is not there yet.
 pub(super) fn blob_is_complete(file: &str) -> bool {
     let size = |of: &str| std::fs::metadata(of).map(|found| found.len());
-    if let Ok(target) = std::fs::canonicalize(file) {
-        let target = target.to_string_lossy();
+    if let Ok(target) = sb_log::node_fs::realpath_js(file) {
         if fsx::exists(&format!("{target}.incomplete")) {
             return false;
         }

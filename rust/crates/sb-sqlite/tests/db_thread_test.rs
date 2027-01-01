@@ -5,10 +5,11 @@
 
 mod common;
 
+use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use common::TempDir;
-use sb_sqlite::{Db, DbError, exec, get, run};
+use sb_sqlite::{Db, DbError, Handle, exec, get, run};
 
 #[test]
 fn every_connection_lives_on_one_thread_that_is_not_the_callers() {
@@ -140,4 +141,35 @@ fn a_job_that_drops_the_last_db_does_not_wait_for_itself() {
     told.recv_timeout(std::time::Duration::from_secs(60))
         .unwrap();
     asking.join().unwrap().unwrap();
+}
+
+/// A thread local's destructor runs while its thread exits, where Windows holds the loader
+/// lock: the last `Db` must not wait there for the database thread to end.
+#[test]
+fn a_thread_that_exits_holding_the_last_db_ends_with_it_closed() {
+    thread_local! {
+        static HELD: RefCell<Option<(Db, Handle)>> = const { RefCell::new(None) };
+    }
+    let dir = TempDir::new();
+    let file = dir.join("x.db");
+    let wal = format!("{file}-wal");
+    let (tell, told) = std::sync::mpsc::channel();
+    let watched = file.clone();
+    std::thread::spawn(move || {
+        std::thread::spawn(move || {
+            let db = Db::spawn().unwrap();
+            let connection = db.open(&watched).unwrap();
+            db.with(&connection, |c| {
+                exec(c, "PRAGMA journal_mode = WAL; CREATE TABLE t (n)")
+            })
+            .unwrap();
+            HELD.set(Some((db, connection)));
+        })
+        .join()
+        .unwrap();
+        tell.send(()).unwrap();
+    });
+    told.recv_timeout(std::time::Duration::from_secs(60))
+        .unwrap();
+    assert!(!std::path::Path::new(&wal).exists());
 }

@@ -46,7 +46,10 @@ fn restores_an_agentdb_store_moved_to_another_volume_through_its_link_with_the_r
     seed(&t.mem("agentdb/memory.db"), 6);
     seed(&t.mem("campaigns.db"), 2);
     t.backup();
-    assert_eq!(t.relatives(), ["agentdb/memory.db", "campaigns.db"]);
+    assert_eq!(
+        t.relatives(),
+        [join(&["agentdb/memory.db"]), "campaigns.db".to_owned()]
+    );
     seed(&t.mem("agentdb/memory.db"), 3);
     seed(&t.mem("campaigns.db"), 3);
 
@@ -76,7 +79,7 @@ fn restores_an_attachment_spool_moved_to_another_volume_through_its_link() {
         .collect();
     assert_eq!(
         relatives,
-        [format!("{RETAINED_ATTACHMENT_DIR}/store/token-1")]
+        [join(&[RETAINED_ATTACHMENT_DIR, "store", "token-1"])]
     );
     remove_file(&token);
 
@@ -98,9 +101,9 @@ fn backs_up_a_database_two_linked_trees_reach_once_so_the_restore_does_not_refus
     make_dirs(&t.mem("agentdb"));
     seed(&t.mem("agentdb/memory.db"), 6);
     link(&t.mem("agentdb"), &t.mem("agents/a1"));
-    assert_eq!(listed_in_memory(&t), ["agentdb/memory.db"]);
+    assert_eq!(listed_in_memory(&t), [join(&["agentdb/memory.db"])]);
     t.backup();
-    assert_eq!(t.relatives(), ["agentdb/memory.db"]);
+    assert_eq!(t.relatives(), [join(&["agentdb/memory.db"])]);
     seed(&t.mem("agentdb/memory.db"), 3);
 
     t.restore().unwrap();
@@ -130,7 +133,7 @@ fn ends_a_link_cycle_inside_a_memory_tree_listing_each_database_once() {
     make_dirs(&t.mem("agentdb"));
     seed(&t.mem("agentdb/memory.db"), 1);
     link(&t.mem("agentdb"), &t.mem("agentdb/loop"));
-    assert_eq!(listed_in_memory(&t), ["agentdb/memory.db"]);
+    assert_eq!(listed_in_memory(&t), [join(&["agentdb/memory.db"])]);
 }
 
 #[test]
@@ -226,12 +229,12 @@ fn restores_an_agentdb_file_linked_to_another_trees_even_after_the_real_file_is_
     seed(&real, 5);
     link(&real, &linked);
     t.backup();
-    assert_eq!(t.relatives(), ["agents/a1/memory.db"]);
+    assert_eq!(t.relatives(), [join(&["agents/a1/memory.db"])]);
     assert_eq!(
         first_links(&t),
         [(
             "memory".to_owned(),
-            "agentdb/memory.db".to_owned(),
+            join(&["agentdb/memory.db"]),
             linked.clone()
         )]
     );
@@ -481,6 +484,7 @@ fn keeps_the_live_database_when_the_backup_has_been_truncated() {
     assert_eq!(count_rows(&t.mem("memory.db")), 12);
 }
 
+#[cfg(unix)] // only the tests of a directory closed to writes use it
 /// Two databases backed up, both moved on since.
 fn two_diverged(t: &Install) {
     seed(&t.mem("memory.db"), 3);
@@ -490,6 +494,7 @@ fn two_diverged(t: &Install) {
     seed(&t.home("hub-owners.db"), 40);
 }
 
+#[cfg(unix)] // Windows' read-only attribute does not stop writes into a directory
 #[test]
 fn replaces_nothing_when_a_later_destination_cannot_be_written() {
     let t = Install::new();
@@ -511,6 +516,7 @@ fn replaces_nothing_when_a_later_destination_cannot_be_written() {
     assert!(names(&t.memory).iter().all(|n| !n.contains(".restore-")));
 }
 
+#[cfg(unix)] // Windows' read-only attribute does not stop writes into a directory
 #[test]
 fn puts_back_a_database_it_had_already_replaced_when_a_later_swap_fails() {
     let t = Install::new();
@@ -566,6 +572,11 @@ fn refuses_a_relative_path_that_climbs_out_of_its_root_keeping_the_victims_bytes
     assert_match(&outcome.unwrap(), "outside the root");
 }
 
+/// `text` as a JSON string.
+fn quoted(text: &str) -> String {
+    sb_js::json::stringify(&text.into()).unwrap()
+}
+
 #[test]
 fn refuses_a_member_path_that_climbs_out_of_the_backup_directory() {
     let t = Install::new();
@@ -576,7 +587,7 @@ fn refuses_a_member_path_that_climbs_out_of_the_backup_directory() {
     let relative = sb_backup::fs_safety::relative(&t.dest, &foreign);
     let bytes = size(&foreign);
     t.tamper(|m| {
-        m.set("databases.0.backup", &format!("\"{relative}\""));
+        m.set("databases.0.backup", &quoted(&relative));
         m.set("databases.0.bytes", &bytes.to_string());
     });
 

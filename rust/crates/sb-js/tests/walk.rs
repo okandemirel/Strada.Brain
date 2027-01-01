@@ -3,15 +3,22 @@
 //! The walk's answers are the system's own (whether case matters, on the disk and by default in
 //! `glob`), so there is one recording for Linux (`walk-linux.json`) and one for macOS
 //! (`walk.json`).
-#![cfg(unix)]
 
+// Only Linux and macOS have a recording, so the whole walk and its helpers are Unix only.
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
 
+#[cfg(unix)]
 use sb_js::glob::{Glob, Ignore, Platform, glob};
+#[cfg(unix)]
 use sb_js::json::Value;
+#[cfg(unix)]
 use sb_replay::{Case, Outcome, TempDir, assert_replay, load};
 
+// Only Linux and macOS have a recording: the walk's answers are the system's own.
+#[cfg(unix)]
 fn texts(value: Option<&Value>) -> Vec<String> {
     match value {
         Some(Value::String(one)) => vec![one.to_string_lossy()],
@@ -23,6 +30,8 @@ fn texts(value: Option<&Value>) -> Vec<String> {
     }
 }
 
+// Only Linux and macOS have a recording: the walk's answers are the system's own.
+#[cfg(unix)]
 /// The tree a case walks, by the name it gives after its four fixed arguments.
 fn tree_of(base: &str, name: Option<&Value>) -> String {
     let name = texts(name).concat();
@@ -30,6 +39,8 @@ fn tree_of(base: &str, name: Option<&Value>) -> String {
     format!("{base}/{name}")
 }
 
+// Only Linux and macOS have a recording: the walk's answers are the system's own.
+#[cfg(unix)]
 fn build(root: &Path, case: &Case) {
     let args = case.input.as_array().unwrap_or_default();
     let fail = |e: std::io::Error| panic!("building the tree: {e}");
@@ -49,6 +60,8 @@ fn build(root: &Path, case: &Case) {
     }
 }
 
+// Only Linux and macOS have a recording: the walk's answers are the system's own.
+#[cfg(unix)]
 fn run(base: &str, case: &Case) -> Outcome {
     let args = case.input.as_array().unwrap_or_default();
     let root = &tree_of(base, args.get(4));
@@ -99,6 +112,8 @@ fn run(base: &str, case: &Case) -> Outcome {
     }
 }
 
+// Only Linux and macOS have a recording: the walk's answers are the system's own.
+#[cfg(unix)]
 #[test]
 fn walks_as_glob_walks() {
     let recording = if cfg!(target_os = "linux") {

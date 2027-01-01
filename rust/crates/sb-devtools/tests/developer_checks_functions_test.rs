@@ -301,12 +301,18 @@ fn a_weights_run_reads_as_the_originals() {
     for case in list(&recorded, "args") {
         let argv = texts(case, "argv");
         // The recorder ran three directories deep and wrote the root relative to there.
-        let cwd = "/one/two/three";
+        let cwd = if cfg!(windows) {
+            r"C:\one\two\three"
+        } else {
+            "/one/two/three"
+        };
         let got = weights::parse_weights_args(&argv, cwd).map(|flags| {
             let text = |v: Option<String>| v.map_or(Value::Null, |v| s(&v));
             let root = flags
                 .root
-                .map(|root| sb_js::path::relative(cwd, &root, || cwd.to_owned()));
+                .map(|root| sb_js::path::relative(cwd, &root, || cwd.to_owned()))
+                // Recorded on Unix: Windows' separator is compared as `/`.
+                .map(|root| root.replace(std::path::MAIN_SEPARATOR, "/"));
             object(vec![
                 ("model", text(flags.model)),
                 ("root", text(root)),

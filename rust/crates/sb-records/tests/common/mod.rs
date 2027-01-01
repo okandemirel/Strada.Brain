@@ -33,7 +33,7 @@ impl TempDir {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        TempDir(std::fs::canonicalize(dir).unwrap())
+        TempDir(sb_log::node_fs::canonicalize(dir).unwrap())
     }
 
     pub fn path(&self) -> &str {

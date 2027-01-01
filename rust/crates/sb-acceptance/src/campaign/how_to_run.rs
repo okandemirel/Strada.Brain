@@ -50,6 +50,15 @@ fn unknown(note: Option<&str>) -> String {
     )
 }
 
+/// Node opens a folder and fails at the read, with `EISDIR`; Windows' own open refuses it. The
+/// message Node has for that, where `path` is such a folder.
+pub(crate) fn folder_read_refusal(path: &str) -> Option<String> {
+    (cfg!(windows) && std::path::Path::new(path).is_dir()).then(|| {
+        let said = sb_log::node_fs::node_error("EISDIR");
+        format!("{}, read", sb_log::node_fs::reason(&said))
+    })
+}
+
 /// `readFileSync(path, "utf8")`, failing with Node's message.
 pub fn read_file_utf8(path: &str) -> Result<String, String> {
     use std::io::Read;
@@ -58,7 +67,9 @@ pub fn read_file_utf8(path: &str) -> Result<String, String> {
         return Err(sb_log::node_fs::null_byte_path("path", path));
     }
     let failed = |e: std::io::Error, rest: &str| format!("{}, {rest}", sb_log::node_fs::reason(&e));
-    let mut file = std::fs::File::open(path).map_err(|e| failed(e, &format!("open '{path}'")))?;
+    let mut file = std::fs::File::open(path).map_err(|e| {
+        folder_read_refusal(path).unwrap_or_else(|| failed(e, &format!("open '{path}'")))
+    })?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
         .map_err(|e| failed(e, "read"))?;

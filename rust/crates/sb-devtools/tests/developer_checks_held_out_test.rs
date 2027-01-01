@@ -1,15 +1,17 @@
 //! What the independent check of W11-DEV1 found the recorded cases did not hold. Every
 //! expected text is what the original script printed for the same input.
 
-#![cfg(unix)]
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
+// Only the cases that run a `/bin/sh` fake read a child's output line by line.
+#[cfg(unix)]
 use std::io::{BufRead, BufReader};
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
+#[cfg(unix)]
+use std::process::Stdio;
 
 use sb_replay::TempDir;
 use sb_replay::sink::{Body, Reply, Sink};
@@ -22,7 +24,7 @@ struct World {
 impl World {
     fn new() -> World {
         let temp = TempDir::new().unwrap();
-        let root = fs::canonicalize(temp.path()).unwrap();
+        let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
         let root = root.to_str().unwrap().to_owned();
         let world = World { _temp: temp, root };
         for dir in ["tmp", "home"] {
@@ -49,6 +51,8 @@ impl World {
         fs::write(file, content).unwrap();
     }
 
+    // The stand-in for `python3` is a `/bin/sh` script.
+    #[cfg(unix)]
     /// The recording's stand-in for `python3`, with `first` before what it does.
     fn put_python(&self, rel: &str, first: &str) {
         let python = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -60,9 +64,11 @@ impl World {
         self.executable(rel);
     }
 
+    // Only the `/bin/sh` fakes are made executable.
+    #[cfg(unix)]
     fn executable(&self, rel: &str) {
         let file = format!("{}/{rel}", self.root);
-        fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+        sb_log::node_fs::set_mode(file, 0o755).unwrap();
     }
 
     fn command(&self, args: &[&str]) -> Command {
@@ -72,9 +78,13 @@ impl World {
             .args(args)
             .current_dir(root)
             .env_clear()
+            // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+            .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
             .env("PATH", format!("{root}/bin:/usr/bin:/bin"))
             .env("HOME", format!("{root}/home"))
             .env("TMPDIR", format!("{root}/tmp"))
+            // Node asks `TEMP` for the temporary folder on Windows.
+            .envs(cfg!(windows).then(|| ("TEMP", format!("{root}/tmp"))))
             .env("STRADA_DEV_REPO_ROOT", root);
         command
     }
@@ -146,6 +156,8 @@ fn a_text_for_the_recorded_families_has_a_split_without_metrics() {
     );
 }
 
+// Windows refuses the weights check before it looks at `LIVE_VERIFY_PYTHON`.
+#[cfg(unix)]
 #[test]
 fn an_empty_python_is_refused_before_anything_starts() {
     let world = World::new();
@@ -159,6 +171,8 @@ fn an_empty_python_is_refused_before_anything_starts() {
     );
 }
 
+// a script that `/bin/sh` runs for want of an interpreter line.
+#[cfg(unix)]
 #[test]
 fn a_python_without_an_interpreter_line_is_run_by_sh() {
     let world = World::new();
@@ -173,6 +187,8 @@ fn a_python_without_an_interpreter_line_is_run_by_sh() {
     );
 }
 
+// the stand-in for `python3` is a `/bin/sh` script.
+#[cfg(unix)]
 #[test]
 fn a_progress_line_of_the_fetch_is_printed_while_the_fetch_runs() {
     let world = World::new();

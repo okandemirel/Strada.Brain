@@ -260,7 +260,7 @@ fn is_the_one_with_this_project_under_another_spelling_of_its_path() {
     let root = TempDir::new("watch-project");
     let harbor = root.dir("harbor");
     let link = root.at("link");
-    std::os::unix::fs::symlink(&harbor, &link).unwrap();
+    sb_log::node_fs::symlink(&harbor, &link).unwrap();
     run(async move {
         let editor = editor(false);
         *editor.listed.borrow_mut() = Some(vec![listed("harbor-1", &harbor)]);

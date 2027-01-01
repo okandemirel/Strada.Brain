@@ -58,6 +58,9 @@ struct DbThread {
     jobs: mpsc::Sender<Message>,
     id: ThreadId,
     running: Mutex<Option<JoinHandle<()>>>,
+    /// Ends when the thread has closed its connections.
+    #[cfg(windows)]
+    closed: Mutex<mpsc::Receiver<()>>,
 }
 
 impl Drop for DbThread {
@@ -70,8 +73,34 @@ impl Drop for DbThread {
         let _ = self.jobs.send(Message::Stop);
         // A job that holds the last `Db` cannot wait for its own thread.
         if std::thread::current().id() != self.id {
-            // Every job catches its own panic, so there is none to take over here.
-            let _ = running.join();
+            #[cfg(not(windows))]
+            {
+                // Every job catches its own panic, so there is none to take over here.
+                let _ = running.join();
+            }
+            #[cfg(windows)]
+            wait_for_close(&running, &self.closed);
+        }
+    }
+}
+
+/// The last `Db` may be a thread local's, dropped while its thread exits: Windows holds the
+/// loader lock then, which the database thread needs to end, so a join would never return.
+/// What is waited for is the close of the connections; the thread ends by itself after it.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn wait_for_close(running: &JoinHandle<()>, closed: &Mutex<mpsc::Receiver<()>>) {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::WAIT_OBJECT_0;
+    use windows_sys::Win32::System::Threading::WaitForSingleObject;
+
+    let closed = closed.lock().unwrap_or_else(PoisonError::into_inner);
+    let pause = std::time::Duration::from_millis(10);
+    while closed.recv_timeout(pause) == Err(mpsc::RecvTimeoutError::Timeout) {
+        // At the process's exit the thread is gone without having said anything.
+        // SAFETY: the handle is open while `running` lives.
+        if unsafe { WaitForSingleObject(running.as_raw_handle(), 0) } == WAIT_OBJECT_0 {
+            break;
         }
     }
 }
@@ -116,6 +145,8 @@ impl Db {
     /// Starts the DB thread.
     pub fn spawn() -> Result<Db, DbError> {
         let (jobs, inbox) = mpsc::channel::<Message>();
+        #[cfg(windows)]
+        let (closing, closed) = mpsc::channel::<()>();
         let running = std::thread::Builder::new()
             .name("sb-db".to_owned())
             .spawn(move || {
@@ -127,12 +158,17 @@ impl Db {
                         Message::Stop => break,
                     }
                 }
+                drop(conns);
+                #[cfg(windows)]
+                drop(closing);
             })
             .map_err(|e| DbError::Error(format!("the database thread did not start: {e}")))?;
         let thread = DbThread {
             jobs,
             id: running.thread().id(),
             running: Mutex::new(Some(running)),
+            #[cfg(windows)]
+            closed: Mutex::new(closed),
         };
         Ok(Db {
             thread: Arc::new(thread),

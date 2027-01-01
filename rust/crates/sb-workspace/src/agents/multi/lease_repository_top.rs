@@ -8,7 +8,7 @@ use crate::fsx;
 
 /// Whether the nearest `.git` at or above `project_root` belongs to a folder above it.
 pub fn is_below_repository_top(project_root: &str) -> Result<bool> {
-    let start = std::fs::canonicalize(project_root)
+    let start = sb_log::node_fs::canonicalize(project_root)
         .map_err(|e| fsx::error(&e, "realpath", project_root))?
         .to_string_lossy()
         .into_owned();

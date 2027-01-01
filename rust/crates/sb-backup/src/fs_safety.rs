@@ -3,10 +3,9 @@
 
 use std::collections::HashMap;
 use std::collections::hash_map::RandomState;
-use std::fs::{self, File, Metadata, OpenOptions, Permissions};
+use std::fs::{self, File, Metadata, OpenOptions};
 use std::hash::BuildHasher;
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
@@ -41,18 +40,7 @@ pub fn resolve(p: &str) -> String {
 
 /// `path.relative(from, to)`.
 pub fn relative(from: &str, to: &str) -> String {
-    let (from, to) = (resolve(from), resolve(to));
-    let split = |p: &str| -> Vec<String> {
-        p.split('/')
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-            .collect()
-    };
-    let (from, to) = (split(&from), split(&to));
-    let shared = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
-    let mut out: Vec<&str> = from.iter().skip(shared).map(|_| "..").collect();
-    out.extend(to.iter().skip(shared).map(String::as_str));
-    out.join("/")
+    path::relative(from, to, cwd)
 }
 
 /// The test every containment check makes of a relative path: does it leave?
@@ -62,35 +50,35 @@ pub(crate) fn leaves(relative: &str) -> bool {
 
 /// `existsSync(p)`: links followed.
 pub fn exists(p: &str) -> bool {
-    Path::new(p).exists()
+    sb_log::node_fs::exists(p)
 }
 
 pub(crate) fn stat(p: &str) -> Result<Metadata, Error> {
-    fs::metadata(p).map_err(|e| on_path(&e, "stat", p))
+    fs::metadata(sb_log::node_fs::named(p)).map_err(|e| on_path(&e, "stat", p))
 }
 
 pub(crate) fn is_file(p: &str) -> bool {
-    fs::metadata(p).is_ok_and(|m| m.is_file())
+    fs::metadata(sb_log::node_fs::named(p)).is_ok_and(|m| m.is_file())
 }
 
 /// `lstatSync(p, { throwIfNoEntry: false })`: only a missing entry is no error.
 pub(crate) fn lstat(p: &str) -> Result<Option<Metadata>, Error> {
-    match fs::symlink_metadata(p) {
+    match fs::symlink_metadata(sb_log::node_fs::named(p)) {
         Ok(found) => Ok(Some(found)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(on_path(&e, "lstat", p)),
     }
 }
 
-/// The names in a directory, in the byte order libuv hands them over.
+/// The names in a directory, in the order libuv hands them over.
 pub(crate) fn read_dir(p: &str) -> Result<Vec<(String, fs::FileType)>, Error> {
     let fail = |e: io::Error| on_path(&e, "scandir", p);
     let mut entries = Vec::new();
-    for entry in fs::read_dir(p).map_err(fail)? {
+    for entry in fs::read_dir(sb_log::node_fs::named(p)).map_err(fail)? {
         let entry = entry.map_err(fail)?;
         entries.push((entry.file_name(), entry.file_type().map_err(fail)?));
     }
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    sb_js::dir::libuv_order(&mut entries, |entry| entry.0.clone());
     Ok(entries
         .into_iter()
         .map(|(name, kind)| (name.to_string_lossy().into_owned(), kind))
@@ -98,9 +86,7 @@ pub(crate) fn read_dir(p: &str) -> Result<Vec<(String, fs::FileType)>, Error> {
 }
 
 pub(crate) fn realpath(p: &str) -> Result<String, Error> {
-    fs::canonicalize(p)
-        .map(|real| real.to_string_lossy().into_owned())
-        .map_err(|e| on_path(&e, "realpath", p))
+    sb_log::node_fs::realpath_js(p).map_err(|e| on_path(&e, "realpath", p))
 }
 
 /// `mkdirSync(dir, { recursive: true, mode })`: the mode is of every directory it makes.
@@ -110,7 +96,7 @@ pub(crate) fn make_dirs_with_mode(dir: &str, mode: u32) -> Result<(), Error> {
 }
 
 pub(crate) fn chmod(p: &str, mode: u32) -> Result<(), Error> {
-    fs::set_permissions(p, Permissions::from_mode(mode)).map_err(|e| on_path(&e, "chmod", p))
+    sb_log::node_fs::set_mode(p, mode).map_err(|e| on_path(&e, "chmod", p))
 }
 
 /// `copyFileSync(from, to)`.
@@ -119,17 +105,17 @@ pub(crate) fn copy_file(from: &str, to: &str) -> Result<(), Error> {
 }
 
 pub(crate) fn rename(from: &str, to: &str) -> Result<(), Error> {
-    fs::rename(from, to).map_err(|e| on_two(&e, "rename", from, to))
+    sb_log::node_fs::rename(from, to).map_err(|e| on_two(&e, "rename", from, to))
 }
 
 pub(crate) fn symlink(target: &str, link: &str) -> Result<(), Error> {
-    std::os::unix::fs::symlink(target, link).map_err(|e| on_two(&e, "symlink", target, link))
+    sb_log::node_fs::symlink(target, link).map_err(|e| on_two(&e, "symlink", target, link))
 }
 
 /// `rmSync(p, { force: true })`.
 pub(crate) fn remove(p: &str) -> Result<(), Error> {
     let gone = |e: &io::Error| e.kind() == io::ErrorKind::NotFound;
-    match fs::symlink_metadata(p) {
+    match fs::symlink_metadata(sb_log::node_fs::named(p)) {
         Err(e) if gone(&e) => return Ok(()),
         Err(e) => return Err(on_path(&e, "lstat", p)),
         Ok(found) if found.is_dir() => {
@@ -140,21 +126,21 @@ pub(crate) fn remove(p: &str) -> Result<(), Error> {
         }
         Ok(_) => {}
     }
-    match fs::remove_file(p) {
+    match sb_log::node_fs::remove_file(p) {
         Err(e) if !gone(&e) => Err(on_path(&e, "unlink", p)),
         _ => Ok(()),
     }
 }
 
 pub(crate) fn write(p: &str, content: &str) -> Result<(), Error> {
-    let mut file = File::create(p).map_err(|e| on_path(&e, "open", p))?;
+    let mut file = sb_log::node_fs::create(p).map_err(|e| on_path(&e, "open", p))?;
     file.write_all(content.as_bytes())
         .map_err(|e| Error::system(&e, "write"))
 }
 
 /// `readFileSync(p)`.
 pub(crate) fn read(p: &str) -> Result<Vec<u8>, Error> {
-    let mut file = File::open(p).map_err(|e| on_path(&e, "open", p))?;
+    let mut file = File::open(sb_log::node_fs::named(p)).map_err(|e| on_path(&e, "open", p))?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
         .map_err(|e| Error::system(&e, "read"))?;
@@ -163,7 +149,8 @@ pub(crate) fn read(p: &str) -> Result<Vec<u8>, Error> {
 
 /// `fileSha256(file)`, read in chunks.
 pub fn file_sha256(file: &str) -> Result<String, Error> {
-    let mut opened = File::open(file).map_err(|e| on_path(&e, "open", file))?;
+    let mut opened =
+        File::open(sb_log::node_fs::named(file)).map_err(|e| on_path(&e, "open", file))?;
     let mut hash = Sha256::new();
     let mut buffer = vec![0u8; 1024 * 1024];
     loop {
@@ -264,16 +251,14 @@ pub(crate) fn directory_is_case_insensitive(dir: &str) -> Result<bool, Error> {
     }
     let token = format!("strada-case-probe-{}", random_hex(6));
     let probe = path::join(&[&existing, &format!(".{token}")]);
-    let written = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&probe);
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    sb_log::node_fs::create_mode(&mut options, 0o600);
+    let written = options.open(sb_log::node_fs::named(&probe));
     let answer = match written {
         Ok(_) => exists(&path::join(&[
             &existing,
-            &format!(".{}", token.to_uppercase()),
+            &format!(".{}", sb_js::to_upper_case(&token)),
         ])),
         Err(_) => true,
     };

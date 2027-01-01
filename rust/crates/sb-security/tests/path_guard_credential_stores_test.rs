@@ -1,6 +1,5 @@
 //! `src/security/path-guard-credential-stores.test.ts`. The two cases that scan a command
 //! need `agents/tools/shell-sensitive-paths.ts`, which is not ported.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod paths_common;

@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson, maskDir, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 
 const C = await import("../../../../src/agents/autonomy/constants.js");
@@ -71,6 +71,9 @@ const rs = fs.readFileSync, rp = fs.promises.readFile;
 (fs.promises as never as Record<string, unknown>).readFile = function (p: unknown, ...a: unknown[]) { if (reads && typeof p === "string") reads.push(p); return (rp as never as (...x: unknown[]) => unknown).call(this, p, ...a); };
 syncBuiltinESMExports();
 
+// Windows takes `/` and `\\` alike, and the original writes both.
+const slashed = (path: string) => (process.platform === "win32" ? path.replaceAll("\\", "/") : path);
+
 type Step = unknown[];
 type Entry = [string, string, string?];
 const root = () => realpathSync(mkdtempSync(join(tmpdir(), "w4rev-")));
@@ -87,12 +90,12 @@ function put(dir: string, [kind, path, content]: Entry): void {
 }
 async function runGuard(deps: unknown, options: Record<string, unknown>, steps: Step[]): Promise<unknown[]> {
   const dir = root(); const born = Date.now(); let ahead = 0; Date.now = () => born + ahead;
-  const out: unknown[] = []; const mask = (v: unknown): unknown => v === undefined ? null : JSON.parse(JSON.stringify(v).split(dir).join("$T"));
+  const out: unknown[] = []; const mask = (v: unknown): unknown => v === undefined ? null : JSON.parse(maskDir(JSON.stringify(v), dir));
   const opts: Record<string, unknown> = { ...options }; if (typeof opts.projectPath === "string") opts.projectPath = dir + opts.projectPath; else if (opts.projectPath === true) opts.projectPath = dir; else delete opts.projectPath;
   const inj = opts.injected as Record<string, unknown[]> | null; delete opts.injected;
   for (const [k, v] of Object.entries(inj ?? {})) opts[k] = (d: string) => { out.push([k, mask(d)]); return v; };
   const guard = new S.StradaConformanceGuard((deps ?? undefined) as never, opts as never); let last: unknown = null;
-  const doTrack = ([, a, b, c, d, e]: Step) => guard.trackToolCall(a as never, JSON.parse(JSON.stringify(b).split("$T").join(dir)), c as never, d as never, (e == null ? undefined : JSON.parse(JSON.stringify(e).split("$T").join(dir))) as never);
+  const doTrack = ([, a, b, c, d, e]: Step) => guard.trackToolCall(a as never, JSON.parse(JSON.stringify(b).split("$T").join(inJson(dir))), c as never, d as never, (e == null ? undefined : JSON.parse(JSON.stringify(e).split("$T").join(inJson(dir)))) as never);
   const run = async (step: Step) => {
     const [op, a, b, c] = step as [string, never, never, never];
     if (op === "write") { put(dir, ["file", a, b]); const at = new Date(born + ((c as number | undefined) ?? 0)); try { utimesSync(join(dir, a), at, at); } catch { /* */ } }
@@ -108,10 +111,10 @@ async function runGuard(deps: unknown, options: Record<string, unknown>, steps: 
     else if (op === "report") out.push(mask(D.notDeliveredReport(guard, a)));
     else if (op === "prepare") await guard.prepare();
     else if (op === "race") { const p = guard.prepare(); doTrack(a); await p; }
-    else if (op === "reads") { if (reads) out.push(mask(reads.filter((r) => r.startsWith(dir)))); reads = []; }
+    else if (op === "reads") { if (reads) out.push(mask(reads.filter((r) => slashed(r).startsWith(slashed(dir))))); reads = []; }
     else if (op === "census") out.push(S.countSceneRenderersImpl(dir));
   };
-  try { for (const step of steps) { try { await run(step); } catch (error) { out.push({ threw: String((error as Error).message).split(dir).join("$T") }); } } return out; }
+  try { for (const step of steps) { try { await run(step); } catch (error) { out.push({ threw: maskDir(String((error as Error).message), dir) }); } } return out; }
   finally { Date.now = realNow; reads = null; rmSync(dir, { recursive: true, force: true }); }
 }
 

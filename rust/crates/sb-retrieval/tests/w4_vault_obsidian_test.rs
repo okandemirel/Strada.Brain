@@ -275,6 +275,7 @@ fn a_second_init_while_the_first_is_running_joins_it() {
     .unwrap();
 }
 
+#[cfg(unix)]
 fn unreadable(locked: &'static str, restored: u32) {
     if !permissions_bind() {
         return;
@@ -298,11 +299,15 @@ fn unreadable(locked: &'static str, restored: u32) {
     .unwrap();
 }
 
+// reason: needs mode 000.
+#[cfg(unix)]
 #[test]
 fn a_sync_that_cannot_read_a_note_keeps_its_rows() {
     unreadable("notes/a.md", 0o644);
 }
 
+// reason: needs mode 000.
+#[cfg(unix)]
 #[test]
 fn a_sync_whose_walk_cannot_read_a_directory_does_not_prune_the_notes_under_it() {
     unreadable("notes", 0o755);

@@ -5,6 +5,8 @@ mod brain;
 mod client;
 mod frame;
 mod importer;
+#[cfg(windows)]
+mod pipes_windows;
 mod plugins;
 mod schemas;
 mod skills;

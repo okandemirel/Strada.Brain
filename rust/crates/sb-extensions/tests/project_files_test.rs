@@ -10,9 +10,11 @@ use std::time::Instant;
 
 use sb_contracts::agents::tools::tool_core_interface::ToolContext;
 use sb_extensions::skills::project_files::{
-    LineMatch, ProjectFiles, ProjectPathResult, ProjectWalk, ProjectWalkLimits, RegularFileRead,
-    SearchableText, read_regular_file, resolve_project_path, search_lines_in_worker,
+    LineMatch, ProjectFiles, ProjectPathResult, ProjectWalk, ProjectWalkLimits, SearchableText,
+    resolve_project_path, search_lines_in_worker,
 };
+#[cfg(unix)]
+use sb_extensions::skills::project_files::{RegularFileRead, read_regular_file};
 use sb_replay::TempDir;
 
 struct Project {
@@ -24,12 +26,13 @@ struct Project {
 impl Project {
     fn new() -> Self {
         let dir = TempDir::new().unwrap();
-        let base = std::fs::canonicalize(dir.path())
+        let base = sb_log::node_fs::canonicalize(dir.path())
             .unwrap()
             .to_str()
             .unwrap()
             .to_owned();
-        let root = format!("{base}/project");
+        // As `resolve_project_path` names it, with the system's separator.
+        let root = sb_js::path::join(&[&base, "project"]);
         std::fs::create_dir(&root).unwrap();
         Project {
             _dir: dir,
@@ -66,6 +69,7 @@ async fn walk_all(root: String, limits: Option<ProjectWalkLimits>) -> (Vec<Strin
     (found, walk)
 }
 
+#[cfg(unix)]
 fn mkfifo(path: &str) {
     let status = std::process::Command::new("mkfifo")
         .arg(path)
@@ -84,7 +88,7 @@ fn resolves_relative_input_against_the_project_root_and_refuses_what_path_guard_
         assert_eq!(
             resolve("a.txt").await.unwrap(),
             ProjectPathResult::Ok {
-                full_path: format!("{root}/a.txt")
+                full_path: sb_js::path::join(&[&root, "a.txt"])
             }
         );
         assert_eq!(
@@ -111,6 +115,8 @@ fn resolves_relative_input_against_the_project_root_and_refuses_what_path_guard_
     .unwrap();
 }
 
+// reason: needs a FIFO.
+#[cfg(unix)]
 #[test]
 fn yields_regular_files_only_never_through_symlinks_never_sensitive_entries() {
     let p = Project::new();
@@ -153,11 +159,16 @@ fn stops_at_the_entry_and_depth_limits_and_says_so() {
         let (files, walk) = walk_all(d1.clone(), limits(0.0, 100.0)).await;
         assert!(files.is_empty());
         assert!(walk.truncated);
-        assert_eq!(walk_all(d1, limits(1.0, 100.0)).await.0, ["d2/deep.txt"]);
+        assert_eq!(
+            walk_all(d1, limits(1.0, 100.0)).await.0,
+            [sb_js::path::join(&["d2/deep.txt"])]
+        );
     })
     .unwrap();
 }
 
+// reason: needs a FIFO.
+#[cfg(unix)]
 #[test]
 fn reads_a_regular_file_up_to_the_limit_and_refuses_anything_else() {
     let p = Project::new();

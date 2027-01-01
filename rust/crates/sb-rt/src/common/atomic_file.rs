@@ -6,7 +6,7 @@
 //! The `fs/promises` calls are ready at once until `sb_rt` can run them off the spine; they are
 //! awaited where the original awaits.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{File, OpenOptions};
 use std::future::ready;
 use std::io::{self, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -107,15 +107,9 @@ fn open_exclusive(path: &str, mode: u32) -> Result<File, FsError> {
     }
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(mode);
-    }
-    #[cfg(not(unix))]
-    let _ = mode;
+    node_fs::create_mode(&mut options, mode);
     options
-        .open(path)
+        .open(node_fs::named(path))
         .map_err(|error| FsError::new(&error, &format!("open '{path}'")))
 }
 
@@ -125,7 +119,7 @@ fn called(result: io::Result<()>, call: &str) -> Result<(), FsError> {
 
 /// `rm(path, { force: true })`, whose failure nobody hears of.
 fn remove_quietly(path: &str) {
-    let _ = fs::remove_file(path);
+    let _ = node_fs::remove_file(path);
 }
 
 /// Replace `target` with `data` atomically (temp sibling + fsync + rename).

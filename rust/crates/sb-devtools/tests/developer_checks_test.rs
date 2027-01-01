@@ -2,18 +2,17 @@
 //! (`rust/fixtures/sb-devtools/W11-DEV1/record.ts`). `SB_DEVTOOLS_DEV1_FIXTURE` names another
 //! recording.
 
-#![cfg(unix)]
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use sb_js::Regex;
 use sb_js::json::{Object, Value, parse};
+use sb_log::node_fs::{canonicalize, set_mode};
 use sb_replay::TempDir;
 use sb_replay::sink::{Body, Reply, Sink};
 use sha2::{Digest, Sha256};
@@ -65,6 +64,32 @@ const DIST_STUBS: [&str; 8] = [
     "assets-local/weights-lock.js",
 ];
 
+/// What libuv gives every child on Windows whatever environment it is handed, as the original's
+/// recorder did: without `SystemRoot` no socket opens, and each call waits out its two minutes.
+fn libuv_env() -> impl Iterator<Item = (&'static str, std::ffi::OsString)> {
+    [
+        "SystemRoot",
+        "SystemDrive",
+        "windir",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+    ]
+    .into_iter()
+    .filter(|_| cfg!(windows))
+    .filter_map(|name| Some((name, std::env::var_os(name)?)))
+}
+
+/// `text` with `/` for the separators, which Windows prints as `\`, doubled inside JSON. The
+/// cases were recorded on Unix; applied to both sides of a comparison.
+fn slashes(text: &str) -> String {
+    if cfg!(windows) {
+        text.replace(r"\\", "/").replace('\\', "/")
+    } else {
+        text.to_owned()
+    }
+}
+
 struct World {
     _temp: TempDir,
     root: String,
@@ -73,7 +98,7 @@ struct World {
 impl World {
     fn new(case: &Value) -> World {
         let temp = TempDir::new().unwrap();
-        let root = fs::canonicalize(temp.path()).unwrap();
+        let root = canonicalize(temp.path()).unwrap();
         let root = root.to_str().unwrap().to_owned();
         for dir in ["tmp", "home"] {
             fs::create_dir_all(format!("{root}/{dir}")).unwrap();
@@ -98,8 +123,7 @@ impl World {
                         &rel,
                         &python.replace("MODE=__MODE__", &format!("MODE={mode}")),
                     );
-                    fs::set_permissions(format!("{root}/{rel}"), fs::Permissions::from_mode(0o755))
-                        .unwrap();
+                    set_mode(format!("{root}/{rel}"), 0o755).unwrap();
                 }
                 None => put(&root, &rel, &content.replace("<ROOT>", &root)),
             }
@@ -118,6 +142,12 @@ impl World {
         env: &[(String, String)],
     ) -> (Option<i32>, String, String) {
         let root = &self.root;
+        // Node asks `TEMP` for the temporary folder on Windows, `TMPDIR` elsewhere.
+        let temp = env
+            .iter()
+            .find(|(name, _)| name == "TMPDIR")
+            .map_or("<ROOT>/tmp", |(_, value)| value.as_str());
+        let windows_temp = cfg!(windows).then(|| ("TEMP", temp.replace("<ROOT>", root)));
         let ran = Command::new(env!("CARGO_BIN_EXE_strada-dev"))
             .arg(command)
             .args(args.iter().map(|a| a.replace("<ROOT>", root)))
@@ -129,7 +159,9 @@ impl World {
             .env("TZ", "UTC")
             .env("LANG", "en_US.UTF-8")
             .env("STRADA_DEV_REPO_ROOT", root)
+            .envs(libuv_env())
             .envs(env.iter().map(|(k, v)| (k, v.replace("<ROOT>", root))))
+            .envs(windows_temp)
             .output()
             .unwrap();
         (
@@ -141,6 +173,10 @@ impl World {
 
     fn mask(&self, text: &str) -> String {
         let mut out = text.replace(&self.root, "<ROOT>");
+        // A Windows path inside JSON has its backslashes doubled.
+        if cfg!(windows) {
+            out = out.replace(&self.root.replace('\\', r"\\"), "<ROOT>");
+        }
         for (pattern, with) in [
             (
                 r"(strada-(?:retr|live-weights|live-providers)-)[A-Za-z0-9]{6}",
@@ -242,25 +278,31 @@ fn compare(
         .and_then(Value::as_number)
         .map(|n| n as i32);
     same(differences, &name, "exit code", &code, &want_code);
-    let out = clean(world.mask(&out));
+    let out = slashes(&clean(world.mask(&out)));
     same(
         differences,
         &name,
         "stdout",
         &out,
-        &text(case, "stdout").unwrap(),
+        &slashes(&text(case, "stdout").unwrap()),
     );
     match text(case, "error") {
         Some(want) => {
             let line = world.mask(err.lines().next().unwrap_or(""));
-            same(differences, &name, "error", &line, &want);
+            same(
+                differences,
+                &name,
+                "error",
+                &slashes(&line),
+                &slashes(&want),
+            );
         }
         None => same(
             differences,
             &name,
             "stderr",
-            &world.mask(&err),
-            &text(case, "stderr").unwrap(),
+            &slashes(&world.mask(&err)),
+            &slashes(&text(case, "stderr").unwrap()),
         ),
     }
     for (rel, want) in pairs(case, "after") {
@@ -275,7 +317,10 @@ fn compare(
             Some(clean(world.mask(&content)))
         };
         // A temporary directory's name is random on both sides.
-        let want = want.as_str().map(|w| world.mask(&w.to_string_lossy()));
+        let want = want
+            .as_str()
+            .map(|w| slashes(&world.mask(&w.to_string_lossy())));
+        let got = got.map(|g| slashes(&g));
         same(differences, &name, &rel, &got, &want);
     }
 }
@@ -287,6 +332,18 @@ fn replay(group: &str, command: &str) {
     assert!(!cases.is_empty());
     let mut differences = Vec::new();
     for case in cases {
+        // On Windows the weights check refuses every run without `--phase` once its arguments
+        // and `dist/` pass (its venv layout is POSIX, and its `python3` here is `/bin/sh`).
+        // Those cases are left out of the Windows list.
+        #[cfg(windows)]
+        if command == "live-verify-weights" {
+            let name = text(case, "name").unwrap();
+            if !["bad-argument", "missing-value", "no-dist"].contains(&name.as_str())
+                && !name.starts_with("adopt-")
+            {
+                continue;
+            }
+        }
         let world = World::new(case);
         if case.get("corpus") == Some(&Value::Bool(true)) {
             let (code, _, err) = world.run("make-corpus", &[], &[]);

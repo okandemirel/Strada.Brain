@@ -50,7 +50,9 @@ fn mtime_ms(meta: &fs::Metadata) -> f64 {
     meta.modified()
         .ok()
         .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+        .map_or(0.0, |d| {
+            d.as_secs() as f64 * 1e3 + f64::from(d.subsec_nanos()) / 1e6
+        })
 }
 
 fn not_found(stale: bool, unreadable: bool) -> ScenarioPlaythroughEvidence {
@@ -326,7 +328,7 @@ fn cwd() -> String {
 }
 
 fn posix_relative(from: &str, to: &str) -> String {
-    path::relative(from, to, cwd)
+    path::posix::relative(from, to, cwd)
 }
 
 fn win32_relative(from: &str, to: &str) -> String {
@@ -334,7 +336,7 @@ fn win32_relative(from: &str, to: &str) -> String {
 }
 
 pub const POSIX_RULES: PathRules = PathRules {
-    is_absolute: path::is_absolute,
+    is_absolute: path::posix::is_absolute,
     relative: posix_relative,
 };
 
@@ -381,7 +383,7 @@ pub fn is_inside_root(root: &str, candidate: &str, rules: &PathRules) -> bool {
 }
 
 fn real(path: impl AsRef<Path>) -> Option<String> {
-    Some(fs::canonicalize(path).ok()?.to_string_lossy().into_owned())
+    sb_log::node_fs::realpath_js(&path.as_ref().to_string_lossy()).ok()
 }
 
 /// A regular file, not a link, canonically inside the project, never the verdict or another

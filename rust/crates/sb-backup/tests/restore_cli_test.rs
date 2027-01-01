@@ -6,6 +6,9 @@
 
 #[path = "common/install.rs"]
 mod install;
+#[cfg(windows)]
+#[path = "common/systems_tar.rs"]
+mod systems_tar;
 
 use std::fs;
 use std::process::Command;
@@ -20,6 +23,11 @@ use sb_backup::restore::{
 /// The exit code and both streams.
 fn restore(t: &Install, argv: &[&str]) -> (i32, String) {
     let argv: Vec<String> = argv.iter().map(|a| (*a).to_owned()).collect();
+    // Not in the child that is to find a stand-in first on its `PATH`.
+    #[cfg(windows)]
+    if std::env::var_os("SB_BACKUP_TAR_OF_PATH").is_none() {
+        systems_tar::the_systems_tar_first();
+    }
     let mut output = String::new();
     let code = run_restore_cli(&t.db, &argv, "the-port", &mut |_, text: &str| {
         output.push_str(text);
@@ -116,12 +124,24 @@ fn installation_with_backup(sidecars: bool) -> Fixture {
     }
 }
 
+/// `cp -R`, which Windows does not have of its own.
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+    if from.is_dir() {
+        fs::create_dir(to).unwrap();
+        for entry in fs::read_dir(from).unwrap() {
+            let name = entry.unwrap().file_name();
+            copy_tree(&from.join(&name), &to.join(&name));
+        }
+    } else {
+        fs::copy(from, to).unwrap();
+    }
+}
+
 /// The archive `backup.sh` produces: a `backup_<timestamp>/` directory inside it.
 fn make_archive(f: &Fixture) -> String {
     let dir = f.t.at("archive-src/backup_20260918_000000");
     make_dirs(&sb_js::path::dirname(&dir));
-    let copied = Command::new("cp").args(["-R", &f.backup, &dir]).status();
-    assert!(copied.unwrap().success());
+    copy_tree(std::path::Path::new(&f.backup), std::path::Path::new(&dir));
     let archive = f.t.at("backup_20260918_000000.tar.gz");
     Command::new("tar")
         .args(["-czf", &archive, "-C", &sb_js::path::dirname(&dir)])
@@ -274,11 +294,16 @@ fn parses_flags_refuses_both_sources_at_once_and_finds_the_manifest_either_way()
     ]))
     .unwrap();
     assert_eq!(parsed.backup_dir.as_deref(), Some("/tmp/b"));
-    assert!(
-        parsed
-            .roots
-            .contains(&("memory".to_owned(), "/tmp/m".to_owned()))
-    );
+    assert!(parsed.roots.contains(&(
+        "memory".to_owned(),
+        // The flag is resolved: on Windows it lands on the current drive.
+        sb_js::path::resolve(&["/tmp/m"], || {
+            std::env::current_dir()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+    )));
     assert!(parsed.dry_run);
     assert!(parsed.skip_checksums);
     let refused = |given: &[&str]| parse_restore_args(&args(given)).unwrap_err().to_string();
@@ -310,7 +335,8 @@ fn refuses_a_manifest_whose_own_sidecar_disagrees_before_touching_a_database() {
     )
     .unwrap();
     let victim_bytes = fs::read(&victim).unwrap();
-    f.t.tamper(|m| m.set("roots.memory", &format!("\"{victim_root}\"")));
+    let quoted = sb_js::json::stringify(&victim_root.as_str().into()).unwrap();
+    f.t.tamper(|m| m.set("roots.memory", &quoted));
     let before = read(&f.memory_db);
 
     let (code, output) = restore(&f.t, &["--backup-dir", &f.backup]);
@@ -371,8 +397,15 @@ fn refuses_while_a_database_still_has_a_user_attached_and_says_how_to_proceed() 
 
     let (code, output) = restore(&f.t, &["--backup-dir", &f.backup, "--allow-attached-users"]);
     assert_match(&output, "--allow-attached-users");
-    assert_eq!(code, 0, "{output}");
-    assert_eq!(read(&f.memory_db).len(), 2);
+    if cfg!(windows) {
+        // Windows renames no file that a connection holds open: the swap is refused and undone.
+        assert_eq!(code, 1, "{output}");
+        assert_match(&output, "EBUSY");
+        assert_match(&output, "rolled back");
+    } else {
+        assert_eq!(code, 0, "{output}");
+        assert_eq!(read(&f.memory_db).len(), 2);
+    }
     drop(live);
 }
 
@@ -457,6 +490,7 @@ fn unpacks_where_node_keeps_temporary_files() {
         return;
     }
     // As the original's message has it: the name before the random part is drawn.
+    #[cfg(not(windows))]
     for name in ["TMP", "TEMP"] {
         let child = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", NAME, "--nocapture"])
@@ -471,4 +505,74 @@ fn unpacks_where_node_keeps_temporary_files() {
             "ENOENT: no such file or directory, mkdtemp '/proc/no-such/strada-restore-XXXXXX'";
         assert!(output.contains(failure), "{output}");
     }
+    // Windows reads TEMP before TMP. The child's own fixture follows TMP, so the folder that
+    // cannot be made (one below a file) is named in TEMP, and TMP alone by where it unpacks.
+    #[cfg(windows)]
+    {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let held = dir.path().to_owned();
+        fs::write(join(&[&held, "file"]), "").unwrap();
+        let bad = join(&[&held, "file", "no-such"]);
+        let child = |temp: &str, tmp: &str| {
+            let child = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", NAME, "--nocapture"])
+                .env("SB_BACKUP_CHILD", "1")
+                .env("TEMP", temp)
+                .env("TMP", tmp)
+                .output()
+                .unwrap();
+            String::from_utf8(child.stdout).unwrap()
+        };
+        let output = child(&bad, &held);
+        let prefix = join(&[&bad, "strada-restore-"]);
+        let failure = format!("ENOENT: no such file or directory, mkdtemp '{prefix}XXXXXX'");
+        assert!(output.contains(&failure), "{output}");
+        let output = child("", &held);
+        let unpacked = format!("to {}", join(&[&held, "strada-restore-"]));
+        assert!(output.contains(&unpacked), "{output}");
+    }
+}
+
+/// Windows has a `tar` of its own, which `CreateProcess` would take before that of the `PATH`;
+/// Node takes the one of the `PATH`. Runs itself again, because the environment is the process's.
+#[cfg(windows)]
+#[test]
+fn unpacks_with_the_tar_of_the_path() {
+    const NAME: &str = "unpacks_with_the_tar_of_the_path";
+    if std::env::var_os("SB_BACKUP_CHILD").is_some() {
+        let t = Install::new();
+        let archive = join(&[&t.dest, "any.tar.gz"]);
+        make_dirs(&t.dest);
+        fs::write(&archive, "no archive").unwrap();
+        let (code, output) = restore(&t, &["--archive", &archive]);
+        println!("{code} {output}");
+        return;
+    }
+    let dir = sb_replay::TempDir::new().unwrap();
+    let system = std::env::var("SystemRoot").unwrap();
+    // A program that takes any words and leaves with 0.
+    let program = format!("{system}\\System32\\cmd.exe");
+    fs::copy(program, dir.join("tar.exe")).unwrap();
+    let path = format!("{};{}", dir.path(), std::env::var("PATH").unwrap());
+    let child = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", NAME, "--nocapture"])
+        .env("SB_BACKUP_CHILD", "1")
+        .env("SB_BACKUP_TAR_OF_PATH", "1")
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    let output = String::from_utf8(child.stdout).unwrap();
+    assert!(output.contains("restore: extracted "), "{output}");
+}
+
+/// Node asks Windows for `toNamespacedPath(p)`, in which `a.` is a file beside `a`.
+#[cfg(windows)]
+#[test]
+fn a_name_that_ends_in_a_dot_is_a_file_of_its_own_on_windows() {
+    let t = Install::new();
+    let (plain, dotted) = (format!("{}\\a", t.root), format!("{}\\a.", t.root));
+    fs::write(&plain, "a").unwrap();
+    assert!(sb_backup::fs_safety::exists(&plain));
+    assert!(!sb_backup::fs_safety::exists(&dotted));
+    assert!(file_sha256(&dotted).is_err());
 }

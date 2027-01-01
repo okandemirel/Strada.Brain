@@ -871,6 +871,26 @@ fn given(value: &Value) -> Value {
     }
 }
 
+/// `text` with `dir` written as `$T`. What lies under it is compared with `/`, as the
+/// recording has it: on Windows the product joins with `\`, as the original does there.
+fn named(text: &str, dir: &str) -> String {
+    let mut parts = text.split(dir);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        out.push_str("$T");
+        let (below, rest) = match part.find([' ', '"', '\'']) {
+            Some(end) => part.split_at(end),
+            None => (part, ""),
+        };
+        match cfg!(windows) {
+            true => out.push_str(&below.replace('\\', "/")),
+            false => out.push_str(below),
+        }
+        out.push_str(rest);
+    }
+    out
+}
+
 pub fn run_case(folder: &Path, input: &Value) -> Vec<Value> {
     let root = TempDir::new().unwrap();
     let from = input.get("db").and_then(Value::as_str).cloned();
@@ -927,8 +947,7 @@ pub fn run_case(folder: &Path, input: &Value) -> Vec<Value> {
             match answer {
                 Ok(value) => result.insert("ok", plain(&value)),
                 Err((name, message)) => {
-                    let message = message
-                        .replace(&world.root.path(), "$T")
+                    let message = named(&message, &world.root.path())
                         .replace(&format!("pid {} ", std::process::id()), "pid $PID ");
                     let error = Shape::new()
                         .put("name", name.as_str())

@@ -6,7 +6,6 @@
 mod support;
 
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::rc::Rc;
 
 use sb_config::config::config::{
@@ -30,6 +29,7 @@ use sb_contracts::config::subsystem_config_types::{
 };
 use sb_contracts::types::index::ValidationResult;
 use sb_js::json::{Object, Value};
+use sb_log::node_fs::symlink;
 use support::{KEY, Project};
 
 fn text(value: &str) -> Option<String> {
@@ -710,7 +710,7 @@ fn throws_when_project_path_is_not_a_directory() {
 fn resolves_symlinked_project_path() {
     let p = Project::new();
     let link = p.path("link");
-    symlink(p.path("project"), &link).unwrap();
+    symlink(&p.path("project"), &link).unwrap();
     let config = p.load(&[("UNITY_PROJECT_PATH", &link)]);
     assert_eq!(config.unity_project_path, p.path("project"));
 }

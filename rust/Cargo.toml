@@ -52,6 +52,8 @@ thiserror = "2"
 tree-sitter = "=0.26.9"
 tokio = { version = "1", default-features = false }
 url = "2"
+# Only where `std` does not reach Windows: links, renames and process ids as libuv does them.
+windows-sys = "0.61"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

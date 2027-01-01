@@ -52,7 +52,15 @@ pub fn mkdir(root: &TempDir, rel: &str) -> String {
 }
 
 pub fn set_mtime(path: &str, at: SystemTime) {
-    fs::File::open(path).unwrap().set_modified(at).unwrap();
+    // Windows sets a time only through a handle that may write.
+    let mut options = fs::File::options();
+    options.read(true).write(cfg!(windows));
+    #[cfg(windows)]
+    {
+        // `FILE_FLAG_BACKUP_SEMANTICS`, without which a directory is not opened.
+        std::os::windows::fs::OpenOptionsExt::custom_flags(&mut options, 0x0200_0000);
+    }
+    options.open(path).unwrap().set_modified(at).unwrap();
 }
 
 /// A captured frame of this run, stamped now: as in the originals, it counts for a guard built

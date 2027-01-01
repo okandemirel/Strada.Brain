@@ -97,7 +97,18 @@ fn write_text(file: &str, text: &[u16]) -> Result<(), MetaError> {
     let bytes = String::from_utf16_lossy(text);
     let failed =
         |e: io::Error, at: String| MetaError::Write(format!("{}, {at}", node_fs::reason(&e)));
-    let mut open = fs::File::create(file).map_err(|e| failed(e, format!("open '{file}'")))?;
+    let mut open = fs::File::create(file).map_err(|e| {
+        // Windows refuses a folder here with an access error; Node's `open` calls it `EISDIR`.
+        let e = if cfg!(windows)
+            && e.kind() == io::ErrorKind::PermissionDenied
+            && fs::metadata(file).is_ok_and(|m| m.is_dir())
+        {
+            node_fs::node_error("EISDIR")
+        } else {
+            e
+        };
+        failed(e, format!("open '{file}'"))
+    })?;
     io::Write::write_all(&mut open, bytes.as_bytes()).map_err(|e| failed(e, "write".to_owned()))
 }
 
@@ -236,7 +247,7 @@ pub fn meta_path_for(file_path: &str) -> String {
 pub const UNITY_EXCLUDED_DIRS: [&str; 5] = ["Library", "Temp", "Logs", "obj", "Builds"];
 
 fn real_path(of: &str) -> Option<String> {
-    fs::canonicalize(Path::new(of))
+    sb_log::node_fs::canonicalize(Path::new(of))
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
 }
@@ -262,7 +273,7 @@ fn real_file_form(file_path: &str) -> String {
     loop {
         if let Some(mut real) = real_path(&existing) {
             for name in rest.iter().rev() {
-                real.push('/');
+                real.push(path::SEP);
                 real.push_str(name);
             }
             return path::normalize(&real);
@@ -292,7 +303,7 @@ pub fn should_generate_meta(file_path: &str, project_path: &str) -> bool {
             if relative.is_empty() || relative.starts_with("..") || path::is_absolute(&relative) {
                 continue;
             }
-            let mut segments = relative.split('/');
+            let mut segments = relative.split(path::SEP);
             return segments.next() == Some("Assets")
                 && !segments.any(|s| UNITY_EXCLUDED_DIRS.contains(&s));
         }

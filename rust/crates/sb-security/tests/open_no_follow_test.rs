@@ -1,6 +1,5 @@
 //! `src/security/open-no-follow.test.ts`. As there, the opens here leave `O_NOFOLLOW` out,
 //! and a link is swapped in between the check and the open.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod paths_common;
@@ -54,7 +53,12 @@ fn write_inside(project: &str, target: &str, content: &str, exclusive: bool) -> 
 fn read_no_follow(path: &str) -> Result<String, Error> {
     let path = path.to_owned();
     on_spine(async move {
-        let handle = open_no_follow(path, libc::O_RDONLY | libc::O_NONBLOCK, None).await?;
+        // Windows has no `O_NONBLOCK`.
+        #[cfg(unix)]
+        let flags = libc::O_RDONLY | libc::O_NONBLOCK;
+        #[cfg(not(unix))]
+        let flags = libc::O_RDONLY;
+        let handle = open_no_follow(path, flags, None).await?;
         let mut text = String::new();
         (&*handle).read_to_string(&mut text).unwrap();
         Ok(text)

@@ -13,7 +13,11 @@ use std::rc::Rc;
 use sb_replay::{Case, Outcome, load, replay};
 
 /// Real commands run side by side, scripted ones one after another, as in the recording.
-fn play(cases: &[Case]) {
+fn play(mut cases: Vec<Case>) {
+    // The real commands of the recordings are POSIX shell; `windows_spawn_test.rs` has the
+    // real ones of Windows.
+    cases.retain(|case| cfg!(unix) || case.op != "real");
+    let cases = &cases[..];
     let inputs: Vec<(String, String, sb_js::json::Value)> = cases
         .iter()
         .map(|case| (case.name.clone(), case.op.clone(), case.input.clone()))
@@ -69,12 +73,12 @@ fn every_recorded_scenario_plays_the_same() {
     for path in paths {
         let cases = load(&path).unwrap();
         assert!(!cases.is_empty());
-        play(&cases);
+        play(cases);
     }
 }
 
 #[test]
 #[cfg(target_os = "linux")]
 fn what_linux_decides_plays_the_same() {
-    play(&load(&fixtures().join("linux.json")).unwrap());
+    play(load(&fixtures().join("linux.json")).unwrap());
 }

@@ -186,7 +186,7 @@ pub struct Folder {
 impl Folder {
     pub fn new() -> Self {
         let dir = TempDir::new().expect("a temporary folder");
-        let root = fs::canonicalize(dir.path())
+        let root = sb_log::node_fs::canonicalize(dir.path())
             .expect("its real path")
             .to_string_lossy()
             .into_owned();
@@ -215,9 +215,9 @@ impl Folder {
         fs::remove_file(self.path(rel)).expect("a file to remove");
     }
 
+    #[cfg(unix)]
     pub fn mode(&self, rel: &str, mode: u32) {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(self.path(rel), fs::Permissions::from_mode(mode)).expect("chmod");
+        sb_log::node_fs::set_mode(self.path(rel), mode).expect("chmod");
     }
 
     /// Makes every later write of a chunk fail, as a full disk would.
@@ -249,6 +249,7 @@ pub fn keep_warnings() {
 }
 
 /// Whether permissions stop this process; root reads what they forbid.
+#[cfg(unix)]
 pub fn permissions_bind() -> bool {
     let folder = Folder::new();
     folder.write("locked", "x");

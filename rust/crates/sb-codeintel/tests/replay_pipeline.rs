@@ -17,7 +17,7 @@ use sb_codeintel::intelligence::framework::framework_types::*;
 use sb_config::config::strada_deps::StradaDepsStatus;
 use sb_js::json::Value;
 use sb_log::{create_logger, get_logger};
-use sb_replay::{Outcome, TempDir, assert_replay, object};
+use sb_replay::{Outcome, TempDir, object};
 use sb_rt::Task;
 use sb_sqlite::Db;
 use world::*;
@@ -48,7 +48,7 @@ fn mask(v: &Value, roots: &[String]) -> Value {
         Value::String(t) => {
             let mut t = t.to_string_lossy();
             for root in roots {
-                t = t.replace(root, "$T");
+                t = common::masked(&t, root, &[]);
             }
             let t = replace_all(&t, r"\.clone-\d+-\d+", ".clone-N");
             let t = replace_all(
@@ -105,10 +105,7 @@ fn run_world(input: &Value) -> Value {
 
 fn run_steps(input: &Value) -> Value {
     let dir = TempDir::new().unwrap();
-    let root = std::fs::canonicalize(dir.path())
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
+    let root = dir.path();
     write_tree(&root, input.get("files").unwrap());
     std::fs::create_dir_all(format!("{root}/project")).unwrap();
     // SAFETY: one test in this binary, and no other thread reads the environment here.
@@ -271,7 +268,7 @@ fn the_pipeline_replays() {
     let _git = fake_git();
     create_logger("debug", &logs.join("w3ci2p.log")).unwrap();
     for file in ["pipeline.json", "check_pipeline.json"] {
-        assert_replay(&fixtures().join(file), |case| {
+        replay_worlds(&fixtures().join(file), |case| {
             if case.op == "ignored" {
                 return Outcome::ok(list(
                     array(&case.input)

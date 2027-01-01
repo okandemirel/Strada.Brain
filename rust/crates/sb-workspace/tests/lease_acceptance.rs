@@ -7,6 +7,8 @@ mod common;
 #[path = "common/lease.rs"]
 mod lease;
 
+use common::Slashed as _;
+use common::native;
 use common::*;
 use lease::*;
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLeaseKind;
@@ -26,7 +28,7 @@ struct World {
 
 fn world() -> World {
     let temp = TempDir::new().unwrap();
-    let (source, lease_root) = (temp.join("source"), temp.join("leases"));
+    let (source, lease_root) = (native(temp.join("source")), native(temp.join("leases")));
     std::fs::create_dir_all(&lease_root).unwrap();
     put(&source, "Assets/Scripts/Existing.cs", "original");
     World {
@@ -121,7 +123,7 @@ fn a_new_check_the_worker_wrote_is_not_published_is_reported_and_its_bytes_are_k
         put(&lease.path(), &planted, "Assert.Pass();");
         put(&lease.path(), ROUTE, "route");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert!(!exists(&w.source, &planted));
@@ -150,7 +152,7 @@ fn an_edited_check_is_not_published_and_its_commit_is_not_replayed_the_rest_of_t
         put(&lease.path(), ROUTE, "route");
         commit_all(&lease.path(), "feat: route, and make the jump check pass");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(read(&w.source, CHECK), CANONICAL);
@@ -196,7 +198,7 @@ fn an_edit_the_worker_committed_and_then_took_back_never_enters_the_project_s_hi
         put(&lease.path(), CHECK, CANONICAL);
         commit_all(&lease.path(), "chore: put the check back");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(read(&w.source, CHECK), CANONICAL);
@@ -242,13 +244,14 @@ fn holds_when_the_project_is_reached_through_a_symlink_and_a_link_in_it_leads_in
         let checks = format!("{}/Assets/Scripts/Checks", lease.path());
         match std::fs::symlink_metadata(&checks) {
             Ok(found) if found.is_dir() => std::fs::remove_dir_all(&checks).unwrap(),
-            Ok(_) => std::fs::remove_file(&checks).unwrap(),
+            // `unlink`, which takes a link to a folder away on Windows too.
+            Ok(_) => sb_log::node_fs::remove_file(&checks).unwrap(),
             Err(_) => {}
         }
         put(&lease.path(), &through, "Assert.Pass();");
         put(&lease.path(), ROUTE, "route");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(
@@ -281,7 +284,7 @@ fn holds_on_a_git_worktree_lease_of_a_project_reached_through_a_symlink() {
         put(&lease.path(), ROUTE, "route");
         commit_all(&lease.path(), "feat: route, and make the jump check pass");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(
@@ -307,7 +310,7 @@ fn holds_however_the_folder_s_name_is_cased_before_the_campaign_has_created_it()
         let planted = "Assets/stradaACCEPTANCE/M1/Acceptance_M1.cs".to_owned();
         put(&lease.path(), &planted, "Assert.Pass();");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(result.refused_system_owned, Some(vec![planted]));
@@ -325,7 +328,7 @@ fn an_untouched_seeded_check_is_neither_a_conflict_nor_a_refusal() {
         let lease = manager.acquire_lease(labelled()).await.unwrap();
         put(&lease.path(), ROUTE, "route");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(result.conflicts, Vec::<String>::new());
@@ -352,7 +355,7 @@ fn a_deleted_check_stays_in_the_project_even_where_every_commit_that_touched_it_
         }
         commit_all(&lease.path(), "chore: remove the checks that fail");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         lease.release().await.unwrap();
 
         assert_eq!(read(&w.source, CHECK), CANONICAL);

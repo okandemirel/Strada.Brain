@@ -82,7 +82,7 @@ pub fn module_candidates(package_root: &str, relative: &str) -> [String; 2] {
 
 fn is_trusted_package_root(package_root: &str) -> bool {
     let manifest = join(&[package_root, "package.json"]);
-    let Ok(bytes) = std::fs::read(manifest) else {
+    let Ok(bytes) = std::fs::read(sb_log::node_fs::named(&manifest)) else {
         return false;
     };
     let text = String::from_utf8_lossy(&bytes);

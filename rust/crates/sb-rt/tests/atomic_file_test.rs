@@ -157,3 +157,21 @@ fn formats_the_timestamp_predictably() {
         "/x/memory.json.corrupt-2026-09-25T10-11-12-345Z"
     );
 }
+
+/// To Node `a.txt.` is another file than `a.txt`, and a mode without the owner's write bit makes
+/// a read-only file.
+#[cfg(windows)]
+#[test]
+fn names_and_modes_are_those_node_gives_on_windows() {
+    let dir = TempDir::new().unwrap();
+    let (plain, dotted) = (dir.join("a.txt"), dir.join("a.txt."));
+    fs::write(&plain, "old").unwrap();
+    let options = AtomicWriteOptions { mode: Some(0o400) };
+    write_file_atomic_sync(&dotted, b"new", options).unwrap();
+    assert_eq!(fs::read_to_string(&plain).unwrap(), "old");
+    let written = sb_log::node_fs::named(&dotted);
+    assert_eq!(fs::read_to_string(&written).unwrap(), "new");
+    let mode = sb_log::node_fs::mode_of(&fs::metadata(&written).unwrap());
+    sb_log::node_fs::set_mode(&dotted, 0o600).unwrap();
+    assert_eq!(mode & 0o777, 0o444);
+}

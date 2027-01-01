@@ -18,7 +18,7 @@ import {
 } from "../../../../src/agents/autonomy/strada-conformance.js";
 import { inertKind, measureProjectChecks, notEnteredAs } from "../../../../src/agents/autonomy/verifier-pipeline-project-checks.js";
 import { notDeliveredReport } from "../../../../src/agents/not-delivered-report.js";
-import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson, maskDir, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
 const record = recorder("sb-verify/W4-VER2");
 const seed = Number(process.env.SB_SEED ?? 4202);
@@ -246,7 +246,7 @@ for (let i = 0; i < 200; i++) {
     try {
       build(dir, entries);
       const found = measureProjectChecks(dir, limits, undefined, writes);
-      return found === null ? null : JSON.parse(JSON.stringify(found).split(dir).join("$T"));
+      return found === null ? null : JSON.parse(maskDir(JSON.stringify(found), dir));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -344,13 +344,13 @@ async function runGuard(deps: unknown, options: Record<string, unknown>, steps: 
   const guard = new StradaConformanceGuard((deps ?? undefined) as never, opts as never);
   const out: unknown[] = [];
   let last: unknown = null;
-  const mask = (v: unknown): unknown => v === undefined ? null : JSON.parse(JSON.stringify(v).split(dir).join("$T"));
+  const mask = (v: unknown): unknown => v === undefined ? null : JSON.parse(maskDir(JSON.stringify(v), dir));
   const run = async (step: Step) => {
     const [op, a, b, c, d, e] = step as [string, never, never, never, never, never];
     if (op === "write") { build(dir, [["file", a, b]]); const at = new Date(born + ((c as number | undefined) ?? 0)); try { utimesSync(join(dir, a), at, at); } catch { /* not a file */ } }
     else if (op === "age") { const at = new Date(born + (b as number)); try { utimesSync(join(dir, a), at, at); } catch { /* gone */ } }
     else if (op === "rm") rmSync(join(dir, a), { recursive: true, force: true });
-    else if (op === "track") guard.trackToolCall(a, JSON.parse(JSON.stringify(b).split("$T").join(dir)), c, d, (e ?? undefined) as never);
+    else if (op === "track") guard.trackToolCall(a, JSON.parse(JSON.stringify(b).split("$T").join(inJson(dir))), c, d, (e ?? undefined) as never);
     else if (op === "prompt") { const p = mask(guard.getPrompt()); out.push(p !== null && p === last ? "=" : p); last = p; }
     else if (op === "unmet") out.push(mask(guard.unmetDeliveryConditions()));
     else if (op === "review") out.push(guard.needsConformanceReview());
@@ -363,7 +363,7 @@ async function runGuard(deps: unknown, options: Record<string, unknown>, steps: 
       try {
         await run(step);
       } catch (error) {
-        out.push({ threw: String((error as Error).message).split(dir).join("$T") });
+        out.push({ threw: maskDir(String((error as Error).message), dir) });
       }
     }
     return out;

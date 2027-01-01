@@ -81,6 +81,10 @@ fn each_planted_effect_is_reported_and_named() {
         ("hardlink", &["hard links"]),
     ];
     for (plant, places) in planted {
+        // Windows keeps no mode bits: the plant changes nothing there.
+        if cfg!(windows) && plant == "mode" {
+            continue;
+        }
         let port = stand_in("effects.mjs").env("PLANT", plant);
         let port = bench.run(&port, &input()).unwrap();
         let found = differences(&original, &port);
@@ -188,6 +192,7 @@ fn a_child_that_outlives_the_program_is_reported_and_ended() {
     assert!(!std::path::Path::new(&late).exists());
 }
 
+#[cfg(unix)] // the assertions are Unix modes that shut their owner out
 #[test]
 fn what_nobody_may_read_or_write_is_compared_and_cleared_away() {
     let bench = bench();

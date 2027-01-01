@@ -20,11 +20,25 @@ pub(crate) fn exists(file: &str) -> bool {
     fs::metadata(file).is_ok()
 }
 
+/// Whether an open was refused only because it asked for a directory: Windows refuses it here,
+/// while Node's open takes a directory and its read fails with `EISDIR`.
+pub(crate) fn is_directory_refusal(error: &io::Error, file: &str) -> bool {
+    cfg!(windows)
+        && error.kind() == io::ErrorKind::PermissionDenied
+        && fs::metadata(file).is_ok_and(|m| m.is_dir())
+}
+
 /// `readFileSync`.
 pub(crate) fn read(file: &str) -> Result<Vec<u8>, StoreError> {
     let mut data = Vec::new();
     fs::File::open(file)
-        .map_err(|error| StoreError::fs(&error, &format!("open '{file}'")))?
+        .map_err(|error| {
+            if is_directory_refusal(&error, file) {
+                StoreError::fs(&node_fs::node_error("EISDIR"), "read")
+            } else {
+                StoreError::fs(&error, &format!("open '{file}'"))
+            }
+        })?
         .read_to_end(&mut data)
         .map_err(|error| StoreError::fs(&error, "read"))?;
     Ok(data)
@@ -38,7 +52,15 @@ pub(crate) fn read_text(file: &str) -> Result<String, StoreError> {
 /// `writeFileSync`.
 pub(crate) fn write(file: &str, data: &[u8]) -> Result<(), StoreError> {
     fs::File::create(file)
-        .map_err(|error| StoreError::fs(&error, &format!("open '{file}'")))?
+        .map_err(|error| {
+            // Of a directory Node says `EISDIR` on every system.
+            let error = if is_directory_refusal(&error, file) {
+                node_fs::node_error("EISDIR")
+            } else {
+                error
+            };
+            StoreError::fs(&error, &format!("open '{file}'"))
+        })?
         .write_all(data)
         .map_err(|error| StoreError::fs(&error, "write"))
 }

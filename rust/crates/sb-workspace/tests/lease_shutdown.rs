@@ -6,6 +6,7 @@ mod common;
 #[path = "common/lease.rs"]
 mod lease;
 
+use common::native;
 use std::rc::Rc;
 
 use common::*;
@@ -18,7 +19,7 @@ const WORK: &str = "Assets/Modules/WidgetShop/Tests/Runtime/DomainModelTests.cs"
 
 fn repo() -> (TempDir, String, String) {
     let temp = TempDir::new().unwrap();
-    let (root, leases) = (temp.join("project"), temp.join("leases"));
+    let (root, leases) = (native(temp.join("project")), native(temp.join("leases")));
     init_repo(&root);
     put(&root, "Assets/Existing.cs", "// committed\n");
     commit_all(&root, "initial");

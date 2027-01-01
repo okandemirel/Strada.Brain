@@ -179,10 +179,20 @@ pub fn log(line: impl Into<String>) {
 pub fn mask(dir: &str) {
     take_log_lines();
     EVENTS.with_borrow_mut(|events| {
-        events
-            .iter_mut()
-            .for_each(|line| *line = line.replace(dir, "<dir>"));
+        events.iter_mut().for_each(|line| *line = masked(line, dir));
     });
+}
+
+/// `line` with `dir` as `<dir>`. On Windows the folder is written with `\`, doubled inside
+/// JSON, and the cases, recorded on Unix, have `/` below it.
+fn masked(line: &str, dir: &str) -> String {
+    if !cfg!(windows) {
+        return line.replace(dir, "<dir>");
+    }
+    line.replace(&dir.replace('\\', r"\\"), "<dir>")
+        .replace(dir, "<dir>")
+        .replace(r"<dir>\\nested\\", "<dir>/nested/")
+        .replace(r"<dir>\nested\", "<dir>/nested/")
 }
 
 pub fn events() -> Vec<String> {

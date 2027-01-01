@@ -33,7 +33,6 @@ golden-run = [
 sb-app = { path = "../sb-app", optional = true }
 sb-channels = { path = "../sb-channels", optional = true }
 sb-config = { workspace = true, optional = true }
-sb-log = { path = "../sb-log" }
 sb-orchestrate = { path = "../sb-orchestrate", optional = true }
 sb-toolset = { path = "../sb-toolset", optional = true }
 sb-verify = { path = "../sb-verify", optional = true }
@@ -44,6 +43,7 @@ sb-contracts.workspace = true
 sb-engine = { path = "../sb-engine" }
 sb-values.workspace = true
 sb-js.workspace = true
+sb-log = { path = "../sb-log" }
 sb-net.workspace = true
 sb-rt.workspace = true
 sb-security.workspace = true

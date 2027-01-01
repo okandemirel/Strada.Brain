@@ -33,7 +33,13 @@ fn the_flags_parse_as_the_originals() {
     let recorded = recorded();
     let cwd = common::repository().to_string_lossy().into_owned();
     let parent = sb_js::path::dirname(&cwd);
-    let masked = |p: String| p.replace(&cwd, "<CWD>").replace(&parent, "<PARENT>");
+    // On Windows a resolved path is on the drive the tests run on.
+    let drive = cwd.get(..2).filter(|_| cfg!(windows)).map(str::to_owned);
+    let masked = |p: String| {
+        let p = p.replace(&cwd, "<CWD>").replace(&parent, "<PARENT>");
+        let off = drive.as_deref().and_then(|d| p.strip_prefix(d));
+        slashed(off.map(str::to_owned).unwrap_or(p))
+    };
     each(&cases(&recorded, "args"), |case| {
         let mut out = Vec::new();
         match parse_acceptance_args(&strings(case.get("argv").unwrap()), &cwd) {
@@ -190,19 +196,37 @@ fn the_scenario_table_is_the_originals() {
     }
 }
 
+/// Windows' `path.join` writes `\\`; the cases, recorded on Unix, have `/`.
+fn slashed(path: String) -> String {
+    if cfg!(windows) {
+        path.replace('\\', "/")
+    } else {
+        path
+    }
+}
+
 #[test]
 fn the_child_environment_is_the_originals() {
     let recorded = recorded();
     let case = cases(&recorded, "smoke-env")[0];
     let want_sandbox = case.get("sandbox").unwrap();
     let sandbox = smoke::create_smoke_sandbox("/t/root");
-    assert_eq!(sandbox.home, text(want_sandbox, "home"));
-    assert_eq!(sandbox.strada_home, text(want_sandbox, "stradaHome"));
-    assert_eq!(sandbox.install_root, text(want_sandbox, "installRoot"));
-    assert_eq!(sandbox.git_config, text(want_sandbox, "gitConfig"));
+    assert_eq!(slashed(sandbox.home.clone()), text(want_sandbox, "home"));
+    assert_eq!(
+        slashed(sandbox.strada_home.clone()),
+        text(want_sandbox, "stradaHome")
+    );
+    assert_eq!(
+        slashed(sandbox.install_root.clone()),
+        text(want_sandbox, "installRoot")
+    );
+    assert_eq!(
+        slashed(sandbox.git_config.clone()),
+        text(want_sandbox, "gitConfig")
+    );
     let given = pairs(case.get("given")).into_iter().collect();
     let env = smoke::build_base_env(&given, "/t/root/memory", "/t/root/project", &sandbox);
-    let mut got: Vec<(String, String)> = env.into_iter().collect();
+    let mut got: Vec<(String, String)> = env.into_iter().map(|(k, v)| (k, slashed(v))).collect();
     let mut want = pairs(case.get("env"));
     got.sort();
     want.sort();

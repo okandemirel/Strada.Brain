@@ -58,7 +58,7 @@ struct Executor {
 fn result(success: bool) -> DeployResult {
     DeployResult {
         success,
-        exit_code: Some(i32::from(!success)),
+        exit_code: Some(i64::from(!success)),
         signal: None,
         stdout: "Deployed!".into(),
         stderr: "".into(),

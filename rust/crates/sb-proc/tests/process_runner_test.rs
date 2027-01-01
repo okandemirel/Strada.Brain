@@ -2,8 +2,9 @@
 
 // Test code may unwrap.
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
-#![cfg(unix)]
 
+// Unix only: only the shell cases are timed.
+#[cfg(unix)]
 use std::time::Instant;
 
 use sb_proc::utils::process_runner::{RunOptions, RunResult, run_process};
@@ -33,6 +34,8 @@ fn run(options: RunOptions) -> RunResult {
     sb_rt::run(async move { run_process(options).await.unwrap() }).unwrap()
 }
 
+// Unix only: runs a real `/bin/bash` pipeline.
+#[cfg(unix)]
 #[test]
 fn stops_waiting_for_a_grandchild_holding_the_pipe_open() {
     let started = Instant::now();
@@ -41,6 +44,8 @@ fn stops_waiting_for_a_grandchild_holding_the_pipe_open() {
     assert!(started.elapsed().as_millis() < 4000);
 }
 
+// Unix only: mode bit, `#!/bin/bash` script and `pgrep`.
+#[cfg(unix)]
 #[test]
 fn leaves_nothing_of_the_command_running() {
     let dir = TempDir::new().unwrap();
@@ -66,6 +71,8 @@ fn leaves_nothing_of_the_command_running() {
     assert_eq!(survivors.stdout.trim(), "0");
 }
 
+// Unix only: runs a real `/bin/sh -c`.
+#[cfg(unix)]
 #[test]
 fn still_reports_an_ordinary_command_normally() {
     let result = run(sh("echo hello", 5000.0));
@@ -74,6 +81,8 @@ fn still_reports_an_ordinary_command_normally() {
     assert_eq!(result.exit_code, 0);
 }
 
+// Unix only: runs a real `/bin/sh -c`.
+#[cfg(unix)]
 #[test]
 fn carries_a_failing_commands_exit_code() {
     let result = run(sh("exit 3", 5000.0));
@@ -81,6 +90,8 @@ fn carries_a_failing_commands_exit_code() {
     assert!(!result.timed_out);
 }
 
+// Unix only: a shell `trap` on SIGTERM.
+#[cfg(unix)]
 #[test]
 fn reports_a_timeout_as_exit_code_124_even_when_the_killed_command_exits_with_a_code_of_its_own() {
     let result = run(sh(
@@ -92,6 +103,8 @@ fn reports_a_timeout_as_exit_code_124_even_when_the_killed_command_exits_with_a_
     assert_eq!(result.exit_code, 124);
 }
 
+// Unix only: the grandchild leaves the process group with `setsid`.
+#[cfg(unix)]
 #[test]
 fn answers_anyway_rather_than_waiting_on_the_pipe() {
     let started = Instant::now();
@@ -114,6 +127,8 @@ fn answers_anyway_rather_than_waiting_on_the_pipe() {
 }
 
 /// 1000 lines of `LINE nnnn ` and 56 x's: 67 characters each.
+// Unix only: `/bin/sh` running `awk`.
+#[cfg(unix)]
 fn lines(to: &str) -> RunOptions {
     sh(
         &format!(
@@ -125,6 +140,8 @@ fn lines(to: &str) -> RunOptions {
 }
 
 /// The marker's four numbers, and where it starts and ends.
+// Unix only: reads the output of the `/bin/sh` cases only.
+#[cfg(unix)]
 fn marker(text: &str, stream: &str) -> ([usize; 4], usize, usize) {
     let start = text.find("\n[… ").expect("no truncation marker");
     let end = start + text[start..].find("…]\n").unwrap() + "…]\n".len();
@@ -139,6 +156,8 @@ fn marker(text: &str, stream: &str) -> ([usize; 4], usize, usize) {
     (numbers.try_into().unwrap(), start, end)
 }
 
+// Unix only: `/bin/sh` running `awk`.
+#[cfg(unix)]
 #[test]
 fn keeps_the_head_and_the_tail_and_marks_and_counts_the_dropped_middle() {
     let mut all = lines("");
@@ -165,6 +184,8 @@ fn keeps_the_head_and_the_tail_and_marks_and_counts_the_dropped_middle() {
     assert_eq!(capped.stderr_dropped, 0);
 }
 
+// Unix only: `/bin/sh` running `awk`.
+#[cfg(unix)]
 #[test]
 fn applies_the_same_to_stderr() {
     let result = run(lines(">&2"));
@@ -176,6 +197,8 @@ fn applies_the_same_to_stderr() {
     assert_eq!(result.stdout_dropped, 0);
 }
 
+// Unix only: runs a real `/bin/sh -c`.
+#[cfg(unix)]
 #[test]
 fn decodes_a_multi_byte_character_split_across_two_reads() {
     let result = run(sh("printf '\\305'; sleep 0.15; printf '\\237'", 10_000.0));
@@ -183,6 +206,8 @@ fn decodes_a_multi_byte_character_split_across_two_reads() {
     assert_eq!(result.stdout, "ş");
 }
 
+// Unix only: runs a real `/bin/sh -c`.
+#[cfg(unix)]
 #[test]
 fn never_cuts_an_astral_character_in_half_at_the_capture_limit() {
     let mut o = sh(
@@ -199,6 +224,8 @@ fn never_cuts_an_astral_character_in_half_at_the_capture_limit() {
     assert!(result.stdout.ends_with("😀😀"));
 }
 
+// Unix only: runs a real `/bin/sh -c`.
+#[cfg(unix)]
 #[test]
 fn leaves_output_within_the_cap_untouched_and_unmarked() {
     let result = run(sh("echo hello", 5000.0));
@@ -207,6 +234,8 @@ fn leaves_output_within_the_cap_untouched_and_unmarked() {
     assert_eq!(result.stderr_dropped, 0);
 }
 
+// Unix only: `/bin/sh`, and signal 0 to look for the process.
+#[cfg(unix)]
 #[test]
 fn a_cancelled_command_is_killed_and_reported_as_cancelled_rather_than_as_a_timeout() {
     let dir = TempDir::new().unwrap();

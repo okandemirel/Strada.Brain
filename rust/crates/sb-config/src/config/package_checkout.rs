@@ -8,7 +8,7 @@ pub const SUBMODULE_INIT_COMMAND: &str = "git submodule update --init --recursiv
 
 /// `existsSync`.
 pub fn exists_sync(path: &str) -> bool {
-    std::fs::metadata(path).is_ok()
+    sb_log::node_fs::exists(path)
 }
 
 /// A package directory without the `package.json` Unity loads it by. `exists` is

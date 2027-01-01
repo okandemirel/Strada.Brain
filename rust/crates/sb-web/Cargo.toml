@@ -49,6 +49,9 @@ base64 = "0.22"
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "sync"] }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Threading"] }
+
 [dev-dependencies]
 sb-web = { path = ".", features = ["test-hooks"] }
 sb-testkit = { path = "../sb-testkit" }

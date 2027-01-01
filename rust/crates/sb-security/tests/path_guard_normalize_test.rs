@@ -1,5 +1,4 @@
 //! `src/security/path-guard-normalize.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use sb_security::security::path_guard::{NormalizedPath, PathApi, normalize_tool_path_input};

@@ -45,6 +45,11 @@ fn owner_file_records_live_pid(file: &str) -> bool {
     process_is_there(pid as i32)
 }
 
+#[cfg(windows)]
+fn process_is_there(pid: i32) -> bool {
+    sb_log::node_process::kill(pid, 0).is_ok()
+}
+
 #[cfg(unix)]
 #[allow(unsafe_code)]
 fn process_is_there(pid: i32) -> bool {

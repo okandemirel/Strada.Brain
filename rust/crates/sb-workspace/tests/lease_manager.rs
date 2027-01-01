@@ -6,6 +6,7 @@ mod common;
 #[path = "common/lease.rs"]
 mod lease;
 
+use common::native;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -20,7 +21,7 @@ use sb_workspace::agents::multi::workspace_lease_manager::{
 
 /// Answers from a queue (then success with nothing) and keeps the calls.
 fn scripted(
-    answers: &[(i32, &str, &str)],
+    answers: &[(i64, &str, &str)],
 ) -> (WorkspaceCommandRunner, Rc<RefCell<Vec<Vec<String>>>>) {
     let calls: Rc<RefCell<Vec<Vec<String>>>> = Rc::default();
     let queue = Rc::new(RefCell::new(
@@ -57,7 +58,7 @@ impl Dirs {
         }
     }
     fn dir(&self, name: &str) -> String {
-        let dir = self.temp.join(name);
+        let dir = native(self.temp.join(name));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -210,7 +211,7 @@ fn can_be_forced_to_use_a_temp_copy_without_consulting_git() {
 fn can_derive_a_temp_copy_lease_from_an_existing_workspace_root() {
     let dirs = Dirs::new();
     let (project, root) = (dirs.dir("project"), dirs.dir("leases"));
-    let parent = format!("{root}/workspace-lease-derived-parent");
+    let parent = common::native(format!("{root}/workspace-lease-derived-parent"));
     put(&project, "base.txt", "project");
     put(&parent, "base.txt", "parent");
     put(&parent, "child.txt", "derived");

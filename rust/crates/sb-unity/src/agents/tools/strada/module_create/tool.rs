@@ -343,7 +343,10 @@ async fn create(request: &Request, project: &str, full_base: String) -> Result<M
         path::join(&parts)
     }));
     // `Promise.all`: every folder is asked for, whichever fails.
-    let made: Vec<_> = dirs.iter().map(std::fs::create_dir_all).collect();
+    let made: Vec<_> = dirs
+        .iter()
+        .map(|dir| std::fs::create_dir_all(sb_log::node_fs::named(dir)))
+        .collect();
     ready(made.into_iter().collect::<Result<(), _>>())
         .await
         .map_err(|e| AppError::new(e.to_string()))?;

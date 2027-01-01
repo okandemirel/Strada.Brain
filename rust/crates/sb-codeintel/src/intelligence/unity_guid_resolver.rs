@@ -114,7 +114,7 @@ fn read_file(file: &str) -> Ready<Result<String, ReadError>> {
 }
 
 fn real_path(of: &str) -> Ready<io::Result<String>> {
-    ready(fs::canonicalize(of).map(|p| p.to_string_lossy().into_owned()))
+    ready(sb_log::node_fs::canonicalize(of).map(|p| p.to_string_lossy().into_owned()))
 }
 
 fn stat(of: &str) -> Ready<io::Result<fs::Metadata>> {
@@ -222,7 +222,9 @@ impl Scan<'_> {
                 if !target_is_directory && !searchable(&entry.name) {
                     continue;
                 }
-                if target != self.project && !target.starts_with(&format!("{}/", self.project)) {
+                if target != self.project
+                    && !target.starts_with(&format!("{}{}", self.project, path::SEP))
+                {
                     let why = format!(
                         "symlink {relative}/{} leads outside the project; not read",
                         entry.name

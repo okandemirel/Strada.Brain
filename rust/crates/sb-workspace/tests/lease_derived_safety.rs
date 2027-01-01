@@ -6,6 +6,8 @@ mod common;
 #[path = "common/lease.rs"]
 mod lease;
 
+use common::Slashed as _;
+use common::native;
 use common::*;
 use lease::*;
 
@@ -17,7 +19,7 @@ struct Dirs {
 
 fn dirs() -> Dirs {
     let temp = TempDir::new().unwrap();
-    let (project, lease_root) = (temp.join("project"), temp.join("leases"));
+    let (project, lease_root) = (native(temp.join("project")), native(temp.join("leases")));
     std::fs::create_dir_all(&project).unwrap();
     std::fs::create_dir_all(&lease_root).unwrap();
     Dirs {
@@ -71,15 +73,11 @@ fn conflict_quarantine_lands_under_the_project_not_inside_the_parent_lease() {
         sb_rt::sleep(20.0).await;
         put(&parent, "shared.txt", "someone else");
 
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert!(result.conflicts.contains(&"shared.txt".to_owned()));
         // Survives the parent's deletion because it is under the project root.
-        assert!(
-            result
-                .conflicts_quarantined_under
-                .unwrap()
-                .starts_with(&project)
-        );
+        let under = result.conflicts_quarantined_under.unwrap();
+        assert!(std::path::Path::new(&under).starts_with(&project));
         let kept = std::fs::read_dir(format!("{project}/.strada/lease-conflicts")).unwrap();
         assert!(kept.count() > 0);
         lease.release().await.unwrap();
@@ -116,10 +114,10 @@ fn a_lease_whose_parent_is_gone_refuses_to_commit_rather_than_re_create_it_and_s
             .unwrap();
         put(&child.path(), "New.cs", "the delegate's file");
         // The caller publishes and releases first — the normal end of a task.
-        parent.commit().await.unwrap();
+        parent.commit().await.unwrap().slashed();
         parent.release().await.unwrap();
 
-        let result = child.commit().await.unwrap();
+        let result = child.commit().await.unwrap().slashed();
 
         assert_eq!(result.written, Vec::<String>::new());
         assert!(result.failed.join("\n").contains("no longer exists"));

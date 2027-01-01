@@ -85,7 +85,7 @@ pub struct Folder {
 impl Folder {
     pub fn new(files: &Value) -> Self {
         let dir = TempDir::new().unwrap();
-        let t = std::fs::canonicalize(dir.path())
+        let t = sb_log::node_fs::canonicalize(dir.path())
             .unwrap()
             .to_str()
             .unwrap()
@@ -94,6 +94,8 @@ impl Folder {
         for name in ["project", "home"] {
             std::fs::create_dir_all(folder.path(name)).unwrap();
         }
+        // Links are made last: Windows makes a link to a folder only when the folder is there.
+        let mut links = Vec::new();
         for file in array(files) {
             let path = folder.path(&text(&array(file)[0]));
             let content = &array(file)[1];
@@ -103,11 +105,12 @@ impl Folder {
             }
             std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
             match content.get("link") {
-                Some(target) => {
-                    std::os::unix::fs::symlink(folder.fill(&text(target)), &path).unwrap();
-                }
+                Some(target) => links.push((folder.fill(&text(target)), path)),
                 None => std::fs::write(&path, chunk(content)).unwrap(),
             }
+        }
+        for (target, path) in links {
+            sb_log::node_fs::symlink(&target, &path).unwrap();
         }
         folder
     }
@@ -140,18 +143,16 @@ impl Folder {
     /// The value with this folder and the process's folder masked.
     pub fn mask(&self, value: &Value) -> Value {
         let here = std::env::current_dir().unwrap();
-        let written = json::stringify(value)
-            .unwrap()
-            .replace(&self.t, "$T")
-            .replace(here.to_str().unwrap(), "$CWD");
+        let written = json::stringify(value).unwrap().to_string();
+        let written = sb_replay::mask_root(&written, &self.t, "$T");
+        let written = sb_replay::mask_root(&written, here.to_str().unwrap(), "$CWD");
         json::parse(&written).unwrap()
     }
 
     fn script(&self, name: &str, source: &str) {
-        use std::os::unix::fs::PermissionsExt;
         let path = self.path(&format!("bin/{name}"));
         std::fs::write(&path, source).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        sb_log::node_fs::set_mode(&path, 0o755).unwrap();
     }
 
     /// A `PATH` of one folder, holding the fake `name` of `world.ts` when it has an answer.
@@ -613,6 +614,7 @@ pub fn plain_tool(name: &str) -> Rc<dyn ITool> {
 pub fn skills_world(folder: &Folder) -> World {
     let env = ProcessEnv::from_entries(vec![
         ("HOME".into(), folder.path("home")),
+        ("USERPROFILE".into(), folder.path("home")),
         ("STRADA_HOME".into(), folder.path("home/.strada")),
     ]);
     World {
@@ -749,7 +751,8 @@ impl Project {
     }
 
     pub fn put_at(&self, root: &str, rel: &str, content: impl AsRef<[u8]>) -> String {
-        let full = format!("{root}/{rel}");
+        // As the tools name it, with the system's separator.
+        let full = sb_js::path::join(&[root, rel]);
         std::fs::create_dir_all(Path::new(&full).parent().unwrap()).unwrap();
         std::fs::write(&full, content).unwrap();
         full
@@ -760,7 +763,7 @@ impl Project {
     }
 
     pub fn link(&self, target: &str, rel: &str) {
-        std::os::unix::fs::symlink(target, format!("{}/{rel}", self.dir)).unwrap();
+        sb_log::node_fs::symlink(target, &format!("{}/{rel}", self.dir)).unwrap();
     }
 }
 

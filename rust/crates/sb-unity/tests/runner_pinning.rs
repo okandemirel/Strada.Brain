@@ -323,10 +323,9 @@ fn a_mesh_lift_loads_the_pinned_snapshot_and_never_the_repo_id() {
         sha('a')
     );
     put(&world.lock_path(), pin.as_bytes());
-    let snapshot = format!(
-        "{}/snapshots/{}",
-        hf_weights_dir(&spec_.weights_ref),
-        sha('a')
+    let snapshot = join(
+        &hf_weights_dir(&spec_.weights_ref),
+        &format!("snapshots/{}", sha('a')),
     );
     for name in weight_files(&spec_) {
         put(&join(&snapshot, &name), b"bytes");

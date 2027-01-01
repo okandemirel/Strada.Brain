@@ -31,6 +31,11 @@ type Replayed = Option<(CommitsReplayed, Option<ReviewedHistory>)>;
 
 type Env = Vec<(String, Option<String>)>;
 
+/// A path as git writes it, spelled as this platform does.
+fn to_native(posix: &str) -> String {
+    posix.replace('/', &path::SEP.to_string())
+}
+
 /// `{ ...env, KEY: value }`.
 fn with_var(mut env: Env, key: &str, value: &str) -> Env {
     match env.iter_mut().find(|(k, _)| k == key) {
@@ -102,7 +107,10 @@ pub(super) async fn replay_lease_commits(
     if !dot_git.is_ok_and(|found| found.is_file()) {
         return Ok(None);
     }
-    let held_prefixes: Vec<String> = held_rels.iter().map(|h| format!("{h}/")).collect();
+    let held_prefixes: Vec<String> = held_rels
+        .iter()
+        .map(|h| format!("{h}{}", path::SEP))
+        .collect();
     let is_held = |rel: &str| {
         held_rels.contains(rel) || held_prefixes.iter().any(|p| rel.starts_with(p.as_str()))
     };
@@ -223,7 +231,7 @@ pub(super) async fn replay_lease_commits(
         if entry.status == "D" {
             // The series ends by deleting it. A deletion that did not travel home holds every
             // earlier version back.
-            if !deleted_rels.contains(*file) {
+            if !deleted_rels.contains(&to_native(file)) {
                 withdrawn.insert((*file).to_owned());
             }
             continue;
@@ -280,7 +288,8 @@ pub(super) async fn replay_lease_commits(
                 if !posix_path.contains('/') && LEASE_SIDECAR_FILES.contains(&posix_path) {
                     continue;
                 }
-                let rel = posix_path;
+                let native = to_native(posix_path);
+                let rel = native.as_str();
                 if is_held(rel) {
                     continue;
                 }

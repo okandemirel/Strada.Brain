@@ -64,6 +64,22 @@ struct Laid {
     loaded: Option<Env>,
 }
 
+/// Whether two names are the same variable: to Windows, and so to its `process.env`, letter case
+/// says nothing.
+fn same_name(a: &str, b: &str) -> bool {
+    if cfg!(windows) {
+        a.eq_ignore_ascii_case(b)
+    } else {
+        a == b
+    }
+}
+
+impl Laid {
+    fn is_removed(&self, name: &str) -> bool {
+        self.removed.iter().any(|gone| same_name(gone, name))
+    }
+}
+
 static LAID: LazyLock<RwLock<Laid>> = LazyLock::new(RwLock::default);
 
 fn laid() -> RwLockReadGuard<'static, Laid> {
@@ -85,7 +101,8 @@ pub fn lay_env(env: &Env, removed: &[String]) {
     let mut laid = LAID.write().unwrap_or_else(PoisonError::into_inner);
     laid.set = set;
     laid.removed.extend(removed.iter().cloned());
-    laid.removed.retain(|name| !env.contains_key(name));
+    laid.removed
+        .retain(|name| !env.keys().any(|given| same_name(given, name)));
     if laid.loaded.is_none() {
         let loaded = text_env(vars_of(&laid));
         laid.loaded = Some(loaded);
@@ -97,10 +114,13 @@ fn vars_of(laid: &Laid) -> Vec<(OsString, OsString)> {
     let mut vars: Vec<(OsString, OsString)> = std::env::vars_os()
         .filter_map(|(name, value)| {
             let text = name.to_string_lossy();
-            if laid.removed.contains(text.as_ref()) {
+            if laid.is_removed(&text) {
                 return None;
             }
-            let value = added.remove(text.as_ref()).map_or(value, OsString::from);
+            let laid_as = added.keys().find(|k| same_name(k, &text)).cloned();
+            let value = laid_as
+                .and_then(|k| added.remove(&k))
+                .map_or(value, OsString::from);
             Some((name, value))
         })
         .collect();
@@ -148,11 +168,11 @@ pub fn apply_env(command: &mut Command) {
 /// `process.env[name]`.
 pub fn env_var_os(name: &str) -> Option<OsString> {
     let laid = laid();
-    if laid.removed.contains(name) {
+    if laid.is_removed(name) {
         return None;
     }
-    match laid.set.get(name) {
-        Some(value) => Some(value.into()),
+    match laid.set.iter().find(|(given, _)| same_name(given, name)) {
+        Some((_, value)) => Some(value.into()),
         None => std::env::var_os(name),
     }
 }
@@ -172,7 +192,10 @@ pub fn startup_env_var_os(name: &str) -> Option<OsString> {
 /// reads a variable as it is imported, whatever is loaded later.
 pub fn loaded_env_var_os(name: &str) -> Option<OsString> {
     match &laid().loaded {
-        Some(loaded) => loaded.get(name).map(Into::into),
+        Some(loaded) => loaded
+            .iter()
+            .find(|(given, _)| same_name(given, name))
+            .map(|(_, value)| value.into()),
         None => std::env::var_os(name),
     }
 }
@@ -183,9 +206,10 @@ pub fn loaded_env() -> Option<Env> {
     laid().loaded.clone()
 }
 
-/// `os.homedir()`: `HOME` when set, empty or not, else the account's.
+/// `os.homedir()`: `HOME` when set, empty or not, else the account's. On Windows it is
+/// `USERPROFILE` that counts.
 pub fn home_dir() -> String {
-    env_var_os("HOME")
+    env_var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(Into::into)
         .or_else(std::env::home_dir)
         .map(|p: std::path::PathBuf| p.to_string_lossy().into_owned())
@@ -219,7 +243,7 @@ pub fn resolve_launch_cwd(env: &Env, home_dir: &str) -> String {
 const PACKAGE_NAME: &str = "strada-brain";
 
 fn is_strada_package_root(dir: &str) -> bool {
-    let Ok(bytes) = std::fs::read(path::join(&[dir, "package.json"])) else {
+    let Ok(bytes) = std::fs::read(path::named(&path::join(&[dir, "package.json"]))) else {
         return false;
     };
     json::parse(&String::from_utf8_lossy(&bytes)).is_ok_and(|pkg| {
@@ -319,7 +343,7 @@ pub fn resolve_runtime_paths(options: &RuntimePathOptions) -> RuntimePaths {
     let source_checkout = options
         .source_checkout
         .or_else(|| explicit_source_checkout(env))
-        .unwrap_or_else(|| Path::new(&path::join(&[&install_root, ".git"])).exists());
+        .unwrap_or_else(|| path::named(&path::join(&[&install_root, ".git"])).exists());
     let config_root = if source_checkout {
         install_root.clone()
     } else {
@@ -359,7 +383,8 @@ impl fmt::Display for RuntimePathsError {
                 write!(f, "Source checkout runtime root does not exist: {root}")
             }
             RuntimePathsError::Mkdir { path, source } => {
-                write!(f, "{}, mkdir '{path}'", node_fs::reason(source))
+                let at = format!("mkdir '{path}'");
+                write!(f, "{}, {}", node_fs::reason(source), node_fs::call(&at))
             }
             RuntimePathsError::Chdir { from, to, source } => {
                 write!(f, "{}, chdir '{from}' -> '{to}'", node_fs::reason(source))
@@ -378,7 +403,7 @@ pub fn initialize_runtime_environment(
     let root = runtime.config_root.clone();
     let launch_cwd = safe_current_working_directory(&root);
 
-    if runtime.source_checkout && !Path::new(&root).exists() {
+    if runtime.source_checkout && !path::named(&root).exists() {
         return Err(RuntimePathsError::MissingRoot(root));
     }
     if !runtime.source_checkout {

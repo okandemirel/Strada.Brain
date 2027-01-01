@@ -283,16 +283,7 @@ fn build(dir: &str, kind: &str, path: &str, content: &str) {
     let _ = match kind {
         "dir" => std::fs::create_dir_all(&full),
         "bytes" => std::fs::write(&full, from_hex(content)),
-        "link" => {
-            #[cfg(unix)]
-            {
-                std::os::unix::fs::symlink(content, &full)
-            }
-            #[cfg(not(unix))]
-            {
-                Ok(())
-            }
-        }
+        "link" => sb_log::node_fs::symlink(content, &full),
         _ => std::fs::write(&full, content),
     };
 }
@@ -305,24 +296,68 @@ fn from_hex(digits: &str) -> Vec<u8> {
 }
 
 fn set_age(path: &str, born: f64, age: f64) {
-    if let Ok(file) = std::fs::File::open(path) {
+    // Windows sets a time only through a handle that may write.
+    let mut options = std::fs::File::options();
+    options.read(true).write(cfg!(windows));
+    // Windows opens a folder only with `FILE_FLAG_BACKUP_SEMANTICS`, and takes its time through
+    // a handle that may write its attributes (`FILE_WRITE_ATTRIBUTES`).
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x0200_0000);
+        if Path::new(path).is_dir() {
+            options.access_mode(0x0100);
+        }
+    }
+    let open = options.open(path);
+    if let Ok(file) = open {
         let at = UNIX_EPOCH + Duration::from_millis((born + age) as u64);
         let _ = file.set_modified(at);
     }
 }
 
+/// `dir` as it stands inside a JSON string: a Windows path has its `\\` doubled there.
+fn in_json(dir: &str) -> String {
+    let quoted = json::stringify(&Value::from(dir)).unwrap();
+    let inner = quoted.strip_prefix('"').and_then(|q| q.strip_suffix('"'));
+    inner.unwrap().to_owned()
+}
+
 fn masked(value: &Value, dir: &str) -> Value {
-    json::parse(&json::stringify(value).unwrap().replace(dir, "$T")).unwrap()
+    let text = json::stringify(value).unwrap();
+    // A module root is named with `/` whatever the system, as `moduleRootFor` writes it.
+    let text = text
+        .replace(&in_json(dir), "$T")
+        .replace(&dir.replace('\\', "/"), "$T");
+    let shown = json::parse(&text).unwrap();
+    if cfg!(windows) {
+        slashed(&shown)
+    } else {
+        shown
+    }
+}
+
+/// The paths under the folder with `/`, as recorded: the original's `path.join` gives `\\` on
+/// Windows.
+fn slashed(value: &Value) -> Value {
+    match value {
+        Value::String(x) if x.to_string_lossy().contains("$T") => {
+            Value::from(x.to_string_lossy().replace('\\', "/"))
+        }
+        Value::Array(items) => Value::Array(items.iter().map(slashed).collect()),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), slashed(v))).collect()),
+        other => other.clone(),
+    }
 }
 
 fn unmasked(value: &Value, dir: &str) -> Object {
     let text = json::stringify(&Value::Object(object_of(value))).unwrap();
-    object_of(&json::parse(&text.replace("$T", dir)).unwrap())
+    object_of(&json::parse(&text.replace("$T", &in_json(dir))).unwrap())
 }
 
 fn real_temp() -> (TempDir, String) {
     let temp = TempDir::new().unwrap();
-    let real = std::fs::canonicalize(temp.path()).unwrap();
+    let real = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     let real = real.to_string_lossy().into_owned();
     (temp, real)
 }
@@ -652,16 +687,42 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// On Windows a recorded path's own `\` (one a step gave as it is) is read as the answer is,
+/// which [`slashed`] wrote with `/`.
+fn assert_recorded(path: &Path) {
+    if !cfg!(windows) {
+        sb_replay::assert_replay(path, run);
+        return;
+    }
+    let mut cases = sb_replay::load_here(path).unwrap();
+    assert!(!cases.is_empty(), "{}: no cases", path.display());
+    for case in &mut cases {
+        if let Outcome::Ok(recorded) = &mut case.expect {
+            *recorded = slashed(recorded);
+        }
+    }
+    let report = sb_replay::replay(&cases, run);
+    if report.failed > 0 {
+        // The report shows the first difference; every case that differs is named.
+        let differ: Vec<&str> = cases
+            .iter()
+            .filter(|c| sb_replay::replay(std::slice::from_ref(*c), run).failed > 0)
+            .map(|c| c.name.as_str())
+            .collect();
+        panic!("{}: {report}\ndiffer: {differ:?}", path.display());
+    }
+}
+
 #[test]
 fn recorded_cases_replay() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-verify/W4-VER2");
-    sb_replay::assert_replay(&fixtures.join("cases.json"), run);
+    assert_recorded(&fixtures.join("cases.json"));
     let held_out = fixtures.join("heldout.json");
     if sb_replay::exists(&held_out) {
-        sb_replay::assert_replay(&held_out, run);
+        assert_recorded(&held_out);
     }
-    sb_replay::assert_replay(&fixtures.join("review.json"), run);
+    assert_recorded(&fixtures.join("review.json"));
     if let Ok(more) = std::env::var("SB_HELD_OUT") {
-        sb_replay::assert_replay(Path::new(&more), run);
+        assert_recorded(Path::new(&more));
     }
 }

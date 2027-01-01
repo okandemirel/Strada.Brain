@@ -1,6 +1,7 @@
 //! The calls that stand alone.
 
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
@@ -412,6 +413,16 @@ pub fn queue(input: &Value) -> Value {
     .unwrap()
 }
 
+/// A relative path with `/`, as the recording has it: on Windows the product gives `\`, as the
+/// original does there.
+fn slashed(path: &Path) -> String {
+    let path = path.to_str().unwrap();
+    match cfg!(windows) {
+        true => path.replace('\\', "/"),
+        false => path.to_owned(),
+    }
+}
+
 fn walk(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<Value>) {
     let mut entries: Vec<_> = std::fs::read_dir(dir)
         .unwrap()
@@ -422,7 +433,7 @@ fn walk(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<Value>) {
         if path.is_dir() {
             walk(root, &path, out);
         } else {
-            let relative = path.strip_prefix(root).unwrap().to_str().unwrap();
+            let relative = slashed(path.strip_prefix(root).unwrap());
             let content = std::fs::read_to_string(&path).unwrap();
             out.push(Value::Array(vec![relative.into(), content.as_str().into()]));
         }
@@ -446,7 +457,9 @@ pub fn archive(failures: &Value) -> Value {
             &base,
         );
         written.push(match path {
-            Ok(Some(path)) => path.strip_prefix(&format!("{base}/")).unwrap().into(),
+            Ok(Some(path)) => slashed(Path::new(&path).strip_prefix(&base).unwrap())
+                .as_str()
+                .into(),
             Ok(None) => Value::Null,
             Err(error) => error.message.as_str().into(),
         });

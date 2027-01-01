@@ -1,5 +1,4 @@
 //! `src/security/path-guard.test.ts`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod paths_common;
@@ -246,7 +245,7 @@ fn rewrites_a_checkout_path_into_the_lease_the_filesystem_root_included() {
     write(&owner, &root_record("/"));
     assert_eq!(
         redirect_real_checkout_path(&root, "/Assets/a").as_deref(),
-        Some("Assets/a")
+        Some(native("Assets/a").as_str())
     );
     assert_eq!(
         redirect_real_checkout_path(&root, "/").as_deref(),
@@ -259,7 +258,7 @@ fn rewrites_a_checkout_path_into_the_lease_the_filesystem_root_included() {
         .unwrap();
     assert_eq!(
         redirect_real_checkout_path(&root, "/Users/x/Game/Assets/a").as_deref(),
-        Some("Assets/a")
+        Some(native("Assets/a").as_str())
     );
     assert_eq!(
         redirect_real_checkout_path(&root, "/Users/x/Gamer/Assets/a"),

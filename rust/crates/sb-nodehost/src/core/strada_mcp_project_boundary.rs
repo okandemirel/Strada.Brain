@@ -21,7 +21,7 @@ pub fn canonical_path(path: &str) -> String {
     let absolute = resolved(path);
     let mut existing = absolute;
     let mut remainder = String::new();
-    while !std::path::Path::new(&existing).exists() {
+    while !sb_log::node_fs::exists(&existing) {
         let parent = dirname(&existing);
         if parent == existing {
             break;
@@ -31,7 +31,7 @@ pub fn canonical_path(path: &str) -> String {
         remainder = join(&[tail, &remainder]);
         existing = parent;
     }
-    let canonical = std::fs::canonicalize(&existing)
+    let canonical = sb_log::node_fs::canonicalize(&existing)
         .ok()
         .and_then(|p| p.into_os_string().into_string().ok())
         .unwrap_or(existing);

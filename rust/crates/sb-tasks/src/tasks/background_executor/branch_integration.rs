@@ -36,7 +36,7 @@ fn head(text: &str, max: usize) -> JsString {
 /// The `status` of a failed git call, or its `code`: a git that was killed has `null`.
 fn status_of(code: &ErrorCode) -> MetaValue {
     match code {
-        ErrorCode::Exit(code) => f64::from(*code).into(),
+        ErrorCode::Exit(code) => (*code as f64).into(),
         ErrorCode::Name(name) => name.clone().into(),
         ErrorCode::Null => MetaValue::Data(Value::Null),
     }

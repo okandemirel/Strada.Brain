@@ -31,7 +31,7 @@ use sb_contracts::vault::vault_interface::{IVault, VaultQuery};
 use sb_js::JsString;
 use sb_js::json::{Object, Value, parse_js};
 use sb_net::net::{Fetch, RequestInit};
-use sb_replay::{Case, Outcome, assert_replay, to_number};
+use sb_replay::{Case, Outcome, load_here, to_number};
 use sb_retrieval::vault::embedding_adapter::{EmbeddingProvider, VectorStore};
 use sb_rt::{date_now, set_immediate, start, yield_now};
 use sb_security::security::browser_security::FetchBody;
@@ -1972,6 +1972,15 @@ fn run_case(case: &Case) -> Outcome {
     Outcome::Ok(parse_js(&sb_js::json::stringify(&value).unwrap().into()).unwrap())
 }
 
+/// Whether the recorded answer holds only where `/` is `path.sep`: `isAtOrUnder` found a path
+/// below its root. Such a case is left out on Windows.
+fn under_by_slash(case: &Case) -> bool {
+    let given = |key| case.input.get(key).and_then(Value::as_str);
+    given("fn").is_some_and(|f| f.to_string_lossy() == "isAtOrUnder")
+        && given("candidate") != given("root")
+        && matches!(&case.expect, Outcome::Ok(Value::Bool(true)))
+}
+
 #[test]
 fn replays_the_recorded_cases() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-testkit/W8-KIT1");
@@ -1999,7 +2008,11 @@ fn replays_the_recorded_cases() {
                     }
                 }
             }
-            let report = assert_replay(&path, run_case);
+            let mut cases = load_here(&path).unwrap();
+            cases.retain(|case| !(cfg!(windows) && under_by_slash(case)));
+            assert!(!cases.is_empty(), "{}: no cases", path.display());
+            let report = sb_replay::replay(&cases, run_case);
+            assert!(report.failed == 0, "{}: {report}", path.display());
             eprintln!("{name}: {report}");
         }
     }

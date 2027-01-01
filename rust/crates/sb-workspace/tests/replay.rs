@@ -3,6 +3,8 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod common;
+
 use std::cell::{Cell, RefCell};
 use std::collections::{HashSet, VecDeque};
 use std::path::Path;
@@ -105,8 +107,7 @@ fn maybe_texts(v: &Value, key: &str) -> Option<Vec<String>> {
 // ---- worlds ----------------------------------------------------------------------------------------
 fn set_time(path: &str, seconds: f64) {
     let when = SystemTime::UNIX_EPOCH + Duration::from_secs_f64(seconds);
-    std::fs::File::open(path)
-        .unwrap()
+    common::for_times(path)
         .set_times(
             std::fs::FileTimes::new()
                 .set_accessed(when)
@@ -136,18 +137,27 @@ fn build(root: &str, steps: &Value) {
         if let Some(dir) = step.get("dir") {
             std::fs::create_dir_all(at(dir)).unwrap();
         } else if let Some(script) = step.get("mode") {
-            let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-            std::fs::set_permissions(at(script), runs).unwrap();
+            sb_log::node_fs::set_mode(at(script), 0o755).unwrap();
         } else if let Some(words) = step.get("git") {
             let words: Vec<String> = list(words).iter().map(at).collect();
             git(root, &words);
         } else if let Some(link) = step.get("link") {
             parent(&at(link));
-            std::os::unix::fs::symlink(at(field(step, "to")), at(link)).unwrap();
+            let mut to = at(field(step, "to"));
+            // The recording's folder outside the project is Unix's: Windows' own stands in.
+            if cfg!(windows) && to == "/usr" {
+                to = system_root();
+            }
+            sb_log::node_fs::symlink(&to, &at(link)).unwrap();
         } else {
             let file = at(field(step, "file"));
             parent(&file);
-            let content = step.get("text").map(at).unwrap_or_default();
+            // In a JSON file the root is written as JSON writes it.
+            let inside = |p: &Value| match file.ends_with(".json") {
+                true => text(p).replace("$T", &in_json(root)),
+                false => at(p),
+            };
+            let content = step.get("text").map(inside).unwrap_or_default();
             std::fs::write(file, content).unwrap();
         }
     }
@@ -159,8 +169,28 @@ fn build(root: &str, steps: &Value) {
     }
 }
 
+fn system_root() -> String {
+    std::env::var("SystemRoot").unwrap()
+}
+
+/// A link's target as the recording names it. On Windows Node stores an absolute target
+/// resolved, so one written `$T/../x` reads back beside the root; and `/usr` is stood in for.
+fn recorded_target(root: &str, to: String) -> String {
+    if !cfg!(windows) {
+        return to;
+    }
+    if to == system_root() {
+        return "/usr".to_owned();
+    }
+    let beside = std::path::Path::new(root).parent().unwrap();
+    match std::path::Path::new(&to).strip_prefix(beside) {
+        Ok(rest) if !to.starts_with(root) => format!("$T/../{}", rest.display()),
+        _ => to,
+    }
+}
+
 fn tree(root: &str) -> Value {
-    fn walk(dir: &str, prefix: &str, out: &mut Vec<Value>) {
+    fn walk(root: &str, dir: &str, prefix: &str, out: &mut Vec<Value>) {
         let mut names: Vec<String> = std::fs::read_dir(dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -172,13 +202,11 @@ fn tree(root: &str) -> Value {
             let meta = std::fs::symlink_metadata(&full).unwrap();
             if meta.is_symlink() {
                 let to = std::fs::read_link(&full).unwrap();
-                out.push(list_of(vec![
-                    s(&format!("{rel} ->")),
-                    s(&to.to_string_lossy()),
-                ]));
+                let to = recorded_target(root, to.to_string_lossy().into_owned());
+                out.push(list_of(vec![s(&format!("{rel} ->")), s(&to)]));
             } else if meta.is_dir() {
                 out.push(list_of(vec![s(&format!("{rel}/")), Value::Null]));
-                walk(&full, &format!("{rel}/"), out);
+                walk(root, &full, &format!("{rel}/"), out);
             } else {
                 let body = std::fs::read(&full).unwrap();
                 out.push(list_of(vec![s(&rel), s(&String::from_utf8_lossy(&body))]));
@@ -186,8 +214,34 @@ fn tree(root: &str) -> Value {
         }
     }
     let mut out = Vec::new();
-    walk(root, "", &mut out);
+    walk(root, root, "", &mut out);
     list_of(out)
+}
+
+/// `root` as it is written inside a JSON text.
+fn in_json(root: &str) -> String {
+    root.replace('\\', "\\\\")
+}
+
+/// A JSON text of answers with its root named `$T`. On Windows the original joins with `\\`
+/// where the recording has `/`, and git answers with `/`.
+fn without_root(text: &str, root: &str) -> String {
+    if !cfg!(windows) {
+        return text.replace(root, "$T");
+    }
+    let once = in_json(root);
+    let text = text
+        // Also inside a JSON text that an answer holds.
+        .replace(&in_json(&once), "$T")
+        .replace(&once, "$T")
+        .replace(&root.replace('\\', "/"), "$T");
+    slashed(&text)
+}
+
+/// The separators of a JSON text as `/`; what is recorded is read the same way, so that a `\\`
+/// that is no separator compares equal too.
+fn slashed(text: &str) -> String {
+    text.replace(r"\\\\", "/").replace(r"\\", "/")
 }
 
 /// The eight hex digits of a random name, as the recording writes them.
@@ -203,7 +257,7 @@ fn mask_random(text: &str) -> String {
 
 fn mask(value: &Value, root: &str, now: &str) -> Value {
     let text = json::stringify(value).unwrap().to_string();
-    let text = mask_random(&text.replace(root, "$T")).replace(now, NOW);
+    let text = mask_random(&without_root(&text, root)).replace(now, NOW);
     json::parse(&text).unwrap()
 }
 
@@ -236,7 +290,7 @@ fn runner(script: &Value, calls: &Calls, root: &str) -> WorkspaceCommandRunner {
             None => Ok(WorkspaceCommandResult {
                 stdout: out("stdout"),
                 stderr: out("stderr"),
-                exit_code: answer.get("exitCode").map_or(0.0, to_number) as i32,
+                exit_code: answer.get("exitCode").map_or(0.0, to_number) as i64,
                 timed_out: false,
                 duration_ms: 1.0,
             }),
@@ -250,13 +304,21 @@ struct FakeIndex {
     fail: Vec<String>,
 }
 
+impl FakeIndex {
+    fn fails(&self, file: &str) -> bool {
+        // The names the world fails are written with `/`.
+        let named = file.replace(std::path::MAIN_SEPARATOR, "/");
+        self.fail.iter().any(|f| named.ends_with(f))
+    }
+}
+
 #[async_trait::async_trait(?Send)]
 impl PublishedCodeIndex for FakeIndex {
     async fn index_file(&self, file: &str, content: &str) -> Result<(), AppError> {
         self.calls
             .borrow_mut()
             .push(list_of(vec![s("index"), s(file), s(content)]));
-        if self.fail.iter().any(|f| file.ends_with(f)) {
+        if self.fails(file) {
             return Err(AppError::new(format!("provider down for {file}")));
         }
         Ok(())
@@ -265,7 +327,7 @@ impl PublishedCodeIndex for FakeIndex {
         self.calls
             .borrow_mut()
             .push(list_of(vec![s("remove"), s(file)]));
-        if self.fail.iter().any(|f| file.ends_with(f)) {
+        if self.fails(file) {
             return Err(AppError::new("locked"));
         }
         Ok(())
@@ -792,7 +854,7 @@ async fn in_world(
             let done = done.unwrap_or_else(|e| {
                 let code = match &e {
                     sb_workspace::Error::Git { code, .. } => match code {
-                        ErrorCode::Exit(code) => f(f64::from(*code)),
+                        ErrorCode::Exit(code) => f(*code as f64),
                         ErrorCode::Name(name) => s(name),
                         ErrorCode::Null => Value::Null,
                     },
@@ -1059,7 +1121,7 @@ fn run(case: &Case) -> Outcome {
                 &json::stringify(&a(1))
                     .unwrap()
                     .to_string()
-                    .replace("$T", &root),
+                    .replace("$T", &in_json(&root)),
             )
             .unwrap();
             let args = args.as_array().map(<[Value]>::to_vec).unwrap_or_default();
@@ -1120,6 +1182,75 @@ fn holds_system_words(case: &sb_replay::Case) -> bool {
     case.op == "root-git" || format!("{:?}", case.expect).contains("without null bytes")
 }
 
+/// A file name with a newline in it, which Windows refuses: nothing records the case there.
+fn only_unix(case: &sb_replay::Case) -> bool {
+    case.name == "root-git-changed"
+}
+
+/// What Node on Windows says where Linux says otherwise: a folder cannot be made below a file and
+/// the error names the file; and a rename is refused with other codes.
+const WINDOWS_WORDS: [(&str, &str); 5] = [
+    ("mkdir '$T/f/x'", "mkdir '$T/f'"),
+    ("staging/$U')", "staging')"),
+    (
+        "ENAMETOOLONG: name too long, rename",
+        "ENOENT: no such file or directory, rename",
+    ),
+    (
+        "EISDIR: illegal operation on a directory, rename",
+        "EPERM: operation not permitted, rename",
+    ),
+    (
+        "ENOTEMPTY: directory not empty, rename",
+        "EPERM: operation not permitted, rename",
+    ),
+];
+
+/// A `\` in a name is a separator there, so the files afterwards hold the folders it names, each
+/// before what is in it.
+fn with_the_folders_of_the_names(recorded: &Value) -> Value {
+    let Some(files) = recorded.get("files").and_then(Value::as_array) else {
+        return recorded.clone();
+    };
+    let name = |entry: &Value| {
+        let name = entry.as_array().and_then(|e| e.first()).map(text);
+        let name = name.unwrap_or_default();
+        name.strip_suffix(" ->")
+            .unwrap_or_else(|| name.trim_end_matches('/'))
+            .to_owned()
+    };
+    let mut all = files.to_vec();
+    let mut have: LinkedHashSet<String> = files.iter().map(name).collect();
+    for entry in files {
+        let path = name(entry);
+        for (at, _) in path.match_indices('/') {
+            let folder = path.get(..at).unwrap_or_default();
+            if have.insert(folder.to_owned()) {
+                all.push(list_of(vec![s(&format!("{folder}/")), Value::Null]));
+            }
+        }
+    }
+    if all.len() == files.len() {
+        return recorded.clone();
+    }
+    all.sort_by_key(|entry| {
+        let parts = name(entry);
+        let parts = parts.split('/').map(|part| part.encode_utf16().collect());
+        parts.collect::<Vec<Vec<u16>>>()
+    });
+    let mut out = sb_js::json::Object::new();
+    for (key, value) in recorded.as_object().into_iter().flat_map(|o| o.iter()) {
+        let files = key.to_string_lossy() == "files";
+        let value = if files {
+            list_of(all.clone())
+        } else {
+            value.clone()
+        };
+        out.insert(key.clone(), value);
+    }
+    Value::Object(out)
+}
+
 fn replay_fixtures(system_words: bool) {
     // The logger is one per process.
     static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -1134,6 +1265,20 @@ fn replay_fixtures(system_words: bool) {
     for file in files {
         let mut cases = sb_replay::load_here(&file).unwrap();
         cases.retain(|case| holds_system_words(case) == system_words);
+        if cfg!(windows) {
+            cases.retain(|case| !only_unix(case));
+            for case in &mut cases {
+                if let Outcome::Ok(recorded) = &mut case.expect {
+                    let text = json::stringify(recorded).unwrap().to_string();
+                    let text = WINDOWS_WORDS
+                        .iter()
+                        .fold(slashed(&text), |text, (here, there)| {
+                            text.replace(here, there)
+                        });
+                    *recorded = with_the_folders_of_the_names(&json::parse(&text).unwrap());
+                }
+            }
+        }
         // A file given by hand may hold one kind only.
         assert!(
             !cases.is_empty() || std::env::var_os("SB_HELD_OUT").is_some(),
@@ -1141,7 +1286,15 @@ fn replay_fixtures(system_words: bool) {
             file.display()
         );
         let report = sb_replay::replay(&cases, run);
-        assert!(report.failed == 0, "{}: {report}", file.display());
+        if report.failed > 0 {
+            // The report shows the first difference; every case that differs is named.
+            let differ: Vec<&str> = cases
+                .iter()
+                .filter(|c| sb_replay::replay(std::slice::from_ref(*c), run).failed > 0)
+                .map(|c| c.name.as_str())
+                .collect();
+            panic!("{}: {report}\ndiffer: {differ:?}", file.display());
+        }
     }
 }
 

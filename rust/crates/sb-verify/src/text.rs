@@ -90,7 +90,7 @@ pub(crate) fn plural(n: usize) -> &'static str {
 
 /// `realpath` as Node gives it: without the `\\?\` that `canonicalize` puts before a Windows path.
 pub(crate) fn real_path(p: &str) -> Option<String> {
-    let real = std::fs::canonicalize(p).ok()?;
+    let real = sb_log::node_fs::canonicalize(p).ok()?;
     let real = real.to_string_lossy();
     if cfg!(windows) {
         if let Some(share) = real.strip_prefix(r"\\?\UNC\") {

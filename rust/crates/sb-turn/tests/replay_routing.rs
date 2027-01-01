@@ -605,7 +605,7 @@ fn bundle(v: &Value, dirs: &(sb_replay::TempDir, sb_replay::TempDir)) -> Value {
         .take()
         .iter()
         .map(|l| match &project {
-            Some(p) => l.replace(p.as_str(), "<project>"),
+            Some(p) => sb_replay::mask_root(l, p, "<project>"),
             None => l.clone(),
         })
         .collect();

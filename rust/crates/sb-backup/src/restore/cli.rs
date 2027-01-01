@@ -195,17 +195,24 @@ struct WorkDir(String);
 impl WorkDir {
     /// `mkdtempSync(path.join(tmpdir(), "strada-restore-"))`.
     fn make() -> Result<WorkDir, Error> {
-        use std::os::unix::fs::DirBuilderExt;
         // `scripts/restore.mjs` loads no `.env`.
-        let given = |name: &&str| {
+        let startup = |name: &str| {
             let value = sb_log::runtime_paths::startup_env_var_os(name)?;
-            value.into_string().ok().filter(|t| !t.is_empty())
+            value.into_string().ok()
         };
-        let tmp = ["TMPDIR", "TMP", "TEMP"].iter().find_map(given);
+        let tmp = if cfg!(windows) {
+            Some(sb_log::node_process::windows_tmpdir(startup))
+        } else {
+            let given = |name: &&str| startup(name).filter(|t| !t.is_empty());
+            ["TMPDIR", "TMP", "TEMP"].iter().find_map(given)
+        };
         let prefix = path::join(&[tmp.as_deref().unwrap_or("/tmp"), "strada-restore-"]);
         let dir = format!("{prefix}{}", fs_safety::random_hex(3));
-        std::fs::DirBuilder::new()
-            .mode(0o700)
+        #[cfg_attr(not(unix), allow(unused_mut))]
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        builder
             .create(&dir)
             .map_err(|e| Error::system(&e, &format!("mkdtemp '{prefix}XXXXXX'")))?;
         Ok(WorkDir(dir))
@@ -218,13 +225,23 @@ impl Drop for WorkDir {
     }
 }
 
+/// The `tar` Node would start: on Windows that of the `PATH`, not the system's own.
+#[cfg(windows)]
+fn tar() -> std::io::Result<Command> {
+    let path = sb_log::runtime_paths::startup_env_var_os("PATH").and_then(|p| p.into_string().ok());
+    sb_proc::host::std_command("tar", None, path.as_deref())
+}
+
+#[cfg(not(windows))]
+fn tar() -> std::io::Result<Command> {
+    Ok(Command::new("tar"))
+}
+
 /// `execFileSync("tar", ["-xzf", archive, "-C", dir])`, failing with its words.
 fn extract(archive: &str, dir: &str) -> Result<(), String> {
     let args = ["-xzf", archive, "-C", dir];
-    let output = Command::new("tar")
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
+    let output = tar()
+        .and_then(|mut tar| tar.args(args).stdin(Stdio::null()).output())
         .map_err(|e| {
             let reason = sb_log::node_fs::reason(&e);
             format!(

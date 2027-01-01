@@ -434,8 +434,11 @@ fn names_the_tools_the_hot_load_handed_this_run_and_only_those() {
     on_runtime(async {
         let home = Home::new();
         let path = format!("{}/skills/tinter", home.dir);
-        let answer =
-            format!(r#"{{"entry":{{"status":"active","path":"{path}","tools":["tint_sprite"]}}}}"#);
+        // A Windows path's `\` is escaped in JSON.
+        let written = path.replace('\\', r"\\");
+        let answer = format!(
+            r#"{{"entry":{{"status":"active","path":"{written}","tools":["tint_sprite"]}}}}"#
+        );
         let calls = Rc::new(RefCell::new(Vec::new()));
         let context = ToolContext {
             on_skill_created: Some(hot_load(json::parse(&answer).unwrap(), calls)),

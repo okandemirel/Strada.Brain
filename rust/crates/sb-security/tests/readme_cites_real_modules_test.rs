@@ -1,6 +1,5 @@
 //! `src/security/readme-cites-real-modules.test.ts`: the security documents describe only what
 //! is on disk. The counts are compared with this crate's and `sb-log`'s tables.
-#![cfg(unix)]
 
 mod policy_common;
 

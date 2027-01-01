@@ -25,6 +25,26 @@ fn cpu_usage() -> (f64, f64) {
     (micros(usage.ru_utime), micros(usage.ru_stime))
 }
 
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn cpu_usage() -> (f64, f64) {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    // SAFETY: four structures of numbers, for which zero is a value.
+    let mut times: [FILETIME; 4] = unsafe { std::mem::zeroed() };
+    let [created, exited, kernel, user] = &mut times;
+    // SAFETY: the pointers are to locals that live across the call.
+    let read = unsafe { GetProcessTimes(GetCurrentProcess(), created, exited, kernel, user) };
+    if read == 0 {
+        return (0.0, 0.0);
+    }
+    // In units of 100 nanoseconds.
+    let micros = |time: &FILETIME| {
+        (u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime)) as f64 / 10.0
+    };
+    (micros(user), micros(kernel))
+}
+
 /// `Math.round(Date.now() / 1000 - process.uptime())`, taken once.
 fn start_seconds() -> f64 {
     static START: OnceLock<f64> = OnceLock::new();

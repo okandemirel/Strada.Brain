@@ -22,7 +22,7 @@ use sb_proc::host::{Child, ChildEvent, ExitStatus, Host, Listener, ProcError, Sp
 
 /// What one command does before it ends, and how it ends.
 struct Reply {
-    exit_code: i32,
+    exit_code: i64,
     stdout: &'static str,
     stderr: &'static str,
     /// `false`: the command runs until it is killed.
@@ -30,7 +30,7 @@ struct Reply {
     work: Box<dyn FnOnce()>,
 }
 
-fn reply(exit_code: i32, stdout: &'static str, stderr: &'static str) -> Reply {
+fn reply(exit_code: i64, stdout: &'static str, stderr: &'static str) -> Reply {
     Reply {
         exit_code,
         stdout,
@@ -40,7 +40,7 @@ fn reply(exit_code: i32, stdout: &'static str, stderr: &'static str) -> Reply {
     }
 }
 
-fn doing(exit_code: i32, work: impl FnOnce() + 'static) -> Reply {
+fn doing(exit_code: i64, work: impl FnOnce() + 'static) -> Reply {
     Reply {
         work: Box::new(work),
         ..reply(exit_code, "", "")
@@ -196,7 +196,7 @@ impl Install {
 
     /// `<app home>/skills/<name>`.
     fn dir(&self, name: &str) -> String {
-        format!("{}/home/skills/{name}", self.sandbox.t)
+        sb_js::path::join(&[&self.sandbox.t, "home/skills", name])
     }
 
     fn config(&self) -> String {
@@ -212,7 +212,7 @@ impl Install {
     }
 
     /// A clone that leaves these files.
-    fn clone_leaving(&self, name: &str, exit_code: i32, files: &'static [&'static str]) -> Reply {
+    fn clone_leaving(&self, name: &str, exit_code: i64, files: &'static [&'static str]) -> Reply {
         let dir = self.dir(name);
         doing(exit_code, move || {
             std::fs::create_dir_all(&dir).unwrap();
@@ -404,6 +404,8 @@ fn reports_failure_and_removes_the_clone_when_the_skill_cannot_be_enabled() {
     assert!(!exists(&i.dir("my-skill")));
 }
 
+// Unix only: below a file, Windows says `ENOENT`, which `rm` with `force` takes for removed.
+#[cfg(not(windows))]
 #[test]
 fn says_the_clone_is_still_there_when_it_cannot_be_removed_after_the_enable_failed() {
     let i = Install::new();

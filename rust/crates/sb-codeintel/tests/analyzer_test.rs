@@ -374,14 +374,14 @@ namespace Game.Combat
 ";
 
 /// A file that even root may not read.
+#[cfg(unix)]
 fn unreadable(path: &str) {
     write(path, SMALL);
-    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o000);
-    std::fs::set_permissions(path, mode).unwrap();
+    sb_log::node_fs::set_mode(path, 0o000).unwrap();
     if std::fs::File::open(path).is_ok() {
         // Root reads past the mode, but not past that of a write-only kernel setting.
         std::fs::remove_file(path).unwrap();
-        std::os::unix::fs::symlink("/proc/sys/vm/compact_memory", path).unwrap();
+        sb_log::node_fs::symlink("/proc/sys/vm/compact_memory", path).unwrap();
     }
 }
 
@@ -407,6 +407,8 @@ fn counts_and_names_an_oversized_file_instead_of_dropping_it() {
     assert!(output.contains("Huge.cs"));
 }
 
+// reason: needs mode 000 (or /proc).
+#[cfg(unix)]
 #[test]
 fn reports_an_unreadable_file_as_skipped_rather_than_as_analyzed() {
     let dir = TempDir::new().unwrap();

@@ -395,7 +395,7 @@ async fn prune_empty_parents(project_root: String, rel: String) {
     let mut dir = path::dirname(&path::join(&[&project_root, &rel]));
     let root = fsx::resolve(&[&project_root]);
     for _ in 0..64 {
-        if dir == root || !dir.starts_with(&format!("{root}/")) {
+        if dir == root || !dir.starts_with(&format!("{root}{}", path::SEP)) {
             return;
         }
         // Fails when non-empty: exactly the guard wanted.
@@ -681,8 +681,10 @@ async fn apply_undo_exclusive(
             .iter()
             .chain(run.deleted.borrow().iter())
         {
-            if !paths.contains(p) {
-                paths.insert(p.clone());
+            // Git names a path with `/`.
+            let p = p.replace(path::SEP, "/");
+            if !paths.contains(&p) {
+                paths.insert(p);
             }
         }
         let paths: Vec<String> = paths.into_iter().collect();
@@ -819,5 +821,5 @@ fn rename(from: &str, to: &str) -> std::io::Result<()> {
     if RENAME_REFUSED.with_borrow(|r| r.as_ref().is_some_and(|r| to.ends_with(r.as_str()))) {
         return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
     }
-    fs::rename(from, to)
+    sb_log::node_fs::rename(from, to)
 }

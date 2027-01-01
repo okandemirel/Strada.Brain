@@ -128,6 +128,8 @@ fn a_second_init_while_the_first_is_running_joins_it_instead_of_walking_again() 
     .unwrap();
 }
 
+// reason: needs mode 000.
+#[cfg(unix)]
 #[test]
 fn a_sync_does_not_prune_the_files_under_a_directory_it_could_not_read() {
     if !permissions_bind() {

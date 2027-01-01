@@ -98,7 +98,7 @@ impl Child {
         self.emit(LoginEvent::Data(OutputStream::Stderr, text.into()));
     }
 
-    pub fn exit(&self, code: i32) {
+    pub fn exit(&self, code: i64) {
         self.emit(LoginEvent::Exit(Some(code)));
     }
 }

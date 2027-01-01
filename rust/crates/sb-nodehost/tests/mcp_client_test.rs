@@ -219,10 +219,14 @@ fn summarises_non_text_content_instead_of_returning_nothing() {
 fn fails_rather_than_hanging_when_the_server_never_starts() {
     sb_rt::run(async {
         let failed = connect_mcp_server(missing("missing"), None).await;
-        assert_eq!(
-            failed.err().map(|e| e.0),
-            Some("spawn definitely-not-a-real-binary-xyz ENOENT".to_owned())
-        );
+        // On Windows the SDK starts `cmd.exe` for a command it does not find, so the start
+        // succeeds and the connection closes, here as in the original.
+        let expected = if cfg!(windows) {
+            "MCP error -32000: Connection closed"
+        } else {
+            "spawn definitely-not-a-real-binary-xyz ENOENT"
+        };
+        assert_eq!(failed.err().map(|e| e.0), Some(expected.to_owned()));
     })
     .unwrap();
 }
@@ -238,6 +242,43 @@ fn keeps_the_working_servers_when_one_is_unreachable() {
         for connection in &connections {
             connection.close().await;
         }
+    })
+    .unwrap();
+}
+
+/// A copy of the machine's `node` under another name, on a `PATH` of its own.
+#[cfg(windows)]
+#[test]
+fn a_server_is_looked_for_as_node_looks_for_it() {
+    let said = std::process::Command::new("node")
+        .args(["-p", "process.execPath"])
+        .output()
+        .unwrap();
+    let node = String::from_utf8(said.stdout).unwrap();
+    let dir = sb_replay::TempDir::new().unwrap();
+    std::fs::copy(node.trim(), dir.join("sb-probe.com")).unwrap();
+    std::fs::write(dir.join("sb-text.exe"), "no program").unwrap();
+    let with = |command: &str| McpServerConfig {
+        command: command.to_owned(),
+        env: vec![("PATH".to_owned(), dir.path())],
+        ..server_config("probe")
+    };
+    let (probe, broken) = (with("sb-probe"), with("sb-text"));
+    // What Node throws of a file that is no program names no file.
+    let script = "try { require('child_process').spawn(process.argv[1]) } \
+                  catch (e) { process.stdout.write(e.message) }";
+    let theirs = std::process::Command::new("node")
+        .args(["-e", script, &dir.join("sb-text.exe")])
+        .output()
+        .unwrap();
+    let theirs = String::from_utf8(theirs.stdout).unwrap();
+    assert!(theirs.starts_with("spawn "), "{theirs}");
+    sb_rt::run(async move {
+        let connection = connect_mcp_server(probe, None).await.unwrap();
+        assert!(!connection.tools.is_empty());
+        connection.close().await;
+        let failed = connect_mcp_server(broken, None).await;
+        assert_eq!(failed.err().map(|e| e.0), Some(theirs));
     })
     .unwrap();
 }

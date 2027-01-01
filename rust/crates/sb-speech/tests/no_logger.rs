@@ -1,6 +1,5 @@
 //! The held-out cases of a program that has not made its logger yet, which is why they have a
 //! process of their own.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod support;

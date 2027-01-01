@@ -80,8 +80,8 @@ fn read_codex_package_version(spawn_sync: &dyn SpawnSync) -> Option<String> {
         return None;
     }
     // Follow any symlink, then walk up to the package.json that owns the file.
-    let real = std::fs::canonicalize(bin_path).ok()?;
-    let mut dir = dirname(&real.to_string_lossy());
+    let real = sb_log::node_fs::realpath_js(bin_path).ok()?;
+    let mut dir = dirname(&real);
     for _ in 0..6 {
         let package = join(&[&dir, "package.json"]);
         if Path::new(&package).exists() {
@@ -274,7 +274,7 @@ fn js(text: &str) -> JsString {
     JsString::from_units(units(text))
 }
 
-fn on_exit(attempt: &Rc<RefCell<Attempt>>, code: Option<i32>) {
+fn on_exit(attempt: &Rc<RefCell<Attempt>>, code: Option<i64>) {
     ACTIVE_LOGIN.set(None);
     let failed = {
         let mut a = attempt.borrow_mut();
@@ -290,7 +290,7 @@ fn on_exit(attempt: &Rc<RefCell<Attempt>>, code: Option<i32>) {
                 let error = if said.is_empty() {
                     js(&format!(
                         "codex login exited with code {}",
-                        number::number_to_string(f64::from(code))
+                        number::number_to_string(code as f64)
                     ))
                 } else {
                     let from = said.len().saturating_sub(500);

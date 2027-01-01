@@ -5,15 +5,24 @@ mod decoder;
 mod exec_file;
 mod system;
 mod win_path;
+#[cfg(any(windows, test))]
+mod win_spawn;
+#[cfg(windows)]
+mod windows;
 
 use std::rc::Rc;
 
 use sb_js::JsString;
 
 pub use decoder::Utf8Decoder;
-pub use exec_file::{ErrorCode, ExecError, ExecFileOptions, exec_file};
+pub use exec_file::{ErrorCode, ExecError, ExecFileOptions, exec_file, exec_file_shell};
+#[cfg(windows)]
+pub use sb_log::win_program::std_command;
 pub use system::SystemHost;
 pub use win_path::{win32_dirname, win32_join};
+/// The variables libuv gives a child on Windows.
+#[cfg(windows)]
+pub use win_spawn::program_env;
 
 /// An error of Node's, with its message.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -59,7 +68,8 @@ impl ProcError {
 /// How a child ended: an exit code, or the name of the signal.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ExitStatus {
-    pub code: Option<i32>,
+    /// Windows' codes are unsigned: a crash is `3221225477`.
+    pub code: Option<i64>,
     pub signal: Option<String>,
 }
 
@@ -121,6 +131,8 @@ pub struct SpawnSpec {
     pub env: Option<Vec<(String, String)>>,
     pub detached: bool,
     pub windows_hide: bool,
+    /// `windowsVerbatimArguments`: the arguments are joined as they are.
+    pub verbatim: bool,
     pub stdio: Stdio,
 }
 
@@ -233,7 +245,7 @@ fn env_pairs(host: &dyn Host, env: &ChildEnv) -> Result<Option<Vec<(String, Stri
         // Names are case-insensitive there: the first in sorted order stays.
         env.sort_by(|a, b| sb_js::cmp16(&a.0, &b.0));
         let mut seen = std::collections::HashSet::new();
-        env.retain(|(key, _)| seen.insert(key.to_uppercase()));
+        env.retain(|(key, _)| seen.insert(sb_js::to_upper_case(key)));
     }
     let mut pairs = Vec::new();
     for (key, value) in env {
@@ -253,6 +265,32 @@ pub fn spawn(
     command: &str,
     args: &[String],
     options: SpawnOptions,
+    listener: Listener,
+) -> Result<Rc<dyn Child>, ProcError> {
+    spawn_as(host, command, args, options, false, listener)
+}
+
+/// [`spawn`] with `windowsVerbatimArguments`, which `shell: true` sets on Windows.
+///
+/// # Errors
+///
+/// As [`spawn`].
+pub fn spawn_verbatim(
+    host: &dyn Host,
+    command: &str,
+    args: &[String],
+    options: SpawnOptions,
+    listener: Listener,
+) -> Result<Rc<dyn Child>, ProcError> {
+    spawn_as(host, command, args, options, true, listener)
+}
+
+fn spawn_as(
+    host: &dyn Host,
+    command: &str,
+    args: &[String],
+    options: SpawnOptions,
+    verbatim: bool,
     listener: Listener,
 ) -> Result<Rc<dyn Child>, ProcError> {
     no_nul("file", command)?;
@@ -280,6 +318,7 @@ pub fn spawn(
             env,
             detached: options.detached,
             windows_hide: options.windows_hide,
+            verbatim,
             stdio: options.stdio,
         },
         listener,

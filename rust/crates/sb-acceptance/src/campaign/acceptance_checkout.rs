@@ -47,8 +47,7 @@ fn walk(root: &str, rel: &str, depth: usize, out: &mut Vec<String>) {
     let Ok(mut entries) = entries.collect::<Result<Vec<_>, _>>() else {
         return;
     };
-    // `readdirSync` sorts by bytes.
-    entries.sort_by_key(fs::DirEntry::file_name);
+    sb_js::dir::libuv_order(&mut entries, fs::DirEntry::file_name);
     for entry in entries {
         let name = format!("{rel}/{}", entry.file_name().to_string_lossy());
         if entry.file_type().is_ok_and(|t| t.is_dir()) {

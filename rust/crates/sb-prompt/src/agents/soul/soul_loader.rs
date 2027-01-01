@@ -6,6 +6,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::future::ready;
+use std::io::Write;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -70,14 +71,14 @@ fn resolve(parts: &[&str]) -> String {
 
 /// `await realpath(p)`.
 fn realpath(p: &str) -> Option<String> {
-    std::fs::canonicalize(p)
+    sb_log::node_fs::canonicalize(p)
         .ok()
         .map(|r| r.to_string_lossy().into_owned())
 }
 
 /// `await readFile(p, "utf-8")`.
 fn read_utf8(p: &str) -> Option<String> {
-    std::fs::read(p)
+    std::fs::read(sb_log::node_fs::named(p))
         .ok()
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
@@ -117,7 +118,7 @@ enum Seen {
 #[cfg(unix)]
 fn seen(file: &str) -> Seen {
     use std::os::unix::fs::MetadataExt;
-    match std::fs::metadata(file) {
+    match std::fs::metadata(sb_log::node_fs::named(file)) {
         Ok(m) => Seen::File([
             i128::from(m.mtime()) * 1_000_000_000 + i128::from(m.mtime_nsec()),
             i128::from(m.ctime()) * 1_000_000_000 + i128::from(m.ctime_nsec()),
@@ -134,7 +135,7 @@ fn seen(file: &str) -> Seen {
 
 #[cfg(not(unix))]
 fn seen(file: &str) -> Seen {
-    match std::fs::metadata(file) {
+    match std::fs::metadata(sb_log::node_fs::named(file)) {
         Ok(m) => {
             let modified = m
                 .modified()
@@ -312,7 +313,9 @@ impl SoulLoader {
             .await
             .unwrap_or_else(|| resolve(&[&self.base_path]));
 
-        let within = |file: &str, base: &str| file == base || file.starts_with(&format!("{base}/"));
+        let within = |file: &str, base: &str| {
+            file == base || file.starts_with(&format!("{base}{}", sb_js::path::SEP))
+        };
         if !within(&file_path, &resolved_base) && !within(&file_path, &resolve(&[&self.base_path]))
         {
             return reject("Soul file rejected — outside project directory");
@@ -412,9 +415,12 @@ impl SoulLoader {
         };
 
         let written = match make_dirs(Path::new(&self.custom_profiles_dir)) {
-            Ok(()) => ready(std::fs::write(&valid, content.to_string_lossy()))
-                .await
-                .map_err(|e| format!("Error: {}, open '{valid}'", reason(&e))),
+            Ok(()) => ready(
+                sb_log::node_fs::create(&valid)
+                    .and_then(|mut file| file.write_all(content.to_string_lossy().as_bytes())),
+            )
+            .await
+            .map_err(|e| format!("Error: {}, open '{valid}'", reason(&e))),
             Err(e) => Err(format!(
                 "Error: {}, mkdir '{}'",
                 reason(&e),
@@ -473,7 +479,7 @@ impl SoulLoader {
             return Ok(false);
         };
 
-        match ready(std::fs::remove_file(&valid)).await {
+        match ready(sb_log::node_fs::remove_file(&valid)).await {
             Ok(()) => {
                 let was_active = {
                     let mut state = self.state.borrow_mut();

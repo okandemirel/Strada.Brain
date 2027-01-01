@@ -2,7 +2,8 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::fs;
-use std::os::unix::fs::symlink;
+
+use sb_log::node_fs::symlink;
 
 use sb_security::security::path_guard::{PathValidationResult, ValidatePathOptions, validate_path};
 
@@ -55,7 +56,7 @@ pub fn exists(path: &str) -> bool {
 }
 
 pub fn real(path: &str) -> String {
-    fs::canonicalize(path)
+    sb_log::node_fs::canonicalize(path)
         .unwrap()
         .to_string_lossy()
         .into_owned()
@@ -81,4 +82,19 @@ pub fn root_record(project_root: &str) -> String {
         sb_js::json::Value::String(sb_js::JsString::from(project_root)),
     );
     sb_js::json::stringify(&sb_js::json::Value::Object(record)).unwrap()
+}
+
+/// `path.normalize(p)`: the separators of this system.
+pub fn native(p: &str) -> String {
+    sb_js::path::normalize(p)
+}
+
+/// `path.resolve(p)`: on Windows a rooted `/a/b` is on the current drive.
+pub fn resolved(p: &str) -> String {
+    sb_js::path::resolve(&[p], || {
+        std::env::current_dir()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    })
 }

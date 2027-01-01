@@ -40,5 +40,11 @@ tempfile = "3"
 sb-sqlite.workspace = true
 serde_json.workspace = true
 
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_ToolHelp",
+] }
+
 [lints]
 workspace = true

@@ -1,14 +1,12 @@
 //! `tests/vault/unity-project-vault.{integration,phase2,ppr}.test.ts`, `self-vault.test.ts` and
 //! `phase2.acceptance.test.ts`, on the real file system and watcher.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod w4;
 
 use std::cell::Cell;
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -23,6 +21,17 @@ use sb_retrieval::vault::self_vault::SelfVault;
 use sb_retrieval::vault::unity_project_vault::UnityProjectVault;
 use sb_rt::{Task, run, sleep};
 use w4::vaults::*;
+
+/// `symlinkSync`, on either system.
+fn symlink(
+    target: impl AsRef<std::path::Path>,
+    link: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    sb_log::node_fs::symlink(
+        target.as_ref().to_str().unwrap(),
+        link.as_ref().to_str().unwrap(),
+    )
+}
 
 /// A copy of `tests/fixtures/unity-mini`.
 fn unity_mini() -> Folder {

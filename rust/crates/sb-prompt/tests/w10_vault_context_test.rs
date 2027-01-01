@@ -90,7 +90,7 @@ fn unity_mini() -> (TempDir, String) {
         "/../../fixtures/sb-retrieval/W10-VLT1/unity-mini"
     );
     let dir = TempDir::new().unwrap();
-    let root = fs::canonicalize(dir.path()).unwrap();
+    let root = sb_log::node_fs::canonicalize(dir.path()).unwrap();
     for rel in [
         "Assets/Scripts/Controller.cs",
         "Assets/Scripts/Enemy.cs",

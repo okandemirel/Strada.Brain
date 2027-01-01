@@ -234,7 +234,9 @@ fn inside_acceptance_dir(project_relative: &str) -> bool {
     {
         return false;
     }
-    let spelled = to_lower_case(&path::normalize(&project_relative.replace('\\', "/")));
+    let spelled = to_lower_case(&path::posix::normalize(
+        &project_relative.replace('\\', "/"),
+    ));
     let segments: Vec<&str> = spelled
         .split('/')
         .filter(|s| !s.is_empty() && *s != ".")
@@ -250,7 +252,7 @@ fn inside_acceptance_dir(project_relative: &str) -> bool {
 fn runs_through_acceptance_dir(absolute: &str) -> bool {
     let spelled = format!(
         "{}/",
-        to_lower_case(&path::normalize(&absolute.replace('\\', "/")))
+        to_lower_case(&path::posix::normalize(&absolute.replace('\\', "/")))
     );
     let folder = format!("/{}", acceptance_segments().join("/"));
     spelled.contains(&format!("{folder}/")) || spelled.ends_with(&format!("{folder}.meta/"))

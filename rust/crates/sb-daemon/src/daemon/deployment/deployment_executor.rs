@@ -65,7 +65,7 @@ pub struct DeploymentExecutorOptions {
 #[derive(Clone)]
 struct ScriptRun {
     success: bool,
-    exit_code: Option<i32>,
+    exit_code: Option<i64>,
     signal: Option<String>,
     stdout: JsString,
     stderr: JsString,
@@ -307,7 +307,7 @@ impl DeploymentExecutor {
                         "exitCode",
                         result
                             .exit_code
-                            .map_or(Value::Null, |code| Value::Number(f64::from(code))),
+                            .map_or(Value::Null, |code| Value::Number(code as f64)),
                     ),
                     ("signal", optional_text(result.signal.as_deref())),
                 ]),

@@ -132,7 +132,7 @@ async fn call(
                 ("stderr", Value::from(result.stderr)),
                 ("stdoutDropped", number(result.stdout_dropped as f64)),
                 ("stderrDropped", number(result.stderr_dropped as f64)),
-                ("exitCode", number(f64::from(result.exit_code))),
+                ("exitCode", number(result.exit_code as f64)),
                 ("timedOut", Value::from(result.timed_out)),
             ]
             .into_iter()
@@ -161,7 +161,7 @@ async fn call(
             arm();
             let result = running.await?;
             let mut out: Object = [
-                ("exitCode", number(f64::from(result.exit_code))),
+                ("exitCode", number(result.exit_code as f64)),
                 ("stdout", Value::from(result.stdout)),
                 ("stderr", Value::from(result.stderr)),
             ]
@@ -193,7 +193,7 @@ async fn call(
                     "exitCode",
                     result
                         .exit_code
-                        .map_or(Value::Null, |code| number(f64::from(code))),
+                        .map_or(Value::Null, |code| number(code as f64)),
                 ),
                 ("signal", result.signal.map_or(Value::Null, Value::from)),
                 ("stdout", Value::from(result.stdout)),
@@ -231,7 +231,6 @@ fn deep(value: &Value, change: &dyn Fn(&str) -> String) -> Value {
 
 /// A real command, in a folder of its own.
 pub async fn run_real(scenario: Value) -> Value {
-    use std::os::unix::fs::PermissionsExt;
     let dir = TempDir::new().unwrap();
     for file in scenario.get("files").map(list).unwrap_or_default() {
         let file = list(file);
@@ -241,8 +240,13 @@ pub async fn run_real(scenario: Value) -> Value {
         } else {
             std::fs::write(&path, text(&file[1])).unwrap();
         }
-        let mode = to_number(&file[2]) as u32;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        // A mode means nothing where there are no modes: the real commands run on POSIX only.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = to_number(&file[2]) as u32;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
     }
     let at = dir.path();
     let scenario = deep(&scenario, &|s| s.replace("$T", &at));
@@ -336,7 +340,7 @@ impl Scripted {
                         .collect::<Vec<u8>>()
                 };
                 let status = || ExitStatus {
-                    code: step[1].as_number().map(|n| n as i32),
+                    code: step[1].as_number().map(|n| n as i64),
                     signal: step[2].as_str().map(|s| s.to_string_lossy()),
                 };
                 let event = match op.as_str() {

@@ -53,10 +53,7 @@ fn run(case: &Case) -> Outcome {
         }
         "predicate" => match predicate_exit_codes(&string("command")) {
             Ok(codes) => Outcome::ok(Value::Array(
-                codes
-                    .into_iter()
-                    .map(|c| Value::Number(f64::from(c)))
-                    .collect(),
+                codes.into_iter().map(|c| Value::Number(c as f64)).collect(),
             )),
             Err(error) => thrown(error),
         },

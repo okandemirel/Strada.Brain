@@ -1,7 +1,6 @@
 //! One recorded case of writer B's files against the port.
 
 use std::fs;
-use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -74,11 +73,11 @@ fn world(input: &Value) -> Value {
     fs::write(root.join("saves/slot.bin"), &save).unwrap();
     fs::write(root.join("dir/save..bak"), &save).unwrap();
     fs::write(base.join("out.bin"), &save).unwrap();
-    #[cfg(unix)]
-    {
-        std::os::unix::fs::symlink("slot.bin", root.join("saves/link")).unwrap();
-        std::os::unix::fs::symlink(Path::new("../../out.bin"), root.join("saves/out")).unwrap();
-    }
+    let link = |target, at| {
+        sb_log::node_fs::symlink(target, root.join(at).to_str().unwrap()).unwrap();
+    };
+    link("slot.bin", "saves/link");
+    link("../../out.bin", "saves/out");
     if let Some(content) = at(input, "content").as_str() {
         fs::write(&verdict, content.to_string_lossy()).unwrap();
         let file = fs::File::options().write(true).open(&verdict).unwrap();

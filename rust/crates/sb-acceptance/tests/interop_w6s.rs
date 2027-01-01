@@ -13,7 +13,7 @@ use sb_replay::TempDir;
 use sb_sqlite::Db;
 
 fn repository() -> PathBuf {
-    std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap()
+    sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap()
 }
 
 /// `node driver-s.ts <mode> <file>` with tsx, a throwaway home and no network.
@@ -28,6 +28,8 @@ fn node(home: &str, mode: &str, file: &str) -> Value {
         .current_dir(&repository)
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap())
+        // Node does not start without SystemRoot on Windows.
+        .envs(std::env::var_os("SystemRoot").map(|root| ("SystemRoot", root)))
         .env("HOME", home)
         .env("TMPDIR", home)
         .env("TSX_DISABLE_CACHE", "1")

@@ -1,12 +1,18 @@
 //! `sb_js::dir` against `readdir` (`fixtures/sb-js/record-dir.ts`), over the same tree.
 
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::path::Path;
 
+#[cfg(unix)]
 use sb_js::dir::{Kind, read_dir_recursive, read_dir_sorted};
+#[cfg(unix)]
 use sb_js::json::Value;
+#[cfg(unix)]
 use sb_replay::{Case, Outcome, TempDir, assert_replay, load};
 
+#[cfg(unix)]
 fn texts(value: Option<&Value>) -> Vec<String> {
     value
         .and_then(Value::as_array)
@@ -21,6 +27,7 @@ fn link(to: &str, at: &Path) {
     std::os::unix::fs::symlink(to, at).unwrap_or_else(|e| panic!("link {to}: {e}"));
 }
 
+#[cfg(unix)]
 fn build(root: &Path, case: &Case) {
     let args = case.input.as_array().unwrap_or_default();
     let fail = |e: std::io::Error| panic!("building the tree: {e}");
@@ -34,12 +41,12 @@ fn build(root: &Path, case: &Case) {
     }
     for pair in args.get(2).and_then(Value::as_array).unwrap_or_default() {
         if let [to, at] = texts(Some(pair)).as_slice() {
-            #[cfg(unix)]
             link(to, &root.join(at));
         }
     }
 }
 
+#[cfg(unix)]
 fn kind(kind: Kind) -> &'static str {
     match kind {
         Kind::Directory => "dir",
@@ -49,6 +56,7 @@ fn kind(kind: Kind) -> &'static str {
     }
 }
 
+#[cfg(unix)]
 fn pair(name: String, what: Kind) -> Value {
     Value::Array(vec![name.into(), kind(what).into()])
 }

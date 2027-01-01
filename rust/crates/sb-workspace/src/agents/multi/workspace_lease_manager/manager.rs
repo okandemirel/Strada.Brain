@@ -62,6 +62,9 @@ const DEFAULT_SUBMODULE_TIMEOUT_MS: f64 = 300_000.0;
 
 /// `os.tmpdir()`.
 pub(super) fn os_tmpdir(env: &dyn Fn(&str) -> Option<String>) -> String {
+    if cfg!(windows) {
+        return sb_log::node_process::windows_tmpdir(env);
+    }
     let dir = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|name| env(name).filter(|value| !value.is_empty()))

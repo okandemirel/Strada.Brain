@@ -2,7 +2,6 @@
 
 #![allow(clippy::unwrap_used, dead_code)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::rc::Rc;
 
 use sb_codeintel::intelligence::framework::framework_knowledge_store::FrameworkKnowledgeStore;
@@ -88,10 +87,7 @@ pub fn run(body: impl Future<Output = ()> + 'static) {
 }
 
 pub fn real_root(dir: &TempDir) -> String {
-    std::fs::canonicalize(dir.path())
-        .unwrap()
-        .to_string_lossy()
-        .into_owned()
+    dir.path()
 }
 
 pub fn write(path: &str, content: &str) {
@@ -106,7 +102,7 @@ pub fn install_git(script: &str) -> TempDir {
     let bin = TempDir::new().unwrap();
     let git = bin.join("git");
     std::fs::write(&git, script).unwrap();
-    std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(&git, 0o755).unwrap();
     let path = format!(
         "{}:{}",
         bin.path(),

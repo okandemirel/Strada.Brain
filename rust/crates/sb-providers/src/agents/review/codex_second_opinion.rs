@@ -41,7 +41,7 @@ pub struct CodexRunOptions {
 /// How one spawn of the CLI ended.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CodexRun {
-    pub code: Option<i32>,
+    pub code: Option<i64>,
     pub stdout: String,
     pub stderr: String,
     pub timed_out: bool,
@@ -132,7 +132,7 @@ struct Output {
 }
 
 impl Output {
-    fn run(&self, code: Option<i32>, timed_out: bool) -> CodexRun {
+    fn run(&self, code: Option<i64>, timed_out: bool) -> CodexRun {
         CodexRun {
             code,
             stdout: self.stdout.clone(),
@@ -314,6 +314,14 @@ fn one_spaced(text: &JsString) -> JsString {
 /// `os.tmpdir()`.
 fn tmpdir(host: &dyn Host) -> String {
     let env = host.env();
+    if cfg!(windows) {
+        // `process.env` takes a name without its case there.
+        return sb_log::node_process::windows_tmpdir(|name| {
+            env.iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                .map(|(_, value)| value.clone())
+        });
+    }
     let dir = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|name| {
@@ -330,6 +338,7 @@ fn tmpdir(host: &dyn Host) -> String {
 
 /// `mkdtempSync(prefix)`: a new directory only its owner reads.
 fn mkdtemp(prefix: &str) -> Option<String> {
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);

@@ -177,7 +177,13 @@ impl World {
     }
 
     fn at_value(&self, v: &Value) -> Value {
-        json::parse(&self.at(&json::stringify(v).unwrap())).unwrap()
+        let mut text = json::stringify(v)
+            .unwrap()
+            .replace("$T", &in_json(&self.root));
+        for (name, lease) in &self.leases {
+            text = text.replace(&format!("$L{name}"), &in_json(&lease.path()));
+        }
+        json::parse(&text).unwrap()
     }
 
     fn lease(&self, name: &str) -> Option<Rc<dyn WorkspaceLease>> {
@@ -319,7 +325,7 @@ async fn step(world: &mut World, step: Value) -> Result<Value, String> {
     } else if let Some(path) = has("link") {
         let path = world.at(&text(path));
         std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
-        std::os::unix::fs::symlink(world.at(&text(step.get("to").unwrap())), &path)
+        sb_log::node_fs::symlink(&world.at(&text(step.get("to").unwrap())), &path)
             .map_err(|e| e.to_string())?;
     } else if let Some(path) = has("repo") {
         let path = world.at(&text(path));
@@ -445,12 +451,42 @@ fn log_after(mark: &str) -> Value {
     )
 }
 
+/// `root` as it is written inside a JSON text.
+fn in_json(root: &str) -> String {
+    root.replace('\\', "\\\\")
+}
+
+/// A JSON text of answers with its root named `$T`. On Windows the original joins with `\\`
+/// where the recording has `/`, and git answers with `/`.
+fn without_root(text: &str, root: &str) -> String {
+    if !cfg!(windows) {
+        return text.replace(root, "$T");
+    }
+    let once = in_json(root);
+    let text = text
+        // Also inside a JSON text that an answer holds.
+        .replace(&in_json(&once), "$T")
+        .replace(&once, "$T")
+        .replace(&root.replace('\\', "/"), "$T");
+    slashed(&text)
+}
+
+/// The separators of a JSON text as `/`; what is recorded is read the same way, so that a `\\`
+/// that is no separator compares equal too.
+fn slashed(text: &str) -> String {
+    text.replace(r"\\\\", "/").replace(r"\\", "/")
+}
+
 /// The same masks as the recording's, in the same order.
 fn mask(value: &Value, root: &str) -> Value {
     let mut text = json::stringify(value).unwrap();
     let real = std::fs::canonicalize(root).unwrap();
-    for spelled in [real.to_string_lossy().as_ref(), root] {
-        text = text.replace(spelled, "$T");
+    if cfg!(windows) {
+        text = without_root(&text, root);
+    } else {
+        for spelled in [real.to_string_lossy().as_ref(), root] {
+            text = text.replace(spelled, "$T");
+        }
     }
     let mut wide: Vec<u16> = text.encode_utf16().collect();
     let mut ids: Vec<Vec<u16>> = Vec::new();
@@ -493,7 +529,7 @@ fn mask(value: &Value, root: &str) -> Value {
 
 fn scenario(steps: Vec<Value>) -> Value {
     let temp = TempDir::new().unwrap();
-    let root = temp.join("w");
+    let root = common::native(temp.join("w"));
     std::fs::create_dir_all(&root).unwrap();
     let at = root.clone();
     let results = common::run(async move {
@@ -596,7 +632,49 @@ fn in_file_order(outcome: Outcome) -> Outcome {
         step.insert("calls", Value::Array(calls));
         Value::Object(step)
     });
-    Outcome::Ok(Value::Array(ordered.collect()))
+    let ordered = Value::Array(ordered.collect());
+    // On Windows the walk goes in the system's own order, the original's too; the recording has
+    // Linux's.
+    Outcome::Ok(match cfg!(windows) {
+        true => lists_sorted(&ordered),
+        false => ordered,
+    })
+}
+
+/// `value` with the lists of files a commit names, and the lines of a file, put in one order.
+fn lists_sorted(value: &Value) -> Value {
+    const LISTS: [&str; 6] = [
+        "written",
+        "conflicts",
+        "removed",
+        "deleted",
+        "failed",
+        "sample",
+    ];
+    match value {
+        Value::Array(items) => Value::Array(items.iter().map(lists_sorted).collect()),
+        Value::Object(entries) => Value::Object(
+            entries
+                .iter()
+                .map(|(key, held)| {
+                    let mut held = lists_sorted(held);
+                    if let Value::Array(items) = &mut held
+                        && LISTS.iter().any(|list| key.to_string_lossy() == *list)
+                    {
+                        items.sort_by_cached_key(|item| json::stringify(item).ok());
+                    }
+                    (key.clone(), held)
+                })
+                .collect(),
+        ),
+        Value::String(text) if text.to_string_lossy().ends_with('\n') => {
+            let text = text.to_string_lossy();
+            let mut lines: Vec<&str> = text.lines().collect();
+            lines.sort_unstable();
+            Value::from(lines.join("\n").as_str())
+        }
+        other => other.clone(),
+    }
 }
 
 #[test]
@@ -633,6 +711,12 @@ fn recorded_cases_replay() {
         assert!(!cases.is_empty(), "{}: no cases", file.display());
         for case in &mut cases {
             case.expect = in_file_order(case.expect.clone());
+            if cfg!(windows)
+                && let Outcome::Ok(recorded) = &mut case.expect
+            {
+                let text = json::stringify(recorded).unwrap().to_string();
+                *recorded = json::parse(&slashed(&text)).unwrap();
+            }
         }
         let report = sb_replay::replay(&cases, |case| in_file_order(run(case)));
         assert!(report.failed == 0, "{}: {report}", file.display());

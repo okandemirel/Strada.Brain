@@ -7,7 +7,7 @@ use sb_js::path;
 use crate::skills::skill_import_scan::cwd;
 
 fn real(of: &str) -> Option<String> {
-    std::fs::canonicalize(of)
+    sb_log::node_fs::canonicalize(of)
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
 }
@@ -21,8 +21,8 @@ pub async fn project_identity(project_root: String) -> String {
 pub async fn skill_key(project_id: String, skill_path: String) -> String {
     let real = ready(real(&skill_path)).await.unwrap_or(skill_path);
     let rel = path::relative(&project_id, &real, cwd);
-    if rel.is_empty() || rel.starts_with("..") || rel.contains("../") {
+    if rel.is_empty() || rel.starts_with("..") || rel.contains(&format!("..{}", path::SEP)) {
         return path::basename(&real).to_owned();
     }
-    rel
+    rel.replace(path::SEP, "/")
 }

@@ -97,7 +97,7 @@ pub fn meta(result: &ToolExecutionResult, name: &str) -> Option<Value> {
 pub struct Done {
     pub stdout: String,
     pub stderr: String,
-    pub exit_code: i32,
+    pub exit_code: i64,
     /// It prints, and goes on until it is killed.
     pub hangs: bool,
 }
@@ -126,7 +126,7 @@ impl ScriptHost {
 
 struct ScriptChild(Listener, bool);
 
-fn ended(listener: &Listener, code: i32) {
+fn ended(listener: &Listener, code: i64) {
     let status = ExitStatus {
         code: Some(code),
         signal: None,

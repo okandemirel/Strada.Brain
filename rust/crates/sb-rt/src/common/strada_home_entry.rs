@@ -37,7 +37,7 @@ pub fn resolve_strada_home_entry_in(env: &Env, home: &str, segments: &[&str]) ->
 /// Whether something is at `path`. Only "not there" counts as absent: an entry that cannot be
 /// inspected is reported present, so that the caller's own read of it fails closed.
 fn present(path: &str) -> bool {
-    match std::fs::metadata(path) {
+    match std::fs::metadata(sb_log::node_fs::named(path)) {
         Ok(_) => true,
         Err(error) => !matches!(
             error.kind(),

@@ -14,7 +14,7 @@ pub fn fixtures() -> PathBuf {
 }
 
 pub fn repository() -> PathBuf {
-    std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap()
+    sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap()
 }
 
 /// The recorded cases; `SB_DEVTOOLS_FIXTURE` names others, made after the port was written.
@@ -95,7 +95,7 @@ impl World {
         ));
         std::fs::create_dir_all(&at).unwrap();
         World {
-            root: std::fs::canonicalize(at).unwrap(),
+            root: sb_log::node_fs::canonicalize(at).unwrap(),
         }
     }
 
@@ -141,8 +141,11 @@ impl World {
         for rel in ["strada", "strada.js", "scripts/source-launcher.mjs"] {
             put(root, rel, "");
         }
-        std::os::unix::fs::symlink(repository().join("node_modules"), root.join("node_modules"))
-            .unwrap();
+        sb_log::node_fs::symlink(
+            repository().join("node_modules").to_str().unwrap(),
+            root.join("node_modules").to_str().unwrap(),
+        )
+        .unwrap();
         world
     }
 
@@ -153,12 +156,17 @@ impl World {
             .args(args)
             .current_dir(&self.root)
             .env_clear()
+            // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
+            .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
             .env(
                 "PATH",
-                format!("{root}/bin:{}:/usr/bin:/bin", node_folder()),
+                std::env::join_paths([&format!("{root}/bin"), &node_folder(), "/usr/bin", "/bin"])
+                    .unwrap(),
             )
             .env("HOME", format!("{root}/home"))
             .env("TMPDIR", format!("{root}/tmp"))
+            // Node asks `TEMP` for the temporary folder on Windows.
+            .envs(cfg!(windows).then(|| ("TEMP", format!("{root}/tmp"))))
             .env("STRADA_DEV_REPO_ROOT", root)
             .env("STRADA_DEV_BINARY", format!("{root}/bin/strada"))
             .envs(env.iter().map(|(k, v)| {
@@ -171,6 +179,12 @@ impl World {
                 };
                 (k, v)
             }))
+            // A case's `TMPDIR` is its `TEMP` on Windows.
+            .envs(
+                env.iter()
+                    .filter(|(name, _)| cfg!(windows) && name == "TMPDIR")
+                    .map(|(_, v)| ("TEMP", v.replace("<ROOT>", root))),
+            )
             .output()
             .unwrap();
         Ran {
@@ -182,7 +196,10 @@ impl World {
 
     /// The `mask` of `record.ts`.
     pub fn mask(&self, text: &str) -> String {
-        let text = text.replace(self.root.to_str().unwrap(), "<ROOT>");
+        let root = self.root.to_str().unwrap();
+        // Inside JSON a Windows path has its separators doubled.
+        let text = text.replace(&root.replace('\\', r"\\"), "<ROOT>");
+        let text = under_root(&text.replace(root, "<ROOT>"));
         mask_times(&mask_temp_names(&text))
     }
 
@@ -200,6 +217,26 @@ impl World {
         names.sort();
         names
     }
+}
+
+/// What follows `<ROOT>` with `/` for Windows' separators: the cases were recorded on Unix.
+fn under_root(text: &str) -> String {
+    if !cfg!(windows) {
+        return text.to_owned();
+    }
+    let mut pieces = text.split("<ROOT>");
+    let mut out = pieces.next().unwrap_or_default().to_owned();
+    for piece in pieces {
+        let path: String = piece
+            .chars()
+            .take_while(|&c| c.is_ascii_alphanumeric() || r"._-\".contains(c))
+            .collect();
+        let rest = piece.strip_prefix(path.as_str()).unwrap_or_default();
+        out.push_str("<ROOT>");
+        out.push_str(&path.replace(r"\\", "/").replace('\\', "/"));
+        out.push_str(rest);
+    }
+    out
 }
 
 /// `mkdtemp`'s six letters after one of the tools' prefixes.
@@ -263,14 +300,16 @@ pub struct Ran {
 }
 
 pub fn executable(path: &Path) {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    sb_log::node_fs::set_mode(path, 0o755).unwrap();
 }
 
 pub fn node_folder() -> String {
     let path = std::env::var_os("PATH").unwrap();
     std::env::split_paths(&path)
-        .find(|dir| dir.join("node").is_file())
+        .find(|dir| {
+            dir.join(format!("node{}", std::env::consts::EXE_SUFFIX))
+                .is_file()
+        })
         .expect("node on PATH")
         .to_string_lossy()
         .into_owned()

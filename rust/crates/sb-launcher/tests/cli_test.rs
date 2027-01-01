@@ -4,22 +4,28 @@
 
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
-#![cfg(unix)]
 
-use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
-use std::os::unix::process::ExitStatusExt;
-use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::{Duration, UNIX_EPOCH};
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
+use {
+    sb_js::json::Value,
+    sb_replay::{Outcome, TempDir, assert_replay, object},
+    std::fs,
+    std::os::unix::fs::{PermissionsExt, symlink},
+    std::os::unix::process::ExitStatusExt,
+    std::path::{Path, PathBuf},
+    std::process::Command,
+    std::time::{Duration, UNIX_EPOCH},
+};
 
-use sb_js::json::Value;
-use sb_replay::{Outcome, TempDir, assert_replay, object};
-
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 fn text(value: &Value) -> String {
     value.as_str().unwrap().to_string_lossy()
 }
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 fn pairs(value: Option<&Value>) -> Vec<(String, &Value)> {
     value
         .and_then(Value::as_object)
@@ -27,10 +33,14 @@ fn pairs(value: Option<&Value>) -> Vec<(String, &Value)> {
         .unwrap_or_default()
 }
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 fn list(value: Option<&Value>) -> &[Value] {
     value.and_then(Value::as_array).unwrap_or_default()
 }
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 fn repository() -> String {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     fs::canonicalize(repo)
@@ -39,11 +49,15 @@ fn repository() -> String {
         .into_owned()
 }
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 fn on_path(tool: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
     dirs.iter().map(|d| d.join(tool)).find(|f| f.exists())
 }
 
 /// The `node` of this machine, links followed.
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 fn node() -> String {
     let dirs: Vec<PathBuf> = std::env::split_paths(&std::env::var_os("PATH").unwrap()).collect();
     let found = on_path("node", &dirs).expect("node on PATH");
@@ -53,6 +67,8 @@ fn node() -> String {
         .into_owned()
 }
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 const APP: &str = r#"import { execSync } from "node:child_process";
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("STRADA_")).sort());
 process.stdout.write(JSON.stringify({ entry: "ENTRY", argv: process.argv.slice(2), cwd: process.cwd(), env }) + "\n");
@@ -62,6 +78,8 @@ if (how.startsWith("sig:")) { execSync("kill -" + how.slice(4) + " " + process.p
 else process.exitCode = Number(how);
 "#;
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 const NPM: &str = r#"#!/bin/sh
 echo "npm $* | $PWD" >> "$SB_LOG"
 if [ "$1" = "--version" ]; then echo 9.9.9; echo noise >&2; exit ${NPM_VERSION_STATUS:-0}; fi
@@ -73,10 +91,14 @@ if [ "$2" = bootstrap ]; then mkdir -p dist; cp app.js dist/index.js; fi
 exit 0
 "#;
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 fn executable(path: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 fn tree(t: &str) -> Value {
     fn walk(t: &str, rel: &str, out: &mut Vec<Value>) {
         let mut names: Vec<_> = fs::read_dir(format!("{t}/{rel}"))
@@ -128,6 +150,8 @@ fn tree(t: &str) -> Value {
     Value::Array(out)
 }
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 fn world(spec: &Value, node: &str, repository: &str) -> Value {
     let temp = TempDir::new().unwrap();
     let t = temp.path();
@@ -305,6 +329,8 @@ fn world(spec: &Value, node: &str, repository: &str) -> Value {
     ])
 }
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 fn replay_file(name: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-launcher");
     let (node, repository) = (node(), repository());
@@ -314,12 +340,16 @@ fn replay_file(name: &str) {
     println!("{report}");
 }
 
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 #[test]
 fn recorded_commands() {
     replay_file("cli.json");
 }
 
 /// Inputs drawn after the port and its review (`SB_SEED=7340981`).
+// Unix only: this runs `strada` as a command over `#!/bin/sh` fakes of npm and git.
+#[cfg(unix)]
 #[test]
 fn held_out_commands() {
     replay_file("heldout-cli.json");

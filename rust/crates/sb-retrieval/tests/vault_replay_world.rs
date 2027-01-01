@@ -2,7 +2,6 @@
 //! (`fixtures/sb-retrieval/W4-RET3/record-world.ts`). The folders are built as the recording
 //! built them; on macOS its temporary folder sits behind a link, so the real name is used.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod vault_values;
@@ -53,7 +52,7 @@ fn build(top: &str, entries: &Value) -> String {
         fs::create_dir_all(at.parent().unwrap()).unwrap();
         match kind.as_str() {
             "d" => fs::create_dir_all(&at).unwrap(),
-            "l" => std::os::unix::fs::symlink(text(&entry[2]), &at).unwrap(),
+            "l" => sb_log::node_fs::symlink(&text(&entry[2]), at.to_str().unwrap()).unwrap(),
             _ => {
                 let size = || to_number(&entry[2]) as usize;
                 let bytes = match kind.as_str() {
@@ -96,7 +95,38 @@ fn map_text(value: &Value, from: &str, to: &str) -> Value {
 }
 
 fn mask(root: &str, value: &Value) -> Value {
-    map_text(value, root, "<W>")
+    let masked = map_text(value, root, "<W>");
+    if cfg!(windows) {
+        // What the product joined is `\\` throughout, and doubled where Node quotes it.
+        let joined = sb_js::path::join(&[root]);
+        let masked = map_text(&masked, &joined, "<W>");
+        slashed(&map_text(&masked, &joined.replace('\\', "\\\\"), "<W>"))
+    } else {
+        masked
+    }
+}
+
+/// The paths under the world with the recording's `/`: the original names them with `path.join`.
+fn slashed(value: &Value) -> Value {
+    match value {
+        Value::String(s) if s.to_string_lossy().contains("<W>") => {
+            let text = s.to_string_lossy();
+            // A quoted path doubles its separators; a single `\\` there starts an escape.
+            let text = if text.contains("without null bytes") {
+                text.replace("\\\\", "/")
+            } else {
+                text.replace('\\', "/")
+            };
+            Value::from(text.as_str())
+        }
+        Value::Array(items) => Value::Array(items.iter().map(slashed).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| (k.clone(), slashed(v)))
+                .collect::<Object>(),
+        ),
+        other => other.clone(),
+    }
 }
 
 fn place(root: &str, p: &str) -> String {
@@ -1038,7 +1068,7 @@ fn run(case: &Case) -> Outcome {
 
 fn compared(case: &Case) -> Outcome {
     let dir = TempDir::new().unwrap();
-    let top = fs::canonicalize(dir.path())
+    let top = sb_log::node_fs::canonicalize(dir.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();
@@ -1058,6 +1088,18 @@ fn compared(case: &Case) -> Outcome {
     Outcome::Ok(parse(&stringify(&out).unwrap()).unwrap())
 }
 
+/// Recorded on Unix, and answered otherwise by Windows: a file in the middle of a path (`ENOENT`,
+/// not `ENOTDIR`), a name too long for one component (no `ENAMETOOLONG`), and `/` as an allowed
+/// root (the root of the working directory's drive only).
+const UNIX_ANSWERS: [&str; 6] = [
+    "file-32",
+    "file-39",
+    "allowed-0-6",
+    "allowed-6-6",
+    "allowed-7-6",
+    "allowed-10-6",
+];
+
 #[test]
 fn recorded_world_cases_replay() {
     let dir = TempDir::new().unwrap();
@@ -1072,5 +1114,11 @@ fn recorded_world_cases_replay() {
         },
         PathBuf::from,
     );
-    sb_replay::assert_replay(&fixture, run);
+    let mut cases = sb_replay::load_here(&fixture).unwrap();
+    if cfg!(windows) {
+        cases.retain(|case| !UNIX_ANSWERS.contains(&case.name.as_str()));
+    }
+    assert!(!cases.is_empty());
+    let report = sb_replay::replay(&cases, run);
+    assert!(report.failed == 0, "{}: {report}", fixture.display());
 }

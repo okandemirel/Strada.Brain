@@ -6,8 +6,6 @@
 mod common;
 
 use std::collections::BTreeMap;
-use std::os::unix::fs::MetadataExt;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
@@ -84,10 +82,15 @@ fn snapshot(root: &str) -> BTreeMap<String, Vec<u8>> {
 fn stamp(file: &str) -> FileStamp {
     let meta = std::fs::metadata(file).unwrap();
     let ms = |s: i64, n: i64| s as f64 * 1000.0 + n as f64 / 1e6;
+    let (mtime, mtime_nsec) = sb_log::node_fs::mtime(&meta);
+    let ctime = sb_log::node_fs::times_ns(&meta, file).unwrap().1;
     FileStamp {
-        m: ms(meta.mtime(), meta.mtime_nsec()),
+        m: ms(mtime, mtime_nsec),
         s: meta.len() as f64,
-        c: ms(meta.ctime(), meta.ctime_nsec()),
+        c: ms(
+            (ctime / 1_000_000_000) as i64,
+            (ctime % 1_000_000_000) as i64,
+        ),
     }
 }
 
@@ -376,7 +379,7 @@ fn rolls_the_whole_undo_back_when_one_file_cannot_be_put_back() {
     let id = publish(&root, &[(a, "run A"), (b, "run B")]);
     let published = snapshot(&root);
     run(async move {
-        refuse_renames_to(Some(b));
+        refuse_renames_to(Some(&common::native(b)));
         let done = undo(&root, &id).await;
         refuse_renames_to(None);
         assert_eq!(done.status.as_str(), "refused");
@@ -475,7 +478,11 @@ fn a_touch_or_a_chmod_that_changed_no_byte_does_not_block_an_undo() {
     );
     let touched = format!("{root}/{EXISTING}");
     let later = SystemTime::now() + Duration::from_secs(120);
-    std::fs::File::open(&touched)
+    // Windows sets a file's times only through a handle that may write.
+    std::fs::File::options()
+        .read(true)
+        .write(cfg!(windows))
+        .open(&touched)
         .unwrap()
         .set_times(
             std::fs::FileTimes::new()
@@ -483,11 +490,7 @@ fn a_touch_or_a_chmod_that_changed_no_byte_does_not_block_an_undo() {
                 .set_modified(later),
         )
         .unwrap();
-    std::fs::set_permissions(
-        format!("{root}/{NEW}"),
-        std::fs::Permissions::from_mode(0o600),
-    )
-    .unwrap();
+    sb_log::node_fs::set_mode(format!("{root}/{NEW}"), 0o600).unwrap();
     assert!(std::fs::metadata(&touched).unwrap().modified().unwrap() > SystemTime::now());
     run(async move {
         let p = preview(&root, &id).await;

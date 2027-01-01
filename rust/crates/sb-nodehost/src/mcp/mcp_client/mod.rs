@@ -1,6 +1,8 @@
 //! `mcp/mcp-client.ts`: connects to external MCP servers over stdio and exposes their tools as
 //! ordinary tools. A server is an arbitrary executable; only its environment is constrained.
 
+#[cfg(any(windows, test))]
+mod cross_spawn;
 mod names;
 mod process;
 mod result_schemas;

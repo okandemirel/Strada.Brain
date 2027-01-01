@@ -278,7 +278,7 @@ fn config(input: &Value) -> Outcome {
         ("written", or_null(written)),
         (
             "refused",
-            or_null(refused.map(|m| m.replace(&sandbox.t, "$T"))),
+            or_null(refused.map(|m| sb_replay::mask_root(&m, &sandbox.t, "$T"))),
         ),
     ]))
 }
@@ -583,7 +583,7 @@ impl Run {
             "pull" => {
                 let out = skill_pin::pull_skill_checkout(&world, &dir).await?;
                 object(vec![
-                    ("exitCode", number(f64::from(out.exit_code))),
+                    ("exitCode", number(out.exit_code as f64)),
                     ("stdout", out.stdout.clone().into()),
                     ("stderr", out.stderr.clone().into()),
                 ])
@@ -685,7 +685,13 @@ impl Run {
                 let mut walk = ProjectWalk { truncated: false };
                 let mut found = Vec::new();
                 while let Some(file) = files.next(&mut walk).await? {
-                    found.push(file.rel_path);
+                    // `path.relative` separates with `\` on Windows; the recording is Linux's.
+                    found.push(if cfg!(windows) {
+                        assert!(!file.rel_path.contains('/'), "{}", file.rel_path);
+                        file.rel_path.replace('\\', "/")
+                    } else {
+                        file.rel_path
+                    });
                 }
                 found.sort_by(|a, b| sb_js::cmp16(a, b));
                 let found = if few {
@@ -810,6 +816,42 @@ fn scenario(case: &Case) -> Outcome {
     Outcome::Ok(results)
 }
 
+/// A walk that has passed over a folder too deep stops at the next entry, so what it found by
+/// then is the listing's order: NTFS lists `a.txt` before `sub`, the recording had them the other
+/// way round.
+fn as_ntfs_lists(case: &mut Case) {
+    if case.name != "projectFiles" {
+        return;
+    }
+    let Outcome::Ok(recorded) = &case.expect else {
+        return;
+    };
+    let text = json::stringify(recorded).unwrap();
+    let from = r#""found":["sub/b.txt"],"truncated":true"#;
+    assert!(text.contains(from), "{text}");
+    let text = text.replace(from, r#""found":["a.txt","sub/b.txt"],"truncated":true"#);
+    case.expect = Outcome::Ok(json::parse(&text).unwrap());
+}
+
+/// Whether a case was answered by the `/bin/sh` stand-in for `git` or `which`, which Windows
+/// cannot run; `hashes` stops at a limit in the walk's order, which is Unix's (`readdir` sorts
+/// there only).
+fn needs_a_shell_stand_in(case: &Case) -> bool {
+    let input = json::stringify(&case.input).unwrap_or_default();
+    match case.op.as_str() {
+        "gates" => input.contains("\"sb-yes\""),
+        "scenario" => {
+            let ran_git = matches!(&case.expect, Outcome::Ok(Value::Array(steps))
+                if steps.iter().any(|step| step
+                    .get("git")
+                    .and_then(Value::as_str)
+                    .is_some_and(|log| !log.to_string_lossy().is_empty())));
+            ran_git || input.contains("bins:") || case.name == "hashes"
+        }
+        _ => false,
+    }
+}
+
 #[test]
 fn every_recorded_case_plays_the_same() {
     // Another fixture, for inputs made after the port was written.
@@ -841,10 +883,26 @@ fn every_recorded_case_plays_the_same() {
             .into_iter()
             .filter(|c| only.as_ref().is_none_or(|o| c.name.starts_with(o)))
             .collect();
-        let report = replay(&cases, |case| match case.op.as_str() {
+        let mut cases: Vec<Case> = cases
+            .into_iter()
+            .filter(|c| !(cfg!(windows) && needs_a_shell_stand_in(c)))
+            .collect();
+        if cfg!(windows) {
+            cases.iter_mut().for_each(as_ntfs_lists);
+        }
+        let run = |case: &Case| match case.op.as_str() {
             "scenario" => scenario(case),
             _ => pure(case),
-        });
-        assert!(report.failed == 0, "{}: {report}", fixture.display());
+        };
+        let report = replay(&cases, run);
+        if report.failed > 0 {
+            // The report shows the first difference; every case that differs is named.
+            let differ: Vec<&str> = cases
+                .iter()
+                .filter(|c| replay(std::slice::from_ref(*c), run).failed > 0)
+                .map(|c| c.name.as_str())
+                .collect();
+            panic!("{}: {report}\ndiffer: {differ:?}", fixture.display());
+        }
     }
 }

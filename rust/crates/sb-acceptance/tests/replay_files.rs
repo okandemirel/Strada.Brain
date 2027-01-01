@@ -2,11 +2,9 @@
 //! readers and renderers, and what each call leaves in a project's tree. `cases-files.json` and
 //! `heldout-files.json` under `fixtures/sb-acceptance/W6-ACC3/`, recorded by `record-files.ts`.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
 
 use base64::Engine as _;
@@ -232,17 +230,17 @@ struct Tree {
 }
 
 fn mode_of(path: &str) -> u32 {
-    fs::symlink_metadata(path).unwrap().permissions().mode() & 0o7777
+    sb_log::node_fs::mode_of(&fs::symlink_metadata(path).unwrap()) & 0o7777
 }
 
 fn chmod(path: &str, mode: u32) {
-    let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode));
+    let _ = sb_log::node_fs::set_mode(path, mode);
 }
 
 impl Tree {
     fn new() -> Self {
         let dir = sb_replay::TempDir::new().unwrap();
-        let base = fs::canonicalize(dir.path())
+        let base = sb_log::node_fs::canonicalize(dir.path())
             .unwrap()
             .to_string_lossy()
             .into_owned();
@@ -298,7 +296,7 @@ impl Tree {
             let path = format!("{}/{child}", self.base);
             let stat = fs::symlink_metadata(&path).unwrap();
             let mode = |fresh: u32| {
-                let mode = stat.permissions().mode() & 0o7777;
+                let mode = sb_log::node_fs::mode_of(&stat) & 0o7777;
                 if mode == fresh {
                     s("new")
                 } else {
@@ -307,7 +305,11 @@ impl Tree {
             };
             if stat.is_symlink() {
                 let target = fs::read_link(&path).unwrap();
-                let target = self.mask(&target.to_string_lossy());
+                let mut target = self.mask(&target.to_string_lossy());
+                // Windows stores a link's target with its own separator.
+                if cfg!(windows) {
+                    target = target.replace('\\', "/");
+                }
                 out.push(arr([s(child), s("l"), s(target)]));
             } else if stat.is_dir() {
                 out.push(arr([s(child.as_str()), s("d"), mode(self.fresh.1)]));
@@ -363,12 +365,12 @@ impl Tree {
             "rm" => {
                 let _ = match fs::symlink_metadata(&path) {
                     Ok(stat) if stat.is_dir() => fs::remove_dir_all(&path),
-                    _ => fs::remove_file(&path),
+                    _ => sb_log::node_fs::remove_file(&path),
                 };
             }
             "link" => {
                 self.parent_dirs(&path);
-                let _ = symlink(self.unmask(&text(step, "target")), Path::new(&path));
+                let _ = sb_log::node_fs::symlink(&self.unmask(&text(step, "target")), &path);
             }
             _ => return Some(self.call(&op, step)),
         }
@@ -419,7 +421,14 @@ impl Tree {
         let mut out = Object::new();
         match value {
             Ok(value) => out.insert("ok", value),
-            Err(error) => out.insert("err", s(self.mask(&error.to_string()))),
+            Err(error) => {
+                let mut said = self.mask(&error.to_string());
+                // The recorded paths are `path.join`'s on Unix; on Windows it joins with `\`.
+                if cfg!(windows) {
+                    said = said.replace('\\', "/");
+                }
+                out.insert("err", s(said))
+            }
         };
         if let Some(before) = before {
             out.insert("before", before);
@@ -542,6 +551,50 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// A tree case with a file or folder name that Windows refuses to make.
+fn has_name_windows_cannot_make(case: &Case) -> bool {
+    matches!(case.op.as_str(), "tree" | "norepo" | "surface")
+        && case
+            .input
+            .as_array()
+            .and_then(<[Value]>::first)
+            .and_then(Value::as_array)
+            .is_some_and(|steps| {
+                steps.iter().any(|step| {
+                    ["path", "root"].iter().any(|key| {
+                        text(step, key).split('/').any(|name| {
+                            name.contains(['<', '>', ':', '"', '|', '?', '*', '\\'])
+                                || (name.ends_with(['.', ' ']) && name != "." && name != "..")
+                        })
+                    })
+                })
+            })
+}
+
+/// Windows keeps no permission bits: what Node reads of a new file or folder is what it reads of
+/// every one, so the modes of a recorded snapshot all read as a new one's there.
+fn without_modes(value: &Value) -> Value {
+    match value {
+        Value::Array(items) => match items.as_slice() {
+            [path, Value::String(kind), _, rest @ ..]
+                if (*kind == "d" && rest.is_empty()) || (*kind == "f" && rest.len() == 1) =>
+            {
+                let mut entry = vec![path.clone(), Value::String(kind.clone()), s("new")];
+                entry.extend(rest.iter().cloned());
+                Value::Array(entry)
+            }
+            items => arr(items.iter().map(without_modes)),
+        },
+        Value::Object(object) => Value::Object(
+            object
+                .iter()
+                .map(|(k, v)| (k.clone(), without_modes(v)))
+                .collect::<Object>(),
+        ),
+        other => other.clone(),
+    }
+}
+
 fn replay(file: &str, keep: impl Fn(&Case) -> bool) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-acceptance/W6-ACC3")
@@ -549,6 +602,14 @@ fn replay(file: &str, keep: impl Fn(&Case) -> bool) {
     let mut cases = sb_replay::load(&path).unwrap();
     cases.retain(keep);
     assert!(!cases.is_empty());
+    if cfg!(windows) {
+        cases.retain(|case| !has_name_windows_cannot_make(case));
+        for case in &mut cases {
+            if let Outcome::Ok(value) = &mut case.expect {
+                *value = without_modes(value);
+            }
+        }
+    }
     let report = sb_replay::replay(&cases, run);
     assert_eq!(report.failed, 0, "{report}");
 }

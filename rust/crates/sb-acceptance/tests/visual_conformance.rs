@@ -43,7 +43,9 @@ impl Dir {
     }
 
     fn file(&self, rest: &str, bytes: &[u8]) -> String {
-        let path = self.0.join(rest);
+        // Spelled with the system's separator, as the product's own `path.join` does.
+        let mut path = self.0.clone();
+        path.extend(rest.split('/'));
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, bytes).unwrap();
         path.to_string_lossy().into_owned()

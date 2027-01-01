@@ -1,7 +1,6 @@
 //! `src/security/rate-limiter.test.ts`. The clock is virtual and only moves forward, so the
 //! calendar of the original is kept in 2099. The budget ledger of a later port stands behind
 //! `SpendLedgerReader` as a list of timed costs.
-#![cfg(unix)]
 
 mod policy_common;
 

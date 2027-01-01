@@ -1,0 +1,4 @@
+{"cases":[
+{"name":"signatureFile 241","op":"signatureFile","in":{"value":" /proj/@scope\\\\-/..\\..a/  ","root":"/"},"ok":"proj/@scope/..a"},
+{"name":"signatureFile 537","op":"signatureFile","in":{"value":" /proj/\\\\..a\\- ","root":"/proj/"},"ok":"..a/-"}
+]}

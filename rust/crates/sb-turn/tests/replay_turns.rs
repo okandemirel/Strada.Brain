@@ -74,8 +74,8 @@ struct Trace {
 
 impl Trace {
     fn mask(&self, line: &str) -> String {
-        line.replace(&self.root, "<root>")
-            .replace(&self.base, "<base>")
+        let line = sb_replay::mask_root(line, &self.root, "<root>");
+        sb_replay::mask_root(&line, &self.base, "<base>")
     }
 
     fn push(&self, line: impl AsRef<str>) {
@@ -413,7 +413,8 @@ fn execute(root: &str, spec: &Value, run: &mut usize, call: &ToolCall) -> (JsStr
 async fn turns(spec: Value) -> Value {
     let temp = TempDir::new().unwrap();
     let base = temp.path();
-    let root = format!("{base}/project");
+    // As the gate's `realpath` names it, with the system's separator.
+    let root = sb_js::path::join(&[&base, "project"]);
     std::fs::create_dir(&root).unwrap();
     for file in list(&spec, "files") {
         let pair = file.as_array().unwrap();

@@ -4,11 +4,18 @@
 // live JavaScript value.
 
 import { existsSync } from "node:fs";
-import { Socket } from "node:net";
+import { connect, Socket } from "node:net";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const pipe = new Socket({ fd: 3, readable: true, writable: true });
+// Windows has no descriptor 3 to inherit: the Rust side names two pipes, one each way.
+const at = process.env.SB_NODEHOST_PIPE;
+delete process.env.SB_NODEHOST_PIPE;
+const pipe = at ? connect(`${at}-in`) : new Socket({ fd: 3, readable: true, writable: true });
+// The outbound pipe is write-only, so Node sees its readable side end at once; without
+// `allowHalfOpen` it would then refuse every write.
+const out = at ? connect({ path: `${at}-out`, allowHalfOpen: true }) : pipe;
+out.on("error", () => process.exit(1));
 /** Objects by the handle the Rust side chose. */
 const held = new Map();
 /** The abort controllers of the calls in flight, by request id. */
@@ -18,7 +25,7 @@ function send(message) {
   const body = Buffer.from(JSON.stringify(message), "utf8");
   const head = Buffer.alloc(4);
   head.writeUInt32BE(body.length);
-  pipe.write(Buffer.concat([head, body]));
+  out.write(Buffer.concat([head, body]));
 }
 
 const messageOf = (error) => {

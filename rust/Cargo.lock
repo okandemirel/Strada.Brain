@@ -2103,6 +2103,7 @@ dependencies = [
  "rusqlite",
  "sb-js",
  "sb-log",
+ "sb-proc",
  "sb-replay",
  "sb-sqlite",
  "sb-values",
@@ -2321,6 +2322,7 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-net",
+ "sb-proc",
  "sb-providers",
  "sb-replay",
  "sb-retrieval",
@@ -2329,6 +2331,7 @@ dependencies = [
  "sb-unity",
  "sha2",
  "thiserror",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2389,6 +2392,7 @@ dependencies = [
  "sha2",
  "thiserror",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2521,6 +2525,7 @@ dependencies = [
  "libc",
  "sb-js",
  "sb-replay",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2597,6 +2602,7 @@ dependencies = [
  "sha2",
  "thiserror",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2646,6 +2652,7 @@ dependencies = [
  "sb-rt",
  "thiserror",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2719,8 +2726,10 @@ name = "sb-replay"
 version = "0.1.0"
 dependencies = [
  "sb-js",
+ "sb-log",
  "sb-replay",
  "sb-sqlite",
+ "windows-sys 0.61.2",
  "zstd",
 ]
 
@@ -2862,6 +2871,7 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-replay",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3029,6 +3039,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3139,6 +3150,7 @@ dependencies = [
  "sha2",
  "thiserror",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

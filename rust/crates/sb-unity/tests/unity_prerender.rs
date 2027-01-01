@@ -1,11 +1,12 @@
 //! `prerender-frames.test.ts`. The Unity CLI is a `#!/bin/sh` stand-in; `pkill` is never run.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod sprite_common;
 mod uni3_common;
 
+// Unix only: the mode bit of the stand-in.
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt as _;
 use std::rc::Rc;
 
@@ -13,11 +14,15 @@ use sb_contracts::agents::tools::tool_core_interface::ToolExecutionResult;
 use sb_js::JsString;
 use sb_js::jsre::RegExp;
 use sb_proc::host::{SystemHost, exec_file};
+// Unix only: only the stand-in needs a folder.
+#[cfg(unix)]
 use sb_replay::TempDir;
 use sb_unity::agents::tools::unity::prerender_frames::{
     PrerenderFramesTool, PrerenderStyle, StyleDefaults, StyleInput, build_render_script,
     material_for_shading, resolve_prerender_style,
 };
+// Unix only: only the stand-in cases read it back.
+#[cfg(unix)]
 use sb_unity::agents::tools::unity::sprite_generate::sprite_meta;
 use sb_unity::agents::tools::unity::unity_cli_path::resolve_unity_cli_path_in;
 use sb_unity::assets_local::test_hooks::set_env;
@@ -256,7 +261,8 @@ fn a_missing_prefab_is_quoted_unit_for_unit() {
 fn the_cli_is_looked_for_under_the_users_home() {
     assert_eq!(
         resolve_unity_cli_path_in(&[], "/home/ci"),
-        "/home/ci/.unity/bin/unity"
+        // `join(home, ".unity", "bin", "unity")`, the system's separator.
+        sb_js::path::join(&["/home/ci", ".unity", "bin", "unity"])
     );
     let env = [(
         "STRADA_UNITY_CLI".to_owned(),
@@ -296,6 +302,8 @@ fn rejects_output_outside_assets() {
 }
 
 /// A stand-in for `unity open`: a detached "editor" lands two frames later.
+// Unix only: writes a `#!/bin/sh` stand-in for the Unity CLI and sets its mode bit.
+#[cfg(unix)]
 fn fake_cli(dir: &TempDir, wait: u32, frames: [&str; 2], exit: u32) -> String {
     let path = dir.join("unity");
     let [first, second] = frames;
@@ -316,6 +324,8 @@ fn fake_cli(dir: &TempDir, wait: u32, frames: [&str; 2], exit: u32) -> String {
 }
 
 // it: keeps waiting for frames when the CLI wrapper exits nonzero after handing off
+// Unix only: runs the `#!/bin/sh` stand-in for the Unity CLI.
+#[cfg(unix)]
 #[test]
 fn a_nonzero_wrapper_exit_keeps_waiting_for_frames() {
     let project = with_prefab("Assets/Cactus.prefab");
@@ -327,6 +337,8 @@ fn a_nonzero_wrapper_exit_keeps_waiting_for_frames() {
 }
 
 /// The folder is named after the prefab as it was given, half of a surrogate pair included.
+// Unix only: runs the `#!/bin/sh` stand-in for the Unity CLI.
+#[cfg(unix)]
 #[test]
 fn the_default_folder_keeps_the_prefabs_units() {
     // On the disk a lone surrogate is U+FFFD.
@@ -347,6 +359,8 @@ fn the_default_folder_keeps_the_prefabs_units() {
 }
 
 // it: a frame meta with PPU 16, a custom pivot and two slices survives a re-render; a wrong-importer one is replaced
+// Unix only: runs the `#!/bin/sh` stand-in for the Unity CLI.
+#[cfg(unix)]
 #[test]
 fn an_authored_frame_meta_survives_a_re_render() {
     let project = with_prefab("Assets/Cactus.prefab");

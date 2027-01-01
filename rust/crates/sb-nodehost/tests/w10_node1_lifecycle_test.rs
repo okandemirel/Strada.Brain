@@ -6,7 +6,9 @@
 
 mod common;
 
+#[cfg(unix)]
 use std::os::fd::AsFd;
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::rc::Rc;
 use std::time::Instant;
@@ -325,10 +327,17 @@ fn printing_child() {
         let helper = helper();
         let importer = importer(&helper, &temp.dir("bundled"));
         let found = tools(&importer, &entry).await;
-        let ours = std::fs::File::from(std::io::stdout().as_fd().try_clone_to_owned().unwrap());
-        let ours = ours.metadata().unwrap();
-        let theirs = call(&found[0]).await;
-        assert_ne!(theirs, format!("{}:{}", ours.dev(), ours.ino()));
+        // The streams' device and inode tell them apart on Unix. Windows gives a pipe no number
+        // of its own; what comes out is checked there by the next test.
+        #[cfg(unix)]
+        {
+            let ours = std::fs::File::from(std::io::stdout().as_fd().try_clone_to_owned().unwrap());
+            let ours = ours.metadata().unwrap();
+            let theirs = call(&found[0]).await;
+            assert_ne!(theirs, format!("{}:{}", ours.dev(), ours.ino()));
+        }
+        #[cfg(windows)]
+        call(&found[0]).await;
         helper.stop();
     })
     .unwrap();

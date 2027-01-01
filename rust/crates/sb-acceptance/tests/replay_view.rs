@@ -6,6 +6,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod check_acc2;
+mod slashed;
 
 use std::cell::{Cell, RefCell};
 use std::fs::File;
@@ -107,6 +108,32 @@ fn replaced(value: &Value, from: &str, to: &str) -> Value {
     sb_js::json::parse(&json.replace(&quoted(from), &quoted(to))).unwrap()
 }
 
+/// `<root>` in a stage's input. A string that holds JSON takes the folder as JSON writes it: the
+/// `\` of Windows would be no escape there.
+fn rooted(value: &Value, dir: &str) -> Value {
+    match value {
+        Value::String(text) if text.to_string_lossy().contains('{') => {
+            replaced(value, "<root>", &dir.replace('\\', "\\\\"))
+        }
+        Value::String(_) => replaced(value, "<root>", dir),
+        Value::Array(items) => arr(items.iter().map(|v| rooted(v, dir))),
+        Value::Object(o) => {
+            Value::Object(o.iter().map(|(k, v)| (k.clone(), rooted(v, dir))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
+/// What came back with the case's folder written `<root>`.
+fn unrooted(got: &Value, dir: &str) -> Value {
+    let mut out = replaced(got, dir, "<root>");
+    if cfg!(windows) {
+        // As JSON writes it, and as `util.inspect` does in a refusal.
+        out = replaced(&out, &dir.replace('\\', "\\\\"), "<root>");
+    }
+    slashed::under(&out, "<root>")
+}
+
 struct Root(PathBuf);
 
 impl Root {
@@ -119,7 +146,7 @@ impl Root {
         ));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
-        Self(std::fs::canonicalize(&path).unwrap())
+        Self(sb_log::node_fs::canonicalize(&path).unwrap())
     }
 
     fn text(&self) -> String {
@@ -145,7 +172,8 @@ impl Root {
             set_mtime(&path, to_number(at(f, "at")));
         }
         for l in list(at(spec, "links")) {
-            std::os::unix::fs::symlink(text(at(l, "to")), made(&text(at(l, "path")))).unwrap();
+            let path = made(&text(at(l, "path")));
+            sb_log::node_fs::symlink(&text(at(l, "to")), path.to_str().unwrap()).unwrap();
         }
         if let Some(bulk) = spec.get("bulk") {
             let dir = text(at(bulk, "dir"));
@@ -453,7 +481,7 @@ fn judge(input: &Value) -> Outcome {
                 ("result", Some(conformance_value(&result))),
                 ("events", Some(events)),
             ]);
-            Outcome::Ok(replaced(&got, &root.text(), "<root>"))
+            Outcome::Ok(unrooted(&got, &root.text()))
         }
     }
 }
@@ -758,7 +786,7 @@ fn stage(input: &Value) -> Outcome {
     std::fs::create_dir_all(root.0.join("project/Recordings")).unwrap();
     root.build(at(input, "files"));
     let dir = root.text();
-    let input = replaced(input, "<root>", &dir);
+    let input = rooted(input, &dir);
     let events: Events = Rc::default();
     mark();
     let installer = Rc::new(Installer {
@@ -829,7 +857,7 @@ fn stage(input: &Value) -> Outcome {
                 ("runs", Some(arr(runs.iter().map(run_value)))),
                 ("events", Some(events)),
             ]);
-            Outcome::Ok(replaced(&got, &dir, "<root>"))
+            Outcome::Ok(unrooted(&got, &dir))
         }
     }
 }
@@ -880,7 +908,7 @@ fn dispatch(case: &Case) -> Outcome {
             root.build(arg(0));
             outcome(
                 select_gameplay_frame(&root.text(), to_number(arg(1))),
-                |f| replaced(&selection_value(&f), &root.text(), "<root>"),
+                |f| unrooted(&selection_value(&f), &root.text()),
             )
         }
         "judge" => judge(arg(0)),
@@ -948,7 +976,7 @@ fn dispatch(case: &Case) -> Outcome {
             let path = js(&replaced(arg(3), "<root>", &root.text()));
             outcome(
                 install_binding(&installer, platform_of(arg(2)), &path),
-                |b| replaced(&binding_value(&b), &root.text(), "<root>"),
+                |b| unrooted(&binding_value(&b), &root.text()),
             )
         }
         "report" => {
@@ -996,7 +1024,15 @@ fn alone(replay: impl FnOnce()) {
 
 fn check(path: &Path) {
     alone(|| {
-        sb_replay::assert_replay(path, run);
+        let mut cases = sb_replay::load_here(path).unwrap();
+        // NTFS lists names without regard to their case, and the newest of several frames of one
+        // time is the one listed first: what was recorded on Linux is not Windows' answer.
+        if cfg!(windows) {
+            cases.retain(|case| !(case.op == "frame" && listing_decides(case)));
+        }
+        assert!(!cases.is_empty());
+        let report = sb_replay::replay(&cases, run);
+        assert_eq!(report.failed, 0, "{}: {report}", path.display());
     });
 }
 
@@ -1004,6 +1040,31 @@ fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-acceptance/W6-ACC2")
         .join(name)
+}
+
+/// Several frames carry the newest time, and their names sort differently without their case.
+fn listing_decides(case: &Case) -> bool {
+    let Outcome::Ok(expected) = &case.expect else {
+        return false;
+    };
+    let Some(newest) = expected.get("capturedAtMs") else {
+        return false;
+    };
+    let files = list(at(&list(&case.input)[0], "files"));
+    let tied: Vec<String> = files
+        .iter()
+        .filter(|f| to_number(at(f, "at")) == to_number(newest))
+        .map(|f| text(at(f, "path")))
+        .filter(|p| {
+            let low = p.to_lowercase();
+            [".png", ".jpg", ".jpeg"].iter().any(|e| low.ends_with(e))
+                && !p.split('/').any(|part| part == "device-install")
+        })
+        .collect();
+    let (mut bytes, mut folded) = (tied.clone(), tied);
+    bytes.sort_by_key(|p| p.split('/').map(str::to_owned).collect::<Vec<_>>());
+    folded.sort_by_key(|p| p.split('/').map(str::to_uppercase).collect::<Vec<_>>());
+    bytes != folded
 }
 
 #[test]

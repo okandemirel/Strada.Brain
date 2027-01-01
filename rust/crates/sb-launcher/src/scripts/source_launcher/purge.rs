@@ -62,7 +62,8 @@ fn rm_error(e: &io::Error, path: &str) -> LauncherError {
 fn remove_entry(path: &Path, recursive: bool) -> io::Result<()> {
     let removed = match fs::symlink_metadata(path) {
         Ok(found) if found.is_dir() && recursive => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
+        // As `rm` unlinks there: a link to a folder too, which `DeleteFile` refuses on Windows.
+        Ok(_) => node_fs::remove_file(path),
         Err(e) => Err(e),
     };
     match removed {
@@ -101,7 +102,7 @@ pub(crate) fn read_names(dir: &str) -> io::Result<Vec<String>> {
     let mut names = fs::read_dir(dir)?
         .map(|entry| entry.map(|e| e.file_name()))
         .collect::<io::Result<Vec<_>>>()?;
-    names.sort();
+    sb_js::dir::libuv_order(&mut names, Clone::clone);
     Ok(names
         .iter()
         .map(|name| name.to_string_lossy().into_owned())

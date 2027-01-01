@@ -1,5 +1,6 @@
 //! One arm per recorded operation.
 
+use crate::slashed;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -83,12 +84,16 @@ struct MockIo<'a> {
 
 impl SceneHygieneIo for MockIo<'_> {
     fn exists(&self, path: &str) -> bool {
-        self.calls.borrow_mut().push(format!("exists {path}"));
+        self.calls
+            .borrow_mut()
+            .push(format!("exists {}", slashed::path(path)));
         !matches!(at(self.input, "settings"), Value::Null)
     }
 
     fn read_file(&self, path: &str) -> Result<String, String> {
-        self.calls.borrow_mut().push(format!("read {path}"));
+        self.calls
+            .borrow_mut()
+            .push(format!("read {}", slashed::path(path)));
         if path.ends_with("EditorBuildSettings.asset") {
             if flag(at(self.input, "settingsUnreadable")) {
                 return Err("EACCES: permission denied".to_owned());

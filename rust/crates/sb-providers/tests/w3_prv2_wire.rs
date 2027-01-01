@@ -645,6 +645,17 @@ fn logged(mark: &str) -> Vec<Value> {
 
 #[test]
 fn recorded_cases_replay_equal() {
+    // `checks.json` 1227 nests 1500 arrays, and `normal` below recurses once per level: more,
+    // unoptimized, than a test thread's 2 MiB holds with Windows' frames.
+    std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(replay_recorded_cases)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn replay_recorded_cases() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-providers/W3-PRV2");
     let temp = sb_replay::TempDir::new().unwrap();
     let home = temp.path();
@@ -820,8 +831,15 @@ async fn replay(
         ("providerName", provider_name.as_str().into()),
     ]);
     let mask = |v: &Value| {
-        let text = json::stringify(&normal(v))
-            .unwrap()
+        let mut text = json::stringify(&normal(v)).unwrap();
+        // A Windows path has its backslashes doubled in JSON, and `path.join` writes one where
+        // the cases, recorded elsewhere, have `/`.
+        if cfg!(windows) {
+            text = text
+                .replace(&work.replace('\\', r"\\"), "{WORK}")
+                .replace(r"{WORK}\\", "{WORK}/");
+        }
+        let text = text
             .replace(&work, "{WORK}")
             .replace(origin, "{ORIGIN}")
             .replace(host, "{HOST}");

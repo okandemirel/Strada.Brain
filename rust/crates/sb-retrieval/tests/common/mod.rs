@@ -517,8 +517,13 @@ impl World {
             }
             Value::Number(n) if *n == 0.0 => Value::Number(0.0),
             Value::String(s) => {
-                let text = s
-                    .to_string_lossy()
+                let mut text = s.to_string_lossy();
+                if cfg!(windows) {
+                    // The product names a file with `path.join`, the recording with `/`.
+                    let dir = sb_js::path::join(&[&self.dir]);
+                    text = text.replace(&dir, "<dir>").replace("<dir>\\", "<dir>/");
+                }
+                let text = text
                     .replace(&self.dir, "<dir>")
                     .replace(&self.root, "<root>");
                 let mut time =

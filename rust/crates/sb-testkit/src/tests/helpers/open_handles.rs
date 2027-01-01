@@ -11,7 +11,7 @@ const FD_DIR: &str = "/proc/self/fd";
 
 /// The path a descriptor link would name for `file`, symlinked parents resolved.
 fn canonical(file: &str) -> String {
-    match std::fs::canonicalize(path::dirname(file)) {
+    match sb_log::node_fs::canonicalize(path::dirname(file)) {
         Ok(parent) => path::join(&[&parent.to_string_lossy(), path::basename(file)]),
         Err(_) => resolve(&[file]),
     }

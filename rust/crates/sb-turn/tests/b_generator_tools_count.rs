@@ -46,6 +46,11 @@ fn core_file() -> String {
 /// A guard whose module folder holds `files`; every other folder is empty.
 fn guard_with(files: &[&str], framework_paths_only: Option<bool>) -> StradaConformanceGuard {
     let files: Vec<String> = files.iter().map(|f| (*f).to_owned()).collect();
+    // As the guard names it: `path.resolve`, which on Windows gives a drive and `\\`.
+    let module_dir = sb_js::path::resolve(&[MODULE_DIR], || {
+        std::env::current_dir()
+            .map_or_else(|_| "/".to_owned(), |d| d.to_string_lossy().into_owned())
+    });
     let deps = StradaDepsStatus {
         core_installed: true,
         core_path: Some(CORE.into()),
@@ -59,7 +64,7 @@ fn guard_with(files: &[&str], framework_paths_only: Option<bool>) -> StradaConfo
             project_path: Some("/proj".to_owned()),
             framework_paths_only,
             list_dir: Some(Rc::new(move |dir: &str| {
-                if dir == MODULE_DIR {
+                if dir == module_dir {
                     files.clone()
                 } else {
                     Vec::new()

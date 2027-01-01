@@ -495,10 +495,13 @@ async fn rebuild_one(
     Ok(Rebuilt::Embedded)
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use super::remove_tree;
 
+    // reason: a link loop and the messages of Unix errors.
+    #[cfg(unix)]
     #[test]
     fn says_what_rm_sync_says_of_a_path_it_cannot_remove() {
         let dir = sb_replay::TempDir::new().unwrap();

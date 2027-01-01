@@ -448,7 +448,9 @@ impl SpeechToTextTool {
         };
         let safe_root = sb_js::path::resolve(&[&context.project_path], cwd);
         let resolved = sb_js::path::resolve(&[&safe_root, &path], cwd);
-        if !resolved.starts_with(&format!("{safe_root}/")) && resolved != safe_root {
+        if !resolved.starts_with(&format!("{safe_root}{}", sb_js::path::SEP))
+            && resolved != safe_root
+        {
             return Err(SpeechError::Traversal);
         }
 
@@ -480,9 +482,14 @@ impl SpeechToTextTool {
         if size > MAX_BYTES {
             return Err(SpeechError::TooLargeBytes(number_to_string(size)));
         }
-        let mut file = io(File::open(&resolved))
-            .await
-            .map_err(|e| fs_error(e, &format!("open '{resolved}'")))?;
+        let mut file = io(File::open(&resolved)).await.map_err(|e| {
+            // Windows refuses to open a directory; Node opens it and its read fails with `EISDIR`.
+            if cfg!(windows) && e.kind() == std::io::ErrorKind::PermissionDenied && info.is_dir() {
+                fs_error(sb_log::node_fs::node_error("EISDIR"), "read")
+            } else {
+                fs_error(e, &format!("open '{resolved}'"))
+            }
+        })?;
         let mut data = Vec::new();
         file.read_to_end(&mut data)
             .map_err(|e| fs_error(e, "read"))?;

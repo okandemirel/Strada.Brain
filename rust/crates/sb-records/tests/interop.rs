@@ -29,7 +29,7 @@ impl Node {
     /// With `home` as its Strada home, a throwaway `HOME` and no network.
     fn start(dir: &TempDir) -> Self {
         let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-        let repository = fs::canonicalize(repository).unwrap();
+        let repository = sb_log::node_fs::canonicalize(repository).unwrap();
         let sandbox = repository.join("rust/crates/sb-replay/node/sandbox.mjs");
         let own_home = dir.join("node-home");
         fs::create_dir_all(&own_home).unwrap();
@@ -39,6 +39,13 @@ impl Node {
             .arg(fixture("driver.ts"))
             .current_dir(&repository)
             .env_clear()
+            // Node does not start on Windows without `SystemRoot`.
+            .envs(std::env::vars_os().filter(|(name, _)| {
+                cfg!(windows)
+                    && ["SystemRoot", "TEMP", "TMP"]
+                        .iter()
+                        .any(|n| name.eq_ignore_ascii_case(n))
+            }))
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("HOME", &own_home)
             .env("USERPROFILE", &own_home)
@@ -475,7 +482,8 @@ fn either_side_holding_the_maintenance_lock_keeps_the_other_out() {
     let holds = |pid: u32| {
         format!(
             "(restore) holds {} as pid {pid} ",
-            dir.join("home/maintenance.lock")
+            // `path.join`, with the separator of the system.
+            sb_js::path::join(&[&dir.join("home"), "maintenance.lock"])
         )
     };
 

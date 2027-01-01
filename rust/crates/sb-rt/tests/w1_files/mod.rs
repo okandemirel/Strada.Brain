@@ -32,6 +32,28 @@ use sb_rt::{set_immediate, sleep, start};
 
 use crate::w1::{Trace, arg, get, items, number, say, text, whole};
 
+#[cfg(unix)]
+fn other_pid() -> u32 {
+    std::os::unix::process::parent_id()
+}
+
+/// The standard library names no parent here: a child that waits on a pipe of this process,
+/// and so ends with it, is the other process that is running.
+#[cfg(not(unix))]
+fn other_pid() -> u32 {
+    static OTHER: std::sync::OnceLock<std::process::Child> = std::sync::OnceLock::new();
+    OTHER
+        .get_or_init(|| {
+            std::process::Command::new("cmd")
+                .args(["/d", "/c", "pause"])
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        })
+        .id()
+}
+
 pub fn start_logger() {
     let file = TempDir::new().unwrap();
     sb_log::create_logger("debug", &file.join("w1.log")).unwrap();
@@ -122,9 +144,25 @@ pub fn lru(spec: &Value) -> Vec<String> {
 
 // Path containment.
 
+/// `path.win32` of the process the recording was made by, which stood in a folder of no drive:
+/// on Windows the port's own stands on one.
+struct Driveless;
+
+impl PathRules for Driveless {
+    fn is_absolute(&self, p: &str) -> bool {
+        Win32.is_absolute(p)
+    }
+
+    fn relative(&self, from: &str, to: &str) -> String {
+        sb_js::path::win32::relative(from, to, || "\\".to_owned())
+    }
+}
+
 pub fn contain(spec: &Value) -> Outcome {
     let rules: &dyn PathRules = if text(get(spec, "style")) == "posix" {
         &Posix
+    } else if cfg!(windows) {
+        &Driveless
     } else {
         &Win32
     };
@@ -201,6 +239,49 @@ pub fn provenance(spec: &Value) -> Vec<String> {
 
 // Atomic files.
 
+/// Whether the case's answer is the system's, so that the recording, made on Linux, does not
+/// hold on Windows: a write or a move that meets a folder or goes below a file (Windows says
+/// EPERM and ENOENT where Linux says EISDIR and ENOTDIR), and an app home nothing names (it is
+/// under `AppData` there).
+pub fn answers_by_the_system(case: &sb_replay::Case) -> bool {
+    match case.op.as_str() {
+        "home" => case.input.get("env").is_none_or(|env| {
+            env.as_str()
+                .is_none_or(|env| env.to_string_lossy().trim().is_empty())
+        }),
+        "atomic" => {
+            let steps: Vec<(String, String)> = items(get(&case.input, "steps"))
+                .iter()
+                .filter(|step| text(arg(step, 0)) != "list")
+                .map(|step| (text(arg(step, 0)), text(arg(step, 1))))
+                .collect();
+            let made = |kind: &str, name: &str| steps.iter().any(|(k, n)| k == kind && n == name);
+            steps.iter().any(|(op, name)| {
+                let target = op.starts_with("write") || op.starts_with("move");
+                target
+                    && (made("dir", name)
+                        || name
+                            .rsplit_once('/')
+                            .is_some_and(|(parent, _)| made("file", parent)))
+            })
+        }
+        _ => false,
+    }
+}
+
+/// Windows keeps no mode bits, and Node answers 666 there for every file that can be written
+/// to: the modes of a listing are compared on the systems that have them.
+pub fn without_modes(outcome: Outcome) -> Outcome {
+    let Outcome::Ok(value) = outcome else {
+        return outcome;
+    };
+    let lines: Vec<Value> = items(&value)
+        .iter()
+        .map(|line| Value::from(replaced(r#" [0-7]{3} ""#, &text(line), r#" - ""#)))
+        .collect();
+    Outcome::Ok(Value::from(lines))
+}
+
 pub fn corrupt_path(spec: &Value) -> Outcome {
     match atomic_file::corrupt_file_path(&text(get(spec, "path")), number(get(spec, "ms"))) {
         Ok(path) => Outcome::Ok(path.into()),
@@ -224,14 +305,15 @@ fn listing(root: &str) -> String {
         for full in names {
             let stat = fs::symlink_metadata(&full).unwrap();
             let name = full.to_str().unwrap().strip_prefix(root).unwrap();
-            let name = untemp(name.trim_start_matches('/'));
+            let name = untemp(name.trim_start_matches(['/', '\\']));
+            // The recording's names are of a system that separates them with `/`.
+            let name = name.replace('\\', "/");
             let name = replaced(&format!("corrupt-{STAMP}"), &name, "corrupt-$$ISO");
             if stat.is_dir() {
                 out.push(format!("{name}/"));
                 walk(out, root, &full);
             } else {
-                use std::os::unix::fs::PermissionsExt;
-                let mode = stat.permissions().mode() & 0o777;
+                let mode = sb_log::node_fs::mode_of(&stat) & 0o777;
                 let bytes: String = fs::read(&full)
                     .unwrap()
                     .into_iter()
@@ -309,9 +391,8 @@ pub fn atomic(spec: &Value) -> Vec<String> {
             let data = text(arg(step, 2));
             match op.as_str() {
                 "file" => {
-                    use std::os::unix::fs::PermissionsExt;
                     fs::write(&target, &data).unwrap();
-                    fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+                    sb_log::node_fs::set_mode(&target, 0o644).unwrap();
                 }
                 "dir" => fs::create_dir_all(&target).unwrap(),
                 "list" => say(&trace, listing(&root)),
@@ -360,7 +441,18 @@ pub fn atomic(spec: &Value) -> Vec<String> {
                             Ok(line) => line,
                             Err(error) => {
                                 let code = error.code().unwrap_or("undefined");
-                                let message = error.to_string().replace(&root, "$T");
+                                // Node writes a path it refuses as `util.inspect` does, `\\` twice.
+                                let message = error
+                                    .to_string()
+                                    .replace(&root.replace('\\', "\\\\"), "$T")
+                                    .replace(&root, "$T");
+                                // There Node names a file by what it asked the system for. A path
+                                // with a null byte is asked of nobody, and shown as it was given.
+                                let asked = !message.contains("without null bytes");
+                                let message = match cfg!(windows) && asked {
+                                    true => message.replace('\\', "/"),
+                                    false => message,
+                                };
                                 format!("error {code} {}", untemp(&message))
                             }
                         },
@@ -385,7 +477,17 @@ pub fn home(spec: &Value) -> Vec<String> {
     let (_dir, root) = temp();
     let home = format!("{root}/home");
     fs::create_dir(&home).unwrap();
-    let clean = |s: &str| s.replace(&root, "$T");
+    // The recording is of a system that joins with `/`, and Windows joins with `\`: what is
+    // compared there is where an entry is, `path.join` being `sb_js`'s own recordings' matter.
+    let clean = |s: &str| {
+        if cfg!(windows) {
+            // A log line is JSON, where each `\` is written twice.
+            let plain = s.replace("\\\\", "\\");
+            plain.replace(&root, "$T").replace('\\', "/")
+        } else {
+            s.replace(&root, "$T")
+        }
+    };
     let real = |s: &str| s.replace("$T", &root);
     let mut env = HashMap::from([
         ("HOME".to_owned(), home.clone()),
@@ -448,10 +550,7 @@ impl Lock {
             &format!("\"pid\":{}", std::process::id()),
             "\"pid\":\"$SELF\"",
         );
-        line = line.replace(
-            &format!("\"pid\":{}", std::os::unix::process::parent_id()),
-            "\"pid\":\"$PARENT\"",
-        );
+        line = line.replace(&format!("\"pid\":{}", other_pid()), "\"pid\":\"$PARENT\"");
         if let Some(at) = line.find("\"at\":\"2")
             && !line.contains("\"at\":\"2026-01-01")
         {
@@ -537,10 +636,7 @@ pub fn project_lock(spec: &Value) -> Vec<String> {
         let real = |s: &str| {
             s.replace("\"$HOST\"", &json_of(host_name()))
                 .replace("\"$SELF\"", &std::process::id().to_string())
-                .replace(
-                    "\"$PARENT\"",
-                    &std::os::unix::process::parent_id().to_string(),
-                )
+                .replace("\"$PARENT\"", &other_pid().to_string())
         };
         let held: Rc<RefCell<HashMap<String, Rc<ProjectWriteLockHandle>>>> = Rc::default();
         let snapshot = || {
@@ -652,7 +748,7 @@ pub fn holder(spec: &Value) -> Outcome {
         let mut owner = given.clone();
         let real = |value: Option<&Value>| match value.map(text).as_deref() {
             Some("$SELF") => Some(Value::from(f64::from(std::process::id()))),
-            Some("$PARENT") => Some(Value::from(f64::from(std::os::unix::process::parent_id()))),
+            Some("$PARENT") => Some(Value::from(f64::from(other_pid()))),
             Some("$HOST") => Some(Value::from(host_name())),
             _ => None,
         };

@@ -9,6 +9,7 @@ mod shop;
 #[path = "common/lease_b.rs"]
 mod support;
 
+use common::Slashed as _;
 use std::rc::Rc;
 
 use shop::*;
@@ -73,7 +74,7 @@ fn switched_to(target: &'static str, wip: Option<&str>) {
         let before = read(&project.root);
         let lease = project.lease().await;
         git(&lease.path(), &["switch", "-q", "--detach", target]);
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert_eq!(read(&project.root), before);
         assert_eq!(result.written, Vec::<String>::new());
         assert_switched(&result.failed);
@@ -125,7 +126,7 @@ fn refuses_work_committed_on_a_branch_made_from_an_older_one() {
         write(&lease.path(), "Assets/Jar.cs", "a jar\n");
         git(&lease.path(), &["add", "-A"]);
         git(&lease.path(), &["commit", "-qm", "worker: jar"]);
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert_eq!(result.written, Vec::<String>::new());
         assert_eq!(read(&project.root), "second\n");
         lease.release().await.unwrap();
@@ -137,7 +138,7 @@ fn still_publishes_after(work: fn(&str)) {
     run(async move {
         let lease = project.lease().await;
         work(&lease.path());
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert_eq!(result.failed, Vec::<String>::new());
         assert_eq!(read(&project.root), "worker\n");
         lease.release().await.unwrap();
@@ -207,7 +208,7 @@ fn a_submodule_switched_inside_a_lease_publishes_nothing() {
         let lease = project.lease().await;
         let sub = format!("{}/Packages/Kit", lease.path());
         git(&sub, &["switch", "-q", "--detach", "origin/older"]);
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         let shelf = text(&format!("{}/{SHELF}", project.root));
         assert_eq!(shelf, "two shelves\n");
         assert_switched(&result.failed);
@@ -223,7 +224,7 @@ fn a_submodule_still_publishes_a_commit_made_on_top_of_the_recorded_one() {
         let sub = format!("{}/Packages/Kit", lease.path());
         write(&sub, "Shelf.cs", "three shelves\n");
         git(&sub, &["commit", "-qam", "worker: three"]);
-        let result = lease.commit().await.unwrap();
+        let result = lease.commit().await.unwrap().slashed();
         assert_eq!(result.failed, Vec::<String>::new());
         let shelf = text(&format!("{}/{SHELF}", project.root));
         assert_eq!(shelf, "three shelves\n");

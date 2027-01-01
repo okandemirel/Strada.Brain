@@ -4,9 +4,9 @@
 
 use std::fs;
 use std::io;
-use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
 
 use sb_js::path;
+use sb_log::node_fs;
 use sb_rt::common::rename::FsError;
 
 use crate::error::Result;
@@ -49,7 +49,10 @@ fn check_paths(src: &str, dest: &str) -> Result<()> {
     let to = lstat_or_none(dest)?;
     let kind = from.file_type();
     if let Some(to) = &to {
-        if (from.dev(), from.ino()) == (to.dev(), to.ino()) {
+        let same = || -> io::Result<bool> {
+            Ok(node_fs::identity(&from, src)? == node_fs::identity(to, dest)?)
+        };
+        if same().map_err(|e| fsx::error(&e, "stat", src))? {
             let message = format!("src and dest cannot be the same {dest}");
             return Err(refused("ERR_FS_CP_EINVAL", message).into());
         }
@@ -62,17 +65,22 @@ fn check_paths(src: &str, dest: &str) -> Result<()> {
             return Err(refused("ERR_FS_CP_NON_DIR_TO_DIR", message).into());
         }
     }
-    if kind.is_dir() && dest.starts_with(&format!("{src}/")) {
+    if kind.is_dir() && dest.starts_with(&format!("{src}{}", path::SEP)) {
         let message = format!("Cannot copy {src}/ to a subdirectory of self {dest}");
         return Err(refused("ERR_FS_CP_EINVAL", message).into());
     }
-    if kind.is_socket() {
-        let message = format!("Cannot copy a socket file: {dest}");
-        return Err(refused("ERR_FS_CP_SOCKET", message).into());
-    }
-    if kind.is_fifo() {
-        let message = format!("Cannot copy a FIFO pipe: {dest}");
-        return Err(refused("ERR_FS_CP_FIFO_PIPE", message).into());
+    // Windows has neither in its file system.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::FileTypeExt as _;
+        if kind.is_socket() {
+            let message = format!("Cannot copy a socket file: {dest}");
+            return Err(refused("ERR_FS_CP_SOCKET", message).into());
+        }
+        if kind.is_fifo() {
+            let message = format!("Cannot copy a FIFO pipe: {dest}");
+            return Err(refused("ERR_FS_CP_FIFO_PIPE", message).into());
+        }
     }
     fsx::make_dirs(&path::dirname(dest))?;
     Ok(())
@@ -97,7 +105,7 @@ fn copy_entry(src: &str, dest: &str, filter: Filter<'_>) -> Result<()> {
         return copy_link(to.is_some(), src, dest);
     }
     if to.is_some() {
-        fs::remove_file(dest).map_err(|e| fsx::error(&e, "unlink", dest))?;
+        node_fs::remove_file(dest).map_err(|e| fsx::error(&e, "unlink", dest))?;
     }
     fsx::copy_file(src, dest)?;
     set_mode(dest, &from)
@@ -128,8 +136,11 @@ fn copy_children(src: &str, dest: &str, filter: Filter<'_>) -> Result<()> {
 /// `isSrcSubdir(src, dest)`.
 fn is_src_subdir(src: &str, dest: &str) -> bool {
     let (src, dest) = (fsx::resolve(&[src]), fsx::resolve(&[dest]));
-    let dest: Vec<&str> = dest.split('/').filter(|part| !part.is_empty()).collect();
-    src.split('/')
+    let dest: Vec<&str> = dest
+        .split(path::SEP)
+        .filter(|part| !part.is_empty())
+        .collect();
+    src.split(path::SEP)
         .filter(|part| !part.is_empty())
         .enumerate()
         .all(|(i, part)| dest.get(i) == Some(&part))
@@ -141,7 +152,7 @@ fn read_link(file: &str) -> std::result::Result<String, FsError> {
 }
 
 fn link(to: &str, at: &str) -> Result<()> {
-    std::os::unix::fs::symlink(to, at).map_err(|e| fsx::error2(&e, "symlink", to, at))?;
+    node_fs::symlink(to, at).map_err(|e| fsx::error2(&e, "symlink", to, at))?;
     Ok(())
 }
 
@@ -170,6 +181,6 @@ fn copy_link(dest_exists: bool, src: &str, dest: &str) -> Result<()> {
         let message = format!("cannot overwrite {there} with {target}");
         return Err(refused("EINVAL", message).into());
     }
-    fs::remove_file(dest).map_err(|e| fsx::error(&e, "unlink", dest))?;
+    node_fs::remove_file(dest).map_err(|e| fsx::error(&e, "unlink", dest))?;
     link(&target, dest)
 }

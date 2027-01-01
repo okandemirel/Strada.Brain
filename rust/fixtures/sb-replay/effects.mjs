@@ -84,7 +84,9 @@ if (plant === "network") {
 // A child that would write after the program has ended.
 if (plant === "outlives") {
   const late = `setTimeout(() => require("node:fs").writeFileSync(${JSON.stringify(`${home}/late`)}, ""), 4000);`;
-  spawn(process.execPath, ["-e", late], { stdio: "ignore" }).unref();
+  // Node on Windows ends a child that is not detached with its parent.
+  const detached = process.platform === "win32";
+  spawn(process.execPath, ["-e", late], { stdio: "ignore", detached }).unref();
 }
 // A file nobody may read, and a folder nobody may write to.
 if (plant === "locked") {

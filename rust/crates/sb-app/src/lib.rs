@@ -95,6 +95,10 @@ fn overlay_dotenv(env: &mut Env) -> Result<(), EncryptedVault> {
         }
     }
     for (key, value) in added {
+        // Windows' `process.env` has a name in whatever letter case it is asked for.
+        if cfg!(windows) && env.keys().any(|given| given.eq_ignore_ascii_case(&key)) {
+            continue;
+        }
         env.entry(key).or_insert(value);
     }
     Ok(())

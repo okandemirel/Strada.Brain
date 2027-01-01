@@ -9,7 +9,6 @@ mod common;
 mod support;
 
 use std::cell::Cell;
-use std::os::unix::fs::MetadataExt;
 use std::rc::Rc;
 
 use common::{TempDir, run};
@@ -59,7 +58,7 @@ impl Pantry {
     }
 
     fn file(&self, rel: &str) -> String {
-        format!("{}/{rel}", self.source)
+        common::native(format!("{}/{rel}", self.source))
     }
 
     fn read(&self, rel: &str) -> String {
@@ -335,9 +334,13 @@ fn as_the_previous_version_wrote_it(pantry: &Pantry, lease_path: &str, rels: &[&
             if !rels.contains(&rel.as_str()) {
                 return Some(entry);
             }
-            let now = std::fs::metadata(pantry.file(&rel)).ok()?;
-            let mtime = now.mtime() as f64 * 1e3 + now.mtime_nsec() as f64 / 1e6;
-            let ctime = now.ctime() as f64 * 1e3 + now.ctime_nsec() as f64 / 1e6;
+            let file = pantry.file(&rel);
+            let now = std::fs::metadata(&file).ok()?;
+            let (seconds, nanos) = sb_log::node_fs::mtime(&now);
+            let mtime = seconds as f64 * 1e3 + nanos as f64 / 1e6;
+            let changed = sb_log::node_fs::times_ns(&now, &file).unwrap().1;
+            let ctime =
+                (changed / 1_000_000_000) as f64 * 1e3 + (changed % 1_000_000_000) as f64 / 1e6;
             Some(Value::Array(vec![
                 Value::from(rel),
                 Value::from(mtime),
