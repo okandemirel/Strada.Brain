@@ -299,15 +299,30 @@ fn a_number_that_is_not_on_offer_resumes_nothing_and_says_so() {
 
 // ----------------------------------------------------------- dependency install prompts
 
-#[cfg(unix)]
 /// A `git` that records what it was asked and adds the submodule it is told to; while `hold`
 /// stands it does not answer. The orchestrator finds it as the only thing on its `PATH`.
 struct Git {
     dir: TempDir,
 }
 
-#[cfg(unix)]
 impl Git {
+    #[cfg(windows)]
+    fn new() -> Self {
+        let dir = TempDir::new().unwrap();
+        let source = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/ag2_turns_support/fake_git.rs"
+        );
+        let built = std::process::Command::new("rustc")
+            .args(["--edition", "2021", source, "-o"])
+            .arg(format!("{}/git.exe", dir.path()))
+            .status()
+            .unwrap();
+        assert!(built.success());
+        Self { dir }
+    }
+
+    #[cfg(unix)]
     fn new() -> Self {
         use std::os::unix::fs::PermissionsExt;
         let dir = TempDir::new().unwrap();
@@ -337,7 +352,6 @@ impl Git {
     }
 }
 
-#[cfg(unix)]
 fn deps_build(git: &Git) -> Built {
     let mut env = sb_log::runtime_paths::Env::new();
     env.insert("PATH".to_owned(), git.dir.path());
@@ -351,7 +365,6 @@ async fn told(orch: &Rc<Orchestrator>, user: &str, text: &str) {
     say(orch, "chat-1", user, text).await;
 }
 
-#[cfg(unix)]
 #[test]
 fn yesterday_does_not_install() {
     run(async {
@@ -363,7 +376,6 @@ fn yesterday_does_not_install() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn a_real_yes_from_the_person_who_was_asked_installs() {
     run(async {
@@ -386,7 +398,6 @@ fn a_real_yes_from_the_person_who_was_asked_installs() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn another_member_of_the_chat_cannot_answer_the_prompt_someone_else_was_shown() {
     run(async {
@@ -398,7 +409,6 @@ fn another_member_of_the_chat_cannot_answer_the_prompt_someone_else_was_shown() 
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn a_message_sent_during_the_install_waits_for_it_instead_of_answering_again() {
     run(async {
