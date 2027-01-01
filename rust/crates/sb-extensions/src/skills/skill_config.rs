@@ -9,7 +9,7 @@ use std::future::ready;
 use sb_contracts::skills::types::{SkillConfig, SkillConfigEntry};
 use sb_js::json::{Object, Value, parse, stringify_pretty};
 use sb_js::{ErrorKind, JsError, JsString, path};
-use sb_rt::start;
+use sb_rt::{set_immediate, start};
 
 use super::skill_gating::truthy;
 use super::{World, make_dirs_async, read_text, write_text};
@@ -21,7 +21,10 @@ fn skills_json_path(world: &World) -> String {
 
 /// The file's text, or `None` when it does not exist; any other failure throws.
 async fn read_if_present(path: &str) -> Result<Option<String>, SkillError> {
-    match ready(read_text(path)).await {
+    let read = read_text(path);
+    // `await readFile` is answered in a later turn of the loop: what else waits goes on first.
+    set_immediate().await;
+    match read {
         Ok(text) => Ok(Some(text)),
         Err(SkillError::Fs { code, .. }) if code == "ENOENT" => Ok(None),
         Err(e) => Err(e),

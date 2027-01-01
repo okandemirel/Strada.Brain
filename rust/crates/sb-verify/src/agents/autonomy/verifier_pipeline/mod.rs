@@ -13,6 +13,8 @@ pub use evidence::{
     VerifierPipelineEvidence, VerifierPipelineParams, VerifierPipelinePlan, VerifierPipelineResult,
     collect_verifier_pipeline_evidence,
 };
+#[cfg(any(test, feature = "test-hooks"))]
+pub use policy::observed;
 pub use policy::plan_verifier_pipeline;
 #[cfg(any(test, feature = "test-hooks"))]
 pub use policy::reset_no_work_evidence_gates;

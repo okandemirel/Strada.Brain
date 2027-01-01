@@ -22,7 +22,10 @@ pub fn create_workspace_lease_manager(
 ) -> Result<WorkspaceLeaseManager> {
     let env = env.unwrap_or(&process_env);
     let additional_excludes = workspace_copy_excludes(env);
-    let lease_root = env("WORKSPACE_LEASE_ROOT")
+    let named = env("WORKSPACE_LEASE_ROOT");
+    #[cfg(any(test, feature = "test-hooks"))]
+    let named = test_edges::lease_root().or(named);
+    let lease_root = named
         .map(|value| trim(&value).to_owned())
         .filter(|value| !value.is_empty());
     if let Some(root) = &lease_root
@@ -67,5 +70,25 @@ pub fn workspace_lease_manager_or_none(
             }
             None
         }
+    }
+}
+
+/// `vi.stubEnv("WORKSPACE_LEASE_ROOT")` of the original's tests: a Rust test cannot change the
+/// environment of its own process. Never in a product build.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_edges {
+    use std::cell::RefCell;
+
+    thread_local! {
+        static LEASE_ROOT: RefCell<Option<String>> = RefCell::default();
+    }
+
+    /// `WORKSPACE_LEASE_ROOT` reads as `root` on this thread from now on.
+    pub fn set_lease_root(root: Option<String>) {
+        LEASE_ROOT.set(root);
+    }
+
+    pub(super) fn lease_root() -> Option<String> {
+        LEASE_ROOT.with_borrow(Clone::clone)
     }
 }

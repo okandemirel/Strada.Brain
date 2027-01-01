@@ -1,0 +1,411 @@
+[
+ {
+  "name": "astral-short",
+  "request": "Create notes/çay.txt holding 茶 and 🍵, çok güzel 𝄞.",
+  "steps": [
+   {
+    "step": "plan",
+    "holds": "Create notes/çay.txt holding 茶 and 🍵, çok güzel 𝄞.",
+    "text": "Plan: önce yaz, sonra bildir — 𝄞."
+   },
+   {
+    "step": "act: three calls, one of a tool nobody has",
+    "holds": "Create notes/çay.txt holding 茶 and 🍵, çok güzel 𝄞.",
+    "text": "Yazıyorum 🍵",
+    "calls": [
+     {
+      "id": "call_茶",
+      "name": "file_write",
+      "input": {
+       "path": "notes/çay.txt",
+       "content": "茶 🍵 𝄞\r\nsatır 2 son"
+      }
+     },
+     {
+      "id": "call_missing",
+      "name": "file_read",
+      "input": {
+       "path": "notes/yok 𝄞.txt"
+      }
+     },
+     {
+      "id": "call_none",
+      "name": "teleport",
+      "input": {
+       "to": "京都"
+      }
+     }
+    ]
+   },
+   {
+    "step": "report",
+    "holds": "Create notes/çay.txt holding 茶 and 🍵, çok güzel 𝄞.",
+    "text": "Wrote notes/çay.txt: 茶 🍵."
+   },
+   {
+    "step": "read it back",
+    "holds": "Internal verification is not clean",
+    "calls": [
+     {
+      "id": "call_back",
+      "name": "file_read",
+      "input": {
+       "path": "notes/çay.txt"
+      }
+     }
+    ]
+   },
+   {
+    "step": "report again",
+    "text": "Wrote notes/çay.txt and read it back: 茶 🍵 𝄞."
+   },
+   {
+    "step": "text again",
+    "text": "{\"decision\":\"allow\",\"reason\":\"dosya yazıldı ✅ 𝄞\"}"
+   },
+   {
+    "step": "search",
+    "holds": "STALE ANALYSIS",
+    "calls": [
+     {
+      "id": "call_grep",
+      "name": "grep_search",
+      "input": {
+       "pattern": "茶",
+       "path": "notes"
+      }
+     },
+     {
+      "id": "call_list",
+      "name": "list_directory",
+      "input": {
+       "path": "notes"
+      }
+     }
+    ]
+   },
+   {
+    "step": "report a third time",
+    "text": "Not verified by a check: notes/çay.txt holds 茶 🍵 𝄞."
+   }
+  ]
+ },
+ {
+  "name": "fifty-nine-units",
+  "request": "Write 茶道 to notes/cha.txt 🍵 𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞",
+  "steps": [
+   {
+    "step": "plan",
+    "holds": "Write 茶道 to notes/cha.txt 🍵 𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞",
+    "text": "Plan: önce yaz, sonra bildir — 𝄞."
+   },
+   {
+    "step": "act",
+    "calls": [
+     {
+      "id": "call_cha",
+      "name": "file_write",
+      "input": {
+       "path": "notes/cha.txt",
+       "content": "茶道\n"
+      }
+     }
+    ]
+   },
+   {
+    "step": "report",
+    "text": "Wrote notes/cha.txt."
+   },
+   {
+    "step": "review: not JSON",
+    "holds": "Decide whether",
+    "text": "Bence iyi 👍🏽"
+   }
+  ]
+ },
+ {
+  "name": "sixty-units",
+  "request": "Write 茶道 to notes/sado.txt 🍵 𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞",
+  "steps": [
+   {
+    "step": "plan",
+    "holds": "Write 茶道 to notes/sado.txt 🍵 𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞",
+    "text": "Plan: önce yaz, sonra bildir — 𝄞."
+   },
+   {
+    "step": "decompose: prose",
+    "holds": "Decompose this task",
+    "text": "Önce düşüneyim 🤔"
+   },
+   {
+    "step": "decompose again: prose",
+    "holds": "Previous attempt",
+    "text": "Hâlâ düşünüyorum 𝄞"
+   },
+   {
+    "step": "act",
+    "calls": [
+     {
+      "id": "call_sado",
+      "name": "file_write",
+      "input": {
+       "path": "notes/sado.txt",
+       "content": "茶道\n"
+      }
+     }
+    ]
+   },
+   {
+    "step": "report",
+    "text": "Wrote notes/sado.txt."
+   },
+   {
+    "step": "review",
+    "text": "{\"decision\":\"allow\",\"reason\":\"dosya yazıldı ✅ 𝄞\"}"
+   }
+  ]
+ },
+ {
+  "name": "script-ended",
+  "request": "Read README.md and　tell\tme  what it is: ööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööööö𝄞 is the clef.",
+  "steps": [
+   {
+    "step": "decompose: prose",
+    "holds": "README",
+    "text": "Hmm 🤔"
+   },
+   {
+    "step": "decompose again: prose",
+    "text": "Hmm 𝄞"
+   },
+   {
+    "step": "classify: prose",
+    "text": "Hmm 🎼"
+   }
+  ]
+ },
+ {
+  "name": "long-text",
+  "request": "Create notes/long.txt with many clefs 𝄞 and read it.",
+  "steps": [
+   {
+    "step": "plan",
+    "holds": "Create notes/long.txt with many clefs 𝄞 and read it.",
+    "text": "Plan: önce yaz, sonra bildir — 𝄞."
+   },
+   {
+    "step": "act",
+    "calls": [
+     {
+      "id": "call_long",
+      "name": "file_write",
+      "input": {
+       "path": "notes/long.txt",
+       "content": "{{satır 𝄞 茶\n*3000}}"
+      }
+     }
+    ]
+   },
+   {
+    "step": "read it",
+    "calls": [
+     {
+      "id": "call_read",
+      "name": "file_read",
+      "input": {
+       "path": "notes/long.txt"
+      }
+     },
+     {
+      "id": "call_search",
+      "name": "grep_search",
+      "input": {
+       "pattern": "𝄞",
+       "path": "."
+      }
+     }
+    ]
+   },
+   {
+    "step": "report",
+    "text": "Wrote notes/long.txt: {{ş𝄞*4001}}"
+   },
+   {
+    "step": "review",
+    "text": "{\"decision\":\"allow\",\"reason\":\"dosya yazıldı ✅ 𝄞\"}"
+   }
+  ]
+ },
+ {
+  "name": "parallel-nodes",
+  "request": "Create two plain text files in the project: notes/şehir.txt containing the word İSTANBUL 🌉, and notes/京都.txt containing the word 京都 𠮷野. Nothing else, please.",
+  "steps": [
+   {
+    "step": "decompose",
+    "holds": "Create two plain text files in the project: notes/şehir.txt containing the word İSTANBUL 🌉, and notes/京都.txt containing the word 京都 𠮷野. Nothing else, please.",
+    "text": "{\"nodes\":[{\"id\":\"s1\",\"task\":\"Create notes/şehir.txt containing the word İSTANBUL 🌉\",\"dependsOn\":[],\"needsFurtherDecomposition\":false},{\"id\":\"s2\",\"task\":\"Create notes/京都.txt containing the word 京都 𠮷野\",\"dependsOn\":[\"s1\"],\"needsFurtherDecomposition\":false}]}"
+   },
+   {
+    "step": "s1 plan",
+    "holds": "Create notes/şehir.txt containing the word İSTANBUL 🌉",
+    "text": "Plan: önce yaz, sonra bildir — 𝄞."
+   },
+   {
+    "step": "s1 act",
+    "holds": "Create notes/şehir.txt containing the word İSTANBUL 🌉",
+    "calls": [
+     {
+      "id": "call_s1",
+      "name": "file_write",
+      "input": {
+       "path": "notes/şehir.txt",
+       "content": "İSTANBUL 🌉\n"
+      }
+     }
+    ]
+   },
+   {
+    "step": "s1 report",
+    "holds": "Create notes/şehir.txt containing the word İSTANBUL 🌉",
+    "text": "Wrote notes/şehir.txt 🌉."
+   },
+   {
+    "step": "s2 plan",
+    "holds": "Create notes/京都.txt containing the word 京都 𠮷野",
+    "text": "Plan: önce yaz, sonra bildir — 𝄞."
+   },
+   {
+    "step": "s2 act: the provider fails",
+    "holds": "Create notes/京都.txt containing the word 京都 𠮷野",
+    "error": "DeepSeek API error 500: {\"error\":{\"message\":\"içeride hata 𝄞\"}}"
+   },
+   {
+    "step": "s2 act: it refuses the request",
+    "holds": "Create notes/京都.txt containing the word 京都 𠮷野",
+    "error": "DeepSeek API error 400: {\"error\":{\"message\":\"bad request 𠮷\"}}"
+   },
+   {
+    "step": "s2 act",
+    "holds": "Create notes/京都.txt containing the word 京都 𠮷野",
+    "calls": [
+     {
+      "id": "call_s2",
+      "name": "file_write",
+      "input": {
+       "path": "notes/京都.txt",
+       "content": "京都 𠮷野\n"
+      }
+     }
+    ]
+   },
+   {
+    "step": "s2 report",
+    "holds": "Create notes/京都.txt containing the word 京都 𠮷野",
+    "text": "Wrote notes/京都.txt 𠮷."
+   },
+   {
+    "step": "verify one",
+    "text": "{\"verdict\":\"approve\"}"
+   },
+   {
+    "step": "verify the other",
+    "text": "{\"verdict\":\"reject\",\"issues\":[\"ş eksik 𝄞\"]}"
+   }
+  ]
+ },
+ {
+  "name": "three-seats",
+  "chain": [
+   "deepseek",
+   "kimi",
+   "groq"
+  ],
+  "request": "Create notes/üç.txt containing the word ÜÇ 🥉.",
+  "steps": [
+   {
+    "step": "plan: rate limited",
+    "seat": "deepseek",
+    "error": "DeepSeek API error 429: {\"error\":{\"message\":\"çok fazla istek 𝄞\",\"type\":\"rate_limit_error\"}}"
+   },
+   {
+    "step": "plan on the second: the line drops",
+    "seat": "kimi",
+    "error": "fetch failed"
+   },
+   {
+    "step": "plan on the third",
+    "seat": "groq",
+    "text": "Plan: önce yaz, sonra bildir — 𝄞."
+   },
+   {
+    "step": "act on the third",
+    "seat": "groq",
+    "calls": [
+     {
+      "id": "call_3",
+      "name": "file_write",
+      "input": {
+       "path": "notes/üç.txt",
+       "content": "ÜÇ 🥉\n"
+      }
+     }
+    ]
+   },
+   {
+    "step": "report on the third",
+    "seat": "groq",
+    "text": "Wrote notes/üç.txt 🥉."
+   },
+   {
+    "step": "review on the second: overloaded",
+    "seat": "kimi",
+    "error": "Kimi (Moonshot) API error 503: {\"error\":{\"message\":\"meşgul 🛑\"}}"
+   },
+   {
+    "step": "review on the third",
+    "seat": "groq",
+    "text": "{\"decision\":\"allow\",\"reason\":\"dosya yazıldı ✅ 𝄞\"}"
+   },
+   {
+    "step": "answer",
+    "seat": "groq",
+    "text": "notes/üç.txt artık ÜÇ 🥉 diyor."
+   }
+  ]
+ },
+ {
+  "name": "wrong-seat",
+  "chain": [
+   "deepseek",
+   "kimi"
+  ],
+  "request": "Create notes/iki.txt containing the word İKİ.",
+  "steps": [
+   {
+    "step": "plan",
+    "seat": "kimi",
+    "text": "Plan: önce yaz, sonra bildir — 𝄞."
+   }
+  ]
+ },
+ {
+  "name": "all-refused",
+  "chain": [
+   "deepseek",
+   "kimi"
+  ],
+  "request": "Create notes/hiç.txt containing the word HİÇ.",
+  "steps": [
+   {
+    "step": "plan: refused",
+    "seat": "deepseek",
+    "error": "DeepSeek API error 401: {\"error\":{\"message\":\"invalid api key\"}}"
+   },
+   {
+    "step": "plan: refused too",
+    "seat": "kimi",
+    "error": "Kimi (Moonshot) API error 403: {\"error\":{\"message\":\"forbidden\"}}"
+   }
+  ]
+ }
+]

@@ -230,6 +230,8 @@ impl ToolRegistry {
                 Some(meta([("withheld", strings(&withheld))])),
             );
         }
+        #[cfg(any(test, feature = "test-hooks"))]
+        test_edges::initialized(self);
         Ok(())
     }
 
@@ -714,5 +716,32 @@ impl ToolCatalog for ToolRegistry {
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
         ToolRegistry::execute(self, &name, input, context).await
+    }
+}
+
+/// What a test does to every registry once it is filled (`vi.spyOn` of `initialize` in the
+/// original's tests). Never in a product build.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_edges {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::ToolRegistry;
+
+    pub type Hook = Rc<dyn Fn(&ToolRegistry)>;
+
+    thread_local! {
+        static AFTER_INITIALIZE: RefCell<Option<Hook>> = RefCell::default();
+    }
+
+    /// `hook` is run at the end of each `initialize` from now on; `None` stops that.
+    pub fn after_initialize(hook: Option<Hook>) {
+        AFTER_INITIALIZE.set(hook);
+    }
+
+    pub(super) fn initialized(registry: &ToolRegistry) {
+        if let Some(hook) = AFTER_INITIALIZE.with_borrow(Clone::clone) {
+            hook(registry);
+        }
     }
 }

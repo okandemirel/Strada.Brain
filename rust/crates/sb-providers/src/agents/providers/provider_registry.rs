@@ -186,6 +186,13 @@ pub fn create_probe_provider(
     requested: &ProviderConfig,
     deps: &ProviderDeps,
 ) -> Result<ProbeProvider, AppError> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(provider) = crate::agents::providers::test_edges::whole() {
+        return Ok(ProbeProvider {
+            provider,
+            cell: None,
+        });
+    }
     // A pinned seat's model is sent as written, also by a ChatGPT subscription.
     let pin = pin_for(&requested.name, requested.model.as_deref());
     let mut config = requested.clone();
@@ -205,7 +212,18 @@ pub fn create_probe_provider(
     let unshaped = name == "openai"
         && has_open_ai_subscription_credential(&config.credential.fields())
         && pin.is_none();
-    Ok(match build_provider(&config, deps)? {
+    let built = build_provider(&config, deps)?;
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(make) = crate::agents::providers::test_edges::seat(name) {
+        let label = provider_preset(name).map_or(name, |p| p.label);
+        let seat = make(label);
+        overlay_model_shape(seat.capability_cell(), name, &model, cap_from_facts)?;
+        return Ok(ProbeProvider {
+            provider: seat,
+            cell: None,
+        });
+    }
+    Ok(match built {
         Built::Claude(provider) => {
             overlay_model_shape(provider.capability_cell(), name, &model, cap_from_facts)?;
             shared(provider)

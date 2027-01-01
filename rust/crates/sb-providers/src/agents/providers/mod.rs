@@ -45,6 +45,8 @@ pub mod qwen;
 pub mod reasoning_effort_rejection;
 pub mod selection;
 pub mod subscription_credential;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_edges;
 pub mod together;
 pub mod tool_pairing;
 pub(crate) mod uuid;

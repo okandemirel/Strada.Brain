@@ -302,6 +302,8 @@ pub async fn compose_tasks(
         Some(Rc::new(move |name: &str| env.get(name).cloned())),
         Default::default(),
     ));
+    #[cfg(feature = "test-hooks")]
+    crate::core::test_edges::budget_built(Rc::as_ptr(&budget).addr());
     daemon_storage
         .migrate_budget_source()
         .map_err(|e| AppError::new(e.to_string()))?;
@@ -477,6 +479,8 @@ fn select_models(
     logger: &'static Logger,
 ) -> Option<Rc<ModelSelection>> {
     let wallet = budget.clone();
+    #[cfg(feature = "test-hooks")]
+    crate::core::test_edges::selection_wired(Rc::as_ptr(&wallet).addr());
     let intelligence = run.intelligence.model_intelligence.clone();
     let selection = Rc::new(start_model_selection(ModelSelectionParams {
         config: phase.config.clone(),
