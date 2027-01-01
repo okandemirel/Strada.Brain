@@ -4,7 +4,7 @@ use std::future::ready;
 
 use sb_contracts::AppError;
 use sb_contracts::vault::vault_interface::VaultSyncResult;
-use sb_rt::{date_now, start, yield_now};
+use sb_rt::{date_now, set_immediate, start};
 
 use super::super::node;
 use super::super::self_vault;
@@ -55,8 +55,8 @@ pub(crate) fn needs_no_init(vault: &UnityProjectVault) -> bool {
 pub(crate) async fn prepare(vault: &UnityProjectVault) -> Result<(), AppError> {
     let dir = node::join(&[&vault.0.state_dir, "codebase"]);
     let made = node::make_dirs(&dir);
-    // `mkdir` is a round trip to the thread pool: what started this vault goes on first.
-    yield_now().await;
+    // `mkdir` is answered in a later turn of the loop: what started this vault goes on first.
+    set_immediate().await;
     made?;
     vault.0.core.store.migrate()?;
     reconcile_embedding_mode(vault)
