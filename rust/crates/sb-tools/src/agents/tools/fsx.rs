@@ -68,7 +68,9 @@ pub fn stat(path: &str) -> Result<Stats, FsError> {
         .modified()
         .ok()
         .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0.0, |since| since.as_secs_f64() * 1e3);
+        .map_or(0.0, |since| {
+            since.as_secs() as f64 * 1e3 + f64::from(since.subsec_nanos()) / 1e6
+        });
     #[cfg(any(test, feature = "test-hooks"))]
     let (dev, ino) = FILE_IDS
         .with_borrow(|ids| ids.get(path).copied())

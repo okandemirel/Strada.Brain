@@ -29,7 +29,9 @@ fn is_text(part: &Part) -> bool {
 /// `None` when the walk would exceed the entry budget: the caller then judges the pattern
 /// conservatively.
 pub(crate) fn expand_glob(p: &Pattern, scope: &Scope<'_>) -> Result<Option<Vec<String>>, JsError> {
-    let is_sep = |u: u16| u == u16::from(b'/') || (scope.cmd && u == u16::from(b'\\'));
+    // `scope.cmd || sep === "\\"`: Windows' own separator splits there whichever reading.
+    let is_sep =
+        |u: u16| u == u16::from(b'/') || ((scope.cmd || path::SEP == '\\') && u == u16::from(b'\\'));
     let mut segments: Vec<Vec<Part>> = vec![Vec::new()];
     for part in p {
         let Part::Text(text) = part else {

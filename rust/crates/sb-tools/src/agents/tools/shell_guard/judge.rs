@@ -216,11 +216,10 @@ fn could_be_sensitive(p: &Pattern, scope: &Scope<'_>) -> Result<bool, JsError> {
     } else {
         resolve(&[scope.cwd, &dir])
     };
-    let base = if base_dir.ends_with('/') {
-        base_dir
-    } else {
-        base_dir + "/"
-    };
+    let mut base = base_dir;
+    if !base.ends_with(path::SEP) {
+        base.push(path::SEP);
+    }
     if is_sensitive_path(&format!("{base}x"))? {
         return Ok(true);
     }
