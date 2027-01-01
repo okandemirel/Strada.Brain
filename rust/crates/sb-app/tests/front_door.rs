@@ -7,20 +7,32 @@
 
 mod common;
 
+#[cfg(unix)]
 use std::ffi::OsString;
 use std::fs;
+#[cfg(unix)]
 use std::io::{BufRead, BufReader, Read, Write};
+#[cfg(unix)]
 use std::os::fd::AsRawFd;
+#[cfg(unix)]
 use std::os::unix::ffi::OsStringExt;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
 use std::os::unix::process::{CommandExt, ExitStatusExt};
+#[cfg(unix)]
 use std::process::{Child, Command, ExitStatus, Stdio};
 
-use common::{Install, pty, spawning};
+use common::Install;
+#[cfg(unix)]
+use common::{pty, spawning};
 use sb_js::json::{self, Value};
+#[cfg(unix)]
 use sb_log::node_process::process_is_alive;
+#[cfg(unix)]
 use sb_replay::TempDir;
 
+#[cfg(unix)]
 #[derive(Clone, Copy, Debug)]
 enum Front {
     /// The Rust binary.
@@ -29,6 +41,7 @@ enum Front {
     Wrapper,
 }
 
+#[cfg(unix)]
 const BOTH: [Front; 2] = [Front::Door, Front::Wrapper];
 
 fn install() -> Install {
@@ -43,6 +56,7 @@ fn install() -> Install {
     install
 }
 
+#[cfg(unix)]
 impl Install {
     fn command(&self, front: Front) -> Command {
         let mut command = match front {
@@ -58,6 +72,7 @@ impl Install {
     }
 }
 
+#[cfg(unix)]
 struct Ran {
     pid: u32,
     stdout: Vec<u8>,
@@ -65,6 +80,7 @@ struct Ran {
     status: ExitStatus,
 }
 
+#[cfg(unix)]
 fn run(mut command: Command, stdin: &[u8]) -> Ran {
     command
         .stdin(Stdio::piped())
@@ -93,6 +109,7 @@ fn strings(value: &Value) -> Vec<String> {
         .collect()
 }
 
+#[cfg(unix)]
 #[test]
 fn arguments_streams_environment_and_exit_code_reach_node_as_the_wrapper_passes_them() {
     let install = install();
@@ -130,6 +147,7 @@ fn arguments_streams_environment_and_exit_code_reach_node_as_the_wrapper_passes_
     assert_eq!(sb_js::len16(&hex.to_string_lossy()), stdin.len() * 2);
 }
 
+#[cfg(unix)]
 #[test]
 fn a_command_that_only_looks_like_preset_goes_to_node() {
     let install = install();
@@ -141,6 +159,7 @@ fn a_command_that_only_looks_like_preset_goes_to_node() {
     }
 }
 
+#[cfg(unix)]
 /// A script that stands for Node, so that what `exec` hands over is seen byte for byte.
 fn script(install: &Install, body: &str) -> String {
     let path = install.dir.join("fake-node");
@@ -149,6 +168,7 @@ fn script(install: &Install, body: &str) -> String {
     path
 }
 
+#[cfg(unix)]
 #[test]
 fn the_engine_switch_sends_preset_to_node_and_argument_bytes_survive() {
     let install = install();
@@ -179,6 +199,7 @@ fn the_engine_switch_sends_preset_to_node_and_argument_bytes_survive() {
     assert_eq!(sent.len(), 9);
 }
 
+#[cfg(unix)]
 #[test]
 fn a_broken_pipe_kills_the_node_side_as_it_would_without_the_door() {
     // The door itself ignores SIGPIPE, as every Rust program does; what it becomes must not.
@@ -191,6 +212,7 @@ fn a_broken_pipe_kills_the_node_side_as_it_would_without_the_door() {
     assert_eq!(ran.stdout, b"");
 }
 
+#[cfg(unix)]
 #[test]
 fn descriptors_beyond_the_standard_three_stay_open() {
     let install = install();
@@ -207,6 +229,7 @@ fn descriptors_beyond_the_standard_three_stay_open() {
     assert_eq!(fs::read_to_string(&out).unwrap(), "through\n");
 }
 
+#[cfg(unix)]
 #[test]
 fn without_node_the_door_says_what_the_wrapper_says() {
     let install = install();
@@ -229,6 +252,7 @@ fn without_node_the_door_says_what_the_wrapper_says() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn a_node_that_is_there_and_cannot_run_fails_on_standard_error_as_in_the_wrapper() {
     let install = install();
@@ -263,6 +287,7 @@ fn a_node_that_is_there_and_cannot_run_fails_on_standard_error_as_in_the_wrapper
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn a_ported_command_leaves_a_pipe_blocking_as_it_found_it() {
     // It stops the pipe from blocking while it runs, and the pipe is its parent's too: here
@@ -285,12 +310,14 @@ fn a_ported_command_leaves_a_pipe_blocking_as_it_found_it() {
     assert_eq!(flags & libc::O_NONBLOCK, 0);
 }
 
+#[cfg(unix)]
 fn kill(child: &Child, signal: libc::c_int) {
     // SAFETY: a signal to a child of this process that has not been waited for.
     let sent = unsafe { libc::kill(child.id() as libc::pid_t, signal) };
     assert_eq!(sent, 0);
 }
 
+#[cfg(unix)]
 /// Starts a scene, waits for it to say it is ready, signals the process that was started and
 /// reports what it said then and how it left.
 fn signalled(
@@ -325,6 +352,7 @@ fn signalled(
     (rest, status)
 }
 
+#[cfg(unix)]
 #[test]
 fn a_signal_sent_to_the_process_reaches_node() {
     let install = install();
@@ -344,6 +372,7 @@ fn a_signal_sent_to_the_process_reaches_node() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn a_kill_ends_the_process_with_that_signal_and_leaves_nothing_running() {
     let install = install();
@@ -361,6 +390,7 @@ fn a_kill_ends_the_process_with_that_signal_and_leaves_nothing_running() {
     }
 }
 
+#[cfg(unix)]
 /// What is done to a command running in a terminal of its own.
 #[derive(Clone, Copy)]
 enum Act {
@@ -370,6 +400,7 @@ enum Act {
     Kill(libc::c_int),
 }
 
+#[cfg(unix)]
 /// Runs a scene as the only foreground job of a terminal of its own and acts once it is ready.
 /// It returns how the process left, and what the terminal showed afterwards up to the line
 /// that begins `last`, after which the program waits to be let go.
@@ -436,6 +467,7 @@ fn on_terminal(
     (rest, status)
 }
 
+#[cfg(unix)]
 #[test]
 fn ctrl_c_on_a_terminal_reaches_node_once() {
     let install = install();
@@ -452,6 +484,7 @@ fn ctrl_c_on_a_terminal_reaches_node_once() {
 // A program a signal ends cannot be asked to wait, so what the terminal echoed of the key may
 // be gone before it is read: only how it left is compared.
 
+#[cfg(unix)]
 #[test]
 fn ctrl_c_ends_a_command_that_does_not_catch_it_as_an_interrupt() {
     let install = install();
@@ -460,6 +493,7 @@ fn ctrl_c_ends_a_command_that_does_not_catch_it_as_an_interrupt() {
     assert_eq!(door.1, wrapper.1);
 }
 
+#[cfg(unix)]
 #[test]
 fn kill_on_a_terminal_reaches_node() {
     let install = install();
@@ -484,6 +518,7 @@ fn kill_on_a_terminal_reaches_node() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn through_a_linked_folder_the_door_names_the_resolved_install() {
     // The wrapper builds its paths from the name it was called by; the door from the program
@@ -505,4 +540,41 @@ fn through_a_linked_folder_the_door_names_the_resolved_install() {
         ran.status.code()
     });
     assert_eq!(seen, [Some(0), Some(0)]);
+}
+
+/// Windows has no `exec`: the door runs Node as its child, which gets the same arguments, streams
+/// and environment, and leaves with its exit code.
+#[cfg(windows)]
+#[test]
+fn arguments_streams_environment_and_exit_code_reach_node() {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+
+    let install = install();
+    let stdin: Vec<u8> = (0..=255).cycle().take(200_000).collect();
+    let args = [
+        "echo", "3", "--web", "preset", "a b", "", "ü 😀", "--", "-x", "%PATH%", "'\"",
+    ];
+    let mut command = Command::new(install.program());
+    command
+        .args(args)
+        .env("SB_PROBE", "kept")
+        .env_remove("STRADA_ENGINE")
+        .env_remove("STRADA_NODE_PATH")
+        .current_dir(install.dir.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command.spawn().unwrap();
+    child.stdin.take().unwrap().write_all(&stdin).unwrap();
+    let ran = child.wait_with_output().unwrap();
+    assert_eq!(ran.status.code(), Some(3));
+    assert_eq!(ran.stderr, b"on stderr\n");
+    let said = json::parse(&String::from_utf8(ran.stdout).unwrap()).unwrap();
+    let argv = strings(said.get("argv").unwrap());
+    assert_eq!(argv[..3], ["--wrapper-kind", "posix", "--wrapper-path"]);
+    assert_eq!(argv[4..], args);
+    assert_eq!(said.get("probe"), Some(&Value::from("kept")));
+    let hex = said.get("stdin").and_then(Value::as_str).unwrap();
+    assert_eq!(sb_js::len16(&hex.to_string_lossy()), stdin.len() * 2);
 }

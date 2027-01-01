@@ -9,16 +9,17 @@ mod common;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
-use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 
-use common::{Install, Screen, make_raw, pty, read_all, spawning};
+use common::{Install, Screen, read_all, spawning};
+#[cfg(unix)]
+use common::{make_raw, pty};
 use sb_js::Regex;
 use sb_js::json::{Object, Value};
+use sb_log::node_fs::{mode_of, set_mode, symlink};
 use sb_log::node_process::host_name;
-use sb_replay::{Case, Outcome, TempDir, assert_replay};
+use sb_replay::{Case, Outcome, TempDir, load_here, replay};
 
 fn text(value: &Value) -> String {
     value.as_str().unwrap().to_string_lossy()
@@ -112,7 +113,7 @@ fn snapshot(home: &str, under: &str, out: &mut BTreeMap<String, Value>) {
             Value::from("dir")
         } else {
             let content = String::from_utf8_lossy(&fs::read(&full).unwrap()).into_owned();
-            let mode = fs::metadata(&full).unwrap().permissions().mode() & 0o777;
+            let mode = mode_of(&fs::metadata(&full).unwrap()) & 0o777;
             Value::Array(vec![
                 clean(&content, home).into(),
                 Value::Number(f64::from(mode)),
@@ -125,7 +126,14 @@ fn snapshot(home: &str, under: &str, out: &mut BTreeMap<String, Value>) {
 fn code(status: ExitStatus) -> Value {
     match status.code() {
         Some(code) => Value::Number(f64::from(code)),
-        None => format!("signal {:?}", status.signal()).into(),
+        #[cfg(unix)]
+        None => format!(
+            "signal {:?}",
+            std::os::unix::process::ExitStatusExt::signal(&status)
+        )
+        .into(),
+        #[cfg(windows)]
+        None => "no exit code".into(),
     }
 }
 
@@ -147,7 +155,7 @@ fn run(shared: &Install, setup: &Value) -> Value {
             symlink(target, &full).unwrap();
         } else {
             fs::write(&full, fill(&content, &home)).unwrap();
-            fs::set_permissions(&full, fs::Permissions::from_mode(0o644)).unwrap();
+            set_mode(&full, 0o644).unwrap();
         }
     }
 
@@ -171,6 +179,15 @@ fn run(shared: &Install, setup: &Value) -> Value {
         .env("STRADA_SOURCE_CHECKOUT", "false")
         .env("STRADA_LAUNCH_CWD", &home)
         .stdin(Stdio::null());
+    // The home and the temporary folder are named by other variables there, and a process needs
+    // `SystemRoot` to start its libraries.
+    if cfg!(windows) {
+        command
+            .env("USERPROFILE", &home)
+            .env("TEMP", scratch.path())
+            .env("TMP", scratch.path())
+            .env("SystemRoot", std::env::var_os("SystemRoot").unwrap());
+    }
     // Perl, which holds the full pipe, warns on standard error where the locale is not installed.
     if setup.get("fullStdout").is_some() || setup.get("fullStderr").is_some() {
         command.env("PERL_BADLANG", "0");
@@ -184,9 +201,11 @@ fn run(shared: &Install, setup: &Value) -> Value {
 
     let columns = |name: &str| setup.get(name).and_then(Value::as_number);
     let guard = spawning();
-    let mut screens = [None, None];
+    #[cfg_attr(windows, allow(unused_mut))]
+    let mut screens: [Option<Screen>; 2] = [None, None];
     for (slot, name) in ["columns", "errColumns"].into_iter().enumerate() {
         let stream = match columns(name) {
+            #[cfg(unix)]
             Some(width) => {
                 let terminal = pty(width as u16);
                 make_raw(&terminal.slave);
@@ -194,6 +213,8 @@ fn run(shared: &Install, setup: &Value) -> Value {
                 screens[slot] = Some(Screen::watch(terminal.master, held));
                 Stdio::from(terminal.slave)
             }
+            #[cfg(windows)]
+            Some(_) => unreachable!("no case here asks for a terminal"),
             None => Stdio::piped(),
         };
         if slot == 0 && setup.get("closedStdout") == Some(&Value::Bool(true)) {
@@ -248,9 +269,28 @@ fn run(shared: &Install, setup: &Value) -> Value {
 fn the_recorded_runs_of_the_original_replay_equal() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/preset.json");
     let install = Install::new();
-    let report = assert_replay(&fixture, |case: &Case| {
+    let mut cases = load_here(&fixture).unwrap();
+    assert_eq!(cases.len(), 276);
+    // Windows has no pseudo-terminal, no `/bin/bash` before the command and no full pipe that
+    // `full-pipe.pl` fills.
+    cases.retain(|case| cfg!(unix) || !needs_unix(&case.input));
+    let report = replay(&cases, |case: &Case| {
         let input = case.input.as_array().unwrap();
         Outcome::ok(run(&install, input.first().unwrap()))
     });
-    assert_eq!(report.total, 276, "{report}");
+    assert!(report.failed == 0, "{report}");
+}
+
+fn needs_unix(input: &Value) -> bool {
+    let setup = input.as_array().and_then(|all| all.first()).unwrap();
+    [
+        "shell",
+        "columns",
+        "errColumns",
+        "fullStdout",
+        "fullStderr",
+        "closedStdout",
+    ]
+    .iter()
+    .any(|name| setup.get(name).is_some())
 }

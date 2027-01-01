@@ -4,6 +4,7 @@
 
 use std::fs::{self, File};
 use std::io::{Read, Write};
+#[cfg(unix)]
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -17,11 +18,13 @@ pub fn spawning() -> MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+#[cfg(unix)]
 pub struct Pty {
     pub master: File,
     pub slave: File,
 }
 
+#[cfg(unix)]
 /// A pseudo-terminal of `columns`, raw: what is written comes out as it was, until a test asks
 /// for the line discipline back.
 pub fn pty(columns: u16) -> Pty {
@@ -57,6 +60,7 @@ pub fn pty(columns: u16) -> Pty {
     }
 }
 
+#[cfg(unix)]
 pub fn make_raw(terminal: &File) {
     // SAFETY: an all zero `termios` is a valid value, which tcgetattr then overwrites; the
     // descriptor is open for all three calls.
@@ -77,6 +81,8 @@ pub fn read_all(mut from: impl Read) -> Vec<u8> {
         match from.read(&mut chunk) {
             Ok(0) => return all,
             Ok(n) => all.extend_from_slice(chunk.get(..n).unwrap_or_default()),
+            // A terminal ends so, and only Unix has these terminals.
+            #[cfg(unix)]
             Err(e) if e.raw_os_error() == Some(libc::EIO) => return all,
             Err(e) => panic!("read: {e}"),
         }
@@ -118,6 +124,12 @@ impl Screen {
     }
 }
 
+const PROGRAM: &str = if cfg!(windows) {
+    "strada-rs.exe"
+} else {
+    "strada-rs"
+};
+
 /// An install of this package in a folder of its own, holding the built binary.
 pub struct Install {
     pub dir: TempDir,
@@ -127,12 +139,12 @@ impl Install {
     pub fn new() -> Self {
         let dir = TempDir::new().unwrap();
         fs::write(dir.join("package.json"), "{\"name\":\"strada-brain\"}").unwrap();
-        fs::copy(env!("CARGO_BIN_EXE_strada"), dir.join("strada-rs")).unwrap();
+        fs::copy(env!("CARGO_BIN_EXE_strada"), dir.join(PROGRAM)).unwrap();
         fs::create_dir(dir.join("scripts")).unwrap();
         Install { dir }
     }
 
     pub fn program(&self) -> PathBuf {
-        PathBuf::from(self.dir.join("strada-rs"))
+        PathBuf::from(self.dir.join(PROGRAM))
     }
 }

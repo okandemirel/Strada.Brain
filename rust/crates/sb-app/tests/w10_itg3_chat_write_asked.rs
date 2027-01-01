@@ -147,7 +147,7 @@ fn asks_about_any_existing_file_of_a_project_that_is_not_a_repository_however_th
         let absolute = sb_js::path::join(&[&r.dir, "notes/a.txt"]);
         let linked = sb_replay::TempDir::new().unwrap();
         let link = sb_js::path::join(&[linked.path().as_str(), "project"]);
-        std::os::unix::fs::symlink(&r.dir, &link).unwrap();
+        sb_log::node_fs::symlink(&r.dir, &link).unwrap();
         let through = sb_js::path::join(&[&link, "notes/a.txt"]);
         // After one no, a spelling the judge still sees as that file is denied.
         for path in [

@@ -7,7 +7,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use sb_log::node_fs::{set_mode, symlink};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
@@ -122,10 +122,10 @@ impl Home {
         if content == "dir" {
             fs::create_dir_all(&full).unwrap();
         } else if let Some(target) = content.strip_prefix("-> ") {
-            symlink(self.fill(target), &full).unwrap();
+            symlink(&self.fill(target), &full).unwrap();
         } else {
             fs::write(&full, self.fill(content)).unwrap();
-            fs::set_permissions(&full, fs::Permissions::from_mode(mode)).unwrap();
+            set_mode(&full, mode).unwrap();
         }
     }
 }

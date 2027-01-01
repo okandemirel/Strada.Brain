@@ -1,9 +1,9 @@
 //! `src/campaign/campaign-repository-probes.test.ts`: a project with no repository costs no git
 //! process. The git commands asked are those of a recording `git` first on `PATH`; the case runs
 //! again in a child process for that, so that no other test is touched. The third case is W9-CAM4's
-//! (`part3.json`).
+//! (`part3.json`). Windows starts no script for `git`: there git's own `GIT_TRACE` writes a line
+//! for each command it is asked.
 
-use std::os::unix::fs::PermissionsExt as _;
 use std::process::Command;
 
 use sb_replay::TempDir;
@@ -19,6 +19,28 @@ fn in_a_child(name: &str, extra: &[(&str, &str)]) -> bool {
         return false;
     }
     let dir = TempDir::new().unwrap();
+    let recording = recording_git(&dir);
+    let module = module_path!().split_once("::").unwrap().1;
+    let out = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", &format!("{module}::{name}"), "--nocapture"])
+        .envs(recording)
+        .env(ASKED, dir.join("asked"))
+        .envs(extra.iter().copied())
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(
+        out.status.success() && text.contains("1 passed"),
+        "{text}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    true
+}
+
+/// The environment that makes each git command write a line into the file `ASKED` names.
+#[cfg(unix)]
+fn recording_git(dir: &TempDir) -> Vec<(&'static str, String)> {
+    use std::os::unix::fs::PermissionsExt as _;
     let real = std::env::split_paths(&std::env::var_os("PATH").unwrap())
         .map(|d| d.join("git"))
         .find(|p| p.is_file())
@@ -35,26 +57,18 @@ fn in_a_child(name: &str, extra: &[(&str, &str)]) -> bool {
         dir.path(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let module = module_path!().split_once("::").unwrap().1;
-    let out = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", &format!("{module}::{name}"), "--nocapture"])
-        .env("PATH", path)
-        .env(ASKED, dir.join("asked"))
-        .envs(extra.iter().copied())
-        .output()
-        .unwrap();
-    let text = String::from_utf8_lossy(&out.stdout).into_owned();
-    assert!(
-        out.status.success() && text.contains("1 passed"),
-        "{text}{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    true
+    vec![("PATH", path)]
+}
+
+#[cfg(windows)]
+fn recording_git(dir: &TempDir) -> Vec<(&'static str, String)> {
+    vec![("GIT_TRACE", dir.join("asked"))]
 }
 
 fn asked() -> usize {
+    let counted = |line: &str| cfg!(unix) || line.contains("trace: built-in:");
     std::fs::read_to_string(std::env::var(ASKED).unwrap())
-        .map(|t| t.lines().count())
+        .map(|t| t.lines().filter(|line| counted(line)).count())
         .unwrap_or_default()
 }
 

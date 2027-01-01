@@ -91,6 +91,10 @@ async function run(setup: Setup): Promise<unknown> {
     NODE_OPTIONS: "--no-deprecation",
     STRADA_SOURCE_CHECKOUT: "false",
     STRADA_LAUNCH_CWD: home,
+    // The home and the temporary folder are named by other variables there.
+    ...(process.platform === "win32"
+      ? { USERPROFILE: home, TEMP: scratch, TMP: scratch, SystemRoot: process.env["SystemRoot"]! }
+      : {}),
   };
   for (const [key, value] of Object.entries(setup.env ?? {})) {
     if (value === null) delete env[key];
@@ -184,7 +188,13 @@ async function run(setup: Setup): Promise<unknown> {
 }
 
 const queued: Array<[string, Setup]> = [];
+/** Windows has no pseudo-terminal, no `/bin/bash` before the command and no `full-pipe.pl`. */
+const needsUnix = (setup: Setup): boolean =>
+  [setup.shell, setup.columns, setup.errColumns, setup.fullStdout, setup.fullStderr, setup.closedStdout].some(
+    (given) => given !== undefined,
+  );
 const add = (name: string, setup: Setup): void => {
+  if (process.platform === "win32" && needsUnix(setup)) return;
   queued.push([name, setup]);
 };
 const argv = (line: string): string[] => ["preset", ...line.split(" ").filter(Boolean)];

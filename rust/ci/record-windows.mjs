@@ -31,6 +31,7 @@ const RECORDERS = [
   ["sb-verify/W4-VER3", "record.ts", "cases"],
   ["sb-verify/W4-VER3", "record.ts", "heldout", "90211"],
   ["sb-verify/W4-VER3", "check.ts", "check"],
+  ["sb-app", "record-preset.ts", "preset"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 240_000;
