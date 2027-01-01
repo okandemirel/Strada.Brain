@@ -320,9 +320,10 @@ function standIn(program, args, env) {
   // Node's app moves to its config root and is then listed once, by its lock. The one that only
   // waits leaves this folder, or `status` lists it as a second runtime of the install.
   process.chdir(path.parse(process.cwd()).root);
-  // SIGINT and SIGHUP reach the whole foreground process group, the child included.
+  // SIGINT and SIGHUP reach the whole foreground process group, the child included; on Windows
+  // Ctrl+Break reaches the console's processes likewise.
   const wait = () => {};
-  const handlers = [["SIGTERM", () => child.kill("SIGTERM")], ["SIGINT", wait], ["SIGHUP", wait]];
+  const handlers = [["SIGTERM", () => child.kill("SIGTERM")], ["SIGINT", wait], ["SIGHUP", wait], ["SIGBREAK", wait]];
   for (const [signal, handler] of handlers) process.on(signal, handler);
   child.on("error", (error) => {
     if (child.pid !== undefined) return;
@@ -356,13 +357,6 @@ export async function handOff(args, extraEnv = {}, options = {}) {
   sweep(root);
   const version = packageVersion(root) ?? "unknown";
   const store = storeDir(root);
-  // The Rust engine's root commands are built for Unix only.
-  if (platform === "win32") {
-    if (firstTime(store, `.said-${version}`)) {
-      console.error("Strada: the Rust engine is not available on Windows yet. Strada keeps running on Node.");
-    }
-    return false;
-  }
   let program = installedBinary(root, platform);
   if (!program) {
     if (!existsSync(path.join(store, `.unavailable-${version}`))) {

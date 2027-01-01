@@ -1,7 +1,7 @@
 # src/tests/integration/index-cli.test.ts
 surfaces lifecycle commands in the root help output	sb-app/tests/w10_swt1_cli.rs::surfaces_lifecycle_commands_in_the_root_help_output
 runs the status command without falling back to the launcher menu	sb-app/tests/w10_swt1_cli.rs::runs_the_status_command_without_falling_back_to_the_launcher_menu
-says status is unavailable on Windows instead of opening the launcher menu	left: Windows only; `STRADA_ENGINE=rust` is not available on Windows yet, waits for the Windows run
+says status is unavailable on Windows instead of opening the launcher menu	sb-app/tests/w10_swt1_cli.rs::runs_the_status_command_without_falling_back_to_the_launcher_menu
 exits non-zero when an async command fails (COR-8)	sb-app/tests/w10_swt1_cli.rs::exits_non_zero_when_an_async_command_fails
 shows dedicated help for kill and restart	sb-app/tests/w10_swt1_cli.rs::shows_dedicated_help_for_kill_and_restart
 # src/tests/unit/backup-script.test.ts: the cases about backup-roots.ts, on the resolver itself (backup.sh stays on Node)

@@ -20,7 +20,7 @@ Paths: TypeScript under `src/`, Rust under `rust/crates/`.
 | campaign/campaign-manager.ts:11308-11384 (containment, discovery) | gdd_repository.rs, delivery/gdd.rs | repaired: segments split on `\`, `~/` reads `USERPROFILE` | W9-CAM2 modules and manager |
 | campaign git probes, fingerprint | git_run.rs, fingerprint.rs | `git` looked for in the call's folder first; links read as made; file times round as Node's | tests_win3 |
 | core/runtime-unity-project.ts, runtime-lock.ts, process-start-time.ts | sb-app runtime inspection | ported by W10-UPD1 | updater replays |
-| scripts/native-binary.mjs `handOff` | (not a Rust file) | see "Not done" | — |
+| scripts/native-binary.mjs `handOff` (the port's own) | same file | the win32 refusal is gone; the waiting Node also holds through Ctrl+Break | w10_pkg1_install |
 
 ## Recorded on Windows
 
@@ -42,7 +42,7 @@ delegation, campaign, updater, exit-code and link-copy fixtures of these crates;
 | sb-app w10_env1_process (2) | an inherited descriptor and `ulimit` | nothing: Windows has neither |
 | sb-app w10_cli1_sigint | reads a Unix signal disposition | the `raiseAfterLooks` cases of cli1_replay |
 | sb-app prepare_home_test | a `HOME` in `.env` moves the home folder; Windows reads `USERPROFILE` | w10_env1_heldout without `STRADA_HOME` |
-| sb-app w10_pkg1_install (9) | the package hands a run to the native program, which `scripts/native-binary.mjs` refuses on win32 | the refusal is asserted by `the_package_command_runs_the_program_only_for_the_rust_engine` |
+| sb-app w10_pkg1_install (1, and the signal and mode assertions) | SIGTERM and a 0755 mode | the other tests of the file |
 
 Tests that were Unix only on the base (PTY, `ps`, signal tests) keep their `cfg(unix)`.
 
