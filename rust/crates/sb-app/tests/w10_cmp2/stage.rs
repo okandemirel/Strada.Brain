@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use sb_js::json::Value;
 use sb_replay::TempDir;
@@ -17,6 +17,40 @@ use super::{times, world};
 pub const T0: u64 = 1_893_477_600_000;
 pub const MINUTE: u64 = 60_000;
 pub const HOUR: u64 = 60 * MINUTE;
+
+/// How long the daemon says nothing before it is at rest, on an idle machine.
+const QUIET: Duration = Duration::from_secs(3);
+
+/// How many times longer a thread takes here than one which has a processor to itself: what of
+/// a short spin it was kept from running. At most 8.
+fn slowness() -> f64 {
+    let started = Instant::now();
+    let mut last = started;
+    let mut away = Duration::ZERO;
+    while started.elapsed() < Duration::from_millis(200) {
+        let now = Instant::now();
+        if now - last > Duration::from_millis(1) {
+            away += now - last;
+        }
+        last = now;
+    }
+    let whole = last - started;
+    (whole.as_secs_f64() / (whole - away).as_secs_f64().max(0.001)).min(8.0)
+}
+
+/// A state is waited for up to 60 s at a time: on a loaded machine, several times.
+fn patiently<T>(
+    running: &mut Running<'_>,
+    mut wait: impl FnMut(&mut Running<'_>) -> Result<T, ShadowError>,
+) -> Result<T, ShadowError> {
+    let mut left = 6;
+    loop {
+        match wait(running) {
+            Err(_) if left > 0 && !running.crashed() => left -= 1,
+            done => return done,
+        }
+    }
+}
 
 /// `T0` plus hours and minutes.
 pub const fn at(hours: u64, minutes: u64) -> u64 {
@@ -177,10 +211,9 @@ impl Life<'_, '_, '_> {
     }
 
     pub fn open(&mut self) -> Result<(), ShadowError> {
-        let mut web = Web::open(self.running, self.stage.web)?;
-        web.rest(self.running)?;
-        self.web = Some(web);
-        Ok(())
+        let port = self.stage.web;
+        self.web = Some(patiently(self.running, |running| Web::open(running, port))?);
+        self.rest()
     }
 
     /// Moves the clock to `target` in one leap, if it is not there yet, and waits until the
@@ -218,10 +251,32 @@ impl Life<'_, '_, '_> {
         self.to(self.start + after)
     }
 
+    /// Waits until the daemon is at rest. On a loaded machine it is silent for longer in the
+    /// middle of its work, so there the silence has to last longer.
     pub fn rest(&mut self) -> Result<(), ShadowError> {
-        match &mut self.web {
-            Some(web) => web.rest(self.running),
-            None => settle(self.running),
+        let quiet = QUIET.mul_f64(slowness());
+        let web = &mut self.web;
+        let mut seen = (0, 0, 0);
+        let mut since = Instant::now();
+        loop {
+            // It reads the frames too, which also answers the portal's pings.
+            patiently(self.running, |running| match web {
+                Some(web) => web.rest(running),
+                None => settle(running),
+            })?;
+            let now = (
+                self.running.stdout().len(),
+                self.running.requests().len(),
+                web.as_ref().map_or(0, |w| w.frames.len()),
+            );
+            if now != seen {
+                seen = now;
+                since = Instant::now();
+            }
+            // One of those waits is a silence of `QUIET` already.
+            if since.elapsed() + QUIET.mul_f64(1.2) >= quiet {
+                return Ok(());
+            }
         }
     }
 
