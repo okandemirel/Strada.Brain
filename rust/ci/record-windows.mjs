@@ -14,9 +14,9 @@
 // A copy of `process.env` is case-sensitive, and Windows' names are not (Git Bash hands on
 // `SYSTEMROOT`): read `process.env` itself, and write the copy through `setEnv`.
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { existsFixture, readFixtureText, writeFixture } from "../crates/sb-replay/node/pack.mjs";
@@ -198,6 +198,16 @@ if (!windows || linksWork()) {
   }
 }
 if (existsSync(called)) say(`a recorder called a stand-in CLI:\n${readFixtureText(called)}`);
+// Also into the job's log, for a reader who can fetch a log but not an artifact.
+if (process.env.GITHUB_ACTIONS && existsSync(out)) {
+  for (const file of readdirSync(out, { recursive: true })) {
+    if (!/summary\.txt$|\.windows\.json(\.zst)?$/.test(file)) continue;
+    const text = readFileSync(join(out, file)).toString("base64");
+    console.log(`=== recording ${file.split(sep).join("/")}`);
+    for (let at = 0; at < text.length; at += 200) console.log(`+${text.slice(at, at + 200)}`);
+    console.log("=== end of recording");
+  }
+}
 try {
   rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
 } catch (error) {
