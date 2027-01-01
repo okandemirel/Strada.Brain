@@ -19,16 +19,22 @@ original live; no recording of it is committed.
 Compared: exit, web frames, provider requests, database definitions and rows, files written, the
 log lines of standard output and of `strada-brain.log`.
 
-Three scripts (`tests/w10_cmp1_shadow.rs`):
+Five scripts (`tests/w10_cmp1_shadow.rs`):
 
 | script | start | steps |
 |---|---|---|
 | `chat` | a fresh home | one web message and its answer |
 | `written` | a home the original wrote (one turn), copied for each side | one more message and its answer |
 | `project` | a fresh home, a 400-file project with Strada.Core | one message and its answer |
+| `cancel` | a fresh home | a message whose answer the provider holds, `/cancel`, the late answer |
+| `delegation` | a fresh home, multi-agent and delegation on | one message; the model calls `delegate_analysis` (refused once while planning) and gets its answer |
 
-All three compare equal apart from what follows, quiet and (three runs in a row) with 40 busy
-processes on 4 cores. `project` sends its message only after the three vaults are indexed and the
+All five compare equal apart from what follows, quiet and (three runs in a row) with 40 busy
+processes on 4 cores. Of `delegation`'s progress notes only the first is compared: a second one is due by the clock.
+A delegate's own memory differs by the same two omissions as the daemon's (W5-MEM1, W4-RET1).
+Where a run writes a note of what it did into the knowledge vault, the note's name and content
+hashes, chunk ids and text-index segments hang on random ids and are masked; the text itself is
+compared. `project` sends its message only after the three vaults are indexed and the
 framework's section has been trimmed into the prompt: before that wait it failed 2 of 2 loaded
 runs, the original having composed its first prompt before its sync ended. A port given as bare
 digits is masked only where no hexadecimal digit stands beside it (a token hash held the web
@@ -120,6 +126,9 @@ request.
 
 ## Gates
 
+The changes to `tests/w10_cmp1*` made after these runs were checked with the shadow test and
+`cargo clippy -p sb-app --all-targets` only.
+
 On the merge of `feat/rust-next` at `3b1d454f`: `cargo fmt --check` and `cargo clippy
 --all-targets -- -D warnings` pass; `ci/shard.py` parts 0, 2, 3 pass, part 1 fails only in
 `xtask --test fix_guarded_rewrite_test` (3 tests, git older than 2.44, as `src/tests/fix-guarded.test.ts`
@@ -167,8 +176,7 @@ The first table's rows were measured after the last change to the code; of the s
 ## Not done
 
 - The two items under "not repaired", and the `/health` answer under "Boot time".
-- Scripts: a goal with supervisor, a background task with cancel, a delegation, a campaign to
-  delivery, a heartbeat tick with a trigger.
+- Scripts: a goal with supervisor, a campaign to delivery, a heartbeat tick with a trigger.
 - The start home with a task, a campaign and an approval in flight, a pending question and a
   budget wait.
 - Timers on an injected clock: none of budget wait, automatic resume, campaign revival, approval
