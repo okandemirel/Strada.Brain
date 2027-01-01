@@ -116,14 +116,20 @@ pub fn all() -> Vec<Expected> {
     out
 }
 
-/// Lines both sides write whose place among the others is the machine's: detached work that
-/// waits for files and child processes. They are compared, their order is not.
-pub const FLOATING: &[&str] = &[
-    // The sync of the framework packages: a child process and one file call per source.
-    "Framework Knowledge Layer synced",
-    "Framework knowledge section trimmed to fit the prompt budget",
-    // Each vault's own indexing: one file call after the other, as long as its tree is.
-    "[vault] async init complete for ",
-    // The first line of a vault's preparation, beside the plugins' own file calls.
-    "vector store is non-semantic: chunks are indexed lexically only",
+/// Detached work of the log, one strand each. A strand's lines are compared in their own
+/// order; where they fall among the other lines hangs on how long file calls and a child
+/// process take, and is not compared.
+pub const STRANDS: &[&[&str]] = &[
+    // The sync of the framework packages.
+    &[
+        "Framework Knowledge Layer synced",
+        "Framework knowledge section trimmed to fit the prompt budget",
+    ],
+    // Each vault's own indexing.
+    &[
+        "[vault] async init complete for knowledge:",
+        "[vault] async init complete for generic:",
+    ],
+    // The first line of the knowledge vault's preparation.
+    &["vector store is non-semantic: chunks are indexed lexically only"],
 ];

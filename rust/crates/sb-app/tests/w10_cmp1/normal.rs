@@ -290,10 +290,14 @@ pub fn against(report: Vec<String>, expected: &[super::expected::Expected]) -> V
     out
 }
 
-fn floats(line: &str) -> bool {
-    super::expected::FLOATING
+/// The strand of detached work a log line belongs to. No other section has strands.
+fn strand(section: &str, line: &str) -> Option<usize> {
+    if section != "log" && !section.ends_with("strada-brain.log") {
+        return None;
+    }
+    super::expected::STRANDS
         .iter()
-        .any(|part| line.contains(part))
+        .position(|parts| parts.iter().any(|part| line.contains(part)))
 }
 
 /// Both sides' sections as text, for a reader of a report.
@@ -324,7 +328,7 @@ pub fn report(original: &[(String, Vec<String>)], port: &[(String, Vec<String>)]
                     match rest.iter().position(|l| l == line) {
                         Some(at) => {
                             rest.remove(at);
-                            if !floats(line) {
+                            if strand(name, line).is_none() {
                                 common.push(line);
                             }
                         }
@@ -335,7 +339,7 @@ pub fn report(original: &[(String, Vec<String>)], port: &[(String, Vec<String>)]
                 let mut gone = rest.clone();
                 let ordered: Vec<&String> = b
                     .iter()
-                    .filter(|line| !floats(line))
+                    .filter(|line| strand(name, line).is_none())
                     .filter(|line| match gone.iter().position(|l| l == *line) {
                         Some(at) => {
                             gone.remove(at);
@@ -350,6 +354,25 @@ pub fn report(original: &[(String, Vec<String>)], port: &[(String, Vec<String>)]
                         common.get(at),
                         ordered.get(at)
                     ));
+                }
+                for index in 0..super::expected::STRANDS.len() {
+                    let of = |lines: &[String]| -> Vec<String> {
+                        lines
+                            .iter()
+                            .filter(|line| strand(name, line) == Some(index))
+                            .cloned()
+                            .collect()
+                    };
+                    let (x, y) = (of(&a), of(&b));
+                    let mut sorted = (x.clone(), y.clone());
+                    sorted.0.sort();
+                    sorted.1.sort();
+                    // A line only one side has is told below.
+                    if x != y && sorted.0 == sorted.1 {
+                        out.push(format!(
+                            "[{name}] strand {index}: original {x:?} port {y:?}"
+                        ));
+                    }
                 }
                 out.extend(
                     only_a

@@ -5,7 +5,7 @@ use std::future::ready;
 use sb_js::json::Value;
 use sb_js::{JsError, JsString};
 use sb_log::get_logger_safe;
-use sb_rt::{date_now, start};
+use sb_rt::{date_now, set_immediate, start};
 
 use super::framework_drift::{concat, unique};
 use super::framework_extractor::ExtractorBase;
@@ -79,13 +79,18 @@ impl CSharpFrameworkExtractor {
     /// A source folder that cannot be resolved, or a glob that throws.
     pub async fn extract(self) -> Result<FrameworkApiSnapshot, JsError> {
         let logger = get_logger_safe();
-        let resolved = ready(real_path(&self.base.source_path)).await?;
+        // Each file call of the original is answered on a later turn of its loop.
+        let resolved = ready(real_path(&self.base.source_path)).await;
+        set_immediate().await;
+        let resolved = resolved?;
         let base = self.base.clone();
         let version = start(ready(base.detect_version())).await;
         let git_hash = self.base.detect_git_hash();
 
         let config = &self.base.package_config;
-        let files = ready(find(&resolved, &config.file_glob, &config.ignore_globs)).await?;
+        let files = ready(find(&resolved, &config.file_glob, &config.ignore_globs)).await;
+        set_immediate().await;
+        let files = files?;
 
         let mut namespaces: Vec<JsString> = Vec::new();
         let mut base_classes: NameMap = Vec::new();
@@ -99,6 +104,7 @@ impl CSharpFrameworkExtractor {
         for file_path in &files {
             let shown = relative(&resolved, file_path);
             let read = ready(read_utf8(file_path)).await;
+            set_immediate().await;
             let ast = read.map_err(|e| e.message).and_then(|content| {
                 let units: Vec<u16> = content.encode_utf16().collect();
                 parse_deep(&units, &shown).map_err(|e| e.message)
