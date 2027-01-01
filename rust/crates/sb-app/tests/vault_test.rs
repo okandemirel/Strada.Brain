@@ -17,6 +17,6 @@ fn prepare_refuses_an_encrypted_env_vault() {
         ("STRADA_SOURCE_CHECKOUT".to_owned(), "true".to_owned()),
         ("STRADA_INSTALL_ROOT".to_owned(), dir.path()),
     ]);
-    let error = sb_app::prepare(env, &dir.path(), &[]).unwrap_err();
+    let error = sb_app::prepare_environment(env, &dir.path(), &[]).unwrap_err();
     assert!(matches!(error, PrepareError::EncryptedVault(_)), "{error}");
 }
