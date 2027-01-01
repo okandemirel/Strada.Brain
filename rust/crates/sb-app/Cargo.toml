@@ -18,6 +18,7 @@ test-hooks = [
     "sb-tasks/test-hooks",
     "sb-providers/test-hooks",
     "sb-log/test-hooks",
+    "sb-rt/test-hooks",
 ]
 
 [dependencies]

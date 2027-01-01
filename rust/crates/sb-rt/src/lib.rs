@@ -37,6 +37,8 @@ pub use exec::{
 };
 #[cfg(any(test, feature = "test-hooks"))]
 pub use exec::{pending_timer_count, shift_wall_clock};
+#[cfg(feature = "test-hooks")]
+pub use exec::move_clock;
 pub use owned::Owned;
 pub use race::{Won, race};
 pub use task::Task;

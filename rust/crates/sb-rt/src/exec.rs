@@ -131,7 +131,9 @@ impl Exec {
         if let Some(frozen) = self.frozen.get() {
             return frozen;
         }
-        u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX)
+        sb_js::test_clock::timers(
+            u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX),
+        )
     }
 
     /// A timer that counts from `now`, which may have passed.
@@ -404,6 +406,7 @@ async fn drive<T: Clone + 'static>(exec: Rc<Exec>, root: Task<T>) -> T {
                 exec.frozen.set(Some(now.max(at)));
                 continue;
             }
+            let at = sb_js::test_clock::unmoved(at);
             alarm.as_mut().reset(exec.epoch + Duration::from_millis(at));
             if alarm.as_mut().poll(cx).is_pending() {
                 return Poll::Pending;
@@ -450,6 +453,8 @@ pub fn run_with<T: Clone + 'static>(
         panic: RefCell::default(),
         hooks,
     });
+    #[cfg(any(test, feature = "test-hooks"))]
+    drivers().push(Arc::downgrade(&exec.shared));
     let outer = CURRENT.replace(Some(exec.clone()));
     let chain = ambient::current();
     let value = catch_unwind(AssertUnwindSafe(|| {
@@ -524,6 +529,30 @@ pub fn idle() -> Task<()> {
     task
 }
 
+/// The executors a moved clock has to wake, which may be on other threads.
+#[cfg(any(test, feature = "test-hooks"))]
+fn drivers() -> std::sync::MutexGuard<'static, Vec<std::sync::Weak<Shared>>> {
+    static DRIVERS: std::sync::Mutex<Vec<std::sync::Weak<Shared>>> =
+        std::sync::Mutex::new(Vec::new());
+    DRIVERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// For the daemon comparison: moves the clock as `sb_js::test_clock::set` says and wakes every
+/// executor, as a machine that slept does. May be called from any thread.
+#[cfg(feature = "test-hooks")]
+pub fn move_clock(wall_offset: i64, jumped: u64) {
+    sb_js::test_clock::set(wall_offset, jumped);
+    drivers().retain(|driver| {
+        let Some(driver) = driver.upgrade() else {
+            return false;
+        };
+        driver.wake_driver();
+        true
+    });
+}
+
 static PROCESS_START: OnceLock<std::time::Instant> = OnceLock::new();
 
 fn note_process_start() -> std::time::Instant {
@@ -548,7 +577,7 @@ pub fn date_now() -> f64 {
             let frozen = exec.frozen.get()?;
             Some(exec.wall + frozen as f64)
         })
-        .unwrap_or_else(system_now);
+        .unwrap_or_else(|| sb_js::test_clock::wall(system_now()));
     #[cfg(any(test, feature = "test-hooks"))]
     let now = now + current().map_or(0.0, |exec| exec.shift.get());
     now
