@@ -29,6 +29,7 @@ use sb_net::net::{ErrorInfo, Fetch, RequestInit, Response, Thrown};
 use sb_records::tasks::task_storage::TaskStorage;
 use sb_rt::{Task, date_now, sleep, start};
 use sb_sqlite::Db;
+use sb_workspace::core::bootstrap_stages::workspace_lease_setup::test_edges as workspace_edges;
 
 use super::checkout_runtime_entries::{new_runtime_entries, runtime_entries_in};
 use super::golden_run_edges::{
@@ -43,7 +44,7 @@ use crate::error::TestkitError;
 const CHILD: &str = "SB_GOLDEN_CHILD";
 /// The test's own folder, made by the parent and removed by it.
 const SANDBOX: &str = "SB_GOLDEN_SANDBOX";
-/// A file the parent wants the outcomes of the child's runs written to.
+/// A folder the outcomes of the child's runs are written to, when the caller asks for one.
 const KEEP: &str = "SB_GOLDEN_KEEP";
 
 /// The checkout this crate was built in.
@@ -89,7 +90,14 @@ where
     }
 }
 
+/// One golden child at a time, as the original's files run theirs: the runs are about timers,
+/// and they look for stray entries in the one checkout.
+static ONE_RUN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn run_child(name: &str) -> Result<(), TestkitError> {
+    let _turn = ONE_RUN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let sandbox = std::env::temp_dir().join(format!(
         "golden-run-{}-{}",
         std::process::id(),
@@ -117,6 +125,11 @@ fn run_child(name: &str) -> Result<(), TestkitError> {
         .env("HOME", &sandbox)
         .env("USERPROFILE", &sandbox)
         .env("STRADA_HOME", sandbox.join(".strada"))
+        // As the original's global setup: the checkout is not the config root.
+        .env("STRADA_SOURCE_CHECKOUT", "false")
+        // As its test runner sets them: failed plans and tool calls are archived apart.
+        .env("VITEST", "true")
+        .env("NODE_ENV", "test")
         .env("TMPDIR", &sandbox)
         .env("TZ", "UTC")
         .env("LANG", "en_US.UTF-8")
@@ -465,8 +478,8 @@ pub async fn run_golden(request: GoldenRequest) -> Result<GoldenOutcome, Testkit
     )
     .map_err(io)?;
     // Read when bootstrap builds its lease managers.
-    let mut process = process_env();
-    process.insert("WORKSPACE_LEASE_ROOT".to_owned(), lease_root.clone());
+    workspace_edges::set_lease_root(Some(lease_root.clone()));
+    let process = process_env();
     capture::start();
     let working_dir = golden_working_dir();
     let entries_before = runtime_entries_in(&working_dir).map_err(io)?;

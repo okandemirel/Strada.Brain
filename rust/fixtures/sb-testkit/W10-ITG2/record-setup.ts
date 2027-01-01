@@ -6,6 +6,14 @@ import { dirname, join, relative, sep } from "node:path";
 import { vi, expect } from "vitest";
 import Database from "better-sqlite3";
 
+// record.mjs fences `fetch` off with an error of its own. The golden runs refuse the network
+// themselves, and log what undici throws for a refused connection: the same refusal here.
+globalThis.fetch = async () => {
+  throw new TypeError("fetch failed", {
+    cause: Object.assign(new Error("connect ECONNREFUSED (golden run: no network)"), { code: "ECONNREFUSED" }),
+  });
+};
+
 vi.mock("../../../../src/tests/helpers/golden-run-harness.js", async (original) => {
   const harness = await original<typeof import("../../../../src/tests/helpers/golden-run-harness.js")>();
   return {
