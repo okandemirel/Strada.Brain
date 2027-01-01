@@ -92,8 +92,11 @@ pub fn points(engine: Engine, kind: Kind) -> BTreeMap<String, u32> {
             *counts.entry(line.to_owned()).or_insert(0) += 1;
         }
     }
-    // A sweep whose points do not hold the stores' own files has lost its hook.
-    for file in ["fs write vectors.f64", "fs write metadata.json"] {
+    // A sweep whose points do not hold the stores' own files has lost its hook. Elsewhere than on
+    // Linux `files.rs` does not stand in front of `open`.
+    let hooked = cfg!(target_os = "linux") || engine == Engine::Node;
+    let files = ["fs write vectors.f64", "fs write metadata.json"];
+    for file in files.iter().filter(|_| hooked) {
         let point = format!("before {file}");
         assert!(
             counts.contains_key(&point),

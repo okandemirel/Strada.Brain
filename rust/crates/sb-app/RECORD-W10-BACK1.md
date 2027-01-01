@@ -42,8 +42,9 @@ The same four steps go both ways; on the way back step 3 is done without `STRADA
 
 1. `sudo systemctl stop strada-brain`
 2. as above, with the unit's `STRADA_HOME=/var/lib/strada-brain` and `STRADA_SOURCE_CHECKOUT=false`
-   in the environment: where `/opt/strada-brain` is a git checkout, without the second the
-   checkout's `.env` and a `.strada-memory` left in it are taken for the service's. `strada status`
+   in the environment: where `/opt/strada-brain` is a git checkout, the second keeps the
+   checkout from being the config root, whose own `.strada-memory`, if it has one, would be backed up
+   instead. `strada status`
    in steps 1 and 4 needs both too.
 3. In a drop-in (`sudo systemctl edit strada-brain`), so that the shipped unit is not edited:
 
@@ -135,7 +136,8 @@ files 81 and memory 327588 KB in every minute; start-up indexing took 424 s befo
 - The sweep knew one file of the Rust daemon, `graph.canvas`: only atomic renames were points. The
   test binary now stands in front of `open`, `rename`, `link` and `unlink` (`files.rs`; the product
   has no hook for it), schema statements are points, and a drawn name no longer makes a point
-  unreachable. `points` fails when the vector files raise none.
+  unreachable. `points` fails when the vector files raise none. `open` is covered on Linux only:
+  elsewhere the Rust daemon's points are renames, links, unlinks and statements.
 - The long sweep of the five scripts (1217 kills, before these repairs): 971 the same, 213 differ,
   29 not reached, 4 where neither engine was done within the test's limit. The 213:
   - 178, `delegation`: only the two vector index files of a delegate's folder, which the filter for
@@ -145,11 +147,11 @@ files 81 and memory 327588 KB in every minute; start-up indexing took 424 s befo
   - 4, `project`: the order in which two folders side by side are listed is not the same in every run
     of Node. The script's two classes now lie in one folder.
   - 3, `chat` and `cancel`: the model catalogue Node wrote after the Rust daemon was killed is empty.
-    It did not come again in 111 kills at these statements. Both engines save an empty one when the
-    provider's list takes longer than 5 seconds; that this happened on the loaded machine is a guess.
+    Not seen again in 111 kills at these statements; the cause is not established.
 - After them, `chat`, each point once, all the same: 148 file points that were reached, 134 `ALTER`,
   6 `DROP`, 232 `CREATE`, and the 37 of `kill-sample`. `delegation`,
-  every point once: 607 kills, 588 the same, 19 not reached, none different.
+  every point once: 607 kills, 588 the same, 19 not reached, none different; the 17 of
+  them whose name held two drawn ids are reachable now and the same.
   The file points of `written`, `project` and `cancel`: 769 kills, 769 the same, 0 not reached.
 - The two engines recover from a kill one after the other, so a project lock left by it was older for
   the second. The sweep now gives it one age for both.
