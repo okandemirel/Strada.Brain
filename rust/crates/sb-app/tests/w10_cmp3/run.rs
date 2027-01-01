@@ -99,11 +99,7 @@ pub fn compare(
 /// With `SB_CMP3_REPORT=<prefix>`, both sides' sections as text, for a reader.
 fn keep(name: &str, side: &str, sections: &anchor::Sections) {
     if let Ok(prefix) = std::env::var("SB_CMP3_REPORT") {
-        std::fs::write(
-            format!("{prefix}.{name}.{side}"),
-            normal::written(sections),
-        )
-        .unwrap();
+        std::fs::write(format!("{prefix}.{name}.{side}"), normal::written(sections)).unwrap();
     }
 }
 

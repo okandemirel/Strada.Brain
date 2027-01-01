@@ -126,11 +126,17 @@ function act(order) {
     updates.push({ update_id: ++updateId, ...order.update });
     poll?.answer(updates.slice());
   } else if (order.do === "drop") {
-    // The poll that waits ends without an answer.
+    // The poll that waits ends without an answer, and every socket is cut.
+    let dropped = 0;
+    if (poll) dropped++;
     poll?.end();
-    for (const socket of [...sockets.slack, ...sockets.discord]) socket.terminate();
+    for (const socket of [...sockets.slack, ...sockets.discord]) {
+      socket.terminate();
+      dropped++;
+    }
+    return { dropped };
   }
-  return { polling: poll !== undefined };
+  return {};
 }
 
 server.listen(0, "127.0.0.1", () => {

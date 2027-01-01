@@ -18,6 +18,9 @@ mod expected;
 #[path = "w10_cmp1/normal.rs"]
 mod normal;
 #[cfg(unix)]
+#[path = "w10_cmp3/run.rs"]
+mod run;
+#[cfg(unix)]
 #[path = "w10_cmp1/script.rs"]
 // Shared with W10-CMP1's test: each binary uses a part.
 #[allow(dead_code)]
@@ -27,9 +30,6 @@ mod script;
 // Shared with W10-CMP1's test: each binary uses a part.
 #[allow(dead_code)]
 mod world;
-#[cfg(unix)]
-#[path = "w10_cmp3/run.rs"]
-mod run;
 
 #[cfg(unix)]
 #[path = "w10_cmp3/small_project.rs"]

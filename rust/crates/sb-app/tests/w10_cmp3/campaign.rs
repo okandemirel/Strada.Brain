@@ -42,27 +42,34 @@ pub fn script() {
     input
         .files
         .push(("project/docs/GDD.md".to_owned(), Seed::text(GDD)));
-    run::compare(&bench, web, "campaign", &super::expected::all(), &[], |side| {
-        let mut frames = Vec::new();
-        let effects = bench.drive(&side, &input, |running| {
-            let mut client = Web::open(running, web)?;
-            client.rest(running)?;
-            client.say(&TEXT.into(), "m1", running)?;
-            running.wait_for("the planner's request", |r| {
-                r.requests().iter().any(|q| {
-                    String::from_utf8_lossy(&q.body).contains("You are a campaign planner")
-                })
-            })?;
-            client.rest(running)?;
-            client.say(&"/campaign".into(), "m2", running)?;
-            client.until(running, "the status", |f| f.contains("m2"))?;
-            client.rest(running)?;
-            frames = client.frames;
-            Ok(())
-        });
-        Ran {
-            effects: effects.unwrap_or_else(|e| panic!("{e}")),
-            frames,
-        }
-    });
+    run::compare(
+        &bench,
+        web,
+        "campaign",
+        &super::expected::all(),
+        &[],
+        |side| {
+            let mut frames = Vec::new();
+            let effects = bench.drive(&side, &input, |running| {
+                let mut client = Web::open(running, web)?;
+                client.rest(running)?;
+                client.say(&TEXT.into(), "m1", running)?;
+                running.wait_for("the planner's request", |r| {
+                    r.requests().iter().any(|q| {
+                        String::from_utf8_lossy(&q.body).contains("You are a campaign planner")
+                    })
+                })?;
+                client.rest(running)?;
+                client.say(&"/campaign".into(), "m2", running)?;
+                client.until(running, "the status", |f| f.contains("m2"))?;
+                client.rest(running)?;
+                frames = client.frames;
+                Ok(())
+            });
+            Ran {
+                effects: effects.unwrap_or_else(|e| panic!("{e}")),
+                frames,
+            }
+        },
+    );
 }

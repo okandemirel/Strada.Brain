@@ -9,7 +9,8 @@ use super::world;
 
 const PLAN: &str = r#"{"nodes":[{"id":"s1","task":"Write the note Assets/layout.md that describes the project layout","dependsOn":[]},{"id":"s2","task":"Check that Assets/layout.md names every folder of the project","dependsOn":["s1"]}]}"#;
 
-const TEXT: &str = "/goal Add a short note to the project that describes its layout and check it afterwards.";
+const TEXT: &str =
+    "/goal Add a short note to the project that describes its layout and check it afterwards.";
 
 pub fn script() {
     let answers = world::answers(|_| Some("Recorded reply.".to_owned()));

@@ -18,25 +18,32 @@ pub fn script() {
         .filter(|(name, _)| !name.contains("/Assets/Many/"))
         .collect();
     input.files.extend(small);
-    run::compare(&bench, web, "small-project", &super::expected::all(), &[], |side| {
-        let mut frames = Vec::new();
-        let effects = bench.drive(&side, &input, |running| {
-            running.wait_for("the boot's detached work", |r| {
-                let log = r.stdout();
-                log.contains("Framework knowledge section trimmed")
-                    && log.matches("async init complete").count() >= 4
-            })?;
-            let mut client = Web::open(running, web)?;
-            client.rest(running)?;
-            client.say(&"Which module holds the player?".into(), "m1", running)?;
-            client.until(running, "the answer", |f| f.contains("Recorded reply."))?;
-            client.rest(running)?;
-            frames = client.frames;
-            Ok(())
-        });
-        Ran {
-            effects: effects.unwrap_or_else(|e| panic!("{e}")),
-            frames,
-        }
-    });
+    run::compare(
+        &bench,
+        web,
+        "small-project",
+        &super::expected::all(),
+        &[],
+        |side| {
+            let mut frames = Vec::new();
+            let effects = bench.drive(&side, &input, |running| {
+                running.wait_for("the boot's detached work", |r| {
+                    let log = r.stdout();
+                    log.contains("Framework knowledge section trimmed")
+                        && log.matches("async init complete").count() >= 4
+                })?;
+                let mut client = Web::open(running, web)?;
+                client.rest(running)?;
+                client.say(&"Which module holds the player?".into(), "m1", running)?;
+                client.until(running, "the answer", |f| f.contains("Recorded reply."))?;
+                client.rest(running)?;
+                frames = client.frames;
+                Ok(())
+            });
+            Ran {
+                effects: effects.unwrap_or_else(|e| panic!("{e}")),
+                frames,
+            }
+        },
+    );
 }

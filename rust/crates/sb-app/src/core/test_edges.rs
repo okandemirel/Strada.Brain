@@ -78,8 +78,8 @@ pub(crate) mod fake_chat {
     use sb_net::utils::media_processor::{MediaNet, download_media};
     use sb_rt::{Task, start};
     use sb_security::security::browser_security::{
-        DispatchAgent, FetchRequest, FetchResponse, PinnedLookup, PinnedTransport,
-        ResolvedAddress, TargetResolver,
+        DispatchAgent, FetchRequest, FetchResponse, PinnedLookup, PinnedTransport, ResolvedAddress,
+        TargetResolver,
     };
 
     use crate::core::bootstrap_channels::ChannelHost;

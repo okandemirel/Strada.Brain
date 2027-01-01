@@ -18,7 +18,7 @@ pub struct Fake {
 
 impl Fake {
     pub fn start() -> Fake {
-        let mut child = Command::new("node")
+        let mut child = Command::new(format!("{}/node", world::node_folder()))
             .arg(format!("{}/chat/server.mjs", dir()))
             .stdout(Stdio::piped())
             .spawn()
@@ -110,20 +110,25 @@ pub fn redirected(side: Side) -> Side {
     )
 }
 
-/// The calls of `log` that a poll did not make, in their order, without a line said twice in a
-/// row (a typing note repeats with the clock), then each kind of poll once: how often a daemon
+/// The calls of `log` that a poll did not make, in their order, without a typing note said twice
+/// in a row (it repeats with the clock), then each kind of poll once: how often a daemon
 /// asks for news hangs on timing.
 pub fn frames(log: &[String], poll: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut polls: Vec<String> = Vec::new();
     for line in log {
         // The question's id is random and a command's duration is measured.
-        let line = &masked(&masked(line, "confirm_", "<id>", |c| c.is_ascii_hexdigit()), "Duration: ", "<ms>", |c| c.is_ascii_digit());
+        let line = &masked(
+            &masked(line, "confirm_", "<id>", |c| c.is_ascii_hexdigit()),
+            "Duration: ",
+            "<ms>",
+            |c| c.is_ascii_digit(),
+        );
         if line.contains(poll) {
             if !polls.contains(line) {
                 polls.push(line.clone());
             }
-        } else if out.last() != Some(line) {
+        } else if !(line.contains("sendChatAction") && out.last() == Some(line)) {
             out.push(line.clone());
         }
     }

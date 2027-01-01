@@ -326,7 +326,8 @@ async fn real_rel_path_inside(
     root_path: String,
     path: String,
 ) -> Result<Option<String>, VaultError> {
-    let (root_real, path_real) = answered((node::realpath(&root_path), node::realpath(&path))).await;
+    let (root_real, path_real) =
+        answered((node::realpath(&root_path), node::realpath(&path))).await;
     let (root_real, path_real) = (root_real?, path_real?);
     Ok(is_inside_or_equal(&path_real, &root_real).then(|| node::relative(&root_real, &path_real)))
 }

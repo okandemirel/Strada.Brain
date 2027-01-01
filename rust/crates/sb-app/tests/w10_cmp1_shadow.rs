@@ -63,14 +63,16 @@ mod run {
 
     /// One folder per script, so that a run has the paths of its recording (W10-CMP3).
     pub fn bench(name: &str) -> Bench {
-        Bench::at(&format!("/tmp/sb-cmp/{name}")).unwrap().with_databases(Box::new(|file| {
-            let connection = sb_sqlite::open_database(file).map_err(|e| e.to_string())?;
-            sb_replay::schema::dump(|sql| {
-                sb_sqlite::all(&connection, sql, &[])
-                    .map(|rows| rows.into_iter().map(Value::Object).collect())
-                    .map_err(|e| e.to_string())
-            })
-        }))
+        Bench::at(&format!("/tmp/sb-cmp/{name}"))
+            .unwrap()
+            .with_databases(Box::new(|file| {
+                let connection = sb_sqlite::open_database(file).map_err(|e| e.to_string())?;
+                sb_replay::schema::dump(|sql| {
+                    sb_sqlite::all(&connection, sql, &[])
+                        .map(|rows| rows.into_iter().map(Value::Object).collect())
+                        .map_err(|e| e.to_string())
+                })
+            }))
     }
 
     /// One message and its answer, then quiet.
@@ -301,7 +303,8 @@ mod run {
         mut run: impl FnMut(Side) -> (Effects, Vec<String>),
     ) {
         // W10-CMP3: a recording asks for the original of one script alone.
-        if std::env::var_os("SB_CMP3_RECORD").is_some() && super::anchor::recording(name).is_none() {
+        if std::env::var_os("SB_CMP3_RECORD").is_some() && super::anchor::recording(name).is_none()
+        {
             return;
         }
         let (a, a_frames) = run(world::original());

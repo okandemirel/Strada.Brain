@@ -51,7 +51,11 @@ pub const RULES: &[Rule] = &[
         false,
     ),
     // A time a prompt states it measured.
-    rule("since-mutation", r"(?<=Time since last mutation: )\d+(?=ms)", false),
+    rule(
+        "since-mutation",
+        r"(?<=Time since last mutation: )\d+(?=ms)",
+        false,
+    ),
     // Random ids, the same one written the same within a run.
     rule(
         "uuid",
@@ -92,7 +96,11 @@ pub const RULES: &[Rule] = &[
     rule("file-time", r"\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z", false),
     // The random parts of a campaign's id and of its milestones' history.
     rule("campaign-id", r"campaign_<epoch-ms>_([0-9a-z]{5})\b", true),
-    rule("history-id", r"hist_[a-z]+_([0-9a-f]{10}_[0-9a-f]{8})", true),
+    rule(
+        "history-id",
+        r"hist_[a-z]+_([0-9a-f]{10}_[0-9a-f]{8})",
+        true,
+    ),
     // Who holds the budget's lock: the host's name and the process, of this run or of the one
     // that wrote the home.
     rule(
@@ -100,11 +108,7 @@ pub const RULES: &[Rule] = &[
         r"(?<=^'[^']*' \| )\d+(?= \| '<uuid \d+>' \| <epoch-ms> \| \d+ \| <epoch-ms>$)",
         false,
     ),
-    rule(
-        "owner-host",
-        r"^'[^']*'(?= \| <(?:owner-)?pid> \| )",
-        false,
-    ),
+    rule("owner-host", r"^'[^']*'(?= \| <(?:owner-)?pid> \| )", false),
     // A day's note is named with a hash of the random run it tells of, and its chunks with a
     // hash of that name.
     rule(

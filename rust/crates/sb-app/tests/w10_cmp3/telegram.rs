@@ -1,6 +1,7 @@
 //! Telegram against the fake: a message and its answer, a file, a refused user, a dropped
 //! connection.
 
+use sb_js::json::Value;
 
 use super::chat::{self, Fake};
 use super::run::{self, Ran};
@@ -18,16 +19,22 @@ fn sent(log: &[String], part: &str) -> usize {
         .count()
 }
 
+fn polls(log: &[String]) -> usize {
+    log.iter().filter(|l| l.contains("getUpdates")).count()
+}
+
 /// The first button of the question the daemon asked, as a JSON string.
 fn button(log: &[String]) -> String {
     let line = log
         .iter()
         .find(|l| l.contains("inline_keyboard"))
         .expect("the question");
-    let from = line.find("\"callback_data\":").expect("a button") + "\"callback_data\":".len();
-    let rest = &line[from..];
-    let end = rest[1..].find('"').expect("a string") + 2;
-    rest[..end].to_owned()
+    let data = line
+        .split_once(r#""callback_data":""#)
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .expect("a button")
+        .0;
+    format!("\"{data}\"")
 }
 
 fn press(id: u32, name: &str, data: &str) -> String {
@@ -54,58 +61,67 @@ pub fn script() {
             ("SB_FENCE_LOCAL", &fence),
         ],
     );
-    input.args = ["start", "--channel", "telegram"].map(str::to_owned).to_vec();
+    input.args = ["start", "--channel", "telegram"]
+        .map(str::to_owned)
+        .to_vec();
     let places = [(port.clone(), "<chat>")];
-    run::compare(
-        &bench,
-        web,
-        "telegram",
-        &run::not_web(),
-        &places,
-        |side| {
-            fake.tell(r#"{"do":"reset"}"#);
-            let mut frames = Vec::new();
-            let effects = bench.drive(&chat::redirected(side), &input, |running| {
-                fake.until(running, "the first poll", |log| {
-                    log.iter().any(|l| l.contains("getUpdates"))
-                })?;
-                super::script::settle(running)?;
-                fake.tell(TEXT);
-                fake.until(running, "the answer", |log| sent(log, "Recorded reply.") == 1)?;
-                super::script::settle(running)?;
-                fake.tell(r#"{"do":"file","path":"/file/doc/f1","content":"invented notes\n"}"#);
-                fake.tell(FILE);
-                fake.until(running, "the file's answer", |log| {
-                    sent(log, "Recorded reply.") == 2
-                })?;
-                super::script::settle(running)?;
-                fake.tell(STRANGER);
-                fake.until(running, "the refusal", |log| sent(log, "not authorized") == 1)?;
-                super::script::settle(running)?;
-                fake.tell(r#"{"do":"drop"}"#);
-                fake.tell(AGAIN);
-                fake.until(running, "the answer after the drop", |log| {
-                    sent(log, "Recorded reply.") == 3
-                })?;
-                super::script::settle(running)?;
-                fake.tell(RUN);
-                fake.until(running, "the question", |log| sent(log, "inline_keyboard") == 1)?;
-                super::script::settle(running)?;
-                let data = button(&fake.log());
-                fake.tell(&press(999, "Eve", &data));
-                fake.until(running, "the refused press", |log| {
-                    sent(log, "not authorized") == 2
-                })?;
-                fake.tell(&press(111, "Ada", &data));
-                fake.until(running, "the command's output", |log| sent(log, "Command output") == 1)?;
-                super::script::settle(running)?;
-                frames = chat::frames(&fake.log(), "\"method\":\"getUpdates\"");
-                Ok(())
-            });
-            Ran {
-                effects: effects.unwrap_or_else(|e| panic!("{e}")),
-                frames,
-            }
-        },
-    );
+    run::compare(&bench, web, "telegram", &run::not_web(), &places, |side| {
+        fake.tell(r#"{"do":"reset"}"#);
+        let mut frames = Vec::new();
+        let effects = bench.drive(&chat::redirected(side), &input, |running| {
+            fake.until(running, "the first poll", |log| {
+                log.iter().any(|l| l.contains("getUpdates"))
+            })?;
+            super::script::settle(running)?;
+            fake.tell(TEXT);
+            fake.until(running, "the answer", |log| {
+                sent(log, "Recorded reply.") == 1
+            })?;
+            super::script::settle(running)?;
+            fake.tell(r#"{"do":"file","path":"/file/doc/f1","content":"invented notes\n"}"#);
+            fake.tell(FILE);
+            fake.until(running, "the file's answer", |log| {
+                sent(log, "Recorded reply.") == 2
+            })?;
+            super::script::settle(running)?;
+            fake.tell(STRANGER);
+            fake.until(running, "the refusal", |log| {
+                sent(log, "not authorized") == 1
+            })?;
+            super::script::settle(running)?;
+            let asked = polls(&fake.log());
+            let dropped = fake.tell(r#"{"do":"drop"}"#);
+            assert!(
+                dropped.get("dropped").and_then(Value::as_number) >= Some(1.0),
+                "no poll to drop"
+            );
+            fake.until(running, "a poll after the drop", |log| polls(log) > asked)?;
+            fake.tell(AGAIN);
+            fake.until(running, "the answer after the drop", |log| {
+                sent(log, "Recorded reply.") == 3
+            })?;
+            super::script::settle(running)?;
+            fake.tell(RUN);
+            fake.until(running, "the question", |log| {
+                sent(log, "inline_keyboard") == 1
+            })?;
+            super::script::settle(running)?;
+            let data = button(&fake.log());
+            fake.tell(&press(999, "Eve", &data));
+            fake.until(running, "the refused press", |log| {
+                sent(log, "not authorized") == 2
+            })?;
+            fake.tell(&press(111, "Ada", &data));
+            fake.until(running, "the command's output", |log| {
+                sent(log, "Command output") == 1
+            })?;
+            super::script::settle(running)?;
+            frames = chat::frames(&fake.log(), "\"method\":\"getUpdates\"");
+            Ok(())
+        });
+        Ran {
+            effects: effects.unwrap_or_else(|e| panic!("{e}")),
+            frames,
+        }
+    });
 }

@@ -34,7 +34,10 @@ pub async fn discover_unity_roots(root: &str) -> Option<UnityRoots> {
         "Packages/manifest.json",
     ];
     for rel in required {
-        if answered(fs::metadata(node::join(&[root, rel]))).await.is_err() {
+        if answered(fs::metadata(node::join(&[root, rel])))
+            .await
+            .is_err()
+        {
             return None;
         }
     }

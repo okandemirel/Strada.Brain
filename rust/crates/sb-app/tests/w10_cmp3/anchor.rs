@@ -52,7 +52,10 @@ pub fn recorded(name: &str) -> Option<Sections> {
         return None;
     }
     let cases = sb_replay::load_here(&path).expect("a readable fixture");
-    let case = cases.into_iter().find(|c| c.name == name).expect("the case");
+    let case = cases
+        .into_iter()
+        .find(|c| c.name == name)
+        .expect("the case");
     let sb_replay::Outcome::Ok(Value::Array(ref sections)) = case.expect else {
         panic!("{name}: not sections");
     };
