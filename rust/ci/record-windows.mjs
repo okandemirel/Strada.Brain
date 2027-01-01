@@ -35,7 +35,7 @@ const RECORDERS = [
   ["sb-agent/W8-AG1", "world.ts", "world"],
   ["sb-agent/W8-AG2", "turn.ts", "turn"],
   ["sb-agent/W8-AG2", "held.ts", "held"],
-  ["sb-browser/W6-BRW", "scenarios.ts", "scenarios"],
+  ["sb-browser/W6-BRW", "record.ts", "scenarios"],
   ["sb-toolset/W7-SET", "record.ts", "cases"],
   ["sb-tools/W6-TOOL1", "record.ts", "scenarios"],
   ["sb-tools/W6-TOOL1", "record-heldout.ts", "heldout"],
@@ -179,6 +179,8 @@ function differing(full, base, to) {
   }
   say(`  ${before.size} cases recorded on Linux, ${kept.length} differ here`);
   if (leaked.length > 0) say(`  LEFT OUT, naming a folder or drive of this machine: ${leaked.map(([name]) => name).join(" ")}`);
+  // TEMPORARY (W10-WIN2): the first of them into the log, to be read.
+  if (leaked.length > 0) writeFixture(to.replace(".windows.", ".leftout."), `{"unit":"x","cases":[\n${leaked.slice(0, 3).map(([, line]) => line).join(",\n")}\n]}\n`);
   const here = lines(text);
   const missing = [...before.keys()].filter((name) => !here.has(name));
   if (missing.length > 0) say(`  not recorded here: ${missing.join(" ")}`);
@@ -211,7 +213,7 @@ if (existsSync(called)) say(`a recorder called a stand-in CLI:\n${readFixtureTex
 // Also into the job's log, for a reader who can fetch a log but not an artifact.
 if (process.env.GITHUB_ACTIONS && existsSync(out)) {
   for (const file of readdirSync(out, { recursive: true })) {
-    if (!/summary\.txt$|\.windows\.json(\.zst)?$/.test(file)) continue;
+    if (!/summary\.txt$|\.(windows|leftout)\.json(\.zst)?$/.test(file)) continue;
     const text = readFileSync(join(out, file)).toString("base64");
     console.log(`=== recording ${file.split(sep).join("/")}`);
     for (let at = 0; at < text.length; at += 200) console.log(`+${text.slice(at, at + 200)}`);
