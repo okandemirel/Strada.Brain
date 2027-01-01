@@ -7,7 +7,7 @@ import { Writable } from "node:stream";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { maskDir, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
-// First: the others alone run into a ring of imports.
+// The order of these imports matters.
 import "../../../../src/core/database-backup.js";
 import { WebChannel } from "../../../../src/channels/web/channel.js";
 import { createLogger } from "../../../../src/utils/logger.js";

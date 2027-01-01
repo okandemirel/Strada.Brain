@@ -1,6 +1,9 @@
 //! The checker's recorded inputs where Windows differs (`fixtures/sb-tools/W10-WIN2`): paths of
 //! the file tools, command lines as the shell guard reads them, and lines that run.
-
+//!
+//! Many answers turn on the letter case of names and on the system's shell, as Linux and Windows
+//! each have them; macOS, which tells no `a` from `A`, has no recording.
+#![cfg(not(target_os = "macos"))]
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
@@ -57,8 +60,15 @@ fn line(places: &Places, input: &Value) -> Outcome {
             .collect(),
         ..SensitiveScanOptions::default()
     };
-    let names = sensitive_command_paths(&command, &cwd, &options).unwrap();
-    let codes = predicate_exit_codes(&command).unwrap();
+    let thrown = |e: sb_js::JsError| Outcome::error(format!("{:?}", e.kind), e.message.to_string());
+    let names = match sensitive_command_paths(&command, &cwd, &options) {
+        Ok(names) => names,
+        Err(e) => return thrown(e),
+    };
+    let codes = match predicate_exit_codes(&command) {
+        Ok(codes) => codes,
+        Err(e) => return thrown(e),
+    };
     Outcome::ok(masked(
         places,
         &object(vec![

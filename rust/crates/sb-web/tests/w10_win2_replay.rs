@@ -1,6 +1,9 @@
 //! The checker's recorded inputs where Windows differs (`fixtures/sb-web/W10-WIN2`): the workspace
 //! routes, the static files and the attachment store.
-
+//!
+//! Many answers turn on the letter case of names, as Linux and Windows each have it; macOS, which
+//! tells no `a` from `A`, has no recording.
+#![cfg(not(target_os = "macos"))]
 #![allow(clippy::unwrap_used)]
 
 mod common;
