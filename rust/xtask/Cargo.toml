@@ -15,6 +15,9 @@ thiserror.workspace = true
 
 [dev-dependencies]
 sb-replay.workspace = true
+sb-testkit = { path = "../crates/sb-testkit" }
+sb-log.workspace = true
+zstd = "0.13"
 
 [lints]
 workspace = true

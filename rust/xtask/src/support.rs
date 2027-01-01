@@ -136,7 +136,7 @@ pub fn repository_root() -> PathBuf {
 }
 
 const USAGE: &str = "usage: cargo xtask [-C <dir>] <audit-gate|check-publish-lock|verify-installed-shrinkwrap|\
-test-integrity|fix-guarded|gates|hooks-install|test-batches> [args]";
+test-integrity|fix-guarded|gates|hooks-install|test-batches|repo-map|clean-checkout|checks> [args]";
 
 /// The command line: `-C <dir>` is `cd <dir>` from the repository root first (audit of web-portal).
 #[must_use]
@@ -187,6 +187,14 @@ pub fn dispatch(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         "gates" => crate::gates::main(ctx, rest),
         "hooks-install" => crate::hooks::main(ctx),
         "test-batches" => crate::test_batches::main(ctx, rest),
+        "repo-map" => crate::ratchets::repo_map::main(
+            ctx,
+            rest,
+            &crate::ratchets::repo_map::Layout::rust(),
+            &crate::ratchets::repo_map::scan_crates,
+        ),
+        "clean-checkout" => crate::ratchets::clean_checkout::main(ctx, rest),
+        "checks" => checks(ctx),
         _ => {
             ctx.error(USAGE);
             return 2;
@@ -200,6 +208,52 @@ pub fn dispatch(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         }
     }
 }
+
+/// `cargo xtask checks`: the ratchets and hygiene checks over this tree, as `cargo test` runs
+/// them.
+fn checks(ctx: &mut Ctx<'_>) -> Result<i32> {
+    let mut words = vec!["test", "-p", "xtask"];
+    for (package, _) in CRATE_CHECK_TESTS {
+        words.extend(["-p", package]);
+    }
+    for test in CHECK_TESTS
+        .into_iter()
+        .chain(CRATE_CHECK_TESTS.map(|(_, test)| test))
+    {
+        words.extend(["--test", test]);
+    }
+    let status = command("cargo", &ctx.env)
+        .args(words)
+        .current_dir(ctx.root.join("rust"))
+        .status()
+        .map_err(|e| Failure(spawn_failure(&e, "spawnSync", "cargo")))?;
+    Ok(status.code().unwrap_or(1))
+}
+
+/// The test programs of `cargo xtask checks` in this package.
+pub const CHECK_TESTS: [&str; 15] = [
+    "contracts_test",
+    "file_size_ratchet_test",
+    "fix_guarded_test",
+    "governance_test",
+    "no_require_in_esm_test",
+    "path_containment_ratchet_test",
+    "repo_map_test",
+    "clean_checkout_test",
+    "hermetic_roots_test",
+    "provider_key_literals_test",
+    "wall_clock_assertions_test",
+    "universality_test",
+    "no_tracked_secrets_test",
+    "test_integrity_test",
+    "ratchet_replay_test",
+];
+
+/// The detectors of a contract that lie in another package, with it.
+pub const CRATE_CHECK_TESTS: [(&str, &str); 2] = [
+    ("sb-goals", "gate_askers_test"),
+    ("sb-budget", "billed_call_tripwire_test"),
+];
 
 /// `process.argv.indexOf(name)` and the word after it: `None` when the flag is absent,
 /// `Some(None)` when it is the last word.

@@ -2,6 +2,8 @@
 //! that asks for what the gate judges before it refuses. It reads the Rust crates' sources: the
 //! planner's prompt is here, the worker's knowledge in `sb-prompt` and the module-create tool in
 //! `sb-unity`.
+//!
+//! Contract: docs/contracts/gate-needs-an-asker.md, rule every-gate-has-an-asker.
 
 #![allow(clippy::unwrap_used)]
 

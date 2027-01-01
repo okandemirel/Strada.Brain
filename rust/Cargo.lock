@@ -2908,6 +2908,7 @@ dependencies = [
  "async-trait",
  "getrandom 0.3.4",
  "libc",
+ "proc-macro2",
  "rusqlite",
  "sb-app",
  "sb-budget",
@@ -2934,7 +2935,9 @@ dependencies = [
  "sb-verify",
  "sb-workspace",
  "sha2",
+ "syn 2.0.119",
  "thiserror",
+ "zstd",
 ]
 
 [[package]]
@@ -4372,7 +4375,9 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-replay",
+ "sb-testkit",
  "thiserror",
+ "zstd",
 ]
 
 [[package]]
