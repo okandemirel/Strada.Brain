@@ -44,11 +44,12 @@ impl Home {
 
     fn command(&self, install: &Install, engine: Option<&str>, args: &[&str]) -> Command {
         let mut command = Command::new(format!("{}/strada-program", install.root));
+        // macOS keeps `lsof`, which finds the folder a process runs in, in /usr/sbin.
         command
             .args(args)
             .current_dir(&install.root)
             .env_clear()
-            .env("PATH", format!("{}:/usr/bin:/bin", self.at("bin")))
+            .env("PATH", format!("{}:/usr/bin:/bin:/usr/sbin", self.at("bin")))
             .env("HOME", self.folder.path())
             .env("TMPDIR", self.folder.path())
             .env("STRADA_SOURCE_CHECKOUT", "false")
