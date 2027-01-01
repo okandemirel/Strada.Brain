@@ -30,7 +30,7 @@ const RECORDERS = [
   ["sb-verify/W4-VER3", "check.ts", "check"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
-const LIMIT = 420_000;
+const LIMIT = 240_000;
 
 const windows = process.platform === "win32";
 const repository = resolve(fileURLToPath(new URL("../../", import.meta.url)));
@@ -45,12 +45,21 @@ const say = (line) => {
 const env = { ...process.env };
 delete env.SB_SEED;
 const temp = realpathSync.native(mkdtempSync(join(env.RUNNER_TEMP ?? tmpdir(), "rec-")));
+// A call of one of these through a shell is noted and refused.
+const called = join(temp, "called.txt");
 if (windows) {
-  // Long names, and no program of the runner's but node, git and the system's own: a recorder
-  // that misses a fake must not find a real `gh` or `npm`.
-  const git = spawnSync("where", ["git"], { encoding: "utf8" }).stdout.split(/\r?\n/)[0];
+  // Long names, and on PATH only node, git and the system's own, behind stand-ins for the CLIs a
+  // recorder must never start (node's folder holds the real `npm.cmd`).
+  const path = Object.keys(env).find((key) => key.toUpperCase() === "PATH");
+  const git = (env[path] ?? "").split(delimiter).find((dir) => dir !== "" && existsSync(join(dir, "git.exe")));
+  if (git === undefined) say("git.exe is not on PATH: the cases that run git are not Windows' answers");
+  const stubs = join(temp, "stubs");
+  mkdirSync(stubs);
+  for (const name of ["gh", "npm", "claude", "codex"]) {
+    writeFileSync(join(stubs, `${name}.cmd`), `@echo ${name} %*>> "${called}"\r\n@exit /b 99\r\n`);
+  }
   for (const key of Object.keys(env)) if (key.toUpperCase() === "PATH") delete env[key];
-  env.PATH = [dirname(process.execPath), dirname(git), join(env.SystemRoot, "System32"), env.SystemRoot].join(delimiter);
+  env.PATH = [stubs, dirname(process.execPath), git, join(env.SystemRoot, "System32"), env.SystemRoot].filter(Boolean).join(delimiter);
   env.TEMP = env.TMP = temp;
 }
 
@@ -72,7 +81,7 @@ function linksWork() {
 
 /** The folders of this machine that no expected result may name, in one spelling. */
 const plain = (text) => text.replace(/\\+/g, "/").toLowerCase();
-const machine = [temp, env.RUNNER_TEMP, env.GITHUB_WORKSPACE, repository, env.USERPROFILE, homedir(), "sb-replay-"]
+const machine = [temp, env.RUNNER_TEMP, env.GITHUB_WORKSPACE, repository, env.USERPROFILE, env.SystemRoot, homedir(), "sb-replay-"]
   .filter((dir) => dir !== undefined && dir.length > 5)
   .map(plain);
 
@@ -97,6 +106,9 @@ function record(script, full, seed, log) {
   });
 }
 
+/** The drive-rooted paths of a line: a rooted input such as `/x` resolves onto the checkout's drive. */
+const drives = (line) => new Set(plain(line).match(/(?<![a-z])[a-z]:\/[^"' ]*/g));
+
 /** The case lines of a fixture file, by name, as the recorder wrote them. */
 function lines(text) {
   const held = new Map();
@@ -118,7 +130,9 @@ function differing(full, base, to) {
     const old = before.get(name);
     if (old === undefined) unknown.push(name);
     else if (!isDeepStrictEqual(JSON.parse(line), JSON.parse(old))) {
-      (machine.some((dir) => plain(line).includes(dir)) ? leaked : kept).push([name, line]);
+      const given = drives(old);
+      const names = machine.some((dir) => plain(line).includes(dir)) || [...drives(line)].some((path) => !given.has(path));
+      (names ? leaked : kept).push([name, line]);
     }
   }
   if (kept.length > 0) {
@@ -126,7 +140,10 @@ function differing(full, base, to) {
     writeFixture(to, `{"unit":${JSON.stringify(unit)},"cases":[\n${kept.map(([, line]) => line).join(",\n")}\n]}\n`);
   }
   say(`  ${before.size} cases recorded on Linux, ${kept.length} differ here`);
-  if (leaked.length > 0) say(`  LEFT OUT, naming a folder of this machine: ${leaked.map(([name]) => name).join(" ")}`);
+  if (leaked.length > 0) say(`  LEFT OUT, naming a folder or drive of this machine: ${leaked.map(([name]) => name).join(" ")}`);
+  const here = lines(text);
+  const missing = [...before.keys()].filter((name) => !here.has(name));
+  if (missing.length > 0) say(`  not recorded here: ${missing.join(" ")}`);
   if (unknown.length > 0) say(`  not in the fixture: ${unknown.join(" ")}`);
 }
 
@@ -142,10 +159,20 @@ if (!windows || linksWork()) {
     say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
     try {
       if (code === 0 && existsFixture(full)) differing(full, join(fixtures, `${name}.json`), join(to, `${name}.windows.json`));
-      else console.log(readFixtureText(log).split("\n").slice(-30).join("\n"));
+      else {
+        // record.mjs escapes what looks like a key only after a clean run: nothing of this one goes up.
+        rmSync(full, { force: true });
+        rmSync(`${full}.zst`, { force: true });
+        console.log(readFixtureText(log).split("\n").slice(-30).join("\n"));
+      }
     } catch (error) {
       say(`  not compared: ${error.message}`);
     }
   }
 }
-rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+if (existsSync(called)) say(`a recorder called a stand-in CLI:\n${readFixtureText(called)}`);
+try {
+  rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+} catch (error) {
+  console.log(`left behind: ${error.message}`);
+}
