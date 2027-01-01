@@ -136,8 +136,23 @@ files 81 and memory 327588 KB in every minute; start-up indexing took 424 s befo
   test binary now stands in front of `open`, `rename`, `link` and `unlink` (`files.rs`; the product
   has no hook for it), schema statements are points, and a drawn name no longer makes a point
   unreachable. `points` fails when the vector files raise none.
-- RESULTS
-- `whole` is new: 0 differences in all steps of the five scripts, the vaults, notes and delegates' memories included.
+- The long sweep of the five scripts (1217 kills, before these repairs): 971 the same, 213 differ,
+  29 not reached, 4 where neither engine was done within the test's limit. The 213:
+  - 178, `delegation`: only the two vector index files of a delegate's folder, which the filter for
+    them did not cover.
+  - 28, `delegation`: the same folders under another number. A folder was named by the rank of its
+    random id; it is now named by what it holds.
+  - 4, `project`: the order in which two folders side by side are listed is not the same in every run
+    of Node. The script's two classes now lie in one folder.
+  - 3, `chat` and `cancel`: the model catalogue Node wrote after the Rust daemon was killed is empty.
+    Not explained yet: the points are being run again.
+- After them, `chat`, each point once, all the same: 148 file points that were reached, 134 `ALTER`,
+  6 `DROP`, 232 `CREATE`, and the 37 of `kill-sample`. `delegation` is being
+  run again with the repaired comparison.
+- The two engines recover from a kill one after the other, so a project lock left by it was older for
+  the second. The sweep now gives it one age for both.
+- `whole` is new: 0 differences in the three steps of both chains for each of the five scripts, the
+  vaults, notes and delegates' memories included.
   Every database is asked for its integrity, its foreign keys and its full-text indexes against
   their text, in `chain` and `rows` too. None was unsound.
 - The filter for the left-out tables hid any row that said "patterns" or "solutions".

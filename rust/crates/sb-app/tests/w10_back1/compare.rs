@@ -108,7 +108,55 @@ fn of(effects: &Effects, bench: &Bench, web: u16, wanted: impl Fn(&str) -> bool)
         lines.sort();
         out.insert(name, lines);
     }
-    out
+    agents_by_content(out)
+}
+
+/// A delegate's folder is named by a random id, whose number hangs on what was met before it:
+/// it is named by its place among the folders instead, in the order of what they hold.
+fn agents_by_content(stores: Stores) -> Stores {
+    const FOLDER: &str = "home/memory/agents/<uuid ";
+    fn split(name: &str) -> Option<(&str, &str)> {
+        name.strip_prefix(FOLDER)?.split_once('>')
+    }
+    let mut held: BTreeMap<String, Vec<(String, Vec<String>)>> = BTreeMap::new();
+    for (name, lines) in &stores {
+        if let Some((number, rest)) = split(name) {
+            let content = held.entry(number.to_owned()).or_default();
+            // Not what the two engines write differently on purpose.
+            let left_out = LEFT_OUT
+                .iter()
+                .any(|t| rest.ends_with(&format!(" rows {t}")));
+            if (rest.contains(" rows ") && !left_out) || rest.ends_with("/vectors.f64") {
+                content.push((rest.to_owned(), lines.clone()));
+            }
+        }
+    }
+    let mut order: Vec<_> = held.into_iter().collect();
+    order.sort_by(|a, b| a.1.cmp(&b.1));
+    stores
+        .into_iter()
+        .map(|(name, lines)| {
+            let renamed = split(&name).map(|(number, rest)| {
+                let place = order.iter().position(|(n, _)| n == number).unwrap();
+                format!("home/memory/agents/<agent {place}>{rest}")
+            });
+            (renamed.unwrap_or(name), lines)
+        })
+        .collect()
+}
+
+/// Two runs that drew other ids for the same delegates are the same; another row is not.
+pub fn delegates_are_told_apart_by_content() {
+    let run = |folders: [(u8, &str); 2]| -> Stores {
+        let of = |(n, row): (u8, &str)| {
+            let name = format!("home/memory/agents/<uuid {n}>/memory.db rows memories");
+            (name, vec![row.to_owned()])
+        };
+        agents_by_content(folders.map(of).into_iter().collect())
+    };
+    let first = run([(1, "a"), (9, "b")]);
+    assert!(differences(&first, &run([(4, "b"), (11, "a")])).is_empty());
+    assert_eq!(differences(&first, &run([(1, "a"), (9, "c")])).len(), 2);
 }
 
 /// What only one of the two holds, a line each.

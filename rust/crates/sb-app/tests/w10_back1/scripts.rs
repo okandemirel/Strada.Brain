@@ -112,7 +112,12 @@ impl World {
             .collect();
         let mut input = world::input(&bench, web, &env);
         if kind == Kind::Project {
-            input.files.extend(world::strada_project());
+            // The framework's two classes in one folder: the order in which two folders side by
+            // side are listed is not the same in every run of Node.
+            let project = world::strada_project().into_iter();
+            input
+                .files
+                .extend(project.map(|(name, seed)| (name.replace("/ECS/", "/DI/"), seed)));
         }
         World {
             kind,

@@ -66,6 +66,7 @@ fn main() {
         common::daemon(&args);
     }
     compare::the_left_out_tables_hide_no_row();
+    compare::delegates_are_told_apart_by_content();
     whole::an_index_that_was_not_kept_is_found();
     match std::env::var("SB_BACK1").as_deref() {
         Ok("chain") => chain::all(),

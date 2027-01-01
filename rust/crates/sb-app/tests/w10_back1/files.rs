@@ -32,7 +32,7 @@ fn named(path: &str) -> String {
         (r"(\.\d+)+(\.[0-9a-f]{8})?\.tmp$", ".<drawn>.tmp"),
         (r"\.abandoned\.\d+\.[0-9a-f]+$", ".abandoned.<drawn>"),
     ] {
-        let mut regex = sb_js::Regex::new(pattern, "").unwrap();
+        let mut regex = sb_js::Regex::new(pattern, "g").unwrap();
         name = regex.replace_with(&name, |_| with.to_owned()).unwrap();
     }
     name

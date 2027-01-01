@@ -3,8 +3,10 @@
 //! engine that was killed makes of them.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use sb_replay::shadow::{Crash, Running, ShadowError, Side};
 
@@ -151,6 +153,26 @@ enum Outcome {
     Failed(String),
 }
 
+/// A project lock without an owner is judged by the age of its folder. The two engines recover
+/// one after the other, so it would be older for the second: both are given one past the limit.
+fn age_ownerless_locks(folder: &Path) {
+    for entry in std::fs::read_dir(folder).unwrap().flatten() {
+        let path = entry.path();
+        if !entry.file_type().unwrap().is_dir() {
+            continue;
+        }
+        if entry.file_name() == "project-write.lock" && !path.join("owner").exists() {
+            let old = std::time::SystemTime::now() - Duration::from_secs(660);
+            std::fs::File::open(&path)
+                .unwrap()
+                .set_modified(old)
+                .unwrap();
+        } else {
+            age_ownerless_locks(&path);
+        }
+    }
+}
+
 /// Kills `killed` at the `nth` time it reaches `point`, and lets each engine go on from there.
 fn one(world: &World, killed: Engine, point: &str, nth: u32) -> Outcome {
     let crash = Crash::at(point, nth);
@@ -159,6 +181,7 @@ fn one(world: &World, killed: Engine, point: &str, nth: u32) -> Outcome {
         Err(ShadowError::NotReached { .. }) => return Outcome::NotReached,
         Err(e) => return Outcome::Failed(format!("the killed run: {e}")),
     }
+    age_ownerless_locks(Path::new(&world.bench.root()));
     world.bench.snapshot("crashed").unwrap();
     let own = recover(world, &killed.side());
     world.bench.restore("crashed").unwrap();

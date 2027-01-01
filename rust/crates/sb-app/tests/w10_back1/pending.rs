@@ -108,15 +108,20 @@ fn leave_pending(place: &Place, engine: Engine) {
             text(BUDGET),
         ],
     );
-    // An approval nobody decided, past its time.
-    write(
-        place,
-        "daemon.db",
-        "INSERT INTO approval_queue (id, tool_name, params, trigger_name, status, created_at, \
-         expires_at) VALUES ('back1-approval', 'shell_exec', '{\"command\":\"true\"}', NULL, \
-         'pending', ?, ?)",
-        &[Value::Number(now - hour), Value::Number(now - 1000.0)],
-    );
+    // An approval nobody decided, past its time, and one that can still be given.
+    for (id, expires) in [
+        ("back1-approval", now - 1000.0),
+        ("back1-waiting", now + 24.0 * hour),
+    ] {
+        write(
+            place,
+            "daemon.db",
+            "INSERT INTO approval_queue (id, tool_name, params, trigger_name, status, created_at, \
+             expires_at) VALUES (?, 'shell_exec', '{\"command\":\"true\"}', NULL, \
+             'pending', ?, ?)",
+            &[text(id), Value::Number(now - hour), Value::Number(expires)],
+        );
+    }
     // A campaign that failed and appointed its own revival, which is due.
     let chat = rows(
         place,
@@ -213,6 +218,15 @@ fn fired(place: &Place, left: &Left) -> BTreeMap<&'static str, u64> {
             ),
         ),
         (
+            "approvals still waiting",
+            one(
+                "daemon.db",
+                "SELECT COUNT(*) AS n FROM approval_queue WHERE id = 'back1-waiting' \
+                 AND status = 'pending'",
+                &[],
+            ),
+        ),
+        (
             "appointments left at the stored time",
             one(
                 "campaigns.db",
@@ -228,6 +242,7 @@ fn once() -> BTreeMap<&'static str, u64> {
         ("retries of the parked mission", 1),
         ("cron tasks", 1),
         ("approval expiries", 1),
+        ("approvals still waiting", 1),
         ("appointments left at the stored time", 0),
         ("re-arms on the budget", 1),
         ("campaign revivals", 1),

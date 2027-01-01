@@ -43,7 +43,7 @@ function around(target, method, name) {
 /** The name of a file without what is drawn for each run, so that a later run has it too. */
 function named(path) {
   return basename(String(path))
-    .replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/, "<uuid>")
+    .replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "<uuid>")
     .replace(/^[0-9a-f]{16}\./, "<hash>.")
     .replace(/^[0-9a-f]{8}$/, "<hash>")
     .replace(/^(strada-.*-)[A-Za-z0-9]{6}$/, "$1<drawn>")
