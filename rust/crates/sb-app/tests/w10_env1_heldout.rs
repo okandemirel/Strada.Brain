@@ -203,7 +203,7 @@ fn a_dotenv_of_any_shape_is_laid_as_the_original_lays_it() {
     let mut wrong = Vec::new();
     for case in &cases {
         let dir = TempDir::new().unwrap();
-        let root = std::fs::canonicalize(dir.path()).unwrap();
+        let root = sb_log::node_fs::canonicalize(dir.path()).unwrap();
         let shown = root.to_str().unwrap();
         write_files(&root, case.input.get("files").unwrap());
         let mut run = Command::new(std::env::current_exe().unwrap());

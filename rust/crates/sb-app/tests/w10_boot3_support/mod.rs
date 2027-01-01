@@ -39,7 +39,7 @@ pub fn run<T: 'static>(future: impl Future<Output = T> + 'static) -> T {
 
 /// The folder's path with its links resolved.
 pub fn resolved(folder: &TempDir) -> String {
-    let path = std::fs::canonicalize(folder.path()).unwrap();
+    let path = sb_log::node_fs::canonicalize(folder.path()).unwrap();
     path.to_str().unwrap().to_owned()
 }
 

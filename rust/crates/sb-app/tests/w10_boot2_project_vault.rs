@@ -87,10 +87,9 @@ impl Dirs {
 }
 
 fn host(dirs: &Dirs) -> BootHost {
-    let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
-        .canonicalize()
-        .unwrap();
+    let repository =
+        sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+            .unwrap();
     let repository = repository.to_str().unwrap();
     let env = sb_log::runtime_paths::process_env();
     let mut host = product_host(HostOptions {
@@ -456,7 +455,7 @@ fn child(case: &str, project: impl FnOnce(&Dirs)) {
     let _one = ONE_BOOT.lock().unwrap_or_else(PoisonError::into_inner);
     let folder = TempDir::new().unwrap();
     // The registry compares real paths, and macOS's temporary folder is behind a link.
-    let root = PathBuf::from(folder.path()).canonicalize().unwrap();
+    let root = sb_log::node_fs::canonicalize(PathBuf::from(folder.path())).unwrap();
     let root = root.to_str().unwrap().to_owned();
     let at = |part: &str| format!("{root}/{part}");
     let dirs = Dirs::of(&root, case);

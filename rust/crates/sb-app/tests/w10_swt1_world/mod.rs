@@ -10,7 +10,7 @@ use sb_js::json::Value;
 use sb_replay::TempDir;
 
 pub fn repository() -> PathBuf {
-    fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap()
+    sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap()
 }
 
 /// An install of its own, the program inside it, as the updater writes into a git install.

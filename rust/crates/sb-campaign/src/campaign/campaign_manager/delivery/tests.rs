@@ -1152,7 +1152,7 @@ async fn play(scenario: Value) -> Value {
     }
     let base = sb_rt::date_now().floor();
     let dir = TempDir::new().unwrap();
-    let root = std::fs::canonicalize(dir.path())
+    let root = sb_log::node_fs::canonicalize(dir.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();

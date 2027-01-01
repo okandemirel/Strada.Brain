@@ -214,7 +214,7 @@ fn compare<T: PartialEq + std::fmt::Debug>(out: &mut Vec<String>, what: &str, wa
 fn replay(heads: &[String], case: &Value) -> Vec<String> {
     let mut prepared = prepare(case);
     let tree = TempDir::new().unwrap();
-    prepared.tree = fs::canonicalize(tree.path())
+    prepared.tree = sb_log::node_fs::canonicalize(tree.path())
         .unwrap()
         .to_str()
         .unwrap()

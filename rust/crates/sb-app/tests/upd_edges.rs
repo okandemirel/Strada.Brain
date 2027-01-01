@@ -559,7 +559,7 @@ fn the_recorded_edges_replay_equal() {
             return Outcome::ok(sb_rt::run(spawn_case(input)).unwrap());
         }
         let temp = TempDir::new().unwrap();
-        let root = fs::canonicalize(temp.path()).unwrap();
+        let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
         Outcome::ok(sb_rt::run(updater_case(input, root)).unwrap())
     });
     assert!(report.total >= 350, "{report}");

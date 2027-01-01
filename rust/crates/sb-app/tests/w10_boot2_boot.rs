@@ -27,10 +27,7 @@ const SINK: &str = "SB_BOOT2_SINK";
 const INSTALL: &str = "SB_BOOT2_INSTALL";
 
 fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
-        .canonicalize()
-        .unwrap()
+    sb_log::node_fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).unwrap()
 }
 
 // ── the child ───────────────────────────────────────────────────────────────
@@ -455,7 +452,7 @@ fn boots(run: &str) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let home = TempDir::new().unwrap();
-    let root = PathBuf::from(home.path()).canonicalize().unwrap();
+    let root = sb_log::node_fs::canonicalize(PathBuf::from(home.path())).unwrap();
     let at = |part: &str| root.join(part).to_str().unwrap().to_owned();
     let project = at("InventedGame");
     std::fs::create_dir_all(format!("{project}/Assets")).unwrap();

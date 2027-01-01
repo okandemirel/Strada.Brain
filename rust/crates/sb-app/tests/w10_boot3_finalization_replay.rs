@@ -137,7 +137,7 @@ fn scanned() -> StradaDepsStatus {
 
 fn start(case: &Case) -> Outcome {
     let temp = TempDir::new().unwrap();
-    let root = std::fs::canonicalize(temp.path()).unwrap();
+    let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     let root = root.to_str().unwrap().to_owned();
     for made in ["unity/Assets", "home", "install/dist/core", "tmp"] {
         std::fs::create_dir_all(format!("{root}/{made}")).unwrap();

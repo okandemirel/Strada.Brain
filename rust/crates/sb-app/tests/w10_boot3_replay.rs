@@ -346,7 +346,7 @@ fn drawn_answers_artifacts_devices_and_heartbeat_files_match_the_original() {
 
 fn replays(fixture: &str) {
     let dir = TempDir::new().unwrap();
-    let base = std::fs::canonicalize(dir.path())
+    let base = sb_log::node_fs::canonicalize(dir.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();

@@ -137,7 +137,7 @@ pub fn module_dir() -> String {
 impl World {
     pub fn new() -> Self {
         let temp = TempDir::new().unwrap();
-        let home = fs::canonicalize(temp.path()).unwrap();
+        let home = sb_log::node_fs::canonicalize(temp.path()).unwrap();
         let home = home.to_str().unwrap().to_owned();
         let bin = format!("{home}/bin");
         for name in ["claude", "codex", "npm", "git", "gh"] {

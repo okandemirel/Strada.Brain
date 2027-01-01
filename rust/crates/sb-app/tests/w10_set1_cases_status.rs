@@ -33,7 +33,7 @@ const HEALTH_URL: &str = "http://127.0.0.1:1/health";
 
 fn folder() -> (TempDir, String) {
     let temp = TempDir::new().unwrap();
-    let path = fs::canonicalize(temp.path()).unwrap();
+    let path = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     let path = path.to_str().unwrap().to_owned();
     (temp, path)
 }

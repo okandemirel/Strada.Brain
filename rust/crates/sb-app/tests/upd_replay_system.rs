@@ -138,7 +138,7 @@ fn announce(input: &Value) -> Value {
 /// The recorded runs need the `node` that runs the recordings.
 fn crash_loop(input: &Value) -> Value {
     let temp = TempDir::new().unwrap();
-    let root = fs::canonicalize(temp.path()).unwrap();
+    let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     let root_text = root.to_str().unwrap().to_owned();
     let entry = root.join("child.cjs");
     fs::write(&entry, text(get(input, "script"))).unwrap();
@@ -195,7 +195,7 @@ fn crash_loop(input: &Value) -> Value {
 
 fn boot(input: &Value) -> Value {
     let temp = TempDir::new().unwrap();
-    let root = fs::canonicalize(temp.path()).unwrap();
+    let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     let root_text = root.to_str().unwrap().to_owned();
     for dir in ["unity/Assets", "home", "install"] {
         fs::create_dir_all(root.join(dir)).unwrap();

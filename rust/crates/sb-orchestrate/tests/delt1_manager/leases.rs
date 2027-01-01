@@ -235,7 +235,7 @@ fn write(path: impl AsRef<Path>, text: &str) {
 /// A folder, resolved (`/var` is a link on macOS).
 fn folder() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::TempDir::new().unwrap();
-    let path = std::fs::canonicalize(dir.path()).unwrap();
+    let path = sb_log::node_fs::canonicalize(dir.path()).unwrap();
     (dir, path)
 }
 

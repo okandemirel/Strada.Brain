@@ -161,7 +161,7 @@ mod unix {
         let mut differences = Vec::new();
         for name in names {
             let temp = TempDir::new().unwrap();
-            let work = fs::canonicalize(temp.path()).unwrap();
+            let work = sb_log::node_fs::canonicalize(temp.path()).unwrap();
             // The restart: a check, the scheduled run and the notice, with a sound install.
             let mut restart = scenario(name);
             if let Value::Object(fields) = &mut restart {

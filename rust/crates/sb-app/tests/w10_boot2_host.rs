@@ -106,9 +106,7 @@ fn the_platform_objects_read_the_launchers_environment() {
 #[test]
 fn the_package_watcher_reports_what_changes_and_stops_when_closed() {
     let folder = sb_replay::TempDir::new().unwrap();
-    let root = std::path::PathBuf::from(folder.join(""))
-        .canonicalize()
-        .unwrap();
+    let root = sb_log::node_fs::canonicalize(std::path::PathBuf::from(folder.join(""))).unwrap();
     sb_rt::run(async move {
         let watcher = ProductWatchFactory.watch(
             &[root.to_str().unwrap().to_owned()],

@@ -17,7 +17,7 @@ fn the_recorded_updater_runs_replay_equal() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/W10-UPD1/updater.json");
     let report = assert_replay(&fixture, |case: &Case| {
         let temp = TempDir::new().unwrap();
-        let root = fs::canonicalize(temp.path()).unwrap();
+        let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
         Outcome::ok(sb_rt::run(upd_drive::run(case.input.clone(), root, false)).unwrap())
     });
     assert!(report.total >= 250, "{report}");
@@ -30,7 +30,7 @@ fn a_remote_version_is_handed_out_as_the_manifest_holds_it() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/F1-DIFF/version.json");
     let report = assert_replay(&fixture, |case: &Case| {
         let temp = TempDir::new().unwrap();
-        let root = fs::canonicalize(temp.path()).unwrap();
+        let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
         Outcome::ok(sb_rt::run(upd_drive::run(case.input.clone(), root, false)).unwrap())
     });
     assert_eq!(report.total, 12, "{report}");

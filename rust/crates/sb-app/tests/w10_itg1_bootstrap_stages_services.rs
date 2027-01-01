@@ -75,7 +75,7 @@ fn opens_its_stage_databases_inside_the_run_s_temp_root_not_the_checkout() {
             "{path} resolves outside {root}"
         );
     }
-    let checkout = std::fs::canonicalize(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let checkout = sb_log::node_fs::canonicalize(env!("CARGO_MANIFEST_DIR")).unwrap();
     assert!(!std::path::Path::new(&root).starts_with(checkout.ancestors().nth(3).unwrap()));
 }
 

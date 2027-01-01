@@ -407,7 +407,7 @@ fn deps_of(value: &Value) -> Option<StradaDepsStatus> {
 
 fn report(input: &Value) -> Value {
     let temp = TempDir::new().unwrap();
-    let root = fs::canonicalize(temp.path()).unwrap();
+    let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     let root = root.to_str().unwrap();
     for dir in ["unity/Assets", "home", "install/pentest/scripts"] {
         fs::create_dir_all(format!("{root}/{dir}")).unwrap();

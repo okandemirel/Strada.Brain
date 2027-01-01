@@ -436,7 +436,7 @@ fn blocked_context() -> EngineRunContext {
 
 /// A guard that measured a run whose 36 captured frames are identical.
 fn never_drawn(root: &std::path::Path) -> Rc<StradaConformanceGuard> {
-    let root = &std::fs::canonicalize(root).unwrap();
+    let root = &sb_log::node_fs::canonicalize(root).unwrap();
     let guard = StradaConformanceGuard::new(
         Some(StradaDepsStatus {
             core_installed: true,

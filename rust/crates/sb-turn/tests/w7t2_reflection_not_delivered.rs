@@ -36,7 +36,7 @@ fn track(guard: &StradaConformanceGuard, tool: &str, input: (&str, Value)) {
 /// guard's asks are spent, as `getPrompt` answers nothing in the original.
 fn never_drawn(root: &std::path::Path) -> Rc<StradaConformanceGuard> {
     // The temporary directory is behind a link on macOS.
-    let root = &std::fs::canonicalize(root).unwrap();
+    let root = &sb_log::node_fs::canonicalize(root).unwrap();
     let guard = StradaConformanceGuard::new(
         Some(StradaDepsStatus {
             core_installed: true,

@@ -493,7 +493,7 @@ fn fails_the_node_when_its_workspace_is_gone_at_commit_with_no_reap_having_happe
     run(async {
         let project = TempDir::new().unwrap();
         let lease_root = TempDir::new().unwrap();
-        let root = std::fs::canonicalize(project.path())
+        let root = sb_log::node_fs::canonicalize(project.path())
             .unwrap()
             .to_string_lossy()
             .into_owned();

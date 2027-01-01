@@ -220,7 +220,7 @@ fn every_reader_sees_what_the_original_sees() {
     let mut wrong = Vec::new();
     for case in &cases {
         let dir = TempDir::new().unwrap();
-        let root = std::fs::canonicalize(dir.path()).unwrap();
+        let root = sb_log::node_fs::canonicalize(dir.path()).unwrap();
         let ca = root.join("ca").to_string_lossy().into_owned();
         let fill = |value: &str| value.replace("<ca>", &ca);
         std::fs::write(

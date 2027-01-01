@@ -191,7 +191,9 @@ fn doctor_with(dotenv: &str) -> (String, String) {
     assert!(
         seen.contains(&format!(
             "STRADA_LAUNCHER_PATH={}/strada\n",
-            fs::canonicalize(&install.root).unwrap().display()
+            sb_log::node_fs::canonicalize(&install.root)
+                .unwrap()
+                .display()
         )),
         "{seen}{out}{err}"
     );

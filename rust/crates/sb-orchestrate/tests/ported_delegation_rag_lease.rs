@@ -75,7 +75,7 @@ fn text_of(value: &Value, key: &str) -> String {
 
 /// The real path, for comparing folders (`/var` is a link on macOS).
 fn real(path: impl AsRef<Path>) -> PathBuf {
-    std::fs::canonicalize(path).unwrap()
+    sb_log::node_fs::canonicalize(path).unwrap()
 }
 
 // An invented project: an orchard with bee hives.

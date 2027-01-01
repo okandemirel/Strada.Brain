@@ -16,7 +16,7 @@ const FAKE: &str = "#!/bin/sh\nexit 1\n";
 const GIT: &str = include_str!("../../../../fixtures/sb-app/W10-BOOT2/fake-git.sh");
 
 pub fn repository() -> String {
-    std::fs::canonicalize(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.."))
+    sb_log::node_fs::canonicalize(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.."))
         .expect("the repository")
         .to_string_lossy()
         .into_owned()

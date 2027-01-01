@@ -157,7 +157,7 @@ impl Play {
             gaps(&closed, &open, &[])
         });
         h.ctl.build_verdict.borrow_mut().artifact_path = Some("/nowhere/Builds/Harbour.app".into());
-        let real = std::fs::canonicalize(&h.dir).unwrap();
+        let real = sb_log::node_fs::canonicalize(&h.dir).unwrap();
         Self {
             id: String::new(),
             rows: h.db.open(&format!("{}/campaigns.db", h.dir)).unwrap(),

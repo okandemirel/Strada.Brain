@@ -289,7 +289,7 @@ fn keeps_owning_the_budget_key_when_the_request_states_one_guard() {
 fn persisted(answers: &[(&str, &str)]) -> Object {
     let config = object(answers);
     let temp = TempDir::new().unwrap();
-    let dir = fs::canonicalize(temp.path()).unwrap();
+    let dir = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     let env_path = format!("{}/.env", dir.to_str().unwrap());
     write(&env_path, "STRADA_BUDGET_DAILY_USD=0\nHAND_ADDED=yes\n");
     let lines = build_setup_env_lines(&config, HOME, 3000.0).unwrap();

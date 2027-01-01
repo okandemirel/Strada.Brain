@@ -66,7 +66,7 @@ fn flag(setup: &Value, name: &str) -> bool {
 
 fn repository() -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    fs::canonicalize(root)
+    sb_log::node_fs::canonicalize(root)
         .unwrap()
         .to_string_lossy()
         .into_owned()
@@ -381,7 +381,7 @@ pub fn observe(setup: &Value, inspect: impl FnOnce(&str)) -> Value {
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let repository = repository();
     let made = TempDir::new().unwrap();
-    let home_path = fs::canonicalize(made.path())
+    let home_path = sb_log::node_fs::canonicalize(made.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();

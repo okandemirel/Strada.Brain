@@ -85,10 +85,10 @@ impl TaskControl for Finishing {
 /// the file where given.
 fn load(rig: &Rig, heartbeat_file: &str, content: Option<String>) {
     // The repository root: where a source checkout's daemon reads HEARTBEAT.md.
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
-        .canonicalize()
-        .unwrap();
+    let root = sb_log::node_fs::canonicalize(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."),
+    )
+    .unwrap();
     let root = root.to_str().unwrap().to_owned();
     let dir = TempDir::new().unwrap();
     let project = resolved(&dir);

@@ -861,7 +861,7 @@ fn the_program_runs_for_the_install_that_started_it() {
             .arg("status")
             .output()
             .unwrap();
-        let root = install.folder.path().canonicalize().unwrap();
+        let root = sb_log::node_fs::canonicalize(install.folder.path()).unwrap();
         assert!(
             text(&done.stdout).contains(&format!("Install root: {}\n", root.display())),
             "{named}: {done:?}"

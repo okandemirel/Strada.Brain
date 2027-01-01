@@ -551,7 +551,7 @@ struct World {
 async fn boot() -> World {
     let temp = TempDir::new().unwrap();
     // `/tmp` is a link on macOS.
-    let root = std::fs::canonicalize(temp.path()).unwrap();
+    let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     let dir = root.to_string_lossy().into_owned();
     let project = format!("{dir}/project");
     std::fs::create_dir_all(format!("{project}/Assets")).unwrap();

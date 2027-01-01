@@ -1770,7 +1770,7 @@ mod probes {
             h.write_project("Grove.cs", "class Grove {}\n");
 
             // From here on the calls in the project are written down.
-            let real = std::fs::canonicalize(&h.project_root).unwrap();
+            let real = sb_log::node_fs::canonicalize(&h.project_root).unwrap();
             write(format!("{dir}/real"), real.to_str().unwrap());
             write(format!("{dir}/root"), &h.project_root);
             h.settle("sprint A done");

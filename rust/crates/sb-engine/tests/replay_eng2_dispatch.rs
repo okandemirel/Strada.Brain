@@ -919,7 +919,7 @@ async fn drive(spec: Value, project: String) -> Value {
 #[test]
 fn dispatch_worlds_replay() {
     let project = tempfile::tempdir().unwrap();
-    let root = std::fs::canonicalize(project.path()).unwrap();
+    let root = sb_log::node_fs::canonicalize(project.path()).unwrap();
     std::fs::create_dir_all(root.join("Assets/Scripts")).unwrap();
     std::fs::write(root.join("Assets/Scripts/Game.cs"), "class Game {}").unwrap();
     let root = root.to_string_lossy().into_owned();

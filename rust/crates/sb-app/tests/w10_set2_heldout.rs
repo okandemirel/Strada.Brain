@@ -191,7 +191,7 @@ fn paths_through_links() {
     use std::os::unix::fs::symlink;
 
     let temp = sb_replay::TempDir::new().unwrap();
-    let root = fs::canonicalize(temp.path()).unwrap();
+    let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
     for folder in ["real/inner", "real/beside", "next"] {
         fs::create_dir_all(root.join(folder)).unwrap();
     }

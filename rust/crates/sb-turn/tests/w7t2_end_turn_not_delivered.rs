@@ -35,7 +35,7 @@ fn track(guard: &StradaConformanceGuard, tool: &str, key: &str, value: Value) {
 /// until no gate is raised.
 fn unmet_guard(unbootstrapped_scene: bool) -> (tempfile::TempDir, Rc<StradaConformanceGuard>) {
     let dir = tempfile::tempdir().unwrap();
-    let project = dir.path().canonicalize().unwrap();
+    let project = sb_log::node_fs::canonicalize(dir.path()).unwrap();
     let framework = StradaDepsStatus {
         core_installed: true,
         core_path: Some("/core".into()),

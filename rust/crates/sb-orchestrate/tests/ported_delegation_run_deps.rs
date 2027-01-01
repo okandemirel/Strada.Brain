@@ -671,7 +671,7 @@ fn resolves_the_projects_vault_from_a_leased_delegate_for_its_tools_and_its_prom
             ("unity:project", VaultKind::UnityProject, PROJECT),
             ("self:strada-brain", VaultKind::Self_, "strada-brain"),
         ] {
-            let root = std::fs::canonicalize(case.rig.path(dir)).unwrap();
+            let root = sb_log::node_fs::canonicalize(case.rig.path(dir)).unwrap();
             let vault: Rc<dyn IVault> = Rc::new(Vault {
                 id,
                 kind,

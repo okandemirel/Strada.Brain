@@ -888,7 +888,9 @@ fn builds_the_document_named_not_the_repositorys_other_gdd() {
                 // /var against /private/var on macOS: the root's real spelling.
                 1 => format!(
                     "{}/docs/Quillmoor_GDD.md",
-                    std::fs::canonicalize(&h.project_root).unwrap().display()
+                    sb_log::node_fs::canonicalize(&h.project_root)
+                        .unwrap()
+                        .display()
                 ),
                 _ => "Quillmoor_GDD.md".to_owned(),
             };

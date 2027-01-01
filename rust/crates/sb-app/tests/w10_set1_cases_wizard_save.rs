@@ -107,7 +107,7 @@ fn accepts_project_paths_outside_the_home_directory_at_save_time() {
     let suite = Suite::new();
     // A temporary folder of its own, outside the home of the test.
     let outside = TempDir::new().unwrap();
-    let outside = fs::canonicalize(outside.path())
+    let outside = sb_log::node_fs::canonicalize(outside.path())
         .map(|p| (outside, p))
         .unwrap();
     let path = outside.1.to_str().unwrap();

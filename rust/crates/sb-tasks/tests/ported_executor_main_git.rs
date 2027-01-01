@@ -50,7 +50,7 @@ fn run_git(root: &str, args: &[&str]) -> Output {
 impl Repo {
     fn new() -> Self {
         let dir = TempDir::new().unwrap();
-        let root = std::fs::canonicalize(dir.path())
+        let root = sb_log::node_fs::canonicalize(dir.path())
             .unwrap()
             .to_str()
             .unwrap()

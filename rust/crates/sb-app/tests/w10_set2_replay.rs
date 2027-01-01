@@ -507,7 +507,7 @@ mod unix {
         let fixtures =
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/W10-SET2");
         let temp = TempDir::new().unwrap();
-        let root = fs::canonicalize(temp.path()).unwrap();
+        let root = sb_log::node_fs::canonicalize(temp.path()).unwrap();
         let install = root.join("install");
         write(
             &install.join("package.json"),
