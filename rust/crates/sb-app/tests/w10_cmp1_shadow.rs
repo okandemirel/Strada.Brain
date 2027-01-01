@@ -5,6 +5,9 @@
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 #[cfg(unix)]
+#[path = "w10_cmp1/expected.rs"]
+mod expected;
+#[cfg(unix)]
 #[path = "w10_cmp1/normal.rs"]
 mod normal;
 #[cfg(unix)]
@@ -18,7 +21,9 @@ mod world;
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if std::env::var_os(world::DAEMON).is_some() {
-        let code = sb_app::index::run(&world::repository(), &args, Default::default());
+        // The install the original is told of by `STRADA_INSTALL_ROOT`.
+        let install = std::env::var("STRADA_INSTALL_ROOT").expect("an install root");
+        let code = sb_app::index::run(&install, &args, Default::default());
         std::process::exit(i32::from(code));
     }
     run::chat_turn();
@@ -71,21 +76,28 @@ mod run {
         let (b, b_frames) = run(world::port_side());
         let places = || {
             vec![
+                (format!("{}/install/src", bench.root()), "<src>"),
+                (format!("{}/src", world::repository()), "<src>"),
+                (world::repository(), "<repo>"),
                 (bench.root(), "<root>"),
                 (bench.sink_origin().unwrap(), "<sink>"),
                 (web.to_string(), "<web>"),
             ]
         };
-        let report = super::normal::report(
-            &super::normal::sections(&a, &a_frames, places()),
-            &super::normal::sections(&b, &b_frames, places()),
-        );
+        let original = super::normal::sections(&a, &a_frames, places());
+        let port = super::normal::sections(&b, &b_frames, places());
+        let report = super::normal::report(&original, &port);
         if let Ok(out) = std::env::var("SB_CMP1_REPORT") {
-            std::fs::write(out, report.join("\n")).unwrap();
+            std::fs::write(&out, report.join("\n")).unwrap();
+            std::fs::write(format!("{out}.original"), super::normal::written(&original)).unwrap();
+            std::fs::write(format!("{out}.port"), super::normal::written(&port)).unwrap();
         }
-        println!("{} differences", report.len());
-        for line in report.iter().take(20) {
-            println!("{line}");
-        }
+        let left = super::normal::against(report, &super::expected::all());
+        assert!(
+            left.is_empty(),
+            "{} differences:\n{}",
+            left.len(),
+            left.join("\n")
+        );
     }
 }

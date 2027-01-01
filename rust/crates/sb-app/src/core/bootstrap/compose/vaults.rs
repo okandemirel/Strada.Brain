@@ -19,7 +19,7 @@ use sb_retrieval::vault::embedding_adapter::EmbeddingProvider;
 use sb_retrieval::vault::framework_vault_targets::framework_vault_targets;
 use sb_retrieval::vault::unity_project_vault::{UnityProjectVault, UnityVaultDeps};
 use sb_retrieval::vault::vault_registry::{VaultFactory, VaultRegistry};
-use sb_rt::{start, yield_now};
+use sb_rt::{set_immediate, start, yield_now};
 use sb_security::vault::path_policy::canonical_vault_path;
 use sb_web::dashboard::server_vault_routes::VaultFactory as RouteVaultFactory;
 use sha1::{Digest, Sha1};
@@ -544,8 +544,11 @@ async fn register_knowledge(
     yield_now().await;
     yield_now().await;
     let root = sb_js::path::join(&[project, ".strada", "knowledge"]);
-    std::fs::create_dir_all(&root).map_err(|e| AppError::new(e.to_string()))?;
-    yield_now().await;
+    let made = std::fs::create_dir_all(&root);
+    // `await mkdir`: answered by a later turn of the event loop, in which the other vaults'
+    // own `mkdir` is answered too.
+    set_immediate().await;
+    made.map_err(|e| AppError::new(e.to_string()))?;
     yield_now().await;
     let vault: Rc<dyn IVault> = Rc::new(DevKnowledgeVault::new(UnityVaultDeps {
         id: format!("knowledge:{}", short_hash(&root)),

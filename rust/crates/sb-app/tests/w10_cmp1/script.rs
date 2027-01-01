@@ -2,7 +2,6 @@
 
 use std::time::{Duration, Instant};
 
-use sb_js::json::{self, Value};
 use sb_replay::shadow::{Frame, PATIENCE, Running, ShadowError, WebSocket};
 
 /// How long nothing has to happen for the daemon to count as at rest.
@@ -131,17 +130,5 @@ impl Web {
             .map_err(|e| failed(&format!("reading: {e}"), running))?
         {}
         Ok(())
-    }
-
-    /// The `type` of a frame.
-    pub fn kind(frame: &str) -> String {
-        json::parse(frame)
-            .ok()
-            .and_then(|v| {
-                v.get("type")
-                    .and_then(Value::as_str)
-                    .map(|s| s.to_string_lossy())
-            })
-            .unwrap_or_default()
     }
 }

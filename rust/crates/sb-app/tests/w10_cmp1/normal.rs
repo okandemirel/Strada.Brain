@@ -34,7 +34,7 @@ pub const RULES: &[Rule] = &[
     rule("log-time", r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", false),
     rule(
         "epoch-ms",
-        r"(?<![\d.])(1[6-9]\d{11})(?:\.\d+)?(?![\d])",
+        r"(?<![\d.])1[6-9]\d{11}(?:\.\d+)?(?![\d])",
         false,
     ),
     // A duration that was measured.
@@ -57,6 +57,27 @@ pub const RULES: &[Rule] = &[
     ),
     // The id of the daemon's process where it names itself.
     rule("pid", r#""pid":(\d+)"#, false),
+    // The random part of the id of a seeded instinct.
+    rule("seed-id", r"seed_<epoch-ms>_([0-9a-f]{8})", false),
+    // The identity's uptime is measured, and so is the retrieval time the metrics keep.
+    rule("uptime", r"(?<='cumulative_uptime_ms' \| ')\d+", false),
+    rule(
+        "retrieval-time",
+        r"(?<='retrieval_<uuid \d+>' \| )\d+",
+        false,
+    ),
+    // The duration a task metric keeps, its last column.
+    rule(
+        "task-duration",
+        r"(?<=^'metric_<uuid \d+>' \|.* \| )\d+$",
+        false,
+    ),
+    // The hash of a random profile token.
+    rule(
+        "token-hash",
+        r"^'<uuid \d+>' \| (X'[0-9A-F]{64}') \|",
+        false,
+    ),
 ];
 
 pub struct Normalizer {
@@ -242,6 +263,47 @@ fn database(
     }
 }
 
+/// The report's lines without the expected ones, and the expected ones that did not occur.
+pub fn against(report: Vec<String>, expected: &[super::expected::Expected]) -> Vec<String> {
+    let mut used = vec![false; expected.len()];
+    let mut out: Vec<String> = report
+        .into_iter()
+        .filter(|line| {
+            let found = expected.iter().position(|(section, part, _)| {
+                line.strip_prefix(&format!("[{section}] "))
+                    .is_some_and(|rest| rest.contains(part))
+            });
+            match found {
+                Some(i) => {
+                    used[i] = true;
+                    false
+                }
+                None => true,
+            }
+        })
+        .collect();
+    for ((section, part, why), used) in expected.iter().zip(used) {
+        if !used {
+            out.push(format!("expected and gone: [{section}] {part} ({why})"));
+        }
+    }
+    out
+}
+
+fn floats(line: &str) -> bool {
+    super::expected::FLOATING
+        .iter()
+        .any(|part| line.contains(part))
+}
+
+/// Both sides' sections as text, for a reader of a report.
+pub fn written(sections: &[(String, Vec<String>)]) -> String {
+    sections
+        .iter()
+        .map(|(name, lines)| format!("== {name}\n{}\n", lines.join("\n")))
+        .collect()
+}
+
 /// What the two did differently: per section, the lines only one of them has, and a note when
 /// the lines are the same in another order.
 pub fn report(original: &[(String, Vec<String>)], port: &[(String, Vec<String>)]) -> Vec<String> {
@@ -257,21 +319,36 @@ pub fn report(original: &[(String, Vec<String>)], port: &[(String, Vec<String>)]
             (Some(a), Some(b)) if a == b => {}
             (Some(a), Some(b)) => {
                 let mut rest = b.clone();
-                let mut only_a = Vec::new();
+                let (mut only_a, mut common) = (Vec::new(), Vec::new());
                 for line in &a {
                     match rest.iter().position(|l| l == line) {
                         Some(at) => {
                             rest.remove(at);
+                            if !floats(line) {
+                                common.push(line);
+                            }
                         }
                         None => only_a.push(line),
                     }
                 }
-                if only_a.is_empty() && rest.is_empty() {
-                    let at = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(0);
+                // The order of what both have: a line one side lacks hides no swap.
+                let mut gone = rest.clone();
+                let ordered: Vec<&String> = b
+                    .iter()
+                    .filter(|line| !floats(line))
+                    .filter(|line| match gone.iter().position(|l| l == *line) {
+                        Some(at) => {
+                            gone.remove(at);
+                            false
+                        }
+                        None => true,
+                    })
+                    .collect();
+                if let Some(at) = common.iter().zip(&ordered).position(|(x, y)| x != y) {
                     out.push(format!(
-                        "[{name}] same lines, other order from line {at}: original {:?} port {:?}",
-                        a.get(at),
-                        b.get(at)
+                        "[{name}] other order from common line {at}: original {:?} port {:?}",
+                        common.get(at),
+                        ordered.get(at)
                     ));
                 }
                 out.extend(

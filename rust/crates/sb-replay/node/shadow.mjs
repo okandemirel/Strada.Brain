@@ -24,6 +24,8 @@ globalThis.fetch = async (input, init) => {
   const url = new URL(input?.url ?? input);
   if (sink && url.origin === sink.origin) return fetch(input, init);
   if (local.has(Number(url.port)) && loopback(url.hostname)) return fetch(input, init);
+  // A daemon reports what it could not reach, as it would with nothing there.
+  if (local.size > 0) throw new TypeError("fetch failed");
   throw refused(`fetch ${url.origin}`);
 };
 inherit(import.meta.url);

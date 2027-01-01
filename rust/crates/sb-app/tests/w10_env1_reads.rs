@@ -19,6 +19,10 @@ const ALLOWED: &[(&str, &str)] = &[
         "sb-app/src/main.rs",
         "the launcher's choice of engine and Node, made before `config.ts` runs",
     ),
+    (
+        "sb-app/src/index/mod.rs",
+        "the launcher's part of `strada`: its Node is asked for before `.env` is read",
+    ),
     ("sb-launcher/src/strada.rs", "the launcher loads no `.env`"),
     (
         "sb-js/src/path/win32.rs",
@@ -36,6 +40,10 @@ const UNCHANGED_CHILDREN: &[(&str, &str)] = &[
     (
         "sb-door/src/lib.rs",
         "hands the command to Node, which loads the `.env` itself",
+    ),
+    (
+        "sb-app/src/index/mod.rs",
+        "the launcher's part of `strada`: its Node is asked for before `.env` is read",
     ),
     ("sb-launcher/src/strada.rs", "the launcher loads no `.env`"),
     (

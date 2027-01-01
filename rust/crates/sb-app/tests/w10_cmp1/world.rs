@@ -95,6 +95,11 @@ pub fn input(bench: &Bench, web: u16, more: &[(&str, &str)]) -> Input {
         // the install, which would be this whole checkout.
         ("STRADA_INSTALL_ROOT", format!("{root}/install")),
         ("SB_FENCE_LOCAL", web.to_string()),
+        // The port has no fence of its own, so every address but loopback goes to a proxy
+        // nothing listens on. Both sides read it.
+        ("HTTP_PROXY", "http://127.0.0.1:1".to_owned()),
+        ("HTTPS_PROXY", "http://127.0.0.1:1".to_owned()),
+        ("NO_PROXY", "127.0.0.1,localhost".to_owned()),
         (
             "PATH",
             format!("{root}/home/fakes:/usr/bin:/bin:{}", node_folder()),
@@ -112,6 +117,13 @@ pub fn input(bench: &Bench, web: u16, more: &[(&str, &str)]) -> Input {
         Seed::text("m_EditorVersion: 6000.0.1f1\n"),
     )];
     files.push(("project/Assets".to_owned(), Seed::Dir));
+    // Links, which the walk of an index leaves out and a read follows.
+    for name in ["src", "node_modules"] {
+        files.push((
+            format!("install/{name}"),
+            Seed::Link(format!("{}/{name}", repository())),
+        ));
+    }
     files.push((
         "install/package.json".to_owned(),
         Seed::text(r#"{"name":"strada-brain","version":"1.0.0"}"#),
