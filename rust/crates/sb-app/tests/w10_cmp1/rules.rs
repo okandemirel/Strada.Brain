@@ -80,6 +80,12 @@ fn told(what: &str, original: &Effects, port: &Effects) {
 }
 
 pub fn hide_no_difference() {
+    // A port is a place; the same digits inside a hash are not.
+    let mut n = normal::Normalizer::new(vec![("45678".to_owned(), "<web>")]);
+    assert_eq!(
+        n.text("127.0.0.1:45678 X'AA45678F' 45678"),
+        "127.0.0.1:<web> X'AA45678F' <web>"
+    );
     told("a header", &asked("*/*", None), &asked("text/html", None));
     told(
         "a request cut short",

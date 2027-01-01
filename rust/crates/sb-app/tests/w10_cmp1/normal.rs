@@ -112,7 +112,11 @@ impl Normalizer {
     fn apply(&mut self, text: &str, count: bool) -> String {
         let mut out = text.to_owned();
         for (place, name) in &self.places {
-            out = out.replace(place.as_str(), name);
+            out = if place.bytes().all(|b| b.is_ascii_digit()) {
+                alone(&out, place, name)
+            } else {
+                out.replace(place.as_str(), name)
+            };
         }
         for (rule, regex) in &mut self.rules {
             let seen = &mut self.seen;
@@ -140,6 +144,24 @@ impl Normalizer {
         }
         out
     }
+}
+
+/// `number` replaced where no hexadecimal digit stands beside it: a random hash may hold the
+/// digits of a port.
+fn alone(text: &str, number: &str, name: &str) -> String {
+    let (mut out, mut from) = (String::new(), 0);
+    let bytes = text.as_bytes();
+    for (at, _) in text.match_indices(number) {
+        let end = at + number.len();
+        let digit = |i: usize| bytes.get(i).is_some_and(u8::is_ascii_hexdigit);
+        if (at == 0 || !digit(at - 1)) && !digit(end) {
+            out.push_str(text.get(from..at).unwrap_or_default());
+            out.push_str(name);
+            from = end;
+        }
+    }
+    out.push_str(text.get(from..).unwrap_or_default());
+    out
 }
 
 /// What one daemon did, as normalised lines under a name each.
