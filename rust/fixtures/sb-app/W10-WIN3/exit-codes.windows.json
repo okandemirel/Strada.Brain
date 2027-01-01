@@ -1,0 +1,6 @@
+{"unit":"sb-app/W10-WIN3/exit-codes","cases":[
+{"name":"exit 256","op":"exit","in":256,"ok":{"code":256,"signal":null}},
+{"name":"exit -1","op":"exit","in":-1,"ok":{"code":4294967295,"signal":null}},
+{"name":"exit -1073741819","op":"exit","in":-1073741819,"ok":{"code":3221225477,"signal":null}},
+{"name":"exit -1073741510","op":"exit","in":-1073741510,"ok":{"code":3221225786,"signal":null}}
+]}
