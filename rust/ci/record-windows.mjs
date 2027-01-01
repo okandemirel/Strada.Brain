@@ -10,8 +10,11 @@
 //
 // Both are `.zst` over the size `pack.mjs` packs at. A case that names a folder of this machine is
 // left out of `.windows.json` and listed. It always exits 0: what failed is in summary.txt.
+//
+// A copy of `process.env` is case-sensitive, and Windows' names are not (Git Bash hands on
+// `SYSTEMROOT`): read `process.env` itself, and write the copy through `setEnv`.
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,25 +45,38 @@ const say = (line) => {
   appendFileSync(join(out, "summary.txt"), `${line}\n`);
 };
 
+// Anything thrown, here or in a callback, is said in the summary and the job goes on.
+process.on("uncaughtException", (error) => {
+  say(`the recording stopped: ${error?.stack ?? error}`);
+  process.exit(0);
+});
+say(`recording on ${process.platform} with node ${process.version}`);
+
 const env = { ...process.env };
-delete env.SB_SEED;
-const temp = realpathSync.native(mkdtempSync(join(env.RUNNER_TEMP ?? tmpdir(), "rec-")));
+/** Sets `name` in the copy, or takes it away, whatever case it was held in. */
+function setEnv(name, value) {
+  for (const key of Object.keys(env)) if (key.toUpperCase() === name.toUpperCase()) delete env[key];
+  if (value !== undefined) env[name] = value;
+}
+setEnv("SB_SEED", undefined);
+const temp = realpathSync.native(mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), "rec-")));
 // A call of one of these through a shell is noted and refused.
 const called = join(temp, "called.txt");
 if (windows) {
   // Long names, and on PATH only node, git and the system's own, behind stand-ins for the CLIs a
   // recorder must never start (node's folder holds the real `npm.cmd`).
-  const path = Object.keys(env).find((key) => key.toUpperCase() === "PATH");
-  const git = (env[path] ?? "").split(delimiter).find((dir) => dir !== "" && existsSync(join(dir, "git.exe")));
+  const git = (process.env.PATH ?? "").split(delimiter).find((dir) => dir !== "" && existsSync(join(dir, "git.exe")));
   if (git === undefined) say("git.exe is not on PATH: the cases that run git are not Windows' answers");
   const stubs = join(temp, "stubs");
   mkdirSync(stubs);
   for (const name of ["gh", "npm", "claude", "codex"]) {
     writeFileSync(join(stubs, `${name}.cmd`), `@echo ${name} %*>> "${called}"\r\n@exit /b 99\r\n`);
   }
-  for (const key of Object.keys(env)) if (key.toUpperCase() === "PATH") delete env[key];
-  env.PATH = [stubs, dirname(process.execPath), git, join(env.SystemRoot, "System32"), env.SystemRoot].filter(Boolean).join(delimiter);
-  env.TEMP = env.TMP = temp;
+  const root = process.env.SystemRoot;
+  const system = root === undefined ? [] : [join(root, "System32"), root];
+  setEnv("PATH", [stubs, dirname(process.execPath), git, ...system].filter(Boolean).join(delimiter));
+  setEnv("TEMP", temp);
+  setEnv("TMP", temp);
 }
 
 /** Without both kinds of link the recorders' worlds are not the recorded ones. */
@@ -81,7 +97,8 @@ function linksWork() {
 
 /** The folders of this machine that no expected result may name, in one spelling. */
 const plain = (text) => text.replace(/\\+/g, "/").toLowerCase();
-const machine = [temp, env.RUNNER_TEMP, env.GITHUB_WORKSPACE, repository, env.USERPROFILE, env.SystemRoot, homedir(), "sb-replay-"]
+const { RUNNER_TEMP, GITHUB_WORKSPACE, USERPROFILE, SystemRoot } = process.env;
+const machine = [temp, RUNNER_TEMP, GITHUB_WORKSPACE, repository, USERPROFILE, SystemRoot, homedir(), "sb-replay-"]
   .filter((dir) => dir !== undefined && dir.length > 5)
   .map(plain);
 
@@ -96,13 +113,20 @@ function record(script, full, seed, log) {
     });
     // The whole tree: record.mjs runs the script as its child.
     const timer = setTimeout(() => {
-      if (windows) spawnSync("taskkill", ["/F", "/T", "/PID", String(child.pid)]);
-      else process.kill(-child.pid, "SIGKILL");
+      try {
+        if (windows) spawnSync("taskkill", ["/F", "/T", "/PID", String(child.pid)]);
+        else process.kill(-child.pid, "SIGKILL");
+      } catch (error) {
+        say(`  not stopped: ${error.message}`);
+      }
     }, LIMIT);
-    child.on("close", (code, signal) => {
+    const end = (result) => {
       clearTimeout(timer);
-      done(code ?? signal);
-    });
+      closeSync(file);
+      done(result);
+    };
+    child.once("error", (error) => end(error.message));
+    child.once("close", (code, signal) => end(code ?? signal));
   });
 }
 
@@ -149,24 +173,23 @@ function differing(full, base, to) {
 
 if (!windows || linksWork()) {
   for (const [unit, script, name, seed] of RECORDERS) {
-    const fixtures = join(repository, "rust/fixtures", unit);
-    const to = join(out, "rust/fixtures", unit);
-    mkdirSync(to, { recursive: true });
-    const full = join(to, `${name}.full.json`);
-    const log = join(out, `${unit.replace("/", "-")}-${name}.log`);
-    const started = Date.now();
-    const code = await record(join(fixtures, script), full, seed, log);
-    say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
     try {
+      const fixtures = join(repository, "rust/fixtures", unit);
+      const to = join(out, "rust/fixtures", unit);
+      // Recorded aside: record.mjs escapes what looks like a key only after a clean run, so
+      // nothing reaches the upload from a run that failed or was cut off.
+      const aside = join(temp, "recorded", unit, name);
+      mkdirSync(aside, { recursive: true });
+      const log = join(out, `${unit.replace("/", "-")}-${name}.log`);
+      const started = Date.now();
+      const code = await record(join(fixtures, script), join(aside, `${name}.full.json`), seed, log);
+      say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
+      const full = join(to, `${name}.full.json`);
+      if (code === 0) cpSync(aside, to, { recursive: true });
       if (code === 0 && existsFixture(full)) differing(full, join(fixtures, `${name}.json`), join(to, `${name}.windows.json`));
-      else {
-        // record.mjs escapes what looks like a key only after a clean run: nothing of this one goes up.
-        rmSync(full, { force: true });
-        rmSync(`${full}.zst`, { force: true });
-        console.log(readFixtureText(log).split("\n").slice(-30).join("\n"));
-      }
+      else console.log(readFixtureText(log).split("\n").slice(-30).join("\n"));
     } catch (error) {
-      say(`  not compared: ${error.message}`);
+      say(`${unit}/${name}: ${error.message}`);
     }
   }
 }
