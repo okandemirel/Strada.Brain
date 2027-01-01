@@ -435,18 +435,30 @@ impl Host for Npm {
             .map(|(name, _)| name.clone())
             .collect();
         env.sort();
+        // On Windows `npm` is a `.cmd` file run through the shell: the line is read back, so the
+        // one recording serves both.
+        let (file, started) = if cfg!(windows) && spec.file.ends_with("cmd.exe") {
+            let script = spec.args[3]
+                .strip_prefix("\"npm.cmd run ")
+                .and_then(|line| line.strip_suffix('"'))
+                .unwrap();
+            assert_eq!(spec.args[..3], ["/d", "/s", "/c"]);
+            ("npm".to_owned(), vec!["run".to_owned(), script.to_owned()])
+        } else {
+            (spec.file.clone(), spec.args.clone())
+        };
         self.events.borrow_mut().push(object([
-            ("spawn", text(&spec.file)),
+            ("spawn", text(&file)),
             (
                 "args",
-                Value::Array(spec.args.iter().map(|a| text(a)).collect()),
+                Value::Array(started.iter().map(|a| text(a)).collect()),
             ),
             ("cwd", text(spec.cwd.as_deref().unwrap_or_default())),
             ("env", Value::Array(env.iter().map(|a| text(a)).collect())),
         ]));
         let mode = self.mode.clone();
-        let test = spec.args.get(1).is_some_and(|a| a == "test");
-        let args = spec.args.join(" ");
+        let test = started.get(1).is_some_and(|a| a == "test");
+        let args = started.join(" ");
         set_timeout(400.0, move || {
             let close = |code: Option<i64>, signal: Option<&str>| {
                 listener(ChildEvent::Close(ExitStatus {

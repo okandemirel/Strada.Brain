@@ -416,7 +416,13 @@ fn judges_globs_by_what_is_on_disk_and_variables_by_the_child_s_real_environment
         }
         let withheld = s.line("echo [$STRADA_TEST_WITHHELD_FILE]").await;
         assert!(!is_error(&withheld));
-        assert!(content(&withheld).contains("[]"));
+        // cmd leaves `$NAME` as it is; bash puts in what the child was given: nothing.
+        let shown = if cfg!(windows) {
+            "[$STRADA_TEST_WITHHELD_FILE]"
+        } else {
+            "[]"
+        };
+        assert!(content(&withheld).contains(shown));
     });
 }
 
@@ -503,8 +509,8 @@ fn writes_into_the_workspace_instead() {
         let result = in_lease(
             &s,
             if cfg!(windows) {
-                // `mkdir` alone is cmd's own, which takes no `-p`.
-                "mkdir.exe -p $B/source/Assets/Modules/CartographyModule"
+                // `mkdir` is cmd's own: no `-p`, and a `/` there begins a switch.
+                r"mkdir $B/source\Assets\Modules\CartographyModule"
             } else {
                 "mkdir -p $B/source/Assets/Modules/CartographyModule"
             },
@@ -548,8 +554,8 @@ fn rewrites_every_occurrence_in_the_command() {
         let result = in_lease(
             &s,
             if cfg!(windows) {
-                // `mkdir` alone is cmd's own, which takes no `-p`.
-                "mkdir.exe -p $B/source/Assets/A $B/source/Assets/B"
+                // `mkdir` is cmd's own: no `-p`, and a `/` there begins a switch.
+                r"mkdir $B/source\Assets\A $B/source\Assets\B"
             } else {
                 "mkdir -p $B/source/Assets/A $B/source/Assets/B"
             },

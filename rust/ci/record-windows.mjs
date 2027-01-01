@@ -46,6 +46,7 @@ const RECORDERS = [
   ["sb-tools/W6-TOOL2/vault", "record.ts", "scenarios"],
   ["sb-tools/W6-TOOL2/vault", "record-heldout.ts", "heldout"],
   ["sb-web/W10-WEB3", "record-held-out.ts", "held-out", undefined, "whole"],
+  ["sb-web/W10-WEBT2", "record-held-out.ts", "held-out", undefined, "whole"],
   ["sb-web/W10-WEBT3", "record-held-out.ts", "held-out", undefined, "whole"],
   ["sb-tools/W10-WIN2", "record.ts", "cases"],
   ["sb-web/W10-WIN2", "record.ts", "cases"],

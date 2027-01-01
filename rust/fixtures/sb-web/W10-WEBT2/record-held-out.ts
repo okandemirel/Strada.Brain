@@ -99,7 +99,7 @@ async function ask(step: Json, route: (req: http.IncomingMessage, res: http.Serv
   const split = raw.indexOf("\r\n\r\n");
   const [status, ...headers] = raw.subarray(0, split).toString("latin1").split("\r\n");
   const answered = headers.includes("Transfer-Encoding: chunked") ? dechunked(raw.subarray(split + 4)) : raw.subarray(split + 4);
-  return [status, headers.filter((h) => !h.startsWith("Date: ")), short(answered.toString("utf-8").replaceAll(root, "<root>"))];
+  return [status, headers.filter((h) => !h.startsWith("Date: ")), short(unrooted(answered.toString("utf-8")))];
 }
 
 const logged = () => {
@@ -107,7 +107,11 @@ const logged = () => {
   const from = all.map((e: Json) => e.message).lastIndexOf(MARK);
   return all.slice(from + 1).map((e: Json) => [e.level, e.message, e.meta ?? null]);
 };
-const rooted = (value: Json) => JSON.parse(JSON.stringify(value).replaceAll(root, "<root>"));
+// Windows' separator is escaped inside JSON, and inside JSON inside JSON.
+const escaped = (text: string) => JSON.stringify(text).slice(1, -1);
+const unrooted = (text: string) =>
+  [escaped(escaped(root)), escaped(root), root].reduce((out, spelling) => out.replaceAll(spelling, "<root>"), text);
+const rooted = (value: Json) => JSON.parse(unrooted(JSON.stringify(value)));
 
 /** Each answer and each list of log lines once; a step holds its place in the list. */
 const seen: Json[] = [];
@@ -175,14 +179,14 @@ for (const { name, steps } of reviewCases as Json[]) {
         const file = join(project, path);
         if (text === null) { rmSync(file, { force: true, recursive: true }); continue; }
         mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, text.replaceAll("<root>", root));
+        writeFileSync(file, text.replaceAll("<root>", escaped(root)));
       }
       taken.push(step);
       continue;
     }
     if (step.read !== undefined) {
       const got = step.read.map((path: string) => {
-        try { return readFileSync(join(project, path), "utf-8").replaceAll(root, "<root>"); } catch { return null; }
+        try { return unrooted(readFileSync(join(project, path), "utf-8")); } catch { return null; }
       });
       taken.push({ ...step, got });
       continue;

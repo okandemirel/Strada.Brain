@@ -24,6 +24,16 @@ pub fn fixture() -> Value {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-web/W10-WEBT2/held-out.json"
     );
+    // Windows' own recording, where there is one: paths are the system's.
+    let windows = std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/sb-web/W10-WEBT2/held-out.windows.json"
+    ));
+    let path = if cfg!(windows) && sb_replay::exists(windows) {
+        windows
+    } else {
+        std::path::Path::new(path)
+    };
     json::parse(&sb_replay::read_to_string(path).unwrap()).unwrap()
 }
 
