@@ -145,10 +145,12 @@ files 81 and memory 327588 KB in every minute; start-up indexing took 424 s befo
   - 4, `project`: the order in which two folders side by side are listed is not the same in every run
     of Node. The script's two classes now lie in one folder.
   - 3, `chat` and `cancel`: the model catalogue Node wrote after the Rust daemon was killed is empty.
-    Not explained yet: the points are being run again.
+    It did not come again in 111 kills at these statements. Both engines save an empty one when the
+    provider's list takes longer than 5 seconds; that this happened on the loaded machine is a guess.
 - After them, `chat`, each point once, all the same: 148 file points that were reached, 134 `ALTER`,
-  6 `DROP`, 232 `CREATE`, and the 37 of `kill-sample`. `delegation` is being
-  run again with the repaired comparison.
+  6 `DROP`, 232 `CREATE`, and the 37 of `kill-sample`. `delegation`,
+  every point once: 607 kills, 588 the same, 19 not reached, none different.
+  The file points of `written`, `project` and `cancel`: 769 kills, 769 the same, 0 not reached.
 - The two engines recover from a kill one after the other, so a project lock left by it was older for
   the second. The sweep now gives it one age for both.
 - `whole` is new: 0 differences in the three steps of both chains for each of the five scripts, the
@@ -166,32 +168,35 @@ files 81 and memory 327588 KB in every minute; start-up indexing took 424 s befo
 
 ## Files
 
-| File | Lines added | What |
-|---|---|---|
-| `rust/crates/sb-app/Cargo.toml` | 6 | |
-| `rust/crates/sb-app/src/main.rs` | 31 | |
-| `rust/crates/sb-app/tests/w10_back1.rs` | 74 | |
-| `rust/crates/sb-app/tests/w10_back1/chain.rs` | 126 | |
-| `rust/crates/sb-app/tests/w10_back1/common.rs` | 73 | |
-| `rust/crates/sb-app/tests/w10_back1/compare.rs` | 120 | |
-| `rust/crates/sb-app/tests/w10_back1/daemons.rs` | 417 | |
-| `rust/crates/sb-app/tests/w10_back1/kill.rs` | 345 | |
-| `rust/crates/sb-app/tests/w10_back1/lifecycle.rs` | 197 | |
-| `rust/crates/sb-app/tests/w10_back1/lock.rs` | 212 | |
-| `rust/crates/sb-app/tests/w10_back1/pending.rs` | 350 | |
-| `rust/crates/sb-app/tests/w10_back1/rows.rs` | 269 | |
-| `rust/crates/sb-app/tests/w10_back1/scripts.rs` | 173 | |
-| `rust/crates/sb-app/tests/w10_back1/soak.rs` | 252 | |
-| `rust/crates/sb-app/tests/w10_back1_recorded.rs` | 183 | |
-| `rust/crates/sb-app/tests/w10_cmp1/expected.rs` | 1 | |
-| `rust/crates/sb-app/tests/w10_cmp1/script.rs` | 19 | |
-| `rust/crates/sb-learning/src/learning/storage/learning_storage/sql.rs` | 24 | |
-| `rust/crates/sb-replay/node/crash.mjs` | 7 | |
-| `rust/crates/sb-replay/src/crash.rs` | 22 | |
-| `rust/crates/sb-replay/src/shadow/live.rs` | 18 | |
-| `rust/crates/sb-replay/src/shadow/ws.rs` | 4 | |
-| `rust/fixtures/sb-app/W10-BACK1/cases.json` | 25 | |
-| `rust/fixtures/sb-app/W10-BACK1/record.ts` | 104 | |
+| File | Lines added |
+|---|---|
+| `rust/crates/sb-app/Cargo.toml` | 5 |
+| `rust/crates/sb-app/src/main.rs` | 31 |
+| `rust/crates/sb-app/tests/w10_back1.rs` | 87 |
+| `rust/crates/sb-app/tests/w10_back1/chain.rs` | 115 |
+| `rust/crates/sb-app/tests/w10_back1/common.rs` | 64 |
+| `rust/crates/sb-app/tests/w10_back1/compare.rs` | 256 |
+| `rust/crates/sb-app/tests/w10_back1/daemons.rs` | 417 |
+| `rust/crates/sb-app/tests/w10_back1/files.rs` | 122 |
+| `rust/crates/sb-app/tests/w10_back1/kill.rs` | 378 |
+| `rust/crates/sb-app/tests/w10_back1/lifecycle.rs` | 197 |
+| `rust/crates/sb-app/tests/w10_back1/lock.rs` | 212 |
+| `rust/crates/sb-app/tests/w10_back1/pending.rs` | 359 |
+| `rust/crates/sb-app/tests/w10_back1/rows.rs` | 294 |
+| `rust/crates/sb-app/tests/w10_back1/scripts.rs` | 171 |
+| `rust/crates/sb-app/tests/w10_back1/soak.rs` | 302 |
+| `rust/crates/sb-app/tests/w10_back1/whole.rs` | 166 |
+| `rust/crates/sb-app/tests/w10_back1_recorded.rs` | 192 |
+| `rust/crates/sb-app/tests/w10_cmp1/expected.rs` | 1 |
+| `rust/crates/sb-app/tests/w10_cmp1/script.rs` | 15 |
+| `rust/crates/sb-learning/src/learning/storage/learning_storage/sql.rs` | 24 |
+| `rust/crates/sb-replay/node/crash.mjs` | 42 |
+| `rust/crates/sb-replay/src/crash.rs` | 22 |
+| `rust/crates/sb-replay/src/shadow/live.rs` | 18 |
+| `rust/crates/sb-replay/src/shadow/ws.rs` | 4 |
+| `rust/fixtures/sb-app/W10-BACK1/cases.json` | 25 |
+| `rust/fixtures/sb-app/W10-BACK1/ported-tests.txt` | 5 |
+| `rust/fixtures/sb-app/W10-BACK1/record.ts` | 104 |
 
 Lower crates, additive: `sb-replay` crash trace (`SB_CRASH_TRACE`), points for promised and opened
 writes and names without their drawn part (`crash.mjs`), `Bench::drive_to_crash`, an interrupted socket read treated
