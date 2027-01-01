@@ -295,7 +295,9 @@ fn disk_case(input: &Value) -> Value {
     let name = must(input, "name").to_string_lossy();
     let named = fill(&name);
     let at = format!("{root}/{}", must(input, "project").to_string_lossy());
-    let env = [("HOME".to_owned(), format!("{root}/home"))]
+    // `os.homedir()` reads the second on Windows.
+    let env = ["HOME", "USERPROFILE"]
+        .map(|key| (key.to_owned(), format!("{root}/home")))
         .into_iter()
         .collect();
     let located = match locate_named_gdd(&env, &at, &named).unwrap() {

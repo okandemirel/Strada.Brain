@@ -184,7 +184,11 @@ fn below_with_slashes(text: &str) -> String {
 /// `mask`, its times rounded to `unit` milliseconds.
 pub fn mask_in(text: &str, root: &str, t0: f64, unit: f64) -> String {
     let text = match cfg!(windows) {
-        true => below_with_slashes(&text.replace(&root.replace('\\', r"\\"), "$S").replace(root, "$S")),
+        true => below_with_slashes(
+            &text
+                .replace(&root.replace('\\', r"\\"), "$S")
+                .replace(root, "$S"),
+        ),
         false => text.replace(root, "$S"),
     };
     let text = mask_field(&text, "startTime", "S", false);

@@ -234,8 +234,8 @@ pub(crate) fn locate_named_gdd(
     }
     let spelled = if HOME_PREFIX.test(&units(named))? {
         // `os.homedir()` reads `USERPROFILE` on Windows.
-        let named = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-        let home = env.get(named).cloned();
+        let key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+        let home = env.get(key).cloned();
         let home = home.unwrap_or_else(sb_log::runtime_paths::home_dir);
         join(&[&home, named.get(2..).unwrap_or_default()])
     } else {
