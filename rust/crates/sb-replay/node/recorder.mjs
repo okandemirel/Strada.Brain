@@ -26,6 +26,22 @@ export function encode(value) {
 
 const thrown = (error) => ({ name: String(error?.name), message: String(error?.message) });
 
+/** `text` as it stands inside a JSON string. On a POSIX folder, `text` itself; a Windows one has its
+ *  `\\` doubled there, so a `$T` put into (or taken out of) a JSON text needs this spelling. */
+export const inJson = (text) => JSON.stringify(text).slice(1, -1);
+
+/** `text` with the folder `dir` named `token`. Windows spells one folder several ways: inside a
+ *  JSON text (once or twice), with `/`, and with either case of the drive letter. Only the folder
+ *  itself is replaced; what follows it stays as the original wrote it. */
+export function maskDir(text, dir, token = "$T") {
+  let spellings = [dir];
+  if (process.platform === "win32") {
+    const cased = [dir[0].toUpperCase() + dir.slice(1), dir[0].toLowerCase() + dir.slice(1)];
+    spellings = cased.flatMap((d) => [inJson(inJson(d)), inJson(d), d.replaceAll("\\", "/"), d]);
+  }
+  return spellings.reduce((out, spelled) => out.replaceAll(spelled, () => token), text);
+}
+
 /** Seeded numbers in [0, 1): the same cases on every run (mulberry32). */
 export function random(seed) {
   let state = seed >>> 0;

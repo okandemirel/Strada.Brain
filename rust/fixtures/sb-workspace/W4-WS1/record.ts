@@ -26,7 +26,7 @@ import { isUnityEditorExclusiveTool, withUnityEditorLock } from "../../../../src
 import { acquireProjectWriteLock } from "../../../../src/common/project-write-lock.js";
 import { filesChangedBetween, gitAtRoot, listIntegrationBranches, mergeDeliveredBranch } from "../../../../src/tasks/background-executor-git.js";
 import { isRecordingArtifact, judgePublication, recorderOutputIn } from "../../../../src/tasks/publication.js";
-import { pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson, maskDir, pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
 const NOW = 1_790_000_000_000;
 pin({ now: NOW });
@@ -58,6 +58,20 @@ type Step =
   | { git: string[] }
   | { mode: string };
 
+// On Windows the world differs where `tests/replay.rs` builds it differently: the folder outside
+// the project is the system's own for `/usr`, and a link's target reads back absolute.
+const windows = process.platform === "win32";
+const linkTarget = (to: string) => (windows && to === "/usr" ? process.env.SystemRoot! : to);
+/** A link's target as a recording names it. */
+function recordedTarget(root: string, to: string): string {
+  if (!windows) return to;
+  if (to.toLowerCase() === process.env.SystemRoot!.toLowerCase()) return "/usr";
+  // Written `$T/../x`, Windows reads it back beside the root.
+  const beside = dirname(root);
+  const under = (dir: string) => to === dir || to.startsWith(`${dir}\\`);
+  return under(beside) && !under(root) ? `$T/..${to.slice(beside.length)}` : to;
+}
+
 /** `git -C <root>/<first> <the rest>`, what it wrote; a world may hold a command that fails. */
 const git = (root: string, [folder, ...args]: string[]) => spawnSync("git", ["-C", `${root}/${folder}`, ...args], { encoding: "utf8" }).stdout;
 
@@ -70,10 +84,11 @@ function build(steps: Step[]): string {
     else if ("git" in step) git(root, step.git.map(at));
     else if ("link" in step) {
       mkdirSync(dirname(at(step.link)), { recursive: true });
-      symlinkSync(at(step.to), at(step.link));
+      symlinkSync(at(linkTarget(step.to)), at(step.link));
     } else {
       mkdirSync(dirname(at(step.file)), { recursive: true });
-      writeFileSync(at(step.file), at(step.text ?? ""));
+      // In a JSON file the root is written as JSON writes it.
+      writeFileSync(at(step.file), (step.text ?? "").replaceAll("$T", step.file.endsWith(".json") ? inJson(root) : root));
     }
   }
   // Times last, deepest first, so that writing inside a folder does not move its time again.
@@ -92,7 +107,7 @@ function tree(root: string): unknown[] {
       const full = join(dir, name);
       const rel = `${prefix}${name}`;
       const st = lstatSync(full);
-      if (st.isSymbolicLink()) out.push([`${rel} ->`, readlinkSync(full)]);
+      if (st.isSymbolicLink()) out.push([`${rel} ->`, recordedTarget(root, readlinkSync(full))]);
       else if (st.isDirectory()) {
         out.push([`${rel}/`, null]);
         walk(full, `${rel}/`);
@@ -107,11 +122,15 @@ function tree(root: string): unknown[] {
 function mask(value: unknown, root: string | undefined): unknown {
   let text = JSON.stringify(value === undefined ? null : value);
   if (root !== undefined) {
-    for (const spelled of [realpathSync(root), root]) text = text.replaceAll(spelled, "$T");
+    for (const spelled of [realpathSync(root), root]) text = maskDir(text, spelled);
   }
+  // On Windows the separator may be a `\\`, doubled in the JSON text; it is kept as found.
+  const [part, folder] = windows
+    ? [/staging(\/|\\\\)[0-9a-f]{8}(\/|\\\\)[0-9a-f]{8}\.part/g, /staging(\/|\\\\)[0-9a-f]{8}(?=[/'\\])/g]
+    : [/staging(\/)[0-9a-f]{8}(\/)[0-9a-f]{8}\.part/g, /staging(\/)[0-9a-f]{8}(?=[/'])/g];
   text = text
-    .replace(/staging\/[0-9a-f]{8}\/[0-9a-f]{8}\.part/g, "staging/$$U/$$U.part")
-    .replace(/staging\/[0-9a-f]{8}(?=[/'])/g, "staging/$$U")
+    .replace(part, "staging$1$$U$2$$U.part")
+    .replace(folder, "staging$1$$U")
     .replace(/\.json\.[0-9a-f]{8}\.tmp/g, ".json.$$U.tmp");
   return JSON.parse(text);
 }
@@ -133,7 +152,7 @@ function runner(script: Answer[], calls: unknown[], root?: string) {
 async function inWorld(name: string, op: string, world: Step[], args: unknown, call: (root: string, args: any, calls: unknown[]) => unknown, files = false) {
   const root = build(world);
   const calls: unknown[] = [];
-  const real = JSON.parse(JSON.stringify(args ?? null).replaceAll("$T", root));
+  const real = JSON.parse(JSON.stringify(args ?? null).replaceAll("$T", inJson(root)));
   takeLog();
   let result: unknown;
   try {
@@ -394,15 +413,17 @@ for (const [i, world] of tops.entries()) {
 // ---- the code index --------------------------------------------------------------------------------
 const indexWorld: Step[] = [{ file: "$T/p/a.cs", text: "class A {}" }, { file: "$T/p/b/c.CS", text: "\ufeffé" }, { file: "$T/p/d.txt", text: "d" }, { dir: "$T/p/dir.cs" }, { file: "$T/p/e.cs", text: "e" }, { dir: "$T/lease" }, { file: "$T/lease/.strada-lease-owner.json", text: '{"projectRoot":"$T/p"}' }, { dir: "$T/other" }, { file: "$T/other/.strada-lease-owner.json", text: '{"projectRoot":"$T/p"}' }];
 const changedNames = ["a.cs", "b/c.CS", "d.txt", "gone.cs", "dir.cs", "e.cs", "gone2.cs", "a.cs", "noext", "x.cs/y"];
+// The original hands the index Windows' own separators.
+const slashed = (file: string) => (windows ? file.replaceAll("\\", "/") : file);
 const fakeIndex = (calls: unknown[], fail: string[]) => ({
   indexFile: async (file: string, content: string) => {
     calls.push(["index", file, content]);
-    if (fail.some((f) => file.endsWith(f))) throw new Error(`provider down for ${file}`);
+    if (fail.some((f) => slashed(file).endsWith(f))) throw new Error(`provider down for ${file}`);
     return 1;
   },
   removeFile: async (file: string) => {
     calls.push(["remove", file]);
-    if (fail.some((f) => file.endsWith(f))) throw new Error("locked");
+    if (fail.some((f) => slashed(file).endsWith(f))) throw new Error("locked");
   },
 });
 for (let i = 0; i < 80; i++) {
@@ -431,12 +452,22 @@ for (let i = 0; i < 80; i++) {
 await inWorld("index-slow", "index-slow", indexWorld, ["$T/p"], async (_r, [c], calls) => {
   let release!: () => void;
   const stuck = new Promise<void>((done) => (release = done));
-  const index = { indexFile: async (file: string) => { calls.push(["start", file]); await stuck; calls.push(["end", file]); return 1; }, removeFile: async () => undefined };
+  let started!: () => void;
+  const begun = new Promise<void>((done) => (started = done));
+  const index = { indexFile: async (file: string) => { calls.push(["start", file]); started(); await stuck; calls.push(["end", file]); return 1; }, removeFile: async () => undefined };
   const alive = setTimeout(() => undefined, 60_000);
-  await indexChangedFiles(index, c, ["a.cs", "e.cs"], RUN_FILE_TOOL, 10);
+  // The 10 ms of waiting end only once the first file is being indexed, however slow its read is.
+  const timers = globalThis.setTimeout;
+  globalThis.setTimeout = ((done: () => void, ms: number) => timers(() => void (ms === 10 ? begun.then(done) : done()), ms)) as never;
+  try {
+    await indexChangedFiles(index, c, ["a.cs", "e.cs"], RUN_FILE_TOOL, 10);
+  } finally {
+    globalThis.setTimeout = timers;
+  }
   calls.push(["returned"]);
   release();
-  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 1));
+  const ended = () => calls.filter((call) => (call as string[])[0] === "end").length;
+  for (let i = 0; i < 20 || (ended() < 2 && i < 10_000); i++) await new Promise((r) => setTimeout(r, 1));
   clearTimeout(alive);
 });
 
@@ -660,6 +691,9 @@ const rootGit: Array<[string, Step[], string, string, string[]]> = [
   ["merge-worktree", [...delivered, g("worktree add -q ../wt -b other"), { file: "$T/r/.git/worktrees/wt/CHERRY_PICK_HEAD", text: "x" }], "merge", "$T/wt", ["milestone/m1"]], ["merge-worktree-free", [...delivered, g("worktree add -q ../wt -b other"), { file: "$T/r/.git/CHERRY_PICK_HEAD", text: "x" }], "merge", "$T/wt", ["milestone/m1"]], ["merge-nowhere", [{ dir: "$T/r" }], "merge", "$T/r", ["milestone/m1"]],
 ];
 for (const [name, world, call, root, args] of rootGit) {
+  // Windows refuses a newline in a file's name: this world cannot be made there (`only_unix` of
+  // `tests/replay.rs`).
+  if (windows && name === "changed") continue;
   await inWorld(`root-git-${name}`, "root-git", world, [call, root, args], async (T, [c, r, a]) => {
     let done: unknown;
     try {
@@ -709,4 +743,9 @@ for (const [name, world, call, root, args] of rootGit) {
 }
 
 record.write();
-rmSync(logRoot, { recursive: true, force: true });
+try {
+  rmSync(logRoot, { recursive: true, force: true });
+} catch (error) {
+  // Windows keeps the folder of a log file that is still open; it lies in the throwaway home.
+  if (!windows) throw error;
+}

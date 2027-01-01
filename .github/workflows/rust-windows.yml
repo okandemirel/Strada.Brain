@@ -45,6 +45,7 @@ jobs:
       # Every library and binary; test targets for the crates below the line W10-WIN2 takes
       # over (those above still use std::os::unix in their tests).
       - name: Check
+        id: check
         working-directory: rust
         run: |
           rustup show active-toolchain || rustup toolchain install
@@ -61,6 +62,23 @@ jobs:
           grep -E '^error: could not compile' check.log | sort | uniq -c
           grep -E '^error(\[E[0-9]+\])?:' check.log | sort | uniq -c | sort -rn | head -80
           grep -E '^ +--> ' check.log | sed -E 's/:[0-9]+:[0-9]+$//' | sort | uniq -c | sort -rn | head -200
+      # The cases whose answers depend on the system, recorded from the original here. Before the
+      # tests, so that a hung one cannot take the recording with it; a failure is in the summary
+      # of the upload and never fails the job.
+      - name: Record the original on Windows
+        if: always() && steps.check.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 30
+        run: node rust/ci/record-windows.mjs "$RUNNER_TEMP/recorded-windows"
+      - name: Upload the recordings
+        if: always() && steps.check.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-recordings
+          path: ${{ runner.temp }}/recorded-windows
+          if-no-files-found: warn
       # Each test program runs under its own limit, so that one that hangs is named and the
       # others still run.
       - name: Tests of the crates that are done

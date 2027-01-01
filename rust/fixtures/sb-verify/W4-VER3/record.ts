@@ -34,7 +34,7 @@ import {
   analyzePromptTargets, buildCreationExecutionDirective, buildExplicitTargetExecutionDirective, extractPromptTargets,
   shouldDeferRawBoundaryForDirectTarget,
 } from "../../../../src/agents/prompt-targets.js";
-import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { maskDir, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
 const record = recorder("sb-verify/W4-VER3");
 const seed = Number(process.env.SB_SEED ?? 4303);
@@ -317,17 +317,24 @@ const world = (): Entry[] => {
 };
 const build = (root: string, entries: readonly Entry[]) => {
   mkdirSync(root, { recursive: true });
-  for (const [kind, path, content = ""] of entries) {
+  for (const [at, [kind, path, content = ""]] of entries.entries()) {
     const full = join(root, path);
     mkdirSync(dirname(full), { recursive: true });
     if (kind === "dir") mkdirSync(full, { recursive: true });
-    else if (kind === "link") { try { symlinkSync(content, full); } catch { /* already there */ } }
+    else if (kind === "link") {
+      // Windows settles at the making of a link whether it is one to a folder, so a folder that a
+      // later entry writes into is made before the link to it (as `w4ver3_replay.rs` does).
+      if (process.platform === "win32" && entries.slice(at + 1).some((next) => next[1].startsWith(`${content}/`))) {
+        mkdirSync(join(dirname(full), content), { recursive: true });
+      }
+      try { symlinkSync(content, full); } catch { /* already there */ }
+    }
     else writeFileSync(full, content);
   }
 };
 const masked = (value: unknown, dir: string): unknown => {
   if (value === undefined) return undefined;
-  return JSON.parse(JSON.stringify(value).split(dir).join("$T"));
+  return JSON.parse(maskDir(JSON.stringify(value), dir));
 };
 const toolSets = [
   ["file_read", "file_write", "file_edit", "list_directory", "grep_search", "shell_exec", "git_status"],

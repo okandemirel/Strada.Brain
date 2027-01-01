@@ -22,7 +22,14 @@ if (args.length !== 2) {
 const [script, out] = args.map((path) => resolve(path.replace(/\.json\.zst$/, ".json")));
 const repository = fileURLToPath(new URL("../../../../", import.meta.url));
 const sandbox = pathToFileURL(fileURLToPath(new URL("./sandbox.mjs", import.meta.url))).href;
-const home = mkdtempSync(join(tmpdir(), "sb-replay-"));
+const windows = process.platform === "win32";
+const made = mkdtempSync(join(tmpdir(), "sb-replay-"));
+// On Windows without the 8.3 short names a temp folder may be given with.
+const home = windows ? realpathSync.native(made) : made;
+// Windows' `os.tmpdir()` reads TEMP, not TMPDIR, and starting a program there takes the other two.
+const system = windows
+  ? { TEMP: home, TMP: home, SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec, PATHEXT: process.env.PATHEXT }
+  : {};
 try {
   const run = spawnSync(process.execPath, ["--import", "tsx", "--import", sandbox, script], {
     cwd: repository,
@@ -33,6 +40,7 @@ try {
       USERPROFILE: home,
       STRADA_HOME: join(home, ".strada"),
       TMPDIR: home,
+      ...system,
       TZ: tz,
       LANG: "en_US.UTF-8",
       SB_REPLAY_OUT: out,
@@ -50,5 +58,10 @@ try {
   }
   process.exitCode = keys.status ?? 1;
 } finally {
-  rmSync(home, { recursive: true, force: true });
+  try {
+    rmSync(home, { recursive: true, force: true, maxRetries: 3 });
+  } catch (error) {
+    // Windows may still hold a file open there; what was recorded stands.
+    if (!windows) throw error;
+  }
 }
