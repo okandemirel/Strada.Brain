@@ -18,6 +18,9 @@ mod home;
 #[path = "w10_cmp1/normal.rs"]
 mod normal;
 #[cfg(unix)]
+#[path = "w10_cmp2/recorded.rs"]
+mod recorded;
+#[cfg(unix)]
 #[path = "w10_cmp2/scenarios.rs"]
 mod scenarios;
 #[cfg(unix)]

@@ -205,6 +205,20 @@ impl Life<'_, '_, '_> {
         self.rest()
     }
 
+    /// Writes into a database of the home, as a state of an earlier run would be there.
+    pub fn sql(&self, database: &str, statement: &str) -> Result<(), ShadowError> {
+        let file = format!("{}/home/memory/{database}", self.stage.bench.root());
+        let connection = sb_sqlite::open_database(&file).map_err(std::io::Error::other)?;
+        let statement = statement.replace("<root>", &self.stage.bench.root());
+        sb_sqlite::exec(&connection, &statement).map_err(std::io::Error::other)?;
+        Ok(())
+    }
+
+    /// The clock moved to `after` milliseconds past the start of this life.
+    pub fn after(&mut self, after: u64) -> Result<(), ShadowError> {
+        self.to(self.start + after)
+    }
+
     pub fn rest(&mut self) -> Result<(), ShadowError> {
         match &mut self.web {
             Some(web) => web.rest(self.running),
@@ -347,8 +361,7 @@ fn row(normalizer: &mut Normalizer, row: &str) -> String {
 
 /// `text` with every random id written as one mark.
 fn blot(text: &str) -> String {
-    const ID: &str =
-        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|task_[0-9a-f]{8}";
+    const ID: &str = r"goal_\d{13}_[0-9a-f]{8}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|task_[0-9a-f]{8}";
     let mut ids = sb_js::Regex::new(ID, "g").expect("a pattern");
     ids.replace_with(text, |_| "#".to_owned()).expect("ids")
 }

@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use sb_js::json::{self, Value};
-use sb_replay::sink::{Reply, Request, Responder};
+use sb_replay::sink::{Body, Reply, Request, Responder};
 
 use super::world::quoted;
 
@@ -15,6 +15,16 @@ pub struct Plan {
     pub fail: usize,
     /// Every answer asks for a tool instead.
     pub tool: bool,
+    /// After this many tool answers the next chat request is not answered in this life.
+    pub hold_after: Option<usize>,
+    asked: usize,
+}
+
+impl Plan {
+    /// A request is being held.
+    pub fn held(&self) -> bool {
+        self.hold_after.is_some_and(|after| self.asked > after)
+    }
 }
 
 pub type Shared = Arc<Mutex<Plan>>;
@@ -33,10 +43,18 @@ const TOOL: &str = r#"{"message":{"role":"assistant","content":"","tool_calls":[
 
 /// A vector near every other one, and as near as the text makes it: two sides rank what is
 /// alike by what is in it, never by the rounding of equal scores.
+const PLAN: &str = r#"{"nodes": [{"id": "s1", "task": "Write the script.", "dependsOn": [], "needsFurtherDecomposition": false}]}"#;
+
 fn vector(text: &str) -> String {
-    let mut state = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
-        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-    });
+    // Words with a digit in them are left out: ids and times are random.
+    let words = text
+        .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
+        .filter(|w| !w.bytes().any(|b| b.is_ascii_digit()));
+    let mut state = words
+        .flat_map(str::bytes)
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+        });
     let numbers: Vec<String> = (0..768)
         .map(|i| {
             state = state
@@ -97,7 +115,21 @@ pub fn responder(plan: &Shared) -> impl Fn() -> Responder + 'static {
                 return Some(Reply::json(500, r#"{"error":"the model is away"}"#));
             }
             if plan.tool {
-                return Some(Reply::json(200, TOOL));
+                let held = plan.hold_after.is_some_and(|after| plan.asked >= after);
+                plan.asked += 1;
+                if held {
+                    return Some(Reply {
+                        body: Body::Paced(vec![(600_000, b"{}".to_vec())]),
+                        ..Reply::json(200, "{}")
+                    });
+                }
+                // Alternating, so that it is no loop to the daemon's detector.
+                let path = ["Assets", "ProjectSettings", "Assets/Many"][plan.asked % 3];
+                return Some(Reply::json(200, &TOOL.replace("Assets", path)));
+            }
+            // A request for a plan is answered with one step, so that no two run side by side.
+            if String::from_utf8_lossy(&request.body).contains(r#"{\"nodes\": [{\"id\""#) {
+                return Some(chat(PLAN));
             }
             Some(chat("Recorded reply."))
         })
