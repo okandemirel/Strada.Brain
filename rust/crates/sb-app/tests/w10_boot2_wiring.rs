@@ -984,18 +984,15 @@ fn each_step_costs_the_ticks_of_its_promises() {
         })];
         o.event_bus = Some(at(false));
         o.goal_storage = Some(at(false));
-        let counting = ticks.clone();
         let counter = start(async move {
-            for _ in 0..40 {
+            for tick in 1..40 {
                 yield_now().await;
-                counting.set(counting.get() + 1);
+                ticks.set(tick);
             }
         });
         shut_down(o).await;
         counter.await;
-        let seen = seen.borrow();
-        let first = seen[0];
-        let after: Vec<i32> = seen.iter().map(|tick| tick - first).collect();
+        let after: Vec<i32> = seen.borrow().iter().map(|t| t - seen.borrow()[0]).collect();
         // The campaign, the executor, a server, the bus, the goals.
         assert_eq!(after, [0, 2, 4, 7, 9]);
     });
