@@ -503,6 +503,17 @@ pub fn exists(p: impl AsRef<Path>) -> bool {
     fs::metadata(named(&p)).is_ok()
 }
 
+/// `fs.access(p)`, which is not `existsSync`: libuv on Windows asks for the attributes of the
+/// path itself, so a link that leads nowhere is there.
+pub fn access(p: impl AsRef<Path>) -> bool {
+    let p = named(&p);
+    if cfg!(windows) {
+        fs::symlink_metadata(p).is_ok()
+    } else {
+        fs::metadata(p).is_ok()
+    }
+}
+
 /// `unlinkSync(p)`. libuv takes a read-only file away, and a link to a directory, both of which
 /// Windows' own `DeleteFile` refuses.
 ///

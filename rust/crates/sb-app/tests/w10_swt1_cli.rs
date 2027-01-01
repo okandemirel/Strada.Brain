@@ -49,7 +49,10 @@ impl Home {
             .args(args)
             .current_dir(&install.root)
             .env_clear()
-            .env("PATH", format!("{}:/usr/bin:/bin:/usr/sbin", self.at("bin")))
+            .env(
+                "PATH",
+                format!("{}:/usr/bin:/bin:/usr/sbin", self.at("bin")),
+            )
             .env("HOME", self.folder.path())
             .env("TMPDIR", self.folder.path())
             .env("STRADA_SOURCE_CHECKOUT", "false")

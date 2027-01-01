@@ -39,12 +39,13 @@ fn failed_step(code: c_int) -> Result<(), Error> {
 /// removed again unless SQLite said it was done.
 fn transfer(source: &Connection, destination: &str) -> Result<(), Error> {
     let destination = sb_js::trim(destination);
-    if !exists(&sb_js::path::dirname(destination)) {
+    if !sb_log::node_fs::access(sb_js::path::dirname(destination)) {
         return Err(Error::Type(
             "Cannot save backup because the directory does not exist".to_owned(),
         ));
     }
-    let is_new = !exists(destination);
+    // `better-sqlite3` asks with `fs.access`.
+    let is_new = !sb_log::node_fs::access(destination);
     let mut target = open_backup_destination(destination)?;
     // The name SQLite has for it, links followed.
     let opened = target.path().unwrap_or_default().to_owned();

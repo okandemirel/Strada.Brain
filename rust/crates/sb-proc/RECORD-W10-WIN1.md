@@ -384,7 +384,7 @@ Not verified. The tests list every differing case by name.
 - On Windows the names of what is laid over the environment are matched without letter case (`runtime_paths::same_name`), and a `.env` does not override a name that differs only in case (`sb-app`, `overlay_dotenv`), as `process.env` has it; `reload_env_after_setup` does the same on the process's own map. Not run on Windows.
 - The Windows fixtures and `path-win32.json`, `cross-spawn.json` are stored packed (`pack.mjs`).
 - No upstream test was made Unix-only.
-- Correction from the real machine: `existsSync` of a link that leads nowhere is false on Windows too (the live test of `sb-log`; Wine had said true). `node_fs::exists` follows links again, and the expected tree that assumed otherwise for "a copy that fails through a link" is gone. `create_skill` asks `access`, which keeps its own answer.
+- Correction from the real machine: `existsSync` of a link that leads nowhere is false on Windows too (the live test of `sb-log`; Wine had said true). `node_fs::exists` follows links again. `better-sqlite3`'s backup and `create_skill` ask `access`, which keeps its own answer (`node_fs::access`).
 
 ## The run on `a2be5632`
 
