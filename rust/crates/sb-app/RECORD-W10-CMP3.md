@@ -111,3 +111,16 @@ it. It is not shown to be repaired: the base of this unit was not measured again
 - macOS and Windows runs wait. The comparison does nothing on Windows. On macOS `/tmp` is a link,
   and the fixed folders `/tmp/sb-cmp/<script>` have not been tried there.
 - The fixed folders are shared: two runs of the comparison must not overlap on one machine.
+
+## Still open
+
+- Heartbeat at the boundary: with a wait of 11 s and an interval of 10 s, the independent check saw
+  the port make one more AgentCore decision in 3 runs of 3, the original none in 5. Both agree at
+  5 s and 16 s. Taken for timing at the tick, not proved. With the timers: for W10-CMP2.
+- A refused start: the port's log line has no JavaScript `stack`.
+- Slack: Bolt's own console lines are not printed, and `compress` is offered but not unpacked.
+- Discord and Slack: the `User-Agent` names no Node version and no operating system.
+- A `response_url` on plain `http:` (Slack sends `https`): the original refuses it behind a proxy,
+  the port does not.
+- The `Git fallback clone failed for ` line in the sync's strand (`expected.rs`) was not checked
+  again against two runs of the original on its own.
