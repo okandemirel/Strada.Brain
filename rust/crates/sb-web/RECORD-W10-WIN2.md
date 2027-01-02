@@ -82,6 +82,22 @@ command. Its first Windows run, before the fakes could be found by Windows, star
 test change since reverted, started this repository's own vitest suite from a test until the time
 limit stopped it.
 
+A second agent, which did not write the port, compared it with the original on its own inputs
+(`fixtures/xtask/W10-WIN2`, 45 cases, 39 of them answered otherwise on Windows; replayed by
+`windows_check_test`). Before its fixes 24 of them differed there. Fixed: names of the
+environment in another case; exit codes over a byte or below zero; a `git.exe` in the working
+folder; a `ComSpec` that is gone or no `cmd`; the project's name for `audit-gate` through a link or in another case; a hook copied read-only; the
+junction of fix-guarded's worktree; the paths in errors; names that end in a dot or a space. Its
+limits:
+
+- The rules of the contracts' detectors and `test_integrity` beyond the lookup of git were not
+  compared again, nor were shares (`\\server\share`) and short names (`RUNNER~1`).
+- In the library's tests the program runs in the test's own process, whose folder is not the
+  world's; only the gates, test-integrity and verify-installed-shrinkwrap are the built program.
+- On every system the port starts `node` by its name, where the original starts the one it runs in.
+- A temporary folder that cannot be made is named `…XXXXXX` by Node on Linux too, where the port
+  still gives the name it tried. Linux was not to change.
+
 ## The checker
 
 A second agent, which did not write the port, compared it with the original on its own inputs
@@ -128,8 +144,16 @@ again); the port and the fixture do not.
 - [53275303298](https://github.com/okandemirel/strada.brain/actions/runs/53275303298), commit
   dd617de53, xtask alone: 27 programs, 201 passed, none failed.
 - [53279144787](https://github.com/okandemirel/strada.brain/actions/runs/53279144787), commit
-  36c176ac5, the whole list, the last code of this branch: success. The workspace compiles; 14187
+  36c176ac5, the whole list: success. The workspace compiles; 14187
   passed, none failed, 14 ignored.
+- The check of xtask, xtask alone each time:
+  [53295417836](https://github.com/okandemirel/strada.brain/actions/runs/53295417836) (recording),
+  [53297911240](https://github.com/okandemirel/strada.brain/actions/runs/53297911240) (the port
+  before the fixes: red, as meant),
+  [53299836055](https://github.com/okandemirel/strada.brain/actions/runs/53299836055) (seven cases
+  still red) and
+  [53302752332](https://github.com/okandemirel/strada.brain/actions/runs/53302752332), commit
+  d76b67380, the last code of this branch: success, 207 passed, none failed.
 
 ## One Windows case the original does not always answer alike
 
