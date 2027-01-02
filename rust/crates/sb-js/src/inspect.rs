@@ -1,6 +1,10 @@
 //! `util.inspect` of a string, as Node's argument errors quote what they were given, and of a
 //! JSON value, as `console.log` prints it.
 
+use icu_normalizer::ComposingNormalizerBorrowed;
+use icu_properties::CodePointMapData;
+use icu_properties::props::{EastAsianWidth, GeneralCategory, GeneralCategoryGroup};
+
 use crate::json::Value;
 use crate::number::number_to_string;
 use crate::{JsString, len16};
@@ -9,6 +13,8 @@ use crate::{JsString, len16};
 const ONE_PIECE: usize = 76;
 
 const BREAK_LENGTH: usize = 80;
+/// `maxStringLength`.
+const MOST_UNITS: usize = 10_000;
 /// `compact`: 3, times 4 columns.
 const MOST_COLUMNS: f64 = 12.0;
 const MOST_ITEMS: usize = 100;
@@ -85,6 +91,15 @@ pub fn inspect_value(value: &Value) -> String {
 /// may stand on one line.
 fn format_value(value: &Value, indentation: usize, depth: usize, entered: &mut usize) -> String {
     match value {
+        Value::String(s) if s.len() > MOST_UNITS => {
+            let more = s.len() - MOST_UNITS;
+            let start = JsString::from_units(s.units()[..MOST_UNITS].to_vec());
+            let shown = format_value(&Value::String(start), indentation, depth, entered);
+            format!(
+                "{shown}... {more} more character{}",
+                if more > 1 { "s" } else { "" }
+            )
+        }
         Value::String(s) if s.len() + indentation + 4 > BREAK_LENGTH => {
             let lines: Vec<String> = s
                 .units()
@@ -147,7 +162,11 @@ fn member_name(name: &JsString) -> String {
         .next()
         .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_');
-    if bare { text } else { inspect_js(name) }
+    match text.as_str() {
+        "__proto__" => "['__proto__']".to_owned(),
+        _ if bare => text,
+        _ => quoted(name.units()),
+    }
 }
 
 /// On one line where that is allowed and fits, else a line an entry.
@@ -162,13 +181,40 @@ fn reduce(output: &[String], braces: [&str; 2], indentation: usize, one_line: bo
     format!("{}{line}  {entries}{line}{}", braces[0], braces[1])
 }
 
-/// `groupArrayElements`: more than six short entries in columns. Widths are counted in UTF-16
-/// units.
+/// `getStringWidth`: the columns a terminal gives `s`.
+fn columns_of(s: &str) -> usize {
+    let (ascii, rest) = match s.find(|c: char| c >= '\u{7f}') {
+        Some(at) => s.split_at(at),
+        None => (s, ""),
+    };
+    let rest: usize = ComposingNormalizerBorrowed::new_nfc()
+        .normalize_iter(rest.chars())
+        .map(columns_of_char)
+        .sum();
+    ascii.chars().filter(|c| *c >= ' ').count() + rest
+}
+
+fn columns_of_char(c: char) -> usize {
+    let none = GeneralCategoryGroup::Control
+        .union(GeneralCategoryGroup::Format)
+        .union(GeneralCategoryGroup::EnclosingMark)
+        .union(GeneralCategoryGroup::NonspacingMark);
+    let category = CodePointMapData::<GeneralCategory>::new().get(c);
+    match CodePointMapData::<EastAsianWidth>::new().get(c) {
+        // The letters of a flag are wide in Node's Unicode 17 and no longer in this crate's data.
+        _ if ('\u{1f1e6}'..='\u{1f1ff}').contains(&c) => 2,
+        EastAsianWidth::Fullwidth | EastAsianWidth::Wide => 2,
+        _ if c != '\u{ad}' && none.contains(category) => 0,
+        _ => 1,
+    }
+}
+
+/// `groupArrayElements`: more than six short entries in columns.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn group(output: &[String], items: &[Value], indentation: usize) -> Option<Vec<String>> {
     let shown = output.len().min(MOST_ITEMS);
     let (entries, more) = output.split_at(shown);
-    let widths: Vec<usize> = entries.iter().map(|e| len16(e)).collect();
+    let widths: Vec<usize> = entries.iter().map(|e| columns_of(e)).collect();
     let total = widths.iter().map(|w| w + 2).sum::<usize>() as f64;
     let longest = widths.iter().copied().max().unwrap_or_default();
     let actual = longest + 2;
@@ -188,7 +234,10 @@ fn group(output: &[String], items: &[Value], indentation: usize) -> Option<Vec<S
         let widest = widths.iter().skip(column).step_by(columns).max();
         widest.copied().unwrap_or_default() + 2
     };
-    let numbers = items.iter().all(|i| matches!(i, Value::Number(_)));
+    let numbers = items
+        .iter()
+        .take(output.len())
+        .all(|i| matches!(i, Value::Number(_)));
     let mut lines = Vec::new();
     for row in entries.chunks(columns) {
         let mut line = String::new();
@@ -200,7 +249,7 @@ fn group(output: &[String], items: &[Value], indentation: usize) -> Option<Vec<S
                 format!("{entry}, ")
             };
             let width = column_width(column) - if last { 2 } else { 0 };
-            let padding = " ".repeat(width.saturating_sub(len16(&cell)));
+            let padding = " ".repeat(width.saturating_sub(columns_of(&cell)));
             match (numbers, last) {
                 (true, _) => line.extend([padding.as_str(), cell.as_str()]),
                 (false, true) => line.push_str(&cell),
