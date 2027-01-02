@@ -143,6 +143,9 @@ pub fn admission_options(providers: Providers) -> OrchestratorOptions {
     );
     options.read_only = false;
     options.require_confirmation = false;
+    options.env = Some(std::rc::Rc::new(sb_log::runtime_paths::Env::from(
+        sb_replay::tool_failure_env(),
+    )));
     options
 }
 

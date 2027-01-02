@@ -425,7 +425,7 @@ fn setup(answer: &'static str, after_ms: f64, timeout_ms: f64) -> Setup {
         max_iterations: 6.0,
         system_prompt: None,
     }];
-    let env = Env::default();
+    let env = Env::from(sb_replay::tool_failure_env());
     let health = ProviderHealthRegistry::new(Default::default(), env.clone());
     let manager = DelegationManager::new(DelegationManagerOptions {
         authorized_paths_store: None,
@@ -510,6 +510,9 @@ fn setup(answer: &'static str, after_ms: f64, timeout_ms: f64) -> Setup {
     );
     options.read_only = false;
     options.require_confirmation = true;
+    options.env = Some(std::rc::Rc::new(sb_log::runtime_paths::Env::from(
+        sb_replay::tool_failure_env(),
+    )));
     options.streaming_enabled = Some(false);
     let chat_work: ChatWork = {
         let db = db.clone();

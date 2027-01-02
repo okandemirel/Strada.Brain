@@ -329,7 +329,7 @@ impl Fx {
             provider_router: None,
             shared_orchestrator_deps: SharedOrchestratorDeps::default(),
             task_checkpoint_store: None,
-            env: Default::default(),
+            env: sb_log::runtime_paths::Env::from(sb_replay::tool_failure_env()),
             provider_health: ProviderHealthRegistry::new(Default::default(), Default::default()),
             memory_db: self.memory_db.clone(),
             create_orchestrator: Rc::new(move |options: OrchestratorOptions| {

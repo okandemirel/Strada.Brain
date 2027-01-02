@@ -538,7 +538,7 @@ async fn delegate(fx: &Fixture, script: Rc<Script>, with_lease: bool) {
     .into_iter()
     .map(|tier| (tier, "opencode:scripted".to_owned()))
     .collect();
-    let env = Env::default();
+    let env = Env::from(sb_replay::tool_failure_env());
     let manager = DelegationManager::new(DelegationManagerOptions {
         authorized_paths_store: None,
         framework_prompt_generator: None,

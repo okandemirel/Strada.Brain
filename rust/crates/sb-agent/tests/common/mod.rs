@@ -290,6 +290,9 @@ pub fn options(
         OrchestratorOptions::new(providers, tools, channel, project_path.to_owned(), health);
     options.read_only = false;
     options.require_confirmation = false;
+    options.env = Some(std::rc::Rc::new(sb_log::runtime_paths::Env::from(
+        sb_replay::tool_failure_env(),
+    )));
     options
 }
 

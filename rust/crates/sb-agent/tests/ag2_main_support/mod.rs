@@ -867,6 +867,9 @@ impl Fixture {
         );
         options.read_only = false;
         options.require_confirmation = true;
+        options.env = Some(std::rc::Rc::new(sb_log::runtime_paths::Env::from(
+            sb_replay::tool_failure_env(),
+        )));
         // The mock provider has no `chatStream`: a call's stream throws and `chat()` answers, as
         // in the original. That logs an error, which a run would read back from the ring, so
         // where the ring is kept the call goes to `chat()` at once.

@@ -45,6 +45,9 @@ pub async fn awaits(input: Value) -> Value {
     );
     options.read_only = false;
     options.require_confirmation = false;
+    options.env = Some(std::rc::Rc::new(sb_log::runtime_paths::Env::from(
+        sb_replay::tool_failure_env(),
+    )));
     let db = sb_sqlite::Db::spawn().unwrap();
     let handle = db.open(":memory:").unwrap();
     let profiles = Rc::new(UserProfileStore::new(db.clone(), handle).unwrap());

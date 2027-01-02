@@ -524,6 +524,9 @@ pub async fn turns(input: Value) -> Value {
     options.event_emitter = Some(Rc::new(Emitted(points.clone())));
     options.read_only = false;
     options.require_confirmation = truthy(&input, "requireConfirmation");
+    options.env = Some(std::rc::Rc::new(sb_log::runtime_paths::Env::from(
+        sb_replay::tool_failure_env(),
+    )));
     options.streaming_enabled = Some(truthy(&input, "streaming"));
     if truthy(&input, "streaming") {
         options.stream_initial_timeout_ms = Some(400.0);

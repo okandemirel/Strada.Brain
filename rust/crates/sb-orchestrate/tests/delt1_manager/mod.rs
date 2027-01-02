@@ -456,7 +456,7 @@ impl World {
         let tiers: Vec<(ModelTier, String)> =
             TIERS.iter().map(|(t, s)| (*t, (*s).to_owned())).collect();
         let handle = self.storage.get_database().unwrap();
-        let env = Env::default();
+        let env = Env::from(sb_replay::tool_failure_env());
         let deps = ProviderDeps {
             env: env.clone(),
             http: self.sink.clone(),

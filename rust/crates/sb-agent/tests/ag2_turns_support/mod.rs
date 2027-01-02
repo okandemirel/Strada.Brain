@@ -476,6 +476,9 @@ pub fn options(
     // The originals mock the logger. Here the stream a chat-only provider lacks would leave a
     // real error line that the verifier reads, so such a provider is called without streaming.
     options.streaming_enabled = Some(model.streaming);
+    options.env = Some(std::rc::Rc::new(sb_log::runtime_paths::Env::from(
+        sb_replay::tool_failure_env(),
+    )));
     options
 }
 

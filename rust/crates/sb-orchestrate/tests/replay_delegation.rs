@@ -557,7 +557,7 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
     for (kind, tier) in couples(&input, "overrides") {
         router.set_override(&kind, tier_of(&tier)).unwrap();
     }
-    let env = sb_log::runtime_paths::Env::default();
+    let env = sb_log::runtime_paths::Env::from(sb_replay::tool_failure_env());
     let health = ProviderHealthRegistry::new(Default::default(), env.clone());
     for (method, provider) in couples(&input, "health") {
         match method.as_str() {

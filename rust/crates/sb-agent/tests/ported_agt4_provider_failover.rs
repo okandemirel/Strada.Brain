@@ -204,6 +204,9 @@ fn harness() -> Harness {
         OrchestratorOptions::new(manager.clone(), Vec::new(), channel, project.path(), health);
     options.read_only = true;
     options.require_confirmation = false;
+    options.env = Some(std::rc::Rc::new(sb_log::runtime_paths::Env::from(
+        sb_replay::tool_failure_env(),
+    )));
     let orch = Orchestrator::new(options).unwrap();
     Harness {
         calls,

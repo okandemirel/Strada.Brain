@@ -95,3 +95,13 @@ fn open_folders(path: &Path) {
         open_folders(&entry.path());
     }
 }
+
+/// The variable that keeps this process's archive of failed tool calls under the temp folder, not
+/// in the home folder of whoever runs the tests.
+pub fn tool_failure_env() -> [(String, String); 1] {
+    let dir = std::env::temp_dir().join(format!("sb-tool-failures-{}", std::process::id()));
+    [(
+        "STRADA_TOOL_FAILURE_DIR".to_owned(),
+        dir.to_string_lossy().into_owned(),
+    )]
+}

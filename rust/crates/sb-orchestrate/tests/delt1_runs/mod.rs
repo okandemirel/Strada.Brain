@@ -357,6 +357,9 @@ pub fn root_orchestrator(
     o.tool_metadata_record = metadata.into_iter().collect();
     o.require_confirmation = false;
     o.read_only = false;
+    o.env = Some(std::rc::Rc::new(sb_log::runtime_paths::Env::from(
+        sb_replay::tool_failure_env(),
+    )));
     o.streaming_enabled = Some(false);
     o.strada_deps = Some(StradaDepsStatus::default());
     Orchestrator::new(o).unwrap()
@@ -553,7 +556,7 @@ impl Rig {
         .into_iter()
         .map(|tier| (tier, spec.clone()))
         .collect();
-        let env = Env::default();
+        let env = Env::from(sb_replay::tool_failure_env());
         let handle = self.storage.get_database().unwrap();
         DelegationManager::new(DelegationManagerOptions {
             authorized_paths_store: None,

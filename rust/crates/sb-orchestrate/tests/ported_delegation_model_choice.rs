@@ -349,7 +349,7 @@ impl Harness {
             records: Rc::default(),
             endpoint: Rc::default(),
             health: ProviderHealthRegistry::new(Default::default(), Env::default()),
-            env: RefCell::default(),
+            env: RefCell::new(Env::from(sb_replay::tool_failure_env())),
             cleanups: RefCell::new(vec![benches]),
         }
     }

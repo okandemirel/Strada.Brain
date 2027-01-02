@@ -24,7 +24,7 @@ pub use root_mask::mask_root;
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
 pub use stored::{PACK_OVER, exists, leaked, list, read, read_to_string};
-pub use temp::TempDir;
+pub use temp::{TempDir, tool_failure_env};
 
 #[derive(Debug)]
 pub struct Case {
