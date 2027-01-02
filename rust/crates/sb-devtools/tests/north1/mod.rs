@@ -89,7 +89,8 @@ fn base64(text: &str) -> Vec<u8> {
 
 fn database(path: &Path, entry: &Value, root: &str) {
     let db = rusqlite::Connection::open(path).unwrap();
-    db.execute_batch("PRAGMA foreign_keys = OFF; BEGIN").unwrap();
+    db.execute_batch("PRAGMA foreign_keys = OFF; BEGIN")
+        .unwrap();
     for statement in list(entry, "db") {
         let sql = statement
             .as_str()
@@ -118,7 +119,8 @@ pub fn build(case: &Value) -> Folder {
             database(&path, entry, &root);
         } else if entry.get("link").is_some() {
             #[cfg(unix)]
-            std::os::unix::fs::symlink(text(entry, "link").replace("<ROOT>", &root), &path).unwrap();
+            std::os::unix::fs::symlink(text(entry, "link").replace("<ROOT>", &root), &path)
+                .unwrap();
         } else if entry.get("b64").is_some() {
             std::fs::write(&path, base64(&text(entry, "b64"))).unwrap();
         } else {
@@ -166,13 +168,19 @@ pub fn tool(folder: &Folder, run: &Value) -> Ran {
         let db = rusqlite::Connection::open(folder.0.join(text(run, "hold"))).unwrap();
         db.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
             .unwrap();
-        db.execute_batch("CREATE TABLE IF NOT EXISTS held (x)").unwrap();
+        db.execute_batch("CREATE TABLE IF NOT EXISTS held (x)")
+            .unwrap();
         db
     });
     let mut command = Command::new(env!("CARGO_BIN_EXE_strada-dev"));
     command.arg(text(run, "tool"));
     for arg in list(run, "args") {
-        command.arg(arg.as_str().unwrap().to_string_lossy().replace("<ROOT>", root));
+        command.arg(
+            arg.as_str()
+                .unwrap()
+                .to_string_lossy()
+                .replace("<ROOT>", root),
+        );
     }
     let on_path = if run.get("noGit").is_some() {
         "empty"

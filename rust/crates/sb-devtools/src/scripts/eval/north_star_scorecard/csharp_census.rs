@@ -231,7 +231,7 @@ fn declaration_prefix(src: &[u16], class_index: usize) -> &[u16] {
             depth += 1;
         } else if ch == u16::from(b'[') {
             depth -= 1;
-        } else if depth == 0 && [b';', b'{', b'}'].iter().any(|&b| ch == u16::from(b)) {
+        } else if depth == 0 && b";{}".iter().any(|&b| ch == u16::from(b)) {
             break;
         }
         start -= 1;

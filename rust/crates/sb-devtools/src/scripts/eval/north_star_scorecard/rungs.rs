@@ -74,10 +74,10 @@ pub(super) fn campaigns_cause(ctx: &Context) -> Option<String> {
 }
 
 /// The store, or the item that says why there is none.
-fn store_of(ctx: &Context, id: usize) -> Result<&Store, Item> {
+fn store_of(ctx: &Context, id: usize) -> Result<&Store, Box<Item>> {
     match (&ctx.store, campaigns_cause(ctx)) {
         (Some(store), None) => Ok(store),
-        (_, cause) => Err(closed(id, cause.unwrap_or_default().as_str())),
+        (_, cause) => Err(Box::new(closed(id, cause.unwrap_or_default().as_str()))),
     }
 }
 
@@ -217,7 +217,7 @@ fn planned(campaign: &Campaign) -> bool {
 fn rung2(ctx: &Context) -> Result<Item, ScoreError> {
     let store = match store_of(ctx, 2) {
         Ok(store) => store,
-        Err(item) => return Ok(item),
+        Err(item) => return Ok(*item),
     };
     let all = store.campaigns();
     // THE DOOR IS RECORDED, NOT INFERRED: `started_from` says which, and is absent on every
@@ -344,7 +344,7 @@ fn with_ledger<'a>(all: &[&'a Campaign]) -> Vec<&'a Campaign> {
 fn rung3(ctx: &Context) -> Result<Item, ScoreError> {
     let store = match store_of(ctx, 3) {
         Ok(store) => store,
-        Err(item) => return Ok(item),
+        Err(item) => return Ok(*item),
     };
     let all = store.campaigns();
     let ledgers = with_ledger(&all);
@@ -415,7 +415,7 @@ fn rung3(ctx: &Context) -> Result<Item, ScoreError> {
 fn rung4(ctx: &Context) -> Result<Item, ScoreError> {
     let store = match store_of(ctx, 4) {
         Ok(store) => store,
-        Err(item) => return Ok(item),
+        Err(item) => return Ok(*item),
     };
     let all = store.campaigns();
     let ledgers = with_ledger(&all);
@@ -497,7 +497,7 @@ fn verdict(greens: &Greens<'_>, proven: usize, text: JsString) -> Check {
 fn rung5(ctx: &Context) -> Result<Item, ScoreError> {
     let store = match store_of(ctx, 5) {
         Ok(store) => store,
-        Err(item) => return Ok(item),
+        Err(item) => return Ok(*item),
     };
     let all = store.campaigns();
     let mut by_mode = measured(vec![
@@ -1136,7 +1136,7 @@ fn delivered_under_gate(store: &Store, campaign: &Campaign) -> Result<bool, Scor
 fn rung10(ctx: &Context) -> Result<Item, ScoreError> {
     let store = match store_of(ctx, 10) {
         Ok(store) => store,
-        Err(item) => return Ok(item),
+        Err(item) => return Ok(*item),
     };
     let all = store.campaigns();
     let done: Vec<_> = all

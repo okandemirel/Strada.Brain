@@ -77,7 +77,50 @@ fn every_recorded_case_has_a_test() {
     let recorded = north1::recorded();
     for case in north1::list(&recorded, "cases") {
         let name = north1::text(case, "name");
-        let base = name.rsplit_once(" #").map_or(name.as_str(), |(base, _)| base);
+        let base = name
+            .rsplit_once(" #")
+            .map_or(name.as_str(), |(base, _)| base);
         assert!(NAMES.contains(&base), "no test for {name}");
+    }
+}
+
+fn files_under(dir: &std::path::Path, out: &mut Vec<(std::path::PathBuf, Vec<u8>)>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            files_under(&path, out);
+        } else {
+            out.push((path.clone(), std::fs::read(&path).unwrap()));
+        }
+    }
+}
+
+#[test]
+fn a_run_leaves_every_byte_of_the_memory_directory_as_it_was() {
+    let recorded = north1::recorded();
+    for name in [
+        "opens every database read-only: not one byte of the memory directory changes",
+        "odd: databases in WAL mode without sidecars, and with them held open",
+    ] {
+        let case = north1::list(&recorded, "cases")
+            .iter()
+            .find(|case| north1::text(case, "name") == name)
+            .unwrap();
+        let folder = north1::build(case);
+        let memory = folder.0.join("home/.strada-memory");
+        let snapshot = || {
+            let mut out = Vec::new();
+            files_under(&memory, &mut out);
+            out.sort();
+            out
+        };
+        let before = snapshot();
+        assert!(before.len() >= 3);
+        for run in north1::list(case, "runs") {
+            if run.get("hold").is_none() {
+                north1::tool(&folder, run);
+            }
+        }
+        assert!(snapshot() == before, "{name}: the memory directory changed");
     }
 }

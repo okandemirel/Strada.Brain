@@ -93,9 +93,9 @@ fn config_entries(text: &str) -> Vec<&str> {
     starts
         .iter()
         .enumerate()
-        .filter_map(|(i, &from)| {
-            let to = starts.get(i + 1).copied().unwrap_or(text.len());
-            text.get(from..to)
+        .filter_map(|(i, &from)| match starts.get(i + 1) {
+            Some(&to) => text.get(from..to),
+            None => text.get(from..),
         })
         .collect()
 }
