@@ -1,7 +1,8 @@
 //! `src/learning/feedback/response-attribution.test.ts`.
 //!
 //! The port's cases that used `LearningPipeline` to learn and credit rules store the rules
-//! directly. What the pipeline then does with the event (alpha, beta, trust) is left.
+//! directly. What the pipeline then does with the event (alpha, beta, trust) is
+//! checked for the older-message case in `w12_data1_reaction.rs`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
