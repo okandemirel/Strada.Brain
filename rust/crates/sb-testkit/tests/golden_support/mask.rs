@@ -91,6 +91,11 @@ const RULES: &[(&str, &str)] = &[
     ),
     // A bench of eight hours, said in the first minute after it began or just past that minute.
     ("(?<=(?:in|:) )7h 59m", "8h 0m"),
+    // The day of the run: in the folder of a day's note and where the identity says it was made.
+    ("(knowledge/)\\d{4}-\\d\\d-\\d\\d", "$1<day>"),
+    ("(\\*\\*Created:\\*\\* )\\d{4}-\\d\\d-\\d\\d", "$1<day>"),
+    // After the rule above, which finds an archived answer by that folder.
+    ("(failures/)\\d{4}-\\d\\d-\\d\\d", "$1<day>"),
     // Durations.
     ("(Duration: )\\d+(ms)", "$1<n>$2"),
     ("(\\\\*\"durationMs\\\\*\": ?)\\d+", "$1<n>"),
