@@ -1,0 +1,33 @@
+# Temporary: removed before the branch is merged.
+name: W12-LIVE1
+on:
+  push:
+    branches:
+      - claude/rust-port-closeout-ho0c8s
+    paths:
+      - .github/workflows/w12-live1.yml
+      - rust/**
+permissions:
+  contents: read
+concurrency:
+  group: w12-live1-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sleep 3
+          curl -s --retry 10 --retry-connrefused http://127.0.0.1:11434/api/version
+          echo
+          ollama pull all-minilm 2>&1 | tail -3
+          curl -s http://127.0.0.1:11434/api/embed -d '{"model":"all-minilm","input":["probe"]}' | head -c 300 > probe.txt
+          cat probe.txt
+          echo
+          ffmpeg -version | head -1 || echo no-ffmpeg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe
+          path: probe.txt
