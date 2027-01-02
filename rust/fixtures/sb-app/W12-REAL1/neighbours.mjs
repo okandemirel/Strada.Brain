@@ -112,13 +112,16 @@ async function boot(engine) {
   rmSync(join(home, "strada.log"), { force: true });
   const [program, argv] = command(engine, ["start", "--channel", "cli", "--daemon"]);
   const child = spawn(program, argv, { cwd: join(home, "cwd"), env: environment(engine), stdio: ["pipe", "pipe", "pipe"] });
+  // The logger writes to stdout. Node's warnings and the bridge's words go to stderr and would
+  // land inside an entry wherever the two streams happen to meet.
   let printed = "";
+  let beside = "";
   child.stdout.on("data", (chunk) => (printed += chunk));
-  child.stderr.on("data", (chunk) => (printed += chunk));
+  child.stderr.on("data", (chunk) => (beside += chunk));
   const ended = new Promise((done) => child.on("exit", done));
   const limit = Date.now() + 240_000;
   while (!/FrameworkPromptGenerator wired|Framework knowledge sync failed/.test(printed)) {
-    if (Date.now() > limit || child.exitCode !== null) throw new Error(`${engine}: the sync did not settle\n${printed.slice(-4000)}`);
+    if (Date.now() > limit || child.exitCode !== null) throw new Error(`${engine}: the sync did not settle\n${printed.slice(-4000)}\n${beside.slice(-2000)}`);
     await new Promise((done) => setTimeout(done, 100));
   }
   // A stop the way the terminal sends it; killed after a minute.
@@ -132,8 +135,9 @@ async function boot(engine) {
     // The stop's own words carry no timestamp and hang on the entry before them.
     .map((entry) => entry.replace(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d /, "").split("\n\nReceived SIGINT")[0].trimEnd())
     .filter((entry) => /Framework (sync|drift|knowledge|Knowledge|source)|Git fallback|FrameworkPromptGenerator/.test(entry))
-    // The prompt section lists classes in the file order, so its uncut length moves with it.
-    .map((entry) => entry.replace(/clone-\d+-\d+/g, "clone-<n>").replace(/"untrimmedChars":\d+/, '"untrimmedChars":<n>'));
+    // The prompt section lists classes in the file order and cuts the lists, so both lengths move
+    // with it (the section's text is compared over one database, in the replay test).
+    .map((entry) => entry.replace(/clone-\d+-\d+/g, "clone-<n>").replace(/"(untrimmedChars|chars)":\d+/g, '"$1":<n>'));
 }
 
 /**
