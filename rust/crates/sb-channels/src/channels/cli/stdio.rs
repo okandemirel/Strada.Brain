@@ -239,10 +239,12 @@ impl Lines {
         self.cut.extend_from_slice(chunk);
         let mut text = String::new();
         let mut rest = Vec::new();
-        for part in self.cut.utf8_chunks() {
+        let mut parts = self.cut.utf8_chunks().peekable();
+        while let Some(part) = parts.next() {
             text.push_str(part.valid());
             let bad = part.invalid();
-            if std::str::from_utf8(bad).is_err_and(|e| e.error_len().is_none()) {
+            let unfinished = std::str::from_utf8(bad).is_err_and(|e| e.error_len().is_none());
+            if unfinished && parts.peek().is_none() {
                 rest = bad.to_vec();
             } else if !bad.is_empty() {
                 text.push(char::REPLACEMENT_CHARACTER);
@@ -494,5 +496,20 @@ mod tests {
         let (ended, left) = read(&[(0.0, b"q\xff\xe2\x82"), (200.0, b"\xacw\nz\xe2\x82")]);
         assert_eq!(ended, ["q\u{fffd}\u{20ac}w"]);
         assert_eq!(left, "z");
+    }
+
+    /// What `StringDecoder` makes of the same chunks.
+    #[test]
+    fn a_character_broken_off_inside_a_chunk_is_replaced() {
+        let mut lines = Lines::default();
+        assert_eq!(
+            lines.decode(b"\xff\xe2(x\xf0\x9f\x98"),
+            "\u{fffd}\u{fffd}(x"
+        );
+        assert_eq!(lines.decode(b"a\xc3"), "\u{fffd}a");
+        assert_eq!(
+            lines.decode(b"\xa9\xe2\x82\xe2\x82\xac"),
+            "\u{e9}\u{fffd}\u{20ac}"
+        );
     }
 }
