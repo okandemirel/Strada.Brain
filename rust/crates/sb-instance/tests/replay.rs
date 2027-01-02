@@ -163,9 +163,7 @@ fn the_recorded_port_and_signal_cases_replay_equal() {
     let server = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
     let busy = f64::from(server.local_addr().expect("its address").port());
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-instance/ports.json");
-    let mut cases = load_here(&path).expect("the fixture");
-    // Left out on Windows: a wildcard listen succeeds beside a listener on 127.0.0.1 there.
-    cases.retain(|case| !(cfg!(windows) && case.name == "probe 2"));
+    let cases = load_here(&path).expect("the fixture");
     let report = sb_replay::replay(&cases, |case| run_port(case, busy));
     assert!(report.failed == 0, "ports.json: {report}");
 }

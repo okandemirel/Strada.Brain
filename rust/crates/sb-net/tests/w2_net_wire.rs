@@ -451,48 +451,6 @@ fn replay_side_by_side(certificates: &Certificates, cases: &[Case]) -> Vec<Value
         .collect()
 }
 
-/// `ECONNREFUSED` as libuv numbers it on Windows.
-fn as_windows_errno(case: &mut Case) {
-    let Outcome::Ok(recorded) = &case.expect else {
-        return;
-    };
-    let text = sb_js::json::stringify(recorded).unwrap();
-    if text.contains("\"errno\":-111") {
-        let text = text.replace("\"errno\":-111", "\"errno\":-4078");
-        case.expect = Outcome::Ok(sb_js::json::parse(&text).unwrap());
-    }
-}
-
-/// The `message` of a connection to port 0 refused on Linux: Node names no port that is 0, so no
-/// other refusal reads so.
-const PORT_0_REFUSED: &str = "connect ECONNREFUSED 127.0.0.1";
-
-/// Windows refuses port 0 before anything is asked of it: `WSAEADDRNOTAVAIL`, which libuv numbers
-/// -4090. That error of the recording, and no other, is read so.
-fn port_0_on_windows(value: &Value) -> Value {
-    match value {
-        Value::Array(items) => Value::from(items.iter().map(port_0_on_windows).collect::<Vec<_>>()),
-        Value::Object(members) => {
-            let refused = value
-                .get("message")
-                .and_then(Value::as_str)
-                .is_some_and(|m| m.to_string_lossy() == PORT_0_REFUSED);
-            let mut out = Object::new();
-            for (key, member) in members.iter() {
-                let member = match key.to_string_lossy().as_str() {
-                    "message" if refused => s("connect EADDRNOTAVAIL 127.0.0.1"),
-                    "code" if refused => s("EADDRNOTAVAIL"),
-                    "errno" if refused => Value::from(-4090.0),
-                    _ => port_0_on_windows(member),
-                };
-                out.insert(key.clone(), member);
-            }
-            Value::Object(out)
-        }
-        other => other.clone(),
-    }
-}
-
 #[test]
 fn replays_the_recorded_wire_cases() {
     let certificates = Certificates::new();
@@ -516,15 +474,6 @@ fn replays_the_recorded_wire_cases() {
         // do: these were recorded with nothing there, and the pinned address is 127.0.0.1.
         if cfg!(windows) && std::net::TcpStream::connect("127.0.0.1:80").is_ok() {
             cases.retain(|case| !asks_port_80(&case.input));
-        }
-        // A refused connection's `errno` is this system's: Node on Windows gives libuv's own.
-        if cfg!(windows) {
-            cases.iter_mut().for_each(as_windows_errno);
-            for case in &mut cases {
-                if let Outcome::Ok(recorded) = &case.expect {
-                    case.expect = Outcome::Ok(port_0_on_windows(recorded));
-                }
-            }
         }
         assert!(!cases.is_empty(), "{}: no cases", file.display());
         let mut answers = replay_side_by_side(&certificates, &cases).into_iter();
