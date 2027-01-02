@@ -132,17 +132,17 @@ impl Asking {
     /// Waits until the child stops or ends.
     fn changed(&mut self) -> ExitStatus {
         let pid = libc::pid_t::try_from(self.child.id()).unwrap();
-        let end = Instant::now() + LIMIT;
-        loop {
+        // A minute of looks, however busy the machine is.
+        for _ in 0..6000 {
             let mut status = 0;
             let flags = libc::WUNTRACED | libc::WNOHANG;
             // SAFETY: writes the status of the child of this test.
             if unsafe { libc::waitpid(pid, &raw mut status, flags) } == pid {
                 return ExitStatus::from_raw(status);
             }
-            assert!(Instant::now() < end, "the child neither stopped nor ended");
             std::thread::sleep(Duration::from_millis(10));
         }
+        panic!("the child neither stopped nor ended");
     }
 
     fn resize(&self, columns: u16) {

@@ -157,11 +157,12 @@ impl Pty {
     }
 
     fn finish(&mut self) {
-        let end = Instant::now() + LIMIT;
-        while self.child.try_wait().unwrap().is_none() {
-            assert!(Instant::now() < end, "the child did not end");
-            let _ = self.output.recv_timeout(Duration::from_millis(20));
-        }
+        // A minute of looks, however busy the machine is.
+        let ended = (0..3000).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            self.child.try_wait().unwrap().is_some()
+        });
+        assert!(ended, "the child did not end");
     }
 }
 
@@ -208,10 +209,6 @@ fn a_signal_that_ends_the_process_gives_the_terminal_back() {
     let pid = libc::pid_t::try_from(pty.child.id()).unwrap();
     // SAFETY: a signal to the child that was just started and not yet waited for.
     assert_eq!(unsafe { libc::kill(pid, libc::SIGTERM) }, 0);
-    let end = Instant::now() + LIMIT;
-    while pty.child.try_wait().unwrap().is_none() {
-        assert!(Instant::now() < end, "the child did not end");
-        let _ = pty.output.recv_timeout(Duration::from_millis(20));
-    }
+    pty.finish();
     assert!(gathers_lines(pty.slave.as_raw_fd()));
 }

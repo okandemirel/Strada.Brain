@@ -146,7 +146,7 @@ nodes:
   grammars:
     purpose: "The tree-sitter grammars the app loads, built from the C sources in node_modules."
     entrypoints: ["rust/crates/sb-grammars/src/lib.rs"]
-    depends_on: []
+    depends_on: ["log"]
     contracts: []
     read_when:
       - "an Aborted grammar load"
