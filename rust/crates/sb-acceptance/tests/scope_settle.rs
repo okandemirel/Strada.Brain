@@ -569,7 +569,8 @@ fn names_the_failing_rows_the_check_faults_and_a_refused_run() {
     assert!(lossy(faulted).contains("EF-2"));
     assert!(lossy(admitted).contains("(no-runner)"));
     // Which of these revive twice and then ask a person is the manager's to say: asserted on
-    // these proofs in `sb-campaign`, `the_check_fault_wording_revives_twice_and_then_asks_a_person`.
+    // these proofs in `sb-campaign`,
+    // `the_proofs_the_settle_writes_are_classified_as_the_check_fault_wording`.
 }
 
 #[test]
