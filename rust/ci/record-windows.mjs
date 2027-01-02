@@ -44,6 +44,9 @@ const RECORDERS = [
   ["sb-log", "record-logger.ts", "logger"],
   // The root commands as processes.
   ["sb-app/W10-SWT1", "record.ts", "root"],
+  // `path.join` names the folders of the commands' reports.
+  ["sb-app/W10-CLI1", "record.ts", "cli"],
+  ["sb-app/W10-CLI1", "held-out-record.ts", "held-out"],
   ["sb-app/W10-SET1", "record-doctor.ts", "doctor"],
   ["sb-app/W10-SET1", "record-wizard.ts", "wizard"],
   ["sb-app/W10-SET1", "heldout-doctor.ts", "heldout-doctor"],
