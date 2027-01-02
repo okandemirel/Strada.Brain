@@ -53,7 +53,7 @@ function play(steps: Step[]) {
     let said = s.replaceAll(join(base, "tmp"), "<tmp>").replaceAll(root, "<root>").replaceAll(base, "<base>");
     // The hooks lie elsewhere in the port.
     said = said.replaceAll("<root>/scripts/git-hooks", "<root>/rust/xtask/git-hooks").replaceAll("<root>\\scripts\\git-hooks", "<root>\\rust\\xtask\\git-hooks");
-    if (windows) said = said.replaceAll(slashed, "</base>").replaceAll(base.slice(2), "<rooted>").replaceAll(`${drive}pkg`, "<drive>pkg").replaceAll(system, "<system>");
+    if (windows) said = said.replaceAll(slashed, "</base>").replaceAll(base.slice(2), "<rooted>").replaceAll(slashed.slice(2), "</rooted>").replaceAll(`${drive}pkg`, "<drive>pkg").replaceAll(system, "<system>");
     // `XXXXXX` is what Node shows of a folder it could not make.
     said = said.replace(windows ? /(strada-vitest-batches-|fix-guarded-)(?!XXXXXX\b)\w+/g : /(strada-vitest-batches-|fix-guarded-)\w+/g, "$1<fresh>");
     return said.replace(/\b\d+s\b/g, "<n>s").replace(/ +<n>s/g, " <n>s");
@@ -153,7 +153,7 @@ batches("batches-node-options-in-another-case", options, [batch({ node_options: 
 const where = 'say(report.replace(/batches-\\w+/, "batches-F"));';
 const other: Step[] = [["dir", "base/other"], ["dir", "rel dir"], ["exec", "base/f", ""]];
 batches("batches-temp-slash-at-the-end", where, [batch({ TEMP: "<base>\\other\\" }), batch({ TEMP: "</base>/other/" }), batch({ TEMP: "<base>\\other\\\\" }), batch({ TEMP: "<rooted>/other" })], other);
-batches("batches-temp-empty", where, [batch({ TEMP: "", TMP: "<base>\\other" }), batch({ TEMP: null, tmp: "<base>\\other" }), batch({ temp: "<base>\\other", TMP: "<base>\\tmp" })], other);
+batches("batches-temp-empty", where, [batch({ TEMP: "", TMP: "<base>\\other" }), batch({ TEMP: "", tmp: "<base>\\other" }), batch({ temp: "<base>\\other", TMP: "<base>\\tmp" })], other);
 batches("batches-temp-relative", where, [batch({ TEMP: "rel dir" }), batch({ TEMP: ".\\rel dir\\" }), ["look", "rel dir"]], other);
 batches("batches-temp-gone", where, [batch({ TEMP: "<base>\\gone" }), batch({ TEMP: "gone/too" }), batch({ TEMP: "<base>\\f" })], other);
 batches("batches-report-names", `const here = process.cwd();
@@ -221,8 +221,11 @@ cli("gates-behind-a-link", [...world, ["exec", "base/out/far.test.ts", `// ${MAR
 
 /* ---- fix-guarded ---------------------------------------------------------- */
 
-const VITEST = `import { appendFileSync, existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
-appendFileSync(process.env.LOG, "vitest " + process.argv.slice(2).join(" ") + " | " + lstatSync("node_modules").isSymbolicLink() + " " + readlinkSync("node_modules") + " | " + JSON.stringify(readFileSync("src/a.sh", "utf8")) + "\\n");
+const VITEST = `import { execFileSync } from "node:child_process";
+import { appendFileSync, existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
+// A junction needs no right that a symbolic link does.
+const kind = process.platform !== "win32" ? "link" : execFileSync("cmd.exe", ["/d", "/c", "dir", "/AL"], { encoding: "utf8" }).includes("<JUNCTION>") ? "junction" : "symbolic link";
+appendFileSync(process.env.LOG, "vitest " + process.argv.slice(2).join(" ") + " | " + kind + " " + lstatSync("node_modules").isSymbolicLink() + " " + readlinkSync("node_modules") + " | " + JSON.stringify(readFileSync("src/a.sh", "utf8")) + "\\n");
 process.exit(existsSync("src/red") ? 1 : 0);
 `;
 const fix: Step[] = [["exec", "node_modules/vitest/vitest.mjs", VITEST], ["file", ".gitignore", "node_modules\n"], ["file", "src/a.sh", "1\n"], ["commit", "chore: start"], ["file", "src/a.sh", "2\n"], ["file", "src/a.test.ts", "1"], ["commit", "fix: two"]];

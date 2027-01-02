@@ -103,6 +103,7 @@ impl Played {
             said = said
                 .replace(&self.slashed, "</base>")
                 .replace(&self.rooted, "<rooted>")
+                .replace(&self.rooted.replace('\\', "/"), "</rooted>")
                 .replace(&format!("{}pkg", self.drive), "<drive>pkg")
                 .replace(&self.system, "<system>");
         }
