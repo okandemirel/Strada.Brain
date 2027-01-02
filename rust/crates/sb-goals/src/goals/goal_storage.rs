@@ -142,7 +142,11 @@ fn node_params(root_id: &str, node: &GoalNode) -> Result<Vec<Value>, JsError> {
         number_or_null(node.completed_at),
         Value::Number(node.retry_count.unwrap_or(0.0)),
         Value::Number(node.redecomposition_count.unwrap_or(0.0)),
-        text(node.review_status.unwrap_or(ReviewStatus::None).as_str()),
+        text(
+            node.review_status
+                .as_ref()
+                .map_or("none", ReviewStatus::as_str),
+        ),
         Value::Number(node.review_iterations.unwrap_or(0.0)),
     ])
 }
@@ -195,7 +199,7 @@ fn row_to_node(row: &Object) -> Result<GoalNode, JsError> {
         redecomposition_count: Some(column_number(row, "redecomposition_count").unwrap_or(0.0)),
         review_status: match column_text(row, "review_status") {
             None => Some(ReviewStatus::None),
-            Some(status) => ReviewStatus::parse(&status.to_string_lossy()),
+            Some(status) => Some(ReviewStatus::from_stored(&status.to_string_lossy())),
         },
         review_iterations: Some(column_number(row, "review_iterations").unwrap_or(0.0)),
     })

@@ -66,7 +66,7 @@ fn shown(tree: &GoalTree, base: f64) -> Value {
                     ("redecompositionCount", count(n.redecomposition_count)),
                     (
                         "reviewStatus",
-                        or_null(n.review_status, |s| s.as_str().into()),
+                        or_null(n.review_status.as_ref(), |s| s.as_str().into()),
                     ),
                     ("reviewIterations", count(n.review_iterations)),
                 ])

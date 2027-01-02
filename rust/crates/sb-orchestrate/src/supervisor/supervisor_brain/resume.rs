@@ -237,7 +237,7 @@ impl SupervisorBrain {
                             retry_count: node.and_then(|n| n.retry_count),
                             redecomposition_count: node.and_then(|n| n.redecomposition_count),
                             review_status: node
-                                .and_then(|n| n.review_status)
+                                .and_then(|n| n.review_status.as_ref())
                                 .map(|s| s.as_str().into()),
                             review_iterations: node.and_then(|n| n.review_iterations),
                         },

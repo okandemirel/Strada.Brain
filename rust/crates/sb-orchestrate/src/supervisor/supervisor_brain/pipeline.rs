@@ -694,7 +694,7 @@ impl SupervisorBrain {
                         error: Some(why.into()),
                         retry_count: node.retry_count,
                         redecomposition_count: node.redecomposition_count,
-                        review_status: node.review_status.map(|s| s.as_str().into()),
+                        review_status: node.review_status.as_ref().map(|s| s.as_str().into()),
                         review_iterations: node.review_iterations,
                     },
                 );

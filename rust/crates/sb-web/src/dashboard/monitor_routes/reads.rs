@@ -400,8 +400,8 @@ fn read_tasks(
                     (
                         "reviewStatus",
                         node.review_status
-                            .unwrap_or(ReviewStatus::None)
-                            .as_str()
+                            .as_ref()
+                            .map_or("none", ReviewStatus::as_str)
                             .into(),
                     ),
                     ("depth", number(node.depth)),

@@ -34,16 +34,47 @@ str_union!(GoalStatus {
     Skipped = "skipped",
 });
 
-str_union!(
-    /// The review column of the monitor: display state a person drives.
-    ReviewStatus {
-        None = "none",
-        SpecReview = "spec_review",
-        QualityReview = "quality_review",
-        ReviewPassed = "review_passed",
-        ReviewStuck = "review_stuck",
+/// The review column of the monitor: display state a person drives.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ReviewStatus {
+    None,
+    SpecReview,
+    QualityReview,
+    ReviewPassed,
+    ReviewStuck,
+    /// A stored text that is none of these: it is handed on and written back as it stands.
+    Other(String),
+}
+
+impl ReviewStatus {
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::None => "none",
+            Self::SpecReview => "spec_review",
+            Self::QualityReview => "quality_review",
+            Self::ReviewPassed => "review_passed",
+            Self::ReviewStuck => "review_stuck",
+            Self::Other(text) => text,
+        }
     }
-);
+
+    /// What a row's text says.
+    pub fn from_stored(text: &str) -> Self {
+        match text {
+            "none" => Self::None,
+            "spec_review" => Self::SpecReview,
+            "quality_review" => Self::QualityReview,
+            "review_passed" => Self::ReviewPassed,
+            "review_stuck" => Self::ReviewStuck,
+            other => Self::Other(other.to_owned()),
+        }
+    }
+
+    /// One of the five the code itself writes.
+    pub fn parse(text: &str) -> Option<Self> {
+        Some(Self::from_stored(text)).filter(|status| !matches!(status, Self::Other(_)))
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct GoalNode {

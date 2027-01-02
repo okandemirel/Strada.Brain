@@ -55,7 +55,7 @@ fn shown(tree: &sb_contracts::goals::types::GoalTree, now: f64) -> Value {
             ("updatedAt", number(n.updated_at - now)),
             (
                 "reviewStatus",
-                or_null(n.review_status, |s| s.as_str().into()),
+                or_null(n.review_status.as_ref(), |s| s.as_str().into()),
             ),
             ("reviewIterations", or_null(n.review_iterations, number)),
         ])

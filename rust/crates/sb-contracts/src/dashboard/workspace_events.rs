@@ -64,8 +64,8 @@ pub fn goal_tree_to_dag_payload(goal_tree: &GoalTree, conversation_id: Option<&s
             status: node.status.as_str().to_owned(),
             review_status: node
                 .review_status
-                .unwrap_or(ReviewStatus::None)
-                .as_str()
+                .as_ref()
+                .map_or("none", ReviewStatus::as_str)
                 .to_owned(),
             depth: node.depth,
             depends_on: node.depends_on.clone(),

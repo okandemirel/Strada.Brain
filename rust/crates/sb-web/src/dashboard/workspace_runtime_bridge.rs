@@ -41,8 +41,10 @@ fn app_thrown(error: AppError) -> Thrown {
     Thrown(error.message)
 }
 
-fn review_status(node: &GoalNode) -> &'static str {
-    node.review_status.unwrap_or(ReviewStatus::None).as_str()
+fn review_status(node: &GoalNode) -> &str {
+    node.review_status
+        .as_ref()
+        .map_or("none", ReviewStatus::as_str)
 }
 
 struct Bridge {
