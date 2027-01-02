@@ -66,6 +66,8 @@ pub struct HostOptions {
     pub process: Rc<SystemProcess>,
     /// The global `fetch`: `Rc::new(sb_net::net::Client::global())` in the product.
     pub http: Rc<dyn Fetch>,
+    /// `process.env` as the skills write it: [`ProcessEnv::process`] in the product.
+    pub skill_env: Rc<ProcessEnv>,
 }
 
 /// The product's platform objects.
@@ -78,6 +80,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         cwd,
         process,
         http,
+        skill_env,
     } = options;
     let shared = Rc::new(env.clone());
     let db = Db::spawn().map_err(|e| AppError::new(e.to_string()))?;
@@ -103,9 +106,13 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         },
     };
 
-    let skill_env =
-        ProcessEnv::from_entries(env.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
-    let world = World::system(skill_env.clone(), db.clone());
+    // One host, made before any skill is loaded: `process.execPath` does not change.
+    let env_host = EnvHost::system(skill_env.clone());
+    let world = World {
+        env: skill_env.clone(),
+        host: env_host.clone(),
+        db: db.clone(),
+    };
 
     let channel_env = env.clone();
     // Slack reads `process.env` for itself; `SlackDeps::process` takes this process's own.
@@ -188,7 +195,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let importer: Rc<dyn ToolModuleImporter> = Rc::new(NodeToolModuleImporter::new(
         helper.clone(),
         &bundled_dir,
-        EnvHost::system(skill_env.clone()),
+        env_host.clone(),
     ));
     let create_skill_manager = Rc::new(move || {
         SkillManager::new(LoaderWorld {
@@ -200,7 +207,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
 
     let audio = AudioServices {
         engine: LocalSttEngine::new(
-            EnvHost::system(skill_env.clone()),
+            env_host.clone(),
             Rc::new(NodeSttModules::new(helper.clone())),
         ),
         net: speech.clone(),
@@ -227,14 +234,14 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let updater_dir = module_dir.clone();
     let machine = Rc::new(move || crate::core::auto_updater::Machine {
         env: updater_env.clone(),
-        host: EnvHost::system(skill_env.clone()),
+        host: env_host.clone(),
         pid: f64::from(std::process::id()),
         module_dir: updater_dir.clone(),
         terminate_self: Rc::new(|| kill_self("SIGTERM")),
     });
 
     let skill_world = world.clone();
-    let key_env = env.clone();
+    let key_env = skill_env.clone();
     let tool_speech = speech;
     let tool_host = ToolHost {
         plugins: Rc::new(HelperPlugins(helper.clone())),
@@ -242,7 +249,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         browser: Rc::new(|| Ok(sb_browser::playwright::product_deps())),
         speech: Rc::new(move || Ok(tool_speech.clone())),
         create_skill: Rc::new(move || skill_world.clone()),
-        openai_api_key: Rc::new(move || key_env.get("OPENAI_API_KEY").cloned()),
+        openai_api_key: Rc::new(move || key_env.get("OPENAI_API_KEY")),
         dotnet_available: Rc::new(is_dotnet_cli_available),
     };
 

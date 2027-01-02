@@ -107,8 +107,7 @@ pub async fn run(cli: Rc<Cli>, name: &'static str, argv: Vec<String>) -> Result<
             crate::metrics::metrics_cli::run_cross_session(&argv, widths, &mut console, &storage)
         }
         _ => {
-            let process_env =
-                ProcessEnv::from_entries(env.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+            let process_env = ProcessEnv::process();
             let built = sb_js::path::dirname(&cli.module_dir);
             let bundled_dir = sb_js::path::join(&[&built, "skills", "bundled"]);
             let helper = Helper::new(HelperSpec {

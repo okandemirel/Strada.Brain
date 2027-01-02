@@ -94,6 +94,7 @@ fn host(dirs: &Dirs) -> BootHost {
     let repository = repository.to_str().unwrap();
     let env = sb_log::runtime_paths::process_env();
     let mut host = product_host(HostOptions {
+        skill_env: sb_extensions::env::ProcessEnv::process(),
         process: Rc::new(SystemProcess::new(env.clone())),
         env,
         module_dir: format!("{repository}/src/core"),

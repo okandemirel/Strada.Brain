@@ -1185,7 +1185,7 @@ fn deployment(dir: &TempDir, configure: impl FnOnce(&mut Config)) -> Deployment 
         task_manager: task_manager.clone(),
         daemon_context: daemon_context.clone(),
         host: Rc::new(sb_proc::host::SystemHost::default()),
-        env: Default::default(),
+        env: Rc::new(Default::default),
     };
     Deployment {
         root,
@@ -1263,7 +1263,7 @@ fn returns_deployment_executor_and_readiness_checker_from_deps_factories() {
                         handle,
                         options,
                         Rc::new(sb_proc::host::SystemHost::default()),
-                        Rc::new(Default::default()),
+                        Rc::new(Default::default),
                     )
                     .map_err(|e| AppError::new(e.to_string()))?,
                 );

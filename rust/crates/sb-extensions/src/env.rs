@@ -4,13 +4,17 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use sb_js::trim;
+use sb_log::runtime_paths::{self, same_name};
 use sb_proc::host::{Child, Host, Listener, ProcError, SpawnSpec, SystemHost};
 
 use crate::skills::skill_gating::OBJECT_MEMBERS;
 
 #[derive(Default)]
 pub struct ProcessEnv {
-    vars: RefCell<Vec<(String, String)>>,
+    /// `None` reads and writes what every part of this program reads: the laid environment of
+    /// `sb_log::runtime_paths`. `Some` is an environment of its own.
+    vars: Option<RefCell<Vec<(String, String)>>>,
 }
 
 /// What C reads of a string: up to a NUL.
@@ -29,36 +33,29 @@ fn inherited(key: &str) -> Option<String> {
 }
 
 impl ProcessEnv {
-    /// A copy of this process's environment.
-    pub fn from_process() -> Rc<Self> {
-        let vars = sb_log::runtime_paths::env_vars()
-            .into_iter()
-            .map(|(k, v)| {
-                (
-                    k.to_string_lossy().into_owned(),
-                    v.to_string_lossy().into_owned(),
-                )
-            })
-            .collect();
-        Rc::new(ProcessEnv {
-            vars: RefCell::new(vars),
-        })
+    /// `process.env` of this program.
+    pub fn process() -> Rc<Self> {
+        Rc::new(ProcessEnv { vars: None })
     }
 
     pub fn from_entries(entries: Vec<(String, String)>) -> Rc<Self> {
         Rc::new(ProcessEnv {
-            vars: RefCell::new(entries),
+            vars: Some(RefCell::new(entries)),
         })
     }
 
     /// `process.env[key]`, as text: a variable, else what every object inherits.
     pub fn get(&self, key: &str) -> Option<String> {
-        self.vars
-            .borrow()
-            .iter()
-            .find(|(k, _)| k == c_string(key))
-            .map(|(_, v)| v.clone())
-            .or_else(|| inherited(key))
+        let name = c_string(key);
+        match &self.vars {
+            Some(vars) => vars
+                .borrow()
+                .iter()
+                .find(|(k, _)| same_name(k, name))
+                .map(|(_, v)| v.clone()),
+            None => runtime_paths::env_var(name),
+        }
+        .or_else(|| inherited(key))
     }
 
     /// `process.env[key] = value`: `setenv`, which reads up to a NUL and leaves out a name it
@@ -68,8 +65,12 @@ impl ProcessEnv {
         if key.is_empty() || key.contains('=') {
             return;
         }
-        let mut vars = self.vars.borrow_mut();
-        match vars.iter_mut().find(|(k, _)| k == key) {
+        let Some(vars) = &self.vars else {
+            runtime_paths::set_env_var(key, value);
+            return;
+        };
+        let mut vars = vars.borrow_mut();
+        match vars.iter_mut().find(|(k, _)| same_name(k, key)) {
             Some((_, old)) => value.clone_into(old),
             None => vars.push((key.to_owned(), value.to_owned())),
         }
@@ -77,11 +78,25 @@ impl ProcessEnv {
 
     pub fn remove(&self, key: &str) {
         let key = c_string(key);
-        self.vars.borrow_mut().retain(|(k, _)| k != key);
+        match &self.vars {
+            Some(vars) => vars.borrow_mut().retain(|(k, _)| !same_name(k, key)),
+            None => runtime_paths::remove_env_var(key),
+        }
     }
 
     pub fn entries(&self) -> Vec<(String, String)> {
-        self.vars.borrow().clone()
+        match &self.vars {
+            Some(vars) => vars.borrow().clone(),
+            None => runtime_paths::env_vars()
+                .into_iter()
+                .map(|(k, v)| {
+                    (
+                        k.to_string_lossy().into_owned(),
+                        v.to_string_lossy().into_owned(),
+                    )
+                })
+                .collect(),
+        }
     }
 }
 
@@ -92,10 +107,15 @@ pub struct EnvHost {
 }
 
 impl EnvHost {
+    /// `process.execPath` is the Node that `STRADA_NODE_PATH` names when this is made.
     pub fn system(env: Rc<ProcessEnv>) -> Rc<Self> {
+        let inner = match env.get("STRADA_NODE_PATH").filter(|n| !trim(n).is_empty()) {
+            Some(node) => SystemHost::with_exec_path(node),
+            None => SystemHost::default(),
+        };
         Rc::new(EnvHost {
             env,
-            inner: Rc::new(SystemHost::default()),
+            inner: Rc::new(inner),
         })
     }
 }

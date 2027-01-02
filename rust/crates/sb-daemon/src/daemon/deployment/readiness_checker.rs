@@ -17,6 +17,9 @@ use super::deployment_types::{DeployError, DeploymentConfig, ReadinessResult};
 use super::logger::{DeployLogger, meta};
 use super::validate_script_path::{resolve, validate_script_path};
 
+/// `process.env` as it stands when asked.
+pub type ProcessEnvSource = Rc<dyn Fn() -> Env>;
+
 /// `process.env` as an `env` option, the names sorted: the map has no order of its own.
 fn env_object(env: &Env) -> Vec<(String, Option<String>)> {
     let mut entries: Vec<(String, Option<String>)> = env
@@ -32,7 +35,7 @@ struct Inner {
     project_root: String,
     logger: Rc<dyn DeployLogger>,
     host: Rc<dyn Host>,
-    env: Rc<Env>,
+    env: ProcessEnvSource,
     cached_result: RefCell<Option<ReadinessResult>>,
 }
 
@@ -46,7 +49,7 @@ impl ReadinessChecker {
         project_root: &str,
         logger: Rc<dyn DeployLogger>,
         host: Rc<dyn Host>,
-        env: Rc<Env>,
+        env: ProcessEnvSource,
     ) -> Self {
         ReadinessChecker(Rc::new(Inner {
             config,
@@ -156,7 +159,7 @@ impl ReadinessChecker {
                 command,
                 args: Some(args),
                 cwd: inner.project_root.clone(),
-                env: Some(env_object(&inner.env)),
+                env: Some(env_object(&(inner.env)())),
                 timeout_ms: inner.config.test_timeout_ms,
                 max_output_chars: 10.0 * 1024.0,
                 kill_tree_on_exit: true,
@@ -271,7 +274,7 @@ impl ReadinessChecker {
             &args,
             SpawnOptions {
                 cwd: Some(self.0.project_root.clone()),
-                env: ChildEnv::Object(env_object(&self.0.env)),
+                env: ChildEnv::Object(env_object(&(self.0.env)())),
                 detached: false,
                 windows_hide: false,
                 stdio: Stdio::Output,

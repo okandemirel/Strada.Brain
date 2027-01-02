@@ -613,7 +613,11 @@ pub async fn compose_daemon(
         task_manager: tasks.runtime.task_manager.clone(),
         daemon_context: context.clone(),
         host: (host.machine)().host,
-        env: (*host.env).clone(),
+        // `process.env` as it stands at each run, what the skills set included.
+        env: {
+            let machine = (host.machine)().host;
+            Rc::new(move || machine.env().into_iter().collect())
+        },
     };
     started(async move {
         Ok::<_, AppError>(initialize_deployment_stage(params, &Default::default()).await)

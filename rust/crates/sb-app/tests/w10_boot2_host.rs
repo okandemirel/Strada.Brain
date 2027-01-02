@@ -20,6 +20,9 @@ use sb_net::net::Client;
 fn options(home: &str) -> HostOptions {
     let env: Env = [("HOME".to_owned(), home.to_owned())].into_iter().collect();
     HostOptions {
+        skill_env: sb_extensions::env::ProcessEnv::from_entries(
+            env.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        ),
         process: Rc::new(SystemProcess::new(env.clone())),
         env,
         install_root: home.to_owned(),

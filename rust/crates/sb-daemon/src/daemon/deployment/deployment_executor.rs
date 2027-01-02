@@ -6,7 +6,6 @@ use std::rc::Rc;
 use sb_contracts::LocalFuture;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_log::runtime_paths::Env;
 use sb_proc::daemon::deployment::bounded_process::{
     BoundedProcessOptions, run_bounded_process_with,
 };
@@ -18,6 +17,7 @@ use super::deployment_types::{
     CircuitState, DeployError, DeployResult, DeploymentConfig, DeploymentLogEntry, DeploymentStats,
 };
 use super::logger::{DeployLogger, meta};
+use super::readiness_checker::ProcessEnvSource;
 use super::validate_script_path::{resolve, validate_script_path};
 use crate::daemon::security::approval_queue::random_uuid;
 
@@ -83,7 +83,7 @@ struct Inner {
     db: Db,
     connection: Handle,
     host: Rc<dyn Host>,
-    env: Rc<Env>,
+    env: ProcessEnvSource,
     active_process: RefCell<Option<Rc<dyn Child>>>,
     active_proposal_id: RefCell<Option<String>>,
     deployment_in_progress: Cell<bool>,
@@ -129,7 +129,7 @@ impl DeploymentExecutor {
         connection: Handle,
         options: DeploymentExecutorOptions,
         host: Rc<dyn Host>,
-        env: Rc<Env>,
+        env: ProcessEnvSource,
     ) -> Result<Self, DeployError> {
         let executor = DeploymentExecutor(Rc::new(Inner {
             config,
@@ -576,12 +576,11 @@ impl DeploymentExecutor {
     /// The environment of a script: an allowlist, never the whole of `process.env`.
     fn script_env(&self, proposal: &Proposal) -> Vec<(String, Option<String>)> {
         let windows = self.0.host.platform() == "win32";
+        let env = (self.0.env)();
         let inherited = |name: &str, fallback: &str| {
-            let value = self.0.env.get(name).or_else(|| {
+            let value = env.get(name).or_else(|| {
                 // Windows reads `process.env` without regard to case.
-                self.0
-                    .env
-                    .iter()
+                env.iter()
                     .filter(|(key, _)| windows && key.eq_ignore_ascii_case(name))
                     .min_by_key(|(key, _)| key.as_str())
                     .map(|(_, value)| value)

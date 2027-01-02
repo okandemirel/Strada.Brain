@@ -944,7 +944,7 @@ fn initializes_deployment_wiring_and_preserves_warning_only_script_validation() 
                             handle,
                             options,
                             Rc::new(sb_proc::host::SystemHost::default()),
-                            Rc::new(Default::default()),
+                            Rc::new(Default::default),
                         )
                         .map_err(|e| AppError::new(e.to_string()))?,
                     );
@@ -976,7 +976,7 @@ fn initializes_deployment_wiring_and_preserves_warning_only_script_validation() 
                 task_manager: task_manager.clone(),
                 daemon_context: context.clone(),
                 host: Rc::new(sb_proc::host::SystemHost::default()),
-                env: Default::default(),
+                env: Rc::new(Default::default),
             },
             &deps,
         )
@@ -1095,7 +1095,7 @@ fn registers_dashboard_post_boot_integrations_from_shared_services() {
                 task_manager: agents.task_manager.clone(),
                 daemon_context: agents.daemon_context.clone(),
                 host: Rc::new(sb_proc::host::SystemHost::default()),
-                env: Default::default(),
+                env: Rc::new(Default::default),
             },
             &DeploymentStageDeps {
                 create_readiness_checker: Some(Box::new(|_, _| Ok(Rc::new(BadPath)))),

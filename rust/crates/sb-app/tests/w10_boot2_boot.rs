@@ -113,6 +113,7 @@ fn host(console: &Rc<Console>) -> BootHost {
     let root = repository().to_str().unwrap().to_owned();
     let env = sb_log::runtime_paths::process_env();
     let mut host = product_host(HostOptions {
+        skill_env: sb_extensions::env::ProcessEnv::process(),
         process: Rc::new(SystemProcess::new(env.clone())),
         env,
         module_dir: format!("{root}/src/core"),

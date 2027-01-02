@@ -27,7 +27,7 @@ use sb_daemon::daemon::deployment::deployment_executor::{
 };
 use sb_daemon::daemon::deployment::logger::DeployLogger;
 use sb_daemon::daemon::deployment::logger::Logged;
-use sb_daemon::daemon::deployment::readiness_checker::ReadinessChecker;
+use sb_daemon::daemon::deployment::readiness_checker::{ProcessEnvSource, ReadinessChecker};
 use sb_daemon::daemon::heartbeat_loop::{
     ConsolidationCycle, ConsolidationEngine, DeployTrigger as LoopDeployTrigger, HeartbeatLoop,
 };
@@ -1203,7 +1203,7 @@ pub struct DeploymentParams {
     pub daemon_context: Rc<RefCell<DaemonContext>>,
     /// Spawns the deploy commands.
     pub host: Rc<dyn sb_proc::host::Host>,
-    pub env: Env,
+    pub env: ProcessEnvSource,
 }
 
 pub async fn initialize_deployment_stage(
@@ -1236,7 +1236,7 @@ async fn deployment(
     let config = params.config.clone();
     let logger = params.logger;
     let deploy_logger: Rc<dyn DeployLogger> = Rc::new(StageDeployLogger(logger));
-    let env = Rc::new(params.env.clone());
+    let env = params.env.clone();
     let project_root = config.unity_project_path.as_str();
     let deployment_config = config.deployment.clone();
 

@@ -551,6 +551,12 @@ pub async fn run_golden(request: GoldenRequest) -> Result<GoldenOutcome, Testkit
     // A fresh host has its own provider health: nothing an earlier run recorded cools a
     // provider down.
     let host = product_host(HostOptions {
+        skill_env: sb_extensions::env::ProcessEnv::from_entries(
+            process
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        ),
         process: Rc::new(SystemProcess::new(process.clone())),
         env: process,
         module_dir: format!("{repo}/src/core"),

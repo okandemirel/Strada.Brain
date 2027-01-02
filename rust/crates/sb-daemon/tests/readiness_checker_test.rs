@@ -13,7 +13,13 @@ use sb_rt::sleep;
 
 fn case(config: DeploymentConfig, scripts: Vec<Script>) -> (ReadinessChecker, Rc<FakeHost>) {
     let host = FakeHost::with(scripts);
-    let checker = ReadinessChecker::new(config, "/project", logs(), host.clone(), Rc::default());
+    let checker = ReadinessChecker::new(
+        config,
+        "/project",
+        logs(),
+        host.clone(),
+        Rc::new(Default::default),
+    );
     (checker, host)
 }
 
@@ -195,7 +201,13 @@ fn caps_stderr_accumulation_on_a_chatty_failing_command() {
         let noisy = says("", &"x".repeat(200 * 2048), 1);
         let host = FakeHost::with(vec![noisy, git, branch]);
         let log = logs();
-        let checker = ReadinessChecker::new(with, "/project", log.clone(), host, Rc::default());
+        let checker = ReadinessChecker::new(
+            with,
+            "/project",
+            log.clone(),
+            host,
+            Rc::new(Default::default),
+        );
         assert!(!check(&checker).await.test_passed);
         let message = format!("Test command failed with exit code 1: {}", "x".repeat(200));
         assert!(log.meta("warn", &message).is_some());
@@ -261,7 +273,7 @@ fn in_project(project: &Project) -> ReadinessChecker {
         &project.root(),
         logs(),
         FakeHost::with(vec![]),
-        Rc::default(),
+        Rc::new(Default::default),
     )
 }
 

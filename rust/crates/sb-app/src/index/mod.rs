@@ -251,6 +251,7 @@ fn product_boot() -> start::Boot {
                 cwd: modules::current_dir(),
                 process: cli.process.clone(),
                 http: Rc::new(sb_net::net::Client::global()),
+                skill_env: sb_extensions::env::ProcessEnv::process(),
             })?;
             let app = crate::core::bootstrap::bootstrap(options, Rc::new(host)).await?;
             Ok(start::Running {

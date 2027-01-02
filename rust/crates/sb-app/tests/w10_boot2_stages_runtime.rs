@@ -1586,7 +1586,7 @@ fn deployment_is_wired_into_the_daemon_context_and_a_script_that_cannot_run_only
                 task_manager: task_manager.clone(),
                 daemon_context: daemon_context.clone(),
                 host: Rc::new(sb_proc::host::SystemHost::default()),
-                env: Default::default(),
+                env: Rc::new(Default::default),
             },
             &DeploymentStageDeps {
                 register_deploy_approval_bridge: Some(Box::new(|_, _, _| {})),

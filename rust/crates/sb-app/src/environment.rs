@@ -27,6 +27,8 @@ pub fn adopt(env: &Env) {
 /// from: the names the setup owns and the ones the save removed are dropped, and the `.env` at
 /// `path` overrides the rest.
 pub fn reload(env: &mut Env, path: &str, removed_keys: &[String]) -> Result<(), EncryptedVault> {
+    // The variables the skills set are in `process.env`, which the reload writes into.
+    runtime_paths::replay_env_changes(env);
     let done = reload_env_after_setup(ReloadEnvOptions {
         path,
         env,

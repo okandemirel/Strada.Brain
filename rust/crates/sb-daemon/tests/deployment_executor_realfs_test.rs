@@ -40,7 +40,7 @@ fn executor_on(
         database.1.clone(),
         options,
         Rc::new(SystemHost::default()),
-        Rc::new(std::env::vars().collect()),
+        Rc::new(|| std::env::vars().collect()),
     )
     .unwrap()
 }

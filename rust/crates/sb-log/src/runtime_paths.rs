@@ -62,11 +62,13 @@ struct Laid {
     removed: BTreeSet<String>,
     /// The whole environment as the first lay left it.
     loaded: Option<Env>,
+    /// What [`set_env_var`] and [`remove_env_var`] did, in order: `None` is a delete.
+    changed: Vec<(String, Option<String>)>,
 }
 
 /// Whether two names are the same variable: to Windows, and so to its `process.env`, letter case
 /// says nothing.
-fn same_name(a: &str, b: &str) -> bool {
+pub fn same_name(a: &str, b: &str) -> bool {
     if cfg!(windows) {
         a.eq_ignore_ascii_case(b)
     } else {
@@ -106,6 +108,40 @@ pub fn lay_env(env: &Env, removed: &[String]) {
     if laid.loaded.is_none() {
         let loaded = text_env(vars_of(&laid));
         laid.loaded = Some(loaded);
+    }
+}
+
+/// `process.env[name] = value`, after the program started. [`loaded_env`] and the values of the
+/// start stay what they were.
+pub fn set_env_var(name: &str, value: &str) {
+    let mut laid = LAID.write().unwrap_or_else(PoisonError::into_inner);
+    // The spelling already there stays.
+    let name = vars_of(&laid)
+        .into_iter()
+        .map(|(given, _)| given.to_string_lossy().into_owned())
+        .find(|given| same_name(given, name))
+        .unwrap_or_else(|| name.to_owned());
+    laid.removed.retain(|gone| !same_name(gone, &name));
+    laid.set.insert(name.clone(), value.to_owned());
+    laid.changed.push((name, Some(value.to_owned())));
+}
+
+/// `delete process.env[name]`.
+pub fn remove_env_var(name: &str) {
+    let mut laid = LAID.write().unwrap_or_else(PoisonError::into_inner);
+    laid.set.retain(|given, _| !same_name(given, name));
+    laid.removed.insert(name.to_owned());
+    laid.changed.push((name.to_owned(), None));
+}
+
+/// Writes what [`set_env_var`] and [`remove_env_var`] did so far into `env`, a map the program
+/// kept of `process.env`.
+pub fn replay_env_changes(env: &mut Env) {
+    for (name, value) in &laid().changed {
+        env.retain(|given, _| !same_name(given, name));
+        if let Some(value) = value {
+            env.insert(name.clone(), value.clone());
+        }
     }
 }
 

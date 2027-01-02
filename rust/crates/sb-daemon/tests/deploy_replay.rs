@@ -394,7 +394,10 @@ impl World {
                 circuit_state: Some(Box::new(move || breaker.get_state())),
             },
             self.host.clone(),
-            Rc::clone(&self.env),
+            {
+                let env = Rc::clone(&self.env);
+                Rc::new(move || (*env).clone())
+            },
         )
     }
 
@@ -839,13 +842,11 @@ fn build(
         listeners.push(deploy_edges::approve_at_once(&bus, &queue));
     }
     let breaker = Rc::new(CircuitBreaker::new(2.0, 3_600_000.0, 3_600_000.0));
-    let checker = ReadinessChecker::new(
-        config.clone(),
-        &project_root,
-        log.clone(),
-        host.clone(),
-        Rc::clone(&env),
-    );
+    let checker =
+        ReadinessChecker::new(config.clone(), &project_root, log.clone(), host.clone(), {
+            let env = Rc::clone(&env);
+            Rc::new(move || (*env).clone())
+        });
     let registered = !member(input, "steps")
         .and_then(Value::as_array)
         .unwrap()

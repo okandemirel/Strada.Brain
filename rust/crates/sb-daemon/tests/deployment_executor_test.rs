@@ -37,7 +37,7 @@ fn case(config: DeploymentConfig, scripts: Vec<Script>) -> Case {
         connection,
         DeploymentExecutorOptions::default(),
         host.clone(),
-        Rc::default(),
+        Rc::new(Default::default),
     )
     .unwrap();
     Case {

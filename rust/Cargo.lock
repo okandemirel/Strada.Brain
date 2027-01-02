@@ -2926,6 +2926,7 @@ dependencies = [
  "sb-config",
  "sb-contracts",
  "sb-engine",
+ "sb-extensions",
  "sb-js",
  "sb-kernel",
  "sb-log",
