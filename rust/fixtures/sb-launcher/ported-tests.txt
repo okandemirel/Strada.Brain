@@ -51,9 +51,9 @@ generates Windows launchers in %LOCALAPPDATA%\\Strada\\bin and keeps PATH update
 
 # src/tests/integration/entry-guard-symlink.test.ts
 # The launcher's own symlink cases are the last two of source-launcher.test.ts above.
-left	scripts/restore.mjs runs when started by a symlinked path	the port is a library function (`run_restore_cli`, sb-backup) that no binary calls: nothing to start through a link
-left	src/core/database-backup.ts runs when started by a symlinked path	the port is a library function (`run_backup_cli`, sb-backup) that no binary calls: nothing to start through a link
-left	src/core/backup-roots.ts runs when started by a symlinked path	the port is sb-backup, which no binary calls: nothing to start through a link
+scripts/restore.mjs runs when started by a symlinked path	sb-app/tests/w12_back1_commands.rs::the_programs_run_when_started_through_a_link	unix; the program's own hidden command (W12-BACK1)
+src/core/database-backup.ts runs when started by a symlinked path	sb-app/tests/w12_back1_commands.rs::the_programs_run_when_started_through_a_link	unix; the program's own hidden command (W12-BACK1)
+src/core/backup-roots.ts runs when started by a symlinked path	sb-app/tests/w12_back1_commands.rs::the_programs_run_when_started_through_a_link	unix; the program's own hidden command (W12-BACK1)
 scripts/audit-env-coverage.mjs runs when started by a symlinked path	sb-devtools/tests/original_cases_test.rs::the_env_audit_runs_when_started_by_a_symlinked_path
 scripts/ci/live-verify-weights.mjs runs when started by a symlinked path	sb-devtools/tests/live_verify_weights_test.rs::scripts_ci_live_verify_weights_mjs_runs_when_started_by_a_symlinked_path	unix; the direct-execution check itself is left out (W11-09)
 scripts/ci/live-verify-providers.mjs runs when started by a symlinked path	sb-devtools/tests/live_verify_providers_test.rs::scripts_ci_live_verify_providers_mjs_runs_when_started_by_a_symlinked_path	unix; the direct-execution check itself is left out (W11-09)

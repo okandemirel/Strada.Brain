@@ -314,6 +314,17 @@ fn the_programs_run_when_started_through_a_link() {
         String::from_utf8_lossy(&ran.stderr),
         "usage: backup-roots (takes no arguments; reads the runtime's environment)\n"
     );
+    for program in ["backup", "restore"] {
+        let line = json::parse(&format!(r#"{{"program":"{program}","argv":["--help"]}}"#)).unwrap();
+        let through = world.run(&link, &line);
+        let direct = world.run(PROGRAM, &line);
+        assert!(!direct.stdout.is_empty() || !direct.stderr.is_empty());
+        assert_eq!(
+            (through.status.code(), through.stdout, through.stderr),
+            (direct.status.code(), direct.stdout, direct.stderr),
+            "{program}"
+        );
+    }
 }
 
 /// The commands are the program's own, whichever engine is asked for.
