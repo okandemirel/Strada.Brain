@@ -3,6 +3,8 @@
 
 #![allow(dead_code, clippy::unwrap_used, clippy::disallowed_methods)]
 
+pub mod query;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 

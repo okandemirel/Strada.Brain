@@ -1,0 +1,314 @@
+[
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":[\"\\ufeff\\ud800\\u00a0\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"\\ud800\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":[\"\\ufeff\\ud800\\u00a0\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"\\ud800\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"\\ufeff\\ud800\\u00a0\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"focusFiles\":[\"\\ud800\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"\\ufeff\\ud800\\u00a0\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"focusFiles\":[\"\\ud800\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"\\ufeff\\ud800\\u00a0\"],\"langFilter\":[\"\\ud83d\",\"\\ude00\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"\\ud83d\",\"\\ude00\"],\"focusFiles\":[\"\\ud800\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"\\ufeff\\ud800\\u00a0\"],\"langFilter\":[\"\\ud83d\",\"\\ude00\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"\\ud83d\",\"\\ude00\"],\"focusFiles\":[\"\\ud800\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":[\"\\ud83d\",\"\\ude00\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"\\ud83d\",\"\\ude00\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":[\"\\ud83d\",\"\\ude00\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"\\ud83d\",\"\\ude00\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"\\ud83d\",\"\\ude00\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"focusFiles\":[\"\\ud83d\",\"\\ude00\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"\\ud83d\",\"\\ude00\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"focusFiles\":[\"\\ud83d\",\"\\ude00\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"\\ud83d\",\"\\ude00\"],\"langFilter\":[\"\\ud83d \\ude00\",\"\\u2028\\udfff\\u2029x\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"\\ud83d \\ude00\",\"\\udfff x\"],\"focusFiles\":[\"\\ud83d\",\"\\ude00\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"\\ud83d\",\"\\ude00\"],\"langFilter\":[\"\\ud83d \\ude00\",\"\\u2028\\udfff\\u2029x\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"\\ud83d \\ude00\",\"\\udfff x\"],\"focusFiles\":[\"\\ud83d\",\"\\ude00\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":[\"\\ud83d \\ude00\",\"\\u2028\\udfff\\u2029x\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"\\ud83d \\ude00\",\"\\udfff x\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":[\"\\ud83d \\ude00\",\"\\u2028\\udfff\\u2029x\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"\\ud83d \\ude00\",\"\\udfff x\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"\\ud83d \\ude00\",\"\\u2028\\udfff\\u2029x\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"focusFiles\":[\"\\ud83d \\ude00\",\"\\udfff x\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"\\ud83d \\ude00\",\"\\u2028\\udfff\\u2029x\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"focusFiles\":[\"\\ud83d \\ude00\",\"\\udfff x\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"\\ud83d \\ude00\",\"\\u2028\\udfff\\u2029x\"],\"langFilter\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"],\"focusFiles\":[\"\\ud83d \\ude00\",\"\\udfff x\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"\\ud83d \\ude00\",\"\\u2028\\udfff\\u2029x\"],\"langFilter\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"],\"focusFiles\":[\"\\ud83d \\ude00\",\"\\udfff x\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"focusFiles\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"focusFiles\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"],\"langFilter\":[[\"\\ud800\"],{\"a\":\"\\ud800\"},\"csharp\",true,null]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"csharp\"],\"focusFiles\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"],\"langFilter\":[[\"\\ud800\"],{\"a\":\"\\ud800\"},\"csharp\",true,null]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"csharp\"],\"focusFiles\":[\"\\udc00\\udc00\",\"\\udc00\\udc00\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":[[\"\\ud800\"],{\"a\":\"\\ud800\"},\"csharp\",true,null]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"csharp\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":[[\"\\ud800\"],{\"a\":\"\\ud800\"},\"csharp\",true,null]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"csharp\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[[\"\\ud800\"],{\"a\":\"\\ud800\"},\"csharp\",true,null]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"focusFiles\":[\"csharp\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[[\"\\ud800\"],{\"a\":\"\\ud800\"},\"csharp\",true,null]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"focusFiles\":[\"csharp\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[[\"\\ud800\"],{\"a\":\"\\ud800\"},\"csharp\",true,null],\"langFilter\":[\" \",\"\\u3000\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"focusFiles\":[\"csharp\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[[\"\\ud800\"],{\"a\":\"\\ud800\"},\"csharp\",true,null],\"langFilter\":[\" \",\"\\u3000\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"focusFiles\":[\"csharp\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":[\" \",\"\\u3000\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":[\" \",\"\\u3000\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\" \",\"\\u3000\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\" \",\"\\u3000\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\" \",\"\\u3000\"],\"langFilter\":[]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\" \",\"\\u3000\"],\"langFilter\":[]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":[]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":[]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[],\"langFilter\":\"\\ud800\"}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[],\"langFilter\":\"\\ud800\"}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":\"\\ud800\"}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":\"\\ud800\"}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":\"\\ud800\"}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":\"\\ud800\"}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":\"\\ud800\",\"langFilter\":{\"0\":\"\\ud800\",\"length\":1}}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":\"\\ud800\",\"langFilter\":{\"0\":\"\\ud800\",\"length\":1}}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":{\"0\":\"\\ud800\",\"length\":1}}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":{\"0\":\"\\ud800\",\"length\":1}}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":{\"0\":\"\\ud800\",\"length\":1}}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":{\"0\":\"\\ud800\",\"length\":1}}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":{\"0\":\"\\ud800\",\"length\":1},\"langFilter\":null}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":{\"0\":\"\\ud800\",\"length\":1},\"langFilter\":null}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":null}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":null}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":null}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":null}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":null,\"langFilter\":[\"CSharp\",\"\\ufffd\",\"\\ud800\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"CSharp\",\"�\",\"\\ud800\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":null,\"langFilter\":[\"CSharp\",\"\\ufffd\",\"\\ud800\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"CSharp\",\"�\",\"\\ud800\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":[\"CSharp\",\"\\ufffd\",\"\\ud800\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"CSharp\",\"�\",\"\\ud800\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":[\"CSharp\",\"\\ufffd\",\"\\ud800\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"CSharp\",\"�\",\"\\ud800\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"CSharp\",\"\\ufffd\",\"\\ud800\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"focusFiles\":[\"CSharp\",\"�\",\"\\ud800\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"CSharp\",\"\\ufffd\",\"\\ud800\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"focusFiles\":[\"CSharp\",\"�\",\"\\ud800\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"CSharp\",\"\\ufffd\",\"\\ud800\"],\"langFilter\":[\"\\u0000\\ud800\\u0000\",\"\\u180e\\udbff\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"\\u0000\\ud800\\u0000\",\"᠎\\udbff\"],\"focusFiles\":[\"CSharp\",\"�\",\"\\ud800\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"CSharp\",\"\\ufffd\",\"\\ud800\"],\"langFilter\":[\"\\u0000\\ud800\\u0000\",\"\\u180e\\udbff\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"\\u0000\\ud800\\u0000\",\"᠎\\udbff\"],\"focusFiles\":[\"CSharp\",\"�\",\"\\ud800\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"langFilter\":[\"\\u0000\\ud800\\u0000\",\"\\u180e\\udbff\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"\\u0000\\ud800\\u0000\",\"᠎\\udbff\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"langFilter\":[\"\\u0000\\ud800\\u0000\",\"\\u180e\\udbff\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"\\u0000\\ud800\\u0000\",\"᠎\\udbff\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"\\u0000\\ud800\\u0000\",\"\\u180e\\udbff\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"focusFiles\":[\"\\u0000\\ud800\\u0000\",\"᠎\\udbff\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"\\u0000\\ud800\\u0000\",\"\\u180e\\udbff\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"focusFiles\":[\"\\u0000\\ud800\\u0000\",\"᠎\\udbff\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"focusFiles\":[\"\\u0000\\ud800\\u0000\",\"\\u180e\\udbff\"],\"langFilter\":[\"\\ufeff\\ud800\\u00a0\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"langFilter\":[\"\\ud800\"],\"focusFiles\":[\"\\u0000\\ud800\\u0000\",\"᠎\\udbff\"]}",
+  "input": "{\"query\":\" held \\udc00 out\",\"focusFiles\":[\"\\u0000\\ud800\\u0000\",\"\\u180e\\udbff\"],\"langFilter\":[\"\\ufeff\\ud800\\u00a0\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"langFilter\":[\"\\ud800\"],\"focusFiles\":[\"\\u0000\\ud800\\u0000\",\"᠎\\udbff\"]}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"pathGlob\":[\"\\ud800\"]}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20}",
+  "input": "{\"query\":\" held \\udc00 out\",\"pathGlob\":[\"\\ud800\"]}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"pathGlob\":\"\\ufeff\\ud800**\\udc00 \"}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":20,\"pathGlob\":\"\\ud800**\\udc00\"}",
+  "input": "{\"query\":\" held \\udc00 out\",\"pathGlob\":\"\\ufeff\\ud800**\\udc00 \"}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":8,\"pathGlob\":\"\\ud800**\\udc00\"}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ },
+ {
+  "body": "{\"text\":\"held \\udc00 out\",\"topK\":\"3\",\"budgetTokens\":\"\\ud800\"}",
+  "status": 200,
+  "route": "{\"text\":\"held \\udc00 out\",\"topK\":3}",
+  "input": "{\"query\":\" held \\udc00 out\",\"topK\":\"3\",\"budgetTokens\":\"\\ud800\"}",
+  "tool": "{\"text\":\"held \\udc00 out\",\"topK\":3}",
+  "content": "no vault hits for \"held \udc00 out\" across [generic:22222222]"
+ }
+]

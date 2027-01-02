@@ -7,7 +7,7 @@
 | Item | End | Proof |
 |---|---|---|
 | F187.3 | repaired | `fixtures/sb-web/W12-WEB1/channel.json` and `channel-held-out.json` (4 scenarios each), replayed by `tests/w10_web1_scenarios.rs` |
-| F212.2 | repaired | `routes.json`, `tests/w12_web1_routes_replay.rs` |
+| F212.2 | repaired | `routes.json`, `tests/w12_web1_routes_replay.rs`; `vault-held-out.json`, `tests/w12_web1_vault_held_out.rs` and `sb-tools/tests/w12_web1_vault_held_out.rs` |
 | F324.4 | repaired | `web3.json`, `tests/w10_web3_held_out.rs::odd_values_are_handed_on_as_the_original_hands_them`; `preference.json`, `sb-providers/tests/w12_web1_preference_replay.rs` |
 | F324.5 | repaired | `web3.json`, the same test; `web3-held-out.json`, `tests/w12_web1_web3_held_out.rs`; one line of `W10-WEB3/held-out.json.zst` recorded again |
 | W10-WEB1.6 | repaired | `h connections` of `W10-WEB1/held-out.json.zst` recorded again with ws 8.23.4 |
@@ -22,6 +22,8 @@
   looked up, so nobody sees it.
 - `strada status` reads odd campaign rows as the original does; the campaign manager's own load
   of such rows (blob columns, a ladder that holds no objects) was not part of these items.
+- A list nested more than 4400 deep in a webhook or provider-switch field is refused with
+  `Maximum call stack size exceeded`; the original still joins 4500 and refuses 5000.
 
 ## Tests that depend on the system
 
