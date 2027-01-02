@@ -2,7 +2,7 @@ Every test of the unit's test files and its Rust counterpart (`it` title, then t
 A row without `::` names why there is none.
 
 # src/agents/context/strada-core-api-fidelity.test.ts
-reads the Core checkout's API, not its test suites or build tools	needs a real Strada.Core checkout (the original skips here too) and checks no code of this unit
+reads the Core checkout's API, not its test suites or build tools	strada_core_api_fidelity::reads_cores_api_not_its_test_suites_or_build_tools	narrower: without a Strada.Core checkout it runs against a stand-in Core, where the original skips
 the static framework block and the code conventions	strada_core_api_fidelity::the_static_framework_block_and_the_code_conventions	narrower: without a Strada.Core checkout it runs against a stand-in Core, where the original skips
 the learning seeds	strada_core_api_fidelity::the_learning_seeds	narrower: without a Strada.Core checkout it runs against a stand-in Core, where the original skips
 what Brain says about when [Inject] runs	strada_core_api_fidelity::what_brain_says_about_when_inject_runs	narrower: without a Strada.Core checkout it runs against a stand-in Core, where the original skips
@@ -10,12 +10,12 @@ when the framework block says an EntityCommandBuffer plays back	strada_core_api_
 the way the deps context and the FILE TOO LONG gate divide work	needs a real Strada.Core checkout (the original skips here too); the text is sb-values' STRADA_WORK_DIVISION, not this unit's
 the STRADA_API reference	needs a real Strada.Core checkout (the original skips here too); STRADA_API belongs to sb-values, not this unit
 sync:check finds no drift between STRADA_API and the checkout	needs a real Strada.Core checkout (the original skips here too); the drift validator and extractor are sb-codeintel's
-holds a namespace with a wildcard to the namespaces Core declares	tests only the original test file's own reader of prompt blocks (test code); no product code
-accepts the namespace Core's module generator gives game code, and no other	tests only the original test file's own reader of prompt blocks (test code); no product code
-holds a module tree's folders to Core's module layout and its notes to Core's types	tests only the original test file's own reader of prompt blocks (test code); no product code
+holds a namespace with a wildcard to the namespaces Core declares	strada_core_api_fidelity::holds_a_namespace_with_a_wildcard_to_the_namespaces_core_declares
+accepts the namespace Core's module generator gives game code, and no other	strada_core_api_fidelity::accepts_the_namespace_cores_module_generator_gives_game_code_and_no_other
+holds a module tree's folders to Core's module layout and its notes to Core's types	strada_core_api_fidelity::holds_a_module_trees_folders_to_cores_module_layout_and_its_notes_to_cores_types
 holds each piece of a work division to what Core lets a module register	tests only the original test file's own work-division reader over sb-values' text; no product code of this unit
 holds what a text says about [Inject] to the registrations whose body runs it	strada_core_api_fidelity::holds_inject_claims_to_the_registrations_whose_body_runs_it
-reads when a job system plays back its command buffer from the order of its update	tests only the original test file's own reader (test code); no product code
+reads when a job system plays back its command buffer from the order of its update	strada_core_api_fidelity::reads_when_a_job_system_plays_back_its_command_buffer_from_the_order_of_its_update
 is the one copy, in the deps context's item 7	sb-prompt/tests/ported.rs::knowledge::build_deps_context::the_work_division_is_the_one_copy_in_the_deps_contexts_item_7
 is written with / on Windows too, where glob answers with \	sb-js glob takes a platform but no filesystem to walk a fake Windows drive with, and the extractor's file list is internal to sb-codeintel
 skips the root Tests/ and Tools/ trees and keeps an Editor/Tools folder	strada_core_api_fidelity::the_core_extractor_skips_the_root_tests_and_tools_trees

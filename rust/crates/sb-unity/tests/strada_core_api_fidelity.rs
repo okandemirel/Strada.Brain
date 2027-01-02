@@ -1,6 +1,6 @@
 //! `agents/context/strada-core-api-fidelity.test.ts`: the framework block, the code conventions and
 //! the learning seeds name only what Core declares, and say truly when `[Inject]` runs and when an
-//! `EntityCommandBuffer` plays back. The `STRADA_API` reference and the work division are not
+//! `EntityCommandBuffer` plays back; and what the checks themselves read. The `STRADA_API` reference and the work division are not
 //! checked here.
 //!
 //! As in the original, the checkout comes from `STRADA_CORE_PATH`, else a sibling
@@ -191,6 +191,8 @@ struct TypeSurface {
 /// `CoreSurface`.
 #[derive(Default)]
 struct Surface {
+    /// The files read, relative to the checkout.
+    files: Vec<String>,
     namespaces: HashSet<String>,
     types: HashMap<String, TypeSurface>,
     /// Extension methods by the simple name of the type they extend.
@@ -254,9 +256,13 @@ fn read_surface(root: &str) -> Surface {
     let config = core_package_config();
     let ignored: Vec<&str> = config.ignore_globs.iter().map(String::as_str).collect();
     let mut options = Glob::new(Path::new(root));
-    options.absolute = true;
     options.ignore = Ignore::Patterns(&ignored);
-    let files = glob(&[config.file_glob.as_str()], &options).unwrap();
+    // `posix: true`.
+    let files: Vec<String> = glob(&[config.file_glob.as_str()], &options)
+        .unwrap()
+        .iter()
+        .map(|file| file.replace(std::path::MAIN_SEPARATOR, "/"))
+        .collect();
 
     let type_re = regex(
         &format!(
@@ -290,9 +296,10 @@ fn read_surface(root: &str) -> Surface {
     let registers = regex(r"\bRegisterWithMemberInjection\b", "u");
 
     let mut surface = Surface::default();
+    surface.files.clone_from(&files);
     let mut words: HashSet<String> = HashSet::new();
-    for file in files {
-        let source = units(&std::fs::read_to_string(file).unwrap());
+    for file in &files {
+        let source = units(&std::fs::read_to_string(Path::new(root).join(file)).unwrap());
         let with_strings = strip_code(&source, true);
         for m in matches_of(&with_strings, &namespace_default) {
             surface.generated_namespaces.insert(group(&m, 1).to_owned());
@@ -1187,16 +1194,33 @@ namespace Strada.Core.Bootstrap {
     ),
 ];
 
-/// The checkout, or a stand-in that lives as long as the folder given with it.
-fn whole_core() -> (Surface, Option<TempDir>) {
-    if let Some(root) = core_root() {
-        return (read_surface(&root), None);
-    }
+/// The small Core that declares what the texts name, beside a test suite and a build tool.
+fn named_core() -> TempDir {
     let dir = small_core(true);
     for (path, source) in NAMED_BY_THE_TEXTS {
         common::put(&dir.path(), path, source);
     }
-    (read_surface(&dir.path()), Some(dir))
+    for (path, source) in [
+        (
+            "Tests/Runtime/BusTests.cs",
+            "namespace Strada.Core.Tests { public class BusTests { } }",
+        ),
+        (
+            "Tools/bench~/Fixtures.cs",
+            "namespace Bench { public sealed class T1 { } public sealed class ForeignContainer { } }",
+        ),
+    ] {
+        common::put(&dir.path(), path, source);
+    }
+    dir
+}
+
+/// The checkout, or else the stand-in.
+fn whole_core() -> Surface {
+    match core_root() {
+        Some(root) => read_surface(&root),
+        None => read_surface(&named_core().path()),
+    }
 }
 
 fn assert_none(problems: &[String]) {
@@ -1208,8 +1232,19 @@ fn assert_none(problems: &[String]) {
 }
 
 #[test]
+fn reads_cores_api_not_its_test_suites_or_build_tools() {
+    let core = whole_core();
+    assert!(core.files.iter().any(|f| f.starts_with("Runtime/")));
+    assert!(core.types.contains_key("EventBus"));
+    let outside = |f: &&String| f.starts_with("Tests/") || f.starts_with("Tools/");
+    assert_eq!(core.files.iter().find(outside), None);
+    // The table the preamble's directory tree is held to.
+    assert!(!core.module_folders.is_empty());
+}
+
+#[test]
 fn the_static_framework_block_and_the_code_conventions() {
-    let (core, _dir) = whole_core();
+    let core = whole_core();
     let mut problems = Vec::new();
     // The framework block describes the API, so its prose is held to Core too; the preamble's
     // prose is conduct, only its code spans name APIs.
@@ -1233,7 +1268,7 @@ fn the_static_framework_block_and_the_code_conventions() {
 
 #[test]
 fn the_learning_seeds() {
-    let (core, _dir) = whole_core();
+    let core = whole_core();
     let rejected = regex(r",?\s+(?:not|instead of)\s+", "u");
     let mut problems = Vec::new();
     for seed in STRADA_SEEDS {
@@ -1259,7 +1294,7 @@ fn the_learning_seeds() {
 
 #[test]
 fn when_the_framework_block_says_an_entity_command_buffer_plays_back() {
-    let (core, _dir) = whole_core();
+    let core = whole_core();
     let playback = core
         .command_buffer_playback
         .expect("JobSystemBase.OnUpdate neither plays back nor schedules");
@@ -1273,4 +1308,93 @@ fn when_the_framework_block_says_an_entity_command_buffer_plays_back() {
         playback == "next update",
         "Core plays back in the {playback}: {line}"
     );
+}
+
+// ---- what the checks read in a prompt block ------------------------------------------------------
+
+/// What the checks report for a prompt block read against `core`; each must hold its part.
+fn assert_problems(core: &Surface, block: &str, parts: &[&str]) {
+    let mut problems = Vec::new();
+    for (claims, texts) in section_claims("block", block, false) {
+        let owners = owners_in(core, &texts);
+        for claim in claims {
+            problems.extend(problems_in(core, &claim, &owners));
+        }
+    }
+    assert_eq!(problems.len(), parts.len(), "{problems:?}");
+    for (problem, part) in problems.iter().zip(parts) {
+        assert!(problem.contains(part), "{problem}");
+    }
+}
+
+#[test]
+fn holds_a_namespace_with_a_wildcard_to_the_namespaces_core_declares() {
+    let core = read_surface(&named_core().path());
+    let framework = "- Namespace: `Strada.Core.*` for framework";
+    assert_problems(&core, framework, &[]);
+    assert_problems(
+        &core,
+        &format!("{framework}, `YourGame.*` for game code"),
+        &["namespace YourGame is neither declared"],
+    );
+    assert_problems(
+        &core,
+        "- `Strada.Kernel.*`",
+        &["namespace Strada.Kernel is neither declared"],
+    );
+}
+
+#[test]
+fn accepts_the_namespace_cores_module_generator_gives_game_code_and_no_other() {
+    let core = read_surface(&named_core().path());
+    assert_problems(&core, "- game code: `Game.Modules.<name>`", &[]);
+    assert_problems(
+        &core,
+        "- game code: `Studio.Modules.<name>`",
+        &["namespace Studio.Modules is neither declared"],
+    );
+}
+
+#[test]
+fn holds_a_module_trees_folders_to_cores_module_layout_and_its_notes_to_cores_types() {
+    let core = read_surface(&named_core().path());
+    let tree = |module: &str| {
+        format!("### Layout\n```\nAssets/\n└── Modules/\n    └── CombatModule/\n{module}\n```")
+    };
+    let held = "        ├── Scripts/
+        │   └── Systems/
+        │       └── DamageSystem.cs        (SystemBase)
+        └── Tests/                         (own assemblies)
+            └── Runtime/";
+    assert_problems(&core, &tree(held), &[]);
+    let drifted = "        └── Scripts/
+            ├── Commands/
+            └── Systems/                   (SystemTicker)";
+    assert_problems(
+        &core,
+        &tree(drifted),
+        &[
+            "module layout has no Scripts/Commands/ folder",
+            "SystemTicker is not a Strada.Core type",
+        ],
+    );
+}
+
+#[test]
+fn reads_when_a_job_system_plays_back_its_command_buffer_from_the_order_of_its_update() {
+    let dir = named_core();
+    let playback = || read_surface(&dir.path()).command_buffer_playback;
+    assert_eq!(playback(), Some("next update"));
+    let path = "Runtime/ECS/Systems/JobSystemBase.cs";
+    let (_, source) = NAMED_BY_THE_TEXTS.iter().find(|(p, _)| *p == path).unwrap();
+    let first = "      if (_commandBufferCreated) { _commandBuffer.Playback(EntityManager); }
+      _lastJobHandle = OnSchedule(deltaTime, _lastJobHandle);";
+    assert!(source.contains(first));
+    let schedule_first = source.replace(
+        first,
+        "      _lastJobHandle = OnSchedule(deltaTime, _lastJobHandle);
+      _lastJobHandle.Complete(); _commandBuffer.Playback(EntityManager);",
+    );
+    common::put(&dir.path(), path, &schedule_first);
+    assert_eq!(playback(), Some("same update"));
 }
