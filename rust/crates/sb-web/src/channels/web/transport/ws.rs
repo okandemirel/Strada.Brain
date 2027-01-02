@@ -108,7 +108,8 @@ pub fn handle_upgrade_at(
         None
     };
     if request.method != "GET" {
-        return refuse(405, "Invalid HTTP method");
+        abort_handshake(sock, 405, Some("Invalid HTTP method"), &[("Allow", "GET")]);
+        return None;
     }
     if !request
         .header("upgrade")
