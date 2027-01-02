@@ -142,15 +142,18 @@ One thing on the base, not changed here: the base moved `ws` to 8.23.4 after W10
 recorded. The original now sends `Allow: GET` with ws's 405 (`h connections` differs when recorded
 again); the port and the fixture do not.
 
-## Checks on Linux (Node 26.15.0), on e7d2522a2
+## Checks on Linux (Node 26.15.0), on daab9e73e (the last code of this branch)
 
 - `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
-- `python3 ci/shard.py 0 4` to `3 4`: 3788, 4885, 5000 and 4334 passed at first. Failed for good:
-  `xtask fix_guarded_rewrite_test` (below) and `sb-app w10_back1` (another unit's; on the base c910b38a1 alone it fails the same way, 20 differences of the stores at step 1).
-- The one change after that commit is `xtask/tests/pre_push_hook_test.rs` (its gate off).
+- `python3 ci/shard.py 0 4` to `3 4`: 3470, 4663, 4993 and 4884 passed at first. Parts 2 to 4:
+  nothing failed. Part 1 ran three programs again:
+  - `xtask fix_guarded_rewrite_test` failed for good (below).
+  - `sb-app w10_back1` failed for good. It is another unit's, and on the base c910b38a1 alone it
+    fails the same way, 20 differences of the stores at step 1.
+  - `sb-app w10_cmp1_shadow` (another unit's) failed once beside other programs and passed alone.
 - `src/tests/provider-key-literals.test.ts`: 4 of 4.
-- Every recording this unit made before the merge, made again under 50 busy loops on 4 cores: all
-  equal.
+- Every recording was made again under heavy load (50 busy loops on 4 cores; the check's own
+  recording with 16): all equal.
 
 ## Windows runs (rust-windows.yml)
 
@@ -176,7 +179,10 @@ again); the port and the fixture do not.
   [53311217068](https://github.com/okandemirel/strada.brain/actions/runs/53311217068) (recording,
   the port before the fix: red, as meant) and
   [53313735368](https://github.com/okandemirel/strada.brain/actions/runs/53313735368), commit
-  2fc9cd79d, the last code of this branch: success, 207 passed, none failed.
+  2fc9cd79d: success, 207 passed, none failed.
+- [53317680344](https://github.com/okandemirel/strada.brain/actions/runs/53317680344), commit
+  daab9e73e, the whole list, the last code of this branch: success. 14189 passed, none failed,
+  14 ignored.
 
 ## One Windows case the original does not always answer alike
 
