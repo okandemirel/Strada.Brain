@@ -1,8 +1,10 @@
 //! What a tool result passes through before the model reads it: secrets, instruction-shaped
 //! text and length.
 
-use sb_contracts::agents::providers::provider_core_interface::ToolResult;
+use sb_contracts::AppError;
+use sb_contracts::agents::providers::provider_core_interface::{ToolResult, spread_input};
 use sb_contracts::agents::tools::tool_core_interface::{ToolExecutionResult, ToolResultMetadata};
+use sb_contracts::agents::tools::tool_interface::no_input_error;
 use sb_js::json::{Object, Value, parse_js, stringify, stringify_pretty};
 use sb_js::{DepthGuard, JsError, JsString, len16};
 use sb_log::api_key_redaction::{redact_secrets_in_file_text_js, redact_sensitive_text_js};
@@ -311,19 +313,22 @@ fn avoid_split_pair(units: &[u16], end: f64) -> f64 {
 }
 
 /// Cuts the input of a tool call for a learning event: caps size, strips API keys.
-pub fn sanitize_event_input(input: &Object) -> Result<Object, JsError> {
-    let serialized = stringify(&Value::Object(input.clone()))?;
+pub fn sanitize_event_input(input: &Value) -> Result<Value, AppError> {
+    if let Some(error) = no_input_error(input, "length").filter(|_| *input == Value::Undefined) {
+        return Err(error);
+    }
+    let js = |error: JsError| AppError::new(error.message);
+    let serialized = stringify(input).map_err(js)?;
     if len16(&serialized) > 2048 {
         let mut out = Object::new();
         out.insert("_truncated", Value::Bool(true));
-        let keys = input.keys().map(|k| Value::String(k.clone())).collect();
+        let keys = spread_input(input)
+            .keys()
+            .map(|k| Value::String(k.clone()))
+            .collect();
         out.insert("_keys", Value::Array(keys));
-        return Ok(out);
+        return Ok(Value::Object(out));
     }
-    let scrubbed = redact_sensitive_text_js(&JsString::from(serialized.as_str()))?;
-    match &parse_js(&scrubbed)? {
-        Value::Object(object) => Ok(object.clone()),
-        // The text of an object parses to an object.
-        _ => Ok(Object::new()),
-    }
+    let scrubbed = redact_sensitive_text_js(&JsString::from(serialized.as_str())).map_err(js)?;
+    parse_js(&scrubbed).map_err(js)
 }

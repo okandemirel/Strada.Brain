@@ -258,7 +258,7 @@ async fn execute(stage: &Rc<Stage>, session: &SessionRef) -> Result<Value, AppEr
                 agent_phase: AgentPhase::Executing,
                 provider_name: "p",
                 model_id: None,
-                emit_tool_result: &|_, _, _, _| {},
+                emit_tool_result: &|_, _, _, _| Ok(()),
                 worker_collector: None,
                 workspace_id: None,
             })

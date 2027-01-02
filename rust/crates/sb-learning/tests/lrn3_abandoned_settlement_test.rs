@@ -79,7 +79,7 @@ where
 
 fn emit_build(w: &Wired) {
     let mut made = event(SESSION, Some(RUN), "dotnet_build", &[RULE]);
-    made.input = input("file_path", "/fixture/App.csproj");
+    made.input = input("file_path", "/fixture/App.csproj").into();
     made.output = "Build succeeded".into();
     w.bus.emit(&LearningEvent::ToolResult(made));
 }

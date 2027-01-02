@@ -112,7 +112,7 @@ pub fn tool_result(v: &Value, t0: f64) -> ToolResultEvent {
     ToolResultEvent {
         session_id: must(v, "sessionId"),
         tool_name: must(v, "toolName"),
-        input: object(v, "input"),
+        input: object(v, "input").into(),
         output: must_text(v, "output"),
         success: flag(v, "success"),
         error_details: get(v, "errorDetails").map(|e| ToolErrorDetails {

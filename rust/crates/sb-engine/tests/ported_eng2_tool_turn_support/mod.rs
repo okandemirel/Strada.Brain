@@ -558,7 +558,8 @@ impl ToolTurnDeps for Deps {
         _call: &ToolCall,
         _result: &ToolResult,
         _signature: Option<&sb_contracts::learning::error_signature::ErrorSignature>,
-    ) {
+    ) -> Result<(), AppError> {
+        Ok(())
     }
     fn build_tool_batch_progress_signal(
         &self,

@@ -113,10 +113,7 @@ fn puts_the_fields_in_the_event_payload() {
         let event = &events[0];
         assert!(!event.session_id.is_empty());
         assert_eq!(event.tool_name, "file_read");
-        assert_eq!(
-            Value::Object(event.input.clone()),
-            val(r#"{"path":"test.cs"}"#)
-        );
+        assert_eq!(event.input.clone(), val(r#"{"path":"test.cs"}"#));
         assert_eq!(event.output, js("file_read result"));
         assert!(event.success);
         assert!(event.timestamp > 0.0);

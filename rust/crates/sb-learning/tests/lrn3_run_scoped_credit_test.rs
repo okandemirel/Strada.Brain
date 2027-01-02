@@ -36,7 +36,7 @@ fn used(run: &str, ids: &[&str]) -> ToolResultEvent {
 
 fn edit(run: &str, success: bool) -> ToolResultEvent {
     let mut made = event(CHAT, Some(run), "file_edit", &[]);
-    made.input = input("file_path", "/src/Irrigation/Valve.cs");
+    made.input = input("file_path", "/src/Irrigation/Valve.cs").into();
     if success {
         made
     } else {

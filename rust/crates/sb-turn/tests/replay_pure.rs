@@ -57,7 +57,14 @@ fn run(case: &Case) -> Result<Value, JsError> {
                 &notes,
             )?)
         }
-        "eventInput" => Value::Object(sanitize_event_input(&object_of(v, "input"))?),
+        "eventInput" => {
+            sanitize_event_input(&Value::Object(object_of(v, "input"))).map_err(|e| {
+                sb_js::JsError {
+                    kind: sb_js::ErrorKind::SyntaxError,
+                    message: e.message,
+                }
+            })?
+        }
         "category" => or_null(
             Some(classify_step_error_category(&js(v, "summary").unwrap())?),
             |c| s(c.as_str()),

@@ -52,7 +52,7 @@ impl LiveSink for Bridge {
                 .emit(&LearningEvent::ToolResult(ToolResultEvent {
                     session_id: self.session_id.clone(),
                     tool_name: tool_name.clone(),
-                    input: Object::new(),
+                    input: Object::new().into(),
                     output: JsString::new(),
                     success: *success,
                     error_details,

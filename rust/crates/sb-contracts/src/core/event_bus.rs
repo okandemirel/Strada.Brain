@@ -2,7 +2,7 @@
 //! is `sb_rt::Emit`, and `IEventBus` and `TypedEventBus` are `sb_rt::Bus`.
 
 use sb_js::JsString;
-use sb_js::json::{Object, Value};
+use sb_js::json::Value;
 use sb_log::{Meta, get_logger_safe};
 use sb_rt::{Bus, Event};
 
@@ -50,7 +50,8 @@ pub struct ToolErrorDetails {
 pub struct ToolResultEvent {
     pub session_id: String,
     pub tool_name: String,
-    pub input: Object,
+    /// An object as a rule; any other value the model sent.
+    pub input: Value,
     pub output: JsString,
     pub success: bool,
     pub error_details: Option<ToolErrorDetails>,

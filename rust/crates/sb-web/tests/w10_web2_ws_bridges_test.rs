@@ -491,7 +491,7 @@ fn tool_result(tool: &str, success: bool, timestamp: f64) -> LearningEvent {
     LearningEvent::ToolResult(ToolResultEvent {
         session_id: "sess".into(),
         tool_name: tool.into(),
-        input: Object::new(),
+        input: Object::new().into(),
         output: "content".into(),
         success,
         error_details: None,

@@ -589,6 +589,7 @@ async fn turns(spec: Value) -> Value {
                             call.name,
                             json(&js_value(&result.content))
                         ));
+                        Ok(())
                     };
                     let mut bundle = bundle.borrow_mut();
                     let bundle = &mut *bundle;

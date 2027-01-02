@@ -20,7 +20,7 @@ pub(in super::super) const GET_UNPROCESSED: &str =
     "SELECT * FROM observations WHERE processed = 0 ORDER BY timestamp ASC LIMIT ?";
 
 fn row_to_observation(row: &Object) -> Result<Observation> {
-    let input = rows::parse_filled(row, "input")?.and_then(|v| v.as_object().cloned());
+    let input = rows::parse_filled(row, "input")?;
     let error_details = rows::parse_filled(row, "error_details")?
         .filter(|v| !matches!(v, Value::Null | Value::Bool(false)) && *v != Value::Number(0.0))
         .filter(|v| v.as_str().is_none_or(|s| !s.is_empty()))

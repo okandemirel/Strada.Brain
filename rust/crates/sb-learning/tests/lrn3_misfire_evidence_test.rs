@@ -246,7 +246,7 @@ mod one_exposure_one_ledger_row {
 
     fn built(session: &str, run: &str) -> sb_contracts::core::event_bus::ToolResultEvent {
         let mut made = event(session, Some(run), "dotnet_build", &[BUILD]);
-        made.input = input("file_path", "/fixture/App.csproj");
+        made.input = input("file_path", "/fixture/App.csproj").into();
         made.output = "Build succeeded".into();
         made
     }

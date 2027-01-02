@@ -861,7 +861,7 @@ impl ToolTurnDeps for Deps {
         call: &ToolCall,
         _result: &ToolResult,
         _signature: Option<&sb_contracts::learning::error_signature::ErrorSignature>,
-    ) {
+    ) -> Result<(), AppError> {
         let run = self
             .get_task_execution_context()
             .and_then(|c| c.task_run_id);
@@ -877,6 +877,7 @@ impl ToolTurnDeps for Deps {
             .attributed
             .borrow_mut()
             .push((call.name.to_string(), path, ids));
+        Ok(())
     }
     fn build_tool_batch_progress_signal(
         &self,

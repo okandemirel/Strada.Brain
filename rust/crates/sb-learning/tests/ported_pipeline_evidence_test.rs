@@ -443,7 +443,7 @@ fn plain_failure() -> ToolResultEvent {
         Some("CS0246"),
         "error CS0246: type 'Enemy' not found",
     );
-    e.input = object(r#"{"project":"Game.csproj"}"#);
+    e.input = object(r#"{"project":"Game.csproj"}"#).into();
     e.retry_count = Some(0.0);
     e
 }

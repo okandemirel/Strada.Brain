@@ -7,7 +7,7 @@ use std::rc::Rc;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult, ToolResultMetadata,
 };
-use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::agents::tools::tool_interface::{ITool, no_input_error};
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::{Object, Value, parse_js, stringify};
 use sb_js::number::{number_to_string, to_number};
@@ -441,8 +441,8 @@ impl StradaMcpToolAdapter {
         let mut input = input;
         let mut redirect_note = JsString::new();
         // `input.projectPath` is the first read of the input: `null` ends the call here.
-        if matches!(input, Value::Null) {
-            return Err(null_input_error("projectPath"));
+        if let Some(error) = no_input_error(&input, "projectPath") {
+            return Err(error);
         }
         if let Value::Object(input) = &mut input {
             match project_path_escape(

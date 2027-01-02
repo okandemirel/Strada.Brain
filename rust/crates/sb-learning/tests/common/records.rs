@@ -110,7 +110,7 @@ pub fn observation(v: &Value) -> Observation {
         session_id: must(v, "sessionId"),
         chat_id: None,
         tool_name: string(v, "toolName"),
-        input: get(v, "input").and_then(|v| v.as_object().cloned()),
+        input: get(v, "input").cloned(),
         output: text(v, "output"),
         success: boolean(v, "success"),
         error_details: get(v, "errorDetails").map(json_of::error_details),
@@ -298,7 +298,7 @@ pub fn observation_value(o: &Observation) -> Value {
         .put("type", o.r#type.as_str())
         .put("sessionId", o.session_id.as_str())
         .maybe("toolName", o.tool_name.as_deref())
-        .maybe("input", o.input.clone().map(Value::Object))
+        .maybe("input", o.input.clone())
         .maybe("output", o.output.as_ref().map(s))
         .maybe("success", o.success)
         .maybe(

@@ -112,7 +112,7 @@ impl LearningPipeline {
                 session_id: params.session_id,
                 chat_id: None,
                 tool_name: Some(params.tool_name.clone()),
-                input: Some(params.original_input),
+                input: Some(Value::Object(params.original_input)),
                 output: Some(params.original_output.clone()),
                 success: None,
                 error_details: None,
@@ -187,7 +187,7 @@ impl LearningPipeline {
             run_credit_key(&event.session_id, event.task_run_id.as_deref()),
             event.tool_name
         );
-        let input = Value::Object(event.input.clone());
+        let input = event.input.clone();
         if !event.success {
             let pending = PendingResolution {
                 error_observation: observation.clone(),

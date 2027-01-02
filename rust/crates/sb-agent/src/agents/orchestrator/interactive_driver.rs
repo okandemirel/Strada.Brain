@@ -12,6 +12,7 @@ use sb_rt::{start, yield_now};
 use std::rc::Rc;
 
 use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolResult};
+use sb_contracts::agents::tools::tool_interface::no_input_error;
 use sb_contracts::channels::channel_core_interface::{ConfirmationRequest, supports_interactivity};
 use sb_contracts::channels::channel_interface::Channel;
 use sb_contracts::tasks::types::{TaskProgressKind, TaskProgressSignal, TaskProgressUpdate};
@@ -754,18 +755,10 @@ impl Orchestrator {
 /// The fields of a tool's input, whose first read is of `key`: a model's arguments can be `null`,
 /// and that read is then the error. Any other value that is no object has no field.
 pub(super) fn fields_read(input: &Value, key: &str) -> Result<Object, AppError> {
-    let kind = match input {
-        Value::Null => "null",
-        Value::Undefined => "undefined",
-        other => return Ok(other.as_object().cloned().unwrap_or_default()),
-    };
-    Err(AppError {
-        name: "TypeError".to_owned(),
-        message: format!("Cannot read properties of {kind} (reading '{key}')"),
-        code: None,
-        spend: None,
-        class: None,
-    })
+    match no_input_error(input, key) {
+        Some(error) => Err(error),
+        None => Ok(input.as_object().cloned().unwrap_or_default()),
+    }
 }
 
 /// The router's recent records, as the replay reads them.

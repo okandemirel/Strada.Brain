@@ -1,7 +1,7 @@
 //! The buffers of observations and trajectories, written together.
 
 use sb_contracts::learning::types::{Observation, Trajectory};
-use sb_js::json::{self, Value};
+use sb_js::json::{self, Value, truthy};
 use sb_log::secret_patterns::{sanitize_secrets, stringify_redacted};
 
 use super::{LearningStorage, Result, rows};
@@ -29,8 +29,8 @@ fn redacted(value: &Value) -> Result<Value> {
 }
 
 fn observation_values(item: &Observation) -> Result<Vec<Value>> {
-    let input = match &item.input {
-        Some(input) => redacted(&Value::Object(input.clone()))?,
+    let input = match item.input.as_ref().filter(|input| truthy(input)) {
+        Some(input) => redacted(input)?,
         None => Value::Null,
     };
     let output = match item.output.as_ref().filter(|s| !s.is_empty()) {

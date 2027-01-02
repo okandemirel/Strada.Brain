@@ -16,7 +16,7 @@ use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolRes
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolCategory, ToolContext, ToolExecutionResult, ToolMetadata, ToolRiskLevel,
 };
-use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::agents::tools::tool_interface::{ITool, no_input_error};
 use sb_contracts::channels::channel_core_interface::{
     ConfirmationRequest, IChannelInteractive, IChannelSender, SendMarkdownOptions,
 };
@@ -190,8 +190,9 @@ impl ITool for Mock {
         input: &Value,
         _context: &ToolContext,
     ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
-        (self.name == "browser_automation" && *input == Value::Null)
-            .then(|| Box::pin(async { Err(null_input_error("action")) }) as LocalFuture<'_, _>)
+        let error =
+            no_input_error(input, "action").filter(|_| self.name == "browser_automation")?;
+        Some(Box::pin(async move { Err(error) }))
     }
 
     fn metadata(&self) -> Option<ToolMetadata> {

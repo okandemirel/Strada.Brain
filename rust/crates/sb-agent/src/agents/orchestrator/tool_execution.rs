@@ -10,7 +10,7 @@ use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, SkillHotLoadVerdict, SkillStatus as HotLoadStatus, SoulLoaderLike,
     SoulLoaderWithPersistence, ToolContext, ToolExecutionResult, UserProfileStoreLike,
 };
-use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::agents::tools::tool_interface::{ITool, no_input_error};
 use sb_contracts::channels::channel_interface::Channel;
 use sb_contracts::dashboard::workspace_events::{
     MonitorSubstep, Substep, SubstepStatus, WorkspaceEvent,
@@ -213,19 +213,16 @@ const FIRST_FIELD_READ: [(&str, &str); 62] = [
 const ASKS_FOR_A_VAULT_FIRST: [&str; 3] =
     ["vault_graph_explore", "vault_search", "vault_write_note"];
 
-/// The error the original's tool `name` throws on a `null` input. `None`: the tool runs.
+/// The error the original's tool `name` throws on a `null` or missing input. `None`: the tool runs.
 ///
 /// A list or a scalar needs no row: a built-in tool reads no field of one, and only `file_write`
 /// and `file_edit` answer it differently from `{}`, which the write review refuses first.
 fn refused_null_input(name: &str, input: &Value, context: &ToolContext) -> Option<AppError> {
-    if !matches!(input, Value::Null) {
-        return None;
-    }
     let (_, field) = FIRST_FIELD_READ.iter().find(|(tool, _)| *tool == name)?;
     if context.vault_registry.is_none() && ASKS_FOR_A_VAULT_FIRST.contains(&name) {
         return None;
     }
-    Some(null_input_error(field))
+    no_input_error(input, field)
 }
 
 fn input_object(input: &Value) -> Object {

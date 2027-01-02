@@ -12,10 +12,10 @@ pub use crate::agents::tool_args_record::summarize_tool_args;
 use sb_contracts::AppError;
 use sb_contracts::agents::agent_state::AgentPhase;
 use sb_contracts::agents::providers::provider_core_interface::{
-    ToolCall, ToolResult, input_fields,
+    ToolCall, ToolResult, input_fields, spread_input,
 };
 use sb_contracts::agents::supervisor::supervisor_types::{WorkerRunResult, WorkerToolTrace};
-use sb_contracts::agents::tools::tool_interface::null_input_error;
+use sb_contracts::agents::tools::tool_interface::no_input_error;
 use sb_contracts::learning::error_signature::ErrorSignature;
 use sb_js::json::{Object, Value};
 use sb_js::{JsError, JsString};
@@ -145,7 +145,8 @@ pub struct WorkerCollector {
 }
 
 /// `emitToolResult`.
-pub type EmitToolResult = dyn Fn(&str, &ToolCall, &ToolResult, Option<&ErrorSignature>);
+pub type EmitToolResult =
+    dyn Fn(&str, &ToolCall, &ToolResult, Option<&ErrorSignature>) -> Result<(), AppError>;
 
 pub struct ToolTrackingParams<'a> {
     pub chat_id: &'a str,
@@ -251,19 +252,20 @@ pub fn track_and_record_tool_results(params: ToolTrackingParams<'_>) -> Result<(
 
         log_call(chat_id, call, result)?;
 
-        // Input and output let the planner expand a batch into the writes it made.
+        // Input and output let the planner expand a batch into the writes it made. The step it
+        // keeps has the input's entries, a list's and a text's too.
         task_planner.track_tool_call(
             &call.name,
             failed,
-            &input_fields(&call.input),
+            &spread_input(&call.input),
             &result.content,
             result.metadata.as_ref(),
         );
-        // The trackers take an object here; `null` throws where they read their first field.
-        if call.input == Value::Null
-            && let Some(field) = tracking_field_of_null(&call.name)
+        // The trackers take an object here; no input throws where they read their first field.
+        if let Some(field) = tracking_field_of_null(&call.name)
+            && let Some(error) = no_input_error(&call.input, field)
         {
-            return Err(null_input_error(field));
+            return Err(error);
         }
         self_verification.track(&call.name, &input_fields(&call.input), result)?;
         if let Some(delegated) = delegated {
@@ -311,7 +313,7 @@ pub fn track_and_record_tool_results(params: ToolTrackingParams<'_>) -> Result<(
             call,
             &tool_results[i],
             analysis.as_ref().and_then(|a| a.signature.as_ref()),
-        );
+        )?;
     }
 
     execution_journal.record_tool_batch(&ToolBatch {

@@ -264,6 +264,7 @@ fn track(v: &Value) -> Value {
                 call.name,
                 quoted(&result.content)
             ));
+            Ok(())
         };
     let workspace = text(v, "workspaceId");
     let model = text(v, "modelId");

@@ -880,7 +880,7 @@ async fn credit(learning: &Learning, timestamp: f64) {
         .handle_tool_result(ToolResultEvent {
             session_id: CHAT.to_owned(),
             tool_name: "edit_file".to_owned(),
-            input: Object::new(),
+            input: Object::new().into(),
             output: "ok".into(),
             success: true,
             error_details: None,

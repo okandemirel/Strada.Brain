@@ -12,7 +12,7 @@ use sb_contracts::agents::supervisor::supervisor_types::WorkerRunStatus;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult, ToolMetadata,
 };
-use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::agents::tools::tool_interface::{ITool, no_input_error};
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::{Object, Value};
 use sb_js::{JsString, js_join};
@@ -395,8 +395,8 @@ impl ITool for SwarmTool {
         input: &Value,
         _context: &ToolContext,
     ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
-        matches!(input, Value::Null)
-            .then(|| Box::pin(async { Err(null_input_error("tasks")) }) as LocalFuture<'_, _>)
+        let error = no_input_error(input, "tasks")?;
+        Some(Box::pin(async move { Err(error) }))
     }
 
     fn metadata(&self) -> Option<ToolMetadata> {

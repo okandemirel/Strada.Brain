@@ -364,7 +364,7 @@ async fn produce(l: &Learning, result: &ToolResult, times: u32) {
     let mut journal = ExecutionJournal::new(&js("task"));
     let orch = l.orch.clone();
     let emit = move |chat: &str, call: &ToolCall, result: &ToolResult, signature: Option<&_>| {
-        orch.emit_tool_result_for_tests(chat, call, result, signature);
+        orch.emit_tool_result_for_tests(chat, call, result, signature)
     };
     for i in 0..times {
         let calls = vec![call(

@@ -254,7 +254,7 @@ pub fn event(session: &str, run: Option<&str>, tool: &str, applied: &[&str]) -> 
     ToolResultEvent {
         session_id: session.to_owned(),
         tool_name: tool.to_owned(),
-        input: Object::new(),
+        input: Object::new().into(),
         output: "ok".into(),
         success: true,
         error_details: None,

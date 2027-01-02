@@ -65,13 +65,19 @@ pub trait ITool: IToolBase {
     }
 }
 
-/// The `TypeError` of reading `field` of a `null` input.
-pub fn null_input_error(field: &str) -> AppError {
+/// The `TypeError` of reading `field` of an input that is `null` or missing; `None` for any other
+/// input, which can be read.
+pub fn no_input_error(input: &Value, field: &str) -> Option<AppError> {
+    let kind = match input {
+        Value::Null => "null",
+        Value::Undefined => "undefined",
+        _ => return None,
+    };
     let mut error = AppError::new(format!(
-        "Cannot read properties of null (reading '{field}')"
+        "Cannot read properties of {kind} (reading '{field}')"
     ));
     error.name = "TypeError".to_owned();
-    error
+    Some(error)
 }
 
 /// The metadata of a tool, from the property or the method.

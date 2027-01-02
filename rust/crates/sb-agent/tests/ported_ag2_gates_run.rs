@@ -1672,7 +1672,7 @@ mod phase_write_gate {
                         agent_phase: phase,
                         provider_name: "mock",
                         model_id: Some("m"),
-                        emit_tool_result: &|_, _, _, _| {},
+                        emit_tool_result: &|_, _, _, _| Ok(()),
                         worker_collector: None,
                         workspace_id: None,
                     })
@@ -1710,7 +1710,10 @@ mod phase_write_gate {
                                      _: &ToolResult,
                                      _: Option<
                         &sb_contracts::learning::error_signature::ErrorSignature,
-                    >| bump(&emitted.emitted);
+                    >| {
+                        bump(&emitted.emitted);
+                        Ok(())
+                    };
                     let outcome = track_and_record_tool_results(ToolTrackingParams {
                         chat_id,
                         tool_calls: calls,

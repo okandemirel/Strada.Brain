@@ -74,7 +74,7 @@ impl Trust {
     async fn apply_in_run(&self, id: &str, tool: &str) {
         let run = format!("run-{}", self.runs.replace(self.runs.get() + 1));
         let mut used = event("chat-1", Some(&run), tool, &[id]);
-        used.input = input("project", "Game.csproj");
+        used.input = input("project", "Game.csproj").into();
         used.output = "Build succeeded".into();
         handle(&self.pipeline, used).await;
         settle(&self.pipeline, "chat-1", true, Some(1.0), Some(&run));

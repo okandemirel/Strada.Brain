@@ -12,7 +12,7 @@ use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolCategory, ToolContext, ToolExecutionResult, ToolMetadata, ToolResultMetadata,
     ToolRiskLevel,
 };
-use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::agents::tools::tool_interface::{ITool, no_input_error};
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::{Object, Value};
 use sb_js::{DepthGuard, JsString};
@@ -395,9 +395,8 @@ impl ITool for DelegationTool {
         _context: &ToolContext,
     ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
         // `input.task` is read inside the `try`, so the failure is an answer.
-        matches!(input, Value::Null).then(|| {
-            Box::pin(async { Ok(failed(&null_input_error("task"))) }) as LocalFuture<'_, _>
-        })
+        let error = no_input_error(input, "task")?;
+        Some(Box::pin(async move { Ok(failed(&error)) }))
     }
 
     fn metadata(&self) -> Option<ToolMetadata> {

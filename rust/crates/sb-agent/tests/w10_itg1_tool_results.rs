@@ -45,7 +45,14 @@ impl Recovering for Silent {
     }
 }
 
-fn no_emit(_: &str, _: &ToolCall, _: &ToolResult, _: Option<&ErrorSignature>) {}
+fn no_emit(
+    _: &str,
+    _: &ToolCall,
+    _: &ToolResult,
+    _: Option<&ErrorSignature>,
+) -> Result<(), AppError> {
+    Ok(())
+}
 
 thread_local! {
     /// Where a test's failed calls are archived, as vitest's temp root holds the originals'.

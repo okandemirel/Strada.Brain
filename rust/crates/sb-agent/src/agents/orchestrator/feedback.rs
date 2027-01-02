@@ -3,6 +3,7 @@
 
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolResult};
+use sb_contracts::agents::tools::tool_interface::no_input_error;
 use sb_contracts::core::event_bus::{LearningEvent, ToolErrorDetails, ToolResultEvent};
 use sb_contracts::dashboard::workspace_bus::WorkspaceBus;
 use sb_contracts::dashboard::workspace_events::{
@@ -106,9 +107,9 @@ impl Orchestrator {
         call: &ToolCall,
         result: &ToolResult,
         error_signature: Option<&ErrorSignature>,
-    ) {
+    ) -> Result<(), AppError> {
         let Some(emitter) = &self.event_emitter else {
-            return;
+            return Ok(());
         };
         let failed = result.is_error.unwrap_or(false);
         // A failure feeds learning only as a structured signature; the output is
@@ -128,11 +129,7 @@ impl Orchestrator {
                 file: d.file,
                 line: d.line,
             });
-        let input = call
-            .input
-            .as_object()
-            .and_then(|input| sanitize_event_input(input).ok())
-            .unwrap_or_default();
+        let input = sanitize_event_input(&call.input)?;
         let task_run_id = self
             .get_task_execution_context()
             .and_then(|c| c.task_run_id.clone());
@@ -158,8 +155,9 @@ impl Orchestrator {
 
         let bus = self.workspace_bus.borrow().clone();
         if let Some(bus) = bus {
-            self.emit_workspace_frames(&bus, chat_id, call, result);
+            self.emit_workspace_frames(&bus, chat_id, call, result)?;
         }
+        Ok(())
     }
 
     /// The dashboard's view of a tool call: the activity, any diagram or large diff, and the
@@ -170,7 +168,7 @@ impl Orchestrator {
         chat_id: &str,
         call: &ToolCall,
         result: &ToolResult,
-    ) {
+    ) -> Result<(), AppError> {
         // The frames carry this run's output, so they name its conversation scope.
         let context = self.get_task_execution_context();
         let conversation_id = Some(resolve_conversation_scope(
@@ -239,6 +237,9 @@ impl Orchestrator {
             ));
         }
 
+        if let Some(error) = no_input_error(&call.input, "path") {
+            return Err(error);
+        }
         let text = |key: &str| {
             call.input
                 .as_object()
@@ -308,6 +309,7 @@ impl Orchestrator {
             }
             _ => {}
         }
+        Ok(())
     }
 
     /// Runs `work` after the code frames queued before it.

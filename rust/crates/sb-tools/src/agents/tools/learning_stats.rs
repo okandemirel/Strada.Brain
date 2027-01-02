@@ -5,7 +5,7 @@ use std::rc::Rc;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult,
 };
-use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::agents::tools::tool_interface::{ITool, no_input_error};
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::{Object, Value};
 use sb_js::number::{number_to_string, to_fixed};
@@ -175,10 +175,9 @@ impl ITool for LearningStatsTool {
         input: &Value,
         _context: &ToolContext,
     ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
-        matches!(input, Value::Null).then(|| {
-            Box::pin(async {
-                check_tool_rate_limit("learning_stats").ok_or_else(|| null_input_error("section"))
-            }) as LocalFuture<'_, _>
-        })
+        let error = no_input_error(input, "section")?;
+        Some(Box::pin(async move {
+            check_tool_rate_limit("learning_stats").ok_or(error)
+        }))
     }
 }

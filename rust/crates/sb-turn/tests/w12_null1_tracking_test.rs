@@ -76,7 +76,10 @@ fn tracked(case: &Case) -> Value {
         agent_phase: AgentPhase::Executing,
         provider_name: "p",
         model_id: None,
-        emit_tool_result: &move |_, _, _, _| count.set(count.get() + 1),
+        emit_tool_result: &move |_, _, _, _| {
+            count.set(count.get() + 1);
+            Ok(())
+        },
         worker_collector: None,
         workspace_id: None,
     });

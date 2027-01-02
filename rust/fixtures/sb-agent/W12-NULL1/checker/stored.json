@@ -1,0 +1,13 @@
+{"unit":"W12-NULL1-checker-stored","cases":[
+{"name":"list","op":"stored","in":["a",1,{"path":"x.cs"}],"ok":{"row":"[\"a\",1,{\"path\":\"x.cs\"}]","back":[["a",1,{"path":"x.cs"}]]}},
+{"name":"empty list","op":"stored","in":[],"ok":{"row":"[]","back":[[]]}},
+{"name":"text","op":"stored","in":"ls -la","ok":{"row":"\"ls -la\"","back":["ls -la"]}},
+{"name":"empty text","op":"stored","in":"","ok":{"row":null,"back":[{"$js":"undefined"}]}},
+{"name":"zero","op":"stored","in":0,"ok":{"row":null,"back":[{"$js":"undefined"}]}},
+{"name":"number","op":"stored","in":7,"ok":{"row":"7","back":[7]}},
+{"name":"true","op":"stored","in":true,"ok":{"row":"true","back":[true]}},
+{"name":"false","op":"stored","in":false,"ok":{"row":null,"back":[{"$js":"undefined"}]}},
+{"name":"null","op":"stored","in":null,"ok":{"row":null,"back":[{"$js":"undefined"}]}},
+{"name":"object","op":"stored","in":{"command":"ls"},"ok":{"row":"{\"command\":\"ls\"}","back":[{"command":"ls"}]}},
+{"name":"lone surrogate","op":"stored","in":["\ud800"],"ok":{"row":"[\"\\ud800\"]","back":[["\ud800"]]}}
+]}

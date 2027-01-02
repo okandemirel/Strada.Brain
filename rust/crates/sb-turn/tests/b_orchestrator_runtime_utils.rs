@@ -172,7 +172,8 @@ mod orchestrator_runtime_utils {
         input.insert("apiKey", Value::from(key));
         let mut redacted = Object::new();
         redacted.insert("apiKey", Value::from("[REDACTED]"));
-        assert_eq!(sanitize_event_input(&input).unwrap(), redacted);
+        let got = sanitize_event_input(&Value::Object(input)).unwrap();
+        assert_eq!(got, Value::Object(redacted));
 
         let out = sanitize_tool_result(&js(&format!("token {key} value")), Some(18.0), None)
             .unwrap()

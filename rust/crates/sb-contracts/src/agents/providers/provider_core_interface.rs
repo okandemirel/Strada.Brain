@@ -159,6 +159,28 @@ impl<T: AsRef<str> + ?Sized> PartialEq<T> for ToolName {
     }
 }
 
+/// `{ ...input }`: a list or a text as its indices, anything else that is no object as nothing.
+pub fn spread_input(input: &Value) -> JsonObject {
+    let indexed = |items: &mut dyn Iterator<Item = Value>| {
+        let mut out = JsonObject::new();
+        for (index, item) in items.enumerate() {
+            out.insert(index.to_string().as_str(), item);
+        }
+        out
+    };
+    match input {
+        Value::Object(object) => object.clone(),
+        Value::Array(items) => indexed(&mut items.iter().cloned()),
+        Value::String(text) => indexed(
+            &mut text
+                .units()
+                .iter()
+                .map(|unit| Value::String(JsString::from_units(vec![*unit]))),
+        ),
+        _ => JsonObject::new(),
+    }
+}
+
 /// The members `input.key` reads from a call's arguments: an object's own, none for another value.
 pub fn input_fields(input: &Value) -> std::borrow::Cow<'_, JsonObject> {
     match input.as_object() {

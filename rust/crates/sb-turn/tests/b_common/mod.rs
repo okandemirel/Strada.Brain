@@ -93,7 +93,7 @@ pub fn run_call(
         agent_phase: AgentPhase::Executing,
         provider_name: "test",
         model_id: None,
-        emit_tool_result: &|_, _, _, _| {},
+        emit_tool_result: &|_, _, _, _| Ok(()),
         worker_collector: None,
         workspace_id: None,
     })

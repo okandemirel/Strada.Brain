@@ -1027,7 +1027,7 @@ impl ToolTurnDeps for RunDeps {
         call: &ToolCall,
         result: &ToolResult,
         _signature: Option<&sb_contracts::learning::error_signature::ErrorSignature>,
-    ) {
+    ) -> Result<(), AppError> {
         self.env.push(
             "emit",
             array(vec![
@@ -1036,6 +1036,7 @@ impl ToolTurnDeps for RunDeps {
                 result.is_error.map_or(Value::Null, Value::Bool),
             ]),
         );
+        Ok(())
     }
     fn build_tool_batch_progress_signal(
         &self,

@@ -295,7 +295,7 @@ pub fn event(
     ToolResultEvent {
         session_id: session.to_owned(),
         tool_name: tool.to_owned(),
-        input: object(input),
+        input: object(input).into(),
         output: output.into(),
         success,
         error_details: None,

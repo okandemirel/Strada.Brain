@@ -546,9 +546,9 @@ impl ToolTurnDeps for EngineShell {
         call: &ToolCall,
         result: &ToolResult,
         error_signature: Option<&ErrorSignature>,
-    ) {
+    ) -> Result<(), AppError> {
         self.0
-            .emit_tool_result(chat_id, call, result, error_signature);
+            .emit_tool_result(chat_id, call, result, error_signature)
     }
 
     fn build_tool_batch_progress_signal(

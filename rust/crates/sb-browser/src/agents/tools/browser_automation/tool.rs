@@ -7,7 +7,7 @@ use hashlink::LinkedHashMap;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult, ToolResultMetadata,
 };
-use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::agents::tools::tool_interface::{ITool, no_input_error};
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
@@ -216,12 +216,10 @@ impl ITool for BrowserAutomationTool {
         context: &ToolContext,
     ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
         let context = context.clone();
-        matches!(input, Value::Null).then(|| {
-            Box::pin(async move {
-                rate_limited(&self.inner, &browser_session_key(&context))
-                    .ok_or_else(|| null_input_error("action"))
-            }) as LocalFuture<'_, _>
-        })
+        let error = no_input_error(input, "action")?;
+        Some(Box::pin(async move {
+            rate_limited(&self.inner, &browser_session_key(&context)).ok_or(error)
+        }))
     }
 }
 

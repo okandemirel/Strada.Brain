@@ -179,7 +179,7 @@ pub struct Observation {
     pub session_id: String,
     pub chat_id: Option<String>,
     pub tool_name: Option<String>,
-    pub input: Option<JsonObject>,
+    pub input: Option<sb_js::json::Value>,
     pub output: Option<JsString>,
     pub success: Option<bool>,
     pub error_details: Option<ErrorDetails>,

@@ -9,6 +9,7 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use sb_agent::agents::orchestrator::Orchestrator;
+use sb_contracts::agents::providers::provider_core_interface::spread_input;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult, ToolMetadata,
 };
@@ -165,23 +166,8 @@ impl ITool for Held {
         input: &Value,
         context: &ToolContext,
     ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
-        let mut spread = Object::new();
-        match input {
-            Value::Array(items) => {
-                for (index, item) in items.iter().enumerate() {
-                    spread.insert(index.to_string().as_str(), item.clone());
-                }
-            }
-            Value::String(text) => {
-                for (index, unit) in text.units().iter().enumerate() {
-                    let one = JsString::from_units(vec![*unit]);
-                    spread.insert(index.to_string().as_str(), Value::String(one));
-                }
-            }
-            _ => {}
-        }
         let context = context.clone();
-        Some(Box::pin(self.execute(spread, context)))
+        Some(Box::pin(self.execute(spread_input(input), context)))
     }
 
     fn as_chain(&self) -> Option<&dyn ChainToolShape> {

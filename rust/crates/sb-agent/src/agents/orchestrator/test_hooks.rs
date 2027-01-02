@@ -163,8 +163,8 @@ impl super::Orchestrator {
         call: &sb_contracts::agents::providers::provider_core_interface::ToolCall,
         result: &sb_contracts::agents::providers::provider_core_interface::ToolResult,
         signature: Option<&sb_contracts::learning::error_signature::ErrorSignature>,
-    ) {
-        self.emit_tool_result(chat_id, call, result, signature);
+    ) -> Result<(), AppError> {
+        self.emit_tool_result(chat_id, call, result, signature)
     }
 
     pub fn resilience_event_for_tests(

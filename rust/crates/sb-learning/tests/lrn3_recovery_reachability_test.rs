@@ -35,7 +35,7 @@ async fn learn_fix(s: &Setup, tool: &str, args: &Object, error: &str, run: &str)
     let call = |args: &Object| {
         let mut made = event("session-learn", Some(run), tool, &[]);
         made.applied_instinct_ids = None;
-        made.input = args.clone();
+        made.input = args.clone().into();
         made
     };
     handle(&s.pipeline, failed(call(args), "build", error)).await;
@@ -55,7 +55,7 @@ async fn reinforce(s: &Setup, id: &str, tool: &str, args: &Object, runs: usize) 
     for n in 0..runs {
         let run = format!("run-reinforce-{n}");
         let mut used = event("session-reinforce", Some(&run), tool, &[id]);
-        used.input = args.clone();
+        used.input = args.clone().into();
         used.output = "the repair succeeded".into();
         handle(&s.pipeline, used).await;
         settle(

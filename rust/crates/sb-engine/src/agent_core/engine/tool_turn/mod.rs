@@ -53,7 +53,7 @@ pub trait ToolTurnDeps: SetupDeps {
         call: &ToolCall,
         result: &ToolResult,
         error_signature: Option<&sb_contracts::learning::error_signature::ErrorSignature>,
-    );
+    ) -> Result<(), AppError>;
     fn build_tool_batch_progress_signal(
         &self,
         prompt: &JsString,

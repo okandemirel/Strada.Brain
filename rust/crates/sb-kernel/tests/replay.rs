@@ -1262,7 +1262,7 @@ fn payload(event: &LearningEvent) -> Value {
     let mut fields = vec![
         ("sessionId", r.session_id.as_str().into()),
         ("toolName", r.tool_name.as_str().into()),
-        ("input", Value::Object(r.input.clone())),
+        ("input", r.input.clone()),
         ("output", Value::String(r.output.clone())),
         ("success", r.success.into()),
     ];

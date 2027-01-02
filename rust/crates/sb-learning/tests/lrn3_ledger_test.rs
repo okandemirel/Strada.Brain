@@ -654,7 +654,7 @@ mod the_run_to_ledger_path {
             let event = |session: &str| ToolResultEvent {
                 session_id: session.to_owned(),
                 tool_name: "shell".to_owned(),
-                input: Object::new(),
+                input: Object::new().into(),
                 output: "ok".into(),
                 success: true,
                 error_details: None,
