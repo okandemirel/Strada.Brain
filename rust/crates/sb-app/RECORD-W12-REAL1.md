@@ -31,8 +31,7 @@ e68e89d. The unit's own runs found no porting error. The check found one, repair
 - **Where the startup notices stand in the log** against the framework sync's lines is a race in the
   original between reading files and the provider's health check (with a provider answering after
   1.5 s the original logs them in the port's order). No change.
-
-- **After that line**, with an empty `LOG_LEVEL`, the original's stderr goes on with Node's own stack
+- **After the line that ends a sync** under an empty `LOG_LEVEL`, the original's stderr goes on with Node's own stack
   traces; the port prints the message alone. Same stdout and status.
 
 ## Not possible here
@@ -46,3 +45,28 @@ open project, `STRADA_ENGINE=rust strada start --channel cli` with `STRADA_MCP_P
 Put the three checkouts side by side in a folder `<n>` (`npm ci` in `<n>/Strada.MCP`), then from
 `rust/`: `STRADA_NEIGHBOURS=<n> cargo test -p sb-app --test w12_real1_neighbours -- --ignored`.
 For `w12_real1_dotnet` see its head. Both are `ignored` by default, so no run skips them quietly.
+
+## Recordings
+
+`dotnet.json` is compared on a machine with .NET SDK 8; `neighbours.json` and `mcp.json` when the
+checkouts are at the commits above. All three held on Linux and on macOS, and again on Linux under
+a load of 40 on 4 cores. No case was run on Windows: none of the items asks for it.
+
+The two cases that need the checkouts and the SDK stay `ignored` and run on demand; nothing was
+added to the repository's permanent workflows.
+
+## Checks
+
+- macOS (a temporary workflow of this branch, now removed): two green runs in a row on the same
+  code, 53306205874 and 53317329324 (second attempt; the first got no runner). Both ran the four
+  dotnet flows, both fidelity runs, and this unit's tests, the `ignored` ones among them.
+- Independent check: 68 dotnet steps, 65 `strada sync` command lines, 62 MCP calls and daemon sync
+  variants with inputs of its own; one porting error, repaired.
+- Known here: `xtask --test fix_guarded_rewrite_test` and `src/tests/fix-guarded.test.ts` need
+  git 2.44.
+- **Not met here: shard 0 of 4.** Two programs of other units fail twice on this machine:
+  `sb-app` `w10_back1` (step 1, campaigns numbered 21 and 19) and `w10_cmp2_shadow` (`timers`, 212
+  differences from its recording). Both fail with the same counts on a clean checkout of
+  `feat/rust-next` and of this unit's starting commit 71ef97b1. With `SB_CMP2_LIVE=1`, which runs
+  the original beside the port instead of its recording, all 18 scenarios of `w10_cmp2_shadow`
+  end "same". The cause of the `w10_back1` difference was not found. Neither test was touched.
