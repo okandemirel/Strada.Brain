@@ -36,10 +36,10 @@ jobs:
         working-directory: rust
         run: |
           status=0
-          run() { cargo test --no-fail-fast "$@" > "$RUNNER_TEMP/t.log" 2>&1 || status=1; grep -E 'test result' "$RUNNER_TEMP/t.log"; grep -A12 -E 'panicked|^error' "$RUNNER_TEMP/t.log" | cut -c1-2500 | head -150 || true; }
+          run() { cargo test --no-fail-fast "$@" > "$RUNNER_TEMP/t.log" 2>&1 || status=1; grep -E 'test result' "$RUNNER_TEMP/t.log" || tail -25 "$RUNNER_TEMP/t.log"; grep -E -A3 '^error: (test failed|[0-9]+ target)|exit code|overflowed' "$RUNNER_TEMP/t.log" || true; grep -A12 -E 'panicked|^error' "$RUNNER_TEMP/t.log" | cut -c1-2500 | head -150 || true; }
           run -p sb-launcher
           run -p sb-acceptance --test replay_w6a
-          run -p sb-providers --test windows_live_checker
+          run -p sb-providers --test windows_live_checker --test codex_spawn_live
           run -p sb-extensions --test w7_ext2_replay
           run -p sb-log --test patient_windows_test
           run -p sb-codeintel

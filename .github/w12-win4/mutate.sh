@@ -11,6 +11,8 @@ break_and_expect_failure() {
     echo "MUTATION $name: the test still passes"; status=1
   elif grep -q 'could not compile' "$RUNNER_TEMP/mutation.log"; then
     echo "MUTATION $name: did not compile"; grep -E -A8 '^error' "$RUNNER_TEMP/mutation.log" | head -30; status=1
+  elif ! grep -q 'test result: FAILED' "$RUNNER_TEMP/mutation.log"; then
+    echo "MUTATION $name: no test failed by itself"; tail -25 "$RUNNER_TEMP/mutation.log"; status=1
   else
     echo "MUTATION $name: the test fails, as it should"
     grep -E 'panicked|FAILED|test result' "$RUNNER_TEMP/mutation.log" | head -8
@@ -29,6 +31,14 @@ break_and_expect_failure win1-streams "$P" 's/ChildEvent::Stderr(bytes) => outpu
   cargo test -p sb-providers --test windows_live_checker a_real_child
 break_and_expect_failure win1-no-kill "$P" 's/child\.kill("SIGKILL");/let _ = \&child;/' \
   cargo test -p sb-providers --test windows_live_checker the_deadline
+break_and_expect_failure win1-close-code "$P" 's/output\.borrow()\.run(status\.code, false)/output.borrow().run(status.code.map(|c| c \& 0xff), false)/' \
+  cargo test -p sb-providers --test codex_spawn_live
+# Not a breakage: whether the deadline test ends by itself once the waiting thread has more stack.
+W=crates/sb-proc/src/host/windows.rs
+sed -i 's/\.stack_size(64 \* 1024)/.stack_size(1024 * 1024)/' "$W"
+cargo test -p sb-providers --test windows_live_checker --test codex_spawn_live > "$RUNNER_TEMP/stack.log" 2>&1 || true
+echo "STACK 1 MiB:"; grep -E 'test result|panicked|exit code|overflowed' "$RUNNER_TEMP/stack.log" || tail -25 "$RUNNER_TEMP/stack.log"
+git checkout -q -- "$W"
 G=crates/sb-extensions/src/skills/bundled/github_utils.rs
 break_and_expect_failure win3-gh-cwd "$G" 's/exec("gh", &args, 15_000\.0, cwd)/exec("gh", \&args, 15_000.0, cwd.and(None))/' \
   cargo test -p sb-extensions --test w7_ext2_replay
@@ -40,4 +50,8 @@ break_and_expect_failure win2-commit crates/sb-codeintel/src/intelligence/framew
   cargo test -p sb-codeintel --test real_git_test
 break_and_expect_failure win2-clone crates/sb-codeintel/src/intelligence/framework/framework_sync_pipeline.rs 's/rename(&clone_dir, &cache_dir)\.map_err(|e| e\.message)$/Ok(())/' \
   cargo test -p sb-codeintel --test git_fallback_test
+break_and_expect_failure win18-controls-slash crates/sb-acceptance/src/campaign/negative_controls.rs 's/let assets = path::join(&\[project_root, "Assets"\]);/let assets = format!("{project_root}\/Assets");/' \
+  cargo test -p sb-acceptance --test replay_w6a checker_evidence
+break_and_expect_failure win18-analysis-slash crates/sb-codeintel/src/intelligence/code_quality/analyze.rs 's/let relative = path::relative(project_path, file_path, cwd);/let relative = path::relative(project_path, file_path, cwd).replace(char::from(92), "\/");/' \
+  cargo test -p sb-codeintel --test replay_fs
 exit $status
