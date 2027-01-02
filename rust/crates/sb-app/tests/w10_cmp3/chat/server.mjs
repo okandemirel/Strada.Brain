@@ -2,10 +2,7 @@
 // Slack and Discord, keeps what it is sent, and does what the test tells it at `/_do`. Both
 // daemons talk to it over plain HTTP and WebSocket. It prints its port and runs until killed.
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
-
-const require = createRequire(new URL("../../../../../../package.json", import.meta.url));
-const { WebSocketServer } = require("ws");
+import { WebSocketServer } from "ws";
 
 /** What the daemon sent, in order, as `{service, method, path, body}`. */
 const log = [];
@@ -145,11 +142,15 @@ function gateway(socket, path) {
     const name = { 2: "identify", 6: "resume" }[op] ?? `op ${op}`;
     log.push({ service: "discord", method: name, path: path.split("?")[0], body: { ...d, token: undefined } });
     if (op === 2) {
+      // Both in one write: whether the client reads them together is not left to chance, and
+      // with it the order in which it logs that it is ready and registers its commands.
+      socket._socket.cork();
       dispatch(socket, "READY", {
         v: 10, user: bot, guilds: [{ id: "900", unavailable: true }], session_id: "session1",
         resume_gateway_url: `ws://127.0.0.1:${port}/resume`, application: { id: "1000", flags: 0 },
       });
       dispatch(socket, "GUILD_CREATE", guild);
+      socket._socket.uncork();
     } else if (op === 6) {
       dispatch(socket, "RESUMED", {});
     }

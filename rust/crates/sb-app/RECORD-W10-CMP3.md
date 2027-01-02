@@ -19,7 +19,9 @@ scripts. Without `SB_CMP3_LIVE=1` the port is compared with the recording; with 
 | inflight | a start home made and killed twice by the original, then taken up by each side |
 
 The chat services are `tests/w10_cmp3/chat/server.mjs` on loopback. The original reaches it
-through `chat/redirect.mjs`; the port through `core/test_edges.rs::fake_chat` (test-hooks only).
+through `chat/redirect.mjs`; the port through `core/test_edges.rs::fake_chat` (test-hooks only). The
+fake sends Discord's `READY` and `GUILD_CREATE` in one write: sent apart, whether a side read
+them together was chance, and with it the order of its two log lines.
 
 `inflight` holds: a campaign, a task whose answer never came, a deployment waiting for approval, a
 `/run` question nobody answered, a task parked for want of budget. Its home is made afresh in each
@@ -75,6 +77,11 @@ W10-CMP1's rules (`tests/w10_cmp1/normal.rs`):
 - the segments of a text index, where the text it is over has a random id or a time in it, except
   its averages and its structure. Every other index is compared byte for byte.
 
+- the day of the run, where the identity says it was made and in the folder of a day's note
+  (`run-day`, `note-day`). The golden runs of W10-ITG2 compare against a recording that holds the
+  day it was made, and failed on every later day: those two places and the folder of the
+  day's archived failures are masked in `sb-testkit/tests/golden_support/mask.rs`.
+
 The second line of a failed clone and an empty log line belong to the sync's strand.
 In the calls to the chat fake, confirm ids and command durations are masked, and a typing note
 said twice in a row is kept once. Polls are listed once each, after the other calls. The
@@ -96,7 +103,7 @@ it. It is not shown to be repaired: the base of this unit was not measured again
   `env_file/disk.rs`.
 - `sb-app` `bootstrap_wiring/shutdown.rs`: one more `yield_now` for each step, one less where a
   step hands on a promise that its collaborator started.
-- `sb-app` `status_provider`: two `yield_now` before it returns.
+- `sb-app` `status_provider`: two `yield_now` before it returns (`stage_runtime/handed_on.rs`).
 - `sb-channels`, `sb-app` otherwise: none added or removed.
 
 ## Left out

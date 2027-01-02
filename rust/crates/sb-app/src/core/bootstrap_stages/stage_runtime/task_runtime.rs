@@ -1006,11 +1006,7 @@ fn status_provider(
                 })
                 .await
                 .map_err(|error| AppError::new(error.message.to_string()))?;
-                // The original's provider returns the promise of `buildBuildStatus` from an
-                // async arrow: taking it over costs two more turns before the caller goes on.
-                yield_now().await;
-                yield_now().await;
-                Ok(status.to_value())
+                Ok(super::handed_on::taken_over(status.to_value()).await)
             })
         });
     Rc::new(provider)

@@ -165,6 +165,10 @@ pub const RULES: &[Rule] = &[
         r"^'<uuid \d+>' \| (X'[0-9A-F]{64}') \|",
         false,
     ),
+    // The day of the run, where the identity says it was made and in the folder of a day's note.
+    // After the rules that find a note by that folder.
+    rule("run-day", r"(?<=\*\*Created:\*\* )\d{4}-\d\d-\d\d", false),
+    rule("note-day", r"(?<=knowledge/)\d{4}-\d\d-\d\d", false),
 ];
 
 pub struct Normalizer {
