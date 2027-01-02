@@ -1,0 +1,139 @@
+name: tmp W12-PUB1
+on:
+  push:
+    branches:
+      - claude/rust-port-closing-items-2v93ig
+    paths:
+      - .github/w12-pub1/**
+      - .github/workflows/tmp-w12-pub1.yml
+permissions:
+  contents: read
+concurrency:
+  group: tmp-w12-pub1
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: "0"
+  W12_OLD: "4.2.1019"
+  W12_NEW: "4.2.1020"
+  W12_BROKEN: "4.2.1021"
+defaults:
+  run:
+    shell: bash
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web-portal/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix web-portal
+      - run: bash .github/w12-pub1/pack.sh "$RUNNER_TEMP/tarballs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+          retention-days: 2
+          if-no-files-found: error
+
+  # Linux and Windows.
+  system:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-22.04 }
+          - { platform: linux-arm64, runner: ubuntu-22.04-arm }
+          - { platform: win32-x64, runner: windows-2025-vs2026 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    steps: &steps
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: w12-pub1-${{ matrix.platform }}-${{ github.sha }}
+          restore-keys: w12-pub1-${{ matrix.platform }}-
+      - name: Build and archive the native program
+        run: |
+          (cd rust && { rustup show active-toolchain || rustup toolchain install; })
+          bash .github/w12-pub1/build.sh ${{ matrix.platform }} "$RUNNER_TEMP/assets"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.platform }}
+          path: ${{ runner.temp }}/assets/releases
+          retention-days: 2
+      - uses: actions/download-artifact@v4
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/assets/tarballs
+      - name: Install and check
+        timeout-minutes: 45
+        run: node .github/w12-pub1/check.mjs "$RUNNER_TEMP/assets" ${{ matrix.platform }}
+
+  # One macOS job at a time.
+  mac-arm:
+    needs: pack
+    runs-on: macos-15
+    timeout-minutes: 150
+    env:
+      PLATFORM: darwin-arm64
+    steps: &mac
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: w12-pub1-${{ env.PLATFORM }}-${{ github.sha }}
+          restore-keys: w12-pub1-${{ env.PLATFORM }}-
+      - name: Build and archive the native program
+        run: |
+          (cd rust && { rustup show active-toolchain || rustup toolchain install; })
+          bash .github/w12-pub1/build.sh "$PLATFORM" "$RUNNER_TEMP/assets"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ env.PLATFORM }}
+          path: ${{ runner.temp }}/assets/releases
+          retention-days: 2
+      - uses: actions/download-artifact@v4
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/assets/tarballs
+      - name: Install and check
+        timeout-minutes: 45
+        run: node .github/w12-pub1/check.mjs "$RUNNER_TEMP/assets" "$PLATFORM"
+
+  mac-intel:
+    needs: [pack, mac-arm]
+    if: ${{ !cancelled() && needs.pack.result == 'success' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    env:
+      PLATFORM: darwin-x64
+    steps: *mac
