@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import zlib from "node:zlib";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { windowsGit } from "../windows.ts";
 
 const REPO = process.cwd();
 const load = async (file: string): Promise<any> => import(pathToFileURL(join(REPO, file)).href);
@@ -96,6 +97,9 @@ const WORLD = {
   packed: { "cases.json.zst": "{\n\"k\": 1}\n", "nul.zst": "x\u0000" },
 };
 git("init", "-q");
+windowsGit(git);
+// Windows keeps `nul.zst` for its device, and git cannot add it.
+if (process.platform === "win32") delete (WORLD.packed as Record<string, string>)["nul.zst"];
 for (const [rel, text] of Object.entries(WORLD.tracked)) write(rel, text);
 for (const [rel, text] of Object.entries(WORLD.packed)) write(rel, zlib.zstdCompressSync(Buffer.from(text)));
 for (const [rel, to] of Object.entries(WORLD.links)) symlinkSync(to, join(world, rel));

@@ -376,7 +376,7 @@ fn recorded(name: &str) -> Vec<Case> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../fixtures/xtask/W11-GATE3")
         .join(name);
-    sb_replay::load(&path).unwrap()
+    sb_replay::load_here(&path).unwrap()
 }
 
 #[test]

@@ -10,7 +10,7 @@ use sb_js::json::{self, Value};
 
 use crate::fix_guarded::rounded_seconds;
 use crate::support::{
-    Ctx, Env, Result, command, matches, re, read_text, signal_name, spawn_failure,
+    Ctx, Env, Result, command, matches, node_shell, re, read_text, signal_name, spawn_failure,
 };
 
 pub const NAME: &str = "build dist/";
@@ -234,8 +234,7 @@ pub fn build(ctx: &mut Ctx<'_>, root: &Path, npm: &str) -> bool {
     let started = Instant::now();
     let mut env = ctx.env.clone();
     env.insert("STRADA_ALLOW_PORTAL_BUILD_FAILURE".into(), "1".into());
-    let result = command(npm, &env)
-        .args(["run", "build"])
+    let result = node_shell(npm, &["run", "build"], &env)
         .current_dir(root)
         .stdin(Stdio::null())
         .output();

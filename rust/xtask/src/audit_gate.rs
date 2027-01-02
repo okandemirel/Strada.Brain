@@ -6,7 +6,7 @@ use std::process::Stdio;
 use sb_js::json::{self, Value};
 
 use crate::support::{
-    Ctx, Failure, Result, command, command_failure, entries, iterate, join, matches, npm_tool,
+    Ctx, Failure, Result, command_failure, entries, iterate, join, matches, node_shell, npm_tool,
     present, property, re, read_json, spawn_failure, string_of, utc_date,
 };
 
@@ -201,8 +201,7 @@ fn covers(e: &Value, node: &Value) -> bool {
 /// and the report is still on stdout.
 fn npm_audit(ctx: &Ctx<'_>) -> std::result::Result<String, String> {
     let (npm, args) = (npm_tool("npm"), ["audit", "--json"]);
-    let output = command(&npm, &ctx.env)
-        .args(args)
+    let output = node_shell(&npm, &args, &ctx.env)
         .current_dir(&ctx.cwd)
         .stdin(Stdio::null())
         .output()
@@ -217,7 +216,8 @@ fn npm_audit(ctx: &Ctx<'_>) -> std::result::Result<String, String> {
 
 /// The command. The exceptions file is the repository's; the project is the current directory.
 pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
-    let real = |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let real =
+        |p: &std::path::Path| crate::support::real_path(p).unwrap_or_else(|_| p.to_path_buf());
     let mut project = sb_js::path::relative(
         &real(&ctx.root).to_string_lossy(),
         &real(&ctx.cwd).to_string_lossy(),

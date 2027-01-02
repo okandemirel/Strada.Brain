@@ -470,20 +470,73 @@ pub fn utc_date(now: std::time::SystemTime) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
+/// `spawn(program, args, { shell: process.platform === "win32" })`: on Windows Node joins the words
+/// with spaces, quoting none, and hands the line to `cmd.exe`.
+#[cfg(windows)]
+#[must_use]
+pub fn node_shell(program: &str, args: &[&str], env: &Env) -> Command {
+    use std::os::windows::process::CommandExt;
+    let mut line = program.to_owned();
+    for arg in args {
+        line.push(' ');
+        line.push_str(arg);
+    }
+    let shell = std::env::var("ComSpec").unwrap_or_else(|_| "cmd.exe".to_owned());
+    let mut command = command(&shell, env);
+    command.raw_arg(format!("/d /s /c \"{line}\""));
+    command
+}
+
+#[cfg(not(windows))]
+#[must_use]
+pub fn node_shell(program: &str, args: &[&str], env: &Env) -> Command {
+    let mut command = command(program, env);
+    command.args(args);
+    command
+}
+
+/// `realpathSync`: `canonicalize` without the `\\?\` it puts on Windows.
+pub fn real_path(path: &Path) -> std::io::Result<PathBuf> {
+    let real = std::fs::canonicalize(path)?;
+    match real.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(plain) => Ok(PathBuf::from(plain)),
+        None => Ok(real),
+    }
+}
+
+/// `os.tmpdir()` on Windows, whose environment names are in any case.
+#[cfg(any(windows, test))]
+fn windows_tmpdir(env: &Env) -> String {
+    let var = |name: &str| {
+        env.iter()
+            .find(|(k, _)| k.to_string_lossy().eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.to_string_lossy().into_owned())
+            .filter(|v| !v.is_empty())
+    };
+    let dir = var("TEMP").or_else(|| var("TMP")).unwrap_or_else(|| {
+        let root = var("SystemRoot").or_else(|| var("windir"));
+        format!("{}\\temp", root.unwrap_or_else(|| "undefined".to_owned()))
+    });
+    match dir.strip_suffix('\\') {
+        Some(shorter) if !shorter.is_empty() && !shorter.ends_with(':') => shorter.to_owned(),
+        _ => dir,
+    }
+}
+
+#[cfg(windows)]
+fn tmpdir(env: &Env) -> String {
+    windows_tmpdir(env)
+}
+
 /// `os.tmpdir()`.
+#[cfg(not(windows))]
 fn tmpdir(env: &Env) -> String {
     let dir = ["TMPDIR", "TMP", "TEMP"]
         .iter()
         .filter_map(|name| env.get(&OsString::from(name)))
         .find(|value| !value.is_empty())
         .map_or_else(
-            || {
-                if cfg!(windows) {
-                    std::env::temp_dir().to_string_lossy().into_owned()
-                } else {
-                    "/tmp".to_owned()
-                }
-            },
+            || "/tmp".to_owned(),
             |value| value.to_string_lossy().into_owned(),
         );
     match dir.strip_suffix('/') {
@@ -520,4 +573,25 @@ pub fn mkdtemp(cwd: &Path, env: &Env, prefix: &str) -> Result<String> {
         }
     }
     Err(Failure("mkdtemp: no free name".to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Env, windows_tmpdir};
+
+    #[test]
+    fn the_windows_temporary_folder_is_temp_then_tmp_then_the_systems() {
+        let env = |pairs: &[(&str, &str)]| -> Env {
+            pairs.iter().map(|(k, v)| (k.into(), v.into())).collect()
+        };
+        assert_eq!(windows_tmpdir(&env(&[("TMP", "b"), ("Temp", "a\\")])), "a");
+        assert_eq!(
+            windows_tmpdir(&env(&[("TEMP", ""), ("TMP", "C:\\")])),
+            "C:\\"
+        );
+        assert_eq!(
+            windows_tmpdir(&env(&[("TMPDIR", "x"), ("SYSTEMROOT", "C:\\Windows")])),
+            "C:\\Windows\\temp"
+        );
+    }
 }

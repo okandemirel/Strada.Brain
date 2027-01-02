@@ -10,6 +10,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { runnable, windowsEnv, windowsGit } from "../windows.ts";
 
 const REPO = process.cwd();
 const record = recorder("xtask/W11-GATE1/heldout");
@@ -35,7 +36,7 @@ function play(steps: Step[]) {
   const [root, bin] = [join(base, "repo"), join(base, "bin")];
   for (const dir of [root, bin, join(base, "tmp")]) mkdirSync(dir);
   cpSync(join(REPO, "scripts"), join(root, "scripts"), { recursive: true });
-  const env = { PATH: [bin, dirname(process.execPath), process.env["PATH"]].join(delimiter), HOME: base, TMPDIR: join(base, "tmp"), LOG: join(base, "calls.log"), ...GIT_ENV };
+  const env = { PATH: [bin, dirname(process.execPath), process.env["PATH"]].join(delimiter), HOME: base, TMPDIR: join(base, "tmp"), LOG: join(base, "calls.log"), ...GIT_ENV, ...windowsEnv(base) };
   // The hooks lie elsewhere in the port.
   const mask = (s: string) => s.replaceAll(join(base, "tmp"), "<tmp>").replaceAll(root, "<root>").replaceAll("<root>/scripts/git-hooks", "<root>/rust/xtask/git-hooks").replaceAll(base, "<base>").replace(/(strada-vitest-batches-)\w+/g, "$1<fresh>").replace(/\b\d+s\b/g, "<n>s").replace(/ +<n>s/g, " <n>s");
   const git = (args: string[]) => {
@@ -56,6 +57,7 @@ function play(steps: Step[]) {
         if (step[0] === "link") symlinkSync(step[2], file);
         else writeFileSync(file, step[0] === "bytes" ? Buffer.from(step[2]) : step[2]);
         if (step[0] === "exec") chmodSync(file, 0o755);
+        if (step[0] === "exec" && rel.startsWith("bin/")) runnable(file, step[2]);
         else tracked.push(rel);
         break;
       case "dir": mkdirSync(file, { recursive: true }); break;
@@ -64,7 +66,10 @@ function play(steps: Step[]) {
       case "git": git(step.slice(1) as string[]); break;
       case "link-modules": symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"), "junction"); break;
       case "commit":
-        if (!existsSync(join(root, ".git"))) git(["init", "-q", "-b", "main"]);
+        if (!existsSync(join(root, ".git"))) {
+          git(["init", "-q", "-b", "main"]);
+          windowsGit((...args) => git(args));
+        }
         for (const path of tracked.splice(0)) git(["add", "-A", "--", path]);
         git(["commit", "-q", "--allow-empty", "-m", rel]);
         break;

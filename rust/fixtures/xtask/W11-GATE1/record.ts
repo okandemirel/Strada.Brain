@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { runnable, windowsEnv, windowsGit } from "../windows.ts";
 
 const REPO = process.cwd();
 const load = async (file: string): Promise<any> => import(pathToFileURL(join(REPO, file)).href);
@@ -275,7 +276,7 @@ function play(steps: Step[]) {
   mkdirSync(join(base, "tmp"));
   // The scripts take the repository from where they lie: they are copied in, untracked.
   cpSync(join(REPO, "scripts"), join(root, "scripts"), { recursive: true });
-  const env = { PATH: [bin, dirname(process.execPath), process.env["PATH"]].join(delimiter), HOME: base, TMPDIR: join(base, "tmp"), LOG: join(base, "calls.log"), ...GIT_ENV };
+  const env = { PATH: [bin, dirname(process.execPath), process.env["PATH"]].join(delimiter), HOME: base, TMPDIR: join(base, "tmp"), LOG: join(base, "calls.log"), ...GIT_ENV, ...windowsEnv(base) };
   const mask = (s: string) => s.replaceAll(join(base, "tmp"), "<tmp>").replaceAll(root, "<root>").replaceAll(base, "<base>").replace(/\b\d+s\b/g, "<n>s").replace(/ +<n>s/g, " <n>s");
   const git = (args: string[]) => {
     const r = spawnSync("git", args, { cwd: root, env, encoding: "utf8" });
@@ -291,6 +292,7 @@ function play(steps: Step[]) {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, content);
       if (op === "exec") chmodSync(file, 0o755);
+      if (op === "exec" && rel.startsWith("bin/")) runnable(file, content);
       else if (!rel.startsWith("bin/")) tracked.push(rel);
     } else if (op === "mtime") {
       utimesSync(join(root, rest[0] as string), rest[1] as number, rest[1] as number);
@@ -302,7 +304,10 @@ function play(steps: Step[]) {
     } else if (op === "link-modules") {
       symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"), "junction");
     } else if (op === "commit") {
-      if (!existsSync(join(root, ".git"))) git(["init", "-q", "-b", "main"]);
+      if (!existsSync(join(root, ".git"))) {
+        git(["init", "-q", "-b", "main"]);
+        windowsGit((...args) => git(args));
+      }
       for (const rel of tracked.splice(0)) git(["add", "-A", "--", rel]);
       git(["commit", "-q", "--allow-empty", "-m", rest[0] as string]);
     } else {

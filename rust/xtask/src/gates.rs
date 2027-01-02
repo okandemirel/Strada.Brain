@@ -7,7 +7,9 @@ use std::time::Instant;
 
 use crate::dist_build::{self, Gate as DistGate, dist_build_gate, vitest_related};
 use crate::fix_guarded::rounded_seconds;
-use crate::support::{Ctx, Env, Result, arg_value, command, matches, npm_tool, re, without_git};
+use crate::support::{
+    Ctx, Env, Result, arg_value, command, matches, node_shell, npm_tool, re, without_git,
+};
 
 /// The contracts' detectors: docs/contracts/README.md lists what each one holds.
 pub const DETECTORS: [&str; 16] = [
@@ -221,8 +223,14 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
         let ok = match &gate.action {
             Action::Build => dist_build::build(ctx, &cwd, &npm_tool("npm")),
             Action::Command(words) => words.split_first().is_some_and(|(program, rest)| {
-                command(program, &ctx.env)
-                    .args(rest)
+                // The gate's own program may lie in a folder with a space, which Node's never does.
+                let program = if cfg!(windows) && program.contains(' ') {
+                    format!("\"{program}\"")
+                } else {
+                    program.clone()
+                };
+                let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
+                node_shell(&program, &rest, &ctx.env)
                     .current_dir(&cwd)
                     .status()
                     .is_ok_and(|s| s.success())

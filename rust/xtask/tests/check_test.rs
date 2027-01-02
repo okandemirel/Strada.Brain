@@ -64,8 +64,13 @@ fn a_build_without_npm_names_the_error_as_node_does() {
     };
     assert!(!build(&mut ctx, &world.root, "no-such-npm"));
     let said = world.mask(&String::from_utf8(out).unwrap());
+    let cause = if cfg!(windows) {
+        "exit 1"
+    } else {
+        "spawnSync no-such-npm ENOENT"
+    };
     assert!(
-        said.contains("npm run build FAILED (spawnSync no-such-npm ENOENT) after <n>s"),
+        said.contains(&format!("npm run build FAILED ({cause}) after <n>s")),
         "{said}"
     );
 }
@@ -83,6 +88,9 @@ fn a_project_that_is_not_there_has_no_test_that_reads_the_build() {
     );
 }
 
+/// Unix only: the stand-in for `node` is a script, which Windows does not start by that name.
+/// `os.tmpdir()` of Windows is checked in `support.rs`.
+#[cfg(unix)]
 #[test]
 fn an_empty_tmpdir_means_the_systems_own_and_not_the_current_folder() {
     let world = World::new();

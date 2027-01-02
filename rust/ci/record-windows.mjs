@@ -53,6 +53,14 @@ const RECORDERS = [
   ["sb-web/W10-WEBT3", "record-held-out.ts", "held-out", undefined, "whole"],
   ["sb-tools/W10-WIN2", "record.ts", "cases"],
   ["sb-web/W10-WIN2", "record.ts", "cases"],
+  ["xtask/W11-GATE1", "record.ts", "cases"],
+  ["xtask/W11-GATE1", "heldout.ts", "heldout"],
+  ["xtask/W11-GATE3", "record.ts", "cases"],
+  ["xtask/W11-GATE3", "heldout.ts", "heldout"],
+  ["xtask/W11-GATE1", "record.ts", "cases"],
+  ["xtask/W11-GATE1", "heldout.ts", "heldout"],
+  ["xtask/W11-GATE3", "record.ts", "cases"],
+  ["xtask/W11-GATE3", "heldout.ts", "heldout"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 240_000;
