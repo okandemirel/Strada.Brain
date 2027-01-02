@@ -76,12 +76,7 @@ fn folders(outcome: &GoldenOutcome) -> Vec<(String, &'static str)> {
 
 /// The tables of the original that nothing reads and the port does not make
 /// (`RECORD-W4-REC1.md` of sb-records, `RECORD-W5-LRN1.md` of sb-learning).
-const LEFT_OUT_TABLES: [&str; 4] = [
-    "digest_state",
-    "solutions",
-    "evolution_proposals",
-    "error_patterns_fts",
-];
+const LEFT_OUT_TABLES: [&str; 3] = ["digest_state", "solutions", "evolution_proposals"];
 
 /// What the recording holds and the port has no place for: the left-out tables, and the
 /// session's markers on a user turn, which the provider's typed messages do not carry.
