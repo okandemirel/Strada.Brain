@@ -1,0 +1,3 @@
+{"unit":"sb-goals W12-DATA1 locked folder","cases":[
+{"name":"a folder that cannot be read beside one that can","op":"locked","in":{},"ok":{"errors":[{"code":"EACCES","message":"EACCES: permission denied, watch '$ROOT/locked'"}],"atStart":[],"written":["add readable/a.md"],"opened":[],"after":["add readable/d.md"]}}
+]}
