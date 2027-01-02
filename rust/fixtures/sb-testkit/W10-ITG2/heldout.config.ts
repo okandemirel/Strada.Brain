@@ -3,7 +3,8 @@ import { defineConfig, mergeConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 import base from "./record.config.js";
 
-const here = (name: string): string => fileURLToPath(new URL(name, import.meta.url));
+// A pattern of vitest's, which takes `/` on every system.
+const here = (name: string): string => fileURLToPath(new URL(name, import.meta.url)).replaceAll("\\", "/");
 
 const merged = mergeConfig(base, defineConfig({}));
 merged.test!.include = [here("./heldout-whole.ts"), here("./heldout-seats.ts")];

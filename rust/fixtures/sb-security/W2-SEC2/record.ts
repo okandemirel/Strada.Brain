@@ -676,6 +676,11 @@ for (const n of times(60)) {
   });
 }
 
-fs.rmSync(root, { recursive: true, force: true });
+try {
+  fs.rmSync(root, { recursive: true, force: true });
+} catch (error) {
+  // Windows lets nobody remove a database that is still open.
+  if (process.platform !== "win32") throw error;
+}
 record.write();
 process.exit(0);

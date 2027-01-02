@@ -35,7 +35,10 @@ export function world() {
   let config = join(root, "config");
   mkdirSync(install);
   mkdirSync(config);
-  const live: ChildProcess = spawn("sleep", ["600"], { stdio: "ignore" });
+  // Windows has no `sleep`.
+  const live: ChildProcess = process.platform === "win32"
+    ? spawn(process.execPath, ["-e", "setTimeout(() => {}, 600_000)"], { stdio: "ignore" })
+    : spawn("sleep", ["600"], { stdio: "ignore" });
   const results: AcquireResult[] = [];
   const written = new Map<string, string>();
   const paths: Record<string, () => string> = {

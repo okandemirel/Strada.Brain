@@ -28,9 +28,14 @@ export function world() {
   const held = new Map<string, Database.Database>();
   const at = (rel: string) => resolve(root, rel);
   const real = (text: string) => text.replaceAll("$T", root).replaceAll("$PID", String(process.pid));
+  // Windows writes `\\`, doubled inside JSON: one spelling is kept, as `tests/common/mod.rs` reads.
+  const slashes = (text: string) =>
+    process.platform === "win32"
+      ? text.replaceAll("\\\\", "/").replaceAll("\\", "/").replaceAll("/x00", "\\x00")
+      : text;
   const clean = (text: string) =>
-    text
-      .replaceAll(root, "$T")
+    slashes(text)
+      .replaceAll(slashes(root), "$T")
       .replaceAll(`pid ${process.pid}`, "pid $PID")
       .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "$ISO")
       .replace(/(\.pre-restore-|\.restore-)[0-9a-z]+-[0-9a-f]{8}/g, "$1$$STAMP")

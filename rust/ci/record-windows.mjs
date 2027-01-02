@@ -230,6 +230,7 @@ function differing(full, base, to, ops) {
   }
   say(`  ${before.size} cases recorded on Linux, ${kept.length} differ here`);
   if (leaked.length > 0) say(`  LEFT OUT, naming a folder or drive of this machine: ${leaked.map(([name]) => name).join(" ")}`);
+  if (leaked.length > 0) writeFileSync(to.replace(/windows\.json$/, "leaked.txt"), leaked.slice(0, 3).map(([, line]) => line.slice(0, 4000)).join("\n"));
   const here = lines(text);
   const missing = [...before.keys()].filter((name) => !here.has(name));
   if (missing.length > 0) say(`  not recorded here: ${missing.join(" ")}`);
@@ -237,7 +238,9 @@ function differing(full, base, to, ops) {
 }
 
 if (!windows || linksWork()) {
+  const only = process.env.SB_ONLY === undefined ? undefined : new RegExp(process.env.SB_ONLY);
   for (const [unit, script, name, seed, options = {}] of RECORDERS) {
+    if (only !== undefined && !only.test(`${unit}/${name}`)) continue;
     try {
       const fixtures = join(repository, "rust/fixtures", unit);
       const to = join(out, "rust/fixtures", unit);
@@ -263,7 +266,7 @@ if (existsSync(called)) say(`a recorder called a stand-in CLI:\n${readFixtureTex
 // Also into the job's log, for a reader who can fetch a log but not an artifact.
 if (process.env.GITHUB_ACTIONS && existsSync(out)) {
   for (const file of readdirSync(out, { recursive: true })) {
-    if (!/summary\.txt$|\.windows\.json(\.zst)?$|(sb-testkit|F1-DIFF)\/.*\.full\.json(\.zst)?$/.test(file.split(sep).join("/"))) continue;
+    if (!/summary\.txt$|\.windows\.json(\.zst)?$|\.leaked\.txt$|(sb-testkit|F1-DIFF)\/.*\.full\.json(\.zst)?$/.test(file.split(sep).join("/"))) continue;
     const text = readFileSync(join(out, file)).toString("base64");
     console.log(`=== recording ${file.split(sep).join("/")}`);
     for (let at = 0; at < text.length; at += 200) console.log(`+${text.slice(at, at + 200)}`);
