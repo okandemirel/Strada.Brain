@@ -57,3 +57,23 @@ Repaired, tests only:
   as in the original.
 - `ported_funnel_callers.rs`: the scan stopped at a `#[cfg(test)] mod x;` line and missed calls after it;
   `a_call_after_a_test_module_kept_in_its_own_file_is_still_seen` holds it. It also failed clippy.
+
+## Gates (Linux, Node 26.15.0, git 2.43.0)
+
+Tested base: `71ef97b1`. `origin/feat/rust-next` gained 22 commits while the tests ran; they touch no
+file of this unit and merge without conflict, so they were not merged again.
+
+- `cargo fmt --check`: clean.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `npx vitest run` of `provider-key-literals` and `wall-clock-assertions`: 16 passed.
+- `python3 ci/shard.py N 4`, passed at first: 3995, 4832, 4609, 4598. Shards 2 to 4: none failed.
+- Shard 1 had four programs that failed twice:
+  - `xtask` `wall_clock_assertions_test`: bounds on the clock in two new files of this unit. They now
+    assert exact instants on the still clock; the program and both files pass when run again.
+  - `xtask` `fix_guarded_rewrite_test` (3 tests): git here is older than 2.44.
+  - `sb-app` `w10_back1` (20 differences of the stores) and `w10_cmp2_shadow` (212 differences): the
+    same on a clean checkout of `71ef97b1`. Not caused by this unit; the reason on this machine was not
+    found (its hostname is not it).
+- Both new recordings made again under load: identical.
+
+- End: Sat Jan  2 14:40:29 UTC 2027
