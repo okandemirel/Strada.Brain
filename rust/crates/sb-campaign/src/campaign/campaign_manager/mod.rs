@@ -95,4 +95,6 @@ mod tests_support;
 #[cfg(test)]
 mod tests_w10_itg3;
 #[cfg(test)]
+mod tests_w12_scope_settle;
+#[cfg(test)]
 mod tests_w12_twins;
