@@ -2,6 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+#[allow(dead_code)]
 mod ported_integration_support;
 
 use ported_integration_support::*;

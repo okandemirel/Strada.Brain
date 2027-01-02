@@ -21,7 +21,7 @@ use sb_contracts::channels::channel_core_interface::{
 use sb_js::json::{self, Value};
 use sb_rt::{date_now, sleep, start};
 
-fn ok<'a>(cases: &'a [Value], name: String) -> &'a Value {
+fn ok(cases: &[Value], name: String) -> &Value {
     let found = cases.iter().find(|c| {
         c.get("name")
             .and_then(Value::as_str)

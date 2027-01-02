@@ -196,11 +196,13 @@ impl WebChannel {
         else {
             return true;
         };
-        let privilege = command_privilege(parsed.command, &parsed.args);
+        // Words as text: the table compares them and the record of the decision holds text.
+        let args: Vec<String> = parsed.args.iter().map(|a| a.to_string_lossy()).collect();
+        let privilege = command_privilege(parsed.command, &args);
         if matches!(privilege, CommandAuthorization::Open) {
             return true;
         }
-        let what = format!("/{} {}", parsed.command.as_str(), parsed.args.join(" "));
+        let what = format!("/{} {}", parsed.command.as_str(), args.join(" "));
         let what = trim(&what).to_owned();
         // The same requirement the control frames have.
         if !self.has_initialized_session(&chat_id, &what) {

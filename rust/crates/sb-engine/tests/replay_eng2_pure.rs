@@ -1054,7 +1054,7 @@ fn projection(input: &Value) -> Value {
                     .map(|t| {
                         object(vec![
                             ("toolName", Some(t.tool_name.into())),
-                            ("toolCallId", t.tool_call_id.map(Value::from)),
+                            ("toolCallId", t.tool_call_id),
                             ("success", Some(Value::Bool(t.success))),
                             ("summary", Some(Value::String(t.summary))),
                             ("args", t.args.map(Value::String)),

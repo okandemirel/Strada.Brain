@@ -199,7 +199,8 @@ str_union!(TaskCommand {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParsedCommand {
     pub command: TaskCommand,
-    pub args: Vec<String>,
+    /// The words after the command, lone surrogates and all.
+    pub args: Vec<JsString>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -124,15 +124,21 @@ mod rejudge {
         pub fn rejudge_by_command(
             &self,
             chat_id: Option<&str>,
-            campaign_id: Option<&str>,
+            campaign_id: Option<&JsString>,
         ) -> Result<Option<JsString>, Error> {
-            let id = campaign_id.map(sb_js::trim).filter(|id| !id.is_empty());
-            let campaign = match id {
+            let typed = campaign_id
+                .map(|id| JsString::from_units(sb_js::trim_units(id.units()).to_vec()))
+                .filter(|id| !id.is_empty());
+            let id = typed.as_ref().map(JsString::to_string_lossy);
+            let campaign = match id.as_deref() {
                 Some(id) => self.storage.get(id)?,
                 None => self.find_for_status(chat_id)?,
             };
             let Some(campaign) = campaign.filter(|c| self.is_ours(c)) else {
-                return Ok(id.map(|id| format!("No campaign {id} on this project.").into()));
+                let head: Vec<u16> = "No campaign ".encode_utf16().collect();
+                let tail: Vec<u16> = " on this project.".encode_utf16().collect();
+                return Ok(typed
+                    .map(|id| JsString::from_units([&head[..], id.units(), &tail[..]].concat())));
             };
             let checks = self.acceptance_sources_of(&campaign.id);
             let judgements = self.storage.list_judgements(&campaign.id, None)?;

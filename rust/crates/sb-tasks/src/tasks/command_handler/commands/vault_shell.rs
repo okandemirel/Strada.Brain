@@ -8,16 +8,17 @@ use sb_js::number::number_to_string;
 use sb_rt::start;
 
 use super::super::ports::VaultLookup;
-use super::dispatch::{CommandHandler, lower, named};
+use super::dispatch::{CommandHandler, lossy, lower, said};
 use crate::js::awaited;
+use sb_js::JsString;
 
 /// The vaults a command names: the one of the id, or all of them.
 fn select_vaults(
     registry: &dyn VaultLookup,
-    vault_id: Option<&str>,
+    vault_id: Option<&JsString>,
 ) -> Result<Vec<Rc<dyn IVault>>, AppError> {
     match vault_id {
-        Some(id) => Ok(registry.get(id)?.into_iter().collect()),
+        Some(id) => Ok(registry.get(&id.to_string_lossy())?.into_iter().collect()),
         None => registry.list(),
     }
 }
@@ -26,12 +27,13 @@ impl CommandHandler {
     pub(super) async fn handle_vault(
         &self,
         chat_id: &str,
-        args: &[String],
+        words: &[JsString],
     ) -> Result<(), AppError> {
+        let args = &lossy(words);
         let subcommand = lower(args, 0).unwrap_or_else(|| "status".to_owned());
         match subcommand.as_str() {
-            "status" => awaited(self.handle_vault_status(chat_id, named(args, 1))).await,
-            "sync" => awaited(self.handle_vault_sync(chat_id, named(args, 1))).await,
+            "status" => awaited(self.handle_vault_status(chat_id, said(words, 1))).await,
+            "sync" => awaited(self.handle_vault_sync(chat_id, said(words, 1))).await,
             "init" => {
                 let target = args.get(1..).unwrap_or_default().join(" ");
                 awaited(self.handle_vault_init(chat_id, sb_js::trim(&target))).await
@@ -61,18 +63,17 @@ impl CommandHandler {
         Ok(registry)
     }
 
-    async fn no_vaults(&self, chat_id: &str, vault_id: Option<&str>) -> Result<(), AppError> {
-        let text = match vault_id {
-            Some(id) => format!("vault not found: {id}"),
-            None => "no vaults registered".to_owned(),
-        };
-        self.say(chat_id, &text).await
+    async fn no_vaults(&self, chat_id: &str, vault_id: Option<&JsString>) -> Result<(), AppError> {
+        match vault_id {
+            Some(id) => self.say_about(chat_id, "vault not found: ", id, "").await,
+            None => self.say(chat_id, "no vaults registered").await,
+        }
     }
 
     async fn handle_vault_status(
         &self,
         chat_id: &str,
-        vault_id: Option<&str>,
+        vault_id: Option<&JsString>,
     ) -> Result<(), AppError> {
         let Some(registry) = awaited(self.vault_registry_or_notify(chat_id)).await? else {
             return Ok(());
@@ -99,7 +100,7 @@ impl CommandHandler {
     async fn handle_vault_sync(
         &self,
         chat_id: &str,
-        vault_id: Option<&str>,
+        vault_id: Option<&JsString>,
     ) -> Result<(), AppError> {
         let Some(registry) = awaited(self.vault_registry_or_notify(chat_id)).await? else {
             return Ok(());

@@ -314,7 +314,7 @@ fn a_turn_followed_by_routing_info_lists_the_routing_decision_and_the_runtime_ex
             .handle(
                 "cli-local".to_owned(),
                 TaskCommand::Routing,
-                vec!["info".to_owned()],
+                vec!["info".into()],
                 Some("cli-user".to_owned()),
                 None,
             )

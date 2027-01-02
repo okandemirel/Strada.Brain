@@ -387,6 +387,7 @@ impl Orchestrator {
         }
         let task_command =
             store(TaskCommand::parse(command).ok_or_else(|| format!("unknown command {command}")))?;
+        let args = args.iter().map(|a| JsString::from(a.as_str())).collect();
         let refused =
             start(async move { gate.command_gate(caller, task_command, args).await }).await?;
         self.directive_verdicts

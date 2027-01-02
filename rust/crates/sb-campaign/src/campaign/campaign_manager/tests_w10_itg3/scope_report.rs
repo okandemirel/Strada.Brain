@@ -613,7 +613,7 @@ fn on_a_campaign_that_went_green_on_prose_none_of_the_stored_greens_stands_and_t
             .clone();
         let text = w
             .manager
-            .rejudge_by_command(Some("another-chat"), Some(&id))
+            .rejudge_by_command(Some("another-chat"), Some(&id.as_str().into()))
             .unwrap()
             .unwrap();
         let text = w.says("text", &text);
@@ -652,7 +652,7 @@ fn a_campaign_id_from_another_project_is_not_judged() {
         w.load();
         let text = w
             .manager
-            .rejudge_by_command(Some("chat-1"), Some(ID))
+            .rejudge_by_command(Some("chat-1"), Some(&ID.into()))
             .unwrap()
             .unwrap();
         assert!(

@@ -10,7 +10,7 @@ fn command(text: &str, command: TaskCommand, args: &[&str]) {
         detect_command(&text.into()),
         Detection::Classified(ClassificationResult::Command(ParsedCommand {
             command,
-            args: args.iter().map(|a| (*a).to_owned()).collect(),
+            args: args.iter().map(|a| sb_js::JsString::from(*a)).collect(),
         }))
     );
 }

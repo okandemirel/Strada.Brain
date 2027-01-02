@@ -3,6 +3,7 @@
 
 use sb_contracts::channels::web::instance_access::{InstanceFacts, InstanceRole};
 use sb_contracts::tasks::types::{ClassificationResult, ParsedCommand, TaskCommand};
+use sb_js::JsString;
 use sb_js::len16;
 use sb_security::channels::web::instance_access::{
     AccessCode, AccessDecision, AccessRequest, CommandAuthorization, InstanceActor,
@@ -698,7 +699,7 @@ fn classifies_every_command_the_product_has() {
 fn detected(command: TaskCommand, args: &[&str]) -> ClassificationResult {
     ClassificationResult::Command(ParsedCommand {
         command,
-        args: args.iter().map(|a| (*a).to_owned()).collect(),
+        args: args.iter().map(|a| JsString::from(*a)).collect(),
     })
 }
 
@@ -713,8 +714,14 @@ fn classifies_what_the_detector_actually_parses_out_of_a_typed_line() {
         let ClassificationResult::Command(parsed) = parsed else {
             panic!("not a command");
         };
-        let args: Vec<&str> = parsed.args.iter().map(String::as_str).collect();
-        assert_eq!(surface_of(parsed.command, &args), Some("instance:control"));
+        let args: Vec<String> = parsed.args.iter().map(JsString::to_string_lossy).collect();
+        assert_eq!(
+            surface_of(
+                parsed.command,
+                &args.iter().map(String::as_str).collect::<Vec<_>>()
+            ),
+            Some("instance:control")
+        );
     }
 }
 

@@ -25,14 +25,17 @@ use sb_providers::agents::providers::selection::routing_info::{
 use super::super::access::identity_key;
 use super::super::format::{cat, units};
 use super::super::ports::CommandProviders;
-use super::dispatch::{CommandHandler, lower, named};
+use super::dispatch::{CommandHandler, lossy, lower, said};
 use crate::js::{awaited, loaded_import};
+use sb_js::JsString;
 
 /// `args[1] && args[2] ? \`${args[1]}/${args[2]}\` : args[1]`, when that is truthy.
-fn selection_of(args: &[String]) -> Option<String> {
-    match (named(args, 1), named(args, 2)) {
-        (Some(provider), Some(model)) => Some(format!("{provider}/{model}")),
-        (provider, _) => provider.map(str::to_owned),
+fn selection_of(words: &[JsString]) -> Option<JsString> {
+    match (said(words, 1), said(words, 2)) {
+        (Some(provider), Some(model)) => Some(JsString::from_units(
+            [provider.units(), &[u16::from(b'/')], model.units()].concat(),
+        )),
+        (provider, _) => provider.cloned(),
     }
 }
 
@@ -62,7 +65,8 @@ fn intelligence_text(
     providers: &dyn CommandProviders,
     identity: &str,
     target: &str,
-) -> Result<String, AppError> {
+    typed: Option<&JsString>,
+) -> Result<JsString, AppError> {
     let available = match providers.describe_available()? {
         Some(available) => available,
         None => providers
@@ -100,8 +104,12 @@ fn intelligence_text(
         None,
     );
 
+    // The heading of a provider nobody knows is its name, which is said as it was typed.
+    let heading = match typed {
+        Some(typed) if descriptor.is_none() && typed.to_string_lossy() == target => typed.clone(),
+        _ => JsString::from(snapshot.provider_label.as_str()),
+    };
     let mut lines = vec![
-        format!("*Provider Intelligence: {}*", snapshot.provider_label),
         String::new(),
         format!(
             "Model: {}",
@@ -135,14 +143,20 @@ fn intelligence_text(
         lines.push(String::new());
         lines.push(format!("*Official Signals*: {}", shown.join(" | ")));
     }
-    Ok(lines.join("\n"))
+    let rest = lines.join("\n");
+    Ok(cat(&[
+        &units("*Provider Intelligence: "),
+        heading.units(),
+        &units("*\n"),
+        &units(&rest),
+    ]))
 }
 
 impl CommandHandler {
     pub(super) async fn handle_model(
         &self,
         chat_id: &str,
-        args: &[String],
+        words: &[JsString],
         user_id: Option<&str>,
     ) -> Result<(), AppError> {
         let Some(providers) = self.provider_manager.clone() else {
@@ -150,6 +164,7 @@ impl CommandHandler {
         };
 
         let identity = identity_key(chat_id, user_id);
+        let args = &lossy(words);
         let subcommand = lower(args, 0).unwrap_or_default();
         match subcommand.as_str() {
             // No args → show current
@@ -211,6 +226,7 @@ impl CommandHandler {
             }
             // Capabilities and intelligence of a provider
             "info" | "bilgi" => {
+                let typed = said(words, 1).map(sb_js::to_lower_case_js);
                 let target = match lower(args, 1).filter(|a| !a.is_empty()) {
                     Some(provider) => provider,
                     None => providers.active_info(&identity)?.provider_name,
@@ -221,8 +237,9 @@ impl CommandHandler {
                         .await;
                 }
                 loaded_import().await;
-                let sent = match intelligence_text(&*providers, &identity, &target) {
-                    Ok(text) => self.markdown(chat_id, &text).await,
+                let sent = match intelligence_text(&*providers, &identity, &target, typed.as_ref())
+                {
+                    Ok(text) => self.markdown_js(chat_id, &text).await,
                     Err(error) => Err(error),
                 };
                 match sent {
@@ -243,7 +260,7 @@ impl CommandHandler {
                 self.markdown(chat_id, &text).await
             }
             "pin" | "sabitle" => {
-                let Some(selection) = selection_of(args) else {
+                let Some(selection) = selection_of(words) else {
                     return self
                         .say(
                             chat_id,
@@ -288,7 +305,7 @@ impl CommandHandler {
                 self.markdown(chat_id, &text).await
             }
             "bias" | "prefer" | "tercih" => {
-                let Some(selection) = selection_of(args) else {
+                let Some(selection) = selection_of(words) else {
                     return self
                         .say(
                             chat_id,
@@ -308,7 +325,7 @@ impl CommandHandler {
                 awaited(self.apply_provider_selection(
                     chat_id,
                     &identity,
-                    args.first().map(String::as_str).unwrap_or_default(),
+                    words.first().unwrap_or(&JsString::default()),
                     ProviderSelectionMode::StradaPreferenceBias,
                 ))
                 .await
@@ -320,10 +337,10 @@ impl CommandHandler {
         &self,
         chat_id: &str,
         identity: &str,
-        selection: &str,
+        selection: &JsString,
         mode: ProviderSelectionMode,
     ) -> Result<(), AppError> {
-        let (provider, model) = parse_provider_selection_arg(selection);
+        let (provider, model) = parse_provider_selection_arg(&selection.to_string_lossy());
         if provider.is_empty() {
             return self
                 .say(
@@ -338,10 +355,16 @@ impl CommandHandler {
             None => None,
         };
         let Some(providers) = available else {
-            let text = format!(
-                "Provider \"{provider}\" is not available. Use `/model list` to see options."
-            );
-            return self.say(chat_id, &text).await;
+            // The name as it was typed, not as it was looked up.
+            let typed = JsString::from_units(sb_js::trim_units(selection.units()).to_vec());
+            let slash = typed.units().iter().position(|&u| u == u16::from(b'/'));
+            let head = match slash.filter(|&at| at > 0) {
+                Some(at) => sb_js::trim_units(typed.units().get(..at).unwrap_or_default()),
+                None => typed.units(),
+            };
+            let said = sb_js::to_lower_case_js(&JsString::from_units(head.to_vec()));
+            let after = "\" is not available. Use `/model list` to see options.";
+            return self.say_about(chat_id, "Provider \"", &said, after).await;
         };
 
         providers.set_preference(identity, &provider, model.as_deref(), mode)?;

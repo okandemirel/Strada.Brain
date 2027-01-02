@@ -75,7 +75,7 @@ pub enum Detection {
     /// holds under `constructor` (a function) or `__proto__` (an object).
     ObjectMember {
         member: &'static str,
-        args: Vec<String>,
+        args: Vec<JsString>,
     },
 }
 
@@ -169,10 +169,6 @@ thread_local! {
     );
 }
 
-fn strings(words: impl Iterator<Item = JsString>) -> Vec<String> {
-    words.map(|w| w.to_string_lossy()).collect()
-}
-
 pub fn detect_command(input: &JsString) -> Detection {
     let trimmed = text::trimmed(input);
     let words = text::split_spaces(trimmed.units());
@@ -182,7 +178,7 @@ pub fn detect_command(input: &JsString) -> Detection {
         .first()
         .map(|w| sb_js::to_lower_case(&w.to_string_lossy()))
         .unwrap_or_default();
-    let args = || strings(words.iter().skip(1).cloned());
+    let args = || words.iter().skip(1).cloned().collect::<Vec<_>>();
     if let Some(&(_, command)) = PREFIX_COMMANDS.iter().find(|(p, _)| *p == first_word) {
         return command_result(command, args());
     }
@@ -210,7 +206,7 @@ pub fn detect_command(input: &JsString) -> Detection {
         let args = if after.is_empty() {
             Vec::new()
         } else {
-            strings(text::split_spaces(&after).into_iter())
+            text::split_spaces(&after)
         };
         return command_result(command, args);
     }
@@ -221,7 +217,7 @@ pub fn detect_command(input: &JsString) -> Detection {
     }))
 }
 
-fn command_result(command: TaskCommand, args: Vec<String>) -> Detection {
+fn command_result(command: TaskCommand, args: Vec<JsString>) -> Detection {
     Detection::Classified(ClassificationResult::Command(ParsedCommand {
         command,
         args,

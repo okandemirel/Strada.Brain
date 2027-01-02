@@ -138,8 +138,7 @@ function add(text: string) {
     const found = detectCommand(text) as any;
     if (found.type !== "command") return found;
     if (typeof found.command !== "string") return { type: "member", member: found.command === Object.prototype.constructor ? "constructor" : "__proto__", args: found.args };
-    // The port's arguments are UTF-8.
-    return { ...found, args: found.args.map((a: string) => a.toWellFormed()) };
+    return found;
   });
 }
 for (const s of SPACE) {

@@ -64,7 +64,7 @@ impl CommandGate for Quiet {
         &self,
         _: ChatCaller,
         _: TaskCommand,
-        _: Vec<String>,
+        _: Vec<sb_js::JsString>,
     ) -> Result<bool, AppError> {
         Ok(true)
     }
@@ -73,7 +73,7 @@ impl CommandGate for Quiet {
         &self,
         _: String,
         _: TaskCommand,
-        _: Vec<String>,
+        _: Vec<sb_js::JsString>,
         _: Option<String>,
         _: Option<String>,
     ) -> Result<(), AppError> {
@@ -84,7 +84,7 @@ impl CommandGate for Quiet {
         &self,
         _: String,
         _: &'static str,
-        _: Vec<String>,
+        _: Vec<sb_js::JsString>,
         _: Option<String>,
         _: Option<String>,
     ) -> Result<(), AppError> {

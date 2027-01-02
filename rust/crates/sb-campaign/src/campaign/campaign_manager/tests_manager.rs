@@ -1168,7 +1168,9 @@ async fn play(scenario: Value, whole: bool) -> Value {
             "rejudge" => manager
                 .rejudge_by_command(
                     maybe(1).as_deref(),
-                    maybe(2).map(|id| run.side.fill(&id)).as_deref(),
+                    maybe(2)
+                        .map(|id| JsString::from(run.side.fill(&id)))
+                        .as_ref(),
                 )
                 .map(or_null),
             "status" => manager.describe_status(maybe(1).as_deref()).map(|s| {

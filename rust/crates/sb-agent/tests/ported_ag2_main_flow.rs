@@ -97,8 +97,9 @@ impl CommandGate for Gate {
         &self,
         caller: ChatCaller,
         command: TaskCommand,
-        args: Vec<String>,
+        args: Vec<sb_js::JsString>,
     ) -> Result<bool, AppError> {
+        let args: Vec<String> = args.iter().map(|a| a.to_string_lossy()).collect();
         let user = caller.user_id.unwrap_or_default();
         if self.owners.contains(&user.as_str()) {
             return Ok(false);
@@ -112,7 +113,7 @@ impl CommandGate for Gate {
         &self,
         _: String,
         _: TaskCommand,
-        _: Vec<String>,
+        _: Vec<sb_js::JsString>,
         _: Option<String>,
         _: Option<String>,
     ) -> Result<(), AppError> {

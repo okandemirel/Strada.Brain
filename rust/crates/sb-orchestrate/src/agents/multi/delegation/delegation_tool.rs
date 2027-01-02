@@ -139,11 +139,7 @@ pub(crate) fn worker_result_value(worker: &WorkerRunResult) -> Value {
         .map(|entry| {
             let mut o = Object::new();
             o.insert("toolName", entry.tool_name.as_str());
-            put(
-                &mut o,
-                "toolCallId",
-                entry.tool_call_id.clone().map(Value::from),
-            );
+            put(&mut o, "toolCallId", entry.tool_call_id.clone());
             o.insert("success", entry.success);
             o.insert("summary", entry.summary.clone());
             o.insert("timestamp", entry.timestamp);

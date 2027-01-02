@@ -30,13 +30,13 @@ pub trait CommandGate {
         &self,
         caller: crate::tasks::command_handler::ChatCaller,
         command: crate::tasks::types::TaskCommand,
-        args: Vec<String>,
+        args: Vec<sb_js::JsString>,
     ) -> Result<bool, crate::AppError>;
     async fn handle(
         &self,
         chat_id: String,
         command: crate::tasks::types::TaskCommand,
-        args: Vec<String>,
+        args: Vec<sb_js::JsString>,
         user_id: Option<String>,
         channel_type: Option<String>,
     ) -> Result<(), crate::AppError>;
@@ -58,7 +58,7 @@ pub trait CommandGate {
         &self,
         chat_id: String,
         member: &'static str,
-        args: Vec<String>,
+        args: Vec<sb_js::JsString>,
         user_id: Option<String>,
         channel_type: Option<String>,
     ) -> Result<(), crate::AppError> {

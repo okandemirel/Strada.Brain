@@ -10,12 +10,13 @@ use sb_contracts::AppError;
 use sb_contracts::tasks::command_handler::ChatCaller;
 use sb_contracts::tasks::types::TaskCommand;
 use sb_js::number::number_to_string;
+use sb_js::{JsString, trim_units};
 use sb_security::channels::web::instance_access::{CommandAuthorization, command_privilege};
 use sb_verify::agents::autonomy::built_as_specified::{AssessOptions, assess_built_as_specified};
 
 use super::super::format::join;
 use super::super::ports::DeliveryMeasurer;
-use super::dispatch::{CommandHandler, lower};
+use super::dispatch::{CommandHandler, joined, lossy, lower};
 use crate::js::{awaited, loaded_import};
 
 /// `/campaign` subcommands, English and Turkish. A waiver is an instance power in the privilege
@@ -69,8 +70,9 @@ impl CommandHandler {
     pub(super) async fn handle_campaign(
         &self,
         caller: &ChatCaller,
-        args: &[String],
+        words: &[JsString],
     ) -> Result<(), AppError> {
+        let args = &lossy(words);
         let chat_id = caller.chat_id.as_str();
         let user = caller.user_id.clone().unwrap_or_default();
         let sub = lower(args, 0).unwrap_or_default();
@@ -113,9 +115,9 @@ impl CommandHandler {
                     return self.say(chat_id, &text).await;
                 }
             }
-            let target = args.get(1).cloned().unwrap_or_default();
-            let joined = args.get(2..).unwrap_or_default().join(" ");
-            let reason = sb_js::trim(&joined).to_owned();
+            let target = words.get(1).cloned().unwrap_or_default();
+            let rest = joined(words, 2);
+            let reason = JsString::from_units(trim_units(rest.units()).to_vec());
             if target.is_empty() || reason.is_empty() {
                 return self
                     .say(
@@ -127,7 +129,7 @@ impl CommandHandler {
             awaited(source.waive_by_command(chat_id.to_owned(), user, target, reason)).await?;
             return Ok(());
         }
-        let argument = args.get(1).map(String::as_str);
+        let argument = words.get(1);
         let read = if CAMPAIGN_ROWS_SUBS.contains(&sub.as_str()) {
             source.describe_rows(chat_id, argument)
         } else if CAMPAIGN_REJUDGE_SUBS.contains(&sub.as_str()) {

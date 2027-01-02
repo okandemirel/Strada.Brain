@@ -1185,7 +1185,7 @@ fn the_scripted_run_finds_a_model_probes_it_tries_it_uses_it_for_one_kind_of_wor
             .handle(
                 "owner".to_owned(),
                 TaskCommand::Routing,
-                vec!["info".to_owned()],
+                vec!["info".into()],
                 None,
                 None,
             )

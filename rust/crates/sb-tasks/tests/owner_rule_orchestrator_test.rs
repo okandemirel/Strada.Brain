@@ -329,7 +329,7 @@ fn never_refuses_a_goal_run_at_setup_and_never_reads_its_text_into_a_profile() {
                 .handle(
                     user.to_owned(),
                     TaskCommand::Goal,
-                    goal.split(' ').map(str::to_owned).collect(),
+                    goal.split(' ').map(Into::into).collect(),
                     Some(user.to_owned()),
                     Some("telegram".to_owned()),
                 )

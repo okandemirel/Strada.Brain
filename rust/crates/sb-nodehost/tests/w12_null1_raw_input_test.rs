@@ -227,7 +227,7 @@ fn a_strada_mcp_tool_refuses_null_after_the_bridge_and_passes_the_rest_on() {
             let got = call(&registry.get("unity_thing"), input).await;
             check(&mut differ, case, got);
             let given = expected(case).get("given").unwrap().as_array().unwrap();
-            assert_eq!(raw.given.borrow().as_slice(), &given[..], "{}", case.name);
+            assert_eq!(raw.given.borrow().as_slice(), given, "{}", case.name);
         }
         assert_eq!(bare, 6);
         assert!(differ.is_empty(), "{}", differ.join("\n"));

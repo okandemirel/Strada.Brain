@@ -348,7 +348,7 @@ impl IChannelInteractive for Stub {
                 ("userId", req.user_id.map(Value::from)),
                 ("question", Some(req.question.into())),
                 ("options", Some(options.into())),
-                ("details", req.details.map(Value::from)),
+                ("details", req.details),
             ]),
         ]);
         if strings(&self.setup, "fail").iter().any(|f| f == "confirm") {

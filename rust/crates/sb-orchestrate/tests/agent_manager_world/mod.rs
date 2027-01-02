@@ -542,7 +542,7 @@ impl CommandGate for Commands {
         &self,
         _: ChatCaller,
         _: TaskCommand,
-        _: Vec<String>,
+        _: Vec<sb_js::JsString>,
     ) -> Result<bool, AppError> {
         Ok(true)
     }
@@ -550,10 +550,11 @@ impl CommandGate for Commands {
         &self,
         chat_id: String,
         command: TaskCommand,
-        args: Vec<String>,
+        args: Vec<sb_js::JsString>,
         user_id: Option<String>,
         channel_type: Option<String>,
     ) -> Result<(), AppError> {
+        let args: Vec<String> = args.iter().map(|a| a.to_string_lossy()).collect();
         self.said(command.as_str(), &chat_id, &args, user_id, channel_type);
         Ok(())
     }
@@ -561,10 +562,11 @@ impl CommandGate for Commands {
         &self,
         chat_id: String,
         member: &'static str,
-        args: Vec<String>,
+        args: Vec<sb_js::JsString>,
         user_id: Option<String>,
         channel_type: Option<String>,
     ) -> Result<(), AppError> {
+        let args: Vec<String> = args.iter().map(|a| a.to_string_lossy()).collect();
         self.said(member, &chat_id, &args, user_id, channel_type);
         Ok(())
     }

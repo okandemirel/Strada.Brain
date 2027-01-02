@@ -455,7 +455,7 @@ pub trait CampaignStatusSource {
     fn describe_rows(
         &self,
         chat_id: &str,
-        milestone_id: Option<&str>,
+        milestone_id: Option<&JsString>,
     ) -> Option<Result<Option<JsString>, AppError>> {
         let _ = (chat_id, milestone_id);
         None
@@ -469,8 +469,8 @@ pub trait CampaignStatusSource {
         &self,
         chat_id: String,
         user_id: String,
-        target: String,
-        reason: String,
+        target: sb_js::JsString,
+        reason: sb_js::JsString,
     ) -> sb_contracts::LocalFuture<'static, Result<bool, AppError>> {
         let _ = (chat_id, user_id, target, reason);
         Box::pin(std::future::ready(Ok(false)))
@@ -479,7 +479,7 @@ pub trait CampaignStatusSource {
     fn rejudge_by_command(
         &self,
         chat_id: &str,
-        campaign_id: Option<&str>,
+        campaign_id: Option<&JsString>,
     ) -> Option<Result<Option<JsString>, AppError>> {
         let _ = (chat_id, campaign_id);
         None

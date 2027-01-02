@@ -5,8 +5,10 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 
 use super::super::access::identity_key;
-use super::dispatch::{CommandHandler, lower};
+use super::super::format::{cat, units};
+use super::dispatch::{CommandHandler, lossy, lower, said};
 use crate::js::awaited;
+use sb_js::JsString;
 
 const SYSTEM_PROFILES: [&str; 4] = ["default", "casual", "formal", "minimal"];
 
@@ -21,7 +23,7 @@ impl CommandHandler {
     pub(super) async fn handle_persona(
         &self,
         chat_id: &str,
-        args: &[String],
+        words: &[JsString],
         user_id: Option<&str>,
     ) -> Result<(), AppError> {
         let Some(soul) = self.soul_loader.clone() else {
@@ -31,8 +33,13 @@ impl CommandHandler {
         };
 
         let identity = identity_key(chat_id, user_id);
+        let args = &lossy(words);
         let subcommand = lower(args, 0).unwrap_or_default();
+        // The name as text finds profiles; as typed it is what the chat is told back.
         let name = lower(args, 1).filter(|n| !n.is_empty());
+        let typed = said(words, 1)
+            .map(sb_js::to_lower_case_js)
+            .unwrap_or_default();
 
         match subcommand.as_str() {
             // No args → show the current profile and usage
@@ -82,11 +89,8 @@ impl CommandHandler {
                 };
                 let available = soul.profiles()?;
                 if !available.contains(&name) {
-                    let text = format!(
-                        "Profile \"{name}\" not found. Available: {}",
-                        available.join(", ")
-                    );
-                    return self.say(chat_id, &text).await;
+                    let after = format!("\" not found. Available: {}", available.join(", "));
+                    return self.say_about(chat_id, "Profile \"", &typed, &after).await;
                 }
                 // Kept per person; the loader itself is not changed.
                 self.keep_persona(&identity, &name);
@@ -96,13 +100,12 @@ impl CommandHandler {
                 self.markdown(chat_id, &text).await
             }
             "create" | "olustur" => {
-                let Some(name) = name else {
+                if name.is_none() {
                     return self.say(chat_id, "Usage: /persona create <name>").await;
-                };
-                let text = format!(
-                    "Tell me what kind of personality you want for \"{name}\" and I'll create it for you! Describe the tone, style, and behavior you'd like."
-                );
-                self.say(chat_id, &text).await
+                }
+                let before = "Tell me what kind of personality you want for \"";
+                let after = "\" and I'll create it for you! Describe the tone, style, and behavior you'd like.";
+                self.say_about(chat_id, before, &typed, after).await
             }
             "delete" | "sil" => {
                 let Some(name) = name else {
@@ -123,13 +126,13 @@ impl CommandHandler {
                     } else {
                         ""
                     };
-                    let text = format!("Custom profile `{name}` deleted.{back}");
-                    self.markdown(chat_id, &text).await
+                    let (before, after) = ("Custom profile `", format!("` deleted.{back}"));
+                    let text = cat(&[&units(before), typed.units(), &units(&after)]);
+                    self.markdown_js(chat_id, &text).await
                 } else {
-                    let text = format!(
-                        "Could not delete \"{name}\". It may not exist or may be a system profile."
-                    );
-                    self.say(chat_id, &text).await
+                    let after = "\". It may not exist or may be a system profile.";
+                    self.say_about(chat_id, "Could not delete \"", &typed, after)
+                        .await
                 }
             }
             _ => {

@@ -88,7 +88,7 @@ impl CommandGate for Gate {
         &self,
         _: ChatCaller,
         _: TaskCommand,
-        _: Vec<String>,
+        _: Vec<sb_js::JsString>,
     ) -> Result<bool, AppError> {
         Ok(false)
     }
@@ -97,10 +97,11 @@ impl CommandGate for Gate {
         &self,
         chat: String,
         command: TaskCommand,
-        args: Vec<String>,
+        args: Vec<sb_js::JsString>,
         user: Option<String>,
         channel: Option<String>,
     ) -> Result<(), AppError> {
+        let args: Vec<String> = args.iter().map(|a| a.to_string_lossy()).collect();
         self.handled.borrow_mut().push((
             chat,
             command,
@@ -115,7 +116,7 @@ impl CommandGate for Gate {
         &self,
         _: String,
         _: &'static str,
-        _: Vec<String>,
+        _: Vec<sb_js::JsString>,
         _: Option<String>,
         _: Option<String>,
     ) -> Result<(), AppError> {

@@ -67,7 +67,7 @@ impl World {
 
     async fn autonomous(&self, args: &[&str]) -> Vec<String> {
         let before = self.trace.events().len();
-        let args = args.iter().map(|a| (*a).to_owned()).collect();
+        let args = args.iter().map(|a| (*a).into()).collect();
         self.handler
             .handle(
                 "chat-1".to_owned(),

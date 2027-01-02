@@ -345,7 +345,7 @@ fn the_task_runtime_wires_the_updater_and_the_routing_from_the_shared_dependenci
             .handle(
                 "chat-1".to_owned(),
                 TaskCommand::Routing,
-                vec!["preset".to_owned(), "budget".to_owned()],
+                vec!["preset".into(), "budget".into()],
                 None,
                 Some("cli".to_owned()),
             )
@@ -487,7 +487,7 @@ fn the_command_handler_the_stage_builds_asks_the_channel_how_a_caller_stands() {
                 .handle(
                     chat.to_owned(),
                     TaskCommand::Token,
-                    vec!["5000".to_owned()],
+                    vec!["5000".into()],
                     Some(user.to_owned()),
                     Some("web".to_owned()),
                 )
@@ -517,7 +517,7 @@ fn the_command_handler_the_stage_builds_asks_the_channel_how_a_caller_stands() {
                     channel_type: Some("web".to_owned()),
                 },
                 TaskCommand::Autonomous,
-                vec!["on".to_owned()],
+                vec!["on".into()],
             )
             .await
             .unwrap()

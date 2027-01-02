@@ -295,7 +295,7 @@ fn run_case(case: &Case) -> Outcome {
             Value::String,
         )),
         "command" => {
-            let args = |args: Vec<String>| array(args, string);
+            let args = |args: Vec<sb_js::JsString>| array(args, sb_js::json::Value::String);
             Outcome::ok(match detect_command(&js(input, "text")) {
                 Detection::Classified(ClassificationResult::Command(c)) => record(vec![
                     ("type", "command".into()),

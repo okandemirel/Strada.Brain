@@ -52,6 +52,15 @@ pub fn strings(value: &Value, key: &str) -> Vec<String> {
         .collect()
 }
 
+/// [`strings`] with every string as it is, lone surrogates and all.
+pub fn js_strings(value: &Value, key: &str) -> Vec<JsString> {
+    items(value, key)
+        .iter()
+        .filter_map(Value::as_str)
+        .cloned()
+        .collect()
+}
+
 pub fn optional(value: Option<impl Into<Value>>) -> Value {
     value.map_or(Value::Null, Into::into)
 }

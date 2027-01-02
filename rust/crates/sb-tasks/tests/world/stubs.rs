@@ -395,7 +395,7 @@ impl CommandGate for Handler {
         &self,
         _: sb_contracts::tasks::command_handler::ChatCaller,
         _: TaskCommand,
-        _: Vec<String>,
+        _: Vec<JsString>,
     ) -> Result<bool, AppError> {
         Ok(true)
     }
@@ -404,10 +404,11 @@ impl CommandGate for Handler {
         &self,
         chat_id: String,
         command: TaskCommand,
-        args: Vec<String>,
+        args: Vec<JsString>,
         user_id: Option<String>,
         channel_type: Option<String>,
     ) -> Result<(), AppError> {
+        let args = args.iter().map(JsString::to_string_lossy).collect();
         self.command(chat_id, command.as_str(), args, user_id, channel_type)
     }
 
@@ -415,11 +416,12 @@ impl CommandGate for Handler {
         &self,
         chat_id: String,
         member: &'static str,
-        args: Vec<String>,
+        args: Vec<JsString>,
         user_id: Option<String>,
         channel_type: Option<String>,
     ) -> Result<(), AppError> {
         // The original hands the object's own member on; JSON writes a function as nothing.
+        let args = args.iter().map(JsString::to_string_lossy).collect();
         self.command(chat_id, member, args, user_id, channel_type)
     }
 

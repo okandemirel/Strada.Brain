@@ -660,7 +660,7 @@ fn request_value(r: &ConfirmationRequest) -> Value {
             "options",
             Some(list(r.options.iter().map(|o| o.clone().into()))),
         ),
-        ("details", r.details.clone().map(Value::from)),
+        ("details", r.details.clone()),
     ])
 }
 
@@ -1097,7 +1097,7 @@ async fn channel_script(input: Value) -> Value {
                                     "options",
                                     Some(list(c.options.iter().map(|o| o.clone().into()))),
                                 ),
-                                ("details", c.details.clone().map(Value::from)),
+                                ("details", c.details.clone()),
                                 ("response", Some(c.response.clone().into())),
                             ])
                         })),

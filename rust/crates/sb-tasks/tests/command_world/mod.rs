@@ -287,12 +287,15 @@ impl CampaignStatusSource for Campaign {
     fn describe_rows(
         &self,
         chat_id: &str,
-        milestone_id: Option<&str>,
+        milestone_id: Option<&JsString>,
     ) -> Option<Result<Option<JsString>, AppError>> {
         has(&self.setup, "rows").then(|| {
             self.trace.call(
                 "campaign.describeRows",
-                vec![chat_id.into(), optional(milestone_id)],
+                vec![
+                    chat_id.into(),
+                    optional(milestone_id.cloned().map(Value::String)),
+                ],
             );
             self.fail("rows").map(|()| js(&self.setup, "rows"))
         })
@@ -306,12 +309,17 @@ impl CampaignStatusSource for Campaign {
         &self,
         chat_id: String,
         user_id: String,
-        target: String,
-        reason: String,
+        target: JsString,
+        reason: JsString,
     ) -> LocalFuture<'static, Result<bool, AppError>> {
         self.answer(
             "campaign.waiveByCommand",
-            vec![chat_id.into(), user_id.into(), target.into(), reason.into()],
+            vec![
+                chat_id.into(),
+                user_id.into(),
+                Value::String(target),
+                Value::String(reason),
+            ],
             "waive",
         )
     }
@@ -319,12 +327,15 @@ impl CampaignStatusSource for Campaign {
     fn rejudge_by_command(
         &self,
         chat_id: &str,
-        campaign_id: Option<&str>,
+        campaign_id: Option<&JsString>,
     ) -> Option<Result<Option<JsString>, AppError>> {
         has(&self.setup, "rejudge").then(|| {
             self.trace.call(
                 "campaign.rejudgeByCommand",
-                vec![chat_id.into(), optional(campaign_id)],
+                vec![
+                    chat_id.into(),
+                    optional(campaign_id.cloned().map(Value::String)),
+                ],
             );
             self.fail("rejudge").map(|()| js(&self.setup, "rejudge"))
         })
@@ -514,7 +525,7 @@ async fn together(handler: &Rc<CommandHandler>, trace: &Trace, step: &Value) {
             })
         } else {
             let command = TaskCommand::parse(&string(call, "command")).unwrap();
-            let args = strings(call, "args");
+            let args = js_strings(call, "args");
             sb_rt::start(async move {
                 let done = handler.handle(chat, command, args, user, channel);
                 done.await.map(|()| Value::Null)
@@ -548,7 +559,7 @@ async fn step_of(
     let chat = text(step, "chat").unwrap_or_else(|| "c1".to_owned());
     let user = text(step, "user");
     let channel = text(step, "channel");
-    let args = strings(step, "args");
+    let args = js_strings(step, "args");
     let command = string(step, "command");
     let caller = ChatCaller {
         chat_id: chat.clone(),
@@ -589,6 +600,7 @@ async fn step_of(
         }
         "campaignGate" => {
             let gate = gate.borrow().clone().unwrap();
+            let args = args.iter().map(JsString::to_string_lossy).collect();
             let answer = gate(caller, parsed.unwrap(), args).await?;
             trace.push(vec!["ret".into(), answer.into()]);
         }

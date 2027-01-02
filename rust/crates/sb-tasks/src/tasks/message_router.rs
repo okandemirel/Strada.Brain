@@ -269,7 +269,10 @@ impl MessageRouter {
         meta.insert(
             "args",
             MetaValue::from(sb_js::json::Value::Array(
-                args.iter().map(|a| a.as_str().into()).collect(),
+                args.iter()
+                    .cloned()
+                    .map(sb_js::json::Value::String)
+                    .collect(),
             )),
         );
         log_meta(Level::Debug, "Message classified as command", meta);

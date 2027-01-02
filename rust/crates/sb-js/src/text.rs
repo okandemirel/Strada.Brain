@@ -65,6 +65,27 @@ pub fn to_lower_case(s: &str) -> String {
     out
 }
 
+/// [`to_lower_case`] of text that may hold lone surrogates, which stay as they are.
+pub fn to_lower_case_js(s: &crate::JsString) -> crate::JsString {
+    let mut out = Vec::with_capacity(s.units().len());
+    let mut run = String::new();
+    let lower = |run: &mut String, out: &mut Vec<u16>| {
+        out.extend(to_lower_case(run).encode_utf16());
+        run.clear();
+    };
+    for unit in char::decode_utf16(s.units().iter().copied()) {
+        match unit {
+            Ok(c) => run.push(c),
+            Err(lone) => {
+                lower(&mut run, &mut out);
+                out.push(lone.unpaired_surrogate());
+            }
+        }
+    }
+    lower(&mut run, &mut out);
+    crate::JsString::from_units(out)
+}
+
 /// `s.toUpperCase()`, with the same care as [`to_lower_case`] for what Node has not assigned.
 pub fn to_upper_case(s: &str) -> String {
     let mut out = String::new();

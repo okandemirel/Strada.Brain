@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use super::super::format::{cat, units};
 use sb_contracts::AppError;
 use sb_contracts::tasks::command_handler::{ChatCaller, ChatCommandGate};
 use sb_contracts::tasks::types::TaskCommand;
@@ -78,9 +79,25 @@ pub struct CommandHandler {
     wired: RefCell<Wired>,
 }
 
+pub(super) fn lossy(words: &[JsString]) -> Vec<String> {
+    words.iter().map(JsString::to_string_lossy).collect()
+}
+
 /// `args[at]` where the source tests it for truth: absent and `""` are one.
-pub(super) fn named(args: &[String], at: usize) -> Option<&str> {
-    args.get(at).map(String::as_str).filter(|a| !a.is_empty())
+pub(super) fn said(words: &[JsString], at: usize) -> Option<&JsString> {
+    words.get(at).filter(|w| !w.is_empty())
+}
+
+/// `words.slice(from).join(" ")`.
+pub(super) fn joined(words: &[JsString], from: usize) -> JsString {
+    let rest = words.get(from..).unwrap_or_default();
+    let space = [u16::from(b' ')];
+    JsString::from_units(
+        rest.iter()
+            .map(JsString::units)
+            .collect::<Vec<_>>()
+            .join(&space[..]),
+    )
 }
 
 /// `args[at]?.toLowerCase()`.
@@ -216,6 +233,18 @@ impl CommandHandler {
         awaited(self.channel.send_text(chat_id, text)).await
     }
 
+    /// `before`, a word of the command as it was typed, `after`.
+    pub(in super::super) async fn say_about(
+        &self,
+        chat_id: &str,
+        before: &str,
+        word: &JsString,
+        after: &str,
+    ) -> Result<(), AppError> {
+        let text = cat(&[&units(before), word.units(), &units(after)]);
+        self.say_js(chat_id, &text).await
+    }
+
     pub(in super::super) async fn markdown(
         &self,
         chat_id: &str,
@@ -249,35 +278,37 @@ impl CommandHandler {
         &self,
         caller: &ChatCaller,
         command: TaskCommand,
-        args: &[String],
+        words: &[JsString],
     ) -> Result<(), AppError> {
         let chat_id = caller.chat_id.as_str();
         let user_id = caller.user_id.as_deref();
+        // What is only compared or looked up by name reads the words as text.
+        let args = &lossy(words);
         match command {
-            TaskCommand::Status => awaited(self.handle_status(caller, named(args, 0))).await,
-            TaskCommand::Cancel => awaited(self.handle_cancel(caller, named(args, 0))).await,
+            TaskCommand::Status => awaited(self.handle_status(caller, said(words, 0))).await,
+            TaskCommand::Cancel => awaited(self.handle_cancel(caller, said(words, 0))).await,
             TaskCommand::Tasks => awaited(self.handle_tasks(chat_id)).await,
-            TaskCommand::Detail => awaited(self.handle_detail(caller, named(args, 0))).await,
+            TaskCommand::Detail => awaited(self.handle_detail(caller, said(words, 0))).await,
             TaskCommand::Help => awaited(self.handle_help(chat_id)).await,
-            TaskCommand::Pause => awaited(self.handle_pause(caller, named(args, 0))).await,
-            TaskCommand::Resume => awaited(self.handle_resume(caller, named(args, 0))).await,
-            TaskCommand::Model => awaited(self.handle_model(chat_id, args, user_id)).await,
-            TaskCommand::Goal => awaited(self.handle_goal(caller, args)).await,
+            TaskCommand::Pause => awaited(self.handle_pause(caller, said(words, 0))).await,
+            TaskCommand::Resume => awaited(self.handle_resume(caller, said(words, 0))).await,
+            TaskCommand::Model => awaited(self.handle_model(chat_id, words, user_id)).await,
+            TaskCommand::Goal => awaited(self.handle_goal(caller, words)).await,
             TaskCommand::Autonomous => {
                 awaited(self.handle_autonomous(chat_id, args, user_id)).await
             }
-            TaskCommand::Persona => awaited(self.handle_persona(chat_id, args, user_id)).await,
+            TaskCommand::Persona => awaited(self.handle_persona(chat_id, words, user_id)).await,
             TaskCommand::Daemon => awaited(self.handle_daemon(caller, args)).await,
             TaskCommand::Agent => awaited(self.handle_agent(chat_id, args)).await,
             TaskCommand::Routing => awaited(self.handle_routing(chat_id, args, user_id)).await,
-            TaskCommand::Token => awaited(self.handle_token(chat_id, args)).await,
+            TaskCommand::Token => awaited(self.handle_token(chat_id, words)).await,
             TaskCommand::Retry => awaited(self.handle_retry(chat_id, user_id)).await,
             TaskCommand::Continue => awaited(self.handle_continue(chat_id, user_id)).await,
-            TaskCommand::Vault => awaited(self.handle_vault(chat_id, args)).await,
-            TaskCommand::Campaign => awaited(self.handle_campaign(caller, args)).await,
+            TaskCommand::Vault => awaited(self.handle_vault(chat_id, words)).await,
+            TaskCommand::Campaign => awaited(self.handle_campaign(caller, words)).await,
             TaskCommand::Measure => awaited(self.handle_measure(chat_id)).await,
             TaskCommand::Guardian => awaited(self.handle_guardian(chat_id)).await,
-            TaskCommand::Run => awaited(self.handle_run(chat_id, args, user_id)).await,
+            TaskCommand::Run => awaited(self.handle_run(chat_id, words, user_id)).await,
         }
     }
 
@@ -285,12 +316,12 @@ impl CommandHandler {
         &self,
         chat_id: &str,
         command: TaskCommand,
-        args: &[String],
+        args: &[JsString],
         user_id: Option<&str>,
         channel_type: Option<&str>,
     ) -> Result<(), AppError> {
         let caller = Self::caller_of(chat_id, user_id, channel_type);
-        if awaited(self.refused_for_caller(&caller, command, args)).await? {
+        if awaited(self.refused_for_caller(&caller, command, &lossy(args))).await? {
             return Ok(());
         }
         self.dispatch(&caller, command, args).await
@@ -303,16 +334,17 @@ impl CommandGate for CommandHandler {
         &self,
         caller: ChatCaller,
         command: TaskCommand,
-        args: Vec<String>,
+        args: Vec<JsString>,
     ) -> Result<bool, AppError> {
-        self.refused_for_caller(&caller, command, &args).await
+        self.refused_for_caller(&caller, command, &lossy(&args))
+            .await
     }
 
     async fn handle(
         &self,
         chat_id: String,
         command: TaskCommand,
-        args: Vec<String>,
+        args: Vec<JsString>,
         user_id: Option<String>,
         channel_type: Option<String>,
     ) -> Result<(), AppError> {
@@ -343,7 +375,7 @@ impl CommandGate for CommandHandler {
         &self,
         _chat_id: String,
         _member: &'static str,
-        _args: Vec<String>,
+        _args: Vec<JsString>,
         _user_id: Option<String>,
         _channel_type: Option<String>,
     ) -> Result<(), AppError> {

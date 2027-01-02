@@ -63,7 +63,7 @@ async fn step(w: &mut World, at: &str, op: &str, value: &Value) {
             let (chat, id) = (string(&given[0]), optional(&given[1]));
             let text = w
                 .manager
-                .rejudge_by_command(Some(&chat), id.as_deref())
+                .rejudge_by_command(Some(&chat), id.clone().map(Into::into).as_ref())
                 .unwrap();
             says(w, at, text.as_ref(), &given[2]);
             w.is_untouched();

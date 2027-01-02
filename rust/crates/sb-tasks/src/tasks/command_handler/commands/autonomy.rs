@@ -1,5 +1,6 @@
 //! `/autonomous` and `/token`.
 
+use sb_js::JsString;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
@@ -47,7 +48,7 @@ impl CommandHandler {
     pub(super) async fn handle_token(
         &self,
         chat_id: &str,
-        args: &[String],
+        words: &[JsString],
     ) -> Result<(), AppError> {
         let Some(budget) = self.wired(|w| w.budget.clone()) else {
             return self
@@ -58,7 +59,10 @@ impl CommandHandler {
                 .await;
         };
 
-        let raw = args.first().map(|a| sb_js::trim(a)).unwrap_or_default();
+        let first = words.first().map(JsString::units).unwrap_or_default();
+        let typed = JsString::from_units(sb_js::trim_units(first).to_vec());
+        let raw = typed.to_string_lossy();
+        let raw = raw.as_str();
         if raw.is_empty() {
             return self
                 .say(
@@ -69,10 +73,10 @@ impl CommandHandler {
         }
 
         let Some(parsed) = parse_token_budget_input(raw) else {
-            let text = format!(
-                "Could not parse \"{raw}\" as a token count. Examples: -1, unlimited, 500, 500k, 500_000."
-            );
-            return self.say(chat_id, &text).await;
+            let after = "\" as a token count. Examples: -1, unlimited, 500, 500k, 500_000.";
+            return self
+                .say_about(chat_id, "Could not parse \"", &typed, after)
+                .await;
         };
 
         // The accepted range is shared with the recovery sentence.

@@ -637,7 +637,7 @@ fn builds_a_command_handler_that_asks_the_channel_how_a_caller_stands() {
                 handler.as_ref(),
                 chat.to_owned(),
                 TaskCommand::Token,
-                vec!["5000".to_owned()],
+                vec!["5000".into()],
                 Some(user.to_owned()),
                 Some("web".to_owned()),
             )
@@ -656,7 +656,11 @@ fn builds_a_command_handler_that_asks_the_channel_how_a_caller_stands() {
         project.channel.texts.borrow_mut().clear();
         let on = || vec!["on".to_owned()];
         let refused = gates[0]
-            .command_gate(caller("chat-g", "guest"), TaskCommand::Autonomous, on())
+            .command_gate(
+                caller("chat-g", "guest"),
+                TaskCommand::Autonomous,
+                on().into_iter().map(Into::into).collect(),
+            )
             .await
             .unwrap();
         assert!(refused);
@@ -665,7 +669,11 @@ fn builds_a_command_handler_that_asks_the_channel_how_a_caller_stands() {
             "Refused: guest identity guest may not control this instance"
         ));
         let refused = gates[0]
-            .command_gate(caller("chat-o", "owner"), TaskCommand::Autonomous, on())
+            .command_gate(
+                caller("chat-o", "owner"),
+                TaskCommand::Autonomous,
+                on().into_iter().map(Into::into).collect(),
+            )
             .await
             .unwrap();
         assert!(!refused);

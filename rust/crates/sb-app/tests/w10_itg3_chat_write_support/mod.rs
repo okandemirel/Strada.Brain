@@ -472,7 +472,7 @@ impl CommandGate for NoCommands {
         &self,
         _: sb_contracts::tasks::command_handler::ChatCaller,
         _: TaskCommand,
-        _: Vec<String>,
+        _: Vec<sb_js::JsString>,
     ) -> Result<bool, AppError> {
         Ok(true)
     }
@@ -480,7 +480,7 @@ impl CommandGate for NoCommands {
         &self,
         _: String,
         _: TaskCommand,
-        _: Vec<String>,
+        _: Vec<sb_js::JsString>,
         _: Option<String>,
         _: Option<String>,
     ) -> Result<(), AppError> {

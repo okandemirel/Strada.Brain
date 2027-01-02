@@ -357,12 +357,11 @@ impl CampaignStatusSource for CampaignSource {
     fn describe_rows(
         &self,
         chat_id: &str,
-        milestone_id: Option<&str>,
+        milestone_id: Option<&JsString>,
     ) -> Option<Result<Option<JsString>, AppError>> {
-        let milestone = milestone_id.map(JsString::from);
         Some(
             self.0
-                .describe_rows(Some(chat_id), milestone.as_ref())
+                .describe_rows(Some(chat_id), milestone_id)
                 .map_err(sb_campaign::Error::into_app),
         )
     }
@@ -375,18 +374,13 @@ impl CampaignStatusSource for CampaignSource {
         &self,
         chat_id: String,
         user_id: String,
-        target: String,
-        reason: String,
+        target: JsString,
+        reason: JsString,
     ) -> LocalFuture<'static, Result<bool, AppError>> {
         let manager = self.0.clone();
         Box::pin(async move {
             manager
-                .waive_by_command(
-                    &chat_id,
-                    &user_id,
-                    &target.as_str().into(),
-                    &reason.as_str().into(),
-                )
+                .waive_by_command(&chat_id, &user_id, &target, &reason)
                 .await
                 .map_err(sb_campaign::Error::into_app)
         })
@@ -395,7 +389,7 @@ impl CampaignStatusSource for CampaignSource {
     fn rejudge_by_command(
         &self,
         chat_id: &str,
-        campaign_id: Option<&str>,
+        campaign_id: Option<&JsString>,
     ) -> Option<Result<Option<JsString>, AppError>> {
         Some(
             self.0

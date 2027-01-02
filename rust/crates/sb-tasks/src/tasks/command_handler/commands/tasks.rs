@@ -9,9 +9,9 @@ use sb_contracts::tasks::command_handler::ChatCaller;
 use sb_contracts::tasks::types::{
     ACTIVE_STATUSES, GOAL_RUN_CHANNEL, Task, TaskCancelReason, TaskStatus,
 };
-use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_js::number::{number_to_string, round};
+use sb_js::{JsString, trim_units};
 use sb_tools::agents::tools::shell_exec::ShellExecTool;
 use sb_turn::agents::orchestrator_write_gate::{
     ChatWork, ConfirmationWait, WriteConfirmationOutcome, note_waiting_person,
@@ -21,7 +21,7 @@ use sb_turn::agents::orchestrator_write_gate::{
 use super::super::format::{
     cat, format_task_brief, format_task_detail, format_task_status, join, units,
 };
-use super::dispatch::{CommandHandler, lower, named};
+use super::dispatch::{CommandHandler, joined, lossy, lower, said};
 use crate::js::awaited;
 
 /// `noteWaitingPerson(task, asker)`: a campaign's and a daemon's tasks never have one.
@@ -154,13 +154,13 @@ impl CommandHandler {
     pub(super) async fn handle_status(
         &self,
         caller: &ChatCaller,
-        task_id: Option<&str>,
+        task_id: Option<&JsString>,
     ) -> Result<(), AppError> {
         let chat_id = caller.chat_id.as_str();
         if let Some(task_id) = task_id {
-            let Some(task) = self.caller_task(task_id, caller)? else {
+            let Some(task) = self.caller_task(&task_id.to_string_lossy(), caller)? else {
                 return self
-                    .say(chat_id, &format!("Task {task_id} not found."))
+                    .say_about(chat_id, "Task ", task_id, " not found.")
                     .await;
             };
             return self.markdown_js(chat_id, &format_task_status(&task)).await;
@@ -184,7 +184,7 @@ impl CommandHandler {
     pub(super) async fn handle_cancel(
         &self,
         caller: &ChatCaller,
-        task_id: Option<&str>,
+        task_id: Option<&JsString>,
     ) -> Result<(), AppError> {
         let chat_id = caller.chat_id.as_str();
         let task_id = match task_id {
@@ -197,12 +197,15 @@ impl CommandHandler {
                 active.id
             }
             Some(task_id) => {
-                if self.caller_task(task_id, caller)?.is_none() {
+                if self
+                    .caller_task(&task_id.to_string_lossy(), caller)?
+                    .is_none()
+                {
                     return self
-                        .say(chat_id, &format!("Task {task_id} not found."))
+                        .say_about(chat_id, "Task ", task_id, " not found.")
                         .await;
                 }
-                task_id.to_owned()
+                task_id.to_string_lossy()
             }
         };
 
@@ -227,15 +230,15 @@ impl CommandHandler {
     pub(super) async fn handle_detail(
         &self,
         caller: &ChatCaller,
-        task_id: Option<&str>,
+        task_id: Option<&JsString>,
     ) -> Result<(), AppError> {
         let chat_id = caller.chat_id.as_str();
         let Some(task_id) = task_id else {
             return self.say(chat_id, "Usage: /detail <task_id>").await;
         };
-        let Some(task) = self.caller_task(task_id, caller)? else {
+        let Some(task) = self.caller_task(&task_id.to_string_lossy(), caller)? else {
             return self
-                .say(chat_id, &format!("Task {task_id} not found."))
+                .say_about(chat_id, "Task ", task_id, " not found.")
                 .await;
         };
         self.markdown_js(chat_id, &format_task_detail(&task)?).await
@@ -244,9 +247,10 @@ impl CommandHandler {
     pub(super) async fn handle_goal(
         &self,
         caller: &ChatCaller,
-        args: &[String],
+        words: &[JsString],
     ) -> Result<(), AppError> {
         let chat_id = caller.chat_id.as_str();
+        let args = &lossy(words);
         let Some(subcommand) = lower(args, 0) else {
             return self
                 .say(
@@ -260,11 +264,11 @@ impl CommandHandler {
             return awaited(self.handle_tasks(chat_id)).await;
         }
         if subcommand == "cancel" {
-            return awaited(self.handle_cancel(caller, named(args, 1))).await;
+            return awaited(self.handle_cancel(caller, said(words, 1))).await;
         }
 
         // Default: submit as a goal task
-        let prompt = JsString::from(args.join(" ").as_str()).slice(0, Some(2000));
+        let prompt = joined(words, 0).slice(0, Some(2000));
         let user = super::super::access::identity_key(chat_id, caller.user_id.as_deref());
         let task = self
             .task_manager
@@ -287,11 +291,11 @@ impl CommandHandler {
     pub(super) async fn handle_run(
         &self,
         chat_id: &str,
-        args: &[String],
+        words: &[JsString],
         user_id: Option<&str>,
     ) -> Result<(), AppError> {
-        let joined = args.join(" ");
-        let command = sb_js::trim(&joined);
+        let typed = joined(words, 0);
+        let command = JsString::from_units(trim_units(typed.units()).to_vec());
         if command.is_empty() {
             return self
                 .say(chat_id, "Usage: /run <command> (e.g. /run dotnet build)")
@@ -308,7 +312,7 @@ impl CommandHandler {
         };
 
         let mut input = Object::new();
-        input.insert("command", command);
+        input.insert("command", Value::String(command.clone()));
         // Unconditional confirmation; a channel that cannot ask declines.
         let confirmed = awaited(request_write_confirmation(
             self.channel.clone(),
@@ -324,7 +328,7 @@ impl CommandHandler {
         ))
         .await?;
         if confirmed != WriteConfirmationOutcome::Approved {
-            let shown = JsString::from(command).slice(0, Some(100));
+            let shown = command.slice(0, Some(100));
             let text = cat(&[&units("Command cancelled: `"), shown.units(), &units("`")]);
             return self.say_js(chat_id, &text).await;
         }
@@ -376,7 +380,7 @@ impl CommandHandler {
     pub(super) async fn handle_pause(
         &self,
         caller: &ChatCaller,
-        task_id: Option<&str>,
+        task_id: Option<&JsString>,
     ) -> Result<(), AppError> {
         let chat_id = caller.chat_id.as_str();
         let task_id = match task_id {
@@ -388,12 +392,15 @@ impl CommandHandler {
                 running.id
             }
             Some(task_id) => {
-                if self.caller_task(task_id, caller)?.is_none() {
+                if self
+                    .caller_task(&task_id.to_string_lossy(), caller)?
+                    .is_none()
+                {
                     return self
-                        .say(chat_id, &format!("Task {task_id} not found."))
+                        .say_about(chat_id, "Task ", task_id, " not found.")
                         .await;
                 }
-                task_id.to_owned()
+                task_id.to_string_lossy()
             }
         };
 
@@ -420,7 +427,7 @@ impl CommandHandler {
     pub(super) async fn handle_resume(
         &self,
         caller: &ChatCaller,
-        task_id: Option<&str>,
+        task_id: Option<&JsString>,
     ) -> Result<(), AppError> {
         let chat_id = caller.chat_id.as_str();
         let task_id = match task_id {
@@ -431,11 +438,16 @@ impl CommandHandler {
                 paused.id
             }
             Some(task_id) => {
-                if self.caller_task(task_id, caller)?.is_none() {
-                    let text = format!("Could not resume task {task_id}: no such task.");
-                    return self.say(chat_id, &text).await;
+                if self
+                    .caller_task(&task_id.to_string_lossy(), caller)?
+                    .is_none()
+                {
+                    let before = "Could not resume task ";
+                    return self
+                        .say_about(chat_id, before, task_id, ": no such task.")
+                        .await;
                 }
-                task_id.to_owned()
+                task_id.to_string_lossy()
             }
         };
 
