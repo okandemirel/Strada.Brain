@@ -33,8 +33,64 @@ use sb_sqlite::Db;
 
 use super::commands::CampaignContext;
 use super::scope_service::CompileVerdict;
+use super::{CampaignManagerOptions, CampaignMessenger};
+use sb_log::runtime_paths::Env;
+use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
 
 pub(crate) const HOUR: f64 = 60.0 * 60_000.0;
+
+// ---------------------------------------------------------------- the manager's options
+
+/// What every fixture hands a manager; each adds its own collaborators over [`bare_options`].
+pub(crate) struct Surroundings {
+    pub(crate) storage: Rc<CampaignStorage>,
+    pub(crate) planner: Rc<FakePlanner>,
+    pub(crate) task_manager: Rc<FakeTasks>,
+    pub(crate) messenger: CampaignMessenger,
+    pub(crate) project_root: String,
+    pub(crate) health: ProviderHealthRegistry,
+    pub(crate) env: Env,
+    pub(crate) db: Db,
+    pub(crate) random: Rc<dyn Fn() -> f64>,
+}
+
+/// Options with no optional collaborator and every limit the manager's own.
+pub(crate) fn bare_options(s: Surroundings) -> CampaignManagerOptions {
+    CampaignManagerOptions {
+        storage: s.storage,
+        planner: s.planner,
+        task_manager: s.task_manager,
+        messenger: s.messenger,
+        project_root: s.project_root,
+        health: s.health,
+        env: s.env,
+        db: s.db,
+        random: s.random,
+        implementation_revive_delay_ms: None,
+        vision_provider: None,
+        verify_compile: None,
+        receipts_expected: None,
+        build_player: None,
+        run_playmode_suite: None,
+        delivery_resume_delay_ms: None,
+        run_player: None,
+        device_installer: None,
+        attach: None,
+        independent_reviewer: None,
+        max_requirement_rows: None,
+        max_milestone_attempts: None,
+        max_draft_attempts: None,
+        approval_timeout_ms: None,
+        retry_adoption_grace_ms: None,
+        completed_settle_delay_ms: None,
+        milestone_time_box_ms: None,
+        project_lock_timeout_ms: None,
+        style_analysis: None,
+        acceptance_author: None,
+        run_acceptance_suite: None,
+        scope_gate_mode: None,
+    }
+}
 
 // ---------------------------------------------------------------- values
 

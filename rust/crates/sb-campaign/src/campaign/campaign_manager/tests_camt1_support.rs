@@ -434,21 +434,15 @@ fn options(parts: &Parts<'_>) -> CampaignManagerOptions {
     let player = parts.ctl.clone();
     let attach = parts.ctl.clone();
     CampaignManagerOptions {
-        storage: parts.storage.clone(),
-        planner: parts.planner.clone(),
         implementation_revive_delay_ms: Some(10.0),
         vision_provider: Some(VisionProvider {
             provider: Rc::new(eye(parts.ctl)),
             name: "vision".into(),
         }),
-        task_manager: parts.tasks.clone(),
-        messenger,
-        project_root: parts.project_root.to_owned(),
         verify_compile: Some(Rc::new(move |_, _| {
             let verdict = compile.compile_verdict.borrow().clone();
             Box::pin(async move { Ok(verdict) })
         })),
-        receipts_expected: None,
         build_player: Some(Rc::new(move |_, target, _| {
             build.build_targets_asked.borrow_mut().push(target);
             let verdict = build.build_verdict.borrow().clone();
@@ -461,7 +455,6 @@ fn options(parts: &Parts<'_>) -> CampaignManagerOptions {
                 Ok(None::<RunAnswer>)
             })
         })),
-        delivery_resume_delay_ms: None,
         run_player: Some(Rc::new(move |root, artifact, _, _| {
             let ctl = player.clone();
             Box::pin(async move {
@@ -479,7 +472,6 @@ fn options(parts: &Parts<'_>) -> CampaignManagerOptions {
                 Ok(None)
             })
         })),
-        device_installer: None,
         attach: Some(Rc::new(move |chat_id, attachment| {
             attach.attached.borrow_mut().push(Attached {
                 chat_id,
@@ -487,22 +479,19 @@ fn options(parts: &Parts<'_>) -> CampaignManagerOptions {
             });
             Box::pin(async { Ok(()) })
         })),
-        independent_reviewer: None,
-        max_milestone_attempts: None,
-        max_draft_attempts: None,
-        approval_timeout_ms: None,
         retry_adoption_grace_ms: Some(10.0),
         completed_settle_delay_ms: Some(0.0),
         milestone_time_box_ms: Some(60.0 * 60_000.0),
-        project_lock_timeout_ms: None,
-        style_analysis: None,
-        acceptance_author: None,
-        run_acceptance_suite: None,
-        scope_gate_mode: None,
-        max_requirement_rows: None,
-        health: parts.health.clone(),
-        env,
-        db: parts.db.clone(),
-        random: Rc::new(move || super::tests_manager::mulberry32(&state)),
+        ..tests_support::bare_options(tests_support::Surroundings {
+            storage: parts.storage.clone(),
+            planner: parts.planner.clone(),
+            task_manager: parts.tasks.clone(),
+            messenger,
+            project_root: parts.project_root.to_owned(),
+            health: parts.health.clone(),
+            env,
+            db: parts.db.clone(),
+            random: Rc::new(move || super::tests_manager::mulberry32(&state)),
+        })
     }
 }

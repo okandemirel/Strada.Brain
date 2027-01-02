@@ -276,40 +276,22 @@ impl Fx {
         .into_iter()
         .collect();
         CampaignManagerOptions {
-            storage: self.storage(),
-            planner,
-            task_manager: self.tasks(),
-            messenger,
-            project_root: root.to_owned(),
-            health: ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default()),
-            env,
-            db: self.db.clone(),
-            random: Rc::new(move || {
-                crate::campaign::campaign_manager::tests_manager::mulberry32(&state)
-            }),
-            implementation_revive_delay_ms: None,
-            vision_provider: None,
-            verify_compile: None,
-            receipts_expected: None,
-            build_player: None,
-            run_playmode_suite: None,
-            delivery_resume_delay_ms: None,
-            run_player: None,
-            device_installer: None,
-            attach: None,
-            independent_reviewer: None,
-            max_requirement_rows: None,
-            max_milestone_attempts: None,
-            max_draft_attempts: None,
-            approval_timeout_ms: None,
-            retry_adoption_grace_ms: None,
-            completed_settle_delay_ms: None,
-            milestone_time_box_ms: None,
-            project_lock_timeout_ms: None,
-            style_analysis: None,
-            acceptance_author: None,
-            run_acceptance_suite: None,
-            scope_gate_mode: None,
+            ..tests_support::bare_options(tests_support::Surroundings {
+                storage: self.storage(),
+                planner,
+                task_manager: self.tasks(),
+                messenger,
+                project_root: root.to_owned(),
+                health: ProviderHealthRegistry::new(
+                    PartialHealthConfig::default(),
+                    Default::default(),
+                ),
+                env,
+                db: self.db.clone(),
+                random: Rc::new(move || {
+                    crate::campaign::campaign_manager::tests_manager::mulberry32(&state)
+                }),
+            })
         }
     }
 
