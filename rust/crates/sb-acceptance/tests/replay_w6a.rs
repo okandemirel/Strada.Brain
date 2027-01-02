@@ -214,12 +214,17 @@ fn build(world: &Value) -> TempDir {
     root
 }
 
-fn masked(root: &TempDir, value: &Value) -> Value {
+/// `value` with the root of its world as `$T`.
+fn rooted(root: &TempDir, value: &Value) -> Value {
     let written = json::stringify(value).unwrap();
     // The root as the JSON writes it: a `\` of Windows is escaped there.
     let quoted = json::stringify(&Value::from(root.path().as_str())).unwrap();
     let inside = quoted.trim_matches('"');
-    slashed::under(&json::parse(&written.replace(inside, "$T")).unwrap(), "$T")
+    json::parse(&written.replace(inside, "$T")).unwrap()
+}
+
+fn masked(root: &TempDir, value: &Value) -> Value {
+    slashed::under(&rooted(root, value), "$T")
 }
 
 fn artifact_case(args: &[Value]) -> Outcome {
@@ -268,7 +273,7 @@ impl SceneWiringIo for Logged {
 
 impl BuiltAsSpecifiedIo for Logged {}
 
-fn controls_case(args: &[Value]) -> Outcome {
+fn controls_case(args: &[Value], own: bool) -> Outcome {
     let root = build(&args[0]);
     let gdd = maybe(Some(&args[1]));
     let handheld = args[2].as_bool().unwrap();
@@ -293,7 +298,11 @@ fn controls_case(args: &[Value]) -> Outcome {
         ("lines", Value::Array(lines.iter().map(js).collect())),
         ("calls", strings(&io.calls.borrow())),
     ]);
-    Outcome::ok(masked(&root, &out))
+    Outcome::ok(if own {
+        rooted(&root, &out)
+    } else {
+        masked(&root, &out)
+    })
 }
 
 // ---- the ledger ------------------------------------------------------------------------------------
@@ -420,7 +429,7 @@ fn ledger_case(args: &[Value], db: &Db) -> Outcome {
     Outcome::ok(Value::Array(out))
 }
 
-fn run(case: &Case, db: &Db) -> Outcome {
+fn run(case: &Case, db: &Db, own: bool) -> Outcome {
     if case.op == "read" {
         return read_case(&list(&case.input)[0]);
     }
@@ -435,25 +444,26 @@ fn run(case: &Case, db: &Db) -> Outcome {
             )))
         }
         "artifact" => artifact_case(args),
-        "controls" => controls_case(args),
+        "controls" => controls_case(args, own),
         "ledger" => ledger_case(args, db),
         other => Outcome::error("unknown", other),
     }
 }
 
 fn check(path: &Path) {
-    let mut cases = sb_replay::load_here(path).unwrap();
+    let cases = sb_replay::load_here(path).unwrap();
     assert!(!cases.is_empty());
     let db = Db::spawn().unwrap();
-    // A Windows recording of the controls (`check-a.windows.json`) writes its paths with `\\`.
-    for case in &mut cases {
-        if case.op == "controls"
-            && let Outcome::Ok(value) = &mut case.expect
-        {
-            *value = slashed::under(value, "$T");
-        }
-    }
-    let report = sb_replay::replay(&cases, |case| run(case, &db));
+    // The cases recorded on Windows itself: there their paths are compared as they are written.
+    let recorded_here = path.with_extension("windows.json");
+    let own: std::collections::HashSet<String> =
+        if cfg!(windows) && sb_replay::exists(&recorded_here) {
+            let recorded = sb_replay::load(&recorded_here).unwrap();
+            recorded.into_iter().map(|case| case.name).collect()
+        } else {
+            std::collections::HashSet::new()
+        };
+    let report = sb_replay::replay(&cases, |case| run(case, &db, own.contains(&case.name)));
     assert_eq!(report.failed, 0, "{report}");
 }
 

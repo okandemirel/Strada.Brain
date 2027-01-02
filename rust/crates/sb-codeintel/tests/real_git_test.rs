@@ -122,10 +122,12 @@ fn a_real_clone_is_reused_while_fresh_and_kept_when_the_refresh_fails() {
     win_git::set_time(&core, SystemTime::now() - Duration::from_secs(48 * 3600));
     let (found, lines) = fall_back(&cache, "core");
     assert_eq!(found.as_deref(), Some(core.as_str()));
-    // What git says of the refusal is its own and differs between versions.
+    assert_eq!(lines[0], "  Cloning Invented (shallow)...");
+    // After the command stands what git says of the refusal, which differs between versions.
     assert!(
-        lines.last().unwrap().starts_with(&format!(
-            "  Git fallback failed for Invented; using the older clone at {core}: "
+        lines[1].starts_with(&format!(
+            "  Git fallback failed for Invented; using the older clone at {core}: Command failed: \
+             git clone --depth 1 -- file:///strada-invented/core.git {core}.clone-"
         )),
         "{lines:?}"
     );
@@ -145,7 +147,10 @@ fn a_cache_with_no_commit_is_not_taken_when_the_clone_fails() {
     assert_eq!(found, None);
     assert_eq!(lines[0], "  Cloning Invented (shallow)...");
     assert!(
-        lines[1].starts_with("  Git fallback failed for Invented: "),
+        lines[1].starts_with(&format!(
+            "  Git fallback failed for Invented: Command failed: git clone --depth 1 -- \
+             file:///strada-invented/core.git {core}.clone-"
+        )),
         "{lines:?}"
     );
     assert_eq!(std::fs::read_dir(&cache).unwrap().count(), 1);

@@ -84,10 +84,9 @@ pub fn launcher(root: &str, said: &Rc<Said>) -> Launcher {
     launcher
 }
 
-/// Runs `command` to its end, with a limit of four minutes: how it left, and what it printed on
-/// both streams.
+/// Runs `command` to its end, with a limit of four minutes.
 #[cfg(windows)]
-pub fn finished(mut command: std::process::Command) -> (std::process::ExitStatus, String) {
+pub fn finished(mut command: std::process::Command) -> std::process::Output {
     let child = command
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -95,11 +94,8 @@ pub fn finished(mut command: std::process::Command) -> (std::process::ExitStatus
         .unwrap();
     let (done, ended) = std::sync::mpsc::channel();
     std::thread::spawn(move || done.send(child.wait_with_output()));
-    let output = ended
+    ended
         .recv_timeout(std::time::Duration::from_secs(240))
         .expect("the program did not end")
-        .unwrap();
-    let mut said = String::from_utf8_lossy(&output.stdout).into_owned();
-    said.push_str(&String::from_utf8_lossy(&output.stderr));
-    (output.status, said)
+        .unwrap()
 }

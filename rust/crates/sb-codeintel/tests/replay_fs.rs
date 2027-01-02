@@ -42,6 +42,8 @@ fn guids(text: &str, mut each: impl FnMut(&str) -> String) -> String {
 
 struct World {
     root: String,
+    /// The recording is this system's own: its paths are compared as they are written.
+    own: bool,
     written: HashSet<String>,
     seen: Vec<Value>,
     presences: HashMap<String, DotnetProjectPresence>,
@@ -56,7 +58,12 @@ impl World {
     fn mask(&self, value: &Value) -> Value {
         match value {
             Value::String(s) => {
-                let s = portable(&s.to_string_lossy(), &self.root);
+                let s = s.to_string_lossy();
+                let s = if self.own {
+                    s.replace(&self.root, "$T")
+                } else {
+                    portable(&s, &self.root)
+                };
                 Value::from(
                     guids(&s, |g| {
                         if g.bytes().any(|b| b.is_ascii_uppercase()) || self.written.contains(g) {
@@ -313,20 +320,7 @@ fn portable(text: &str, root: &str) -> String {
         .replace("/x00", "\\x00")
 }
 
-/// A Windows recording's paths, read as `portable` reads the port's.
-fn slashed(value: &Value) -> Value {
-    match value {
-        // A lone surrogate would not live through the copy, and is in no path.
-        Value::String(text) if text.to_utf8().is_some() => {
-            // No recorded text holds the byte 1: only the separators change.
-            s(&portable(&text.to_string_lossy(), "\u{1}"))
-        }
-        Value::Array(items) => Value::Array(items.iter().map(slashed).collect()),
-        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), slashed(v))).collect()),
-        other => other.clone(),
-    }
-}
-
+/// A name longer than Linux takes is one Windows does not know at all.
 fn as_windows_errors(value: &Value) -> Value {
     match value {
         // Any other text is kept as it is: a lone surrogate would not live through the copy.
@@ -371,7 +365,7 @@ fn without_unix_steps(case: &mut Case) {
     answers.remove(answer);
 }
 
-fn run_world(input: &Value) -> Outcome {
+fn run_world(input: &Value, own: bool) -> Outcome {
     let temp = TempDir::new().unwrap();
     let mut written = HashSet::new();
     guids(&json::stringify(input).unwrap(), |g| {
@@ -380,6 +374,7 @@ fn run_world(input: &Value) -> Outcome {
     });
     let mut world = World {
         root: temp.path(),
+        own,
         written,
         seen: Vec::new(),
         presences: HashMap::new(),
@@ -401,6 +396,13 @@ fn replay() {
     // On Windows the analyses are the original's own of there, whose walk meets the files in
     // NTFS order.
     let mut cases = sb_replay::load_here(&file).unwrap();
+    let recorded_here = file.with_extension("windows.json");
+    let own: HashSet<String> = if cfg!(windows) && sb_replay::exists(&recorded_here) {
+        let recorded = sb_replay::load(&recorded_here).unwrap();
+        recorded.into_iter().map(|case| case.name).collect()
+    } else {
+        HashSet::new()
+    };
     assert!(!cases.is_empty());
     // Recorded on Linux; see the recorder.
     if !cfg!(target_os = "linux") {
@@ -408,14 +410,14 @@ fn replay() {
     }
     if cfg!(windows) {
         cases.iter_mut().for_each(without_unix_steps);
-        for case in &mut cases {
+        for case in cases.iter_mut().filter(|case| !own.contains(&case.name)) {
             if let Outcome::Ok(expected) = &mut case.expect {
-                *expected = slashed(&as_windows_errors(expected));
+                *expected = as_windows_errors(expected);
             }
         }
     }
     let report = sb_replay::replay(&cases, |case| match case.op.as_str() {
-        "world" => run_world(&case.input),
+        "world" => run_world(&case.input, own.contains(&case.name)),
         "content" => Outcome::Ok(s(&generate_meta_content(
             "0123456789abcdef0123456789abcdef",
             &text(&case.input),

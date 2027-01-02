@@ -724,8 +724,10 @@ fn powershell(options: &[&str], script: &str, env: &[(&str, &str)]) -> (bool, St
         .args(["-Command", script])
         .stdin(std::process::Stdio::null())
         .envs(env.iter().copied());
-    let (status, output) = common::finished(command);
-    (status.success(), output)
+    let output = common::finished(command);
+    let mut said = String::from_utf8_lossy(&output.stdout).into_owned();
+    said.push_str(&String::from_utf8_lossy(&output.stderr));
+    (output.status.success(), said)
 }
 
 #[cfg(windows)]
@@ -831,7 +833,7 @@ fn the_portable_node_is_fetched_from_nodejs_org() {
     let node = format!("{work}\\node-v22.18.0-win-x64\\node.exe");
     let mut command = std::process::Command::new(&node);
     command.arg("--version").stdin(std::process::Stdio::null());
-    let (status, said) = common::finished(command);
-    assert!(status.success(), "{said}");
-    assert_eq!(said.trim(), "v22.18.0");
+    let output = common::finished(command);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "v22.18.0");
 }

@@ -1635,9 +1635,10 @@ fn runs_the_generated_windows_wrappers_with_a_node_path_containing_a_space() {
             .env("LOCALAPPDATA", &local)
             .env("STRADA_NODE_PATH", format!("{spaced}\\node.exe"))
             .stdin(Stdio::null());
-        let (status, said) = common::finished(command);
-        assert!(status.success(), "{said}");
-        assert!(said.contains("Usage: strada"), "{said}");
+        let output = common::finished(command);
+        assert!(output.status.success(), "{output:?}");
+        let help = String::from_utf8_lossy(&output.stdout);
+        assert!(help.contains("Usage: strada"), "{output:?}");
     };
     // A .cmd needs cmd.exe, and this path has spaces, so it is quoted for cmd, as the
     // original's `shell: true` hands it over.
