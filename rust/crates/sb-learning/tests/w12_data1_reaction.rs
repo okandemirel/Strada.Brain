@@ -90,14 +90,20 @@ fn a_reaction_on_an_older_message_credits_only_the_rules_of_its_own_run() {
         assert!(react("msg-1"));
         assert!(alpha(&older) > older_before);
         assert_eq!(alpha(&newer), newer_before);
-        assert_eq!((trust(&older), trust(&newer)), ("suggest_only".into(), "new".into()));
+        assert_eq!(
+            (trust(&older), trust(&newer)),
+            ("suggest_only".into(), "new".into())
+        );
 
         let older_after = alpha(&older);
         assert!(react("msg-2"));
         assert!(alpha(&newer) > newer_before);
         assert_eq!(alpha(&older), older_after);
         assert_eq!(trust(&newer), "suggest_only");
-        assert_eq!(*runs.borrow(), [Some("run-1".to_owned()), Some("run-2".to_owned())]);
+        assert_eq!(
+            *runs.borrow(),
+            [Some("run-1".to_owned()), Some("run-2".to_owned())]
+        );
         pipeline.stop();
     });
 }
