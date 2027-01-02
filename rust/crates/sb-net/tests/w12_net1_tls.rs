@@ -117,7 +117,7 @@ async fn request(trust: TlsTrust, port: u16) -> String {
     .await;
     match read {
         Err(error) => {
-            let (message, code) = request_fault(&error, "localhost", false).unwrap();
+            let (message, code) = request_fault(&error, false).unwrap();
             format!("{code}: {}", stable(&message))
         }
         Ok(_) => "200".to_owned(),

@@ -123,11 +123,11 @@ async fn open_stream(url: &str, agent: Option<&EnvProxyAgent>) -> Result<Stream,
         return Ok(Stream(Box::new(tcp)));
     }
     let config = super::tls::client_config().map_err(|e| e.message)?;
-    let name = rustls_pki_types::ServerName::try_from(host.clone()).map_err(|e| e.to_string())?;
+    let name = rustls_pki_types::ServerName::try_from(host).map_err(|e| e.to_string())?;
     let tls = tokio_rustls::TlsConnector::from(std::sync::Arc::new(config))
         .connect(name, tcp)
         .await
-        .map_err(|e| match sb_net::net::request_fault(&e, &host, true) {
+        .map_err(|e| match sb_net::net::request_fault(&e, true) {
             Some((message, _)) => message,
             None => e.to_string(),
         })?;

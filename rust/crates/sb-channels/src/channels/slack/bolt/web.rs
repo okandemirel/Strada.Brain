@@ -102,7 +102,7 @@ fn node_message(error: &reqwest::Error, url: &str) -> String {
             return format!("getaddrinfo ENOTFOUND {host}");
         }
         if let Some(io) = this.downcast_ref::<std::io::Error>() {
-            if let Some((message, _)) = sb_net::net::request_fault(io, host, error.is_connect()) {
+            if let Some((message, _)) = sb_net::net::request_fault(io, error.is_connect()) {
                 return message;
             }
             return match io.kind() {

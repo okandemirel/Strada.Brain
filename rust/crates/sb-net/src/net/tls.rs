@@ -3,20 +3,21 @@
 
 use std::cell::RefCell;
 use std::io;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::{Arc, Once};
 use std::task::{Context, Poll};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::client::{WebPkiServerVerifier, verify_server_name};
+use rustls::client::verify_server_cert_signed_by_trust_anchor;
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::server::ParsedCertificate;
 use rustls::{AlertDescription, CertificateError, DigitallySignedStruct, SignatureScheme};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
-use x509_parser::prelude::{FromDer, X509Certificate};
+use x509_parser::prelude::{FromDer, GeneralName, X509Certificate};
 
 use crate::net::connect::IoStream;
 use crate::net::thrown::{ErrorInfo, Thrown};
@@ -89,28 +90,17 @@ pub(crate) fn own_roots_config(
 }
 
 fn config_of(
-    mut roots: rustls::RootCertStore,
+    roots: rustls::RootCertStore,
     trusted: Vec<CertificateDer<'static>>,
 ) -> Result<rustls::ClientConfig, String> {
-    // One that cannot be a root is passed over.
-    roots.add_parsable_certificates(trusted.iter().cloned());
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    let chain = if roots.is_empty() {
-        None
-    } else {
-        Some(
-            WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
-                .build()
-                .map_err(|e| e.to_string())?,
-        )
-    };
     Ok(
         rustls::ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
             .map_err(|e| e.to_string())?
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(NodeVerifier {
-                chain,
+                roots,
                 trusted,
                 provider,
             }))
@@ -125,12 +115,15 @@ pub(crate) fn pem_certificates(pem: &[u8]) -> Vec<CertificateDer<'static>> {
 
 // ── The check ──────────────────────────────────────────────────────────────
 
-/// webpki's check, with what OpenSSL does otherwise: it takes a server whose own certificate is
-/// trusted, even one marked as an authority, and it names a refusal by the chain it could build.
+/// webpki's check, with what OpenSSL and Node do otherwise: a server whose own certificate is
+/// trusted is taken, even one marked as an authority; what is trusted must itself be in its
+/// period, and ends a chain only where it issued itself; a refusal is named by the chain that
+/// could be built; and the name is compared by Node.
 #[derive(Debug)]
 struct NodeVerifier {
-    chain: Option<Arc<WebPkiServerVerifier>>,
-    /// The certificates trusted besides Mozilla's roots.
+    /// Mozilla's, or none.
+    roots: rustls::RootCertStore,
+    /// The certificates trusted besides.
     trusted: Vec<CertificateDer<'static>>,
     provider: Arc<CryptoProvider>,
 }
@@ -141,38 +134,23 @@ impl ServerCertVerifier for NodeVerifier {
         end_entity: &CertificateDer<'_>,
         intermediates: &[CertificateDer<'_>],
         server_name: &ServerName<'_>,
-        ocsp_response: &[u8],
+        _ocsp_response: &[u8],
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
         if unchecked() {
             warn_if_unchecked();
             return Ok(ServerCertVerified::assertion());
         }
-        let outcome = match &self.chain {
-            Some(chain) => {
-                chain.verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
-            }
-            None => Err(CertificateError::UnknownIssuer.into()),
-        };
-        match outcome {
-            // webpki looks at the validity period before it objects to the authority mark.
-            Err(rustls::Error::InvalidCertificate(CertificateError::Other(_)))
-                if self.trusted.iter().any(|c| c == end_entity) =>
-            {
-                let parsed = ParsedCertificate::try_from(end_entity)?;
-                verify_server_name(&parsed, server_name)?;
-                Ok(ServerCertVerified::assertion())
-            }
-            Err(rustls::Error::InvalidCertificate(error)) => {
-                Err(rustls::Error::InvalidCertificate(self.as_openssl(
-                    error,
-                    end_entity,
-                    intermediates,
-                    now,
-                )))
-            }
-            other => other,
-        }
+        self.check_chain(end_entity, intermediates, now)?;
+        let (_, certificate) =
+            X509Certificate::from_der(end_entity).map_err(|_| CertificateError::BadEncoding)?;
+        check_server_identity(server_name, &certificate).map_err(|reason| {
+            refused(
+                format!("Hostname/IP does not match certificate's altnames: {reason}"),
+                "ERR_TLS_CERT_ALTNAME_INVALID",
+            )
+        })?;
+        Ok(ServerCertVerified::assertion())
     }
 
     fn verify_tls12_signature(
@@ -215,58 +193,108 @@ fn self_issued(certificate: &X509Certificate<'_>) -> bool {
     certificate.subject().as_raw() == certificate.issuer().as_raw()
 }
 
+fn in_period(certificate: &X509Certificate<'_>, at: i64) -> bool {
+    let validity = certificate.validity();
+    (validity.not_before.timestamp()..=validity.not_after.timestamp()).contains(&at)
+}
+
 /// A refusal in Node's words, carried through rustls.
 #[derive(Debug, thiserror::Error)]
 #[error("{message}")]
 struct Refusal {
-    message: &'static str,
+    message: String,
     code: &'static str,
+}
+
+fn refused(message: impl Into<String>, code: &'static str) -> CertificateError {
+    let message = message.into();
+    CertificateError::Other(rustls::OtherError(Arc::new(Refusal { message, code })))
 }
 
 const HINT: &str =
     "; if the root CA is installed locally, try running Node.js with --use-system-ca";
 
 impl NodeVerifier {
+    fn check_chain(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        now: UnixTime,
+    ) -> Result<(), rustls::Error> {
+        let at = i64::try_from(now.as_secs()).unwrap_or(i64::MAX);
+        let mut roots = self.roots.clone();
+        let mut between: Vec<CertificateDer<'_>> = intermediates.to_vec();
+        for der in &self.trusted {
+            // One that cannot be read is passed over.
+            match X509Certificate::from_der(der) {
+                Ok((_, c)) if !self_issued(&c) => between.push(der.clone()),
+                Ok((_, c)) if in_period(&c, at) => {
+                    roots.add_parsable_certificates([der.clone()]);
+                }
+                _ => {}
+            }
+        }
+        let outcome = ParsedCertificate::try_from(end_entity).and_then(|parsed| {
+            let algorithms = self.provider.signature_verification_algorithms.all;
+            verify_server_cert_signed_by_trust_anchor(&parsed, &roots, &between, now, algorithms)
+        });
+        match outcome {
+            Err(rustls::Error::InvalidCertificate(error)) => {
+                let Ok((_, leaf)) = X509Certificate::from_der(end_entity) else {
+                    return Err(error.into());
+                };
+                // webpki looks at the validity period before it objects to the authority mark.
+                if matches!(error, CertificateError::Other(_))
+                    && self_issued(&leaf)
+                    && self.trusted.iter().any(|c| c == end_entity)
+                {
+                    return Ok(());
+                }
+                Err(self.as_openssl(error, leaf, intermediates, at).into())
+            }
+            other => other,
+        }
+    }
+
     /// OpenSSL reports the last fault it finds: the validity periods after the chain, the
     /// server's own last of all.
     fn as_openssl(
         &self,
         error: CertificateError,
-        end_entity: &CertificateDer<'_>,
+        leaf: X509Certificate<'_>,
         intermediates: &[CertificateDer<'_>],
-        now: UnixTime,
+        at: i64,
     ) -> CertificateError {
         use CertificateError as Cert;
-        if matches!(
-            error,
-            Cert::NotValidForName | Cert::NotValidForNameContext { .. }
-        ) {
-            return error;
-        }
-        let Ok((_, leaf)) = X509Certificate::from_der(end_entity) else {
-            return error;
-        };
-        let issuers = |wanted: &X509Certificate<'_>| {
-            self.trusted
+        // Of several with the name, one in its period, or the one whose period ends last.
+        fn issuer<'a>(
+            of: &X509Certificate<'_>,
+            among: &'a [CertificateDer<'_>],
+            at: i64,
+        ) -> Option<X509Certificate<'a>> {
+            among
                 .iter()
-                .map(|c| &c[..])
-                .chain(intermediates.iter().map(|c| &c[..]))
                 .filter_map(|der| X509Certificate::from_der(der).ok())
                 .map(|(_, certificate)| certificate)
-                .find(|c| c.subject().as_raw() == wanted.issuer().as_raw())
-        };
+                .filter(|c| c.subject().as_raw() == of.issuer().as_raw())
+                .rev()
+                .max_by_key(|c| (in_period(c, at), c.validity().not_after.timestamp()))
+        }
         let mut chain = vec![leaf];
+        // Once a trusted one is met, only trusted ones follow.
+        let mut stored = false;
         while chain.len() < 16 {
-            let Some(top) = chain.last() else { break };
-            if self_issued(top) {
+            let Some(top) = chain.last().filter(|top| !self_issued(top)) else {
                 break;
-            }
-            let Some(next) = issuers(top) else { break };
+            };
+            let trusted = issuer(top, &self.trusted, at);
+            stored |= trusted.is_some();
+            let sent = || issuer(top, intermediates, at).filter(|_| !stored);
+            let Some(next) = trusted.or_else(sent) else {
+                break;
+            };
             chain.push(next);
         }
-        let at = i64::try_from(now.as_secs()).unwrap_or(i64::MAX);
-        let refused =
-            |message, code| Cert::Other(rustls::OtherError(Arc::new(Refusal { message, code })));
         for certificate in &chain {
             let validity = certificate.validity();
             if at < validity.not_before.timestamp() {
@@ -276,37 +304,139 @@ impl NodeVerifier {
                 return refused("certificate has expired", "CERT_HAS_EXPIRED");
             }
         }
+        let alone = chain.len() == 1;
+        let own = chain.last().is_some_and(self_issued);
         match error {
             // A certificate that issued itself is its own end, whoever else has its name.
-            Cert::BadSignature if !(chain.len() == 1 && self_issued(&chain[0])) => {
+            Cert::BadSignature if !(alone && own) => {
                 refused("certificate signature failure", "CERT_SIGNATURE_FAILURE")
             }
             Cert::InvalidPurpose | Cert::InvalidPurposeContext { .. } => {
                 refused("unsuitable certificate purpose", "INVALID_PURPOSE")
             }
-            Cert::UnknownIssuer | Cert::Other(_) | Cert::BadSignature => {
-                let alone = chain.len() == 1;
-                let own = chain.last().is_some_and(self_issued);
-                match (own, alone) {
-                    (true, true) => {
-                        refused("self-signed certificate", "DEPTH_ZERO_SELF_SIGNED_CERT")
-                    }
-                    (true, false) => refused(
-                        "self-signed certificate in certificate chain",
-                        "SELF_SIGNED_CERT_IN_CHAIN",
-                    ),
-                    (false, true) => refused(
-                        "unable to verify the first certificate",
-                        "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-                    ),
-                    (false, false) => refused(
-                        "unable to get local issuer certificate",
-                        "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-                    ),
-                }
-            }
+            Cert::UnknownIssuer | Cert::Other(_) | Cert::BadSignature => match (own, alone) {
+                (true, true) => refused(
+                    format!("self-signed certificate{HINT}"),
+                    "DEPTH_ZERO_SELF_SIGNED_CERT",
+                ),
+                (true, false) => refused(
+                    "self-signed certificate in certificate chain",
+                    "SELF_SIGNED_CERT_IN_CHAIN",
+                ),
+                (false, true) => refused(
+                    format!("unable to verify the first certificate{HINT}"),
+                    "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+                ),
+                (false, false) if stored => refused(
+                    format!("unable to get issuer certificate{HINT}"),
+                    "UNABLE_TO_GET_ISSUER_CERT",
+                ),
+                (false, false) => refused(
+                    "unable to get local issuer certificate",
+                    "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+                ),
+            },
             other => other,
         }
+    }
+}
+
+/// `tls.checkServerIdentity`: the reason of a refusal.
+fn check_server_identity(
+    name: &ServerName<'_>,
+    certificate: &X509Certificate<'_>,
+) -> Result<(), String> {
+    let alternative = certificate.subject_alternative_name().ok().flatten();
+    let (mut shown, mut names, mut addresses) = (Vec::new(), Vec::new(), Vec::new());
+    for one in alternative.iter().flat_map(|a| &a.value.general_names) {
+        shown.push(match one {
+            GeneralName::DNSName(dns) => {
+                names.push(*dns);
+                format!("DNS:{dns}")
+            }
+            GeneralName::RFC822Name(mail) => format!("email:{mail}"),
+            GeneralName::URI(uri) => format!("URI:{uri}"),
+            GeneralName::IPAddress(bytes) => {
+                if let Ok(v4) = <[u8; 4]>::try_from(*bytes) {
+                    let v4 = Ipv4Addr::from(v4);
+                    addresses.push(v4.to_string());
+                    format!("IP Address:{v4}")
+                } else if let Ok(v6) = <[u8; 16]>::try_from(*bytes) {
+                    let v6 = Ipv6Addr::from(v6);
+                    addresses.push(v6.to_string());
+                    let groups = v6.segments().map(|group| format!("{group:X}"));
+                    format!("IP Address:{}", groups.join(":"))
+                } else {
+                    "IP Address:<invalid>".to_owned()
+                }
+            }
+            _ => "othername:<unsupported>".to_owned(),
+        });
+    }
+    let host = match name {
+        ServerName::DnsName(dns) => dns.as_ref(),
+        ServerName::IpAddress(ip) => {
+            let ip = IpAddr::from(*ip).to_string();
+            return match addresses.contains(&ip) {
+                true => Ok(()),
+                false => Err(format!(
+                    "IP: {ip} is not in the cert's list: {}",
+                    addresses.join(", ")
+                )),
+            };
+        }
+        _ => return Err("Unknown reason".to_owned()),
+    };
+    let host = host.strip_suffix('.').unwrap_or(host);
+    if !names.is_empty() {
+        return match names.iter().any(|pattern| names_host(pattern, host)) {
+            true => Ok(()),
+            false => Err(format!(
+                "Host: {host}. is not in the cert's altnames: {}",
+                shown.join(", ")
+            )),
+        };
+    }
+    // The common name counts where no name is given besides.
+    let common: Vec<&str> = certificate
+        .subject()
+        .iter_common_name()
+        .filter_map(|cn| cn.as_str().ok())
+        .collect();
+    if common.iter().all(|cn| cn.is_empty()) {
+        return Err("Cert does not contain a DNS name".to_owned());
+    }
+    match common.iter().any(|pattern| names_host(pattern, host)) {
+        true => Ok(()),
+        false => Err(format!(
+            "Host: {host}. is not cert's CN: {}",
+            common.join(",")
+        )),
+    }
+}
+
+/// Node's `check` of a certificate's name against the host's.
+fn names_host(pattern: &str, host: &str) -> bool {
+    let parts = |name: &str| -> Vec<String> {
+        let name = name.strip_suffix('.').unwrap_or(name);
+        name.split('.').map(str::to_ascii_lowercase).collect()
+    };
+    let (host, pattern) = (parts(host), parts(pattern));
+    let readable =
+        |part: &String| !part.is_empty() && part.bytes().all(|b| (33..=127).contains(&b));
+    if host.len() != pattern.len() || !pattern.iter().all(readable) || host[1..] != pattern[1..] {
+        return false;
+    }
+    let (own, wanted) = (&host[0], &pattern[0]);
+    match wanted.split_once('*') {
+        Some((before, after)) if !wanted.contains("xn--") => {
+            !after.contains('*')
+                && pattern.len() > 2
+                && own
+                    .strip_prefix(before)
+                    .is_some_and(|rest| rest.ends_with(after))
+        }
+        _ => own == wanted,
     }
 }
 
@@ -564,7 +694,7 @@ fn unreadable(head: &Head) -> Fault {
     kind.fault()
 }
 
-fn fault(error: &rustls::Error, host: &str, head: &Head) -> Fault {
+fn fault(error: &rustls::Error, head: &Head) -> Fault {
     use CertificateError as Cert;
     let certificate = |message: String, code: &str| Fault::plain(message, code);
     match error {
@@ -575,25 +705,20 @@ fn fault(error: &rustls::Error, host: &str, head: &Head) -> Fault {
             Cert::NotValidYet | Cert::NotValidYetContext { .. } => {
                 certificate("certificate is not yet valid".into(), "CERT_NOT_YET_VALID")
             }
-            Cert::NotValidForName => altname(host, &[]),
-            Cert::NotValidForNameContext { presented, .. } => altname(host, presented),
             other => {
                 let known = match other {
                     Cert::Other(other) => other.0.downcast_ref::<Refusal>(),
                     _ => None,
                 };
-                let (message, code) = known.map_or(
-                    (
-                        "unable to verify the first certificate",
-                        "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-                    ),
-                    |r| (r.message, r.code),
-                );
-                let hint = matches!(
-                    code,
-                    "DEPTH_ZERO_SELF_SIGNED_CERT" | "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
-                );
-                certificate(format!("{message}{}", if hint { HINT } else { "" }), code)
+                known.map_or_else(
+                    || {
+                        certificate(
+                            format!("unable to verify the first certificate{HINT}"),
+                            "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+                        )
+                    },
+                    |r| certificate(r.message.clone(), r.code),
+                )
             }
         },
         rustls::Error::AlertReceived(description) => alert(*description),
@@ -611,14 +736,14 @@ fn fault(error: &rustls::Error, host: &str, head: &Head) -> Fault {
 }
 
 /// Node's error of `fetch` for a failed TLS connection.
-pub(crate) fn tls_error(error: &rustls::Error, host: &str, head: &Head) -> Thrown {
-    let fault = fault(error, host, head);
+pub(crate) fn tls_error(error: &rustls::Error, head: &Head) -> Thrown {
+    let fault = fault(error, head);
     Thrown::coded("Error", fault.message, &fault.code)
 }
 
 /// Node's error of an `https.request` whose handshake failed.
-pub(crate) fn request_error(error: &rustls::Error, host: &str, head: &Head) -> Thrown {
-    let fault = fault(error, host, head);
+pub(crate) fn request_error(error: &rustls::Error, head: &Head) -> Thrown {
+    let fault = fault(error, head);
     let Some((message, code)) = fault.request else {
         return Thrown::coded("Error", fault.message, &fault.code);
     };
@@ -634,36 +759,11 @@ pub(crate) fn request_error(error: &rustls::Error, host: &str, head: &Head) -> T
 
 /// The message and code of an `https.request` that failed with the TLS fault inside `error`, in
 /// its `handshake` or later.
-pub fn request_fault(error: &io::Error, host: &str, handshake: bool) -> Option<(String, String)> {
+pub fn request_fault(error: &io::Error, handshake: bool) -> Option<(String, String)> {
     let error = error.get_ref()?.downcast_ref::<rustls::Error>()?;
-    let fault = fault(error, host, &Head::default());
+    let fault = fault(error, &Head::default());
     Some(match fault.request {
         Some(written) if handshake => written,
         _ => (fault.message, fault.code),
     })
-}
-
-fn altname(host: &str, presented: &[String]) -> Fault {
-    // rustls names them `DnsName("x")` and `IpAddress(y)`.
-    let node = |name: &String| {
-        let dns = name
-            .strip_prefix("DnsName(\"")
-            .and_then(|n| n.strip_suffix("\")"));
-        let ip = name
-            .strip_prefix("IpAddress(")
-            .and_then(|n| n.strip_suffix(')'));
-        match (dns, ip) {
-            (Some(dns), _) => format!("DNS:{dns}"),
-            (_, Some(ip)) => format!("IP Address:{ip}"),
-            _ => name.clone(),
-        }
-    };
-    let names = presented.iter().map(node).collect::<Vec<_>>().join(", ");
-    Fault::plain(
-        format!(
-            "Hostname/IP does not match certificate's altnames: Host: {host}. is not in the \
-             cert's altnames: {names}"
-        ),
-        "ERR_TLS_CERT_ALTNAME_INVALID",
-    )
 }

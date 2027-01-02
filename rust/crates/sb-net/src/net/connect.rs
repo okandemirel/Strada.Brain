@@ -172,7 +172,7 @@ pub(crate) fn socket_error(error: io::Error) -> Thrown {
         .get_ref()
         .and_then(|inner| inner.downcast_ref::<rustls::Error>())
     {
-        return tls_error(tls, "", &Head::default());
+        return tls_error(tls, &Head::default());
     }
     match error.kind() {
         io::ErrorKind::UnexpectedEof => other_side_closed(),
@@ -210,7 +210,7 @@ async fn handshake(
     conn: Conn,
     host: &str,
     config: Arc<rustls::ClientConfig>,
-    failed: fn(&rustls::Error, &str, &Head) -> Thrown,
+    failed: fn(&rustls::Error, &Head) -> Thrown,
 ) -> Result<Conn, Thrown> {
     let name = ServerName::try_from(host.to_owned())
         .map_err(|_| Thrown::coded("Error", "Invalid server name", "ERR_INVALID_ARG_VALUE"))?;
@@ -224,7 +224,7 @@ async fn handshake(
                 .get_ref()
                 .and_then(|inner| inner.downcast_ref::<rustls::Error>())
             {
-                Some(tls) => failed(tls, host, &head),
+                Some(tls) => failed(tls, &head),
                 None if error.kind() != io::ErrorKind::UnexpectedEof => socket_error(error),
                 None => disconnected_before_tls(),
             }

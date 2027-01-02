@@ -1,0 +1,671 @@
+{
+ "certificates": {
+  "root": {
+   "cn": "a root",
+   "ca": true
+  },
+  "old root": {
+   "cn": "an old root",
+   "ca": true,
+   "time": "expired"
+  },
+  "future root": {
+   "cn": "a future root",
+   "ca": true,
+   "time": "future"
+  },
+  "unknown": {
+   "cn": "an unknown root",
+   "ca": true
+  },
+  "lone intermediate": {
+   "cn": "a lone intermediate",
+   "ca": true,
+   "issuer": "unknown"
+  },
+  "intermediate": {
+   "cn": "an intermediate",
+   "ca": true,
+   "issuer": "root"
+  },
+  "old intermediate": {
+   "cn": "an old intermediate",
+   "ca": true,
+   "issuer": "root",
+   "time": "expired"
+  },
+  "renewed": {
+   "cn": "a renewed root",
+   "ca": true
+  },
+  "before renewal": {
+   "cn": "a renewed root",
+   "ca": true,
+   "time": "expired",
+   "key": "renewed"
+  },
+  "own by name": {
+   "cn": "localhost",
+   "ca": true
+  },
+  "own by another name": {
+   "cn": "another name"
+  },
+  "own and old": {
+   "cn": "localhost",
+   "ca": true,
+   "time": "expired"
+  },
+  "trusted leaf": {
+   "cn": "a trusted leaf",
+   "issuer": "unknown",
+   "san": [
+    "DNS:localhost"
+   ]
+  },
+  "an address": {
+   "cn": "leaf",
+   "issuer": "root",
+   "san": [
+    "IP:127.0.0.1"
+   ]
+  },
+  "another address": {
+   "cn": "leaf",
+   "issuer": "root",
+   "san": [
+    "DNS:localhost",
+    "IP:127.0.0.2"
+   ]
+  },
+  "many names": {
+   "cn": "leaf",
+   "issuer": "root",
+   "san": [
+    "DNS:a.test",
+    "IP:10.0.0.1",
+    "IP:2001:db8::1",
+    "URI:https://x.test/",
+    "email:a@b.test",
+    "DNS:*.b.test"
+   ]
+  },
+  "no name but a URI": {
+   "cn": "leaf",
+   "issuer": "root",
+   "san": [
+    "URI:https://x.test/"
+   ]
+  },
+  "a common name": {
+   "cn": "localhost",
+   "issuer": "root"
+  },
+  "a common name and an address": {
+   "cn": "localhost",
+   "issuer": "root",
+   "san": [
+    "IP:10.0.0.1"
+   ]
+  },
+  "a common name beside another": {
+   "cn": "localhost",
+   "issuer": "root",
+   "san": [
+    "DNS:a.test"
+   ]
+  },
+  "another common name": {
+   "cn": "other.test",
+   "issuer": "root"
+  },
+  "no common name": {
+   "cn": "",
+   "issuer": "root"
+  },
+  "a common wildcard": {
+   "cn": "*.b.test",
+   "issuer": "root"
+  },
+  "a wildcard": {
+   "cn": "leaf",
+   "issuer": "root",
+   "san": [
+    "DNS:*.b.test"
+   ]
+  },
+  "a wide wildcard": {
+   "cn": "leaf",
+   "issuer": "root",
+   "san": [
+    "DNS:*.test"
+   ]
+  },
+  "part of a wildcard": {
+   "cn": "leaf",
+   "issuer": "root",
+   "san": [
+    "DNS:f*o.b.test"
+   ]
+  },
+  "two wildcards": {
+   "cn": "leaf",
+   "issuer": "root",
+   "san": [
+    "DNS:*o*.b.test"
+   ]
+  },
+  "a capital name": {
+   "cn": "leaf",
+   "issuer": "root",
+   "san": [
+    "DNS:A.B.Test."
+   ]
+  },
+  "of an old root": {
+   "cn": "leaf",
+   "issuer": "old root",
+   "san": [
+    "DNS:localhost"
+   ]
+  },
+  "of an old root, by another name": {
+   "cn": "leaf",
+   "issuer": "old root",
+   "san": [
+    "DNS:a.test"
+   ]
+  },
+  "of a future root": {
+   "cn": "leaf",
+   "issuer": "future root",
+   "san": [
+    "DNS:localhost"
+   ]
+  },
+  "of a lone intermediate": {
+   "cn": "leaf",
+   "issuer": "lone intermediate",
+   "san": [
+    "DNS:localhost"
+   ]
+  },
+  "of an intermediate": {
+   "cn": "leaf",
+   "issuer": "intermediate",
+   "san": [
+    "DNS:localhost"
+   ]
+  },
+  "of an old intermediate": {
+   "cn": "leaf",
+   "issuer": "old intermediate",
+   "san": [
+    "DNS:localhost"
+   ]
+  },
+  "of a renewed root": {
+   "cn": "leaf",
+   "issuer": "renewed",
+   "san": [
+    "DNS:localhost"
+   ]
+  }
+ },
+ "trusted": [
+  "root",
+  "old root",
+  "future root",
+  "lone intermediate",
+  "intermediate",
+  "old intermediate",
+  "renewed",
+  "before renewal",
+  "own by name",
+  "own by another name",
+  "own and old",
+  "trusted leaf"
+ ],
+ "cases": [
+  {
+   "sends": [
+    "an address"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: Host: localhost. is not cert's CN: leaf"
+   }
+  },
+  {
+   "sends": [
+    "an address"
+   ],
+   "host": "127.0.0.1",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "another address"
+   ],
+   "host": "localhost",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "another address"
+   ],
+   "host": "127.0.0.1",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: 127.0.0.2"
+   }
+  },
+  {
+   "sends": [
+    "many names"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: Host: localhost. is not in the cert's altnames: DNS:a.test, IP Address:10.0.0.1, IP Address:2001:DB8:0:0:0:0:0:1, URI:https://x.test/, email:a@b.test, DNS:*.b.test"
+   }
+  },
+  {
+   "sends": [
+    "many names"
+   ],
+   "host": "127.0.0.1",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: 10.0.0.1, 2001:db8::1"
+   }
+  },
+  {
+   "sends": [
+    "many names"
+   ],
+   "host": "a.b.test",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "many names"
+   ],
+   "host": "a.c.test",
+   "said": {
+    "message": "fetch failed"
+   }
+  },
+  {
+   "sends": [
+    "no name but a URI"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: Host: localhost. is not cert's CN: leaf"
+   }
+  },
+  {
+   "sends": [
+    "no name but a URI"
+   ],
+   "host": "127.0.0.1",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: "
+   }
+  },
+  {
+   "sends": [
+    "a common name"
+   ],
+   "host": "localhost",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "a common name"
+   ],
+   "host": "127.0.0.1",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: "
+   }
+  },
+  {
+   "sends": [
+    "a common name and an address"
+   ],
+   "host": "localhost",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "a common name and an address"
+   ],
+   "host": "127.0.0.1",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: 10.0.0.1"
+   }
+  },
+  {
+   "sends": [
+    "a common name beside another"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: Host: localhost. is not in the cert's altnames: DNS:a.test"
+   }
+  },
+  {
+   "sends": [
+    "another common name"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: Host: localhost. is not cert's CN: other.test"
+   }
+  },
+  {
+   "sends": [
+    "another common name"
+   ],
+   "host": "127.0.0.1",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: "
+   }
+  },
+  {
+   "sends": [
+    "no common name"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: Cert does not contain a DNS name"
+   }
+  },
+  {
+   "sends": [
+    "no common name"
+   ],
+   "host": "127.0.0.1",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: IP: 127.0.0.1 is not in the cert's list: "
+   }
+  },
+  {
+   "sends": [
+    "a common wildcard"
+   ],
+   "host": "a.b.test",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "a common wildcard"
+   ],
+   "host": "b.test",
+   "said": {
+    "message": "fetch failed"
+   }
+  },
+  {
+   "sends": [
+    "a wildcard"
+   ],
+   "host": "a.b.test",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "a wildcard"
+   ],
+   "host": "A.b.test",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "a wildcard"
+   ],
+   "host": "a.b.test.",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "a wildcard"
+   ],
+   "host": "a.a.b.test",
+   "said": {
+    "message": "fetch failed"
+   }
+  },
+  {
+   "sends": [
+    "a wildcard"
+   ],
+   "host": "b.test",
+   "said": {
+    "message": "fetch failed"
+   }
+  },
+  {
+   "sends": [
+    "a wide wildcard"
+   ],
+   "host": "a.test",
+   "said": {
+    "message": "fetch failed"
+   }
+  },
+  {
+   "sends": [
+    "part of a wildcard"
+   ],
+   "host": "foo.b.test",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "part of a wildcard"
+   ],
+   "host": "fo.b.test",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "part of a wildcard"
+   ],
+   "host": "f.b.test",
+   "said": {
+    "message": "fetch failed"
+   }
+  },
+  {
+   "sends": [
+    "part of a wildcard"
+   ],
+   "host": "bar.b.test",
+   "said": {
+    "message": "fetch failed"
+   }
+  },
+  {
+   "sends": [
+    "two wildcards"
+   ],
+   "host": "foo.b.test",
+   "said": {
+    "message": "fetch failed"
+   }
+  },
+  {
+   "sends": [
+    "a capital name"
+   ],
+   "host": "a.b.test",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "of an old root"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "CERT_HAS_EXPIRED",
+    "message": "certificate has expired"
+   }
+  },
+  {
+   "sends": [
+    "of an old root, by another name"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "CERT_HAS_EXPIRED",
+    "message": "certificate has expired"
+   }
+  },
+  {
+   "sends": [
+    "of a future root"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "CERT_NOT_YET_VALID",
+    "message": "certificate is not yet valid"
+   }
+  },
+  {
+   "sends": [
+    "of a lone intermediate"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "UNABLE_TO_GET_ISSUER_CERT",
+    "message": "unable to get issuer certificate; if the root CA is installed locally, try running Node.js with --use-system-ca"
+   }
+  },
+  {
+   "sends": [
+    "of a lone intermediate",
+    "lone intermediate"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "UNABLE_TO_GET_ISSUER_CERT",
+    "message": "unable to get issuer certificate; if the root CA is installed locally, try running Node.js with --use-system-ca"
+   }
+  },
+  {
+   "sends": [
+    "of a lone intermediate",
+    "lone intermediate",
+    "unknown"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "UNABLE_TO_GET_ISSUER_CERT",
+    "message": "unable to get issuer certificate; if the root CA is installed locally, try running Node.js with --use-system-ca"
+   }
+  },
+  {
+   "sends": [
+    "of an intermediate"
+   ],
+   "host": "localhost",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "of an old intermediate"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "CERT_HAS_EXPIRED",
+    "message": "certificate has expired"
+   }
+  },
+  {
+   "sends": [
+    "of a renewed root"
+   ],
+   "host": "localhost",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "trusted leaf"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+    "message": "unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca"
+   }
+  },
+  {
+   "sends": [
+    "own by name"
+   ],
+   "host": "localhost",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "own by another name"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+    "message": "Hostname/IP does not match certificate's altnames: Host: localhost. is not cert's CN: another name"
+   }
+  },
+  {
+   "sends": [
+    "own and old"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "CERT_HAS_EXPIRED",
+    "message": "certificate has expired"
+   }
+  }
+ ]
+}
