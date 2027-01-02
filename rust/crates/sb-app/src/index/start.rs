@@ -329,7 +329,9 @@ async fn run(
 /// `error.stack` as it begins, and the place it was caught: the frames of the original are
 /// JavaScript's and cannot be had here.
 pub(super) fn stack(name: &str, message: &str, place: &str) -> String {
-    format!("{name}: {message}\n    at {place}")
+    // `Error.prototype.toString` leaves the colon out of an empty message.
+    let colon = if message.is_empty() { "" } else { ": " };
+    format!("{name}{colon}{message}\n    at {place}")
 }
 
 fn log_paths(cli: &Cli, logger: &Logger, port: f64) -> Result<(), Leave> {
@@ -675,4 +677,13 @@ pub async fn run_setup_flow(cli: Rc<Cli>, mode: Option<SetupMethod>) -> Result<(
     })
     .await?;
     start(start_web_app_from_setup_wizard(cli, wizard)).await
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn an_empty_message_leaves_no_colon() {
+        assert_eq!(super::stack("Error", "", "p"), "Error\n    at p");
+        assert_eq!(super::stack("Error", "m", "p"), "Error: m\n    at p");
+    }
 }

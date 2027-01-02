@@ -94,24 +94,10 @@ drawn two places earlier on one side (20 rows differ at step 1).
 
 - `cargo test -p sb-extensions --test w12_app1_env_names` needs Windows (the MSVC target is not
   installed).
-- `w12_app1_env`, `w12_app1_node_path`, `w12_app1_daemon_proxy`, `w12_app1_wire`,
-  `w12_app1_budget_legacy` and the doubled-name tests are Unix only.
+- Unix only: of `sb-app`, `w12_app1_budget_legacy`, `_daemon_proxy`, `_env`, `_log_stack`,
+  `_node_path`, `_node_version`, `_skill_boot` and `_wire`; of `sb-log`, `w12_app1_errno` and
+  `_zone`; the doubled-name tests.
 - The closure in `compose/daemon.rs` that reads the environment for each deployment run is not
   driven by a test of its own.
 - `xtask --test fix_guarded_rewrite_test` (3 tests) and `src/tests/fix-guarded.test.ts` (3 of 20)
   fail here: git is older than 2.44.
-
-## Gates
-
-Run on the unit's head with `feat/rust-next` at `ba438516` (already its base, nothing to merge).
-
-- `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`: clean.
-- `python3 ci/shard.py 0 4`: 3373 passed at first; `sb-app` `w10_back1` and `w10_cmp2_shadow`
-  fail. Both were run on the base `ba438516` too and fail there: `w10_cmp2_shadow` reports the
-  same 212 differences in its first scenario.
-- `python3 ci/shard.py 1 4`: 4968 passed at first; only `xtask` `fix_guarded_rewrite_test` fails.
-- `python3 ci/shard.py 2 4`: 5499 passed. `python3 ci/shard.py 3 4`: 4195 passed.
-- `npx vitest run src/tests/provider-key-literals.test.ts`: 4 passed.
-- The `w12_app1_*` tests of `sb-app` and `preset_replay` under a load of about 20, and the
-  doubled-name tests likewise: passed.
-

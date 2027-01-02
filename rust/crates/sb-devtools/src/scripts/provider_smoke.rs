@@ -434,7 +434,7 @@ fn run(
     }
 
     let deps = ProviderDeps {
-        env,
+        env: env.into(),
         http,
         ..ProviderDeps::default()
     };
