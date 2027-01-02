@@ -57,6 +57,10 @@ fn env(bench: &Bench, more: &[(&'static str, &str)]) -> Vec<(&'static str, Strin
         ("RAG_ENABLED", "true".to_owned()),
         ("EMBEDDING_MODEL", "all-minilm".to_owned()),
         ("EMBEDDING_BASE_URL", sink),
+        // The default mode says where a turn is 1.5 s into it, and again 4 s later: on a slow
+        // machine one side would then send a note the other does not. W10-CMP1 and CMP3 compare
+        // those notes.
+        ("INTERACTION_MODE", "standard".to_owned()),
     ];
     for (name, value) in more {
         out.retain(|(held, _)| held != name);

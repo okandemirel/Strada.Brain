@@ -133,12 +133,16 @@ fn apart(sections: Sections) -> Sections {
     };
     // The address of a decoder, which FFmpeg's messages state.
     let mut address = sb_js::Regex::new(r"(?<= @ )0x[0-9a-f]+", "g").unwrap();
+    // The nanoseconds of ONNX runtime's own warnings, behind the time already masked.
+    let mut nanos = sb_js::Regex::new(r"(?<=<log-time>)\.\d{9}(?= \[W:onnxruntime)", "g").unwrap();
     // A row's id, numbered in the order the rows stand.
     let mut row = sb_js::Regex::new(r"<uuid \d+>", "g").unwrap();
     let mut out = Vec::new();
     for (name, lines) in sections {
         let mut lines: Vec<String> = lines.iter().map(&mut masked).collect();
         for line in &mut lines {
+            nanos.set_last_index(0);
+            *line = nanos.replace(line, "").expect("a pattern that ends");
             address.set_last_index(0);
             *line = address
                 .replace(line, "<address>")

@@ -82,8 +82,9 @@ jobs:
             if command -v espeak-ng > /dev/null; then espeak-ng -v en-us -s 140 -w "$1" "$2"
             else say -o said.aiff "$2" && ffmpeg -y -loglevel error -i said.aiff "$1" && rm said.aiff; fi
           }
-          speak a.wav "Please check why the player spawner does not start."
-          speak other.wav "Add a score counter to the main menu."
+          # Questions, not orders: "Recorded reply." is no answer to a request for a change.
+          speak a.wav "What does the player spawner do?"
+          speak other.wav "Where does the main menu show the score?"
           ffmpeg -loglevel error -i other.wav -c:a libmp3lame b.mp3
           ffmpeg -loglevel error -i a.wav -c:a libopus c.ogg
           ffmpeg -loglevel error -i other.wav -c:a libopus d.webm
