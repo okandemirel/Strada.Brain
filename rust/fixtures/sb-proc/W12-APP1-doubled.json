@@ -1,0 +1,3 @@
+{"unit":"sb-proc/W12-APP1-doubled","cases":[
+{"name":"a name the environment holds twice","op":"env","in":{"block":["X=1","X=2"]},"ok":["1",[["X","1"]]]}
+]}
