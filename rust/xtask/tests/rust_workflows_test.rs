@@ -41,6 +41,9 @@ fn verify_judges_the_commits_by_the_rules_of_both_trees() {
     assert!(node < rust);
     // The checker is the base's, not the pushed one.
     assert!(verify.contains("git archive \"$BASE_SHA\" rust | tar -x -C \"$CHECKER\""));
+    // It gates wherever the base has a checker to judge with.
+    assert!(verify.contains("GATES=true\n"));
+    assert!(verify.contains("[ \"$GATES\" = true ] && exit 1\n"));
     assert!(verify.contains("cargo run -q -p xtask -- -C . audit-gate"));
     assert!(verify.contains("cargo run -q -p xtask -- -C web-portal audit-gate"));
     assert!(!verify.contains("continue-on-error"));
