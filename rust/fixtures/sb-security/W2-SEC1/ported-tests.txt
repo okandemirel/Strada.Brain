@@ -13,7 +13,7 @@ writeFileInsideRoot refuses a link at the target and leaves what it points at un
 writeFileInsideRoot refuses a link swapped in after the check, without emptying its target	open_no_follow_test::write_file_inside_root_refuses_a_link_swapped_in_after_the_check
 writeFileInsideRoot refuses a link that appears where a new file was about to be created	open_no_follow_test::write_file_inside_root_refuses_a_link_where_a_new_file_was_to_be_created
 writeFileInsideRoot still replaces a regular file's whole content, and still creates one exclusively	open_no_follow_test::write_file_inside_root_still_replaces_and_creates_exclusively
-readRegularFile does not read through a link, whether it was there before or swapped in	left: readRegularFile (skills/project-files.ts) is not ported; the open it makes is asserted in open_no_follow_test::a_read_does_not_go_through_a_link_there_before_or_swapped_in
+readRegularFile does not read through a link, whether it was there before or swapped in	sb-web w2_sec1_read_regular_file_test::read_regular_file_does_not_read_through_a_link_there_before_or_swapped_in
 openNoFollow defers O_TRUNC until the open is proven, so a followed link is never emptied	open_no_follow_test::open_no_follow_with_o_trunc_never_empties_a_followed_link
 # src/security/path-guard-caches.test.ts
 hold at most PATH_GUARD_CACHE_MAX_ROOTS roots however many leases come and go	path_guard_caches_test::hold_at_most_the_bound_of_roots_however_many_leases_come_and_go
@@ -30,8 +30,8 @@ refuses ~/.pgpass	path_guard_credential_stores_test::refuses_each_standard_crede
 refuses ~/.codex/auth.json	path_guard_credential_stores_test::refuses_each_standard_credential_store
 refuses ~/.local/share/opencode/auth.json	path_guard_credential_stores_test::refuses_each_standard_credential_store
 refuses ~/.strada/locks/0123abcd.operator.json	path_guard_credential_stores_test::refuses_each_standard_credential_store
-refuses a command that names one, however the home directory is written	left: sensitiveCommandPaths (agents/tools/shell-sensitive-paths.ts) is not ported; isSensitivePath on the stores is asserted in path_guard_credential_stores_test::refuses_each_standard_credential_store
-refuses a glob into one, whether it is expanded against the disk or judged conservatively	left: sensitiveCommandPaths (agents/tools/shell-sensitive-paths.ts) is not ported; isSensitivePath on the stores is asserted in path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses a command that names one, however the home directory is written	sb-tools w6t2_shell_credential_stores_test::refuses_a_command_that_names_one_however_the_home_directory_is_written
+refuses a glob into one, whether it is expanded against the disk or judged conservatively	sb-tools w6t2_shell_credential_stores_test::refuses_a_glob_into_one_whether_expanded_against_the_disk_or_judged_conservatively
 leaves ordinary project files with the same base names open	path_guard_credential_stores_test::leaves_ordinary_project_files_with_the_same_base_names_open
 # src/security/path-guard-framework-packages.test.ts
 names every place a Strada package is installed, by any spelling	path_guard_framework_packages_test::names_every_place_a_strada_package_is_installed
@@ -40,10 +40,10 @@ refuses a write into a framework package, and still allows reading it	path_guard
 refuses a new file under a folder that does not exist yet	path_guard_framework_packages_test::refuses_a_new_file_under_a_folder_that_does_not_exist_yet
 judges where the write lands: an absolute path or a link into the package is the package	path_guard_framework_packages_test::judges_where_the_write_lands
 allows a write into the game's own code (guard)	path_guard_framework_packages_test::allows_a_write_into_the_games_own_code
-file_write	left: FileWriteTool not ported (no trait to mock); the guard call it makes is asserted in path_guard_framework_packages_test::guard_half_of_file_write
-file_edit	left: FileEditTool not ported (no trait to mock); the guard call it makes is asserted in path_guard_framework_packages_test::guard_half_of_file_edit
-file_delete and file_rename, from or into one	left: FileDeleteTool/FileRenameTool not ported (no trait to mock); the guard call it makes is asserted in path_guard_framework_packages_test::guard_half_of_file_delete_and_file_rename
-still writes the game's own files (guard)	left: FileWriteTool not ported (no trait to mock); the guard call it makes is asserted in path_guard_framework_packages_test::guard_and_write_of_the_games_own_files
+file_write	sb-tools w2_sec1_framework_package_tools_test::file_write_refuses_a_framework_package
+file_edit	sb-tools w2_sec1_framework_package_tools_test::file_edit_refuses_a_framework_package
+file_delete and file_rename, from or into one	sb-tools w2_sec1_framework_package_tools_test::file_delete_and_file_rename_refuse_from_or_into_a_framework_package
+still writes the game's own files (guard)	sb-tools w2_sec1_framework_package_tools_test::file_write_still_writes_the_games_own_files
 # src/security/path-guard-ino-precision.test.ts
 re-resolves a root re-pointed at another directory	path_guard_ino_precision_test::re_resolves_a_root_re_pointed_at_another_directory
 # src/security/path-guard-lease-owner-stamp.test.ts

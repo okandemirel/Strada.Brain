@@ -31,7 +31,7 @@ leaves reads, and the caller's own traffic, open	w2_sec2_instance_access::leaves
 classifies a campaign waiver, in either language, as instance control and its reads as open	w2_sec2_instance_access::classifies_a_campaign_waiver_in_either_language_as_instance_control_and_its_reads_as_open
 sends a command that NAMES a task to the task-ownership check instead	w2_sec2_instance_access::sends_a_command_that_names_a_task_to_the_task_ownership_check_instead
 classifies every command the product has — a new one cannot slip through unclassified	w2_sec2_instance_access::classifies_every_command_the_product_has
-classifies what the detector actually parses out of a typed line	left: detectCommand (tasks/command-detector.ts) is not ported, so what it parses is not asserted; the classification of its hand-built result is in w2_sec2_instance_access::classifies_what_the_detector_actually_parses_out_of_a_typed_line
+classifies what the detector actually parses out of a typed line	sb-tasks w2_sec2_detected_commands_test::classifies_what_the_detector_actually_parses_out_of_a_typed_line
 names the daemon's other control routes	w2_sec2_instance_access::names_the_daemons_other_control_routes
 names skill installation a setup write	w2_sec2_instance_access::names_skill_installation_a_setup_write
 leaves a caller's own traffic alone	w2_sec2_instance_access::leaves_a_callers_own_traffic_alone

@@ -65,13 +65,13 @@ bounds the run by the live USD headroom and the operator's TASK_* limits	ported:
 wires a budget manager set after an agent is already live	ported: ported_agent_manager_run_deps.rs::wires_a_budget_manager_set_after_an_agent_is_already_live
 hands the run the learning, intervention, trajectory and consensus hooks the root run has	ported: ported_agent_manager_run_deps.rs::hands_the_run_the_learning_intervention_trajectory_and_consensus_hooks_the_root_run_has (the hooks are read from the options the orchestrator is built from, not from its private fields)
 gives each agent's orchestrator the command handler's owner rule	ported: ported_agent_manager_run_deps.rs::gives_each_agents_orchestrator_the_command_handlers_owner_rule
-spreads the one shared deps object at both sites	ported: ported_agent_manager_run_deps.rs::spreads_the_one_shared_deps_object_at_both_sites (the per-agent half; bootstrap's site is not ported)
-gives the per-agent orchestrator every option the root gets, or names why not	left: compares with bootstrap's root construction site, which is not ported
-lists in ROOT_ONLY only options the root really has and the agent really lacks	ported: ported_agent_manager_run_deps.rs::lists_in_root_only_only_options_the_root_really_has_and_the_agent_really_lacks (the half about the agent; bootstrap's site is not ported)
-hands bootstrap's shared deps to the multi-agent stage	left: reads bootstrap.ts, which is not ported
+spreads the one shared deps object at both sites	ported: ported_agent_manager_run_deps.rs::spreads_the_one_shared_deps_object_at_both_sites (the per-agent half); bootstrap's half: sb-app w10_boot2_source_wiring.rs::spreads_the_one_shared_deps_object_at_both_sites
+gives the per-agent orchestrator every option the root gets, or names why not	ported: sb-app w10_boot2_source_wiring.rs::gives_the_per_agent_orchestrator_every_option_the_root_gets_or_names_why_not
+lists in ROOT_ONLY only options the root really has and the agent really lacks	ported: ported_agent_manager_run_deps.rs::lists_in_root_only_only_options_the_root_really_has_and_the_agent_really_lacks (the half about the agent); both halves: sb-app w10_boot2_source_wiring.rs::lists_in_root_only_only_options_the_root_really_has_and_the_agent_really_lacks
+hands bootstrap's shared deps to the multi-agent stage	ported: sb-app w10_boot2_source_wiring.rs::hands_bootstrap_s_shared_deps_to_the_multi_agent_stage
 spreads the one shared deps object at the delegated site	ported: ported_agent_manager_run_deps.rs::spreads_the_one_shared_deps_object_at_the_delegated_site
-gives the delegated orchestrator every option the root gets, or names why not	left: compares with bootstrap's root construction site, which is not ported
-lists in DELEGATE_EXEMPT only options the root really has and the delegate really lacks	ported: ported_agent_manager_run_deps.rs::lists_in_delegate_exempt_only_options_the_root_really_has_and_the_delegate_really_lacks (the half about the delegate; bootstrap's site is not ported)
+gives the delegated orchestrator every option the root gets, or names why not	ported: sb-app w10_boot2_source_wiring.rs::gives_the_delegated_orchestrator_every_option_the_root_gets_or_names_why_not
+lists in DELEGATE_EXEMPT only options the root really has and the delegate really lacks	ported: ported_agent_manager_run_deps.rs::lists_in_delegate_exempt_only_options_the_root_really_has_and_the_delegate_really_lacks (the half about the delegate); both halves: sb-app w10_boot2_source_wiring.rs::lists_in_delegate_exempt_only_options_the_root_really_has_and_the_delegate_really_lacks
 
 # src/agents/multi/agent-manager-memory-embedding.test.ts
 opens an agent memory with the root memory's embedder: provider vectors at its size and provenance	ported: embedding_tests.rs::opens_an_agent_memory_with_the_root_memorys_embedder_provider_vectors_at_its_size_and_provenance

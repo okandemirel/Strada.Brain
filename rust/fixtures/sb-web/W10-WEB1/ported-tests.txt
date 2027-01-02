@@ -46,9 +46,9 @@ does not deliver one profile's monitor frame to another profile's socket	channel
 does not replay another profile's retained board on reconnect	channel_sessions_test::does_not_replay_another_profiles_retained_board_on_reconnect
 replays the profile's OWN retained board on reconnect	channel_sessions_test::replays_the_profiles_own_retained_board_on_reconnect
 still broadcasts a frame that carries no origin to every profile	channel_sessions_test::still_broadcasts_a_frame_that_carries_no_origin_to_every_profile
-leaks nothing of a 201-node DAG to another profile, live or on replay	left: it drives the monitor bridge (src/dashboard/monitor-bridge.ts), which is not ported
-keeps one profile's task activity and goal suggestion from another profile, live or on replay	left: it drives the monitor, task and learning workspace bridges, which are not ported
-keeps one profile's supervisor run from another profile, live or on replay	left: it drives SupervisorBrain and the monitor bridge, which are not ported
+leaks nothing of a 201-node DAG to another profile, live or on replay	w10_web2_monitor_channel_test::leaks_nothing_of_a_201_node_dag
+keeps one profile's task activity and goal suggestion from another profile, live or on replay	w10_web2_monitor_channel_test::keeps_task_activity_and_goal_suggestion_private
+keeps one profile's supervisor run from another profile, live or on replay	w10_webt1_supervisor_run_test::keeps_one_profiles_supervisor_run_from_another_profile_live_or_on_replay
 still shows another CHANNEL's activity (an origin that is not a web profile)	channel_sessions_test::still_shows_another_channels_activity_an_origin_that_is_not_a_web_profile
 refuses a mutable proxy request from another loopback PORT	channel_proxy_test::refuses_a_mutable_proxy_request_from_another_loopback_port
 round 12 #10 forwards a VERIFIED identity to the dashboard, and never a claimed one	channel_proxy_test::round_12_10_forwards_a_verified_identity_to_the_dashboard_and_never_a_claimed_one
@@ -210,14 +210,14 @@ the portal still refuses a mutation from http://localhost:5174	channel_proxy_tru
 the portal still refuses a mutation from https://evil.example	channel_proxy_trusted_origin_test::the_portal_still_refuses_a_mutation_from_a_foreign_site
 the portal still refuses a mutation from null	channel_proxy_trusted_origin_test::the_portal_still_refuses_a_mutation_from_a_sandboxed_frame
 the portal does not vouch for a header-less mutation (no token is configured)	channel_proxy_trusted_origin_test::the_portal_does_not_vouch_for_a_header_less_mutation_no_token_is_configured
-the dashboard itself still trusts no proxy origin: only the portal's vouching gets through	left: it tests DashboardServer alone, which is not ported
+the dashboard itself still trusts no proxy origin: only the portal's vouching gets through	w10_webt1_proxy_dashboard_test::the_dashboard_itself_still_trusts_no_proxy_origin_only_the_portals_vouching_gets_through
 # src/channels/web/channel.verify-spawn.test.ts
 runs in the configured project directory	channel_verify_spawn_test::runs_in_the_configured_project_directory
 uses npm.cmd through a shell on Windows	left: sb-web is unix-only (#![cfg(unix)]) and its spawn has no shell option
 # src/core/bind-host.test.ts (the one case rust/fixtures/sb-config/W2-CFG1 leaves for the web channel)
 the web channel binds the configured host	bind_host_test::the_web_channel_binds_the_configured_host
 # src/agents/orchestrator.test.ts (the cases that construct a WebChannel or a monitor bridge)
-keeps one portal identity's tool output, files and commands from another	left: it runs the Orchestrator (the engine, sb-turn) with the monitor bridge, which is not ported
+keeps one portal identity's tool output, files and commands from another	sb-app w10_itg1_portal_identity::keeps_one_portal_identitys_tool_output_files_and_commands_from_another
 # src/tasks/background-executor.test.ts (the cases that construct a WebChannel or a monitor bridge)
-draws the board and its completion for the owner only	left: it runs BackgroundExecutor (the task system) with the monitor bridge, which is not ported
-draws a failed board for the owner only	left: it runs BackgroundExecutor (the task system) with the monitor bridge, which is not ported
+draws the board and its completion for the owner only	sb-app w10_itg1_board::draws_the_board_and_its_completion_for_the_owner_only
+draws a failed board for the owner only	sb-app w10_itg1_board::draws_a_failed_board_for_the_owner_only

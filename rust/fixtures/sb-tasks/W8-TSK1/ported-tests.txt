@@ -12,22 +12,22 @@ always says why, in both directions	auto_resume::always_says_why_in_both_directi
 stops once replanning has also stopped producing anything	auto_resume::stops_once_replanning_has_also_stopped_producing_anything
 prefers replaying while progress is still being made	auto_resume::prefers_replaying_while_progress_is_still_being_made
 says which of the three it chose, and why, every time	auto_resume::says_which_of_the_three_it_chose_and_why_every_time
-is what the block branch actually does	left: reads the source of background-executor.ts, which is not ported on this branch
-hands the failure reasons to the replan, not just the fact of failure	left: reads the source of background-executor.ts, which is not ported on this branch
-does not spend a replay budget on a replan, or the other way round	left: reads the source of background-executor.ts, which is not ported on this branch
+is what the block branch actually does	ported_executor_source_checks::is_what_the_block_branch_actually_does
+hands the failure reasons to the replan, not just the fact of failure	ported_executor_source_checks::hands_the_failure_reasons_to_the_replan_not_just_the_fact_of_failure
+does not spend a replay budget on a replan, or the other way round	ported_executor_source_checks::does_not_spend_a_replay_budget_on_a_replan_or_the_other_way_round
 keeps retrying with capped exponential backoff under the cap	auto_resume::keeps_retrying_with_capped_exponential_backoff_under_the_cap
 caps the backoff at ten minutes	auto_resume::caps_the_backoff_at_ten_minutes
 escalates to a visible report once retries are spent	auto_resume::escalates_to_a_visible_report_once_retries_are_spent
 stops immediately on budget — and says so honestly	auto_resume::stops_immediately_on_budget_and_says_so_honestly
 removes every sentence the keep-alive writes, and keeps the work's own words	auto_resume::removes_every_sentence_the_keep_alive_writes_and_keeps_the_works_own_words
 leaves a real report alone	auto_resume::leaves_a_real_report_alone
-is called by priorProgressSummary and the campaign's retry tail	left: reads the source of campaign-manager.ts, which is not ported on this branch; the task-manager.ts half is checked by auto_resume::prior_progress_summary_and_the_replay_prompt_strip_the_retry_machinery
+is called by priorProgressSummary and the campaign's retry tail	auto_resume::prior_progress_summary_and_the_replay_prompt_strip_the_retry_machinery (the task-manager.ts half) and sb-campaign ported_retry_tail_strip::the_campaigns_retry_tail_strips_the_retry_machinery_with_no_fallback (the campaign-manager.ts half)
 removes the scheduler's re-arm reason, and leaves nothing when that is all there was	auto_resume::removes_the_schedulers_re_arm_reason_and_leaves_nothing_when_that_is_all_there_was
 adds one sentence for a replay and one for a fresh plan, in the request's language	auto_resume::adds_one_sentence_for_a_replay_and_one_for_a_fresh_plan_in_the_requests_language
 adds nothing when the executor does not pick the goal back up itself	auto_resume::adds_nothing_when_the_executor_does_not_pick_the_goal_back_up_itself
 is removed by stripRetryMachinery, in every form, and the run's own words stay	auto_resume::is_removed_by_strip_retry_machinery_in_every_form_and_the_runs_own_words_stay
 is stripped from the replay prompt's checkpoint, which a replan quotes	auto_resume::is_stripped_from_the_replay_prompts_checkpoint_which_a_replan_quotes
-counts the tree's completed nodes so a second finished node is progress	left: reads the source of background-executor.ts, which is not ported on this branch; the rule it also asserts is checked by auto_resume::one_more_completed_node_is_progress_and_the_same_count_is_not
+counts the tree's completed nodes so a second finished node is progress	ported_executor_source_checks::counts_the_trees_completed_nodes_so_a_second_finished_node_is_progress
 # src/tasks/message-router.answer.test.ts
 continues that task with the request, the question and the answer	message_router_answer::continues_that_task_with_the_request_the_question_and_the_answer
 answers once: the message after it is a request of its own	message_router_answer::answers_once_the_message_after_it_is_a_request_of_its_own
@@ -45,7 +45,7 @@ calls a node that stopped to ask a question blocked, not failed	node_outcome_sum
 says which provider produced the failure	node_outcome_summary::says_which_provider_produced_the_failure
 stays quiet when every node succeeded	node_outcome_summary::stays_quiet_when_every_node_succeeded
 does not let one enormous output flood the log	node_outcome_summary::does_not_let_one_enormous_output_flood_the_log
-is what the settling log actually reports	left: reads the source of background-executor.ts, which is not ported on this branch
+is what the settling log actually reports	ported_executor_source_checks::is_what_the_settling_log_actually_reports
 # src/tasks/orchestrator-intent-parser.test.ts
 detects direct Turkish retry phrase	orchestrator_intent_parser::detects_direct_turkish_retry_phrase
 detects direct English resume phrase	orchestrator_intent_parser::detects_direct_english_resume_phrase
