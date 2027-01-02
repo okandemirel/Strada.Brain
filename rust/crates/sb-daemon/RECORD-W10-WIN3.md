@@ -32,6 +32,11 @@ delegation, campaign, updater, exit-code and link-copy fixtures of these crates;
 
 - `sb-replay/src/shadow/mod.rs`: `PATIENCE` exists on Windows too; the base did not build there.
 - `sb-replay/node/record.mjs`: hands the `sh` shim's path to the recorders.
+- `sb-log/src/logger/mod.rs`: a log line ends with `\r\n` on Windows, on the console and in the
+  file, as winston's `os.EOL`; `tests/common/mod.rs` there reads the Windows recording.
+- `sb-retrieval/src/vault/watcher/native.rs` (another unit's crate): on Windows the target of a
+  followed link is not watched. The original reports no change to it
+  (`sb-app/W10-BOOT1/check.windows.json`), and the file trigger runs over this watcher.
 
 ## Tests that are Unix only (`cfg(unix)` on the test, never on a file)
 
@@ -40,6 +45,7 @@ delegation, campaign, updater, exit-code and link-copy fixtures of these crates;
 | sb-daemon validate_script_path_test (2), readiness_checker_test (1), deployment_executor_realfs_test (3) | a script without the execute bit | the `on_windows_*` tests beside them: a missing bit is accepted, a script that cannot start fails |
 | sb-app w10_swt1_cli `kill_stops_a_supervisor_and_the_runtime_it_started` | `strada kill` is not available on Windows | `status` asserts the warning; w10_win3_supervisor stops the supervisor's child |
 | sb-app w10_env1_process (2) | an inherited descriptor and `ulimit` | nothing: Windows has neither |
+| sb-tasks executor_replay, the case of a `git` that answers nothing | the stand-in is a shell script killed by signal | nothing |
 | sb-app w10_cli1_sigint | reads a Unix signal disposition | the `raiseAfterLooks` cases of cli1_replay |
 | sb-app prepare_home_test | a `HOME` in `.env` moves the home folder; Windows reads `USERPROFILE` | w10_env1_heldout without `STRADA_HOME` |
 | sb-app w10_pkg1_install (1, and the signal and mode assertions) | SIGTERM and a 0755 mode | the other tests of the file |
@@ -50,3 +56,7 @@ Tests that were Unix only on the base (PTY, `ps`, signal tests) keep their `cfg(
 
 - `xtask --test fix_guarded_rewrite_test` (3 tests) and 3 tests of `src/tests/fix-guarded.test.ts`
   fail on the Linux machine used, whose git is older than 2.44; not from this unit.
+- The four `sb-testkit` golden runs fail on Linux on any day but 2027-01-01: their recordings,
+  made on the base, hold that date.
+- `sb-agent/tests/ported_ag2_turns_messages.rs`, as merged from `feat/rust-next`, uses
+  `std::os::unix` and does not build for Windows; not a crate of this unit.
