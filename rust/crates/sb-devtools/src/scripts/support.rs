@@ -91,15 +91,36 @@ pub(crate) fn make_temp(env: &Env, prefix: &str) -> Result<String, String> {
     }
 }
 
-/// `rmSync(path, { recursive: true, force: true })`.
+/// [`remove`] for a script that leaves what it cannot clean up.
 pub(crate) fn remove_all(path: &str) {
-    let result = match fs::symlink_metadata(path) {
+    let _ = remove(path);
+}
+
+/// `rmSync(path, { recursive: true, force: true })`: `force` hides only what is already gone.
+/// Node words the refusals itself and names only the path it was given.
+pub(crate) fn remove(path: &str) -> Result<(), String> {
+    let removed = match fs::symlink_metadata(path) {
         Ok(m) if m.is_dir() => fs::remove_dir_all(path),
         Ok(_) => fs::remove_file(path),
-        Err(_) => return,
+        Err(_) => return Ok(()),
     };
-    // `force` hides only what is already gone; a script that cannot clean up leaves it.
-    let _ = result;
+    let Err(error) = removed else {
+        return Ok(());
+    };
+    let reason = sb_log::node_fs::reason(&error);
+    let (code, words) = match reason.split(':').next().unwrap_or_default() {
+        "ENOENT" => return Ok(()),
+        "EACCES" => ("EACCES", "Permission denied".to_owned()),
+        "EPERM" => ("EPERM", "Operation not permitted".to_owned()),
+        "ENOTEMPTY" => ("ENOTEMPTY", "Directory not empty".to_owned()),
+        "ENOTDIR" => ("ENOTDIR", "Not a directory".to_owned()),
+        _ => {
+            let text = error.to_string();
+            let text = text.split(" (os error").next().unwrap_or_default();
+            ("UNKNOWN", format!("Unknown error: {text}"))
+        }
+    };
+    Err(format!("{code}, {words}: '{path}'"))
 }
 
 /// The message of a failed call of `node:fs`.
