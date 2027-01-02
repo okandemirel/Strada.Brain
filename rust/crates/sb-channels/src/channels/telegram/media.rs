@@ -13,7 +13,7 @@ use sb_net::utils::media_processor::{
 use sb_rt::{start, yield_now};
 
 use super::channel::{TelegramChannel, log};
-use super::client::readable;
+use super::client::{readable, type_error};
 use super::inbound::{Ctx, text_of, truthy_text};
 use super::polling::object;
 
@@ -48,10 +48,17 @@ enum Outcome {
 }
 
 /// `filePath?.split("/").pop() ?? fallback`.
-fn base_name(path: &Value, fallback: &str) -> String {
-    truthy_text(path)
-        .and_then(|p| p.rsplit('/').next().map(str::to_owned))
-        .unwrap_or_else(|| fallback.to_owned())
+fn base_name(path: &Value, fallback: &str) -> Result<JsString, AppError> {
+    match path {
+        Value::String(path) => {
+            let last = path.units().rsplit(|&unit| unit == u16::from(b'/')).next();
+            Ok(JsString::from_units(last.unwrap_or_default().to_vec()))
+        }
+        Value::Null | Value::Undefined => Ok(fallback.into()),
+        _ => Err(type_error(
+            "file.file_path?.split is not a function".to_owned(),
+        )),
+    }
 }
 
 impl TelegramChannel {
@@ -124,7 +131,7 @@ impl TelegramChannel {
         readable(&found, "file_path")?;
         let path = found.get("file_path").cloned().unwrap_or(Value::Undefined);
         if kind != MediaKind::Document {
-            *name = base_name(&path, fallback).into();
+            *name = base_name(&path, fallback)?;
         }
         let Some(downloaded) = self.download(&path).await? else {
             return Ok(Outcome::Refused(DOWNLOAD_FAILED.to_owned()));

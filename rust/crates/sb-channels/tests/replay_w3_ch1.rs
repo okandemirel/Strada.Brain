@@ -722,7 +722,7 @@ async fn hub(input: Value, clock: Clock) {
                 let file = parts.get(2).unwrap();
                 let attachment = Attachment {
                     r#type: AttachmentType::parse(&str_of(file, "type").unwrap()).unwrap(),
-                    name: str_of(file, "name").unwrap().into(),
+                    name: file.get("name").and_then(Value::as_str).unwrap().clone(),
                     url: str_of(file, "url"),
                     data: None,
                     mime_type: None,
@@ -1235,4 +1235,6 @@ fn replays_the_recorded_channels() {
     assert_replay(&folder.join("scenarios.json"), run);
     // Inputs drawn after the port was written (`SB_SEED=918273`).
     assert_replay(&folder.join("heldout.json"), run);
+    // Attachment names with half a surrogate pair, and file paths of every type (`record-names.ts`).
+    assert_replay(&folder.join("names.json"), run);
 }

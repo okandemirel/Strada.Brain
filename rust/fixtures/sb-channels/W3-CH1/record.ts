@@ -360,7 +360,9 @@ async function telegram(input: any): Promise<void> {
     const body = await answer(method, JSON.parse(init.body), init.signal);
     return { json: async () => (typeof body === "string" ? JSON.parse(body) : body) };
   };
-  globalThis.__download = async (url: string) => {
+  globalThis.__download = async (asked: string) => {
+    // As `fetch` reads an address: half a surrogate pair is replaced.
+    const url = asked.toWellFormed();
     log(`download ${url}`);
     await turn();
     const spec = input.files?.[url.split("/file/bot123:T/")[1]!];
@@ -427,7 +429,9 @@ async function telegram(input: any): Promise<void> {
 // ---- run ----------------------------------------------------------------------
 
 const scenarioRunners: Record<string, (input: any) => Promise<void>> = { buffer, queue, store, hub, cli, telegram };
-const cases = process.env.SB_SEED === undefined ? scenarios : heldout(Number(process.env.SB_SEED));
+// `record-names.ts` runs its own cases.
+const own: typeof scenarios | undefined = (globalThis as any).ownCases;
+const cases = own ?? (process.env.SB_SEED === undefined ? scenarios : heldout(Number(process.env.SB_SEED)));
 
 for (const [name, op, input] of cases) {
   if (op === "chunk") record.case(name, op, input, () => chunkText(input.text, input.max));
