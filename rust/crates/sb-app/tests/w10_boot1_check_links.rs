@@ -115,9 +115,16 @@ async fn settle(trigger: &FileWatchTrigger, base: &str) {
         let path = sb_js::path::join(&[&root, &name]);
         fs::write(&path, "x").unwrap();
         let deadline = date_now() + 60_000.0;
+        let mut waited = 0;
         while !trigger.get_pending_events().iter().any(|e| e.path == path) {
             assert!(date_now() < deadline, "{path} was not reported");
             sleep(20.0).await;
+            // A poller that has not yet taken its first look counts the file as already there,
+            // until the folder changes again.
+            waited += 1;
+            if waited % 100 == 0 {
+                fs::write(format!("{path}.{SETTLED}{waited}"), "x").unwrap();
+            }
         }
     }
 }
