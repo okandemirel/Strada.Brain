@@ -1,6 +1,6 @@
 # W12-REAL1: real neighbours
 
-
+- Start: Sat Jan  2 11:49:32 UTC 2027
 
 The .NET SDK and the three public checkouts, on Linux (SDK 8.0.134, Node 26.15.0) and on a GitHub
 macOS runner. Checkouts, read only, at: Strada.Core 0e19ebf, Strada.Modules 9033fc7, Strada.MCP
@@ -62,8 +62,13 @@ added to the repository's permanent workflows.
   dotnet flows, both fidelity runs, and this unit's tests, the `ignored` ones among them.
 - Independent check: 68 dotnet steps, 65 `strada sync` command lines, 62 MCP calls and daemon sync
   variants with inputs of its own; one porting error, repaired.
-- Known here: `xtask --test fix_guarded_rewrite_test` and `src/tests/fix-guarded.test.ts` need
-  git 2.44.
+- Gates, after the merge of `feat/rust-next` (ba438516): `cargo fmt --all --check` and
+  `cargo clippy --workspace --all-targets -- -D warnings` clean; `npx vitest run
+  src/tests/provider-key-literals.test.ts` 4 passed; `pack.mjs` changed nothing.
+- `python3 ci/shard.py <k> 4`: shard 1, 5226 passed; shard 2, 4670 passed; shard 3, 4109 passed and
+  the one known program below; shard 0, see the last line here.
+- Known here: `xtask --test fix_guarded_rewrite_test` (3 tests, shard 3) and
+  `src/tests/fix-guarded.test.ts` need git 2.44.
 - **Not met here: shard 0 of 4.** Two programs of other units fail twice on this machine:
   `sb-app` `w10_back1` (step 1, campaigns numbered 21 and 19) and `w10_cmp2_shadow` (`timers`, 212
   differences from its recording). Both fail with the same counts on a clean checkout of
