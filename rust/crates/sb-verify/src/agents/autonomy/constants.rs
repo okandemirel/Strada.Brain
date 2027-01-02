@@ -44,6 +44,17 @@ pub const MUTATION_TOOLS: &[&str] = &[
     "unity_scene_build",
 ];
 
+/// The field the self-verification tracker reads first of a `null` input to `tool_name`, which
+/// throws; `None` where it reads none. The conformance tracker runs after it and reads no other.
+#[must_use]
+pub fn tracking_field_of_null(tool_name: &str) -> Option<&'static str> {
+    match tool_name {
+        "batch_execute" => Some("operations"),
+        "shell_exec" => Some("command"),
+        name => MUTATION_TOOLS.contains(&name).then_some("path"),
+    }
+}
+
 /// Mutations that are evidence of progress: every one but `shell_exec`.
 pub const PROGRESS_MUTATION_TOOLS: &[&str] = &[
     "file_write",

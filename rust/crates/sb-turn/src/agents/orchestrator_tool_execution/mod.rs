@@ -15,10 +15,12 @@ use sb_contracts::agents::providers::provider_core_interface::{
     ToolCall, ToolResult, input_fields,
 };
 use sb_contracts::agents::supervisor::supervisor_types::{WorkerRunResult, WorkerToolTrace};
+use sb_contracts::agents::tools::tool_interface::null_input_error;
 use sb_contracts::learning::error_signature::ErrorSignature;
 use sb_js::json::{Object, Value};
 use sb_js::{JsError, JsString};
 use sb_log::{Meta, get_logger_safe};
+use sb_verify::agents::autonomy::constants::tracking_field_of_null;
 use sb_verify::agents::autonomy::error_recovery::{ErrorAnalysis, ErrorRecoveryEngine};
 use sb_verify::agents::autonomy::execution_journal::{ExecutionJournal, ToolBatch};
 use sb_verify::agents::autonomy::self_verification::SelfVerification;
@@ -257,6 +259,12 @@ pub fn track_and_record_tool_results(params: ToolTrackingParams<'_>) -> Result<(
             &result.content,
             result.metadata.as_ref(),
         );
+        // The trackers take an object here; `null` throws where they read their first field.
+        if call.input == Value::Null
+            && let Some(field) = tracking_field_of_null(&call.name)
+        {
+            return Err(null_input_error(field));
+        }
         self_verification.track(&call.name, &input_fields(&call.input), result)?;
         if let Some(delegated) = delegated {
             self_verification.ingest_worker_result(&delegated);
