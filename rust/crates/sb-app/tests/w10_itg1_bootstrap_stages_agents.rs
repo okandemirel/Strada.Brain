@@ -419,38 +419,25 @@ fn initializes_multi_agent_delegation_and_wires_daemon_context_and_dashboard_sta
         // The root was given the created tools.
         let added = agents.orchestrator.added.borrow().clone();
         assert!(added.iter().any(|tool| same(tool, &seen.tools.borrow()[0])));
-        // The provider router resolves through the stage's tier router.
+        // The stage's tier router has the tier map and keeps the overrides; the provider
+        // router is not given it.
+        let cheap = tiers.resolve_provider_config(ModelTier::Cheap).unwrap();
+        assert_eq!((cheap.name.as_str(), cheap.model.as_str()), ("d", "d-chat"));
         assert_eq!(
-            router.resolve_for_tier(ModelTier::Cheap).unwrap(),
-            Some(("d".to_owned(), "d-chat".to_owned()))
-        );
-        assert_eq!(
-            router.get_escalation_tier(ModelTier::Cheap),
+            tiers.get_escalation_tier(ModelTier::Cheap),
             Some(ModelTier::Standard)
         );
-        assert_eq!(router.get_escalation_tier(ModelTier::Premium), None);
+        assert_eq!(tiers.get_escalation_tier(ModelTier::Premium), None);
         assert_eq!(
-            router.get_type_effective_tier("code_review", ModelTier::Cheap),
+            tiers.get_type_effective_tier("code_review", ModelTier::Cheap),
             ModelTier::Cheap
         );
         tiers
             .set_override("code_review", ModelTier::Premium)
             .unwrap();
         assert_eq!(
-            router.get_type_effective_tier("code_review", ModelTier::Cheap),
+            tiers.get_type_effective_tier("code_review", ModelTier::Cheap),
             ModelTier::Premium
-        );
-        // A router no tier router was given answers without one.
-        let bare = ProviderRouter::new(
-            agents.providers.manager.clone(),
-            sb_contracts::agent_core::routing::routing_types::RoutingPreset::Balanced,
-            Default::default(),
-        );
-        assert_eq!(bare.resolve_for_tier(ModelTier::Cheap).unwrap(), None);
-        assert_eq!(bare.get_escalation_tier(ModelTier::Cheap), None);
-        assert_eq!(
-            bare.get_type_effective_tier("code_review", ModelTier::Cheap),
-            ModelTier::Cheap
         );
         // The dashboard reads the stage's own log and manager.
         let (shown_log, shown_manager) = dashboard.wired_delegation_for_tests().unwrap();

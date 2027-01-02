@@ -59,27 +59,7 @@ pub struct ResolveOptions<'a> {
 /// The snapshots made while one decision is taken, by `name:defaultModel`.
 type SnapshotMemo = HashMap<String, Rc<ProviderIntelligenceSnapshot>>;
 
-/// The tier router as the provider router delegates to it (`TierRouterRef`).
-pub trait TierRouterRef {
-    /// The provider and model of a tier.
-    fn tier_provider(
-        &self,
-        tier: sb_contracts::config::subsystem_config_types::ModelTier,
-    ) -> Result<(String, String), AppError>;
-    fn escalation_tier(
-        &self,
-        tier: sb_contracts::config::subsystem_config_types::ModelTier,
-    ) -> Option<sb_contracts::config::subsystem_config_types::ModelTier>;
-    fn type_effective_tier(
-        &self,
-        r#type: &str,
-        default_tier: sb_contracts::config::subsystem_config_types::ModelTier,
-    ) -> sb_contracts::config::subsystem_config_types::ModelTier;
-}
-
 pub struct ProviderRouter {
-    /// Set by the delegation stage.
-    tier_router: RefCell<Option<Rc<dyn TierRouterRef>>>,
     weights: Cell<RoutingWeights>,
     preset: Cell<RoutingPreset>,
     decisions: RefCell<VecDeque<RoutingDecision>>,
@@ -104,7 +84,6 @@ impl ProviderRouter {
         options: ProviderRouterOptions,
     ) -> Self {
         Self {
-            tier_router: RefCell::default(),
             weights: Cell::new(routing_preset(preset)),
             preset: Cell::new(preset),
             decisions: RefCell::default(),
@@ -119,40 +98,6 @@ impl ProviderRouter {
             provider_health: options.provider_health,
             free_seats: FreeSeatsFirst::new("provider-router"),
         }
-    }
-
-    pub fn set_tier_router(&self, router: Rc<dyn TierRouterRef>) {
-        *self.tier_router.borrow_mut() = Some(router);
-    }
-
-    /// `None` when no tier router is wired.
-    pub fn resolve_for_tier(
-        &self,
-        tier: sb_contracts::config::subsystem_config_types::ModelTier,
-    ) -> Result<Option<(String, String)>, AppError> {
-        let router = self.tier_router.borrow().clone();
-        router.map(|router| router.tier_provider(tier)).transpose()
-    }
-
-    /// The next tier up; `None` at the top or with no tier router.
-    pub fn get_escalation_tier(
-        &self,
-        tier: sb_contracts::config::subsystem_config_types::ModelTier,
-    ) -> Option<sb_contracts::config::subsystem_config_types::ModelTier> {
-        let router = self.tier_router.borrow().clone();
-        router.and_then(|router| router.escalation_tier(tier))
-    }
-
-    /// `default_tier` with no tier router.
-    pub fn get_type_effective_tier(
-        &self,
-        r#type: &str,
-        default_tier: sb_contracts::config::subsystem_config_types::ModelTier,
-    ) -> sb_contracts::config::subsystem_config_types::ModelTier {
-        let router = self.tier_router.borrow().clone();
-        router.map_or(default_tier, |router| {
-            router.type_effective_tier(r#type, default_tier)
-        })
     }
 
     /// The best provider for a task. In the reflecting phase diversity weighs more, to prefer
