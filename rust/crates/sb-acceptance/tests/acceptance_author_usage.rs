@@ -1,13 +1,12 @@
-//! `campaign/acceptance-author-usage.test.ts`: every writer call bills the campaign's spend. The
-//! process ledger (`createProviderUsageLedger`, agent-core's) is a later unit: a stand-in books
-//! what it books for a call no run owns, as `sb-unity`'s style analysis usage test does.
+//! `campaign/acceptance-author-usage.test.ts`: every writer call bills the campaign's spend, over
+//! the real process ledger of `sb-testkit`'s usage harness.
 
 #![allow(clippy::unwrap_used)]
 
 #[path = "author/fakes.rs"]
 mod fakes;
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
 
@@ -15,10 +14,7 @@ use fakes::{NUNIT, asked_rids, many_rows, reply, run};
 use sb_acceptance::campaign::acceptance_author::*;
 use sb_acceptance::campaign::acceptance_files::harness_api_doc;
 use sb_acceptance::campaign::scope_types::*;
-use sb_budget::agents::providers::billed_call::{
-    ProviderCallBilling, ProviderUsageLedger, ServedUsage, install_provider_usage_ledger,
-};
-use sb_budget::budget::budget_types::{BudgetSource, CostMetadata};
+use sb_budget::budget::budget_types::BudgetSource;
 use sb_budget::budget::cost_model::{CacheableTokenUsage, estimate_cost_with_cache};
 use sb_budget::campaign::campaign_billing::for_campaign;
 use sb_contracts::AppError;
@@ -30,6 +26,9 @@ use sb_providers::agents::providers::selection::model_selector::{
     AvailableProvider, PickedProviders,
 };
 use sb_replay::TempDir;
+use sb_testkit::tests::helpers::usage_ledger_harness::{
+    Counted, UsageLedgerHarness, install_usage_ledger_harness,
+};
 
 const PURPOSE: &str = "acceptance-author";
 const PROVIDER: &str = "deepseek";
@@ -38,53 +37,6 @@ const SURFACE: &str = "public interface global::Glow.ILives\n  int Count { get; 
 
 /// The logger and its ring are the process's.
 static ONE: Mutex<()> = Mutex::new(());
-
-struct Row {
-    amount: f64,
-    source: BudgetSource,
-    metadata: CostMetadata,
-}
-
-#[derive(Default)]
-struct Harness {
-    input: Cell<f64>,
-    output: Cell<f64>,
-    booked: RefCell<Vec<Row>>,
-}
-impl ProviderUsageLedger for Harness {
-    fn record(&self, served: ServedUsage, billing: &ProviderCallBilling) -> Result<(), AppError> {
-        let usage = &served.usage;
-        self.input.set(self.input.get() + usage.input_tokens);
-        self.output.set(self.output.get() + usage.output_tokens);
-        let ProviderCallBilling::Ownerless(owner) = billing else {
-            panic!("the writer belongs to no run");
-        };
-        let cost = estimate_cost_with_cache(
-            &CacheableTokenUsage {
-                input_tokens: usage.input_tokens,
-                output_tokens: usage.output_tokens,
-                cache_creation_input_tokens: usage.cache_creation_input_tokens,
-                cache_read_input_tokens: usage.cache_read_input_tokens,
-                model: served.model.clone(),
-            },
-            &served.provider,
-        );
-        if cost > 0.0 {
-            self.booked.borrow_mut().push(Row {
-                amount: cost,
-                source: owner.ownerless,
-                metadata: CostMetadata {
-                    tokens_in: Some(usage.input_tokens),
-                    tokens_out: Some(usage.output_tokens),
-                    trigger_name: Some(owner.purpose.clone()),
-                    campaign_id: owner.campaign_id.clone(),
-                    ..CostMetadata::default()
-                },
-            });
-        }
-        Ok(())
-    }
-}
 
 /// A scripted provider: the usage of each call in order, the last one repeating; an honest reply
 /// for whatever rows the call asks about.
@@ -210,9 +162,8 @@ fn write(
     streaming: bool,
     rows: usize,
     campaign: Option<&'static str>,
-) -> (Rc<Harness>, AcceptanceWriteResult) {
-    let harness = Rc::new(Harness::default());
-    install_provider_usage_ledger(Some(harness.clone()));
+) -> (UsageLedgerHarness, AcceptanceWriteResult) {
+    let harness = install_usage_ledger_harness().unwrap();
     let author = AcceptanceAuthor::new(AcceptanceAuthorOptions {
         providers: Rc::new(Source(provider.clone())),
         configured: None,
@@ -236,32 +187,30 @@ fn write(
         }
         .await
     });
-    install_provider_usage_ledger(None);
+    harness.uninstall();
     (harness, result)
 }
 
-fn quietly() -> std::sync::MutexGuard<'static, ()> {
-    let one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-    let log = TempDir::new().unwrap();
-    create_logger("warn", &log.join("log.txt")).unwrap();
-    one
-}
-
 /// `expectBilledAsCampaignWork`: one row per call, in call order; the counters hold the sum.
-fn billed_as_campaign_work(harness: &Harness, calls: &[(f64, f64)]) {
+fn billed_as_campaign_work(harness: &UsageLedgerHarness, calls: &[(f64, f64)]) {
     let input: f64 = calls.iter().map(|c| c.0).sum();
     let output: f64 = calls.iter().map(|c| c.1).sum();
-    assert_eq!((harness.input.get(), harness.output.get()), (input, output));
-    let booked = harness.booked.borrow();
+    assert_eq!(
+        harness.counted(),
+        Counted {
+            input,
+            output,
+            daily_tokens: input + output
+        }
+    );
+    let booked = harness.booked();
     assert_eq!(booked.len(), calls.len());
     for (row, &(input, output)) in booked.iter().zip(calls) {
         let price = estimate_cost_with_cache(
             &CacheableTokenUsage {
                 input_tokens: input,
                 output_tokens: output,
-                cache_creation_input_tokens: None,
-                cache_read_input_tokens: None,
-                model: None,
+                ..CacheableTokenUsage::default()
             },
             PROVIDER,
         );
@@ -272,6 +221,13 @@ fn billed_as_campaign_work(harness: &Harness, calls: &[(f64, f64)]) {
         assert_eq!(row.metadata.tokens_out, Some(output));
         assert!((row.amount - price).abs() < 1e-12);
     }
+}
+
+fn quietly() -> std::sync::MutexGuard<'static, ()> {
+    let one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+    let log = TempDir::new().unwrap();
+    create_logger("warn", &log.join("log.txt")).unwrap();
+    one
 }
 
 #[test]
@@ -289,7 +245,7 @@ fn a_batch_written_for_a_campaign_books_its_row_to_that_campaign() {
     let _one = quietly();
     let provider = Scripted::new(vec![Some((2100.0, 640.0))], false);
     let (harness, _) = write(&provider, false, 2, Some("cmp_glow"));
-    let booked = harness.booked.borrow();
+    let booked = harness.booked();
     assert_eq!(booked.len(), 1);
     assert_eq!(booked[0].metadata.trigger_name.as_deref(), Some(PURPOSE));
     assert_eq!(booked[0].metadata.campaign_id.as_deref(), Some("cmp_glow"));
@@ -324,8 +280,15 @@ fn a_reply_with_no_usage_books_nothing_and_says_it_was_not_measured() {
     let (harness, result) = write(&provider, false, 1, None);
     assert_eq!(result.checks.len(), 1);
     assert_eq!(provider.calls.get(), 1);
-    assert!(harness.booked.borrow().is_empty());
-    assert_eq!((harness.input.get(), harness.output.get()), (0.0, 0.0));
+    assert!(harness.booked().is_empty());
+    assert_eq!(
+        harness.counted(),
+        Counted {
+            input: 0.0,
+            output: 0.0,
+            daily_tokens: 0.0
+        }
+    );
     assert!(get_log_ring_buffer().iter().skip(before).any(|e| {
         e.message == UNMEASURED_WARNING
             && e.meta.as_ref().is_some_and(|m| {

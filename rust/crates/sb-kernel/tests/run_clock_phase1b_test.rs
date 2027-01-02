@@ -1,5 +1,4 @@
-//! `agent-core/control/run-clock.phase1b.test.ts`. The original takes the default
-//! task-inactivity ceiling from `config/config.ts`, a later unit; its value stands in here.
+//! `agent-core/control/run-clock.phase1b.test.ts`.
 //! `accumulatedSilentMs` is test-only, as it has no caller in the product.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
@@ -8,9 +7,8 @@ mod common;
 use std::rc::Rc;
 
 use common::*;
+use sb_config::config::config_types::defaults::DEFAULT_TASK_INACTIVITY_TIMEOUT_MS;
 use sb_kernel::agent_core::control::*;
-
-const DEFAULT_TASK_INACTIVITY_TIMEOUT_MS: f64 = 600_000.0;
 
 const HARD_CALL: CancelReason = CancelReason::HardTimeout {
     scope: ScopeLevel::Call,

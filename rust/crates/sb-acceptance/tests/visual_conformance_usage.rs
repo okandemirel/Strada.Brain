@@ -1,10 +1,9 @@
-//! `src/campaign/visual-conformance-usage.test.ts`: the check bills the campaign's spend. The
-//! process ledger (agent-core's, a later unit) is a stand-in that does what it does as far as
-//! these tests look: the token totals and, for a call no run owns, the cost-ledger row.
+//! `src/campaign/visual-conformance-usage.test.ts`: the check bills the campaign's spend, over
+//! the real process ledger of `sb-testkit`'s usage harness.
 
 #![allow(clippy::unwrap_used)]
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -12,9 +11,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use sb_acceptance::campaign::visual_conformance::*;
-use sb_budget::agents::providers::billed_call::{
-    ProviderCallBilling, ProviderUsageLedger, ServedUsage, install_provider_usage_ledger,
-};
 use sb_budget::budget::budget_types::BudgetSource;
 use sb_budget::budget::cost_model::{CacheableTokenUsage, estimate_cost_with_cache};
 use sb_budget::campaign::campaign_billing::for_campaign;
@@ -28,89 +24,13 @@ use sb_contracts::types::index::ImageSource;
 use sb_js::JsString;
 use sb_log::logger::{create_logger, get_log_ring_buffer};
 use sb_rt::start;
+use sb_testkit::tests::helpers::usage_ledger_harness::{
+    Counted, UsageLedgerHarness, install_usage_ledger_harness,
+};
 
 const PURPOSE: &str = "visual-conformance";
 const PROVIDER: &str = "deepseek";
 const UNMEASURED: &str = "Provider call usage not measured — nothing billed for this call";
-
-struct Row {
-    amount: f64,
-    source: BudgetSource,
-    trigger: String,
-    campaign: Option<String>,
-    tokens: (f64, f64),
-}
-
-#[derive(Default)]
-struct Ledger {
-    input: Cell<f64>,
-    output: Cell<f64>,
-    booked: RefCell<Vec<Row>>,
-}
-
-impl ProviderUsageLedger for Ledger {
-    fn record(&self, served: ServedUsage, billing: &ProviderCallBilling) -> Result<(), AppError> {
-        let usage = &served.usage;
-        self.input.set(self.input.get() + usage.input_tokens);
-        self.output.set(self.output.get() + usage.output_tokens);
-        if let ProviderCallBilling::Ownerless(owner) = billing {
-            let cost = estimate_cost_with_cache(
-                &CacheableTokenUsage {
-                    input_tokens: usage.input_tokens,
-                    output_tokens: usage.output_tokens,
-                    model: served.model.clone(),
-                    ..CacheableTokenUsage::default()
-                },
-                &served.provider,
-            );
-            if cost > 0.0 {
-                self.booked.borrow_mut().push(Row {
-                    amount: cost,
-                    source: owner.ownerless,
-                    trigger: owner.purpose.clone(),
-                    campaign: owner.campaign_id.clone(),
-                    tokens: (usage.input_tokens, usage.output_tokens),
-                });
-            }
-        }
-        Ok(())
-    }
-}
-
-impl Ledger {
-    fn install() -> Rc<Self> {
-        let ledger = Rc::new(Self::default());
-        install_provider_usage_ledger(Some(ledger.clone()));
-        ledger
-    }
-
-    fn counted(&self) -> (f64, f64) {
-        (self.input.get(), self.output.get())
-    }
-
-    /// One row per call, in call order; the counters hold the sum.
-    fn billed_as_campaign_work(&self, calls: &[(f64, f64)]) {
-        let sum = calls.iter().fold((0.0, 0.0), |a, c| (a.0 + c.0, a.1 + c.1));
-        assert_eq!(self.counted(), sum);
-        let booked = self.booked.borrow();
-        assert_eq!(booked.len(), calls.len());
-        for (row, call) in booked.iter().zip(calls) {
-            let price = estimate_cost_with_cache(
-                &CacheableTokenUsage {
-                    input_tokens: call.0,
-                    output_tokens: call.1,
-                    ..CacheableTokenUsage::default()
-                },
-                PROVIDER,
-            );
-            assert!(price > 0.0);
-            assert_eq!(row.source, BudgetSource::Chat);
-            assert_eq!(row.trigger, PURPOSE);
-            assert_eq!(row.tokens, *call);
-            assert!((row.amount - price).abs() < 1e-12);
-        }
-    }
-}
 
 struct Scripted {
     replies: Vec<(&'static str, Option<(f64, f64)>)>,
@@ -188,6 +108,38 @@ impl Drop for Frame {
     }
 }
 
+/// `expectBilledAsCampaignWork`: one row per call, in call order; the counters hold the sum.
+fn billed_as_campaign_work(harness: &UsageLedgerHarness, calls: &[(f64, f64)]) {
+    let input: f64 = calls.iter().map(|c| c.0).sum();
+    let output: f64 = calls.iter().map(|c| c.1).sum();
+    assert_eq!(
+        harness.counted(),
+        Counted {
+            input,
+            output,
+            daily_tokens: input + output
+        }
+    );
+    let booked = harness.booked();
+    assert_eq!(booked.len(), calls.len());
+    for (row, &(input, output)) in booked.iter().zip(calls) {
+        let price = estimate_cost_with_cache(
+            &CacheableTokenUsage {
+                input_tokens: input,
+                output_tokens: output,
+                ..CacheableTokenUsage::default()
+            },
+            PROVIDER,
+        );
+        assert!(price > 0.0);
+        assert_eq!(row.source, BudgetSource::Chat);
+        assert_eq!(row.metadata.trigger_name.as_deref(), Some(PURPOSE));
+        assert_eq!(row.metadata.tokens_in, Some(input));
+        assert_eq!(row.metadata.tokens_out, Some(output));
+        assert!((row.amount - price).abs() < 1e-12);
+    }
+}
+
 fn logs() {
     static DIR: OnceLock<()> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -231,7 +183,7 @@ fn judge(
 fn one_vision_call_books_its_tokens_once_counters_and_one_cost_row_source_chat_trigger_visual_conformance()
  {
     logs();
-    let ledger = Ledger::install();
+    let harness = install_usage_ledger_harness().unwrap();
     let provider = scripted(vec![(
         "Amber lanterns over an indigo sky.\nMATCH: yes",
         Some((1700.0, 45.0)),
@@ -253,29 +205,32 @@ fn one_vision_call_books_its_tokens_once_counters_and_one_cost_row_source_chat_t
         MessageContent::Image { source: ImageSource::Base64 { media_type, .. } }
             if media_type == "image/png"
     ));
-    ledger.billed_as_campaign_work(&[(1700.0, 45.0)]);
+    billed_as_campaign_work(&harness, &[(1700.0, 45.0)]);
 }
 
 #[test]
 fn a_check_made_for_a_campaign_books_its_row_to_that_campaign_task_73() {
     logs();
-    let ledger = Ledger::install();
+    let harness = install_usage_ledger_harness().unwrap();
     let provider = scripted(vec![(
         "Amber lanterns over an indigo sky.\nMATCH: yes",
         Some((1700.0, 45.0)),
     )]);
     let frame = Frame::new();
     judge(&provider, Some(frame.path()), Some("cmp_lantern"));
-    let booked = ledger.booked.borrow();
+    let booked = harness.booked();
     assert_eq!(booked.len(), 1);
-    assert_eq!(booked[0].trigger, PURPOSE);
-    assert_eq!(booked[0].campaign.as_deref(), Some("cmp_lantern"));
+    assert_eq!(booked[0].metadata.trigger_name.as_deref(), Some(PURPOSE));
+    assert_eq!(
+        booked[0].metadata.campaign_id.as_deref(),
+        Some("cmp_lantern")
+    );
 }
 
 #[test]
 fn two_checks_bill_two_rows_one_per_provider_call_each_at_its_own_replys_cost() {
     logs();
-    let ledger = Ledger::install();
+    let harness = install_usage_ledger_harness().unwrap();
     let provider = scripted(vec![
         ("Amber lanterns.\nMATCH: yes", Some((1700.0, 45.0))),
         ("An empty sky.\nMATCH: no", Some((1650.0, 38.0))),
@@ -285,32 +240,46 @@ fn two_checks_bill_two_rows_one_per_provider_call_each_at_its_own_replys_cost() 
     let second = judge(&provider, Some(frame.path()), None);
     assert_eq!([first.matches, second.matches], [Some(true), Some(false)]);
     assert_eq!(provider.calls.borrow().len(), 2);
-    ledger.billed_as_campaign_work(&[(1700.0, 45.0), (1650.0, 38.0)]);
+    billed_as_campaign_work(&harness, &[(1700.0, 45.0), (1650.0, 38.0)]);
 }
 
 #[test]
 fn a_check_that_never_reaches_the_provider_no_frame_bills_nothing() {
     logs();
-    let ledger = Ledger::install();
+    let harness = install_usage_ledger_harness().unwrap();
     let provider = scripted(vec![("unused", Some((1.0, 1.0)))]);
     let result = judge(&provider, None, None);
     assert_eq!(result.status, VisualCheckStatus::NotChecked);
     assert!(provider.calls.borrow().is_empty());
-    assert!(ledger.booked.borrow().is_empty());
-    assert_eq!(ledger.counted(), (0.0, 0.0));
+    assert!(harness.booked().is_empty());
+    assert_eq!(
+        harness.counted(),
+        Counted {
+            input: 0.0,
+            output: 0.0,
+            daily_tokens: 0.0
+        }
+    );
 }
 
 #[test]
 fn a_reply_with_no_usage_books_nothing_counts_nothing_and_says_it_was_not_measured() {
     logs();
-    let ledger = Ledger::install();
+    let harness = install_usage_ledger_harness().unwrap();
     let provider = scripted(vec![("Amber lanterns.\nMATCH: yes", None)]);
     let frame = Frame::new();
     let result = judge(&provider, Some(frame.path()), None);
     assert_eq!(result.status, VisualCheckStatus::Checked);
     assert_eq!(provider.calls.borrow().len(), 1);
-    assert!(ledger.booked.borrow().is_empty());
-    assert_eq!(ledger.counted(), (0.0, 0.0));
+    assert!(harness.booked().is_empty());
+    assert_eq!(
+        harness.counted(),
+        Counted {
+            input: 0.0,
+            output: 0.0,
+            daily_tokens: 0.0
+        }
+    );
     assert!(get_log_ring_buffer().iter().any(|e| {
         e.message.to_string_lossy() == UNMEASURED
             && e.meta.as_ref().is_some_and(|m| {

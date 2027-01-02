@@ -21,6 +21,12 @@
 | W10-BOOT2.6 | test added | `sb-app/tests/w12_app2_task_feed.rs`: the six events with their fields, pause and status not forwarded, every button true for a task and false without one. Seen to fail with an event unforwarded and an action pointed at no task. |
 | W10-BOOT2.7 | test added | `sb-goals/tests/w12_app2_close_twice_test.rs`, `sb-records/tests/w12_app2_close_twice_test.rs`. Both fail when `Db::close` refuses a closed handle (sb-sqlite/src/thread.rs). |
 | W10-ITG2.4 | repaired | The five cases are `#[ignore]`d with the reason and have no early return (`file_build_flow.rs`, `strada_unity_fixture.rs`); the suite reports `5 ignored`. RECORD-W10-ITG2.md held no command for running them: the two are now written there. Not run with `--ignored`: no .NET SDK or Unity here. |
+| F204.3 | repaired | `sb-unity/tests/style_analysis_usage.rs` and the two of sb-acceptance use `install_usage_ledger_harness`; their own ledgers are gone, and the counters now include the daily total. The `Ledger` of `sb-budget/tests/replay.rs` stays, as the item says (`fails_at`). |
+| F115.1 | repaired | `sb-learning/tests/lrn4_chain_synthesizer_usage_test.rs` uses the harness (dev-dependency on sb-testkit). |
+| F84.3 | repaired | `sb-acceptance/tests/visual_conformance_usage.rs` and `acceptance_author_usage.rs` over the harness, asserting input, output and daily tokens and each cost row as the originals do; dev-dependency on sb-testkit. `replay_view.rs` keeps its own. With the ledger's daily count removed (accounting.rs) all four billing suites fail. |
+| W6-ACC2.3 | repaired | The same work as F84.3. |
+| F57.1 | repaired | Both tests import `DEFAULT_TASK_INACTIVITY_TIMEOUT_MS` from sb-config (`config_types/defaults.rs`). |
+| F57.2 | test added | `sb-app/tests/w12_app2_phase_write_readers.rs`, the three cases over sb-engine, sb-turn and every product source; seen to fail with a raw read and a count over the made calls added. Rows of `fixtures/sb-kernel/W5-KRN1/ported-tests.txt` updated. |
 
 ## F220.3: what remains
 

@@ -1985,6 +1985,7 @@ dependencies = [
  "sb-replay",
  "sb-rt",
  "sb-sqlite",
+ "sb-testkit",
  "sb-values",
  "sb-verify",
  "sb-workspace",
@@ -2516,6 +2517,7 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "sb-sqlite",
+ "sb-testkit",
  "sb-verify",
  "thiserror",
 ]
@@ -3065,6 +3067,7 @@ dependencies = [
  "sb-replay",
  "sb-rt",
  "sb-security",
+ "sb-testkit",
  "sb-unity",
  "sb-values",
  "sb-verify",

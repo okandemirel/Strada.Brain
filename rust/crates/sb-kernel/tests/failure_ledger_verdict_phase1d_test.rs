@@ -1,14 +1,12 @@
-//! `agent-core/control/failure-ledger.verdict.phase1d.test.ts`. The original takes the default
-//! task-inactivity ceiling from `config/config.ts`, a later unit; its value stands in here.
+//! `agent-core/control/failure-ledger.verdict.phase1d.test.ts`.
 
 mod common;
 
 use std::rc::Rc;
 
 use common::*;
+use sb_config::config::config_types::defaults::DEFAULT_TASK_INACTIVITY_TIMEOUT_MS;
 use sb_kernel::agent_core::control::*;
-
-const DEFAULT_TASK_INACTIVITY_TIMEOUT_MS: f64 = 600_000.0;
 
 fn healthy() -> Rc<dyn FailureLedger> {
     ledger_over(FakeHealth::default())

@@ -33,6 +33,7 @@ thiserror.workspace = true
 [dev-dependencies]
 sb-records = { path = "../sb-records" }
 sb-replay.workspace = true
+sb-testkit = { path = "../sb-testkit" }
 
 [lints]
 workspace = true

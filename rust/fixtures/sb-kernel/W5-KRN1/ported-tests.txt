@@ -146,9 +146,9 @@ flag-OFF semantics: silenceCeilingExceeded() true but gate passes false → verd
 keeps the model's order, runs what the phase allows and answers each refused call	phase_write_access_test::keeps_the_models_order_runs_what_the_phase_allows_and_answers_each_refused_call
 refuses nothing in a phase that writes, and allCallsRun refuses nothing at all	phase_write_access_test::refuses_nothing_in_a_phase_that_writes_and_all_calls_run_refuses_nothing
 names the tools that run now: the offered list read as 'what can run in this phase'	phase_write_access_test::names_the_tools_that_run_now
-nothing but the session and the daemon log reads what the model made or what was refused	left: reads the TypeScript sources of v2-agent-runner, tool-turn and orchestrator-loop-shared, which are later units
-the spine reads a turn's raw call list only to split it and to tell a truncated turn	left: reads the TypeScript sources of v2-agent-runner, tool-turn and orchestrator-loop-shared, which are later units
-the tool turn takes its calls from the split, and everything after reads the calls that run	left: reads the TypeScript sources of v2-agent-runner, tool-turn and orchestrator-loop-shared, which are later units
+nothing but the session and the daemon log reads what the model made or what was refused	sb-app/tests/w12_app2_phase_write_readers.rs::nothing_but_the_session_and_the_daemon_log_reads_what_the_model_made_or_what_was_refused
+the spine reads a turn's raw call list only to split it and to tell a truncated turn	sb-app/tests/w12_app2_phase_write_readers.rs::the_spine_reads_a_turns_raw_call_list_only_to_split_it_and_to_tell_a_truncated_turn
+the tool turn takes its calls from the split, and everything after reads the calls that run	sb-app/tests/w12_app2_phase_write_readers.rs::the_tool_turn_takes_its_calls_from_the_split_and_everything_after_reads_the_calls_that_run
 # src/agent-core/events/event-bus.test.ts
 stamps gap-free seq, runId, ts and parentRunId on emit	event_bus_test::stamps_gap_free_seq_run_id_ts_and_parent_run_id_on_emit
 overwrites any caller-supplied seq/ts/runId (bus owns the envelope)	event_bus_test::the_bus_owns_the_envelope

@@ -38,6 +38,7 @@ thiserror.workspace = true
 sb-prompt = { path = "../sb-prompt" }
 sb-unity = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+sb-testkit = { path = "../sb-testkit" }
 
 [lints]
 workspace = true
