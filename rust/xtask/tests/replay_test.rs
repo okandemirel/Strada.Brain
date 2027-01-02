@@ -285,7 +285,11 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
                 let dir = part(3);
                 // The gate runner starts other programs on its own streams, and itself.
                 let said = if args[0] == "gates" {
-                    world.binary_with(&args, &extra)
+                    // A real cargo would run the Rust checks over this repository.
+                    world.executable("bin/cargo", "#!/bin/sh\nexit 0\n");
+                    let mut said = world.binary_with(&args, &extra);
+                    said.stdout = without_rust_gates(&said.stdout);
+                    said
                 } else {
                     world.run_in(&dir, &args, &extra)
                 };
@@ -310,6 +314,21 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
         }
     }
     Value::Array(seen)
+}
+
+/// What `gates` printed of the original's gates: the ones over the Rust tree are behind them.
+fn without_rust_gates(stdout: &str) -> String {
+    let (gates, summary) = stdout.split_once("\n=== gates summary\n").unwrap();
+    let (original, _) = gates.split_once("\n=== rust ").unwrap();
+    let kept: String = summary
+        .split_inclusive('\n')
+        .filter(|line| {
+            !line
+                .get(6..)
+                .is_some_and(|name| name.starts_with("  rust "))
+        })
+        .collect();
+    format!("{original}\n=== gates summary\n{kept}")
 }
 
 /// The messages of the errors that ended a command and the programs it started.

@@ -327,8 +327,11 @@ fn runs_the_build_gate_before_its_vitest_gates_and_judges_it_by_what_its_run_ret
     let world = fixture(false);
     world.write("src/contracts.test.ts", &format!("{READER_MESSAGE}\n"));
     common::fake(&world, "npx", "exit 0");
+    // The Rust checks run behind these gates: a real cargo would run them over this repository.
+    common::fake(&world, "cargo", "exit 0");
     world.write("scripts/repo-map-doctor.mjs", "");
     let said = world.binary(&["gates", "--base", "HEAD"]);
+    assert!(world.calls().contains("cargo test -p xtask"));
     assert_eq!(said.status, 1);
     assert!(
         said.stdout.contains("  FAIL  build dist/"),
