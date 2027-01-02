@@ -1,6 +1,5 @@
 //! `query` and `stats`, which both vaults share.
 
-use std::future::ready;
 use std::rc::Rc;
 
 use hashlink::LinkedHashMap;
@@ -10,6 +9,8 @@ use sb_contracts::vault::vault_interface::{
 };
 use sb_js::json::Value;
 use sb_rt::start;
+
+use crate::vault::discovery::answered;
 
 use super::super::fts_query::escape_fts_query;
 use super::super::glob_match::compile_path_glob;
@@ -180,7 +181,7 @@ pub(crate) async fn stats(core: Rc<VaultCore>) -> Result<VaultStats, AppError> {
             last_indexed_at = Some(file.indexed_at);
         }
     }
-    let db = ready(node::stat(&core.db_path)).await.ok();
+    let db = answered(node::stat(&core.db_path)).await.ok();
     Ok(VaultStats {
         file_count: files.len() as f64,
         symbol_count: core.store.symbol_count()?,

@@ -17,7 +17,9 @@ use super::raw::text;
 const RETRIES: u32 = 3;
 /// `timeout` of `@discordjs/rest`: how long the head of an answer may take.
 const TIMEOUT_MS: f64 = 15_000.0;
+/// What a `REST` names itself, and what the one of a discord.js client does.
 const AGENT: &str = "DiscordBot (https://discord.js.org, 2.6.3)";
+const CLIENT_AGENT: &str = "DiscordBot (https://discord.js.org, 2.6.3) discord.js/14.27.0";
 
 /// Whether a request carries the bot's token.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -33,6 +35,7 @@ pub(super) struct Rest {
     /// Scheme, host and version.
     base: Rc<str>,
     authorization: Rc<str>,
+    agent: &'static str,
     limits: Rc<Limits>,
     /// `setToken(null)` clears it.
     has_token: Rc<Cell<bool>>,
@@ -65,8 +68,17 @@ impl Rest {
             client: Client::global_with(Default::default(), resolver),
             base: base.into(),
             authorization: format!("Bot {token}").into(),
+            agent: CLIENT_AGENT,
             limits: Rc::default(),
             has_token: Rc::new(Cell::new(!token.is_empty())),
+        }
+    }
+
+    /// A `REST` of its own, outside a client.
+    pub(super) fn alone(token: &str, host: Option<&str>) -> Self {
+        Self {
+            agent: AGENT,
+            ..Self::new(token, host)
         }
     }
 
@@ -96,7 +108,7 @@ impl Rest {
             }
             None => None,
         };
-        header("User-Agent", AGENT);
+        header("User-Agent", self.agent);
         if auth == Auth::Token {
             if !self.has_token.get() {
                 return Err(no_token());

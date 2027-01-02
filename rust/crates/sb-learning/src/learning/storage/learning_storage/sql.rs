@@ -1,7 +1,9 @@
 //! The SQL texts, cut byte for byte from `learning-storage.ts`: `sqlite_master` keeps the text of
 //! a `CREATE`, indentation and comments included.
 
-/// `SCHEMA_SQL` without the tables that are not ported.
+/// `SCHEMA_SQL` without the tables that are not ported. The full-text index and its triggers are
+/// here although nothing of the port reads them: the Node engine adds the index empty to a store
+/// that has none, and its triggers then fail on every row that was written without them.
 pub(super) const SCHEMA_SQL: &str = r#"
 -- Core instincts table
 CREATE TABLE IF NOT EXISTS instincts (
@@ -140,6 +142,27 @@ CREATE INDEX IF NOT EXISTS idx_observations_processed_timestamp ON observations(
 CREATE INDEX IF NOT EXISTS idx_verdicts_trajectory ON verdicts(trajectory_id);
 CREATE INDEX IF NOT EXISTS idx_runtime_artifacts_state_kind ON runtime_artifacts(state, kind, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_runtime_artifacts_updated ON runtime_artifacts(updated_at DESC);
+
+-- Full-text search for message patterns (if available)
+CREATE VIRTUAL TABLE IF NOT EXISTS error_patterns_fts USING fts5(
+  message_pattern,
+  content='error_patterns',
+  content_rowid='rowid'
+);
+
+-- Triggers to keep FTS index in sync
+CREATE TRIGGER IF NOT EXISTS error_patterns_ai AFTER INSERT ON error_patterns BEGIN
+  INSERT INTO error_patterns_fts(rowid, message_pattern) VALUES (new.rowid, new.message_pattern);
+END;
+
+CREATE TRIGGER IF NOT EXISTS error_patterns_ad AFTER DELETE ON error_patterns BEGIN
+  INSERT INTO error_patterns_fts(error_patterns_fts, rowid, message_pattern) VALUES ('delete', old.rowid, old.message_pattern);
+END;
+
+CREATE TRIGGER IF NOT EXISTS error_patterns_au AFTER UPDATE ON error_patterns BEGIN
+  INSERT INTO error_patterns_fts(error_patterns_fts, rowid, message_pattern) VALUES ('delete', old.rowid, old.message_pattern);
+  INSERT INTO error_patterns_fts(rowid, message_pattern) VALUES (new.rowid, new.message_pattern);
+END;
 "#;
 
 /// The project scopes of an instinct.

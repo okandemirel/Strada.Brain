@@ -56,9 +56,20 @@ fn asked(header: &str, rejected: Option<&str>) -> Effects {
 }
 
 fn row(shown: &str, bytes: &str) -> Effects {
-    let dump = format!(
-        r#"{{"tables":{{"t":{{"info":[],"rows":[{{"t0":"text","q0":"{shown}","h0":"{bytes}"}}]}}}}}}"#
-    );
+    database(&format!(
+        r#"{{"t":{{"info":[],"rows":[{{"t0":"text","q0":"{shown}","h0":"{bytes}"}}]}}}}"#
+    ))
+}
+
+/// A text index over one text: the text, and the one segment of it.
+fn index(text: &str, segment: &str) -> Effects {
+    database(&format!(
+        r#"{{"a_fts":{{"rows":[{{"q0":"'{text}'"}}]}},"a_fts_data":{{"rows":[{{"q0":"137438953473","q1":"X'{segment}'"}}]}}}}"#
+    ))
+}
+
+fn database(tables: &str) -> Effects {
+    let dump = format!(r#"{{"tables":{tables}}}"#);
     let mut run = run();
     let entry = Entry::Database {
         mode: 0o644,
@@ -110,6 +121,28 @@ pub fn hide_no_difference() {
         "a text after a NUL",
         &row("'a'", "610062"),
         &row("'a'", "610063"),
+    );
+
+    // A segment repeats the text it is over: only a text with a random part excuses it.
+    told(
+        "a segment of a text index",
+        &index("a fixed text", "00AA"),
+        &index("a fixed text", "00AB"),
+    );
+    let random = "of task_0123abcd";
+    assert_eq!(
+        report(&index(random, "00AA"), &index(random, "00AB")),
+        Vec::<String>::new()
+    );
+    told(
+        "the hash of a file of the project",
+        &row("'docs/GDD.md' | '0123456789abcdef' | 1", ""),
+        &row("'docs/GDD.md' | '0123456789abcdee' | 1", ""),
+    );
+    told(
+        "the hours that are left",
+        &file("home/a", b"23h 59m left"),
+        &file("home/a", b"22h 59m left"),
     );
 
     told(

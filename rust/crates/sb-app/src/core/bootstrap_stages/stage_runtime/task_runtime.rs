@@ -1006,7 +1006,7 @@ fn status_provider(
                 })
                 .await
                 .map_err(|error| AppError::new(error.message.to_string()))?;
-                Ok(status.to_value())
+                Ok(super::handed_on::taken_over(status.to_value()).await)
             })
         });
     Rc::new(provider)

@@ -4,11 +4,13 @@
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::fs;
 // Unix only: the mode bits.
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+use std::rc::Rc;
 
 use sb_instance::core::operator_credential::{
     OperatorCredential, OperatorCredentialRead, generate_operator_token, operator_credential_path,
@@ -126,41 +128,35 @@ fn makes_a_new_random_token_every_run() {
     }
 }
 
-/// Turns of the microtask queue until `task` settles.
-async fn ticks<T: Clone + 'static>(task: sb_rt::Task<T>) -> u32 {
-    let done = std::rc::Rc::new(std::cell::Cell::new(false));
-    let seen = done.clone();
-    let watcher = start(async move {
-        task.await;
-        seen.set(true);
-    });
-    let mut turns = 0;
-    while !done.get() {
-        sb_rt::yield_now().await;
-        turns += 1;
-    }
-    watcher.await;
-    turns
-}
-
 #[test]
-fn a_withdrawal_settles_two_ticks_after_the_removal_it_returns() {
+fn a_withdrawal_waits_for_the_system_over_turns_of_the_loop() {
     let dir = TempDir::new().unwrap();
-    let file = dir.join("none");
-    let (direct, withdrawn) = block(async move {
-        let removal = file.clone();
-        let direct = ticks(start(async move {
-            sb_config::env_file::remove_lock_if_unchanged(&removal, "x")
-                .await
-                .is_ok()
-        }))
-        .await;
-        (
-            direct,
-            ticks(withdraw_operator_credential(&file, "x")).await,
-        )
+    let file = dir.join("op.json");
+    fs::write(&file, "x").unwrap();
+    let (done, seen) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+    let turns = block(async move {
+        let (settled, count) = (done.clone(), seen.clone());
+        let withdrawn = start(async move {
+            let removed = withdraw_operator_credential(&file, "x").await;
+            settled.set(true);
+            removed
+        });
+        for _ in 0..100 {
+            sb_rt::yield_now().await;
+        }
+        assert!(
+            !done.get(),
+            "the queue of promises alone does not settle it"
+        );
+        while !done.get() {
+            sb_rt::set_immediate().await;
+            count.set(count.get() + 1);
+        }
+        assert!(withdrawn.await.unwrap());
+        seen.get()
     });
-    assert_eq!(withdrawn, direct + 2);
+    // The rename, the read and the removal.
+    assert_eq!(turns, 3);
 }
 
 /// Node asks Windows for `toNamespacedPath(p)`, in which `op.json.` is not `op.json`.

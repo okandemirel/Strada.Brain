@@ -1,11 +1,11 @@
-//! `vault/discovery.ts`. `ready(..).await` stands for one `await` of an `fs/promises` call.
+//! `vault/discovery.ts`. `answered(..).await` stands for one `await` of an `fs/promises` call,
+//! which is answered on a later turn of the loop.
 
 use std::fs;
-use std::future::ready;
 
 use sb_contracts::vault::vault_interface::{VaultFile, VaultFileKind, VaultFileLang};
 
-use sb_rt::yield_now;
+use sb_rt::{set_immediate, yield_now};
 
 use super::error::VaultError;
 use super::node;
@@ -21,6 +21,12 @@ pub struct UnityRoots {
     pub packages: &'static str,
 }
 
+/// The answer of a file call, a turn of the loop after it was made.
+pub(crate) async fn answered<T>(value: T) -> T {
+    set_immediate().await;
+    value
+}
+
 pub async fn discover_unity_roots(root: &str) -> Option<UnityRoots> {
     let required = [
         "Assets",
@@ -28,7 +34,10 @@ pub async fn discover_unity_roots(root: &str) -> Option<UnityRoots> {
         "Packages/manifest.json",
     ];
     for rel in required {
-        if ready(fs::metadata(node::join(&[root, rel]))).await.is_err() {
+        if answered(fs::metadata(node::join(&[root, rel])))
+            .await
+            .is_err()
+        {
             return None;
         }
     }
@@ -85,7 +94,7 @@ pub async fn scan_indexable_files(root: &str) -> IndexableFileScan {
     let mut enter = Some(root.to_owned());
     loop {
         if let Some(dir) = enter.take() {
-            match ready(read_dir(&dir)).await {
+            match answered(read_dir(&dir)).await {
                 Ok(entries) => open.push((dir, entries.into_iter())),
                 // Deleted in mid-walk: its files are gone. Anything else left them unlisted.
                 Err(error) => {
@@ -121,7 +130,7 @@ pub async fn scan_indexable_files(root: &str) -> IndexableFileScan {
             if lang == VaultFileLang::Json && is_secret_like_json(&name) {
                 continue;
             }
-            let stats = match ready(node::stat(&full)).await {
+            let stats = match answered(node::stat(&full)).await {
                 Ok(stats) => stats,
                 Err(error) => {
                     if !is_path_gone_error(&error) {

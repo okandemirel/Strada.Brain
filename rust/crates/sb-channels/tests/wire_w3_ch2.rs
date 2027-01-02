@@ -307,12 +307,7 @@ async fn answer(
     fake: Heard,
 ) -> Result<Response<Full<Bytes>>, Infallible> {
     let method = request.method().to_string();
-    // `discord.js` writes the `@` of `@original` as `%40`.
-    let path = request
-        .uri()
-        .path()
-        .replace("/api/v10", "")
-        .replace('@', "%40");
+    let path = request.uri().path().replace("/api/v10", "");
     let query = request.uri().query().map(|q| format!("?{q}"));
     let query = query.unwrap_or_default();
     let open = if request.headers().contains_key("authorization") {
@@ -320,6 +315,16 @@ async fn answer(
     } else {
         " (no token)"
     };
+    // The commands are registered with a `REST` of their own, which names no discord.js.
+    let library = "DiscordBot (https://discord.js.org, 2.6.3)";
+    let agent = match path.ends_with("/commands") {
+        true => library.to_owned(),
+        false => format!("{library} discord.js/14.27.0"),
+    };
+    let told = request.headers().get("user-agent");
+    if told.and_then(|v| v.to_str().ok()) != Some(&*agent) {
+        fake.log(format!("{method} {path} as {told:?}"));
+    }
     let body = request.into_body().collect().await;
     let body = body.map(|b| b.to_bytes()).unwrap_or_default();
     let body = String::from_utf8_lossy(&body).into_owned();

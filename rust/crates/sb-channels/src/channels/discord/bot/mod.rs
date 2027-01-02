@@ -84,6 +84,14 @@ impl Default for ProcessMedia {
     }
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+impl ProcessMedia {
+    /// The media functions over another network than the process's.
+    pub fn over(net: MediaNet) -> Self {
+        Self(net)
+    }
+}
+
 impl Media for ProcessMedia {
     fn mime_to_attachment_type(&self, mime_type: Option<&str>) -> String {
         mime_to_attachment_type(mime_type).to_owned()

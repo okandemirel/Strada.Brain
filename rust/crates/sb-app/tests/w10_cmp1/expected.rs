@@ -4,7 +4,7 @@
 /// (section, a part of the line, why).
 pub type Expected = (&'static str, &'static str, &'static str);
 
-const LRN1: &str = "W5-LRN1: the solutions table, error_patterns_fts with its triggers, and evolution_proposals are left out";
+const LRN1: &str = "W5-LRN1: the solutions table and evolution_proposals are left out";
 const MEM1: &str = "W5-MEM1 (W5-06): the patterns table is left out";
 const REC1: &str = "W4-REC1: the digest_state table is left out";
 const RET1_QUANTIZED: &str = "W4-RET1 (W4-05): the scalar copies and their field are left out";
@@ -16,14 +16,6 @@ macro_rules! learning {
             ($db, "idx_solutions_pattern", LRN1),
             ($db, "sqlite_autoindex_solutions_1", LRN1),
             ($db, "\"name\":\"solutions\"", LRN1),
-            ($db, "\"name\":\"error_patterns_fts\"", LRN1),
-            ($db, "\"name\":\"error_patterns_fts_config\"", LRN1),
-            ($db, "\"name\":\"error_patterns_fts_data\"", LRN1),
-            ($db, "\"name\":\"error_patterns_fts_docsize\"", LRN1),
-            ($db, "\"name\":\"error_patterns_fts_idx\"", LRN1),
-            ($db, "\"name\":\"error_patterns_ad\"", LRN1),
-            ($db, "\"name\":\"error_patterns_ai\"", LRN1),
-            ($db, "\"name\":\"error_patterns_au\"", LRN1),
             ($db, "\"name\":\"evolution_proposals\"", LRN1),
             ($db, "sqlite_autoindex_evolution_proposals_1", LRN1),
         ]
@@ -46,21 +38,11 @@ pub fn all() -> Vec<Expected> {
     tables!(
         "home/memory/learning.db",
         "solutions",
-        "error_patterns_fts",
-        "error_patterns_fts_config",
-        "error_patterns_fts_data",
-        "error_patterns_fts_docsize",
-        "error_patterns_fts_idx",
         "evolution_proposals"
     );
     tables!(
         "home/memory/learning.db.bak-<epoch-ms>",
         "solutions",
-        "error_patterns_fts",
-        "error_patterns_fts_config",
-        "error_patterns_fts_data",
-        "error_patterns_fts_docsize",
-        "error_patterns_fts_idx",
         "evolution_proposals"
     );
     const MEMORY: &str = "home/memory/agentdb/memory.db schema";
@@ -208,6 +190,8 @@ pub const UNPLACED: &[&str] = &[
 pub const STRANDS: &[&[&str]] = &[
     // The sync of the framework packages.
     &[
+        // The fallback of a sync is a `git clone`, a child process.
+        "Git fallback clone failed for ",
         "Framework source origin reconciled for ",
         "Framework Knowledge Layer synced",
         "Framework knowledge section trimmed to fit the prompt budget",

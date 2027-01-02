@@ -49,7 +49,7 @@ use crate::core::bootstrap_wiring::message_handler::{
     UserActivitySink,
 };
 use crate::core::bootstrap_wiring::shutdown::{
-    ShutdownOptions, async_step, create_shutdown_handler, sync_step,
+    ShutdownOptions, StopServer, async_step, create_shutdown_handler, promise_step, sync_step,
 };
 use crate::core::bootstrap_wiring::{BootstrapDisposables, setup_cleanup, wire_message_handler};
 use crate::core::promise::{resolved, started};
@@ -678,12 +678,8 @@ fn shutdown_options(
         }));
     }
     if let Some(campaign) = runtime.campaign.clone() {
-        o.campaign_manager = Some(async_step(move || {
-            let disposing = campaign.dispose();
-            async move {
-                disposing.map_err(|e| e.to_string())?.await;
-                Ok(())
-            }
+        o.campaign_manager = Some(promise_step(move || {
+            campaign.dispose().map_err(|e| e.to_string())
         }));
     }
     let executor = runtime.background_executor.clone();
@@ -702,12 +698,7 @@ fn shutdown_options(
     o.has_stoppable_servers = true;
     o.stoppable_servers = servers
         .into_iter()
-        .map(|server| {
-            async_step(move || {
-                let stopping = server.clone().stop();
-                async move { stopping.await }
-            })
-        })
+        .map(|server| Box::new(move || server.clone().stop()) as StopServer)
         .collect();
 
     if let Some(bus) = phase.learning.event_bus.clone() {
@@ -773,12 +764,8 @@ fn shutdown_options(
     }
     o.dynamic_profiles_flush_interval = run.dynamic_profiles_flush.clone();
     if let Some(profiles) = run.intelligence.dynamic_profiles.clone() {
-        o.dynamic_profiles = Some(async_step(move || {
-            let flushing = FlushedProfiles::flush(profiles.clone());
-            async move {
-                flushing.await;
-                Ok(())
-            }
+        o.dynamic_profiles = Some(promise_step(move || {
+            Ok(FlushedProfiles::flush(profiles.clone()))
         }));
     }
     if let Some(persistence) = run.intelligence.dynamic_profile_persistence.clone() {
@@ -794,13 +781,7 @@ fn shutdown_options(
         }));
     }
     let orchestrator = agents.orchestrator.clone();
-    o.orchestrator = Some(async_step(move || {
-        let disposing = orchestrator.dispose();
-        async move {
-            disposing.await;
-            Ok(())
-        }
-    }));
+    o.orchestrator = Some(promise_step(move || Ok(orchestrator.dispose())));
     if let Some(pipeline) = phase.rag_pipeline.clone() {
         o.rag_pipeline = Some(async_step(move || {
             let pipeline = pipeline.clone();
