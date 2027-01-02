@@ -2,10 +2,11 @@
 //   node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-speech/W7-SPCH/record.ts rust/fixtures/sb-speech/W7-SPCH/cases.json
 // SB_SEED draws other inputs and records them with the cases of heldout-cases.ts alone (the
 // held-out fixture, heldout.json, is of SB_SEED=7001).
-import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { delimiter, join } from "node:path";
-import { pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson, pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 import { createLogger, getLogger } from "../../../../src/utils/logger.js";
 
 const seed = process.env["SB_SEED"] === undefined ? undefined : Number(process.env["SB_SEED"]);
@@ -21,11 +22,13 @@ mkdirSync(join(project, "sub"), { recursive: true });
 mkdirSync(join(project, "folder.ogg"), { recursive: true });
 mkdirSync(fake, { recursive: true });
 
-const script = (name: string, body: string) => {
-  writeFileSync(join(fake, name), `#!/bin/sh\n${body}`);
-  chmodSync(join(fake, name), 0o755);
-};
+// On Windows the stand-ins are `.exe`s that run these scripts, which name their folder with `/`.
+const windows = process.platform === "win32";
+const shFake = windows ? fake.replaceAll("\\", "/") : fake;
+const script = (name: string, body: string) => standIn(fake, name, body.replaceAll(fake, shFake));
 script("which", `cat "${fake}/which.out"\nexit $(cat "${fake}/which.code")\n`);
+// The original asks `where` on Windows.
+if (windows) script("where", `cat "${fake}/which.out"\nexit $(cat "${fake}/which.code")\n`);
 script(
   "ffmpeg",
   `for a; do echo "$a" >> "${fake}/ffmpeg.args"; if [ "$p" = "-i" ]; then cp "$a" "${fake}/ffmpeg.in"; fi; p=$a; done
@@ -40,16 +43,19 @@ cp "${fake}/ffmpeg.out" "$p"\n`,
 );
 process.env["PATH"] = `${fake}${delimiter}${process.env["PATH"]}`;
 
+/** On Windows a path under a marked folder is written with `/`, as `replay.rs` reads it back. */
+const slashes = (json: string): string =>
+  json.replace(/<(?:home|home-lower|cwd)>[^"]*/g, (path) => path.replaceAll("\\\\", "/"));
 const mask = <T>(value: T): T => {
   const text = JSON.stringify(value, (_, v) => (typeof v === "number" && Number.isNaN(v) ? "<NaN>" : v));
   if (text === undefined) return value;
-  return JSON.parse(
-    text
-      .replace(/\/[^"\\ ]*strada-stt-[A-Za-z0-9]{6}/g, "<stt>")
-      .split(home).join("<home>")
-      .split(home.toLowerCase()).join("<home-lower>")
-      .split(process.cwd()).join("<cwd>"),
-  ) as T;
+  const masked = text
+      // The temporary folder of a conversion, innermost, spelled with `/` or a doubled `\`.
+      .replace(/(?:[A-Za-z]:)?(?:\/|\\\\)(?:[^"\\ ]|\\\\)*strada-stt-[A-Za-z0-9]{6}/g, "<stt>")
+      .split(inJson(home)).join("<home>")
+      .split(inJson(home.toLowerCase())).join("<home-lower>")
+      .split(inJson(process.cwd())).join("<cwd>");
+  return JSON.parse(windows ? slashes(masked) : masked) as T;
 };
 
 let events: unknown[] = [];

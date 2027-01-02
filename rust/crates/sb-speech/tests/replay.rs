@@ -11,9 +11,6 @@
 mod support;
 
 use std::fs;
-// Unix only: the mode bit of the fakes.
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -47,19 +44,19 @@ fn set_up(home: &str) {
     for dir in ["proj/sub", "proj/folder.ogg", "fake-bin"] {
         fs::create_dir_all(format!("{home}/{dir}")).unwrap();
     }
-    // Unix only: `which` and `ffmpeg` are `#!/bin/sh` fakes.
-    #[cfg(unix)]
+    // `which` (`where` on Windows) and `ffmpeg` are stand-ins of `/bin/sh` scripts, which name
+    // their folder with `/`.
     {
-        let fake = format!("{home}/fake-bin");
+        let fake = format!("{home}/fake-bin").replace('\\', "/");
+        let dir = format!("{home}/fake-bin");
         let program = |name: &str, body: String| {
-            let path = format!("{fake}/{name}");
-            write(&path, format!("#!/bin/sh\n{body}").as_bytes());
-            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            sb_replay::stand_in(Path::new(&dir), name, &body).unwrap();
         };
-        program(
-            "which",
-            format!("cat \"{fake}/which.out\"\nexit $(cat \"{fake}/which.code\")\n"),
-        );
+        let which = format!("cat \"{fake}/which.out\"\nexit $(cat \"{fake}/which.code\")\n");
+        if cfg!(windows) {
+            program("where", which.clone());
+        }
+        program("which", which);
         program(
             "ffmpeg",
             format!(
@@ -101,7 +98,14 @@ impl World {
             ("HOME".to_owned(), self.home.clone()),
             ("STRADA_HOME".to_owned(), format!("{}/.strada", self.home)),
             ("TMPDIR".to_owned(), self.home.clone()),
-            ("PATH".to_owned(), format!("{}/fake-bin:{path}", self.home)),
+            (
+                "PATH".to_owned(),
+                format!(
+                    "{}/fake-bin{}{path}",
+                    self.home,
+                    if cfg!(windows) { ';' } else { ':' }
+                ),
+            ),
         ];
         if let Some(vars) = vars.as_object() {
             for (key, value) in vars.iter() {
@@ -121,11 +125,24 @@ impl World {
         let home = &self.home;
         let mut shown = stringify_value(value);
         // The temporary folder of a conversion first: it is innermost.
-        while let Some(at) = shown.find("/strada-stt-") {
-            let from = shown[..at].rfind(['"', '\\', ' ']).map_or(0, |i| i + 1);
+        while let Some(at) = shown.find("strada-stt-") {
+            // Back to the path's start: `/` or a doubled `\` go on, anything else of JSON stops.
+            let bytes = shown.as_bytes();
+            let mut from = at;
+            while from > 0 && !matches!(bytes[from - 1], b'"' | b' ') {
+                if bytes[from - 1] != b'\\' {
+                    from -= 1;
+                } else if from > 1 && bytes[from - 2] == b'\\' {
+                    from -= 2;
+                } else {
+                    break;
+                }
+            }
             // A JSON escape's own letter stays before the path.
-            let from = from + shown[from..at].find('/').unwrap_or(0);
-            let end = at + "/strada-stt-".len() + 6;
+            let path = &shown[from..at];
+            let drive = path.find(':').map(|colon| colon - 1);
+            from += drive.or_else(|| path.find('/')).unwrap_or(0);
+            let end = at + "strada-stt-".len() + 6;
             shown.replace_range(from..end, "<stt>");
         }
         // As a JSON text spells them: a Windows path has its `\` doubled there.
@@ -507,10 +524,6 @@ fn replay(file: &str) {
         home,
     };
     let mut cases = sb_replay::load_here(&path).unwrap();
-    // Left out on Windows, not run: these ops run the `/bin/sh` fakes of `which` and `ffmpeg`.
-    cases.retain(|case| {
-        !(cfg!(windows) && matches!(case.op.as_str(), "local" | "incoming" | "ticks"))
-    });
     assert!(!cases.is_empty(), "{}: no cases", path.display());
     if cfg!(windows) {
         // Left out on Windows: `util.inspect` cut the path in the message at a length that this

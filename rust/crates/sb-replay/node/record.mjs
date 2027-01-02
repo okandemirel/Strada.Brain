@@ -44,6 +44,8 @@ try {
       TZ: tz,
       LANG: "en_US.UTF-8",
       SB_REPLAY_OUT: out,
+      // The launcher of `standin.mjs`, on Windows.
+      ...(process.env.SB_STANDIN === undefined ? {} : { SB_STANDIN: process.env.SB_STANDIN }),
       // Draws other inputs than the fixture holds, to check a port against ones it never saw.
       ...(process.env.SB_SEED === undefined ? {} : { SB_SEED: process.env.SB_SEED }),
     },

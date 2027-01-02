@@ -11,6 +11,7 @@ mod root_mask;
 pub mod schema;
 pub mod shadow;
 pub mod sink;
+mod stand_in;
 mod stored;
 mod temp;
 
@@ -21,6 +22,7 @@ use std::path::Path;
 
 pub use diff::{Difference, first_difference};
 pub use root_mask::mask_root;
+pub use stand_in::stand_in;
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
 pub use stored::{PACK_OVER, exists, leaked, list, read, read_to_string};

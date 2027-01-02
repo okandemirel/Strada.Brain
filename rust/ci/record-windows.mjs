@@ -61,6 +61,8 @@ const RECORDERS = [
   // The golden runs are one JSON array, not cases by line: recorded whole and compared by a reader.
   ["sb-testkit/W10-ITG2", "record.ts", "golden", undefined, { whole: true }],
   ["sb-testkit/W10-ITG2", "heldout-record.ts", "heldout", undefined, { whole: true }],
+  ["sb-speech/W7-SPCH", "record.ts", "cases"],
+  ["sb-speech/W7-SPCH", "record.ts", "heldout", "7001"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 900_000;
@@ -101,6 +103,17 @@ if (windows) {
   mkdirSync(stubs);
   for (const name of ["gh", "npm", "claude", "codex"]) {
     writeFileSync(join(stubs, `${name}.cmd`), `@echo ${name} %*>> "${called}"\r\n@exit /b 99\r\n`);
+  }
+  // The launcher that runs a `/bin/sh` stand-in (`sb-replay/node/standin.rs`).
+  if (git !== undefined) {
+    const exe = join(temp, "launcher.exe");
+    const sh = join(git, "..", "usr", "bin", "sh.exe");
+    const built = spawnSync("rustc", [join(repository, "rust/crates/sb-replay/node/standin.rs"), "--edition", "2024", "-o", exe], {
+      stdio: "inherit",
+      env: { ...process.env, SB_SH: sh },
+    });
+    if (built.status === 0 && existsSync(sh)) setEnv("SB_STANDIN", exe);
+    else say("no stand-in launcher: the cases that run a script are not recorded");
   }
   const root = process.env.SystemRoot;
   const system = root === undefined ? [] : [join(root, "System32"), root];
