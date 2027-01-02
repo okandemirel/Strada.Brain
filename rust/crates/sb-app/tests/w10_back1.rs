@@ -71,7 +71,6 @@ fn main() {
     match std::env::var("SB_BACK1").as_deref() {
         Ok("chain") => chain::all(),
         Ok("lock") => lock::all(),
-        Ok("lock-shared") => lock::two_starts_that_share_a_port(100),
         Ok("pending") => pending::all(),
         Ok("rows") => rows::all(),
         Ok("soak") => soak::run(),

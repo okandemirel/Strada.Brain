@@ -274,36 +274,3 @@ pub fn all() {
     a_lock_of_another_host();
     two_starts_at_once(2);
 }
-
-/// Not part of [`all`]: what the two starts of one moment answer when they share a dashboard port.
-pub fn two_starts_that_share_a_port(rounds: usize) {
-    for (a, b) in [(Engine::Node, Engine::Node), (Engine::Rust, Engine::Rust)] {
-        for round in 0..rounds {
-            let place = Place::new();
-            let args = ["start", "--channel", "web"];
-            let mut one = Process::spawn(place.command(a, "project", free_port(), &args));
-            let mut two = Process::spawn(place.command(b, "project", free_port(), &args));
-            let began = std::time::Instant::now();
-            while one.ended().is_none()
-                && two.ended().is_none()
-                && began.elapsed() < sb_replay::shadow::PATIENCE
-            {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            let said = |p: &mut Process| {
-                let code = p.ended();
-                let words = p.stderr() + &p.stdout();
-                let line = words
-                    .lines()
-                    .find(|l| l.contains("already") || l.contains("taking over"))
-                    .map(masked);
-                format!("{code:?} {line:?}")
-            };
-            println!(
-                "SHARED {a:?}/{b:?} {round}: {} | {}",
-                said(&mut one),
-                said(&mut two)
-            );
-        }
-    }
-}

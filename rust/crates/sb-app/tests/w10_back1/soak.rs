@@ -116,22 +116,24 @@ struct Running {
     chat: WebOf,
 }
 
-fn start(place: &Place, engine: Engine) -> Running {
+/// The daemon, and how long its vaults took: time that is none of the run's.
+fn start(place: &Place, engine: Engine) -> (Running, Duration) {
     let web = world::free_port();
     let args = ["start", "--channel", "web", "--daemon"];
     let mut daemon = Process::spawn(place.command(engine, "project", web, &args));
     daemon.up(web);
-    indexed(&daemon);
-    Running {
+    let waited = indexed(&daemon);
+    let running = Running {
         daemon,
         web,
         chat: Web::connect(web),
-    }
+    };
+    (running, waited)
 }
 
 /// The daemon reads the install folder into its vault after it has started, for minutes on a busy
 /// machine, and holds more from the moment it is done. The traffic and the figures wait for that.
-fn indexed(daemon: &Process) {
+fn indexed(daemon: &Process) -> Duration {
     let from = Instant::now();
     loop {
         let said = daemon.stdout();
@@ -152,6 +154,7 @@ fn indexed(daemon: &Process) {
         "start-up indexing done after {} s",
         from.elapsed().as_secs()
     );
+    from.elapsed()
 }
 
 /// Stops it; what it said at the level of an error. With `SB_SOAK_OUT`, all it said is added to
@@ -211,12 +214,12 @@ pub fn run() {
     say(&format!("soak: {minutes} minutes, engine {asked}"));
     say("minute\tengine\topen_files\tmemory_kb\thome_bytes\tmessages\ttasks");
 
-    let mut running = start(&place, engine);
+    let (mut running, _) = start(&place, engine);
     let mut samples: Vec<Sample> = Vec::new();
     let mut errors = Vec::new();
     let mut wrong: Vec<String> = Vec::new();
     let mut messages = 0u64;
-    let started = Instant::now();
+    let mut started = Instant::now();
     for minute in 1..=minutes {
         while started.elapsed() < Duration::from_secs(minute * 60) {
             messages += 1;
@@ -249,7 +252,9 @@ pub fn run() {
                 Engine::Rust => Engine::Node,
                 Engine::Node => Engine::Rust,
             };
-            running = start(&place, engine);
+            let waited;
+            (running, waited) = start(&place, engine);
+            started += waited;
         }
     }
     running.daemon.quiet(Duration::from_secs(3));

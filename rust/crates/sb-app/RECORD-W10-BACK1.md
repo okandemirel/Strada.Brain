@@ -146,8 +146,8 @@ are asked for by name.
     them did not cover.
   - 28, `delegation`: the same folders under another number. A folder was named by the rank of its
     random id; it is now named by what it holds.
-  - 4, `project`: the order in which two folders side by side are listed is not the same in every run
-    of Node. The script's two classes now lie in one folder.
+  - 4, `project`: two runs of one engine listed two sibling folders in different orders. The script's
+    two classes now lie in one folder.
   - 3, `chat` and `cancel`: the model catalogue Node wrote after the Rust daemon was killed is empty.
     Not seen again in 111 kills at these statements; the cause is not established.
 - After them, `chat`, each point once, all the same: 148 file points that were reached, 134 `ALTER`,
@@ -165,9 +165,8 @@ are asked for by name.
 - `pending` started the same engine a third time; it now changes back.
 - Every `CREATE`, `ALTER` and `PRAGMA` text of the original was held against the port's: only the
   four left-out tables and their indexes are missing (`solutions`, `evolution_proposals`,
-  `patterns`, `digest_state`). Node makes them on open. Nothing reads rows of them: of the four the
-  original's daemon writes `evolution_proposals` alone, whose rows for artifacts the Rust engine
-  made stay missing (W5-15).
+  `patterns`, `digest_state`). Node makes them on open. Of the four the original's daemon writes
+  `evolution_proposals` alone; its rows for artifacts the Rust engine made stay missing (W5-15).
 - The recorded cases were drawn again with three other seeds; the port answered each as recorded.
 
 ## Files
@@ -176,28 +175,30 @@ are asked for by name.
 |---|---|
 | `rust/crates/sb-app/Cargo.toml` | 5 |
 | `rust/crates/sb-app/src/main.rs` | 31 |
-| `rust/crates/sb-app/tests/w10_back1.rs` | 87 |
+| `rust/crates/sb-app/tests/w10_back1.rs` | 94 |
 | `rust/crates/sb-app/tests/w10_back1/chain.rs` | 115 |
 | `rust/crates/sb-app/tests/w10_back1/common.rs` | 64 |
 | `rust/crates/sb-app/tests/w10_back1/compare.rs` | 256 |
-| `rust/crates/sb-app/tests/w10_back1/daemons.rs` | 417 |
+| `rust/crates/sb-app/tests/w10_back1/daemons.rs` | 421 |
 | `rust/crates/sb-app/tests/w10_back1/files.rs` | 122 |
-| `rust/crates/sb-app/tests/w10_back1/kill.rs` | 378 |
+| `rust/crates/sb-app/tests/w10_back1/kill.rs` | 381 |
 | `rust/crates/sb-app/tests/w10_back1/lifecycle.rs` | 197 |
-| `rust/crates/sb-app/tests/w10_back1/lock.rs` | 212 |
+| `rust/crates/sb-app/tests/w10_back1/lock.rs` | 276 |
 | `rust/crates/sb-app/tests/w10_back1/pending.rs` | 359 |
 | `rust/crates/sb-app/tests/w10_back1/rows.rs` | 294 |
 | `rust/crates/sb-app/tests/w10_back1/scripts.rs` | 171 |
-| `rust/crates/sb-app/tests/w10_back1/soak.rs` | 302 |
+| `rust/crates/sb-app/tests/w10_back1/soak.rs` | 308 |
 | `rust/crates/sb-app/tests/w10_back1/whole.rs` | 166 |
 | `rust/crates/sb-app/tests/w10_back1_recorded.rs` | 192 |
 | `rust/crates/sb-app/tests/w10_cmp1/expected.rs` | 1 |
 | `rust/crates/sb-app/tests/w10_cmp1/script.rs` | 15 |
+| `rust/crates/sb-app/tests/w10_env1_reads.rs` | 4 |
 | `rust/crates/sb-learning/src/learning/storage/learning_storage/sql.rs` | 24 |
 | `rust/crates/sb-replay/node/crash.mjs` | 42 |
 | `rust/crates/sb-replay/src/crash.rs` | 22 |
 | `rust/crates/sb-replay/src/shadow/live.rs` | 18 |
 | `rust/crates/sb-replay/src/shadow/ws.rs` | 4 |
+| `rust/crates/sb-testkit/tests/golden_support/mod.rs` | 1 |
 | `rust/fixtures/sb-app/W10-BACK1/cases.json` | 25 |
 | `rust/fixtures/sb-app/W10-BACK1/ported-tests.txt` | 5 |
 | `rust/fixtures/sb-app/W10-BACK1/record.ts` | 104 |
@@ -206,7 +207,10 @@ Lower crates, additive: `sb-replay` crash trace (`SB_CRASH_TRACE`), points for p
 writes and names without their drawn part (`crash.mjs`), `Bench::drive_to_crash`, an interrupted socket read treated
 as a timeout; `sb-learning` the full-text index. Of another unit (W10-CMP1): `script.rs` got
 `SB_QUIET_MS` and `Web::open_as`; `expected.rs` lost the lines about the index, which is no longer
-left out.
+left out. For the same reason `sb-testkit`'s `golden_support` (W10-ITG2) no longer leaves it out, and
+`w10_env1_reads.rs` (W10-ENV1) lists `main.rs`, which starts itself again with its own environment.
+W10-PKG1's record says a Node command finds a native runtime only by the runtime lock: with the name
+`main.rs` now gives the daemon, the process list finds it too.
 
 No product code of this unit has an `async fn`, so there are no await points to list.
 
@@ -236,6 +240,12 @@ at c7d198c4 merged.
 - The long soak, whoever started this unit runs it.
 - macOS: the whole of `w10_back1`, the kills first. There the Rust daemon's plain file writes are no kill
   points, and open files are counted with `lsof`. Windows has no Rust engine.
-- The service, container and pm2 steps of the runbook were not executed.
-- Not run after the check's repairs: the statement points of `written`, `project` and `cancel`.
+
+## Not done
+
+- No step of the runbook was executed as written, for the shell install either: `scripts/backup.sh` was not
+  run between the engines. The tests do the change of engine itself on test homes.
+- Plain `cargo test` kills nothing; the kills are run by name.
+- The statement points of `written`, `project` and `cancel` were not run again after the check's repairs,
+  but for four of `project` (10 kills, all the same).
 - Not killed at: the delegation note file of each engine (`survey-the-project-….md`), whose name holds a hash.

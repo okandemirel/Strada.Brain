@@ -248,7 +248,7 @@ struct Job {
 /// Which times a point is stopped at. `SB_BACK1_POINTS` keeps the points whose name holds it.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Reach {
-    /// A few points of one script: what `cargo test` runs.
+    /// A few points of one script, for a short look: `SB_BACK1=kill-sample`.
     Sample,
     /// Every time of every point of the chat script; of the others (which reach the same
     /// statements, the project's some thousands of times) the first time.
