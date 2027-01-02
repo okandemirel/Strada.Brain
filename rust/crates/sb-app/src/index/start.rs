@@ -140,7 +140,9 @@ fn reload_env(cli: &Cli, wizard: &SetupWizard) -> Result<(), Leave> {
 }
 
 fn load(cli: &Cli) -> Result<Rc<sb_config::config::config_types::Config>, String> {
-    sb_config::config::config::load_config(Some(&cli.env())).map_err(|e| e.to_string())
+    // Kept, as the original keeps it: the dashboard's read scope finds the web identities
+    // through the cached configuration.
+    sb_config::config::config::load_process_config(&cli.env()).map_err(|e| e.to_string())
 }
 
 type Started = Pin<Box<dyn Future<Output = Result<(), Leave>>>>;

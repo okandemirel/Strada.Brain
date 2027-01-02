@@ -253,6 +253,21 @@ impl ConfigCache {
         Ok(config)
     }
 
+    /// `loadConfig()` with no override, where `env` is the process environment: the cached
+    /// configuration, or the one read from `env` and cached.
+    pub fn load_process(
+        &self,
+        env: &Env,
+        host: impl FnOnce() -> Host,
+    ) -> Result<Rc<Config>, ConfigError> {
+        if let Some(cached) = self.get() {
+            return Ok(cached);
+        }
+        let config = Rc::new(load(Some(env), &host())?);
+        *self.cached.borrow_mut() = Some(Rc::clone(&config));
+        Ok(config)
+    }
+
     pub fn reset(&self) {
         *self.cached.borrow_mut() = None;
     }
@@ -270,6 +285,14 @@ thread_local! {
 pub fn load_config(env_override: Option<&Env>) -> Result<Rc<Config>, ConfigError> {
     dotenv_check()?;
     CACHE.with(|cache| cache.load(env_override, process_host))
+}
+
+/// The original's `loadConfig()` with no override in a program that hands its environment
+/// over as a map (`.env` laid over the process environment). What it returns is what
+/// [`get_cached_config`] gives from then on.
+pub fn load_process_config(env: &Env) -> Result<Rc<Config>, ConfigError> {
+    dotenv_check()?;
+    CACHE.with(|cache| cache.load_process(env, process_host))
 }
 
 /// `loadConfigSafe()`: the message instead of an error.

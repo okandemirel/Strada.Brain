@@ -35,6 +35,9 @@ mod daemons;
 #[path = "w10_back1/files.rs"]
 mod files;
 #[cfg(unix)]
+#[path = "w10_back1/goals.rs"]
+mod goals;
+#[cfg(unix)]
 #[path = "w10_back1/kill.rs"]
 mod kill;
 #[cfg(unix)]
@@ -70,6 +73,7 @@ fn main() {
     whole::an_index_that_was_not_kept_is_found();
     match std::env::var("SB_BACK1").as_deref() {
         Ok("chain") => chain::all(),
+        Ok("goals") => goals::all(),
         Ok("lock") => lock::all(),
         Ok("pending") => pending::all(),
         Ok("rows") => rows::all(),
@@ -86,6 +90,7 @@ fn main() {
             lock::all();
             lifecycle::all();
             pending::all();
+            goals::all();
         }
     }
 }
