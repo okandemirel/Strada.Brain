@@ -60,9 +60,16 @@ fn node_value(node: &GoalNode) -> Value {
     };
     let text = |s: &JsString| Value::String(s.clone());
     set("id", Value::from(node.id.as_str()));
-    set("parentId", node.parent_id.as_deref().map_or(Value::Null, Value::from));
+    set(
+        "parentId",
+        node.parent_id.as_deref().map_or(Value::Null, Value::from),
+    );
     set("task", text(&node.task));
-    let depends: Vec<Value> = node.depends_on.iter().map(|d| Value::from(d.as_str())).collect();
+    let depends: Vec<Value> = node
+        .depends_on
+        .iter()
+        .map(|d| Value::from(d.as_str()))
+        .collect();
     set("dependsOn", Value::from(depends));
     set("depth", Value::Number(node.depth));
     set("status", Value::from(node.status.as_str()));
@@ -100,7 +107,10 @@ fn tree_value(tree: &GoalTree) -> Value {
     };
     set("rootId", Value::from(tree.root_id.as_str()));
     set("sessionId", Value::from(tree.session_id.as_str()));
-    set("taskDescription", Value::String(tree.task_description.clone()));
+    set(
+        "taskDescription",
+        Value::String(tree.task_description.clone()),
+    );
     let nodes: Vec<Value> = tree.nodes.iter().map(|(_, n)| node_value(n)).collect();
     set("nodes", Value::from(nodes));
     set("createdAt", Value::Number(tree.created_at));
@@ -131,9 +141,8 @@ fn open(home: &str, path: &str) -> Store {
 impl Store {
     /// What the port reads, in the driver's shape, and the file's checks.
     fn read(&self) -> Value {
-        let list = |trees: Vec<GoalTree>| {
-            Value::from(trees.iter().map(tree_value).collect::<Vec<_>>())
-        };
+        let list =
+            |trees: Vec<GoalTree>| Value::from(trees.iter().map(tree_value).collect::<Vec<_>>());
         let sessions: Vec<Value> = SESSIONS
             .iter()
             .map(|s| list(self.storage.get_trees_by_session(s).unwrap()))
@@ -149,13 +158,13 @@ impl Store {
             .unwrap();
         let mut out = Object::new();
         out.insert("sessions", Value::from(sessions));
-        out.insert("interrupted",
+        out.insert(
+            "interrupted",
             list(self.storage.get_interrupted_trees().unwrap()),
         );
-        out.insert("check",
-            check[0].get("integrity_check").cloned().unwrap(),
-        );
-        out.insert("foreign",
+        out.insert("check", check[0].get("integrity_check").cloned().unwrap());
+        out.insert(
+            "foreign",
             Value::from(foreign.into_iter().map(Value::Object).collect::<Vec<_>>()),
         );
         Value::Object(out)
@@ -177,7 +186,13 @@ fn the_original_reads_and_updates_what_the_port_wrote() {
     let store = open(&home, &file);
 
     let mut failed = after(
-        goal("p-fail", Some("p-root"), "Fails — “ünlü” 🎯", 1.0, GoalStatus::Failed),
+        goal(
+            "p-fail",
+            Some("p-root"),
+            "Fails — “ünlü” 🎯",
+            1.0,
+            GoalStatus::Failed,
+        ),
         &["p-done"],
     );
     failed.error = Some("it broke".into());

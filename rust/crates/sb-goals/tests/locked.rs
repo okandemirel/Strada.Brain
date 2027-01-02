@@ -23,8 +23,20 @@ fn tree(root: &str) -> GoalTree {
         root,
         &format!("Tree {root}"),
         vec![
-            goal(root, None, &format!("Task {root}"), 0.0, GoalStatus::Pending),
-            goal(&child, Some(root), &format!("Task {child}"), 1.0, GoalStatus::Pending),
+            goal(
+                root,
+                None,
+                &format!("Task {root}"),
+                0.0,
+                GoalStatus::Pending,
+            ),
+            goal(
+                &child,
+                Some(root),
+                &format!("Task {child}"),
+                1.0,
+                GoalStatus::Pending,
+            ),
         ],
     );
     tree.session_id = "s".to_owned();
@@ -89,8 +101,8 @@ fn holder(file: &str, ms: u64) -> impl FnOnce() {
 
 #[test]
 fn a_locked_goals_database_is_waited_for_and_refused_as_by_the_original() {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-app/W12-BACK1/locked.json");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/W12-BACK1/locked.json");
     let cases = sb_replay::load(&fixture).unwrap();
     assert_eq!(cases.len(), 6);
     for case in cases {
