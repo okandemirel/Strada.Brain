@@ -99,8 +99,8 @@ The four dotnet cases of `file-build-flow` (`LOCAL_DOTNET_TESTS`) and the Unity 
 (`LOCAL_UNITY_FIXTURE_TESTS`) were not run here; they are `#[ignore]`d and read as ignored. The
 Unity body has only been compiled. Nothing ran on macOS. To run them, from `rust/`:
 
-- `cargo test -p sb-app --test w10_itg2_flows build_result_handling_real_dotnet_build -- --ignored`
-- `cargo test -p sb-app --test w10_itg2_flows compiles_in_unity -- --ignored`
+- `LOCAL_DOTNET_TESTS=1 cargo test -p sb-app --test w10_itg2_flows build_result_handling_real_dotnet_build -- --ignored`
+- `LOCAL_UNITY_FIXTURE_TESTS=1 cargo test -p sb-app --test w10_itg2_flows compiles_in_unity -- --ignored`
 
 ## Gates
 

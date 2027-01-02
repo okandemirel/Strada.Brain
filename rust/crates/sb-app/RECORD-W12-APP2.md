@@ -26,7 +26,7 @@
 | F84.3 | repaired | `sb-acceptance/tests/visual_conformance_usage.rs` and `acceptance_author_usage.rs` over the harness, asserting input, output and daily tokens and each cost row as the originals do; dev-dependency on sb-testkit. `replay_view.rs` keeps its own. With the ledger's daily count removed (accounting.rs) all four billing suites fail. |
 | W6-ACC2.3 | repaired | The same work as F84.3. |
 | F57.1 | repaired | Both tests import `DEFAULT_TASK_INACTIVITY_TIMEOUT_MS` from sb-config (`config_types/defaults.rs`). |
-| F57.2 | test added | `sb-app/tests/w12_app2_phase_write_readers.rs`, the three cases over sb-engine, sb-turn and every product source; seen to fail with a raw read and a count over the made calls added. Rows of `fixtures/sb-kernel/W5-KRN1/ported-tests.txt` updated. |
+| F57.2 | test added | `sb-app/tests/w12_app2_phase_write_readers.rs`, the three cases over sb-engine, sb-turn and every product source; seen to fail with a raw read and a count over the made calls added. The original counts two `tool.started` sites; the port has one, both of its turns going through `tool_turn`. Rows of `fixtures/sb-kernel/W5-KRN1/ported-tests.txt` updated. |
 | F324.3 | repaired | `sb_replay::tool_failure_env` (a folder per process under the temp folder) in the support code of sb-agent and sb-orchestrate tests; `.cargo/config.toml` is untouched. With `HOME` an empty folder, the tests of sb-agent, sb-app and sb-orchestrate left 13 files in its `.strada/tool-failures` before, all from sb-agent and sb-orchestrate; those two leave none now. |
 
 ## F220.3: what remains
