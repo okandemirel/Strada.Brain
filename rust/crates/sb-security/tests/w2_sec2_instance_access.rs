@@ -2,7 +2,8 @@
 //! case that calls it classifies hand-built results of what it gives (see ported-tests.txt).
 
 use sb_contracts::channels::web::instance_access::{InstanceFacts, InstanceRole};
-use sb_contracts::tasks::types::{ClassificationResult, ParsedCommand, TaskCommand};
+use sb_contracts::tasks::types::{ClassificationResult, TaskCommand};
+use sb_goals::tasks::command_detector::{Detection, detect_command};
 use sb_js::len16;
 use sb_security::channels::web::instance_access::{
     AccessCode, AccessDecision, AccessRequest, CommandAuthorization, InstanceActor,
@@ -693,25 +694,13 @@ fn classifies_every_command_the_product_has() {
     }
 }
 
-/// What `detectCommand` gives for a line that starts with a command word: the other words.
-/// It stands in for the detector, which is not ported.
-fn detected(command: TaskCommand, args: &[&str]) -> ClassificationResult {
-    ClassificationResult::Command(ParsedCommand {
-        command,
-        args: args.iter().map(|a| (*a).to_owned()).collect(),
-    })
-}
-
 #[test]
 fn classifies_what_the_detector_actually_parses_out_of_a_typed_line() {
-    for parsed in [
-        // "/daemon stop"
-        detected(TaskCommand::Daemon, &["stop"]),
-        // "/model pin openai/gpt-5"
-        detected(TaskCommand::Model, &["pin", "openai/gpt-5"]),
-    ] {
-        let ClassificationResult::Command(parsed) = parsed else {
-            panic!("not a command");
+    for line in ["/daemon stop", "/model pin openai/gpt-5"] {
+        let Detection::Classified(ClassificationResult::Command(parsed)) =
+            detect_command(&line.into())
+        else {
+            panic!("not a command: {line}");
         };
         let args: Vec<&str> = parsed.args.iter().map(String::as_str).collect();
         assert_eq!(surface_of(parsed.command, &args), Some("instance:control"));

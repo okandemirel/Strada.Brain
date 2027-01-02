@@ -32,6 +32,7 @@ libc.workspace = true
 
 [dev-dependencies]
 sb-security = { path = ".", features = ["test-hooks"] }
+sb-goals = { path = "../sb-goals" }
 sb-replay.workspace = true
 
 [lints]

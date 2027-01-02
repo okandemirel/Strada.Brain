@@ -2786,6 +2786,7 @@ dependencies = [
  "openssl-sys",
  "sb-config",
  "sb-contracts",
+ "sb-goals",
  "sb-js",
  "sb-log",
  "sb-replay",
