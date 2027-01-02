@@ -3,6 +3,8 @@
 //! process's implementations are in the submodules.
 
 pub mod app;
+pub mod console;
+pub mod dial;
 pub mod encode;
 pub mod http;
 pub mod socket;

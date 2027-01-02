@@ -16,11 +16,14 @@ use sb_rt::{
 };
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
-use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::error::ProtocolError;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
+use tokio_tungstenite::tungstenite::{Error as SocketError, Message};
 
+use super::console::{self, Level, RECEIVER};
+use super::dial;
 use super::value::read;
 use super::web::WebClient;
 use super::{Call, SlackError, member};
@@ -105,11 +108,16 @@ async fn open_stream(url: &str, agent: Option<&EnvProxyAgent>) -> Result<Stream,
             .map_err(|e| e.to_string())?;
         return Ok(Stream(Box::new(Shared(socket))));
     }
-    let tcp = tokio::net::TcpStream::connect((host.trim_matches(['[', ']']), port))
+    let bare = host.trim_matches(['[', ']']);
+    let found = dial::lookup(bare, port)
         .await
-        .map_err(|e| match e.kind() {
-            std::io::ErrorKind::ConnectionRefused => format!("connect ECONNREFUSED {host}:{port}"),
-            _ => format!("getaddrinfo ENOTFOUND {host}"),
+        .ok_or_else(|| format!("getaddrinfo ENOTFOUND {bare}"))?;
+    let tcp = dial::connect(found, port, None)
+        .await
+        .map_err(|mut failed| match failed.len() {
+            1 => failed.remove(0),
+            // Node's `AggregateError` of several has no message.
+            _ => String::new(),
         })?;
     if !secure {
         return Ok(Stream(Box::new(tcp)));
@@ -119,13 +127,53 @@ async fn open_stream(url: &str, agent: Option<&EnvProxyAgent>) -> Result<Stream,
     let tls = tokio_rustls::TlsConnector::from(std::sync::Arc::new(config))
         .connect(name, tcp)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| match sb_net::net::request_fault(&e, &host, true) {
+            Some((message, _)) => message,
+            None => e.to_string(),
+        })?;
     Ok(Stream(Box::new(tls)))
+}
+
+/// What `ws` says of a socket's failure; nothing where it only ends.
+fn ws_message(error: &SocketError) -> Option<String> {
+    let invalid = |what: &str| Some(format!("Invalid WebSocket frame: {what}"));
+    match error {
+        SocketError::Http(response) => Some(format!(
+            "Unexpected server response: {}",
+            response.status().as_u16()
+        )),
+        SocketError::Protocol(ProtocolError::ResetWithoutClosingHandshake) => None,
+        SocketError::Protocol(ProtocolError::HandshakeIncomplete) => {
+            Some("socket hang up".to_owned())
+        }
+        SocketError::Protocol(ProtocolError::NonZeroReservedBits) => {
+            invalid("RSV2 and RSV3 must be clear")
+        }
+        SocketError::Protocol(ProtocolError::InvalidOpcode(code)) => {
+            invalid(&format!("invalid opcode {code}"))
+        }
+        SocketError::Protocol(ProtocolError::MaskedFrameFromServer) => {
+            invalid("MASK must be clear")
+        }
+        SocketError::Protocol(ProtocolError::FragmentedControlFrame) => invalid("FIN must be set"),
+        SocketError::Utf8(_) => invalid("invalid UTF-8 sequence"),
+        SocketError::Capacity(_) => Some("Max payload size exceeded".to_owned()),
+        SocketError::Io(error) => match error.kind() {
+            std::io::ErrorKind::ConnectionReset => Some("read ECONNRESET".to_owned()),
+            std::io::ErrorKind::BrokenPipe => Some("write EPIPE".to_owned()),
+            std::io::ErrorKind::UnexpectedEof => None,
+            _ => Some(error.to_string()),
+        },
+        SocketError::ConnectionClosed | SocketError::AlreadyClosed => None,
+        other => Some(other.to_string()),
+    }
 }
 
 /// The connection under way.
 struct Link {
     generation: u64,
+    /// The name of the socket's logger.
+    logger: Rc<str>,
     writer: Option<UnboundedSender<Message>>,
     /// Ends the read of a socket whose close is not answered.
     drop_socket: AbortController,
@@ -151,6 +199,8 @@ struct State {
 }
 
 struct Inner {
+    /// The name of the client's logger.
+    logger: String,
     web: WebClient,
     agent: Option<EnvProxyAgent>,
     on_envelope: OnEnvelope,
@@ -165,6 +215,7 @@ impl SocketModeClient {
     /// `web` carries the app token and the client's own retry policy.
     pub fn new(web: WebClient, agent: Option<EnvProxyAgent>, on_envelope: OnEnvelope) -> Self {
         Self(Rc::new(Inner {
+            logger: console::socket_mode_name("SocketModeClient"),
             web,
             agent,
             on_envelope,
@@ -223,6 +274,22 @@ impl SocketModeClient {
         }
     }
 
+    /// `this.logger.error`.
+    fn complain(&self, text: &str) {
+        console::line(Level::Error, &self.0.logger, text);
+    }
+
+    /// A `ws` error: the socket's own line and the one of the client's `error` event.
+    fn socket_failed(&self, logger: &str, message: &str) {
+        let text = format!("WebSocket error occurred: {message}");
+        console::line(Level::Error, logger, &text);
+        let shown = match message {
+            "" => "Error".to_owned(),
+            message => format!("Error: {message}"),
+        };
+        self.complain(&format!("WebSocket error! {shown}"));
+    }
+
     /// `retrieveWSSURL`.
     async fn retrieve_url(self) -> Result<String, SlackError> {
         loop {
@@ -242,13 +309,19 @@ impl SocketModeClient {
                             self.0.state.borrow_mut().failures = 0;
                             return Ok(url);
                         }
-                        None => SlackError::new(
-                            "apps.connections.open did not return a URL! (response: [object Object])",
-                        ),
+                        None => {
+                            let message = "apps.connections.open did not return a URL! (response: [object Object])";
+                            self.complain(message);
+                            SlackError::new(message)
+                        }
                     }
                 }
                 Err(error) => error,
             };
+            self.complain(&format!(
+                "Failed to retrieve a new WSS URL (error: Error: {})",
+                error.message
+            ));
             let unrecoverable = match error.code.as_deref() {
                 Some("slack_webapi_platform_error") => UNRECOVERABLE
                     .iter()
@@ -288,12 +361,14 @@ impl SocketModeClient {
     /// Opens the socket and reads it to its end.
     async fn connection(&self, url: String) {
         let drop_socket = AbortController::new();
+        let logger: Rc<str> = console::socket_mode_name("SlackWebSocket").into();
         let generation = {
             let mut state = self.0.state.borrow_mut();
             state.generation += 1;
             state.started = true;
             state.link = Some(Link {
                 generation: state.generation,
+                logger: logger.clone(),
                 writer: None,
                 drop_socket: drop_socket.clone(),
                 ping_interval: None,
@@ -307,7 +382,7 @@ impl SocketModeClient {
         };
         let this = self.clone();
         let _ = abortable(
-            async move { this.read(url, generation).await },
+            async move { this.read(url, generation, logger).await },
             drop_socket.signal(),
         )
         .await;
@@ -322,9 +397,10 @@ impl SocketModeClient {
         }
     }
 
-    async fn read(&self, url: String, generation: u64) {
-        let Ok(stream) = open_stream(&url, self.0.agent.as_ref()).await else {
-            return;
+    async fn read(&self, url: String, generation: u64, logger: Rc<str>) {
+        let stream = match open_stream(&url, self.0.agent.as_ref()).await {
+            Ok(stream) => stream,
+            Err(message) => return self.socket_failed(&logger, &message),
         };
         let Ok(request) = url.as_str().into_client_request() else {
             return;
@@ -334,25 +410,47 @@ impl SocketModeClient {
             .max_frame_size(Some(MAX_PAYLOAD));
         let opened =
             tokio_tungstenite::client_async_with_config(request, stream.0, Some(limits)).await;
-        let Ok((socket, _)) = opened else {
-            return;
+        let socket = match opened {
+            Ok((socket, _)) => socket,
+            Err(error) => {
+                if let Some(message) = ws_message(&error) {
+                    self.socket_failed(&logger, &message);
+                }
+                return;
+            }
         };
         let (mut sink, mut source) = socket.split();
         let (writer, mut queued) = unbounded_channel::<Message>();
+        let this = self.clone();
         drop(start(async move {
             while let Some(message) = queued.recv().await {
-                if sink.send(message).await.is_err() {
+                let data = matches!(message, Message::Text(_));
+                if let Err(error) = sink.send(message).await {
+                    if data && let Some(why) = ws_message(&error) {
+                        this.complain(&format!(
+                            "Failed to send a WebSocket message (error: Error: {why})"
+                        ));
+                    }
                     break;
                 }
             }
         }));
         self.with_link(generation, |link| link.writer = Some(writer));
-        self.monitor_pings(generation);
+        self.monitor_pings(generation, &logger);
 
-        while let Some(Ok(message)) = source.next().await {
+        while let Some(received) = source.next().await {
+            let message = match received {
+                Ok(message) => message,
+                Err(error) => {
+                    if let Some(why) = ws_message(&error) {
+                        self.socket_failed(&logger, &why);
+                    }
+                    break;
+                }
+            };
             match message {
                 Message::Text(text) => self.receive(text.as_str()),
-                Message::Ping(_) => self.expect_ping(generation),
+                Message::Ping(_) => self.expect_ping(generation, &logger),
                 Message::Pong(_) => {
                     self.with_link(generation, |link| link.last_pong = Some(date_now()));
                 }
@@ -389,13 +487,22 @@ impl SocketModeClient {
                     }));
                 }
             }
-            None => link.drop_socket.abort(AbortReason::Aborted),
+            None => {
+                let logger = link.logger.clone();
+                link.drop_socket.abort(AbortReason::Aborted);
+                drop(state);
+                self.socket_failed(
+                    &logger,
+                    "WebSocket was closed before the connection was established",
+                );
+            }
         }
     }
 
     /// `monitorPingToSlack`.
-    fn monitor_pings(&self, generation: u64) {
+    fn monitor_pings(&self, generation: u64, logger: &Rc<str>) {
         let this = self.clone();
+        let logger = logger.clone();
         let interval = set_interval(CLIENT_PING_TIMEOUT_MS / 3.0, move || {
             let now = date_now();
             let mut invalid = false;
@@ -419,6 +526,11 @@ impl SocketModeClient {
                 }
             });
             if invalid {
+                console::line(
+                    Level::Warn,
+                    &logger,
+                    "A pong wasn't received from the server before the timeout of 5000ms!",
+                );
                 this.close_socket();
             }
         });
@@ -426,9 +538,16 @@ impl SocketModeClient {
     }
 
     /// The server's next ping is due within 30 seconds.
-    fn expect_ping(&self, generation: u64) {
-        let this = self.clone();
-        let timer = set_timeout(SERVER_PING_TIMEOUT_MS, move || this.close_socket());
+    fn expect_ping(&self, generation: u64, logger: &Rc<str>) {
+        let (this, logger) = (self.clone(), logger.clone());
+        let timer = set_timeout(SERVER_PING_TIMEOUT_MS, move || {
+            console::line(
+                Level::Warn,
+                &logger,
+                "A ping wasn't received from the server before the timeout of 30000ms!",
+            );
+            this.close_socket();
+        });
         self.with_link(generation, |link| {
             if let Some(old) = link.ping_timeout.replace(timer) {
                 old.clear();
@@ -470,6 +589,11 @@ impl SocketModeClient {
                 let done: Call<()> = Task::pending();
                 // A second `ack` is ignored.
                 if acked.replace(true) {
+                    console::line(
+                        Level::Warn,
+                        RECEIVER,
+                        "ack() has already been called. Additional calls will be ignored and may lead to errors in other receivers.",
+                    );
                     done.settle(Ok(()));
                 } else {
                     done.settle(this.send(&envelope_id, response));
@@ -491,9 +615,13 @@ impl SocketModeClient {
             SlackError::coded(message, "slack_socket_mode_no_reply_received_error")
         };
         if !state.started {
+            self.complain("Failed to send a message as the client is not connected");
             return Err(refused("not connected"));
         }
-        let not_ready = || refused("not ready");
+        let not_ready = || {
+            self.complain("Failed to send a message as the client has no active connection");
+            refused("not ready")
+        };
         let writer = state
             .link
             .as_ref()

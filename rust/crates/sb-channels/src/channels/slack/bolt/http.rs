@@ -18,6 +18,7 @@ use sb_rt::{
 };
 use sha2::{Digest, Sha256};
 
+use super::console::{self, Level, RECEIVER};
 use super::encode::parse_form;
 use super::value::{is_truthy, reading};
 use super::{Ack, Call, ListenOptions, SlackError, member};
@@ -193,6 +194,14 @@ impl HttpReceiver {
             return empty(StatusCode::INTERNAL_SERVER_ERROR);
         };
         if request.method() != Method::POST || url.path() != ENDPOINT {
+            console::line(
+                Level::Info,
+                RECEIVER,
+                &format!(
+                    "Unhandled HTTP request ({}) made to {target}",
+                    request.method()
+                ),
+            );
             return empty(StatusCode::NOT_FOUND);
         }
         // Node joins the values of a header that comes again; of `content-type` it keeps the first.
@@ -219,11 +228,25 @@ impl HttpReceiver {
         let raw = String::from_utf8_lossy(&raw.to_bytes()).into_owned();
         let is_form = content_type.as_deref() == Some("application/x-www-form-urlencoded");
         let ssl_check = is_form && is_truthy(member(&parse_form(&raw), "ssl_check"));
-        if !ssl_check && !self.verified(signature.as_deref(), timestamp.as_deref(), &raw) {
+        if !ssl_check
+            && let Err(reason) = self.verify(signature.as_deref(), timestamp.as_deref(), &raw)
+        {
+            console::line(
+                Level::Warn,
+                RECEIVER,
+                &format!(
+                    "Failed to parse and verify the request data: Failed to verify authenticity: {reason}"
+                ),
+            );
             return empty(StatusCode::UNAUTHORIZED);
         }
-        let Some(body) = parse_body(&raw, is_form) else {
-            return empty(StatusCode::BAD_REQUEST);
+        let body = match parse_body(&raw, is_form) {
+            Ok(body) => body,
+            Err(message) => {
+                let text = format!("Malformed request body: {message}");
+                console::line(Level::Warn, RECEIVER, &text);
+                return empty(StatusCode::BAD_REQUEST);
+            }
         };
         if body == Value::Null {
             // Reading `ssl_check` throws.
@@ -268,6 +291,11 @@ impl HttpReceiver {
         let timer = {
             let respond = respond.clone();
             set_timeout(timeout, move || {
+                console::line(
+                    Level::Error,
+                    RECEIVER,
+                    "An incoming event was not acknowledged within 3 seconds. Ensure that the ack() argument is called in a listener.",
+                );
                 respond(empty(StatusCode::NOT_FOUND));
             })
         };
@@ -298,27 +326,54 @@ impl HttpReceiver {
         let processed = (self.0.on_event)(ReceivedEvent { body, ack });
         processed.react(move |done| {
             if done.is_err() {
-                respond(empty(StatusCode::INTERNAL_SERVER_ERROR));
+                let first = respond(empty(StatusCode::INTERNAL_SERVER_ERROR));
+                let text = match first {
+                    true => "An unhandled error occurred while Bolt processed an event",
+                    false => "An unhandled error occurred after ack() called in a listener",
+                };
+                console::line(Level::Error, RECEIVER, text);
             }
         });
         answer.await
     }
 
-    /// `verifySlackRequest`.
-    fn verified(&self, signature: Option<&str>, timestamp: Option<&str>, body: &str) -> bool {
-        let (Some(signature), Some(timestamp)) = (signature, timestamp) else {
-            return false;
+    /// `verifySlackRequest`, and the reading of the two headers before it.
+    fn verify(
+        &self,
+        signature: Option<&str>,
+        timestamp: Option<&str>,
+        body: &str,
+    ) -> Result<(), String> {
+        let missing = |header: &str| {
+            format!(
+                "header {header} did not have the expected type (received undefined, expected string)"
+            )
         };
+        let signature = signature.ok_or_else(|| missing("x-slack-signature"))?;
+        let timestamp = timestamp.ok_or_else(|| missing("x-slack-request-timestamp"))?;
         let seconds = sb_js::number::to_number(timestamp);
+        if seconds.is_nan() {
+            return Err(
+                "header x-slack-request-timestamp did not have the expected type (NaN)".to_owned(),
+            );
+        }
         let five_minutes_ago = (date_now() / 1000.0).floor() - 60.0 * 5.0;
-        if seconds.is_nan() || seconds < five_minutes_ago {
-            return false;
+        if seconds < five_minutes_ago {
+            return Err(
+                "x-slack-request-timestamp must differ from system time by no more than 5 minutes or request is stale"
+                    .to_owned(),
+            );
         }
         let base = format!("v0:{}:{body}", sb_js::number::number_to_string(seconds));
         // `const [version, hash] = signature.split("=")`.
         let mut parts = signature.split('=');
-        parts.next() == Some("v0")
-            && parts.next() == Some(&hmac_hex(self.0.signing_secret.as_bytes(), &base))
+        if parts.next() != Some("v0") {
+            return Err("unknown signature version".to_owned());
+        }
+        if parts.next() != Some(&hmac_hex(self.0.signing_secret.as_bytes(), &base)) {
+            return Err("signature mismatch".to_owned());
+        }
+        Ok(())
     }
 }
 
@@ -345,16 +400,17 @@ fn hmac_hex(key: &[u8], message: &str) -> String {
     outer.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// The body as the receiver parses it; `None` where the parse throws.
-fn parse_body(raw: &str, is_form: bool) -> Option<Value> {
+/// The body as the receiver parses it; the message of the parse where that throws.
+fn parse_body(raw: &str, is_form: bool) -> Result<Value, String> {
+    let parse = |text: &str| json::parse(text).map_err(|e| e.message.to_string());
     if is_form {
         let form = parse_form(raw);
         return match form.get("payload").and_then(Value::as_str) {
-            Some(payload) => json::parse(&payload.to_string_lossy()).ok(),
-            None => Some(form),
+            Some(payload) => parse(&payload.to_string_lossy()),
+            None => Ok(form),
         };
     }
-    json::parse(raw).ok()
+    parse(raw)
 }
 
 fn empty(status: StatusCode) -> Response<Full<Bytes>> {

@@ -8,6 +8,7 @@ use sb_js::json::{self, Object, Value};
 use sb_js::jsre::RegExp;
 use sb_rt::{Task, Thrown, detach, start};
 
+use super::console::{self, APP, Level, RECEIVER};
 use super::http::{HttpReceiver, ReceivedEvent};
 use super::socket::{Envelope, SocketModeClient};
 use super::value::{has, is_truthy, read, reading, to_text, type_of};
@@ -330,8 +331,30 @@ impl App {
     }
 
     fn take_envelope(&self, envelope: Envelope) {
-        // What it throws, the receiver writes to the console.
-        drop(start(self.clone().process(envelope.body, envelope.ack)));
+        // What it throws, the receiver writes to the console. A body without members it cannot
+        // name throws there again.
+        let kind = (!matches!(envelope.body, Value::Null | Value::Undefined))
+            .then(|| to_text(member(&envelope.body, "type")));
+        let processed = start(self.clone().process(envelope.body, envelope.ack));
+        processed.react(move |done| {
+            if let (Err(error), Some(kind)) = (done, kind) {
+                let thrown = match error.message.starts_with("Cannot ")
+                    || error.message.ends_with(" is not a function")
+                    || error.message.contains(" is not iterable")
+                {
+                    true => "TypeError",
+                    false => "Error",
+                };
+                console::line(
+                    Level::Error,
+                    RECEIVER,
+                    &format!(
+                        "An unhandled error occurred while Bolt processed (type: {kind}, error: {thrown}: {})",
+                        error.message
+                    ),
+                );
+            }
+        });
     }
 
     /// `handleError`, with the handler `app.error` set.
@@ -345,6 +368,11 @@ impl App {
     /// `processEvent`: what it throws is the receiver's to answer.
     pub async fn process(self, body: Value, ack: Ack) -> Result<(), SlackError> {
         let Some((kind, conversation)) = kind_of(&body)? else {
+            console::line(
+                Level::Warn,
+                APP,
+                "Could not determine the type of an incoming event. No listeners will be called.",
+            );
             return Ok(());
         };
         check_source(kind, &body)?;
@@ -360,6 +388,11 @@ impl App {
                     bot_user_id = member(&identity, "user_id").clone();
                 }
                 Err(error) => {
+                    console::line(
+                        Level::Warn,
+                        APP,
+                        "Authorization of incoming event did not succeed. No listeners will be called.",
+                    );
                     self.handle_error(error).await;
                     return Ok(());
                 }

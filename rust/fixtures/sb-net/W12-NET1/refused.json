@@ -1,0 +1,67 @@
+[
+ {
+  "host": "unreachable.invalid",
+  "addresses": [
+   "224.0.0.1"
+  ],
+  "web": "A request error occurred: connect ENETUNREACH 224.0.0.1:1 - Local (0.0.0.0:0)",
+  "respond": "err connect ENETUNREACH 224.0.0.1:1 - Local (0.0.0.0:0)",
+  "socket": [
+   "[ERROR]  socket-mode:SlackWebSocket:{n} WebSocket error occurred: connect ENETUNREACH 224.0.0.1:1 - Local (0.0.0.0:0)",
+   "[ERROR]  socket-mode:SocketModeClient:{n} WebSocket error! Error: connect ENETUNREACH 224.0.0.1:1 - Local (0.0.0.0:0)"
+  ]
+ },
+ {
+  "host": "mixed.invalid",
+  "addresses": [
+   "127.0.0.1",
+   "224.0.0.1"
+  ],
+  "web": "A request error occurred: connect ECONNREFUSED 127.0.0.1:1; connect ENETUNREACH 224.0.0.1:1 - Local (0.0.0.0:0)",
+  "respond": "err connect ECONNREFUSED 127.0.0.1:1; connect ENETUNREACH 224.0.0.1:1 - Local (0.0.0.0:0)",
+  "socket": [
+   "[ERROR]  socket-mode:SlackWebSocket:{n} WebSocket error occurred: ",
+   "[ERROR]  socket-mode:SocketModeClient:{n} WebSocket error! Error"
+  ]
+ },
+ {
+  "host": "dexim.invalid",
+  "addresses": [
+   "224.0.0.1",
+   "127.0.0.1"
+  ],
+  "web": "A request error occurred: connect ENETUNREACH 224.0.0.1:1 - Local (0.0.0.0:0); connect ECONNREFUSED 127.0.0.1:1",
+  "respond": "err connect ENETUNREACH 224.0.0.1:1 - Local (0.0.0.0:0); connect ECONNREFUSED 127.0.0.1:1",
+  "socket": [
+   "[ERROR]  socket-mode:SlackWebSocket:{n} WebSocket error occurred: ",
+   "[ERROR]  socket-mode:SocketModeClient:{n} WebSocket error! Error"
+  ]
+ },
+ {
+  "host": "three.invalid",
+  "addresses": [
+   "255.255.255.255",
+   "127.0.0.1",
+   "224.0.0.1"
+  ],
+  "web": "A request error occurred: connect ENETUNREACH 255.255.255.255:1 - Local (0.0.0.0:0); connect ECONNREFUSED 127.0.0.1:1; connect ENETUNREACH 224.0.0.1:1 - Local (0.0.0.0:0)",
+  "respond": "err connect ENETUNREACH 255.255.255.255:1 - Local (0.0.0.0:0); connect ECONNREFUSED 127.0.0.1:1; connect ENETUNREACH 224.0.0.1:1 - Local (0.0.0.0:0)",
+  "socket": [
+   "[ERROR]  socket-mode:SlackWebSocket:{n} WebSocket error occurred: ",
+   "[ERROR]  socket-mode:SocketModeClient:{n} WebSocket error! Error"
+  ]
+ },
+ {
+  "host": "slow.invalid",
+  "addresses": [
+   "127.0.0.3",
+   "127.0.0.1"
+  ],
+  "web": "A request error occurred: connect ETIMEDOUT 127.0.0.3:1; connect ECONNREFUSED 127.0.0.1:1",
+  "respond": "err connect ETIMEDOUT 127.0.0.3:1; connect ECONNREFUSED 127.0.0.1:1",
+  "socket": [
+   "[ERROR]  socket-mode:SlackWebSocket:{n} WebSocket error occurred: ",
+   "[ERROR]  socket-mode:SocketModeClient:{n} WebSocket error! Error"
+  ]
+ }
+]

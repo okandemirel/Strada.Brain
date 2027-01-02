@@ -13,6 +13,8 @@ use sb_js::number::{number_to_string, parse_int};
 use sb_net::common::env_proxy::EnvProxyAgent;
 use sb_rt::{Task, sleep, start};
 
+use super::console::{self, APP, Level, inspect_strings};
+use super::dial;
 use super::encode::{file_form, form_body};
 use super::value::{is_truthy, reading, to_text, type_of};
 use super::{Call, SlackError, Upload, WebApi, member};
@@ -119,7 +121,7 @@ fn node_message(error: &reqwest::Error, url: &str) -> String {
 struct Names(std::sync::Arc<HashMap<String, Vec<IpAddr>>>);
 
 impl Names {
-    async fn resolve(self, host: String) -> std::io::Result<Vec<IpAddr>> {
+    pub(super) async fn resolve(self, host: String) -> std::io::Result<Vec<IpAddr>> {
         if let Some(given) = self.0.get(&host) {
             return Ok(given.clone());
         }
@@ -225,14 +227,15 @@ impl Exchange {
 
     async fn no_answer(&self, error: &reqwest::Error, url: &str) -> String {
         let message = node_message(error, url);
-        if self.proxied || !message.starts_with("connect ECONNREFUSED ") {
+        if self.proxied || !error.is_connect() || !connect_failed(error) {
             return message;
         }
-        self.refused(url).await.unwrap_or(message)
+        self.each_address(url).await.unwrap_or(message)
     }
 
-    /// Node names each address it was refused at, and axios joins them.
-    async fn refused(&self, url: &str) -> Option<String> {
+    /// Node words the failure of each address, and axios joins them. reqwest keeps only the last
+    /// one's, so each is tried once more.
+    async fn each_address(&self, url: &str) -> Option<String> {
         let url = reqwest::Url::parse(url).ok()?;
         let port = url.port_or_known_default()?;
         let host = url.host_str()?.trim_matches(['[', ']']).to_owned();
@@ -240,13 +243,25 @@ impl Exchange {
             Ok(address) => vec![address],
             Err(_) => self.names.clone().resolve(host).await.ok()?,
         };
-        let refused: Vec<String> = in_node_s_order(found)
-            .iter()
-            .map(|address| format!("connect ECONNREFUSED {address}:{port}"))
-            .collect();
-        (!refused.is_empty()).then(|| refused.join("; "))
+        let failed = dial::connect(found, port, Some(REPROBE_MS)).await.err()?;
+        (!failed.is_empty()).then(|| failed.join("; "))
     }
 }
+
+/// Whether the error under `error` is that of a connection attempt.
+fn connect_failed(error: &reqwest::Error) -> bool {
+    let mut cause: Option<&dyn std::error::Error> = Some(error);
+    while let Some(this) = cause {
+        if let Some(io) = this.downcast_ref::<std::io::Error>() {
+            return dial::is_connect_failure(io.kind());
+        }
+        cause = this.source();
+    }
+    false
+}
+
+/// An address that did not answer the request is not waited for again.
+const REPROBE_MS: f64 = 250.0;
 
 /// The whole answer to a request sent to `url`.
 async fn answer(response: reqwest::Response, url: &str) -> Result<Answer, String> {
@@ -277,29 +292,6 @@ fn location(response: &reqwest::Response) -> Option<String> {
         .map(char::from)
         .collect();
     (response.status().is_redirection() && !location.is_empty()).then_some(location)
-}
-
-/// The order Node tries the addresses of a name in: each once, the families in turns, beginning
-/// with that of the first.
-fn in_node_s_order(mut found: Vec<IpAddr>) -> Vec<IpAddr> {
-    let mut seen = Vec::new();
-    found.retain(|address| {
-        let new = !seen.contains(address);
-        seen.push(*address);
-        new
-    });
-    let Some(first) = found.first().copied() else {
-        return found;
-    };
-    let (mut same, mut other): (VecDeque<IpAddr>, VecDeque<IpAddr>) = found
-        .into_iter()
-        .partition(|address| address.is_ipv4() == first.is_ipv4());
-    let mut ordered = Vec::new();
-    while !same.is_empty() || !other.is_empty() {
-        ordered.extend(same.pop_front());
-        ordered.extend(other.pop_front());
-    }
-    ordered
 }
 
 impl HttpTransport {
@@ -525,6 +517,7 @@ impl WebClient {
             .post(url.to_owned(), headers.to_vec(), body.to_vec())
             .await
             .map_err(|message| {
+                request_failed(&message);
                 again(SlackError::coded(
                     format!("A request error occurred: {message}"),
                     "slack_webapi_request_error",
@@ -537,28 +530,42 @@ impl WebClient {
                 .map(|h| parse_int(h, 10))
                 .filter(|n| !n.is_nan());
             let Some(wait) = wait else {
+                let message = format!(
+                    "Retry header did not contain a valid timeout (url: {url}, retry-after header: {})",
+                    answer.retry_after.as_deref().unwrap_or("undefined")
+                );
+                request_failed(&message);
                 return Err(Failed {
-                    error: SlackError::new(format!(
-                        "Retry header did not contain a valid timeout (url: {url}, retry-after header: {})",
-                        answer.retry_after.as_deref().unwrap_or("undefined")
-                    )),
+                    error: SlackError::new(message),
                     abort: true,
                 });
             };
+            console::line(
+                Level::Info,
+                APP,
+                &format!(
+                    "API Call failed due to rate limiting. Will retry in {} seconds.",
+                    number_to_string(wait)
+                ),
+            );
             self.0.queue.paused.set(true);
             sleep(wait * 1000.0).await;
             self.0.queue.resume();
-            return Err(again(SlackError::new(format!(
+            let message = format!(
                 "A rate limit was exceeded (url: {url}, retry-after: {})",
                 number_to_string(wait)
-            ))));
+            );
+            request_failed(&message);
+            return Err(again(SlackError::new(message)));
         }
         if answer.status != 200 {
+            let message = format!(
+                "An HTTP protocol error occurred: statusCode = {}",
+                answer.status
+            );
+            request_failed(&message);
             return Err(again(SlackError {
-                message: format!(
-                    "An HTTP protocol error occurred: statusCode = {}",
-                    answer.status
-                ),
+                message,
                 code: Some("slack_webapi_http_error".to_owned()),
                 status_code: Some(f64::from(answer.status)),
                 retry_after: None,
@@ -581,7 +588,10 @@ impl WebClient {
             self.0.queue.enter().await;
             let done = match &body {
                 Ok(body) => self.attempt(&url, &headers, body).await,
-                Err(error) => Err(again(error.clone())),
+                Err(error) => {
+                    request_failed(&error.message);
+                    Err(again(error.clone()))
+                }
             };
             self.0.queue.leave();
             match done {
@@ -632,6 +642,7 @@ impl WebClient {
             }
             args = Value::Object(first);
         }
+        warn_of_arguments(&method, &args);
         let token = member(&args, "token").as_str().map(|t| t.to_string_lossy());
         let headers = self.headers(
             "application/x-www-form-urlencoded".to_owned(),
@@ -710,6 +721,91 @@ impl WebClient {
     }
 }
 
+/// What `makeRequest` says of an attempt that failed.
+fn request_failed(message: &str) {
+    console::line(Level::Warn, APP, &format!("http request failed {message}"));
+}
+
+/// `warnIfFallbackIsMissing` and `warnIfThreadTsIsNotString`.
+fn warn_of_arguments(method: &str, args: &Value) {
+    if !matches!(
+        method,
+        "chat.postEphemeral" | "chat.postMessage" | "chat.scheduleMessage"
+    ) {
+        return;
+    }
+    let warn = |text: &str| console::line(Level::Warn, APP, text);
+    let missing_text = format!(
+        "The top-level `text` argument is missing in the request payload for a {method} call - \
+         It's a best practice to always provide a `text` argument when posting a message. The \
+         `text` is used in places where the content cannot be rendered such as: system push \
+         notifications, assistive technology such as screen readers, etc."
+    );
+    let text = member(args, "text");
+    let markdown = member(args, "markdown_text");
+    let empty = |v: &Value| v.as_str().is_some_and(|s| s.units().is_empty());
+    let no_text = (matches!(text, Value::Undefined | Value::Null) || empty(text))
+        && (matches!(markdown, Value::Undefined)
+            || matches!(member(args, "markdown"), Value::Null)
+            || empty(markdown));
+    let attachments = member(args, "attachments").as_array().unwrap_or_default();
+    let no_fallback = attachments.iter().any(|attachment| {
+        let fallback = member(attachment, "fallback");
+        !is_truthy(fallback)
+            || fallback
+                .as_str()
+                .is_some_and(|s| sb_js::trim(&s.to_string_lossy()).is_empty())
+    });
+    if !attachments.is_empty() {
+        if no_fallback && no_text {
+            warn(&missing_text);
+            warn(&format!(
+                "Additionally, the attachment-level `fallback` argument is missing in the request \
+                 payload for a {method} call - To avoid this warning, it is recommended to always \
+                 provide a top-level `text` argument when posting a message. Alternatively, you \
+                 can provide an attachment-level `fallback` argument, though this is now \
+                 considered a legacy field (see https://docs.slack.dev/legacy/legacy-messaging/\
+                 legacy-secondary-message-attachments for more details)."
+            ));
+        }
+    } else if no_text {
+        warn(&missing_text);
+    }
+    if !matches!(
+        member(args, "thread_ts"),
+        Value::Undefined | Value::String(_)
+    ) {
+        warn(&format!(
+            "The given thread_ts value in the request payload for a {method} call is a float \
+             value. We highly recommend using a string value instead."
+        ));
+    }
+}
+
+/// The warnings and errors an answer's `response_metadata` carries.
+fn warn_of_metadata(metadata: &Value) {
+    if let Some(warnings) = member(metadata, "warnings").as_array() {
+        let all: Vec<String> = warnings.iter().map(to_text).collect();
+        for (index, warning) in all.iter().enumerate() {
+            let text = format!("{warning} {index} {}", inspect_strings(&all));
+            console::line(Level::Warn, APP, &text);
+        }
+    }
+    for message in member(metadata, "messages").as_array().unwrap_or_default() {
+        let message = to_text(message);
+        let after = |tag| {
+            let (_, rest) = message.split_once(tag)?;
+            let line = rest.split(['\n', '\r', '\u{2028}', '\u{2029}']).next()?;
+            Some(sb_js::trim(line).to_owned())
+        };
+        if let Some(said) = after("[ERROR]") {
+            console::line(Level::Error, APP, &said);
+        } else if let Some(said) = after("[WARN]") {
+            console::line(Level::Warn, APP, &said);
+        }
+    }
+}
+
 /// `buildResult` and the checks of `apiCall`.
 fn result_of(answer: &Answer) -> Result<Value, SlackError> {
     let text = String::from_utf8_lossy(&answer.body);
@@ -723,6 +819,7 @@ fn result_of(answer: &Answer) -> Result<Value, SlackError> {
             Value::Object(failed)
         });
     }
+    warn_of_metadata(member(&data, "response_metadata"));
     match &data {
         Value::Object(_) | Value::Array(_) => {}
         Value::Null => return Err(reading(&data, "response_metadata")),
