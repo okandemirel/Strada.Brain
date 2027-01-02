@@ -270,7 +270,14 @@ impl IChannelInteractive for Chat {
                 "options",
                 array(r.options.into_iter().map(Value::String).collect()),
             ),
-            ("details", optional(r.details, |d| d)),
+            // The recorder's channel writes `String(details)`.
+            (
+                "details",
+                optional(r.details, |d| {
+                    let mut depth = sb_js::DepthGuard::new(1000);
+                    sb_js::template_string(&d, &mut depth).unwrap().into()
+                }),
+            ),
         ]);
         self.log
             .borrow_mut()
