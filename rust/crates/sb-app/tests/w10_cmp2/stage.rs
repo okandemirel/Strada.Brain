@@ -18,11 +18,11 @@ pub const T0: u64 = 1_893_477_600_000;
 pub const MINUTE: u64 = 60_000;
 pub const HOUR: u64 = 60 * MINUTE;
 
-/// How long the daemon says nothing before it is at rest, on an idle machine.
+/// How long of the moved clock the daemon says nothing before it is at rest.
 const QUIET: Duration = Duration::from_secs(3);
 
 /// How many times longer a thread takes here than one which has a processor to itself: what of
-/// a short spin it was kept from running. At most 8.
+/// a short spin it was kept from running. At most 16.
 fn slowness() -> f64 {
     let started = Instant::now();
     let mut last = started;
@@ -35,7 +35,9 @@ fn slowness() -> f64 {
         last = now;
     }
     let whole = last - started;
-    (whole.as_secs_f64() / (whole - away).as_secs_f64().max(0.001)).min(8.0)
+    let slow = whole.as_secs_f64() / (whole - away).as_secs_f64().max(0.001);
+    // An idle machine's clock runs at the real rate, to the millisecond.
+    if slow < 1.25 { 1.0 } else { slow.min(16.0) }
 }
 
 /// A state is waited for up to 60 s at a time: on a loaded machine, several times.
@@ -147,6 +149,10 @@ impl<'a> Stage<'a> {
         let mut input = self.input.clone();
         input.env.retain(|(name, _)| !name.starts_with("SB_CLOCK_"));
         input.env.push(("SB_CLOCK_FILE".to_owned(), file.clone()));
+        let slow = slowness();
+        input
+            .env
+            .push(("SB_CLOCK_RATE".to_owned(), (1.0 / slow).to_string()));
         input
             .env
             .push(("SB_CLOCK_START".to_owned(), self.now.to_string()));
@@ -161,6 +167,7 @@ impl<'a> Stage<'a> {
                 file: PathBuf::from(file),
                 start,
                 started: Instant::now(),
+                slow,
                 jumped: 0,
                 asked: 0,
                 said: 0,
@@ -196,6 +203,8 @@ pub struct Life<'s, 'r, 'a> {
     /// The virtual time this life began at, and when.
     start: u64,
     started: Instant,
+    /// How many times slower than the machine's the moved clock of this life runs.
+    slow: f64,
     jumped: u64,
     asked: u64,
     /// How much of the output, the requests and the frames earlier steps took.
@@ -207,7 +216,8 @@ pub struct Life<'s, 'r, 'a> {
 impl Life<'_, '_, '_> {
     /// The virtual time now.
     pub fn time(&self) -> u64 {
-        self.start + self.jumped + self.started.elapsed().as_millis() as u64
+        let run = self.started.elapsed().as_secs_f64() / self.slow;
+        self.start + self.jumped + (run * 1000.0) as u64
     }
 
     pub fn open(&mut self) -> Result<(), ShadowError> {
@@ -254,7 +264,7 @@ impl Life<'_, '_, '_> {
     /// Waits until the daemon is at rest. On a loaded machine it is silent for longer in the
     /// middle of its work, so there the silence has to last longer.
     pub fn rest(&mut self) -> Result<(), ShadowError> {
-        let quiet = QUIET.mul_f64(slowness());
+        let quiet = QUIET.mul_f64(self.slow);
         let web = &mut self.web;
         let mut seen = (0, 0, 0);
         let mut since = Instant::now();

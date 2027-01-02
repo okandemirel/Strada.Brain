@@ -1,5 +1,6 @@
 // Preloaded into the original in the clock comparison. The clock starts at `SB_CLOCK_START`
-// (epoch ms) and runs at the real rate; the test moves it ahead by writing
+// (epoch ms) and runs at `SB_CLOCK_RATE` of the real rate (1, less on a loaded machine); the test
+// moves it ahead by writing
 // `<total jumped ms> <number>` to the file `SB_CLOCK_FILE`, answered in `<file>.ack` with
 // `<number> <time>`. A jump is what a machine that slept sees: every timer that is then due
 // fires once, in the order of Node's lists, and an interval is armed again from the start of its
@@ -23,11 +24,12 @@ const start = process.env.SB_CLOCK_START === undefined ? undefined : Number(proc
 if (file !== undefined && start !== undefined) install();
 
 function install() {
-  const wall = start - real.now();
+  const rate = Number(process.env.SB_CLOCK_RATE ?? 1);
+  const since = real.now();
   let jumped = 0;
   /** Milliseconds as the timers count them: whole ones. */
-  const mono = () => Math.floor(real.performance()) + jumped;
-  const now = () => real.now() + wall + jumped;
+  const mono = () => Math.floor(real.performance() * rate) + jumped;
+  const now = () => start + (real.now() - since) * rate + jumped;
 
   const Real = Date;
   Real.now = () => Math.floor(now());
@@ -94,7 +96,7 @@ function install() {
     }
     start(wait) {
       real.clearTimeout(this.handle);
-      this.handle = real.setTimeout(() => this.fire(), wait);
+      this.handle = real.setTimeout(() => this.fire(), Math.ceil(wait / rate));
       if (!this.refed) this.handle.unref();
     }
     fire() {

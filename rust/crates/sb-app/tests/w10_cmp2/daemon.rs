@@ -17,7 +17,13 @@ pub fn follow_the_clock() {
     ) else {
         return;
     };
-    let wall = start.parse::<i64>().expect("a start") - real_now();
+    let since = real_now();
+    let wall = start.parse::<i64>().expect("a start") - since;
+    let rate = std::env::var("SB_CLOCK_RATE")
+        .ok()
+        .and_then(|rate| rate.parse().ok())
+        .unwrap_or(1.0);
+    sb_js::test_clock::slow_to(rate, since);
     sb_rt::move_clock(wall, 0);
     std::thread::spawn(move || {
         let mut seen = String::new();
@@ -37,7 +43,10 @@ pub fn follow_the_clock() {
             sb_rt::move_clock(jumped, total);
             std::fs::write(
                 format!("{file}.tmp"),
-                format!("{number} {}", real_now() + jumped),
+                format!(
+                    "{number} {}",
+                    sb_js::test_clock::wall(real_now() as f64) as i64
+                ),
             )
             .and_then(|()| std::fs::rename(format!("{file}.tmp"), format!("{file}.ack")))
             .expect("the answer");
