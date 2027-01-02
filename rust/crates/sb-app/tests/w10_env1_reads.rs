@@ -165,15 +165,14 @@ fn the_scan_sees_each_way_of_asking() {
 fn what_node_reads_at_start_is_asked_as_it_was_at_start() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let text = |file: &str| std::fs::read_to_string(crates.join(file)).unwrap();
+    // One reader for the roots, which the clients of the channels take theirs from.
+    let roots = text("sb-net/src/net/tls.rs");
+    assert!(roots.contains("startup_env_var_os(\"NODE_EXTRA_CA_CERTS\")"));
     for file in [
-        "sb-net/src/net/connect.rs",
         "sb-channels/src/channels/telegram/client.rs",
         "sb-channels/src/channels/slack/bolt/tls.rs",
     ] {
-        assert!(
-            text(file).contains("startup_env_var_os(\"NODE_EXTRA_CA_CERTS\")"),
-            "{file}"
-        );
+        assert!(text(file).contains("node_client_config("), "{file}");
     }
     let proxy = text("sb-net/src/common/env_proxy.rs");
     let dispatcher = proxy
