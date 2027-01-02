@@ -646,6 +646,8 @@ impl SpawnSync for Programs {
         let sh = "/bin/sh";
         #[cfg(windows)]
         let sh = win_fakes::sh();
+        // On Windows the CLIs are asked for as `<name>.cmd`; the script stands under the name.
+        let command = command.strip_suffix(".cmd").unwrap_or(command);
         let out = std::process::Command::new(sh)
             .arg(format!("{}/{command}", self.bin))
             .args(args)

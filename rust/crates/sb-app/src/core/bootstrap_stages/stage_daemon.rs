@@ -108,9 +108,16 @@ pub fn load_daemon_triggers_stage(
     let mut type_counts: Vec<(&str, f64)> = Vec::new();
     let read = match &deps.read_file {
         Some(read) => read(&heartbeat_path),
-        None => {
-            std::fs::read(&heartbeat_path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        }
+        None => std::fs::read(&heartbeat_path)
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+            // Windows refuses to open a folder this way; Node opens it and fails at the read.
+            .map_err(|error| {
+                if cfg!(windows) && std::path::Path::new(&heartbeat_path).is_dir() {
+                    sb_log::node_fs::node_error("EISDIR")
+                } else {
+                    error
+                }
+            }),
     };
     let content = match read {
         Ok(content) => Some(content),
@@ -124,7 +131,7 @@ pub fn load_daemon_triggers_stage(
         Err(error) => {
             let reason = sb_log::node_fs::reason(&error);
             // A directory opens and fails at the read; the rest fail at the open.
-            let mut failure = AppError::new(if error.kind() == std::io::ErrorKind::IsADirectory {
+            let mut failure = AppError::new(if sb_log::node_fs::code(&error) == "EISDIR" {
                 format!("{reason}, read")
             } else {
                 format!("{reason}, open '{heartbeat_path}'")
