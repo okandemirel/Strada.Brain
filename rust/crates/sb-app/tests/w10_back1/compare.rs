@@ -101,7 +101,7 @@ fn of(effects: &Effects, bench: &Bench, web: u16, wanted: impl Fn(&str) -> bool)
             .iter()
             .map(|line| {
                 // The drawn tail of a goal's or a campaign's id.
-                let line = replaced(&line, r"goal_<epoch-ms>_[0-9a-z]+", "goal_<drawn>");
+                let line = replaced(line, r"goal_<epoch-ms>_[0-9a-z]+", "goal_<drawn>");
                 let line = replaced(&line, r"campaign_<epoch-ms>_[0-9a-z]+", "campaign_<drawn>");
                 // A history row is named by hashes over a campaign's id.
                 let line = replaced(&line, r"hist_milestone_[0-9a-f_]+", "hist_<drawn>");
