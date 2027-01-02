@@ -114,7 +114,7 @@ again); the port and the fixture do not.
 
 - `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
 - `python3 ci/shard.py 0 4` to `3 4`: 3788, 4885, 5000 and 4334 passed at first. Failed for good:
-  `xtask fix_guarded_rewrite_test` (below) and `sb-app w10_back1` (being run on the base alone; result not in yet).
+  `xtask fix_guarded_rewrite_test` (below) and `sb-app w10_back1` (another unit's; on the base c910b38a1 alone it fails the same way, 20 differences of the stores at step 1).
 - The one change after that commit is `xtask/tests/pre_push_hook_test.rs` (its gate off).
 - `src/tests/provider-key-literals.test.ts`: 4 of 4.
 - Every recording this unit made before the merge, made again under 50 busy loops on 4 cores: all
