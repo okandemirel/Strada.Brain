@@ -6,7 +6,7 @@
 // The version is package.json's. `<platform>` is a name `platformKey` of
 // scripts/native-binary.mjs answers.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { archiveName, checksumName, packageVersion } from "../../scripts/native-binary.mjs";
@@ -17,7 +17,9 @@ if (command === "archive" && args.length === 3) {
   const [program, platform, out] = args;
   mkdirSync(out, { recursive: true });
   const name = archiveName(version, platform);
-  writeFileSync(path.join(out, name), gzipSync(readFileSync(program), { level: 9 }));
+  // Git Bash answers `[ -f strada ]` for `strada.exe`, so the name may come without its ending.
+  const file = existsSync(program) ? program : `${program}.exe`;
+  writeFileSync(path.join(out, name), gzipSync(readFileSync(file), { level: 9 }));
   console.log(path.join(out, name));
 } else if (command === "sums" && args.length === 1) {
   const [dir] = args;
