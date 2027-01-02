@@ -1436,6 +1436,9 @@ mod held_out;
 #[path = "tests_settle.rs"]
 mod settle;
 
+#[path = "tests_w12_order.rs"]
+mod w12_order;
+
 #[path = "tests_ported.rs"]
 mod ported;
 
