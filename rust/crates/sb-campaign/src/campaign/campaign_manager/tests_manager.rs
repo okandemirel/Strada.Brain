@@ -1439,6 +1439,9 @@ mod settle;
 #[path = "tests_w12_order.rs"]
 mod w12_order;
 
+#[path = "tests_w12_branches.rs"]
+mod w12_branches;
+
 #[path = "tests_ported.rs"]
 mod ported;
 

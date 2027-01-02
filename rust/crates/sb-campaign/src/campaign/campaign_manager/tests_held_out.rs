@@ -389,7 +389,7 @@ fn the_held_out_settles_do_as_the_original() {
 mod camt3;
 
 /// What a step stored, or "=" where it left the step before's.
-fn changes_of(steps: &Value) -> Value {
+pub(super) fn changes_of(steps: &Value) -> Value {
     let steps = steps.as_array().unwrap();
     let changed = steps.iter().enumerate().map(|(at, step)| {
         let before = at.checked_sub(1).map(|at| &steps[at]);
