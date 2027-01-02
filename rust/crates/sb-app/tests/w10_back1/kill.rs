@@ -107,7 +107,7 @@ pub fn points(engine: Engine, kind: Kind) -> BTreeMap<String, u32> {
 }
 
 /// One more message after the restart: the daemon continues from what it found.
-fn recover(world: &World, side: &Side) -> Result<(Stores, Vec<String>), String> {
+fn recover(world: &World, side: &Side) -> Result<(Stores, Vec<String>, String), String> {
     world.release();
     let effects = world
         .bench
@@ -132,7 +132,26 @@ fn recover(world: &World, side: &Side) -> Result<(Stores, Vec<String>), String> 
         .filter(|r| r.target.contains("chat"))
         .map(|r| r.target.clone())
         .collect();
-    Ok((compare::stores(&effects, &world.bench, world.web), asked))
+    let listed = model_list_story(&effects);
+    Ok((
+        compare::stores(&effects, &world.bench, world.web),
+        asked,
+        listed,
+    ))
+}
+
+/// What a daemon asked for beside the chat, and what it said about a provider's model list: told
+/// where the two engines' model catalogues differ.
+fn model_list_story(effects: &sb_replay::shadow::Effects) -> String {
+    let asked: Vec<&str> = effects
+        .requests
+        .iter()
+        .filter(|r| !r.target.contains("chat"))
+        .map(|r| r.target.as_str())
+        .collect();
+    let said = String::from_utf8_lossy(&effects.stdout);
+    let about: Vec<&str> = said.lines().filter(|l| l.contains("odel list")).collect();
+    format!("asked {asked:?}; said {about:?}")
 }
 
 /// What an engine that is stuck waits for, without the frames it was sent till then.
@@ -222,6 +241,10 @@ fn one(world: &World, killed: Engine, point: &str, nth: u32) -> Outcome {
         .into_iter()
         .filter(|d| !expected(d))
         .collect();
+    if found.iter().any(|d| d.contains("model-catalog")) {
+        found.push(format!("{}: {}", killed.name(), own.2));
+        found.push(format!("{}: {}", other.name(), across.2));
+    }
     if own.1 != across.1 {
         found.push(format!(
             "chat requests after the restart: {} by {}, {} by {}",
