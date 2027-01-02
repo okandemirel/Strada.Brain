@@ -99,7 +99,8 @@ pub struct LoggerConfig {
     pub file: PathBuf,
     pub console: Box<dyn Write + Send>,
     pub clock: Clock,
-    pub zone: &'static Zone,
+    /// `None` is the process's, which a later `TZ` changes.
+    pub zone: Option<&'static Zone>,
 }
 
 impl LoggerConfig {
@@ -109,7 +110,7 @@ impl LoggerConfig {
             file,
             console: Box::new(Patient(io::stdout())),
             clock: Box::new(system_clock),
-            zone: date::system_zone().1,
+            zone: None,
         }
     }
 }
@@ -163,7 +164,7 @@ struct Sinks {
 pub struct Logger {
     priority: Option<u8>,
     clock: Clock,
-    zone: &'static Zone,
+    zone: Option<&'static Zone>,
     sinks: Mutex<Sinks>,
 }
 
@@ -220,17 +221,18 @@ impl Logger {
         meta: Option<Meta>,
     ) -> Result<(), JsError> {
         let message = message.into();
+        let zone = self.zone.unwrap_or_else(|| date::system_zone().1);
         if !self.is_enabled(level) {
             if let Some(meta) = &meta {
-                record::joined(&message, meta, self.zone)?;
+                record::joined(&message, meta, zone)?;
             }
             return Ok(());
         }
         // Held from before the clock is read, so that lines are in the order of their times.
         let mut sinks = self.sinks.lock().unwrap_or_else(PoisonError::into_inner);
         let logged_at = (self.clock)();
-        let timestamp = format::timestamp((self.clock)(), self.zone);
-        let mut info = record::info(level, message, meta.as_ref(), self.zone)?;
+        let timestamp = format::timestamp((self.clock)(), zone);
+        let mut info = record::info(level, message, meta.as_ref(), zone)?;
         info.insert("timestamp", timestamp.as_str());
         // winston keeps a line with this from every transport.
         if info.get("exception") == Some(&Value::Bool(true)) {

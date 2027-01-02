@@ -148,9 +148,9 @@ fn session(level: &str, name: &str, dir: TempDir) -> Session {
         file: file.clone(),
         console: Box::new(console.clone()),
         clock: Box::new(move || f64::from_bits(clock.load(Ordering::Relaxed))),
-        zone: Box::leak(Box::new(
+        zone: Some(Box::leak(Box::new(
             sb_js::date::time_zone("America/St_Johns").unwrap(),
-        )),
+        ))),
     })
     .unwrap();
     Session {

@@ -13,7 +13,7 @@ fn lay(env: &Env, removed: &[String]) {
     runtime_paths::lay_env(env, removed);
     // The zone is kept below `sb-log`, so it is told.
     if let Some(tz) = env.get("TZ") {
-        sb_js::date::set_process_tz(tz);
+        sb_js::date::set_process_tz(Some(tz));
     }
 }
 

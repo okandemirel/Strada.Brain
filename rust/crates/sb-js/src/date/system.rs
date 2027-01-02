@@ -22,16 +22,19 @@ pub struct SystemZone {
 }
 
 /// The `TZ` that was given last, and its zone.
-static GIVEN: RwLock<Option<(String, &'static SystemZone)>> = RwLock::new(None);
+static GIVEN: RwLock<Option<(Option<String>, &'static SystemZone)>> = RwLock::new(None);
 
 /// The `TZ` of `process.env` when a `.env` was loaded: from here on it is the process's zone, as
-/// setting `process.env.TZ` makes it in Node.
-pub fn set_process_tz(tz: &str) {
+/// setting `process.env.TZ` makes it in Node. `None` is a `TZ` that was deleted.
+pub fn set_process_tz(tz: Option<&str>) {
     let mut given = GIVEN.write().unwrap_or_else(PoisonError::into_inner);
-    if given.as_ref().is_none_or(|(before, _)| before != tz) {
+    if given
+        .as_ref()
+        .is_none_or(|(before, _)| before.as_deref() != tz)
+    {
         // Kept for good, as the zones handed out are: a program loads a `.env` a few times.
-        let zone = Box::leak(Box::new(host_zone(Some(tz))));
-        *given = Some((tz.to_owned(), zone));
+        let zone = Box::leak(Box::new(host_zone(tz)));
+        *given = Some((tz.map(str::to_owned), zone));
     }
 }
 

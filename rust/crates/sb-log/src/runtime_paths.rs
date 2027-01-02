@@ -123,6 +123,7 @@ pub fn set_env_var(name: &str, value: &str) {
         .unwrap_or_else(|| name.to_owned());
     laid.removed.retain(|gone| !same_name(gone, &name));
     laid.set.insert(name.clone(), value.to_owned());
+    tell_zone(&name, Some(value));
     laid.changed.push((name, Some(value.to_owned())));
 }
 
@@ -131,16 +132,28 @@ pub fn remove_env_var(name: &str) {
     let mut laid = LAID.write().unwrap_or_else(PoisonError::into_inner);
     laid.set.retain(|given, _| !same_name(given, name));
     laid.removed.insert(name.to_owned());
+    tell_zone(name, None);
     laid.changed.push((name.to_owned(), None));
 }
 
-/// Writes what [`set_env_var`] and [`remove_env_var`] did so far into `env`, a map the program
-/// kept of `process.env`.
+/// Node takes the process's zone again whenever its `TZ` is set or deleted.
+fn tell_zone(name: &str, value: Option<&str>) {
+    if name == "TZ" {
+        sb_js::date::set_process_tz(value);
+    }
+}
+
+/// Writes what [`set_env_var`] and [`remove_env_var`] did since the last call into `env`, the map
+/// the program keeps of `process.env`.
 pub fn replay_env_changes(env: &mut Env) {
-    for (name, value) in &laid().changed {
-        env.retain(|given, _| !same_name(given, name));
+    let changed = {
+        let mut laid = LAID.write().unwrap_or_else(PoisonError::into_inner);
+        std::mem::take(&mut laid.changed)
+    };
+    for (name, value) in changed {
+        env.retain(|given, _| !same_name(given, &name));
         if let Some(value) = value {
-            env.insert(name.clone(), value.clone());
+            env.insert(name, value);
         }
     }
 }
