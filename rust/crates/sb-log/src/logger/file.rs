@@ -31,7 +31,12 @@ impl RotatingFile {
         let name = path::basename(&full);
         let ext = path::extname(&full);
         let mut log = Self {
-            dir: path::dirname(&full).into(),
+            // Node names the folder as it resolves it: `\` on Windows.
+            dir: if cfg!(windows) {
+                path::join(&[path::dirname(&full)]).into()
+            } else {
+                path::dirname(&full).into()
+            },
             stem: name.strip_suffix(ext).unwrap_or(name).to_owned(),
             ext: ext.to_owned(),
             size: 0,
