@@ -6,9 +6,9 @@ mod sprite_common;
 mod uni3_common;
 
 // Unix only: the mode bit of the stand-in.
+use std::cell::RefCell;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt as _;
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_contracts::agents::tools::tool_core_interface::{IToolBase as _, ToolExecutionResult};
