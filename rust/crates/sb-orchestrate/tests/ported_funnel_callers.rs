@@ -1,7 +1,7 @@
 //! The other tripwire of `agent-core/engine/accounting.run-budget.test.ts`: every call of the
 //! usage funnels is pinned with the run `Budget` scope it runs in. A new caller fails until it
 //! names the scope its call is debited in.
-#![allow(clippy::unwrap_used, clippy::string_slice)]
+#![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -54,6 +54,15 @@ fn calls<'a>(line: &'a str, names: &'a HashMap<String, &'static str>) -> Vec<&'s
     found
 }
 
+/// The text up to its unit test module, which stands at the end of its file. One that is a file of
+/// its own (`mod tests;`) ends nothing: product code may follow the line.
+fn product_of(text: &str) -> &str {
+    let own_file = |rest: &str| rest.trim_start_matches(word).starts_with(';');
+    text.match_indices("#[cfg(test)]\nmod ")
+        .find(|(at, opening)| !own_file(&text[at + opening.len()..]))
+        .map_or(text, |(at, _)| &text[..at])
+}
+
 /// Every call of a funnel in the product sources under `dir`, keyed `file › function → funnel`.
 fn scan(dir: &Path, sites: &mut BTreeMap<String, usize>) {
     for entry in std::fs::read_dir(dir).unwrap() {
@@ -71,8 +80,7 @@ fn scan(dir: &Path, sites: &mut BTreeMap<String, usize>) {
             continue;
         }
         let text = std::fs::read_to_string(&path).unwrap();
-        // A unit test module stands at the end of its file.
-        let product = text.split("#[cfg(test)]\nmod ").next().unwrap();
+        let product = product_of(&text);
         // A funnel imported under another name is still that funnel.
         let mut names: HashMap<String, &'static str> =
             FUNNELS.iter().map(|f| ((*f).to_owned(), *f)).collect();
@@ -319,6 +327,14 @@ const FUNNEL_CALLERS: &[(&str, usize, &str)] = &[
         IN_RUN,
     ),
 ];
+
+#[test]
+fn a_call_after_a_test_module_kept_in_its_own_file_is_still_seen() {
+    let source = "#[cfg(test)]\nmod tests;\nfn late() {\n    billed_chat();\n}\n";
+    assert_eq!(product_of(source), source);
+    let inline = "fn early() {}\n#[cfg(test)]\nmod tests {\n    fn t() {}\n}\n";
+    assert_eq!(product_of(inline), "fn early() {}\n");
+}
 
 #[test]
 fn a_new_caller_fails_until_it_names_the_scope_its_call_is_debited_in() {
