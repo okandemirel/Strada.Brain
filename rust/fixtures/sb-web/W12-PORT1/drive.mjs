@@ -122,6 +122,16 @@ const mask = (text) => MASKS.reduce((done, [from, to]) => done.replace(from, to)
 const unique = (list) => [...new Set(list.map(mask))].sort();
 
 const text = () => page.locator("body").innerText();
+/** The page without its toasts: they leave by themselves, so what is there is a matter of time.
+ * The steps that expect one wait for it. */
+const lasting = () =>
+  page.evaluate(() => {
+    const toasts = [...document.querySelectorAll("[data-sonner-toaster]")];
+    for (const each of toasts) each.style.display = "none";
+    const shown = document.body.innerText;
+    for (const each of toasts) each.style.display = "";
+    return shown;
+  });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(what, test) {
   const end = Date.now() + WAIT;
@@ -155,9 +165,8 @@ async function settle() {
 
 // What the browser is refused while the wizard hands its port to the app is a matter of time.
 // A notice that leaves by itself is waited for where it is caused, and left out of the pages.
-const TOASTS = [/^Autonomous mode enabled/, /^Budget settings updated$/];
 function lines(name, shown) {
-  const found = mask(shown).split("\n").map((line) => line.trimEnd()).filter((line) => line !== "" && !TOASTS.some((toast) => toast.test(line)));
+  const found = mask(shown).split("\n").map((line) => line.trimEnd()).filter((line) => line !== "");
   // The log page lists what several parts of the daemon wrote side by side.
   if (name !== "page: logs") return found;
   // The real-tree guardian's first round and the indexer's pass over the sources come on clocks of
@@ -188,7 +197,7 @@ async function step(name, act) {
   seen = { console: [], requests: [], sent: [], received: [] };
   steps.push({
     name,
-    shows: lines(name, await text()),
+    shows: lines(name, await lasting()),
     console: unique(taken.console),
     requests: unique(taken.requests),
     sent: unique(taken.sent),
