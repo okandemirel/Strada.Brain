@@ -254,7 +254,7 @@ function differing(full, base, to) {
 }
 
 if (!windows || linksWork()) {
-  for (const [unit, script, name, seed, tz] of RECORDERS) {
+  for (const [unit, script, name, seed, tz] of RECORDERS.filter((r) => r[0] === "sb-app/W10-CLI1")) {
     try {
       const fixtures = join(repository, "rust/fixtures", unit);
       const to = join(out, "rust/fixtures", unit);

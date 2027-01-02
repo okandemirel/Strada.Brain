@@ -244,6 +244,7 @@ pub fn replay(cases: &[Case], mut run: impl FnMut(&Case) -> Outcome) -> Report {
         };
         if let Some(difference) = difference {
             report.failed += 1;
+            eprintln!("SB_DIAG failing {}: {}", case.name, sb_js::slice16(&difference.to_string(), 0, Some(700)));
             *report.failed_by_op.entry(case.op.clone()).or_default() += 1;
             report.first.get_or_insert_with(|| {
                 let input = json::stringify(&case.input).unwrap_or_default();
