@@ -1,5 +1,5 @@
 // Text that is not well formed at the web channel's edge. Recorded by
-// ../W10-WEB1/record.ts (its second argument), replayed by tests/w12_web1_channel_replay.rs.
+// ../W10-WEB1/record.ts (its second argument), replayed by tests/w10_web1_scenarios.rs.
 // All data is invented.
 
 type Step = Record<string, any>;

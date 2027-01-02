@@ -49,7 +49,7 @@ type Handled = Result<(), String>;
 
 /// `String(value)`.
 fn to_text(value: &Value) -> Result<JsString, String> {
-    template_units(value, &mut DepthGuard::new(1000)).map_err(|error| error.message)
+    template_units(value, &mut DepthGuard::new(3000)).map_err(|error| error.message)
 }
 
 /// `String(data[key] ?? "")`.

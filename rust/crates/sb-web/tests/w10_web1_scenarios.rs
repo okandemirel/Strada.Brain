@@ -1184,6 +1184,7 @@ fn the_scenarios_of_the_original_run_the_same_on_the_port() {
             "W10-WEB1/transcripts.json",
             "W10-WEB1/held-out.json",
             "W12-WEB1/channel.json",
+            "W12-WEB1/channel-held-out.json",
         ]
         .map(|name| {
             let root = env!("CARGO_MANIFEST_DIR");

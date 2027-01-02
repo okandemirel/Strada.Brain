@@ -7,7 +7,7 @@ use sb_contracts::tasks::command_handler::ChatCaller;
 use sb_contracts::tasks::types::ClassificationResult;
 use sb_goals::tasks::command_detector::{Detection, detect_command};
 use sb_js::json::Value;
-use sb_js::{JsString, is_js_space, js_join, trim_units};
+use sb_js::{JsString, is_js_space, js_join, len16, trim_units};
 use sb_rt::start;
 use sb_security::channels::web::instance_access::{
     AccessDecision, AccessRequest, CommandAuthorization, InstanceActor, InstanceResource,
@@ -38,24 +38,26 @@ fn as_written(reason: &str, what: Option<&JsString>) -> JsString {
 }
 
 /// `/${command} ${args.join(" ")}`.trim(). The detector's `args` are lossy, so they are read
-/// from the text again; a keyword command's are a task id and stay.
+/// from the end of the text again, where they stand; an argument that stands before the end is
+/// a task id, and plain.
 fn command_line(text: &JsString, command: &str, args: &[String]) -> JsString {
-    let words: Vec<JsString> = trim_units(text.units())
+    let words: Vec<&[u16]> = trim_units(text.units())
         .split(|&unit| char::from_u32(u32::from(unit)).is_some_and(is_js_space))
         .filter(|word| !word.is_empty())
-        .skip(1)
-        .map(|word| JsString::from_units(word.to_vec()))
         .collect();
-    let same = words.len() == args.len()
-        && words
-            .iter()
-            .zip(args)
-            .all(|(word, arg)| word.to_string_lossy() == *arg);
-    let args = if same {
-        words
-    } else {
-        args.iter().map(|arg| arg.as_str().into()).collect()
-    };
+    let last = words.get(words.len().saturating_sub(args.len())..);
+    let written: Option<Vec<JsString>> = last
+        .unwrap_or_default()
+        .iter()
+        .zip(args)
+        .map(|(word, arg)| {
+            // A phrase may end inside the first argument's word.
+            let start = word.len().checked_sub(len16(arg))?;
+            let word = JsString::from_units(word.get(start..)?.to_vec());
+            (word.to_string_lossy() == *arg).then_some(word)
+        })
+        .collect();
+    let args = written.unwrap_or_else(|| args.iter().map(|arg| arg.as_str().into()).collect());
     let mut line = JsString::from(format!("/{command} ").as_str());
     line.push(&js_join(&args, " "));
     JsString::from_units(trim_units(line.units()).to_vec())

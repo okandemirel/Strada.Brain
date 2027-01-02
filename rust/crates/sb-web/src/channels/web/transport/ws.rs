@@ -1,4 +1,4 @@
-//! The server side of `ws` 8.23.1 as the web channel configures it: no compression, a payload
+//! The server side of `ws` 8.23.4 as the web channel configures it: no compression, a payload
 //! limit, UTF-8 checked, pings answered.
 
 use super::super::node_bytes::byte_len;
