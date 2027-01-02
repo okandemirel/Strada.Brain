@@ -74,7 +74,9 @@ A second agent, which did not write the port, compared it with the original on i
 
 ## The base branch
 
-`origin/feat/rust-next` at c7d198c45 (W10-TMS1) is merged. `ci/windows-crates.txt` is its list with
+`origin/feat/rust-next` at c7d198c45 (W10-TMS1) is merged, and is the base every check here ran
+on. It moved to 8a8b4f72c (W10-BACK1) during the last gates; that touches no file changed here
+and is not merged. `ci/windows-crates.txt` is its list with
 sb-agent, sb-browser, sb-tools, sb-toolset and sb-web added.
 
 Two things on the base, not changed here:
@@ -93,6 +95,22 @@ Two things on the base, not changed here:
   run again (`file_size_ratchet_test`, `path_containment_ratchet_test`, sb-js, sb-tools).
 - `src/tests/provider-key-literals.test.ts`: 4 of 4.
 - Every recording of this unit made again under 50 busy loops on 4 cores: all equal.
+
+## Windows runs (rust-windows.yml)
+
+- [53231875493](https://github.com/okandemirel/strada.brain/actions/runs/53231875493), commit
+  cd62f8eea, the whole list: the workspace compiles, and every test program passes but sb-testkit's
+  four golden runs (the fixed day, see "The base branch").
+- [53245494013](https://github.com/okandemirel/strada.brain/actions/runs/53245494013), commit
+  0406a83ac, sb-testkit alone with the fixtures' day moved to that day: all pass. The commit is
+  reverted. No code differs between the two runs.
+
+## One Windows case the original does not always answer alike
+
+sb-browser W6-BRW timed, `drawn 11 45`: two downloads under way at once write one file `d`, and
+the size the first reports depends on which wrote last. Three recordings on Windows agreed with
+the committed answer, a fourth (in run 53231875493) did not. The port passed against it in every
+run. It may fail now and then there.
 
 ## Known
 
