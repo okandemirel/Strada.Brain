@@ -6,6 +6,10 @@
 #![allow(clippy::unwrap_used)]
 
 mod review_common;
+// Unused where another crate runs these cases: `crate::the_loop` is its own there.
+#[allow(dead_code)]
+#[path = "unverifiable_stand_in/mod.rs"]
+mod the_loop;
 mod unverifiable_common;
 
 use std::path::Path;

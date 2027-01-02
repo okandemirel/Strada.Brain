@@ -1,22 +1,20 @@
 //! The harness of `verifier-pipeline-unverifiable.test.ts`: steps made the way the loop makes
 //! them. The loop (`recordStepResultsAndCheckReflection`) and the `file_write` tool belong to
-//! later units, so this stands in for both: a write is made on the disk, and what it reports is
-//! recorded with the signature and the target path the loop records.
+//! later units, so `unverifiable_stand_in` stands in for both here; sb-agent runs the same cases
+//! over the real ones.
 #![allow(dead_code, clippy::unwrap_used)]
 
 use std::path::Path;
 
 use sb_contracts::agent_core::routing::routing_types::{TaskComplexity, TaskCriticality};
-use sb_contracts::agents::agent_state::{
-    AgentState, StepResult, step_input_signature, step_target_path,
-};
-use sb_js::json::{Object, Value};
+use sb_contracts::agents::agent_state::AgentState;
+use sb_js::json::Object;
 use sb_replay::TempDir;
 use sb_verify::agents::autonomy::completion_review::ReviewLogEntry;
 use sb_verify::agents::autonomy::verifier_pipeline::*;
 use sb_verify::agents::autonomy::verifier_pipeline_unverifiable::*;
 
-use super::review_common::{agent_state, js, review_task, step, verification};
+use super::review_common::{agent_state, js, review_task, verification};
 
 pub const TASK: &str = "Create notes/lantern.txt containing the word LANTERN";
 pub const DONE: &str = "Wrote notes/lantern.txt.";
@@ -207,62 +205,23 @@ pub fn lease_of_documents_calls() -> Vec<Call> {
     ]
 }
 
-/// `file_write` on the disk, reporting a failure as the tool does.
-fn write(root: &str, path: &str, content: &str) -> (String, bool) {
-    let target = Path::new(root).join(path);
-    let written = std::fs::create_dir_all(target.parent().unwrap())
-        .and_then(|()| std::fs::write(&target, content));
-    match written {
-        Ok(()) => (format!("File written: {path}"), false),
-        Err(error) => {
-            let code = match error.kind() {
-                std::io::ErrorKind::AlreadyExists => "EEXIST",
-                std::io::ErrorKind::NotADirectory => "ENOTDIR",
-                std::io::ErrorKind::IsADirectory => "EISDIR",
-                _ => "EIO",
-            };
-            (format!("Error: could not write file ({code})"), true)
-        }
-    }
+/// Each call in `root`, in order, recorded as the loop records it: by the test crate's
+/// `the_loop`, so another crate can run these cases over the real loop.
+pub fn state_after(calls: &[Call], task: &str, root: &str) -> AgentState {
+    let made: Vec<Made> = calls
+        .iter()
+        .map(|c| (c.tool, c.path, c.reported, c.content))
+        .collect();
+    agent_state(task, crate::the_loop::steps(&made, root))
 }
 
-/// Each call in `root`, in order, recorded as the loop records it.
-pub fn state_after(calls: &[Call], task: &str, root: &str) -> AgentState {
-    let mut steps: Vec<StepResult> = Vec::new();
-    for (index, made) in calls.iter().enumerate() {
-        let (content, is_error) = match made.reported {
-            Some((content, is_error)) => (content.to_owned(), is_error),
-            None => match made.tool {
-                "file_write" => write(root, made.path, made.content),
-                "dotnet_test" => (
-                    "Passed! - Failed: 0, Passed: 3, Skipped: 0, Total: 3".to_owned(),
-                    false,
-                ),
-                "shell_exec" => (
-                    "$ npm test\n> vitest run\n Test Files  1 passed (1)\n      Tests  3 passed (3)"
-                        .to_owned(),
-                    false,
-                ),
-                _ => (format!("Read {}", made.path), false),
-            },
-        };
-        let mut input = Object::new();
-        match made.tool {
-            "shell_exec" => input.insert("command", made.path),
-            "file_write" => {
-                input.insert("path", made.path);
-                input.insert("content", made.content)
-            }
-            _ => input.insert("path", made.path),
-        };
-        let mut recorded = step(made.tool, !is_error, &content, 2_000.0 + index as f64);
-        recorded.target_path = step_target_path(Some(&input));
-        recorded.command = (made.tool == "shell_exec").then(|| js(made.path));
-        recorded.input_signature = Some(step_input_signature(Some(&Value::Object(input))).unwrap());
-        steps.push(recorded);
-    }
-    agent_state(task, steps)
-}
+/// A `Call` as the loop takes it: tool, path, what it reported, what `file_write` writes.
+type Made = (
+    &'static str,
+    &'static str,
+    Option<(&'static str, bool)>,
+    &'static str,
+);
 
 /// What one verdict of the test file passes.
 pub struct Run<'a> {
