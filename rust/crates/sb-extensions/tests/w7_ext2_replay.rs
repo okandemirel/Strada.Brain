@@ -80,16 +80,11 @@ fn slashed_listing(value: &Value) -> Value {
     Value::Object(out)
 }
 
-/// Whether a case cannot be played on Windows: `gh` and `df` are `/bin/sh` stand-ins; in
-/// `create-225` a file stands where a folder goes, which Windows calls `ENOENT`, so Node names
-/// another path; and `files-1729` holds a newline in a file's name, which Windows has none of.
+/// Whether a case cannot be played on Windows: in `create-225` a file stands where a folder
+/// goes, which Windows calls `ENOENT`, so Node names another path; and `files-1729` holds a
+/// newline in a file's name, which Windows has none of.
 fn unix_only(case: &Case) -> bool {
-    let stands_in = |name| case.input.get(name).is_some_and(|v| *v != Value::Null);
-    match case.op.as_str() {
-        "gh" => stands_in("gh"),
-        "system" => stands_in("df"),
-        _ => case.name == "create-225" || case.name == "files-1729",
-    }
+    case.name == "create-225" || case.name == "files-1729"
 }
 
 /// What Node on Windows says where the recording holds Linux's answer: the promised recursive

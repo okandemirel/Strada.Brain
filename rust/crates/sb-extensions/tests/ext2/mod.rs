@@ -149,6 +149,7 @@ impl Folder {
         json::parse(&written).unwrap()
     }
 
+    #[cfg(not(windows))]
     fn script(&self, name: &str, source: &str) {
         let path = self.path(&format!("bin/{name}"));
         std::fs::write(&path, source).unwrap();
@@ -160,7 +161,10 @@ impl Folder {
         let bin = self.path("bin");
         std::fs::create_dir_all(&bin).unwrap();
         if !matches!(answer, Value::Null) {
+            #[cfg(not(windows))]
             self.script(name, &fake_script(&name.to_uppercase()));
+            #[cfg(windows)]
+            std::fs::copy(stand_in(), format!("{bin}/{name}.exe")).unwrap();
             for part in ["stdout", "stderr", "exit"] {
                 let written = match answer.get(part) {
                     Some(Value::String(s)) => s.to_string_lossy(),
@@ -190,7 +194,26 @@ impl Folder {
     }
 }
 
+/// `stand_in.rs`, built once.
+#[cfg(windows)]
+fn stand_in() -> &'static str {
+    static BUILT: std::sync::OnceLock<(TempDir, String)> = std::sync::OnceLock::new();
+    let (_, built) = BUILT.get_or_init(|| {
+        let folder = TempDir::new().unwrap();
+        let built = folder.join("stand-in.exe");
+        let made = std::process::Command::new("rustc")
+            .args(["--edition", "2024", "-o", &built])
+            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ext2/stand_in.rs"))
+            .status()
+            .unwrap();
+        assert!(made.success(), "the stand-in was not built");
+        (folder, built)
+    });
+    built
+}
+
 /// The fake as the recording wrote it, from the template literal in `world.ts`.
+#[cfg(not(windows))]
 fn fake_script(name: &str) -> String {
     let world = sb_replay::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-extensions/W7-EXT2/world.ts"),
