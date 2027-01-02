@@ -3,11 +3,13 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
+use std::io::Read as _;
 use std::net::IpAddr;
 #[cfg(any(test, feature = "test-hooks"))]
 use std::net::SocketAddr;
 use std::rc::Rc;
 
+use flate2::read::{MultiGzDecoder, ZlibDecoder};
 use sb_js::json::{self, Object, Value};
 use sb_js::number::{number_to_string, parse_int};
 use sb_net::common::env_proxy::EnvProxyAgent;
@@ -268,17 +270,47 @@ async fn answer(response: reqwest::Response, url: &str) -> Result<Answer, String
     let retry_after = response.headers().get("retry-after");
     let retry_after = retry_after.and_then(|v| v.to_str().ok()).map(str::to_owned);
     let status = response.status().as_u16();
+    // reqwest unpacks the other encodings offered and takes their header off.
+    let compressed = response
+        .headers()
+        .get("content-encoding")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| matches!(&*sb_js::to_lower_case(v), "compress" | "x-compress"));
     let body = response.bytes().await;
     let body = body.map_err(|e| match node_message(&e, url) {
         // An answer that ends early, in axios's words.
         ended if ended == "socket hang up" => "stream has been aborted".to_owned(),
         other => other,
     })?;
+    let body = match compressed {
+        true => unzip(&body)?,
+        false => body.to_vec(),
+    };
     Ok(Answer {
         status,
         retry_after,
-        body: body.to_vec(),
+        body,
     })
+}
+
+/// `zlib.createUnzip`, as axios uses it: gzip or zlib data, and what there is of it where it
+/// ends early.
+fn unzip(data: &[u8]) -> Result<Vec<u8>, String> {
+    let mut unpacked = Vec::new();
+    let read = match data {
+        [] => return Ok(unpacked),
+        [0x1f, 0x8b, ..] => MultiGzDecoder::new(data).read_to_end(&mut unpacked),
+        [first, second, ..]
+            if first & 0x0f != 8 || u16::from_be_bytes([*first, *second]) % 31 != 0 =>
+        {
+            return Err("incorrect header check".to_owned());
+        }
+        _ => ZlibDecoder::new(data).read_to_end(&mut unpacked),
+    };
+    match read {
+        Err(error) if error.kind() != std::io::ErrorKind::UnexpectedEof => Err(error.to_string()),
+        _ => Ok(unpacked),
+    }
 }
 
 /// Where a 3xx sends its request on to, if anywhere.

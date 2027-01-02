@@ -1,0 +1,50 @@
+[
+ {
+  "name": "compress over gzip",
+  "encoding": "compress",
+  "body": "H4sIAAAAAAAAA6tWys9WskpLzClO1VFKLSrKL1KyUsrMK0vNK0lNiYcI1AIAqFTyqSUAAAA=",
+  "told": "An API error occurred: invented_error"
+ },
+ {
+  "name": "compress over zlib",
+  "encoding": "compress",
+  "body": "eJyrVsrPVrJKS8wpTtVRSi0qyi9SslLKzCtLzStJTYmHCNQCAPO4DVo=",
+  "told": "An API error occurred: invented_error"
+ },
+ {
+  "name": "x-compress",
+  "encoding": "x-compress",
+  "body": "H4sIAAAAAAAAA6tWys9WskpLzClO1VFKLSrKL1KyUsrMK0vNK0lNiYcI1AIAqFTyqSUAAAA=",
+  "told": "An API error occurred: invented_error"
+ },
+ {
+  "name": "in capitals",
+  "encoding": "COMPRESS",
+  "body": "eJyrVsrPVrJKS8wpTtVRSi0qyi9SslLKzCtLzStJTYmHCNQCAPO4DVo=",
+  "told": "An API error occurred: invented_error"
+ },
+ {
+  "name": "two gzip members",
+  "encoding": "compress",
+  "body": "H4sIAAAAAAAAA6tWys9WskpLzCkGAMsftzcKAAAAH4sIAAAAAAAAA0vVUUotKsovUrJSyswrS80rSU2JhwjUAgDkSy/4GwAAAA==",
+  "told": "An API error occurred: invented_error"
+ },
+ {
+  "name": "cut short",
+  "encoding": "compress",
+  "body": "H4sIAAAAAAAAA6tWys9WskpLzClO1VFKLSrKL1KyUsrMK0vNK0lNiYcI1AIA",
+  "told": "An API error occurred: invented_error"
+ },
+ {
+  "name": "not compressed",
+  "encoding": "compress",
+  "body": "eyJvayI6ZmFsc2UsImVycm9yIjoiaW52ZW50ZWRfZXJyb3IifQ==",
+  "told": "A request error occurred: incorrect header check"
+ },
+ {
+  "name": "empty",
+  "encoding": "compress",
+  "body": "",
+  "told": "An API error occurred: "
+ }
+]
