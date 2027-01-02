@@ -71,6 +71,7 @@ await context.routeWebSocket(/.*/, (ws) => {
 });
 
 const page = await context.newPage();
+page.setDefaultTimeout(WAIT);
 page.on("console", (message) => message.type() === "error" && seen.console.push(message.text()));
 page.on("pageerror", (error) => seen.console.push(`uncaught: ${error.message}`));
 page.on("request", (request) => pending.add(request));
@@ -152,12 +153,15 @@ async function settle() {
 }
 
 // What the browser is refused while the wizard hands its port to the app is a matter of time.
+// A notice that leaves by itself is waited for where it is caused, and left out of the pages.
+const TOASTS = [/^Autonomous mode enabled/, /^Budget settings updated$/];
 function lines(name, shown) {
-  const found = mask(shown).split("\n").map((line) => line.trimEnd()).filter((line) => line !== "");
+  const found = mask(shown).split("\n").map((line) => line.trimEnd()).filter((line) => line !== "" && !TOASTS.some((toast) => toast.test(line)));
   // The log page lists what several parts of the daemon wrote side by side.
   if (name !== "page: logs") return found;
-  // The real-tree guardian's first round comes on a clock, and with it its line and the counts.
-  const kept = found.filter((line) => !/^(<time>|INFO|WARN|ERROR|DEBUG)$|^Real-tree guardian could not verify/.test(line));
+  // The real-tree guardian's first round and the indexer's pass over the sources come on clocks of
+  // their own, and with them their lines and the counts.
+  const kept = found.filter((line) => !/^(<time>|INFO|WARN|ERROR|DEBUG)$|^Real-tree guardian could not verify|\[chunker\]/.test(line));
   return [...new Set(kept.map((line) => line.replace(/^(all|debug|info|warn|error) \(\d+\)$/i, "$1 (<n>)")))].sort();
 }
 // The progress line streams only when a turn takes long enough, so its frames are kept only
@@ -337,6 +341,7 @@ try {
   }
   await step("settings: autonomy switched on", async () => {
     await page.locator("main button").filter({ hasText: /^$/ }).first().click({ timeout: WAIT });
+    await shows("Autonomous mode enabled");
   });
   await step("settings: a budget changed", async () => {
     await click(/Budget$/);
@@ -344,6 +349,7 @@ try {
     await click("Unlimited");
     await page.locator("main input").first().fill("7");
     await click("Save");
+    await shows("Budget settings updated");
   });
   for (const path of ["config", "tools", "channels", "sessions", "logs", "identity", "personality", "memory", "vaults", "office", "skills"]) {
     await step(`page: ${path}`, visit(`/admin/${path}`));
