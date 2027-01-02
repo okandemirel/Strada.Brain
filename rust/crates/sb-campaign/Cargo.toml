@@ -43,6 +43,7 @@ flate2.workspace = true
 sb-app = { path = "../sb-app" }
 sb-turn = { path = "../sb-turn" }
 sb-campaign = { path = ".", features = ["test-hooks"] }
+sb-log = { workspace = true, features = ["test-hooks"] }
 sb-replay.workspace = true
 sb-retrieval = { path = "../sb-retrieval" }
 

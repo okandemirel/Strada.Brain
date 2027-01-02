@@ -5,6 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::{Mutex, PoisonError};
 
 use async_trait::async_trait;
 use sb_acceptance::campaign::gdd_scope::{GddAsks, GddScope, measure_gdd_scope};
@@ -19,12 +20,13 @@ use sb_campaign::campaign::campaign_planner::{
 use sb_config::config::scope_gate_mode::ScopeGateMode;
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::{
-    ConversationMessage, ProviderCapabilities, ProviderResponse, StopReason, ToolDefinition,
-    UserContent,
+    ConversationMessage, ProviderCapabilities, ProviderResponse, StopReason, TokenUsage,
+    ToolDefinition, UserContent,
 };
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
 use sb_js::JsString;
 use sb_js::json::Value;
+use sb_log::logger::capture::{self, CapturedLine};
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
 use sb_replay::{Case, Outcome, assert_replay, object};
 use sb_values::campaign::campaign_planner::balanced_json_objects;
@@ -115,7 +117,14 @@ impl IAIProvider for Scripted {
             text: text(reply, "text").unwrap(),
             tool_calls: Vec::new(),
             stop_reason: StopReason::EndTurn,
-            usage: None,
+            usage: Some(TokenUsage {
+                input_tokens: 1.0,
+                output_tokens: 1.0,
+                total_tokens: 2.0,
+                cache_creation_input_tokens: None,
+                cache_read_input_tokens: None,
+                cache_read_field: None,
+            }),
             served_by: None,
             meta: None,
             auxiliary_usage: None,
@@ -501,15 +510,57 @@ fn fixture(file: &str) -> PathBuf {
         .join(file)
 }
 
+/// The captured log is the process's: one test of this file runs at a time.
+static LOG: Mutex<()> = Mutex::new(());
+
+/// The lines a case logged, as the recorder kept them beside its input.
+fn logged(lines: Vec<CapturedLine>) -> String {
+    let lines = lines
+        .into_iter()
+        .map(|line| {
+            Value::Array(vec![
+                Value::from(line.level),
+                Value::from(line.message.as_str()),
+                Value::Object(line.meta),
+            ])
+        })
+        .collect();
+    sb_js::json::stringify(&Value::Array(lines)).unwrap()
+}
+
 #[test]
 fn replays_the_recorded_planner() {
-    assert_replay(&fixture("planner.json"), |case| run(case, false));
+    let _log = LOG.lock().unwrap_or_else(PoisonError::into_inner);
+    let dir = sb_replay::TempDir::new().unwrap();
+    let file = format!("{}/planner.log", dir.path());
+    sb_log::logger::create_logger_with_console("info", &file, Box::new(std::io::sink())).unwrap();
+    let mut differing = Vec::new();
+    assert_replay(&fixture("planner.json"), |case| {
+        capture::start();
+        let outcome = run(case, false);
+        let actual = logged(capture::take());
+        let recorded = case.input.get("logs").map_or_else(
+            || "[]".to_owned(),
+            |logs| sb_js::json::stringify(logs).unwrap(),
+        );
+        if actual != recorded {
+            differing.push(format!("{}\n  ts   {recorded}\n  rust {actual}", case.name));
+        }
+        outcome
+    });
+    assert!(
+        differing.is_empty(),
+        "{} cases log differently:\n{}",
+        differing.len(),
+        differing[..differing.len().min(5)].join("\n")
+    );
 }
 
 /// What the original's own planner and coverage tests asked and were answered, each case under
 /// its test's name (`capture.setup.ts`).
 #[test]
 fn the_original_planner_tests() {
+    let _log = LOG.lock().unwrap_or_else(PoisonError::into_inner);
     for file in [
         "tests-planner.json",
         "tests-planner-parse.json",

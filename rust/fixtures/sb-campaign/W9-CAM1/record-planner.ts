@@ -8,9 +8,44 @@ import {
 } from "../../../../src/campaign/campaign-planner.js";
 import { measureGddScope } from "../../../../src/campaign/gdd-scope.js";
 import { ProviderHealthRegistry } from "../../../../src/agents/providers/provider-health.js";
+import { encodeRequirement } from "../../../../src/campaign/requirement-identity.js";
+import { createLogger } from "../../../../src/utils/logger.js";
 import { pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
-const record = recorder("sb-campaign/W9-CAM1 (planner)");
+const cases = recorder("sb-campaign/W9-CAM1 (planner)");
+
+// The lines each case logs stand beside its input, where it logs any.
+const logger = createLogger("info", "cam1.log") as unknown as Record<string, unknown>;
+let logged: unknown[] = [];
+for (const level of ["error", "warn", "info"]) {
+  logger[level] = (message: string, meta?: unknown) => void logged.push([level, message, JSON.parse(JSON.stringify(meta ?? {}))]);
+}
+logger.debug = () => {};
+const keep = (input: Record<string, unknown>) => {
+  if (logged.length > 0) input.logs = logged;
+  logged = [];
+};
+const record = {
+  case: (name: string, op: string, input: Record<string, unknown>, call: () => unknown) =>
+    cases.case(name, op, input, () => {
+      logged = [];
+      try {
+        return call();
+      } finally {
+        keep(input);
+      }
+    }),
+  caseAsync: (name: string, op: string, input: Record<string, unknown>, call: () => Promise<unknown>) =>
+    cases.caseAsync(name, op, input, async () => {
+      logged = [];
+      try {
+        return await call();
+      } finally {
+        keep(input);
+      }
+    }),
+  write: () => cases.write(),
+};
 const rand = random(Number(process.env.SB_SEED ?? 7301));
 const int = (n: number) => Math.floor(rand() * n);
 const pick = <T>(list: readonly T[]): T => list[int(list.length)]!;
@@ -276,5 +311,24 @@ for (const [i, gdd] of many.entries()) {
       record.case(`system ${i} ${gate} ${saved}`, "system", { gdd, saved, gate }, () => held(plannerSystem(measureGddScope(gdd), saved, gate)));
     }
   }
+}
+// A requirement whose quote was inherited from a reworded predecessor: read on
+// this tree, read on another, and with a revision missing on either side.
+const pair = REQS.flatMap((requirement) => FACTS.map((fact) => [requirement, fact] as const))
+  .find(([requirement, fact]) => closingFact(requirement, [fact]) !== undefined)!;
+const carriedRequirement = (carriedAtRevision: string | undefined, supersedes?: string[]) =>
+  encodeRequirement({ id: "r-2", lineage: "r-1", text: pair[0], evidenceCarried: true, carriedAtRevision, supersedes });
+const carriedLadder = [{ title: "facts", status: "green", structureFindings: [pair[1]] }];
+for (const [i, [carriedAt, revision, supersedes]] of ([
+  ["rev1", "rev1", ["r-1", "r-0"]], ["rev1", "rev1", undefined], ["rev1", "rev2", undefined], [undefined, "rev1", undefined], ["rev1", undefined, undefined],
+] as const).entries()) {
+  const requirements = [carriedRequirement(carriedAt, supersedes as string[] | undefined)];
+  const answer: Reply = { text: JSON.stringify({ verdicts: [{ id: 1, delivered: false, evidence: "" }] }) };
+  const options = revision === undefined ? {} : { revision };
+  const gdd = doc(1);
+  await record.caseAsync(`resolve carried ${i}`, "resolve", { gdd, requirements, milestones: carriedLadder, options, replies: [answer] }, async () => {
+    const calls: unknown[] = [];
+    return { ok: await planner([answer], calls).resolveCoverageGaps(gdd, requirements, carriedLadder as never, options), calls };
+  });
 }
 record.write(process.argv[2]!);
