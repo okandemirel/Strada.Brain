@@ -4,13 +4,13 @@
 //! C# extractor itself, whose version and git hash the legacy report never shows.
 
 use std::future::ready;
-use std::io::Write;
 use std::rc::Rc;
 use std::time::UNIX_EPOCH;
 
 use sb_js::json;
 use sb_js::number::number_to_string;
 use sb_js::{ErrorKind, JsError};
+use sb_log::patient::{console_error, console_log};
 use sb_log::{create_logger, node_fs};
 use sb_rt::common::strada_home_entry::resolve_strada_home_entry;
 use sb_rt::{date_now, start, yield_now};
@@ -55,11 +55,11 @@ pub struct StdConsole;
 impl Console for StdConsole {
     fn log(&self, line: &str) {
         // A stream that is gone takes nothing, as in Node.
-        let _ = writeln!(std::io::stdout(), "{line}");
+        console_log(line);
     }
 
     fn error(&self, line: &str) {
-        let _ = writeln!(std::io::stderr(), "{line}");
+        console_error(line);
     }
 }
 

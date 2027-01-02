@@ -1,7 +1,6 @@
 //! `loadConfig` and its cache.
 
 use std::cell::RefCell;
-use std::io::Write;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
@@ -163,7 +162,7 @@ pub fn process_host() -> Host {
         time_zone,
         warnings: Rc::new(|line| {
             // A closed stderr loses the warning, as it does in Node.
-            let _ = writeln!(std::io::stderr(), "{line}");
+            sb_log::patient::console_error(line);
         }),
     }
 }

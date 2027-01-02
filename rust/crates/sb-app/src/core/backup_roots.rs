@@ -43,7 +43,7 @@ pub fn resolve_backup_roots(env: &Env, module_dir: &str, cwd: &str) -> Result<Ba
         platform: Platform::current(),
         time_zone: None,
         warnings: Rc::new(|line| {
-            let _ = writeln!(io::stderr(), "{line}");
+            sb_log::patient::console_error(line);
         }),
     };
     let configured = resolve_memory_db_path(

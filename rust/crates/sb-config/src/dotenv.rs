@@ -1,7 +1,5 @@
 //! `dotenv.parse` of dotenv 16.6.1, which is what the runtime loads `.env` with.
 
-use std::io::Write;
-
 use sb_js::json::{Object, Value};
 use sb_js::{JsError, Regex};
 
@@ -57,10 +55,9 @@ pub fn check_vault(path: &str, dotenv_key: Option<&str>) -> Result<(), Encrypted
     if sb_log::node_fs::exists(&vault) {
         return Err(EncryptedVault(vault));
     }
-    let _ = writeln!(
-        std::io::stdout(),
+    sb_log::patient::console_log(
         "[dotenv@16.6.1][WARN] You set DOTENV_KEY but you are missing a .env.vault file at \
-         null. Did you forget to build it?"
+         null. Did you forget to build it?",
     );
     Ok(())
 }

@@ -5,6 +5,7 @@ use std::io::{BufRead as _, Write as _};
 use std::rc::Rc;
 
 use sb_js::JsString;
+use sb_log::patient::{Patient, console_error, console_log};
 use sb_rt::Task;
 
 use crate::assets_local::local_model_runner::{LocalModelRunner, Outcome, Progress};
@@ -53,10 +54,10 @@ impl Default for SetupConsole {
         SetupConsole {
             // A closed pipe is not the command's failure.
             log: Rc::new(|line| {
-                let _ = writeln!(std::io::stdout(), "{line}");
+                console_log(line);
             }),
             error: Rc::new(|line| {
-                let _ = writeln!(std::io::stderr(), "{line}");
+                console_error(line);
             }),
             question: Rc::new(ask_stdin),
         }
@@ -65,7 +66,7 @@ impl Default for SetupConsole {
 
 /// One line of standard input. A closed input leaves the question unanswered.
 fn ask_stdin(prompt: &str) -> Task<String> {
-    let mut out = std::io::stdout();
+    let mut out = Patient(std::io::stdout());
     let _ = write!(out, "{prompt}").and_then(|()| out.flush());
     let answer = Task::pending();
     let mut line = String::new();

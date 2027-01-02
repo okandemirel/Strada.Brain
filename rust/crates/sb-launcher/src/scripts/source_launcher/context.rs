@@ -4,6 +4,7 @@ use std::io::{self, IsTerminal, Read, Write};
 use std::process::Command;
 use std::rc::Rc;
 
+use sb_log::patient::{Patient, console_error, console_log};
 use sb_log::runtime_paths::{self, Env, Platform};
 
 /// The process's terminal.
@@ -25,15 +26,15 @@ pub struct StdConsole;
 
 impl Console for StdConsole {
     fn log(&self, line: &str) {
-        let _ = writeln!(io::stdout(), "{line}");
+        console_log(line);
     }
 
     fn error(&self, line: &str) {
-        let _ = writeln!(io::stderr(), "{line}");
+        console_error(line);
     }
 
     fn write(&self, text: &str) {
-        let mut out = io::stdout();
+        let mut out = Patient(io::stdout());
         let _ = out.write_all(text.as_bytes());
         let _ = out.flush();
     }

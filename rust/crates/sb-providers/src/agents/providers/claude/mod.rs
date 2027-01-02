@@ -330,15 +330,13 @@ impl Inner {
 
     /// The console warning `messages.create` prints for a model at its end of life.
     fn warn_deprecated(&self) {
-        use std::io::Write as _;
         if let Some((model, date)) = DEPRECATED_MODELS.iter().find(|(m, _)| *m == self.model) {
-            let _ = writeln!(
-                std::io::stderr(),
+            sb_log::patient::console_error(&format!(
                 "The model '{model}' is deprecated and will reach end-of-life on {date}\nPlease \
                  migrate to a newer model. Visit \
                  https://docs.anthropic.com/en/docs/resources/model-deprecations for more \
                  information."
-            );
+            ));
         }
     }
 

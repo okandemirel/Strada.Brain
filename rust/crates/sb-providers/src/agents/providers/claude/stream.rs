@@ -1,8 +1,6 @@
 //! The SDK's `MessageStream`: server-sent events, the message they add up to, and what
 //! `claude.ts` listens to (`text` and `streamEvent`).
 
-use std::io::Write as _;
-
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::StreamCallback;
 use sb_js::JsString;
@@ -513,10 +511,9 @@ async fn consume(
                 Some(name) if PARSED_EVENTS.contains(&name) => {
                     let event = json_parse(&data).map_err(|error| {
                         // The SDK's logger writes to the console.
-                        let _ = writeln!(
-                            std::io::stderr(),
+                        sb_log::patient::console_error(&format!(
                             "Could not parse message into JSON: {data}"
-                        );
+                        ));
                         AppError::new(error.message)
                     })?;
                     accumulator
