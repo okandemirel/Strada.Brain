@@ -129,6 +129,7 @@ fn a_vault_whose_watches_are_refused_still_indexes_what_it_is_told_of() {
         let unheard = paths(&vault);
         assert!(
             vault
+                .clone()
                 .reindex_file("Assets/Fresh.cs".to_owned())
                 .await
                 .unwrap()
