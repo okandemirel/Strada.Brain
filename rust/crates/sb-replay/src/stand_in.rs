@@ -33,7 +33,9 @@ fn launcher() -> io::Result<&'static Path> {
     static LAUNCHER: OnceLock<PathBuf> = OnceLock::new();
     // Tests of one program run beside each other: one compiles, the others wait for it.
     static BUILDING: Mutex<()> = Mutex::new(());
-    let _one = BUILDING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _one = BUILDING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some(built) = LAUNCHER.get() {
         return Ok(built);
     }
