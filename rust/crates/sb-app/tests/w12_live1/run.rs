@@ -135,12 +135,23 @@ fn apart(sections: Sections) -> Sections {
     let mut address = sb_js::Regex::new(r"(?<= @ )0x[0-9a-f]+", "g").unwrap();
     // The nanoseconds of ONNX runtime's own warnings, behind the time already masked.
     let mut nanos = sb_js::Regex::new(r"(?<=<log-time>)\.\d{9}(?= \[W:onnxruntime)", "g").unwrap();
+    // A chunk's id is 32 hexadecimal digits; where thirteen of them read as a time, the time's
+    // mask has taken them before the id's could.
+    let mut chunk = sb_js::Regex::new(
+        r"(?<=')[0-9a-f]*<epoch-ms>[0-9a-f]*(?=' \| 'knowledge/)",
+        "g",
+    )
+    .unwrap();
     // A row's id, numbered in the order the rows stand.
     let mut row = sb_js::Regex::new(r"<uuid \d+>", "g").unwrap();
     let mut out = Vec::new();
     for (name, lines) in sections {
         let mut lines: Vec<String> = lines.iter().map(&mut masked).collect();
         for line in &mut lines {
+            chunk.set_last_index(0);
+            *line = chunk
+                .replace(line, "<chunk-id>")
+                .expect("a pattern that ends");
             nanos.set_last_index(0);
             *line = nanos.replace(line, "").expect("a pattern that ends");
             address.set_last_index(0);
