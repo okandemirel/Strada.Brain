@@ -83,7 +83,7 @@ test change since reverted, started this repository's own vitest suite from a te
 limit stopped it.
 
 A second agent, which did not write the port, compared it with the original on its own inputs
-(`fixtures/xtask/W10-WIN2`, 45 cases, 39 of them answered otherwise on Windows; replayed by
+(`fixtures/xtask/W10-WIN2`, 47 cases, 39 of them answered otherwise on Windows; replayed by
 `windows_check_test`). Before its fixes 24 of them differed there. Fixed: names of the
 environment in another case; exit codes over a byte or below zero; a `git.exe` in the working
 folder; a `ComSpec` that is gone or no `cmd`; the project's name for `audit-gate` through a link or in another case; a hook copied read-only; the
@@ -94,7 +94,13 @@ limits:
   compared again, nor were shares (`\\server\share`) and short names (`RUNNER~1`).
 - In the library's tests the program runs in the test's own process, whose folder is not the
   world's; only the gates, test-integrity and verify-installed-shrinkwrap are the built program.
-- On every system the port starts `node` by its name, where the original starts the one it runs in.
+- Left different: `gates` starts `node` by its name, where the original hands its own full path to
+  the shell without quotes. Where Node lies in a folder with a space (`C:\Program Files\nodejs`,
+  the installer's own) `cmd` cannot read that line, so there the original's gates repo map, test
+  integrity and fix guarded should always fail, and the port's run. Read from the code, not run: the
+  runner's Node has no space in its path. With a shell that is no `cmd`, what the shell says of the
+  repo-map line differs for the same reason; the case that showed it was taken out.
+- `windows_check_test` is not run on macOS.
 - A temporary folder that cannot be made is named `…XXXXXX` by Node on Linux too, where the port
   still gives the name it tried. Linux was not to change.
 
@@ -153,7 +159,9 @@ again); the port and the fixture do not.
   [53299836055](https://github.com/okandemirel/strada.brain/actions/runs/53299836055) (seven cases
   still red) and
   [53302752332](https://github.com/okandemirel/strada.brain/actions/runs/53302752332), commit
-  d76b67380, the last code of this branch: success, 207 passed, none failed.
+  d76b67380: success, 207 passed, none failed. Then, with two cases more,
+  [53307105022](https://github.com/okandemirel/strada.brain/actions/runs/53307105022), commit
+  9cef37a77, the last code of this branch: success, 207 passed, none failed.
 
 ## One Windows case the original does not always answer alike
 
