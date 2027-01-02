@@ -65,9 +65,9 @@ pub(super) fn fakes(options: &mut CampaignManagerOptions, world: &Rc<World>, ask
                     return Err(AppError::new(string(thrown)));
                 }
                 let artifact = plain(&said, "artifactPath").map(|rel| {
-                    let path = std::path::Path::new(&project).join(rel);
-                    write_at(&path, "player bytes");
-                    JsString::from(path.to_string_lossy().as_ref())
+                    let path = sb_js::path::join(&[&project, &rel]);
+                    write_at(std::path::Path::new(&path), "player bytes");
+                    JsString::from(path.as_str())
                 });
                 Ok(PlayerBuildEvidence {
                     ran: get(&said, "ran").and_then(Value::as_bool).unwrap_or(false),

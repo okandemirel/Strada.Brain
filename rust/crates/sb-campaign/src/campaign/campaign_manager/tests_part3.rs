@@ -1282,7 +1282,7 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
     let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Null);
     let m = &g.manager;
     let cell = &g.cell;
-    let inside = |rel: &str| format!("{}/{rel}", g.project);
+    let inside = |rel: &str| sb_js::path::join(&[&g.project, rel]);
     Ok(match op {
         "file" => {
             write(&g.project, &string(&arg(0)), &string(&arg(1))).map_err(AppError::new)?;
