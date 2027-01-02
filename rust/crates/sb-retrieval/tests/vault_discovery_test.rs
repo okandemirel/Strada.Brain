@@ -133,8 +133,8 @@ fn returns_root_relative_paths_with_forward_slashes() {
 
 // -- found by comparing with the original --------------------------------------------------------
 
-/// The microtasks a walk of `root` takes, its caller's `await` included.
-async fn ticks(root: String) -> usize {
+/// The turns of the loop a walk of `root` takes: one for each `await` of a file call.
+async fn turns(root: String) -> usize {
     let walk = sb_rt::start(async move { scan_indexable_files(&root).await });
     let ended = std::rc::Rc::new(std::cell::Cell::new(false));
     let end = ended.clone();
@@ -144,25 +144,26 @@ async fn ticks(root: String) -> usize {
     }));
     let mut count = 0;
     while !ended.get() {
-        sb_rt::yield_now().await;
+        sb_rt::set_immediate().await;
         count += 1;
     }
     count
 }
 
 #[test]
-fn each_directory_of_the_walk_is_awaited() {
+fn each_directory_and_file_of_the_walk_is_awaited_from_the_system() {
     sb_rt::run(async {
         let root = TempDir::new().unwrap();
         write(&root.join("a.md"), "# a");
-        let flat = ticks(root.path()).await;
+        let flat = turns(root.path()).await;
         fs::create_dir_all(root.join("src/deep")).unwrap();
         write(&root.join("src/deep/b.md"), "# b");
         fs::create_dir(root.join("src/empty")).unwrap();
         fs::create_dir(root.join("node_modules")).unwrap();
-        assert_eq!(ticks(root.path()).await, flat + 3);
-        // A root that is not there is a walk of one directory too.
-        assert_eq!(ticks(root.join("none")).await, flat);
+        // Three more directories are read and one more file is looked at.
+        assert_eq!(turns(root.path()).await, flat + 4);
+        // A root that is not there is a walk of one read, without the file of the flat one.
+        assert_eq!(turns(root.join("none")).await, flat - 1);
     })
     .unwrap();
 }

@@ -258,3 +258,56 @@ fn a_refused_connection_names_the_address() {
 fn a_refused_connection_names_each_address() {
     refused(&["two.invalid", "owt.invalid"]);
 }
+
+/// `{"ok":true,"user":"packed"}` as gzip packs it.
+const PACKED: [u8; 47] = [
+    31, 139, 8, 0, 0, 0, 0, 0, 2, 255, 171, 86, 202, 207, 86, 178, 42, 41, 42, 77, 213, 81, 42, 45,
+    78, 45, 82, 178, 82, 42, 72, 76, 206, 78, 77, 81, 170, 5, 0, 194, 221, 128, 92, 27, 0, 0, 0,
+];
+
+/// The encodings as axios lists them, and a packed answer.
+#[test]
+fn a_call_takes_the_encodings_axios_takes() {
+    sb_rt::run(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let asked = start(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut head = Vec::new();
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                let mut chunk = [0; 4096];
+                let count = stream.read(&mut chunk).await.unwrap();
+                head.extend_from_slice(&chunk[..count]);
+            }
+            let answer = format!(
+                "HTTP/1.1 200 OK\r\ncontent-encoding: gzip\r\ncontent-length: {}\r\n\r\n",
+                PACKED.len()
+            );
+            stream.write_all(answer.as_bytes()).await.unwrap();
+            stream.write_all(&PACKED).await.unwrap();
+            String::from_utf8_lossy(&head).to_lowercase()
+        });
+        let client = WebClient::new(
+            "invented",
+            None,
+            WebClientOptions {
+                base_url: format!("http://127.0.0.1:{port}/api/"),
+                retry: RetryPolicy {
+                    retries: 0,
+                    factor: 1.0,
+                    randomize: false,
+                    min_timeout: 0.0,
+                },
+                transport: transport(&Names::new()),
+                random: Rc::new(|| 0.5),
+            },
+        );
+        let told = client.call("auth.test", sb_js::json::Value::Undefined);
+        let told = json::stringify(&told.await.unwrap()).unwrap().to_string();
+        assert!(told.contains(r#""user":"packed""#), "{told}");
+        let head = asked.await;
+        let encodings = "\r\naccept-encoding: gzip, compress, deflate, br\r\n";
+        assert!(head.contains(encodings), "{head}");
+    })
+    .unwrap();
+}

@@ -6,7 +6,6 @@
 use sb_js::json::truthy;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
-use std::future::ready;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
@@ -25,6 +24,7 @@ use super::embedding_cache_codec::{
 use super::{cannot_read, logged, logger, number_of};
 use crate::rag::error::{StoreError, meta};
 use crate::rag::fsx;
+use crate::vault::discovery::answered;
 
 const DEFAULT_MAX_CACHE_SIZE: f64 = 10_000.0;
 const CACHE_FILENAME: &str = "embedding-cache.bin";
@@ -138,7 +138,7 @@ impl CachedEmbeddingProvider {
             return Ok(());
         };
         let logger = logger()?;
-        let Some(persisted) = ready(self.read_persisted(persist_path)).await? else {
+        let Some(persisted) = self.read_persisted(persist_path).await? else {
             return Ok(());
         };
 
@@ -228,10 +228,10 @@ impl CachedEmbeddingProvider {
     }
 
     /// The binary cache, or the JSON one of before it. Nothing when neither is there or usable.
-    fn read_persisted(&self, persist_path: &str) -> Result<Option<Persisted>, AppError> {
+    async fn read_persisted(&self, persist_path: &str) -> Result<Option<Persisted>, AppError> {
         let logger = logger()?;
         let binary_path = fsx::join(&[persist_path, CACHE_FILENAME]);
-        match fsx::read(&binary_path) {
+        match answered(fsx::read(&binary_path)).await {
             Ok(bytes) => {
                 if let Some(decoded) = decode_embedding_cache(&bytes) {
                     return Ok(Some(Persisted::Binary(decoded)));
@@ -256,7 +256,8 @@ impl CachedEmbeddingProvider {
         }
 
         let legacy_path = fsx::join(&[persist_path, LEGACY_CACHE_FILENAME]);
-        let parsed = fsx::read_text(&legacy_path)
+        let parsed = answered(fsx::read_text(&legacy_path))
+            .await
             .and_then(|text| json::parse(&text).map_err(StoreError::from));
         match parsed {
             Ok(value) => {
@@ -290,7 +291,7 @@ impl CachedEmbeddingProvider {
         let file = fsx::join(&[persist_path, CACHE_FILENAME]);
 
         let saved = async {
-            ready(fsx::make_dirs(persist_path)).await?;
+            answered(fsx::make_dirs(persist_path)).await?;
             let (payload, hole) = self.payload()?;
             let count = payload.entries.len() as f64;
             let encoded = encode_embedding_cache(&payload)
@@ -298,7 +299,7 @@ impl CachedEmbeddingProvider {
             if hole {
                 return Err(cannot_read("undefined", "length"));
             }
-            ready(fsx::write(&file, &encoded)).await?;
+            answered(fsx::write(&file, &encoded)).await?;
             self.dirty.set(false);
             logged(logger.debug(
                 "EmbeddingCache: persisted to disk",

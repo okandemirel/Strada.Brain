@@ -1,11 +1,11 @@
 //! Writes go through the Obsidian API, so that Obsidian handles the files and its plugins.
 
-use std::future::ready;
-
 use sb_contracts::AppError;
 use sb_contracts::vault::vault_interface::VaultNoteWriteResult;
 use sb_js::JsString;
 use sb_rt::start;
+
+use crate::vault::discovery::answered;
 
 use super::super::node;
 use super::super::obsidian_client::thrown_meta;
@@ -42,7 +42,7 @@ pub(super) async fn write_file(
     let root = vault.0.core.root_path.clone();
     let abs =
         start(async move { prepare_safe_vault_write_path(&root, &safe, bytes).await }).await?;
-    ready(node::write_file(&abs, content.to_string_lossy().as_bytes()))
+    answered(node::write_file(&abs, content.to_string_lossy().as_bytes()))
         .await
         .map_err(|error| vault.redact_error(&error.into()))
 }

@@ -171,6 +171,8 @@ pub type DumpDatabase = Box<dyn Fn(&str) -> Result<Value, String>>;
 /// The place both sides run in, one after the other.
 pub struct Bench {
     scratch: TempDir,
+    /// The modification time of every seeded file, where the runs are laid beside a recording.
+    seeded_at: Option<std::time::SystemTime>,
     databases: Option<DumpDatabase>,
     sink: Option<(Sink, Box<dyn Fn() -> Responder>)>,
     pub timeout: Duration,
@@ -201,6 +203,20 @@ impl Bench {
     pub fn new() -> io::Result<Bench> {
         Ok(Bench {
             scratch: TempDir::new()?,
+            seeded_at: None,
+            databases: None,
+            sink: None,
+            timeout: Duration::from_secs(300),
+        })
+    }
+
+    /// As [`Bench::new`], with its scratch folder at `folder`, for runs that are laid beside a
+    /// recording: every run has the same paths. One such bench at a time.
+    pub fn at(folder: &str) -> io::Result<Bench> {
+        Ok(Bench {
+            scratch: TempDir::fixed(folder)?,
+            // 2026-01-01T00:00:00Z.
+            seeded_at: Some(std::time::UNIX_EPOCH + Duration::from_secs(1_767_225_600)),
             databases: None,
             sink: None,
             timeout: Duration::from_secs(300),
@@ -271,6 +287,12 @@ impl Bench {
                 Seed::Link(target) => symlink(target, &full)?,
                 Seed::File { bytes, mode } => {
                     std::fs::write(&full, bytes)?;
+                    if let Some(at) = self.seeded_at {
+                        std::fs::File::options()
+                            .write(true)
+                            .open(&full)?
+                            .set_modified(at)?;
+                    }
                     set_mode(&full, *mode)?;
                 }
             }

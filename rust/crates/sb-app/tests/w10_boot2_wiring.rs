@@ -5,12 +5,13 @@
 
 mod w10_boot2_support;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use sb_app::core::bootstrap_wiring::message_handler::{RouteToAgent, Transcribe};
 use sb_app::core::bootstrap_wiring::shutdown::{
-    IncompleteTask, ShutdownOptions, ShutdownTaskStorage, Step, async_step, sync_step,
+    IncompleteTask, ShutdownOptions, ShutdownTaskStorage, Step, StepRun, StopServer, async_step,
+    sync_step,
 };
 use sb_app::core::bootstrap_wiring::{
     BootstrapDisposables, MessageHandlerParts, RouteRouter, Routing, SessionCleaner,
@@ -26,7 +27,7 @@ use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::parse;
 use sb_log::logger::Meta;
-use sb_rt::{Task, TimerHandle, set_immediate, sleep, start, use_virtual_time};
+use sb_rt::{Task, TimerHandle, set_immediate, sleep, start, use_virtual_time, yield_now};
 use w10_boot2_support::*;
 
 // ---------------------------------------------------------------------------
@@ -40,6 +41,15 @@ fn note(order: &Order, what: &str) -> Step {
     sync_step(move || {
         order.borrow_mut().push(what.clone());
         Ok(())
+    })
+}
+
+/// `async stop()` of a server.
+fn stop(order: &Order, what: &str) -> StopServer {
+    let (order, what) = (order.clone(), what.to_owned());
+    Box::new(move || {
+        order.borrow_mut().push(what.clone());
+        start(async { Ok(()) })
     })
 }
 
@@ -167,7 +177,7 @@ fn stops_every_collaborator_that_is_present_once_each() {
         o.framework_sync_pipeline = Some(note(&order, "frameworkSyncPipeline"));
         o.framework_store = Some(note(&order, "frameworkStore"));
         o.has_stoppable_servers = true;
-        o.stoppable_servers = vec![note(&order, "server1"), note(&order, "server2")];
+        o.stoppable_servers = vec![stop(&order, "server1"), stop(&order, "server2")];
         shut_down(o).await;
         let order = order.borrow();
         for name in [
@@ -219,7 +229,7 @@ fn drains_the_event_bus_and_the_learning_queue_before_stopping_the_pipeline() {
         o.event_bus = Some(note(&order, "eventBus"));
         o.learning_queue = Some(note(&order, "learningQueue"));
         o.has_stoppable_servers = true;
-        o.stoppable_servers = vec![note(&order, "stoppableServers")];
+        o.stoppable_servers = vec![stop(&order, "stoppableServers")];
         shut_down(o).await;
         assert_eq!(
             order.borrow()[..4],
@@ -943,5 +953,47 @@ fn runs_the_graceful_shutdown_when_the_supervisor_asks_over_ipc() {
         );
         assert!(!is_shutdown_ipc_message(&parse("null").unwrap()));
         assert!(!is_shutdown_ipc_message(&parse("[]").unwrap()));
+    });
+}
+
+/// The ticks at which the steps after each other begin, as Node has them: two for a step that
+/// answers at once or hands on a settled promise, three for a list of servers (measured under Node 26).
+#[test]
+fn each_step_costs_the_ticks_of_its_promises() {
+    run(async {
+        let order = Order::default();
+        let (ticks, seen) = (Rc::new(Cell::new(0)), Rc::new(RefCell::new(Vec::new())));
+        let mut o = options(&order);
+        let at = |promise: bool| -> Step {
+            let (ticks, seen) = (ticks.clone(), seen.clone());
+            Box::new(move || {
+                seen.borrow_mut().push(ticks.get());
+                match promise {
+                    true => StepRun::Settling(start(async {})),
+                    false => StepRun::Done(Ok(())),
+                }
+            })
+        };
+        o.campaign_manager = Some(at(true));
+        o.background_executor = Some(at(false));
+        o.has_stoppable_servers = true;
+        let (now, stopped) = (ticks.clone(), seen.clone());
+        o.stoppable_servers = vec![Box::new(move || {
+            stopped.borrow_mut().push(now.get());
+            start(async { Ok(()) })
+        })];
+        o.event_bus = Some(at(false));
+        o.goal_storage = Some(at(false));
+        let counter = start(async move {
+            for tick in 1..40 {
+                yield_now().await;
+                ticks.set(tick);
+            }
+        });
+        shut_down(o).await;
+        counter.await;
+        let after: Vec<i32> = seen.borrow().iter().map(|t| t - seen.borrow()[0]).collect();
+        // The campaign, the executor, a server, the bus, the goals.
+        assert_eq!(after, [0, 2, 4, 7, 9]);
     });
 }
