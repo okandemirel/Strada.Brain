@@ -1,6 +1,7 @@
 //! The wrapper scripts `strada`, `strada.js` and `strada.cmd`: find a Node, then run the
 //! launcher. The launcher is run here, in this process, with that Node for the app.
 
+use sb_log::patient::{Patient, console_log};
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -494,13 +495,13 @@ impl WindowsShell for SystemShell {
     }
 
     fn line(&mut self, text: &str) {
-        println!("{text}");
+        console_log(text);
     }
 
     fn ask(&mut self, prompt: &str) -> Option<String> {
         use std::io::Write;
-        print!("{prompt}");
-        let _ = io::stdout().flush();
+        let mut out = Patient(io::stdout());
+        let _ = out.write_all(prompt.as_bytes()).and_then(|()| out.flush());
         let mut line = String::new();
         match io::stdin().read_line(&mut line) {
             Ok(0) | Err(_) => None,

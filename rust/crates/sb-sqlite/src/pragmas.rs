@@ -106,7 +106,7 @@ fn warn(message: String) {
         Some(logger) => {
             let _ = logger.warn(message, None);
         }
-        None => eprintln!("{message}"),
+        None => sb_log::patient::console_error(&message),
     }
 }
 

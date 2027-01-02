@@ -66,6 +66,6 @@ fn notice_legacy(legacy: &str, target: &str) {
         .ok()
         .is_some_and(|logger| logger.warn(message.as_str(), Some(meta)).is_ok());
     if !logged {
-        eprintln!("{message}");
+        sb_log::patient::console_error(&message);
     }
 }

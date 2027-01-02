@@ -309,10 +309,10 @@ impl Interaction {
 fn warn_of_ephemeral() {
     static SAID: std::sync::Once = std::sync::Once::new();
     SAID.call_once(|| {
-        eprintln!(
+        sb_log::patient::console_error(&format!(
             "(node:{}) Warning: Supplying \"ephemeral\" for interaction response options is deprecated. Utilize flags instead.\n(Use `node --trace-warnings ...` to show where the warning was created)",
             std::process::id()
-        );
+        ));
     });
 }
 

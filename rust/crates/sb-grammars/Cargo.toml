@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+sb-log.workspace = true
 tree-sitter.workspace = true
 tree-sitter-language = "0.1"
 

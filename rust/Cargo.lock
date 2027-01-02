@@ -2420,6 +2420,7 @@ version = "0.1.0"
 dependencies = [
  "cc",
  "sb-js",
+ "sb-log",
  "sb-replay",
  "sha2",
  "tree-sitter",

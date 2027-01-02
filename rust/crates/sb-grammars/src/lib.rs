@@ -88,7 +88,7 @@ pub fn parse(language: LanguageFn, source: &[u16]) -> Result<Tree, Aborted> {
         .0
         .ok_or_else(|| {
             // The line the WebAssembly runtime writes before it throws.
-            eprintln!("Aborted()");
+            sb_log::patient::console_error("Aborted()");
             Aborted
         })
 }

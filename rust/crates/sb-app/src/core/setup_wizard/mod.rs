@@ -124,7 +124,7 @@ impl WizardDeps {
                 })
             }),
             uuid: Rc::new(random_uuid),
-            log: Rc::new(|line| println!("{line}")),
+            log: Rc::new(|line| sb_log::patient::console_log(line)),
             platform,
             env,
         }
