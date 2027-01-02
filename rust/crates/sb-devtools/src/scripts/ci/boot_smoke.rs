@@ -29,6 +29,9 @@ struct Daemon {
     output: Arc<Mutex<Vec<String>>>,
     readers: Vec<JoinHandle<()>>,
     exited: Option<(Option<i32>, Option<String>)>,
+    /// The daemon was ended by this run: Windows reports a number, Node the signal it sent.
+    #[cfg(not(unix))]
+    killed: bool,
 }
 
 impl Daemon {
@@ -59,6 +62,10 @@ impl Daemon {
             && let Ok(Some(status)) = self.child.try_wait()
         {
             self.exited = Some(support::exit_of(status));
+            #[cfg(not(unix))]
+            if self.killed {
+                self.exited = Some((None, Some("SIGTERM".to_owned())));
+            }
         }
         self.exited.as_ref()
     }
@@ -254,6 +261,8 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
         output,
         readers,
         exited: None,
+        #[cfg(not(unix))]
+        killed: false,
     }));
 
     let fail = |why: &str| {
@@ -318,7 +327,12 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
         support::send_signal(daemon.borrow().child.id(), libc::SIGTERM);
     }
     #[cfg(not(unix))]
-    let _ = daemon.borrow_mut().child.kill();
+    {
+        let mut daemon = daemon.borrow_mut();
+        if daemon.poll().is_none() {
+            daemon.killed = daemon.child.kill().is_ok();
+        }
+    }
     let shutdown = sb_rt::date_now() + 30_000.0;
     while daemon.borrow_mut().poll().is_none() && sb_rt::date_now() < shutdown {
         sb_rt::sleep(250.0).await;

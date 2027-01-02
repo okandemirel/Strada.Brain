@@ -315,10 +315,19 @@ pub fn recorded_here(path: &Path) -> Result<std::collections::HashSet<String>, L
 /// its folders with `/` on Windows, where the recording has the system's.
 pub fn slashed(value: &Value) -> Value {
     match value {
-        // A text with no `\` is left as it is, a lone surrogate with it.
-        Value::String(text) if text.to_string_lossy().contains('\\') => {
-            let text = text.to_string_lossy();
-            text.replace("\\\\", "/").replace('\\', "/").as_str().into()
+        // By units: a lone surrogate stays as it is.
+        Value::String(text) => {
+            let mut units = text.units().iter().copied().peekable();
+            let mut out = Vec::new();
+            while let Some(unit) = units.next() {
+                if unit == u16::from(b'\\') {
+                    units.next_if_eq(&unit);
+                    out.push(u16::from(b'/'));
+                } else {
+                    out.push(unit);
+                }
+            }
+            Value::String(sb_js::JsString::from_units(out))
         }
         Value::Array(items) => Value::Array(items.iter().map(slashed).collect()),
         Value::Object(members) => Value::Object(

@@ -209,11 +209,16 @@ fn pure(case: &Case) -> Outcome {
 /// The world the gates were recorded in: `which` knows `sb-yes` alone.
 fn gates(input: &Value) -> Outcome {
     let sandbox = Sandbox::new(&json::parse("[]").unwrap());
-    std::fs::write(
-        format!("{}/bin/which", sandbox.t),
-        "#!/bin/sh\ncase \"$1\" in sb-yes) exit 0;; *) exit 1;; esac\n",
-    )
-    .unwrap();
+    let bin = PathBuf::from(format!("{}/bin", sandbox.t));
+    // Windows asks `where` in its place.
+    for name in ["which", "where"] {
+        sb_replay::stand_in(
+            &bin,
+            name,
+            "case \"$1\" in sb-yes) exit 0;; *) exit 1;; esac\n",
+        )
+        .unwrap();
+    }
     let env = sandbox.world.env.clone();
     env.set("SBT_SET", "1");
     env.set("SBT_EMPTY", "");

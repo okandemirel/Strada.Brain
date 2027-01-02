@@ -189,13 +189,23 @@ impl World {
             .env_clear()
             // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
             .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
+            // What libuv gave the recording's script on Windows, which hands it on.
+            .envs(
+                WINDOWS_GIVES
+                    .iter()
+                    .filter(|_| cfg!(windows))
+                    .filter_map(|name| std::env::var_os(name).map(|value| (name, value))),
+            )
             .env("PATH", search_path(root))
             .env("HOME", format!("{root}/home"))
             .env("TMPDIR", format!("{root}/tmp"))
             // Node asks `TEMP` for the temporary folder on Windows.
             .envs(cfg!(windows).then(|| ("TEMP", format!("{root}/tmp"))))
             .env("STRADA_DEV_REPO_ROOT", root)
-            .env("STRADA_DEV_BINARY", format!("{root}/bin/strada"))
+            .env(
+                "STRADA_DEV_BINARY",
+                format!("{root}/bin/strada{}", std::env::consts::EXE_SUFFIX),
+            )
             .envs(env.iter().map(|(k, v)| {
                 // The Node of the recording's machine stands for the one here.
                 let own = k == "STRADA_NODE_PATH";
@@ -328,6 +338,17 @@ pub struct Ran {
     pub err: String,
 }
 
+/// Libuv's required variables, less those the tool is given its own of.
+const WINDOWS_GIVES: [&str; 7] = [
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "LOGONSERVER",
+    "SYSTEMDRIVE",
+    "USERDOMAIN",
+    "USERNAME",
+    "WINDIR",
+];
+
 /// A program of the world: a mode bit, and on Windows a stand-in `.exe` that runs the script.
 fn program(root: &Path, rel: &str) {
     let file = root.join(rel);
@@ -338,6 +359,13 @@ fn program(root: &Path, rel: &str) {
     let body = body.strip_prefix("#!/bin/sh\n").unwrap_or(&body);
     let name = file.file_name().unwrap().to_str().unwrap();
     sb_replay::stand_in(file.parent().unwrap(), name, body).unwrap();
+    // The stand-in for the binary is copied into a staged install, alone: it carries its script.
+    if name == "strada" {
+        use std::io::Write;
+        let exe = file.with_extension("exe");
+        let mut exe = std::fs::OpenOptions::new().append(true).open(exe).unwrap();
+        write!(exe, "\n#!SB-CARRIED\n{body}").unwrap();
+    }
 }
 
 /// The world's programs first, then what `/usr/bin` and `/bin` hold: the system's own on Windows,

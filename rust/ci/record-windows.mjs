@@ -224,7 +224,7 @@ function differing(full, base, to, ops) {
     else if (ops !== undefined && !ops.includes(JSON.parse(line).op)) continue;
     else if (!isDeepStrictEqual(JSON.parse(line), JSON.parse(old))) {
       const given = drives(old);
-      const names = machine.some((dir) => plain(line).replaceAll("c:/windows/system32/cmd.exe", "cmd.exe").includes(dir)) || [...drives(line)].some((path) => !given.has(path));
+      const names = machine.some((dir) => plain(line).includes(dir)) || [...drives(line)].some((path) => !given.has(path));
       (names ? leaked : kept).push([name, line]);
     }
   }

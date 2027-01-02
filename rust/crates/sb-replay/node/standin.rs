@@ -36,10 +36,22 @@ fn main() {
         path.push(";");
         path.push(rest);
     }
-    let script = exe
-        .with_extension("sh")
-        .to_string_lossy()
-        .replace('\\', "/");
+    let slashed = |path: &Path| path.to_string_lossy().replace('\\', "/");
+    let beside = exe.with_extension("sh");
+    // A copy that was taken alone runs the script appended to it, under its own name.
+    let script: Vec<String> = if beside.exists() {
+        vec![slashed(&beside)]
+    } else {
+        // Written so that the mark itself is in no copy of this program but at its end.
+        let mark = ["\n#!SB-", "CARRIED\n"].concat();
+        let bytes = std::fs::read(&exe).expect("this program");
+        let at = bytes
+            .windows(mark.len())
+            .rposition(|w| w == mark.as_bytes())
+            .expect("a script beside or within");
+        let carried = String::from_utf8_lossy(&bytes[at + mark.len()..]).into_owned();
+        vec!["-c".to_owned(), carried, slashed(&exe)]
+    };
     // SAFETY: the arguments are null or point at a live value of the size given.
     let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
     let limits = Limits {
@@ -50,7 +62,7 @@ fn main() {
     // SAFETY: as above; 9 is JobObjectExtendedLimitInformation.
     unsafe { SetInformationJobObject(job, 9, &limits, std::mem::size_of::<Limits>() as u32) };
     let mut child = Command::new(sh)
-        .arg(script)
+        .args(script)
         .args(std::env::args_os().skip(1))
         .env("PATH", path)
         // A GNU `tar` reads `C:` as the name of another machine.

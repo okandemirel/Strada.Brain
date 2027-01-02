@@ -111,6 +111,8 @@ function mask(value: unknown, root: string): unknown {
     if (process.platform === "win32") {
       masked = masked.split(root.replaceAll("\\", "/")).join("<tmp>");
       if (masked.includes("<tmp>")) masked = masked.replaceAll("\\", "/");
+      // The command processor an unstartable `npm` is told by is spelled as this machine has it.
+      if (process.env.ComSpec) masked = masked.split(process.env.ComSpec).join("<ComSpec>");
     }
     // What a buffer's worth of output leaves is held by its length and its ends.
     return masked.length > 5000

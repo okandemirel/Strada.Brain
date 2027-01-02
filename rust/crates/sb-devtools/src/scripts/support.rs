@@ -159,8 +159,14 @@ pub(crate) fn node_program(env: &Env) -> String {
 pub(crate) fn is_program(entry: &str) -> bool {
     #[cfg(unix)]
     let runs = |m: &fs::Metadata| std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o111;
+    // Windows has no mode bit: a program begins as an executable image does.
     #[cfg(not(unix))]
-    let runs = |_: &fs::Metadata| 1;
+    let runs = |_: &fs::Metadata| {
+        let mut head = [0_u8; 2];
+        let read =
+            fs::File::open(entry).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head));
+        u8::from(read.is_ok() && head == *b"MZ")
+    };
     let script = [".js", ".mjs", ".cjs"].iter().any(|e| entry.ends_with(e));
     !script && fs::metadata(entry).is_ok_and(|m| m.is_file() && runs(&m) != 0)
 }

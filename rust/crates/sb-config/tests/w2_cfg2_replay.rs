@@ -21,6 +21,7 @@ use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_log::node_fs::symlink;
 use sb_log::runtime_paths::{Env, Platform};
+#[cfg(unix)]
 use sb_replay::assert_replay;
 use sb_replay::{Case, Outcome, TempDir, object};
 use sb_values::common::setup_contract::{
@@ -706,7 +707,16 @@ fn the_recorded_cases_replay_equal() {
     #[cfg(not(unix))]
     {
         let cases = sb_replay::load_here(&cases).unwrap();
-        let report = sb_replay::replay(&cases, run);
+        // The recorder's `<ComSpec>`: this machine's spelling of the command processor.
+        let shell = std::env::var("ComSpec").expect("ComSpec");
+        let shell = shell.replace('\\', r"\\");
+        let report = sb_replay::replay(&cases, |case| match run(case) {
+            Outcome::Ok(value) => {
+                let text = sb_js::json::stringify(&value).expect("json").to_string();
+                Outcome::Ok(sb_js::json::parse(&text.replace(&shell, "<ComSpec>")).expect("json"))
+            }
+            other => other,
+        });
         assert!(report.total > 0 && report.failed == 0, "{report}");
     }
 }

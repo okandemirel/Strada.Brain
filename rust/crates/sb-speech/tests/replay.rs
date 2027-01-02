@@ -495,19 +495,23 @@ async fn count_ticks(engine: LocalSttEngine, script: Rc<Script>, project: String
 fn with_slashes(json: &str) -> String {
     let mut parts = json.split('<');
     let mut out = parts.next().unwrap_or_default().to_owned();
+    // The recorder's pattern runs from a mark to the end of its text, over any mark after it.
+    let mut marked = false;
     for part in parts {
-        let marked = ["home>", "home-lower>", "cwd>"];
+        let marks = ["home>", "home-lower>", "cwd>"];
         out.push('<');
-        if marked.iter().any(|m| part.starts_with(m)) {
-            let mut pieces = part.splitn(2, '"');
-            let path = pieces.next().unwrap_or_default();
+        marked |= marks.iter().any(|m| part.starts_with(m));
+        let mut pieces = part.splitn(2, '"');
+        let path = pieces.next().unwrap_or_default();
+        if marked {
             out.push_str(&path.replace("\\\\", "/"));
-            if let Some(rest) = pieces.next() {
-                out.push('"');
-                out.push_str(rest);
-            }
         } else {
-            out.push_str(part);
+            out.push_str(path);
+        }
+        if let Some(rest) = pieces.next() {
+            out.push('"');
+            out.push_str(rest);
+            marked = false;
         }
     }
     out
