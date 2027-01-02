@@ -585,11 +585,13 @@ fn read(output: &Output, cx: &mut Context<'_>, buffer: &mut [u8]) -> Poll<Vec<u8
     Poll::Ready(chunk.filled().to_vec())
 }
 
-/// Waits for the process on a thread of its own, as libuv waits on one of the system's.
+/// Waits for the process on a thread of its own, as libuv waits on one of the system's. It may be
+/// the last to hold the runtime, where `run` ended before the process did, and letting go of that
+/// takes more than 64 KiB of stack.
 fn wait_for(process: Arc<OwnedHandle>, ended: Arc<Mutex<Ended>>) -> io::Result<()> {
     std::thread::Builder::new()
         .name("child-wait".to_owned())
-        .stack_size(64 * 1024)
+        .stack_size(1024 * 1024)
         .spawn(move || {
             let handle = process.as_raw_handle() as HANDLE;
             let mut code = 0;

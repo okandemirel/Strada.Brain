@@ -140,9 +140,14 @@ fn every_child_ends_as_it_does_for_the_original() {
             )
         },
         program("strada-invented-program".to_owned()),
-        program(script),
+        program(script.clone()),
         Run {
             cwd: temp.join("no-such-folder"),
+            ..node("0", &[])
+        },
+        // A file where the working folder goes.
+        Run {
+            cwd: script,
             ..node("0", &[])
         },
     ];
