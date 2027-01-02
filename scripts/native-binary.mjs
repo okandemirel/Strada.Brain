@@ -4,7 +4,8 @@
 //   node scripts/native-binary.mjs install [--base-url <url>]
 //
 // `install` runs from package.json's postinstall and postbuild and always exits 0: without the
-// program, Strada runs on Node.
+// program, Strada runs on Node. It fetches only when the engine is asked for; otherwise the
+// first start that asks for it does.
 //
 // Layout: <install>/node_modules/.strada-native/<version>/strada[.exe]. git ignores it at every
 // commit, and npm leaves a folder of this name alone. A version folder appears by one rename,
@@ -396,11 +397,28 @@ function isDirectExecution() {
   }
 }
 
+/**
+ * Whether an install fetches the program: when the engine is asked for, or when this install or
+ * the one npm is replacing with it has started it (`npm` under `sudo` keeps no STRADA_ENGINE).
+ */
+function engineAskedFor(env = process.env, root = ROOT_DIR) {
+  if (env.STRADA_ENGINE === "rust" || lastStarted(storeDir(root)) !== null) return true;
+  const parent = path.dirname(root);
+  if (path.basename(parent) !== "node_modules") return false;
+  try {
+    return readdirSync(parent).some(
+      (name) => name.startsWith(`.${path.basename(root)}-`) && lastStarted(storeDir(path.join(parent, name))) !== null,
+    );
+  } catch {
+    return false;
+  }
+}
+
 if (isDirectExecution()) {
   const [command, ...rest] = process.argv.slice(2);
   if (command === "install") {
     const at = rest.indexOf("--base-url");
-    await installNativeBinary(at === -1 ? {} : { baseUrl: rest[at + 1] });
+    if (engineAskedFor()) await installNativeBinary(at === -1 ? {} : { baseUrl: rest[at + 1] });
   } else {
     console.error("usage: node scripts/native-binary.mjs install [--base-url <url>]");
     process.exitCode = 2;

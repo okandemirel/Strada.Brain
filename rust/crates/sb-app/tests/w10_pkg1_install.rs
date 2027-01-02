@@ -592,6 +592,7 @@ fn the_command_exits_0_whatever_happens() {
     let install = Install::new("9.8.7");
     let done = install
         .node()
+        .env("STRADA_ENGINE", "rust")
         .args(["scripts/native-binary.mjs", "install", "--base-url"])
         .arg(&server.url)
         .output()

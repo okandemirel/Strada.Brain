@@ -35,7 +35,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Before any build: is there something to publish? Its errors stop the run here.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Decide what to publish
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$REF_NAME" != "main" ]; then
+            echo "::error::Run this workflow on main, not $REF_NAME."
+            exit 1
+          fi
+          if [ "$EVENT" = "release" ] && [ "${RELEASE_TAG#v}" != "$VERSION" ]; then
+            echo "::error::Release tag $RELEASE_TAG does not match package.json version $VERSION."
+            exit 1
+          fi
+          SUBJECT=$(git log -1 --format=%s)
+          if [ "$SUBJECT" != "chore: bump version to v${VERSION} [skip ci]" ]; then
+            echo "::error::HEAD is not the Version Bump commit for v${VERSION} (it is: $SUBJECT). Wait for CI and the Version Bump workflow to finish, then run this again."
+            exit 1
+          fi
+          if npm view "strada-brain@$VERSION" version >/dev/null 2>&1; then
+            echo "::notice title=Nothing to publish::strada-brain@$VERSION is already on npm."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
   native:
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -92,8 +139,10 @@ jobs:
           path: native-dist/
           if-no-files-found: error
 
+  # Skipped with `native` when there is nothing to publish; a failed macOS or Linux build
+  # stops it, since the install check below needs the native program.
   publish:
-    needs: native
+    needs: [plan, native]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -113,45 +162,13 @@ jobs:
             package-lock.json
             web-portal/package-lock.json
 
-      - name: Decide what to publish
-        id: plan
-        env:
-          EVENT: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if [ "$EVENT" = "workflow_dispatch" ] && [ "$REF_NAME" != "main" ]; then
-            echo "::error::Run this workflow on main, not $REF_NAME."
-            exit 1
-          fi
-          if [ "$EVENT" = "release" ] && [ "${RELEASE_TAG#v}" != "$VERSION" ]; then
-            echo "::error::Release tag $RELEASE_TAG does not match package.json version $VERSION."
-            exit 1
-          fi
-          SUBJECT=$(git log -1 --format=%s)
-          if [ "$SUBJECT" != "chore: bump version to v${VERSION} [skip ci]" ]; then
-            echo "::error::HEAD is not the Version Bump commit for v${VERSION} (it is: $SUBJECT). Wait for CI and the Version Bump workflow to finish, then run this again."
-            exit 1
-          fi
-          if npm view "strada-brain@$VERSION" version >/dev/null 2>&1; then
-            echo "::notice title=Nothing to publish::strada-brain@$VERSION is already on npm."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Install dependencies
-        if: steps.plan.outputs.publish == 'true'
         run: npm ci
 
       - name: Install portal dependencies
-        if: steps.plan.outputs.publish == 'true'
         run: npm ci --prefix web-portal
 
       - name: Download the native programs
-        if: steps.plan.outputs.publish == 'true'
         uses: actions/download-artifact@v4
         with:
           pattern: native-*
@@ -160,10 +177,9 @@ jobs:
 
       # Before the package: its install fetches them.
       - name: Publish the native programs of this version
-        if: steps.plan.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.plan.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           node rust/ci/package-native.mjs sums native-dist
           gh release view "v$VERSION" >/dev/null 2>&1 ||
@@ -174,11 +190,9 @@ jobs:
       # them into consumers' installs. prepublishOnly refuses a publish without a
       # matching one (scripts/ci/check-publish-lock.mjs).
       - name: Write npm-shrinkwrap.json
-        if: steps.plan.outputs.publish == 'true'
         run: npm shrinkwrap
 
       - name: Publish
-        if: steps.plan.outputs.publish == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -191,9 +205,8 @@ jobs:
           npm publish --provenance --access public --userconfig "$RUNNER_TEMP/publish.npmrc"
 
       - name: Install it back from the registry and check it
-        if: steps.plan.outputs.publish == 'true'
         env:
-          VERSION: ${{ steps.plan.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
             npm view "strada-brain@$VERSION" version >/dev/null 2>&1 && break
@@ -201,13 +214,14 @@ jobs:
             sleep 15
           done
           PREFIX="$RUNNER_TEMP/strada-global"
-          npm install -g --prefix "$PREFIX" --no-audit --no-fund "strada-brain@$VERSION"
+          STRADA_ENGINE=rust npm install -g --prefix "$PREFIX" --no-audit --no-fund "strada-brain@$VERSION"
           INSTALLED=$("$PREFIX/bin/strada" --version)
           if [ "$INSTALLED" != "$VERSION" ]; then
             echo "::error::The installed CLI reports $INSTALLED, expected $VERSION."
             exit 1
           fi
-          node scripts/release/verify-installed-shrinkwrap.mjs "$PREFIX/lib/node_modules/strada-brain"
+          (cd rust && { rustup show active-toolchain || rustup toolchain install; } &&
+            cargo run -q -p xtask -- -C . verify-installed-shrinkwrap "$PREFIX/lib/node_modules/strada-brain")
           if [ ! -x "$PREFIX/lib/node_modules/strada-brain/node_modules/.strada-native/$VERSION/strada" ]; then
             echo "::error::The install did not fetch the native program."
             exit 1

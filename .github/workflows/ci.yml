@@ -56,6 +56,26 @@ jobs:
           fi
           node "$GUARD" --base "$BASE_SHA" --head "$HEAD_SHA" --walk-back-skip-ci
 
+      # The same check with the rules for the Rust tree, beside the one above while both
+      # trees exist. The checker is built from the BASE commit too; its first appearance
+      # builds its own copy.
+      - name: Test integrity (Rust tree)
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          CARGO_INCREMENTAL: "0"
+          CARGO_TARGET_DIR: ${{ runner.temp }}/xtask-base
+        run: |
+          CHECKER="$GITHUB_WORKSPACE"
+          if git cat-file -e "$BASE_SHA:rust/xtask/src/test_integrity.rs" 2>/dev/null; then
+            CHECKER="$RUNNER_TEMP/base"
+            mkdir -p "$CHECKER"
+            git archive "$BASE_SHA" rust | tar -x -C "$CHECKER"
+          fi
+          (cd "$CHECKER/rust" && { rustup show active-toolchain || rustup toolchain install; } && cargo build -q -p xtask)
+          "$CARGO_TARGET_DIR/debug/xtask" test-integrity --base "$BASE_SHA" --head "$HEAD_SHA" --walk-back-skip-ci
+
       - name: Install dependencies
         run: npm ci
 
@@ -70,10 +90,14 @@ jobs:
 
       - name: Security Audit
         # npm audit at high, minus dated exceptions in scripts/ci/audit-exceptions.json
-        run: npm run security:audit
+        working-directory: rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo run -q -p xtask -- -C . audit-gate
 
       - name: Portal Security Audit
-        run: npm --prefix web-portal run security:audit
+        working-directory: rust
+        run: cargo run -q -p xtask -- -C web-portal audit-gate
 
       - name: Typecheck
         run: npm run typecheck
@@ -193,6 +217,92 @@ jobs:
           path: release-acceptance.json
           if-no-files-found: warn
           retention-days: 14
+
+  # The Rust tree: format, lint and the repository checks (`cargo xtask checks`). The
+  # Node steps of the other jobs stay while the TypeScript tree exists.
+  rust-checks:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      # The grammars are built from the npm packages' sources.
+      - run: npm ci
+      - name: Format, clippy and repository checks
+        working-directory: rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo run -q -p xtask -- -C . checks
+
+  rust-test:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      # Some tests run the original beside the port.
+      - run: npm ci
+      - name: Tests of part ${{ matrix.part }}
+        working-directory: rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          python3 ci/shard.py ${{ matrix.part }} 4
+
+  # The CLI release smoke of the `smoke` job against the native program, which reaches the
+  # scripted provider through its proxy settings.
+  native-smoke:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web-portal/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix web-portal
+      - run: npm run build
+      - name: Build the native program
+        working-directory: rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo build -p sb-app -p sb-devtools --bin strada --bin strada-dev
+      - name: CLI release smoke (native program)
+        timeout-minutes: 15
+        env:
+          STRADA_ENGINE: rust
+        run: STRADA_DEV_BINARY="$PWD/rust/target/debug/strada" rust/target/debug/strada-dev cli-release-smoke
 
   # The native program builds on every platform it is published for (the build of
   # publish-npm.yml). Reported, not gating: the Version Bump workflow waits for

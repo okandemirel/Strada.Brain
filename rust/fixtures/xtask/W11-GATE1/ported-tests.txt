@@ -71,7 +71,7 @@ lets a package without overrides publish with no shrinkwrap	publish_lock_test::l
 refuses to publish overrides without an npm-shrinkwrap.json and names them	publish_lock_test::refuses_to_publish_overrides_without_an_npm_shrinkwrap_json_and_names_them
 refuses a shrinkwrap written for another version	publish_lock_test::refuses_a_shrinkwrap_written_for_another_version
 accepts a shrinkwrap that matches this release	publish_lock_test::accepts_a_shrinkwrap_that_matches_this_release
-left	is wired as this package's prepublishOnly step	reads package.json, whose prepublishOnly still names the node script (not this unit's file); a crate publish has no prepublishOnly, so nothing in Rust calls `cargo xtask check-publish-lock` yet
+is wired as this package's prepublishOnly step	rust_package_test::the_publish_lock_check_is_this_packages_prepublish_step (the step stays the node script while the npm package is published)
 # src/tests/unit/verify-installed-shrinkwrap.test.ts
 passes a tree that matches every pinned runtime package	shrinkwrap_test::passes_a_tree_that_matches_every_pinned_runtime_package
 names a package the install resolved past the shrinkwrap (the dropped-override case)	shrinkwrap_test::names_a_package_the_install_resolved_past_the_shrinkwrap_the_dropped_override_case
@@ -87,5 +87,5 @@ reads failures from a vitest JSON report with platform-neutral paths	batch_polic
 the runner delegates to the policy and keeps forwarded arguments as a single run	batch_policy_test::the_runner_delegates_to_the_policy_and_keeps_forwarded_arguments_as_a_single_run
 # src/tests/integration/entry-guard-symlink.test.ts (left as not ported by W2-KIT: rust/fixtures/sb-launcher/ported-tests.txt)
 scripts/ci/check-publish-lock.mjs runs when started by a symlinked path	publish_lock_test::check_publish_lock_runs_when_started_by_a_symlinked_path
-left	scripts/build-package.mjs runs when started by a symlinked path	retired with the TypeScript build; not one of the gates
-left	scripts/repo-map-doctor.mjs runs when started by a symlinked path	retired with the TypeScript tree; the gate runner starts the script as it is
+left	scripts/build-package.mjs runs when started by a symlinked path	nothing to port: the script and the case go with the TypeScript tree; not one of the gates
+scripts/repo-map-doctor.mjs runs when started by a symlinked path	repo_map_test::the_command_runs_when_started_by_a_symlinked_path (see rust/fixtures/xtask/W11-GATE3/ported-tests.txt)
