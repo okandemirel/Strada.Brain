@@ -8,9 +8,10 @@ mod uni3_common;
 // Unix only: the mode bit of the stand-in.
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt as _;
+use std::cell::RefCell;
 use std::rc::Rc;
 
-use sb_contracts::agents::tools::tool_core_interface::ToolExecutionResult;
+use sb_contracts::agents::tools::tool_core_interface::{IToolBase as _, ToolExecutionResult};
 use sb_js::JsString;
 use sb_js::jsre::RegExp;
 use sb_proc::host::{SystemHost, exec_file};
@@ -390,4 +391,47 @@ fn an_authored_frame_meta_survives_a_re_render() {
         project.text(&format!("{out}/frame_045.png.meta")),
         sprite_meta(wrong)
     );
+}
+
+// `prerender-frames.ts`: an editor that writes no frame is given thirty minutes, then reaped
+#[test]
+fn a_render_with_no_frames_is_given_up_after_thirty_minutes_and_reaped() {
+    let project = with_prefab("Assets/X.prefab");
+    project.put("cli", "never run");
+    set_env(Some(vec![
+        ("HOME".to_owned(), project.path("home")),
+        ("STRADA_UNITY_CLI".to_owned(), project.path("cli")),
+    ]));
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let asked = Rc::clone(&calls);
+    let tool = PrerenderFramesTool::with_exec(Rc::new(move |file, args, _, _| {
+        let what = if file == "pkill" {
+            format!("pkill {}", args.join(" "))
+        } else {
+            args.first().cloned().unwrap_or_default()
+        };
+        asked.borrow_mut().push(what);
+        Ok(())
+    }));
+    let input = sb_js::json::parse(r#"{"prefab":"Assets/X.prefab"}"#).unwrap();
+    let input = input.as_object().unwrap().clone();
+    let context = project.context();
+    let (said_then, waited) = sb_rt::run(async move {
+        sb_rt::use_virtual_time();
+        let from = sb_rt::date_now();
+        let out = tool.execute(input, context).await.unwrap();
+        let text = out.content.to_string_lossy();
+        ((text, out.is_error), sb_rt::date_now() - from)
+    })
+    .unwrap();
+
+    assert_eq!(
+        said_then,
+        (
+            "Error: render produced no frames (timed out waiting — see prerender.log)".to_owned(),
+            Some(true)
+        )
+    );
+    assert!(waited >= 30.0 * 60_000.0, "{waited}");
+    assert_eq!(*calls.borrow(), ["open", "pkill -f StradaPrerenderRun"]);
 }
