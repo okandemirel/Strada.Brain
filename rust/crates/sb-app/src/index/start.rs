@@ -11,7 +11,7 @@ use sb_instance::core::runtime_lifecycle::{
     infer_channel_from_runtime_command, is_tcp_port_busy,
 };
 use sb_instance::core::runtime_lock::{
-    AcquireOptions, AcquireResult, Release, STALE_AFTER_MS, acquire_runtime_lock,
+    AcquireOptions, AcquireResult, LockPayload, Release, STALE_AFTER_MS, acquire_runtime_lock,
 };
 use sb_js::json::Value;
 use sb_js::number;
@@ -399,6 +399,29 @@ async fn already_running(
     }
 
     if web.is_empty() && !busy.is_empty() {
+        // A start of the same moment may be the cause: one start's probe of a port can make
+        // the other's find it busy, and the winner takes the lock before its ports.
+        if holder.is_none() {
+            let mut still_busy = false;
+            for port in [config.web.port, config.dashboard.port] {
+                still_busy |= start(is_tcp_port_busy(port, None))
+                    .await
+                    .map_err(|e| Leave::Thrown(e.message))?;
+            }
+            let now = start({
+                let cli = cli.clone();
+                async move { read_this_install_runtime_lock_holder(&cli).await }
+            })
+            .await;
+            if let Some(now) = now.filter(|h| h.holder.pid != f64::from(std::process::id())) {
+                start(say_already_running(cli.clone(), now.holder, now.local)).await;
+                return Err(Leave::Exit(1));
+            }
+            // Free again, so nothing holds it: on to the lock, which says who has the install.
+            if !still_busy {
+                return Ok(false);
+            }
+        }
         let hint = inspection
             .runtimes
             .first()
@@ -423,6 +446,52 @@ async fn already_running(
         return Err(Leave::Exit(1));
     }
     Ok(false)
+}
+
+/// The refusal of a start whose install another runtime holds.
+async fn say_already_running(cli: Rc<Cli>, holder: LockPayload, local: bool) {
+    let pid = number::number_to_string(holder.pid);
+    let elsewhere = if local {
+        String::new()
+    } else {
+        format!(
+            " on {}, in another container or host",
+            holder
+                .host
+                .as_ref()
+                .map_or_else(|| "another host".to_owned(), |h| h.to_string_lossy())
+        )
+    };
+    let or = |text: String, other: &str| {
+        if text.is_empty() {
+            other.to_owned()
+        } else {
+            text
+        }
+    };
+    cli.error(&format!(
+        "Strada is already running for this install (PID {pid}{elsewhere}, channel {}, started {}).",
+        or(holder.channel.to_string_lossy(), "unknown"),
+        or(holder.started_at_iso.to_string_lossy(), "at an unknown time")
+    ));
+    // kill and restart leave a holder alone that they cannot confirm as the runtime.
+    let unsignalled = if local {
+        let cli = cli.clone();
+        let holder = start(async move { read_this_install_runtime_lock_holder(&cli).await }).await;
+        describe_unsignalled_lock_holder(holder.as_ref(), Some(f64::from(std::process::id())))
+    } else {
+        None
+    };
+    match unsignalled {
+        Some(lines) => lines.iter().for_each(|line| cli.error(line)),
+        None if local => cli.error(
+            "Use `strada restart` to replace it or `strada kill` to stop it first.",
+        ),
+        None => cli.error(&format!(
+            "Stop it where it runs. If it crashed, its lock is taken over once it has gone {}s without a refresh.",
+            number::number_to_string(number::round(STALE_AFTER_MS / 1000.0))
+        )),
+    }
 }
 
 /// The `try` block: it ends only in an exit or an error, for a started app is kept until the
@@ -494,51 +563,7 @@ async fn start_in_try(
                 ));
                 return Err(Failed::Exit(1));
             }
-            let elsewhere = if local {
-                String::new()
-            } else {
-                format!(
-                    " on {}, in another container or host",
-                    holder
-                        .host
-                        .as_ref()
-                        .map_or_else(|| "another host".to_owned(), |h| h.to_string_lossy())
-                )
-            };
-            let or = |text: String, other: &str| {
-                if text.is_empty() {
-                    other.to_owned()
-                } else {
-                    text
-                }
-            };
-            cli.error(&format!(
-                "Strada is already running for this install (PID {pid}{elsewhere}, channel {}, started {}).",
-                or(holder.channel.to_string_lossy(), "unknown"),
-                or(holder.started_at_iso.to_string_lossy(), "at an unknown time")
-            ));
-            // kill and restart leave a holder alone that they cannot confirm as the runtime.
-            let unsignalled = if local {
-                let cli = cli.clone();
-                let holder =
-                    start(async move { read_this_install_runtime_lock_holder(&cli).await }).await;
-                describe_unsignalled_lock_holder(
-                    holder.as_ref(),
-                    Some(f64::from(std::process::id())),
-                )
-            } else {
-                None
-            };
-            match unsignalled {
-                Some(lines) => lines.iter().for_each(|line| cli.error(line)),
-                None if local => cli.error(
-                    "Use `strada restart` to replace it or `strada kill` to stop it first.",
-                ),
-                None => cli.error(&format!(
-                    "Stop it where it runs. If it crashed, its lock is taken over once it has gone {}s without a refresh.",
-                    number::number_to_string(number::round(STALE_AFTER_MS / 1000.0))
-                )),
-            }
+            start(say_already_running(cli.clone(), holder, local)).await;
             return Err(Failed::Exit(1));
         }
     };

@@ -273,4 +273,49 @@ pub fn all() {
     a_lock_left_by_a_kill_is_taken_over();
     a_lock_of_another_host();
     two_starts_at_once(2);
+    two_starts_that_share_a_port(2);
+}
+
+/// Two starts of one moment that share a dashboard port: a Rust start that loses says that
+/// Strada is running, not that the port is taken. What a Node loser says is printed only: the
+/// original names the port now and then.
+pub fn two_starts_that_share_a_port(rounds: usize) {
+    for round in 0..rounds {
+        for (a, b) in [
+            (Engine::Node, Engine::Rust),
+            (Engine::Rust, Engine::Node),
+            (Engine::Rust, Engine::Rust),
+        ] {
+            let place = Place::new();
+            let args = ["start", "--channel", "web"];
+            let mut one = Process::spawn(place.command(a, "project", free_port(), &args));
+            let mut two = Process::spawn(place.command(b, "project", free_port(), &args));
+            let began = std::time::Instant::now();
+            while one.ended().is_none() && two.ended().is_none() {
+                assert!(
+                    began.elapsed() < sb_replay::shadow::PATIENCE,
+                    "neither start was refused: {} / {}",
+                    one.stderr(),
+                    two.stderr()
+                );
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let (engine, loser) = if one.ended().is_some() {
+                (a, &mut one)
+            } else {
+                (b, &mut two)
+            };
+            loser.end();
+            let said = loser.stderr() + &loser.stdout();
+            println!("lock: shared port, {a:?}/{b:?} {round}: {engine:?} lost: {said}");
+            if engine == Engine::Rust {
+                assert!(
+                    said.contains("Strada is already running")
+                        || said.contains("is taking over this install's stale runtime lock"),
+                    "round {round}, {a:?}/{b:?}: {said}"
+                );
+            }
+        }
+    }
+    println!("lock: of two starts that share a port the Rust loser says so ({rounds} rounds)");
 }
