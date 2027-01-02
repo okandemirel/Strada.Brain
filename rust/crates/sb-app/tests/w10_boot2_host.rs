@@ -94,11 +94,7 @@ fn the_platform_objects_read_the_launchers_environment() {
         let mut updater = (host.machine)().host.env();
         updater.sort();
         assert_eq!(updater, launchers);
-        let mut slack: Vec<_> = (host.channel_host.slack)()
-            .env
-            .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
+        let mut slack: Vec<_> = (host.channel_host.slack)().env.now().into_iter().collect();
         slack.sort();
         assert_eq!(slack, launchers);
         Ok::<(), String>(())

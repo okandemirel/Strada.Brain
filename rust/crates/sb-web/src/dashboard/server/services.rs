@@ -512,7 +512,7 @@ impl DashboardServer {
             last_model_refresh_ms: inner.last_model_refresh_ms.clone(),
             last_update_check_ms: inner.last_update_check_ms.clone(),
             get_autonomous_defaults: Rc::new(move || autonomous_defaults(config.as_deref())),
-            env: inner.env.clone(),
+            env: Rc::new(inner.env.now()),
             machine: Some(inner.machine.clone()),
         }
     }

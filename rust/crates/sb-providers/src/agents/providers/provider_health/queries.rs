@@ -140,7 +140,7 @@ impl ProviderHealthRegistry {
             return None;
         }
         let wait = max(0.0, soonest - now);
-        (wait <= policy::recovery_wait_ms(&self.0.env)).then_some(wait)
+        (wait <= policy::recovery_wait_ms(&self.0.env.now())).then_some(wait)
     }
 
     /// Who is not usable now and until when. Fails where `toISOString` would.

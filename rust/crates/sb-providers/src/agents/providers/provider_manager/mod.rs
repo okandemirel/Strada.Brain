@@ -84,7 +84,7 @@ impl ProviderManager {
     ) -> Result<Rc<Self>, AppError> {
         let db_path = match options
             .preferences_db_path
-            .or_else(|| deps.providers.env.get("MEMORY_DB_PATH").cloned())
+            .or_else(|| deps.providers.env.get("MEMORY_DB_PATH"))
         {
             Some(path) => path,
             None => {

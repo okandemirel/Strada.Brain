@@ -458,7 +458,7 @@ impl World {
         let handle = self.storage.get_database().unwrap();
         let env = Env::default();
         let deps = ProviderDeps {
-            env: env.clone(),
+            env: env.clone().into(),
             http: self.sink.clone(),
             ..ProviderDeps::default()
         };

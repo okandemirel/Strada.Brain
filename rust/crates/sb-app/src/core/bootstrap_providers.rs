@@ -410,7 +410,7 @@ pub async fn initialize_ai_provider(
             auth,
             None,
             deps.providers.http.clone(),
-            &deps.providers.env,
+            &deps.providers.env.now(),
         ));
         let _ = logger.info(
             "AI provider initialized",

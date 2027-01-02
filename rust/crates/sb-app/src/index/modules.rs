@@ -272,7 +272,7 @@ pub async fn doctor(cli: Rc<Cli>) -> Result<(), Leave> {
     let spawn_sync = Rc::new(SystemSpawnSync);
     let providers = ProviderDeps {
         http: sb_providers::agents::providers::http::default_http(),
-        env: env.clone(),
+        env: env.clone().into(),
         spawn_sync: spawn_sync.clone(),
     };
     let deps = DoctorDeps {

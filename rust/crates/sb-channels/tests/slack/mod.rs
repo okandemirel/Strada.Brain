@@ -314,7 +314,7 @@ pub fn deps(input: &Value, world: World, gates: Gates) -> (SlackDeps, Rc<RefCell
             format!("{:08}-0000-4000-8000-000000000000", ids.get())
         }),
         random: Rc::new(|| 0.5),
-        env: Rc::new(env),
+        env: env.into(),
     };
     (deps, listeners)
 }

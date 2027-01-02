@@ -55,9 +55,10 @@ fn deps(http: &Rc<Http>) -> ProviderDeps {
     let nowhere = "/nonexistent-w3-prv3";
     ProviderDeps {
         http: http.clone(),
-        env: ["HOME", "CODEX_HOME"]
-            .map(|k| (k.to_owned(), nowhere.to_owned()))
-            .into(),
+        env: sb_log::runtime_paths::Env::from(
+            ["HOME", "CODEX_HOME"].map(|k| (k.to_owned(), nowhere.to_owned())),
+        )
+        .into(),
         spawn_sync: Rc::new(Sync::returning(SyncResult {
             status: Some(1),
             ..SyncResult::default()

@@ -171,7 +171,7 @@ fn preflights() {
         let world = World::new();
         let deps = ProviderDeps {
             http: providers.clone(),
-            env: world.env.clone(),
+            env: world.env.clone().into(),
             spawn_sync: Rc::new(NoPrograms),
         };
         let mut credentials = ProviderCredentialMap::new();

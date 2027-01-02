@@ -22,7 +22,7 @@ fn the_limits_are_those_of_the_first_load() {
         runtime_paths::lay_env(&env, &[]);
         let server = Server::new(Vec::new());
         let mut deps = server.deps();
-        deps.env = env;
+        deps.env = env.into();
         let url = server.origin();
         let provider = opencode::new("k", "qwen3.6-plus", &url, "OpenCode (Zen/Go)", deps).unwrap();
         let limits = provider.capabilities();

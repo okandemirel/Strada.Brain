@@ -110,11 +110,9 @@ pub fn new(
     label: &str,
     deps: ProviderDeps,
 ) -> Result<OpenAiProvider, AppError> {
-    let loaded = loaded(&deps.env);
-    let effort = deps
-        .env
-        .get("OPENCODE_REASONING_EFFORT")
-        .map_or("low", |v| v);
+    let env = deps.env.now();
+    let loaded = loaded(&env);
+    let effort = env.get("OPENCODE_REASONING_EFFORT").map_or("low", |v| v);
     let parsed = ReasoningEffort::parse(effort);
     // An empty value is an effort too: it is not sent, and a refusal still corrects it.
     let raw_effort = parsed.is_none().then(|| effort.to_owned());
@@ -129,7 +127,7 @@ pub fn new(
         thinking_supported: Some(false),
         structured_output: None,
         reasoning_effort: parsed,
-        first_response_timeout_ms: Some(timeout_override(&deps.env).unwrap_or(300_000.0)),
+        first_response_timeout_ms: Some(timeout_override(&env).unwrap_or(300_000.0)),
         special_features: Some(features(["coding", "function_calling", "json_mode"])),
     };
     let model = model.strip_prefix("opencode/").unwrap_or(model);

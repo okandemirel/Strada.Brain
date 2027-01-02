@@ -286,7 +286,8 @@ pub fn deps(http: &Rc<Endpoint>, env: &[(&str, &str)]) -> ProviderDeps {
         .iter()
         .chain(env)
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-        .collect(),
+        .collect::<sb_log::runtime_paths::Env>()
+        .into(),
         spawn_sync: Rc::new(Codex),
     }
 }

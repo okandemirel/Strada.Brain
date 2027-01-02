@@ -106,8 +106,9 @@ async fn boot(service: &Rc<ModelIntelligenceService>, dir: &TempDir) {
 
 fn deps(server: &Server) -> ProviderDeps {
     let mut deps = server.deps();
-    deps.env
-        .insert("ANTHROPIC_BASE_URL".to_owned(), server.origin());
+    deps.env =
+        sb_log::runtime_paths::Env::from([("ANTHROPIC_BASE_URL".to_owned(), server.origin())])
+            .into();
     deps
 }
 

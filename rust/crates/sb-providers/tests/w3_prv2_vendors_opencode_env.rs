@@ -22,7 +22,7 @@ fn opencode_context_window_override_and_floor() {
         assert_eq!(opencode::context_window_from(&env(Some("64000"))), 64_000.0);
         let server = Server::new(Vec::new());
         let mut deps = server.deps();
-        deps.env = env(Some("64000"));
+        deps.env = env(Some("64000")).into();
         let provider = opencode::new(
             "k",
             "qwen3.6-plus",

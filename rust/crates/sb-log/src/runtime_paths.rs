@@ -6,6 +6,7 @@ use std::fmt;
 use std::io;
 use std::path::Path;
 use std::process::Command;
+use std::rc::Rc;
 use std::sync::{LazyLock, Mutex, PoisonError, RwLock, RwLockReadGuard};
 
 use sb_js::json::{self, Value};
@@ -15,6 +16,37 @@ use crate::node_fs;
 
 /// A process environment, as text.
 pub type Env = HashMap<String, String>;
+
+/// `process.env` for what reads it again at each use: a skill may have set a variable since.
+#[derive(Clone)]
+pub struct LiveEnv(Rc<dyn Fn() -> Env>);
+
+impl LiveEnv {
+    pub fn new(read: impl Fn() -> Env + 'static) -> Self {
+        LiveEnv(Rc::new(read))
+    }
+
+    pub fn now(&self) -> Env {
+        (self.0)()
+    }
+
+    pub fn get(&self, name: &str) -> Option<String> {
+        self.now().remove(name)
+    }
+}
+
+/// An environment that does not change.
+impl From<Env> for LiveEnv {
+    fn from(env: Env) -> Self {
+        LiveEnv::new(move || env.clone())
+    }
+}
+
+impl Default for LiveEnv {
+    fn default() -> Self {
+        Env::new().into()
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Platform {

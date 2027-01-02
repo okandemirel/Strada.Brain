@@ -241,7 +241,7 @@ fn make(origin: &str, socket_mode: bool, port: Option<u16>, ids: &Rc<Cell<u32>>)
             format!("{:08}-0000-4000-8000-000000000000", ids.get())
         }),
         random,
-        env: Rc::default(),
+        env: Default::default(),
     };
     let config = SlackConfig {
         bot_token: format!("{}{}", "xo", "xb-invented"),

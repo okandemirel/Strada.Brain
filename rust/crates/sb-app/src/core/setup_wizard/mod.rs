@@ -139,7 +139,7 @@ fn provider_calls(
 ) -> (Preflight, ProbeFactory) {
     let deps = Rc::new(move || ProviderDeps {
         http: http.clone(),
-        env: env.borrow().clone(),
+        env: env.borrow().clone().into(),
         spawn_sync: spawn_sync.clone(),
     });
     let probe = deps.clone();

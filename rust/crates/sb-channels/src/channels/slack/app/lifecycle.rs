@@ -13,6 +13,7 @@ use sb_contracts::learning::feedback::response_attribution::ResponseFeedbackPort
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::Value;
+use sb_log::runtime_paths::LiveEnv;
 use sb_log::secret_sanitizer::sanitize_error;
 use sb_log::{Level, Meta, get_logger};
 use sb_net::common::env_proxy::{EnvProxyAgent, env_proxy_agent};
@@ -60,7 +61,7 @@ pub struct SlackDeps {
     /// `Math.random`.
     pub random: Rc<dyn Fn() -> f64>,
     /// `process.env`.
-    pub env: Rc<std::collections::HashMap<String, String>>,
+    pub env: LiveEnv,
 }
 
 /// `crypto.randomUUID()`.
@@ -98,15 +99,7 @@ impl SlackDeps {
             download: process_download(),
             random_uuid: Rc::new(random_uuid),
             random,
-            env: Rc::new(
-                sb_log::runtime_paths::env_vars()
-                    .into_iter()
-                    .map(|(name, value)| {
-                        let text = |s: std::ffi::OsString| s.to_string_lossy().into_owned();
-                        (text(name), text(value))
-                    })
-                    .collect(),
-            ),
+            env: LiveEnv::new(sb_log::runtime_paths::process_env),
         }
     }
 }
@@ -223,7 +216,7 @@ impl SlackChannel {
 
     async fn connect_steps(&self) -> Result<(), AppError> {
         let config = &self.0.config;
-        let env = self.0.deps.env.clone();
+        let env = self.0.deps.env.now();
         let socket_mode = config.socket_mode.unwrap_or(true);
         // Socket mode binds no HTTP port.
         let listen = if socket_mode {

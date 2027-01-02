@@ -183,7 +183,7 @@ impl Suite {
         let deps = ProviderBootDeps {
             providers: ProviderDeps {
                 http: self.network.clone(),
-                env: env.clone(),
+                env: env.clone().into(),
                 spawn_sync: Rc::new(NoPrograms),
             },
             health: ProviderHealthRegistry::new(PartialHealthConfig::default(), env),

@@ -684,7 +684,7 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
                 answers: RefCell::new(answers),
                 asked: asked.clone(),
             }),
-            env,
+            env: env.into(),
             spawn_sync: ProviderDeps::default().spawn_sync,
         },
         provider_db: db.clone(),

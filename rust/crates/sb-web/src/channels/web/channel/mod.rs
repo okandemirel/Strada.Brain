@@ -33,7 +33,7 @@ use sb_contracts::tasks::command_handler::ChatCaller;
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{self, Value};
-use sb_log::runtime_paths::Env;
+use sb_log::runtime_paths::{Env, LiveEnv};
 use sb_log::{Meta, MetaValue, get_logger_safe};
 use sb_proc::host::{Host, SystemHost};
 use sb_rt::channels::single_flight_cache::SingleFlightCache;
@@ -101,7 +101,7 @@ pub struct WebChannelOptions {
 pub struct WebChannelDeps {
     pub db: Db,
     /// `process.env`.
-    pub env: Env,
+    pub env: LiveEnv,
     /// The directories that may hold the portal: the packaged `static/` first, then the build
     /// outputs.
     pub static_candidates: Vec<String>,
@@ -112,10 +112,15 @@ pub struct WebChannelDeps {
 }
 
 impl WebChannelDeps {
-    pub fn new(db: Db, env: Env, static_candidates: Vec<String>, strada_home: String) -> Self {
+    pub fn new(
+        db: Db,
+        env: impl Into<LiveEnv>,
+        static_candidates: Vec<String>,
+        strada_home: String,
+    ) -> Self {
         Self {
             db,
-            env,
+            env: env.into(),
             static_candidates,
             strada_home,
             host: Rc::new(SystemHost::default()),
@@ -188,7 +193,7 @@ struct Inner {
     port: f64,
     dashboard_port: f64,
     options: WebChannelOptions,
-    env: Env,
+    env: LiveEnv,
     host: Rc<dyn Host>,
     server: RefCell<Option<Server>>,
     handler: RefCell<Option<MessageHandler>>,
@@ -311,14 +316,15 @@ impl WebChannel {
             strada_home,
             host,
         } = deps;
+        let now = env.now();
         let static_dir = http::static_files::resolve_static_dir(&static_candidates);
         let allowed_hosts = options
             .allowed_hosts
             .clone()
-            .unwrap_or_else(|| resolve_allowed_hosts(|name| env.get(name).cloned()));
+            .unwrap_or_else(|| resolve_allowed_hosts(|name| now.get(name).cloned()));
         let identity_store =
             WebIdentityStore::new(db.clone(), options.identity_db_path.as_deref(), None)?;
-        let tmp_dir = tmpdir(&env);
+        let tmp_dir = tmpdir(&now);
         let attachment_store = WebAttachmentStore::new(
             db,
             AttachmentStoreOptions {
@@ -335,7 +341,7 @@ impl WebChannel {
         )?;
         let bind_host = match options.bind_host.clone() {
             Some(host) => host,
-            None => sb_config::config::bind_host::resolve_bind_host(&env)
+            None => sb_config::config::bind_host::resolve_bind_host(&now)
                 .map_err(|e| Error::Config(e.to_string()))?,
         };
         Ok(Self(Rc::new(Inner {

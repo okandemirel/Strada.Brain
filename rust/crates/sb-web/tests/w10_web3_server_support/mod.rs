@@ -173,7 +173,7 @@ impl Setup {
             allowed_hosts: self.allowed_hosts,
             operator_credential_file: self.operator_credential_file,
             dashboard_token: self.dashboard_token,
-            env: Rc::new(env),
+            env: env.into(),
             machine,
         })
         .unwrap();

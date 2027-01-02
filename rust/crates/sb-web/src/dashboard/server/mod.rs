@@ -17,7 +17,7 @@ use std::rc::Rc;
 use sb_config::config::bind_host::resolve_bind_host;
 use sb_config::config::config::ConfigError;
 use sb_daemon::daemon::triggers::webhook_trigger::WebhookRateLimiter;
-use sb_log::runtime_paths::Env;
+use sb_log::runtime_paths::LiveEnv;
 use sb_records::dashboard::metrics::MetricsCollector;
 use sb_security::security::host_validation::resolve_allowed_hosts;
 
@@ -60,7 +60,7 @@ pub struct DashboardServerOptions {
     /// `WEBSOCKET_DASHBOARD_AUTH_TOKEN`; empty is none.
     pub dashboard_token: Option<String>,
     /// `process.env`.
-    pub env: Rc<Env>,
+    pub env: LiveEnv,
     /// What the skill and change review modules reach the machine through.
     pub machine: Machine,
 }
@@ -78,7 +78,7 @@ struct Inner {
     operator_token: RefCell<Option<String>>,
     /// The exact bytes written, so `stop` removes this run's file and no other.
     operator_credential_bytes: RefCell<Option<String>>,
-    env: Rc<Env>,
+    env: LiveEnv,
     machine: Machine,
     services: RefCell<services::Services>,
     slot: Slot,
@@ -99,12 +99,12 @@ impl DashboardServer {
     pub fn new(options: DashboardServerOptions) -> Result<Self, ConfigError> {
         let bind_host = match options.bind_host {
             Some(host) => host,
-            None => resolve_bind_host(&options.env)?,
+            None => resolve_bind_host(&options.env.now())?,
         };
         let env = options.env;
         let allowed_hosts = options
             .allowed_hosts
-            .unwrap_or_else(|| resolve_allowed_hosts(|name| env.get(name).cloned()));
+            .unwrap_or_else(|| resolve_allowed_hosts(|name| env.get(name)));
         Ok(DashboardServer(Rc::new(Inner {
             port: options.port,
             bind_host,

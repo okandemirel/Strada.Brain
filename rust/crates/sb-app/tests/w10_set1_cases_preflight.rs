@@ -24,7 +24,7 @@ fn probe(
     let world = World::new();
     let deps = ProviderDeps {
         http: world.sink.clone(),
-        env: world.env.clone(),
+        env: world.env.clone().into(),
         spawn_sync: Rc::new(NoPrograms),
     };
     let mut credentials = ProviderCredentialMap::new();

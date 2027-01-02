@@ -526,7 +526,7 @@ impl Harness {
             env: env.clone(),
             provider_deps: ProviderDeps {
                 http: self.endpoint.clone(),
-                env,
+                env: env.into(),
                 spawn_sync: ProviderDeps::default().spawn_sync,
             },
             provider_db: self.db.clone(),

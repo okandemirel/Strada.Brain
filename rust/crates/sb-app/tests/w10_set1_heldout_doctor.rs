@@ -102,7 +102,7 @@ fn every_odd_diagnosis() {
         deps.spawn_sync = Rc::new(Programs::of(&home));
         deps.preflight = preflight_with(Rc::new(ProviderDeps {
             http: world.sink.clone(),
-            env: world.env.clone(),
+            env: world.env.clone().into(),
             spawn_sync: Rc::new(Programs::of(&home)),
         }));
         let options = pairs(member(&case, "options"));

@@ -479,7 +479,7 @@ fn setup(answer: &'static str, after_ms: f64, timeout_ms: f64) -> Setup {
         env: env.clone(),
         provider_deps: ProviderDeps {
             http: Rc::new(SubAgent::default()),
-            env,
+            env: env.into(),
             spawn_sync: ProviderDeps::default().spawn_sync,
         },
         provider_db: db.clone(),

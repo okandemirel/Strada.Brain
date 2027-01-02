@@ -47,13 +47,13 @@ use crate::agents::providers::uuid::random_uuid;
 use crate::common::cli_process::{SpawnSync, SystemSpawnSync, process_env};
 use chat_completions::{SendInit, debug};
 use responses::ResponsesCall;
-use sb_log::runtime_paths::Env;
+use sb_log::runtime_paths::LiveEnv;
 
 /// What the original takes from its globals.
 #[derive(Clone)]
 pub struct ProviderDeps {
     pub http: Http,
-    pub env: Env,
+    pub env: LiveEnv,
     pub spawn_sync: Rc<dyn SpawnSync>,
 }
 
@@ -61,7 +61,7 @@ impl Default for ProviderDeps {
     fn default() -> Self {
         Self {
             http: http::default_http(),
-            env: process_env(),
+            env: LiveEnv::new(process_env),
             spawn_sync: Rc::new(SystemSpawnSync),
         }
     }
@@ -174,7 +174,7 @@ impl OpenAiProvider {
             {
                 deps.env
                     .get("OPENAI_MODEL")
-                    .map(|m| sb_js::trim(m).to_owned())
+                    .map(|m| sb_js::trim(&m).to_owned())
             }
             _ => None,
         };

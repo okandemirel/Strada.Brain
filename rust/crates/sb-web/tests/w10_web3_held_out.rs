@@ -296,7 +296,7 @@ fn build(setup: &Value, root: &TempDir, index: usize) -> Built {
         allowed_hosts: Some(Vec::new()),
         operator_credential_file: Some(format!("{dir}/operator.json")),
         dashboard_token: None,
-        env: Rc::new(sb_log::runtime_paths::Env::default()),
+        env: sb_log::runtime_paths::Env::default().into(),
         machine: Machine {
             world: World {
                 env: ProcessEnv::from_entries(vec![home]),

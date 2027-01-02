@@ -287,7 +287,7 @@ fn shown(answer: &Value) -> String {
 }
 
 fn server_of(setup: &Value, token: &str, credential: &str, db: &Db, home: &str) -> DashboardServer {
-    let env = Rc::new(sb_log::runtime_paths::Env::default());
+    let env = sb_log::runtime_paths::Env::default();
     let server = DashboardServer::new(DashboardServerOptions {
         port: 0,
         metrics: Rc::new(MetricsCollector::new()),
@@ -297,7 +297,7 @@ fn server_of(setup: &Value, token: &str, credential: &str, db: &Db, home: &str) 
         allowed_hosts: Some(Vec::new()),
         operator_credential_file: Some(credential.to_owned()),
         dashboard_token: flag(setup, "token").then(|| token.to_owned()),
-        env,
+        env: env.into(),
         machine: Machine {
             world: World::system(
                 // The skill configuration is written under this run's own directory.

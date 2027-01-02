@@ -233,10 +233,11 @@ fn declared_by_opencode(override_ms: Option<&str>) -> f64 {
         ..ProviderDeps::default()
     };
     if let Some(raw) = override_ms {
-        deps.env.insert(
+        deps.env = sb_log::runtime_paths::Env::from([(
             "OPENCODE_FIRST_RESPONSE_TIMEOUT_MS".to_owned(),
             raw.to_owned(),
-        );
+        )])
+        .into();
     }
     let provider = opencode::new(
         "key",

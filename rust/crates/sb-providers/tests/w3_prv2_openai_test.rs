@@ -225,7 +225,7 @@ fn env_of(pairs: &[(&str, &str)]) -> Env {
 fn deps_env(stub: &Rc<Stub>, env: &[(&str, &str)]) -> ProviderDeps {
     ProviderDeps {
         http: stub.clone(),
-        env: env_of(env),
+        env: env_of(env).into(),
         spawn_sync: Rc::new(Sync::returning(SyncResult {
             status: Some(0),
             stdout: Some("codex-cli 0.150.0\n".to_owned()),

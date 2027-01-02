@@ -16,7 +16,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_js::json::Value;
-use sb_log::runtime_paths::Env;
+use sb_log::runtime_paths::{Env, LiveEnv};
 
 pub use events::{CredentialBenchEvent, CredentialBenchListener};
 pub use policy::{PartialHealthConfig, ProviderHealthConfig};
@@ -40,7 +40,7 @@ struct State {
 
 struct Inner {
     config: ProviderHealthConfig,
-    env: Env,
+    env: LiveEnv,
     state: RefCell<State>,
     listeners: events::Listeners,
 }
@@ -51,7 +51,11 @@ pub struct ProviderHealthRegistry(Rc<Inner>);
 impl ProviderHealthRegistry {
     /// `new ProviderHealthRegistry(config)`; `env` stands for `process.env`.
     pub fn new(config: PartialHealthConfig, env: Env) -> Self {
-        let config = policy::resolve(config, &env);
+        Self::with_live_env(config, env.into())
+    }
+
+    pub fn with_live_env(config: PartialHealthConfig, env: LiveEnv) -> Self {
+        let config = policy::resolve(config, &env.now());
         Self(Rc::new(Inner {
             config,
             env,

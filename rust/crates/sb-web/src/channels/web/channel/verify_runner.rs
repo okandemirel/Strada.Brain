@@ -152,7 +152,8 @@ impl WebChannel {
     fn verify_spawn_env(&self) -> Vec<(String, Option<String>)> {
         self.0
             .env
-            .iter()
+            .now()
+            .into_iter()
             .filter(|(name, value)| {
                 !is_blocked(name)
                     && ALLOWED_PREFIXES
@@ -161,7 +162,7 @@ impl WebChannel {
                     // A sanitizer failure drops the variable.
                     && matches!(has_secrets(format!("{name}={value}")), Ok(false))
             })
-            .map(|(name, value)| (name.clone(), Some(value.clone())))
+            .map(|(name, value)| (name, Some(value)))
             .collect()
     }
 

@@ -81,7 +81,7 @@ impl Inner {
                 access_token: Some(access.as_str().into()),
                 account_id: Some(account.as_str().into()),
                 auth_file: config.auth_file.clone(),
-                env: Some(self.deps.env.clone()),
+                env: Some(self.deps.env.now()),
                 ..Default::default()
             },
             _ => InspectOpenAiSubscriptionAuthOptions {
@@ -90,7 +90,7 @@ impl Inner {
                         .auth_file
                         .unwrap_or_else(|| OPENAI_CHATGPT_AUTH_DEFAULT_FILE.to_owned()),
                 ),
-                env: Some(self.deps.env.clone()),
+                env: Some(self.deps.env.now()),
                 ..Default::default()
             },
         };
@@ -137,7 +137,7 @@ impl Inner {
                     .auth_file
                     .unwrap_or_else(|| OPENAI_CHATGPT_AUTH_DEFAULT_FILE.to_owned()),
             ),
-            env: Some(self.deps.env.clone()),
+            env: Some(self.deps.env.now()),
             fetch: Rc::new(AuthFetch(self.deps.http.clone())),
             now_ms: None,
         });

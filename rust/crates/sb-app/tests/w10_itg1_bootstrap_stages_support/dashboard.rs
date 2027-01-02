@@ -67,7 +67,7 @@ pub fn dashboard(root: &str) -> Rc<DashboardServer> {
             allowed_hosts: Some(Vec::new()),
             operator_credential_file: Some(format!("{root}/operator.json")),
             dashboard_token: None,
-            env: Rc::new(sb_log::runtime_paths::Env::default()),
+            env: sb_log::runtime_paths::Env::default().into(),
             machine: Machine {
                 world: World {
                     env: ProcessEnv::from_entries(vec![(

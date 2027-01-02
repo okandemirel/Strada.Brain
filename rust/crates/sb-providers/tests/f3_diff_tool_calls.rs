@@ -120,7 +120,7 @@ fn provider(kind: &str, model: &str, origin: &str, work: &str) -> Rc<dyn IAIProv
     .collect();
     let deps = ProviderDeps {
         http: http.clone(),
-        env: env.clone(),
+        env: env.clone().into(),
         spawn_sync: Rc::new(Codex),
     };
     let path = match kind {

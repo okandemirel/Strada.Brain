@@ -601,7 +601,7 @@ impl Rig {
             env: env.clone(),
             provider_deps: ProviderDeps {
                 http: Rc::new(NoNetwork),
-                env: env.clone(),
+                env: env.clone().into(),
                 spawn_sync: ProviderDeps::default().spawn_sync,
             },
             provider_db: self.db.clone(),

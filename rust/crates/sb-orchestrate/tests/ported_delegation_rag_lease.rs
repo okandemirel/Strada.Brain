@@ -598,7 +598,7 @@ async fn delegate(fx: &Fixture, script: Rc<Script>, with_lease: bool) {
         env: env.clone(),
         provider_deps: ProviderDeps {
             http: Rc::new(Model(script)),
-            env: env.clone(),
+            env: env.clone().into(),
             spawn_sync: ProviderDeps::default().spawn_sync,
         },
         provider_db: db,

@@ -16,7 +16,7 @@ use sb_contracts::AppError;
 use sb_contracts::memory::memory_interface::IMemoryManager;
 use sb_instance::core::operator_credential::operator_credential_path;
 use sb_js::json::Value;
-use sb_log::runtime_paths::{Env, RuntimePaths};
+use sb_log::runtime_paths::{Env, LiveEnv, RuntimePaths};
 use sb_log::{Meta, logger::Logger};
 use sb_records::dashboard::metrics::MetricsCollector;
 use sb_security::security::auth::AuthManager;
@@ -204,7 +204,7 @@ fn build_channel(
 /// What the dashboard server reaches that is not its own.
 pub struct DashboardHost {
     pub runtime_paths: RuntimePaths,
-    pub env: Rc<Env>,
+    pub env: LiveEnv,
     pub machine: Rc<dyn Fn() -> Machine>,
 }
 
@@ -218,7 +218,7 @@ pub async fn initialize_dashboard(
     if !config.dashboard.enabled {
         return Ok(None);
     }
-    let env = host.env.clone();
+    let env = host.env.now();
     let allowed_hosts = resolve_allowed_hosts(|name| env.get(name).cloned());
     let dashboard = Rc::new(
         DashboardServer::new(DashboardServerOptions {

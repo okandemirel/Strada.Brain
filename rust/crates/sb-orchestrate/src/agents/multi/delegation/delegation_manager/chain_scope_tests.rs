@@ -138,7 +138,7 @@ pub(super) fn harness(given: Given) -> Harness {
     let env = Env::default();
     let health = ProviderHealthRegistry::new(Default::default(), env.clone());
     let mut deps = ProviderDeps {
-        env: env.clone(),
+        env: env.clone().into(),
         ..ProviderDeps::default()
     };
     if let Some(http) = given.http {

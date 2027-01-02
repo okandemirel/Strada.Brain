@@ -1868,11 +1868,11 @@ fn real(api_url: &str, env: &[(&str, &str)]) -> SlackChannel {
         download: Rc::new(|_, _| Box::pin(async { Ok(None) })),
         random_uuid: Rc::new(|| "00000001-0000-4000-8000-000000000000".to_owned()),
         random,
-        env: Rc::new(
-            env.iter()
-                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-                .collect(),
-        ),
+        env: env
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect::<sb_log::runtime_paths::Env>()
+            .into(),
     };
     let config = SlackConfig {
         bot_token: format!("{}{}", "xo", "xb-invented"),

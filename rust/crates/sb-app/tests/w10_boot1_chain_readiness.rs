@@ -207,7 +207,7 @@ impl Suite {
         let deps = ProviderBootDeps {
             providers: ProviderDeps {
                 http: self.world.sink.clone(),
-                env: self.world.env.clone(),
+                env: self.world.env.clone().into(),
                 spawn_sync: Rc::new(NoPrograms),
             },
             health: ProviderHealthRegistry::new(

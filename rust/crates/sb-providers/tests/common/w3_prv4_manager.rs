@@ -214,7 +214,8 @@ impl Setup {
             env: [("HOME", &nowhere), ("CODEX_HOME", &nowhere)]
                 .iter()
                 .map(|(k, v)| ((*k).to_owned(), (*v).clone()))
-                .collect(),
+                .collect::<sb_log::runtime_paths::Env>()
+                .into(),
             spawn_sync: Rc::new(Sync::returning(SyncResult {
                 status: Some(0),
                 stdout: Some("codex-cli 0.150.0\n".to_owned()),

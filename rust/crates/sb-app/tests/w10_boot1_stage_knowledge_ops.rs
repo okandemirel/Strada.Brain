@@ -97,7 +97,7 @@ fn initialize_ops_monitoring_stage_cor_17_stops_the_listeners_it_already_started
                             config_root: root.clone(),
                             source_checkout: false,
                         },
-                        env: Rc::new(env),
+                        env: env.into(),
                         machine: Rc::new(move || Machine {
                             world: World {
                                 host: EnvHost::system(process.clone()),

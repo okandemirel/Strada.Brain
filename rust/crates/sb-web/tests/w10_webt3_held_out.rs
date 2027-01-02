@@ -489,7 +489,7 @@ impl Shape {
             allowed_hosts: Some(self.hosts),
             operator_credential_file: self.credential,
             dashboard_token: self.token,
-            env: Rc::new(sb_log::runtime_paths::Env::default()),
+            env: sb_log::runtime_paths::Env::default().into(),
             machine: Machine {
                 world: World {
                     env: ProcessEnv::from_entries(vec![("HOME".to_owned(), self.home)]),

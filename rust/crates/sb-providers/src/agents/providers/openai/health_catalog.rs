@@ -73,7 +73,7 @@ impl Inner {
             auth_file: config.auth_file,
             access_token: config.access_token.map(|t| t.as_str().into()),
             account_id: config.account_id.map(|t| t.as_str().into()),
-            env: Some(self.deps.env.clone()),
+            env: Some(self.deps.env.now()),
             ..Default::default()
         };
         let fetch = Rc::new(http::AuthFetch(self.deps.http.clone()));

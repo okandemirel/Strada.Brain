@@ -76,8 +76,14 @@ Found by the second reader, each repaired with a test that fails without it:
   a save had removed came back: `sb-log` `w12_app1_replayed_once`.
 - A skill's `TZ` did not change the zone of the process: `sb-log` `w12_app1_zone`.
 - The boot stages after the skills read the environment from before them: `w12_app1_skill_boot`
-  (recording `skill-env`). The web and Slack channels, the dashboard and the providers still hold
-  the environment of the start.
+  (recording `skill-env`).
+- The portal (`WEB_TRUSTED_ORIGINS`, the environment of a check), Slack's connection (the proxy
+  variables), the dashboard (`STRADA_AGENT_NAME`) and the providers (`OPENCODE_REASONING_EFFORT`,
+  `OPENCODE_FIRST_RESPONSE_TIMEOUT_MS`, `OPENAI_MODEL`, `ANTHROPIC_*`, `CODEX_HOME` and the home
+  folder, `PROVIDER_HEALTH_MAX_QUOTA_COOLDOWN_MS`, `PROVIDER_HEALTH_RECOVERY_WAIT_MS`) held the
+  environment of the start; they now look it up when the original does: `w12_app1_live_env`. What
+  the original reads as it builds a channel, a server or the health registry, all before the
+  skills, is still read there.
 - `sb-devtools` did not compile, `w10_boot2_host` failed, and clippy, the repo map and the
   wall-clock check refused files of this unit.
 

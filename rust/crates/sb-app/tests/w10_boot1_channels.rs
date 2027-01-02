@@ -162,7 +162,7 @@ impl Suite {
                     download: Rc::new(|_, _| panic!("no case downloads")),
                     random_uuid: Rc::new(String::new),
                     random: Rc::new(|| 0.5),
-                    env: Rc::default(),
+                    env: Default::default(),
                 }
             }),
             cli: Rc::new(|| (Rc::new(StdTerminal), Rc::new(NoSignals))),
@@ -341,7 +341,7 @@ fn dashboard_host(home: &str) -> DashboardHost {
             config_root: home.to_owned(),
             source_checkout: false,
         },
-        env: Rc::new(env),
+        env: env.into(),
         machine: Rc::new(move || Machine {
             world: World {
                 host: EnvHost::system(process.clone()),

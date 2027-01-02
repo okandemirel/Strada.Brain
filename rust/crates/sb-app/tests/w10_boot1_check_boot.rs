@@ -490,7 +490,7 @@ fn dashboard_host(root: &str) -> DashboardHost {
             config_root: root.to_owned(),
             source_checkout: false,
         },
-        env: Rc::new(env),
+        env: env.into(),
         machine: Rc::new(move || Machine {
             world: World {
                 host: EnvHost::system(process.clone()),

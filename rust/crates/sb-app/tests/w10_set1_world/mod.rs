@@ -201,7 +201,7 @@ impl World {
     pub fn doctor_deps(&self, node: &str, printed: Rc<RefCell<Vec<String>>>) -> DoctorDeps {
         let providers = ProviderDeps {
             http: self.sink.clone(),
-            env: self.env.clone(),
+            env: self.env.clone().into(),
             spawn_sync: Rc::new(NoPrograms),
         };
         DoctorDeps {

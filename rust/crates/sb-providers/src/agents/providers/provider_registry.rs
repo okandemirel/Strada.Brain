@@ -276,7 +276,7 @@ fn build_provider(config: &ProviderConfig, deps: &ProviderDeps) -> Result<Built,
             auth,
             model,
             deps.http.clone(),
-            &deps.env,
+            &deps.env.now(),
         )));
     }
 

@@ -407,7 +407,7 @@ impl Providers {
         let deps = ProviderBootDeps {
             providers: ProviderDeps {
                 http: Rc::new(Offline),
-                env: env.clone(),
+                env: env.clone().into(),
                 spawn_sync: Rc::new(NoPrograms),
             },
             health: ProviderHealthRegistry::new(PartialHealthConfig::default(), env),

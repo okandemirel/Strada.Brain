@@ -392,7 +392,7 @@ fn build(
     };
     let deps = ProviderDeps {
         http: http.clone(),
-        env: env.clone(),
+        env: env.clone().into(),
         spawn_sync: Rc::new(Codex),
     };
     let key = auth

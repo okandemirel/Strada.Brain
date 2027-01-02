@@ -136,7 +136,7 @@ impl ProviderHealthRegistry {
     /// A 429 that outlasts the retry budget: the Retry-After, capped.
     pub fn record_quota_hard_stop(&self, provider_name: &str, retry_after_ms: f64, error: &str) {
         let normalized = self.norm(provider_name);
-        let cap = policy::max_quota_cooldown_ms(&self.0.env);
+        let cap = policy::max_quota_cooldown_ms(&self.0.env.now());
         let requested = if retry_after_ms.is_finite() && retry_after_ms > 0.0 {
             retry_after_ms.min(cap)
         } else {

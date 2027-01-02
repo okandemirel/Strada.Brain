@@ -23,7 +23,7 @@ impl WebChannel {
             self.0
                 .env
                 .get("WEB_TRUSTED_ORIGINS")
-                .map_or("", String::as_str)
+                .unwrap_or_default()
                 .split(',')
                 .map(str::to_owned)
                 .collect()

@@ -18,7 +18,7 @@ use sb_extensions::env::{EnvHost, ProcessEnv};
 use sb_extensions::skills::World;
 use sb_extensions::skills::skill_loader::{LoaderWorld, ToolModuleImporter};
 use sb_extensions::skills::skill_manager::SkillManager;
-use sb_log::runtime_paths::{Env, RuntimePathOptions, resolve_runtime_paths};
+use sb_log::runtime_paths::{Env, LiveEnv, RuntimePathOptions, resolve_runtime_paths};
 use sb_net::net::{Client, Fetch, SocketTransport, TlsTrust};
 use sb_net::utils::media_processor::MediaNet;
 use sb_nodehost::helper::{
@@ -114,13 +114,12 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         db: db.clone(),
     };
 
+    // What reads `process.env` after the skills were loaded sees what they set.
+    let live = skill_env.clone();
+    let live = LiveEnv::new(move || live.entries().into_iter().collect());
     let channel_env = env.clone();
     // Slack reads `process.env` for itself; `SlackDeps::process` takes this process's own.
-    let slack_env: Rc<std::collections::HashMap<String, String>> = Rc::new(
-        env.iter()
-            .map(|(name, value)| (name.clone(), value.clone()))
-            .collect(),
-    );
+    let slack_env = live.clone();
     // `static/` beside the channel, then the two fallbacks of a source checkout.
     let web_static = [
         [&module_dir, "../channels/web/static"],
@@ -144,7 +143,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         }),
         web: sb_web::channels::web::channel::WebChannelDeps::new(
             db.clone(),
-            channel_env.clone(),
+            live.clone(),
             web_static.to_vec(),
             strada_home,
         ),
@@ -171,7 +170,7 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
     let dashboard_world = world.clone();
     let dashboard_host = DashboardHost {
         runtime_paths,
-        env: shared.clone(),
+        env: live.clone(),
         machine: Rc::new(move || sb_web::dashboard::server_types::Machine {
             world: dashboard_world.clone(),
             registry_fetch: registry_fetch.clone(),
@@ -212,11 +211,11 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         ),
         net: speech.clone(),
     };
-    let health = ProviderHealthRegistry::new(Default::default(), env.clone());
+    let health = ProviderHealthRegistry::with_live_env(Default::default(), live.clone());
     let spawn_sync = Rc::new(SystemSpawnSync);
     let providers = ProviderDeps {
         http: http.clone(),
-        env: env.clone(),
+        env: live,
         spawn_sync: spawn_sync.clone(),
     };
     let provider_deps = Rc::new(ProviderBootDeps {

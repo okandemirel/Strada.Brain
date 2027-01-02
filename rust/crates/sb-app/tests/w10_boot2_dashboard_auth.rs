@@ -98,7 +98,7 @@ where
             config_root: home.clone(),
             source_checkout: false,
         },
-        env: Rc::new(env),
+        env: env.into(),
         machine: Rc::new(move || Machine {
             world: World {
                 host: EnvHost::system(process.clone()),

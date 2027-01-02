@@ -96,7 +96,7 @@ fn claude_subscription_failure_detail(
 ) -> Result<String, AppError> {
     let inspection = inspect_claude_subscription_auth(InspectClaudeSubscriptionAuthOptions {
         auth_token: credential.and_then(|c| c.anthropic_auth_token.clone()),
-        env: Some(&deps.env),
+        env: Some(&deps.env.now()),
         platform: None,
         spawn_sync: Some(deps.spawn_sync.as_ref()),
     })?;
@@ -125,7 +125,7 @@ fn openai_subscription_failure_detail(
         access_token: credential
             .and_then(|c| c.openai_subscription_access_token.as_ref().map(text)),
         account_id: credential.and_then(|c| c.openai_subscription_account_id.as_ref().map(text)),
-        env: Some(deps.env.clone()),
+        env: Some(deps.env.now()),
         now_ms: None,
         grace_ms: None,
     })?;
