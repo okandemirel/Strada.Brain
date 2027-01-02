@@ -31,7 +31,7 @@ const PROVIDER_METHODS: [&str; 3] = ["chat", "chat_stream", "chat_stream_structu
 const STREAM_OR_CHAT: &str = "stream_or_chat_text";
 
 /// Files (under `rust/crates/`) allowed to call a provider directly, with their exact count.
-const ALLOWED: [(&str, usize, &str); 13] = [
+const ALLOWED: [(&str, usize, &str); 14] = [
     (
         "sb-agent/src/agents/orchestrator/supervisor_admission.rs",
         1,
@@ -90,6 +90,12 @@ const ALLOWED: [(&str, usize, &str); 13] = [
         4,
         "scripts/ci/live-verify-providers.mjs, outside the src/ the TS scans: a developer check \
          with no ledger, whose probes are what it runs",
+    ),
+    (
+        "sb-devtools/src/scripts/provider_smoke.rs",
+        1,
+        "scripts/provider-smoke.mjs, outside the src/ the TS scans: a developer check with no \
+         ledger, whose one call is what it runs",
     ),
     (
         "sb-turn/src/agents/providers/selection/chosen_provider.rs",
