@@ -86,3 +86,7 @@ pub(crate) fn rename(from: &str, to: &str) -> Result<(), JsError> {
     sb_log::node_fs::rename(from, to)
         .map_err(|e| node_error(&e, &format!("rename '{from}' -> '{to}'")))
 }
+
+#[cfg(all(test, unix))]
+#[path = "framework_files_tests.rs"]
+mod tests;
