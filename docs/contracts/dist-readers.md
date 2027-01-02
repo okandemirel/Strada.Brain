@@ -88,6 +88,13 @@ message is never selected, and the same false red comes back for it.
   A file with a path that lands in `<repo>/dist` and no `READS_BUILD` match
   fails the detector, which names the line and the path.
 
+- **The Rust tree:** `rust/xtask/tests/rust_contract_rules_test.rs` holds the
+  same rule over Rust test files (`ratchets::contract_rules::dist_reader`). It
+  follows `repo_root()`, `repository_root()`, `env!("CARGO_MANIFEST_DIR")` and
+  a function of the file that returns one of them, through `let`, `const`,
+  `concat!`, `format!` and `.join("…")`. A root or a part known only at run time
+  is not followed. Both trees use the same message.
+
 ## Caller rules
 
 - **Check the path before you read it, and fail with the phrase.** The three

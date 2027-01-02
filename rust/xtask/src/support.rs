@@ -248,7 +248,7 @@ pub const CHECK_TESTS: [&str; 19] = [
     "test_integrity_test",
     "ratchet_replay_test",
     "rust_skip_ratchet_test",
-    "rust_dist_readers_test",
+    "rust_contract_rules_test",
     "rust_test_reading_test",
     "rust_hooks_test",
 ];

@@ -365,13 +365,16 @@ pub fn counts(contracts: &[Contract]) -> Counts {
     }
 }
 
-/// The Rust test that detects each rule. `None`: the rule has no Rust form (see the record).
+/// The Rust test that detects each rule.
 pub const RUST_DETECTORS: [(&str, Option<&str>); 13] = [
     (
         "no-runtime-entry-in-checkout",
         Some("rust/xtask/tests/clean_checkout_test.rs"),
     ),
-    ("dist-reader-says-so", None),
+    (
+        "dist-reader-says-so",
+        Some("rust/xtask/tests/rust_contract_rules_test.rs"),
+    ),
     (
         "no-bare-require",
         Some("rust/xtask/tests/no_require_in_esm_test.rs"),
@@ -412,7 +415,10 @@ pub const RUST_DETECTORS: [(&str, Option<&str>); 13] = [
         "no-new-wall-clock-bound",
         Some("rust/xtask/tests/wall_clock_assertions_test.rs"),
     ),
-    ("repo-scan-carries-its-limit", None),
+    (
+        "repo-scan-carries-its-limit",
+        Some("rust/xtask/tests/rust_contract_rules_test.rs"),
+    ),
 ];
 
 /// Contract, Rust file, the names it exports there.

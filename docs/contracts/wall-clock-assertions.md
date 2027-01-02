@@ -225,6 +225,12 @@ much …"):
   to it: `vi.spyOn(tasks, "getStatus").mockImplementation((id) => …)` with
   `tasks` built from `Date.now()` taints every `id` the spy records.
 
+In the Rust tree, cargo test has no per-test limit, so a walk needs none. The
+rule holds there as long as none is put on the checks:
+`rust/xtask/tests/rust_contract_rules_test.rs` fails on a `timeout` attribute in
+a program `cargo xtask checks` runs, and on `terminate-after` in a nextest
+configuration.
+
 Rule `repo-scan-carries-its-limit` reads the `DETECTORS` array of
 `scripts/ci/gates.mjs` and, in each of those files, the test cases (`it`,
 `test`, also `.each(…)`) whose body reaches a walk: a call of `readdirSync`,

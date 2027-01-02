@@ -2,6 +2,7 @@
 //! checkout. `cargo xtask checks` runs them; see RECORD-W11-GATE3.md.
 
 pub mod clean_checkout;
+pub mod contract_rules;
 pub mod contracts;
 pub mod crate_edges;
 pub mod file_size;

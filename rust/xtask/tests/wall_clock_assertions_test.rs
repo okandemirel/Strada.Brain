@@ -1,6 +1,6 @@
 //! `src/tests/wall-clock-assertions.test.ts` over the Rust tree. Detector for
 //! docs/contracts/wall-clock-assertions.md, rule no-new-wall-clock-bound. The other rule,
-//! repo-scan-carries-its-limit, is about vitest's per-test limit; cargo test has none.
+//! repo-scan-carries-its-limit, is held by rust_contract_rules_test.rs.
 
 #![allow(clippy::unwrap_used)]
 
