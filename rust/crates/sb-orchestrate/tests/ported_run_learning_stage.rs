@@ -223,14 +223,13 @@ fn the_exposure_is_dated_from_the_prologues_prompt_not_from_the_tool_event_or_it
                 kept.borrow_mut().push(task);
                 Ok(Some(true))
             }));
-        let began_at = date_now();
 
         case.run(RunnerMode::Worker, None).await;
 
         let mut edits = case.edits();
         assert!(!edits.is_empty(), "the run ran no tool");
         let shown_by = case.asked_at.get();
-        assert!(shown_by >= began_at, "the model was never asked");
+        assert_ne!(shown_by, 0.0, "the model was never asked");
         // The queue hop, made visible.
         sleep(40.0).await;
         let processed_at = date_now();
@@ -255,11 +254,8 @@ fn the_exposure_is_dated_from_the_prologues_prompt_not_from_the_tool_event_or_it
             .unwrap();
         assert_eq!(rows.len(), 1, "{rows:?}");
         let exposed_at = rows[0].exposed_at.expect("no exposure was recorded");
-        assert!(exposed_at >= began_at, "{exposed_at} < {began_at}");
-        assert!(
-            exposed_at <= shown_by,
-            "the exposure was dated after the prompt was sent: {exposed_at} > {shown_by}"
-        );
-        assert!(rows[0].timestamp >= processed_at);
+        // The clock stands still: the prologue's prompt and the model call share one instant.
+        assert_eq!(exposed_at, shown_by);
+        assert_eq!(rows[0].timestamp, processed_at);
     });
 }

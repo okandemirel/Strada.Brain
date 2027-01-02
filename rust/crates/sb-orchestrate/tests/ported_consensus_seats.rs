@@ -591,11 +591,10 @@ fn a_bare_reviewer_is_benched_as_long_as_the_executors_chain_benches_its_member(
                 openai_fails(status, message),
             );
             let executor = s.executor();
-            let before = date_now();
             let reviewer = s.alternate(&executor);
             s.consensus(&executor, reviewer, 0.0).await;
-            let bench = s.bench("openai", before);
-            assert!(bench >= chain_bench_ms, "{status}: {bench}");
+            // The clock stands still here, so what is left of the bench is its whole length.
+            assert_eq!(s.bench("openai", date_now()), chain_bench_ms, "{status}");
         }
     });
 }
