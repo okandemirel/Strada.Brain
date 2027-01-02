@@ -12,10 +12,10 @@ e68e89d. The unit's own runs found no porting error. The check found one, repair
 
 | id | ended | proof |
 |---|---|---|
-| W10-ITG2.1 | already closes when run | `LOCAL_DOTNET_TESTS=1 cargo test -p sb-app --test w10_itg2_flows file_build_flow`: 11 passed, the four real `dotnet_build` cases among them; the original's file: 11 passed |
+| W10-ITG2.1 | already closes when run | `LOCAL_DOTNET_TESTS=1 cargo test -p sb-app --test w10_itg2_flows file_build_flow`: 11 passed, the four real `dotnet_build` cases among them; the original's file: 11 passed. Without the variable the four still return early and show as passed, as the original's do |
 | W6-TOOL2.8 | test added | `tests/w12_real1_dotnet.rs`: original and port on one xunit project (pass, fail, skip; filter; no match; broken build; `no_build` after it; Release), same text, error flags and counts. Recorded: `fixtures/sb-app/W12-REAL1/dotnet.json` |
 | F63.3 | test added | `tests/w12_real1_neighbours.rs`: `strada sync` (json, text, strict, and two other packages in Core's place), same status, stdout and stderr. No user project was at hand: an invented one with the real packages in it |
-| W3-CI2.6 | test added | the same test: two daemon starts (the second after an edit of Core), stored tables and framework log lines equal but for the order named below; the port's prompt section over the original's database is byte-equal. Recorded: `neighbours.json` |
+| W3-CI2.6 | test added; one difference left open (list order, below) | the same test: two daemon starts (the second after an edit of Core), stored tables and framework log lines equal but for the order named below; the port's prompt section over the original's database is byte-equal. Recorded: `neighbours.json` |
 | F82.3 | already closed by running | the original's `strada-core-api-fidelity.test.ts` against the checkout: 17 passed; `cargo test -p sb-unity --test strada_core_api_fidelity` with `STRADA_CORE_PATH`: 3 passed |
 | F122.2 | already closed by running | the same two runs; the two texts are byte-equal (sb-prompt W6-PRM case "static") |
 | M6.2 | test added; part not possible here | `the_port_serves_the_real_strada_mcp_as_the_original_does`: 113 tools registered, 22 shadowed, the same tools offered, and the same results of `batch_execute` and single calls that need no editor. Recorded: `mcp.json`. Left: see below |
@@ -48,9 +48,20 @@ For `w12_real1_dotnet` see its head. Both are `ignored` by default, so no run sk
 
 ## Recordings
 
-`dotnet.json` is compared on a machine with .NET SDK 8; `neighbours.json` and `mcp.json` when the
-checkouts are at the commits above. All three held on Linux and on macOS, and again on Linux under
-a load of 40 on 4 cores. No case was run on Windows: none of the items asks for it.
+From the repository's root, with Node 26.15.0:
+
+- `dotnet.json`: `node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-app/W12-REAL1/dotnet.ts
+  rust/fixtures/sb-app/W12-REAL1/dotnet.json`
+- `neighbours.json`: `node rust/fixtures/sb-app/W12-REAL1/neighbours.mjs <n> <strada binary>
+  rust/fixtures/sb-app/W12-REAL1/neighbours.json`
+- `mcp.json`: `node rust/fixtures/sb-app/W12-REAL1/mcp.mjs <n>/Strada.MCP <strada binary>
+  rust/fixtures/sb-app/W12-REAL1/mcp.json`
+
+The last two do not go through `record.mjs`: they start both products as processes over real
+checkouts and write what the original did. `dotnet.json` is compared with .NET SDK 8, the other two
+when the checkouts are at the commits above. None is read with `load_here`: the same files held on
+Linux and on macOS (on Linux also under a load of 40 on 4 cores). No case was run on Windows: none
+of the items asks for it.
 
 The two cases that need the checkouts and the SDK stay `ignored` and run on demand; nothing was
 added to the repository's permanent workflows.
@@ -66,12 +77,15 @@ added to the repository's permanent workflows.
   `cargo clippy --workspace --all-targets -- -D warnings` clean; `npx vitest run
   src/tests/provider-key-literals.test.ts` 4 passed; `pack.mjs` changed nothing.
 - `python3 ci/shard.py <k> 4`: shard 1, 5226 passed; shard 2, 4670 passed; shard 3, 4109 passed and
-  the one known program below; shard 0, see the last line here.
+  the one known program below; shard 0, not met (below).
 - Known here: `xtask --test fix_guarded_rewrite_test` (3 tests, shard 3) and
   `src/tests/fix-guarded.test.ts` need git 2.44.
-- **Not met here: shard 0 of 4.** Two programs of other units fail twice on this machine:
-  `sb-app` `w10_back1` (step 1, campaigns numbered 21 and 19) and `w10_cmp2_shadow` (`timers`, 212
-  differences from its recording). Both fail with the same counts on a clean checkout of
-  `feat/rust-next` and of this unit's starting commit 71ef97b1. With `SB_CMP2_LIVE=1`, which runs
-  the original beside the port instead of its recording, all 18 scenarios of `w10_cmp2_shadow`
-  end "same". The cause of the `w10_back1` difference was not found. Neither test was touched.
+- **Not met here: shard 0 of 4** (4089 passed). Two programs of other units fail twice:
+  `sb-app` `w10_back1` and `w10_cmp2_shadow`, with the same counts on a clean checkout of
+  `feat/rust-next` and of this unit's starting commit 71ef97b1. Neither test was touched.
+  - `w10_cmp2_shadow` (`timers`, 212 differences): its recording (628eeeb3) was made without the
+    masks `owner-host`, `run-day` and `<the body's>`, which the shared `w10_cmp1/normal.rs` got with
+    W10-CMP3 (49faa935, 7d247fee, bd9287a3); the merged branch was not recorded again. The sampled
+    differences are those three. With `SB_CMP2_LIVE=1`, which runs the original beside the port,
+    all 18 scenarios end "same". Left to do: record W10-CMP2 again (`SB_CMP2_RECORD=1`).
+  - `w10_back1` (step 1, 20 differences: campaigns numbered 21 and 19): cause not found.

@@ -48,7 +48,7 @@ fn the_port_reads_the_real_neighbours_as_the_original_does() {
         "the port and the original differ (see above)"
     );
 
-    let read = |path: &Path| parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let read = |path: &Path| parse(&sb_replay::read_to_string(path).unwrap()).unwrap();
     let seen = read(&result);
     let recorded = read(&fixtures.join("neighbours.json"));
     let commits = |v: &Value| stringify(v.get("commits").unwrap());
@@ -111,7 +111,7 @@ fn the_port_serves_the_real_strada_mcp_as_the_original_does() {
         "the port and the original differ (see above)"
     );
 
-    let read = |path: &Path| parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let read = |path: &Path| parse(&sb_replay::read_to_string(path).unwrap()).unwrap();
     let seen = read(&result);
     let recorded = read(&fixtures.join("mcp.json"));
     let commit = |v: &Value| stringify(v.get("commit").unwrap());
