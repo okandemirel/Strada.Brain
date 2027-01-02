@@ -394,9 +394,7 @@ impl Source {
             return self.watch_file(path);
         }
         // `fs.watch` of a link on Windows hears the folder the link is in, never its target.
-        if cfg!(windows) {
-            return;
-        }
+        let false = cfg!(windows) else { return };
         let dir = node::dirname(target);
         self.holds
             .borrow_mut()
