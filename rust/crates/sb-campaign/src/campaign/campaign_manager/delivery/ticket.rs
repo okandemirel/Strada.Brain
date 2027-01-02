@@ -1,5 +1,6 @@
 //! `transition::underTicket` and `ledger`: the tickets this campaign issues for its producers.
 
+use crate::campaign::campaign_manager::transition::held;
 use std::future::Future;
 use std::rc::Rc;
 
@@ -172,8 +173,7 @@ impl CampaignManager {
             .await?;
         let issued_at = date_now();
         let (campaign_id, generation, attempts, attempt_started) = campaign.with(|c| {
-            let milestone =
-                milestone_id.and_then(|id| c.milestones.iter().find(|m| m.spec.id == id));
+            let milestone = milestone_id.and_then(|id| held(c, id));
             (
                 c.id.clone(),
                 c.stop_generation.unwrap_or(0.0),

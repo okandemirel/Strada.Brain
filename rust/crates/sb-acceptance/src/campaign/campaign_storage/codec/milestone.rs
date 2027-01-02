@@ -9,10 +9,11 @@ use super::evidence::{
     encode_build, encode_device_run, encode_player_run, encode_playthrough, encode_visual,
 };
 use super::judge::{decode_reason, encode_reason};
+use super::merge::merge;
 use super::{Obj, array, flag, js, js_strings, list, number, object, string, strings, word};
 use crate::campaign::model::{
     AttemptEvidence, BudgetWait, CampaignMilestone, CompileVerdict, GateBudgets, MilestoneSpec,
-    MilestoneStatus, PlaceholderArt, TestRunSource, VisualEvidence,
+    MilestoneStatus, PlaceholderArt, StoredEntry, TestRunSource, VisualEvidence,
 };
 use crate::campaign::scope_types::{
     GreenBasis, JudgementBasis, ParkedRecord, ReasonClass, ScopeGateMode, ScopeVerdictRecord,
@@ -35,6 +36,16 @@ pub fn decode_milestone(value: &Value) -> CampaignMilestone {
         status: word(value, "status", MilestoneStatus::parse).unwrap_or(MilestoneStatus::Pending),
         evidence: decode_evidence(value),
         budgets: decode_budgets(value),
+        stored: StoredEntry::default(),
+    }
+}
+
+/// The milestone as a save writes it: over its own stored entry where it has one.
+pub fn write_milestone(milestone: &CampaignMilestone) -> Value {
+    let mine = encode_milestone(milestone);
+    match &milestone.stored.0 {
+        Some(raw) => merge(raw, &encode_milestone(&decode_milestone(raw)), &mine),
+        None => mine,
     }
 }
 
@@ -175,6 +186,7 @@ pub fn encode_milestone(milestone: &CampaignMilestone) -> Value {
         status,
         evidence,
         budgets,
+        stored: _,
     } = milestone;
     let out = Obj::new()
         .put("id", spec.id.as_str())

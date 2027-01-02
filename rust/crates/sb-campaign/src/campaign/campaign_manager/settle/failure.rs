@@ -545,6 +545,7 @@ impl CampaignManager {
             status: MilestoneStatus::Pending,
             evidence: Default::default(),
             budgets: Default::default(),
+            stored: Default::default(),
         };
         proof.spec.id = final_id;
         proof.spec.title = "Final delivery proofs".into();

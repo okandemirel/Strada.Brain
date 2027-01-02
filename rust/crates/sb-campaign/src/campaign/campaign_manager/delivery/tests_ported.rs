@@ -174,6 +174,7 @@ fn row(
             attempts: 2.0,
             ..GateBudgets::default()
         },
+        stored: Default::default(),
     }
 }
 

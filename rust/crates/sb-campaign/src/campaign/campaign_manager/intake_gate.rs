@@ -463,6 +463,7 @@ impl CampaignManager {
                 status: MilestoneStatus::Pending,
                 evidence: Default::default(),
                 budgets: Default::default(),
+                stored: Default::default(),
             });
         }
         // The plan against the GDD's measured section inventory. Never silent.

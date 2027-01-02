@@ -207,6 +207,7 @@ pub fn milestone(v: &Value) -> CampaignMilestone {
             .unwrap_or(MilestoneStatus::Pending),
         evidence: AttemptEvidence::default(),
         budgets: GateBudgets::default(),
+        stored: Default::default(),
     };
     let e = &mut m.evidence;
     e.prompted_requirement_ids = opt(v, "promptedRequirementIds", strings);

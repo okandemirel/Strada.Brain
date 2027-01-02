@@ -1,6 +1,7 @@
 //! `gates::delivery`: what is measured of the tree before a delivery, and the prompts the
 //! gates write their measurements into.
 
+use crate::campaign::campaign_manager::transition::{held, held_mut};
 use std::fs;
 
 use sb_acceptance::campaign::campaign_storage::AssumptionEntry;
@@ -197,22 +198,13 @@ impl CampaignManager {
         campaign: &CampaignCell,
         milestone_id: &str,
     ) -> Result<(), Error> {
-        let Some(prompt) = campaign.with(|c| {
-            c.milestones
-                .iter()
-                .find(|m| m.spec.id == milestone_id)
-                .map(|m| m.spec.prompt.clone())
-        }) else {
+        let Some(prompt) = campaign.with(|c| held(c, milestone_id).map(|m| m.spec.prompt.clone()))
+        else {
             return Ok(());
         };
         let store = |text: Vec<u16>| {
             campaign.with(|c| {
-                if let Some(m) = c
-                    .campaign
-                    .milestones
-                    .iter_mut()
-                    .find(|m| m.spec.id == milestone_id)
-                {
+                if let Some(m) = held_mut(c, milestone_id) {
                     m.spec.prompt = js(text);
                 }
             });

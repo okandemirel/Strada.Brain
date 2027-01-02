@@ -1,5 +1,6 @@
 //! Retiring lineages, self-revival, its timers and the resume after a restart.
 
+use crate::campaign::campaign_manager::transition::{held, held_index, held_mut};
 use sb_acceptance::campaign::model::{CampaignState, MilestoneStatus};
 use sb_contracts::AppError;
 use sb_contracts::tasks::types::{ACTIVE_STATUSES, TaskCancelReason, TaskStatus};
@@ -282,7 +283,7 @@ impl CampaignManager {
         let delay_ms = self.implementation_revive_delay_ms;
         let (title, prompt) = campaign.with(|c| {
             c.delivery.implementation_revives = Some(revives);
-            let Some(m) = c.milestones.iter_mut().find(|m| m.spec.id == milestone_id) else {
+            let Some(m) = held_mut(c, milestone_id) else {
                 return Ok((JsString::new(), None));
             };
             m.status = MilestoneStatus::Pending;
@@ -300,7 +301,7 @@ impl CampaignManager {
 or a different implementation), and keep whatever already works.",
             );
             campaign.with(|c| {
-                if let Some(m) = c.milestones.iter_mut().find(|m| m.spec.id == milestone_id) {
+                if let Some(m) = held_mut(c, milestone_id) {
                     m.spec.prompt = prompt;
                 }
             });
@@ -403,12 +404,7 @@ or a different implementation), and keep whatever already works.",
     ) -> Result<(), Error> {
         // Stop whatever is still alive on the old lineage first.
         let task_id = campaign
-            .with(|c| {
-                c.milestones
-                    .iter()
-                    .find(|m| m.spec.id == milestone_id)
-                    .and_then(|m| m.evidence.task_id.clone())
-            })
+            .with(|c| held(c, milestone_id).and_then(|m| m.evidence.task_id.clone()))
             .filter(|t| !t.is_empty());
         if let Some(task_id) = task_id {
             let tip = self
@@ -423,9 +419,9 @@ or a different implementation), and keep whatever already works.",
         }
         let title = campaign.with(|c| {
             let mut title = JsString::new();
-            let at = c.milestones.iter().position(|m| m.spec.id == milestone_id);
+            let at = held_index(c, milestone_id);
             c.freeze_milestone_order();
-            if let Some(m) = c.milestones.iter_mut().find(|m| m.spec.id == milestone_id) {
+            if let Some(m) = held_mut(c, milestone_id) {
                 m.budgets.attempts = 0.0;
                 m.status = MilestoneStatus::Pending;
                 // Fresh budget = fresh gates, the counters the gates read included.

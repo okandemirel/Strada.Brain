@@ -194,6 +194,7 @@ fn milestone() -> CampaignMilestone {
         status: MilestoneStatus::Pending,
         evidence: AttemptEvidence::default(),
         budgets: GateBudgets::default(),
+        stored: Default::default(),
     }
 }
 

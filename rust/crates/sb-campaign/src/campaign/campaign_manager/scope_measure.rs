@@ -1,6 +1,7 @@
 //! The scope gate's verdict: the measurement, the checks repaired, what is done with a verdict,
 //! the parked and split milestones, and the review as a gate.
 
+use crate::campaign::campaign_manager::transition::held;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -510,7 +511,7 @@ impl CampaignManager {
         }
         // Asked once: a row the previous verdict already named as unobservable is the game's now.
         let (asked, task_output_milestone) = campaign.with(|c| {
-            let milestone = c.milestones.iter().find(|m| m.spec.id == milestone_id);
+            let milestone = held(c, milestone_id);
             let asked: HashSet<String> = milestone
                 .and_then(|m| m.evidence.scope_verdict.as_ref())
                 .map(|v| {
@@ -751,12 +752,7 @@ impl CampaignManager {
         if stored.error.is_some() {
             return Ok(false);
         }
-        let Some(milestone) = campaign.with(|c| {
-            c.milestones
-                .iter()
-                .find(|m| m.spec.id == milestone_id)
-                .cloned()
-        }) else {
+        let Some(milestone) = campaign.with(|c| held(c, milestone_id).cloned()) else {
             return Ok(false);
         };
         let mut repairs = milestone.budgets.writer_repairs.unwrap_or_default();
@@ -1022,10 +1018,7 @@ impl CampaignManager {
             Judgement::NotGreen { state, reasons } => (*state, reasons),
         };
         let (campaign_id, bounces, resubmits) = campaign.with(|c| {
-            let budgets = c
-                .milestones
-                .iter()
-                .find(|m| m.spec.id == milestone_id)
+            let budgets = held(c, milestone_id)
                 .map(|m| (m.budgets.scope_bounces, m.budgets.scope_resubmits))
                 .unwrap_or_default();
             (c.id.clone(), budgets.0, budgets.1)
@@ -1305,12 +1298,7 @@ impl CampaignManager {
                 }
             }
         });
-        let Some(milestone) = campaign.with(|c| {
-            c.milestones
-                .iter()
-                .find(|m| m.spec.id == milestone_id)
-                .cloned()
-        }) else {
+        let Some(milestone) = campaign.with(|c| held(c, milestone_id).cloned()) else {
             return Ok(None);
         };
         let mut title = milestone.spec.title.clone();
@@ -1351,6 +1339,7 @@ impl CampaignManager {
             status: MilestoneStatus::Pending,
             evidence: Default::default(),
             budgets: Default::default(),
+            stored: Default::default(),
         };
         next.spec.id = id.clone();
         next.spec.title = title.clone();

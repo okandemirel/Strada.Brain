@@ -3,6 +3,7 @@
 
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsString, sort_by};
+use std::sync::Arc;
 
 use super::codec;
 use super::records::{StoredCampaign, StoredRaw};
@@ -10,7 +11,8 @@ use crate::campaign::campaign_report_parsers::{
     is_record, parse_independent_review, parse_plan_coverage,
 };
 use crate::campaign::model::{
-    ArtifactPerf, Campaign, CampaignState, DeliveryState, StartedFrom, VerifiedSessions,
+    ArtifactPerf, Campaign, CampaignState, DeliveryState, StartedFrom, StoredEntry,
+    VerifiedSessions,
 };
 use crate::campaign::scope_types::{
     REQUIREMENT_KINDS, REQUIREMENT_STATUSES, RequirementLedger, RequirementStatus,
@@ -253,7 +255,16 @@ pub(super) fn row_to_campaign(row: &Object) -> StoredCampaign {
     let milestones = stored_milestones
         .as_ref()
         .and_then(Value::as_array)
-        .map(|items| items.iter().map(codec::decode_milestone).collect())
+        .map(|items| {
+            items
+                .iter()
+                .map(|entry| {
+                    let mut milestone = codec::decode_milestone(entry);
+                    milestone.stored = StoredEntry(Some(Arc::new(entry.clone())));
+                    milestone
+                })
+                .collect()
+        })
         .unwrap_or_default();
 
     let (pending_coverage_gaps, queue_unreadable) =
@@ -327,7 +338,6 @@ pub(super) fn row_to_campaign(row: &Object) -> StoredCampaign {
     StoredCampaign {
         campaign,
         raw: StoredRaw {
-            milestones: stored_milestones,
             requirements: stored_ledger,
             columns: NUMBER_COLUMNS
                 .iter()

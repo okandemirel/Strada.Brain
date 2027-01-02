@@ -619,6 +619,7 @@ pub(super) fn milestone(
             attempts,
             ..GateBudgets::default()
         },
+        stored: Default::default(),
     }
 }
 

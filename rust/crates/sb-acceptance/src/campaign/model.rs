@@ -219,12 +219,25 @@ pub struct GateBudgets {
     pub scope_resubmits: Option<f64>,
 }
 
+/// The stored entry a milestone was read from. The original's milestone IS that object, so a save
+/// writes what changed over it, whatever values of another type it holds and wherever the ladder
+/// has moved it. It says nothing of what the milestone is, so all of them compare equal.
+#[derive(Clone, Debug, Default)]
+pub struct StoredEntry(pub Option<std::sync::Arc<sb_js::json::Value>>);
+
+impl PartialEq for StoredEntry {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct CampaignMilestone {
     pub spec: MilestoneSpec,
     pub status: MilestoneStatus,
     pub evidence: AttemptEvidence,
     pub budgets: GateBudgets,
+    pub stored: StoredEntry,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

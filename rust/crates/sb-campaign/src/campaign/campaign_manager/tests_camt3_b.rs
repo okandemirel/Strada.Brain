@@ -259,6 +259,7 @@ fn milestone_literal(
             attempts,
             ..GateBudgets::default()
         },
+        stored: Default::default(),
     }
 }
 
@@ -1698,6 +1699,7 @@ fn a_restart_while_planning_resumes_the_persisted_ladder() {
                 status: MilestoneStatus::Pending,
                 evidence: AttemptEvidence::default(),
                 budgets: GateBudgets::default(),
+                stored: Default::default(),
             })
             .collect();
         h.save(&saved.into());

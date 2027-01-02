@@ -55,6 +55,26 @@ pub(crate) fn current_milestone_mut(campaign: &mut Campaign) -> Option<&mut Camp
     current_index(campaign).and_then(|at| campaign.milestones.get_mut(at))
 }
 
+/// Where the milestone a caller holds stands. The original holds the object; the port names it by
+/// id, and only a damaged ladder holds one id twice: then the current one is the one held, as the
+/// original's settle flow takes it, and otherwise the first.
+pub(crate) fn held_index(campaign: &Campaign, id: &str) -> Option<usize> {
+    current_index(campaign)
+        .filter(|&at| campaign.milestones.get(at).is_some_and(|m| m.spec.id == id))
+        .or_else(|| campaign.milestones.iter().position(|m| m.spec.id == id))
+}
+
+pub(crate) fn held<'a>(campaign: &'a Campaign, id: &str) -> Option<&'a CampaignMilestone> {
+    held_index(campaign, id).and_then(|at| campaign.milestones.get(at))
+}
+
+pub(crate) fn held_mut<'a>(
+    campaign: &'a mut Campaign,
+    id: &str,
+) -> Option<&'a mut CampaignMilestone> {
+    held_index(campaign, id).and_then(|at| campaign.milestones.get_mut(at))
+}
+
 fn generation(campaign: &Campaign) -> f64 {
     campaign.stop_generation.unwrap_or(0.0)
 }

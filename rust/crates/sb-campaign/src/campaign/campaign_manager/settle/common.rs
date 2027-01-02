@@ -1,5 +1,6 @@
 //! Reads and writes of one milestone of a campaign cell, shared by the settle modules.
 
+use crate::campaign::campaign_manager::transition::held;
 use std::rc::Rc;
 
 use sb_acceptance::campaign::model::CampaignMilestone;
@@ -26,7 +27,7 @@ pub(super) fn set<T>(
 
 /// The milestone `id` as it stands.
 pub(super) fn milestone_of(campaign: &CampaignCell, id: &str) -> Option<CampaignMilestone> {
-    campaign.with(|c| c.milestones.iter().find(|m| m.spec.id == id).cloned())
+    campaign.with(|c| held(c, id).cloned())
 }
 
 /// `text.slice(0, n)`.

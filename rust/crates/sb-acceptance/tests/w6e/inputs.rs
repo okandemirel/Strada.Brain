@@ -6,6 +6,7 @@ use sb_acceptance::campaign::delivery_package::*;
 use sb_acceptance::campaign::evidence_ledger::LedgerRow;
 use sb_acceptance::campaign::model::{
     Campaign, CampaignMilestone, CampaignState, DeliveryState, IndependentReview, PlanCoverage,
+    StoredEntry,
 };
 use sb_acceptance::campaign::types::PlayerBuildEvidence;
 use sb_js::JsString;
@@ -108,7 +109,7 @@ pub fn campaign(v: &Value) -> StoredCampaign {
         draft_task_id: None,
         draft_attempts: number(at(v, "draftAttempts")),
         draft_deferred_since: None,
-        milestones: milestones(at(v, "milestones")),
+        milestones: loaded(at(v, "milestones")),
         current_milestone: number(at(v, "currentMilestone")),
         created_at: number(at(v, "createdAt")),
         updated_at: number(at(v, "updatedAt")),
@@ -132,11 +133,19 @@ pub fn campaign(v: &Value) -> StoredCampaign {
     StoredCampaign {
         campaign,
         raw: StoredRaw {
-            milestones: v.get("milestones").cloned(),
             requirements: v.get("requirements").cloned(),
             columns: Vec::new(),
         },
     }
+}
+
+/// The ladder as a loaded row holds it: each milestone keeps its stored entry.
+fn loaded(v: &Value) -> Vec<CampaignMilestone> {
+    let mut all = milestones(v);
+    for (milestone, entry) in all.iter_mut().zip(v.as_array().into_iter().flatten()) {
+        milestone.stored = StoredEntry(Some(std::sync::Arc::new(entry.clone())));
+    }
+    all
 }
 
 pub fn ledger_row(v: &Value) -> LedgerRow {

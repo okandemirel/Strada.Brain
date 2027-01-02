@@ -1,6 +1,7 @@
 //! What the delivery gate measures: the player build, the built player's runs, the sessions they
 //! cover, the editor play-through and the frame sent with a report.
 
+use crate::campaign::campaign_manager::transition::held;
 use std::cell::RefCell;
 use std::fs;
 use std::rc::Rc;
@@ -238,12 +239,7 @@ impl CampaignManager {
         campaign: &CampaignCell,
         milestone_id: &str,
     ) -> ScenarioPlaythroughEvidence {
-        let milestone = campaign.with(|c| {
-            c.milestones
-                .iter()
-                .find(|m| m.spec.id == milestone_id)
-                .cloned()
-        });
+        let milestone = campaign.with(|c| held(c, milestone_id).cloned());
         let Some(milestone) = milestone else {
             return ScenarioPlaythroughEvidence::default();
         };
@@ -269,10 +265,7 @@ impl CampaignManager {
             (
                 c.id.clone(),
                 c.chat_id.clone(),
-                c.milestones
-                    .iter()
-                    .find(|m| m.spec.id == milestone_id)
-                    .cloned(),
+                held(c, milestone_id).cloned(),
             )
         });
         let Some(milestone) = milestone else {
@@ -890,14 +883,7 @@ impl CampaignManager {
                 return Ok(Err(Refusal::Receipt(refused)));
             }
             let expected = run_id.borrow().clone().or_else(|| {
-                campaign.and_then(|cell| {
-                    cell.with(|c| {
-                        c.milestones
-                            .iter()
-                            .find(|m| m.spec.id == milestone_id)
-                            .map(attempt_run_id)
-                    })
-                })
+                campaign.and_then(|cell| cell.with(|c| held(c, milestone_id).map(attempt_run_id)))
             });
             verdict = read_playthrough_verdict(
                 &self.project_root,

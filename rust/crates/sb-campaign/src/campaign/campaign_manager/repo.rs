@@ -3,6 +3,7 @@
 //! The probes are the non-blocking ones only: every caller waits for the answer. A disposed
 //! manager starts none, so it answers as for a tree it cannot read: no revision, dirty.
 
+use crate::campaign::campaign_manager::transition::held;
 use sb_acceptance::campaign::evidence_ledger::artifact_digest_async;
 use sb_acceptance::campaign::model::CampaignMilestone;
 use sb_acceptance::campaign::project_repository::{certainly_no_repository, git_above};
@@ -247,10 +248,7 @@ impl CampaignManager {
                 );
             }
             let (title, sprint, total) = campaign.with(|c| {
-                let title = c
-                    .milestones
-                    .iter()
-                    .find(|m| m.spec.id == milestone_id)
+                let title = held(c, milestone_id)
                     .map(|m| m.spec.title.to_string_lossy())
                     .unwrap_or_default();
                 (title, c.current_milestone + 1.0, c.milestones.len())

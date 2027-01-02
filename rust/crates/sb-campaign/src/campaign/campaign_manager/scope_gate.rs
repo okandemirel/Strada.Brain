@@ -1,6 +1,7 @@
 //! The scope gate's settle path: the rows a milestone is judged on, its system-written checks,
 //! the measurement, the verdict and what is done with it.
 
+use crate::campaign::campaign_manager::transition::held;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -128,7 +129,7 @@ impl CampaignManager {
         milestone_id: &str,
     ) -> Result<Vec<RequirementRow>, Error> {
         campaign.with(|c| {
-            let Some(milestone) = c.milestones.iter().find(|m| m.spec.id == milestone_id) else {
+            let Some(milestone) = held(c, milestone_id) else {
                 return Ok(Vec::new());
             };
             self.rows_of(&c.campaign, milestone)
@@ -405,9 +406,7 @@ impl CampaignManager {
         };
         // A CHECK THE INDEPENDENT REVIEW CALLED WEAK is replaced by its writer, told why.
         let workers = campaign.with(|c| {
-            c.milestones
-                .iter()
-                .find(|m| m.spec.id == milestone_id)
+            held(c, milestone_id)
                 .map(|m| self.milestone_worker_models(m))
                 .unwrap_or_default()
         });

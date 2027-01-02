@@ -3,6 +3,8 @@
 use sb_acceptance::campaign::campaign_storage::StoredCampaign;
 use sb_acceptance::campaign::model::CampaignMilestone;
 
+use super::transition::held_index;
+
 /// Change every milestone; keys they gain are stored in the order of `keys`.
 pub(crate) fn assign_ladder<T>(
     campaign: &mut StoredCampaign,
@@ -35,7 +37,6 @@ pub(crate) fn assign_milestone<T>(
     keys: &[&str],
     work: impl FnOnce(&mut CampaignMilestone) -> T,
 ) -> Option<T> {
-    let mut all = campaign.milestones.iter();
-    let at = all.position(|m| m.spec.id == milestone_id)?;
+    let at = held_index(campaign, milestone_id)?;
     assign_at(campaign, at, keys, |c| c.milestones.get_mut(at).map(work))
 }

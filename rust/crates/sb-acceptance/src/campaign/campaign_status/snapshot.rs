@@ -4,7 +4,7 @@ use sb_js::json::Value;
 use sb_js::number::{number_to_string, round, to_fixed};
 
 use crate::campaign::campaign_storage::StoredCampaign;
-use crate::campaign::campaign_storage::codec::{decode_milestone, encode_milestone, merge};
+use crate::campaign::campaign_storage::codec::write_milestone;
 use crate::campaign::model::{
     CampaignMilestone, CampaignState, CompileVerdict, IndependentReview, MilestoneStatus,
     PlaceholderArt, PlanCoverage,
@@ -157,32 +157,6 @@ pub fn snapshot_task(task: &Task) -> TaskStatusSnapshot {
     }
 }
 
-/// The milestone as the original holds it: the stored object with what changed since written
-/// over it. Ids repeat only in a hand-edited ladder, so the one at the same place is tried first.
-fn document(campaign: &StoredCampaign, index: usize, m: &CampaignMilestone) -> Value {
-    let mine = encode_milestone(m);
-    let stored = campaign
-        .raw
-        .milestones
-        .as_ref()
-        .and_then(Value::as_array)
-        .and_then(|items| {
-            let same = |item: &&Value| {
-                item.get("id")
-                    .and_then(Value::as_str)
-                    .is_some_and(|id| id.units().iter().copied().eq(m.spec.id.encode_utf16()))
-            };
-            items
-                .get(index)
-                .filter(same)
-                .or_else(|| items.iter().find(same))
-        });
-    match stored {
-        Some(raw) => merge(raw, &encode_milestone(&decode_milestone(raw)), &mine),
-        None => mine,
-    }
-}
-
 /// The named scenarios a verdict carries.
 /// Only what the status text reads is taken: the first row of each name, and whether every row,
 /// of a known name or not, says `not-measured`.
@@ -282,13 +256,12 @@ impl MilestoneStatusSnapshot {
 
 fn milestone_snapshot(
     campaign: &StoredCampaign,
-    index: usize,
     m: &CampaignMilestone,
     max_attempts: f64,
 ) -> MilestoneStatusSnapshot {
     let e = &m.evidence;
     let ledger = campaign.requirements.as_ref();
-    let document = document(campaign, index, m);
+    let document = write_milestone(m);
     MilestoneStatusSnapshot {
         id: m.spec.id.clone(),
         title: m.spec.title.clone(),
@@ -345,8 +318,7 @@ pub fn build_campaign_status(
     let milestones = campaign
         .milestones
         .iter()
-        .enumerate()
-        .map(|(i, m)| milestone_snapshot(campaign, i, m, opts.max_milestone_attempts))
+        .map(|m| milestone_snapshot(campaign, m, opts.max_milestone_attempts))
         .collect();
     let gate_seen = ledger.is_some() || campaign.requirements_unreadable == Some(true);
     // `campaign.milestones[campaign.currentMilestone]`: only a whole index names an item.

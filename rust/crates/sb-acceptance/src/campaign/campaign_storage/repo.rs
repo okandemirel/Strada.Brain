@@ -1,5 +1,7 @@
 //! The campaigns table: saving and finding campaigns.
 
+use std::sync::Arc;
+
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 
@@ -10,7 +12,7 @@ use super::row::row_to_campaign;
 use super::schema::CampaignStorage;
 use crate::campaign::model::{
     ACTIVE_CAMPAIGN_STATES, ArtifactPerf, CampaignState, IndependentReview, PlanCoverage,
-    VerifiedSessions,
+    StoredEntry, VerifiedSessions,
 };
 
 const SAVE_SQL: &str = include_str!("save.sql");
@@ -134,25 +136,13 @@ fn verified_sessions_value(v: &VerifiedSessions) -> Value {
 
 /// The ladder as it is written: the stored JSON where the campaign has not changed what it says.
 fn milestones_value(campaign: &StoredCampaign) -> Value {
-    let mine = Value::Array(
+    Value::Array(
         campaign
             .milestones
             .iter()
-            .map(codec::encode_milestone)
+            .map(codec::write_milestone)
             .collect(),
-    );
-    match campaign.raw.milestones.as_ref().and_then(Value::as_array) {
-        Some(stored) => {
-            let base = Value::Array(
-                stored
-                    .iter()
-                    .map(|v| codec::encode_milestone(&codec::decode_milestone(v)))
-                    .collect(),
-            );
-            codec::merge(&Value::Array(stored.to_vec()), &base, &mine)
-        }
-        None => mine,
-    }
+    )
 }
 
 fn ledger_value(campaign: &StoredCampaign) -> Option<Value> {
@@ -495,7 +485,10 @@ impl StoredCampaign {
     /// The original writes a milestone's keys in the order they were first assigned. Call this
     /// before assigning keys it may not have yet, and [`Self::order_milestone_keys`] after.
     pub fn freeze_milestone_order(&mut self) {
-        self.raw.milestones = Some(milestones_value(self));
+        for milestone in &mut self.milestones {
+            let now = codec::write_milestone(milestone);
+            milestone.stored = StoredEntry(Some(Arc::new(now)));
+        }
     }
 
     /// Put the keys the milestone at `index` gained since the freeze in the order of `assigned`.
@@ -513,15 +506,12 @@ impl StoredCampaign {
     }
 
     fn order_keys(&mut self, assigned: &[&str], chosen: impl Fn(usize) -> bool) {
-        let mut ladder = milestones_value(self);
-        let frozen = self.raw.milestones.as_ref().and_then(Value::as_array);
-        if let Value::Array(all) = &mut ladder {
-            for (_, now) in all.iter_mut().enumerate().filter(|(at, _)| chosen(*at)) {
-                let Value::Object(now) = now else { continue };
-                // By id: a milestone put into the ladder moves the ones after it.
-                let before = frozen
-                    .and_then(|all| all.iter().find(|m| m.get("id") == now.get("id")))
-                    .and_then(Value::as_object);
+        for (at, milestone) in self.campaign.milestones.iter_mut().enumerate() {
+            let mut now = codec::write_milestone(milestone);
+            if chosen(at)
+                && let Value::Object(now) = &mut now
+            {
+                let before = milestone.stored.0.as_deref().and_then(Value::as_object);
                 let held = before.into_iter().flat_map(json::Object::iter);
                 let held = held.map(|(key, _)| key.clone());
                 let gained = now.iter().map(|(key, _)| key.clone());
@@ -536,7 +526,7 @@ impl StoredCampaign {
                 }
                 *now = out;
             }
+            milestone.stored = StoredEntry(Some(Arc::new(now)));
         }
-        self.raw.milestones = Some(ladder);
     }
 }

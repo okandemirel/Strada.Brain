@@ -186,6 +186,7 @@ fn milestone(v: &Value) -> CampaignMilestone {
             ..Default::default()
         },
         budgets: GateBudgets::default(),
+        stored: Default::default(),
     }
 }
 

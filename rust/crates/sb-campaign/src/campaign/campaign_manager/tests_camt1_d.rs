@@ -228,6 +228,7 @@ fn campaign_of(h: &H, id: &str, milestones: &[&str]) -> CampaignCell {
                     attempts: 1.0,
                     ..GateBudgets::default()
                 },
+                stored: Default::default(),
             })
             .collect(),
         current_milestone: 0.0,

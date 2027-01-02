@@ -21,7 +21,7 @@ pub use judge::{
 pub(crate) use ledger::{carried_order, forget_key, keep_order};
 pub use ledger::{decode_ledger, encode_ledger};
 pub use merge::merge;
-pub use milestone::{decode_milestone, encode_milestone};
+pub use milestone::{decode_milestone, encode_milestone, write_milestone};
 
 /// An object written key by key.
 #[derive(Default)]

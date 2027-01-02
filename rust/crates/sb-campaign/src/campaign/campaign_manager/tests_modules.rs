@@ -106,6 +106,7 @@ fn milestone(v: &Value) -> CampaignMilestone {
         },
         evidence: Default::default(),
         budgets: Default::default(),
+        stored: Default::default(),
     };
     m.budgets.attempts = num(v, "attempts").unwrap_or(0.0);
     m.evidence.attempt_started_at_ms = num(v, "attemptStartedAtMs");

@@ -12,7 +12,6 @@ use crate::campaign::scope_types::{AcceptanceSource, GreenInput, Judgement};
 /// writes it back where the campaign has not changed what it says.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct StoredRaw {
-    pub milestones: Option<Value>,
     pub requirements: Option<Value>,
     /// Number columns that hold text, which only a hand edit writes.
     pub columns: Vec<(&'static str, Value)>,

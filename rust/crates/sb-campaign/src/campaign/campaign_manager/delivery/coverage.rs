@@ -1,11 +1,14 @@
 //! `coverage`: the gap sprints, where they go in the ladder, and which coverage requirements
 //! are still open.
 
+use crate::campaign::campaign_manager::transition::{held_index, held_mut};
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use sb_acceptance::campaign::campaign_storage::StoredCampaign;
 use sb_acceptance::campaign::model::{
     AttemptEvidence, Campaign, CampaignMilestone, GateBudgets, MilestoneSpec, MilestoneStatus,
+    StoredEntry,
 };
 use sb_acceptance::campaign::requirement_identity::{requirement_text, requirement_texts};
 use sb_acceptance::campaign::scope_types::{
@@ -98,20 +101,16 @@ const REPROVEN_KEYS: [&str; 3] = ["attempts", "taskId", "deliveryVerificationBou
 /// Keep the new sprints' stored keys in the order the original creates them.
 fn store_as_written(campaign: &mut StoredCampaign, new_ids: &[String]) {
     campaign.freeze_milestone_order();
-    let Some(Value::Array(ladder)) = &mut campaign.raw.milestones else {
-        return;
-    };
-    for entry in ladder.iter_mut() {
-        let Value::Object(object) = entry else {
-            continue;
-        };
-        let id = object
-            .get("id")
-            .and_then(Value::as_str)
-            .map(JsString::to_string_lossy);
-        if !id.is_some_and(|id| new_ids.contains(&id)) {
+    for milestone in &mut campaign.milestones {
+        if !new_ids.contains(&milestone.spec.id) {
             continue;
         }
+        let Some(mut entry) = milestone.stored.0.as_deref().cloned() else {
+            continue;
+        };
+        let Value::Object(object) = &mut entry else {
+            continue;
+        };
         let mut ordered = json::Object::new();
         for key in SPRINT_KEYS {
             if let Some(value) = object.get(key) {
@@ -124,6 +123,7 @@ fn store_as_written(campaign: &mut StoredCampaign, new_ids: &[String]) {
             }
         }
         *object = ordered;
+        milestone.stored = StoredEntry(Some(Arc::new(entry)));
     }
 }
 
@@ -152,13 +152,13 @@ fn planner_ladder(campaign: &Campaign) -> Vec<CoverageMilestone> {
 
 /// The milestone the closure pass holds, found again by its id.
 fn milestone_mut<'a>(campaign: &'a mut Campaign, id: &str) -> Option<&'a mut CampaignMilestone> {
-    campaign.milestones.iter_mut().find(|m| m.spec.id == id)
+    held_mut(campaign, id)
 }
 
 /// Keep the stored key order around the assignments of a closure pass.
 fn assigning(campaign: &CampaignCell, id: &str, assign: impl FnOnce(&mut CampaignMilestone)) {
     campaign.with(|c| {
-        let at = c.milestones.iter().position(|m| m.spec.id == id);
+        let at = held_index(c, id);
         c.freeze_milestone_order();
         if let Some(m) = milestone_mut(&mut c.campaign, id) {
             assign(m);
@@ -303,6 +303,7 @@ impl CampaignManager {
             status: MilestoneStatus::Pending,
             evidence: AttemptEvidence::default(),
             budgets: GateBudgets::default(),
+            stored: Default::default(),
         })
     }
 
