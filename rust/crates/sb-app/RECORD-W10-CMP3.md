@@ -274,17 +274,23 @@ expected away.
 | `w10_cmp3_shadow`, `small-project`: the original logs the framework section's trim once more | the sync of the framework and the project's first index race in both daemons | on macOS the fake `git` clone of this script waits 5 s, so the index ends first |
 | `w10_cmp2_shadow` (added by a later merge) | its Linux recordings, for the reason of the first row | on macOS the original runs beside the port |
 | `w10_cmp3_shadow`, `small-project`, once: the stored framework snapshot and its hash | the original lists the framework's files with an asynchronous `glob`; across two sibling folders its order changes from run to run (six orders in 20000 calls here) | on macOS the invented framework has one folder |
-| `w10_cmp2_shadow`, `timers_restarted`, once: `User idle for 49 minutes` against 50 | the idle time is rounded to whole minutes, counted from a message some real seconds after the start, and asked at fifty minutes to the second | on macOS that step is half a minute later |
+| `w10_cmp2_shadow`, `timers_restarted`, once: `User idle for 49 minutes` against 50 | the idle time is rounded to whole minutes, counted from a message some real seconds after the start, and asked at fifty minutes to the second | on macOS that step is half a minute later: the rounding edge moves from 30 s to 60 s of real time before that message, it does not go away |
 
 **The 4 extra ids** are the entry ids of 4 `[AgentDB] Failed to re-embed entry` warnings. In step 1
 on macOS Node logged 7 before `Campaign resuming after restart` and the port 3, so the campaign was
 id 21 in one and 17 in the other. Neither daemon waits for that pass. It is not only macOS: on Linux
 the counts were 7 and 5, and `rows` failed there too once both units were merged. The dropped lines
-of left-out tables and of the vector index were not the cause.
+of left-out tables and of the vector index were not the cause. Node logged all seven first in every
+run seen, also with its request to Ollama's port let through the test's fence: the port reaches the
+resume sooner relative to that pass.
 
-**The race of `small-project`,** shown on Linux with the clone made to wait: as it stands both
-daemons log the trim twice; with 3 s of wait both log it once. The Linux recording holds the twice,
-so on macOS that order is not compared.
+**The race of `small-project`.** On Linux both daemons log the trim twice, and once each with the
+clone 3 s late. On macOS, with no wait, the original logged it once in one run and twice in others;
+the port once in all of those. The port leans to the index ending first, which `RECORD-W10-CMP1.md`
+lists as found and not repaired (the vault's walk awaits in fewer turns than the original's); its
+first two `async init complete` lines also come later in the boot than the original's, on both
+systems, which no comparison checks. With the wait, macOS compares only the once; the twice is
+compared on Linux.
 
 **After W10-CMP2 was merged,** `w10_cmp2_shadow` failed on Linux too: its recordings were made
 before this unit's rules `run-day`, `owner-host` and the body's length in `w10_cmp1/normal.rs`.
@@ -298,7 +304,10 @@ showed a difference from CMP2's form of `status_provider`, and `revival_restarte
 requests reach it and the original's do not, and the stores differ.
 
 **How it was run:** a temporary workflow, removed before the end, ran the targets on `macos-26` at
-each push (Node 26.15.0).
+each push (Node 26.15.0). All four targets passed twice on macOS at the test code of `4483e0535`:
+runs `53309076917` (`f319b7506`) and `53309051766` (`4483e0535`); in the second,
+`w10_cmp2_shadow` was run again because no runner had taken it. Base: `feat/rust-next` with
+W10-CMP2 merged (`71ef97b10`); W11-COMPACT1, which came later, was not merged.
 
 | run on Linux | result |
 |---|---|
