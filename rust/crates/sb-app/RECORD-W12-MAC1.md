@@ -13,8 +13,8 @@
 | W10-SET2.3 | repaired, test added | `w10_set2_replay` 47 green in the same run. The real terminal showed a porting error (no line editing): repaired, `w12_mac1_tty`, 21 cases, recorded from the original and replayed on macOS (run 53303415226). Browser: run 53297452409, `setup --web` of both engines was connected by Safari and ended on Ctrl+C |
 | W6-ACC3.7 | test added | same CI run: `sb-acceptance` and `sb-agent` green. The one case group left out, gated to Linux, now runs on every Unix: 6 passed on macOS (run 53303415226) |
 | W11-GATE3.4 | already closed | job 165053876552: `cargo test -p xtask` and `cargo xtask checks` green |
-| M6.1 | PENDING | live comparison |
-| F102.1 | PENDING | live comparison |
+| M6.1 | repaired | job 165127551865, Chromium headless shell on macOS: the port beside the recording (with `live.macos.json`) 2 passed, and beside the original run on the same machine 2 passed (the second also green in run 53301152254) |
+| F102.1 | repaired | the same job: driver `playwright-core` 1.65.2 on the port, 1.60.0 in the original. On macOS the two screenshot sizes are the only cases unlike the Linux recording |
 | M15.2 | already closed (checked) | job 165053876552: `npm pack`, `npm install -g`, native program placed by the package's own installer from a local server; no quarantine attribute, linker signature, `STRADA_ENGINE=rust strada --version` answers, also with `dist/index.js` moved away |
 
 M15.2: no GitHub release exists yet (the download by npm's own postinstall answered 404), so the
@@ -28,6 +28,8 @@ download was made from a loopback server with the archive built in the job.
   Unix only. The independent check compared random key sequences with Node 26.15.0 and repaired the
   rest. Tests: `the_keys_of_the_recording_draw_what_readline_draws`,
   `every_character_is_as_wide_as_node_says`, `w12_mac1_tty`.
+- **The live comparison itself (test only).** The tool allows 60 calls a minute; the port was quick
+  enough on macOS to reach the limit, so `live.ts` and `live.rs` now pace their calls.
 - **Call log colour (sb-browser).** The original colours the browser call log as the `colors` package
   decides (`CI`, `TERM`, `COLORTERM`, `TERM_PROGRAM`, `TEAMCITY_VERSION`, `FORCE_COLOR`); the port
   looked at `FORCE_COLOR` only. Recorded in `fixtures/sb-app/W12-MAC1/colors.json` (60 environments),
