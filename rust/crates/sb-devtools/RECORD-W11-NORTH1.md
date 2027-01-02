@@ -18,20 +18,21 @@ the scorecard; removing the scorecard means keeping `daemon_log.rs` and the path
 |---|---|
 | `src/scripts/eval/mod.rs` | 7 |
 | `src/scripts/eval/cache_hit_report.rs` | 430 |
-| `src/scripts/eval/north_star_scorecard/cli.rs` | 888 |
-| `src/scripts/eval/north_star_scorecard/criteria.rs` | 944 |
-| `src/scripts/eval/north_star_scorecard/csharp_census.rs` | 561 |
+| `src/scripts/eval/north_star_scorecard/cli.rs` | 878 |
+| `src/scripts/eval/north_star_scorecard/criteria.rs` | 948 |
+| `src/scripts/eval/north_star_scorecard/csharp_census.rs` | 559 |
 | `src/scripts/eval/north_star_scorecard/daemon_log.rs` | 342 |
 | `src/scripts/eval/north_star_scorecard/db_readers.rs` | 562 |
-| `src/scripts/eval/north_star_scorecard/js.rs` | 282 |
-| `src/scripts/eval/north_star_scorecard/mod.rs` | 19 |
-| `src/scripts/eval/north_star_scorecard/platform.rs` | 752 |
-| `src/scripts/eval/north_star_scorecard/rungs.rs` | 1182 |
-| `src/scripts/eval/north_star_scorecard/sqlite_ro.rs` | 167 |
-| `src/scripts/eval/north_star_scorecard/unity_readers.rs` | 584 |
-| `src/scripts/eval/north_star_scorecard/vault_classifier.rs` | 262 |
+| `src/scripts/eval/north_star_scorecard/js.rs` | 286 |
+| `src/scripts/eval/north_star_scorecard/later_rungs.rs` | 313 |
+| `src/scripts/eval/north_star_scorecard/mod.rs` | 20 |
+| `src/scripts/eval/north_star_scorecard/platform.rs` | 751 |
+| `src/scripts/eval/north_star_scorecard/rungs.rs` | 890 |
+| `src/scripts/eval/north_star_scorecard/sqlite_ro.rs` | 193 |
+| `src/scripts/eval/north_star_scorecard/unity_readers.rs` | 577 |
+| `src/scripts/eval/north_star_scorecard/vault_classifier.rs` | 263 |
 | `src/scripts/eval/north_star_scorecard/verdict.rs` | 169 |
-| `tests/north1_recorded_test.rs`, `tests/north1_ported_test.rs`, `tests/north1/mod.rs` | 760 |
+| `tests/north1_recorded_test.rs`, `tests/north1_ported_test.rs`, `tests/north1/mod.rs` | 783 |
 
 Fixtures: `rust/fixtures/sb-devtools/W11-NORTH1/` (`record.ts`, `cases.json.zst`, `ported-tests.txt`).
 

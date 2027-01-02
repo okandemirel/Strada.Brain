@@ -8,6 +8,7 @@ pub mod csharp_census;
 pub mod daemon_log;
 pub mod db_readers;
 pub mod js;
+pub mod later_rungs;
 pub mod platform;
 pub mod rungs;
 pub mod sqlite_ro;
