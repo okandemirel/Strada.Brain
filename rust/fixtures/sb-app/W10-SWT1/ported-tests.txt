@@ -11,4 +11,4 @@ reads MEMORY_DB_PATH from the config root's .env, whatever directory it runs fro
 resolves a relative MEMORY_DB_PATH against the config root, not the caller's directory	sb-app/tests/w10_swt1_backup_roots.rs::resolves_a_relative_memory_db_path_against_the_config_root
 takes STRADA_HOME from a source checkout's .env for both roots	sb-app/tests/w10_swt1_backup_roots.rs::takes_strada_home_from_a_source_checkouts_dotenv_for_both_roots
 # src/tests/integration/entry-guard-symlink.test.ts, and the row sb-launcher/ported-tests.txt left for backup-roots.ts
-src/core/backup-roots.ts runs when started by a symlinked path	left: no binary calls the port, so there is no entry point to start through a link; the usage line it prints is sb-app/tests/w10_swt1_backup_roots.rs::an_argument_gets_the_usage_line
+src/core/backup-roots.ts runs when started by a symlinked path	sb-app/tests/w12_back1_commands.rs::the_programs_run_when_started_through_a_link

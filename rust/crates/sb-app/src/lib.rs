@@ -10,6 +10,7 @@ use sb_log::runtime_paths::{self, Env, RuntimePathOptions, RuntimePaths, Runtime
 pub mod command_io;
 pub mod core;
 pub mod daemon;
+pub mod data_commands;
 pub mod environment;
 pub mod gateway;
 pub mod index;

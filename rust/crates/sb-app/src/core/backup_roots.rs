@@ -1,6 +1,5 @@
 //! `src/core/backup-roots.ts`: where this installation keeps its data, for `scripts/backup.sh`.
-//!
-//! No binary calls it: the script still runs the Node module.
+//! The native program runs it as `__backup-roots` (`crate::data_commands`).
 
 use std::io::{self, Write};
 use std::rc::Rc;

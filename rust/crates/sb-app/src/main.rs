@@ -23,6 +23,12 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let root = install_root();
+    if let Some((first, rest)) = args.split_first()
+        && let Some(command) = first.to_str()
+        && sb_app::data_commands::is_data_command(command)
+    {
+        return data_command(&root, command, rest);
+    }
     // Unix only: elsewhere `rust` changes nothing about what the door does.
     #[cfg(unix)]
     if std::env::var_os("STRADA_ENGINE").is_some_and(|engine| engine == "rust") {
@@ -167,6 +173,19 @@ fn streams() -> (impl Write, impl Write) {
 #[cfg(not(unix))]
 fn streams() -> (impl Write, impl Write) {
     (io::stdout(), io::stderr())
+}
+
+/// One of the programs the backup and restore scripts run.
+fn data_command(root: &str, command: &str, rest: &[OsString]) -> ExitCode {
+    ignore_file_size_signal();
+    let rest: Vec<String> = rest
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let (mut out, mut err) = streams();
+    ExitCode::from(sb_app::data_commands::run(
+        command, &rest, root, &mut out, &mut err,
+    ))
 }
 
 fn preset(root: &str, args: &[OsString], rest: &[OsString]) -> ExitCode {

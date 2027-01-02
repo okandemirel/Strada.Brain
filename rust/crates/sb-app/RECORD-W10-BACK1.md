@@ -19,6 +19,8 @@ The same four steps go both ways; on the way back step 3 is done without `STRADA
 1. **Stop** the running Strada, and make sure nothing of it is left: `strada status`.
 2. **Back up** with `scripts/backup.sh`:
    `BACKUP_DIR=<where> UNITY_PROJECT_PATH=<project> bash scripts/backup.sh`.
+   The native program has the same three programs the script runs, with the same arguments, output
+   and exit codes: `__database-backup`, `__backup-roots` and `__restore` (W12-BACK1).
    It needs the built `dist/` (`npm run build` in a checkout). The npm package does not carry the
    script: run it from a checkout of the same version with
    `STRADA_INSTALL_ROOT=<folder of the installed package>`.
