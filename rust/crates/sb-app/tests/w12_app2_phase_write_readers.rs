@@ -114,6 +114,8 @@ fn nothing_but_the_session_and_the_daemon_log_reads_what_the_model_made_or_what_
         }
     }
     let mut seen = 0;
+    // The original looks through `src/`: what ports `scripts/` is not part of it.
+    files.retain(|file| !file.starts_with("sb-devtools/src/scripts/"));
     for file in files.iter().filter(|file| *file != PRODUCER) {
         let found = lines(file, reads_raw);
         match named.get(file.as_str()) {
