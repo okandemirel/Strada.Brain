@@ -177,7 +177,10 @@ pub fn delegation() -> Vec<Expected> {
 const AGENT_SCHEMA: &str = "home/memory/agents/<agent>/memory.db schema";
 
 /// Lines of the log that each vault writes on its own: the vaults index side by side, so no
-/// order holds among them or against the rest. Only that both sides have them is compared.
+/// order holds against the rest. Where they fall among the boot's lines goes by how long the
+/// boot takes beside the index: the original says them after `Boot report`, as the port does,
+/// when its vaults' file calls are slowed (W12-CMP4). Only that both sides have them is compared;
+/// the order of the knowledge and the project vault is compared by the golden runs.
 pub const UNPLACED: &[&str] = &[
     "[vault] async init complete for knowledge:",
     "[vault] async init complete for generic:",
@@ -190,7 +193,8 @@ pub const UNPLACED: &[&str] = &[
 pub const STRANDS: &[&[&str]] = &[
     // The sync of the framework packages.
     &[
-        // The fallback of a sync is a `git clone`, a child process.
+        // The fallback of a sync is a `git clone`, a child process. Where the last of the three
+        // failures falls differs between two runs of the original (`inflight`, W12-CMP4).
         "Git fallback clone failed for ",
         "Framework source origin reconciled for ",
         "Framework Knowledge Layer synced",

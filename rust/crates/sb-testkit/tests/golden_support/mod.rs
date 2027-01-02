@@ -132,14 +132,29 @@ fn message_of(line: &Value) -> String {
 const PLACED: [&str; 2] = ["Framework Knowledge Layer synced", "[vault knowledge:"];
 
 /// What is said beside the boot: the lines of [`PLACED`], and a vault's "async init complete",
-/// which comes when its watcher is up and whose place in the original differs from run to run.
-/// The original says the knowledge vault's before the project vault's in every recording; the
-/// port says them in the order the vaults were started, because it indexes a file without
-/// letting go of the loop. Every other line is compared in its place.
+/// which comes when its watcher is up and whose place in the original differs from run to run:
+/// it goes by how long the boot takes beside the index. Among themselves the vaults' lines are
+/// in one order in every recording ([`vaults_indexed`]). Every other line is compared in its
+/// place.
 fn beside_the_boot(line: &Value) -> bool {
     let message = message_of(line);
     message.starts_with("[vault] async init complete")
         || PLACED.iter().any(|placed| message.starts_with(placed))
+}
+
+/// The kinds of the vaults whose index is done, in the order they are said.
+fn vaults_indexed(run: &Value) -> Vec<String> {
+    let lines = run.as_object().and_then(|o| o.get("logged"));
+    lines
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|line| {
+            let message = message_of(line);
+            let id = message.strip_prefix("[vault] async init complete for ")?;
+            Some(id.split(':').next().unwrap_or_default().to_owned())
+        })
+        .collect()
 }
 
 /// The line of the boot after which `placed` is said.
@@ -285,6 +300,12 @@ pub fn compare_with(file: &str, name: &str, outcome: &GoldenOutcome) {
     }
     let (expected, actual) = (expected.as_object().unwrap(), actual.as_object().unwrap());
     let mut differences = Vec::new();
+    let (said, recorded) = (vaults_indexed(&left), vaults_indexed(&run));
+    if said != recorded {
+        differences.push(format!(
+            "the vaults' indexes are done in the order {said:?}, the original's {recorded:?}"
+        ));
+    }
     for placed in PLACED {
         let places = recorded_places(placed);
         let found = place(&left, placed);
