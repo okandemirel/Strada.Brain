@@ -3,27 +3,7 @@
 //
 //   node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-web/W12-WEB1/status.ts \
 //     rust/fixtures/sb-web/W12-WEB1/status.json
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import Database from "better-sqlite3";
-import { pin } from "../../../crates/sb-replay/node/recorder.mjs";
-
-const NOW = 1_800_000_000_000;
-pin({ now: NOW });
-
-const COLUMNS = "id, chat_id, channel_type, user_id, project_root, state, milestones_json, current_milestone, created_at, updated_at, last_error, auto_revive_at";
-const ladder = (items: string) => `'${items}'`;
-const TWO = ladder('[{"title":"Weather cycle","status":"green"},{"title":"Trade caravans","status":"running"}]');
-const row = (id: string, over: Partial<Record<string, string>> = {}) => {
-  const values: Record<string, string> = {
-    id: `'${id}'`, chat_id: "'c'", channel_type: "'cli'", user_id: "'u'", project_root: "'/proj'", state: "'executing'",
-    milestones_json: TWO, current_milestone: "1", created_at: String(NOW - 10_000), updated_at: String(NOW - 120_000),
-    last_error: "NULL", auto_revive_at: "NULL", ...over,
-  };
-  return `INSERT INTO campaigns (${COLUMNS}) VALUES (${COLUMNS.split(", ").map((c) => values[c]).join(", ")})`;
-};
-const one = (name: string, over: Partial<Record<string, string>>) => ({ name, statements: [row("a", over)] });
+import { NOW, ladder, one, record, row } from "./status-run.js";
 
 const cases = [
   ...["-1", "2", "7", "1.5", "'1'", "'x'", "''", "X'31'", "9e999", "-0.0"].map((at) => one(`milestone index ${at}`, { current_milestone: at })),
@@ -51,31 +31,4 @@ const cases = [
   { name: "two good one odd", statements: [row("a"), row("b", { created_at: "'soon'" }), row("c", { created_at: "NULL || 'x'" , milestones_json: "'x'" })] },
 ];
 
-async function main() {
-  const { gatherStatusReport, renderStatusReport } = await import("../../../../src/core/status-report.js");
-  const { CampaignStorage } = await import("../../../../src/campaign/campaign-storage.js");
-  const out = [];
-  for (const c of cases) {
-    const dir = mkdtempSync(join(tmpdir(), "status-"));
-    const path = join(dir, "campaigns.db");
-    new CampaignStorage(path).close();
-    const db = new Database(path);
-    let refused: string | undefined;
-    for (const statement of c.statements) {
-      try { db.exec(statement); } catch (error) { refused = (error as Error).message; }
-    }
-    db.close();
-    let lines: string[] | undefined;
-    let error: string | undefined;
-    try {
-      const report = await gatherStatusReport({ memoryDbPath: dir, installRoot: dir, now: NOW });
-      lines = renderStatusReport(report).filter((line) => /^(Last c|C)ampaign/.test(line)).map((line) => line.split(dir).join("<DIR>"));
-    } catch (thrown) {
-      error = (thrown as Error).message.split(dir).join("<DIR>");
-    }
-    out.push({ ...c, ...(refused ? { refused } : {}), lines, error });
-  }
-  writeFileSync(process.env.SB_REPLAY_OUT!, JSON.stringify({ now: NOW, cases: out }) + "\n");
-}
-
-void main();
+void record(cases);
