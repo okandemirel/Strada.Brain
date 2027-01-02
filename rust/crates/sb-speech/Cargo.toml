@@ -22,6 +22,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 sb-replay.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

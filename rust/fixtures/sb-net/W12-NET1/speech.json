@@ -1,0 +1,70 @@
+{
+ "overFetch": [
+  [
+   "request",
+   "a"
+  ],
+  [
+   "request",
+   "b"
+  ],
+  [
+   "answer",
+   "b"
+  ],
+  [
+   "log",
+   "debug",
+   "Speech-to-text transcription completed",
+   {
+    "audioUrl": "b.ogg",
+    "transcriptLength": 7
+   }
+  ],
+  [
+   "settled",
+   "b",
+   "heard b"
+  ],
+  [
+   "answer",
+   "a"
+  ],
+  [
+   "log",
+   "debug",
+   "Speech-to-text transcription completed",
+   {
+    "audioUrl": "a.ogg",
+    "transcriptLength": 7
+   }
+  ],
+  [
+   "settled",
+   "a",
+   "heard a"
+  ]
+ ],
+ "ticksAfterBody": 3,
+ "unreadableTool": {
+  "content": "Transcription failed: EACCES: permission denied, open '{PROJECT}/locked.ogg'",
+  "isError": true,
+  "events": [
+   [
+    "log",
+    "warn",
+    "Speech-to-text failed",
+    {
+     "audioUrl": "locked.ogg",
+     "error": "EACCES: permission denied, open '{PROJECT}/locked.ogg'"
+    }
+   ]
+  ]
+ },
+ "unreadableMessage": {
+  "shouldDrop": true,
+  "userWarning": "Voice transcription is unavailable. Install @huggingface/transformers and FFmpeg for local transcription, or set OPENAI_API_KEY / GROQ_API_KEY for cloud transcription.",
+  "text": "",
+  "events": []
+ }
+}

@@ -2846,6 +2846,7 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]
