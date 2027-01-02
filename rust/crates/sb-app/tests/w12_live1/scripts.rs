@@ -265,6 +265,15 @@ fn spoken(folder: &str) -> Vec<(String, &'static str, Vec<u8>)> {
         .collect()
 }
 
+/// The folder of this machine's PATH that holds `program`.
+fn folder_of(program: &str) -> String {
+    let path = std::env::var("PATH").unwrap_or_default();
+    path.split(':')
+        .find(|folder| std::path::Path::new(folder).join(program).is_file())
+        .unwrap_or_else(|| panic!("{program} is not on PATH"))
+        .to_owned()
+}
+
 fn voice_local(name: &str) {
     let (Ok(audio), Ok(cache), Some(_)) = (
         std::env::var("SB_LIVE1_AUDIO"),
@@ -278,7 +287,8 @@ fn voice_local(name: &str) {
         return;
     };
     let (bench, web) = started(name, &[]);
-    let input = input(
+    // The real FFmpeg, which need not stand in a system folder: its folder comes last.
+    let mut input = input(
         &bench,
         web,
         &[
@@ -287,6 +297,12 @@ fn voice_local(name: &str) {
             ("RAG_ENABLED", "false"),
         ],
     );
+    let ffmpeg = folder_of("ffmpeg");
+    for (name, value) in &mut input.env {
+        if name == "PATH" {
+            *value = format!("{value}:{ffmpeg}");
+        }
+    }
     let files = spoken(&audio);
     assert!(!files.is_empty(), "no audio");
     let mut turns: Vec<Turn> = files
