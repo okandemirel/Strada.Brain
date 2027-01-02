@@ -1,9 +1,11 @@
 //! The process's own terminal: `console`, `process.stdout` and a `readline.Interface` over
-//! standard input. The terminal keeps its line discipline, so editing is what it offers.
+//! standard input that only splits lines. The terminal keeps its line discipline, so editing is
+//! what it offers.
 
 use std::cell::{Cell, RefCell};
 use std::io::{Read, Write};
 use std::rc::Rc;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use sb_log::patient::Patient;
 use sb_rt::{date_now, set_immediate, start};
@@ -23,11 +25,15 @@ struct Interface {
     prompt: RefCell<String>,
     closed: Cell<bool>,
     events: ReadlineEvents,
+    /// Dropped to end the thread that reads standard input.
+    reading: RefCell<Option<std::io::PipeWriter>>,
 }
 
 impl Interface {
     fn shut(&self) {
         if !self.closed.replace(true) {
+            // `input.pause()`: nothing more is taken from standard input.
+            self.reading.borrow_mut().take();
             (self.events.close)();
         }
     }
@@ -57,20 +63,15 @@ const CRLF_DELAY: f64 = 100.0;
 /// What ends a line, besides `\r\n`.
 const ENDS: [char; 4] = ['\n', '\r', '\u{2028}', '\u{2029}'];
 
-/// The lines of a stream of bytes, ended where `readline` ends them.
+/// Decodes a stream of bytes as UTF-8, as `StringDecoder` does.
 #[derive(Default)]
-struct Lines {
+pub struct Utf8Chunks {
     /// A character that was cut at the end of a chunk.
     cut: Vec<u8>,
-    /// The line that has not ended yet.
-    line: String,
-    /// When a chunk last ended with a `\r`.
-    returned_at: Option<f64>,
 }
 
-impl Lines {
-    /// The lines that `chunk`, read at `now`, ends.
-    fn take(&mut self, chunk: &[u8], now: f64) -> Vec<String> {
+impl Utf8Chunks {
+    pub fn take(&mut self, chunk: &[u8]) -> String {
         self.cut.extend_from_slice(chunk);
         let mut text = String::new();
         let mut rest = Vec::new();
@@ -84,7 +85,24 @@ impl Lines {
             }
         }
         self.cut = rest;
+        text
+    }
+}
 
+/// The lines of a stream of bytes, ended where `readline` ends them.
+#[derive(Default)]
+struct Lines {
+    decoder: Utf8Chunks,
+    /// The line that has not ended yet.
+    line: String,
+    /// When a chunk last ended with a `\r`.
+    returned_at: Option<f64>,
+}
+
+impl Lines {
+    /// The lines that `chunk`, read at `now`, ends.
+    fn take(&mut self, chunk: &[u8], now: f64) -> Vec<String> {
+        let text = self.decoder.take(chunk);
         let mut text = text.as_str();
         if self.returned_at.is_some_and(|at| now - at <= CRLF_DELAY) {
             text = text.strip_prefix('\n').unwrap_or(text);
@@ -109,12 +127,67 @@ impl Lines {
     }
 }
 
-/// Reads standard input on a thread of its own; an empty chunk says it ended.
-fn read_stdin() -> mpsc::UnboundedReceiver<Vec<u8>> {
+static INPUT: Mutex<()> = Mutex::new(());
+
+/// Standard input is not read while this is held: Node's loop, which reads it, stands still
+/// while `spawnSync` runs, and what is typed then is the started program's.
+pub fn hold_input() -> MutexGuard<'static, ()> {
+    INPUT.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether standard input has something to read, waiting `timeout` milliseconds (-1 for ever).
+/// False also when `stop`'s other end is gone.
+#[cfg(unix)]
+fn input_ready(stop: &std::io::PipeReader, timeout: libc::c_int) -> bool {
+    use std::os::fd::AsRawFd;
+    let watch = |fd| libc::pollfd {
+        fd,
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    let mut fds = [watch(libc::STDIN_FILENO), watch(stop.as_raw_fd())];
+    loop {
+        // SAFETY: `fds` holds the two entries whose count is passed.
+        #[allow(unsafe_code)]
+        let ready = unsafe { libc::poll(fds.as_mut_ptr(), 2, timeout) };
+        if ready < 0 {
+            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            // Left to `read`.
+            return true;
+        }
+        let [input, stop] = &fds;
+        return input.revents != 0 && stop.revents == 0;
+    }
+}
+
+/// Waits for input and takes the gate; none when the reading is to end.
+#[cfg(unix)]
+fn wait_for_input(stop: &std::io::PipeReader) -> Option<MutexGuard<'static, ()>> {
+    loop {
+        if !input_ready(stop, -1) {
+            return None;
+        }
+        let held = hold_input();
+        // A program that ran meanwhile may have taken what was there.
+        if input_ready(stop, 0) {
+            return Some(held);
+        }
+    }
+}
+
+/// Reads standard input on a thread of its own until the other end of `stop` is dropped; an
+/// empty chunk says the input ended. Windows has no wait for either, so its thread reads on.
+pub fn read_stdin(stop: std::io::PipeReader) -> mpsc::UnboundedReceiver<Vec<u8>> {
     let (send, receive) = mpsc::unbounded_channel();
     std::thread::spawn(move || {
         let mut chunk = [0_u8; 65536];
         loop {
+            #[cfg(unix)]
+            let Some(_held) = wait_for_input(&stop) else {
+                break;
+            };
             let read = match std::io::stdin().read(&mut chunk) {
                 Ok(read) => read,
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
@@ -125,6 +198,7 @@ fn read_stdin() -> mpsc::UnboundedReceiver<Vec<u8>> {
                 break;
             }
         }
+        drop(stop);
     });
     receive
 }
@@ -176,12 +250,20 @@ impl Terminal for StdTerminal {
     }
 
     fn create_interface(&self, events: ReadlineEvents) -> Rc<dyn Readline> {
+        let (stop, reading) = match std::io::pipe() {
+            Ok((stop, reading)) => (Some(stop), Some(reading)),
+            Err(_) => (None, None),
+        };
         let interface = Rc::new(Interface {
             prompt: RefCell::new("> ".to_owned()),
             closed: Cell::new(false),
             events,
+            reading: RefCell::new(reading),
         });
-        deliver(interface.clone(), read_stdin);
+        // Without a pipe to stop it there is no reading: the input is at its end.
+        deliver(interface.clone(), move || {
+            stop.map_or_else(|| mpsc::unbounded_channel().1, read_stdin)
+        });
         Rc::new(Handle(interface))
     }
 }
@@ -212,6 +294,7 @@ mod tests {
                     line: Box::new(move |line| lines.borrow_mut().push(line)),
                     close: Box::new(move || closes.borrow_mut().push("close".to_owned())),
                 },
+                reading: RefCell::default(),
             });
             let (send, receive) = mpsc::unbounded_channel();
             send.send(b"5\n".to_vec()).unwrap();

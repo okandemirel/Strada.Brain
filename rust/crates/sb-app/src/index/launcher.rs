@@ -1,5 +1,6 @@
 //! `src/index.ts`, lines 806-862: the root launcher and its actions.
 
+use sb_log::runtime_paths::Env;
 use std::cell::{Cell, RefCell};
 use std::io::IsTerminal;
 use std::rc::Rc;
@@ -69,7 +70,9 @@ impl Prompt for LinePrompt {
     fn question(&self, prompt: &str) -> Question {
         let answer = Task::pending();
         *self.pending.borrow_mut() = Some(answer.clone());
-        self.terminal.write(prompt);
+        if !self.rl.question(prompt) {
+            self.terminal.write(prompt);
+        }
         answer
     }
 
@@ -79,9 +82,9 @@ impl Prompt for LinePrompt {
     }
 }
 
-fn process_prompt() -> Rc<dyn Prompt> {
+fn process_prompt(env: &Env) -> Rc<dyn Prompt> {
     Rc::new(LinePrompt::new(
-        Rc::new(SystemTerminal),
+        Rc::new(SystemTerminal::new(env)),
         std::io::stdin().is_terminal(),
         Rc::new(|| std::process::exit(0)),
     ))
@@ -121,7 +124,7 @@ pub async fn run_root_launcher(cli: Rc<Cli>, options: RootLaunchOptions) -> Resu
             web_port: config.web.port,
             dashboard_port: config.dashboard.port,
         },
-        process_prompt(),
+        process_prompt(&cli.env()),
     )
     .await
     .map_err(Leave::thrown)?;

@@ -55,6 +55,7 @@ sb-learning = { path = "../sb-learning" }
 sb-records = { path = "../sb-records" }
 sb-web = { path = "../sb-web" }
 sb-js.workspace = true
+icu_properties.workspace = true
 sb-toolset = { path = "../sb-toolset" }
 sb-verify = { path = "../sb-verify" }
 sb-tools = { path = "../sb-tools" }

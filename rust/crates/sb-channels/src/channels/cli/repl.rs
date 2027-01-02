@@ -30,6 +30,11 @@ pub trait Readline {
     fn close(&self);
     fn prompt(&self);
     fn set_prompt(&self, prompt: &str);
+    /// `rl.question`, for an interface that draws its own prompt. False leaves the writing of
+    /// the prompt to the caller.
+    fn question(&self, _prompt: &str) -> bool {
+        false
+    }
 }
 
 /// What an interface tells the channel.

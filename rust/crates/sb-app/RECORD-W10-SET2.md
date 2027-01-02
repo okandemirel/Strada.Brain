@@ -73,11 +73,8 @@ returns.
 
 ## Differences from the original that remain
 
-- At a terminal the line discipline edits the line; `readline` puts the terminal in raw mode. No
-  cursor keys or history, Ctrl+D on a line that has text does not delete, Ctrl+C echoes `^C`.
-  Ctrl+C closes the interface as there, checked on a pseudo-terminal.
-- While `npm` runs, the thread that reads standard input still reads; Node's does not, so input
-  typed then may not reach `npm`.
+- Line editing at a terminal and the reading of standard input while `npm` runs: closed by unit
+  W12-APP2 (F220.3, `RECORD-W12-APP2.md`).
 - A name of `Object.prototype` handed straight to an exported lookup is an unknown name here. No
   setup run reaches it: every answer is checked against a list first.
 - `ensure_web_setup_assets_ready` passes the wizard's environment to `npm`.

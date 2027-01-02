@@ -7,6 +7,9 @@ mod answers;
 mod catalog;
 mod env_render;
 mod interview;
+pub mod line_editor;
+#[cfg(unix)]
+mod line_terminal;
 mod prompt;
 mod system;
 mod web_launch;
@@ -74,9 +77,10 @@ pub struct TerminalWizardDeps {
 impl TerminalWizardDeps {
     pub fn process(env: Env, module_dir: String) -> Self {
         let wizard = WizardDeps::process(env.clone(), module_dir);
+        let terminal = Rc::new(SystemTerminal::new(&env));
         Self {
             wizard,
-            terminal: Rc::new(SystemTerminal),
+            terminal,
             exit: Rc::new(|code| std::process::exit(code)),
             commands: Rc::new(SystemCommands),
             http: default_http(),

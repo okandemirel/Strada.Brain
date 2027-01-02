@@ -1,14 +1,12 @@
 //! What the wizard uses of the real process: the terminal and the programs it starts.
 
-use std::cell::Cell;
 use std::io::IsTerminal;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
 
 use sb_channels::channels::cli::repl::{Readline, ReadlineEvents, Terminal};
-use sb_channels::channels::cli::stdio::StdTerminal;
+use sb_channels::channels::cli::stdio::{StdTerminal, hold_input};
 use sb_log::runtime_paths::Env;
-use sb_rt::start;
 
 /// The programs the wizard starts.
 pub trait Commands {
@@ -51,6 +49,8 @@ impl Commands for SystemCommands {
             command.args(args);
             command
         };
+        // Nothing of the terminal is read here while the program has it.
+        let _input = hold_input();
         command
             .current_dir(cwd)
             .env_clear()
@@ -143,10 +143,24 @@ fn detach(command: &mut Command) {
     }
 }
 
-/// The process's terminal. `readline` closes on Ctrl+C when it both reads from and writes to a
-/// terminal, so while the interface is open Ctrl+C closes it; otherwise it ends the process as
-/// usual.
-pub struct SystemTerminal;
+/// The process's terminal. Where it writes to a terminal, `readline` edits the line itself;
+/// on Windows the console's own line editing is left to do that.
+pub struct SystemTerminal {
+    /// `TERM=dumb`.
+    #[cfg(unix)]
+    dumb: bool,
+}
+
+impl SystemTerminal {
+    pub fn new(env: &Env) -> Self {
+        #[cfg(not(unix))]
+        let _ = env;
+        Self {
+            #[cfg(unix)]
+            dumb: env.get("TERM").is_some_and(|term| term == "dumb"),
+        }
+    }
+}
 
 impl Terminal for SystemTerminal {
     fn log(&self, text: &str) {
@@ -161,8 +175,20 @@ impl Terminal for SystemTerminal {
         StdTerminal.write(text);
     }
 
+    #[cfg(unix)]
     fn create_interface(&self, events: ReadlineEvents) -> Rc<dyn Readline> {
-        let open = Rc::new(Cell::new(true));
+        if std::io::stdout().is_terminal() {
+            super::line_terminal::open(events, self.dumb)
+        } else {
+            StdTerminal.create_interface(events)
+        }
+    }
+
+    /// `readline` closes on Ctrl+C when it both reads from and writes to a terminal, so while
+    /// the interface is open Ctrl+C closes it; otherwise it ends the process as usual.
+    #[cfg(windows)]
+    fn create_interface(&self, events: ReadlineEvents) -> Rc<dyn Readline> {
+        let open = Rc::new(std::cell::Cell::new(true));
         let ReadlineEvents { line, close } = events;
         let closed = open.clone();
         let interface = StdTerminal.create_interface(ReadlineEvents {
@@ -179,32 +205,9 @@ impl Terminal for SystemTerminal {
     }
 }
 
-#[cfg(unix)]
-fn close_on_interrupt(interface: Rc<dyn Readline>, open: Rc<Cell<bool>>) {
-    use tokio::signal::unix::{SignalKind, signal};
-    let Ok(mut interrupts) = signal(SignalKind::interrupt()) else {
-        return;
-    };
-    drop(start(async move {
-        while interrupts.recv().await.is_some() {
-            if open.get() {
-                interface.close();
-            } else {
-                // The handler stays installed: put the default back and raise again.
-                // SAFETY: sets one signal to its default action and sends it to this process.
-                #[allow(unsafe_code)]
-                unsafe {
-                    libc::signal(libc::SIGINT, libc::SIG_DFL);
-                    libc::raise(libc::SIGINT);
-                }
-            }
-        }
-    }));
-}
-
 #[cfg(windows)]
-fn close_on_interrupt(interface: Rc<dyn Readline>, open: Rc<Cell<bool>>) {
-    drop(start(async move {
+fn close_on_interrupt(interface: Rc<dyn Readline>, open: Rc<std::cell::Cell<bool>>) {
+    drop(sb_rt::start(async move {
         while tokio::signal::ctrl_c().await.is_ok() {
             if !open.get() {
                 // `STATUS_CONTROL_C_EXIT`, what an unhandled Ctrl+C leaves.
