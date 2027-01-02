@@ -18,7 +18,7 @@ if (command === "archive" && args.length === 3) {
   mkdirSync(out, { recursive: true });
   const name = archiveName(version, platform);
   // Git Bash answers `[ -f strada ]` for `strada.exe`, so the name may come without its ending.
-  const file = existsSync(program) ? program : `${program}.exe`;
+  const file = platform.startsWith("win32") && !existsSync(program) ? `${program}.exe` : program;
   writeFileSync(path.join(out, name), gzipSync(readFileSync(file), { level: 9 }));
   console.log(path.join(out, name));
 } else if (command === "sums" && args.length === 1) {

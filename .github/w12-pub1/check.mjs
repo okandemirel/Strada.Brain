@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -92,7 +92,8 @@ function run(command, args, { env, cwd, timeout = 900_000 }) {
     let stdout = "", stderr = "";
     child.stdout.on("data", (d) => (stdout += d));
     child.stderr.on("data", (d) => (stderr += d));
-    const timer = setTimeout(() => child.kill("SIGKILL"), timeout);
+    // A program started by the command keeps the pipes open after the command is killed.
+    const timer = setTimeout(() => { child.kill("SIGKILL"); child.stdout.destroy(); child.stderr.destroy(); }, timeout);
     child.on("error", (e) => (stderr += e.message));
     child.on("close", (status, signal) => { clearTimeout(timer); resolve({ status, signal, stdout, stderr }); });
   });
@@ -108,21 +109,39 @@ const program = (w, v) => path.join(store(w), v, windows ? "strada.exe" : "strad
 const installedVersion = (w) => JSON.parse(readFileSync(path.join(w.root, "package.json"), "utf8")).version;
 const clean = (w, text) => text.split(w.dir).join("<world>").split(w.dir.replace(/\\/g, "/")).join("<world>");
 
+/** Every file of `name` under the world, by its path. */
+function filesNamed(dir, name, found = {}) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory() && entry.name !== "node_modules") filesNamed(file, name, found);
+    else if (entry.name === name) found[file] = readFileSync(file, "utf8");
+  }
+  return found;
+}
+const envFiles = (w) => filesNamed(w.dir, ".env");
+
 /** The same command on both engines; with `prove`, the native one cannot fall back to Node. */
 async function compare(w, args, prove = true) {
+  const readEnv = () => envFiles(w);
+  const before = readEnv();
   const node = await strada(w, "node", args);
-  const envFile = path.join(w.home, ".strada", ".env");
-  const readEnv = () => existsSync(envFile) ? readFileSync(envFile, "utf8") : null;
+  const wrote = readEnv();
+  for (const file of Object.keys(wrote)) if (!(file in before)) rmSync(file);
+  for (const [file, text] of Object.entries(before)) writeFileSync(file, text);
   const dist = path.join(w.root, "dist", "index.js");
   const kept = readFileSync(dist);
   if (prove && !windows) writeFileSync(dist, "process.exit(97)\n");
   const rust = await strada(w, "rust", args);
   writeFileSync(dist, kept);
+  if (args[1] === "set") {
+    const files = JSON.stringify(wrote);
+    check(files === JSON.stringify(readEnv()) && (rust.status !== 0 || files !== "{}"), `both engines write the same .env: ${args.join(" ")}`, `${files}\n${JSON.stringify(readEnv())}`);
+  }
   const what = `both engines agree: ${args.join(" ")} (status ${node.status})`;
   const same = node.status === rust.status && clean(w, node.stdout) === clean(w, rust.stdout)
     && (windows || clean(w, node.stderr) === clean(w, rust.stderr));
   check(same, what, `--- node\n${both(node)}\n--- rust\n${both(rust)}`);
-  return { node, rust, env: readEnv() };
+  return { node, rust };
 }
 
 // ---- first start: /health, then SIGTERM
@@ -159,18 +178,11 @@ async function firstStart(w, engine, port) {
   ollama.close();
 }
 
-const history = (w) => {
-  const file = path.join(w.home, ".strada", "auto-update.json");
-  return existsSync(file) ? readFileSync(file, "utf8") : "";
-};
-const findHistory = (w) => {
-  for (const dir of [path.join(w.home, ".strada"), path.join(w.root, ".strada"), path.join(w.cwd, ".strada")]) {
-    const file = path.join(dir, "auto-update.json");
-    if (existsSync(file)) return readFileSync(file, "utf8").replace(/"at":\s*\d+/g, '"at":0');
-  }
-  return history(w);
-};
+// The updater's records, wherever under the world the config root puts them.
+const history = (w) => Object.values({ ...filesNamed(w.dir, "auto-update.json"), ...filesNamed(w.root, "auto-update.json") })
+  .join("\n").replace(/"at":\s*\d+/g, '"at":0');
 
+if (windows) console.log("Windows: STRADA_ENGINE=rust runs Node there (scripts/native-binary.mjs), so of strada.exe only the build and its version answer are checked; not run either: the exit code on SIGTERM (no such signal), a rollback by a failed health check (no update applies)");
 console.log(`node ${process.version}, npm ${(await run("npm", ["-v"], { env: process.env })).stdout.trim()}, ${platform}`);
 const outcomes = {};
 let port = 3940;
@@ -182,6 +194,11 @@ for (const engine of ["node", "rust"]) {
   check(first.status === 0, `${engine}: global install of ${OLD}`, both(first));
   console.log(both(first).split("\n").filter((l) => /Strada|warn/i.test(l)).join("\n"));
   check(existsSync(program(w, OLD)), `${engine}: the install fetched the program`, both(first));
+  if (!windows) check((statSync(program(w, OLD)).mode & 0o111) === 0o111, `${engine}: the program is executable`);
+  const tree = await run(process.execPath, ["scripts/release/verify-installed-shrinkwrap.mjs", w.root], { env: process.env });
+  check(tree.status === 0, `${engine}: the installed tree is the shrinkwrap's`, both(tree));
+  const other = await run(path.join(path.dirname(w.shim), path.basename(w.shim).replace("strada", "strada-brain")), ["--version"], { env: { ...w.env, ...(engine === "rust" ? { STRADA_ENGINE: "rust" } : {}) }, cwd: w.cwd });
+  check(other.stdout.trim() === OLD, `${engine}: the strada-brain command`, both(other));
   const version = await strada(w, engine, ["--version"]);
   check(version.stdout.trim() === OLD, `${engine}: --version says ${OLD}`, both(version));
   await firstStart(w, engine, (port += 10));
@@ -191,27 +208,45 @@ for (const engine of ["node", "rust"]) {
     const names = JSON.parse(presets.node.stdout).map((p) => p.name);
     for (const args of [["--version"], ["--help"], ["preset"], ["preset", "list"], ["preset", "show", names[0]], ["preset", "show", names[0], "--json"],
       ["preset", "show", "nope"], ["preset", "models"], ["preset", "set", names[0]], ["preset", "set", "nope"]]) await compare(w, args);
-    await compare(w, ["version-info"], false);
+    await compare(w, ["version-info"]);
   }
 
   listed = [OLD, NEW];
   const available = await strada(w, engine, ["update", "--check"]);
   check(available.status === 0 && available.stdout.includes(NEW), `${engine}: update --check sees ${NEW}`, both(available));
-  const updated = await strada(w, engine, ["update"]);
-  console.log(clean(w, both(updated)).slice(-3000));
-  check(updated.status === 0 && installedVersion(w) === NEW, `${engine}: strada update to ${NEW}`, both(updated));
-  check(existsSync(program(w, NEW)), `${engine}: the program of ${NEW} is there`, programs(w));
-  check(existsSync(program(w, OLD)), `${engine}: the program of ${OLD} is kept`, programs(w));
+  if (windows) {
+    // The original asks `npm.cmd` for the global root without a shell, which gets no answer, so it
+    // takes this install for a local one and applies nothing. Both engines here are Node.
+    const refused = await strada(w, engine, ["update"]);
+    console.log(clean(w, both(refused)).slice(-2000));
+    check(refused.status === 1 && /Cannot update: no package\.json owns/.test(refused.stdout) && installedVersion(w) === OLD,
+      `${engine}: on Windows strada update applies nothing and says why`, both(refused));
+    const upgraded = await install(w, NEW);
+    check(upgraded.status === 0 && installedVersion(w) === NEW && existsSync(program(w, NEW)), `${engine}: npm install -g of ${NEW} (update through npm)`, both(upgraded));
+    check(existsSync(program(w, OLD)), `${engine}: the program of ${OLD} is kept`, programs(w));
+    outcomes[engine] = { check: clean(w, available.stdout) };
+  } else {
+    rmSync(path.join(store(w), ".started"), { force: true });
+    const updated = await strada(w, engine, ["update"]);
+    if (engine === "rust") check(existsSync(path.join(store(w), ".started")), "rust: the update was handed to the program", both(updated));
+    console.log(clean(w, both(updated)).slice(-3000));
+    check(updated.status === 0 && installedVersion(w) === NEW, `${engine}: strada update to ${NEW}`, both(updated));
+    check(existsSync(program(w, NEW)), `${engine}: the program of ${NEW} is there`, programs(w));
+    check(existsSync(program(w, OLD)), `${engine}: the program of ${OLD} is kept`, programs(w));
 
-  listed = [OLD, NEW, BROKEN];
-  const back = await strada(w, engine, ["update"]);
-  console.log(clean(w, both(back)).slice(-3000));
-  check(back.status === 1 && installedVersion(w) === NEW, `${engine}: a failed health check rolls back to ${NEW}`, both(back));
-  check(existsSync(program(w, NEW)), `${engine}: after the rollback the program of ${NEW} is there`, programs(w));
-  const after = await strada(w, engine, ["--version"]);
-  check(after.stdout.trim() === NEW, `${engine}: after the rollback --version says ${NEW}`, both(after));
-  outcomes[engine] = { check: clean(w, available.stdout), update: clean(w, updated.stdout).replace(/\d+(\.\d+)? ?(m?s)\b/g, "<t>"), history: findHistory(w) };
-  console.log(outcomes[engine].history);
+    listed = [OLD, NEW, BROKEN];
+    rmSync(path.join(store(w), ".started"), { force: true });
+    const back = await strada(w, engine, ["update"]);
+    if (engine === "rust") check(existsSync(path.join(store(w), ".started")), "rust: the failing update was handed to the program", both(back));
+    console.log(clean(w, both(back)).slice(-3000));
+    check(back.status === 1 && installedVersion(w) === NEW, `${engine}: a failed health check rolls back to ${NEW}`, both(back));
+    check(existsSync(program(w, NEW)), `${engine}: after the rollback the program of ${NEW} is there`, programs(w));
+    const after = await strada(w, engine, ["--version"]);
+    check(after.stdout.trim() === NEW, `${engine}: after the rollback --version says ${NEW}`, both(after));
+    outcomes[engine] = { check: clean(w, available.stdout), update: clean(w, updated.stdout), back: clean(w, back.stdout), history: history(w) };
+    check(outcomes[engine].history.length > 0, `${engine}: the update left a history`);
+    console.log(outcomes[engine].history);
+  }
 
   listed = [OLD, NEW];
   const down = await install(w, OLD);
@@ -219,7 +254,9 @@ for (const engine of ["node", "rust"]) {
   const old = await strada(w, engine, ["--version"]);
   check(old.stdout.trim() === OLD, `${engine}: after it --version says ${OLD}`, both(old));
 }
-check(outcomes.node.check === outcomes.rust.check, "both engines: update --check prints the same", JSON.stringify(outcomes));
+for (const key of Object.keys(outcomes.node)) {
+  check(outcomes.node[key] === outcomes.rust[key], `both engines: the same ${key} of update`, JSON.stringify([outcomes.node[key], outcomes.rust[key]]));
+}
 
 console.log("\n=== no network for the program");
 {
@@ -251,5 +288,6 @@ console.log("\n=== no install scripts: the first start fetches");
 
 console.log("\nrequests for releases:", [...new Set(asked)].join(" "));
 server.close();
+rmSync(base, { recursive: true, force: true, maxRetries: 5 });
 console.log(failures.length ? `\n${failures.length} FAILED:\n${failures.join("\n")}` : "\nall passed");
 process.exit(failures.length ? 1 : 0);
