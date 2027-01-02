@@ -102,43 +102,41 @@ A second agent, which did not write the port, compared it with the original on i
 
 ## The base branch
 
-`origin/feat/rust-next` at c7d198c45 (W10-TMS1) is merged, and is the base every check here ran
-on. It moved to 8a8b4f72c (W10-BACK1) during the last gates; that touches no file changed here
-and is not merged. `ci/windows-crates.txt` is its list with
-sb-agent, sb-browser, sb-tools, sb-toolset and sb-web added.
+`origin/feat/rust-next` at c910b38a1 (W10-CMP3, with W10-BACK1) is merged, and is the base of the
+last gates. `ci/windows-crates.txt` is its list with sb-agent, sb-browser, sb-tools, sb-toolset,
+sb-web and xtask added.
 
-Two things on the base, not changed here:
+One thing on the base, not changed here: the base moved `ws` to 8.23.4 after W10-WEB1 was
+recorded. The original now sends `Allow: GET` with ws's 405 (`h connections` differs when recorded
+again); the port and the fixture do not.
 
-- sb-testkit's golden runs (`golden_run*`) hold the day they were recorded, 2027-01-01, and fail
-  on any other day. With the date moved in the fixtures all 22 pass on this branch.
-- The base moved `ws` to 8.23.4 after W10-WEB1 was recorded. The original now sends `Allow: GET`
-  with ws's 405 (`h connections` differs when recorded again); the port and the fixture do not.
-
-## Checks on Linux (Node 26.15.0)
+## Checks on Linux (Node 26.15.0), on e7d2522a2
 
 - `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
-- `python3 ci/shard.py 0 4` to `3 4`. Part 1: 3634 passed at first, one sb-app program failed
-  beside others and passed alone. Parts 3 and 4: 5034 and 4899 passed, none failed. Part 2: the
-  golden runs above, fix-guarded below, and two ratchets this unit had tripped, since fixed and
-  run again (`file_size_ratchet_test`, `path_containment_ratchet_test`, sb-js, sb-tools).
+- `python3 ci/shard.py 0 4` to `3 4`: 3788, 4885, 5000 and 4334 passed at first. Failed for good:
+  `xtask fix_guarded_rewrite_test` (below) and `sb-app w10_back1` (being run on the base alone; result not in yet).
+- The one change after that commit is `xtask/tests/pre_push_hook_test.rs` (its gate off).
 - `src/tests/provider-key-literals.test.ts`: 4 of 4.
-- Every recording of this unit made again under 50 busy loops on 4 cores: all equal.
+- Every recording this unit made before the merge, made again under 50 busy loops on 4 cores: all
+  equal.
 
 ## Windows runs (rust-windows.yml)
 
 - [53231875493](https://github.com/okandemirel/strada.brain/actions/runs/53231875493), commit
-  cd62f8eea, the whole list: the workspace compiles, and every test program passes but sb-testkit's
-  four golden runs (the fixed day, see "The base branch").
-- [53245494013](https://github.com/okandemirel/strada.brain/actions/runs/53245494013), commit
-  0406a83ac, sb-testkit alone with the fixtures' day moved to that day: all pass. The commit is
-  reverted. No code differs between the two runs.
+  cd62f8eea, the whole list of that time: the workspace compiles; only sb-testkit's golden runs
+  failed (recorded for one day; the base has since changed them).
+- [53275303298](https://github.com/okandemirel/strada.brain/actions/runs/53275303298), commit
+  dd617de53, xtask alone: 27 programs, 201 passed, none failed.
+- [53279144787](https://github.com/okandemirel/strada.brain/actions/runs/53279144787), commit
+  36c176ac5, the whole list, the last code of this branch: still running; result not in yet.
 
 ## One Windows case the original does not always answer alike
 
 sb-browser W6-BRW timed, `drawn 11 45`: two downloads under way at once write one file `d`, and
 the size the first reports depends on which wrote last. Three recordings on Windows agreed with
 the committed answer, a fourth (in run 53231875493) did not. The port passed against it in every
-run. It may fail now and then there.
+run. It may fail now and then there. The committed Windows answer is the Linux one but for the
+path separators.
 
 ## Known
 
