@@ -19,6 +19,7 @@ thiserror.workspace = true
 [dev-dependencies]
 libc.workspace = true
 sb-replay.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true

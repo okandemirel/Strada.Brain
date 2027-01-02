@@ -1562,3 +1562,97 @@ fn executes_a_cmd_stub_in_a_directory_with_a_space_through_the_real_shell() {
         "npm-stub-ok --version"
     );
 }
+
+/// A folder and all below it.
+#[cfg(windows)]
+fn copy_tree(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+/// OPS-13: "runs the generated Windows wrappers with a Node path containing a space"
+#[cfg(windows)]
+#[test]
+fn runs_the_generated_windows_wrappers_with_a_node_path_containing_a_space() {
+    use std::os::windows::process::CommandExt as _;
+    use std::process::{Command, Stdio};
+
+    let checkout = sb_js::path::join(&[env!("CARGO_MANIFEST_DIR"), "..", "..", ".."]);
+    assert!(
+        exists(&format!("{checkout}\\node_modules")),
+        "run `npm ci` before this test"
+    );
+    let temp = TempDir::new().unwrap();
+    let home = temp.join("strada windows run").replace('/', "\\");
+    let local = format!("{home}\\AppData\\Local");
+    let install = format!("{local}\\Strada\\bin");
+    let mut sync = |_: &str| {
+        Ok(PathUpdate {
+            updated: false,
+            path: install.clone(),
+        })
+    };
+    install_command(
+        &silent(&checkout).0,
+        InstallOptions {
+            platform: Some(Platform::Win32),
+            env: Some(env(&[("LOCALAPPDATA", &local), ("PATH", "")])),
+            home_dir: Some(home.clone()),
+            launcher_path: Some(format!("{checkout}\\strada.ps1")),
+            windows_path_sync: Some(&mut sync),
+            ..InstallOptions::default()
+        },
+    )
+    .unwrap();
+
+    // A Node install laid out like the official one (node.exe, npm.cmd and node_modules/npm
+    // side by side), under a directory with a space.
+    let asked = Command::new("node")
+        .args(["-p", "process.execPath"])
+        .output()
+        .unwrap();
+    let node = String::from_utf8(asked.stdout).unwrap().trim().to_owned();
+    let node_dir = Path::new(&node).parent().unwrap();
+    let npm = node_dir.join("node_modules").join("npm");
+    assert!(npm.is_dir(), "no npm next to {node}");
+    let spaced = format!("{home}\\Program Files\\nodejs");
+    fs::create_dir_all(&spaced).unwrap();
+    fs::copy(&node, format!("{spaced}\\node.exe")).unwrap();
+    fs::copy(node_dir.join("npm.cmd"), format!("{spaced}\\npm.cmd")).unwrap();
+    copy_tree(&npm, Path::new(&format!("{spaced}\\node_modules\\npm")));
+
+    let run = |mut command: Command| {
+        command
+            .current_dir(&checkout)
+            .env("LOCALAPPDATA", &local)
+            .env("STRADA_NODE_PATH", format!("{spaced}\\node.exe"))
+            .stdin(Stdio::null());
+        let (status, said) = common::finished(command);
+        assert!(status.success(), "{said}");
+        assert!(said.contains("Usage: strada"), "{said}");
+    };
+    // A .cmd needs cmd.exe, and this path has spaces, so it is quoted for cmd, as the
+    // original's `shell: true` hands it over.
+    let mut cmd = Command::new("cmd.exe");
+    cmd.raw_arg(format!("/d /s /c \"\"{install}\\strada.cmd\" --help\""));
+    run(cmd);
+    let mut powershell = Command::new("powershell.exe");
+    powershell.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        &format!("{install}\\strada.ps1"),
+        "--help",
+    ]);
+    run(powershell);
+}

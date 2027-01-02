@@ -10,11 +10,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use super::group::{self, Group};
-use super::{Bench, Crash, Effects, Input, Ran, ShadowError, Side};
+use super::{Bench, Crash, Effects, Input, PATIENCE, Ran, ShadowError, Side};
 use crate::sink::Request;
-
-/// How long a step waits for the state it needs.
-pub const PATIENCE: Duration = Duration::from_secs(60);
 
 /// What a stream said so far, read as it comes.
 struct Stream {

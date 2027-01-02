@@ -25,6 +25,8 @@ use sb_launcher::strada::{SystemShell, WindowsShell, strada_cmd};
 use sb_launcher::strada_ps1::{DOWNLOAD_POWERSHELL, strada_ps1};
 use sb_log::runtime_paths::Platform;
 use sb_replay::TempDir;
+#[cfg(windows)]
+use sha2::Digest as _;
 
 fn repo_file(name: &str) -> String {
     fs::read_to_string(
@@ -707,4 +709,129 @@ fn the_download_of_the_ps1_port_is_the_scripts_own_lines() {
             "{line}"
         );
     }
+}
+
+// ----- The real PowerShell (Windows) -----
+
+/// Runs `powershell.exe` with `env` over this process's environment; whether it left with 0,
+/// and what it printed.
+#[cfg(windows)]
+fn powershell(options: &[&str], script: &str, env: &[(&str, &str)]) -> (bool, String) {
+    let mut command = std::process::Command::new("powershell.exe");
+    command
+        .args(["-NoProfile", "-NonInteractive"])
+        .args(options)
+        .args(["-Command", script])
+        .stdin(std::process::Stdio::null())
+        .envs(env.iter().copied());
+    let (status, output) = common::finished(command);
+    (status.success(), output)
+}
+
+#[cfg(windows)]
+const BYPASS: &[&str] = &["-ExecutionPolicy", "Bypass"];
+
+/// "the .cmd download verifies the zip and refuses a mismatch (Windows)"
+#[cfg(windows)]
+#[test]
+fn the_cmd_download_verifies_the_zip_and_refuses_a_mismatch_windows() {
+    let temp = TempDir::new().unwrap();
+    // The real thing, with nodejs.org replaced by local fixtures and a temp directory that
+    // has a quote and spaces in it.
+    let root = temp.join("strada o'brien x");
+    let zip_name = "node-v22.18.0-win-x64.zip";
+    let dist = format!("{root}/dist").replace('/', "\\");
+    let payload = format!("{root}/payload/node-v22.18.0-win-x64").replace('/', "\\");
+    fs::create_dir_all(&dist).unwrap();
+    fs::create_dir_all(&payload).unwrap();
+    fs::write(format!("{payload}\\node.exe"), "not really node\n").unwrap();
+    let zip = format!("{dist}\\{zip_name}");
+    let (ok, said) = powershell(
+        BYPASS,
+        "$ErrorActionPreference='Stop'; Compress-Archive -LiteralPath $env:STRADA_TEST_SRC \
+         -DestinationPath $env:STRADA_TEST_ZIP",
+        &[("STRADA_TEST_SRC", &payload), ("STRADA_TEST_ZIP", &zip)],
+    );
+    assert!(ok, "{said}");
+    let sha: String = sha2::Sha256::digest(fs::read(&zip).unwrap())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    // Serves the fixture named by the URL's last segment instead of nodejs.org.
+    let offline = "function Invoke-WebRequest { param([string]$Uri, [string]$OutFile, \
+        [switch]$UseBasicParsing) Copy-Item -LiteralPath (Join-Path $env:STRADA_TEST_DIST \
+        ($Uri -split '/')[-1]) -Destination $OutFile }; ";
+    let script = format!("{offline}{CMD_NODE_DOWNLOAD_POWERSHELL}");
+    let install = |name: &str, sums: String| {
+        fs::write(format!("{dist}\\SHASUMS256.txt"), sums).unwrap();
+        let work = format!("{root}\\temp o'brien {name}");
+        fs::create_dir_all(&work).unwrap();
+        let (ok, said) = powershell(
+            BYPASS,
+            &script,
+            &[
+                ("STRADA_TEST_DIST", &dist),
+                ("STRADA_NODE_TMP", &work),
+                ("STRADA_NODE_ZIP", zip_name),
+                ("STRADA_NODE_VERSION", "v22.18.0"),
+            ],
+        );
+        let extracted = Path::new(&format!("{work}\\node-v22.18.0-win-x64\\node.exe")).exists();
+        (ok, extracted, said)
+    };
+    let other = format!("{}  node-v22.18.0-win-arm64.zip\n", "1".repeat(64));
+    let (ok, extracted, said) = install("right", format!("{other}{sha}  {zip_name}\n"));
+    assert!(ok && extracted, "{said}");
+    let (ok, extracted, said) =
+        install("wrong", format!("{other}{}  {zip_name}\n", "0".repeat(64)));
+    assert!(!ok && !extracted, "{said}");
+    assert!(said.contains("SHA-256 mismatch"), "{said}");
+    let (ok, extracted, said) = install("missing", other);
+    assert!(!ok && !extracted, "{said}");
+    assert!(said.contains("SHASUMS256.txt lists no"), "{said}");
+}
+
+/// "strada.ps1 and the generated wrapper parse (Windows)"
+#[cfg(windows)]
+#[test]
+fn strada_ps1_and_the_generated_wrapper_parse_windows() {
+    let temp = TempDir::new().unwrap();
+    let written = temp.join("strada.ps1").replace('/', "\\");
+    fs::write(&written, generated().1).unwrap();
+    let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("..\\..\\..\\strada.ps1");
+    let parse = "$tokens = $null; $errors = $null; \
+        [void][System.Management.Automation.Language.Parser]::ParseFile($env:STRADA_TEST_PS1, \
+        [ref]$tokens, [ref]$errors); if ($errors.Count -gt 0) { $errors | ForEach-Object { \
+        Write-Output $_.Message }; exit 1 }";
+    for file in [own.to_str().unwrap(), &written] {
+        assert!(Path::new(file).is_file(), "{file}");
+        let (ok, said) = powershell(&[], parse, &[("STRADA_TEST_PS1", file)]);
+        assert!(ok, "{file}: {said}");
+    }
+}
+
+/// The portable Node download of the `.cmd` launchers against nodejs.org itself.
+#[cfg(windows)]
+#[test]
+#[ignore = "downloads about 30 MB from nodejs.org"]
+fn the_portable_node_is_fetched_from_nodejs_org() {
+    let temp = TempDir::new().unwrap();
+    let work = temp.join("work").replace('/', "\\");
+    fs::create_dir_all(&work).unwrap();
+    let (ok, said) = powershell(
+        BYPASS,
+        CMD_NODE_DOWNLOAD_POWERSHELL,
+        &[
+            ("STRADA_NODE_TMP", &work),
+            ("STRADA_NODE_ZIP", "node-v22.18.0-win-x64.zip"),
+            ("STRADA_NODE_VERSION", "v22.18.0"),
+        ],
+    );
+    assert!(ok, "{said}");
+    let node = format!("{work}\\node-v22.18.0-win-x64\\node.exe");
+    let mut command = std::process::Command::new(&node);
+    command.arg("--version").stdin(std::process::Stdio::null());
+    let (status, said) = common::finished(command);
+    assert!(status.success(), "{said}");
+    assert_eq!(said.trim(), "v22.18.0");
 }

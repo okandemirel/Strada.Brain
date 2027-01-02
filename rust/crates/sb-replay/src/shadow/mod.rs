@@ -33,7 +33,7 @@ use sb_log::node_fs::{set_mode, symlink};
 pub use crash::{Crash, Matrix};
 pub use effects::{Effects, Entry, Exit, differences};
 #[cfg(unix)]
-pub use live::{PATIENCE, Running};
+pub use live::Running;
 pub use ws::{Frame, WebSocket};
 
 use group::Group;
@@ -41,6 +41,9 @@ use group::Group;
 use crate::TempDir;
 use crate::sink::{Responder, Sink};
 use crate::temp::remove_tree;
+
+/// How long a step waits for the state it needs.
+pub const PATIENCE: Duration = Duration::from_secs(60);
 
 /// How one of the two is started.
 #[derive(Clone, Debug)]
