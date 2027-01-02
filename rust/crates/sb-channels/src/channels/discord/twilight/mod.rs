@@ -3,6 +3,8 @@
 
 mod cache;
 mod gateway;
+#[cfg(test)]
+mod handshake_test;
 mod limits;
 mod objects;
 mod raw;

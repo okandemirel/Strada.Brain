@@ -1,5 +1,6 @@
 //! What Slack's two clients say of a TLS connection that fails: the words of an `https.request`
-//! in `fixtures/sb-net/W12-NET1/tls.json`, which both make.
+//! in `fixtures/sb-net/W12-NET1/tls.json`, which both make; and of one that is reset, as
+//! `fixtures/sb-net/W12-NET1/slack-reset.ts` recorded it.
 
 #![allow(clippy::unwrap_used)]
 
@@ -54,6 +55,20 @@ async fn serve(answer: Option<String>) -> u16 {
     port
 }
 
+/// Resets every connection once something is read of it.
+async fn resetting() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    detach("the server", async move {
+        loop {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let _ = stream.read(&mut [0; 4096]).await;
+            stream.set_zero_linger().unwrap();
+        }
+    });
+    port
+}
+
 async fn play(port: u16, expected: String) {
     let transport = Rc::new(HttpTransport::new(None).unwrap());
     let options = WebClientOptions {
@@ -99,6 +114,18 @@ async fn play(port: u16, expected: String) {
         .filter_map(|(_, line)| Some(line.split_once("WebSocket error occurred: ")?.1.to_owned()))
         .collect();
     assert_eq!(told, [expected]);
+}
+
+#[test]
+fn both_clients_word_a_reset_handshake_as_the_originals_do() {
+    let fixture: Value =
+        serde_json::from_str(sb_replay::fixture_str!("sb-net/W12-NET1/slack-reset.json")).unwrap();
+    let message = fixture["socket"][0].as_str().unwrap().to_owned();
+    assert_eq!(
+        fixture["web"],
+        format!("A request error occurred: {message}")
+    );
+    sb_rt::run(async move { play(resetting().await, message).await }).unwrap();
 }
 
 #[test]

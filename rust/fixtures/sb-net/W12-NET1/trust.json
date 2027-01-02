@@ -44,6 +44,15 @@
    "time": "expired",
    "key": "renewed"
   },
+  "old twin": {
+   "cn": "a twin root",
+   "ca": true,
+   "time": "expired"
+  },
+  "twin": {
+   "cn": "a twin root",
+   "ca": true
+  },
   "own by name": {
    "cn": "localhost",
    "ca": true
@@ -210,6 +219,20 @@
    "san": [
     "DNS:localhost"
    ]
+  },
+  "of a twin": {
+   "cn": "leaf",
+   "issuer": "twin",
+   "san": [
+    "DNS:localhost"
+   ]
+  },
+  "of an old twin": {
+   "cn": "leaf",
+   "issuer": "old twin",
+   "san": [
+    "DNS:localhost"
+   ]
   }
  },
  "trusted": [
@@ -221,6 +244,8 @@
   "old intermediate",
   "renewed",
   "before renewal",
+  "old twin",
+  "twin",
   "own by name",
   "own by another name",
   "own and old",
@@ -626,6 +651,25 @@
    "host": "localhost",
    "said": {
     "status": 200
+   }
+  },
+  {
+   "sends": [
+    "of a twin"
+   ],
+   "host": "localhost",
+   "said": {
+    "status": 200
+   }
+  },
+  {
+   "sends": [
+    "of an old twin"
+   ],
+   "host": "localhost",
+   "said": {
+    "code": "CERT_SIGNATURE_FAILURE",
+    "message": "certificate signature failure"
    }
   },
   {

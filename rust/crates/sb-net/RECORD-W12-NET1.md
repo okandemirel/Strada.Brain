@@ -10,7 +10,7 @@ its head how it is run.
 
 | Id | End | Proof |
 | --- | --- | --- |
-| F59.6, W2-NET.6 | repaired | `src/net/tls.rs`; `tests/w12_net1_tls.rs` against `tls.json`; a certificate's name and the chains that end in `NODE_EXTRA_CA_CERTS`: `tests/w12_net1_trust.rs` against `trust.json`; Slack's clients: `sb-channels/tests/w12_net1_slack_tls.rs` |
+| F59.6, W2-NET.6 | repaired | `src/net/tls.rs`; `tests/w12_net1_tls.rs` against `tls.json`; a certificate's name and the chains that end in `NODE_EXTRA_CA_CERTS`: `tests/w12_net1_trust.rs` against `trust.json`; Slack's clients: `sb-channels/tests/w12_net1_slack_tls.rs`, Discord's `discord/twilight/handshake_test.rs` |
 | F89.3, W2-NET.2 | repaired | `src/net/tls.rs` (`NODE_TLS_REJECT_UNAUTHORIZED` read at each connection, one warning), used by fetch, the pinned client, Slack, Telegram and Discord; `tests/w12_net1_tls_unchecked.rs`, and the one warning `tests/w12_net1_warning.rs` |
 | W2-NET.1 | decided difference: HTTP/1.1 only | `tests/w12_net1_tls.rs`, cases `h2 or http/1.1` (reached) and `h2 only` (refused) |
 | F148.3 | repaired | `sb-channels` `slack/bolt/dial.rs`; `tests/w12_net1_slack_refused.rs` (Linux) against `refused.json` |
@@ -41,8 +41,13 @@ its head how it is run.
   URI and mail are all printed `othername:<unsupported>`.
 - The warning of `NODE_TLS_REJECT_UNAUTHORIZED=0` comes once a connection is open; Node gives it
   before it connects, so also for an address that refuses.
-- More than six warnings in one Slack answer: Node prints the list in columns, here it is one a
-  line.
+- More than six warnings in one Slack answer: Node prints the list in columns, here on one line
+  where it fits and one a line otherwise.
+- `NODE_NO_WARNINGS=1` silences Node's warning, not this one. The line that names
+  `--trace-warnings` follows Node's first warning only; here it follows this one and
+  Discord's.
+- Slack's and Discord's clients do not look at the first bytes of an answer that is not TLS: it is
+  always called `wrong version number`.
 - A Slack address that never answers: Node goes on to the next address after 250 ms; the Web
   API's first attempt waits the system's connect timeout. The error words are the same, later.
 - Turns: a Claude call takes fewer here (chat stream 6 for the original's 73, chat 7 for 27: the

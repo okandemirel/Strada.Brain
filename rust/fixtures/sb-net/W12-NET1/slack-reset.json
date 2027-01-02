@@ -1,0 +1,6 @@
+{
+ "web": "A request error occurred: read ECONNRESET",
+ "socket": [
+  "read ECONNRESET"
+ ]
+}

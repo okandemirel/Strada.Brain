@@ -31,6 +31,8 @@ const certificates: Record<string, Certificate> = {
   "old intermediate": { cn: "an old intermediate", ca: true, issuer: "root", time: "expired" },
   renewed: { cn: "a renewed root", ca: true },
   "before renewal": { cn: "a renewed root", ca: true, time: "expired", key: "renewed" },
+  "old twin": { cn: "a twin root", ca: true, time: "expired" },
+  twin: { cn: "a twin root", ca: true },
   "own by name": { cn: "localhost", ca: true },
   "own by another name": { cn: "another name" },
   "own and old": { cn: "localhost", ca: true, time: "expired" },
@@ -74,6 +76,8 @@ cases.push({ sends: ["of a lone intermediate", "lone intermediate", "unknown"], 
 server("of an intermediate", { ...leaf, issuer: "intermediate", san: named }, ["localhost"]);
 server("of an old intermediate", { ...leaf, issuer: "old intermediate", san: named }, ["localhost"]);
 server("of a renewed root", { ...leaf, issuer: "renewed", san: named }, ["localhost"]);
+server("of a twin", { ...leaf, issuer: "twin", san: named }, ["localhost"]);
+server("of an old twin", { ...leaf, issuer: "old twin", san: named }, ["localhost"]);
 for (const own of ["trusted leaf", "own by name", "own by another name", "own and old"]) cases.push({ sends: [own], host: "localhost" });
 
 const dir = process.env.SB_TLS_CERTS;
