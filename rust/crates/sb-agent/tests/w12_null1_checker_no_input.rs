@@ -115,7 +115,7 @@ impl Emit<LearningEvent> for Learns {
 #[test]
 fn the_call_is_emitted_as_the_model_made_it() {
     let cases = cases("emit");
-    assert_eq!(cases.len(), 36);
+    assert_eq!(cases.len(), 48);
     run(async move {
         let dir = TempDir::new().unwrap();
         let mut differ = Vec::new();
@@ -137,13 +137,15 @@ fn the_call_is_emitted_as_the_model_made_it() {
                 }
                 host.orch.set_workspace_bus(bus);
             }
+            let name = case.input.get("name").and_then(Value::as_str).unwrap();
+            let name = name.to_string_lossy();
             let ran = ToolResult {
                 tool_call_id: "tc".into(),
                 content: "ran".into(),
                 is_error: None,
                 metadata: None,
             };
-            let made = call("tc", "shell_exec", input_of(case));
+            let made = call("tc", &name, input_of(case));
             let outcome = host.orch.emit_tool_result_for_tests("c", &made, &ran, None);
             let mut got = Object::new();
             got.insert("seen", Value::Array(seen.borrow().clone()));

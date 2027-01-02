@@ -137,8 +137,11 @@ for (const name of ["file_write", "shell_exec", "batch_execute", "strada_create_
 // What the orchestrator emits for the call, to learning and to the dashboard.
 const long = ["x".repeat(3000), 1];
 for (const [label, input] of [...inputs, ["a long list", long], ["a long text", "ab".repeat(1500)]] as [string, unknown][]) {
-  for (const [world, learns, shows] of [["both", true, true], ["learning", true, false], ["dashboard", false, true]] as const) {
-    rec.case(`emit ${label} ${world}`, "emit", { input, learns, shows }, () => {
+  for (const [world, learns, shows, name] of [
+    ["both", true, true, "shell_exec"], ["learning", true, false, "shell_exec"], ["dashboard", false, true, "shell_exec"],
+    ["both git_status", true, true, "git_status"],
+  ] as const) {
+    rec.case(`emit ${label} ${world}`, "emit", { name, input, learns, shows }, () => {
       const seen: unknown[] = [];
       const orch: any = new Orchestrator({
         providerManager: { getProvider: () => ({ name: "mock", capabilities: {} }), getActiveInfo: () => ({ providerName: "mock", model: "default" }), listAvailable: () => [], shutdown: () => {} },
@@ -149,7 +152,7 @@ for (const [label, input] of [...inputs, ["a long list", long], ["a long text", 
       if (shows) orch.workspaceBus = { emit: (name: string) => void seen.push([name]), on() {}, off() {} };
       const out: any = { seen };
       try {
-        orch.emitToolResult("c", { id: "tc", name: "shell_exec", input }, { toolCallId: "tc", content: "ran" });
+        orch.emitToolResult("c", { id: "tc", name, input }, { toolCallId: "tc", content: "ran" });
       } catch (error: any) {
         Object.assign(out, { thrown: String(error.name), message: String(error.message) });
       }

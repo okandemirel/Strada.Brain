@@ -293,9 +293,9 @@ impl McpTool {
                     CallToolRequestParams::new(remote.clone()).with_arguments(arguments),
                 ))
             }
-            None => ClientRequest::CallToolRequest(CallToolRequest::new(
-                CallToolRequestParams::new(remote.clone()),
-            )),
+            None if input == Value::Undefined => ClientRequest::CallToolRequest(
+                CallToolRequest::new(CallToolRequestParams::new(remote.clone())),
+            ),
             // The typed parameters hold an object only; the server is the one to refuse.
             arguments => ClientRequest::CustomRequest(CustomRequest::new(
                 "tools/call",

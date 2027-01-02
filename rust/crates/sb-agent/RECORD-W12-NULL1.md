@@ -61,3 +61,19 @@
 - `overlap.ts`: two full loads made side by side end either of two ways in the original, as the
   file system has it, so the second is made from inside the first one's registrar call.
 - The walk over names that are no UTF-8 runs on Linux only (APFS refuses such names).
+
+## Checker
+
+Recordings of the checker's own inputs are in `fixtures/sb-agent/W12-NULL1/checker/`, replayed by
+the `w12_null1_checker_*` tests. Repaired:
+
+- Missing arguments (`undefined`) were read as `{}` by the built-in tools, the delegation tools,
+  the strada tools and the trackers, and sent as `null` to an MCP server, which got a refusal.
+- A list or text input reached the planner's trajectory step, the `tool:result` event and the
+  learning store as `{}`; an emission that throws in the original did not throw.
+- A printed list was set in columns by UTF-16 units, not by display width; a text over 10,000
+  units was not cut; `__proto__` was not written as a name of its own.
+- A refused chat command and Telegram's joined list lost their lone surrogates.
+
+Left: the 1,021 code points that Unicode 17 does not assign and `icu_properties` does are measured
+by the newer data.

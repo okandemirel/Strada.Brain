@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use sb_js::json::{Object, Value};
-use sb_js::{DepthGuard, inspect_value, template_string};
+use sb_js::{DepthGuard, inspect_value, template_js};
 use sb_replay::Outcome;
 
 /// What a fixture writes for a number JSON cannot hold.
@@ -36,13 +36,13 @@ fn a_list_is_printed_and_joined_as_node_does_it() {
         };
         let list = revive(&case.input);
         let got = if case.op == "printed" {
-            inspect_value(&list)
+            inspect_value(&list).into()
         } else {
-            template_string(&list, &mut DepthGuard::new(1000)).unwrap()
+            template_js(&list, &mut DepthGuard::new(1000)).unwrap()
         };
-        // The port's texts are UTF-8 here.
-        let want = expected.as_str().unwrap().to_string_lossy();
-        if got != want {
+        let want = expected.as_str().unwrap();
+        if got != *want {
+            let (want, got) = (want.to_string_lossy(), got.to_string_lossy());
             differ.push(format!("{}:\n{want}\n-- port:\n{got}", case.name));
         }
     }

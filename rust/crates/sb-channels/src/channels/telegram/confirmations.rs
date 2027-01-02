@@ -9,7 +9,7 @@ use sb_contracts::channels::confirmation_payload::{
     encode_confirmation_choice, short_confirmation_id,
 };
 use sb_js::json::{Object, Value};
-use sb_js::{DepthGuard, JsString, template_string};
+use sb_js::{DepthGuard, JsString, template_js};
 use sb_log::Level;
 use sb_rt::{Task, TimerHandle, set_timeout};
 
@@ -73,10 +73,9 @@ impl TelegramChannel {
             // A list is truthy even when empty, and stands joined in the template.
             Some(list @ Value::Array(_)) => {
                 let mut depth = DepthGuard::new(1000);
-                let joined =
-                    template_string(list, &mut depth).map_err(|e| AppError::new(e.message))?;
+                let joined = template_js(list, &mut depth).map_err(|e| AppError::new(e.message))?;
                 message.push_str("\n\n");
-                message.push_str(&joined);
+                message.push(&joined);
             }
             _ => {}
         }
