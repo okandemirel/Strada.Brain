@@ -304,11 +304,6 @@ pub fn writer_source(manager: Rc<ProviderManager>) -> Rc<dyn WriterProviderSourc
 struct CampaignSource(Rc<CampaignManager>);
 
 impl CampaignStatusSource for CampaignSource {
-    #[cfg(any(test, feature = "test-hooks"))]
-    fn layer_for_tests(&self) -> *const () {
-        Rc::as_ptr(&self.0).cast()
-    }
-
     fn describe_status(&self, chat_id: &str) -> Result<Option<CampaignStatusSnapshot>, AppError> {
         self.0
             .describe_status(Some(chat_id))

@@ -25,7 +25,6 @@ use sb_config::config::strada_deps::StradaDepsStatus;
 #[cfg(unix)]
 use sb_replay::TempDir;
 #[cfg(unix)]
-
 /// A clone takes a while, then fails, or writes a Core-shaped tree when the folder above the
 /// cache says so. Each one that ends is noted there.
 #[cfg(unix)]

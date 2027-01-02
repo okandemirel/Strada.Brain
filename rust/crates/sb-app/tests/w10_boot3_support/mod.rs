@@ -23,7 +23,7 @@ use sb_js::json::{Object, Value};
 use sb_nodehost::agents::plugins::plugin_loader::{PluginHost, PluginModule};
 use sb_nodehost::core::strada_mcp_tool_loader::McpThrown;
 pub use sb_replay::TempDir;
-use sb_toolset::core::tool_registry::{StradaMcpLoad, ToolHost, ToolRegistry};
+use sb_toolset::core::tool_registry::{ToolHost, ToolRegistry};
 
 /// Drives the future on the product's executor.
 pub fn run<T: 'static>(future: impl Future<Output = T> + 'static) -> T {
@@ -249,21 +249,11 @@ impl PluginHost for NoPlugins {
 
 /// `new ToolRegistry()`: nothing in it until a test registers a tool.
 pub fn tool_registry() -> Rc<ToolRegistry> {
-    registry_loading(Rc::new(|_| unreachable!("no test loads Strada.MCP")))
-}
-
-/// The same, for a test that runs the registry's own start, which looks for Strada.MCP: none
-/// is installed where a test lives.
-pub fn tool_registry_without_strada_mcp() -> Rc<ToolRegistry> {
-    registry_loading(Rc::new(|_| Box::pin(std::future::ready(Ok(None)))))
-}
-
-fn registry_loading(strada_mcp: StradaMcpLoad) -> Rc<ToolRegistry> {
     let db = sb_sqlite::Db::spawn().unwrap();
     let off = || AppError::new("not part of this test");
     let host = ToolHost {
         plugins: Rc::new(NoPlugins),
-        strada_mcp,
+        strada_mcp: Rc::new(|_| unreachable!("no test loads Strada.MCP")),
         browser: Rc::new(move || Err(off())),
         speech: Rc::new(move || Err(off())),
         create_skill: Rc::new(move || {
