@@ -1,6 +1,7 @@
 //! `strada` under a Node of each version, against what `src/index.ts` says and how it ends.
 
 #![cfg(unix)]
+#![allow(clippy::unwrap_used)]
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::process::Command;

@@ -2,6 +2,7 @@
 //! original's line has one.
 
 #![cfg(unix)]
+#![allow(clippy::unwrap_used)]
 
 use std::process::{Command, Stdio};
 

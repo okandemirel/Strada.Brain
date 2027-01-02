@@ -292,12 +292,13 @@ pub fn two_starts_that_share_a_port(rounds: usize) {
             let mut two = Process::spawn(place.command(b, "project", free_port(), &args));
             let began = std::time::Instant::now();
             while one.ended().is_none() && two.ended().is_none() {
-                assert!(
-                    began.elapsed() < sb_replay::shadow::PATIENCE,
-                    "neither start was refused: {} / {}",
-                    one.stderr(),
-                    two.stderr()
-                );
+                if began.elapsed() >= sb_replay::shadow::PATIENCE {
+                    panic!(
+                        "neither start was refused: {} / {}",
+                        one.stderr(),
+                        two.stderr()
+                    );
+                }
                 std::thread::sleep(Duration::from_millis(20));
             }
             let (engine, loser) = if one.ended().is_some() {

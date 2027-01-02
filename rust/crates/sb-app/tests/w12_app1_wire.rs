@@ -3,7 +3,7 @@
 //! (`rust/fixtures/sb-app/W12-APP1/wire.ts`).
 #![cfg(unix)]
 // A test may unwrap.
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::string_slice, clippy::unwrap_used)]
 
 mod w10_swt1_world;
 

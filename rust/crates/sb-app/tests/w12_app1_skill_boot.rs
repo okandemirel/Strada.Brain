@@ -2,6 +2,7 @@
 //! a start fails on the flag set a skill names, in the original's words.
 
 #![cfg(unix)]
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 use std::io::{Read as _, Write as _};
 use std::net::TcpListener;

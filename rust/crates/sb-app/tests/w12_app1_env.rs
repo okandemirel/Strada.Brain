@@ -3,6 +3,7 @@
 //! this test and no other.
 
 #![cfg(unix)]
+#![allow(clippy::unwrap_used)]
 
 use std::rc::Rc;
 

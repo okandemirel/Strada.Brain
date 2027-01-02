@@ -65,6 +65,25 @@ Node 26.15.0, Linux. Recordings: `rust/fixtures/sb-app/W12-APP1/` and
 - A variable set while the program runs takes its place in name order in the environment handed
   to children, not at the end.
 
+## Check
+
+Found by the second reader, each repaired with a test that fails without it:
+
+- `scripts/native-binary.mjs` named port 80 in the `Host` of an https request over the tunnel, and
+  followed a redirect of a host that `NO_PROXY` names without the proxy:
+  `sb-devtools` `w12_app1_native_proxy`.
+- `replay_env_changes` wrote every change since the start again at each reload, so a variable that
+  a save had removed came back: `sb-log` `w12_app1_replayed_once`.
+- A skill's `TZ` did not change the zone of the process: `sb-log` `w12_app1_zone`.
+- The boot stages after the skills read the environment from before them: `w12_app1_skill_boot`
+  (recording `skill-env`). The web and Slack channels, the dashboard and the providers still hold
+  the environment of the start.
+- `sb-devtools` did not compile, `w10_boot2_host` failed, and clippy, the repo map and the
+  wall-clock check refused files of this unit.
+
+`w10_back1` fails here with and without these repairs: one campaign id is drawn two places
+earlier on one side.
+
 ## Not run here
 
 - `cargo test -p sb-extensions --test w12_app1_env_names` needs Windows (the MSVC target is not

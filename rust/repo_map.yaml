@@ -342,7 +342,7 @@ nodes:
   testkit:
     purpose: "Test doubles: scripted provider and channel, ledger harness, mock HTTP, fixtures."
     entrypoints: ["rust/crates/sb-testkit/src/lib.rs"]
-    depends_on: ["app", "budget", "channels", "config", "contracts", "engine", "js", "log", "net", "orchestrate", "providers", "records", "retrieval", "rt", "security", "sqlite", "toolset", "values", "verify", "workspace"]
+    depends_on: ["app", "budget", "channels", "config", "contracts", "engine", "extensions", "js", "log", "net", "orchestrate", "providers", "records", "retrieval", "rt", "security", "sqlite", "toolset", "values", "verify", "workspace"]
     contracts: []
     read_when:
       - "a test double, a ledger harness or a fixture"

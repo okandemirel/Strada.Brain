@@ -2,6 +2,7 @@
 //! post-update health check starts it.
 
 #![cfg(unix)]
+#![allow(clippy::unwrap_used)]
 
 mod updater_common;
 

@@ -107,8 +107,7 @@ fn asked(base: &str) -> Vec<String> {
         .unwrap();
     let said = String::from_utf8_lossy(&ran.stdout).into_owned();
     println!("{said}{}", String::from_utf8_lossy(&ran.stderr));
-    let asked = log.lock().unwrap().clone();
-    asked
+    log.lock().unwrap().clone()
 }
 
 #[test]
