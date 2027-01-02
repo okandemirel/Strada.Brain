@@ -386,7 +386,7 @@ pub(crate) fn truthy(value: &Value) -> bool {
 
 /// `${value}`. An object whose `toString` is not a function throws.
 pub(crate) fn template(value: &Value) -> Result<JsString, AppError> {
-    sb_js::template_units(value, &mut DepthGuard::new(3000)).map_err(|thrown| {
+    sb_js::template_units(value, &mut DepthGuard::new(4400)).map_err(|thrown| {
         let mut error = AppError::new(thrown.message);
         error.name = format!("{:?}", thrown.kind);
         error

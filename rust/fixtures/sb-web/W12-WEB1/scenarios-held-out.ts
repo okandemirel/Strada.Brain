@@ -61,7 +61,7 @@ export const scenarios = [
       message("b", "iptal et task_9 \ud800"),
       send("b", { type: "provider_switch", provider: ["p\ud800", null, ["\udc00"]] }),
       send("b", { type: "provider_switch", provider: 5 }),
-      send("b", { type: "provider_switch", provider: JSON.parse("[".repeat(1100) + "5" + "]".repeat(1100)) }),
+      { send: "b", text: `{"type":"provider_switch","provider":${"[".repeat(4000)}5${"]".repeat(4000)}}` },
       send("b", { type: "provider_switch", provider: { toString: 1 } }),
       send("b", { type: "provider_switch", provider: "\ufffd \ud800\u3000" }),
       send("a", { type: "provider_switch", provider: "on\ud800e", model: "\udc00m" }),

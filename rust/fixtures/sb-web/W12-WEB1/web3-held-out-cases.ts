@@ -19,7 +19,8 @@ const webhook: Step[] = [
   ...['["first"]', "5", "true", '["\\ud800"]', '[["a"],"\\udc00"]', '"\\ud800"', '" first"', "{}", '{"toString":1}', "0", '""', "null"].map((trigger) => hook(`{"action":"go","trigger":${trigger}}`)),
   { hook: "first" },
   ...["[1]", '"text"', "7", '{"__proto__":{"action":"x"}}', '{"action":"a","action":0}'].map((body) => hook(body)),
-  ...[nested(2500, '"\\ud800"'), '[{"valueOf":1},"\\udc00",[[],[null]]]', "1e-7", '"\\ufffd\\ud800"'].flatMap((action) => [hook(`{"action":${action}}`, [["X-Webhook-Source", "lab"]]), { hook: "first" }]),
+  ...[nested(4000, '"\\ud800"'), '[{"valueOf":1},"\\udc00",[[],[null]]]', "1e-7", '"\\ufffd\\ud800"'].flatMap((action) => [hook(`{"action":${action}}`, [["X-Webhook-Source", "lab"]]), { hook: "first" }]),
+  hook(`{"action":"go","trigger":${nested(4000, "5")}}`),
   hook('{"action":1,"context":{"deep":[1]}}', [["X-Webhook-Source", ""]]), hook('{"action":2}'), { hook: "first" }, { hook: "first" },
 ];
 
