@@ -93,10 +93,14 @@ impl AutonomousModeStore for Store {
 }
 
 impl DashboardUserProfileStore for Store {
-    fn set_active_persona(&self, chat_id: &str, persona: &str) -> Option<Result<(), AppError>> {
+    fn set_active_persona(
+        &self,
+        chat_id: &sb_js::JsString,
+        persona: &str,
+    ) -> Option<Result<(), AppError>> {
         self.personas
             .borrow_mut()
-            .push((chat_id.to_owned(), persona.to_owned()));
+            .push((chat_id.to_string_lossy(), persona.to_owned()));
         Some(Ok(()))
     }
 }

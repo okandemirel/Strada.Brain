@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use sb_contracts::AppError;
 use sb_js::json::{Object, Value};
-use sb_js::{len16, trim};
+use sb_js::{JsString, trim, trim_units};
 use sb_memory::memory::unified::user_profile_store::{
     AutonomousDefaultOptions, AutonomousModeStore, resolve_autonomous_mode_with_default,
 };
@@ -18,8 +18,8 @@ use super::server_daemon_routes::truthy;
 use super::server_provider_routes::query_identity;
 use super::server_types::{
     DASHBOARD_IDENTITY_MAX_LENGTH, DashboardSoulLoader, DashboardUserProfileStore, RouteContext,
-    SYSTEM_PROFILES, is_dashboard_identity_part_too_long, is_profile_name, object,
-    resolve_dashboard_identity_key, search_params, send_json, send_json_error,
+    SYSTEM_PROFILES, identity_part, is_profile_name, object, search_params, send_json,
+    send_json_error,
 };
 use crate::channels::web::transport::http::{Exchange, Response};
 
@@ -42,9 +42,9 @@ fn texts(items: &[String]) -> Value {
 }
 
 /// A member that is a string.
-fn string(parsed: &Value, name: &str) -> Option<String> {
+fn string(parsed: &Value, name: &str) -> Option<JsString> {
     let member = parsed.as_object().and_then(|body| body.get(name));
-    member.and_then(Value::as_str).map(|s| s.to_string_lossy())
+    member.and_then(Value::as_str).cloned()
 }
 
 /// Reads a body and hands it on when it is truthy. `then` gives the rest of the work.
@@ -142,7 +142,7 @@ fn personality(url: &str, res: &Response, ctx: &RouteContext) -> Result<(), AppE
 
 fn create_profile(ex: &Exchange, loader: Rc<dyn DashboardSoulLoader>) {
     with_parsed(ex, PROFILE_BODY_MAX_BYTES, |parsed, res| async move {
-        let name = string(&parsed, "name").unwrap_or_default();
+        let name = string(&parsed, "name").map_or_else(String::new, |s| s.to_string_lossy());
         let name = trim(&name).to_owned();
         let content = parsed
             .as_object()
@@ -226,8 +226,11 @@ fn switch(
     store: Option<Rc<dyn DashboardUserProfileStore>>,
 ) {
     with_parsed(ex, COMMAND_BODY_MAX_BYTES, |parsed, res| async move {
-        let member = |name: &str| string(&parsed, name).map(|s| trim(&s).to_owned());
-        let profile = member("profile").unwrap_or_default();
+        let member = |name: &str| {
+            let text = string(&parsed, name)?;
+            Some(JsString::from_units(trim_units(text.units()).to_vec()))
+        };
+        let profile = member("profile").map_or_else(String::new, |s| s.to_string_lossy());
         if !is_profile_name(&profile) {
             send_json_error(&res, 400, "Invalid profile name");
             return Ok(());
@@ -236,18 +239,15 @@ fn switch(
         let chat_id = member("chatId").unwrap_or_default();
         let user_id = member("userId");
         let conversation_id = member("conversationId");
-        if len16(&chat_id) > DASHBOARD_IDENTITY_MAX_LENGTH
-            || is_dashboard_identity_part_too_long(user_id.as_deref())
-            || is_dashboard_identity_part_too_long(conversation_id.as_deref())
+        if [Some(&chat_id), user_id.as_ref(), conversation_id.as_ref()]
+            .into_iter()
+            .flatten()
+            .any(|part| part.len() > DASHBOARD_IDENTITY_MAX_LENGTH)
         {
             too_long(&res);
             return Ok(());
         }
-        let identity_key = resolve_dashboard_identity_key(
-            &chat_id,
-            user_id.as_deref(),
-            conversation_id.as_deref(),
-        );
+        let identity_key = identity_part(user_id, conversation_id).unwrap_or(chat_id);
         if let Err(error) = switch_persona(&res, loader.as_ref(), store, &identity_key, &profile) {
             send_json_error(&res, 500, &error.message);
         }
@@ -260,7 +260,7 @@ fn switch_persona(
     res: &Response,
     loader: &dyn DashboardSoulLoader,
     store: Option<Rc<dyn DashboardUserProfileStore>>,
-    identity_key: &str,
+    identity_key: &JsString,
     profile: &str,
 ) -> Result<(), AppError> {
     let available = loader.get_profiles()?;

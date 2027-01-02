@@ -60,7 +60,7 @@ impl WebhookTrigger {
     fn summary(&self) -> Option<Result<JsString, AppError>> {
         let pending = self.pending_events.borrow();
         let first = pending.first()?;
-        let action = match template_units(&first.action, &mut DepthGuard::new(1000)) {
+        let action = match template_units(&first.action, &mut DepthGuard::new(3000)) {
             Ok(action) => action,
             Err(error) => {
                 return Some(Err(AppError {

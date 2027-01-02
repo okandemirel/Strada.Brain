@@ -5,6 +5,7 @@
 
 pub mod daemon;
 pub mod dashboard;
+pub mod replay;
 
 use std::cell::RefCell;
 use std::collections::HashMap;

@@ -352,8 +352,8 @@ impl AutonomousModeStore for Told {
 }
 
 impl DashboardUserProfileStore for Told {
-    fn set_active_persona(&self, chat_id: &str, persona: &str) -> Option<Answer<()>> {
-        let args = vec![chat_id.into(), persona.into()];
+    fn set_active_persona(&self, chat_id: &JsString, persona: &str) -> Option<Answer<()>> {
+        let args = vec![chat_id.clone().into(), persona.into()];
         let set = self.0.ask_if("users.setActivePersona", args)?;
         Some(set.map(|_| ()))
     }
@@ -458,7 +458,7 @@ impl DashboardProviderManager for Told {
     fn set_preference(
         &self,
         chat_id: Value,
-        provider: String,
+        provider: JsString,
         model: Value,
         mode: Option<String>,
     ) -> Later<()> {

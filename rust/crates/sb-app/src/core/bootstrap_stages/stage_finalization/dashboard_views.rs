@@ -399,7 +399,7 @@ impl DashboardProviderManager for Providers {
     fn set_preference(
         &self,
         chat_id: Value,
-        provider: String,
+        provider: sb_js::JsString,
         model: Value,
         selection_mode: Option<String>,
     ) -> LocalFuture<'static, Result<(), AppError>> {
@@ -408,7 +408,7 @@ impl DashboardProviderManager for Providers {
             .and_then(ProviderSelectionMode::parse);
         let set = self
             .0
-            .set_preference_values(&chat_id, &provider, &model, mode);
+            .set_preference_values(&chat_id, &provider.to_string_lossy(), &model, mode);
         Box::pin(std::future::ready(set))
     }
 }

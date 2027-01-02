@@ -20,6 +20,7 @@ use sb_daemon::daemon::security::approval_queue::ApprovalQueue;
 use sb_daemon::daemon::trigger_registry::TriggerRegistry;
 use sb_daemon::daemon::triggers::webhook_trigger::{WebhookRateLimiter, WebhookTrigger};
 use sb_goals::goals::goal_storage::GoalStorage;
+use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_learning::learning::runtime_artifact_manager::RuntimeArtifactManager;
 use sb_learning::learning::storage::learning_storage::LearningStorage;
@@ -280,7 +281,7 @@ pub trait DashboardProviderManager {
     fn set_preference(
         &self,
         chat_id: Value,
-        provider: String,
+        provider: JsString,
         model: Value,
         selection_mode: Option<String>,
     ) -> LocalFuture<'static, Result<(), sb_contracts::AppError>>;
@@ -309,7 +310,7 @@ pub trait DashboardUserProfileStore: AutonomousModeStore {
     /// `None`: the store has no `setActivePersona`.
     fn set_active_persona(
         &self,
-        _chat_id: &str,
+        _chat_id: &JsString,
         _persona: &str,
     ) -> Option<Result<(), sb_contracts::AppError>> {
         None
@@ -319,10 +320,12 @@ pub trait DashboardUserProfileStore: AutonomousModeStore {
 impl DashboardUserProfileStore for UserProfileStore {
     fn set_active_persona(
         &self,
-        chat_id: &str,
+        chat_id: &JsString,
         persona: &str,
     ) -> Option<Result<(), sb_contracts::AppError>> {
-        let written = UserProfileStore::set_active_persona(self, chat_id, persona);
+        // SQLite text is UTF-8: a lone surrogate is bound as U+FFFD.
+        let chat_id = chat_id.to_string_lossy();
+        let written = UserProfileStore::set_active_persona(self, &chat_id, persona);
         Some(written.map_err(|e| sb_contracts::AppError::new(e.to_string())))
     }
 }
@@ -366,6 +369,18 @@ pub fn resolve_dashboard_identity_key(
         }
     }
     chat_id.to_owned()
+}
+
+/// `userId?.trim() || conversationId?.trim()` of a request body, as it was sent.
+pub(super) fn identity_part(
+    user_id: Option<JsString>,
+    conversation_id: Option<JsString>,
+) -> Option<JsString> {
+    [user_id, conversation_id]
+        .into_iter()
+        .flatten()
+        .map(|part| JsString::from_units(sb_js::trim_units(part.units()).to_vec()))
+        .find(|part| !part.is_empty())
 }
 
 pub fn is_dashboard_identity_part_too_long(value: Option<&str>) -> bool {

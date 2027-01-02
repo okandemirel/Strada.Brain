@@ -27,7 +27,7 @@ use super::server_daemon_control_routes::COMMAND_BODY_MAX_BYTES;
 use super::server_daemon_routes::{template, truthy};
 use super::server_types::{
     DASHBOARD_IDENTITY_MAX_LENGTH, DashboardProviderManager, RouteContext, VALID_ROUTING_PRESETS,
-    answer, is_dashboard_identity_part_too_long, is_provider_name, object,
+    answer, identity_part, is_dashboard_identity_part_too_long, is_provider_name, object,
     resolve_dashboard_identity_key, search_params, send_json, send_json_error,
 };
 use crate::channels::web::transport::http::{Exchange, Response};
@@ -307,14 +307,14 @@ fn switch(ex: &Exchange, ctx: &Rc<RouteContext>) {
         let available = manager.list_available().map_err(thrown)?;
         let known = provider
             .as_str()
-            .is_some_and(|wanted| available.iter().any(|p| text(p, "name") == Some(wanted)));
-        if !known {
+            .filter(|wanted| available.iter().any(|p| text(p, "name") == Some(*wanted)));
+        let Some(known) = known.cloned() else {
             let mut error = JsString::from("Provider \"");
             error.push(&template(provider).map_err(thrown)?);
             error.push_str("\" is not available");
             send_json(res, &object([("error", error.into())]), 400);
             return Ok(());
-        }
+        };
         let hard = text(&parsed, "selectionMode").is_some_and(|m| {
             m.units()
                 .iter()
@@ -336,24 +336,19 @@ fn switch(ex: &Exchange, ctx: &Rc<RouteContext>) {
             trimmable("conversationId", field("conversationId"))?
         };
         // `userId?.trim() || conversationId?.trim() || chatId`.
-        let identity_key = [user_id, conversation_id]
-            .into_iter()
-            .flatten()
-            .map(|part| JsString::from_units(sb_js::trim_units(part.units()).to_vec()))
-            .find(|part| !part.is_empty())
-            .map_or_else(|| chat_id.clone(), Value::String);
+        let identity_key =
+            identity_part(user_id, conversation_id).map_or_else(|| chat_id.clone(), Value::String);
         let set = manager.set_preference(
             identity_key,
-            template(provider).map_err(thrown)?.to_string_lossy(),
+            known.clone(),
             field("model").cloned().unwrap_or(Value::Undefined),
             Some(selection_mode.to_owned()),
         );
-        let provider = template(provider).map_err(thrown)?;
         match set.await {
             Ok(()) => {
                 let body = object([
                     ("success", Value::Bool(true)),
-                    ("provider", provider.into()),
+                    ("provider", known.into()),
                     ("model", field("model").cloned().unwrap_or(Value::Null)),
                     ("selectionMode", selection_mode.into()),
                 ]);
