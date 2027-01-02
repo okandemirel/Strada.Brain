@@ -25,7 +25,6 @@ use crate::net::http1::{Dialect, Framing, Head, read_head};
 use crate::net::socks;
 use crate::net::thrown::{ErrorInfo, Thrown};
 use crate::net::url::Parts;
-use crate::net::warn_if_unchecked;
 
 use crate::net::tls::{self, TlsTrust};
 
@@ -599,7 +598,7 @@ impl Client {
         let port = url.port_or_default();
         let lookup = self.lookup();
         if secure || proxy.is_some_and(|proxy| proxy.url.scheme == "https") {
-            warn_if_unchecked();
+            crate::net::warn_if_unchecked();
         }
         let Some(proxy) = proxy else {
             let addresses = lookup.addresses(host).await?;
