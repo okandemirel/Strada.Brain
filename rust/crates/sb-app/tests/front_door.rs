@@ -71,7 +71,7 @@ fn run(mut command: Command, stdin: &[u8]) -> Ran {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let guard = spawning();
-    let mut child = command.spawn().unwrap();
+    let mut child = common::spawn(&mut command).unwrap();
     drop(guard);
     let pid = child.id();
     // A program that leaves without reading is not a failure of this test.
@@ -277,7 +277,7 @@ fn a_ported_command_leaves_a_pipe_blocking_as_it_found_it() {
         .stdout(writer.try_clone().unwrap())
         .stderr(writer.try_clone().unwrap());
     let guard = spawning();
-    let mut child = command.spawn().unwrap();
+    let mut child = common::spawn(&mut command).unwrap();
     drop(guard);
     assert!(child.wait().unwrap().success());
     // SAFETY: reads the status flags of a descriptor `writer` keeps open.
@@ -305,7 +305,7 @@ fn signalled(
         .stdin(Stdio::null())
         .stdout(Stdio::piped());
     let guard = spawning();
-    let mut child = command.spawn().unwrap();
+    let mut child = common::spawn(&mut command).unwrap();
     drop(guard);
     let mut said = BufReader::new(child.stdout.take().unwrap());
     let mut ready = String::new();
@@ -401,7 +401,7 @@ fn on_terminal(
             Ok(())
         });
     }
-    let mut child = command.spawn().unwrap();
+    let mut child = common::spawn(&mut command).unwrap();
     drop(command);
     drop(guard);
 
@@ -505,4 +505,23 @@ fn through_a_linked_folder_the_door_names_the_resolved_install() {
         ran.status.code()
     });
     assert_eq!(seen, [Some(0), Some(0)]);
+}
+
+/// Linux refuses to run a file that is open for writing; where it does not, this only starts it.
+#[test]
+fn a_program_that_is_still_open_for_writing_is_started_once_it_is_closed() {
+    let install = install();
+    let open = fs::File::options()
+        .append(true)
+        .open(install.program())
+        .unwrap();
+    let closer = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        drop(open);
+    });
+    let mut command = install.command(Front::Door);
+    command.args(["echo"]);
+    let ran = run(command, b"");
+    assert!(ran.stdout.starts_with(b"{\"pid\":"), "{:?}", ran.status);
+    closer.join().unwrap();
 }

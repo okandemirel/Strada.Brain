@@ -77,7 +77,8 @@ later unit. No case of this file is left.
   `scenarios.json`, must be run there. A script without a shebang has no macOS recording: the port
   answers `spawn ENOEXEC`, as libuv's `posix_spawn` does. libuv also closes every other
   descriptor there; the port does not.
-- The real refused-signal case needs root on Linux and returns early otherwise.
+- The real refused-signal case needs root on Linux and returns early otherwise. It was run as root
+  on Linux on 2 January 2027 (W12-APP1) and passed.
 - Doubled names in the inherited environment: Node's answer was observed; no test covers the port.
 - One child's events arrive in one pass, with no microtask turn between them. No case was found
   where that shows.

@@ -1,4 +1,5 @@
-//! `core/setup-env-reload.test.ts`, and the refusal of an encrypted `.env.vault`.
+//! `core/setup-env-reload.test.ts`, and the refusal of an encrypted `.env.vault`. The cases that
+//! ask for the daemon mode are in `sb-instance`, which has it.
 
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
@@ -9,14 +10,6 @@ use sb_config::core::setup_env_reload::{ReloadEnvOptions, reload_env_after_setup
 use sb_config::dotenv::EncryptedVault;
 use sb_log::runtime_paths::Env;
 use sb_replay::TempDir;
-
-/// `shouldEnableDaemonMode` of `core/daemon-mode.ts`, which another unit ports.
-fn should_enable_daemon_mode(daemon_flag: bool, env: &Env) -> bool {
-    daemon_flag
-        || env
-            .get("STRADA_DAEMON_ENABLED")
-            .is_none_or(|v| v != "false")
-}
 
 fn env(pairs: &[(&str, &str)]) -> Env {
     pairs
@@ -43,18 +36,6 @@ fn reload(path: &str, env: &mut Env, removed: &[&str]) -> Result<(), EncryptedVa
 }
 
 #[test]
-fn flips_should_enable_daemon_mode_back_on_when_the_new_env_omits_the_key() {
-    let dir = TempDir::new().unwrap();
-    let mut found = env(&[("STRADA_DAEMON_ENABLED", "false"), ("UNRELATED", "keep")]);
-    let path = env_file(&dir, "UNITY_PROJECT_PATH=/tmp/x\n");
-    assert!(!should_enable_daemon_mode(false, &found));
-    reload(&path, &mut found, &[]).unwrap();
-    assert!(should_enable_daemon_mode(false, &found));
-    assert_eq!(found.get("UNRELATED").unwrap(), "keep");
-    assert_eq!(found.get("UNITY_PROJECT_PATH").unwrap(), "/tmp/x");
-}
-
-#[test]
 fn drops_the_keys_the_save_removed_from_the_file() {
     let dir = TempDir::new().unwrap();
     let mut found = env(&[("OPENAI_API_KEY", "sk-removed"), ("KEEP", "yes")]);
@@ -63,25 +44,6 @@ fn drops_the_keys_the_save_removed_from_the_file() {
     assert_eq!(found.get("OPENAI_API_KEY"), None);
     assert_eq!(found.get("KIMI_API_KEY").unwrap(), "sk-kimi");
     assert_eq!(found.get("KEEP").unwrap(), "yes");
-}
-
-#[test]
-fn applies_an_explicit_true_written_by_the_wizard_over_a_stale_false() {
-    let dir = TempDir::new().unwrap();
-    let mut found = env(&[("STRADA_DAEMON_ENABLED", "false")]);
-    let path = env_file(&dir, "STRADA_DAEMON_ENABLED=true\n");
-    reload(&path, &mut found, &[]).unwrap();
-    assert!(should_enable_daemon_mode(false, &found));
-}
-
-#[test]
-fn keeps_an_explicit_opt_out_written_by_the_wizard() {
-    let dir = TempDir::new().unwrap();
-    let mut found = env(&[("STRADA_DAEMON_ENABLED", "true")]);
-    let path = env_file(&dir, "STRADA_DAEMON_ENABLED=false\n");
-    reload(&path, &mut found, &[]).unwrap();
-    assert!(!should_enable_daemon_mode(false, &found));
-    assert!(should_enable_daemon_mode(true, &found));
 }
 
 #[test]

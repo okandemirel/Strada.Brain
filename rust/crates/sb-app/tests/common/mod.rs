@@ -6,6 +6,7 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::PathBuf;
+use std::process::{Child, Command};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use sb_replay::TempDir;
@@ -118,6 +119,21 @@ impl Screen {
     }
 }
 
+/// `command.spawn()`, asked again while the system answers that the program is busy
+/// (`ETXTBSY`): a child that another thread forked holds the file this process wrote until it
+/// has run its own program.
+pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
+    for _ in 0..100 {
+        match command.spawn() {
+            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            spawned => return spawned,
+        }
+    }
+    command.spawn()
+}
+
 /// An install of this package in a folder of its own, holding the built binary.
 pub struct Install {
     pub dir: TempDir,
@@ -127,7 +143,9 @@ impl Install {
     pub fn new() -> Self {
         let dir = TempDir::new().unwrap();
         fs::write(dir.join("package.json"), "{\"name\":\"strada-brain\"}").unwrap();
-        fs::copy(env!("CARGO_BIN_EXE_strada"), dir.join("strada-rs")).unwrap();
+        // Under another name first: nothing looks for it there while it is written.
+        fs::copy(env!("CARGO_BIN_EXE_strada"), dir.join("strada-rs.new")).unwrap();
+        fs::rename(dir.join("strada-rs.new"), dir.join("strada-rs")).unwrap();
         fs::create_dir(dir.join("scripts")).unwrap();
         Install { dir }
     }
