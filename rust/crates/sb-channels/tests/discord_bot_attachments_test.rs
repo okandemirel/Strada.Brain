@@ -14,7 +14,6 @@ use sb_campaign::campaign::campaign_intake::{CampaignIntent, detect_campaign_int
 use sb_channels::channels::discord::bot::DiscordChannel;
 use sb_channels::channels::discord::bot::client::MessageAttachment;
 use sb_contracts::channels::channel_messages_interface::{AttachmentType, IncomingMessage};
-use sb_js::JsString;
 
 const CAPTION: &str = "build the game in this GDD";
 
@@ -79,7 +78,7 @@ fn a_shared_pdf_gdd_reaches_intake_with_its_bytes_so_the_campaign_builds_that_do
         // Without the bytes this was `gdd-from-docs`: a different game.
         assert!(matches!(
             detect_campaign_intent(&got[0]).unwrap(),
-            Some(CampaignIntent::GddAttachment { source_name, .. }) if source_name == JsString::from("PacMan_GDD.pdf")
+            Some(CampaignIntent::GddAttachment { source_name, .. }) if source_name == "PacMan_GDD.pdf"
         ));
     });
 }

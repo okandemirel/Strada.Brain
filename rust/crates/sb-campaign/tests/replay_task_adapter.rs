@@ -1,6 +1,8 @@
 //! The campaign's view of the real task manager: what its four settlement listeners hear, and
 //! what each of its calls returns (`W12-CAMP1/record-tasks.ts`).
 
+#![allow(clippy::unwrap_used)]
+
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
