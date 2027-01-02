@@ -433,7 +433,8 @@ const into = (s: string): string => s.split("$W").join(W);
 for (const [kind, name, content] of tree) {
   const at = path.join(W, name);
   if (kind === "dir") fs.mkdirSync(at, { recursive: true });
-  else if (kind === "file") fs.writeFileSync(at, into(content!));
+  // With `/`: the owner records are JSON, where a `\` would start an escape.
+  else if (kind === "file") fs.writeFileSync(at, content!.split("$W").join(W.replaceAll("\\", "/")));
   else fs.symlinkSync(content!, at);
 }
 add("tree", { tree }, () => null);

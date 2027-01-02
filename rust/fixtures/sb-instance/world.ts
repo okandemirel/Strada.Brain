@@ -27,6 +27,9 @@ const logger = {
   debug: (message: string, meta: unknown) => logs.push(["debug", message, JSON.parse(JSON.stringify(meta))]),
 } as never;
 
+// The Windows recorder's narrowed PATH leaves out the PowerShell that tells when a process started.
+if (process.platform === "win32") process.env.PATH += `;${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0`;
+
 export function world() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "sbi-")));
   /** The root spelled from the working directory, whatever that is. */
@@ -190,7 +193,12 @@ export function world() {
       case "symlink": {
         const path = at(args[0] as string);
         mkdirSync(dirname(path), { recursive: true });
-        symlinkSync(fill(args[1] as string), path);
+        // Windows asks the target its kind, which a link to itself has none of.
+        try {
+          symlinkSync(fill(args[1] as string), path);
+        } catch {
+          symlinkSync(fill(args[1] as string), path, "file");
+        }
         break;
       }
       case "roots":
