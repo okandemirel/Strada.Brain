@@ -513,7 +513,7 @@ fn maps_only_tool_finished_to_tool_result() {
         heartbeat(),
         EmittableEvent::ToolFinished {
             tool_name: "edit_file".to_owned(),
-            tool_call_id: "tc-1".to_owned(),
+            tool_call_id: "tc-1".into(),
             success: false,
             error_category: Some("fs".to_owned()),
             touched_files: None,

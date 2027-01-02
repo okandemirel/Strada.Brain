@@ -50,7 +50,9 @@ fn ran(world: &World) -> Vec<Vec<String>> {
 fn started(world: &World) -> Vec<String> {
     let seen = world.seen.borrow();
     let ids = seen.events.iter().filter_map(|e| match e {
-        EmittableEvent::ToolStarted { tool_call_id, .. } => Some(tool_call_id.clone()),
+        EmittableEvent::ToolStarted { tool_call_id, .. } => {
+            Some(tool_call_id.as_str().unwrap().to_string_lossy())
+        }
         _ => None,
     });
     ids.collect()
@@ -59,7 +61,9 @@ fn started(world: &World) -> Vec<String> {
 fn finished(world: &World) -> Vec<String> {
     let seen = world.seen.borrow();
     let ids = seen.events.iter().filter_map(|e| match e {
-        EmittableEvent::ToolFinished { tool_call_id, .. } => Some(tool_call_id.clone()),
+        EmittableEvent::ToolFinished { tool_call_id, .. } => {
+            Some(tool_call_id.as_str().unwrap().to_string_lossy())
+        }
         _ => None,
     });
     ids.collect()
@@ -215,7 +219,10 @@ fn b5_a_refused_write_leaves_nothing_behind() {
     let trace: Vec<_> = result
         .tool_trace
         .iter()
-        .map(|t| (t.tool_call_id.clone().unwrap(), t.success))
+        .map(|t| {
+            let id = t.tool_call_id.as_ref().and_then(Value::as_str).unwrap();
+            (id.to_string_lossy(), t.success)
+        })
         .collect();
     assert_eq!(trace, [("tc-1".to_owned(), true)]);
     assert_eq!(finished(&world), started(&world));
@@ -250,7 +257,10 @@ fn b6_a_replanning_write_is_refused() {
         .iter()
         .map(|t| t.tool_call_id.clone().unwrap())
         .collect();
-    assert_eq!(ids, ["tc-1", "tc-2", "tc-3", "tc-replan-read"]);
+    assert_eq!(
+        ids,
+        ["tc-1", "tc-2", "tc-3", "tc-replan-read"].map(Value::from)
+    );
     let steps = result.terminal_state.unwrap().step_results;
     assert_eq!(
         steps.iter().map(|s| &s.tool_name).collect::<Vec<_>>(),

@@ -63,7 +63,7 @@ pub fn worker_result_from_value(value: &Value) -> Option<WorkerRunResult> {
             .iter()
             .map(|entry| WorkerToolTrace {
                 tool_name: word(entry, "toolName"),
-                tool_call_id: maybe_word(entry, "toolCallId"),
+                tool_call_id: entry.get("toolCallId").cloned(),
                 success: entry.get("success").and_then(Value::as_bool) == Some(true),
                 summary: text(entry, "summary"),
                 timestamp: number(entry, "timestamp"),

@@ -1308,7 +1308,7 @@ fn result_value(r: &AgentRunResult) -> Value {
         .map(|t| {
             object(vec![
                 ("toolName", Some(s(&t.tool_name))),
-                ("toolCallId", t.tool_call_id.as_deref().map(s)),
+                ("toolCallId", t.tool_call_id.clone()),
                 ("success", Some(Value::Bool(t.success))),
                 ("summary", Some(js(&t.summary))),
                 ("args", t.args.as_ref().map(js)),

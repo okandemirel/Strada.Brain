@@ -627,7 +627,7 @@ impl ToolPort for Port {
             trace.push(ToolTurnRow {
                 row: ToolTraceRow {
                     tool_name: c.name.to_string(),
-                    tool_call_id: c.id.as_str().unwrap().to_string_lossy(),
+                    tool_call_id: c.id.clone(),
                     success,
                     args: None,
                     result_text: None,

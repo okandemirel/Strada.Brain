@@ -839,7 +839,7 @@ fn row(name: &str, id: &str, success: bool, result: Option<&str>) -> ToolTraceRo
         tool_name: name.to_owned(),
         success,
         args: None,
-        tool_call_id: id.to_owned(),
+        tool_call_id: id.into(),
         result_text: result.map(JsString::from),
     }
 }
@@ -891,8 +891,8 @@ fn carries_the_providers_tool_call_id_onto_the_trace_row() {
         Some("3 of 40 tests failed"),
     )]);
     assert_eq!(
-        out.tool_trace[0].tool_call_id.as_deref(),
-        Some("toolu_01ABC")
+        out.tool_trace[0].tool_call_id,
+        Some(Value::from("toolu_01ABC"))
     );
 }
 

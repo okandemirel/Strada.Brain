@@ -1,6 +1,7 @@
 //! `agent-core/events/agent-event.ts`: the one typed stream of a run.
 
 use sb_js::JsString;
+use sb_js::json::Value;
 use sb_rt::CancelReason;
 
 use crate::agent_core::runner::agent_runner::TerminalStatus;
@@ -83,7 +84,7 @@ pub enum EmittableEvent {
     },
     ModelToolCall {
         tool_name: String,
-        tool_call_id: String,
+        tool_call_id: Value,
     },
     ModelCallFinished {
         stop_reason: StopReason,
@@ -92,11 +93,11 @@ pub enum EmittableEvent {
     },
     ToolStarted {
         tool_name: String,
-        tool_call_id: String,
+        tool_call_id: Value,
     },
     ToolFinished {
         tool_name: String,
-        tool_call_id: String,
+        tool_call_id: Value,
         success: bool,
         error_category: Option<String>,
         touched_files: Option<Vec<String>>,

@@ -11,7 +11,7 @@ use sb_contracts::agents::providers::billed_call::{ServedUsage, ServedUsageSink}
 use sb_contracts::agents::supervisor::supervisor_types::{ToolTraceRow, WorkerUsageEvent};
 use sb_contracts::traits::ParentRun;
 use sb_goals::goals::decomposition_usage::report_failed_attempt_usage;
-use sb_js::json::{Value, stringify};
+use sb_js::json::Value;
 use sb_js::jsre::RegExp;
 use sb_kernel::agent_core::control::failure_ledger::{FailureLedger, RunVerdict, VerdictInput};
 use sb_kernel::agent_core::control::policy::RunBudgetPolicy;
@@ -631,7 +631,7 @@ async fn tool_turn(
     for call in &calls.runnable {
         run.emit(EmittableEvent::ToolStarted {
             tool_name: call.name.to_string(),
-            tool_call_id: event_call_id(&call.id)?,
+            tool_call_id: call.id.clone(),
         });
     }
     let params = ExecuteToolCallsParams {
@@ -834,14 +834,4 @@ async fn stop_at_boundary(run: &mut Loop, verdict: &RunVerdict) -> Result<Next, 
     let reason = run.terminal_reason.clone().unwrap_or_default();
     run.emit(EmittableEvent::RunEnding { reason });
     Ok(Next::End)
-}
-
-/// The id of a call as the event carries it: a text as it is (which it is as a rule), any other
-/// value as its JSON text, an absent one as empty.
-fn event_call_id(id: &Value) -> Result<String, AppError> {
-    match id {
-        Value::String(text) => Ok(text.to_string_lossy()),
-        Value::Undefined => Ok(String::new()),
-        other => stringify(other).map_err(|e| AppError::new(e.message)),
-    }
 }

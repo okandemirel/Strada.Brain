@@ -650,7 +650,7 @@ fn event(body: &Value) -> AgentEvent {
         },
         "model.tool_call" => E::ModelToolCall {
             tool_name: s("toolName"),
-            tool_call_id: s("toolCallId"),
+            tool_call_id: s("toolCallId").into(),
         },
         "model.call.finished" => E::ModelCallFinished {
             stop_reason: StopReason::parse(&s("stopReason")).unwrap(),
@@ -659,11 +659,11 @@ fn event(body: &Value) -> AgentEvent {
         },
         "tool.started" => E::ToolStarted {
             tool_name: s("toolName"),
-            tool_call_id: s("toolCallId"),
+            tool_call_id: s("toolCallId").into(),
         },
         "tool.finished" => E::ToolFinished {
             tool_name: s("toolName"),
-            tool_call_id: s("toolCallId"),
+            tool_call_id: s("toolCallId").into(),
             success: b("success"),
             error_category: None,
             touched_files: None,

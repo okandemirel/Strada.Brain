@@ -57,11 +57,7 @@ pub fn trace_rows(tool_calls: &[ToolCall], tool_results: &[ToolResult]) -> Vec<T
                     tool_name: call.name.to_string(),
                     success: !failed,
                     args: record_tool_args(Some(&call.input)).map(|a| JsString::from(a.as_str())),
-                    tool_call_id: call
-                        .id
-                        .as_str()
-                        .map(JsString::to_string_lossy)
-                        .unwrap_or_default(),
+                    tool_call_id: call.id.clone(),
                     result_text: Some(
                         result.map_or_else(JsString::new, |r| r.content.slice(0, Some(4000))),
                     ),

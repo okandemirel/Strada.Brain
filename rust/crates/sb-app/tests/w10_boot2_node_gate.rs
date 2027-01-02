@@ -182,7 +182,7 @@ fn called(tool: &str, input: &[(&str, &str)]) -> WorkerToolTrace {
     let input = Value::Object(given);
     WorkerToolTrace {
         tool_name: tool.to_owned(),
-        tool_call_id: Some("tc-1".to_owned()),
+        tool_call_id: Some("tc-1".into()),
         success: true,
         summary: "done".into(),
         timestamp: 0.0,

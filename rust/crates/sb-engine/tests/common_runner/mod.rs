@@ -434,7 +434,10 @@ fn body(event: &EmittableEvent) -> Value {
         | E::ToolStarted {
             tool_name,
             tool_call_id,
-        } => obj([("toolName", s(tool_name)), ("toolCallId", s(tool_call_id))]),
+        } => obj([
+            ("toolName", s(tool_name)),
+            ("toolCallId", tool_call_id.clone()),
+        ]),
         E::ModelCallFinished {
             stop_reason,
             empty,
@@ -452,7 +455,7 @@ fn body(event: &EmittableEvent) -> Value {
             touched_files,
         } => obj([
             ("toolName", s(tool_name)),
-            ("toolCallId", s(tool_call_id)),
+            ("toolCallId", tool_call_id.clone()),
             ("success", Value::Bool(*success)),
             ("errorCategory", undef(error_category.as_deref())),
             (
@@ -1150,7 +1153,7 @@ impl ToolPort for Port {
                     ToolTurnRow {
                         row: ToolTraceRow {
                             tool_name: c.name.to_string(),
-                            tool_call_id: c.id.as_str().unwrap().to_string_lossy(),
+                            tool_call_id: c.id.clone(),
                             success: !bad,
                             args: text(&a, "args"),
                             result_text: text(&a, "resultText"),
@@ -1339,7 +1342,7 @@ impl TerminalPort for Port {
         let trace = list(p.tool_trace.iter().map(|t| {
             obj([
                 ("toolName", s(&t.tool_name)),
-                ("toolCallId", s(&t.tool_call_id)),
+                ("toolCallId", t.tool_call_id.clone()),
                 ("success", Value::Bool(t.success)),
                 ("args", t.args.as_ref().map_or(Value::Undefined, js)),
                 (

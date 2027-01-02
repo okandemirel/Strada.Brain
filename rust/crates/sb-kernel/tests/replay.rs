@@ -880,7 +880,7 @@ fn body_of(v: &Value) -> EmittableEvent {
         },
         "tool.finished" => EmittableEvent::ToolFinished {
             tool_name: "edit".to_owned(),
-            tool_call_id: "c".to_owned(),
+            tool_call_id: "c".into(),
             success: flag(v, "success"),
             error_category: present(v, "errorCategory").map(|_| text(v, "errorCategory")),
             touched_files: None,
@@ -1285,7 +1285,7 @@ fn bridge(input: &Value) -> Value {
     let sink = create_learning_bridge_sink("session", learned.clone());
     let finished = EmittableEvent::ToolFinished {
         tool_name: "edit".to_owned(),
-        tool_call_id: "c".to_owned(),
+        tool_call_id: "c".into(),
         success: flag(input, "success"),
         error_category: present(input, "category").map(|_| text(input, "category")),
         touched_files: None,

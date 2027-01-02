@@ -1937,9 +1937,9 @@ fn session_answers_every_call_in_order() {
         assert_eq!(
             turn.trace
                 .iter()
-                .map(|t| t.row.tool_call_id.as_str())
+                .map(|t| t.row.tool_call_id.clone())
                 .collect::<Vec<_>>(),
-            ["tc-r0", "tc-r1"]
+            ["tc-r0", "tc-r1"].map(Value::from)
         );
         assert_eq!(
             turn.advanced_state

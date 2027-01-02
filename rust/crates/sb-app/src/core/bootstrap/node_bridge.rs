@@ -192,7 +192,9 @@ fn prompt_with_tools(params: &NodeBridgeParams, task: &JsString, prompt: JsStrin
     concat(&[&prompt, &JsString::from(block)])
 }
 
-fn tool_results(worker: Option<&WorkerRunResult>) -> Vec<ToolResult> {
+/// The trace as the node's tool results. A row's id is `t.toolCallId?.trim() || `trace-${i}``,
+/// which throws on an id that is neither a text nor nullish.
+fn tool_results(worker: Option<&WorkerRunResult>) -> Result<Vec<ToolResult>, AppError> {
     let trace = worker.map(|w| w.tool_trace.as_slice()).unwrap_or_default();
     trace
         .iter()
@@ -203,18 +205,24 @@ fn tool_results(worker: Option<&WorkerRunResult>) -> Vec<ToolResult> {
                 out.insert("toolName", Value::from(t.tool_name.as_str()));
                 out
             });
-            let id = t
-                .tool_call_id
-                .as_deref()
-                .map(sb_js::trim)
-                .filter(|id| !id.is_empty())
-                .map_or_else(|| format!("trace-{i}"), str::to_owned);
-            ToolResult {
+            let id = match &t.tool_call_id {
+                Some(Value::String(text)) => sb_js::trim(&text.to_string_lossy()).to_owned(),
+                None | Some(Value::Null | Value::Undefined) => String::new(),
+                Some(_) => {
+                    return Err(AppError::new("t.toolCallId?.trim is not a function"));
+                }
+            };
+            let id = if id.is_empty() {
+                format!("trace-{i}")
+            } else {
+                id
+            };
+            Ok(ToolResult {
                 tool_call_id: Value::from(id.as_str()),
                 content: t.summary.clone(),
                 is_error: Some(!t.success),
                 metadata,
-            }
+            })
         })
         .collect()
 }
@@ -483,13 +491,14 @@ async fn attempt(
         let reason = w.reason.as_ref().map(JsString::to_string_lossy);
         terminal_key_of(reason.as_deref(), Some(status), None)
     });
+    let traced_results = tool_results(worker)?;
     let base = |status, output, blocked_reason| NodeResult {
         node_id: node_id.clone(),
         status,
         output,
         blocked_reason,
         artifacts: artifacts(worker),
-        tool_results: tool_results(worker),
+        tool_results: traced_results.clone(),
         provider: worker
             .map(|w| w.provider.clone())
             .or_else(|| node.assigned_provider.clone())

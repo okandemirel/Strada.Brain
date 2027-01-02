@@ -1021,7 +1021,7 @@ fn projection(input: &Value) -> Value {
             tool_name: text(t, "toolName").unwrap(),
             success: flag(t, "success"),
             args: js_text(t, "args"),
-            tool_call_id: text(t, "toolCallId").unwrap(),
+            tool_call_id: text(t, "toolCallId").unwrap().into(),
             result_text: js_text(t, "resultText"),
         })
         .collect();

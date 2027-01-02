@@ -5,6 +5,8 @@ use sb_js::number::number_to_string;
 
 use crate::agents::providers::provider_core_interface::UserContent;
 use crate::channels::channel_messages_interface::Attachment;
+use sb_js::json::Value;
+
 use crate::str_union::str_union;
 
 pub use crate::agents::multi::workspace_lease_manager::WorkspaceLease;
@@ -13,7 +15,7 @@ pub use crate::agents::multi::workspace_lease_manager::WorkspaceLease;
 pub struct WorkerToolTrace {
     pub tool_name: String,
     /// The provider's own tool-call id, when the spine had one.
-    pub tool_call_id: Option<String>,
+    pub tool_call_id: Option<Value>,
     pub success: bool,
     pub summary: JsString,
     pub timestamp: f64,
@@ -28,7 +30,7 @@ pub struct ToolTraceRow {
     pub tool_name: String,
     pub success: bool,
     pub args: Option<JsString>,
-    pub tool_call_id: String,
+    pub tool_call_id: Value,
     pub result_text: Option<JsString>,
 }
 
