@@ -15,7 +15,7 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use sb_js::date::{self, Zone};
 use sb_js::json::{Object, Value};
-use sb_js::{JsError, JsString, path};
+use sb_js::{ErrorKind, JsError, JsString, path};
 
 use crate::node_fs;
 use crate::patient::Patient;
@@ -44,7 +44,7 @@ impl Level {
 }
 
 /// The place of a configured level among winston's npm levels; an unknown name has none, and
-/// then nothing is logged.
+/// then nothing is logged. The empty one is no level at all, see [`Logger::log`].
 fn priority(level: &str) -> Option<u8> {
     ["error", "warn", "info", "http", "verbose", "debug", "silly"]
         .iter()
@@ -162,6 +162,8 @@ struct Sinks {
 
 pub struct Logger {
     priority: Option<u8>,
+    /// Configured with the empty name.
+    unnamed: bool,
     clock: Clock,
     zone: &'static Zone,
     sinks: Mutex<Sinks>,
@@ -172,6 +174,7 @@ impl Logger {
         let file = file::RotatingFile::open(config.file)?;
         Ok(Self {
             priority: priority(&config.level),
+            unnamed: config.level.is_empty(),
             clock: config.clock,
             zone: config.zone,
             sinks: Mutex::new(Sinks {
@@ -207,7 +210,9 @@ impl Logger {
     /// `logger.info(message, meta)`; `meta: None` is the call with the message alone. The error
     /// is what the original throws into the caller, and nothing is written then: the
     /// `RangeError` of redaction on multi-megabyte text, or the `TypeError` of a `meta.message`
-    /// that has no text. A sink that cannot be written loses the line and fails nothing.
+    /// that has no text. A logger whose configured level is the empty text throws at every call:
+    /// its format drops the line, and its console, left without a level to compare, colours what
+    /// is left. A sink that cannot be written loses the line and fails nothing.
     ///
     /// # Panics
     ///
@@ -223,6 +228,12 @@ impl Logger {
         if !self.is_enabled(level) {
             if let Some(meta) = &meta {
                 record::joined(&message, meta, self.zone)?;
+            }
+            if self.unnamed {
+                return Err(JsError {
+                    kind: ErrorKind::TypeError,
+                    message: "colors[Colorizer.allColors[lookup]] is not a function".to_owned(),
+                });
             }
             return Ok(());
         }

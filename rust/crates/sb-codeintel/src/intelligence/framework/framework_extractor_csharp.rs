@@ -76,7 +76,7 @@ impl CSharpFrameworkExtractor {
     ///
     /// # Errors
     ///
-    /// A source folder that cannot be resolved, or a glob that throws.
+    /// A source folder that cannot be resolved, a glob that throws, or a logger that does.
     pub async fn extract(self) -> Result<FrameworkApiSnapshot, JsError> {
         let logger = get_logger_safe();
         // Each file call of the original is answered on a later turn of its loop.
@@ -112,12 +112,12 @@ impl CSharpFrameworkExtractor {
             let ast = match ast {
                 Ok(ast) => ast,
                 Err(message) => {
-                    let _ = logger.debug(format!("Skipping {shown}: {message}"), None);
+                    logger.debug(format!("Skipping {shown}: {message}"), None)?;
                     continue;
                 }
             };
             if let Some(skipped) = &ast.not_parsed {
-                let _ = logger.warn(
+                logger.warn(
                     format!(
                         "Framework extraction did not parse {shown}: {} ({} > {} bytes); its types are absent from the snapshot",
                         NotParsed::REASON,
@@ -125,7 +125,7 @@ impl CSharpFrameworkExtractor {
                         skipped.limit
                     ),
                     None,
-                );
+                )?;
                 continue;
             }
             parsed += 1;

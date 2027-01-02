@@ -129,7 +129,7 @@ impl McpFrameworkExtractor {
             let content = match read {
                 Ok(content) => content,
                 Err(e) => {
-                    let _ = logger.debug(format!("Skipping {rel}: {}", e.message), None);
+                    logger.debug(format!("Skipping {rel}: {}", e.message), None)?;
                     continue;
                 }
             };
