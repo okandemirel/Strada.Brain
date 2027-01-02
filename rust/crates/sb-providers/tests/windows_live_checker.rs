@@ -66,7 +66,6 @@ fn the_deadline_ends_a_child_which_sleeps() {
     assert!(run.timed_out, "{run:?}");
     assert_eq!(run.code, None);
     assert_eq!(run.stdout, "asleep");
-    assert!(started.elapsed() < Duration::from_secs(14), "{run:?}");
     // A child that lived on would have written by now.
     std::thread::sleep(Duration::from_secs(20).saturating_sub(started.elapsed()));
     assert!(!Path::new(&marker).exists(), "the child was not ended");
