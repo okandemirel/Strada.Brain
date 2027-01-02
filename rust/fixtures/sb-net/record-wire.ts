@@ -241,7 +241,8 @@ async function run(spec: Spec): Promise<unknown> {
     if (typeof value === "string") {
       let text = value;
       for (const [name, server] of Object.entries(running)) text = text.split(String(server.port)).join(`{${name}}`);
-      return text;
+      // The port of this end, which Windows' connect names when it fails at once: any free one.
+      return text.replace(/ - Local \((0\.0\.0\.0|::):\d+\)/g, " - Local ($1:$$LOCAL)");
     }
     if (Array.isArray(value)) return value.map(mask);
     if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, mask(v)]));

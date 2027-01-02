@@ -270,17 +270,7 @@ pub fn replay(cases: &[Case], mut run: impl FnMut(&Case) -> Outcome) -> Report {
 /// As [`load`], and for a case of the other file that the fixture does not have.
 pub fn load_here(path: &Path) -> Result<Vec<Case>, LoadError> {
     let mut cases = load(path)?;
-    let own = if cfg!(target_os = "macos") {
-        Some("macos.json")
-    } else if cfg!(windows) {
-        Some("windows.json")
-    } else {
-        None
-    };
-    if let Some(own) = own
-        .map(|end| path.with_extension(end))
-        .filter(|own| exists(own))
-    {
+    if let Some(own) = own_recording(path) {
         for own in load(&own)? {
             match cases.iter_mut().find(|case| case.name == own.name) {
                 Some(case) => *case = own,
@@ -294,6 +284,31 @@ pub fn load_here(path: &Path) -> Result<Vec<Case>, LoadError> {
         }
     }
     Ok(cases)
+}
+
+/// This system's own recording beside `path`, where there is one.
+fn own_recording(path: &Path) -> Option<std::path::PathBuf> {
+    let end = if cfg!(target_os = "macos") {
+        "macos.json"
+    } else if cfg!(windows) {
+        "windows.json"
+    } else {
+        return None;
+    };
+    Some(path.with_extension(end)).filter(|own| exists(own))
+}
+
+/// The names of the cases that [`load_here`] takes from this system's own recording. Those are
+/// the original's answers here, to be compared as they are.
+///
+/// # Errors
+///
+/// Those of [`load`].
+pub fn recorded_here(path: &Path) -> Result<std::collections::HashSet<String>, LoadError> {
+    own_recording(path).map_or_else(
+        || Ok(Default::default()),
+        |own| Ok(load(&own)?.into_iter().map(|case| case.name).collect()),
+    )
 }
 
 /// For tests: replays a fixture file and panics with the first difference. An empty fixture

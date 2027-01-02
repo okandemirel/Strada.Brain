@@ -171,7 +171,8 @@ pub(super) fn update_unity_manifest_dependency(
     name: &str,
     reference: &str,
 ) -> Result<(), String> {
-    let path = sb_log::node_fs::named(&host.fs(file));
+    let given = host.fs(file);
+    let path = sb_log::node_fs::named(&given);
     let parsed = std::fs::File::open(&path)
         .map_err(|e| {
             // Windows refuses to open a folder; Node opens it and fails on the read.

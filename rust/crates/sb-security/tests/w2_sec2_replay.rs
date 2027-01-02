@@ -1049,12 +1049,20 @@ fn closed_store_case(db: &Db, op: &str) -> Result<Value, DbError> {
     })
 }
 
+thread_local! {
+    /// The case being played was recorded on this system: its separators are compared as they are.
+    static NATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn masked(value: &Value, folder: &str) -> Value {
     let text = json::stringify(value).expect("JSON");
     if !cfg!(windows) {
         return json::parse(&text.replace(folder, "$D")).expect("JSON");
     }
     // As JSON writes it, each `\` twice; the recording's separator is `/`.
+    if NATIVE.get() {
+        return json::parse(&text.replace(&folder.replace('\\', "\\\\"), "$D")).expect("JSON");
+    }
     let text = text.replace("\\\\", "/");
     json::parse(&text.replace(&folder.replace('\\', "/"), "$D")).expect("JSON")
 }
@@ -1464,9 +1472,13 @@ fn replay(path: &Path) {
         root: TempDir::new().expect("a temporary folder"),
         folders: 0,
     };
-    let mut run = |case: &Case| match world.run(case) {
-        Ok(value) => Outcome::Ok(value),
-        Err(thrown) => thrown,
+    let here = sb_replay::recorded_here(path).expect("this system's recording");
+    let mut run = |case: &Case| {
+        NATIVE.set(here.contains(&case.name));
+        match world.run(case) {
+            Ok(value) => Outcome::Ok(value),
+            Err(thrown) => thrown,
+        }
     };
     if !cfg!(windows) {
         sb_replay::assert_replay(path, run);

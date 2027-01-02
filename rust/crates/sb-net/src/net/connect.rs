@@ -487,11 +487,23 @@ async fn attempt(address: SocketAddr) -> Result<TcpStream, Thrown> {
     TcpStream::connect(address).await.map_err(|error| {
         let code = errno_name(&error);
         let at = match address.port() {
-            0 => address.ip().to_string(),
+            0 => format!("{}{}", address.ip(), local_end(address)),
             port => format!("{}:{port}", address.ip()),
         };
         system_error(&error, "connect", format!("connect {code} {at}"))
     })
+}
+
+/// libuv on Windows binds before it connects, so where a connect fails at once (a port of 0)
+/// Node names the end it bound.
+fn local_end(to: SocketAddr) -> String {
+    let any = if to.is_ipv4() { "0.0.0.0" } else { "::" };
+    cfg!(windows)
+        .then(|| std::net::TcpListener::bind((any, 0)).and_then(|bound| bound.local_addr()))
+        .and_then(Result::ok)
+        .map_or_else(String::new, |bound| {
+            format!(" - Local ({any}:{})", bound.port())
+        })
 }
 
 /// A socket closed as libuv closes one on Windows: the side that sends is shut first, so what

@@ -14,7 +14,7 @@ use sb_contracts::agents::tools::tool_core_interface::ToolContext;
 use sb_extensions::skills::bundled::system_info::Machine;
 use sb_extensions::skills::bundled::{github_utils, system_info};
 use sb_js::json::Value;
-use sb_replay::{Case, Outcome, load_here, replay, to_number};
+use sb_replay::{Case, Outcome, load_here, recorded_here, replay, to_number};
 
 fn list(items: impl IntoIterator<Item = Value>) -> Value {
     Value::Array(items.into_iter().collect())
@@ -49,6 +49,11 @@ fn unordered(value: &Value) -> Value {
     Value::Object(out)
 }
 
+thread_local! {
+    /// The case being played was recorded on this system: its answers are not adjusted.
+    static NATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// On Windows `path.relative` lists with `\\`; the recording has `/`.
 fn slashed_listing(value: &Value) -> Value {
     let Some(content) = value.get("content").and_then(Value::as_str) else {
@@ -56,7 +61,7 @@ fn slashed_listing(value: &Value) -> Value {
     };
     let content = content.to_string_lossy();
     let lists = content.starts_with("Found ") || content.starts_with("No files were searched");
-    if !cfg!(windows) || !lists {
+    if !cfg!(windows) || NATIVE.get() || !lists {
         return value.clone();
     }
     // The first line repeats the pattern, and a match line its text after `:`: only the
@@ -292,13 +297,18 @@ fn every_recorded_case_plays_the_same() {
     );
     let only = std::env::var("SB_CASE").ok();
     for fixture in fixtures.iter().filter(|f| sb_replay::exists(f)) {
+        let here = recorded_here(fixture).unwrap();
+        let run = |case: &Case| {
+            NATIVE.set(here.contains(&case.name));
+            run(case)
+        };
         let cases: Vec<Case> = load_here(fixture)
             .unwrap()
             .into_iter()
             .filter(|c| only.as_ref().is_none_or(|o| c.name.starts_with(o)))
             .filter(|c| !(cfg!(windows) && unix_only(c)))
             .map(|mut c| {
-                if cfg!(windows) {
+                if cfg!(windows) && !here.contains(&c.name) {
                     as_on_windows(&mut c);
                 }
                 c

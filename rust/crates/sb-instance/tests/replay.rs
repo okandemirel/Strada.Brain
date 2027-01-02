@@ -12,7 +12,7 @@ use sb_instance::core::runtime_lifecycle::{
     is_tcp_port_busy, stop_runtime_processes, wait_for_port_free,
 };
 use sb_js::json::Value;
-use sb_replay::{Case, Outcome, assert_replay, load_here, object, to_number};
+use sb_replay::{Case, Outcome, assert_replay, load_here, object, recorded_here, to_number};
 use sb_rt::start;
 
 fn run(case: &Case) -> Outcome {
@@ -70,21 +70,28 @@ fn replay(name: &str) {
     // The fixtures were recorded on Linux; a `<name>.macos.json` beside one still replaces
     // its cases.
     let mut cases = load_here(&path).expect("the fixture");
+    // A Windows recording is compared as it is; the rest is read from the Linux one.
+    let here = recorded_here(&path).expect("this system's recording");
+    let derived = |case: &Case| cfg!(windows) && !here.contains(&case.name);
     cases.retain(|case| !common::names_no_namespace(&case.input));
     cases.retain(|case| !(cfg!(windows) && linux_only(case)));
     for case in &mut cases {
+        let derived = derived(case);
         if let Outcome::Ok(value) = &mut case.expect {
             *value = common::without_linux_identity(value);
-            if cfg!(windows) {
+            if derived {
                 *value = common::as_on_windows(value);
             }
         }
     }
     if cfg!(windows) {
-        cases.iter_mut().for_each(below_a_link_to_a_file_on_windows);
+        cases
+            .iter_mut()
+            .filter(|case| derived(case))
+            .for_each(below_a_link_to_a_file_on_windows);
     }
     let compared = |case: &Case| match run(case) {
-        Outcome::Ok(value) if cfg!(windows) => {
+        Outcome::Ok(value) if derived(case) => {
             Outcome::Ok(common::with_recorded_separators(&value))
         }
         other => other,

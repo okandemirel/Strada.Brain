@@ -302,6 +302,18 @@ async fn through_agent(agent: &proxy::EnvProxyAgent, url: &str, trust: TlsTrust)
     }
 }
 
+/// The port of this end, which Windows' connect names when it fails at once: any free one.
+fn any_local_port(text: &str) -> String {
+    const NAMED: &str = " - Local (0.0.0.0:";
+    match text.split_once(NAMED) {
+        Some((head, tail)) => {
+            let rest = tail.trim_start_matches(|c: char| c.is_ascii_digit());
+            format!("{head}{NAMED}$LOCAL{rest}")
+        }
+        None => text.to_owned(),
+    }
+}
+
 fn mask(value: &Value, ports: &[(String, u16)]) -> Value {
     match value {
         Value::String(text) => {
@@ -309,7 +321,7 @@ fn mask(value: &Value, ports: &[(String, u16)]) -> Value {
             for (name, port) in ports {
                 text = text.replace(&port.to_string(), &format!("{{{name}}}"));
             }
-            s(text)
+            s(any_local_port(&text))
         }
         Value::Array(list) => Value::Array(list.iter().map(|v| mask(v, ports)).collect()),
         Value::Object(o) => {

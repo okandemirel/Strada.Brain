@@ -866,7 +866,7 @@ fn tls(case: &Case) -> Value {
     // As JSON writes it, each `\` twice.
     let root_text = root_text.replace('\\', "\\\\");
     // Node on Windows names a file by what it asked the system for.
-    let written = match cfg!(windows) {
+    let written = match cfg!(windows) && !NATIVE.get() {
         true => written.replace(&format!("{root_text}\\\\"), "$D/"),
         false => written,
     };
@@ -1056,6 +1056,11 @@ fn run(case: &Case) -> Outcome {
     Outcome::Ok(value)
 }
 
+thread_local! {
+    /// The case being played was recorded on this system: its separators are compared as they are.
+    static NATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// One file at a time: the process has one logger, and `since` reads its ring.
 static ONE_FILE: Mutex<()> = Mutex::new(());
 
@@ -1075,7 +1080,11 @@ fn replay_file(path: PathBuf) {
             .contains("ENOTDIR"),
         Outcome::Err { message, .. } => !message.contains("ENOTDIR"),
     });
-    let report = replay(&cases, run);
+    let here = sb_replay::recorded_here(&path).expect("this system's recording");
+    let report = replay(&cases, |case| {
+        NATIVE.set(here.contains(&case.name));
+        run(case)
+    });
     assert!(report.failed == 0, "{}: {report}", path.display());
 }
 

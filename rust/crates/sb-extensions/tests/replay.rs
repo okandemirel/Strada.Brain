@@ -31,7 +31,7 @@ use sb_extensions::skills::{
 };
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
-use sb_replay::{Case, Outcome, load_here, number, replay, to_number};
+use sb_replay::{Case, Outcome, load_here, number, recorded_here, replay, to_number};
 use sb_rt::Task;
 
 fn optional<'a>(input: &'a Value, key: &str) -> Option<&'a Value> {
@@ -686,7 +686,7 @@ impl Run {
                 let mut found = Vec::new();
                 while let Some(file) = files.next(&mut walk).await? {
                     // `path.relative` separates with `\` on Windows; the recording is Linux's.
-                    found.push(if cfg!(windows) {
+                    found.push(if cfg!(windows) && !NATIVE.get() {
                         assert!(!file.rel_path.contains('/'), "{}", file.rel_path);
                         file.rel_path.replace('\\', "/")
                     } else {
@@ -852,6 +852,11 @@ fn needs_a_shell_stand_in(case: &Case) -> bool {
     }
 }
 
+thread_local! {
+    /// The case being played was recorded on this system: its answers are not adjusted.
+    static NATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 #[test]
 fn every_recorded_case_plays_the_same() {
     // Another fixture, for inputs made after the port was written.
@@ -887,12 +892,19 @@ fn every_recorded_case_plays_the_same() {
             .into_iter()
             .filter(|c| !(cfg!(windows) && needs_a_shell_stand_in(c)))
             .collect();
+        let here = recorded_here(fixture).unwrap();
         if cfg!(windows) {
-            cases.iter_mut().for_each(as_ntfs_lists);
+            cases
+                .iter_mut()
+                .filter(|case| !here.contains(&case.name))
+                .for_each(as_ntfs_lists);
         }
-        let run = |case: &Case| match case.op.as_str() {
-            "scenario" => scenario(case),
-            _ => pure(case),
+        let run = |case: &Case| {
+            NATIVE.set(here.contains(&case.name));
+            match case.op.as_str() {
+                "scenario" => scenario(case),
+                _ => pure(case),
+            }
         };
         let report = replay(&cases, run);
         if report.failed > 0 {

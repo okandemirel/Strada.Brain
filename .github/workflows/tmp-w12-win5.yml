@@ -54,12 +54,6 @@ jobs:
           node-version: 26.15.0
           cache: npm
       - run: npm ci
-      # The golden runs as the original answers them here, in the place of the Linux recordings.
-      - run: |
-          node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-testkit/W10-ITG2/record.ts rust/fixtures/sb-testkit/W10-ITG2/golden.json
-          node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-testkit/W10-ITG2/heldout-record.ts rust/fixtures/sb-testkit/W10-ITG2/heldout.json
-          git status --short rust/fixtures
-        timeout-minutes: 10
       - working-directory: rust
         timeout-minutes: 120
         run: |

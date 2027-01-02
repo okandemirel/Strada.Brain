@@ -107,6 +107,14 @@ impl World {
                 ),
             ),
         ];
+        // What a program needs of Windows to start, and the recording's temporary folder.
+        if cfg!(windows) {
+            if let Ok(root) = std::env::var("SystemRoot") {
+                env.push(("SystemRoot".to_owned(), root));
+            }
+            env.push(("TEMP".to_owned(), self.home.clone()));
+            env.push(("TMP".to_owned(), self.home.clone()));
+        }
         if let Some(vars) = vars.as_object() {
             for (key, value) in vars.iter() {
                 let key = key.to_string_lossy();
