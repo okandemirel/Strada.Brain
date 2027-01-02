@@ -31,10 +31,20 @@ const logger = {
 if (process.platform === "win32") process.env.PATH += `;${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0`;
 
 if (process.platform === "win32") {
-  for (let i = 0; i < 3; i += 1) {
+  const user = `C:\\Users\\${process.env.USERNAME}`;
+  const variants: [string, Record<string, string | undefined>][] = [
+    ["asis", {}],
+    ["profile", { USERPROFILE: user, HOME: user }],
+    ["nomodulepath", { PSModulePath: undefined }],
+    ["temp", { TEMP: `${user}\\AppData\\Local\\Temp`, TMP: `${user}\\AppData\\Local\\Temp` }],
+    ["nodes", { STRADA_HOME: undefined, LANG: undefined, TZ: undefined }],
+  ];
+  for (const [name, over] of variants) {
+    const env = { ...process.env, ...over };
+    for (const [k, v] of Object.entries(over)) if (v === undefined) delete env[k];
     const began = Date.now();
-    const p = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Get-Process -Id ${process.pid}).StartTime.ToUniversalTime().ToString('o')`], { encoding: "utf-8", timeout: 60_000 });
-    console.error("PROBE", i, Date.now() - began, p.status, (p.error as { code?: string } | undefined)?.code, String(p.stderr).slice(0, 300), /\d{4}-\d\d/.test(String(p.stdout)));
+    const p = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Get-Process -Id ${process.pid}).StartTime.ToUniversalTime().ToString('o')`], { env, encoding: "utf-8", timeout: 60_000 });
+    console.error("PROBE", name, Date.now() - began, p.status);
   }
 }
 
