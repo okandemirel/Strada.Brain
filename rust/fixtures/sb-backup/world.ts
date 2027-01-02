@@ -18,6 +18,9 @@ export type Step = [string, ...any[]];
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const script = join(repository, "scripts/restore.mjs");
 const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
+// Node says the loader hook of `--import tsx` is deprecated, later than at load: not a line of the
+// original's, which `backup` would catch.
+process.removeAllListeners("warning");
 
 export function world() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "sb-bk-")));
@@ -177,7 +180,7 @@ export function world() {
       const run = spawnSync(process.execPath, ["--import", tsx, script, ...argv.map(real)], {
         cwd: root,
         encoding: "utf8",
-        env: { ...process.env, TSX_DISABLE_CACHE: "1", TMPDIR: join(root, "tmp"), STRADA_HOME: join(root, "home") },
+        env: { ...process.env, TSX_DISABLE_CACHE: "1", NODE_NO_WARNINGS: "1", TMPDIR: join(root, "tmp"), STRADA_HOME: join(root, "home") },
       });
       return { code: run.status, out: clean(run.stdout), err: clean(run.stderr) };
     },

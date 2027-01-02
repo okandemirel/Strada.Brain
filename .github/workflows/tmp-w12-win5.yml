@@ -1,0 +1,39 @@
+# Temporary: W12-WIN5 only. Removed before the unit ends.
+name: tmp W12-WIN5 Windows
+on:
+  push:
+    branches: [claude/rust-port-recordings-ie819z]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-w12-win5-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_TERM_COLOR: never
+  OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
+jobs:
+  record:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      - run: node rust/ci/record-windows.mjs "$RUNNER_TEMP/recorded-windows"
+        timeout-minutes: 70
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-recordings
+          path: ${{ runner.temp }}/recorded-windows

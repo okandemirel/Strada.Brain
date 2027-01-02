@@ -31,9 +31,39 @@ const RECORDERS = [
   ["sb-verify/W4-VER3", "record.ts", "cases"],
   ["sb-verify/W4-VER3", "record.ts", "heldout", "90211"],
   ["sb-verify/W4-VER3", "check.ts", "check"],
+  // W12-WIN5: the seeds of the held-out files that were not written down were found again.
+  ["sb-verify/W4-VER2", "record.ts", "heldout", "918273"],
+  ["sb-security/W2-SEC1", "record.ts", "cases"],
+  ["sb-security/W2-SEC1", "record.ts", "heldout", "777001"],
+  ["sb-security/W2-SEC2", "record.ts", "cases"],
+  ["sb-security/W2-SEC2", "record.ts", "heldout", "4242"],
+  ["sb-security/W2-SEC3", "record.ts", "cases"],
+  ["sb-security/W2-SEC3", "record.ts", "heldout", "887766"],
+  ["sb-backup", "record.ts", "scenarios"],
+  ["sb-backup", "record-heldout.ts", "heldout"],
+  ["sb-instance", "record.ts", "cases"],
+  ["sb-instance", "record-heldout.ts", "heldout"],
+  ["sb-instance", "record-check.ts", "check"],
+  ["sb-instance", "ports.ts", "ports", undefined, { plain: true }],
+  ["sb-net", "record.ts", "cases"],
+  ["sb-net", "record.ts", "heldout", "424242"],
+  ["sb-net", "record-pacing.ts", "pacing"],
+  ["sb-net", "record-wire.ts", "wire", undefined, { plain: true }],
+  ["sb-net", "record-wire.ts", "wire-heldout", "424242", { plain: true }],
+  ["sb-net", "record-wire.ts", "wire-edges", undefined, { plain: true, env: { SB_EDGES: "1" } }],
+  ["sb-extensions/W7-EXT1", "record.ts", "cases"],
+  ["sb-extensions/W7-EXT1", "record.ts", "heldout", "7919"],
+  ["sb-extensions/W7-EXT1", "checker.ts", "checker"],
+  ["sb-extensions/W7-EXT2", "record.ts", "cases"],
+  ["sb-extensions/W7-EXT2", "record.ts", "heldout", "20261225"],
+  ["sb-extensions/W7-EXT2", "checker.ts", "checker"],
+  ["sb-extensions/F1-DIFF", "record-mkdir.ts", "mkdir", undefined, { whole: true }],
+  // The golden runs are one JSON array, not cases by line: recorded whole and compared by a reader.
+  ["sb-testkit/W10-ITG2", "record.ts", "golden", undefined, { whole: true }],
+  ["sb-testkit/W10-ITG2", "heldout-record.ts", "heldout", undefined, { whole: true }],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
-const LIMIT = 240_000;
+const LIMIT = 900_000;
 
 const windows = process.platform === "win32";
 const repository = resolve(fileURLToPath(new URL("../../", import.meta.url)));
@@ -102,12 +132,22 @@ const machine = [temp, RUNNER_TEMP, GITHUB_WORKSPACE, repository, USERPROFILE, S
   .filter((dir) => dir !== undefined && dir.length > 5)
   .map(plain);
 
-function record(script, full, seed, log) {
+/** A script that listens is not run through `record.mjs`: plain Node, a home of its own, and the
+ *  `openssl` that Git brings for the certificates. */
+function plainEnv(full, own) {
+  const home = mkdtempSync(join(temp, "home-"));
+  const path = [env.PATH, ...(windows && process.env.PROGRAMFILES ? [join(process.env.PROGRAMFILES, "Git", "usr", "bin")] : [])];
+  return { ...env, ...own, PATH: path.join(delimiter), HOME: home, USERPROFILE: home, STRADA_HOME: join(home, ".strada"), TZ: "UTC", LANG: "en_US.UTF-8", SB_REPLAY_OUT: full };
+}
+
+function record(script, full, seed, log, options = {}) {
   return new Promise((done) => {
     const file = openSync(log, "w");
-    const child = spawn(process.execPath, [join(repository, "rust/crates/sb-replay/node/record.mjs"), script, full], {
+    const args = options.plain ? ["--import", "tsx", script, full] : [join(repository, "rust/crates/sb-replay/node/record.mjs"), script, full];
+    const base = options.plain ? plainEnv(full, options.env) : env;
+    const child = spawn(process.execPath, args, {
       cwd: repository,
-      env: seed === undefined ? env : { ...env, SB_SEED: seed },
+      env: seed === undefined ? base : { ...base, SB_SEED: seed },
       stdio: ["ignore", file, file],
       detached: !windows,
     });
@@ -176,7 +216,7 @@ function differing(full, base, to) {
 }
 
 if (!windows || linksWork()) {
-  for (const [unit, script, name, seed] of RECORDERS) {
+  for (const [unit, script, name, seed, options = {}] of RECORDERS) {
     try {
       const fixtures = join(repository, "rust/fixtures", unit);
       const to = join(out, "rust/fixtures", unit);
@@ -186,11 +226,12 @@ if (!windows || linksWork()) {
       mkdirSync(aside, { recursive: true });
       const log = join(out, `${unit.replace("/", "-")}-${name}.log`);
       const started = Date.now();
-      const code = await record(join(fixtures, script), join(aside, `${name}.full.json`), seed, log);
+      const code = await record(join(fixtures, script), join(aside, `${name}.full.json`), seed, log, options);
       say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
       const full = join(to, `${name}.full.json`);
       if (code === 0) cpSync(aside, to, { recursive: true });
-      if (code === 0 && existsFixture(full)) differing(full, join(fixtures, `${name}.json`), join(to, `${name}.windows.json`));
+      if (code === 0 && options.whole) say(`  recorded whole`);
+      else if (code === 0 && existsFixture(full)) differing(full, join(fixtures, `${name}.json`), join(to, `${name}.windows.json`));
       else console.log(readFixtureText(log).split("\n").slice(-30).join("\n"));
     } catch (error) {
       say(`${unit}/${name}: ${error.message}`);
@@ -201,7 +242,7 @@ if (existsSync(called)) say(`a recorder called a stand-in CLI:\n${readFixtureTex
 // Also into the job's log, for a reader who can fetch a log but not an artifact.
 if (process.env.GITHUB_ACTIONS && existsSync(out)) {
   for (const file of readdirSync(out, { recursive: true })) {
-    if (!/summary\.txt$|\.windows\.json(\.zst)?$/.test(file)) continue;
+    if (!/summary\.txt$|\.windows\.json(\.zst)?$|(sb-testkit|F1-DIFF)\/.*\.full\.json(\.zst)?$/.test(file.split(sep).join("/"))) continue;
     const text = readFileSync(join(out, file)).toString("base64");
     console.log(`=== recording ${file.split(sep).join("/")}`);
     for (let at = 0; at < text.length; at += 200) console.log(`+${text.slice(at, at + 200)}`);
