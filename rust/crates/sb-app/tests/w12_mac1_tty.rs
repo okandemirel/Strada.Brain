@@ -767,7 +767,8 @@ mod unix {
             let _alone = super::common::spawning();
             let super::common::Pty { master, slave } = super::common::pty(80);
             let held = slave.try_clone().unwrap();
-            let before = modes(&held);
+            // Asked of the master: macOS takes the terminal from `held` when its session ends.
+            let before = modes(&master);
             command
                 .stdin(if case.piped.is_some() {
                     Stdio::piped()
@@ -852,13 +853,18 @@ mod unix {
             }
             std::thread::sleep(Duration::from_millis(5));
         };
-        let left = if modes(&held) == before {
+        let left = if modes(&master) == before {
             "as it was"
         } else {
             "changed"
         };
-        (&held).write_all(END).unwrap();
-        reader.join().unwrap();
+        // Where `held` is gone the reader ends by itself.
+        let _ = (&held).write_all(END);
+        let deadline = Instant::now() + PATIENCE;
+        while !reader.is_finished() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(reader.is_finished(), "{name}: the terminal did not end");
         outcome.map_err(|why| format!("{name}: {why}\n{:?}", printed()))?;
         let status = status.ok_or_else(|| format!("{name}: did not end\n{:?}", printed()))?;
 

@@ -1,4 +1,4 @@
-# Temporary: the terminal wizard of W12-MAC1 on macOS. Removed before the branch is merged.
+# Temporary: the terminal wizard of W12-MAC1 on macOS (a second round). Removed before the branch is merged.
 name: W12-MAC1 terminal
 
 on:
@@ -48,7 +48,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
           rustup show active-toolchain || rustup toolchain install
           cargo test -p sb-app --test w12_mac1_tty --no-run 2>&1 | tail -3
-          SB_TTY_RECORD="$RUNNER_TEMP/out/tty.macos.json" cargo test -q -p sb-app --test w12_mac1_tty 2>&1 | tail -20
+          SB_TTY_RECORD="$RUNNER_TEMP/out/tty.macos.json" cargo test -q -p sb-app --test w12_mac1_tty 2>&1 | tail -40
           cp "$RUNNER_TEMP/out/tty.macos.json" fixtures/sb-app/W12-MAC1/tty.macos.json
           cargo test -q -p sb-app --test w12_mac1_tty 2>&1 | tee "$RUNNER_TEMP/out/tty.log" | tail -60
           # The cases that are not as on Linux, for the fixture beside it.
