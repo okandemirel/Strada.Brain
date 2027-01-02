@@ -50,7 +50,7 @@ pub struct CapturedConfirmation {
     pub chat_id: String,
     pub question: JsString,
     pub options: Vec<JsString>,
-    pub details: Option<JsString>,
+    pub details: Option<sb_js::json::Value>,
     pub response: JsString,
 }
 

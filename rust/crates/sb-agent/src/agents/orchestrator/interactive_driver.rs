@@ -213,9 +213,9 @@ impl Orchestrator {
                         .into_iter()
                         .map(JsString::from)
                         .collect(),
-                    details: Some(JsString::from(
-                        "User explicitly asked to review the plan before execution.",
-                    )),
+                    details: Some(
+                        "User explicitly asked to review the plan before execution.".into(),
+                    ),
                 };
                 let response = sb_rt::start(async move {
                     match supports_interactivity(Some(channel.as_ref())) {

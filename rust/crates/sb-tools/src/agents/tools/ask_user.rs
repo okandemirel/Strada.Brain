@@ -79,7 +79,7 @@ impl IToolBase for AskUserTool {
                 message.push(&text);
                 message.push_str("\n\n");
             }
-            details = Some(text);
+            details = Some(said.clone());
         }
         message.push_str("**");
         message.push(&safe_question);

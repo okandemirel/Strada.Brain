@@ -810,7 +810,7 @@ fn confirmation(chat_id: &str, parts: &[Value]) -> ConfirmationRequest {
             .iter()
             .filter_map(words)
             .collect(),
-        details: parts.get(2).and_then(words),
+        details: parts.get(2).and_then(words).map(Value::String),
     }
 }
 
@@ -1146,7 +1146,7 @@ async fn telegram(input: Value, _clock: Clock) {
                         .iter()
                         .filter_map(|v| v.as_str().cloned())
                         .collect(),
-                    details: part(4).as_str().cloned(),
+                    details: part(4).as_str().cloned().map(Value::String),
                 };
                 let done = start(async move {
                     let interactive = channel.interactive().unwrap();

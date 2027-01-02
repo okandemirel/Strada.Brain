@@ -145,7 +145,7 @@ impl IChannelInteractive for Person {
             s("confirm"),
             js(&req.question),
             Value::Array(req.options.iter().map(js).collect()),
-            req.details.as_ref().map_or(Value::Null, js),
+            req.details.clone().unwrap_or(Value::Null),
             req.user_id.as_deref().map_or(Value::Null, s),
             self.seen.at(),
         ]);

@@ -18,6 +18,7 @@ use sb_contracts::learning::feedback::response_attribution::{
     ReactionSource, ReactionTarget, ReactionType, ResponseFeedbackPort,
 };
 use sb_js::JsString;
+use sb_js::json::Value;
 use sb_rt::{Task, TimerHandle, date_now, set_timeout, start, yield_now};
 
 use crate::channels::hub::hub_channel::{HubMember, Optional};
@@ -270,8 +271,13 @@ impl CliChannel {
         self.0.state.borrow_mut().pending_confirmation = Some(pending.clone());
 
         self.log(&format!("\n{}", req.question.to_string_lossy()));
-        if let Some(details) = req.details.filter(|d| !d.is_empty()) {
-            self.log(&details.to_string_lossy());
+        match &req.details {
+            Some(Value::String(details)) if !details.is_empty() => {
+                self.log(&details.to_string_lossy());
+            }
+            // `console.log` of a list, which is truthy even when empty.
+            Some(list @ Value::Array(_)) => self.log(&sb_js::inspect_value(list)),
+            _ => {}
         }
         self.log(&option_line.to_string_lossy());
 

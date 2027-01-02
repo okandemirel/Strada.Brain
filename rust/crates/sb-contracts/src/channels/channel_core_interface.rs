@@ -4,6 +4,7 @@
 use std::rc::Rc;
 
 use sb_js::JsString;
+use sb_js::json::Value;
 
 use super::channel_interface::Channel;
 use super::channel_messages_interface::{Attachment, IncomingMessage};
@@ -80,7 +81,9 @@ pub struct ConfirmationRequest {
     pub user_id: Option<String>,
     pub question: JsString,
     pub options: Vec<JsString>,
-    pub details: Option<JsString>,
+    /// A text, or a list where `ask_user` was given one as its context: each channel words it
+    /// as it does.
+    pub details: Option<Value>,
 }
 
 #[async_trait::async_trait(?Send)]

@@ -305,7 +305,7 @@ impl IChannelInteractive for Chan {
             req.user_id.map_or(Value::Null, |u| s(u.as_str())),
             Value::String(req.question),
             array(req.options.into_iter().map(Value::String)),
-            req.details.map_or(Value::Null, Value::String),
+            req.details.unwrap_or(Value::Null),
         ]);
         self.trace.push(format!("ask {}", json(&line)));
         let answers = texts(&self.spec, "answers");

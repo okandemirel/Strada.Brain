@@ -259,6 +259,8 @@ impl Confirmer {
             .details
             .as_ref()
             .unwrap()
+            .as_str()
+            .unwrap()
             .to_string_lossy()
     }
 

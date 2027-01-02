@@ -46,8 +46,14 @@ impl SlackChannel {
         } else {
             req.options.clone()
         };
-        let blocks =
-            create_confirmation_blocks(&req.question, req.details.as_ref(), &prefix, &options);
+        // `escapeMarkdown` of a list: it has no `replace`.
+        if matches!(req.details, Some(Value::Array(_))) {
+            let mut error = AppError::new("text.replace is not a function");
+            error.name = "TypeError".to_owned();
+            return Err(error);
+        }
+        let details = req.details.as_ref().and_then(Value::as_str);
+        let blocks = create_confirmation_blocks(&req.question, details, &prefix, &options);
 
         let target = parse_slack_chat_id(&req.chat_id);
         let mut text = JsString::from("Confirmation required: ");

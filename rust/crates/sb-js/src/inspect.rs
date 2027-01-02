@@ -1,9 +1,21 @@
-//! `util.inspect` of a string, as Node's argument errors quote what they were given.
+//! `util.inspect` of a string, as Node's argument errors quote what they were given, and of a
+//! JSON value, as `console.log` prints it.
 
-use crate::JsString;
+use crate::json::Value;
+use crate::number::number_to_string;
+use crate::{JsString, len16};
 
 /// A longer string is quoted a line at a time (`breakLength` 80, less 4).
 const ONE_PIECE: usize = 76;
+
+const BREAK_LENGTH: usize = 80;
+/// `compact`: 3, times 4 columns.
+const MOST_COLUMNS: f64 = 12.0;
+const MOST_ITEMS: usize = 100;
+/// `compact`: a container with fewer levels than this inside it may stand on one line.
+const COMPACT: usize = 3;
+/// `depth`.
+const MOST_DEPTH: usize = 2;
 
 /// `util.inspect(s)`.
 pub fn inspect_str(s: &str) -> String {
@@ -60,4 +72,143 @@ fn quoted(units: &[u16]) -> String {
     }
     out.push(quote);
     out
+}
+
+/// `util.inspect(value)` of a JSON value, with Node's defaults: two levels of nesting are shown,
+/// and a hundred items of a list.
+pub fn inspect_value(value: &Value) -> String {
+    format_value(value, 0, 0, &mut 0)
+}
+
+/// `value` written `indentation` columns in, `depth` containers down. `entered` is left holding
+/// the depth of the last container that was gone into, which decides whether the ones around it
+/// may stand on one line.
+fn format_value(value: &Value, indentation: usize, depth: usize, entered: &mut usize) -> String {
+    match value {
+        Value::String(s) if s.len() + indentation + 4 > BREAK_LENGTH => {
+            let lines: Vec<String> = s
+                .units()
+                .split_inclusive(|&u| u == u16::from(b'\n'))
+                .map(|line| inspect_js(&JsString::from_units(line.to_vec())))
+                .collect();
+            lines.join(&format!(" +\n{}", " ".repeat(indentation + 2)))
+        }
+        Value::String(s) => inspect_js(s),
+        Value::Number(n) if *n == 0.0 && n.is_sign_negative() => "-0".to_owned(),
+        Value::Number(n) => number_to_string(*n),
+        Value::Null => "null".to_owned(),
+        Value::Undefined => "undefined".to_owned(),
+        Value::Bool(b) => b.to_string(),
+        Value::Array(items) if items.is_empty() => "[]".to_owned(),
+        Value::Object(members) if members.is_empty() => "{}".to_owned(),
+        Value::Array(_) if depth > MOST_DEPTH => "[Array]".to_owned(),
+        Value::Object(_) if depth > MOST_DEPTH => "[Object]".to_owned(),
+        Value::Array(items) => {
+            *entered = depth;
+            let mut output: Vec<String> = items
+                .iter()
+                .take(MOST_ITEMS)
+                .map(|item| format_value(item, indentation + 2, depth + 1, entered))
+                .collect();
+            if let Some(more) = items.len().checked_sub(MOST_ITEMS).filter(|n| *n > 0) {
+                let s = if more > 1 { "s" } else { "" };
+                output.push(format!("... {more} more item{s}"));
+            }
+            let lines = (output.len() > 6)
+                .then(|| group(&output, items, indentation))
+                .flatten()
+                .filter(|lines| lines.len() != output.len());
+            let one_line = *entered - depth < COMPACT;
+            match lines {
+                Some(lines) => reduce(&lines, ["[", "]"], indentation, false),
+                None => reduce(&output, ["[", "]"], indentation, one_line),
+            }
+        }
+        Value::Object(members) => {
+            *entered = depth;
+            let output: Vec<String> = members
+                .iter()
+                .map(|(key, value)| {
+                    let value = format_value(value, indentation + 2, depth + 1, entered);
+                    format!("{}: {value}", member_name(key))
+                })
+                .collect();
+            let one_line = *entered - depth < COMPACT;
+            reduce(&output, ["{", "}"], indentation, one_line)
+        }
+    }
+}
+
+/// A name that is an identifier stands bare, any other is quoted.
+fn member_name(name: &JsString) -> String {
+    let text = name.to_string_lossy();
+    let mut chars = text.chars();
+    let bare = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if bare { text } else { inspect_js(name) }
+}
+
+/// On one line where that is allowed and fits, else a line an entry.
+fn reduce(output: &[String], braces: [&str; 2], indentation: usize, one_line: bool) -> String {
+    let width: usize = output.iter().map(|e| len16(e) + 2).sum();
+    let joined = output.join(", ");
+    if one_line && width + indentation + 11 <= BREAK_LENGTH && !joined.contains('\n') {
+        return format!("{} {joined} {}", braces[0], braces[1]);
+    }
+    let line = format!("\n{}", " ".repeat(indentation));
+    let entries = output.join(&format!(",{line}  "));
+    format!("{}{line}  {entries}{line}{}", braces[0], braces[1])
+}
+
+/// `groupArrayElements`: more than six short entries in columns. Widths are counted in UTF-16
+/// units.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn group(output: &[String], items: &[Value], indentation: usize) -> Option<Vec<String>> {
+    let shown = output.len().min(MOST_ITEMS);
+    let (entries, more) = output.split_at(shown);
+    let widths: Vec<usize> = entries.iter().map(|e| len16(e)).collect();
+    let total = widths.iter().map(|w| w + 2).sum::<usize>() as f64;
+    let longest = widths.iter().copied().max().unwrap_or_default();
+    let actual = longest + 2;
+    let fits = actual * 3 + indentation < BREAK_LENGTH;
+    if !fits || !(total / actual as f64 > 5.0 || longest <= 6) {
+        return None;
+    }
+    let bias = (actual as f64 - total / output.len() as f64).sqrt();
+    let biased = (actual as f64 - 3.0 - bias).max(1.0);
+    let square = ((2.5 * biased * shown as f64).sqrt() / biased + 0.5).floor();
+    let across = ((BREAK_LENGTH - indentation) / actual) as f64;
+    let columns = square.min(across).min(MOST_COLUMNS) as usize;
+    if columns <= 1 {
+        return None;
+    }
+    let column_width = |column: usize| {
+        let widest = widths.iter().skip(column).step_by(columns).max();
+        widest.copied().unwrap_or_default() + 2
+    };
+    let numbers = items.iter().all(|i| matches!(i, Value::Number(_)));
+    let mut lines = Vec::new();
+    for row in entries.chunks(columns) {
+        let mut line = String::new();
+        for (column, entry) in row.iter().enumerate() {
+            let last = column + 1 == row.len();
+            let cell = if last {
+                entry.clone()
+            } else {
+                format!("{entry}, ")
+            };
+            let width = column_width(column) - if last { 2 } else { 0 };
+            let padding = " ".repeat(width.saturating_sub(len16(&cell)));
+            match (numbers, last) {
+                (true, _) => line.extend([padding.as_str(), cell.as_str()]),
+                (false, true) => line.push_str(&cell),
+                (false, false) => line.extend([cell.as_str(), padding.as_str()]),
+            }
+        }
+        lines.push(line);
+    }
+    lines.extend_from_slice(more);
+    Some(lines)
 }

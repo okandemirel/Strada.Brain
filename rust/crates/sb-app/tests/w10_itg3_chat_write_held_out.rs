@@ -82,7 +82,7 @@ fn question(asked: &ConfirmationRequest) -> Value {
             asked.user_id.as_deref().map_or(Value::Null, Value::from),
         ),
         ("question", Value::String(asked.question.clone())),
-        ("details", or_null(asked.details.clone())),
+        ("details", asked.details.clone().unwrap_or(Value::Null)),
         ("options", Value::Array(options.collect())),
     ]))
 }

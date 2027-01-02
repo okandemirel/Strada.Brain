@@ -214,10 +214,7 @@ async fn answered(host: &Host, trace: &Trace, name: &str, input: Value, mode_nam
             entry(vec![
                 "asked".into(),
                 Value::String(asked.question.clone()),
-                asked
-                    .details
-                    .clone()
-                    .map_or(Value::Undefined, Value::String),
+                asked.details.clone().unwrap_or(Value::Undefined),
             ])
         })
         .collect();

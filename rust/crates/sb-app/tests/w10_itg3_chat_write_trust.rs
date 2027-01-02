@@ -432,7 +432,13 @@ fn says_why_it_asks_in_a_sentence_that_reads() {
     run(async {
         let r = gate(GateOptions::default());
         completes(&r, &["1"]).await;
-        let details = text(r.request(0).details.as_ref().unwrap());
+        let details = text(
+            r.request(0)
+                .details
+                .as_ref()
+                .and_then(Value::as_str)
+                .unwrap(),
+        );
         assert!(
             details.contains("Why this is asked: deletes loose/1.txt"),
             "{details}"

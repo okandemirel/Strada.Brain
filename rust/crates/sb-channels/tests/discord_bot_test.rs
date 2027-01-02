@@ -194,7 +194,7 @@ fn confirm(user: Option<&str>, details: Option<&str>) -> ConfirmationRequest {
         user_id: user.map(str::to_owned),
         question: units("Confirm?"),
         options: vec![units("Yes"), units("No")],
-        details: details.map(units),
+        details: details.map(|d| units(d).into()),
     }
 }
 

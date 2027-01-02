@@ -495,7 +495,7 @@ async fn channel(input: Value, clock: Clock) {
                     user_id: opt(3),
                     details: Some(a(4))
                         .filter(|d| !matches!(d, Value::Null | Value::Undefined))
-                        .map(|d| long(&d)),
+                        .map(|d| long(&d).into()),
                 };
                 let name = format!("confirm {}", s(0));
                 let asked = start(async move { channel.request_confirmation(request).await });

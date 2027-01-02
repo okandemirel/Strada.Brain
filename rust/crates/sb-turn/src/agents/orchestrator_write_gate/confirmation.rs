@@ -469,7 +469,7 @@ pub async fn request_write_confirmation(
         user_id: user_id.map(str::to_owned),
         question,
         options: vec![JsString::from("Yes"), JsString::from("No")],
-        details: Some(JsString::from_units(details)),
+        details: Some(JsString::from_units(details).into()),
     };
     let response = answer_or_none(
         move || async move {

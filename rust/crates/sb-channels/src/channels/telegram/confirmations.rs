@@ -8,8 +8,8 @@ use sb_contracts::channels::confirmation_payload::{
     CONFIRMATION_NOT_ANSWERED, confirmation_option_at, decode_confirmation_choice,
     encode_confirmation_choice, short_confirmation_id,
 };
-use sb_js::JsString;
 use sb_js::json::{Object, Value};
+use sb_js::{DepthGuard, JsString, template_string};
 use sb_log::Level;
 use sb_rt::{Task, TimerHandle, set_timeout};
 
@@ -65,9 +65,20 @@ impl TelegramChannel {
         keyboard.insert("inline_keyboard", Value::Array(vec![Value::Array(buttons)]));
 
         let mut message = req.question;
-        if let Some(details) = req.details.filter(|d| !d.is_empty()) {
-            message.push_str("\n\n");
-            message.push(&details);
+        match &req.details {
+            Some(Value::String(details)) if !details.is_empty() => {
+                message.push_str("\n\n");
+                message.push(details);
+            }
+            // A list is truthy even when empty, and stands joined in the template.
+            Some(list @ Value::Array(_)) => {
+                let mut depth = DepthGuard::new(1000);
+                let joined =
+                    template_string(list, &mut depth).map_err(|e| AppError::new(e.message))?;
+                message.push_str("\n\n");
+                message.push_str(&joined);
+            }
+            _ => {}
         }
 
         // A long question is sent in chunks, the keyboard on the last.

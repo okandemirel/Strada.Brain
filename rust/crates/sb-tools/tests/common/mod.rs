@@ -270,7 +270,7 @@ impl IChannelInteractive for Chat {
                 "options",
                 array(r.options.into_iter().map(Value::String).collect()),
             ),
-            ("details", optional(r.details, Value::String)),
+            ("details", optional(r.details, |d| d)),
         ]);
         self.log
             .borrow_mut()

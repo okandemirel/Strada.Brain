@@ -31,7 +31,7 @@ pub mod zod;
 pub use collate::locale_compare;
 pub use depth::DepthGuard;
 pub use error::{ErrorKind, JsError};
-pub use inspect::{inspect_js, inspect_str};
+pub use inspect::{inspect_js, inspect_str, inspect_value};
 pub use js_string::{JsString, js_concat, js_join};
 pub use log10::log10;
 pub use regex::{Captures, Regex};

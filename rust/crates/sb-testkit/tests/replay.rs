@@ -648,7 +648,7 @@ fn request_of(value: &Value) -> ConfirmationRequest {
         user_id: None,
         question: js(value, "question"),
         options: array(value, "options").iter().map(text).collect(),
-        details: given(value, "details").map(|v| text(&v)),
+        details: given(value, "details").map(|v| Value::from(text(&v))),
     }
 }
 

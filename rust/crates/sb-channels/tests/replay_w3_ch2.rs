@@ -375,7 +375,11 @@ async fn scenario(input: Value) -> Vec<String> {
                         .iter()
                         .map(|v| v.as_str().unwrap().clone())
                         .collect(),
-                    details: done.get(4).and_then(Value::as_str).cloned(),
+                    details: done
+                        .get(4)
+                        .and_then(Value::as_str)
+                        .cloned()
+                        .map(Value::String),
                     user_id: string(5),
                 };
                 watch(

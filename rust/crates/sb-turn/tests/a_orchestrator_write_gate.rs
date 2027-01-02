@@ -59,7 +59,13 @@ fn request(channel: &Interactive) -> (String, String) {
     let first = &asked[0];
     (
         first.question.to_string_lossy(),
-        first.details.clone().unwrap().to_string_lossy(),
+        first
+            .details
+            .clone()
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_string_lossy(),
     )
 }
 

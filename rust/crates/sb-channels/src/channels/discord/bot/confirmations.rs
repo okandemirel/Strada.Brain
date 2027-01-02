@@ -167,7 +167,12 @@ impl DiscordChannel {
         ]
         .into_iter()
         .collect();
-        if let Some(details) = req.details.as_ref().filter(|d| !d.is_empty()) {
+        // discord.js refuses a list as a field's value.
+        if matches!(req.details, Some(Value::Array(_))) {
+            return Err(AppError::new("Received one or more errors"));
+        }
+        let details = req.details.as_ref().and_then(Value::as_str);
+        if let Some(details) = details.filter(|d| !d.is_empty()) {
             let field = object([
                 ("name", Value::from("Details")),
                 ("value", text(&fit_text(details, EMBED_FIELD_MAX))),

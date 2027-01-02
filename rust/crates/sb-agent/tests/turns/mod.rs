@@ -421,7 +421,7 @@ impl IChannelInteractive for Chat {
             s("confirm"),
             js(&req.question),
             array(req.options.iter().map(js).collect()),
-            req.details.as_ref().map_or(Value::Null, js),
+            req.details.clone().unwrap_or(Value::Null),
         ]));
         let answer = match self.confirm.as_ref().unwrap() {
             Value::Array(answers) => answers.get(self.asked.replace(self.asked.get() + 1)),

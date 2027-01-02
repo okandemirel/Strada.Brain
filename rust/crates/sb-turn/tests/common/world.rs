@@ -173,7 +173,7 @@ impl IChannelInteractive for Chan {
             Value::Array(req.options.into_iter().map(Value::String).collect()),
         );
         if let Some(details) = req.details {
-            o.insert("details", Value::String(details));
+            o.insert("details", details);
         }
         self.shared.push(format!(
             "ask {index} {}",
