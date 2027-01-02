@@ -116,13 +116,14 @@ if (windows) {
   // The launcher that runs a `/bin/sh` stand-in (`sb-replay/node/standin.rs`).
   if (git !== undefined) {
     const exe = join(temp, "launcher.exe");
-    const sh = join(git, "..", "usr", "bin", "sh.exe");
+    // `git.exe` stands in `cmd`, `bin` or `mingw64\bin` of its installation.
+    const sh = [join(git, ".."), join(git, "..", "..")].map((root) => join(root, "usr", "bin", "sh.exe")).find(existsSync) ?? "";
     const built = spawnSync("rustc", [join(repository, "rust/crates/sb-replay/node/standin.rs"), "--edition", "2024", "-o", exe], {
       stdio: "inherit",
       env: { ...process.env, SB_SH: sh },
     });
-    if (built.status === 0 && existsSync(sh)) setEnv("SB_STANDIN", exe);
-    else say("no stand-in launcher: the cases that run a script are not recorded");
+    if (built.status === 0 && sh !== "") setEnv("SB_STANDIN", exe);
+    else say(`no stand-in launcher (rustc ${built.status ?? built.error?.message}, sh "${sh}"): the cases that run a script are not recorded`);
   }
   const root = process.env.SystemRoot;
   const system = root === undefined ? [] : [join(root, "System32"), root];
