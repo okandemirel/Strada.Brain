@@ -442,6 +442,8 @@ async function run(scenario: any): Promise<unknown[]> {
         event({ threw: error.message });
       }
     }
+    // A step whose answer the next one relies on waits for it, however slow the machine.
+    for (let n = 0; step.until !== undefined && n < 6000 && clients[step.until]!.got.length === 0; n++) await sleep(10);
     await sleep(step.wait ?? SETTLE);
     capture();
     const got = Object.fromEntries(Object.entries(clients).map(([name, client]) => [name, client.got.splice(0)]).filter(([, list]) => (list as string[]).length));

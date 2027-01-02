@@ -948,6 +948,16 @@ async fn run_scenario(scenario: Value, root: String) -> Value {
         } else if let Some(method) = string(&step, "call") {
             call(&channel, &method, &list(get(&step, "args")), &events, &vars).await;
         }
+        // A step whose answer the next one relies on waits for it, however slow the machine.
+        if let Some(who) = string(&step, "until") {
+            let (_, client) = clients.iter().find(|(name, _)| *name == who).unwrap();
+            for _ in 0..6000 {
+                if !client.received.borrow().got.is_empty() {
+                    break;
+                }
+                sleep(10.0).await;
+            }
+        }
         let wait = get(&step, "wait").map_or(SETTLE, sb_replay::to_number);
         sleep(wait).await;
 

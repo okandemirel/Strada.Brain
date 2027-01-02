@@ -3,7 +3,7 @@
 // All data is invented.
 
 type Step = Record<string, any>;
-const join = (name: string): Step[] => [{ open: name }, { send: name, json: { type: "session_init" } }];
+const join = (name: string): Step[] => [{ open: name }, { send: name, json: { type: "session_init" }, until: name }];
 const send = (name: string, json: unknown): Step => ({ send: name, json });
 const call = (method: string, ...args: unknown[]): Step => ({ call: method, args });
 const message = (name: string, text: unknown, extra: object = {}): Step => send(name, { type: "message", text, ...extra });
