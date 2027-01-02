@@ -299,3 +299,9 @@ requests reach it and the original's do not, and the stores differ.
 
 **How it was run:** a temporary workflow, removed before the end, ran the targets on `macos-26` at
 each push (Node 26.15.0).
+
+| run on Linux | result |
+|---|---|
+| `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `w10_cmp1_shadow`, `w10_cmp3_shadow`, `w10_back1`, `w10_cmp2_shadow` | each passed |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 4 passed |
