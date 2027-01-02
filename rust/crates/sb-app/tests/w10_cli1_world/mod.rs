@@ -120,9 +120,7 @@ impl Home {
             };
             let content = named(content, &self.credential, "<credential>");
             let content = named(&content, &self.repository, "<repository>");
-            let content = named(&content, &self.home, "<home>");
-            let content = below_with_slashes(&content, "<repository>");
-            return below_with_slashes(&content, "<home>")
+            return named(&content, &self.home, "<home>")
                 .replace(&format!("127.0.0.1:{}", self.port), "127.0.0.1:<port>");
         }
         content
@@ -344,22 +342,6 @@ fn queried(db_path: &str, queries: &[Value]) -> Value {
         })
         .collect::<Vec<_>>()
         .into()
-}
-
-/// The paths below `mark` with the recording's separator, where `path.join` gave them `\`,
-/// written as it is or as JSON text escapes it.
-fn below_with_slashes(text: &str, mark: &str) -> String {
-    let mut parts = text.split(mark);
-    let mut out = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        let end =
-            part.find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '|' | ')' | ','));
-        let (path, rest) = end.map_or((part, ""), |end| part.split_at(end));
-        out.push_str(mark);
-        out.push_str(&path.replace(r"\\", "/").replace('\\', "/"));
-        out.push_str(rest);
-    }
-    out
 }
 
 /// What moves with the clock or the machine, in a recorded and in a replayed result alike.
