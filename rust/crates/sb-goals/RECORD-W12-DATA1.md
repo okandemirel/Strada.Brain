@@ -45,7 +45,7 @@ Recorded with Node 26.15.0.
 ## Recordings
 
 Each recording of this unit was made once more beside busy loops. All agreed with the committed
-cases; `ledger.json.zst` differs only in ages counted from the real clock, which its replay allows for.
+cases; `ledger.json.zst` differs only in the time of the run and ages counted from it, which its replay allows for.
 
 ## Cases that depend on the system
 
