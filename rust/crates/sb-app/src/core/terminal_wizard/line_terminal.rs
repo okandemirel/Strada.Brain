@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicPtr, Ordering};
 use sb_channels::channels::cli::repl::{Readline, ReadlineEvents, Terminal};
 use sb_channels::channels::cli::stdio::{StdTerminal, Utf8Chunks, read_stdin};
 use sb_rt::{date_now, set_immediate, start};
-use tokio::signal::unix::{SignalKind, signal};
+use tokio::signal::unix::{Signal, SignalKind, signal};
 
 use super::line_editor::{Editor, Screen};
 
@@ -61,7 +61,7 @@ fn swap_handler(number: libc::c_int, from: libc::sighandler_t, to: libc::sighand
     }
 }
 
-/// `setRawMode`, as libuv does it; output keeps its processing.
+/// `setRawMode`, as libuv does it; output is still processed.
 #[allow(unsafe_code)]
 fn set_raw_mode(raw: bool) {
     let handler = restore_and_raise as extern "C" fn(libc::c_int) as libc::sighandler_t;
@@ -92,6 +92,7 @@ fn set_raw_mode(raw: bool) {
         swap_handler(number, libc::SIG_DFL, handler);
     }
     modes.c_iflag &= !(libc::BRKINT | libc::ICRNL | libc::INPCK | libc::ISTRIP | libc::IXON);
+    modes.c_oflag |= libc::ONLCR;
     modes.c_cflag |= libc::CS8;
     modes.c_lflag &= !(libc::ECHO | libc::ICANON | libc::IEXTEN | libc::ISIG);
     modes.c_cc[libc::VMIN] = 1;
@@ -116,13 +117,25 @@ impl Tty {
     }
 
     /// Runs `act` on the editor with this terminal as its screen.
-    fn edit(&self, act: impl FnOnce(&mut Editor, &mut dyn Screen)) {
+    fn edit(self: &Rc<Self>, act: impl FnOnce(&mut Editor, &mut dyn Screen)) {
         act(&mut self.editor.borrow_mut(), &mut Process(self));
     }
 }
 
+/// The window's columns and rows; none when they are not known.
+fn window_size() -> Option<(u16, u16)> {
+    // SAFETY: zeroed, then only written by the call.
+    #[allow(unsafe_code)]
+    let (failed, size) = unsafe {
+        let mut size: libc::winsize = std::mem::zeroed();
+        let failed = libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &raw mut size);
+        (failed, size)
+    };
+    (failed == 0 && size.ws_col > 0).then_some((size.ws_col, size.ws_row))
+}
+
 /// The screen of the editor.
-struct Process<'a>(&'a Tty);
+struct Process<'a>(&'a Rc<Tty>);
 
 impl Screen for Process<'_> {
     fn write(&mut self, text: &str) {
@@ -130,14 +143,7 @@ impl Screen for Process<'_> {
     }
 
     fn columns(&self) -> Option<usize> {
-        // SAFETY: zeroed, then only written by the call.
-        #[allow(unsafe_code)]
-        let (failed, size) = unsafe {
-            let mut size: libc::winsize = std::mem::zeroed();
-            let failed = libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &raw mut size);
-            (failed, size)
-        };
-        (failed == 0 && size.ws_col > 0).then(|| usize::from(size.ws_col))
+        window_size().map(|(columns, _)| usize::from(columns))
     }
 
     fn line(&mut self, line: String, answers: bool) {
@@ -152,14 +158,32 @@ impl Screen for Process<'_> {
     }
 
     fn suspend(&mut self) {
+        let continued = signal(SignalKind::from_raw(libc::SIGCONT));
         set_raw_mode(false);
-        // SAFETY: sends a signal to this process; it goes on from here when continued.
+        if let Ok(continued) = continued {
+            go_on(self.0.clone(), continued);
+        }
+        // SAFETY: a signal to this thread, which stops here with the whole process.
         #[allow(unsafe_code)]
         unsafe {
-            libc::kill(libc::getpid(), libc::SIGTSTP);
+            libc::raise(libc::SIGTSTP);
+        }
+    }
+}
+
+/// `process.once('SIGCONT')` of a suspended interface. Node draws the line again and leaves the
+/// input paused, so that a process that waits for an answer has nothing left to do and ends.
+fn go_on(tty: Rc<Tty>, mut continued: Signal) {
+    drop(start(async move {
+        if continued.recv().await.is_none() || tty.editor.borrow().closed() {
+            return;
         }
         set_raw_mode(true);
-    }
+        tty.edit(|editor, screen| editor.resize(screen));
+        if tty.editor.borrow().asking() {
+            std::process::exit(0);
+        }
+    }));
 }
 
 struct Handle(Rc<Tty>);
@@ -227,14 +251,18 @@ pub(super) fn open(events: ReadlineEvents, dumb: bool) -> Rc<dyn Readline> {
     Rc::new(Handle(tty))
 }
 
-/// `output.on('resize')`.
+/// `output.on('resize')`, which is only emitted for another size.
 fn follow_size(tty: Rc<Tty>) {
     let Ok(mut changes) = signal(SignalKind::window_change()) else {
         return;
     };
+    let mut size = window_size();
     drop(start(async move {
         while changes.recv().await.is_some() {
-            tty.edit(|editor, screen| editor.resize(screen));
+            let now = window_size();
+            if now.is_some() && now != std::mem::replace(&mut size, now) {
+                tty.edit(|editor, screen| editor.resize(screen));
+            }
         }
     }));
 }

@@ -26,8 +26,8 @@ pub struct LinePrompt {
 }
 
 impl LinePrompt {
-    /// `interactive` says whether the input is a terminal, where Ctrl+C and Ctrl+D close the
-    /// interface and refuse the question; `ended` is what follows the end of any other input.
+    /// `interactive` says whether input and output are terminals, where Ctrl+C and Ctrl+D close
+    /// the interface and refuse the question; `ended` is what follows the end of any other input.
     pub fn new(terminal: Rc<dyn Terminal>, interactive: bool, ended: Rc<dyn Fn()>) -> Self {
         let pending: Rc<RefCell<Option<Question>>> = Rc::default();
         let closing = Rc::new(Cell::new(false));
@@ -85,7 +85,7 @@ impl Prompt for LinePrompt {
 fn process_prompt(env: &Env) -> Rc<dyn Prompt> {
     Rc::new(LinePrompt::new(
         Rc::new(SystemTerminal::new(env)),
-        std::io::stdin().is_terminal(),
+        std::io::stdin().is_terminal() && std::io::stdout().is_terminal(),
         Rc::new(|| std::process::exit(0)),
     ))
 }
