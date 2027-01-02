@@ -296,8 +296,8 @@ struct Source {
     /// `_symlinkPaths`: the links already followed once.
     seen_links: RefCell<HashSet<String>>,
     holds: RefCell<Holds>,
-    /// Outside macOS: the tracked paths whose file has other names too.
-    linked_files: RefCell<linked::Linked>,
+    /// Outside macOS: the tracked paths whose file has other names too, to the file watched.
+    linked_files: RefCell<HashMap<String, String>>,
     watcher: RefCell<Option<SystemWatcher>>,
     inbox: SharedInbox,
     /// Directory to entries.
@@ -1167,7 +1167,6 @@ async fn listen(source: Weak<Source>, inbox: SharedInbox) {
                 Err(error) => source.failed(&error, &source.root),
             }
         }
-        source.linked_files.borrow().add_siblings(&mut paths);
         source.notice(&paths);
     }
 }
