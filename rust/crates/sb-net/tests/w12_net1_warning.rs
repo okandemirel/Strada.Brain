@@ -46,6 +46,17 @@ async fn connect(client: &str, port: u16) {
                 .await
                 .unwrap();
         }
+        "refused" => {
+            // A port nothing listens on: one that was free a moment ago.
+            let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("https://127.0.0.1:{}/", free.local_addr().unwrap().port());
+            drop(free);
+            let sent = Client::global_with(TlsTrust::default(), None)
+                .fetch(&url, RequestInit::default())
+                .await;
+            assert!(sent.is_err());
+        }
+        "earlier" => sb_net::net::process_warning("an earlier one"),
         other => panic!("{other}"),
     }
 }
@@ -80,4 +91,35 @@ fn the_switch_is_told_once() {
         assert!(child.status.success(), "{clients}: {said}");
         assert_eq!(said.matches(&warning).count(), 1, "{clients}: {said}");
     }
+
+    // `fixtures/sb-net/W12-NET1/warning.ts`: the recorder's last line is its own error's code.
+    let recorded = sb_replay::fixture_str!("sb-net/W12-NET1/warning.json");
+    let recorded = sb_js::json::parse(recorded).unwrap();
+    for (key, clients, silent) in [
+        ("refused", "refused", false),
+        ("silenced", "refused", true),
+        ("second", "earlier refused", false),
+    ] {
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .args(["--exact", "the_switch_is_told_once", "--nocapture"])
+            .env(CLIENT, clients)
+            .env("NODE_TLS_REJECT_UNAUTHORIZED", "0");
+        if silent {
+            command.env("NODE_NO_WARNINGS", "1");
+        }
+        let child = command.output().unwrap();
+        let said = String::from_utf8(child.stderr).unwrap();
+        assert!(child.status.success(), "{key}: {said}");
+        let said = said.replace(&format!("(node:{})", child_id(&said)), "(node:<pid>)");
+        let expected = recorded.get(key).unwrap().as_str().unwrap();
+        let expected = expected.to_string_lossy().replace("ECONNREFUSED\n", "");
+        assert_eq!(said, expected, "{key}");
+    }
+}
+
+/// The process id a warning names, `""` where there is none.
+fn child_id(said: &str) -> String {
+    let after = said.split_once("(node:").map_or("", |(_, after)| after);
+    after.chars().take_while(char::is_ascii_digit).collect()
 }

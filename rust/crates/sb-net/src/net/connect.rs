@@ -18,9 +18,7 @@ use tokio_rustls::TlsConnector;
 
 use crate::net::http1::{Dialect, read_head};
 use crate::net::thrown::{ErrorInfo, Thrown};
-use crate::net::tls::{
-    Head, Sniffed, disconnected_before_tls, request_error, tls_error, warn_if_unchecked,
-};
+use crate::net::tls::{Head, Sniffed, disconnected_before_tls, request_error, tls_error};
 
 pub trait IoStream: AsyncRead + AsyncWrite + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Unpin> IoStream for T {}
@@ -214,7 +212,6 @@ async fn handshake(
 ) -> Result<Conn, Thrown> {
     let name = ServerName::try_from(host.to_owned())
         .map_err(|_| Thrown::coded("Error", "Invalid server name", "ERR_INVALID_ARG_VALUE"))?;
-    warn_if_unchecked();
     let head = Head::default();
     let stream = TlsConnector::from(config)
         .connect(name, Sniffed::new(conn.io, head.clone()))

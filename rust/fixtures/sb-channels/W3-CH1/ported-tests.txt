@@ -134,7 +134,7 @@ tells the user when a photo fails the magic-byte check instead of routing a blan
 records each sent chunk's message_id, and plain sends not at all	telegram_bot_test::records_each_sent_chunks_message_id_and_plain_sends_not_at_all
 /feedback as a reply names the replied-to message; on its own it names none	telegram_bot_test::feedback_as_a_reply_names_the_replied_to_message_on_its_own_it_names_none
 says there is nothing to judge when the reaction reached no recorded response	telegram_bot_test::says_there_is_nothing_to_judge_when_the_reaction_reached_no_recorded_response
-advertises only commands the daemon handles	telegram_bot_test::advertises_only_commands_the_daemon_handles; open: the command list is a copy until tasks/command-detector.ts is ported
+advertises only commands the daemon handles	telegram_bot_test::advertises_only_commands_the_daemon_handles
 registers that menu with Telegram on connect and forwards /help to the shared command handler	telegram_bot_test::registers_that_menu_with_telegram_on_connect_and_forwards_help_to_the_shared_command_handler
 claims integer chat ids, including negative group ids, and nothing else	telegram_bot_test::claims_integer_chat_ids_including_negative_group_ids_and_nothing_else
 does not claim a Discord snowflake or any integer past what it can address	telegram_bot_test::does_not_claim_a_discord_snowflake_or_any_integer_past_what_it_can_address

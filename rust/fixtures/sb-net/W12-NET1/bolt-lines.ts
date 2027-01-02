@@ -285,6 +285,6 @@ async function main(): Promise<void> {
     });
     out.push({ ...spec, lines: JSON.parse(text.split("\u0001")[1]!) });
   }
-  writeFileSync(process.argv[2]!, `${JSON.stringify(out, null, 1)}\n`);
+  writeFileSync(process.argv[2]!, `${JSON.stringify(out, null, 1).replace(/\(node:\d+\)/g, "(node:<pid>)")}\n`);
 }
 void main();

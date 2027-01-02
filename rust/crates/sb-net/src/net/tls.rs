@@ -6,6 +6,7 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::pin::Pin;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Once};
 use std::task::{Context, Poll};
 
@@ -30,19 +31,33 @@ fn unchecked() -> bool {
     sb_log::runtime_paths::env_var("NODE_TLS_REJECT_UNAUTHORIZED").as_deref() == Some("0")
 }
 
+/// Node says it as `tls.connect` is called, so before anyone has answered.
 pub(crate) fn warn_if_unchecked() {
     static SAID: Once = Once::new();
     if unchecked() {
         SAID.call_once(|| {
-            eprintln!(
-                "(node:{}) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable \
-                 to '0' makes TLS connections and HTTPS requests insecure by disabling \
-                 certificate verification.\n(Use `node --trace-warnings ...` to show where the \
-                 warning was created)",
-                std::process::id()
+            process_warning(
+                "Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS \
+                 connections and HTTPS requests insecure by disabling certificate verification.",
             );
         });
     }
+}
+
+/// `process.emitWarning`: nothing with `NODE_NO_WARNINGS=1`, and how to trace it is said after
+/// the first warning of the process only.
+pub fn process_warning(message: &str) {
+    static HINTED: AtomicBool = AtomicBool::new(false);
+    let silenced = sb_log::runtime_paths::startup_env_var_os("NODE_NO_WARNINGS");
+    if silenced.is_some_and(|value| value == "1") {
+        return;
+    }
+    let hint = if HINTED.swap(true, Ordering::Relaxed) {
+        ""
+    } else {
+        "\n(Use `node --trace-warnings ...` to show where the warning was created)"
+    };
+    eprintln!("(node:{}) Warning: {message}{hint}", std::process::id());
 }
 
 // ── The roots ──────────────────────────────────────────────────────────────
@@ -65,6 +80,7 @@ impl TlsTrust {
 /// The TLS of Node's connections: Mozilla's roots, `NODE_EXTRA_CA_CERTS` and `extra`, checked and
 /// worded as OpenSSL does. No protocol is offered.
 pub fn node_client_config(extra: &[CertificateDer<'_>]) -> Result<rustls::ClientConfig, String> {
+    warn_if_unchecked();
     let from_environment = sb_log::runtime_paths::startup_env_var_os("NODE_EXTRA_CA_CERTS")
         .filter(|path| !path.is_empty())
         .and_then(|path| CertificateDer::pem_file_iter(path).ok())
@@ -138,7 +154,6 @@ impl ServerCertVerifier for NodeVerifier {
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
         if unchecked() {
-            warn_if_unchecked();
             return Ok(ServerCertVerified::assertion());
         }
         self.check_chain(end_entity, intermediates, now)?;

@@ -19,4 +19,5 @@ pub use fetch::{Client, Fetch, RequestInit};
 pub use headers::{Headers, byte_string};
 pub use pinned::SocketTransport;
 pub use thrown::{ErrorInfo, QuotaExhaustedError, Thrown};
-pub use tls::{TlsTrust, node_client_config, request_fault};
+pub(crate) use tls::warn_if_unchecked;
+pub use tls::{TlsTrust, node_client_config, process_warning, request_fault};

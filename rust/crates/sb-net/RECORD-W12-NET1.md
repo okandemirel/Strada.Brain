@@ -38,21 +38,24 @@ its head how it is run.
   no authority (`INVALID_PURPOSE`), too long a path (`PATH_LENGTH_EXCEEDED`), an unknown critical
   extension, a name constraint, a key too weak (`UNSPECIFIED`). Here they are called by what the
   chain looks like, mostly `SELF_SIGNED_CERT_IN_CHAIN`. Alternative names other than DNS, address,
-  URI and mail are all printed `othername:<unsupported>`.
-- The warning of `NODE_TLS_REJECT_UNAUTHORIZED=0` comes once a connection is open; Node gives it
-  before it connects, so also for an address that refuses.
-- More than six warnings in one Slack answer: Node prints the list in columns, here on one line
-  where it fits and one a line otherwise.
-- `NODE_NO_WARNINGS=1` silences Node's warning, not this one. The line that names
-  `--trace-warnings` follows Node's first warning only; here it follows this one and
-  Discord's.
+  URI and mail are all printed `othername:<unsupported>`. Why: these names are OpenSSL's own path
+  validation, which `webpki` has none of. A user sees the connection refused, as with Node, under
+  another reason.
+- A certificate of X.509 version 1 is refused (`webpki` reads version 3 only); OpenSSL takes one
+  that a trusted authority signed. A user of such a private server sees a certificate error and
+  has to renew the certificate or set `NODE_TLS_REJECT_UNAUTHORIZED=0`.
 - Slack's and Discord's clients do not look at the first bytes of an answer that is not TLS: it is
-  always called `wrong version number`.
+  always called `wrong version number`. Why: their HTTP and WebSocket libraries own the socket
+  under TLS. Seen only where something that speaks neither TLS nor HTTP answers at their address.
+- A WebSocket frame with only the first reserved bit set is worded as one with the other two is
+  (the WebSocket library does not say which was set). Slack sends no such frame.
 - A Slack address that never answers: Node goes on to the next address after 250 ms; the Web
   API's first attempt waits the system's connect timeout. The error words are the same, later.
+  Why: `reqwest` dials a name's addresses itself. A user sees the failure reported later.
 - Turns: a Claude call takes fewer here (chat stream 6 for the original's 73, chat 7 for 27: the
   Anthropic library's own steps), so two calls made together over answers that are already there
-  can settle in the other order. OpenAI clients and Ollama agree.
+  can settle in the other order. OpenAI clients and Ollama agree. Why: matching it would take
+  awaits the port's code does not have. No user-visible text or stored value follows from it.
 - Turns from a real answer's end to the speech tool's end are not compared: the two bodies end at
   different observable points (3 in the original, 6 here). The order of two calls agrees.
 - A message's audio is fetched from its `url` and never read from disk, in the original too, so a
@@ -60,7 +63,8 @@ its head how it is run.
 
 ## What the tests need
 
-- `w12_net1_slack_refused.rs` is Linux only: the errors are the system's own.
+- `w12_net1_slack_refused.rs` is Linux only: the errors are the system's own. Its `slow.invalid`
+  case holds port 1 of 127.0.0.3, which takes root; without it the case says that it is skipped.
 - The unreadable-file case skips itself for a user who reads a file of mode 0000. As root, build
   with `cargo test -p sb-speech --test w12_net1_speech --no-run` and run the program it names
   with `setpriv --reuid=65534 --regid=65534 --clear-groups env TMPDIR=/tmp <program> --nocapture`

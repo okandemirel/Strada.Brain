@@ -44,16 +44,79 @@ pub(crate) fn line(level: Level, name: &str, text: &str) {
 
 /// `util.inspect` of an array of short strings.
 pub(crate) fn inspect_strings(items: &[String]) -> String {
-    let shown: Vec<String> = items.iter().map(|i| inspect_str(i)).collect();
-    // One line where the entries, a comma and a space each, stay within 69 units.
-    let width: usize = shown.iter().map(|s| sb_js::len16(s) + 2).sum();
+    // `maxArrayLength` is 100.
+    let mut shown: Vec<String> = items.iter().take(100).map(|i| inspect_str(i)).collect();
+    let listed = shown.len();
+    let more = items.len() - listed;
+    if more > 0 {
+        let s = if more == 1 { "" } else { "s" };
+        shown.push(format!("... {more} more item{s}"));
+    }
     if shown.is_empty() {
-        "[]".to_owned()
-    } else if width <= 69 {
+        return "[]".to_owned();
+    }
+    let entries = shown.len();
+    if entries > 6 {
+        shown = in_columns(shown, listed);
+    }
+    // One line where the entries, a comma and a space each, stay within 69 units. Columns are
+    // never put on one line.
+    let width: usize = shown.iter().map(|s| sb_js::len16(s) + 2).sum();
+    if shown.len() == entries && width <= 69 {
         format!("[ {} ]", shown.join(", "))
     } else {
         format!("[\n  {}\n]", shown.join(",\n  "))
     }
+}
+
+/// `groupArrayElements` of `util.inspect` at `breakLength` 80: the first `listed` of `output` in
+/// rows, where they are many and of like length; what follows them keeps a row of its own.
+fn in_columns(output: Vec<String>, listed: usize) -> Vec<String> {
+    let lengths: Vec<usize> = output
+        .iter()
+        .take(listed)
+        .map(|s| sb_js::len16(s))
+        .collect();
+    let longest = lengths.iter().copied().max().unwrap_or(0);
+    let total: usize = lengths.iter().map(|length| length + 2).sum();
+    let widest = longest + 2;
+    if widest * 3 >= 80 || (total as f64 / widest as f64 <= 5.0 && longest > 6) {
+        return output;
+    }
+    let bias = (widest as f64 - total as f64 / output.len() as f64).sqrt();
+    let biased = (widest as f64 - 3.0 - bias).max(1.0);
+    let square = ((2.5 * biased * listed as f64).sqrt() / biased + 0.5).floor() as usize;
+    let columns = square.min(80 / widest).min(12);
+    if columns <= 1 {
+        return output;
+    }
+    let column_width: Vec<usize> = (0..columns)
+        .map(|column| {
+            let of_column = lengths.iter().skip(column).step_by(columns);
+            of_column.copied().max().unwrap_or(0) + 2
+        })
+        .collect();
+    let mut rows = Vec::new();
+    for (row, cells) in output
+        .iter()
+        .take(listed)
+        .collect::<Vec<_>>()
+        .chunks(columns)
+        .enumerate()
+    {
+        let mut line = String::new();
+        for (column, cell) in cells.iter().enumerate() {
+            line.push_str(cell);
+            if column + 1 < cells.len() {
+                line.push_str(", ");
+                let pad = column_width[column] - lengths[row * columns + column] - 2;
+                line.extend(std::iter::repeat_n(' ', pad));
+            }
+        }
+        rows.push(line);
+    }
+    rows.extend(output.into_iter().skip(listed));
+    rows
 }
 
 #[cfg(any(test, feature = "test-hooks"))]
@@ -83,5 +146,25 @@ pub mod test_hooks {
                 .map(|lines| lines.push((out, line.to_owned())))
                 .is_some()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use sb_js::json::{self, Value};
+
+    /// `util.inspect` of `fixtures/sb-net/W12-NET1/warning.ts`.
+    #[test]
+    fn lists_are_laid_out_as_the_original_lays_them_out() {
+        let recorded = sb_replay::fixture_str!("sb-net/W12-NET1/warning.json");
+        let recorded = json::parse(recorded).unwrap();
+        let word = |v: &Value| v.as_str().unwrap().to_string_lossy();
+        for case in recorded.get("lists").and_then(Value::as_array).unwrap() {
+            let case = case.as_array().unwrap();
+            let items: Vec<String> = case[0].as_array().unwrap().iter().map(word).collect();
+            assert_eq!(super::inspect_strings(&items), word(&case[1]), "{items:?}");
+        }
     }
 }

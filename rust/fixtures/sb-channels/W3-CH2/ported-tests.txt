@@ -3,7 +3,7 @@ A row without `::` names why there is none; text after a `;` in the second colum
 assertions are left or differ. Shared stand-ins are tests/discord_common/mod.rs and tests/common/mod.rs.
 
 # src/channels/discord/bot.attachments.test.ts
-a shared PDF GDD reaches intake with its bytes, so the campaign builds THAT document	discord_bot_attachments_test::a_shared_pdf_gdd_reaches_intake_with_its_bytes_so_the_campaign_builds_that_document; detectCampaignIntent (campaign/campaign-intake.ts, a later wave) is left: the message it is given is asserted to hold the document and its bytes
+a shared PDF GDD reaches intake with its bytes, so the campaign builds THAT document	discord_bot_attachments_test::a_shared_pdf_gdd_reaches_intake_with_its_bytes_so_the_campaign_builds_that_document
 a GDD in a format the bot cannot take is refused out loud, not dropped while the caption goes on	discord_bot_attachments_test::a_gdd_in_a_format_the_bot_cannot_take_is_refused_out_loud
 a document whose download fails is refused, not forwarded as a bare link	discord_bot_attachments_test::a_document_whose_download_fails_is_refused_not_forwarded_as_a_bare_link
 one refused file stops the whole message, even next to a file that was accepted	discord_bot_attachments_test::one_refused_file_stops_the_whole_message

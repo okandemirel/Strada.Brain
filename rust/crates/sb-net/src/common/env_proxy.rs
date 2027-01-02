@@ -18,6 +18,7 @@ use sb_security::security::browser_security::{TargetResolver, ip_family};
 use crate::net::connect::{self, Conn, Lookup};
 use crate::net::http1::Dialect;
 use crate::net::url::{Parts, basic};
+use crate::net::warn_if_unchecked;
 use crate::net::{IoStream, Thrown, TlsTrust};
 
 /// How long after the CONNECT reply an end still counts as having come with it.
@@ -613,6 +614,7 @@ impl EnvProxyAgent {
         let agent = self.clone();
         let named = if port == 0 { 443 } else { port };
         start(async move {
+            warn_if_unchecked();
             let config = trust.config()?;
             let lookup = resolver.map_or(Lookup::System, Lookup::Injected);
             let conn = if agent.bypasses(&host, named) {

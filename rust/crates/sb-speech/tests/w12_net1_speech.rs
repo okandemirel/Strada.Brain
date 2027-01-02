@@ -106,7 +106,9 @@ async fn over_fetch(project: String, expected: Vec<String>) {
             answer(second.0, second.1, &later).await;
             Ok(())
         });
-        sb_rt::sleep(100.0).await;
+        while !seen.borrow().iter().any(|e| e.starts_with("settled")) {
+            sb_rt::sleep(5.0).await;
+        }
         answer(first.0, first.1, &seen).await;
         Ok(())
     });
@@ -151,7 +153,18 @@ fn two_calls_over_fetch_happen_in_the_original_s_order() {
     std::fs::write(dir.join("a.ogg"), "OggS invented").unwrap();
     std::fs::write(dir.join("b.ogg"), "OggS invented too").unwrap();
     let expected = recorded(fixture.get("overFetch").unwrap());
+    // Calls that wait for one another would wait here for ever.
+    let (done, late) = std::sync::mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        if late.recv_timeout(std::time::Duration::from_secs(60))
+            == Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        {
+            eprintln!("the two calls did not both finish in 60 s");
+            std::process::exit(101);
+        }
+    });
     sb_rt::run(over_fetch(dir.path(), expected)).unwrap();
+    drop(done);
 }
 
 #[test]
@@ -203,7 +216,10 @@ fn a_file_that_cannot_be_read_is_told_as_the_original_tells_it() {
         );
         let engine = LocalSttEngine::new(
             Rc::new(FakeHost {
-                env: Vec::new(),
+                env: vec![(
+                    "OPENAI_API_KEY".to_owned(),
+                    "invented-openai-key".to_owned(),
+                )],
                 script: script.clone(),
             }),
             Rc::new(Modules(script)),

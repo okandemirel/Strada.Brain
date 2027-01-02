@@ -44,7 +44,10 @@ const server = http.createServer((request, response) => {
     // The first to have come is answered last, and only once the other's is through.
     if (held.length === 2) {
       held[1]!();
-      setTimeout(held[0]!, 100);
+      void (async () => {
+        while (!events.some((e: any) => e[0] === "settled")) await new Promise((done) => setTimeout(done, 5));
+        held[0]!();
+      })();
     }
   });
 });
