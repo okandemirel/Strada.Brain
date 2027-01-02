@@ -39,21 +39,62 @@ Each carries `#[cfg(unix)]` on itself.
 
 ## Recorded cases that depend on the system
 
-Read through `sb_replay::load_here` or, for the two whole-file web fixtures, beside them as
-`held-out.windows.json`; recorded by `rust/ci/record-windows.mjs` from the original.
+`rust/ci/record-windows.mjs` records them from the original on Windows. Each is laid beside its
+fixture as `<name>.windows.json` and read through `sb_replay::load_here`:
+
+- sb-agent W8-AG1 world, W8-AG2 turn and held.
+- sb-browser W6-BRW scenarios, heldout (recorded again from its own inputs: its seed was not
+  written down) and timed.
+- sb-toolset W7-SET; sb-tools W6-TOOL1, W6-TOOL2 shell-dotnet and vault, W10-WIN2.
+- sb-web W10-WIN2; W10-WEB1 `h targets` alone (`GET /..\x` leaves the static folder on Windows).
+- sb-web W10-WEB3, W10-WEBT2 and W10-WEBT3 held-out: the whole file, which those tests read
+  themselves.
+
+Inputs name the project's own drive `$V`, so that `$V:x` means the same on any machine; `Q:` is a
+drive the project is not on. Where the original starts a program by its bare name, the Windows
+stand-ins are compiled (`git`, `node`, `dotnet`).
+
+## The checker
+
+A second agent, which did not write the port, compared it with the original on its own inputs
+(sb-tools/W10-WIN2 and sb-web/W10-WIN2) and fixed what it found, each with a test. Its limits:
+
+- The two replays are not run on macOS.
+- Two `rag_index` cases and the URL `\..\secret.txt` were left out.
+- Some plain file calls keep the std forms: actions.rs, local_stt_engine.rs, trust/store.rs,
+  create_skill.rs, rag_index.rs, skill_registry_client.rs.
 
 ## Outside this unit's crates
 
-- `sb-replay/src/shadow/mod.rs`: `PATIENCE` was missing on a non-Unix build after W10-CMP1.
+- `sb-replay`: `shadow::PATIENCE` was missing on a non-Unix build after W10-CMP1.
+- `sb-js` glob walk: names are asked for as node does on Windows, and a literal part is split at
+  either separator there (`glob/mod.rs`, `glob/walk.rs`).
 - `rust/ci/record-windows.mjs` (shared): the recorders of this unit, a `whole` mode, the
   toolchain's `rustc` on PATH, and a drive filter that takes an input's `C:x` as naming `C:`.
-
-## Known
-
-- `xtask --test fix_guarded_rewrite_test` (3) and `src/tests/fix-guarded.test.ts` (3 of 20) fail
-  on this machine because git is older than 2.44.
 
 ## The base branch
 
 `origin/feat/rust-next` at c7d198c45 (W10-TMS1) is merged. `ci/windows-crates.txt` is its list with
 sb-agent, sb-browser, sb-tools, sb-toolset and sb-web added.
+
+Two things on the base, not changed here:
+
+- sb-testkit's golden runs (`golden_run*`) hold the day they were recorded, 2027-01-01, and fail
+  on any other day. With the date moved in the fixtures all 22 pass on this branch.
+- The base moved `ws` to 8.23.4 after W10-WEB1 was recorded. The original now sends `Allow: GET`
+  with ws's 405 (`h connections` differs when recorded again); the port and the fixture do not.
+
+## Checks on Linux (Node 26.15.0)
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
+- `python3 ci/shard.py 0 4` to `3 4`. Part 1: 3634 passed at first, one sb-app program failed
+  beside others and passed alone. Parts 3 and 4: 5034 and 4899 passed, none failed. Part 2: the
+  golden runs above, fix-guarded below, and two ratchets this unit had tripped, since fixed and
+  run again (`file_size_ratchet_test`, `path_containment_ratchet_test`, sb-js, sb-tools).
+- `src/tests/provider-key-literals.test.ts`: 4 of 4.
+- Every recording of this unit made again under 50 busy loops on 4 cores: all equal.
+
+## Known
+
+- `xtask --test fix_guarded_rewrite_test` (3) and `src/tests/fix-guarded.test.ts` (3 of 20) fail
+  on this machine because git is older than 2.44.
