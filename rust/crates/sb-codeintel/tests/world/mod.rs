@@ -109,45 +109,6 @@ pub fn write_tree(root: &str, files: &Value) {
     }
 }
 
-/// `odd TypeScript` has classes in folders named outside ASCII, which NTFS does not list by
-/// their bytes as the recorded walk did. The classes come in that order, and the content hash
-/// is over them: on Windows that case is compared with both left out.
-fn in_any_order(value: &Value) -> Value {
-    match value {
-        Value::String(s) => {
-            let s = s.to_string_lossy();
-            if s.chars().count() == 64 && s.chars().all(|c| c.is_ascii_hexdigit()) {
-                Value::from("a content hash")
-            } else if s.starts_with("## ") {
-                let mut lines: Vec<&str> = s.split('\n').collect();
-                lines.sort_unstable();
-                Value::from(lines.join("\n").as_str())
-            } else if s.starts_with("{\"packageId\"") {
-                in_any_order(&sb_js::json::parse(&s).unwrap())
-            } else {
-                value.clone()
-            }
-        }
-        Value::Array(items) => Value::Array(items.iter().map(in_any_order).collect()),
-        Value::Object(o) => Value::Object(
-            o.iter()
-                .map(|(k, v)| {
-                    let v = match v {
-                        Value::Array(classes) if k.to_string_lossy() == "classes" => {
-                            let mut classes = classes.clone();
-                            classes.sort_by_cached_key(|c| sb_js::json::stringify(c).unwrap());
-                            Value::Array(classes)
-                        }
-                        other => in_any_order(other),
-                    };
-                    (k.clone(), v)
-                })
-                .collect(),
-        ),
-        other => other.clone(),
-    }
-}
-
 /// What the recording says as Windows words it: `realpath` below a file is `ENOTDIR` on Linux
 /// and `ENOENT` from libuv there.
 fn as_windows_errors(value: &Value) -> Value {
@@ -186,19 +147,10 @@ pub fn replay_worlds(
         for case in &mut cases {
             if let sb_replay::Outcome::Ok(expected) = &mut case.expect {
                 *expected = as_windows_errors(expected);
-                if case.name == "odd TypeScript" {
-                    *expected = in_any_order(expected);
-                }
             }
         }
     }
-    let mut run = run;
-    let report = sb_replay::replay(&cases, |case| match run(case) {
-        sb_replay::Outcome::Ok(seen) if cfg!(windows) && case.name == "odd TypeScript" => {
-            sb_replay::Outcome::Ok(in_any_order(&seen))
-        }
-        seen => seen,
-    });
+    let report = sb_replay::replay(&cases, run);
     assert!(report.failed == 0, "{}: {report}", path.display());
 }
 

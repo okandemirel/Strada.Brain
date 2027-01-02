@@ -31,42 +31,14 @@ jobs:
       - run: npm ci
       - run: rustup show active-toolchain || rustup toolchain install
         working-directory: rust
-      - name: Measure the health-500 leftover
-        if: always()
-        run: |
-          (cd rust && cargo build -p sb-devtools --bin strada-dev 2>&1 | tail -3)
-          node .github/w12-win4/measure.mjs
-      - name: Record the original, twice
-        if: always()
-        run: |
-          node rust/ci/record-windows.mjs "$RUNNER_TEMP/recorded-windows" > "$RUNNER_TEMP/record1.log" 2>&1
-          node rust/ci/record-windows.mjs "$RUNNER_TEMP/recorded-again" > "$RUNNER_TEMP/record2.log" 2>&1
-          cat "$RUNNER_TEMP/recorded-windows/summary.txt"
-          awk '/^=== recording rust.fixtures.(sb-codeintel|sb-acceptance)/{f=1} f{print} /^=== end of recording/{f=0}' "$RUNNER_TEMP/record1.log"
-          for unit in sb-codeintel/W3-CI1/fs sb-codeintel/W3-CI2/check_world sb-acceptance/W6-ACC4/check-a; do
-            for file in "$RUNNER_TEMP"/recorded-windows/rust/fixtures/$unit.windows.json*; do
-              again=${file/recorded-windows/recorded-again}
-              if cmp -s "$file" "$again"; then echo "AGAIN $unit: same"; else echo "AGAIN $unit: differs or missing"; fi
-            done
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: w12-recordings
-          path: |
-            ${{ runner.temp }}/recorded-windows
-            ${{ runner.temp }}/recorded-again
-      - name: The portable Node download against nodejs.org
-        if: always()
-        working-directory: rust
-        run: cargo test -p sb-launcher --test windows_scripts_test -- --ignored the_portable_node_is_fetched 2>&1 | tail -15
       - name: The new tests
         if: always()
         working-directory: rust
         run: |
           status=0
-          run() { cargo test --no-fail-fast "$@" > "$RUNNER_TEMP/t.log" 2>&1 || status=1; grep -E 'test result' "$RUNNER_TEMP/t.log"; grep -A12 -E 'panicked|^error' "$RUNNER_TEMP/t.log" | cut -c1-2500 | head -150; }
+          run() { cargo test --no-fail-fast "$@" > "$RUNNER_TEMP/t.log" 2>&1 || status=1; grep -E 'test result' "$RUNNER_TEMP/t.log"; grep -A12 -E 'panicked|^error' "$RUNNER_TEMP/t.log" | cut -c1-2500 | head -150 || true; }
           run -p sb-launcher
+          run -p sb-acceptance --test replay_w6a
           run -p sb-providers --test windows_live_checker
           run -p sb-extensions --test w7_ext2_replay
           run -p sb-log --test patient_windows_test

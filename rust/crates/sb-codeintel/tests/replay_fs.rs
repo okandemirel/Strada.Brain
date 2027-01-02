@@ -313,64 +313,20 @@ fn portable(text: &str, root: &str) -> String {
         .replace("/x00", "\\x00")
 }
 
-fn is_analysis(case: &str) -> bool {
-    case == "analyze" || case.starts_with("random-analyze-")
-}
-
-/// The order in which the quality analyzer meets the files is the file system's: NTFS does not
-/// sort names by their bytes as the recorded walk did. On Windows an analysis is compared by
-/// what each file got: the files by path, without the lists that are cut off in walk order
-/// (`topIssues`, `worstFiles`) and without the printed report.
-fn in_any_order(value: &Value) -> Value {
+/// A Windows recording's paths, read as `portable` reads the port's.
+fn slashed(value: &Value) -> Value {
     match value {
-        Value::Array(items) => match items.as_slice() {
-            [report, Value::String(_)] if report.get("fileReports").is_some() => {
-                Value::Array(vec![in_any_order(report)])
-            }
-            _ => Value::Array(items.iter().map(in_any_order).collect()),
-        },
-        Value::Object(o) => Value::Object(
-            o.iter()
-                .filter(|(k, _)| !matches!(&*k.to_string_lossy(), "topIssues" | "worstFiles"))
-                .map(|(k, v)| {
-                    let v = in_any_order(v);
-                    let v = match &v {
-                        // Its keys are in the order the findings were met.
-                        Value::Object(counts) if k.to_string_lossy() == "categoryBreakdown" => {
-                            let mut keys: Vec<_> = counts.iter().collect();
-                            keys.sort_by_key(|(key, _)| key.to_string_lossy());
-                            Value::Object(
-                                keys.into_iter()
-                                    .map(|(key, count)| (key.clone(), count.clone()))
-                                    .collect(),
-                            )
-                        }
-                        _ => v,
-                    };
-                    let listed = matches!(
-                        &*k.to_string_lossy(),
-                        "fileReports" | "skippedFiles" | "log"
-                    );
-                    let v = match &v {
-                        Value::Array(items) if listed => {
-                            let mut items = items.clone();
-                            items.sort_by_cached_key(|item| {
-                                let by = item.get("filePath").unwrap_or(item);
-                                json::stringify(by).unwrap()
-                            });
-                            Value::Array(items)
-                        }
-                        _ => v,
-                    };
-                    (k.clone(), v)
-                })
-                .collect(),
-        ),
+        // A lone surrogate would not live through the copy, and is in no path.
+        Value::String(text) if text.to_utf8().is_some() => {
+            // No recorded text holds the byte 1: only the separators change.
+            s(&portable(&text.to_string_lossy(), "\u{1}"))
+        }
+        Value::Array(items) => Value::Array(items.iter().map(slashed).collect()),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), slashed(v))).collect()),
         other => other.clone(),
     }
 }
 
-/// A name longer than Linux takes is one Windows does not know at all.
 fn as_windows_errors(value: &Value) -> Value {
     match value {
         // Any other text is kept as it is: a lone surrogate would not live through the copy.
@@ -442,7 +398,9 @@ fn replay() {
     let mine = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-codeintel/W3-CI1/fs.json");
     let file = std::env::var_os("SB_CODEINTEL_FS").map_or(mine, PathBuf::from);
-    let mut cases = sb_replay::load(&file).unwrap();
+    // On Windows the analyses are the original's own of there, whose walk meets the files in
+    // NTFS order.
+    let mut cases = sb_replay::load_here(&file).unwrap();
     assert!(!cases.is_empty());
     // Recorded on Linux; see the recorder.
     if !cfg!(target_os = "linux") {
@@ -452,20 +410,12 @@ fn replay() {
         cases.iter_mut().for_each(without_unix_steps);
         for case in &mut cases {
             if let Outcome::Ok(expected) = &mut case.expect {
-                *expected = as_windows_errors(expected);
-                if is_analysis(&case.name) {
-                    *expected = in_any_order(expected);
-                }
+                *expected = slashed(&as_windows_errors(expected));
             }
         }
     }
     let report = sb_replay::replay(&cases, |case| match case.op.as_str() {
-        "world" => match run_world(&case.input) {
-            Outcome::Ok(seen) if cfg!(windows) && is_analysis(&case.name) => {
-                Outcome::Ok(in_any_order(&seen))
-            }
-            seen => seen,
-        },
+        "world" => run_world(&case.input),
         "content" => Outcome::Ok(s(&generate_meta_content(
             "0123456789abcdef0123456789abcdef",
             &text(&case.input),

@@ -441,57 +441,19 @@ fn run(case: &Case, db: &Db) -> Outcome {
     }
 }
 
-/// A `controls` case whose names sort differently without their case: NTFS lists them so, and the
-/// controls read the scenes in the order listed.
-fn listed_otherwise(case: &Case) -> bool {
-    if case.op != "controls" {
-        return false;
-    }
-    let world = &list(&case.input)[0];
-    let names: Vec<String> = list(field(world, "files"))
-        .iter()
-        .map(|f| text(&list(f)[0]))
-        .collect();
-    let (mut bytes, mut folded) = (names.clone(), names);
-    bytes.sort_by_key(|p| p.split('/').map(str::to_owned).collect::<Vec<_>>());
-    folded.sort_by_key(|p| p.split('/').map(str::to_uppercase).collect::<Vec<_>>());
-    bytes != folded
-}
-
-/// The outcome without its `calls`.
-fn without_calls(value: &Value) -> Value {
-    let Value::Object(object) = value else {
-        return value.clone();
-    };
-    let kept = object
-        .iter()
-        .filter(|(key, _)| key.to_string_lossy() != "calls")
-        .map(|(key, item)| (key.clone(), item.clone()));
-    Value::Object(kept.collect::<Object>())
-}
-
 fn check(path: &Path) {
     let mut cases = sb_replay::load_here(path).unwrap();
     assert!(!cases.is_empty());
     let db = Db::spawn().unwrap();
-    // On Windows the order of the reads of such a case, and so where they end, is the file
-    // system's: what the controls found is compared as recorded, what they read is not.
-    let loose: std::collections::HashSet<String> = cases
-        .iter()
-        .filter(|case| cfg!(windows) && listed_otherwise(case))
-        .map(|case| case.name.clone())
-        .collect();
+    // A Windows recording of the controls (`check-a.windows.json`) writes its paths with `\\`.
     for case in &mut cases {
-        if let Outcome::Ok(value) = &mut case.expect
-            && loose.contains(&case.name)
+        if case.op == "controls"
+            && let Outcome::Ok(value) = &mut case.expect
         {
-            *value = without_calls(value);
+            *value = slashed::under(value, "$T");
         }
     }
-    let report = sb_replay::replay(&cases, |case| match run(case, &db) {
-        Outcome::Ok(value) if loose.contains(&case.name) => Outcome::Ok(without_calls(&value)),
-        other => other,
-    });
+    let report = sb_replay::replay(&cases, |case| run(case, &db));
     assert_eq!(report.failed, 0, "{report}");
 }
 
