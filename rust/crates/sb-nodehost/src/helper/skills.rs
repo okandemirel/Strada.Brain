@@ -137,14 +137,13 @@ impl ITool for SkillTool {
         self.read_only_undeclared
     }
 
-    fn execute_null(
+    fn execute_raw(
         &self,
+        input: &Value,
         context: &ToolContext,
     ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
-        let context = context.clone();
-        Some(Box::pin(
-            async move { self.run(Value::Null, &context).await },
-        ))
+        let (input, context) = (input.clone(), context.clone());
+        Some(Box::pin(async move { self.run(input, &context).await }))
     }
 
     fn load_error(&self) -> Option<AppError> {

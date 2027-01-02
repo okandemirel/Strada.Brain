@@ -4,7 +4,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use sb_contracts::AppError;
 use sb_contracts::agents::multi::agent_types::AgentId;
 use sb_contracts::agents::multi::delegation::delegation_types::{
     DelegationMode, DelegationRequest, DelegationResult, DelegationTypeConfig,
@@ -13,7 +12,8 @@ use sb_contracts::agents::supervisor::supervisor_types::WorkerRunStatus;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult, ToolMetadata,
 };
-use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::{Object, Value};
 use sb_js::{JsString, js_join};
 use sb_rt::{Task, all, start};
@@ -390,6 +390,15 @@ impl IToolBase for SwarmTool {
 }
 
 impl ITool for SwarmTool {
+    fn execute_raw(
+        &self,
+        input: &Value,
+        _context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        matches!(input, Value::Null)
+            .then(|| Box::pin(async { Err(null_input_error("tasks")) }) as LocalFuture<'_, _>)
+    }
+
     fn metadata(&self) -> Option<ToolMetadata> {
         Some(delegation_metadata(
             NAME,

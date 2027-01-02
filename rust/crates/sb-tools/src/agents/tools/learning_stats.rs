@@ -2,11 +2,11 @@
 
 use std::rc::Rc;
 
-use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult,
 };
-use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::{Object, Value};
 use sb_js::number::{number_to_string, to_fixed};
 use sb_learning::learning::storage::learning_storage::{LearningStats, LearningStorage};
@@ -168,4 +168,17 @@ impl IToolBase for LearningStatsTool {
     }
 }
 
-impl ITool for LearningStatsTool {}
+impl ITool for LearningStatsTool {
+    /// The call is counted before the input is read.
+    fn execute_raw(
+        &self,
+        input: &Value,
+        _context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        matches!(input, Value::Null).then(|| {
+            Box::pin(async {
+                check_tool_rate_limit("learning_stats").ok_or_else(|| null_input_error("section"))
+            }) as LocalFuture<'_, _>
+        })
+    }
+}

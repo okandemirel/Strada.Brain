@@ -10,7 +10,7 @@ use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, SkillHotLoadVerdict, SkillStatus as HotLoadStatus, SoulLoaderLike,
     SoulLoaderWithPersistence, ToolContext, ToolExecutionResult, UserProfileStoreLike,
 };
-use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
 use sb_contracts::channels::channel_interface::Channel;
 use sb_contracts::dashboard::workspace_events::{
     MonitorSubstep, Substep, SubstepStatus, WorkspaceEvent,
@@ -141,63 +141,91 @@ fn preview(content: &JsString, max: usize) -> JsString {
     content.slice(0, Some(max as i64))
 }
 
-/// The tools of the original that act (write, or start a program) and the field each reads
-/// first. Handed `null` they throw there and do nothing, where `{}` would let them run.
-const FIRST_FIELD_READ: [(&str, &str); 34] = [
-    ("browser_automation", "action"),
+/// The original's built-in tools and bundled skills that read a field of their input before
+/// they answer, and that field. Handed `null` they throw there and do nothing. Those that count
+/// the call first answer it themselves ([`ITool::execute_raw`]).
+const FIRST_FIELD_READ: [(&str, &str); 62] = [
+    ("ask_user", "question"),
+    ("code_quality", "mode"),
+    ("code_search", "query"),
     ("create_personality", "name"),
     ("create_skill", "name"),
     ("dotnet_build", "project"),
     ("dotnet_test", "project"),
+    ("echo", "message"),
     ("file_delete", "path"),
     ("file_delete_directory", "path"),
     ("file_edit", "path"),
+    ("file_find_large", "directory"),
+    ("file_line_search", "directory"),
+    ("file_read", "path"),
     ("file_rename", "old_path"),
+    ("file_stats", "path"),
     ("file_write", "path"),
+    ("gh_issue_list", "args"),
+    ("gh_pr_status", "args"),
+    ("gh_repo_view", "args"),
     ("git_branch", "action"),
     ("git_commit", "message"),
     ("git_diff", "staged"),
     ("git_log", "count"),
     ("git_push", "remote"),
     ("git_stash", "action"),
+    ("glob_search", "pattern"),
+    ("grep_search", "pattern"),
+    ("json_diff", "a"),
+    ("json_format", "json"),
+    ("json_query", "json"),
+    ("list_directory", "path"),
+    ("memory_search", "query"),
     ("obsidian_append", "path"),
+    ("obsidian_search", "query"),
     ("rag_index", "file_path"),
     ("shell_exec", "command"),
+    ("show_plan", "summary"),
+    ("speech_to_text", "audio_url"),
     ("strada_create_component", "name"),
     ("strada_create_mediator", "name"),
     ("strada_create_module", "name"),
     ("strada_create_system", "name"),
     ("switch_personality", "profile"),
     ("unity_bind_sprite", "target"),
+    ("unity_delivery_measure", "listPlaceholders"),
+    ("unity_find_scripts", "directory"),
     ("unity_generate_audio", "name"),
     ("unity_generate_mesh", "provider"),
     ("unity_generate_sprite", "provider"),
+    ("unity_list_scenes", "directory"),
     ("unity_my_assets_cloud", "action"),
     ("unity_place_prefab", "scene"),
     ("unity_prerender_frames", "prefab"),
+    ("vault_graph_explore", "query"),
     ("vault_init", "vaultId"),
+    ("vault_search", "query"),
+    ("vault_status", "vaultId"),
     ("vault_sync", "vaultId"),
     ("vault_write_note", "path"),
+    ("web_fetch_url", "url"),
+    ("web_search", "query"),
 ];
+
+/// Those that say the vault is unavailable, with no vault registry, before they read anything.
+const ASKS_FOR_A_VAULT_FIRST: [&str; 3] =
+    ["vault_graph_explore", "vault_search", "vault_write_note"];
 
 /// The error the original's tool `name` throws on a `null` input. `None`: the tool runs.
 ///
-/// A list or a scalar needs no row: only `file_write` and `file_edit` answer one differently
-/// from `{}`, and the write review refuses both before either is called.
+/// A list or a scalar needs no row: a built-in tool reads no field of one, and only `file_write`
+/// and `file_edit` answer it differently from `{}`, which the write review refuses first.
 fn refused_null_input(name: &str, input: &Value, context: &ToolContext) -> Option<AppError> {
     if !matches!(input, Value::Null) {
         return None;
     }
     let (_, field) = FIRST_FIELD_READ.iter().find(|(tool, _)| *tool == name)?;
-    // The note writer answers before it reads anything when it has no vault registry.
-    if name == "vault_write_note" && context.vault_registry.is_none() {
+    if context.vault_registry.is_none() && ASKS_FOR_A_VAULT_FIRST.contains(&name) {
         return None;
     }
-    let mut error = AppError::new(format!(
-        "Cannot read properties of null (reading '{field}')"
-    ));
-    error.name = "TypeError".to_owned();
-    Some(error)
+    Some(null_input_error(field))
 }
 
 fn input_object(input: &Value) -> Object {
@@ -1121,13 +1149,13 @@ impl Orchestrator {
         if let Some(chain) = Self::chain_dispatch_tool(tool.as_ref()) {
             return chain.execute_given(input, context).await;
         }
-        if let Some(error) = refused_null_input(name, &input, &context) {
-            return Err(error);
-        }
-        if matches!(input, Value::Null)
-            && let Some(answer) = tool.execute_null(&context)
+        if !matches!(input, Value::Object(_))
+            && let Some(answer) = tool.execute_raw(&input, &context)
         {
             return answer.await;
+        }
+        if let Some(error) = refused_null_input(name, &input, &context) {
+            return Err(error);
         }
         tool.execute(input_object(&input), context).await
     }

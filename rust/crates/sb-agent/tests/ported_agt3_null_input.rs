@@ -17,7 +17,7 @@ use sb_contracts::agents::tools::tool_core_interface::{
 };
 use sb_contracts::agents::tools::tool_interface::{ITool, namespace_runtime_tool};
 use sb_contracts::{AppError, LocalFuture};
-use sb_js::json::{Object, Value};
+use sb_js::json::{Object, Value, stringify};
 use sb_retrieval::vault::vault_registry::VaultRegistry;
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::ToolExecutionOptions;
 
@@ -71,14 +71,23 @@ impl IToolBase for OfASkill {
 }
 
 impl ITool for OfASkill {
-    fn execute_null(
+    fn execute_raw(
         &self,
+        input: &Value,
         _context: &ToolContext,
     ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
-        Some(Box::pin(async {
-            Err(AppError::new(
-                "Cannot read properties of null (reading 'title')",
-            ))
+        let input = input.clone();
+        Some(Box::pin(async move {
+            if matches!(input, Value::Null) {
+                return Err(AppError::new(
+                    "Cannot read properties of null (reading 'title')",
+                ));
+            }
+            Ok(ToolExecutionResult {
+                content: format!("given {}", stringify(&input).unwrap()).into(),
+                is_error: None,
+                metadata: None,
+            })
         }))
     }
 }
@@ -100,11 +109,12 @@ fn the_tool_of_a_skill_is_handed_the_null_itself() {
         assert_eq!(content(&result), told("title"));
         assert!(is_error(&result));
         assert_eq!(mock.calls(), 0);
-        // A list has no such answer: it is `{}`.
+        // A list reaches the tool as it is.
         let list = Value::Array(Vec::new());
         let result = one(&h.orch, "chat", "skill_demo_note", list, interactive()).await;
         assert!(!is_error(&result), "{}", content(&result));
-        assert_eq!(*mock.ran.borrow(), [Object::new()]);
+        assert_eq!(content(&result), "given []");
+        assert_eq!(mock.calls(), 0);
     });
 }
 

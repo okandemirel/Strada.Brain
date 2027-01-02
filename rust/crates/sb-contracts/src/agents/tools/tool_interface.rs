@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 
 use super::tool_core_interface::{
     IToolBase, ToolCategory, ToolContext, ToolExecutionResult, ToolMetadata, ToolRiskLevel,
@@ -48,11 +48,12 @@ pub trait ITool: IToolBase {
         None
     }
 
-    /// `execute(null, context)`. `Some` when the tool is one that gets the model's own `null`: a
-    /// tool the Node helper runs, whose JavaScript answers it. [`IToolBase::execute`] cannot be
+    /// `execute(input, context)` for an input that is no object: `null`, a list or a scalar.
+    /// `Some` when the tool answers it from the value itself; [`IToolBase::execute`] cannot be
     /// handed one.
-    fn execute_null(
+    fn execute_raw(
         &self,
+        _input: &Value,
         _context: &ToolContext,
     ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
         None
@@ -62,6 +63,15 @@ pub trait ITool: IToolBase {
     fn get_metadata(&self) -> Result<Option<ToolMetadata>, AppError> {
         Ok(None)
     }
+}
+
+/// The `TypeError` of reading `field` of a `null` input.
+pub fn null_input_error(field: &str) -> AppError {
+    let mut error = AppError::new(format!(
+        "Cannot read properties of null (reading '{field}')"
+    ));
+    error.name = "TypeError".to_owned();
+    error
 }
 
 /// The metadata of a tool, from the property or the method.
@@ -117,11 +127,12 @@ impl ITool for NamespacedTool {
         self.inner.read_only_undeclared()
     }
 
-    fn execute_null(
+    fn execute_raw(
         &self,
+        input: &Value,
         context: &ToolContext,
     ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
-        self.inner.execute_null(context)
+        self.inner.execute_raw(input, context)
     }
 }
 

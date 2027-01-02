@@ -12,15 +12,15 @@ use std::rc::Rc;
 
 use rmcp::model::{
     CallToolRequest, CallToolRequestParams, CancelledNotificationParam, ClientCapabilities,
-    ClientConfig, ClientRequest, Implementation, ListToolsRequest, ProtocolVersion,
+    ClientConfig, ClientRequest, CustomRequest, Implementation, ListToolsRequest, ProtocolVersion,
 };
 use rmcp::service::{PeerRequestOptions, RunningService, ServiceError};
 use rmcp::{ClientHandler, RoleClient, ServiceExt};
-use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult, ToolResultMetadata,
 };
 use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value, stringify};
 use sb_js::number::number_to_string;
@@ -274,7 +274,7 @@ struct McpTool {
 }
 
 impl McpTool {
-    async fn call_tool(&self, input: Object) -> Result<(Vec<serde_json::Value>, bool), String> {
+    async fn call_tool(&self, input: Value) -> Result<(Vec<serde_json::Value>, bool), String> {
         let remote = &self.listed.name;
         if self.listed.task_required {
             return Err(mcp_error(
@@ -284,13 +284,21 @@ impl McpTool {
                 ),
             ));
         }
-        let arguments = stringify(&Value::Object(input))
+        let arguments = stringify(&input)
             .ok()
-            .and_then(|text| serde_json::from_str::<serde_json::Map<_, _>>(&text).ok())
-            .unwrap_or_default();
-        let request = ClientRequest::CallToolRequest(CallToolRequest::new(
-            CallToolRequestParams::new(remote.clone()).with_arguments(arguments),
-        ));
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+        let request = match arguments {
+            Some(serde_json::Value::Object(arguments)) => {
+                ClientRequest::CallToolRequest(CallToolRequest::new(
+                    CallToolRequestParams::new(remote.clone()).with_arguments(arguments),
+                ))
+            }
+            // The typed parameters hold an object only; the server is the one to refuse.
+            arguments => ClientRequest::CustomRequest(CustomRequest::new(
+                "tools/call",
+                Some(serde_json::json!({ "name": remote, "arguments": arguments })),
+            )),
+        };
         let result = start(self.client.clone().request(request)).await?;
         let (content, is_error) = call_result(&result)?;
         if self.listed.output_schema.is_some() {
@@ -355,6 +363,12 @@ impl IToolBase for McpTool {
         input: Object,
         _context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
+        self.run(input.into()).await
+    }
+}
+
+impl McpTool {
+    async fn run(&self, input: Value) -> Result<ToolExecutionResult, AppError> {
         let started_at = date_now();
         let outcome = self.call_tool(input).await;
         let metadata = Some(ToolResultMetadata {
@@ -393,6 +407,14 @@ impl IToolBase for McpTool {
 impl ITool for McpTool {
     fn is_plugin(&self) -> Option<bool> {
         Some(true)
+    }
+
+    fn execute_raw(
+        &self,
+        input: &Value,
+        _context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        Some(Box::pin(self.run(input.clone())))
     }
 }
 

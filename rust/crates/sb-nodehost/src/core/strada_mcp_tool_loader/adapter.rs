@@ -4,11 +4,11 @@ pub(crate) use sb_js::json::truthy;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult, ToolResultMetadata,
 };
-use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::{Object, Value, parse_js, stringify};
 use sb_js::number::{number_to_string, to_number};
 use sb_js::{DepthGuard, JsString, template_string};
@@ -383,7 +383,7 @@ impl StradaMcpToolAdapter {
 
     async fn run(
         &self,
-        input: Object,
+        input: Value,
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
         let requires_bridge = self.tool.metadata().needs_bridge();
@@ -440,17 +440,23 @@ impl StradaMcpToolAdapter {
 
         let mut input = input;
         let mut redirect_note = JsString::new();
-        match project_path_escape(
-            &input,
-            &context.project_path,
-            context.source_project_path.as_deref(),
-        ) {
-            Some(Escape::Refuse { refuse }) => return Ok(Self::refusal(refuse)),
-            Some(Escape::Redirect { redirect, note }) => {
-                input.insert("projectPath", redirect.as_str());
-                redirect_note = JsString::from(note.as_str());
+        // `input.projectPath` is the first read of the input: `null` ends the call here.
+        if matches!(input, Value::Null) {
+            return Err(null_input_error("projectPath"));
+        }
+        if let Value::Object(input) = &mut input {
+            match project_path_escape(
+                input,
+                &context.project_path,
+                context.source_project_path.as_deref(),
+            ) {
+                Some(Escape::Refuse { refuse }) => return Ok(Self::refusal(refuse)),
+                Some(Escape::Redirect { redirect, note }) => {
+                    input.insert("projectPath", redirect.as_str());
+                    redirect_note = JsString::from(note.as_str());
+                }
+                None => {}
             }
-            None => {}
         }
         let editor_project = match &self.runtime {
             Some(runtime) => Some(runtime.editor_project_path()?),
@@ -510,7 +516,7 @@ impl StradaMcpToolAdapter {
 
     async fn call(
         &self,
-        input: &Object,
+        input: &Value,
         context: ToolContext,
         leased: &Option<LeasedBridgeRuling>,
         (call_id, started_at): (u64, f64),
@@ -530,10 +536,11 @@ impl StradaMcpToolAdapter {
             if matches!(leased, Some(LeasedBridgeRuling::Offline)) {
                 tool_context.unity_bridge_connected = false;
             }
-            let coerced = coerce_declared_types(input, &self.input_schema);
-            let exec = self
-                .tool
-                .execute(coerced.unwrap_or_else(|| input.clone()), tool_context);
+            let coerced = input
+                .as_object()
+                .and_then(|input| coerce_declared_types(input, &self.input_schema));
+            let given = coerced.map_or_else(|| input.clone(), Value::Object);
+            let exec = self.tool.execute(given, tool_context);
             // However this call ends, it stops being an orphan, and clears only its own entry.
             let orphans = self.orphans.clone();
             exec.react(move |_| orphans.delete(call_id));
@@ -564,7 +571,7 @@ impl StradaMcpToolAdapter {
 
     fn failure(
         &self,
-        input: &Object,
+        input: &Value,
         thrown: &McpThrown,
         elapsed: f64,
     ) -> Result<ToolExecutionResult, AppError> {
@@ -572,7 +579,7 @@ impl StradaMcpToolAdapter {
         let message = thrown.message.to_string_lossy();
         let is_validation =
             !brief.is_empty() || message.contains("invalid_type") || message.contains("ZodError");
-        let input_snippet = truncate_json_for_error(&Value::Object(input.clone()), "input");
+        let input_snippet = truncate_json_for_error(input, "input");
         let schema_snippet =
             truncate_json_for_error(&Value::Object(self.input_schema.clone()), "schema");
         let mut detail;
@@ -665,8 +672,16 @@ impl IToolBase for StradaMcpToolAdapter {
         input: Object,
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
-        self.run(input, context).await
+        self.run(input.into(), context).await
     }
 }
 
-impl ITool for StradaMcpToolAdapter {}
+impl ITool for StradaMcpToolAdapter {
+    fn execute_raw(
+        &self,
+        input: &Value,
+        context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        Some(Box::pin(self.run(input.clone(), context.clone())))
+    }
+}

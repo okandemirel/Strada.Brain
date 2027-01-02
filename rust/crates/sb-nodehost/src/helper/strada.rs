@@ -253,7 +253,7 @@ impl McpRawTool for Tool {
         self.metadata.clone()
     }
 
-    fn execute(&self, input: Object, context: McpCallContext) -> Task<Reply<McpToolResult>> {
+    fn execute(&self, input: Value, context: McpCallContext) -> Task<Reply<McpToolResult>> {
         let members = context_members(
             &context.base,
             Some(context.unity_bridge_connected),

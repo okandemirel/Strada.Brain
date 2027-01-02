@@ -16,7 +16,7 @@ use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolRes
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolCategory, ToolContext, ToolExecutionResult, ToolMetadata, ToolRiskLevel,
 };
-use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
 use sb_contracts::channels::channel_core_interface::{
     ConfirmationRequest, IChannelInteractive, IChannelSender, SendMarkdownOptions,
 };
@@ -184,6 +184,16 @@ impl IToolBase for Mock {
 }
 
 impl ITool for Mock {
+    /// The browser tool answers `null` itself: it counts the call before it reads `action`.
+    fn execute_raw(
+        &self,
+        input: &Value,
+        _context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        (self.name == "browser_automation" && *input == Value::Null)
+            .then(|| Box::pin(async { Err(null_input_error("action")) }) as LocalFuture<'_, _>)
+    }
+
     fn metadata(&self) -> Option<ToolMetadata> {
         self.declares.map(|is_read_only| ToolMetadata {
             name: self.name.clone(),

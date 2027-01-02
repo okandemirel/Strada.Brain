@@ -89,7 +89,7 @@ pub trait McpRawTool {
     fn metadata(&self) -> McpToolMetadata;
     fn execute(
         &self,
-        input: Object,
+        input: Value,
         context: McpCallContext,
     ) -> Task<Result<McpToolResult, McpThrown>>;
     /// `setToolResolver(resolver)`; `Ok(false)` where the tool has no such method.

@@ -109,7 +109,8 @@ impl McpRawTool for FakeTool {
         self.metadata.clone()
     }
 
-    fn execute(&self, input: Object, context: McpCallContext) -> Answer {
+    fn execute(&self, input: Value, context: McpCallContext) -> Answer {
+        let input = input.as_object().cloned().unwrap_or_default();
         let count = self.calls.borrow().len() + 1;
         let answer = (self.handler)(count, &input, &context);
         self.calls.borrow_mut().push((input, context));

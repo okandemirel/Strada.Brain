@@ -4,11 +4,11 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use hashlink::LinkedHashMap;
-use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult, ToolResultMetadata,
 };
-use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::agents::tools::tool_interface::{ITool, null_input_error};
+use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_js::number::number_to_string;
@@ -105,16 +105,24 @@ impl BrowserAutomationTool {
     }
 }
 
+/// Counts the call; the refusal when this minute's calls are used up.
+fn rate_limited(inner: &Inner, session_id: &str) -> Option<ToolExecutionResult> {
+    let check = inner.rate_limiter.borrow().check_limit(session_id);
+    if check.allowed {
+        return None;
+    }
+    let seconds = (check.retry_after_ms.unwrap_or(60_000.0) / 1000.0).ceil();
+    Some(failed(format!(
+        "Rate limit exceeded. Try again in {} seconds.",
+        number_to_string(seconds)
+    )))
+}
+
 async fn execute(inner: Rc<Inner>, input: Rc<Object>, context: ToolContext) -> ToolExecutionResult {
     let session_id = browser_session_key(&context);
 
-    let check = inner.rate_limiter.borrow().check_limit(&session_id);
-    if !check.allowed {
-        let seconds = (check.retry_after_ms.unwrap_or(60_000.0) / 1000.0).ceil();
-        return failed(format!(
-            "Rate limit exceeded. Try again in {} seconds.",
-            number_to_string(seconds)
-        ));
+    if let Some(refused) = rate_limited(&inner, &session_id) {
+        return refused;
     }
 
     let action = field(&input, "action");
@@ -200,7 +208,22 @@ impl IToolBase for BrowserAutomationTool {
     }
 }
 
-impl ITool for BrowserAutomationTool {}
+impl ITool for BrowserAutomationTool {
+    /// The call is counted before the input is read.
+    fn execute_raw(
+        &self,
+        input: &Value,
+        context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        let context = context.clone();
+        matches!(input, Value::Null).then(|| {
+            Box::pin(async move {
+                rate_limited(&self.inner, &browser_session_key(&context))
+                    .ok_or_else(|| null_input_error("action"))
+            }) as LocalFuture<'_, _>
+        })
+    }
+}
 
 /// `input[name]`.
 pub(super) fn field(input: &Object, name: &str) -> Value {

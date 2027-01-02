@@ -245,7 +245,7 @@ async fn actual_call(tool: &Rc<dyn ITool>, step: &Value, root: &str) -> String {
     let tool = tool.clone();
     let running = start(async move {
         match input {
-            Some(Value::Null) => tool.execute_null(&context).unwrap().await,
+            Some(Value::Null) => tool.execute_raw(&Value::Null, &context).unwrap().await,
             Some(given) => tool.execute(object(&given).clone(), context).await,
             None => tool.execute(Object::new(), context).await,
         }

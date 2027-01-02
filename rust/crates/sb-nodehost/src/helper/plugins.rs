@@ -2,12 +2,12 @@
 
 use std::rc::Rc;
 
-use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolCategory, ToolContext, ToolExecutionResult, ToolMetadata, ToolResultMetadata,
     ToolRiskLevel,
 };
 use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value, stringify};
 use sb_rt::{Task, start};
@@ -140,16 +140,7 @@ impl IToolBase for RawTool {
         input: Object,
         context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
-        let members = execute_members(&context);
-        let reply = execute_in_helper(
-            &self.helper,
-            "pluginExecute",
-            self.handle,
-            self.index,
-            handed(input, members),
-            &context,
-        );
-        reply.await.map(result_of).map_err(|e| rejected(&e))
+        self.run(input.into(), context).await
     }
 }
 
@@ -160,6 +151,33 @@ impl ITool for RawTool {
 
     fn read_only_undeclared(&self) -> bool {
         self.read_only_undeclared
+    }
+
+    fn execute_raw(
+        &self,
+        input: &Value,
+        context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        Some(Box::pin(self.run(input.clone(), context.clone())))
+    }
+}
+
+impl RawTool {
+    async fn run(
+        &self,
+        input: Value,
+        context: ToolContext,
+    ) -> Result<ToolExecutionResult, AppError> {
+        let members = execute_members(&context);
+        let reply = execute_in_helper(
+            &self.helper,
+            "pluginExecute",
+            self.handle,
+            self.index,
+            handed(input, members),
+            &context,
+        );
+        reply.await.map(result_of).map_err(|e| rejected(&e))
     }
 }
 

@@ -9,11 +9,11 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use sb_agent::agents::orchestrator::Orchestrator;
-use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::{
     IToolBase, ToolContext, ToolExecutionResult, ToolMetadata,
 };
 use sb_contracts::agents::tools::tool_interface::{ChainToolShape, ITool};
+use sb_contracts::{AppError, LocalFuture};
 use sb_js::Regex;
 use sb_js::json::{Object, Value};
 use sb_js::{JsString, js_concat};
@@ -159,6 +159,31 @@ impl IToolBase for Held {
 }
 
 impl ITool for Held {
+    /// `{ ...input }`: a text or a list arrives as its indices, anything else as nothing.
+    fn execute_raw(
+        &self,
+        input: &Value,
+        context: &ToolContext,
+    ) -> Option<LocalFuture<'_, Result<ToolExecutionResult, AppError>>> {
+        let mut spread = Object::new();
+        match input {
+            Value::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    spread.insert(index.to_string().as_str(), item.clone());
+                }
+            }
+            Value::String(text) => {
+                for (index, unit) in text.units().iter().enumerate() {
+                    let one = JsString::from_units(vec![*unit]);
+                    spread.insert(index.to_string().as_str(), Value::String(one));
+                }
+            }
+            _ => {}
+        }
+        let context = context.clone();
+        Some(Box::pin(self.execute(spread, context)))
+    }
+
     fn as_chain(&self) -> Option<&dyn ChainToolShape> {
         self.inner.as_chain()
     }
