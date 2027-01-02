@@ -1182,11 +1182,6 @@ fn holds_system_words(case: &sb_replay::Case) -> bool {
     case.op == "root-git" || format!("{:?}", case.expect).contains("without null bytes")
 }
 
-/// A file name with a newline in it, which Windows refuses: nothing records the case there.
-fn only_unix(case: &sb_replay::Case) -> bool {
-    case.name == "root-git-changed"
-}
-
 /// What Node on Windows says where Linux says otherwise: a folder cannot be made below a file and
 /// the error names the file; and a rename is refused with other codes.
 const WINDOWS_WORDS: [(&str, &str); 5] = [
@@ -1266,7 +1261,6 @@ fn replay_fixtures(system_words: bool) {
         let mut cases = sb_replay::load_here(&file).unwrap();
         cases.retain(|case| holds_system_words(case) == system_words);
         if cfg!(windows) {
-            cases.retain(|case| !only_unix(case));
             for case in &mut cases {
                 if let Outcome::Ok(recorded) = &mut case.expect {
                     let text = json::stringify(recorded).unwrap().to_string();

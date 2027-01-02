@@ -683,7 +683,7 @@ const rootGit: Array<[string, Step[], string, string, string[]]> = [
   ["run-silent", [...start, { file: "$T/r/a.txt", text: "two" }], "run", "$T/r", ["diff", "--quiet"]], ["run-nowhere", start, "run", "$T/none é", ["status"]], ["run-nul", start, "run", "$T/r", ["log", "a\0b"]],
   ["run-large", start, "run", "$T/r", ["log", `--format=${"%<(9999)%s".repeat(120)}`]],
   ["branches", branches, "branches", "$T/r", []], ["branches-below", branches, "branches", "$T/r/sub", []], ["branches-none", [{ dir: "$T/r" }], "branches", "$T/r", []],
-  ["changed", [...delivered, g("mv a.txt moved.txt"), { file: "$T/r/sub/n\nl.txt", text: "n" }, ...commit("moved")], "changed", "$T/r", ["milestone/m1", "main"]], ["changed-sub", [...start, { file: "$T/r/sub/é 𝛼.txt", text: "y" }, { file: "$T/r/a.txt", text: "y" }, ...commit("second")], "changed", "$T/r/sub", ["HEAD~1", "HEAD"]], ["changed-same", start, "changed", "$T/r", ["HEAD", "HEAD"]], ["changed-bad", start, "changed", "$T/r", ["nope", "HEAD"]],
+  ["changed", [...delivered, g("mv a.txt moved.txt"), { file: windows ? "$T/r/sub/n l.txt" : "$T/r/sub/n\nl.txt", text: "n" }, ...commit("moved")], "changed", "$T/r", ["milestone/m1", "main"]], ["changed-sub", [...start, { file: "$T/r/sub/é 𝛼.txt", text: "y" }, { file: "$T/r/a.txt", text: "y" }, ...commit("second")], "changed", "$T/r/sub", ["HEAD~1", "HEAD"]], ["changed-same", start, "changed", "$T/r", ["HEAD", "HEAD"]], ["changed-bad", start, "changed", "$T/r", ["nope", "HEAD"]],
   ["merge", delivered, "merge", "$T/r", ["milestone/m1"]], ["merge-again", [...delivered, g("merge -q --no-ff milestone/m1 -m in")], "merge", "$T/r", ["milestone/m1"]], ["merge-none", delivered, "merge", "$T/r", ["milestone/é"]], ["merge-clash", clash, "merge", "$T/r", ["feature/x"]], ["merge-below", clash, "merge", "$T/r/sub", ["feature/x"]],
   ["merge-hook", [...delivered, { file: "$T/r/.git/hooks/commit-msg", text: "#!/bin/sh\necho no >&2\nexit 1\n" }, { mode: "$T/r/.git/hooks/commit-msg" }], "merge", "$T/r", ["milestone/m1"]], ["merge-person", [...clash, g("merge -q feature/x")], "merge", "$T/r", ["feature/x"]],
   ...["MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG"].map((marker): [string, Step[], string, string, string[]] => [`merge-${marker}`, waiting(marker), "merge", "$T/r", ["milestone/m1"]]),
@@ -691,9 +691,7 @@ const rootGit: Array<[string, Step[], string, string, string[]]> = [
   ["merge-worktree", [...delivered, g("worktree add -q ../wt -b other"), { file: "$T/r/.git/worktrees/wt/CHERRY_PICK_HEAD", text: "x" }], "merge", "$T/wt", ["milestone/m1"]], ["merge-worktree-free", [...delivered, g("worktree add -q ../wt -b other"), { file: "$T/r/.git/CHERRY_PICK_HEAD", text: "x" }], "merge", "$T/wt", ["milestone/m1"]], ["merge-nowhere", [{ dir: "$T/r" }], "merge", "$T/r", ["milestone/m1"]],
 ];
 for (const [name, world, call, root, args] of rootGit) {
-  // Windows refuses a newline in a file's name: this world cannot be made there (`only_unix` of
-  // `tests/replay.rs`).
-  if (windows && name === "changed") continue;
+  // Windows refuses a newline in a file's name: `changed` has a space in its place there.
   await inWorld(`root-git-${name}`, "root-git", world, [call, root, args], async (T, [c, r, a]) => {
     let done: unknown;
     try {
