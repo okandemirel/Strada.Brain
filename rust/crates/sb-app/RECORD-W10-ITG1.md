@@ -71,7 +71,7 @@ selection case has no counterpart: the database thread closes it on drop.
 `claude/rust-composition-root-avtnql` was merged at the start and twice more; its record had no
 "End:" line at the last merge (tip fa2de374) and had none when this unit ended, though the
 branch had moved on. Nothing of that unit was changed here. It ports some
-`bootstrap-stages.test.ts` cases itself (`w10_boot2_stages.rs`); both sets stay.
+`bootstrap-stages.test.ts` cases itself (`w10_boot2_stages.rs`); W12-APP2 kept the sets of this unit.
 
 Rows other units left because `bootstrap.ts` was not ported, for files outside this unit
 (W4-RET4, W4-REC1, W5-LRN3, W7-ENG1, W8-DEL2, W8-AGT4, W9-DMN3, W10-BOOT2, W10-BOOT3), are not

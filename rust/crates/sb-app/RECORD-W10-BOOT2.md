@@ -48,7 +48,8 @@ Lines: the originals 2806, 639, 145 and 274 (`di-container.ts`, left out). Rust:
   (the DI container's, one that checks the TypeScript test's own fixture, the dropped
   `setTierRouter` assertion, and cases other units deferred that are not the composition
   root's). Where the original case itself reads the TypeScript source, its Rust test reads the
-  Rust source (`w10_boot2_source_wiring.rs`, one test of `w10_boot2_stages.rs`).
+  Rust source (`w10_boot2_source_wiring.rs`, one test of `w10_itg1_bootstrap_stages_report.rs`). W12-APP2
+  removed the `w10_boot2_stages*.rs` files: their cases are the `w10_itg1_bootstrap_stages_*.rs` ones.
 - No test: `hooks.enable()` in `initialize_learning`, the delegated-task orchestrator lookup of
   `compose/daemon.rs`, `ManagerFeed`, a second `close_shared`, the turn count of the skill load.
 - Windows: the IPC channel of the shutdown handlers does nothing there; the signal and
