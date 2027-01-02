@@ -48,6 +48,8 @@ impl Drop for Server {
 fn serve() -> (Server, u16) {
     let mut child = Command::new("node")
         .arg(fixture("server.mjs"))
+        // It would colour the port it prints.
+        .env_remove("FORCE_COLOR")
         .stdout(Stdio::piped())
         .spawn()
         .expect("node on PATH");

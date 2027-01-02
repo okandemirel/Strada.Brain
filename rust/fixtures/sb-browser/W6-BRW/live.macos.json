@@ -1,0 +1,4 @@
+{"unit":"sb-browser/live","cases":[
+{"name":"19 screenshot","op":"live","in":{"action":"screenshot","fullPage":true},"ok":{"result":{"content":"Screenshot saved to: $P/.screenshot-$T.png (28403 bytes)","metadata":{"path":"$P/.screenshot-$T.png","size":28403}},"served":[]}},
+{"name":"64 screenshot","op":"live","in":{"action":"screenshot"},"ok":{"result":{"content":"Screenshot saved to: $P/.screenshot-$T.png (7129 bytes)","metadata":{"path":"$P/.screenshot-$T.png","size":7129}},"served":[]}}
+]}

@@ -1,4 +1,4 @@
-# Temporary: the macOS runs of W12-MAC1. Removed before the branch is merged.
+# Temporary: the macOS runs of W12-MAC1 (the browser, again). Removed before the branch is merged.
 name: W12-MAC1 macOS
 
 on:
