@@ -74,3 +74,26 @@ jobs:
           name: reports-${{ matrix.target }}
           path: ${{ runner.temp }}/reports
           if-no-files-found: ignore
+
+  # Temporary: how often each side rebuilds the base prompt in one script.
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      - run: sudo ln -sf /var/db/timezone/zoneinfo/Europe/Istanbul /etc/localtime && date
+      - working-directory: rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            r="$RUNNER_TEMP/probe$i"; mkdir -p "$r"
+            SB_CMP3_REPORT="$r/cmp3" cargo test -q -p sb-app --test w10_cmp3_shadow -- small-project > "$r/run.log" 2>&1 && echo "run $i: same" || echo "run $i: differs"
+            for side in original port; do
+              echo "run $i $side trim-lines=$(grep -a -c 'section trimmed' "$r/cmp3.small-project.$side" || true)"
+            done
+          done
