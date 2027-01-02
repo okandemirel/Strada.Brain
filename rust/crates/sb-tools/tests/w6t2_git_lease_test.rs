@@ -12,18 +12,30 @@ use real::*;
 use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
 use sb_replay::TempDir;
 use sb_tools::agents::tools::git_tools::{GitBranchTool, GitCommitTool};
+use sb_workspace::agents::multi::workspace_change_review::default_runner;
 use sb_workspace::agents::multi::workspace_lease_manager::{
-    WorkspaceLeaseManager, WorkspaceLeaseManagerOptions,
+    WorkspaceCommandRunner, WorkspaceLeaseManager, WorkspaceLeaseManagerOptions,
 };
 
 fn run(test: impl Future<Output = ()> + 'static) {
     sb_rt::run(test).unwrap();
 }
 
+/// The lease's own git commands, as isolated as the rest.
+fn isolated_runner() -> WorkspaceCommandRunner {
+    let run = default_runner();
+    Rc::new(move |mut command| {
+        let env = command.env.get_or_insert_default();
+        env.extend(ISOLATION.map(|(name, value)| (name.to_owned(), Some(value.to_owned()))));
+        run(command)
+    })
+}
+
 async fn lease_of(root: &str, leases: &TempDir) -> Rc<dyn WorkspaceLease> {
     let manager = WorkspaceLeaseManager::new(WorkspaceLeaseManagerOptions {
         project_root: root.to_owned(),
         lease_root: Some(leases.path()),
+        command_runner: Some(isolated_runner()),
         ..WorkspaceLeaseManagerOptions::default()
     })
     .unwrap();
@@ -35,7 +47,7 @@ async fn lease_of(root: &str, leases: &TempDir) -> Rc<dyn WorkspaceLease> {
 async fn commit_in(path: &str, message: &str, files: Option<&str>) -> Answer {
     let files = files.map_or_else(String::new, |f| format!(r#","files":["{f}"]"#));
     let json = format!(r#"{{"message":"{message}"{files}}}"#);
-    execute(&GitCommitTool::new(), &json, context(path)).await
+    execute(&GitCommitTool::with_host(isolated()), &json, context(path)).await
 }
 
 fn shown(path: &str) -> String {
@@ -171,7 +183,7 @@ fn project() -> Project {
 
 async fn checkout_older(path: &str) -> Answer {
     let json = r#"{"action":"checkout","name":"older"}"#;
-    execute(&GitBranchTool::new(), json, context(path)).await
+    execute(&GitBranchTool::with_host(isolated()), json, context(path)).await
 }
 
 #[test]

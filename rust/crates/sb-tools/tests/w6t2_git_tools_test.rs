@@ -22,31 +22,46 @@ fn assert_lacks(answer: &Answer, part: &str) {
 }
 
 async fn status(repo: &Repo) -> Answer {
-    execute(&GitStatusTool::new(), "{}", context(&repo.root)).await
+    execute(
+        &GitStatusTool::with_host(isolated()),
+        "{}",
+        context(&repo.root),
+    )
+    .await
 }
 
 async fn diff(repo: &Repo, json: &str) -> Answer {
-    execute(&GitDiffTool::new(), json, context(&repo.root)).await
+    execute(
+        &GitDiffTool::with_host(isolated()),
+        json,
+        context(&repo.root),
+    )
+    .await
 }
 
 async fn log(repo: &Repo, json: &str) -> Answer {
-    execute(&GitLogTool::new(), json, context(&repo.root)).await
+    execute(
+        &GitLogTool::with_host(isolated()),
+        json,
+        context(&repo.root),
+    )
+    .await
 }
 
 async fn commit(root: &str, json: &str) -> Answer {
-    execute(&GitCommitTool::new(), json, context(root)).await
+    execute(&GitCommitTool::with_host(isolated()), json, context(root)).await
 }
 
 async fn branch(root: &str, json: &str) -> Answer {
-    execute(&GitBranchTool::new(), json, context(root)).await
+    execute(&GitBranchTool::with_host(isolated()), json, context(root)).await
 }
 
 async fn stash(root: &str, json: &str) -> Answer {
-    execute(&GitStashTool::new(), json, context(root)).await
+    execute(&GitStashTool::with_host(isolated()), json, context(root)).await
 }
 
 async fn push(root: &str, json: &str) -> Answer {
-    execute(&GitPushTool::new(), json, context(root)).await
+    execute(&GitPushTool::with_host(isolated()), json, context(root)).await
 }
 
 fn last_commit(repo: &Repo) -> String {
@@ -189,7 +204,7 @@ fn respects_count_parameter() {
 fn blocks_commit_in_read_only_mode() {
     let repo = Repo::new();
     run(async move {
-        let tool = GitCommitTool::new();
+        let tool = GitCommitTool::with_host(isolated());
         let result = execute(&tool, r#"{"message":"test"}"#, read_only(&repo.root)).await;
         assert!(result.failed());
         assert_has(&result, "read-only");
@@ -312,7 +327,7 @@ async fn list(repo: &Repo, json: &str, read: bool) -> Answer {
     } else {
         context(&repo.root)
     };
-    execute(&GitBranchListTool::new(), json, context).await
+    execute(&GitBranchListTool::with_host(isolated()), json, context).await
 }
 
 fn names_the_default_branch(answer: &Answer) -> bool {
@@ -414,7 +429,7 @@ fn branch_refused(json: &'static str, read: bool, why: &'static str) {
         } else {
             context(&repo.root)
         };
-        let result = execute(&GitBranchTool::new(), json, context).await;
+        let result = execute(&GitBranchTool::with_host(isolated()), json, context).await;
         assert!(result.failed());
         assert_has(&result, why);
     });
@@ -508,7 +523,12 @@ fn stashes_with_a_message() {
 fn stash_in_read_only(json: &'static str, blocked: bool) {
     let repo = Repo::new();
     run(async move {
-        let result = execute(&GitStashTool::new(), json, read_only(&repo.root)).await;
+        let result = execute(
+            &GitStashTool::with_host(isolated()),
+            json,
+            read_only(&repo.root),
+        )
+        .await;
         if blocked {
             assert!(result.failed());
             assert_has(&result, "read-only");
@@ -626,7 +646,12 @@ fn pops_the_entry_it_pushed_here_not_a_newer_one_another_checkout_pushed() {
 fn blocks_push_in_read_only_mode_of_git_push() {
     let repo = Repo::new();
     run(async move {
-        let result = execute(&GitPushTool::new(), "{}", read_only(&repo.root)).await;
+        let result = execute(
+            &GitPushTool::with_host(isolated()),
+            "{}",
+            read_only(&repo.root),
+        )
+        .await;
         assert!(result.failed());
         assert_has(&result, "read-only");
     });
@@ -1016,7 +1041,12 @@ fn does_not_commit() {
     let before = head(&repo);
     run(async move {
         let json = r#"{"message":"late","files":["file.txt"]}"#;
-        let result = execute(&GitCommitTool::new(), json, cancelled(&repo.root)).await;
+        let result = execute(
+            &GitCommitTool::with_host(isolated()),
+            json,
+            cancelled(&repo.root),
+        )
+        .await;
         assert!(result.failed());
         assert_eq!(head(&repo), before);
     });
@@ -1031,7 +1061,12 @@ fn does_not_push() {
     let current = repo.git(&["branch", "--show-current"]);
     run(async move {
         let json = format!(r#"{{"branch":"{current}"}}"#);
-        let result = execute(&GitPushTool::new(), &json, cancelled(&repo.root)).await;
+        let result = execute(
+            &GitPushTool::with_host(isolated()),
+            &json,
+            cancelled(&repo.root),
+        )
+        .await;
         assert!(result.failed());
         assert_eq!(git_in(&bare.path(), &["for-each-ref"]), "");
     });

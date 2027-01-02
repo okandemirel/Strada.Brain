@@ -14,6 +14,17 @@ use sb_js::json::{Object, Value, parse};
 use sb_proc::host::{Child, Host, Listener, ProcError, SpawnSpec, SystemHost};
 use sb_replay::TempDir;
 
+/// Keeps this machine's git settings out of every git child of these tests.
+pub const ISOLATION: [(&str, &str); 2] = [
+    ("GIT_CONFIG_GLOBAL", "/dev/null"),
+    ("GIT_CONFIG_NOSYSTEM", "1"),
+];
+
+/// The machine's host, whose git children see none of the machine's git settings.
+pub fn isolated() -> Rc<dyn Host> {
+    WithVariable::host("STRADA_TEST_ISOLATED", "1")
+}
+
 /// Runs git for the fixture's own writes. `GIT_DIR` and friends (set when this runs under a
 /// git hook) would aim them at the real repository, so no `GIT_*` name crosses.
 pub fn git_in(cwd: &str, args: &[&str]) -> String {
@@ -24,6 +35,7 @@ pub fn git_in(cwd: &str, args: &[&str]) -> String {
             command.env_remove(name);
         }
     }
+    command.envs(ISOLATION);
     let output = command.output().unwrap();
     assert!(
         output.status.success(),
@@ -157,7 +169,11 @@ impl Host for WithVariable {
     fn now(&self) -> f64 {
         self.0.now()
     }
-    fn spawn(&self, spec: SpawnSpec, listener: Listener) -> Result<Rc<dyn Child>, ProcError> {
+    fn spawn(&self, mut spec: SpawnSpec, listener: Listener) -> Result<Rc<dyn Child>, ProcError> {
+        // Added here: the tools pass only a few names on from `env()`.
+        let mut env = spec.env.take().unwrap_or_else(|| self.env());
+        env.extend(ISOLATION.map(|(name, value)| (name.to_owned(), value.to_owned())));
+        spec.env = Some(env);
         self.0.spawn(spec, listener)
     }
     fn kill(&self, pid: f64, signal: &str) -> bool {
